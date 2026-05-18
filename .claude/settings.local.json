@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gcloud config *)",
+      "Read(//Users/chris/.config/gcloud/**)",
+      "Bash(direnv allow *)",
+      "Skill(update-config)"
+    ]
+  }
+}
