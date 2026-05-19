@@ -1,5 +1,5 @@
-import { json, type LoaderFunctionArgs } from "@remix-run/node";
-import { useLoaderData, useSearchParams, Link } from "@remix-run/react";
+import { type LoaderFunctionArgs } from "react-router";
+import { useLoaderData, useSearchParams, Link } from "react-router";
 import fs from "fs";
 import path from "path";
 import matter from "gray-matter";
@@ -33,7 +33,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   const glossaryDir = path.join(process.cwd(), "app/content/glossary");
   if (!fs.existsSync(glossaryDir)) {
-    return json({ concepts: [], query });
+    return { concepts: [], query };
   }
 
   const files = fs.readdirSync(glossaryDir);
@@ -56,7 +56,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   const filteredConcepts = searchGlossary(concepts, query);
 
-  return json({ concepts: filteredConcepts, query });
+  return { concepts: filteredConcepts, query };
 };
 
 export default function Glossary() {

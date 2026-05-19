@@ -1,10 +1,10 @@
 import { render, screen } from "@testing-library/react";
-import { createRemixStub } from "@remix-run/testing";
+import { createRoutesStub } from "react-router";
 import { WaitlistForm } from "./WaitlistForm";
 
 describe("WaitlistForm", () => {
   it("should render the email input and submit button", () => {
-    const RemixStub = createRemixStub([
+    const RemixStub = createRoutesStub([
       {
         path: "/",
         Component: WaitlistForm,

@@ -1,6 +1,6 @@
-import { json, type ActionFunctionArgs } from "@remix-run/node";
+import { type ActionFunctionArgs } from "react-router";
 import { BrandLogo, Button, H1, P } from "@pokedojo/ui";
-import { Link, useActionData, useNavigation } from "@remix-run/react";
+import { Link, useActionData, useNavigation } from "react-router";
 import { WaitlistForm } from "~/components/WaitlistForm";
 import * as S from "effect/Schema";
 import { addToWaitlist } from "@pokedojo/db";
@@ -17,7 +17,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   try {
     S.decodeUnknownSync(WaitlistSchema)({ email });
   } catch (e) {
-    return json({ error: "Please enter a valid trainer email." }, { status: 400 });
+    return Response.json({ error: "Please enter a valid trainer email." }, { status: 400 });
   }
 
   try {
@@ -37,10 +37,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       }
     }
 
-    return json({ success: true, email } as const);
+    return { success: true, email } as const;
   } catch (e) {
     console.error("Waitlist error:", e);
-    return json({ error: "Something went wrong. Please try again later." }, { status: 500 });
+    return Response.json({ error: "Something went wrong. Please try again later." }, { status: 500 });
   }
 };
 
@@ -76,7 +76,7 @@ export default function Index() {
         ) : (
           <>
             <WaitlistForm />
-            {actionData && 'error' in actionData && actionData.error && (
+            {actionData && 'error' in actionData && typeof actionData.error === 'string' && actionData.error && (
               <p className="text-sm text-status-critical font-bold uppercase tracking-tight">{actionData.error}</p>
             )}
             {isSubmitting && (

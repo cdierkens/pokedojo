@@ -1,5 +1,5 @@
-import { json, type LoaderFunctionArgs } from "@remix-run/node";
-import { useLoaderData, Link } from "@remix-run/react";
+import { type LoaderFunctionArgs } from "react-router";
+import { useLoaderData, Link } from "react-router";
 import fs from "fs";
 import path from "path";
 import matter from "gray-matter";
@@ -17,11 +17,11 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
   const fileContent = fs.readFileSync(filePath, "utf8");
   const { data, content } = matter(fileContent);
 
-  return json({
+  return {
     title: data.title || slug,
     content,
     frontmatter: data,
-  });
+  };
 };
 
 export default function AcademyPage() {

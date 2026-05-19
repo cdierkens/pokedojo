@@ -1,5 +1,4 @@
-import { json, type LoaderFunctionArgs } from "@remix-run/node";
-import { useLoaderData, Link } from "@remix-run/react";
+import { useLoaderData, Link } from "react-router";
 import fs from "fs";
 import path from "path";
 import matter from "gray-matter";
@@ -8,7 +7,7 @@ export const loader = async () => {
   const academyDir = path.join(process.cwd(), "app/content/academy");
   
   if (!fs.existsSync(academyDir)) {
-    return json({ pages: [] });
+    return { pages: [] };
   }
 
   const files = fs.readdirSync(academyDir);
@@ -26,7 +25,7 @@ export const loader = async () => {
       };
     });
 
-  return json({ pages });
+  return { pages };
 };
 
 export default function Academy() {

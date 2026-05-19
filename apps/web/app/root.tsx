@@ -1,11 +1,4 @@
-import {
-  Links,
-  Meta,
-  NavLink,
-  Outlet,
-  Scripts,
-  ScrollRestoration,
-} from "@remix-run/react";
+import { Links, Meta, NavLink, Outlet, Scripts, ScrollRestoration } from "react-router";
 import "@pokedojo/ui/src/globals.css";
 import "./tailwind.css";
 

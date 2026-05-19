@@ -1,4 +1,6 @@
-### Engineering Standards
+# PokeDojo Agent Guidelines
+
+## Engineering Standards
 
 - **SDLC is Mandatory:** Never jump straight to code. Every feature must follow the **PRD -> Spec -> Implementation** cycle.
 - **Spec First:** Before writing any implementation code, you must produce a Technical Spec that defines the module interfaces and types.
@@ -10,4 +12,173 @@
 - **Dependency Injection:** Use Effect `Layers` and `Tags` to inject dependencies (like DB clients or API keys).
 - **Pure Logic:** Keep `packages/logic` free of side effects. All data-fetching must be handled at the application layer (`apps/ingest`) using Effect.
 
+## Version Baseline
 
+**CRITICAL:** All code MUST target the exact versions documented in `docs/agents/version-baseline.md`. Do NOT use APIs from newer versions found in public docs.
+
+Key versions:
+- **Effect:** 3.21.2 (NOT v4)
+- **Remix:** `@remix-run/*` 2.17.4 (stable). `remix` 3.0.0-beta.0 is a separate utility library — NOT "Remix v3"
+- **React:** 19.2.6
+- **Tailwind:** 3.4.19 (NOT v4)
+- **TypeScript:** 5.9.3
+
+## Effect 3.21.2 Best Practices
+
+### Core Patterns
+- Use `Effect.gen(function* () { ... })` for all Effect pipelines
+- Every `Effect<A, E, R>` must have explicit error types — never `unknown`
+- Use `yield*` to unwrap Effects inside `Effect.gen`
+- Use `Effect.all([...])` for parallel execution
+- Use `Effect.map`, `Effect.flatMap`, `Effect.tap` for composition outside `Effect.gen`
+
+### Error Handling
+- **NEVER** use blanket `try/catch` — map errors explicitly with `Effect.mapError` or `Effect.catchTags`
+- Use `Effect.tryPromise({ try, catch })` with explicit error mapping
+- Use `Effect.catchAll` only for recovery, not error suppression
+- Preserve error types through the pipeline — don't squash to `Error`
+
+### Schema Validation
+- **MANDATORY:** Use `@effect/schema` for all validation — NOT Zod
+- Use `Schema.decodeUnknown(schema)(raw)` which returns an `Effect` — NOT `decodeUnknownSync`
+- Define schemas at module level, not inline
+- Use branded types for domain concepts (Email, Positive, etc.)
+- Format parse errors with `TreeFormatter.formatErrorSync`
+
+### Dependency Injection
+- Define services with `Effect.Service` or `Context.GenericTag`
+- Construct dependencies with `Layer.effect` or `Layer.succeed`
+- Provide layers at application boundaries — NOT inside `Effect.gen`
+- Create request-scoped layers per Remix request for tenant isolation
+
+### Platform Operations
+- Use `@effect/platform` for HTTP clients, file system, and runtime
+- Use `@effect/platform-node` for Node.js-specific operations (in `apps/ingest`)
+- Inject platform services via Layers, not global imports
+
+### What to Avoid (Effect)
+- Don't use Effect v4 APIs — this project is on 3.21.2
+- Don't use `Effect.try` without `catch` mapping
+- Don't mix `Promise` and `Effect` without explicit conversion
+- Don't create global singletons — always use Layers
+- Don't use Zod — `@effect/schema` is mandatory
+
+See `agent-patterns/effect-core.md`, `agent-patterns/effect-schema.md`, `agent-patterns/effect-layers.md` for detailed patterns.
+
+## Remix 2.17.4 Best Practices
+
+> Note: `remix` 3.0.0-beta.0 is installed but is a separate utility library, NOT "Remix v3". All route/data loading uses `@remix-run/*` 2.17.4.
+
+### Route Structure
+- Use file-based routing in `app/routes/`
+- `_index.tsx` for index routes, `$param.tsx` for dynamic segments
+- Use pathless routes (`_auth/`) for layout grouping
+- Export `loader`, `action`, `default`, `ErrorBoundary` as needed
+
+### Data Loading
+- Use `loader` for server-side data fetching
+- Use `useLoaderData<typeof loader>()` for type-safe data access
+- Use `clientLoader` for client-side hydration (v3 feature, may be incomplete in beta)
+- Fetch in parallel with `Promise.all` inside loaders
+
+### Forms & Mutations
+- Use `<Form method="post">` for mutations — NOT `fetch()`
+- Use `useActionData<typeof action>()` for action results
+- Use `useNavigation()` for loading states
+- Validate in the action — never trust client-side validation only
+- Return `json()` or `redirect()` from actions — NOT HTML
+
+### Error Handling
+- Export `ErrorBoundary` to catch loader/action errors
+- Export `CatchBoundary` for HTTP errors (4xx, 5xx)
+- Throw `Response` with status codes for expected errors
+- Use `useRouteError()` in error boundaries
+
+### Single-Fetch
+- Single-fetch is NOT enabled in this project (`vite.config.ts` has no `future.v3_singleFetch` flag)
+- `clientLoader` and `clientAction` ARE available in `@remix-run/react` 2.17.4
+
+### What to Avoid (Remix)
+- Don't use Remix v1 patterns (`useRouteLoaderData`, etc.)
+- Don't fetch data in `useEffect` — use loaders
+- Don't mutate data in loaders — use actions
+- Don't use `remix/data-schema`, `remix/data-table`, or `remix/auth` — use Effect Schema, Drizzle, and Effect-based auth instead
+- Don't use Next.js patterns (`getServerSideProps`, etc.)
+
+See `agent-patterns/remix-routes.md`, `agent-patterns/remix-single-fetch.md`, `agent-patterns/remix-forms.md` for detailed patterns.
+
+## Effect + Remix Integration
+
+- Run Effect programs in Remix loaders/actions with `Effect.runPromise`
+- Convert Effect errors to HTTP responses (status codes, error bodies)
+- Create request-scoped Layers for DB clients, API clients
+- Use `@effect/schema` for form validation in actions
+- Propagate Effect error types to Remix error boundaries
+
+See `agent-patterns/effect-remix-integration.md` for detailed patterns.
+
+## Styling (Tailwind 3.4.19)
+
+- Use `tailwind.config.ts` for configuration — NOT CSS-first config
+- Use `@apply` for component classes — NOT `@theme` (v4 syntax)
+- Use `clsx` + `tailwind-merge` for conditional classes
+- Keep component-specific styles in component files
+
+### What to Avoid (Tailwind)
+- Don't use Tailwind v4 syntax (`@theme`, CSS-first config)
+- Don't use arbitrary values when utility classes exist
+- Don't create custom CSS when Tailwind utilities suffice
+
+## Monorepo Structure
+
+- `apps/web` — Remix application (SSR, Google Cloud Run)
+- `apps/ingest` — Data pipeline (Effect + Node.js)
+- `packages/logic` — Pure business logic (NO side effects)
+- `packages/db` — Database schema and queries (Drizzle ORM)
+- `packages/types` — Shared type definitions
+- `packages/ui` — Shared UI components (React + Tailwind)
+- `packages/config` — Shared configuration (Tailwind, etc.)
+- `infra` — Pulumi infrastructure (GCP)
+
+## SDLC Workflow
+
+All development MUST follow: **Plan → PRD → Issues → Spec → Implement**
+
+1. **Plan:** Define objective and scope
+2. **PRD:** Use `to-prd` skill to create requirements document
+3. **Issues:** Use `to-issues` skill to create vertical slice tickets
+4. **Spec:** Use `grill-with-docs` skill to define interfaces and types
+5. **Implement:** Use `tdd` skill for red-green-refactor
+
+See `docs/sdlc.md` for detailed rules.
+
+## Domain Language
+
+Read `CONTEXT.md` for domain terms:
+- **Gym:** Learning module within The Lab
+- **Jump Start:** Onboarding path using interactive Scenarios
+- **The Oracle:** Ingest/data processing engine
+- **The Lab:** Training hub (Remix + XState)
+- **The Depot:** E-commerce for Master Kits
+- **Master Kits:** 60-card competitive decks
+- **Uptrading:** Positive prize-exchange ratio
+- **Check-Step KO:** Knocking out between turns
+
+## Agent Skills
+
+Available skills in `.agents/skills/`:
+- `xstate-scenarios` — XState patterns for training simulator
+- `remix-v3-patterns` — Remix v3 conventions
+- `effect-remix-integration` — Effect + Remix wiring
+- `pokedojo-workflow` — SDLC enforcement
+
+## Reference Files
+
+- `docs/agents/version-baseline.md` — Exact dependency versions
+- `agent-patterns/effect-core.md` — Effect 3.21.2 core patterns
+- `agent-patterns/effect-schema.md` — Effect Schema patterns
+- `agent-patterns/effect-layers.md` — Layer/DI patterns
+- `agent-patterns/remix-routes.md` — Remix route conventions
+- `agent-patterns/remix-single-fetch.md` — Single-fetch patterns
+- `agent-patterns/remix-forms.md` — Form/action patterns
+- `agent-patterns/effect-remix-integration.md` — Effect-Remix wiring
