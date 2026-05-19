@@ -6,18 +6,14 @@ This spec defines the implementation details for Pipeline 1 (Registry) and Pipel
 
 We will use `@effect/schema` for all API boundary validation.
 
-### `CardRegistry` Schemas (Powered by Scrydex)
-The registry pulls from `api.scrydex.com/pokemon/v1/cards`.
-- `ScrydexImageSchema`: `{ type: string, small: string, medium: string, large: string }`
-- `ScrydexExpansionSchema`: `{ id: string, name: string, series: string, code: string }`
-- `ScrydexAttackSchema`: `{ name: string, cost: string[], converted_energy_cost: number, damage: string, text: string }`
-- `ScrydexAbilitySchema`: `{ name: string, text: string, type: string }`
-- `ScrydexCardSchema`: Struct matching the Scrydex card object (includes `id`, `name`, `supertype`, `subtypes`, `types`, `hp`, `rules`, `regulation_mark`, `images` array, and `expansion`).
-- `PokeDojoCardSchema`: Our normalized domain model for Firestore (maps `expansion` to `set` and `images[0]` to `images` for backwards compatibility).
+### `CardRegistry` Schemas (Powered by TCGdex.dev)
+The registry pulls from `api.tcgdex.net/v2/en/cards`.
+- `TcgDexCardSchema`: Struct matching the TCGdex card object (includes `id`, `name`, `category`, `localId`, `image`, `regulationMark`, `hp`, `types`, `stage`, `attacks`, `abilities`, `set`, and `legal`).
+- `PokeDojoCardSchema`: Our normalized domain model for Firestore.
 
-### `MetaSync` Schemas
-- `LimitlessTournamentSchema`: `id`, `name`, `date`.
-- `LimitlessStandingSchema`: `rank`, `player`, `deck: { list: string }`.
+### `MetaSync` Schemas (Powered by Play Limitless)
+- `LimitlessTournamentSchema`: `id`, `name`, `date`, `game`, `format`, `players`.
+- `LimitlessStandingSchema`: `name`, `placing`, `player`, `decklist`, `deck`.
 
 ## 2. Effect Services (Layers & Tags)
 
@@ -26,18 +22,17 @@ We will define Services to handle external dependencies.
 ### `HttpClient`
 Use `@effect/platform/HttpClient` for all network requests.
 
-### `CardRegistryService`
+### `RegistryService`
 ```typescript
-interface CardRegistryService {
-  readonly syncStandardCards: (query: string) => Effect<number, FetchError | ParseError | DbError, never>
+interface RegistryService {
+  readonly syncStandardCards: () => Effect<number, FetchError | ParseError | DbError, HttpClient.HttpClient>
 }
 ```
-*Note: Scrydex requires an API key passed via the `Authorization: Bearer <token>` header.*
 
-### `MetaSyncService`
+### `MetaService`
 ```typescript
-interface MetaSyncService {
-  readonly syncRecentTournaments: () => Effect<number, FetchError | ParseError | DbError, never>
+interface MetaService {
+  readonly syncRecentTournaments: (days: number) => Effect<number, FetchError | ParseError | DbError, HttpClient.HttpClient>
 }
 ```
 
@@ -47,21 +42,18 @@ Failure is represented by a tagged union of Error classes:
 - `FetchError`: Network or HTTP failure.
 - `ParseError`: Schema validation failure.
 - `DbError`: Firestore write failure.
-- `AuthError`: API Authentication failure.
 
 ## 4. Pipeline Workflow (`Effect.gen`)
 
 Example for Registry Sync:
-1.  **Auth Check:** Verify `SCRYDEX_API_KEY` exists.
-2.  **Fetch:** `HttpClient.get('https://api.scrydex.com/pokemon/v1/cards?q=...')` with Bearer token -> returns `Effect<Response, FetchError, HttpClient>`.
-3.  **Json:** `response.json` -> returns `Effect<unknown, FetchError, never>`.
-4.  **Validate:** `S.decodeUnknown(S.Struct({ data: S.Array(ScrydexCardSchema) }))` -> returns `Effect<Card[], ParseError, never>`.
-5.  **Transform:** Pure mapping to `PokeDojoCardSchema`.
-6.  **Persist:** `Db.batchWrite(cards)` -> returns `Effect<void, DbError, DbClient>`.
-
+1.  **Fetch IDs:** `HttpClient.get('https://api.tcgdex.net/v2/en/cards?regulationMark=H')` -> returns `Effect<CardSummary[], FetchError, HttpClient>`.
+2.  **Fetch Details:** Parallel `Effect.forEach` to fetch full metadata for each card ID.
+3.  **Validate:** `S.decodeUnknown(TcgDexCardSchema)` for each card.
+4.  **Batch:** `Array.chunksOf(cards, 500)` for Firestore batching.
+5.  **Persist:** `Db.batchWrite(chunk)` -> returns `Effect<void, DbError, never>`.
 
 ## 5. Implementation Roadmap
 
-1.  **Refactor Schemas:** Update `apps/ingest/src/schemas.ts` to reflect the Scrydex API.
-2.  **Refactor Registry:** Update `apps/ingest/src/registry.ts` to hit the new endpoint and remove API key dependencies.
-3.  **Implement Meta:** `apps/ingest/src/meta.ts` as an Effect pipeline.
+1.  **Sync Registry:** Build `RegistryService` to pull Standard-legal cards (Marks H, I, J).
+2.  **Sync Meta:** Build `MetaService` to pull recent tournament results from Play Limitless API.
+3.  **Deploy:** Schedule as Cloud Run Jobs.

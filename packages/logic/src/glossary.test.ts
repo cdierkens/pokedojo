@@ -7,7 +7,8 @@ const mockConcepts: GlossaryConcept[] = [
     id: "sequencing",
     name: "Sequencing",
     category: "Game State",
-    slang: ["Turn Order"],
+    aliases: ["Turn Order"],
+    related: [],
     definition: "The order of operations.",
     developer_rule: "Rule 1",
   },
@@ -15,7 +16,8 @@ const mockConcepts: GlossaryConcept[] = [
     id: "prize_mapping",
     name: "Prize Mapping",
     category: "Strategy",
-    slang: ["The Map"],
+    aliases: ["The Map"],
+    related: [],
     definition: "Planning prizes.",
     developer_rule: "Rule 2",
   },
@@ -32,7 +34,7 @@ describe("searchGlossary", () => {
     expect(results[0].id).toBe("sequencing");
   });
 
-  it("should find by slang", () => {
+  it("should find by alias", () => {
     const results = searchGlossary(mockConcepts, "The Map");
     expect(results).toHaveLength(1);
     expect(results[0].id).toBe("prize_mapping");
