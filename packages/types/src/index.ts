@@ -1,3 +1,5 @@
+export const PLATFORM_NAME = 'PokeDojo';
+
 import { z } from 'zod';
 
 /**
@@ -64,3 +66,17 @@ export const SequencingAuditSchema = z.object({
 });
 
 export type SequencingAudit = z.infer<typeof SequencingAuditSchema>;
+
+/**
+ * Glossary Concept Definition
+ */
+export const GlossaryConceptSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  category: z.string(),
+  slang: z.array(z.string()),
+  definition: z.string(),
+  developer_rule: z.string(),
+});
+
+export type GlossaryConcept = z.infer<typeof GlossaryConceptSchema>;

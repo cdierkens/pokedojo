@@ -1,0 +1,5 @@
+{
+  "name": "pokedojo-infra",
+  "runtime": "nodejs",
+  "description": "PokeDojo Infrastructure (GCP)"
+}

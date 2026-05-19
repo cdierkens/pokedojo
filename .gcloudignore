@@ -1,0 +1,15 @@
+.git
+.gitignore
+node_modules
+**/node_modules
+.next
+.turbo
+build
+dist
+.env
+.env.*
+! .env.example
+*.log
+.pnpm-store
+infra/node_modules
+infra/Pulumi.*.yaml

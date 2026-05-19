@@ -1,0 +1,17 @@
+node_modules
+.env
+.env.*
+!.env.example
+.turbo
+dist
+build
+.next
+.DS_Store
+*.log
+pnpm-debug.log*
+.pnpm-store
+infra/node_modules
+infra/Pulumi.*.yaml
+!infra/Pulumi.yaml
+!infra/Pulumi.dev.yaml # If you want to keep the dev config in repo, otherwise ignore it
+.envrc
