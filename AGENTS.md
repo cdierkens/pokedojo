@@ -18,7 +18,7 @@
 
 Key versions:
 - **Effect:** 3.21.2 (NOT v4)
-- **Remix:** `@remix-run/*` 2.17.4 (stable). `remix` 3.0.0-beta.0 is a separate utility library — NOT "Remix v3"
+- **React Router:** 7.15.1 (stable, replaces Remix)
 - **React:** 19.2.6
 - **Tailwind:** 3.4.19 (NOT v4)
 - **TypeScript:** 5.9.3
@@ -65,9 +65,9 @@ Key versions:
 
 See `agent-patterns/effect-core.md`, `agent-patterns/effect-schema.md`, `agent-patterns/effect-layers.md` for detailed patterns.
 
-## Remix 2.17.4 Best Practices
+## React Router v7 Best Practices
 
-> Note: `remix` 3.0.0-beta.0 is installed but is a separate utility library, NOT "Remix v3". All route/data loading uses `@remix-run/*` 2.17.4.
+> Note: React Router v7 is the successor to Remix v2. All route/data loading uses `react-router` 7.15.1.
 
 ### Route Structure
 - Use file-based routing in `app/routes/`
@@ -98,11 +98,11 @@ See `agent-patterns/effect-core.md`, `agent-patterns/effect-schema.md`, `agent-p
 - Single-fetch is NOT enabled in this project (`vite.config.ts` has no `future.v3_singleFetch` flag)
 - `clientLoader` and `clientAction` ARE available in `@remix-run/react` 2.17.4
 
-### What to Avoid (Remix)
+### What to Avoid (React Router)
 - Don't use Remix v1 patterns (`useRouteLoaderData`, etc.)
 - Don't fetch data in `useEffect` — use loaders
 - Don't mutate data in loaders — use actions
-- Don't use `remix/data-schema`, `remix/data-table`, or `remix/auth` — use Effect Schema, Drizzle, and Effect-based auth instead
+- Don't use `json()` helper — return raw objects (v7 deprecated it)
 - Don't use Next.js patterns (`getServerSideProps`, etc.)
 
 See `agent-patterns/remix-routes.md`, `agent-patterns/remix-single-fetch.md`, `agent-patterns/remix-forms.md` for detailed patterns.

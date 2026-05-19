@@ -12,13 +12,11 @@ This document is the single source of truth for dependency versions in this repo
 | `effect` | **3.21.2** | Stable | Catalog-managed. All Effect code must target 3.x API surface, NOT v4 |
 | `@effect/platform` | **0.96.1+** | Stable | Used in `apps/ingest`. Pinned in ingest, catalog elsewhere |
 | `@effect/platform-node` | **0.106.0+** | Stable | Used in `apps/ingest` |
-| `remix` | **3.0.0-beta.0** | **BETA** | Only in `apps/web` and `packages/ui`. Core `@remix-run/*` packages are 2.17.4 |
-| `@remix-run/node` | **2.17.4** | Stable | Catalog-managed |
-| `@remix-run/react` | **2.17.4** | Stable | Catalog-managed |
-| `@remix-run/serve` | **2.17.4** | Stable | Catalog-managed |
-| `@remix-run/dev` | **2.17.4** | Stable | Catalog-managed |
-| `@remix-run/eslint-config` | **2.17.4+** | Stable | Pinned (not catalog) |
-| `@remix-run/testing` | **2.17.4+** | Stable | Pinned (not catalog) |
+| `react-router` | **7.15.1** | Stable | Replaces @remix-run/* packages. Core framework for routing, loaders, actions |
+| `@react-router/dev` | **7.15.1** | Stable | Vite plugin and dev tools |
+| `@react-router/node` | **7.15.1** | Stable | Node.js runtime adapter |
+| `@react-router/serve` | **7.15.1** | Stable | Production server |
+| `@react-router/fs-routes` | **7.15.1** | Stable | File-based route conventions |
 | `react` | **19.2.6** | Stable | Catalog-managed |
 | `react-dom` | **19.2.6** | Stable | Catalog-managed |
 
