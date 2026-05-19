@@ -5,6 +5,8 @@ import { parseJustinBasilHtml } from "./parser.js";
 import { Crawler } from "./crawler.js";
 import { RegistryService, RegistryServiceLive } from "./registry.js";
 import { MetaService, MetaServiceLive } from "./meta.js";
+import { RegionalService, RegionalServiceLive } from "./regional.js";
+import { YouTubeService, YouTubeServiceLive } from "./youtube.js";
 import * as path from "path";
 
 const program = new Command();
@@ -102,6 +104,55 @@ program
       console.log(`Meta sync complete. Total standings synced: ${result.value}`);
     } else {
       console.error("Meta sync failed:");
+      console.error(Cause.pretty(result.cause));
+      process.exit(1);
+    }
+  });
+
+program
+  .command("regional-sync")
+  .description("Sync Regional Championship standings and decklists from pokedata.ovh")
+  .option("-e, --events <ids>", "Comma-separated event IDs to sync", "203,204,205")
+  .action(async (options) => {
+    const eventIds = options.events.split(",").map((id: string) => id.trim());
+    const runnable = Effect.gen(function* () {
+      const service = yield* RegionalService;
+      return yield* service.syncRegionals(eventIds);
+    }).pipe(
+      Effect.provide(RegionalServiceLive),
+      Effect.provide(NodeHttpClient.layer)
+    );
+
+    const result = await Effect.runPromiseExit(runnable);
+    
+    if (result._tag === "Success") {
+      console.log(`Regional sync complete. Total standings synced: ${result.value}`);
+    } else {
+      console.error("Regional sync failed:");
+      console.error(Cause.pretty(result.cause));
+      process.exit(1);
+    }
+  });
+
+program
+  .command("youtube-sync")
+  .description("Fetch YouTube transcripts for tournament videos and store in Firestore")
+  .argument("<urls...>", "YouTube video URLs to process")
+  .action(async (urls: string[]) => {
+    const runnable = Effect.gen(function* () {
+      const service = yield* YouTubeService;
+      return yield* service.syncVideos(urls);
+    }).pipe(
+      Effect.provide(YouTubeServiceLive),
+      Effect.provide(NodeHttpClient.layer)
+    );
+
+    const result = await Effect.runPromiseExit(runnable);
+    
+    if (result._tag === "Success") {
+      console.log(`YouTube sync complete. Total videos synced: ${result.value}`);
+    } else {
+      console.error("YouTube sync failed:");
       console.error(Cause.pretty(result.cause));
       process.exit(1);
     }

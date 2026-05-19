@@ -80,3 +80,48 @@ export const PokeDojoCardSchema = S.Struct({
 
 export type PokeDojoCard = S.Schema.Type<typeof PokeDojoCardSchema>;
 export type TcgDexCard = S.Schema.Type<typeof TcgDexCardSchema>;
+
+// --- Pokedata.ovh Regional Schemas ---
+
+export const PokedataDecklistCardSchema = S.Struct({
+  count: S.Number,
+  name: S.String,
+  number: S.String,
+  set: S.String,
+});
+
+export const PokedataDecklistSchema = S.Struct({
+  pokemon: S.Array(PokedataDecklistCardSchema),
+  trainer: S.Array(PokedataDecklistCardSchema),
+  energy: S.Array(PokedataDecklistCardSchema),
+});
+
+export const PokedataRoundSchema = S.Struct({
+  name: S.String,
+  result: S.Union(S.Literal("W"), S.Literal("L"), S.Literal("T"), S.Null),
+  table: S.Number,
+});
+
+export const PokedataRecordSchema = S.Struct({
+  wins: S.Number,
+  losses: S.Number,
+  ties: S.Number,
+});
+
+export const PokedataStandingSchema = S.Struct({
+  name: S.String,
+  placing: S.Number,
+  record: PokedataRecordSchema,
+  resistances: S.optional(S.Struct({
+    self: S.Number,
+    opp: S.Number,
+    oppopp: S.Number,
+  })),
+  decklist: S.optional(S.Union(PokedataDecklistSchema, S.Null, S.Literal(""))),
+  drop: S.Union(S.Number, S.Null),
+  rounds: S.Record({ key: S.String, value: PokedataRoundSchema }),
+});
+
+export const PokedataRegionalSchema = S.Array(PokedataStandingSchema);
+
+export type PokedataStanding = S.Schema.Type<typeof PokedataStandingSchema>;
