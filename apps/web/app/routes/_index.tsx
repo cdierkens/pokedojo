@@ -1,22 +1,24 @@
 import { json, type ActionFunctionArgs } from "@remix-run/node";
-import { BrandLogo } from "@pokedojo/ui";
+import { BrandLogo, Button, H1, P } from "@pokedojo/ui";
 import { Link, useActionData, useNavigation } from "@remix-run/react";
 import { WaitlistForm } from "~/components/WaitlistForm";
-import { z } from "zod";
-import { zx } from "zodix";
+import * as S from "effect/Schema";
 import { addToWaitlist } from "@pokedojo/db";
 import { subscribeToLoops } from "@pokedojo/logic";
 
+const WaitlistSchema = S.Struct({
+  email: S.String.pipe(S.filter((s) => s.includes("@"), { message: () => "Please enter a valid trainer email." })),
+});
+
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const result = await zx.parseFormSafe(request, {
-    email: z.string().email("Please enter a valid trainer email."),
-  });
+  const formData = await request.formData();
+  const email = formData.get("email")?.toString() || "";
 
-  if (!result.success) {
-    return json({ error: result.error.flatten().fieldErrors.email?.[0] }, { status: 400 });
+  try {
+    S.decodeUnknownSync(WaitlistSchema)({ email });
+  } catch (e) {
+    return json({ error: "Please enter a valid trainer email." }, { status: 400 });
   }
-
-  const { email } = result.data;
 
   try {
     // 1. Save to Firestore
@@ -32,11 +34,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       
       if (!loopsResult.success) {
         console.error("Failed to sync to Loops:", loopsResult.error);
-        // We don't fail the whole action if mailing sync fails, but we log it.
       }
     }
 
-    return json({ success: true, email });
+    return json({ success: true, email } as const);
   } catch (e) {
     console.error("Waitlist error:", e);
     return json({ error: "Something went wrong. Please try again later." }, { status: 500 });
@@ -49,48 +50,74 @@ export default function Index() {
   const isSubmitting = navigation.state === "submitting";
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-12 p-4">
-      <div className="flex flex-col items-center gap-4 text-center">
-        <BrandLogo />
-        <h1 className="text-5xl font-extrabold tracking-tight sm:text-6xl">
-          Welcome to the Dojo
-        </h1>
-        <p className="max-w-md text-lg text-gray-400">
-          The ultimate training platform for the Pokémon TCG. Master the game through algorithmic instruction.
-        </p>
+    <div className="flex min-h-screen flex-col items-center justify-center gap-12 p-4 bg-background text-foreground">
+      <div className="flex flex-col items-center gap-6 text-center">
+        <BrandLogo className="h-16 w-16" />
+        <H1 className="text-5xl font-extrabold tracking-tight sm:text-6xl uppercase italic">
+          Master the <span className="text-brand underline decoration-brand/30">Logic.</span>
+        </H1>
+        <P className="max-w-md text-lg text-content-secondary leading-relaxed">
+          The ultimate training platform for the Pokémon TCG. Master the prize race through algorithmic instruction.
+        </P>
       </div>
       
       <div className="flex flex-col items-center gap-8 w-full max-w-sm">
-        {actionData?.success ? (
-          <div className="rounded-lg bg-dojo-gold/10 p-6 text-center border border-dojo-gold/20">
-            <h3 className="text-xl font-bold text-dojo-gold mb-2">You're on the list!</h3>
-            <p className="text-sm text-gray-300">
+        {actionData && 'success' in actionData && actionData.success ? (
+          <div className="rounded-2xl bg-surface-raised p-8 text-center border border-brand/30 shadow-lg">
+            <h3 className="text-xl font-bold text-brand mb-2 uppercase tracking-tight">You're on the list!</h3>
+            <P className="text-sm text-content-secondary">
               We've added <strong>{actionData.email}</strong> to the PokeDojo waitlist. 
-              We'll notify you as soon as the doors open.
-            </p>
+              Get ready to level up.
+            </P>
+            <Button variant="secondary" size="sm" className="mt-6" onClick={() => window.location.reload()}>
+              Add another
+            </Button>
           </div>
         ) : (
           <>
             <WaitlistForm />
-            {actionData?.error && (
-              <p className="text-sm text-red-500 font-medium">{actionData.error}</p>
+            {actionData && 'error' in actionData && actionData.error && (
+              <p className="text-sm text-status-critical font-bold uppercase tracking-tight">{actionData.error}</p>
             )}
             {isSubmitting && (
-              <p className="text-sm text-dojo-gold animate-pulse">Entering the Dojo...</p>
+              <p className="text-sm text-brand animate-pulse font-bold uppercase tracking-widest">Entering the Dojo...</p>
             )}
           </>
         )}
         
-        <div className="flex flex-col items-center gap-2">
-          <p className="text-sm text-gray-500">Want to see our logic?</p>
+        <div className="flex flex-col items-center gap-4 mt-8 border-t border-border/30 pt-8 w-full">
+          <p className="text-xs font-bold uppercase tracking-widest text-content-subtle">Ready to learn?</p>
           <Link
             to="/glossary"
-            className="text-dojo-gold hover:underline font-bold"
+            className="group"
           >
-            Explore the TCG Developer Glossary →
+            <Button variant="brand" size="lg" className="gap-2">
+              Explore the Glossary
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            </Button>
           </Link>
         </div>
       </div>
     </div>
+  );
+}
+
+// Simple ArrowRight icon for the link
+function ArrowRight({ className }: { className?: string }) {
+  return (
+    <svg 
+      xmlns="http://www.w3.org/2000/svg" 
+      width="24" 
+      height="24" 
+      viewBox="0 0 24 24" 
+      fill="none" 
+      stroke="currentColor" 
+      strokeWidth="2" 
+      strokeLinecap="round" 
+      strokeLinejoin="round" 
+      className={className}
+    >
+      <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
+    </svg>
   );
 }

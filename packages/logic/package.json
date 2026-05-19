@@ -10,11 +10,25 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
-    "@pokedojo/types": "workspace:*"
+    "@pokedojo/types": "workspace:*",
+    "@remix-run/dev": "catalog:",
+    "@remix-run/eslint-config": "^2.17.4",
+    "@remix-run/node": "catalog:",
+    "@remix-run/react": "catalog:",
+    "@remix-run/serve": "catalog:",
+    "@remix-run/testing": "^2.17.4",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "effect": "catalog:",
+    "lucide-react": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "tailwindcss": "catalog:",
+    "vite": "catalog:"
   },
   "devDependencies": {
     "@pokedojo/config": "workspace:*",
-    "typescript": "^5.0.0",
-    "vitest": "^2.0.0"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

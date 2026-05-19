@@ -1,10 +1,12 @@
-import config from "@pokedojo/config";
 import type { Config } from "tailwindcss";
+import { baseConfig } from "@pokedojo/config/tailwind.config";
+import typography from "@tailwindcss/typography";
 
 export default {
-  ...config,
+  ...baseConfig as Config,
   content: [
-    "./app/**/*.{js,jsx,ts,tsx}",
+    "./app/**/{**,.client,.server}/**/*.{js,jsx,ts,tsx}",
     "../../packages/ui/src/**/*.{js,jsx,ts,tsx}",
   ],
+  plugins: [typography],
 } satisfies Config;

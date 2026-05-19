@@ -5,20 +5,46 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "scripts": {
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build"
   },
   "dependencies": {
     "@pokedojo/types": "workspace:*",
-    "clsx": "^2.0.0",
-    "lucide-react": "^0.300.0",
-    "tailwind-merge": "^2.0.0"
+    "@remix-run/dev": "catalog:",
+    "@remix-run/eslint-config": "^2.17.4",
+    "@remix-run/node": "catalog:",
+    "@remix-run/react": "catalog:",
+    "@remix-run/serve": "catalog:",
+    "@remix-run/testing": "^2.17.4",
+    "clsx": "^2.1.1",
+    "effect": "catalog:",
+    "lucide-react": "catalog:",
+    "tailwind-merge": "^3.6.0",
+    "tailwindcss-animate": "^1.0.7",
+    "vitest": "catalog:"
   },
   "devDependencies": {
     "@pokedojo/config": "workspace:*",
-    "@types/react": "^18.2.20",
-    "@types/react-dom": "^18.2.7",
-    "react": "^18.0.0",
-    "react-dom": "^18.0.0",
-    "typescript": "^5.0.0"
+    "@storybook/addon-essentials": "^8.6.14",
+    "@storybook/addon-interactions": "^8.6.14",
+    "@storybook/addon-links": "^8.6.18",
+    "@storybook/addon-onboarding": "^8.6.18",
+    "@storybook/addon-themes": "^8.6.18",
+    "@storybook/blocks": "^8.6.14",
+    "@storybook/react": "^8.6.18",
+    "@storybook/react-vite": "^8.6.18",
+    "@storybook/test": "^8.6.15",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "autoprefixer": "^10.5.0",
+    "postcss": "^8.5.15",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "remix": "3.0.0-beta.0",
+    "storybook": "^8.6.18",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
   }
 }

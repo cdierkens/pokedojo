@@ -46,18 +46,18 @@ export function parseJustinBasilHtml(html: string, url: string): ScrapedPage {
         markdown += `#### ${$el.text().trim()}\n\n`;
         break;
       case 'p':
-        const text = formatText($el, $);
+        const text = formatText($el);
         if (text) markdown += `${text}\n\n`;
         break;
       case 'ul':
         $el.children('li').each((_, li) => {
-          markdown += `* ${formatText($(li), $)}\n`;
+          markdown += `* ${formatText($(li))}\n`;
         });
         markdown += '\n';
         break;
       case 'ol':
         $el.children('li').each((i, li) => {
-          markdown += `${i + 1}. ${formatText($(li), $)}\n`;
+          markdown += `${i + 1}. ${formatText($(li))}\n`;
         });
         markdown += '\n';
         break;
@@ -90,7 +90,7 @@ source_url: "${url}"
   };
 }
 
-function formatText($el: cheerio.Cheerio<cheerio.Element>, $: cheerio.CheerioAPI): string {
+function formatText($el: cheerio.Cheerio<any>): string {
   // Handle basic formatting inside tags: a, strong, em
   let html = $el.html() || '';
   

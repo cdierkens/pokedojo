@@ -2,12 +2,13 @@
 id: slot_conflict
 name: "Slot Conflict"
 category: "Advanced Logic"
-slang: ["Slot Locked"]
+aliases: ["Slot Locked"]
+related: ["board_state", "resource_management"]
 ---
 
 # Slot Conflict
 
-When multiple mechanics compete for a single limited resource slot (e.g., the Pokémon Tool slot).
+When multiple mechanics or items compete for a single limited resource slot, such as the Pokémon Tool slot or the Stadium slot.
 
 ## Developer Rule
-> Decouple dependencies by moving functions to non-conflicting slots (e.g., Mobility to Stadium slot via N's Castle).
+> Decouple dependencies by moving functions to non-conflicting slots (e.g., using an Ability for mobility instead of a Tool slot) to maximize the board's logical capacity.

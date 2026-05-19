@@ -1,27 +1,30 @@
 import { Form } from "@remix-run/react";
+import { Button } from "@pokedojo/ui";
 
 export function WaitlistForm() {
   return (
-    <Form method="post" className="flex w-full max-w-sm flex-col gap-2">
-      <div className="flex flex-col gap-1">
-        <label htmlFor="email" className="text-sm font-medium">
+    <Form method="post" className="flex w-full items-center gap-3">
+      <div className="relative flex-1">
+        <label htmlFor="email" className="sr-only">
           Join the waitlist
         </label>
         <input
           type="email"
           id="email"
           name="email"
-          required
           placeholder="trainer@pokedojo.com"
-          className="rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-dojo-gold"
+          required
+          className="h-12 w-full rounded-xl border border-border/50 bg-surface-raised px-4 text-sm outline-none transition-all focus:border-brand/50 focus:ring-2 focus:ring-brand/20 placeholder:text-content-subtle/50"
         />
       </div>
-      <button
-        type="submit"
-        className="rounded-md bg-dojo-gold px-4 py-2 text-sm font-bold text-black hover:bg-yellow-500"
+      <Button 
+        type="submit" 
+        variant="brand" 
+        size="lg"
+        className="px-6 uppercase tracking-widest font-extrabold italic"
       >
-        Notify Me
-      </button>
+        Join
+      </Button>
     </Form>
   );
 }

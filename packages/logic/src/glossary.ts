@@ -8,7 +8,7 @@ export function searchGlossary(concepts: GlossaryConcept[], query: string): Glos
     return (
       concept.name.toLowerCase().includes(normalizedQuery) ||
       concept.definition.toLowerCase().includes(normalizedQuery) ||
-      concept.slang.some((s) => s.toLowerCase().includes(normalizedQuery)) ||
+      concept.aliases.some((s: string) => s.toLowerCase().includes(normalizedQuery)) ||
       concept.category.toLowerCase().includes(normalizedQuery)
     );
   });

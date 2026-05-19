@@ -11,14 +11,31 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "cheerio": "^1.0.0-rc.12",
-    "commander": "^12.0.0"
+    "@effect/platform": "^0.96.1",
+    "@effect/platform-node": "^0.106.0",
+    "@pokedojo/db": "workspace:^",
+    "@remix-run/dev": "catalog:",
+    "@remix-run/eslint-config": "^2.17.4",
+    "@remix-run/node": "catalog:",
+    "@remix-run/react": "catalog:",
+    "@remix-run/serve": "catalog:",
+    "@remix-run/testing": "^2.17.4",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "cheerio": "^1.2.0",
+    "commander": "^14.0.3",
+    "effect": "catalog:",
+    "lucide-react": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "tailwindcss": "catalog:",
+    "vite": "catalog:"
   },
   "devDependencies": {
     "@pokedojo/config": "workspace:*",
-    "@types/node": "^20.0.0",
-    "tsx": "^4.7.1",
-    "typescript": "^5.0.0",
-    "vitest": "^1.4.0"
+    "@types/node": "catalog:",
+    "tsx": "^4.22.3",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

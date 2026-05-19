@@ -2,12 +2,31 @@
 id: fail_search
 name: "Fail Search"
 category: "Advanced Logic"
-slang: ["Whiffing (Intentionally)","Empty Search"]
+aliases: ["Whiffing (Intentionally)", "Empty Search"]
+related: ["thinning", "sequencing"]
 ---
 
 # Fail Search
 
-Playing a search card and intentionally finding zero targets to remove the card from hand without drawing.
+Playing a search card and intentionally finding zero targets to remove the card from hand without adding any cards to the hand. This is legal because the contents of the deck are not public knowledge.
+
+<LogicNode 
+  variant="caution"
+  title="Hand Compaction"
+  conditions={[
+    "Search card in hand",
+    "Opponent has disruption (Iono) in hand",
+    "Hand size is dangerously large"
+  ]}
+  actions={[
+    "1. Play search card",
+    "2. Fail search (even if targets exist)",
+    "3. Reduce hand size to protect against disruption"
+  ]}
+  metadata={[
+    { label: "Complexity", value: "Medium" }
+  ]}
+/>
 
 ## Developer Rule
-> Use for Hand Compaction to protect against hand disruption (e.g., Unfair Stamp).
+> Use for Hand Compaction to protect against hand-size-based disruption (e.g., Unfair Stamp or Iono) or to clear space for a "Draw until X" ability.

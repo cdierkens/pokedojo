@@ -1,19 +1,23 @@
-import { Command } from 'commander';
-import { parseJustinBasilHtml } from './parser.js';
-import { Crawler } from './crawler.js';
-import * as path from 'path';
+import { Command } from "commander";
+import { Effect, Cause } from "effect";
+import { NodeHttpClient } from "@effect/platform-node";
+import { parseJustinBasilHtml } from "./parser.js";
+import { Crawler } from "./crawler.js";
+import { RegistryService, RegistryServiceLive } from "./registry.js";
+import { MetaService, MetaServiceLive } from "./meta.js";
+import * as path from "path";
 
 const program = new Command();
 
 program
-  .name('pokedojo-ingest')
-  .description('Scrape and ingest content for PokeDojo')
-  .version('0.0.0');
+  .name("pokedojo-ingest")
+  .description("Scrape and ingest content for PokeDojo")
+  .version("0.0.0");
 
 program
-  .command('fetch')
-  .description('Fetch and parse a single URL')
-  .argument('<url>', 'URL to fetch')
+  .command("fetch")
+  .description("Fetch and parse a single URL")
+  .argument("<url>", "URL to fetch")
   .action(async (url: string) => {
     console.log(`Fetching ${url}...`);
     try {
@@ -25,9 +29,9 @@ program
       const result = parseJustinBasilHtml(html, url);
       
       console.log(`Success! Page title: ${result.title}`);
-      console.log('\n--- MARKDOWN START ---\n');
+      console.log("\n--- MARKDOWN START ---\n");
       console.log(result.markdown);
-      console.log('\n--- MARKDOWN END ---\n');
+      console.log("\n--- MARKDOWN END ---\n");
     } catch (error) {
       console.error(`Error fetching URL: ${error instanceof Error ? error.message : String(error)}`);
       process.exit(1);
@@ -35,11 +39,11 @@ program
   });
 
 program
-  .command('scrape')
-  .description('Recursively scrape the entire site')
-  .option('-s, --start <url>', 'Start URL', 'https://www.justinbasil.com/')
-  .option('-d, --delay <ms>', 'Delay between requests in ms', '500')
-  .option('-o, --output <dir>', 'Output directory', './data')
+  .command("scrape")
+  .description("Recursively scrape the entire site")
+  .option("-s, --start <url>", "Start URL", "https://www.justinbasil.com/")
+  .option("-d, --delay <ms>", "Delay between requests in ms", "500")
+  .option("-o, --output <dir>", "Output directory", "./data")
   .action(async (options) => {
     const startUrl = options.start;
     const urlObj = new URL(startUrl);
@@ -53,6 +57,54 @@ program
 
     console.log(`Starting crawl from ${startUrl}...`);
     await crawler.run();
+  });
+
+program
+  .command("registry-sync")
+  .description("Sync Standard-legal card metadata from TCGdex.dev to Firestore")
+  .action(async () => {
+    const runnable = Effect.gen(function* () {
+      const service = yield* RegistryService;
+      return yield* service.syncStandardCards();
+    }).pipe(
+      Effect.provide(RegistryServiceLive),
+      Effect.provide(NodeHttpClient.layer)
+    );
+
+    const result = await Effect.runPromiseExit(runnable);
+    
+    if (result._tag === "Success") {
+      console.log(`Sync complete. Total cards in registry: ${result.value}`);
+    } else {
+      console.error("Sync failed:");
+      console.error(Cause.pretty(result.cause));
+      process.exit(1);
+    }
+  });
+
+program
+  .command("meta-sync")
+  .description("Sync recent tournament standings and decklists from Play Limitless")
+  .option("-d, --days <number>", "Number of past days to sync", "7")
+  .action(async (options) => {
+    const days = parseInt(options.days);
+    const runnable = Effect.gen(function* () {
+      const service = yield* MetaService;
+      return yield* service.syncRecentTournaments(days);
+    }).pipe(
+      Effect.provide(MetaServiceLive),
+      Effect.provide(NodeHttpClient.layer)
+    );
+
+    const result = await Effect.runPromiseExit(runnable);
+    
+    if (result._tag === "Success") {
+      console.log(`Meta sync complete. Total standings synced: ${result.value}`);
+    } else {
+      console.error("Meta sync failed:");
+      console.error(Cause.pretty(result.cause));
+      process.exit(1);
+    }
   });
 
 program.parse();

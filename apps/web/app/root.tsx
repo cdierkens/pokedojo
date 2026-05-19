@@ -1,10 +1,12 @@
 import {
   Links,
   Meta,
+  NavLink,
   Outlet,
   Scripts,
   ScrollRestoration,
 } from "@remix-run/react";
+import "@pokedojo/ui/src/globals.css";
 import "./tailwind.css";
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -16,8 +18,36 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Meta />
         <Links />
       </head>
-      <body className="bg-dojo-dark text-white antialiased">
-        {children}
+      <body className="bg-background text-foreground antialiased min-h-screen flex flex-col">
+        <header className="border-b border-border/50 bg-background/50 backdrop-blur-md sticky top-0 z-50">
+          <nav className="container mx-auto px-6 h-16 flex items-center justify-between">
+            <NavLink to="/" className="text-xl font-bold tracking-tighter flex items-center gap-2">
+              <span className="text-brand">Poke</span>Dojo
+            </NavLink>
+            <div className="flex gap-8 items-center text-sm font-medium">
+              <NavLink 
+                to="/academy" 
+                className={({ isActive }) => isActive ? "text-brand" : "text-content-subtle hover:text-foreground transition-colors"}
+              >
+                Academy
+              </NavLink>
+              <NavLink 
+                to="/glossary" 
+                className={({ isActive }) => isActive ? "text-brand" : "text-content-subtle hover:text-foreground transition-colors"}
+              >
+                Glossary
+              </NavLink>
+            </div>
+          </nav>
+        </header>
+        <main className="flex-grow">
+          {children}
+        </main>
+        <footer className="border-t border-border/30 py-12 bg-surface-sunken/50">
+          <div className="container mx-auto px-6 text-center text-content-subtle text-sm">
+            <p>© {new Date().getFullYear()} PokeDojo. Content archived from JustinBasil.com for educational purposes.</p>
+          </div>
+        </footer>
         <ScrollRestoration />
         <Scripts />
       </body>

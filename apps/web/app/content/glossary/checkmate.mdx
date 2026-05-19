@@ -2,12 +2,30 @@
 id: checkmate
 name: "Checkmate"
 category: "Strategy"
-slang: ["Game on Board","Game Over"]
+aliases: ["Game on Board", "Game Over"]
+related: ["prize_mapping", "uptrade"]
 ---
 
 # Checkmate
 
-A board state where the opponent has zero legal cards remaining in their deck/hand that can change the outcome.
+A board state where the opponent has zero legal cards remaining in their deck/hand that can change the outcome of the game.
+
+<LogicNode 
+  variant="positive"
+  title="Final Turn Checkmate"
+  conditions={[
+    "Opponent prizes: 1",
+    "Your Active Pokémon cannot be One-Shot",
+    "Opponent has 0 cards in deck"
+  ]}
+  actions={[
+    "Pass turn if no KO is needed",
+    "Wait for opponent to Deck Out"
+  ]}
+  metadata={[
+    { label: "State", value: "Locked" }
+  ]}
+/>
 
 ## Developer Rule
-> Count the opponent's remaining 'Outs' (Gusts, Disruption). If Outs == 0, execute the win condition.
+> Count the opponent's remaining 'Outs' (Gusts, Disruption). If Outs == 0 and you have a path to take your remaining prizes, you have Checkmate. Execute the win condition immediately.

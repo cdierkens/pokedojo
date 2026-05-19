@@ -2,12 +2,31 @@
 id: prize_mapping
 name: "Prize Mapping"
 category: "Strategy"
-slang: ["The Map","Prize Race"]
+aliases: ["The Map", "Prize Race"]
+related: ["checkmate", "uptrade"]
 ---
 
 # Prize Mapping
 
-The planned path to collecting all 6 Prize cards by identifying specific targets for knockouts.
+The planned path to collecting all 6 Prize cards by identifying specific targets for knockouts based on their prize value (1, 2, or 3).
+
+<LogicNode 
+  variant="positive"
+  title="Winning Prize Path"
+  conditions={[
+    "Remaining Prizes: 2",
+    "Opponent's Active is a 2-prize Pokémon",
+    "Charizard ex has 3 Fire Energy attached"
+  ]}
+  actions={[
+    "Use 'Burning Darkness' for the KO",
+    "Take final 2 prizes for the win"
+  ]}
+  metadata={[
+    { label: "Complexity", value: "Low" },
+    { label: "Win Prob.", value: "94%" }
+  ]}
+/>
 
 ## Developer Rule
-> Map your prizes based on turn efficiency (e.g., 3-3 or 2-2-2) rather than immediate opportunity.
+> Map your prizes based on turn efficiency (e.g., 2-2-2 or 3-3) rather than immediate opportunity. Always identify your opponent's "Winning Line" and disrupt it.

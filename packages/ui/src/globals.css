@@ -1,0 +1,115 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Foundation (Training Ground Light - Estimated inverse of mockup) */
+    --background: 0 0% 100%;
+    --foreground: 213 100% 8%; /* #001228 (Rich Navy) */
+    
+    /* Surfaces */
+    --surface-raised: 213 100% 95%;
+    --surface-subdued: 213 100% 98%;
+    --surface-sunken: 213 100% 90%;
+
+    --content-secondary: 213 50% 40%;
+    --content-subtle: 213 40% 60%;
+    --content-inverse: 0 0% 100%;
+
+    /* Intent: Brand */
+    --brand: 48 100% 51%; /* #FFCB05 (Mikado Yellow) */
+    --brand-foreground: 213 100% 8%;
+    --brand-accent: 48 100% 40%; /* #C7A008 (Shadow Gold) */
+
+    /* Intent: Status */
+    --status-positive: 161 69% 37%; /* #1D9E75 (Emerald) */
+    --status-positive-foreground: 0 0% 100%;
+    --status-caution: 48 100% 51%; /* #FFCB05 */
+    --status-caution-foreground: 213 100% 8%;
+    --status-critical: 0 73% 59%; /* #E24B4A (Electric Red) */
+    --status-critical-foreground: 0 0% 100%;
+    --status-info: 213 57% 52%; /* #3D7DCA (Logo Blue) */
+    --status-info-foreground: 0 0% 100%;
+
+    /* Shadcn compatibility */
+    --primary: 213 57% 52%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 213 100% 14%; /* #001f45 (Oxford Navy) */
+    --secondary-foreground: 0 0% 100%;
+    --muted: 213 57% 95%;
+    --muted-foreground: 213 57% 40%;
+    --accent: 48 100% 51%;
+    --accent-foreground: 213 100% 8%;
+    --destructive: 0 73% 59%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 210 71% 35%; /* #1A5A9A (Logo Navy Border) */
+    --input: 210 71% 35%;
+    --ring: 48 100% 51%;
+    --radius: 0.5rem;
+    
+    --card: 0 0% 100%;
+    --card-foreground: 213 100% 8%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 213 100% 8%;
+  }
+
+  .dark {
+    /* Foundation (Training Ground Mockup Exacts) */
+    --background: 213 100% 8%; /* #001228 (Rich Navy) */
+    --foreground: 0 0% 100%;
+    
+    /* Layered Surfaces */
+    --surface-raised: 213 100% 14%; /* #001f45 (Oxford Navy) */
+    --surface-subdued: 213 100% 10%; /* Subtle middle ground */
+    --surface-sunken: 213 100% 5%; /* Deep black-navy */
+
+    --content-secondary: 212 73% 73%; /* #88B6EB (Light Blue) */
+    --content-subtle: 210 50% 60%; /* #6699CC (Slate Blue) */
+    --content-inverse: 213 100% 8%;
+
+    /* Intent: Brand */
+    --brand: 48 100% 51%; /* #FFCB05 */
+    --brand-foreground: 213 100% 8%;
+    --brand-accent: 48 100% 40%;
+
+    /* Intent: Status (Mockup Optimized) */
+    --status-positive: 161 69% 37%; /* #1D9E75 (Emerald) */
+    --status-positive-foreground: 0 0% 100%;
+    --status-caution: 48 100% 51%; /* #FFCB05 */
+    --status-caution-foreground: 213 100% 8%;
+    --status-critical: 0 73% 59%; /* #E24B4A */
+    --status-critical-foreground: 0 0% 100%;
+    --status-info: 213 57% 52%; /* #3D7DCA (Logo Blue) */
+    --status-info-foreground: 0 0% 100%;
+
+    /* Shadcn compatibility */
+    --primary: 48 100% 51%; /* Mikado Yellow as primary action in dark mode */
+    --primary-foreground: 213 100% 8%;
+    --secondary: 213 57% 52%; /* Logo Blue as secondary */
+    --secondary-foreground: 0 0% 100%;
+    --muted: 212 82% 26%; /* #0C3F7A (Deep Blue) */
+    --muted-foreground: 212 73% 73%; /* #88B6EB */
+    --accent: 213 100% 14%; /* Oxford Navy */
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 73% 59%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 210 71% 35%; /* #1A5A9A (Logo Navy Border) */
+    --input: 210 71% 35%;
+    --ring: 48 100% 51%;
+    
+    --card: 213 100% 14%; /* #001f45 */
+    --card-foreground: 0 0% 100%;
+    --popover: 213 100% 14%;
+    --popover-foreground: 0 0% 100%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
