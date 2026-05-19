@@ -1,0 +1,98 @@
+[
+  {
+    "id": "dragapult_ex",
+    "name": "Dragapult ex",
+    "tier": 1,
+    "archetype_type": "Spread & Control",
+    "main_attacker": "Dragapult ex",
+    "engine": "Drakloak (Recon Directive)",
+    "logic_loop": "Set up multiple Drakloak -> Use Recon Directive to find Energy/Boss -> Use Phantom Dive to spread damage -> Close with Ursaluna or Clefairy.",
+    "hard_dependency": "Drakloak (Engine) and Energy on Board.",
+    "lose_conditions": ["Early item-lock (Budew)", "Gusting and KOing Drakloaks", "Being out-sped by Turbo decks"],
+    "tech_slots": ["Shaymin (Raging Bolt counter)", "Rabsca (Bench protection)", "Dusknoir (Board wipe)"]
+  },
+  {
+    "id": "alakazam",
+    "name": "Alakazam",
+    "tier": 1,
+    "archetype_type": "Linear Consistency",
+    "main_attacker": "Alakazam",
+    "engine": "Dudunsparce (Run Away Draw)",
+    "logic_loop": "Set up 3-2 Dudunsparce line -> Use Run Away Draw to cycle deck -> Power up Alakazam with Telepathic Psychic Energy -> Maintain board through recovery.",
+    "hard_dependency": "Dudunsparce (Must not go to 0 cards in deck).",
+    "lose_conditions": ["Retreat Lock on Rabsca", "Hand Disruption (Stamp/Judge)", "De-evolving effects"],
+    "tech_slots": ["Rabsca (Dragapult protection)", "Enhanced Hammer (Special Energy removal)"]
+  },
+  {
+    "id": "festival_lead",
+    "name": "Festival Lead",
+    "tier": 1,
+    "archetype_type": "Synergistic Aggro",
+    "main_attacker": "Dipplin",
+    "engine": "Thwackey (Boom Boom Groove)",
+    "logic_loop": "Play Festival Grounds -> Evolve to Dipplin (Active) -> Use Boom Boom Groove to search any card -> Execute double attack.",
+    "hard_dependency": "Dipplin in the Active Spot + Festival Grounds in play.",
+    "lose_conditions": ["Gusting and KOing Thwackeys", "Stadium Bumping", "Prize Mapping on single-prize targets"],
+    "tech_slots": ["Genesect (Hand disruption protection)", "Rabsca (Spread protection)"]
+  },
+  {
+    "id": "raging_bolt_ex",
+    "name": "Raging Bolt ex (Noctowl)",
+    "tier": 2,
+    "archetype_type": "High-Damage Tera Box",
+    "main_attacker": "Raging Bolt ex / Clefairy",
+    "engine": "Noctowl (Search) + Ogerpon (Teal Dance)",
+    "logic_loop": "Set up Noctowl to search for Crispin/Glass Trumpet -> Use Teal Dance to accelerate Grass -> Use Energy Switch to power up Bolt/Clefairy.",
+    "hard_dependency": "Tera Pokemon on board (to activate Noctowl).",
+    "lose_conditions": ["Low draw power (Whiffing search)", "Early pressure on Hoothoots", "Liability-heavy bench"],
+    "tech_slots": ["Iron Leaves (Switching)", "Fan Rotom (Early pressure)"]
+  },
+  {
+    "id": "lucario_ex",
+    "name": "Mega Lucario ex",
+    "tier": 2,
+    "archetype_type": "Energy-Accelerating Aggro",
+    "main_attacker": "Mega Lucario ex",
+    "engine": "Aura Jab (Attack-based acceleration)",
+    "logic_loop": "Evolve Riolu to Mega Lucario -> Use Aura Jab to take KO and accelerate Energy to bench -> Use Premium Power Pro to hit one-shot numbers.",
+    "hard_dependency": "Discarded Fighting Energy (for Aura Jab acceleration).",
+    "lose_conditions": ["Hand disruption (Stamp/Judge)", "Out-traded by single-prize decks", "Whiffing Energy attachments"],
+    "tech_slots": ["Genesect (Stamp protection)", "Hariyama (Gusting/Sponge)"]
+  },
+  {
+    "id": "crustle",
+    "name": "Crustle (Wall/Stall)",
+    "tier": 2,
+    "archetype_type": "Defensive Control",
+    "main_attacker": "Crustle / Cornerstone Ogerpon",
+    "engine": "Munkidori (Adrenabrain) + Healing",
+    "logic_loop": "Set up Crustle with Mist Energy/Hero's Cape -> Use Munkidori to move damage and heal -> Wall off opponent's attackers.",
+    "hard_dependency": "Mist Energy (to prevent special effects/sniping).",
+    "lose_conditions": ["Enhanced Hammer (Special Energy removal)", "Dudunsparce ex (The hard counter)", "Out-resourced in the late game"],
+    "tech_slots": ["Psyduck (Dusknoir counter)", "Cornerstone Ogerpon (Wall)"]
+  },
+  {
+    "id": "mewtwo_ex",
+    "name": "Rocket's Mewtwo ex",
+    "tier": 3,
+    "archetype_type": "Synergy Box",
+    "main_attacker": "Rocket's Spidops / Mewtwo ex",
+    "engine": "Spidops (Charging Up) + Rocket Transceiver",
+    "logic_loop": "Discard Energy via Ultra Ball/Ariana -> Use Spidops to accelerate Energy from discard -> Swarm Rocket Pokemon to scale damage.",
+    "hard_dependency": "Full Bench of 'Rocket' Pokemon.",
+    "lose_conditions": ["Bricking (Low consistency)", "Bench thinning (Losing damage multipliers)", "Prize race into single-prizers"],
+    "tech_slots": ["Mimikyu (Pivot/Targeted KO)", "Articuno (Bench protection)"]
+  },
+  {
+    "id": "zoroark_ex",
+    "name": "N's Zoroark ex",
+    "tier": 3,
+    "archetype_type": "Copycat Toolbox",
+    "main_attacker": "Zoroark ex",
+    "engine": "Trade (Discard-to-Draw)",
+    "logic_loop": "Set up multiple Zoroark -> Build 10-20 card hand via Trade -> Use Zoroark to copy optimal benched attacker (Zekrom, Reshiram, Darmanitan).",
+    "hard_dependency": "Bench Space (The 'Boardlock' risk).",
+    "lose_conditions": ["Boardlocking", "Hand disruption (Stamp/Judge)", "Low prize-trade efficiency"],
+    "tech_slots": ["Mega Lopunny (Uptrade)", "Yveltal (Check-step KO loop)"]
+  }
+]

@@ -1,22 +1,34 @@
-# Pokémon TCG Hub
-
-This repository is the central hub for developing a new platform for Pokémon TCG players.
+# PokeDojo: The Interactive TCG Academy
 
 ## Mission
+To build the world's most disciplined and interactive learning platform for the Pokémon TCG. PokeDojo bridges the gap between raw data and pro-level intuition through **Algorithmic Instruction** and **Gym-based Progression.**
 
-Our goal is to address several gaps in the current Pokémon TCG ecosystem by providing:
+---
 
-1.  **High-Quality, Developer-Style Tutorials:** Moving beyond "walls of text" to create structured learning content that explores deck strategies from multiple angles (e.g., optimal turns, matchups, playing from behind).
-2.  **Simplified Deck Purchasing:** Solving the problem of buying a complete deck from multiple sellers with high shipping costs.
-3.  **Actionable Data Insights:** Transforming raw tournament data into practical insights that help players learn and improve.
+## The Three Strategic Pillars
 
-## The Vision
+### 1. The Compiler (Knowledge Layer)
+A machine-readable knowledge base that bridges the "Expert Slang Gap." 
+*   **Actionable Glossary:** Slang terms linked directly to game logic.
+*   **Archetype logic:** Step-by-step logic trees for the current meta.
 
-We will start by building a subscription-based tutorial platform to create an initial revenue stream. This will fund the development of further tools and services for the Pokémon TCG community.
+### 2. The Debugger (Instruction Layer)
+The "Duolingo for Pokémon TCG."
+*   **Decision Trainer:** Interactive board-state simulations based on real tournament data.
+*   **Atomic Lessons:** 2-minute micro-lessons on sequencing, prize mapping, and resource management.
 
-This repository will be used for:
+### 3. The Package Manager (Utility & E-Commerce)
+Free tools to drive organic traffic, leading into our premium physical fulfillment service.
+*   **Battle Log Analyzer:** Automated post-game sequencing analysis.
+*   **Direct-to-Consumer Decks:** We use platform data to curate and sell complete, 60-card meta decks directly to users in a single package. No more multi-seller shipping fees.
 
-*   Developing the business plan.
-*   Researching the market and competitors.
-*   Exploring technical solutions.
-*   Incubating new ideas and tools.
+---
+
+## For Developers
+This repository is organized as a knowledge-first codebase:
+*   `docs/research/`: Raw pro guides and match transcripts.
+*   `docs/knowledge-base/`: Structured TCG concepts and archetypes.
+*   `docs/transcripts/`: Turn-by-turn match data in `.jsonl` format.
+
+## Roadmap
+See [docs/project-roadmap.md](docs/project-roadmap.md) for the phased execution plan.

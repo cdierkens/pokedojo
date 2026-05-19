@@ -1,0 +1,32 @@
+{
+  "lesson_id": "L1_PRIZE_CHECK",
+  "name": "The Information-First Search",
+  "concept_id": "board_state",
+  "difficulty": "Beginner",
+  "scenario": {
+    "board_context": "Turn 1. You are playing Dragapult ex. You have a Buddy-Buddy Poffin in hand. You search your deck.",
+    "problem": "You need to know if your single-copy tech (e.g., Shaymin) or key Energy are available for the rest of the game.",
+    "decision_prompt": "What is the most important action to take during your first deck search?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Immediately grab 2 Dreepy and bench them.",
+        "correct": false,
+        "feedback": "Benchings basics is good, but you missed a critical data gathering opportunity."
+      },
+      {
+        "id": "B",
+        "text": "Identify which key cards are missing (Prized) before selecting your Pokémon.",
+        "correct": true,
+        "feedback": "Correct! Use your first search to 'diff' your deck against your decklist. Knowing what is Prized allows you to adjust your entire game algorithm."
+      },
+      {
+        "id": "C",
+        "text": "Count how many cards are left in the deck.",
+        "correct": false,
+        "feedback": "Deck count is useful for late game, but irrelevant on Turn 1 compared to Prize checking."
+      }
+    ]
+  },
+  "developer_rule": "The Information First Rule: If you are performing your first search of the game, THEN you must identify which key cards are 'Prized'."
+}

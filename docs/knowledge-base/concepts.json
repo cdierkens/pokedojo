@@ -1,0 +1,90 @@
+[
+  {
+    "id": "board_state",
+    "name": "Board State",
+    "slang": ["The Board", "State"],
+    "definition": "The current snapshot of the game, including all Pokémon in play, discard piles, deck counts, and attached resources.",
+    "developer_rule": "Treat the board as a persistent state object. Every action is a mutation that must be evaluated for legality and value.",
+    "category": "Game State"
+  },
+  {
+    "id": "sequencing",
+    "name": "Sequencing",
+    "slang": ["Turn Order", "Line of Play"],
+    "definition": "The specific order in which cards and abilities are played during a turn to achieve the most efficient output.",
+    "developer_rule": "Always draw cards BEFORE playing cards that require discards, unless the discard is a prerequisite for the draw.",
+    "category": "Game State"
+  },
+  {
+    "id": "prize_mapping",
+    "name": "Prize Mapping",
+    "slang": ["The Map", "Prize Race"],
+    "definition": "The planned path to collecting all 6 Prize cards by identifying specific targets for knockouts.",
+    "developer_rule": "Map your prizes based on turn efficiency (e.g., 3-3 or 2-2-2) rather than immediate opportunity.",
+    "category": "Strategy"
+  },
+  {
+    "id": "fail_search",
+    "name": "Fail Search",
+    "slang": ["Whiffing (Intentionally)", "Empty Search"],
+    "definition": "Playing a search card and intentionally finding zero targets to remove the card from hand without drawing.",
+    "developer_rule": "Use for Hand Compaction to protect against hand disruption (e.g., Unfair Stamp).",
+    "category": "Advanced Logic"
+  },
+  {
+    "id": "slot_conflict",
+    "name": "Slot Conflict",
+    "slang": ["Slot Locked"],
+    "definition": "When multiple mechanics compete for a single limited resource slot (e.g., the Pokémon Tool slot).",
+    "developer_rule": "Decouple dependencies by moving functions to non-conflicting slots (e.g., Mobility to Stadium slot via N's Castle).",
+    "category": "Advanced Logic"
+  },
+  {
+    "id": "check_step_ko",
+    "name": "Check-Step KO",
+    "slang": ["Inter-turn KO", "Double KO Turn"],
+    "definition": "Taking a knockout during the transition between turns (via Poison, Burn, or Adrenabrain).",
+    "developer_rule": "Forces the opponent to promote a target before your turn, enabling a multi-KO cycle.",
+    "category": "Advanced Logic"
+  },
+  {
+    "id": "uptrade",
+    "name": "Uptrading",
+    "slang": ["Positive Exchange", "Efficient Trade"],
+    "definition": "Forcing a prize exchange where you take more prizes than you give up (e.g., a 2-prize attacker taking 4 prizes).",
+    "developer_rule": "Maximize HP or damage reduction to move attackers out of 'One-Shot' range.",
+    "category": "Strategy"
+  },
+  {
+    "id": "thinning",
+    "name": "Thinning",
+    "slang": ["Deck Cleaning", "Signal-to-Noise"],
+    "definition": "The act of removing low-value cards (e.g., Basic Energy) from the deck to increase the probability of drawing high-value logic.",
+    "developer_rule": "If you have a way to move a card from the Deck array to the Board for free, do it immediately.",
+    "category": "Resource Management"
+  },
+  {
+    "id": "liability",
+    "name": "Liability",
+    "slang": ["Two-Prizer", "Bench Fodder"],
+    "definition": "A Pokémon on the bench that is easy for the opponent to knock out for multiple prizes (usually ex or Rule Box).",
+    "developer_rule": "If your prize map allows the opponent to win by only KOing Rule Box Pokémon, those are high-priority liabilities.",
+    "category": "Resource Management"
+  },
+  {
+    "id": "pivot",
+    "name": "Pivot",
+    "slang": ["Switch Target", "Free Retreater"],
+    "definition": "A Pokémon promoted temporarily to the Active Spot, often one with free retreat, to allow time for setup.",
+    "developer_rule": "Always have at least one free-retreat option available before promoting a non-essential target.",
+    "category": "Game State"
+  },
+  {
+    "id": "checkmate",
+    "name": "Checkmate",
+    "slang": ["Game on Board", "Game Over"],
+    "definition": "A board state where the opponent has zero legal cards remaining in their deck/hand that can change the outcome.",
+    "developer_rule": "Count the opponent's remaining 'Outs' (Gusts, Disruption). If Outs == 0, execute the win condition.",
+    "category": "Strategy"
+  }
+]
