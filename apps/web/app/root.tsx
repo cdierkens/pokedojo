@@ -25,10 +25,22 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 Academy
               </NavLink>
               <NavLink 
+                to="/gyms" 
+                className={({ isActive }) => isActive ? "text-brand" : "text-content-subtle hover:text-foreground transition-colors"}
+              >
+                Dojo
+              </NavLink>
+              <NavLink 
                 to="/glossary" 
                 className={({ isActive }) => isActive ? "text-brand" : "text-content-subtle hover:text-foreground transition-colors"}
               >
                 Glossary
+              </NavLink>
+              <NavLink 
+                to="/articles" 
+                className={({ isActive }) => isActive ? "text-brand" : "text-content-subtle hover:text-foreground transition-colors"}
+              >
+                Articles
               </NavLink>
             </div>
           </nav>
@@ -38,7 +50,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </main>
         <footer className="border-t border-border/30 py-12 bg-surface-sunken/50">
           <div className="container mx-auto px-6 text-center text-content-subtle text-sm">
-            <p>© {new Date().getFullYear()} PokeDojo. Content archived from JustinBasil.com for educational purposes.</p>
+            <p>© {new Date().getFullYear()} PokeDojo. Train the logic. Master the game.</p>
           </div>
         </footer>
         <ScrollRestoration />

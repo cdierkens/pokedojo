@@ -11,17 +11,11 @@
   },
   "dependencies": {
     "@pokedojo/types": "workspace:*",
-    "@react-router/dev": "^7.0.0",
-    "@react-router/node": "^7.0.0",
-    "react-router": "^7.0.0",
-    "@react-router/serve": "^7.0.0",
-    "react-router": "^7.0.0",
     "clsx": "^2.1.1",
     "effect": "catalog:",
     "lucide-react": "catalog:",
     "tailwind-merge": "^3.6.0",
-    "tailwindcss-animate": "^1.0.7",
-    "vitest": "catalog:"
+    "tailwindcss-animate": "^1.0.7"
   },
   "devDependencies": {
     "@pokedojo/config": "workspace:*",

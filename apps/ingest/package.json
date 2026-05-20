@@ -14,6 +14,8 @@
     "@effect/platform": "^0.96.1",
     "@effect/platform-node": "^0.106.0",
     "@pokedojo/db": "workspace:^",
+    "@pokedojo/logic": "workspace:*",
+    "@pokedojo/types": "workspace:*",
     "cheerio": "^1.2.0",
     "commander": "^14.0.3",
     "effect": "catalog:",
