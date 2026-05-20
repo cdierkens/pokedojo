@@ -84,3 +84,36 @@ export const GlossaryConceptSchema = S.Struct({
 });
 
 export type GlossaryConcept = S.Schema.Type<typeof GlossaryConceptSchema>;
+
+/**
+ * Decision Trainer Scenario (Multi-Step Card Chain)
+ */
+export const DecisionChoiceSchema = S.Struct({
+  id: S.String,
+  choiceText: S.String,
+  isCorrect: S.Boolean,
+  consequenceNarrative: S.String,
+  explanation: S.String,
+  nextStepId: S.optional(S.String),
+});
+
+export const DecisionStepSchema = S.Struct({
+  id: S.String,
+  stepNumber: S.Number,
+  boardState: BoardStateSchema,
+  question: S.String,
+  contextNarrative: S.String,
+  choices: S.Array(DecisionChoiceSchema),
+});
+
+export const DecisionScenarioSchema = S.Struct({
+  id: S.String,
+  gymSlug: S.String,
+  title: S.String,
+  description: S.String,
+  steps: S.Array(DecisionStepSchema),
+});
+
+export type DecisionChoice = S.Schema.Type<typeof DecisionChoiceSchema>;
+export type DecisionStep = S.Schema.Type<typeof DecisionStepSchema>;
+export type DecisionScenario = S.Schema.Type<typeof DecisionScenarioSchema>;

@@ -40,3 +40,14 @@ export async function addToWaitlist(email: string) {
 
   return { email: email.toLowerCase() };
 }
+
+// Firestore scenario collections
+export {
+  SCENARIOS_COLLECTION,
+  USER_PROGRESS_COLLECTION,
+  scenariosRef,
+  userProgressRef,
+  scenarioDocRef,
+  userProgressDocRef,
+} from './scenarios.js';
+export type { ScenarioDoc, UserProgressDoc } from './scenarios.js';
