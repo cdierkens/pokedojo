@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Card } from './Card.js';
 
 interface HandViewerProps {
-  cardIds: string[];
+  cardIds: readonly string[];
   onCardClick: (cardId: string) => void;
 }
 
