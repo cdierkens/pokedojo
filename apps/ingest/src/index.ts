@@ -216,4 +216,37 @@ program
     }
   });
 
+program
+  .command("glossary-merge")
+  .description("Merge generated glossary with hand-crafted glossary files")
+  .option("-g, --generated-dir <path>", "Path to generated glossary directory", "../../apps/web/app/content/glossary-generated")
+  .option("-e, --existing-dir <path>", "Path to existing glossary directory", "../../apps/web/app/content/glossary")
+  .action(async (options) => {
+    const generatedDir = path.resolve(options.generatedDir);
+    const existingDir = path.resolve(options.existingDir);
+
+    const runnable = Effect.gen(function* () {
+      const service = yield* GlossaryGenerateServiceTag;
+      return yield* service.mergeWithExistingGlossary(generatedDir, existingDir);
+    }).pipe(
+      Effect.provide(GlossaryGenerateServiceLive),
+      Effect.provide(GlossaryExtractServiceLive),
+      Effect.provide(NodeFileSystem.layer)
+    );
+
+    const result = await Effect.runPromiseExit(runnable);
+
+    if (result._tag === "Success") {
+      const { merged, copied, skipped } = result.value;
+      console.log(`Glossary merge complete:`);
+      console.log(`  Merged (hand-crafted + frequency/weight): ${merged}`);
+      console.log(`  Copied (generated only): ${copied}`);
+      console.log(`  Skipped (hand-crafted only): ${skipped}`);
+    } else {
+      console.error("Glossary merge failed:");
+      console.error(Cause.pretty(result.cause));
+      process.exit(1);
+    }
+  });
+
 program.parse();
