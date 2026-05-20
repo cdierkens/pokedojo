@@ -39,7 +39,7 @@ export function ConsequenceOverlay({ choice, onContinue }: ConsequenceOverlayPro
             </p>
           </div>
           <div className="mt-6 flex justify-end">
-            <Button intent="brand" onClick={onContinue}>
+            <Button variant="brand" onClick={onContinue}>
               Continue
             </Button>
           </div>
