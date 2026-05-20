@@ -21,7 +21,7 @@ export function Board({ playerBoard, opponentBoard, opponentHandCount, onDiscard
 
           <div className="flex flex-col items-center gap-2">
             <span className="text-xs text-content-muted uppercase tracking-wider">Bench</span>
-            <CardZone label="" cardIds={opponentBoard.bench} maxSlots={5} />
+            <CardZone label="" cardIds={[...opponentBoard.bench]} maxSlots={5} />
             <div className="mt-2">
               <span className="text-xs text-content-muted uppercase tracking-wider">Active</span>
               <div className="mt-1">
@@ -58,7 +58,7 @@ export function Board({ playerBoard, opponentBoard, opponentHandCount, onDiscard
               </div>
             </div>
             <span className="text-xs text-content-muted uppercase tracking-wider">Bench</span>
-            <CardZone label="" cardIds={playerBoard.bench} maxSlots={5} />
+            <CardZone label="" cardIds={[...playerBoard.bench]} maxSlots={5} />
           </div>
 
           <div className="flex flex-col items-end gap-2">

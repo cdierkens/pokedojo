@@ -42,7 +42,7 @@ export const ScenarioOptionSchema = S.Struct({
   text: S.String,
   isCorrect: S.Boolean,
   feedback: S.String,
-  nextStepId: S.optional(S.String),
+  nextStepId: S.Union(S.String, S.Null),
 });
 
 export const JumpStartScenarioSchema = S.Struct({
@@ -94,7 +94,7 @@ export const DecisionChoiceSchema = S.Struct({
   isCorrect: S.Boolean,
   consequenceNarrative: S.String,
   explanation: S.String,
-  nextStepId: S.optional(S.String),
+  nextStepId: S.Union(S.String, S.Null),
 });
 
 export const DecisionStepSchema = S.Struct({

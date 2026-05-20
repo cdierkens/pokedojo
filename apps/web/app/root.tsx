@@ -25,6 +25,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 Academy
               </NavLink>
               <NavLink 
+                to="/gyms" 
+                className={({ isActive }) => isActive ? "text-brand" : "text-content-subtle hover:text-foreground transition-colors"}
+              >
+                Dojo
+              </NavLink>
+              <NavLink 
                 to="/glossary" 
                 className={({ isActive }) => isActive ? "text-brand" : "text-content-subtle hover:text-foreground transition-colors"}
               >

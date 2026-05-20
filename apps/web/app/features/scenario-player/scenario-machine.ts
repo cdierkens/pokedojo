@@ -50,7 +50,7 @@ export const scenarioMachine = createMachine({
           target: 'presenting',
           actions: assign({
             currentStep: ({ event }) => event.step,
-            currentChoices: ({ event }) => event.step.choices,
+            currentChoices: ({ event }) => [...event.step.choices] as DecisionChoice[],
             boardState: ({ event }) => event.boardState,
           }),
         },
@@ -83,7 +83,7 @@ export const scenarioMachine = createMachine({
             target: 'presenting',
             actions: assign({
               currentStep: ({ event }) => event.step,
-              currentChoices: ({ event }) => event.step!.choices,
+              currentChoices: ({ event }) => event.step ? [...event.step.choices] as DecisionChoice[] : [],
               boardState: ({ event }) => event.boardState,
               selectedChoice: null,
               choicesHistory: ({ context }) =>

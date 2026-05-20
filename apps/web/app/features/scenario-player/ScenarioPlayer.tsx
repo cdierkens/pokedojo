@@ -1,11 +1,9 @@
-import { useEffect, useState } from 'react';
-import { useActor } from '@xstate/react';
+import { useScenarioPlayer } from './useScenarioPlayer.js';
 import { Board } from './Board.js';
 import { ChoicePanel } from './ChoicePanel.js';
 import { ConsequenceOverlay } from './ConsequenceOverlay.js';
 import { DiscardViewer } from './DiscardViewer.js';
-import { scenarioMachine } from './scenario-machine.js';
-import type { BoardState, DecisionStep, DecisionChoice } from '@pokedojo/types';
+import type { BoardState, DecisionStep } from '@pokedojo/types';
 
 interface ScenarioPlayerProps {
   scenarioSlug: string;
@@ -15,88 +13,35 @@ interface ScenarioPlayerProps {
   onSaveProgress: (snapshot: unknown) => Promise<void>;
 }
 
-export function ScenarioPlayer({ scenarioSlug, sessionId, savedSnapshot, onLoadScenario, onSaveProgress }: ScenarioPlayerProps) {
-  const [actor] = useState(() => {
-    const a = scenarioMachine.provide({
-      snapshot: savedSnapshot ?? undefined,
-    });
-    a.start();
-    return a;
+export function ScenarioPlayer(props: ScenarioPlayerProps) {
+  const {
+    state,
+    discardViewer,
+    selectChoice,
+    playConsequence,
+    advance,
+    inspectDiscard,
+    closeDiscardViewer,
+  } = useScenarioPlayer({
+    scenarioSlug: props.scenarioSlug,
+    onLoadScenario: props.onLoadScenario,
+    onSaveProgress: props.onSaveProgress,
   });
 
-  const [state, send] = useActor(actor);
-  const [discardViewer, setDiscardViewer] = useState<{ owner: 'player' | 'opponent'; cards: string[] } | null>(null);
-
-  useEffect(() => {
-    send({ type: 'LOAD_SCENARIO', scenarioSlug });
-  }, [scenarioSlug, send]);
-
-  useEffect(() => {
-    const snapshot = actor.getPersistedSnapshot();
-    onSaveProgress(snapshot).catch(() => {});
-  }, [state.value, onSaveProgress, actor]);
-
-  useEffect(() => {
-    if (state.matches('loading')) {
-      onLoadScenario(scenarioSlug)
-        .then(({ step, boardState }) => {
-          send({ type: 'SCENARIO_LOADED', step, boardState });
-        })
-        .catch(err => {
-          send({ type: 'SET_ERROR', error: String(err) });
-        });
-    }
-  }, [state.matches('loading'), scenarioSlug, onLoadScenario, send]);
-
-  const handleSelectChoice = (choice: DecisionChoice) => {
-    send({ type: 'SELECT_CHOICE', choice });
-  };
-
-  const handlePlayConsequence = () => {
-    send({ type: 'PLAY_CONSEQUENCE' });
-  };
-
-  const handleAdvance = () => {
-    const selected = state.context.selectedChoice;
-    const nextStepId = selected?.nextStepId ?? null;
-    const nextStep = nextStepId
-      ? { ...state.context.currentStep!, id: nextStepId } as DecisionStep
-      : null;
-    send({
-      type: 'ADVANCE_STEP',
-      step: nextStep,
-      boardState: null,
-    });
-  };
+  const { currentStep, currentChoices, selectedChoice, boardState } = state.context;
 
   if (state.matches('idle') || state.matches('loading')) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-content-secondary">Loading scenario...</div>
-      </div>
-    );
+    return <LoadingView />;
   }
 
   if (state.matches('error')) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-status-caution">Error loading scenario</div>
-      </div>
-    );
+    return <ErrorView />;
   }
 
   if (state.matches('complete')) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center">
-          <h2 className="text-2xl font-bold text-content-primary mb-2">Scenario Complete!</h2>
-          <p className="text-content-secondary">Great decision-making.</p>
-        </div>
-      </div>
-    );
+    return <CompleteView />;
   }
 
-  const { currentStep, currentChoices, selectedChoice, boardState } = state.context;
   if (!currentStep || !boardState) return null;
 
   const defaultBoard: BoardState = {
@@ -114,7 +59,7 @@ export function ScenarioPlayer({ scenarioSlug, sessionId, savedSnapshot, onLoadS
         playerBoard={boardState}
         opponentBoard={defaultBoard}
         opponentHandCount={3}
-        onDiscardInspect={(owner) => setDiscardViewer({ owner, cards: (owner === 'player' ? boardState : defaultBoard).discard })}
+        onDiscardInspect={(owner) => inspectDiscard(owner, (owner === 'player' ? boardState : defaultBoard).discard)}
       />
 
       {state.matches('presenting') && (
@@ -122,14 +67,14 @@ export function ScenarioPlayer({ scenarioSlug, sessionId, savedSnapshot, onLoadS
           question={currentStep.question}
           contextNarrative={currentStep.contextNarrative}
           choices={currentChoices}
-          onSelect={handleSelectChoice}
+          onSelect={selectChoice}
         />
       )}
 
       {state.matches('choosing') && selectedChoice && (
         <div className="text-center mt-6">
           <button
-            onClick={handlePlayConsequence}
+            onClick={playConsequence}
             className="px-6 py-3 bg-brand text-white rounded-lg font-medium hover:bg-brand/90 transition-colors"
           >
             See what happens
@@ -138,15 +83,42 @@ export function ScenarioPlayer({ scenarioSlug, sessionId, savedSnapshot, onLoadS
       )}
 
       {state.matches('consequence') && selectedChoice && (
-        <ConsequenceOverlay choice={selectedChoice} onContinue={handleAdvance} />
+        <ConsequenceOverlay choice={selectedChoice} onContinue={advance} />
       )}
 
       {discardViewer && (
         <DiscardViewer
           cardIds={discardViewer.cards}
-          onClose={() => setDiscardViewer(null)}
+          onClose={closeDiscardViewer}
         />
       )}
+    </div>
+  );
+}
+
+function LoadingView() {
+  return (
+    <div className="flex items-center justify-center min-h-[400px]">
+      <div className="text-content-secondary">Loading scenario...</div>
+    </div>
+  );
+}
+
+function ErrorView() {
+  return (
+    <div className="flex items-center justify-center min-h-[400px]">
+      <div className="text-status-caution">Error loading scenario</div>
+    </div>
+  );
+}
+
+function CompleteView() {
+  return (
+    <div className="flex items-center justify-center min-h-[400px]">
+      <div className="text-center">
+        <h2 className="text-2xl font-bold text-content-primary mb-2">Scenario Complete!</h2>
+        <p className="text-content-secondary">Great decision-making.</p>
+      </div>
     </div>
   );
 }

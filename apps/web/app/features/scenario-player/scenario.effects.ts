@@ -1,5 +1,5 @@
 import { Effect } from 'effect';
-import { createActor } from 'xstate';
+import { createActor, type SnapshotFrom } from 'xstate';
 import { scenarioMachine } from './scenario-machine.js';
 import { ScenarioQueries } from '@pokedojo/db';
 import type { BoardState, DecisionStep } from '@pokedojo/types';
@@ -28,7 +28,7 @@ export const loadSavedProgress = (sessionId: string, scenarioSlug: string) =>
     return yield* queries.loadProgress(sessionId, scenarioSlug);
   });
 
-export const restoreActor = (savedSnapshot: unknown | null) => {
+export const restoreActor = (savedSnapshot: SnapshotFrom<typeof scenarioMachine> | null) => {
   const actor = createActor(scenarioMachine, {
     snapshot: savedSnapshot ?? undefined,
   });
