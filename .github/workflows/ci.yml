@@ -53,6 +53,8 @@ jobs:
   e2e-test:
     name: E2E Tests
     runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.60.0-jammy
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -61,8 +63,6 @@ jobs:
           node-version: 22
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
-      - name: Install Playwright
-        run: pnpm --filter web exec playwright install --with-deps chromium
       - run: pnpm --filter web test:e2e
       - uses: actions/upload-artifact@v4
         if: always()
