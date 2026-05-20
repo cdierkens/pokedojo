@@ -24,7 +24,7 @@ export function useScenarioPlayer({ scenarioSlug, onLoadScenario, onSaveProgress
   }, [state.value, onSaveProgress, state.context]);
 
   useEffect(() => {
-    if (state.matches('loading')) {
+    if (state.value === 'loading') {
       onLoadScenario(scenarioSlug)
         .then(({ step, boardState, opponentBoard, opponentHandCount, steps }) => {
           if (steps) allSteps.current = steps;
@@ -34,7 +34,7 @@ export function useScenarioPlayer({ scenarioSlug, onLoadScenario, onSaveProgress
           send({ type: 'SET_ERROR', error: String(err) });
         });
     }
-  }, [state.matches('loading'), scenarioSlug, onLoadScenario, send]);
+  }, [state.value, scenarioSlug, onLoadScenario, send]);
 
   const selectChoice = useCallback((choice: DecisionChoice) => {
     send({ type: 'SELECT_CHOICE', choice });

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { renderHook, act, waitFor } from '@testing-library/react';
 import { useScenarioPlayer } from './useScenarioPlayer.js';
 import type { BoardState, DecisionStep } from '@pokedojo/types';
 
@@ -16,6 +16,8 @@ const mockStep: DecisionStep = {
   id: 'step-1',
   stepNumber: 1,
   boardState: mockBoardState,
+  opponentBoard: mockBoardState,
+  opponentHandCount: 3,
   question: 'What do you play?',
   contextNarrative: 'Test context',
   choices: [
@@ -23,7 +25,7 @@ const mockStep: DecisionStep = {
   ],
 };
 
-const mockOnLoad = vi.fn().mockResolvedValue({ step: mockStep, boardState: mockBoardState });
+const mockOnLoad = vi.fn().mockResolvedValue({ step: mockStep, boardState: mockBoardState, opponentBoard: mockBoardState, opponentHandCount: 3 });
 const mockOnSave = vi.fn().mockResolvedValue(undefined);
 
 beforeEach(() => {
@@ -43,11 +45,10 @@ describe('useScenarioPlayer', () => {
       useScenarioPlayer({ scenarioSlug: 'test', onLoadScenario: mockOnLoad, onSaveProgress: mockOnSave })
     );
 
-    await act(async () => {
-      await new Promise(r => setTimeout(r, 0));
+    await waitFor(() => {
+      expect(result.current.state.matches('presenting')).toBe(true);
     });
 
-    expect(result.current.state.matches('presenting')).toBe(true);
     expect(result.current.state.context.currentStep).toEqual(mockStep);
   });
 
@@ -56,8 +57,8 @@ describe('useScenarioPlayer', () => {
       useScenarioPlayer({ scenarioSlug: 'test', onLoadScenario: mockOnLoad, onSaveProgress: mockOnSave })
     );
 
-    await act(async () => {
-      await new Promise(r => setTimeout(r, 0));
+    await waitFor(() => {
+      expect(result.current.state.matches('presenting')).toBe(true);
     });
 
     act(() => {
@@ -73,8 +74,8 @@ describe('useScenarioPlayer', () => {
       useScenarioPlayer({ scenarioSlug: 'test', onLoadScenario: mockOnLoad, onSaveProgress: mockOnSave })
     );
 
-    await act(async () => {
-      await new Promise(r => setTimeout(r, 0));
+    await waitFor(() => {
+      expect(result.current.state.matches('presenting')).toBe(true);
     });
 
     act(() => {
@@ -87,15 +88,13 @@ describe('useScenarioPlayer', () => {
   });
 
   it('calls onSaveProgress on state changes', async () => {
-    const { result } = renderHook(() =>
+    renderHook(() =>
       useScenarioPlayer({ scenarioSlug: 'test', onLoadScenario: mockOnLoad, onSaveProgress: mockOnSave })
     );
 
-    await act(async () => {
-      await new Promise(r => setTimeout(r, 0));
+    await waitFor(() => {
+      expect(mockOnSave).toHaveBeenCalled();
     });
-
-    expect(mockOnSave).toHaveBeenCalled();
   });
 
   it('inspects discard pile', () => {

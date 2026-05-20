@@ -1,7 +1,7 @@
 import { useLoaderData } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
 import { ScenarioPlayer } from '~/features/scenario-player/index.js';
-import type { BoardState, DecisionScenario, DecisionStep } from '@pokedojo/types';
+import type { BoardState, DecisionScenario } from '@pokedojo/types';
 
 const scenarioData: Record<string, DecisionScenario> = {
   'opening-hand-analysis': {
@@ -130,7 +130,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export default function ScenarioRoute() {
-  const { scenarioSlug, sessionId, scenario, savedSnapshot } = useLoaderData<typeof loader>();
+  const { scenarioSlug, sessionId, savedSnapshot } = useLoaderData<typeof loader>();
 
   const handleLoadScenario = async (slug: string) => {
     const data = scenarioData[slug];

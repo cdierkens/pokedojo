@@ -9,17 +9,16 @@ import {
   H1, H2, H3, H4, P, InlineCode, 
   Callout, LogicNode, Button, BrandLogo 
 } from "@pokedojo/ui";
-import { GlossaryConcept } from "@pokedojo/types";
 import { Search, Hash, ArrowRight, BookOpen } from "lucide-react";
 
 // Component mapping for Markdown
 const MDXComponents = {
-  h1: (props: any) => <H2 className="mt-8 mb-4" {...props} />, // Map H1 in MDX to H2 for hierarchy
-  h2: (props: any) => <H3 className="mt-6 mb-2" {...props} />,
-  h3: (props: any) => <H4 className="mt-4 mb-2" {...props} />,
+  h1: (props: Record<string, unknown>) => <H2 className="mt-8 mb-4" {...props} />,
+  h2: (props: Record<string, unknown>) => <H3 className="mt-6 mb-2" {...props} />,
+  h3: (props: Record<string, unknown>) => <H4 className="mt-4 mb-2" {...props} />,
   p: P,
   code: InlineCode,
-  blockquote: ({ children }: any) => (
+  blockquote: ({ children }: { children: React.ReactNode }) => (
     <Callout variant="info" title="Strategy Note" className="my-6">
       {children}
     </Callout>

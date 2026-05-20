@@ -101,15 +101,15 @@ export const DecisionStepSchema = S.Struct({
   id: S.String,
   stepNumber: S.Number,
   boardState: BoardStateSchema,
-  opponentBoard: BoardStateSchema.pipe(S.optional(S.withDecodingDefault(() => ({
+  opponentBoard: S.optional(BoardStateSchema).pipe(S.withDecodingDefault(() => ({
     active: '',
     bench: [],
     hand: [],
     discard: [],
     prizes: 6,
     deckCount: 60,
-  })))),
-  opponentHandCount: S.Number.pipe(S.optional(S.withDecodingDefault(() => 3))),
+  }))),
+  opponentHandCount: S.optional(S.Number).pipe(S.withDecodingDefault(() => 3)),
   question: S.String,
   contextNarrative: S.String,
   choices: S.Array(DecisionChoiceSchema),

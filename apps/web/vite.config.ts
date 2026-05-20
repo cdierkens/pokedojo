@@ -19,4 +19,4 @@ export default defineConfig({
     setupFiles: ["./test/setup.ts"],
     exclude: ["**/node_modules/**", "**/tests/e2e/**"],
   },
-} as any);
+} satisfies UserConfig);

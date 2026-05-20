@@ -15,6 +15,6 @@ describe("WaitlistForm", () => {
 
     expect(screen.getByLabelText(/join the waitlist/i)).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/trainer@pokedojo.com/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /notify me/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /join/i })).toBeInTheDocument();
   });
 });
