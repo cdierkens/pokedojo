@@ -1,0 +1,36 @@
+{
+  "name": "@pokedojo/ingest",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx src/index.ts",
+    "start": "node dist/index.js",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@effect/platform": "^0.96.1",
+    "@effect/platform-node": "^0.106.0",
+    "@pokedojo/db": "workspace:^",
+    "@pokedojo/logic": "workspace:*",
+    "@pokedojo/types": "workspace:*",
+    "cheerio": "^1.2.0",
+    "commander": "^14.0.3",
+    "effect": "catalog:",
+    "lucide-react": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "tailwindcss": "catalog:",
+    "vite": "catalog:",
+    "youtube-transcript": "^1.3.1"
+  },
+  "devDependencies": {
+    "@pokedojo/config": "workspace:*",
+    "@types/node": "catalog:",
+    "tsx": "^4.22.3",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

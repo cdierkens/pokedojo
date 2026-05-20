@@ -11,12 +11,13 @@ PokeDojo is an interactive training platform for the Pokémon TCG. It bridges th
 
 ## The Three Pillars
 1.  **The Oracle (Ingest):** An LLM-powered pipeline that transforms raw PTCGL logs into structured `.jsonl` data and sequencing audits.
-2.  **The Lab (Instruction):** A Remix-based simulator using XState to guide users through "Decision Scenarios."
-3.  **The Depot (E-Commerce):** A direct-to-consumer fulfillment service for 60-card meta decks, funded by SaaS subscription revenue.
+2.  **The Lab (Instruction):** The "Jump Start" training hub. A Remix-based simulator using XState to guide users through "Decision Scenarios."
+3.  **The Depot (E-Commerce):** A direct-to-consumer fulfillment service for **Master Kits** (60-card meta decks), funded by SaaS subscription revenue.
 
 ## Domain Language
-*   **Gym:** A learning module or milestone.
+*   **Gym:** A learning module or milestone within **The Lab**.
 *   **The Oracle:** The ingest/data processing engine.
+*   **Master Kits:** Curated, 60-card competitive decks sold through **The Depot**.
 *   **Uptrading:** Forcing a positive prize-exchange ratio.
 *   **Check-Step KO:** Knocking out a target between turns to enable a double-KO turn.
 

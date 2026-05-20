@@ -1,0 +1,32 @@
+---
+id: sequencing
+name: "Sequencing"
+category: "Game State"
+aliases: ["Turn Order", "Line of Play"]
+related: ["thinning", "board_state"]
+---
+
+# Sequencing
+
+The specific order in which cards and abilities are played during a turn to maximize your odds of finding a specific resource. Professional players often thin their deck before using a "Draw" supporter to increase the density of "Outs" in the deck.
+
+<LogicNode 
+  variant="info"
+  title="Optimal Draw Sequence"
+  conditions={[
+    "Multiple search cards in hand",
+    "Major draw supporter available",
+    "Energy in deck needed for attack"
+  ]}
+  actions={[
+    "1. Use search cards to thin redundant basics",
+    "2. Use 'Draw' supporter to maximize odds of finding Energy",
+    "3. Attach and attack"
+  ]}
+  metadata={[
+    { label: "Impact", value: "High" }
+  ]}
+/>
+
+## Developer Rule
+> Always draw cards BEFORE playing cards that require discards, unless the discard is a prerequisite for the draw.

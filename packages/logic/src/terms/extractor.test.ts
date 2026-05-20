@@ -1,0 +1,59 @@
+import { describe, it, expect } from "vitest";
+import { extractTerms, termsToGlossaryEntries } from "./extractor";
+
+describe("extractTerms", () => {
+  it("should count occurrences of known terms in text", () => {
+    const text = "Sequencing is important. Good sequencing wins games. Prize mapping helps too.";
+    const result = extractTerms(text);
+    expect(result.get("Sequencing")).toBe(2);
+    expect(result.get("Prize Mapping")).toBe(1);
+  });
+
+  it("should match term aliases", () => {
+    const text = "Uptrading is great. Uptrade more often. The prize map shows the way.";
+    const result = extractTerms(text);
+    expect(result.get("Uptrading")).toBe(2);
+    expect(result.get("Prize Mapping")).toBe(1);
+  });
+
+  it("should return empty map for input with no known terms", () => {
+    const text = "This text has no TCG terms at all.";
+    const result = extractTerms(text);
+    expect(result.size).toBe(0);
+  });
+
+  it("should be case insensitive", () => {
+    const text = "SEQUENCING is great. Sequencing wins. sequencing is key.";
+    const result = extractTerms(text);
+    expect(result.get("Sequencing")).toBe(3);
+  });
+
+  it("should not double-count shorter patterns inside longer ones", () => {
+    const text = "The board state is strong. Check-step ko was crucial.";
+    const result = extractTerms(text);
+    expect(result.get("Board State")).toBe(1);
+    expect(result.get("Check-Step KO")).toBe(1);
+  });
+
+  it("should handle empty string input", () => {
+    const result = extractTerms("");
+    expect(result.size).toBe(0);
+  });
+});
+
+describe("termsToGlossaryEntries", () => {
+  it("should convert term counts to glossary entries with sourceRef", () => {
+    const counts = new Map<string, number>([
+      ["Sequencing", 3],
+      ["Prize Mapping", 1],
+    ]);
+    const sourceRef = { source: "test", url: "https://test.com", retrievedAt: "2026-01-01" };
+    const result = termsToGlossaryEntries(counts, sourceRef);
+    expect(result).toHaveLength(2);
+    expect(result[0].name).toBe("Sequencing");
+    expect(result[0].frequency).toBe(3);
+    expect(result[0].sourceRefs).toContainEqual(sourceRef);
+    expect(result[1].name).toBe("Prize Mapping");
+    expect(result[1].frequency).toBe(1);
+  });
+});

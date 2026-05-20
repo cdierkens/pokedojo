@@ -1,0 +1,16 @@
+---
+id: board_state
+name: "Board State"
+category: "Game State"
+aliases: ["The Board", "State"]
+related: ["sequencing", "prize_mapping"]
+frequency: 2
+weight: 0.06
+---
+
+# Board State
+
+The current snapshot of the game, including all Pokémon in play, discard piles, deck counts, and attached resources.
+
+## Developer Rule
+> Treat the board as a persistent state object. Every action is a mutation that must be evaluated for legality and value.

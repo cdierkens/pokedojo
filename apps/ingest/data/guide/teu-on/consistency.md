@@ -1,0 +1,128 @@
+---
+title: "Consistency and Setup"
+source_url: "https://www.justinbasil.com/guide/teu-on/consistency"
+---
+
+# Consistency and Setup
+
+## Consistency
+
+PokéStop PGO 68Forest Seal Stone SIT 156Pokégear 3.0 SVI 186
+
+## SeTUP
+
+### Pokémon
+
+Lumineon V BRS 40Arceus VSTAR BRS 123Oranguru V ASR 133
+
+### Supporters
+
+Adaman ASR 135Irida ASR 147Arven OBF 186
+
+## Prize and Luck Manipulation
+
+### Prize Manipulation
+
+Hisuian Heavy Ball ASR 146
+
+## Evolution and Devolution
+
+### Evolution Acceleration
+
+Lugia VSTAR SIT 139Rare Candy SVI 191
+
+## Consistency
+
+![image](https://images.squarespace-cdn.com/content/v1/5cf4cfa4382ac0000123aa1b/1651153692038-CUEZ54144QX9HCW8GRVO/Pokemon_TCG_Pokemon_GO_PokeStop_%2868%29.png)
+
+**PokéStop **is an aggressive Stadium card option that helps you to dig for Item cards. Decks often need to be built with PokéStop in mind, using additional recovery and Item-based search options to mitigate the potentially devastating effects of discarding the wrong cards with its effect.
+
+Many decks won’t play PokéStop, but those that do tend to play 2-3 copies of the card.
+
+![image](https://images.squarespace-cdn.com/content/v1/5cf4cfa4382ac0000123aa1b/747e0391-ac95-450a-a1dc-5c912402fc21/156.png)
+
+**Forest Seal Stone** is a once-per-game option to search out any card in your deck in the form of a VSTAR Power provided by a tool card. Because Forest Seal Stone’s Star Alchemy is provided by the tool itself, it also makes it possible to use Star Alchemy even when Abilities are shut off by Ability-denying effects like that of Path to the Peak.
+
+Decks that don’t prefer to use another VSTAR Power, or decks that wouldn’t usually have access to one, are those most likely to make use of Forest Seal Stone. Decks that include the card tend to include 1-2 copies of the card.
+
+![image](https://images.squarespace-cdn.com/content/v1/5cf4cfa4382ac0000123aa1b/1680201416947-ZS64GI8CNQQUN279HXX1/sv1_en_186.png)
+
+Other prints: HS 96, UNB 182, SSH 186
+
+**Pokégear 3.0 **helps dig just a little deeper in your deck, making it easier to find critical Supporter cards when you need them. Decks that are especially reliant on a specific Supporter card may find themselves wanting to include Pokégear 3.0.
+
+Decks that run Pokégear 3.0 tend to include 3-4 copies.
+
+## Setup
+
+### Pokémon
+
+![image](https://images.squarespace-cdn.com/content/v1/5cf4cfa4382ac0000123aa1b/15ec6902-8510-4d7f-94bd-b2ba2e6396b1/140-6.jpg)
+
+**Lumineon V BRS 40**’s Luminous Sign ability guarantees that, if Lumineon V’s abilities aren’t shut off by something like Path to the Peak, you’ll have access to any Supporter card in your deck. This can mean that Lumineon V can be the access to the Boss’s Orders you need to finish off your opponent at the end of a game or the Professor’s Research you need early on to get your deck setup.
+
+Decks that run Lumineon V tend to include just 1 copy, but some decks go so far as to include 2.
+
+![image](https://images.squarespace-cdn.com/content/v1/5cf4cfa4382ac0000123aa1b/1647239391765-M33PZE3AVJRJFM4EK6JM/BRS_123_R_EN.png)
+
+**Arceus VSTAR BRS 123 **and its Trinity Nova attack not only do respectable damage, but work to power up any Pokémon V (including Pokémon VSTAR, Pokémon V-UNION, or Pokémon VMAX) you have in play—whether that’s another Arceus V or VSTAR, or some alternate attacker, Trinity Nova ensures that your deck *will *have the Energy attachments it needs to keep its strategy flowing.
+
+What’s more, Arceus VSTAR’s Starbirth VSTAR Ability gives you a once-per-game option to get any two cards from your deck that you may need. This helps to *guarantee *you have what you need when you need it—an extremely welcome option for many a deck.
+
+Decks that include Arceus VSTAR tend to include 2-3 copies of the card.
+
+![image](https://images.squarespace-cdn.com/content/v1/5cf4cfa4382ac0000123aa1b/1652964352153-4O779SWZQYF3HO2GZ78M/1133-4.jpg)
+
+**Oranguru ASR 133 **is a slow, but useful option if your deck must absolutely seek out Pokémon Tool cards as a critical part of its strategy. However, as a two-prize Pokémon, it’s also true that there are likely better options to keep in your deck to help you find your tool cards, including Irida and general draw cards, like Bibarel.
+
+Most decks will not play Oranguru ASR 133. Those that would want it would be unlikely to want more that 1-2 copies of the card.
+
+### Supporters
+
+![image](https://images.squarespace-cdn.com/content/v1/5cf4cfa4382ac0000123aa1b/1652964506136-NVIFQ7JMB4GN5PCBLVKJ/1135-4.jpg)
+
+**Adaman**, for the cost of discarding two Metal Energy cards and burning your Supporter card for the turn, gets you any two cards out of your deck and puts them into your hand. If the cards you need *aren’t *Supporter cards, this can be an especially helpful option.
+
+Decks tend not to run Adaman. However, decks that find themselves wanting such a card would likely run 3-4 copies of the card.
+
+![image](https://images.squarespace-cdn.com/content/v1/5cf4cfa4382ac0000123aa1b/1652964510407-QYZ8D5GTM0Z8Q0AZ2PFP/1147-4.jpg)
+
+**Irida **is a potent Supporter-based search option for decks that include a Water-type Pokémon, like Radiant Greninja. Decks that run more Water-type Pokémon naturally benefit the most from the card’s Pokémon search effect, but Irida’s secondary effect—searching for an Item card—can also prove especially helpful, grabbing important pieces from your deck when they are most needed. This can mean finding an important tool card or grabbing a Rare Candy when the time is right. Although not every deck can make good use of Irida, it’s not a card that should be ignored.
+
+Decks that run Irida tend to run 3-4 copies.
+
+![image](https://images.squarespace-cdn.com/content/v1/5cf4cfa4382ac0000123aa1b/d7a61f4f-8e2f-47f0-b1e1-59df27674c4b/SVI_166_R_EN.png)
+
+**Arven **is a card that doesn’t fit every deck, but can be an especially helpful inclusion in the *right *deck.
+
+Decks that run Arven tend to include 3-4 copies of the card.
+
+## Prize and Luck Manipulation
+
+### Prize Manipulation
+
+![image](https://images.squarespace-cdn.com/content/v1/5cf4cfa4382ac0000123aa1b/1652964510057-2A6WRALJSB5IMBC8NURC/1146-4.jpg)
+
+**Hisuian Heavy Ball **can be a handy means of fishing out basic Pokémon from your deck that are run at low counts—just one or two copies. This means Hisuian Heavy Ball can find tech Pokémon, a deck’s lone Radiant Pokémon, and a deck’s critical Basic Pokémon in situations where prizing especially atrocious.
+
+Decks that run Hisuian Heavy Ball tend to run 1-2 copies of the card.
+
+## Evolution and Devolution
+
+### Evolution Acceleration
+
+![image](https://images.squarespace-cdn.com/content/v1/5cf4cfa4382ac0000123aa1b/1668094438394-35P65UGUTGL0XIEKA99S/139.png)
+
+**Lugia VSTAR SIT 139**’s Summoning Star is a once-per-game effect that pulls two Colorless Pokémon without a Rule Box from your discard pile and puts them directly onto your Bench. This makes it possible to pull Evolution Pokémon, like Stage 1 and Stage 2 Pokémon, from your discard pile directly into play. Decks can make use of this by pulling in Pokémon with very strong Abilities into play—indeed, Lugia VSTAR’s most common partner is Archeops SIT 147, whose Primal Turbo Ability searches your deck for two Special Energy cards and attaches them to 1 of your Pokémon.
+
+Decks that include Lugia VSTAR tend to include 2-3 copies of the card, in addition to 4 copies of Lugia V, the Basic Pokémon.
+
+![image](https://images.squarespace-cdn.com/content/v1/5cf4cfa4382ac0000123aa1b/1710301331434-YQGCSH4YPOF9M3787WF9/PAF_089_R_EN_LG.png)
+
+Because it shortens the number of turns required for a Basic Pokémon to become its fully-evolved Stage 2 Pokémon, **Rare Candy** is a staple card for nearly all decks that run them. Rare Candy effectively negates the need for most Stage 2 decks to include copies of the Stage 1 Pokémon in that Pokémon’s line. Decks that run Rare Candy will often omit the Stage 1 completely—or include only 1-2 copies of it in addition to Rare Candy.
+
+Decks that include Rare Candy include 3-4 copies.
+
+---
+
+< [Energy and Acceleration](/guide/energy) | [Table of Contents](/guide) | [Switching and Prize Denial](/guide/switching) >

@@ -1,0 +1,33 @@
+---
+id: thinning
+name: "Thinning"
+category: "Resource Management"
+aliases: ["Deck Cleaning", "Signal-to-Noise"]
+related: ["sequencing", "resource_management"]
+frequency: 5
+weight: 0.16
+---
+
+# Thinning
+
+The act of removing low-value cards (e.g., Basic Energy) from the deck to increase the probability of drawing high-value logic or specific "Outs".
+
+<LogicNode 
+  variant="positive"
+  title="Signal-to-Noise Compression"
+  conditions={[
+    "Search card (Nest Ball) in hand",
+    "Redundant basic Pokémon in deck",
+    "Major draw action planned"
+  ]}
+  actions={[
+    "1. Use search card to bench redundant basic",
+    "2. Execute draw action with higher probability of hitting logic"
+  ]}
+  metadata={[
+    { label: "Logic Gain", value: "Significant" }
+  ]}
+/>
+
+## Developer Rule
+> If you have a way to move a card from the Deck array to the Board for free (e.g., Nest Ball for a redundant basic), do it immediately before any major draw action.

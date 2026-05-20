@@ -1,66 +1,128 @@
-import { z } from 'zod';
+import { Schema as S } from "effect";
+
+export const PLATFORM_NAME = "PokeDojo";
+
+export { GlossaryTermSchema, SourceRefSchema } from "./glossary.js";
+export type { GlossaryTerm, SourceRef } from "./glossary.js";
 
 /**
  * Core TCG Card Definition
  */
-export const CardSchema = z.object({
-  id: z.string().describe('Unique ID from TCGdex or internal DB'),
-  name: z.string(),
-  supertype: z.enum(['Pokémon', 'Trainer', 'Energy']),
-  subtypes: z.array(z.string()).optional(),
-  hp: z.string().optional(),
-  types: z.array(z.string()).optional(),
-  rules: z.array(z.string()).optional(),
+export const CardSchema = S.Struct({
+  id: S.String.pipe(S.annotations({ description: "Unique ID from TCGdex or internal DB" })),
+  name: S.String,
+  supertype: S.Literal("Pokémon", "Trainer", "Energy"),
+  subtypes: S.optional(S.Array(S.String)).pipe(S.withDecodingDefault(() => [])),
+  hp: S.optional(S.String),
+  types: S.optional(S.Array(S.String)).pipe(S.withDecodingDefault(() => [])),
+  rules: S.optional(S.Array(S.String)).pipe(S.withDecodingDefault(() => [])),
 });
 
-export type Card = z.infer<typeof CardSchema>;
+export type Card = S.Schema.Type<typeof CardSchema>;
 
 /**
  * Board State Snapshot
  */
-export const BoardStateSchema = z.object({
-  active: z.string().describe('Card ID of the active Pokémon'),
-  bench: z.array(z.string()).describe('List of Card IDs on the bench'),
-  hand: z.array(z.string()).describe('List of Card IDs in hand'),
-  discard: z.array(z.string()).describe('List of Card IDs in discard'),
-  prizes: z.number().describe('Number of prize cards remaining'),
-  deckCount: z.number().describe('Number of cards remaining in deck'),
+export const BoardStateSchema = S.Struct({
+  active: S.String.pipe(S.annotations({ description: "Card ID of the active Pokémon" })),
+  bench: S.Array(S.String).pipe(S.annotations({ description: "List of Card IDs on the bench" })),
+  hand: S.Array(S.String).pipe(S.annotations({ description: "List of Card IDs in hand" })),
+  discard: S.Array(S.String).pipe(S.annotations({ description: "List of Card IDs in discard" })),
+  prizes: S.Number.pipe(S.annotations({ description: "Number of prize cards remaining" })),
+  deckCount: S.Number.pipe(S.annotations({ description: "Number of cards remaining in deck" })),
 });
 
-export type BoardState = z.infer<typeof BoardStateSchema>;
+export type BoardState = S.Schema.Type<typeof BoardStateSchema>;
 
 /**
  * Interactive Lesson Scenario (Jump Start)
  */
-export const ScenarioOptionSchema = z.object({
-  id: z.string(),
-  text: z.string(),
-  isCorrect: z.boolean(),
-  feedback: z.string(),
-  nextStepId: z.string().optional(),
+export const ScenarioOptionSchema = S.Struct({
+  id: S.String,
+  text: S.String,
+  isCorrect: S.Boolean,
+  feedback: S.String,
+  nextStepId: S.Union(S.String, S.Null),
 });
 
-export const JumpStartScenarioSchema = z.object({
-  id: z.string(),
-  gymNumber: z.number(),
-  title: z.string(),
-  description: z.string(),
+export const JumpStartScenarioSchema = S.Struct({
+  id: S.String,
+  gymNumber: S.Number,
+  title: S.String,
+  description: S.String,
   initialBoardState: BoardStateSchema,
-  question: z.string(),
-  options: z.array(ScenarioOptionSchema),
-  logicConceptId: z.string().describe('Links to concepts.json (e.g., sequencing)'),
+  question: S.String,
+  options: S.Array(ScenarioOptionSchema),
+  logicConceptId: S.String.pipe(S.annotations({ description: "Links to concepts.json (e.g., sequencing)" })),
 });
 
-export type JumpStartScenario = z.infer<typeof JumpStartScenarioSchema>;
+export type JumpStartScenario = S.Schema.Type<typeof JumpStartScenarioSchema>;
 
 /**
  * Battle Log Audit Result
  */
-export const SequencingAuditSchema = z.object({
-  status: z.enum(['Optimal', 'Suboptimal']),
-  issue: z.string().optional(),
-  correction: z.string().optional(),
-  logicId: z.string().optional(),
+export const SequencingAuditSchema = S.Struct({
+  status: S.Literal("Optimal", "Suboptimal"),
+  issue: S.optional(S.String),
+  correction: S.optional(S.String),
+  logicId: S.optional(S.String),
 });
 
-export type SequencingAudit = z.infer<typeof SequencingAuditSchema>;
+export type SequencingAudit = S.Schema.Type<typeof SequencingAuditSchema>;
+
+/**
+ * Glossary Concept Definition (Relational)
+ */
+export const GlossaryConceptSchema = S.Struct({
+  id: S.String,
+  name: S.String,
+  aliases: S.Array(S.String),
+  category: S.Literal("Game State", "Strategy", "Advanced Logic", "Resource Management"),
+  related: S.optional(S.Array(S.String)).pipe(S.withDecodingDefault(() => [])),
+  definition: S.String,
+  developer_rule: S.optional(S.String),
+});
+
+export type GlossaryConcept = S.Schema.Type<typeof GlossaryConceptSchema>;
+
+/**
+ * Decision Trainer Scenario (Multi-Step Card Chain)
+ */
+export const DecisionChoiceSchema = S.Struct({
+  id: S.String,
+  choiceText: S.String,
+  isCorrect: S.Boolean,
+  consequenceNarrative: S.String,
+  explanation: S.String,
+  nextStepId: S.Union(S.String, S.Null),
+});
+
+export const DecisionStepSchema = S.Struct({
+  id: S.String,
+  stepNumber: S.Number,
+  boardState: BoardStateSchema,
+  opponentBoard: S.optional(BoardStateSchema).pipe(S.withDecodingDefault(() => ({
+    active: '',
+    bench: [],
+    hand: [],
+    discard: [],
+    prizes: 6,
+    deckCount: 60,
+  }))),
+  opponentHandCount: S.optional(S.Number).pipe(S.withDecodingDefault(() => 3)),
+  question: S.String,
+  contextNarrative: S.String,
+  choices: S.Array(DecisionChoiceSchema),
+});
+
+export const DecisionScenarioSchema = S.Struct({
+  id: S.String,
+  gymSlug: S.String,
+  title: S.String,
+  description: S.String,
+  steps: S.Array(DecisionStepSchema),
+});
+
+export type DecisionChoice = S.Schema.Type<typeof DecisionChoiceSchema>;
+export type DecisionStep = S.Schema.Type<typeof DecisionStepSchema>;
+export type DecisionScenario = S.Schema.Type<typeof DecisionScenarioSchema>;

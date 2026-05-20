@@ -1,0 +1,33 @@
+---
+id: liability
+name: "Liability"
+category: "Resource Management"
+aliases: ["Two-Prizer", "Bench Fodder"]
+related: ["prize_mapping", "uptrade"]
+frequency: 31
+weight: 1
+---
+
+# Liability
+
+A Pokémon on the bench that is easy for the opponent to knock out for multiple prizes (usually an ex, V, or Rule Box Pokémon).
+
+<LogicNode 
+  variant="caution"
+  title="Iono Liability Check"
+  conditions={[
+    "Hand size > 6 cards",
+    "Opponent has Iono in discard",
+    "Remaining Prizes: 1 or 2"
+  ]}
+  actions={[
+    "Thin unnecessary resources from hand",
+    "Prioritize benching a 'setup' Pokémon if possible"
+  ]}
+  metadata={[
+    { label: "Strategic Risk", value: "High" }
+  ]}
+/>
+
+## Developer Rule
+> If your prize map allows the opponent to win by only KOing Rule Box Pokémon, those are high-priority liabilities. Minimize their presence on the board unless they are providing essential logic.

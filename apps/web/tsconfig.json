@@ -1,0 +1,14 @@
+{
+  "extends": "../../packages/config/base.tsconfig.json",
+  "include": ["vite.config.ts", "app/**/*.ts", "app/**/*.tsx"],
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "noEmit": true,
+    "lib": ["DOM", "DOM.Iterable", "ESNext"],
+    "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom"],
+    "baseUrl": ".",
+    "paths": {
+      "~/*": ["./app/*"]
+    }
+  }
+}
