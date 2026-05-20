@@ -57,10 +57,13 @@ export function Card({ cardId, size = 'md', faceDown = false, className = '', on
   return (
     <motion.div
       layout
-      className={`${sizeClasses[size]} relative rounded-lg overflow-hidden border-2 border-border/50 shadow-lg ${onClick ? 'cursor-pointer' : ''} ${className}`}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      className={`${sizeClasses[size]} relative rounded-lg overflow-hidden border-2 border-border/50 shadow-lg ${onClick ? 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base' : ''} ${className}`}
       whileHover={onClick ? { scale: 1.05, zIndex: 10 } : { scale: 1.02, zIndex: 10 }}
       whileTap={onClick ? { scale: 0.98 } : {}}
       onClick={onClick}
+      onKeyDown={onClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } } : undefined}
     >
       <div className={`absolute inset-0 bg-gradient-to-br from-surface-raised to-surface-sunken ${loaded ? 'opacity-0' : 'opacity-100'} transition-opacity duration-200`} />
       <img
