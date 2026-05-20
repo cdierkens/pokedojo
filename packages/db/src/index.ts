@@ -17,3 +17,4 @@ export {
 export type { ScenarioDoc, UserProgressDoc } from './scenarios.js';
 
 export { ScenarioQueries, ScenarioNotFoundError } from './queries/scenarios.js';
+export { ScenarioQueriesLive } from './queries/scenarios-firestore.js';
