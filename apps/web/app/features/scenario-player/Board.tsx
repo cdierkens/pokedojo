@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import type { BoardState } from '@pokedojo/types';
 import { CardZone } from './CardZone.js';
 import { Card } from './Card.js';
+import { HandViewer } from './HandViewer.js';
 
 interface BoardProps {
   playerBoard: BoardState;
@@ -100,6 +101,10 @@ export function Board({ playerBoard, opponentBoard, opponentHandCount, onDiscard
           </div>
 
           <div className="flex flex-col items-end gap-2">
+            <HandViewer
+              cardIds={playerBoard.hand}
+              onCardClick={onCardClick ?? (() => {})}
+            />
             <CardZone label="" cardIds={[]} count={playerBoard.deckCount} />
             <CardZone
               label="Discard"
