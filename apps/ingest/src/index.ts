@@ -8,6 +8,7 @@ import { MetaService, MetaServiceLive } from "./meta.js";
 import { RegionalService, RegionalServiceLive } from "./regional.js";
 import { YouTubeService, YouTubeServiceLive } from "./youtube.js";
 import { GlossaryExtractService, GlossaryExtractServiceLive } from "./glossary-extract.js";
+import { GlossaryGenerateServiceTag, GlossaryGenerateServiceLive } from "./glossary-generate.js";
 import * as path from "path";
 
 const program = new Command();
@@ -181,6 +182,35 @@ program
       console.log(JSON.stringify(result.value, null, 2));
     } else {
       console.error("Glossary extraction failed:");
+      console.error(Cause.pretty(result.cause));
+      process.exit(1);
+    }
+  });
+
+program
+  .command("glossary-generate")
+  .description("Generate glossary MDX files from extracted terms")
+  .option("-d, --data-dir <path>", "Path to data directory", "./data")
+  .option("-o, --output-dir <path>", "Path to output directory", "../../apps/web/app/content/glossary-generated")
+  .action(async (options) => {
+    const dataDir = path.resolve(options.dataDir);
+    const outputDir = path.resolve(options.outputDir);
+
+    const runnable = Effect.gen(function* () {
+      const service = yield* GlossaryGenerateServiceTag;
+      return yield* service.generateGlossaryFiles(dataDir, outputDir);
+    }).pipe(
+      Effect.provide(GlossaryGenerateServiceLive),
+      Effect.provide(GlossaryExtractServiceLive),
+      Effect.provide(NodeFileSystem.layer)
+    );
+
+    const result = await Effect.runPromiseExit(runnable);
+
+    if (result._tag === "Success") {
+      console.log(`Generated ${result.value} glossary MDX files in ${outputDir}`);
+    } else {
+      console.error("Glossary generation failed:");
       console.error(Cause.pretty(result.cause));
       process.exit(1);
     }
