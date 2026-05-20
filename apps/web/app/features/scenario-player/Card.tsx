@@ -25,6 +25,7 @@ export function Card({ cardId, size = 'md', faceDown = false, className = '', on
     sm: 'w-12 h-16',
     md: 'w-16 h-22',
     lg: 'w-24 h-33',
+    xl: 'w-[min(360px,85vw)] h-[min(495px,85vh)]',
   };
 
   if (faceDown) {
@@ -61,13 +62,11 @@ export function Card({ cardId, size = 'md', faceDown = false, className = '', on
       whileTap={onClick ? { scale: 0.98 } : {}}
       onClick={onClick}
     >
-      {!loaded && (
-        <div className="absolute inset-0 bg-surface-200 animate-pulse" />
-      )}
+      <div className={`absolute inset-0 bg-gradient-to-br from-surface-raised to-surface-sunken ${loaded ? 'opacity-0' : 'opacity-100'} transition-opacity duration-200`} />
       <img
         src={getCardImageUrl(cardId)}
         alt={cardId}
-        className="w-full h-full object-cover"
+        className="w-full h-full object-cover relative z-10"
         onLoad={() => setLoaded(true)}
         onError={() => setError(true)}
         loading="lazy"

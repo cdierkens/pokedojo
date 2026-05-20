@@ -13,31 +13,32 @@ export function CardDetail({ cardId, onClose }: CardDetailProps) {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4"
+        transition={{ duration: 0.2 }}
+        className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50"
         onClick={onClose}
       >
         <motion.div
-          initial={{ scale: 0.9, opacity: 0 }}
+          initial={{ scale: 0.3, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
-          exit={{ scale: 0.9, opacity: 0 }}
-          transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-          className="bg-surface-raised rounded-2xl p-6 max-w-md w-full border border-border/50 shadow-2xl"
+          exit={{ scale: 0.3, opacity: 0 }}
+          transition={{ type: 'spring', damping: 20, stiffness: 200 }}
+          className="relative flex flex-col items-center justify-center p-2"
           onClick={e => e.stopPropagation()}
         >
-          <div className="flex justify-between items-center mb-4">
-            <h3 className="text-lg font-semibold text-content-primary">{cardId}</h3>
-            <button
-              onClick={onClose}
-              className="text-content-muted hover:text-content-primary transition-colors"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
+          <button
+            onClick={onClose}
+            className="absolute -top-10 right-0 text-white/70 hover:text-white transition-colors"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+
+          <div className="max-h-[90vh] w-auto">
+            <Card cardId={cardId} size="xl" />
           </div>
-          <div className="flex justify-center">
-            <Card cardId={cardId} size="lg" />
-          </div>
+
+          <p className="text-white/50 text-sm mt-3 font-mono">{cardId}</p>
         </motion.div>
       </motion.div>
     </AnimatePresence>
