@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { useScenarioPlayer } from './useScenarioPlayer.js';
 import { Board } from './Board.js';
 import { ChoicePanel } from './ChoicePanel.js';
 import { ConsequenceOverlay } from './ConsequenceOverlay.js';
 import { DiscardViewer } from './DiscardViewer.js';
+import { CardDetail } from './CardDetail.js';
 import type { DecisionStep } from '@pokedojo/types';
 
 interface ScenarioPlayerProps {
@@ -14,6 +16,8 @@ interface ScenarioPlayerProps {
 }
 
 export function ScenarioPlayer(props: ScenarioPlayerProps) {
+  const [selectedCard, setSelectedCard] = useState<string | null>(null);
+
   const {
     state,
     discardViewer,
@@ -51,6 +55,7 @@ export function ScenarioPlayer(props: ScenarioPlayerProps) {
         opponentBoard={opponentBoard}
         opponentHandCount={opponentHandCount}
         onDiscardInspect={(owner) => inspectDiscard(owner, (owner === 'player' ? boardState : opponentBoard).discard)}
+        onCardClick={(cardId) => setSelectedCard(cardId)}
       />
 
       {state.matches('presenting') && (
@@ -81,6 +86,13 @@ export function ScenarioPlayer(props: ScenarioPlayerProps) {
         <DiscardViewer
           cardIds={discardViewer.cards}
           onClose={closeDiscardViewer}
+        />
+      )}
+
+      {selectedCard && (
+        <CardDetail
+          cardId={selectedCard}
+          onClose={() => setSelectedCard(null)}
         />
       )}
     </div>

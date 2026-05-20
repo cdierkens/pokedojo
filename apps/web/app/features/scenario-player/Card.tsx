@@ -6,6 +6,7 @@ interface CardProps {
   size?: 'sm' | 'md' | 'lg';
   faceDown?: boolean;
   className?: string;
+  onClick?: () => void;
 }
 
 function getCardImageUrl(cardId: string): string {
@@ -16,7 +17,7 @@ function getCardImageUrl(cardId: string): string {
   return `https://assets.tcgdex.net/en/${setGroup}/${setId}/${num}/high.webp`;
 }
 
-export function Card({ cardId, size = 'md', faceDown = false, className = '' }: CardProps) {
+export function Card({ cardId, size = 'md', faceDown = false, className = '', onClick }: CardProps) {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState(false);
 
@@ -55,9 +56,10 @@ export function Card({ cardId, size = 'md', faceDown = false, className = '' }: 
   return (
     <motion.div
       layout
-      className={`${sizeClasses[size]} relative rounded-lg overflow-hidden border-2 border-border/50 shadow-lg ${className}`}
-      whileHover={{ scale: 1.05, zIndex: 10 }}
-      whileTap={{ scale: 0.98 }}
+      className={`${sizeClasses[size]} relative rounded-lg overflow-hidden border-2 border-border/50 shadow-lg ${onClick ? 'cursor-pointer' : ''} ${className}`}
+      whileHover={onClick ? { scale: 1.05, zIndex: 10 } : { scale: 1.02, zIndex: 10 }}
+      whileTap={onClick ? { scale: 0.98 } : {}}
+      onClick={onClick}
     >
       {!loaded && (
         <div className="absolute inset-0 bg-surface-200 animate-pulse" />
