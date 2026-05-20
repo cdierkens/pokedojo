@@ -12,7 +12,7 @@ interface BoardProps {
 
 export function Board({ playerBoard, opponentBoard, opponentHandCount, onDiscardInspect, onCardClick }: BoardProps) {
   return (
-    <div className="w-full max-w-4xl mx-auto select-none">
+    <div className="w-full max-w-6xl mx-auto select-none">
       <div className="mb-4 pb-4 border-b border-border/50">
         <div className="grid grid-cols-3 gap-4">
           <div className="flex flex-col items-center">
@@ -22,12 +22,12 @@ export function Board({ playerBoard, opponentBoard, opponentHandCount, onDiscard
 
           <div className="flex flex-col items-center gap-2">
             <span className="text-xs text-content-muted uppercase tracking-wider">Bench</span>
-            <div className="flex gap-1 flex-wrap">
+            <div className="flex gap-1.5 flex-nowrap overflow-x-auto pb-1">
               {opponentBoard.bench.map(id => (
-                <Card key={id} cardId={id} size="md" onClick={() => onCardClick?.(id)} />
+                <Card key={id} cardId={id} size="sm" onClick={() => onCardClick?.(id)} />
               ))}
               {Array.from({ length: Math.max(0, 5 - opponentBoard.bench.length) }).map((_, i) => (
-                <div key={`empty-${i}`} className="w-16 h-22 rounded-lg border-2 border-dashed border-border/30" />
+                <div key={`empty-${i}`} className="w-12 h-16 rounded-lg border-2 border-dashed border-border/30 shrink-0" />
               ))}
             </div>
             <div className="mt-2">
@@ -66,12 +66,12 @@ export function Board({ playerBoard, opponentBoard, opponentHandCount, onDiscard
               </div>
             </div>
             <span className="text-xs text-content-muted uppercase tracking-wider">Bench</span>
-            <div className="flex gap-1 flex-wrap">
+            <div className="flex gap-1.5 flex-nowrap overflow-x-auto pb-1">
               {playerBoard.bench.map(id => (
-                <Card key={id} cardId={id} size="md" onClick={() => onCardClick?.(id)} />
+                <Card key={id} cardId={id} size="sm" onClick={() => onCardClick?.(id)} />
               ))}
               {Array.from({ length: Math.max(0, 5 - playerBoard.bench.length) }).map((_, i) => (
-                <div key={`empty-${i}`} className="w-16 h-22 rounded-lg border-2 border-dashed border-border/30" />
+                <div key={`empty-${i}`} className="w-12 h-16 rounded-lg border-2 border-dashed border-border/30 shrink-0" />
               ))}
             </div>
           </div>
