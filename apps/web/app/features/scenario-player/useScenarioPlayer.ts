@@ -5,7 +5,7 @@ import type { BoardState, DecisionStep, DecisionChoice } from '@pokedojo/types';
 
 interface UseScenarioPlayerOptions {
   scenarioSlug: string;
-  onLoadScenario: (slug: string) => Promise<{ step: DecisionStep; boardState: BoardState; steps?: DecisionStep[] }>;
+  onLoadScenario: (slug: string) => Promise<{ step: DecisionStep; boardState: BoardState; opponentBoard: BoardState; opponentHandCount: number; steps?: DecisionStep[] }>;
   onSaveProgress: (snapshot: unknown) => Promise<void>;
 }
 
@@ -26,9 +26,9 @@ export function useScenarioPlayer({ scenarioSlug, onLoadScenario, onSaveProgress
   useEffect(() => {
     if (state.matches('loading')) {
       onLoadScenario(scenarioSlug)
-        .then(({ step, boardState, steps }) => {
+        .then(({ step, boardState, opponentBoard, opponentHandCount, steps }) => {
           if (steps) allSteps.current = steps;
-          send({ type: 'SCENARIO_LOADED', step, boardState });
+          send({ type: 'SCENARIO_LOADED', step, boardState, opponentBoard, opponentHandCount });
         })
         .catch(err => {
           send({ type: 'SET_ERROR', error: String(err) });
@@ -54,6 +54,8 @@ export function useScenarioPlayer({ scenarioSlug, onLoadScenario, onSaveProgress
       type: 'ADVANCE_STEP',
       step: nextStep,
       boardState: nextStep ? nextStep.boardState : null,
+      opponentBoard: nextStep ? nextStep.opponentBoard : null,
+      opponentHandCount: nextStep ? (nextStep.opponentHandCount ?? null) : null,
     });
   }, [state.context.selectedChoice, send]);
 

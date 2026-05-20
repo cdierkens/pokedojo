@@ -3,7 +3,7 @@ import { Board } from './Board.js';
 import { ChoicePanel } from './ChoicePanel.js';
 import { ConsequenceOverlay } from './ConsequenceOverlay.js';
 import { DiscardViewer } from './DiscardViewer.js';
-import type { BoardState, DecisionStep } from '@pokedojo/types';
+import type { DecisionStep } from '@pokedojo/types';
 
 interface ScenarioPlayerProps {
   scenarioSlug: string;
@@ -28,7 +28,7 @@ export function ScenarioPlayer(props: ScenarioPlayerProps) {
     onSaveProgress: props.onSaveProgress,
   });
 
-  const { currentStep, currentChoices, selectedChoice, boardState } = state.context;
+  const { currentStep, currentChoices, selectedChoice, boardState, opponentBoard, opponentHandCount } = state.context;
 
   if (state.matches('idle') || state.matches('loading')) {
     return <LoadingView />;
@@ -44,22 +44,13 @@ export function ScenarioPlayer(props: ScenarioPlayerProps) {
 
   if (!currentStep || !boardState) return null;
 
-  const defaultBoard: BoardState = {
-    active: '',
-    bench: [],
-    hand: [],
-    discard: [],
-    prizes: 6,
-    deckCount: 60,
-  };
-
   return (
     <div className="py-6">
       <Board
         playerBoard={boardState}
-        opponentBoard={defaultBoard}
-        opponentHandCount={3}
-        onDiscardInspect={(owner) => inspectDiscard(owner, (owner === 'player' ? boardState : defaultBoard).discard)}
+        opponentBoard={opponentBoard}
+        opponentHandCount={opponentHandCount}
+        onDiscardInspect={(owner) => inspectDiscard(owner, (owner === 'player' ? boardState : opponentBoard).discard)}
       />
 
       {state.matches('presenting') && (

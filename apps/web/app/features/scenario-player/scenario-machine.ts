@@ -8,15 +8,17 @@ export interface ScenarioContext {
   selectedChoice: DecisionChoice | null;
   choicesHistory: { stepId: string; choiceId: string }[];
   boardState: BoardState | null;
+  opponentBoard: BoardState;
+  opponentHandCount: number;
   error: string | null;
 }
 
 export type ScenarioEvent =
   | { type: 'LOAD_SCENARIO'; scenarioSlug: string }
-  | { type: 'SCENARIO_LOADED'; step: DecisionStep; boardState: BoardState }
+  | { type: 'SCENARIO_LOADED'; step: DecisionStep; boardState: BoardState; opponentBoard: BoardState; opponentHandCount: number }
   | { type: 'SELECT_CHOICE'; choice: DecisionChoice }
   | { type: 'PLAY_CONSEQUENCE' }
-  | { type: 'ADVANCE_STEP'; step: DecisionStep | null; boardState: BoardState | null }
+  | { type: 'ADVANCE_STEP'; step: DecisionStep | null; boardState: BoardState | null; opponentBoard: BoardState | null; opponentHandCount: number | null }
   | { type: 'SET_ERROR'; error: string };
 
 export const scenarioMachine = createMachine({
@@ -33,6 +35,8 @@ export const scenarioMachine = createMachine({
     selectedChoice: null,
     choicesHistory: [],
     boardState: null,
+    opponentBoard: { active: '', bench: [], hand: [], discard: [], prizes: 6, deckCount: 60 },
+    opponentHandCount: 3,
     error: null,
   },
   states: {
@@ -52,6 +56,8 @@ export const scenarioMachine = createMachine({
             currentStep: ({ event }) => event.step,
             currentChoices: ({ event }) => [...event.step.choices] as DecisionChoice[],
             boardState: ({ event }) => event.boardState,
+            opponentBoard: ({ event }) => event.opponentBoard,
+            opponentHandCount: ({ event }) => event.opponentHandCount,
           }),
         },
         SET_ERROR: {
@@ -85,6 +91,8 @@ export const scenarioMachine = createMachine({
               currentStep: ({ event }) => event.step,
               currentChoices: ({ event }) => event.step ? [...event.step.choices] as DecisionChoice[] : [],
               boardState: ({ event }) => event.boardState,
+              opponentBoard: ({ event }) => event.opponentBoard ?? context.opponentBoard,
+              opponentHandCount: ({ event }) => event.opponentHandCount ?? context.opponentHandCount,
               selectedChoice: null,
               choicesHistory: ({ context }) =>
                 context.currentStep && context.selectedChoice

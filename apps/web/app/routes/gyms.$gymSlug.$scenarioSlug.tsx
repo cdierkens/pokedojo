@@ -21,6 +21,15 @@ const scenarioData: Record<string, DecisionScenario> = {
           prizes: 6,
           deckCount: 47,
         } as BoardState,
+        opponentBoard: {
+          active: 'sv08-010',
+          bench: ['sv08-015'],
+          hand: [],
+          discard: [],
+          prizes: 6,
+          deckCount: 53,
+        } as BoardState,
+        opponentHandCount: 6,
         question: 'You go first. After setup, you have 6 cards in hand including Ultra Ball, one Basic Pokemon, and a Supporter. What do you do?',
         contextNarrative: 'You won the coin flip and chose to go first. You put Exeggcute Active and set aside 6 Prize cards. Remember: on your first turn, you cannot attack or play a Supporter card. You can still play Item cards, bench Pokemon, and attach one Energy.',
         choices: [
@@ -61,8 +70,17 @@ const scenarioData: Record<string, DecisionScenario> = {
           prizes: 6,
           deckCount: 46,
         } as BoardState,
+        opponentBoard: {
+          active: 'sv08-010',
+          bench: ['sv08-015', 'sv08-007'],
+          hand: [],
+          discard: [],
+          prizes: 6,
+          deckCount: 52,
+        } as BoardState,
+        opponentHandCount: 5,
         question: 'You used Ultra Ball and benched Scatterbug. It\'s now turn 2. What\'s your priority?',
-        contextNarrative: 'Your opponent has set up one Active Pokemon and one on the bench. You have Exeggcute Active, Scatterbug benched, and 3 cards in hand including a Supporter.',
+        contextNarrative: 'Your opponent has set up one Active Pokemon and two on the bench. You have Exeggcute Active, Scatterbug benched, and 3 cards in hand including a Supporter.',
         choices: [
           {
             id: 'a',
@@ -117,7 +135,14 @@ export default function ScenarioRoute() {
   const handleLoadScenario = async (slug: string) => {
     const data = scenarioData[slug];
     const firstStep = data.steps[0];
-    return { step: firstStep, boardState: firstStep.boardState, steps: data.steps };
+    const defaultOpponent: BoardState = { active: '', bench: [], hand: [], discard: [], prizes: 6, deckCount: 60 };
+    return {
+      step: firstStep,
+      boardState: firstStep.boardState,
+      opponentBoard: firstStep.opponentBoard ?? defaultOpponent,
+      opponentHandCount: firstStep.opponentHandCount ?? 3,
+      steps: data.steps,
+    };
   };
 
   const handleSaveProgress = async (snapshot: unknown) => {
