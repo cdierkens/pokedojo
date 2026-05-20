@@ -13,7 +13,7 @@ function getCardImageUrl(cardId: string): string {
   const setId = parts[0];
   const num = parts[parts.length - 1];
   const setGroup = setId.startsWith('sv') ? 'sv' : setId.replace(/[0-9.]/g, '');
-  return `https://assets.tcgdex.net/en/${setGroup}/${setId}/${num}`;
+  return `https://assets.tcgdex.net/en/${setGroup}/${setId}/${num}/high.webp`;
 }
 
 export function Card({ cardId, size = 'md', faceDown = false, className = '' }: CardProps) {
