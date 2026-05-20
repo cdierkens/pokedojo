@@ -1,4 +1,4 @@
-import { AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Card } from './Card.js';
 
 interface CardZoneProps {
@@ -17,19 +17,28 @@ export function CardZone({ label, cardIds, maxSlots, faceDown = false, count, on
   return (
     <div className="flex flex-col gap-1">
       <span className="text-xs text-content-muted uppercase tracking-wider">{label}</span>
-      <div className="flex gap-1 flex-wrap">
+      <motion.div className="flex gap-1 flex-wrap" layout>
         <AnimatePresence mode="popLayout">
           {cardIds.map(id => (
-            <Card key={id} cardId={id} size="sm" faceDown={faceDown} />
+            <motion.div
+              key={id}
+              layout
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.8, transition: { duration: 0.15 } }}
+              transition={{ type: 'spring', stiffness: 300, damping: 25 }}
+            >
+              <Card cardId={id} size="sm" faceDown={faceDown} />
+            </motion.div>
           ))}
         </AnimatePresence>
         {Array.from({ length: Math.max(0, slots - cardIds.length) }).map((_, i) => (
           <div key={`empty-${i}`} className="w-12 h-16 rounded-lg border-2 border-dashed border-border/30" />
         ))}
         {count !== undefined && (
-          <span className="text-sm text-content-secondary self-center ml-2">{count}</span>
+          <motion.span className="text-sm text-content-secondary self-center ml-2" layout>{count}</motion.span>
         )}
-      </div>
+      </motion.div>
       {clickable && onClick && (
         <button
           onClick={onClick}

@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from 'framer-motion';
 import type { BoardState } from '@pokedojo/types';
 import { CardZone } from './CardZone.js';
 import { Card } from './Card.js';
@@ -22,14 +23,25 @@ export function Board({ playerBoard, opponentBoard, opponentHandCount, onDiscard
 
           <div className="flex flex-col items-center gap-2">
             <span className="text-xs text-content-muted uppercase tracking-wider">Bench</span>
-            <div className="flex gap-1.5 flex-nowrap overflow-x-auto pb-1">
-              {opponentBoard.bench.map(id => (
-                <Card key={id} cardId={id} size="sm" onClick={() => onCardClick?.(id)} />
-              ))}
+            <motion.div className="flex gap-1.5 flex-nowrap overflow-x-auto pb-1" layout>
+              <AnimatePresence mode="popLayout">
+                {opponentBoard.bench.map(id => (
+                  <motion.div
+                    key={id}
+                    layout
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 20, transition: { duration: 0.15 } }}
+                    transition={{ type: 'spring', stiffness: 300, damping: 25 }}
+                  >
+                    <Card cardId={id} size="sm" onClick={() => onCardClick?.(id)} />
+                  </motion.div>
+                ))}
+              </AnimatePresence>
               {Array.from({ length: Math.max(0, 5 - opponentBoard.bench.length) }).map((_, i) => (
                 <div key={`empty-${i}`} className="w-12 aspect-[2.5/3.5] rounded-lg border-2 border-dashed border-border/30 shrink-0" />
               ))}
-            </div>
+            </motion.div>
             <div className="mt-2">
               <span className="text-xs text-content-muted uppercase tracking-wider">Active</span>
               <div className="mt-1">
@@ -66,14 +78,25 @@ export function Board({ playerBoard, opponentBoard, opponentHandCount, onDiscard
               </div>
             </div>
             <span className="text-xs text-content-muted uppercase tracking-wider">Bench</span>
-            <div className="flex gap-1.5 flex-nowrap overflow-x-auto pb-1">
-              {playerBoard.bench.map(id => (
-                <Card key={id} cardId={id} size="sm" onClick={() => onCardClick?.(id)} />
-              ))}
+            <motion.div className="flex gap-1.5 flex-nowrap overflow-x-auto pb-1" layout>
+              <AnimatePresence mode="popLayout">
+                {playerBoard.bench.map(id => (
+                  <motion.div
+                    key={id}
+                    layout
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 20, transition: { duration: 0.15 } }}
+                    transition={{ type: 'spring', stiffness: 300, damping: 25 }}
+                  >
+                    <Card cardId={id} size="sm" onClick={() => onCardClick?.(id)} />
+                  </motion.div>
+                ))}
+              </AnimatePresence>
               {Array.from({ length: Math.max(0, 5 - playerBoard.bench.length) }).map((_, i) => (
                 <div key={`empty-${i}`} className="w-12 aspect-[2.5/3.5] rounded-lg border-2 border-dashed border-border/30 shrink-0" />
               ))}
-            </div>
+            </motion.div>
           </div>
 
           <div className="flex flex-col items-end gap-2">
