@@ -9,7 +9,11 @@ interface CardProps {
 }
 
 function getCardImageUrl(cardId: string): string {
-  return `https://api.tcgdex.net/v2/en/cards/${cardId}/image`;
+  const parts = cardId.split('-');
+  const setId = parts[0];
+  const num = parts[parts.length - 1];
+  const setGroup = setId.startsWith('sv') ? 'sv' : setId.replace(/[0-9.]/g, '');
+  return `https://assets.tcgdex.net/en/${setGroup}/${setId}/${num}`;
 }
 
 export function Card({ cardId, size = 'md', faceDown = false, className = '' }: CardProps) {
