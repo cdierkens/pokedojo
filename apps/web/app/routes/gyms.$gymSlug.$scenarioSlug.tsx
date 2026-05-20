@@ -4,6 +4,7 @@ import { Effect, Exit, Cause } from 'effect';
 import { ScenarioQueriesLive, ScenarioQueries } from '@pokedojo/db';
 import { ScenarioPlayer } from '~/features/scenario-player/index.js';
 import type { BoardState, DecisionScenario } from '@pokedojo/types';
+import { scenarioData } from '~/content/scenarios/data.js';
 
 function getSessionId(request: Request): string {
   const cookie = request.headers.get('cookie') || '';
@@ -16,6 +17,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const scenarioSlug = params.scenarioSlug!;
   const sessionId = getSessionId(request);
 
+  // Try Firestore first, fall back to hardcoded seed data
   const program = Effect.gen(function* () {
     const queries = yield* ScenarioQueries;
     const scenario = yield* queries.loadBySlug(scenarioSlug);
@@ -23,31 +25,31 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     return { scenario, progress };
   }).pipe(
     Effect.provide(ScenarioQueriesLive),
-    Effect.mapError((err) => {
-      if (err && typeof err === 'object' && '_tag' in err && (err as { _tag: string })._tag === 'ScenarioNotFoundError') {
-        return new Response('Scenario not found', { status: 404 });
-      }
-      return new Response('Internal server error', { status: 500 });
-    }),
   );
 
   const exit = await Effect.runPromiseExit(program);
 
-  if (Exit.isFailure(exit)) {
-    const response = Cause.failureOption(exit.cause).pipe(
-      Effect.map((err) => err instanceof Response ? err : new Response('Internal server error', { status: 500 })),
-      Effect.runSync,
-    );
-    throw response;
+  if (Exit.isSuccess(exit)) {
+    const { scenario, progress } = exit.value;
+    return {
+      scenarioSlug,
+      sessionId,
+      scenario: scenario.definition as DecisionScenario,
+      savedSnapshot: progress?.snapshot ?? null,
+    };
   }
 
-  const { scenario, progress } = exit.value;
+  // Fallback to hardcoded seed data
+  const seedScenario = scenarioData[scenarioSlug];
+  if (!seedScenario) {
+    throw new Response('Scenario not found', { status: 404 });
+  }
 
   return {
     scenarioSlug,
     sessionId,
-    scenario: scenario.definition as DecisionScenario,
-    savedSnapshot: progress?.snapshot ?? null,
+    scenario: seedScenario,
+    savedSnapshot: null,
   };
 }
 

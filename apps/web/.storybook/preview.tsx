@@ -1,6 +1,6 @@
 import type { Preview } from "@storybook/react";
 import { withThemeByClassName } from "@storybook/addon-themes";
-import "~/tailwind.css";
+import "../../../packages/ui/src/globals.css";
 
 const preview: Preview = {
   parameters: {

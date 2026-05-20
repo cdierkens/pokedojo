@@ -10,7 +10,7 @@ export const makeScenarioQueries = (): ScenarioQueries => ({
   loadBySlug: (slug: string) =>
     Effect.tryPromise({
       try: async () => scenariosRef.doc(slug).get(),
-      catch: (error) => new ScenarioNotFoundError(slug),
+      catch: (_error) => new ScenarioNotFoundError(slug),
     }).pipe(
       Effect.flatMap((doc) => {
         if (!doc.exists) {
@@ -29,8 +29,10 @@ export const makeScenarioQueries = (): ScenarioQueries => ({
           ...doc.data(),
         })) as (ScenarioDoc & { slug: string })[];
       },
-      catch: () => [] as (ScenarioDoc & { slug: string })[],
-    }),
+      catch: () => new ScenarioNotFoundError(gymSlug),
+    }).pipe(
+      Effect.catchAll(() => Effect.succeed([] as (ScenarioDoc & { slug: string })[])),
+    ),
 
   saveProgress: (sessionId: string, scenarioSlug: string, snapshot: unknown) =>
     Effect.tryPromise({
@@ -48,8 +50,10 @@ export const makeScenarioQueries = (): ScenarioQueries => ({
           { merge: true },
         );
       },
-      catch: () => undefined,
-    }),
+      catch: () => new Error('Failed to save progress'),
+    }).pipe(
+      Effect.catchAll(() => Effect.succeed(undefined)),
+    ),
 
   loadProgress: (sessionId: string, scenarioSlug: string) =>
     Effect.tryPromise({
@@ -58,8 +62,10 @@ export const makeScenarioQueries = (): ScenarioQueries => ({
         if (!doc.exists) return null;
         return doc.data() as UserProgressDoc;
       },
-      catch: () => null,
-    }),
+      catch: () => new Error('Failed to load progress'),
+    }).pipe(
+      Effect.catchAll(() => Effect.succeed(null as UserProgressDoc | null)),
+    ),
 });
 
 export const ScenarioQueriesLive = Layer.succeed(
