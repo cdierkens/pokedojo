@@ -1,0 +1,71 @@
+import { motion } from 'framer-motion';
+import { useState } from 'react';
+
+interface CardProps {
+  cardId: string;
+  size?: 'sm' | 'md' | 'lg';
+  faceDown?: boolean;
+  className?: string;
+}
+
+function getCardImageUrl(cardId: string): string {
+  return `https://api.tcgdex.net/v2/en/cards/${cardId}/image`;
+}
+
+export function Card({ cardId, size = 'md', faceDown = false, className = '' }: CardProps) {
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState(false);
+
+  const sizeClasses = {
+    sm: 'w-12 h-16',
+    md: 'w-16 h-22',
+    lg: 'w-24 h-33',
+  };
+
+  if (faceDown) {
+    return (
+      <motion.div
+        layout
+        className={`${sizeClasses[size]} rounded-lg bg-gradient-to-br from-brand to-brand/80 border-2 border-brand/50 shadow-lg ${className}`}
+        initial={false}
+        animate={{ rotateY: 0 }}
+      >
+        <div className="w-full h-full flex items-center justify-center">
+          <span className="text-white/50 text-xs font-bold">POKEMON</span>
+        </div>
+      </motion.div>
+    );
+  }
+
+  if (error) {
+    return (
+      <motion.div
+        layout
+        className={`${sizeClasses[size]} rounded-lg bg-surface-200 border-2 border-border/50 flex items-center justify-center ${className}`}
+      >
+        <span className="text-content-muted text-xs">?</span>
+      </motion.div>
+    );
+  }
+
+  return (
+    <motion.div
+      layout
+      className={`${sizeClasses[size]} relative rounded-lg overflow-hidden border-2 border-border/50 shadow-lg ${className}`}
+      whileHover={{ scale: 1.05, zIndex: 10 }}
+      whileTap={{ scale: 0.98 }}
+    >
+      {!loaded && (
+        <div className="absolute inset-0 bg-surface-200 animate-pulse" />
+      )}
+      <img
+        src={getCardImageUrl(cardId)}
+        alt={cardId}
+        className="w-full h-full object-cover"
+        onLoad={() => setLoaded(true)}
+        onError={() => setError(true)}
+        loading="lazy"
+      />
+    </motion.div>
+  );
+}
