@@ -22,16 +22,15 @@ export function Card({ cardId, size = 'md', faceDown = false, className = '', on
   const [error, setError] = useState(false);
 
   const sizeClasses = {
-    sm: 'w-12 h-16',
-    md: 'w-16 h-22',
-    lg: 'w-24 h-33',
-    xl: 'w-[min(360px,85vw)] h-[min(495px,85vh)]',
+    sm: 'w-12 aspect-[2.5/3.5]',
+    md: 'w-16 aspect-[2.5/3.5]',
+    lg: 'w-24 aspect-[2.5/3.5]',
+    xl: 'w-[min(360px,85vw)] aspect-[2.5/3.5]',
   };
 
   if (faceDown) {
     return (
       <motion.div
-        layout
         className={`${sizeClasses[size]} rounded-lg bg-gradient-to-br from-brand to-brand/80 border-2 border-brand/50 shadow-lg ${className}`}
         initial={false}
         animate={{ rotateY: 0 }}
@@ -46,7 +45,6 @@ export function Card({ cardId, size = 'md', faceDown = false, className = '', on
   if (error) {
     return (
       <motion.div
-        layout
         className={`${sizeClasses[size]} rounded-lg bg-surface-200 border-2 border-border/50 flex items-center justify-center ${className}`}
       >
         <span className="text-content-muted text-xs">?</span>
@@ -56,7 +54,6 @@ export function Card({ cardId, size = 'md', faceDown = false, className = '', on
 
   return (
     <motion.div
-      layout
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
       className={`${sizeClasses[size]} relative rounded-lg overflow-hidden border-2 border-border/50 shadow-lg ${onClick ? 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base' : ''} ${className}`}

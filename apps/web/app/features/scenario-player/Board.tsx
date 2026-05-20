@@ -27,7 +27,7 @@ export function Board({ playerBoard, opponentBoard, opponentHandCount, onDiscard
                 <Card key={id} cardId={id} size="sm" onClick={() => onCardClick?.(id)} />
               ))}
               {Array.from({ length: Math.max(0, 5 - opponentBoard.bench.length) }).map((_, i) => (
-                <div key={`empty-${i}`} className="w-12 h-16 rounded-lg border-2 border-dashed border-border/30 shrink-0" />
+                <div key={`empty-${i}`} className="w-12 aspect-[2.5/3.5] rounded-lg border-2 border-dashed border-border/30 shrink-0" />
               ))}
             </div>
             <div className="mt-2">
@@ -71,7 +71,7 @@ export function Board({ playerBoard, opponentBoard, opponentHandCount, onDiscard
                 <Card key={id} cardId={id} size="sm" onClick={() => onCardClick?.(id)} />
               ))}
               {Array.from({ length: Math.max(0, 5 - playerBoard.bench.length) }).map((_, i) => (
-                <div key={`empty-${i}`} className="w-12 h-16 rounded-lg border-2 border-dashed border-border/30 shrink-0" />
+                <div key={`empty-${i}`} className="w-12 aspect-[2.5/3.5] rounded-lg border-2 border-dashed border-border/30 shrink-0" />
               ))}
             </div>
           </div>
