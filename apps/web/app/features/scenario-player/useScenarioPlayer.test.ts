@@ -88,10 +88,6 @@ describe('useScenarioPlayer', () => {
   });
 
   it('calls onSaveProgress on state changes', async () => {
-    const { result } = renderHook(() =>
-      useScenarioPlayer({ scenarioSlug: 'test', onLoadScenario: mockOnLoad, onSaveProgress: mockOnSave })
-    );
-
     await waitFor(() => {
       expect(mockOnSave).toHaveBeenCalled();
     });

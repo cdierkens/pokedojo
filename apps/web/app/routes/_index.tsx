@@ -20,7 +20,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   try {
     S.decodeUnknownSync(WaitlistSchema)({ email });
-  } catch (e) {
+  } catch {
     return Response.json({ error: "Please enter a valid trainer email." }, { status: 400 });
   }
 
