@@ -6,13 +6,16 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "scripts": {
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
-    "@google-cloud/firestore": "^8.6.0"
+    "@google-cloud/firestore": "^8.6.0",
+    "effect": "^3.21.2"
   },
   "devDependencies": {
     "@pokedojo/config": "workspace:*",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vitest": "^4.1.7"
   }
 }

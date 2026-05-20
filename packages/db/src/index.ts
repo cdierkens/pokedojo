@@ -51,3 +51,5 @@ export {
   userProgressDocRef,
 } from './scenarios.js';
 export type { ScenarioDoc, UserProgressDoc } from './scenarios.js';
+
+export { ScenarioQueries, ScenarioNotFoundError } from './queries/scenarios.js';
