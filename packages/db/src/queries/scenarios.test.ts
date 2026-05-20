@@ -2,8 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { Effect, Layer } from 'effect';
 import { ScenarioNotFoundError, ScenarioQueries } from './scenarios.js';
 
-const mockScenario = {
-  slug: 'opening-hand-analysis',
+const mockScenarioDoc = {
   gymSlug: 'card-chain',
   order: 1,
   definition: { id: 'scenario', initial: 'idle', states: {} },
@@ -13,10 +12,10 @@ const mockScenario = {
 
 const TestQueriesLive = Layer.succeed(ScenarioQueries, {
   loadBySlug: (slug: string) =>
-    slug === mockScenario.slug
-      ? Effect.succeed(mockScenario)
+    slug === 'opening-hand-analysis'
+      ? Effect.succeed(mockScenarioDoc)
       : Effect.fail(new ScenarioNotFoundError(slug)),
-  loadByGym: () => Effect.succeed([mockScenario]),
+  loadByGym: () => Effect.succeed([{ ...mockScenarioDoc, slug: 'opening-hand-analysis' }]),
   saveProgress: () => Effect.succeed(undefined),
   loadProgress: () => Effect.succeed(null),
 });
@@ -28,7 +27,7 @@ describe('ScenarioQueries', () => {
       Effect.provide(TestQueriesLive),
       Effect.runPromise
     );
-    expect(result.slug).toBe('opening-hand-analysis');
+    expect(result.gymSlug).toBe('card-chain');
   });
 
   it('fails with ScenarioNotFoundError when not found', async () => {

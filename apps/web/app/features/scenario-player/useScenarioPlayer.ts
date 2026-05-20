@@ -1,17 +1,18 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useActor } from '@xstate/react';
 import { scenarioMachine } from './scenario-machine.js';
 import type { BoardState, DecisionStep, DecisionChoice } from '@pokedojo/types';
 
 interface UseScenarioPlayerOptions {
   scenarioSlug: string;
-  onLoadScenario: (slug: string) => Promise<{ step: DecisionStep; boardState: BoardState }>;
+  onLoadScenario: (slug: string) => Promise<{ step: DecisionStep; boardState: BoardState; steps?: DecisionStep[] }>;
   onSaveProgress: (snapshot: unknown) => Promise<void>;
 }
 
 export function useScenarioPlayer({ scenarioSlug, onLoadScenario, onSaveProgress }: UseScenarioPlayerOptions) {
   const [state, send] = useActor(scenarioMachine);
   const [discardViewer, setDiscardViewer] = useState<{ owner: 'player' | 'opponent'; cards: string[] } | null>(null);
+  const allSteps = useRef<DecisionStep[]>([]);
 
   useEffect(() => {
     send({ type: 'LOAD_SCENARIO', scenarioSlug });
@@ -25,7 +26,8 @@ export function useScenarioPlayer({ scenarioSlug, onLoadScenario, onSaveProgress
   useEffect(() => {
     if (state.matches('loading')) {
       onLoadScenario(scenarioSlug)
-        .then(({ step, boardState }) => {
+        .then(({ step, boardState, steps }) => {
+          if (steps) allSteps.current = steps;
           send({ type: 'SCENARIO_LOADED', step, boardState });
         })
         .catch(err => {
@@ -46,14 +48,14 @@ export function useScenarioPlayer({ scenarioSlug, onLoadScenario, onSaveProgress
     const selected = state.context.selectedChoice;
     const nextStepId = selected?.nextStepId ?? null;
     const nextStep = nextStepId
-      ? { ...state.context.currentStep!, id: nextStepId } as DecisionStep
+      ? allSteps.current.find(s => s.id === nextStepId) ?? null
       : null;
     send({
       type: 'ADVANCE_STEP',
       step: nextStep,
-      boardState: null,
+      boardState: nextStep ? nextStep.boardState : null,
     });
-  }, [state.context.selectedChoice, state.context.currentStep, send]);
+  }, [state.context.selectedChoice, send]);
 
   const inspectDiscard = useCallback((owner: 'player' | 'opponent', cards: string[]) => {
     setDiscardViewer({ owner, cards });

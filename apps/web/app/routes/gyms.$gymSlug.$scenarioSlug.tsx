@@ -1,7 +1,7 @@
 import { useLoaderData } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
 import { ScenarioPlayer } from '~/features/scenario-player/index.js';
-import type { BoardState, DecisionScenario } from '@pokedojo/types';
+import type { BoardState, DecisionScenario, DecisionStep } from '@pokedojo/types';
 
 const scenarioData: Record<string, DecisionScenario> = {
   'opening-hand-analysis': {
@@ -117,7 +117,7 @@ export default function ScenarioRoute() {
   const handleLoadScenario = async (slug: string) => {
     const data = scenarioData[slug];
     const firstStep = data.steps[0];
-    return { step: firstStep, boardState: firstStep.boardState };
+    return { step: firstStep, boardState: firstStep.boardState, steps: data.steps };
   };
 
   const handleSaveProgress = async (snapshot: unknown) => {

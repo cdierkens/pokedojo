@@ -1,4 +1,4 @@
-import { Effect, Context, Layer } from 'effect';
+import { Effect, Context } from 'effect';
 import {
   ScenarioDoc,
   UserProgressDoc,
