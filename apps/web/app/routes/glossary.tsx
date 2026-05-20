@@ -4,7 +4,7 @@ import fs from "fs";
 import path from "path";
 import matter from "gray-matter";
 import Markdown from "markdown-to-jsx";
-import { searchGlossary } from "@pokedojo/logic";
+import { searchGlossary, GlossaryConceptWithFrequency } from "@pokedojo/logic";
 import { 
   H1, H2, H3, H4, P, InlineCode, 
   Callout, LogicNode, Button, BrandLogo 
@@ -32,29 +32,31 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const query = url.searchParams.get("q") || "";
 
   const glossaryDir = path.join(process.cwd(), "app/content/glossary");
-  if (!fs.existsSync(glossaryDir)) {
-    return { concepts: [], query };
-  }
+  const generatedDir = path.join(process.cwd(), "app/content/glossary-generated");
 
-  const files = fs.readdirSync(glossaryDir);
+  const readConceptsFromDir = (dir: string): GlossaryConceptWithFrequency[] => {
+    if (!fs.existsSync(dir)) return [];
+    return fs.readdirSync(dir)
+      .filter((file) => file.endsWith(".mdx"))
+      .map((file) => {
+        const filePath = path.join(dir, file);
+        const fileContent = fs.readFileSync(filePath, "utf8");
+        const { data, content } = matter(fileContent);
+        const cleanedContent = content.replace(/^#\s+.*$/m, "").trim();
+        return {
+          ...data,
+          definition: cleanedContent,
+        } as GlossaryConceptWithFrequency;
+      });
+  };
 
-  const concepts: GlossaryConcept[] = files
-    .filter((file) => file.endsWith(".mdx"))
-    .map((file) => {
-      const filePath = path.join(glossaryDir, file);
-      const fileContent = fs.readFileSync(filePath, "utf8");
-      const { data, content } = matter(fileContent);
-      
-      // Strip the H1 header from the content since we render it manually
-      const cleanedContent = content.replace(/^#\s+.*$/m, "").trim();
-      
-      return {
-        ...data,
-        definition: cleanedContent,
-      } as GlossaryConcept;
-    });
+  const handCrafted = readConceptsFromDir(glossaryDir);
+  const generated = readConceptsFromDir(generatedDir);
 
-  const filteredConcepts = searchGlossary(concepts, query);
+  const handCraftedIds = new Set(handCrafted.map((c) => c.id));
+  const merged = [...handCrafted, ...generated.filter((c) => !handCraftedIds.has(c.id))];
+
+  const filteredConcepts = searchGlossary(merged, query);
 
   return { concepts: filteredConcepts, query };
 };
@@ -138,6 +140,15 @@ export default function Glossary() {
                           {alias}
                         </span>
                       ))}
+                    </div>
+                  )}
+
+                  {(concept as GlossaryConceptWithFrequency).frequency !== undefined && (concept as GlossaryConceptWithFrequency).frequency! > 0 && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-bold uppercase text-content-subtle">Frequency:</span>
+                      <span className="rounded bg-surface-sunken px-2 py-0.5 text-[11px] font-medium text-content-secondary border border-border/50">
+                        {(concept as GlossaryConceptWithFrequency).frequency} mentions
+                      </span>
                     </div>
                   )}
                 </div>
