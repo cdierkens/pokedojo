@@ -1,12 +1,13 @@
 import { Command } from "commander";
 import { Effect, Cause } from "effect";
-import { NodeHttpClient } from "@effect/platform-node";
+import { NodeHttpClient, NodeFileSystem } from "@effect/platform-node";
 import { parseJustinBasilHtml } from "./parser.js";
 import { Crawler } from "./crawler.js";
 import { RegistryService, RegistryServiceLive } from "./registry.js";
 import { MetaService, MetaServiceLive } from "./meta.js";
 import { RegionalService, RegionalServiceLive } from "./regional.js";
 import { YouTubeService, YouTubeServiceLive } from "./youtube.js";
+import { GlossaryExtractService, GlossaryExtractServiceLive } from "./glossary-extract.js";
 import * as path from "path";
 
 const program = new Command();
@@ -153,6 +154,33 @@ program
       console.log(`YouTube sync complete. Total videos synced: ${result.value}`);
     } else {
       console.error("YouTube sync failed:");
+      console.error(Cause.pretty(result.cause));
+      process.exit(1);
+    }
+  });
+
+program
+  .command("glossary-extract")
+  .description("Extract glossary terms from scraped markdown files")
+  .option("-d, --data-dir <path>", "Path to data directory", "./data")
+  .action(async (options) => {
+    const dataDir = path.resolve(options.dataDir);
+
+    const runnable = Effect.gen(function* () {
+      const service = yield* GlossaryExtractService;
+      return yield* service.extractGlossaryFromDirectory(dataDir);
+    }).pipe(
+      Effect.provide(GlossaryExtractServiceLive),
+      Effect.provide(NodeFileSystem.layer)
+    );
+
+    const result = await Effect.runPromiseExit(runnable);
+
+    if (result._tag === "Success") {
+      console.log(`Extracted ${result.value.length} glossary terms:`);
+      console.log(JSON.stringify(result.value, null, 2));
+    } else {
+      console.error("Glossary extraction failed:");
       console.error(Cause.pretty(result.cause));
       process.exit(1);
     }

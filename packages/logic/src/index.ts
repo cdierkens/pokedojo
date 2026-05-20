@@ -1,7 +1,7 @@
 /**
  * Logic for PokeDojo
  */
-export * from "./glossary";
-export * from "./mailing/loops";
-export * from "./terms/extractor";
-export * from "./terms/frequency";
+export * from "./glossary.js";
+export * from "./mailing/loops.js";
+export * from "./terms/extractor.js";
+export * from "./terms/frequency.js";
