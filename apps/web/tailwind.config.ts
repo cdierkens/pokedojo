@@ -7,6 +7,7 @@ export default {
   ...baseConfig as Config,
   content: [
     "./app/**/{**,.client,.server}/**/*.{js,jsx,ts,tsx}",
+    "./.storybook/**/*.{js,jsx,ts,tsx}",
     "../../packages/ui/src/**/*.{js,jsx,ts,tsx}",
   ],
   plugins: [typography, reactAria],
