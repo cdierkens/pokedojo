@@ -11,7 +11,7 @@ test.describe('Decision Trainer', () => {
 
   test('scenario loads and displays board state', async ({ page }) => {
     await page.goto('/gyms/card-chain/opening-hand-analysis');
-    await expect(page.getByText('You go first. Your opening hand has Ultra Ball, two Basic Pokemon, and a Supporter. What do you do?')).toBeVisible();
+    await expect(page.getByText('You go first. After setup, you have 6 cards in hand including Ultra Ball, one Basic Pokemon, and a Supporter. What do you do?')).toBeVisible();
     await expect(page.getByText('Play Ultra Ball (Item) to search for a Pokemon, then bench it')).toBeVisible();
   });
 
@@ -28,6 +28,6 @@ test.describe('Decision Trainer', () => {
     await page.getByText('Play Ultra Ball (Item) to search for a Pokemon, then bench it').click();
     await page.getByText('See what happens').click();
     await page.getByRole('button', { name: 'Continue' }).click();
-    await expect(page.getByText('You used Ultra Ball and benched a Pokemon. It\'s now turn 2. What\'s your priority?')).toBeVisible();
+    await expect(page.getByText('You used Ultra Ball and benched Scatterbug. It\'s now turn 2. What\'s your priority?')).toBeVisible();
   });
 });

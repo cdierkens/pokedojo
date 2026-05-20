@@ -16,13 +16,13 @@ const scenarioData: Record<string, DecisionScenario> = {
         boardState: {
           active: 'sv08-001',
           bench: [],
-          hand: ['sv04.5-091', 'sv08-005', 'sv08-007', 'sv08-010', 'sv08-015', 'sv08-020', 'swsh3.5-62'],
+          hand: ['sv04.5-091', 'sv08-005', 'sv08-007', 'sv08-010', 'sv08-015', 'swsh3.5-62'],
           discard: [],
           prizes: 6,
-          deckCount: 53,
+          deckCount: 47,
         } as BoardState,
-        question: 'You go first. Your opening hand has Ultra Ball, two Basic Pokemon, and a Supporter. What do you do?',
-        contextNarrative: 'You won the coin flip and chose to go first. Remember: on your first turn, you cannot attack or play a Supporter card. You can still play Item cards, bench Pokemon, and attach one Energy.',
+        question: 'You go first. After setup, you have 6 cards in hand including Ultra Ball, one Basic Pokemon, and a Supporter. What do you do?',
+        contextNarrative: 'You won the coin flip and chose to go first. You put Exeggcute Active and set aside 6 Prize cards. Remember: on your first turn, you cannot attack or play a Supporter card. You can still play Item cards, bench Pokemon, and attach one Energy.',
         choices: [
           {
             id: 'a',
@@ -56,13 +56,13 @@ const scenarioData: Record<string, DecisionScenario> = {
         boardState: {
           active: 'sv08-001',
           bench: ['sv08-005'],
-          hand: ['sv08-007', 'sv08-010', 'sv08-015', 'sv08-020'],
-          discard: ['sv04.5-091', 'swsh3.5-62'],
+          hand: ['sv08-007', 'sv08-010', 'sv08-015'],
+          discard: ['sv04.5-091', 'swsh3.5-62', 'sv08-020'],
           prizes: 6,
-          deckCount: 52,
+          deckCount: 46,
         } as BoardState,
-        question: 'You used Ultra Ball and benched a Pokemon. It\'s now turn 2. What\'s your priority?',
-        contextNarrative: 'Your opponent has set up one Active Pokemon and one on the bench. You have an Active Pokemon, one benched, and 4 cards in hand including a Supporter.',
+        question: 'You used Ultra Ball and benched Scatterbug. It\'s now turn 2. What\'s your priority?',
+        contextNarrative: 'Your opponent has set up one Active Pokemon and one on the bench. You have Exeggcute Active, Scatterbug benched, and 3 cards in hand including a Supporter.',
         choices: [
           {
             id: 'a',
