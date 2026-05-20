@@ -16,3 +16,4 @@ infra/Pulumi.*.yaml
 !infra/Pulumi.dev.yaml # If you want to keep the dev config in repo, otherwise ignore it
 .envrc
 apps/web/app/content/glossary-generated/
+.worktrees
