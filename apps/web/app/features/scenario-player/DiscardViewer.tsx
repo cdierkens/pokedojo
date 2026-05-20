@@ -20,7 +20,7 @@ export function DiscardViewer({ cardIds, onClose }: DiscardViewerProps) {
           initial={{ scale: 0.95 }}
           animate={{ scale: 1 }}
           exit={{ scale: 0.95 }}
-          className="bg-surface-100 rounded-2xl p-6 max-w-2xl w-full border border-border/50 shadow-2xl"
+          className="bg-surface-raised rounded-2xl p-6 max-w-2xl w-full border border-border/50 shadow-2xl"
           onClick={e => e.stopPropagation()}
         >
           <h3 className="text-lg font-semibold text-content-primary mb-4">Discard Pile</h3>
