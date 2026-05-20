@@ -11,13 +11,13 @@ test.describe('Decision Trainer', () => {
 
   test('scenario loads and displays board state', async ({ page }) => {
     await page.goto('/gyms/card-chain/opening-hand-analysis');
-    await expect(page.getByText('What do you play first?')).toBeVisible();
-    await expect(page.getByText('Ultra Ball to search for a supporter')).toBeVisible();
+    await expect(page.getByText('You go first. Your opening hand has Ultra Ball, two Basic Pokemon, and a Supporter. What do you do?')).toBeVisible();
+    await expect(page.getByText('Play Ultra Ball (Item) to search for a Pokemon, then bench it')).toBeVisible();
   });
 
   test('selecting a choice shows consequence', async ({ page }) => {
     await page.goto('/gyms/card-chain/opening-hand-analysis');
-    await page.getByText('Ultra Ball to search for a supporter').click();
+    await page.getByText('Play Ultra Ball (Item) to search for a Pokemon, then bench it').click();
     await expect(page.getByText('See what happens')).toBeVisible();
     await page.getByText('See what happens').click();
     await expect(page.getByText("Coach's Note:")).toBeVisible();
@@ -25,9 +25,9 @@ test.describe('Decision Trainer', () => {
 
   test('continue button advances or completes scenario', async ({ page }) => {
     await page.goto('/gyms/card-chain/opening-hand-analysis');
-    await page.getByText('Ultra Ball to search for a supporter').click();
+    await page.getByText('Play Ultra Ball (Item) to search for a Pokemon, then bench it').click();
     await page.getByText('See what happens').click();
     await page.getByRole('button', { name: 'Continue' }).click();
-    await expect(page.getByText('You found Lillie\'s Determination')).toBeVisible();
+    await expect(page.getByText('You used Ultra Ball and benched a Pokemon. It\'s now turn 2. What\'s your priority?')).toBeVisible();
   });
 });

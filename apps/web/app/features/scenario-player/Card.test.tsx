@@ -13,7 +13,7 @@ describe('Card', () => {
     render(<Card cardId="swsh12-123" />);
     const img = screen.getByAltText('swsh12-123');
     expect(img).toBeInTheDocument();
-    expect(img).toHaveAttribute('src', 'https://api.tcgdex.net/v2/en/cards/swsh12-123/image');
+    expect(img).toHaveAttribute('src', 'https://assets.tcgdex.net/en/swsh/swsh12/123');
   });
 
   it('applies size classes correctly', () => {
