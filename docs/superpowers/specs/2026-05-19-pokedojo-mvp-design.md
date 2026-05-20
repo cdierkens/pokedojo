@@ -11,7 +11,7 @@
 PokeDojo is the "Josh Comeau for Pokemon TCG" — an interactive learning platform that makes competitive Pokemon TCG strategy accessible, engaging, and trackable. The content gap is clear: existing content is either for kids or assumes expert knowledge. Nothing in the middle teaches you *how to think* about the game.
 
 The MVP consists of two tiers:
-- **The Archive (Free):** Content-driven acquisition engine — articles, glossary, newsletter, explainers. SEO-optimized, publicly accessible.
+- **The Archive (Free):** Content-driven acquisition engine — articles, glossary, newsletter, explainers. SEO-optimized, publicly accessible. All content is original, written in PokeDojo's voice.
 - **The Dojo (Paid):** Interactive training — Decision Trainer, Deck Analyzer, Pro Play Predictor, curated learning modules with progress tracking. Behind a $5/month subscription.
 
 User journey: `Search/Referral → Free Article → Email Capture → Newsletter → Dojo Feature Teaser → Subscribe → Interactive Training`
@@ -24,6 +24,7 @@ User journey: `Search/Referral → Free Article → Email Capture → Newsletter
 
 - **Glossary:** Searchable, weighted by term frequency from real competitive data. Definitions enriched with real quotes from VODs, pro guides, and tournament commentary.
 - **Articles:** Explainer content (Road to Regionals, League vs Cup, Prereleases, "What is IDing?", etc.). MDX-based, SEO-optimized.
+- **Deck Building Guide:** ~25 evergreen articles covering competitive Standard deck building theory — limits, card roles, consistency, disruption, sequencing, testing, etc. Re-written in PokeDojo's voice from JustinBasil source material.
 - **Newsletter:** "Week in Pokemon TCG" — auto-compiled from trending topics, upcoming tournaments, recurring Reddit questions. Human-reviewed before send.
 - **Card Synergy Breakdowns (Read-Only):** Study top deck cards and how they synergize. Free to read, interactive version is paid.
 - **Basic Decklists:** Curated decklists with commentary.
@@ -55,6 +56,7 @@ User journey: `Search/Referral → Free Article → Email Capture → Newsletter
 - **Official Announcements:** Pokemon.com, TCG Live updates, tournament announcements.
 - **Tournament Data:** Upcoming events, results, circuit point standings, top decks.
 - **Pro Guides:** Tutorial text, decklists, strategy breakdowns from pro players.
+- **JustinBasil Archive:** ~55 pieces of scraped content already ingested. Serves dual purpose: (1) source material for content re-writes, (2) glossary term extraction. See `docs/superpowers/specs/2026-05-19-justinbasil-audit.md` for full inventory.
 
 ### 3.2 Processing (Normalized Intermediate Format)
 
@@ -73,6 +75,7 @@ User journey: `Search/Referral → Free Article → Email Capture → Newsletter
 | Official Announcements | Rule updates | Event explainers | Upcoming events | — | — |
 | Tournament Data | Meta-relevant terms | Deck breakdowns | Results summary | — | Match scenarios |
 | Pro Guides | Strategy terms | Deep-dive articles | Pro insights | — | Pro play scenarios |
+| JustinBasil Archive | High-priority term extraction | Evergreen content re-writes (~25 pieces) | — | Context snippets | — |
 
 **Key Design Principle:** Each source is ingested once, processed into a normalized intermediate format, then published to multiple outputs. New outputs can be added without changing ingestion.
 
@@ -82,6 +85,28 @@ Vertex AI proved expensive (~$100 for 2 days of SDLC work). For MVP:
 - Phase 1: Start with rule-based extraction (regex, keyword matching, frequency counting). Defer LLM-heavy processing.
 - Phase 2: Evaluate cheaper hosted LLM options (OpenAI API with careful token budgeting, or open-source models on Cloud Run).
 - Phase 3: Full LLM pipeline once revenue justifies cost.
+
+**Battle Log Parsing Exception:** Battle logs are inherently unstructured and require LLM parsing from Phase 1. Cost is controlled through:
+- Cheaper models (GPT-4o-mini, Claude Haiku, or Groq-hosted Llama)
+- Batch processing — queue logs, process on schedule, not real-time
+- Structured prompt + strict JSON output schema — one shot, no retries
+- Aggressive caching — same decklist + format = cached result
+- User-triggered execution — only parse when a user explicitly requests it
+
+### 3.5 Content Strategy
+
+**Dual-Use of Scraped Data:** The JustinBasil archive serves two purposes:
+1. **Content Source** — ~25 evergreen pieces to re-write in PokeDojo's voice (Deck Building Guide, proxies, pre-release tips, etc.)
+2. **Glossary Data** — All ~55 pieces processed for term extraction, regardless of content status. Even "Out of Scope" pieces contain valuable competitive terminology.
+
+**Content Creation Workflow:** Each KEEP piece gets its own GitHub issue. Process:
+1. Issue created with source material reference and proposed outline
+2. Collaborative re-write in PokeDojo's voice
+3. User handles larger rewrites to establish voice patterns
+4. Voice patterns stored in a reference file for AI to follow
+5. Gradually increase AI autonomy as voice model matures
+
+**Content Priority:** Deck Building Guide (~25 sub-pages) is the foundational content set. All re-writes focus on competitive Standard play. Non-Standard formats (Eternal, GLC, Pauper, etc.) are out of scope for content re-writes but still feed the glossary pipeline.
 
 ---
 
@@ -143,21 +168,23 @@ Firestore was always intended as temporary. ETL plan:
 - Automated data ingestion pipeline
 - Glossary with weighted search
 - Newsletter signup + auto-compilation
-- 5-7 launch articles
+- Deck Building Guide re-writes (evergreen content in PokeDojo voice)
 
 **Deliverables:**
 - Landing page with value prop
-- Glossary page with search/filter (seeded from existing `core-concepts.md` + ingested data)
+- Glossary page with search/filter (seeded from existing `core-concepts.md` + JustinBasil extraction + ingested data)
 - Article system (MDX)
 - Newsletter signup (email capture → Loops.so)
-- Ingest pipelines: VOD transcripts, Reddit, official announcements, tournament data, pro guides
+- Ingest pipelines: VOD transcripts, Reddit, official announcements, tournament data, pro guides, JustinBasil archive
 - Processing layer: term extraction, frequency index, topic clustering, newsletter compiler
 - Cloud SQL setup + Firestore ETL
+- Deck Building Guide re-writes (~25 evergreen articles)
 
 **Success Metrics:**
 - Site indexed by Google, appearing in search results for TCG terms
 - 50+ email captures in first month
 - Glossary has 50+ terms with frequency weights
+- 10+ Deck Building Guide articles published
 
 ### Phase 2: The Dojo (Weeks 4-8)
 
@@ -205,7 +232,31 @@ Firestore was always intended as temporary. ETL plan:
 
 ---
 
-## 6. Risks & Mitigations
+## 6. Discovery & Validation
+
+The roadmap is a starting point, not a contract. We will step back at defined checkpoints to validate assumptions, discover new opportunities, and adjust course.
+
+### Discovery Checkpoints
+
+| When | Focus |
+|---|---|
+| **End of Phase 1** | What data sources proved most valuable? What content gaps did search/glossary data reveal? Are there new sources we should add? |
+| **End of Phase 2** | How are users interacting with the Dojo? What scenarios do they struggle with? What features are they asking for? |
+| **End of Phase 3** | What's driving conversions? What content gets the most engagement? Are there adjacent features or data sources worth pursuing? |
+
+### Discovery Principles
+
+- **Data-driven decisions:** Glossary search terms, article engagement, and scenario completion rates tell us what users actually want, not what we think they want.
+- **Stay open to pivots:** If a new data source or feature idea emerges that would significantly improve the product, we pause and evaluate it. The roadmap serves us, not the other way around.
+- **Validate before building:** Every new idea gets a quick validation pass: does it serve competitive Standard players? Does it fit the Archive→Dojo funnel? Can we test it cheaply?
+
+### How Discovery Changes the Timeline
+
+Discovery may add, remove, or reorder items in future phases. Phase 1 scope is fixed. Phase 2 and Phase 3 scopes are flexible and will be re-evaluated at each checkpoint.
+
+---
+
+## 7. Risks & Mitigations
 
 | Risk | Impact | Mitigation |
 |---|---|---|
@@ -218,7 +269,7 @@ Firestore was always intended as temporary. ETL plan:
 
 ---
 
-## 7. Open Questions
+## 8. Open Questions
 
 1. **LLM Provider:** Which hosted LLM offers the best cost/quality ratio for VOD transcript processing? Need to evaluate OpenAI, Anthropic, Groq, open-source on Cloud Run.
 2. **Newsletter Platform:** Loops.so vs Resend vs custom? Need to compare pricing and integration complexity.
@@ -228,7 +279,7 @@ Firestore was always intended as temporary. ETL plan:
 
 ---
 
-## 8. Non-Goals (Explicitly Out of Scope for MVP)
+## 9. Non-Goals (Explicitly Out of Scope for MVP)
 
 - E-commerce / Master Kit fulfillment (Phase 4+)
 - Full TCG Live battle log parser (Phase 3+)
@@ -236,3 +287,4 @@ Firestore was always intended as temporary. ETL plan:
 - Community forums / social features (Phase 3+ is sharing only)
 - Multi-language support (English only for MVP)
 - Real-time multiplayer / live training
+- Non-Standard format content (Eternal, GLC, Pauper, etc.)
