@@ -11,47 +11,59 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  checks:
-    name: Type Check & Lint
+  type-check:
+    name: Type Check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: pnpm/action-setup@v4
-
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: 'pnpm'
-
       - run: pnpm install --frozen-lockfile
-
       - run: pnpm type-check
 
-      - run: pnpm lint
-
-  test:
-    name: Tests
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: pnpm/action-setup@v4
-
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: 'pnpm'
-
       - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
 
-      - name: Install Playwright
-        run: pnpm --filter web exec playwright install --with-deps chromium
-
+  unit-test:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
       - run: pnpm --filter web test
 
+  e2e-test:
+    name: E2E Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Install Playwright
+        run: pnpm --filter web exec playwright install --with-deps chromium
       - run: pnpm --filter web test:e2e
-
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -61,10 +73,8 @@ jobs:
 
   success:
     name: Success
-    needs: [checks, test]
+    needs: [type-check, lint, unit-test, e2e-test]
     runs-on: ubuntu-latest
     if: always()
     steps:
-      - run: |
-          echo "All checks passed"
-          exit 0
+      - run: echo "All checks passed"

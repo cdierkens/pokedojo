@@ -41,6 +41,7 @@
     "zodix": "^0.4.4"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.60.0",
     "@pokedojo/config": "workspace:*",
     "@react-router/dev": "^7.0.0",
@@ -60,6 +61,7 @@
     "tailwindcss": "catalog:",
     "tailwindcss-react-aria-components": "1",
     "typescript": "catalog:",
+    "typescript-eslint": "^8.59.4",
     "vite": "catalog:",
     "vite-tsconfig-paths": "^6.1.1",
     "vitest": "catalog:"
