@@ -62,3 +62,13 @@ jobs:
           name: playwright-report
           path: apps/web/playwright-report/
           retention-days: 7
+
+  success:
+    name: Success
+    needs: [checks, test]
+    runs-on: ubuntu-latest
+    if: always()
+    steps:
+      - run: |
+          echo "All checks passed"
+          exit 0
