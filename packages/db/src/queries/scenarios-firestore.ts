@@ -26,7 +26,7 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
         return snapshot.docs.map((doc) => ({
           ...doc.data(),
           _id: doc.id,
-        })) as ScenarioDoc[];
+        })) as ScenarioDoc[];  
       },
     }).pipe(
       Effect.catchAll(() => Effect.succeed([] as ScenarioDoc[])),
@@ -50,7 +50,7 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
         if (!result.exists) {
           return Effect.fail(new ScenarioNotFoundError(slug, getDbContext()));
         }
-        return Effect.succeed({ ...result.doc.data(), _id: result.doc.id } as ScenarioDoc);
+        return Effect.succeed({ ...result.doc.data(), _id: result.doc.id } as ScenarioDoc); // eslint-disable-line @typescript-eslint/consistent-type-assertions
       }),
     ),
 
@@ -60,7 +60,7 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
       try: async () => {
         const doc = await scopedDb.scopedCollection('user_progress').doc(`${sessionId}_${scenarioSlug}`).get();
         if (!doc.exists) return null;
-        return doc.data() as UserProgressDoc;
+        return doc.data() as UserProgressDoc; // eslint-disable-line @typescript-eslint/consistent-type-assertions
       },
     }).pipe(
       Effect.catchAll(() => Effect.succeed(null as null | UserProgressDoc)),

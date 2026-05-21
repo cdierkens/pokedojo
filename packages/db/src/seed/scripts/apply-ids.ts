@@ -30,6 +30,7 @@ function main() {
   for (const entry of registry) {
     if (entry.id) continue;
 
+    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Seed registry uses generic unknown
     const dataId = (entry.data as Record<string, unknown>).id as string | undefined;
     if (!dataId) {
       console.warn(`WARNING: Entry in ${entry.collection} has no data.id`);

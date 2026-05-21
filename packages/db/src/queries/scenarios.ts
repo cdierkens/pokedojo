@@ -1,4 +1,4 @@
-import { Context, Effect } from 'effect';
+import { Context, Effect, Schema } from 'effect';
 
 import {
   ScenarioDoc,
@@ -66,31 +66,11 @@ export class ScenarioNotFoundError {
 const CONNECTION_CODES = ['UNAVAILABLE', 'DEADLINE_EXCEEDED', 'CANCELLED'];
 const PERMISSION_CODES = ['PERMISSION_DENIED', 'UNAUTHENTICATED'];
 
-export interface ScenarioQueries {
-  readonly loadByGym: (gymSlug: string) => Effect.Effect<
-    ScenarioDoc[],
-    FirestoreConnectionError | FirestorePermissionError | FirestoreUnknownError
-  >;
-  readonly loadBySlug: (slug: string) => Effect.Effect<
-    ScenarioDoc,
-    FirestoreConnectionError | FirestorePermissionError | FirestoreUnknownError | ScenarioNotFoundError
-  >;
-  readonly loadProgress: (
-    sessionId: string,
-    scenarioSlug: string
-  ) => Effect.Effect<
-    null | UserProgressDoc,
-    FirestoreConnectionError | FirestorePermissionError | FirestoreUnknownError
-  >;
-  readonly saveProgress: (
-    sessionId: string,
-    scenarioSlug: string,
-    snapshot: unknown
-  ) => Effect.Effect<
-    void,
-    FirestoreConnectionError | FirestorePermissionError | FirestoreUnknownError
-  >;
-}
+const HasCode = Schema.Struct({ code: Schema.optional(Schema.Union(Schema.Number, Schema.String)) });
+const hasCode = Schema.is(HasCode);
+
+const HasCodeName = Schema.Struct({ codeName: Schema.optional(Schema.String) });
+const hasCodeName = Schema.is(HasCodeName);
 
 export function classifyFirestoreError(
   operation: string,
@@ -103,24 +83,26 @@ export function classifyFirestoreError(
   };
 
   const err = error instanceof Error ? error : new Error(String(error));
-  const code = (err as { code?: number | string }).code;
 
-  if (typeof code === 'number') {
-    const codeName = (err as { codeName?: string }).codeName;
-    if (codeName && CONNECTION_CODES.includes(codeName)) {
-      return new FirestoreConnectionError(operation, err, ctx);
+  if (hasCode(err)) {
+    const { code } = err;
+    if (code !== undefined && typeof code === 'number' && hasCodeName(err)) {
+      const { codeName } = err;
+      if (codeName && CONNECTION_CODES.includes(codeName)) {
+        return new FirestoreConnectionError(operation, err, ctx);
+      }
+      if (codeName && PERMISSION_CODES.includes(codeName)) {
+        return new FirestorePermissionError(operation, err, ctx);
+      }
     }
-    if (codeName && PERMISSION_CODES.includes(codeName)) {
-      return new FirestorePermissionError(operation, err, ctx);
-    }
-  }
 
-  if (typeof code === 'string') {
-    if (CONNECTION_CODES.includes(code)) {
-      return new FirestoreConnectionError(operation, err, ctx);
-    }
-    if (PERMISSION_CODES.includes(code)) {
-      return new FirestorePermissionError(operation, err, ctx);
+    if (code !== undefined && typeof code === 'string') {
+      if (CONNECTION_CODES.includes(code)) {
+        return new FirestoreConnectionError(operation, err, ctx);
+      }
+      if (PERMISSION_CODES.includes(code)) {
+        return new FirestorePermissionError(operation, err, ctx);
+      }
     }
   }
 

@@ -16,6 +16,7 @@ export function assertAllIds<T>(entries: SeedEntry<T>[]): string[] {
   const missing = entries
     .filter((e) => !e.id)
     .map((e) => {
+      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- SeedEntry<T> generic, data is unknown
       const dataId = (e.data as Record<string, unknown>).id;
       return dataId ? `${e.collection}:${dataId}` : `${e.collection} (unknown)`;
     });
