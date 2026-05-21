@@ -6,8 +6,10 @@ import {
 } from './scenarios.js';
 import type { ScenarioDoc, UserProgressDoc } from '../scenarios.js';
 import { ScopedDb, makeScopedDb } from '../scoped-db.js';
+import fs from 'fs';
 
-console.error(`[scenarios-firestore] Module loaded: GOOGLE_CLOUD_PROJECT=${process.env.GOOGLE_CLOUD_PROJECT ?? 'unset'}, FIRESTORE_DATABASE_ID=${process.env.FIRESTORE_DATABASE_ID ?? 'unset'}, GOOGLE_APPLICATION_CREDENTIALS=${process.env.GOOGLE_APPLICATION_CREDENTIALS ?? 'unset'}, POKEDOJO_ENV=${process.env.POKEDOJO_ENV ?? 'unset'}`);
+const envInfo = `GOOGLE_CLOUD_PROJECT=${process.env.GOOGLE_CLOUD_PROJECT ?? 'unset'}, FIRESTORE_DATABASE_ID=${process.env.FIRESTORE_DATABASE_ID ?? 'unset'}, GOOGLE_APPLICATION_CREDENTIALS=${process.env.GOOGLE_APPLICATION_CREDENTIALS ?? 'unset'}, POKEDOJO_ENV=${process.env.POKEDOJO_ENV ?? 'unset'}`;
+fs.appendFileSync('/tmp/pokedojo-env-module.log', `[scenarios-firestore] Module loaded: ${envInfo}\n`);
 
 const getDbContext = () => ({
   project: process.env.GOOGLE_CLOUD_PROJECT || "pokemon-496719",
