@@ -1,8 +1,7 @@
 import { useLoaderData } from 'react-router';
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
-import { Effect, Exit, Layer, Cause } from 'effect';
+import { Effect, Exit, Cause } from 'effect';
 import { ScenarioQueriesLive, ScenarioQueries, ScenarioNotFoundError } from '@pokedojo/db';
-import { ScopedDbLive } from '@pokedojo/db/scoped-db';
 import { ScenarioPlayer } from '~/features/scenario-player/index.js';
 import type { BoardState, DecisionScenario } from '@pokedojo/types';
 
@@ -25,7 +24,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   });
 
   const exit = await Effect.runPromiseExit(program.pipe(
-    Effect.provide(Layer.merge(ScenarioQueriesLive, ScopedDbLive)),
+    Effect.provide(ScenarioQueriesLive),
   ));
 
   if (Exit.isSuccess(exit)) {
@@ -68,7 +67,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   });
 
   const exit = await Effect.runPromiseExit(program.pipe(
-    Effect.provide(Layer.merge(ScenarioQueriesLive, ScopedDbLive)),
+    Effect.provide(ScenarioQueriesLive),
   ));
 
   if (Exit.isSuccess(exit)) {
