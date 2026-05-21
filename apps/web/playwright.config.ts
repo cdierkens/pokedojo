@@ -22,8 +22,8 @@ export default defineConfig({
     url: "http://localhost:5173",
     reuseExistingServer: !process.env.CI,
     env: {
-      FIRESTORE_EMULATOR_HOST: process.env.FIRESTORE_EMULATOR_HOST,
-      GOOGLE_CLOUD_PROJECT: process.env.GOOGLE_CLOUD_PROJECT,
+      ...(process.env.FIRESTORE_EMULATOR_HOST && { FIRESTORE_EMULATOR_HOST: process.env.FIRESTORE_EMULATOR_HOST }),
+      ...(process.env.GOOGLE_CLOUD_PROJECT && { GOOGLE_CLOUD_PROJECT: process.env.GOOGLE_CLOUD_PROJECT }),
     },
   },
 });
