@@ -73,6 +73,8 @@ jobs:
           GOOGLE_CLOUD_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}
           FIRESTORE_DATABASE_ID: "(default)"
           POKEDOJO_ENV: dev
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps
       - name: Run Playwright E2E tests
         run: pnpm --filter web test:e2e
         env:
