@@ -8,7 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./seed/scenarios": "./src/seed/scenarios/index.ts",
-    "./seed/firestore-seed": "./src/seed/firestore-seed.ts"
+    "./seed": "./src/seed/index.ts"
   },
   "scripts": {
     "type-check": "tsc --noEmit",
@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@google-cloud/firestore": "^8.6.0",
+    "@pokedojo/types": "workspace:*",
     "effect": "^3.21.2",
     "nanoid": "^5.1.11"
   },

@@ -1,7 +1,10 @@
+import type { SeedEntry } from '../types.js';
 import type { DecisionScenario } from '@pokedojo/types';
 
-export const scenarioData: Record<string, DecisionScenario> = {
-  'opening-hand-analysis': {
+export const openingHandAnalysis: SeedEntry<DecisionScenario> = {
+  id: '',
+  collection: 'scenarios',
+  data: {
     id: 'opening-hand-analysis',
     gymSlug: 'card-chain',
     title: 'Opening Hand Analysis',
@@ -52,47 +55,6 @@ export const scenarioData: Record<string, DecisionScenario> = {
             isCorrect: false,
             consequenceNarrative: 'You attach Energy, but the first player skips the attack step on turn 1. Your turn ends after attaching Energy without dealing any damage.',
             explanation: 'The first player skips the attack step entirely (rulebook p.13). Attaching Energy on turn 1 is fine, but you won\'t get to attack. Consider whether benching Pokemon or playing Items would be more valuable than a single Energy attachment.',
-            nextStepId: null,
-          },
-        ],
-      },
-      {
-        id: 'step-2',
-        stepNumber: 2,
-        boardState: {
-          active: 'sv08-001',
-          bench: ['sv08-005'],
-          hand: ['sv08-007', 'sv08-010', 'sv08-015'],
-          discard: ['sv04.5-091', 'swsh3.5-62', 'sv08-020'],
-          prizes: 6,
-          deckCount: 46,
-        },
-        opponentBoard: {
-          active: 'sv08-010',
-          bench: ['sv08-015', 'sv08-007'],
-          hand: [],
-          discard: [],
-          prizes: 6,
-          deckCount: 52,
-        },
-        opponentHandCount: 5,
-        question: 'You used Ultra Ball and benched Scatterbug. It\'s now turn 2. What\'s your priority?',
-        contextNarrative: 'Your opponent has set up one Active Pokemon and two on the bench. You have Exeggcute Active, Scatterbug benched, and 3 cards in hand including a Supporter.',
-        choices: [
-          {
-            id: 'a',
-            choiceText: 'Play your Supporter card to draw or search',
-            isCorrect: true,
-            consequenceNarrative: 'You play your Supporter and get the effect you need. Now you can attach Energy and potentially set up an attack for next turn.',
-            explanation: 'On turn 2, Supporters are available again. Playing your Supporter first maximizes its impact — you draw/search before committing to Energy attachment. Remember: one Supporter per turn, one Energy per turn, unlimited Items.',
-            nextStepId: null,
-          },
-          {
-            id: 'b',
-            choiceText: 'Attach Energy first, then play the Supporter',
-            isCorrect: false,
-            consequenceNarrative: 'You attach Energy, then play your Supporter. The order doesn\'t change the outcome here, but in some cases playing your Supporter first gives you more options for what Energy to attach.',
-            explanation: 'While both actions are valid, playing your Supporter first is generally better because it might give you the Energy card you need, or reveal that you don\'t need to attach at all. Turn actions can be done in any order — use that flexibility strategically.',
             nextStepId: null,
           },
         ],

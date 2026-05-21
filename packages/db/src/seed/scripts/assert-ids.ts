@@ -1,14 +1,8 @@
-import { scenarios } from '../scenarios/index.js';
+import { assertAllIds } from '../types.js';
+import { registry } from '../index.js';
 
 function main() {
-  const entries = Object.values(scenarios);
-  const missing: string[] = [];
-
-  for (const entry of entries) {
-    if (!entry.id) {
-      missing.push(entry.title || 'unknown scenario');
-    }
-  }
+  const missing = assertAllIds(registry);
 
   if (missing.length > 0) {
     console.error(`ERROR: ${missing.length} seed entries missing IDs:`);
@@ -18,7 +12,7 @@ function main() {
     process.exit(1);
   }
 
-  console.log(`All ${entries.length} seed entries have IDs.`);
+  console.log(`All ${registry.length} seed entries have IDs.`);
 }
 
 main();
