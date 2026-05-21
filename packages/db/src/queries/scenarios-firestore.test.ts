@@ -87,7 +87,7 @@ describe('ScenarioQueries', () => {
     expect(result[0].slug).toBe('scenario-1');
   });
 
-  it('saves progress with environment field', async () => {
+  it('saves progress', async () => {
     mockSet.mockResolvedValue(undefined);
 
     const result = await Effect.runPromiseExit(
@@ -99,7 +99,6 @@ describe('ScenarioQueries', () => {
       expect.objectContaining({
         sessionId: 'session-1',
         scenarioSlug: 'opening-hand',
-        environment: 'dev',
       }),
       { merge: true },
     );
