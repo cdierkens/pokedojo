@@ -25,10 +25,5 @@ export default defineConfig({
     command: webServerCommand,
     url: "http://localhost:5173",
     reuseExistingServer: !process.env.CI,
-    env: {
-      GOOGLE_CLOUD_PROJECT: process.env.GOOGLE_CLOUD_PROJECT || "pokemon-496719",
-      FIRESTORE_DATABASE_ID: process.env.FIRESTORE_DATABASE_ID || "(default)",
-      POKEDOJO_ENV: process.env.POKEDOJO_ENV || "dev",
-    },
   },
 });
