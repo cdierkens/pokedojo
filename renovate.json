@@ -1,6 +1,86 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:recommended"
-  ]
+    "config:recommended",
+    ":semanticCommits",
+    ":dependencyDashboard"
+  ],
+  "minimumReleaseAge": "7 days",
+  "stabilityDays": 7,
+  "prCreation": "not-pending",
+  "rangeStrategy": "pin",
+  "packageRules": [
+    {
+      "matchUpdateTypes": ["major"],
+      "minimumReleaseAge": "14 days",
+      "stabilityDays": 14,
+      "labels": ["renovate-major"]
+    },
+    {
+      "matchUpdateTypes": ["minor", "patch"],
+      "minimumReleaseAge": "7 days",
+      "stabilityDays": 7,
+      "labels": ["renovate-minor-patch"]
+    },
+    {
+      "matchPackagePatterns": ["^effect$", "^@effect/"],
+      "matchUpdateTypes": ["major", "minor"],
+      "enabled": false,
+      "description": "Effect-TS updates require manual review — pinned to 3.21.2"
+    },
+    {
+      "matchPackagePatterns": ["^react$", "^react-dom$", "^@types/react"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false,
+      "description": "React major updates require manual review"
+    },
+    {
+      "matchPackagePatterns": ["^react-router$", "^@react-router/"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false,
+      "description": "React Router major updates require manual review"
+    },
+    {
+      "matchPackagePatterns": ["^tailwindcss$", "^@tailwindcss/"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false,
+      "description": "Tailwind major updates (v4) are incompatible with our v3 setup"
+    },
+    {
+      "matchPackagePatterns": ["^typescript$"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false,
+      "description": "TypeScript major updates require manual review"
+    },
+    {
+      "matchPackagePatterns": ["^xstate$", "^@xstate/"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false,
+      "description": "XState major updates require manual review"
+    },
+    {
+      "matchPackagePatterns": ["^framer-motion$"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false,
+      "description": "Framer Motion major updates require manual review"
+    },
+    {
+      "matchPackagePatterns": ["^@google-cloud/firestore$", "^google-gax$", "^@grpc/grpc-js$"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false,
+      "description": "Google Cloud SDK major updates require manual review"
+    },
+    {
+      "matchDepTypes": ["devDependencies"],
+      "automerge": true,
+      "automergeType": "pr",
+      "minimumReleaseAge": "3 days",
+      "stabilityDays": 3,
+      "description": "Auto-merge devDependencies after 3 days stability"
+    }
+  ],
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "labels": ["security"]
+  }
 }
