@@ -27,6 +27,6 @@ test.describe('Decision Trainer', () => {
     await page.getByText('Play Ultra Ball').click();
     await page.getByText('See what happens').click();
     await page.getByRole('button', { name: 'Continue' }).click();
-    await expect(page.getByText('turn 2')).toBeVisible();
+    await expect(page.getByText('Scenario Complete!')).toBeVisible();
   });
 });

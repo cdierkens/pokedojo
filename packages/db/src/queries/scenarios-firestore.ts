@@ -30,7 +30,6 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
     }).pipe(
       Effect.flatMap((result) => {
         if (!result.exists) {
-          console.error(`[scenarios] loadBySlug("${slug}") not found in project=${getDbContext().project}, database=${getDbContext().database}, environment=${getDbContext().environment}`);
           return Effect.fail(new ScenarioNotFoundError(slug, getDbContext()));
         }
         return Effect.succeed({ ...result.doc.data(), _id: result.doc.id } as ScenarioDoc);
