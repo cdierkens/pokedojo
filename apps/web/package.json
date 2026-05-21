@@ -64,7 +64,6 @@
     "autoprefixer": "^10.5.0",
     "esbuild": "0.28.0",
     "eslint": "^10.4.0",
-    "firebase-tools": "^15.18.0",
     "jsdom": "^29.1.1",
     "postcss": "^8.5.15",
     "storybook": "^8.6.18",

@@ -19,6 +19,7 @@
     "@storybook/react": "^8.6.18",
     "@storybook/react-vite": "^8.6.18",
     "@storybook/test": "^8.6.15",
+    "firebase-tools": "^15.18.0",
     "husky": "^9.1.7",
     "prettier": "^3.8.3",
     "storybook": "^8.6.18",

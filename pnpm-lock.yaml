@@ -71,6 +71,9 @@ importers:
       '@storybook/test':
         specifier: ^8.6.15
         version: 8.6.15(storybook@8.6.18(prettier@3.8.3))
+      firebase-tools:
+        specifier: ^15.18.0
+        version: 15.18.0(@types/node@25.9.0)
       husky:
         specifier: ^9.1.7
         version: 9.1.7
@@ -295,9 +298,6 @@ importers:
       eslint:
         specifier: ^10.4.0
         version: 10.4.0(jiti@1.21.7)
-      firebase-tools:
-        specifier: ^15.18.0
-        version: 15.18.0(@types/node@25.9.0)
       jsdom:
         specifier: ^29.1.1
         version: 29.1.1
