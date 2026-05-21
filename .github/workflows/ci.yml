@@ -103,43 +103,6 @@ jobs:
       - name: Stop Emulator
         if: always()
         run: kill $(cat /tmp/emulator.pid) 2>/dev/null || true
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
-      - run: pnpm --filter web test:e2e
-        env:
-          FIRESTORE_EMULATOR_HOST: localhost:8080
-          GOOGLE_CLOUD_PROJECT: test-project
-      - name: Stop Emulator
-        if: always()
-        run: kill $(cat /tmp/emulator.pid) 2>/dev/null || true
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
-      - run: pnpm --filter web test:e2e
-        env:
-          FIRESTORE_EMULATOR_HOST: localhost:8080
-          GOOGLE_CLOUD_PROJECT: test-project
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
-      - run: pnpm --filter web test:e2e
-        env:
-          FIRESTORE_EMULATOR_HOST: localhost:8080
-          GOOGLE_CLOUD_PROJECT: test-project
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
-      - run: pnpm --filter web test:e2e
-        env:
-          FIRESTORE_EMULATOR_HOST: localhost:8080
-          GOOGLE_CLOUD_PROJECT: test-project
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
-      - run: pnpm --filter web test:e2e
-        env:
-          FIRESTORE_EMULATOR_HOST: localhost:8080
-          GOOGLE_CLOUD_PROJECT: test-project
-      - run: pnpm --filter web test:e2e
-        env:
-          FIRESTORE_EMULATOR_HOST: localhost:8080
-          GOOGLE_CLOUD_PROJECT: test-project
       - uses: actions/upload-artifact@v7
         if: always()
         with:
