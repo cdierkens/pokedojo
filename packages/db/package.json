@@ -5,16 +5,28 @@
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./seed/scenarios": "./src/seed/scenarios/index.ts",
+    "./seed": "./src/seed/index.ts",
+    "./seed/types": "./src/seed/types.ts"
+  },
   "scripts": {
     "type-check": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "seed:apply-ids": "tsx src/seed/scripts/apply-ids.ts",
+    "seed:assert-ids": "tsx src/seed/scripts/assert-ids.ts",
+    "seed:generate-id": "tsx src/seed/scripts/generate-id.ts"
   },
   "dependencies": {
     "@google-cloud/firestore": "^8.6.0",
-    "effect": "^3.21.2"
+    "@pokedojo/types": "workspace:*",
+    "effect": "^3.21.2",
+    "nanoid": "^5.1.11"
   },
   "devDependencies": {
     "@pokedojo/config": "workspace:*",
+    "tsx": "^4.22.3",
     "typescript": "catalog:",
     "vitest": "^4.1.7"
   }

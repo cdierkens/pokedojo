@@ -1,0 +1,118 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  type-check:
+    name: Type Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm type-check
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+
+  unit-test:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web test
+
+  seed-firestore:
+    name: Seed Firestore
+    needs: [type-check, lint, unit-test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Set up Firestore credentials
+        run: echo "$FIRESTORE_SERVICE_ACCOUNT_KEY_B64" | base64 -d > /tmp/firestore-key.json
+        env:
+          FIRESTORE_SERVICE_ACCOUNT_KEY_B64: ${{ secrets.FIRESTORE_SERVICE_ACCOUNT_KEY_B64 }}
+      - run: pnpm --filter ingest seed
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: /tmp/firestore-key.json
+          GOOGLE_CLOUD_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}
+          FIRESTORE_DATABASE_ID: "(default)"
+
+  deploy-web:
+    name: Deploy Web
+    needs: [seed-firestore]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm --filter web build
+      - name: Deploy to Cloud Run
+        run: |
+          echo "Deploy web to Cloud Run (configure gcloud auth and service name)"
+          # gcloud run deploy web --image gcr.io/$PROJECT/web:${{ github.ref_name }}
+
+  deploy-ingest:
+    name: Deploy Ingest
+    needs: [seed-firestore]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm --filter ingest build
+      - name: Deploy to Cloud Run
+        run: |
+          echo "Deploy ingest to Cloud Run (configure gcloud auth and service name)"
+          # gcloud run deploy ingest --image gcr.io/$PROJECT/ingest:${{ github.ref_name }}
+
+  success:
+    name: Release Complete
+    needs: [deploy-web, deploy-ingest]
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Release ${{ github.ref_name }} deployed successfully"

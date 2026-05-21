@@ -6,6 +6,7 @@ export function getDb(): Firestore {
   if (!_db) {
     _db = new Firestore({
       projectId: process.env.GOOGLE_CLOUD_PROJECT || "pokemon-496719",
+      databaseId: process.env.FIRESTORE_DATABASE_ID || "(default)",
     });
   }
   return _db;

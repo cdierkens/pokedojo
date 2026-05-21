@@ -4,7 +4,6 @@ import { Effect, Exit } from 'effect';
 import { ScenarioQueriesLive, ScenarioQueries } from '@pokedojo/db';
 import { ScenarioPlayer } from '~/features/scenario-player/index.js';
 import type { BoardState, DecisionScenario } from '@pokedojo/types';
-import { scenarioData } from '~/content/scenarios/data.js';
 
 function getSessionId(request: Request): string {
   const cookie = request.headers.get('cookie') || '';
@@ -39,18 +38,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     };
   }
 
-  // Fallback to hardcoded seed data
-  const seedScenario = scenarioData[scenarioSlug];
-  if (!seedScenario) {
-    throw new Response('Scenario not found', { status: 404 });
-  }
-
-  return {
-    scenarioSlug,
-    sessionId,
-    scenario: seedScenario,
-    savedSnapshot: null,
-  };
+  throw new Response('Failed to load scenario', { status: 500 });
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
