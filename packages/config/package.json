@@ -6,6 +6,7 @@
   "main": "./tailwind.config.ts",
   "exports": {
     "./*": "./*",
+    "./tailwind.config": "./tailwind.config.ts",
     "./eslint": "./eslint.config.js"
   },
   "devDependencies": {

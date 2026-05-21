@@ -6,10 +6,10 @@ import { calculateWeights, mergeTermEntries } from "./frequency";
 
 describe("calculateWeights", () => {
   it("should normalize frequencies to 0-1 weight range", () => {
-    const terms: Partial<GlossaryTerm>[] = [
-      { frequency: 10, id: "1", name: "Sequencing", weight: 0 },
-      { frequency: 5, id: "2", name: "Prize Mapping", weight: 0 },
-      { frequency: 0, id: "3", name: "Uptrading", weight: 0 },
+    const terms: GlossaryTerm[] = [
+      { aliases: [], category: "Strategy", definition: "", examples: [], frequency: 10, id: "1", name: "Sequencing", related: [], sourceRefs: [], weight: 0 },
+      { aliases: [], category: "Strategy", definition: "", examples: [], frequency: 5, id: "2", name: "Prize Mapping", related: [], sourceRefs: [], weight: 0 },
+      { aliases: [], category: "Strategy", definition: "", examples: [], frequency: 0, id: "3", name: "Uptrading", related: [], sourceRefs: [], weight: 0 },
     ];
     const result = calculateWeights(terms);
     expect(result[0].weight).toBe(1);

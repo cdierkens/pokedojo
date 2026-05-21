@@ -4,12 +4,13 @@ import {
   H4, InlineCode, LogicNode, P 
 } from "@pokedojo/ui";
 import fs from "fs";
-import matter from "gray-matter";
 import { ArrowRight, BookOpen, Hash, Search } from "lucide-react";
 import Markdown from "markdown-to-jsx";
 import path from "path";
 import { type LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData, useSearchParams } from "react-router";
+
+import { parseGlossaryFile } from "~/lib/frontmatter";
 
 // Component mapping for Markdown
 const MDXComponents = {
@@ -39,13 +40,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       .filter((file) => file.endsWith(".mdx"))
       .map((file) => {
         const filePath = path.join(dir, file);
-        const fileContent = fs.readFileSync(filePath, "utf8");
-        const { content, data } = matter(fileContent);
-        const cleanedContent = content.replace(/^#\s+.*$/m, "").trim();
+        const { definition, frontmatter } = parseGlossaryFile(filePath);
         return {
-          ...data,
-          definition: cleanedContent,
-        } as GlossaryConceptWithFrequency;
+          ...frontmatter,
+          definition,
+        };
       });
   };
 
@@ -142,11 +141,11 @@ export default function Glossary() {
                     </div>
                   )}
 
-                  {(concept as GlossaryConceptWithFrequency).frequency !== undefined && (concept as GlossaryConceptWithFrequency).frequency! > 0 && (
+                  {concept.frequency !== undefined && concept.frequency > 0 && (
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] font-bold uppercase text-content-subtle">Frequency:</span>
                       <span className="rounded bg-surface-sunken px-2 py-0.5 text-[11px] font-medium text-content-secondary border border-border/50">
-                        {(concept as GlossaryConceptWithFrequency).frequency} mentions
+                        {concept.frequency} mentions
                       </span>
                     </div>
                   )}

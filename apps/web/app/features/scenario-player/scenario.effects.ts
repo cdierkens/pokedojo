@@ -1,7 +1,8 @@
 import type { BoardState, DecisionStep } from '@pokedojo/types';
 
 import { ScenarioQueries } from '@pokedojo/db';
-import { Effect } from 'effect';
+import { DecisionScenarioSchema } from '@pokedojo/types';
+import { Effect, Schema } from 'effect';
 import { createActor, type SnapshotFrom } from 'xstate';
 
 import { scenarioMachine } from './scenario-machine.js';
@@ -39,7 +40,7 @@ export const restoreActor = (savedSnapshot: null | SnapshotFrom<typeof scenarioM
 };
 
 export const extractFirstStep = (definition: Record<string, unknown>): { boardState: BoardState; step: DecisionStep; } => {
-  const def = definition as { steps: DecisionStep[] };
-  const firstStep = def.steps[0];
+  const decoded = Schema.decodeUnknownSync(DecisionScenarioSchema)(definition);
+  const firstStep = decoded.steps[0];
   return { boardState: firstStep.boardState, step: firstStep };
 };

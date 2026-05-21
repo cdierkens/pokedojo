@@ -1,0 +1,54 @@
+import { Schema as S } from "effect";
+import fs from "fs";
+import matter from "gray-matter";
+
+/**
+ * Article frontmatter schema — source of truth for MDX metadata.
+ */
+export const ArticleFrontmatterSchema = S.Struct({
+  category: S.optional(S.String).pipe(S.withDecodingDefault(() => "General")),
+  description: S.optional(S.String).pipe(S.withDecodingDefault(() => "")),
+  publishedAt: S.optional(S.String).pipe(S.withDecodingDefault(() => "")),
+  title: S.optional(S.String).pipe(S.withDecodingDefault(() => "")),
+});
+
+export type ArticleFrontmatter = S.Schema.Type<typeof ArticleFrontmatterSchema>;
+
+/**
+ * Glossary concept frontmatter schema — for glossary MDX files.
+ */
+export const GlossaryFrontmatterSchema = S.Struct({
+  aliases: S.optional(S.Array(S.String)).pipe(S.withDecodingDefault(() => [])),
+  category: S.optional(S.Literal("Game State", "Strategy", "Advanced Logic", "Resource Management")).pipe(
+    S.withDecodingDefault(() => "Game State" as const),
+  ),
+  id: S.String,
+  name: S.String,
+  related: S.optional(S.Array(S.String)).pipe(S.withDecodingDefault(() => [])),
+});
+
+export type GlossaryFrontmatter = S.Schema.Type<typeof GlossaryFrontmatterSchema>;
+
+const decodeArticleFrontmatter = S.decodeUnknownSync(ArticleFrontmatterSchema);
+const decodeGlossaryFrontmatter = S.decodeUnknownSync(GlossaryFrontmatterSchema);
+
+/**
+ * Parse an article MDX file and return typed frontmatter + content.
+ */
+export function parseArticleFile(filePath: string) {
+  const fileContent = fs.readFileSync(filePath, "utf8");
+  const { content, data } = matter(fileContent);
+  const frontmatter = decodeArticleFrontmatter(data);
+  return { content, frontmatter };
+}
+
+/**
+ * Parse a glossary MDX file and return typed frontmatter + definition content.
+ */
+export function parseGlossaryFile(filePath: string) {
+  const fileContent = fs.readFileSync(filePath, "utf8");
+  const { content, data } = matter(fileContent);
+  const frontmatter = decodeGlossaryFrontmatter(data);
+  const definition = content.replace(/^#\s+.*$/m, "").trim();
+  return { definition, frontmatter };
+}

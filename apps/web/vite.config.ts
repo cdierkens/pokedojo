@@ -4,8 +4,10 @@ import tsconfigPaths from "vite-tsconfig-paths";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  plugins: [!process.env.VITEST ? reactRouter() : null, tsconfigPaths()] as any,
+  plugins: [
+    !process.env.VITEST ? reactRouter() : null,
+    tsconfigPaths(),
+  ].filter(Boolean),
   ssr: {
     external: [
       "@google-cloud/firestore",

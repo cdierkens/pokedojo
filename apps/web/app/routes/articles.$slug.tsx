@@ -1,11 +1,12 @@
 import { BrandLogo, Button, Callout, H1, H2, H3, H4, InlineCode, LogicNode, P } from "@pokedojo/ui";
 import fs from "fs";
-import matter from "gray-matter";
 import { ArrowLeft, Calendar, Tag } from "lucide-react";
 import Markdown from "markdown-to-jsx";
 import path from "path";
 import { type LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData } from "react-router";
+
+import { parseArticleFile } from "~/lib/frontmatter";
 
 const MDXComponents = {
   blockquote: ({ children }: { children: React.ReactNode }) => (
@@ -47,16 +48,15 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
     throw new Response("Not Found", { status: 404 });
   }
 
-  const fileContent = fs.readFileSync(resolvedPath, "utf8");
-  const { content, data } = matter(fileContent);
+  const { content, frontmatter } = parseArticleFile(resolvedPath);
 
   const article: ArticleData = {
-    category: (data.category as string) || "General",
+    category: frontmatter.category,
     content,
-    description: (data.description as string) || "",
-    publishedAt: (data.publishedAt as string) || "",
+    description: frontmatter.description,
+    publishedAt: frontmatter.publishedAt,
     slug,
-    title: (data.title as string) || slug,
+    title: frontmatter.title || slug,
   };
 
   return { article };

@@ -1,8 +1,9 @@
-import type { BoardState, DecisionScenario } from '@pokedojo/types';
+import type { BoardState } from '@pokedojo/types';
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 
 import { FirestoreConnectionError, FirestorePermissionError, FirestoreUnknownError, ScenarioNotFoundError, ScenarioQueries, ScenarioQueriesLive } from '@pokedojo/db';
-import { Cause, Effect, Exit } from 'effect';
+import { DecisionScenarioSchema } from '@pokedojo/types';
+import { Cause, Chunk, Effect, Exit, Schema } from 'effect';
 import { useLoaderData } from 'react-router';
 
 import { ScenarioPlayer } from '~/features/scenario-player/index.js';
@@ -11,7 +12,8 @@ export async function action({ params, request }: ActionFunctionArgs) {
   const sessionId = getSessionId(request);
   const scenarioSlug = params.scenarioSlug!;
   const formData = await request.formData();
-  const snapshot = JSON.parse(formData.get('snapshot') as string);
+  const snapshotRaw = formData.get('snapshot');
+  const snapshot = JSON.parse(typeof snapshotRaw === 'string' ? snapshotRaw : '');
 
   const program = Effect.gen(function* () {
     const queries = yield* ScenarioQueries;
@@ -27,7 +29,7 @@ export async function action({ params, request }: ActionFunctionArgs) {
   }
 
   const cause = exit.cause;
-  const errors = Cause.failures(cause);
+  const errors = Chunk.toReadonlyArray(Cause.failures(cause));
   const firstError = errors[0];
   if (firstError) {
     console.error(`[action] Failed to save progress for scenario "${scenarioSlug}": ${firstError}`);
@@ -60,24 +62,25 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
 
   if (Exit.isSuccess(exit)) {
     const { progress, scenario } = exit.value;
+    const decoded = Schema.decodeUnknownSync(DecisionScenarioSchema, { onExcessProperty: "ignore" })(scenario);
     return {
       savedSnapshot: progress?.snapshot ?? null,
-      scenario: scenario as unknown as DecisionScenario,
+      scenario: decoded,
       scenarioSlug,
       sessionId,
     };
   }
 
   const cause = exit.cause;
-  const errors = Cause.failures(cause);
+  const errors = Chunk.toReadonlyArray(Cause.failures(cause));
   const firstError = errors[0];
   if (firstError) {
     handleFirestoreError(firstError, scenarioSlug);
   }
 
-  const defect = Cause.defects(cause);
-  if (defect.length > 0) {
-    handleFirestoreError(defect[0], scenarioSlug);
+  const defects = Chunk.toReadonlyArray(Cause.defects(cause));
+  if (defects.length > 0) {
+    handleFirestoreError(defects[0], scenarioSlug);
   }
 
   throw new Response(`Failed to load scenario: ${Cause.pretty(cause)}`, { status: 500 });

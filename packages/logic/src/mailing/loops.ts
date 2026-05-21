@@ -32,11 +32,11 @@ export async function subscribeToLoops(options: {
     });
 
     const raw: unknown = await response.json();
-    const data = typeof raw === 'object' && raw !== null ? raw as Record<string, unknown> : {}; // eslint-disable-line @typescript-eslint/consistent-type-assertions
+    const data = toRecord(raw);
 
     if (!response.ok) {
       return {
-        error: data.message ?? data.error ?? "Failed to subscribe to mailing list.",
+        error: typeof data.message === 'string' ? data.message : typeof data.error === 'string' ? data.error : "Failed to subscribe to mailing list.",
         success: false,
       };
     }
@@ -49,4 +49,14 @@ export async function subscribeToLoops(options: {
       success: false,
     };
   }
+}
+
+/**
+ * Safely coerce an unknown value to a record for property access.
+ */
+function toRecord(value: unknown): Record<string, unknown> {
+  if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+    return value as Record<string, unknown>; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- narrowed object to record is safe
+  }
+  return {};
 }

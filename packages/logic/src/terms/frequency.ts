@@ -1,7 +1,6 @@
-/* eslint-disable @typescript-eslint/consistent-type-assertions -- Partial<GlossaryTerm> to GlossaryTerm */
 import type { GlossaryTerm } from "@pokedojo/types";
 
-export function calculateWeights(terms: Partial<GlossaryTerm>[]): GlossaryTerm[] {
+export function calculateWeights(terms: GlossaryTerm[]): GlossaryTerm[] {
   if (terms.length === 0) return [];
 
   const maxFreq = Math.max(...terms.map((t) => t.frequency ?? 0));
@@ -12,7 +11,7 @@ export function calculateWeights(terms: Partial<GlossaryTerm>[]): GlossaryTerm[]
     return {
       ...term,
       weight: Math.round(weight * 100) / 100,
-    } as GlossaryTerm; // eslint-disable-line @typescript-eslint/consistent-type-assertions
+    };
   });
 }
 

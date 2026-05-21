@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 test("glossary page displays concepts and allows searching", async ({ page }) => {
   await page.goto("/glossary");

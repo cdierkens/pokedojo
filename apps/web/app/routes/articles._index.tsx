@@ -1,10 +1,11 @@
 import { BrandLogo, Button, H1, H2, P } from "@pokedojo/ui";
 import fs from "fs";
-import matter from "gray-matter";
 import { ArrowRight, BookOpen, Calendar } from "lucide-react";
 import path from "path";
 import { type LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData } from "react-router";
+
+import { parseArticleFile } from "~/lib/frontmatter";
 
 interface ArticleMeta {
   category: string;
@@ -25,15 +26,14 @@ export const loader = async (_args: LoaderFunctionArgs) => {
     .filter((file) => file.endsWith(".mdx") || file.endsWith(".md"))
     .map((file) => {
       const filePath = path.join(articlesDir, file);
-      const fileContent = fs.readFileSync(filePath, "utf8");
-      const { data } = matter(fileContent);
+      const { frontmatter } = parseArticleFile(filePath);
       const slug = file.replace(/\.(mdx|md)$/, "");
       return {
-        category: (data.category as string) || "General",
-        description: (data.description as string) || "",
-        publishedAt: (data.publishedAt as string) || "",
+        category: frontmatter.category,
+        description: frontmatter.description,
+        publishedAt: frontmatter.publishedAt,
         slug,
-        title: (data.title as string) || slug,
+        title: frontmatter.title || slug,
       };
     })
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));

@@ -57,7 +57,7 @@ export const scenarioMachine = createMachine({
                 context.currentStep && context.selectedChoice
                   ? [...context.choicesHistory, { choiceId: context.selectedChoice.id, stepId: context.currentStep.id }]
                   : context.choicesHistory,
-              currentChoices: ({ event }) => event.step ? [...event.step.choices] as DecisionChoice[] : [],
+              currentChoices: ({ event }) => event.step ? [...event.step.choices] : [],
               currentStep: ({ event }) => event.step,
               opponentBoard: ({ context, event }) => event.opponentBoard ?? context.opponentBoard,
               opponentHandCount: ({ context, event }) => event.opponentHandCount ?? context.opponentHandCount,
@@ -95,7 +95,7 @@ export const scenarioMachine = createMachine({
         SCENARIO_LOADED: {
           actions: assign({
             boardState: ({ event }) => event.boardState,
-            currentChoices: ({ event }) => [...event.step.choices] as DecisionChoice[],
+            currentChoices: ({ event }) => [...event.step.choices],
             currentStep: ({ event }) => event.step,
             opponentBoard: ({ event }) => event.opponentBoard,
             opponentHandCount: ({ event }) => event.opponentHandCount,
@@ -117,6 +117,7 @@ export const scenarioMachine = createMachine({
       },
     },
   },
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- XState v5 machine typing pattern
   types: {} as {
     context: ScenarioContext;
     events: ScenarioEvent;

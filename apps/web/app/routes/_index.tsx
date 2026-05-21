@@ -4,13 +4,13 @@ import { BrandLogo, Button, H1, H2, P } from "@pokedojo/ui";
 import { Effect } from "effect";
 import * as S from "effect/Schema";
 import fs from "fs";
-import matter from "gray-matter";
 import { ArrowRight, BookOpen, Dumbbell, FileText, Search } from "lucide-react";
 import path from "path";
 import { type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 import { Link, useActionData, useLoaderData, useNavigation } from "react-router";
 
 import { WaitlistForm } from "~/components/WaitlistForm";
+import { parseArticleFile } from "~/lib/frontmatter";
 
 const WaitlistSchema = S.Struct({
   email: S.String.pipe(S.filter((s) => s.includes("@"), { message: () => "Please enter a valid trainer email." })),
@@ -70,14 +70,13 @@ export const loader = async (_args: LoaderFunctionArgs) => {
     .filter((file) => file.endsWith(".mdx") || file.endsWith(".md"))
     .map((file) => {
       const filePath = path.join(articlesDir, file);
-      const fileContent = fs.readFileSync(filePath, "utf8");
-      const { data } = matter(fileContent);
+      const { frontmatter } = parseArticleFile(filePath);
       const slug = file.replace(/\.(mdx|md)$/, "");
       return {
-        category: (data.category as string) || "General",
-        description: (data.description as string) || "",
+        category: frontmatter.category,
+        description: frontmatter.description,
         slug,
-        title: (data.title as string) || slug,
+        title: frontmatter.title || slug,
       };
     })
     .slice(0, 3);

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from "@playwright/test";
 
 test.describe('Decision Trainer', () => {
   test('gym page displays scenarios', async ({ page }) => {

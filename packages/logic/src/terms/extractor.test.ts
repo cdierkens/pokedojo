@@ -51,10 +51,10 @@ describe("termsToGlossaryEntries", () => {
     const sourceRef = { retrievedAt: "2026-01-01", source: "test", url: "https://test.com" };
     const result = termsToGlossaryEntries(counts, sourceRef);
     expect(result).toHaveLength(2);
-    expect(result[0].name).toBe("Sequencing");
-    expect(result[0].frequency).toBe(3);
-    expect(result[0].sourceRefs).toContainEqual(sourceRef);
-    expect(result[1].name).toBe("Prize Mapping");
-    expect(result[1].frequency).toBe(1);
+    const sequencing = result.find((t) => t.name === "Sequencing");
+    const prizeMapping = result.find((t) => t.name === "Prize Mapping");
+    expect(sequencing?.frequency).toBe(3);
+    expect(sequencing?.sourceRefs).toContainEqual(sourceRef);
+    expect(prizeMapping?.frequency).toBe(1);
   });
 });

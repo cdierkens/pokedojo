@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/consistent-type-assertions -- Effect HTTP client returns unknown */
 import { HttpClient, HttpClientRequest } from "@effect/platform";
 import { db } from "@pokedojo/db";
 import { Context, Effect, Layer } from "effect";
@@ -115,6 +114,14 @@ function matchTournament(title: string): null | string {
   return null;
 }
 
+function toRecord(value: unknown): Record<string, unknown> {
+  if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- narrowed object to record is safe
+    return value as Record<string, unknown>;
+  }
+  return {};
+}
+
 // --- Implementation ---
 
 export const YouTubeServiceLive = Layer.succeed(
@@ -162,11 +169,12 @@ export const YouTubeServiceLive = Layer.succeed(
           const oembedRes = yield* client.execute(oembedReq).pipe(
             Effect.mapError((e) => new FetchError(e))
           );
-          const oembedJson = (yield* oembedRes.json.pipe(
+          const oembedJson = yield* oembedRes.json.pipe(
             Effect.mapError((e) => new FetchError(e))
-          )) as Record<string, unknown>; // eslint-disable-line @typescript-eslint/consistent-type-assertions
+          );
+          const oembedData = toRecord(oembedJson);
 
-          const title = typeof oembedJson.title === "string" ? oembedJson.title : "";
+          const title = typeof oembedData.title === "string" ? oembedData.title : "";
           const description = "";
 
           // Match to tournament
