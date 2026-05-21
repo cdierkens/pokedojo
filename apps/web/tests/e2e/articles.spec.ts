@@ -32,8 +32,8 @@ test("clicking an article navigates to detail page", async ({ page }) => {
   // Click on the Sequencing Guide article card
   await page.getByRole("link", { name: /Sequencing Guide/ }).first().click();
 
-  // Wait for navigation and verify URL
-  await page.waitForURL(/\/articles\/sequencing-guide$/);
+  // Wait for navigation (CI can be slow with single worker)
+  await page.waitForURL(/\/articles\/sequencing-guide$/, { timeout: 15000 });
   await expect(page).toHaveURL(/\/articles\/sequencing-guide$/);
 
   // Verify article title (h1, not the h2 from markdown content)
