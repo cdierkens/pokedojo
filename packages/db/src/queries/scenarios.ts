@@ -106,7 +106,7 @@ export interface ScenarioQueries {
     ScenarioNotFoundError | FirestoreConnectionError | FirestorePermissionError | FirestoreUnknownError
   >;
   readonly loadByGym: (gymSlug: string) => Effect.Effect<
-    (ScenarioDoc & { slug: string })[],
+    ScenarioDoc[],
     FirestoreConnectionError | FirestorePermissionError | FirestoreUnknownError
   >;
   readonly saveProgress: (

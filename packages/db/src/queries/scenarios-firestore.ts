@@ -6,10 +6,6 @@ import {
 } from './scenarios.js';
 import type { ScenarioDoc, UserProgressDoc } from '../scenarios.js';
 import { ScopedDb, makeScopedDb } from '../scoped-db.js';
-import fs from 'fs';
-
-const envInfo = `GOOGLE_CLOUD_PROJECT=${process.env.GOOGLE_CLOUD_PROJECT ?? 'unset'}, FIRESTORE_DATABASE_ID=${process.env.FIRESTORE_DATABASE_ID ?? 'unset'}, GOOGLE_APPLICATION_CREDENTIALS=${process.env.GOOGLE_APPLICATION_CREDENTIALS ?? 'unset'}, POKEDOJO_ENV=${process.env.POKEDOJO_ENV ?? 'unset'}`;
-fs.appendFileSync('/tmp/pokedojo-env-module.log', `[scenarios-firestore] Module loaded: ${envInfo}\n`);
 
 const getDbContext = () => ({
   project: process.env.GOOGLE_CLOUD_PROJECT || "pokemon-496719",
@@ -20,15 +16,24 @@ const getDbContext = () => ({
 export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
   loadBySlug: (slug: string) =>
     Effect.tryPromise({
-      try: async () => scopedDb.scopedCollection('scenarios').doc(slug).get(),
+      try: async () => {
+        const snapshot = await scopedDb.scopedCollection('scenarios')
+          .where('slug', '==', slug)
+          .limit(1)
+          .get();
+        if (snapshot.empty) {
+          return { exists: false as const };
+        }
+        return { exists: true as const, doc: snapshot.docs[0] };
+      },
       catch: (err) => classifyFirestoreError('loadBySlug', err),
     }).pipe(
-      Effect.flatMap((doc) => {
-        if (!doc.exists) {
+      Effect.flatMap((result) => {
+        if (!result.exists) {
           console.error(`[scenarios] loadBySlug("${slug}") not found in project=${getDbContext().project}, database=${getDbContext().database}, environment=${getDbContext().environment}`);
           return Effect.fail(new ScenarioNotFoundError(slug, getDbContext()));
         }
-        return Effect.succeed(doc.data() as ScenarioDoc);
+        return Effect.succeed({ ...result.doc.data(), _id: result.doc.id } as ScenarioDoc);
       }),
     ),
 
@@ -39,13 +44,13 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
           .where('gymSlug', '==', gymSlug)
           .get();
         return snapshot.docs.map((doc) => ({
-          slug: doc.id,
           ...doc.data(),
-        })) as (ScenarioDoc & { slug: string })[];
+          _id: doc.id,
+        })) as ScenarioDoc[];
       },
       catch: (err) => classifyFirestoreError('loadByGym', err),
     }).pipe(
-      Effect.catchAll(() => Effect.succeed([] as (ScenarioDoc & { slug: string })[])),
+      Effect.catchAll(() => Effect.succeed([] as ScenarioDoc[])),
     ),
 
   saveProgress: (sessionId: string, scenarioSlug: string, snapshot: unknown) =>

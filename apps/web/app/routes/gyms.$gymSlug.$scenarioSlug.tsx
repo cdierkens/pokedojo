@@ -53,7 +53,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     return {
       scenarioSlug,
       sessionId,
-      scenario: scenario.definition as DecisionScenario,
+      scenario: scenario as unknown as DecisionScenario,
       savedSnapshot: progress?.snapshot ?? null,
     };
   }

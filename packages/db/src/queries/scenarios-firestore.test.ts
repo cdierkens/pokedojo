@@ -7,7 +7,10 @@ import type { ScopedDb } from '../scoped-db.js';
 const mockGet = vi.fn();
 const mockSet = vi.fn();
 const mockWhereGet = vi.fn();
-const mockWhere = vi.fn().mockReturnValue({ get: mockWhereGet });
+const mockWhere = vi.fn().mockReturnValue({
+  limit: vi.fn().mockReturnValue({ get: mockWhereGet }),
+  get: mockWhereGet,
+});
 
 const mockScopedDb: ScopedDb = {
   db: {} as any,
@@ -24,6 +27,8 @@ const mockScopedDb: ScopedDb = {
 const queries = makeScenarioQueries(mockScopedDb);
 
 const mockScenario: ScenarioDoc = {
+  _id: 'opening-hand',
+  slug: 'opening-hand',
   gymSlug: 'card-chain',
   order: 1,
   definition: {
@@ -54,18 +59,20 @@ describe('ScenarioQueries', () => {
   });
 
   it('loads scenario by slug', async () => {
-    mockGet.mockResolvedValue({
-      exists: true,
-      data: () => mockScenario,
-      id: 'opening-hand',
+    mockWhereGet.mockResolvedValue({
+      empty: false,
+      docs: [
+        { id: 'opening-hand', data: () => ({ ...mockScenario, _id: 'opening-hand', slug: 'opening-hand' }) },
+      ],
     });
 
     const result = await Effect.runPromise(queries.loadBySlug('opening-hand'));
     expect(result.gymSlug).toBe('card-chain');
+    expect(result.slug).toBe('opening-hand');
   });
 
   it('returns ScenarioNotFoundError when slug not found', async () => {
-    mockGet.mockResolvedValue({ exists: false });
+    mockWhereGet.mockResolvedValue({ empty: true, docs: [] });
 
     const result = await Effect.runPromiseExit(queries.loadBySlug('missing'));
     expect(result._tag).toBe('Failure');
@@ -77,8 +84,8 @@ describe('ScenarioQueries', () => {
   it('loads scenarios by gym slug', async () => {
     mockWhereGet.mockResolvedValue({
       docs: [
-        { id: 'scenario-1', data: () => ({ ...mockScenario, gymSlug: 'card-chain' }) },
-        { id: 'scenario-2', data: () => ({ ...mockScenario, gymSlug: 'card-chain', order: 2 }) },
+        { data: () => ({ ...mockScenario, _id: 'scenario-1', slug: 'scenario-1', gymSlug: 'card-chain' }) },
+        { data: () => ({ ...mockScenario, _id: 'scenario-2', slug: 'scenario-2', gymSlug: 'card-chain', order: 2 }) },
       ],
     });
 

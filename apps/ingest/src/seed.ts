@@ -3,11 +3,17 @@ import { registry } from '@pokedojo/db/seed';
 import { assertAllIds } from '@pokedojo/db/seed/types';
 import { makeScopedDb } from '@pokedojo/db/scoped-db';
 
+const force = process.argv.includes('--force');
+
 function seedEntry(scopedDb: ReturnType<typeof makeScopedDb>, entry: { id: string; collection: string; data: Record<string, unknown> }) {
   const docRef = scopedDb.scopedCollection(entry.collection).doc(entry.id);
 
   return Effect.tryPromise({
     try: async () => {
+      if (force) {
+        await docRef.set({ ...entry.data, _seededAt: new Date() });
+        return 'created' as const;
+      }
       const doc = await docRef.get();
       if (doc.exists) {
         return 'skipped' as const;
@@ -41,7 +47,7 @@ const program = Effect.gen(function* () {
   const created = results.filter((r) => r === 'created').length;
   const skipped = results.filter((r) => r === 'skipped').length;
 
-  yield* Effect.logInfo(`Seed complete (${scopedDb.environment}): ${created} created, ${skipped} skipped`);
+  yield* Effect.logInfo(`Seed complete (${scopedDb.environment}): ${created} created, ${skipped} skipped${force ? ' (forced)' : ''}`);
 });
 
 Effect.runPromise(program).catch((err) => {
