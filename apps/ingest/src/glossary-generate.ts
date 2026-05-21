@@ -1,17 +1,12 @@
-import { Effect, Layer, Context } from "effect";
-import { FileSystem } from "@effect/platform";
-import { GlossaryExtractService } from "./glossary-extract.js";
 import type { GlossaryTerm } from "@pokedojo/types";
+
+import { FileSystem } from "@effect/platform";
+import { Context, Effect, Layer } from "effect";
 import * as path from "path";
 
+import { GlossaryExtractService } from "./glossary-extract.js";
+
 // --- Errors ---
-
-export class GlossaryGenerateError {
-  readonly _tag = "GlossaryGenerateError";
-  constructor(readonly reason: string) {}
-}
-
-// --- Service Definition ---
 
 export interface GlossaryGenerateService {
   readonly generateGlossaryFiles: (
@@ -21,7 +16,14 @@ export interface GlossaryGenerateService {
   readonly mergeWithExistingGlossary: (
     generatedDir: string,
     existingDir: string,
-  ) => Effect.Effect<{ merged: number; copied: number; skipped: number }, GlossaryGenerateError, FileSystem.FileSystem>;
+  ) => Effect.Effect<{ copied: number; merged: number; skipped: number }, GlossaryGenerateError, FileSystem.FileSystem>;
+}
+
+// --- Service Definition ---
+
+export class GlossaryGenerateError {
+  readonly _tag = "GlossaryGenerateError";
+  constructor(readonly reason: string) {}
 }
 
 export const GlossaryGenerateServiceTag = Context.GenericTag<GlossaryGenerateService>(
@@ -106,13 +108,25 @@ export const GlossaryGenerateServiceLive = Layer.effect(
               }
             }
 
-            return { merged, copied, skipped };
+            return { copied, merged, skipped };
           }),
       }),
   ),
 );
 
 // --- MDX Builder ---
+
+interface FrontmatterMeta {
+  frequency?: number;
+  weight?: number;
+}
+
+// --- Helpers ---
+
+interface MdxFile {
+  content: string;
+  name: string;
+}
 
 function buildMdxContent(term: GlossaryTerm): string {
   const aliasesYaml = term.aliases.length > 0
@@ -138,58 +152,15 @@ Definition pending — extracted ${term.frequency} times from source material.
 `;
 }
 
-// --- Helpers ---
-
-interface MdxFile {
-  name: string;
-  content: string;
-}
-
-interface FrontmatterMeta {
-  frequency?: number;
-  weight?: number;
-}
-
-function readMdxFiles(
-  fs: FileSystem.FileSystem,
-  dir: string,
-): Effect.Effect<MdxFile[], GlossaryGenerateError, never> {
-  return Effect.gen(function* () {
-    const exists = yield* fs.exists(dir).pipe(
-      Effect.mapError((e) => new GlossaryGenerateError(`Directory not found: ${dir} (${e})`)),
-    );
-    if (!exists) {
-      return [] as MdxFile[];
-    }
-
-    const entries = yield* fs.readDirectory(dir).pipe(
-      Effect.mapError((e) => new GlossaryGenerateError(`Failed to read directory ${dir}: ${e}`)),
-    );
-
-    const mdxFiles = entries.filter((e) => e.endsWith(".mdx"));
-    const files: MdxFile[] = [];
-
-    for (const entry of mdxFiles) {
-      const filePath = path.join(dir, entry);
-      const content = yield* fs.readFileString(filePath).pipe(
-        Effect.mapError((e) => new GlossaryGenerateError(`Failed to read ${entry}: ${e}`)),
-      );
-      files.push({ name: entry, content });
-    }
-
-    return files;
-  });
-}
-
 function extractFrontmatterMeta(content: string): FrontmatterMeta {
   const meta: FrontmatterMeta = {};
 
-  const freqMatch = content.match(/^frequency:\s*(\d+)/m);
+  const freqMatch = /^frequency:\s*(\d+)/m.exec(content);
   if (freqMatch) {
     meta.frequency = parseInt(freqMatch[1], 10);
   }
 
-  const weightMatch = content.match(/^weight:\s*([\d.]+)/m);
+  const weightMatch = /^weight:\s*([\d.]+)/m.exec(content);
   if (weightMatch) {
     meta.weight = parseFloat(weightMatch[1]);
   }
@@ -225,4 +196,35 @@ function injectMetaIntoFrontmatter(content: string, meta: FrontmatterMeta): stri
   }
 
   return updated + body;
+}
+
+function readMdxFiles(
+  fs: FileSystem.FileSystem,
+  dir: string,
+): Effect.Effect<MdxFile[], GlossaryGenerateError, never> {
+  return Effect.gen(function* () {
+    const exists = yield* fs.exists(dir).pipe(
+      Effect.mapError((e) => new GlossaryGenerateError(`Directory not found: ${dir} (${e})`)),
+    );
+    if (!exists) {
+      return [] as MdxFile[];
+    }
+
+    const entries = yield* fs.readDirectory(dir).pipe(
+      Effect.mapError((e) => new GlossaryGenerateError(`Failed to read directory ${dir}: ${e}`)),
+    );
+
+    const mdxFiles = entries.filter((e) => e.endsWith(".mdx"));
+    const files: MdxFile[] = [];
+
+    for (const entry of mdxFiles) {
+      const filePath = path.join(dir, entry);
+      const content = yield* fs.readFileString(filePath).pipe(
+        Effect.mapError((e) => new GlossaryGenerateError(`Failed to read ${entry}: ${e}`)),
+      );
+      files.push({ content, name: entry });
+    }
+
+    return files;
+  });
 }

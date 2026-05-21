@@ -1,38 +1,40 @@
-import { describe, it, expect } from 'vitest';
-import { createActor } from 'xstate';
-import { scenarioMachine } from './scenario-machine.js';
 import type { BoardState, DecisionStep } from '@pokedojo/types';
+
+import { describe, expect, it } from 'vitest';
+import { createActor } from 'xstate';
+
+import { scenarioMachine } from './scenario-machine.js';
 
 const mockBoardState: BoardState = {
   active: 'swsh12-123',
   bench: [],
-  hand: ['swsh12-456', 'swsh12-789'],
-  discard: [],
-  prizes: 6,
   deckCount: 50,
+  discard: [],
+  hand: ['swsh12-456', 'swsh12-789'],
+  prizes: 6,
 };
 
 const mockOpponentBoard: BoardState = {
   active: 'swsh12-100',
   bench: ['swsh12-200'],
-  hand: [],
-  discard: [],
-  prizes: 6,
   deckCount: 55,
+  discard: [],
+  hand: [],
+  prizes: 6,
 };
 
 const mockStep: DecisionStep = {
-  id: 'step-1',
-  stepNumber: 1,
   boardState: mockBoardState,
+  choices: [
+    { choiceText: 'Ultra Ball', consequenceNarrative: 'Good choice', explanation: 'Search first', id: 'a', isCorrect: true, nextStepId: 'step-2' },
+    { choiceText: 'Play Basic', consequenceNarrative: 'Slow start', explanation: 'Too slow', id: 'b', isCorrect: false, nextStepId: null },
+  ],
+  contextNarrative: 'You open with Ultra Ball...',
+  id: 'step-1',
   opponentBoard: mockOpponentBoard,
   opponentHandCount: 6,
   question: 'What do you play first?',
-  contextNarrative: 'You open with Ultra Ball...',
-  choices: [
-    { id: 'a', choiceText: 'Ultra Ball', isCorrect: true, consequenceNarrative: 'Good choice', explanation: 'Search first', nextStepId: 'step-2' },
-    { id: 'b', choiceText: 'Play Basic', isCorrect: false, consequenceNarrative: 'Slow start', explanation: 'Too slow', nextStepId: null },
-  ],
+  stepNumber: 1,
 };
 
 describe('scenarioMachine', () => {
@@ -44,7 +46,7 @@ describe('scenarioMachine', () => {
 
   it('transitions idle -> loading on LOAD_SCENARIO', () => {
     const actor = createActor(scenarioMachine).start();
-    actor.send({ type: 'LOAD_SCENARIO', scenarioSlug: 'test' });
+    actor.send({ scenarioSlug: 'test', type: 'LOAD_SCENARIO' });
     expect(actor.getSnapshot().value).toBe('loading');
     expect(actor.getSnapshot().context.scenarioSlug).toBe('test');
     actor.stop();
@@ -52,8 +54,8 @@ describe('scenarioMachine', () => {
 
   it('transitions loading -> presenting on SCENARIO_LOADED', () => {
     const actor = createActor(scenarioMachine).start();
-    actor.send({ type: 'LOAD_SCENARIO', scenarioSlug: 'test' });
-    actor.send({ type: 'SCENARIO_LOADED', step: mockStep, boardState: mockBoardState, opponentBoard: mockOpponentBoard, opponentHandCount: 6 });
+    actor.send({ scenarioSlug: 'test', type: 'LOAD_SCENARIO' });
+    actor.send({ boardState: mockBoardState, opponentBoard: mockOpponentBoard, opponentHandCount: 6, step: mockStep, type: 'SCENARIO_LOADED' });
     expect(actor.getSnapshot().value).toBe('presenting');
     expect(actor.getSnapshot().context.currentStep).toEqual(mockStep);
     actor.stop();
@@ -61,24 +63,24 @@ describe('scenarioMachine', () => {
 
   it('transitions presenting -> choosing -> consequence -> complete', () => {
     const actor = createActor(scenarioMachine).start();
-    actor.send({ type: 'LOAD_SCENARIO', scenarioSlug: 'test' });
-    actor.send({ type: 'SCENARIO_LOADED', step: mockStep, boardState: mockBoardState, opponentBoard: mockOpponentBoard, opponentHandCount: 6 });
-    actor.send({ type: 'SELECT_CHOICE', choice: mockStep.choices[0] });
+    actor.send({ scenarioSlug: 'test', type: 'LOAD_SCENARIO' });
+    actor.send({ boardState: mockBoardState, opponentBoard: mockOpponentBoard, opponentHandCount: 6, step: mockStep, type: 'SCENARIO_LOADED' });
+    actor.send({ choice: mockStep.choices[0], type: 'SELECT_CHOICE' });
     expect(actor.getSnapshot().value).toBe('choosing');
     actor.send({ type: 'PLAY_CONSEQUENCE' });
     expect(actor.getSnapshot().value).toBe('consequence');
-    actor.send({ type: 'ADVANCE_STEP', step: null, boardState: null, opponentBoard: null, opponentHandCount: null });
+    actor.send({ boardState: null, opponentBoard: null, opponentHandCount: null, step: null, type: 'ADVANCE_STEP' });
     expect(actor.getSnapshot().value).toBe('complete');
     actor.stop();
   });
 
   it('transitions to presenting when next step exists', () => {
     const actor = createActor(scenarioMachine).start();
-    actor.send({ type: 'LOAD_SCENARIO', scenarioSlug: 'test' });
-    actor.send({ type: 'SCENARIO_LOADED', step: mockStep, boardState: mockBoardState, opponentBoard: mockOpponentBoard, opponentHandCount: 6 });
-    actor.send({ type: 'SELECT_CHOICE', choice: mockStep.choices[0] });
+    actor.send({ scenarioSlug: 'test', type: 'LOAD_SCENARIO' });
+    actor.send({ boardState: mockBoardState, opponentBoard: mockOpponentBoard, opponentHandCount: 6, step: mockStep, type: 'SCENARIO_LOADED' });
+    actor.send({ choice: mockStep.choices[0], type: 'SELECT_CHOICE' });
     actor.send({ type: 'PLAY_CONSEQUENCE' });
-    actor.send({ type: 'ADVANCE_STEP', step: mockStep, boardState: mockBoardState, opponentBoard: mockOpponentBoard, opponentHandCount: 5 });
+    actor.send({ boardState: mockBoardState, opponentBoard: mockOpponentBoard, opponentHandCount: 5, step: mockStep, type: 'ADVANCE_STEP' });
     expect(actor.getSnapshot().value).toBe('presenting');
     expect(actor.getSnapshot().context.choicesHistory).toHaveLength(1);
     actor.stop();

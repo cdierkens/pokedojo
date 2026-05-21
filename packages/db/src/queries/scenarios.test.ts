@@ -1,25 +1,26 @@
-import { describe, it, expect } from 'vitest';
 import { Effect, Layer } from 'effect';
+import { describe, expect, it } from 'vitest';
+
 import { ScenarioNotFoundError, ScenarioQueries } from './scenarios.js';
 
 const mockScenarioDoc = {
   _id: 'scn_mock',
-  slug: 'opening-hand-analysis',
+  createdAt: new Date(),
+  definition: { id: 'scenario', initial: 'idle', states: {} },
   gymSlug: 'card-chain',
   order: 1,
-  definition: { id: 'scenario', initial: 'idle', states: {} },
+  slug: 'opening-hand-analysis',
   version: 1,
-  createdAt: new Date(),
 };
 
 const TestQueriesLive = Layer.succeed(ScenarioQueries, {
+  loadByGym: () => Effect.succeed([{ ...mockScenarioDoc, slug: 'opening-hand-analysis' }]),
   loadBySlug: (slug: string) =>
     slug === 'opening-hand-analysis'
       ? Effect.succeed(mockScenarioDoc)
       : Effect.fail(new ScenarioNotFoundError(slug)),
-  loadByGym: () => Effect.succeed([{ ...mockScenarioDoc, slug: 'opening-hand-analysis' }]),
-  saveProgress: () => Effect.succeed(undefined),
   loadProgress: () => Effect.succeed(null),
+  saveProgress: () => Effect.succeed(undefined),
 });
 
 describe('ScenarioQueries', () => {

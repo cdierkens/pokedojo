@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react";
+
 import * as Typography from "./Typography";
 
 const meta: Meta = {
-  title: "Atoms/Typography",
   parameters: {
     layout: "padded",
   },
+  title: "Atoms/Typography",
 };
 
 export default meta;

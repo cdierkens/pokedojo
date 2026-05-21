@@ -1,17 +1,18 @@
-import { describe, it, expect } from "vitest";
 import { Effect, Schema } from "effect";
+import { describe, expect, it } from "vitest";
+
 import { GlossaryTermSchema } from "./glossary.js";
 
 const validTerm = {
+  aliases: ["Redraw", "Starting Over"],
+  category: "Game Rules",
+  definition: "When a player has no Basic Pokémon in their opening hand, they reveal their hand, shuffle it back into their deck, and draw a new hand.",
+  examples: ["Player drew 7 cards and had no Basics, so they mulliganed."],
+  frequency: 42,
   id: "term-001",
   name: "Mulligan",
-  category: "Game Rules",
-  aliases: ["Redraw", "Starting Over"],
   related: ["starting-hand", "setup"],
-  definition: "When a player has no Basic Pokémon in their opening hand, they reveal their hand, shuffle it back into their deck, and draw a new hand.",
-  frequency: 42,
-  sourceRefs: [{ source: "TCGdex", url: "https://example.com", retrievedAt: "2025-01-01T00:00:00Z" }],
-  examples: ["Player drew 7 cards and had no Basics, so they mulliganed."],
+  sourceRefs: [{ retrievedAt: "2025-01-01T00:00:00Z", source: "TCGdex", url: "https://example.com" }],
   weight: 0.85,
 };
 

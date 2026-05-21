@@ -1,22 +1,23 @@
-import { Effect, Context, Layer } from "effect";
-import { FileSystem } from "@effect/platform";
-import { extractTerms, termsToGlossaryEntries, calculateWeights } from "@pokedojo/logic";
 import type { GlossaryTerm, SourceRef } from "@pokedojo/types";
+
+import { FileSystem } from "@effect/platform";
+import { calculateWeights, extractTerms, termsToGlossaryEntries } from "@pokedojo/logic";
+import { Context, Effect, Layer } from "effect";
 import * as path from "path";
 
 // --- Errors ---
-
-export class GlossaryExtractError {
-  readonly _tag = "GlossaryExtractError";
-  constructor(readonly reason: unknown) {}
-}
-
-// --- Service Definition ---
 
 export interface GlossaryExtractService {
   readonly extractGlossaryFromDirectory: (
     dataDir: string,
   ) => Effect.Effect<GlossaryTerm[], GlossaryExtractError, FileSystem.FileSystem>;
+}
+
+// --- Service Definition ---
+
+export class GlossaryExtractError {
+  readonly _tag = "GlossaryExtractError";
+  constructor(readonly reason: unknown) {}
 }
 
 export const GlossaryExtractService = Context.GenericTag<GlossaryExtractService>(
@@ -50,9 +51,9 @@ export const GlossaryExtractServiceLive = Layer.succeed(
         }
 
         const sourceRef: SourceRef = {
+          retrievedAt: new Date().toISOString(),
           source: "justinbasil.com",
           url: "https://www.justinbasil.com",
-          retrievedAt: new Date().toISOString(),
         };
 
         const aggregatedCounts = new Map<string, number>();

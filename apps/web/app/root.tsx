@@ -1,44 +1,49 @@
 import { Links, Meta, NavLink, Outlet, Scripts, ScrollRestoration } from "react-router";
 import "@pokedojo/ui/src/globals.css";
+
 import "./tailwind.css";
+
+export default function App() {
+  return <Outlet />;
+}
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="dark">
+    <html className="dark" lang="en">
       <head>
         <meta charSet="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta content="width=device-width, initial-scale=1" name="viewport" />
         <Meta />
         <Links />
       </head>
       <body className="bg-background text-foreground antialiased min-h-screen flex flex-col">
         <header className="border-b border-border/50 bg-background/50 backdrop-blur-md sticky top-0 z-50">
           <nav className="container mx-auto px-6 h-16 flex items-center justify-between">
-            <NavLink to="/" className="text-xl font-bold tracking-tighter flex items-center gap-2">
+            <NavLink className="text-xl font-bold tracking-tighter flex items-center gap-2" to="/">
               <span className="text-brand">Poke</span>Dojo
             </NavLink>
             <div className="flex gap-8 items-center text-sm font-medium">
               <NavLink 
-                to="/academy" 
-                className={({ isActive }) => isActive ? "text-brand" : "text-content-subtle hover:text-foreground transition-colors"}
+                className={({ isActive }) => isActive ? "text-brand" : "text-content-subtle hover:text-foreground transition-colors"} 
+                to="/academy"
               >
                 Academy
               </NavLink>
               <NavLink 
-                to="/gyms" 
-                className={({ isActive }) => isActive ? "text-brand" : "text-content-subtle hover:text-foreground transition-colors"}
+                className={({ isActive }) => isActive ? "text-brand" : "text-content-subtle hover:text-foreground transition-colors"} 
+                to="/gyms"
               >
                 Dojo
               </NavLink>
               <NavLink 
-                to="/glossary" 
-                className={({ isActive }) => isActive ? "text-brand" : "text-content-subtle hover:text-foreground transition-colors"}
+                className={({ isActive }) => isActive ? "text-brand" : "text-content-subtle hover:text-foreground transition-colors"} 
+                to="/glossary"
               >
                 Glossary
               </NavLink>
               <NavLink 
-                to="/articles" 
-                className={({ isActive }) => isActive ? "text-brand" : "text-content-subtle hover:text-foreground transition-colors"}
+                className={({ isActive }) => isActive ? "text-brand" : "text-content-subtle hover:text-foreground transition-colors"} 
+                to="/articles"
               >
                 Articles
               </NavLink>
@@ -58,8 +63,4 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </body>
     </html>
   );
-}
-
-export default function App() {
-  return <Outlet />;
 }

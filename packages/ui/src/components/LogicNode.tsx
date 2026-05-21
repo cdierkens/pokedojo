@@ -1,54 +1,55 @@
+import { ArrowRight, Database, Play, ShieldAlert } from "lucide-react";
 import React from "react";
-import { cn } from "../lib/utils";
-import { ArrowRight, Play, Database, ShieldAlert } from "lucide-react";
 
-export type LogicNodeVariant = "positive" | "caution" | "critical" | "info";
+import { cn } from "../lib/utils";
+
+export type LogicNodeVariant = "caution" | "critical" | "info" | "positive";
 
 interface LogicNodeProps extends React.HTMLAttributes<HTMLDivElement> {
-  variant?: LogicNodeVariant;
-  title: string;
-  conditions: string[];
   actions: string[];
+  conditions: string[];
   metadata?: {
     label: string;
     value: string;
   }[];
+  title: string;
+  variant?: LogicNodeVariant;
 }
 
 const variantStyles = {
-  positive: {
-    border: "border-status-positive/50",
-    header: "bg-status-positive/10",
-    text: "text-status-positive",
-    icon: <Play className="h-4 w-4" />,
-  },
   caution: {
     border: "border-status-caution/50",
     header: "bg-status-caution/10",
-    text: "text-status-caution",
     icon: <ShieldAlert className="h-4 w-4" />,
+    text: "text-status-caution",
   },
   critical: {
     border: "border-status-critical/50",
     header: "bg-status-critical/10",
-    text: "text-status-critical",
     icon: <ShieldAlert className="h-4 w-4" />,
+    text: "text-status-critical",
   },
   info: {
     border: "border-status-info/50",
     header: "bg-status-info/10",
-    text: "text-status-info",
     icon: <Database className="h-4 w-4" />,
+    text: "text-status-info",
+  },
+  positive: {
+    border: "border-status-positive/50",
+    header: "bg-status-positive/10",
+    icon: <Play className="h-4 w-4" />,
+    text: "text-status-positive",
   },
 };
 
 export const LogicNode = ({
-  variant = "info",
-  title,
-  conditions: rawConditions,
   actions: rawActions,
-  metadata: rawMetadata,
   className,
+  conditions: rawConditions,
+  metadata: rawMetadata,
+  title,
+  variant = "info",
   ...props
 }: LogicNodeProps) => {
   const style = variantStyles[variant];
@@ -86,8 +87,8 @@ export const LogicNode = ({
 
   if (!Array.isArray(conditions) || !Array.isArray(actions) || !Array.isArray(metadata)) {
     console.error("LogicNode: Prop is not an array after ensureArray!", { 
-      conditions: typeof conditions, 
       actions: typeof actions, 
+      conditions: typeof conditions, 
       metadata: typeof metadata 
     });
   }
@@ -118,7 +119,7 @@ export const LogicNode = ({
           </span>
           <div className="space-y-1.5">
             {conditions.map((condition, i) => (
-              <div key={i} className="flex items-start gap-2 rounded bg-background/50 p-2 text-xs text-content-secondary border border-border/50">
+              <div className="flex items-start gap-2 rounded bg-background/50 p-2 text-xs text-content-secondary border border-border/50" key={i}>
                 <div className="mt-1 h-1 w-1 rounded-full bg-brand shrink-0" />
                 {condition}
               </div>
@@ -138,7 +139,7 @@ export const LogicNode = ({
           </span>
           <div className="space-y-1.5">
             {actions.map((action, i) => (
-              <div key={i} className={cn("flex items-start gap-2 rounded p-2 text-xs font-medium border", style.header, style.border)}>
+              <div className={cn("flex items-start gap-2 rounded p-2 text-xs font-medium border", style.header, style.border)} key={i}>
                 <Play className={cn("mt-0.5 h-3 w-3 shrink-0", style.text)} />
                 {action}
               </div>
@@ -151,7 +152,7 @@ export const LogicNode = ({
       {metadata.length > 0 && (
         <div className="flex items-center justify-between border-t border-border/50 bg-surface-sunken px-4 py-2">
           {metadata.map((meta, i) => (
-            <div key={i} className="flex flex-col">
+            <div className="flex flex-col" key={i}>
               <span className="text-[9px] uppercase tracking-tighter text-content-subtle font-bold">
                 {meta.label}
               </span>

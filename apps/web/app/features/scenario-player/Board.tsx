@@ -1,18 +1,20 @@
-import { AnimatePresence, motion } from 'framer-motion';
 import type { BoardState } from '@pokedojo/types';
-import { CardZone } from './CardZone.js';
+
+import { AnimatePresence, motion } from 'framer-motion';
+
 import { Card } from './Card.js';
+import { CardZone } from './CardZone.js';
 import { HandViewer } from './HandViewer.js';
 
 interface BoardProps {
-  playerBoard: BoardState;
+  onCardClick?: (cardId: string) => void;
+  onDiscardInspect?: (owner: 'opponent' | 'player') => void;
   opponentBoard: BoardState;
   opponentHandCount: number;
-  onDiscardInspect?: (owner: 'player' | 'opponent') => void;
-  onCardClick?: (cardId: string) => void;
+  playerBoard: BoardState;
 }
 
-export function Board({ playerBoard, opponentBoard, opponentHandCount, onDiscardInspect, onCardClick }: BoardProps) {
+export function Board({ onCardClick, onDiscardInspect, opponentBoard, opponentHandCount, playerBoard }: BoardProps) {
   return (
     <div className="w-full max-w-6xl mx-auto select-none">
       <div className="mb-4 pb-4 border-b border-border/50">
@@ -28,36 +30,36 @@ export function Board({ playerBoard, opponentBoard, opponentHandCount, onDiscard
               <AnimatePresence mode="popLayout">
                 {opponentBoard.bench.map(id => (
                   <motion.div
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, transition: { duration: 0.15 }, x: 20 }}
+                    initial={{ opacity: 0, x: -20 }}
                     key={id}
                     layout
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: 20, transition: { duration: 0.15 } }}
-                    transition={{ type: 'spring', stiffness: 300, damping: 25 }}
+                    transition={{ damping: 25, stiffness: 300, type: 'spring' }}
                   >
-                    <Card cardId={id} size="sm" onClick={() => onCardClick?.(id)} />
+                    <Card cardId={id} onClick={() => onCardClick?.(id)} size="sm" />
                   </motion.div>
                 ))}
               </AnimatePresence>
               {Array.from({ length: Math.max(0, 5 - opponentBoard.bench.length) }).map((_, i) => (
-                <div key={`empty-${i}`} className="w-12 aspect-[2.5/3.5] rounded-lg border-2 border-dashed border-border/30 shrink-0" />
+                <div className="w-12 aspect-[2.5/3.5] rounded-lg border-2 border-dashed border-border/30 shrink-0" key={`empty-${i}`} />
               ))}
             </motion.div>
             <div className="mt-2">
               <span className="text-xs text-content-muted uppercase tracking-wider">Active</span>
               <div className="mt-1">
-                <Card cardId={opponentBoard.active} size="lg" onClick={() => onCardClick?.(opponentBoard.active)} />
+                <Card cardId={opponentBoard.active} onClick={() => onCardClick?.(opponentBoard.active)} size="lg" />
               </div>
             </div>
           </div>
 
           <div className="flex flex-col items-end gap-2">
             <span className="text-sm text-content-secondary">Hand: {opponentHandCount}</span>
-            <CardZone label="" cardIds={[]} count={opponentBoard.deckCount} />
+            <CardZone cardIds={[]} count={opponentBoard.deckCount} label="" />
             <CardZone
-              label="Discard"
               cardIds={opponentBoard.discard.slice(0, 3)}
               clickable
+              label="Discard"
               onClick={() => onDiscardInspect?.('opponent')}
             />
           </div>
@@ -75,7 +77,7 @@ export function Board({ playerBoard, opponentBoard, opponentHandCount, onDiscard
             <div className="mb-2">
               <span className="text-xs text-content-muted uppercase tracking-wider">Active</span>
               <div className="mt-1">
-                <Card cardId={playerBoard.active} size="lg" onClick={() => onCardClick?.(playerBoard.active)} />
+                <Card cardId={playerBoard.active} onClick={() => onCardClick?.(playerBoard.active)} size="lg" />
               </div>
             </div>
             <span className="text-xs text-content-muted uppercase tracking-wider">Bench</span>
@@ -83,19 +85,19 @@ export function Board({ playerBoard, opponentBoard, opponentHandCount, onDiscard
               <AnimatePresence mode="popLayout">
                 {playerBoard.bench.map(id => (
                   <motion.div
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, transition: { duration: 0.15 }, x: 20 }}
+                    initial={{ opacity: 0, x: -20 }}
                     key={id}
                     layout
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: 20, transition: { duration: 0.15 } }}
-                    transition={{ type: 'spring', stiffness: 300, damping: 25 }}
+                    transition={{ damping: 25, stiffness: 300, type: 'spring' }}
                   >
-                    <Card cardId={id} size="sm" onClick={() => onCardClick?.(id)} />
+                    <Card cardId={id} onClick={() => onCardClick?.(id)} size="sm" />
                   </motion.div>
                 ))}
               </AnimatePresence>
               {Array.from({ length: Math.max(0, 5 - playerBoard.bench.length) }).map((_, i) => (
-                <div key={`empty-${i}`} className="w-12 aspect-[2.5/3.5] rounded-lg border-2 border-dashed border-border/30 shrink-0" />
+                <div className="w-12 aspect-[2.5/3.5] rounded-lg border-2 border-dashed border-border/30 shrink-0" key={`empty-${i}`} />
               ))}
             </motion.div>
           </div>
@@ -105,11 +107,11 @@ export function Board({ playerBoard, opponentBoard, opponentHandCount, onDiscard
               cardIds={playerBoard.hand}
               onCardClick={onCardClick ?? (() => {})}
             />
-            <CardZone label="" cardIds={[]} count={playerBoard.deckCount} />
+            <CardZone cardIds={[]} count={playerBoard.deckCount} label="" />
             <CardZone
-              label="Discard"
               cardIds={playerBoard.discard.slice(0, 3)}
               clickable
+              label="Discard"
               onClick={() => onDiscardInspect?.('player')}
             />
           </div>

@@ -1,13 +1,15 @@
-import { describe, it, expect } from "vitest";
-import { calculateWeights, mergeTermEntries } from "./frequency";
 import type { GlossaryTerm } from "@pokedojo/types";
+
+import { describe, expect, it } from "vitest";
+
+import { calculateWeights, mergeTermEntries } from "./frequency";
 
 describe("calculateWeights", () => {
   it("should normalize frequencies to 0-1 weight range", () => {
     const terms: Partial<GlossaryTerm>[] = [
-      { id: "1", name: "Sequencing", frequency: 10, weight: 0 },
-      { id: "2", name: "Prize Mapping", frequency: 5, weight: 0 },
-      { id: "3", name: "Uptrading", frequency: 0, weight: 0 },
+      { frequency: 10, id: "1", name: "Sequencing", weight: 0 },
+      { frequency: 5, id: "2", name: "Prize Mapping", weight: 0 },
+      { frequency: 0, id: "3", name: "Uptrading", weight: 0 },
     ];
     const result = calculateWeights(terms);
     expect(result[0].weight).toBe(1);
@@ -25,17 +27,17 @@ describe("mergeTermEntries", () => {
   it("should add new terms that don't exist in existing array", () => {
     const existing: GlossaryTerm[] = [
       {
-        id: "1", name: "Sequencing", category: "Game State", aliases: [],
-        related: [], definition: "Order of operations", frequency: 5,
-        sourceRefs: [], examples: [], weight: 0.5,
+        aliases: [], category: "Game State", definition: "Order of operations", examples: [],
+        frequency: 5, id: "1", name: "Sequencing",
+        related: [], sourceRefs: [], weight: 0.5,
       },
     ];
     const newEntries: GlossaryTerm[] = [
       {
-        id: "2", name: "Prize Mapping", category: "Strategy", aliases: [],
-        related: [], definition: "Planning prizes", frequency: 3,
-        sourceRefs: [{ source: "test", url: "https://test.com", retrievedAt: "2026-01-01" }],
-        examples: [], weight: 0,
+        aliases: [], category: "Strategy", definition: "Planning prizes", examples: [],
+        frequency: 3, id: "2", name: "Prize Mapping",
+        related: [],
+        sourceRefs: [{ retrievedAt: "2026-01-01", source: "test", url: "https://test.com" }], weight: 0,
       },
     ];
     const result = mergeTermEntries(existing, newEntries);
@@ -46,21 +48,21 @@ describe("mergeTermEntries", () => {
   it("should merge existing terms by summing frequencies and deduping sourceRefs", () => {
     const existing: GlossaryTerm[] = [
       {
-        id: "1", name: "Sequencing", category: "Game State", aliases: [],
-        related: [], definition: "Order of operations", frequency: 5,
-        sourceRefs: [{ source: "source1", url: "https://source1.com", retrievedAt: "2026-01-01" }],
-        examples: [], weight: 0.5,
+        aliases: [], category: "Game State", definition: "Order of operations", examples: [],
+        frequency: 5, id: "1", name: "Sequencing",
+        related: [],
+        sourceRefs: [{ retrievedAt: "2026-01-01", source: "source1", url: "https://source1.com" }], weight: 0.5,
       },
     ];
     const newEntries: GlossaryTerm[] = [
       {
-        id: "1", name: "Sequencing", category: "Game State", aliases: [],
-        related: [], definition: "Order of operations", frequency: 3,
+        aliases: [], category: "Game State", definition: "Order of operations", examples: [],
+        frequency: 3, id: "1", name: "Sequencing",
+        related: [],
         sourceRefs: [
-          { source: "source1", url: "https://source1.com", retrievedAt: "2026-01-01" },
-          { source: "source2", url: "https://source2.com", retrievedAt: "2026-01-02" },
-        ],
-        examples: [], weight: 0,
+          { retrievedAt: "2026-01-01", source: "source1", url: "https://source1.com" },
+          { retrievedAt: "2026-01-02", source: "source2", url: "https://source2.com" },
+        ], weight: 0,
       },
     ];
     const result = mergeTermEntries(existing, newEntries);
@@ -72,21 +74,21 @@ describe("mergeTermEntries", () => {
   it("should recalculate weights after merging", () => {
     const existing: GlossaryTerm[] = [
       {
-        id: "1", name: "Sequencing", category: "Game State", aliases: [],
-        related: [], definition: "Order of operations", frequency: 10,
-        sourceRefs: [], examples: [], weight: 1,
+        aliases: [], category: "Game State", definition: "Order of operations", examples: [],
+        frequency: 10, id: "1", name: "Sequencing",
+        related: [], sourceRefs: [], weight: 1,
       },
       {
-        id: "2", name: "Prize Mapping", category: "Strategy", aliases: [],
-        related: [], definition: "Planning prizes", frequency: 5,
-        sourceRefs: [], examples: [], weight: 0.5,
+        aliases: [], category: "Strategy", definition: "Planning prizes", examples: [],
+        frequency: 5, id: "2", name: "Prize Mapping",
+        related: [], sourceRefs: [], weight: 0.5,
       },
     ];
     const newEntries: GlossaryTerm[] = [
       {
-        id: "2", name: "Prize Mapping", category: "Strategy", aliases: [],
-        related: [], definition: "Planning prizes", frequency: 10,
-        sourceRefs: [], examples: [], weight: 0,
+        aliases: [], category: "Strategy", definition: "Planning prizes", examples: [],
+        frequency: 10, id: "2", name: "Prize Mapping",
+        related: [], sourceRefs: [], weight: 0,
       },
     ];
     const result = mergeTermEntries(existing, newEntries);

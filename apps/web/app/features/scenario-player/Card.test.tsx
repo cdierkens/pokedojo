@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
 import { Card } from './Card.js';
 
 describe('Card', () => {
@@ -17,10 +18,10 @@ describe('Card', () => {
   });
 
   it('applies size classes correctly', () => {
-    const { container, rerender } = render(<Card cardId="test" size="sm" faceDown />);
+    const { container, rerender } = render(<Card cardId="test" faceDown size="sm" />);
     expect(container.firstChild).toHaveClass('w-12');
 
-    rerender(<Card cardId="test" size="lg" faceDown />);
+    rerender(<Card cardId="test" faceDown size="lg" />);
     expect(container.firstChild).toHaveClass('w-24');
   });
 });

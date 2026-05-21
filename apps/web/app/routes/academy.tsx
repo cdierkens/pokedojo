@@ -1,7 +1,7 @@
-import { useLoaderData, Link } from "react-router";
 import fs from "fs";
-import path from "path";
 import matter from "gray-matter";
+import path from "path";
+import { Link, useLoaderData } from "react-router";
 
 export const loader = async () => {
   const academyDir = path.join(process.cwd(), "app/content/academy");
@@ -19,9 +19,9 @@ export const loader = async () => {
       const fileContent = fs.readFileSync(filePath, "utf8");
       const { data } = matter(fileContent);
       return {
+        category: data.category || "General",
         slug: file.replace(".md", ""),
         title: data.title || file.replace(".md", ""),
-        category: data.category || "General",
       };
     });
 
@@ -43,9 +43,9 @@ export default function Academy() {
       <div className="grid gap-4">
         {pages.map((page) => (
           <Link
+            className="group block rounded-xl border bg-card p-6 shadow-sm transition-all hover:border-dojo-gold hover:shadow-md"
             key={page.slug}
             to={`/academy/${page.slug}`}
-            className="group block rounded-xl border bg-card p-6 shadow-sm transition-all hover:border-dojo-gold hover:shadow-md"
           >
             <div className="flex items-center justify-between">
               <div>

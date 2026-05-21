@@ -1,15 +1,16 @@
+import { NodeFileSystem, NodeHttpClient } from "@effect/platform-node";
 import { Command } from "commander";
-import { Effect, Cause } from "effect";
-import { NodeHttpClient, NodeFileSystem } from "@effect/platform-node";
-import { parseJustinBasilHtml } from "./parser.js";
-import { Crawler } from "./crawler.js";
-import { RegistryService, RegistryServiceLive } from "./registry.js";
-import { MetaService, MetaServiceLive } from "./meta.js";
-import { RegionalService, RegionalServiceLive } from "./regional.js";
-import { YouTubeService, YouTubeServiceLive } from "./youtube.js";
-import { GlossaryExtractService, GlossaryExtractServiceLive } from "./glossary-extract.js";
-import { GlossaryGenerateServiceTag, GlossaryGenerateServiceLive } from "./glossary-generate.js";
+import { Cause, Effect } from "effect";
 import * as path from "path";
+
+import { Crawler } from "./crawler.js";
+import { GlossaryExtractService, GlossaryExtractServiceLive } from "./glossary-extract.js";
+import { GlossaryGenerateServiceLive, GlossaryGenerateServiceTag } from "./glossary-generate.js";
+import { MetaService, MetaServiceLive } from "./meta.js";
+import { parseJustinBasilHtml } from "./parser.js";
+import { RegionalService, RegionalServiceLive } from "./regional.js";
+import { RegistryService, RegistryServiceLive } from "./registry.js";
+import { YouTubeService, YouTubeServiceLive } from "./youtube.js";
 
 const program = new Command();
 
@@ -53,10 +54,10 @@ program
     const urlObj = new URL(startUrl);
     
     const crawler = new Crawler({
-      startUrl: startUrl,
       baseDomain: urlObj.hostname,
-      outputDir: path.resolve(options.output),
       delayMs: parseInt(options.delay),
+      outputDir: path.resolve(options.output),
+      startUrl: startUrl,
     });
 
     console.log(`Starting crawl from ${startUrl}...`);
@@ -237,7 +238,7 @@ program
     const result = await Effect.runPromiseExit(runnable);
 
     if (result._tag === "Success") {
-      const { merged, copied, skipped } = result.value;
+      const { copied, merged, skipped } = result.value;
       console.log(`Glossary merge complete:`);
       console.log(`  Merged (hand-crafted + frequency/weight): ${merged}`);
       console.log(`  Copied (generated only): ${copied}`);

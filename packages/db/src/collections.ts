@@ -1,4 +1,4 @@
-export type CollectionScope = 'shared' | 'scoped';
+export type CollectionScope = 'scoped' | 'shared';
 
 export const COLLECTION_SCOPES: Record<string, CollectionScope> = {
   scenarios: 'scoped',

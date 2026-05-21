@@ -1,19 +1,14 @@
-import { Effect, Context, Layer, Schedule, Array as A } from "effect";
-import * as S from "effect/Schema";
 import { HttpClient, HttpClientRequest } from "@effect/platform";
 import { db } from "@pokedojo/db";
+import { Array as A, Context, Effect, Layer, Schedule } from "effect";
+import * as S from "effect/Schema";
+
 import { PokedataRegionalSchema } from "./schemas.js";
 
 // --- Errors ---
 
-export class FetchError {
-  readonly _tag = "FetchError";
-  constructor(readonly reason: unknown) {}
-}
-
-export class ParseError {
-  readonly _tag = "ParseError";
-  constructor(readonly reason: unknown) {}
+export interface RegionalService {
+  readonly syncRegionals: (eventIds: string[]) => Effect.Effect<number, DbError | FetchError | ParseError, HttpClient.HttpClient>;
 }
 
 export class DbError {
@@ -21,10 +16,16 @@ export class DbError {
   constructor(readonly reason: unknown) {}
 }
 
+export class FetchError {
+  readonly _tag = "FetchError";
+  constructor(readonly reason: unknown) {}
+}
+
 // --- Service Definition ---
 
-export interface RegionalService {
-  readonly syncRegionals: (eventIds: string[]) => Effect.Effect<number, FetchError | ParseError | DbError, HttpClient.HttpClient>;
+export class ParseError {
+  readonly _tag = "ParseError";
+  constructor(readonly reason: unknown) {}
 }
 
 export const RegionalService = Context.GenericTag<RegionalService>("@pokedojo/RegionalService");
@@ -51,12 +52,12 @@ export const RegionalServiceLive = Layer.succeed(
           // 1. Save Tournament Metadata
           const tournamentRef = db.collection("tournaments").doc(paddedId);
           yield* Effect.tryPromise({
+            catch: (e) => new DbError(e),
             try: () => tournamentRef.set({
               id: paddedId,
               source: "pokedata.ovh",
               syncedAt: new Date().toISOString(),
             }, { merge: true }),
-            catch: (e) => new DbError(e),
           });
 
           // 2. Fetch each division
@@ -68,8 +69,8 @@ export const RegionalServiceLive = Layer.succeed(
             const request = HttpClientRequest.get(url);
             const response = yield* client.execute(request).pipe(
               Effect.retry({
-                times: 3,
                 schedule: Schedule.exponential("200 millis"),
+                times: 3,
               }),
               Effect.mapError((e) => new FetchError(e))
             );
@@ -110,25 +111,25 @@ export const RegionalServiceLive = Layer.succeed(
                     const standingRef = db.collection("standings").doc(standingId);
 
                     const docData: Record<string, unknown> = {
-                      tournamentId: paddedId,
+                      decklist: standing.decklist || null,
                       division,
-                      source: "pokedata.ovh",
+                      drop: standing.drop,
                       name: standing.name,
                       placing: standing.placing,
                       record: standing.record,
                       resistances: standing.resistances || null,
-                      decklist: standing.decklist || null,
-                      drop: standing.drop,
                       rounds: standing.rounds,
+                      source: "pokedata.ovh",
                       syncedAt: new Date().toISOString(),
+                      tournamentId: paddedId,
                     };
 
                     batch.set(standingRef, docData, { merge: true });
                   }
 
                   yield* Effect.tryPromise({
-                    try: () => batch.commit(),
                     catch: (e) => new DbError(e),
+                    try: () => batch.commit(),
                   });
 
                   console.log(`  Synced ${division} batch ${batchIndex + 1} of ${batches.length}...`);

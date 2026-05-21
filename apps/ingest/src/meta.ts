@@ -1,37 +1,33 @@
-import { Effect, Context, Layer } from "effect";
-import * as S from "effect/Schema";
 import { HttpClient, HttpClientRequest } from "@effect/platform";
 import { db } from "@pokedojo/db";
+import { Context, Effect, Layer } from "effect";
+import * as S from "effect/Schema";
 
 // --- Schemas ---
 
 export const LimitlessTournamentSchema = S.Struct({
+  date: S.String,
+  format: S.String,
+  game: S.String,
   id: S.String,
   name: S.String,
-  date: S.String,
-  game: S.String,
-  format: S.String,
   players: S.Number,
 });
 
 export const LimitlessDecklistCardSchema = S.Struct({
   count: S.Number,
   name: S.String,
-  set: S.optional(S.String),
   number: S.optional(S.String),
+  set: S.optional(S.String),
 });
 
 export const LimitlessDecklistSchema = S.Struct({
+  energy: S.optional(S.Array(LimitlessDecklistCardSchema)).pipe(S.withDecodingDefault(() => [])),
   pokemon: S.optional(S.Array(LimitlessDecklistCardSchema)).pipe(S.withDecodingDefault(() => [])),
   trainer: S.optional(S.Array(LimitlessDecklistCardSchema)).pipe(S.withDecodingDefault(() => [])),
-  energy: S.optional(S.Array(LimitlessDecklistCardSchema)).pipe(S.withDecodingDefault(() => [])),
 });
 
 export const LimitlessStandingSchema = S.Struct({
-  name: S.String,
-  placing: S.Union(S.Number, S.Null),
-  player: S.String,
-  decklist: S.optional(S.Union(LimitlessDecklistSchema, S.Null)),
   deck: S.optional(S.Union(
     S.Struct({
       id: S.String,
@@ -40,18 +36,16 @@ export const LimitlessStandingSchema = S.Struct({
     S.Struct({}),
     S.Null
   )),
+  decklist: S.optional(S.Union(LimitlessDecklistSchema, S.Null)),
+  name: S.String,
+  placing: S.Union(S.Number, S.Null),
+  player: S.String,
 });
 
 // --- Errors ---
 
-export class FetchError {
-  readonly _tag = "FetchError";
-  constructor(readonly reason: unknown) {}
-}
-
-export class ParseError {
-  readonly _tag = "ParseError";
-  constructor(readonly reason: unknown) {}
+export interface MetaService {
+  readonly syncRecentTournaments: (days: number) => Effect.Effect<number, DbError | FetchError | ParseError, HttpClient.HttpClient>;
 }
 
 export class DbError {
@@ -59,10 +53,16 @@ export class DbError {
   constructor(readonly reason: unknown) {}
 }
 
+export class FetchError {
+  readonly _tag = "FetchError";
+  constructor(readonly reason: unknown) {}
+}
+
 // --- Service Definition ---
 
-export interface MetaService {
-  readonly syncRecentTournaments: (days: number) => Effect.Effect<number, FetchError | ParseError | DbError, HttpClient.HttpClient>;
+export class ParseError {
+  readonly _tag = "ParseError";
+  constructor(readonly reason: unknown) {}
 }
 
 export const MetaService = Context.GenericTag<MetaService>("@pokedojo/MetaService");
@@ -116,11 +116,11 @@ export const MetaServiceLive = Layer.succeed(
               // 1. Save Tournament Metadata
               const tournamentRef = db.collection("tournaments").doc(tournament.id);
               yield* Effect.tryPromise({
+                catch: (e) => new DbError(e),
                 try: () => tournamentRef.set({
                   ...tournament,
                   updatedAt: new Date().toISOString(),
                 }, { merge: true }),
-                catch: (e) => new DbError(e),
               });
 
               // 2. Fetch Standings
@@ -161,8 +161,8 @@ export const MetaServiceLive = Layer.succeed(
               }
 
               yield* Effect.tryPromise({
-                try: () => batch.commit(),
                 catch: (e) => new DbError(e),
+                try: () => batch.commit(),
               });
 
               totalStandings += topStandings.length;

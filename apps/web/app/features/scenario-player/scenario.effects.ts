@@ -1,8 +1,10 @@
+import type { BoardState, DecisionStep } from '@pokedojo/types';
+
+import { ScenarioQueries } from '@pokedojo/db';
 import { Effect } from 'effect';
 import { createActor, type SnapshotFrom } from 'xstate';
+
 import { scenarioMachine } from './scenario-machine.js';
-import { ScenarioQueries } from '@pokedojo/db';
-import type { BoardState, DecisionStep } from '@pokedojo/types';
 
 export class LoadScenarioError {
   readonly _tag = 'LoadScenarioError';
@@ -13,7 +15,7 @@ export const loadScenario = (slug: string) =>
   Effect.gen(function* () {
     const queries = yield* ScenarioQueries;
     const scenario = yield* queries.loadBySlug(slug);
-    return { scenario, machine: scenarioMachine };
+    return { machine: scenarioMachine, scenario };
   }).pipe(Effect.mapError(e => new LoadScenarioError(e)));
 
 export const saveProgress = (sessionId: string, scenarioSlug: string, snapshot: unknown) =>
@@ -28,7 +30,7 @@ export const loadSavedProgress = (sessionId: string, scenarioSlug: string) =>
     return yield* queries.loadProgress(sessionId, scenarioSlug);
   });
 
-export const restoreActor = (savedSnapshot: SnapshotFrom<typeof scenarioMachine> | null) => {
+export const restoreActor = (savedSnapshot: null | SnapshotFrom<typeof scenarioMachine>) => {
   const actor = createActor(scenarioMachine, {
     snapshot: savedSnapshot ?? undefined,
   });
@@ -36,8 +38,8 @@ export const restoreActor = (savedSnapshot: SnapshotFrom<typeof scenarioMachine>
   return actor;
 };
 
-export const extractFirstStep = (definition: Record<string, unknown>): { step: DecisionStep; boardState: BoardState } => {
+export const extractFirstStep = (definition: Record<string, unknown>): { boardState: BoardState; step: DecisionStep; } => {
   const def = definition as { steps: DecisionStep[] };
   const firstStep = def.steps[0];
-  return { step: firstStep, boardState: firstStep.boardState };
+  return { boardState: firstStep.boardState, step: firstStep };
 };

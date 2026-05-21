@@ -1,5 +1,6 @@
-import { Effect } from 'effect';
 import { Firestore, Timestamp } from "@google-cloud/firestore";
+import { Effect } from 'effect';
+
 import type { ScopedDb } from './scoped-db.js';
 
 let _db: Firestore | null = null;
@@ -11,7 +12,7 @@ export function getDb(): Firestore {
     const credPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
     const credSource = credPath ? `file:${credPath}` : "default-credentials";
     console.error(`[firestore] Initializing: project=${projectId}, database=${databaseId}, credentials=${credSource}`);
-    _db = new Firestore({ projectId, databaseId });
+    _db = new Firestore({ databaseId, projectId });
   }
   return _db;
 }
@@ -21,12 +22,12 @@ export { Timestamp };
 export const WAITLIST_COLLECTION = "waitlist";
 
 export interface UserDoc {
-  email: string;
-  displayName?: string;
-  photoUrl?: string;
-  isWaitlisted: boolean;
-  environment?: 'dev' | 'prod';
   createdAt: Timestamp;
+  displayName?: string;
+  email: string;
+  environment?: 'dev' | 'prod';
+  isWaitlisted: boolean;
+  photoUrl?: string;
   updatedAt: Timestamp;
 }
 
@@ -34,6 +35,7 @@ export function addToWaitlist(scopedDb: ScopedDb, email: string) {
   const userRef = scopedDb.scopedCollection(WAITLIST_COLLECTION).doc(email.toLowerCase());
 
   return Effect.tryPromise({
+    catch: (error) => new Error(`Failed to add to waitlist: ${error}`),
     try: async () => {
       await userRef.set({
         email: email.toLowerCase(),
@@ -50,6 +52,5 @@ export function addToWaitlist(scopedDb: ScopedDb, email: string) {
 
       return { email: email.toLowerCase() };
     },
-    catch: (error) => new Error(`Failed to add to waitlist: ${error}`),
   });
 }

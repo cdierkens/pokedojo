@@ -1,29 +1,29 @@
-import { type LoaderFunctionArgs } from "react-router";
-import { useLoaderData, useSearchParams, Link } from "react-router";
-import fs from "fs";
-import path from "path";
-import matter from "gray-matter";
-import Markdown from "markdown-to-jsx";
-import { searchGlossary, GlossaryConceptWithFrequency } from "@pokedojo/logic";
+import { GlossaryConceptWithFrequency, searchGlossary } from "@pokedojo/logic";
 import { 
-  H1, H2, H3, H4, P, InlineCode, 
-  Callout, LogicNode, Button, BrandLogo 
+  BrandLogo, Button, Callout, H1, H2, H3, 
+  H4, InlineCode, LogicNode, P 
 } from "@pokedojo/ui";
-import { Search, Hash, ArrowRight, BookOpen } from "lucide-react";
+import fs from "fs";
+import matter from "gray-matter";
+import { ArrowRight, BookOpen, Hash, Search } from "lucide-react";
+import Markdown from "markdown-to-jsx";
+import path from "path";
+import { type LoaderFunctionArgs } from "react-router";
+import { Link, useLoaderData, useSearchParams } from "react-router";
 
 // Component mapping for Markdown
 const MDXComponents = {
-  h1: (props: Record<string, unknown>) => <H2 className="mt-8 mb-4" {...props} />,
-  h2: (props: Record<string, unknown>) => <H3 className="mt-6 mb-2" {...props} />,
-  h3: (props: Record<string, unknown>) => <H4 className="mt-4 mb-2" {...props} />,
-  p: P,
-  code: InlineCode,
   blockquote: ({ children }: { children: React.ReactNode }) => (
-    <Callout variant="info" title="Strategy Note" className="my-6">
+    <Callout className="my-6" title="Strategy Note" variant="info">
       {children}
     </Callout>
   ),
+  code: InlineCode,
+  h1: (props: Record<string, unknown>) => <H2 className="mt-8 mb-4" {...props} />,
+  h2: (props: Record<string, unknown>) => <H3 className="mt-6 mb-2" {...props} />,
+  h3: (props: Record<string, unknown>) => <H4 className="mt-4 mb-2" {...props} />,
   LogicNode,
+  p: P,
 };
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
@@ -40,7 +40,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       .map((file) => {
         const filePath = path.join(dir, file);
         const fileContent = fs.readFileSync(filePath, "utf8");
-        const { data, content } = matter(fileContent);
+        const { content, data } = matter(fileContent);
         const cleanedContent = content.replace(/^#\s+.*$/m, "").trim();
         return {
           ...data,
@@ -69,13 +69,13 @@ export default function Glossary() {
       {/* Header */}
       <header className="sticky top-0 z-50 border-b border-border/50 bg-background/80 backdrop-blur-md">
         <div className="container mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
-          <Link to="/" className="flex items-center gap-2">
+          <Link className="flex items-center gap-2" to="/">
             <BrandLogo className="h-8 w-8" />
             <span className="text-lg font-bold tracking-tight text-brand uppercase">PokeDojo</span>
           </Link>
           <nav className="hidden md:flex items-center gap-6">
-            <Link to="/glossary" className="text-sm font-medium text-brand">Glossary</Link>
-            <Button variant="secondary" size="sm">Laboratory</Button>
+            <Link className="text-sm font-medium text-brand" to="/glossary">Glossary</Link>
+            <Button size="sm" variant="secondary">Laboratory</Button>
           </nav>
         </div>
       </header>
@@ -95,8 +95,6 @@ export default function Glossary() {
           <div className="relative mt-4 max-w-2xl">
             <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-content-subtle" />
             <input
-              type="text"
-              placeholder="Search concepts, aliases, or strategic rules..."
               className="w-full rounded-xl border border-border/50 bg-surface-raised px-12 py-4 text-lg outline-none transition-all focus:border-brand/50 focus:ring-2 focus:ring-brand/20 shadow-sm"
               defaultValue={query}
               onChange={(e) => {
@@ -107,6 +105,8 @@ export default function Glossary() {
                   return prev;
                 }, { replace: true });
               }}
+              placeholder="Search concepts, aliases, or strategic rules..."
+              type="text"
             />
           </div>
         </div>
@@ -116,9 +116,9 @@ export default function Glossary() {
           <div className="space-y-16">
             {concepts.map((concept) => (
               <section
-                key={concept.id}
-                id={concept.id}
                 className="scroll-mt-24 group"
+                id={concept.id}
+                key={concept.id}
               >
                 <div className="mb-6 flex flex-col gap-4">
                   <div className="flex items-center justify-between">
@@ -135,7 +135,7 @@ export default function Glossary() {
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-[10px] font-bold uppercase text-content-subtle">Also known as:</span>
                       {concept.aliases.map((alias: string) => (
-                        <span key={alias} className="rounded bg-brand/10 px-2 py-0.5 text-[11px] font-medium text-brand border border-brand/20">
+                        <span className="rounded bg-brand/10 px-2 py-0.5 text-[11px] font-medium text-brand border border-brand/20" key={alias}>
                           {alias}
                         </span>
                       ))}
@@ -164,9 +164,9 @@ export default function Glossary() {
                     <div className="flex flex-wrap gap-4">
                       {concept.related.map((relatedId: string) => (
                         <Link
+                          className="flex items-center gap-2 text-sm font-medium text-brand hover:underline"
                           key={relatedId}
                           to={`#${relatedId}`}
-                          className="flex items-center gap-2 text-sm font-medium text-brand hover:underline"
                         >
                           {relatedId.split('_').map((w: string) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')}
                           <ArrowRight className="h-3 w-3" />
@@ -183,7 +183,7 @@ export default function Glossary() {
                 <Search className="mb-4 h-12 w-12 text-content-subtle opacity-20" />
                 <H3 className="mb-2">No concepts found</H3>
                 <P>We couldn't find any results matching "{query}". Try a different term or browse the categories.</P>
-                <Button variant="brand" className="mt-6" onClick={() => setSearchParams({})}>Clear Search</Button>
+                <Button className="mt-6" onClick={() => setSearchParams({})} variant="brand">Clear Search</Button>
               </div>
             )}
           </div>
@@ -196,9 +196,9 @@ export default function Glossary() {
                 <nav className="space-y-2 border-l border-border/50">
                   {concepts.map((concept) => (
                     <Link
+                      className="block border-l-2 border-transparent pl-4 text-sm text-content-secondary transition-all hover:text-brand hover:border-brand/30"
                       key={concept.id}
                       to={`#${concept.id}`}
-                      className="block border-l-2 border-transparent pl-4 text-sm text-content-secondary transition-all hover:text-brand hover:border-brand/30"
                     >
                       {concept.name}
                     </Link>
@@ -213,7 +213,7 @@ export default function Glossary() {
                 </P>
                 <ul className="space-y-3">
                   {['Game State', 'Strategy', 'Advanced Logic', 'Resource Management'].map(cat => (
-                    <li key={cat} className="flex items-center gap-2 text-[11px] font-bold text-content-subtle uppercase tracking-wider">
+                    <li className="flex items-center gap-2 text-[11px] font-bold text-content-subtle uppercase tracking-wider" key={cat}>
                       <div className="h-1.5 w-1.5 rounded-full bg-brand" />
                       {cat}
                     </li>

@@ -1,9 +1,9 @@
-import { type LoaderFunctionArgs } from "react-router";
-import { useLoaderData, Link } from "react-router";
 import fs from "fs";
-import path from "path";
 import matter from "gray-matter";
+import path from "path";
 import ReactMarkdown from "react-markdown";
+import { type LoaderFunctionArgs } from "react-router";
+import { Link, useLoaderData } from "react-router";
 import remarkGfm from "remark-gfm";
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
@@ -15,24 +15,24 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
   }
 
   const fileContent = fs.readFileSync(filePath, "utf8");
-  const { data, content } = matter(fileContent);
+  const { content, data } = matter(fileContent);
 
   return {
-    title: data.title || slug,
     content,
     frontmatter: data,
+    title: data.title || slug,
   };
 };
 
 export default function AcademyPage() {
-  const { title, content } = useLoaderData<typeof loader>();
+  const { content, title } = useLoaderData<typeof loader>();
 
   return (
     <div className="container mx-auto max-w-4xl p-8">
       <div className="mb-12">
         <Link
-          to="/academy"
           className="text-dojo-gold hover:underline flex items-center gap-2 mb-8 group w-fit"
+          to="/academy"
         >
           <span className="transition-transform group-hover:-translate-x-1">←</span> 
           Back to Academy
@@ -58,7 +58,7 @@ export default function AcademyPage() {
       
       <div className="mt-20 pt-8 border-t border-white/10 flex justify-between items-center text-gray-500 text-sm">
         <p>Source: JustinBasil.com</p>
-        <Link to="/academy" className="hover:text-dojo-gold transition-colors">
+        <Link className="hover:text-dojo-gold transition-colors" to="/academy">
           Return to Academy Index
         </Link>
       </div>

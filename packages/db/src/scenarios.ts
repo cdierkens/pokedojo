@@ -5,22 +5,22 @@ export const USER_PROGRESS_COLLECTION = 'user_progress';
 
 export interface ScenarioDoc {
   _id: string;
-  slug: string;
+  createdAt: Date;
+  definition: Record<string, unknown>;
+  environment?: 'dev' | 'prod';
   gymSlug: string;
   order: number;
-  definition: Record<string, unknown>;
+  slug: string;
   version: number;
-  environment?: 'dev' | 'prod';
-  createdAt: Date;
 }
 
 export interface UserProgressDoc {
-  sessionId: string;
-  scenarioSlug: string;
-  snapshot: Record<string, unknown> | null;
   completed: boolean;
   completedAt: Date | null;
   environment?: 'dev' | 'prod';
+  scenarioSlug: string;
+  sessionId: string;
+  snapshot: null | Record<string, unknown>;
 }
 
 export const scenariosRef = () => getDb().collection(SCENARIOS_COLLECTION);
