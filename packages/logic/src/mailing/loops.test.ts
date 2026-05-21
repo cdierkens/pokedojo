@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/consistent-type-assertions -- browser Response mock */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { subscribeToLoops } from "./loops";

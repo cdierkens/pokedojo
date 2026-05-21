@@ -31,11 +31,12 @@ export async function subscribeToLoops(options: {
       method: "PUT",
     });
 
-    const data = (await response.json()) as any;
+    const raw: unknown = await response.json();
+    const data = typeof raw === 'object' && raw !== null ? raw as Record<string, unknown> : {}; // eslint-disable-line @typescript-eslint/consistent-type-assertions
 
     if (!response.ok) {
       return {
-        error: data.message || data.error || "Failed to subscribe to mailing list.",
+        error: data.message ?? data.error ?? "Failed to subscribe to mailing list.",
         success: false,
       };
     }
