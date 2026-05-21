@@ -2,7 +2,7 @@ import type { SeedEntry } from '../types.js';
 import type { DecisionScenario } from '@pokedojo/types';
 
 export const openingHandAnalysis: SeedEntry<DecisionScenario> = {
-  id: 'scn_sNV-U6TxZOdXJY5HUalhK',
+  id: 'scn_rsYL4g-k7y6xKx52b-wgU',
   collection: 'scenarios',
   data: {
     id: 'opening-hand-analysis',

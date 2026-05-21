@@ -20,6 +20,9 @@ export function generateId(collection: string): string {
 export function assertAllIds<T>(entries: SeedEntry<T>[]): string[] {
   const missing = entries
     .filter((e) => !e.id)
-    .map((e) => `${e.collection} entry missing id`);
+    .map((e) => {
+      const dataId = (e.data as Record<string, unknown>).id;
+      return dataId ? `${e.collection}:${dataId}` : `${e.collection} (unknown)`;
+    });
   return missing;
 }

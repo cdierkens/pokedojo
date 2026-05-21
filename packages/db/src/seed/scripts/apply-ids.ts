@@ -1,15 +1,59 @@
+import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 import { generateId } from '../types.js';
-import { scenarios } from '../scenarios/index.js';
+import { registry } from '../index.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+const seedDir = join(__dirname, '..');
+
+function findEntryFile(dataId: string, collection: string): string | null {
+  const collectionDir = join(seedDir, collection);
+  if (!existsSync(collectionDir)) return null;
+
+  const files = readdirSync(collectionDir).filter((f) => f.endsWith('.ts') && f !== 'index.ts');
+  for (const file of files) {
+    const filePath = join(collectionDir, file);
+    const content = readFileSync(filePath, 'utf-8');
+    if (content.includes(`'${dataId}'`) || content.includes(`"${dataId}"`)) {
+      return filePath;
+    }
+  }
+  return null;
+}
 
 function main() {
-  const entries = Object.values(scenarios);
   let applied = 0;
 
-  for (const entry of entries) {
-    if (!entry.id) {
-      (entry as { id?: string }).id = generateId('scenarios');
-      applied++;
+  for (const entry of registry) {
+    if (entry.id) continue;
+
+    const dataId = (entry.data as Record<string, unknown>).id as string | undefined;
+    if (!dataId) {
+      console.warn(`WARNING: Entry in ${entry.collection} has no data.id`);
+      continue;
     }
+
+    const file = findEntryFile(dataId, entry.collection);
+    if (!file) {
+      console.warn(`WARNING: Could not find source file for ${dataId}`);
+      continue;
+    }
+
+    const content = readFileSync(file, 'utf-8');
+    const generatedId = generateId(entry.collection);
+    const updated = content.replace(/(id:\s*)(?:''|""|undefined)/, `$1'${generatedId}'`);
+
+    if (updated === content) {
+      console.warn(`WARNING: Could not find empty id field in ${file}`);
+      continue;
+    }
+
+    writeFileSync(file, updated, 'utf-8');
+    entry.id = generatedId;
+    applied++;
+    console.log(`  Applied ${generatedId} to ${file}`);
   }
 
   if (applied === 0) {
@@ -18,7 +62,6 @@ function main() {
   }
 
   console.log(`Applied IDs to ${applied} entries.`);
-  console.log('Note: IDs are applied in-memory. To persist them to source files, run the file-writer variant.');
 }
 
 main();
