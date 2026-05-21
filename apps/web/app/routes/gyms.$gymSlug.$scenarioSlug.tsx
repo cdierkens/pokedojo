@@ -1,7 +1,8 @@
 import { useLoaderData } from 'react-router';
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
-import { Effect, Exit } from 'effect';
+import { Effect, Exit, Layer } from 'effect';
 import { ScenarioQueriesLive, ScenarioQueries } from '@pokedojo/db';
+import { ScopedDbLive } from '@pokedojo/db/scoped-db';
 import { ScenarioPlayer } from '~/features/scenario-player/index.js';
 import type { BoardState, DecisionScenario } from '@pokedojo/types';
 
@@ -16,17 +17,16 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const scenarioSlug = params.scenarioSlug!;
   const sessionId = getSessionId(request);
 
-  // Try Firestore first, fall back to hardcoded seed data
   const program = Effect.gen(function* () {
     const queries = yield* ScenarioQueries;
     const scenario = yield* queries.loadBySlug(scenarioSlug);
     const progress = yield* queries.loadProgress(sessionId, scenarioSlug);
     return { scenario, progress };
-  }).pipe(
-    Effect.provide(ScenarioQueriesLive),
-  );
+  });
 
-  const exit = await Effect.runPromiseExit(program);
+  const exit = await Effect.runPromiseExit(program.pipe(
+    Effect.provide(Layer.merge(ScenarioQueriesLive, ScopedDbLive)),
+  ));
 
   if (Exit.isSuccess(exit)) {
     const { scenario, progress } = exit.value;
@@ -50,9 +50,11 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const program = Effect.gen(function* () {
     const queries = yield* ScenarioQueries;
     yield* queries.saveProgress(sessionId, scenarioSlug, snapshot);
-  }).pipe(Effect.provide(ScenarioQueriesLive));
+  });
 
-  await Effect.runPromise(program);
+  await Effect.runPromise(program.pipe(
+    Effect.provide(Layer.merge(ScenarioQueriesLive, ScopedDbLive)),
+  ));
 
   return { ok: true };
 }
