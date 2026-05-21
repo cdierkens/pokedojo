@@ -8,6 +8,7 @@ export interface ScenarioDoc {
   order: number;
   definition: Record<string, unknown>;
   version: number;
+  environment?: 'dev' | 'prod';
   createdAt: Date;
 }
 
@@ -17,6 +18,7 @@ export interface UserProgressDoc {
   snapshot: Record<string, unknown> | null;
   completed: boolean;
   completedAt: Date | null;
+  environment?: 'dev' | 'prod';
 }
 
 export const scenariosRef = () => getDb().collection(SCENARIOS_COLLECTION);

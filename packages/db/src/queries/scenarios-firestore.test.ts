@@ -1,36 +1,27 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Effect } from 'effect';
-import {
-  makeScenarioQueries,
-  ScenarioQueriesLive,
-} from './scenarios-firestore.js';
+import { makeScenarioQueries } from './scenarios-firestore.js';
 import type { ScenarioDoc } from '../scenarios.js';
+import type { ScopedDb } from '../scoped-db.js';
 
-// Mock Firestore module
 const mockGet = vi.fn();
 const mockSet = vi.fn();
-const mockWhere = vi.fn();
+const mockWhereGet = vi.fn();
+const mockWhere = vi.fn().mockReturnValue({ get: mockWhereGet });
 
-vi.mock('@google-cloud/firestore', async () => {
-  const actual = await vi.importActual('@google-cloud/firestore');
-  function MockFirestore() {
-    return {
-      collection: () => ({
-        doc: () => ({
-          get: mockGet,
-          set: mockSet,
-        }),
-        where: () => ({
-          get: mockWhere,
-        }),
-      }),
-    };
-  }
-  return {
-    ...actual,
-    Firestore: MockFirestore,
-  };
-});
+const mockScopedDb: ScopedDb = {
+  db: {} as any,
+  environment: 'dev',
+  scopedCollection: () => ({
+    doc: () => ({
+      get: mockGet,
+      set: mockSet,
+    }),
+    where: mockWhere,
+  }) as any,
+};
+
+const queries = makeScenarioQueries(mockScopedDb);
 
 const mockScenario: ScenarioDoc = {
   gymSlug: 'card-chain',
@@ -57,7 +48,7 @@ const mockScenario: ScenarioDoc = {
   createdAt: new Date(),
 };
 
-describe('ScenarioQueriesLive', () => {
+describe('ScenarioQueries', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -69,18 +60,14 @@ describe('ScenarioQueriesLive', () => {
       id: 'opening-hand',
     });
 
-    const program = makeScenarioQueries().loadBySlug('opening-hand');
-    const result = await Effect.runPromise(Effect.provide(program, ScenarioQueriesLive));
-
+    const result = await Effect.runPromise(queries.loadBySlug('opening-hand'));
     expect(result.gymSlug).toBe('card-chain');
   });
 
   it('returns ScenarioNotFoundError when slug not found', async () => {
     mockGet.mockResolvedValue({ exists: false });
 
-    const program = makeScenarioQueries().loadBySlug('missing');
-    const result = await Effect.runPromiseExit(Effect.provide(program, ScenarioQueriesLive));
-
+    const result = await Effect.runPromiseExit(queries.loadBySlug('missing'));
     expect(result._tag).toBe('Failure');
     if (result._tag === 'Failure' && result.cause._tag === 'Fail') {
       expect(result.cause.error._tag).toBe('ScenarioNotFoundError');
@@ -88,32 +75,34 @@ describe('ScenarioQueriesLive', () => {
   });
 
   it('loads scenarios by gym slug', async () => {
-    mockWhere.mockResolvedValue({
+    mockWhereGet.mockResolvedValue({
       docs: [
         { id: 'scenario-1', data: () => ({ ...mockScenario, gymSlug: 'card-chain' }) },
         { id: 'scenario-2', data: () => ({ ...mockScenario, gymSlug: 'card-chain', order: 2 }) },
       ],
     });
 
-    const program = makeScenarioQueries().loadByGym('card-chain');
-    const result = await Effect.runPromise(Effect.provide(program, ScenarioQueriesLive));
-
+    const result = await Effect.runPromise(queries.loadByGym('card-chain'));
     expect(result).toHaveLength(2);
     expect(result[0].slug).toBe('scenario-1');
   });
 
-  it('saves progress', async () => {
+  it('saves progress with environment field', async () => {
     mockSet.mockResolvedValue(undefined);
 
-    const program = makeScenarioQueries().saveProgress(
-      'session-1',
-      'opening-hand',
-      { value: 'presenting', context: {} },
+    const result = await Effect.runPromiseExit(
+      queries.saveProgress('session-1', 'opening-hand', { value: 'presenting' }),
     );
-    const result = await Effect.runPromiseExit(Effect.provide(program, ScenarioQueriesLive));
 
     expect(result._tag).toBe('Success');
-    expect(mockSet).toHaveBeenCalled();
+    expect(mockSet).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sessionId: 'session-1',
+        scenarioSlug: 'opening-hand',
+        environment: 'dev',
+      }),
+      { merge: true },
+    );
   });
 
   it('loads progress', async () => {
@@ -128,9 +117,7 @@ describe('ScenarioQueriesLive', () => {
       }),
     });
 
-    const program = makeScenarioQueries().loadProgress('session-1', 'opening-hand');
-    const result = await Effect.runPromise(Effect.provide(program, ScenarioQueriesLive));
-
+    const result = await Effect.runPromise(queries.loadProgress('session-1', 'opening-hand'));
     expect(result).not.toBeNull();
     expect(result?.sessionId).toBe('session-1');
   });
@@ -138,9 +125,7 @@ describe('ScenarioQueriesLive', () => {
   it('returns null when progress not found', async () => {
     mockGet.mockResolvedValue({ exists: false });
 
-    const program = makeScenarioQueries().loadProgress('session-1', 'opening-hand');
-    const result = await Effect.runPromise(Effect.provide(program, ScenarioQueriesLive));
-
+    const result = await Effect.runPromise(queries.loadProgress('session-1', 'opening-hand'));
     expect(result).toBeNull();
   });
 });
