@@ -44,6 +44,35 @@
 - No period at end of description
 - Scope is optional but recommended for multi-package changes
 
+## Semantic Commits
+
+**All commits and PR titles MUST use semantic commit prefixes.** This enables automated changelog generation and release notes.
+
+**Required prefixes:**
+- `feat:` — new feature
+- `fix:` — bug fix
+- `docs:` — documentation only
+- `chore:` — maintenance, config, tooling
+- `refactor:` — code change that neither fixes a bug nor adds a feature
+- `test:` — adding or fixing tests
+- `ci:` — CI/CD configuration changes
+
+**Format:** `<type>(<scope>): <description>`
+
+**Examples:**
+- `feat(scenario-player): add HandViewer component`
+- `fix(db): make Firestore client lazy to prevent CI crash`
+- `chore: add husky pre-commit hooks`
+- `ci: wire Firestore credentials for E2E tests`
+
+**Red Flags:**
+- Commits without a type prefix (`"updated the thing"`)
+- Generic messages (`"wip"`, `"fix"`, `"changes"`)
+- Starting with uppercase (`"Fix: ..."`)
+- Ending with a period (`"feat: add feature."`)
+
+**All of these mean: STOP. Rewrite the commit message with proper semantic format.**
+
 ## Version Baseline
 
 **CRITICAL:** All code MUST target the exact versions documented in `docs/agents/version-baseline.md`. Do NOT use APIs from newer versions found in public docs.
