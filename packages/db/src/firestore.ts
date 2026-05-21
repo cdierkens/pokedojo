@@ -7,8 +7,8 @@ let _db: Firestore | null = null;
 
 export function getDb(): Firestore {
   if (!_db) {
-    const projectId = process.env.GOOGLE_CLOUD_PROJECT || "pokemon-496719";
-    const databaseId = process.env.FIRESTORE_DATABASE_ID || "(default)";
+    const projectId = process.env.GOOGLE_CLOUD_PROJECT ?? "pokemon-496719";
+    const databaseId = process.env.FIRESTORE_DATABASE_ID ?? "(default)";
     const credPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
     const credSource = credPath ? `file:${credPath}` : "default-credentials";
     console.error(`[firestore] Initializing: project=${projectId}, database=${databaseId}, credentials=${credSource}`);

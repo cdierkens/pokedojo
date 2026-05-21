@@ -72,14 +72,40 @@ const hasCode = Schema.is(HasCode);
 const HasCodeName = Schema.Struct({ codeName: Schema.optional(Schema.String) });
 const hasCodeName = Schema.is(HasCodeName);
 
+export interface ScenarioQueries {
+  readonly loadByGym: (gymSlug: string) => Effect.Effect<
+    ScenarioDoc[],
+    FirestoreConnectionError | FirestorePermissionError | FirestoreUnknownError
+  >;
+  readonly loadBySlug: (slug: string) => Effect.Effect<
+    ScenarioDoc,
+    FirestoreConnectionError | FirestorePermissionError | FirestoreUnknownError | ScenarioNotFoundError
+  >;
+  readonly loadProgress: (
+    sessionId: string,
+    scenarioSlug: string,
+  ) => Effect.Effect<
+    null | UserProgressDoc,
+    FirestoreConnectionError | FirestorePermissionError | FirestoreUnknownError
+  >;
+  readonly saveProgress: (
+    sessionId: string,
+    scenarioSlug: string,
+    snapshot: unknown,
+  ) => Effect.Effect<
+    void,
+    FirestoreConnectionError | FirestorePermissionError | FirestoreUnknownError
+  >;
+}
+
 export function classifyFirestoreError(
   operation: string,
   error: unknown,
 ): FirestoreError {
   const ctx = {
-    database: process.env.FIRESTORE_DATABASE_ID || "(default)",
+    database: process.env.FIRESTORE_DATABASE_ID ?? "(default)",
     environment: process.env.POKEDOJO_ENV === 'prod' ? 'prod' : 'dev',
-    project: process.env.GOOGLE_CLOUD_PROJECT || "pokemon-496719",
+    project: process.env.GOOGLE_CLOUD_PROJECT ?? "pokemon-496719",
   };
 
   const err = error instanceof Error ? error : new Error(String(error));

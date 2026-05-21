@@ -10,9 +10,9 @@ import {
 } from './scenarios.js';
 
 const getDbContext = () => ({
-  database: process.env.FIRESTORE_DATABASE_ID || "(default)",
+  database: process.env.FIRESTORE_DATABASE_ID ?? "(default)",
   environment: process.env.POKEDOJO_ENV === 'prod' ? 'prod' : 'dev',
-  project: process.env.GOOGLE_CLOUD_PROJECT || "pokemon-496719",
+  project: process.env.GOOGLE_CLOUD_PROJECT ?? "pokemon-496719",
 });
 
 export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
@@ -23,13 +23,13 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
         const snapshot = await scopedDb.scopedCollection('scenarios')
           .where('gymSlug', '==', gymSlug)
           .get();
-        return snapshot.docs.map((doc) => ({
+        return snapshot.docs.map((doc) => ({ // eslint-disable-line @typescript-eslint/consistent-type-assertions
           ...doc.data(),
           _id: doc.id,
         })) as ScenarioDoc[];  
       },
     }).pipe(
-      Effect.catchAll(() => Effect.succeed([] as ScenarioDoc[])),
+      Effect.catchAll(() => Effect.succeed([])),
     ),
 
   loadBySlug: (slug: string) =>
@@ -63,7 +63,7 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
         return doc.data() as UserProgressDoc; // eslint-disable-line @typescript-eslint/consistent-type-assertions
       },
     }).pipe(
-      Effect.catchAll(() => Effect.succeed(null as null | UserProgressDoc)),
+      Effect.catchAll(() => Effect.succeed(null)),
     ),
 
   saveProgress: (sessionId: string, scenarioSlug: string, snapshot: unknown) =>
