@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 interface CardProps {
   cardId: string;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
   faceDown?: boolean;
   className?: string;
   onClick?: () => void;

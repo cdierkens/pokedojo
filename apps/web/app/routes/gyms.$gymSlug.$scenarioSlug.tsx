@@ -1,6 +1,6 @@
 import { useLoaderData } from 'react-router';
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
-import { Effect, Exit, Cause } from 'effect';
+import { Effect, Exit } from 'effect';
 import { ScenarioQueriesLive, ScenarioQueries } from '@pokedojo/db';
 import { ScenarioPlayer } from '~/features/scenario-player/index.js';
 import type { BoardState, DecisionScenario } from '@pokedojo/types';

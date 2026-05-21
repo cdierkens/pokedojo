@@ -1,7 +1,6 @@
 import { useState, useCallback } from 'react';
 import type { Meta } from "@storybook/react";
 import { Board } from "./Board.js";
-import { HandViewer } from "./HandViewer.js";
 import type { BoardState } from "@pokedojo/types";
 
 interface GameState {

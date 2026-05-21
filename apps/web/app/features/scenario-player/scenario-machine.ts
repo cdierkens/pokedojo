@@ -91,8 +91,8 @@ export const scenarioMachine = createMachine({
               currentStep: ({ event }) => event.step,
               currentChoices: ({ event }) => event.step ? [...event.step.choices] as DecisionChoice[] : [],
               boardState: ({ event }) => event.boardState,
-              opponentBoard: ({ event }) => event.opponentBoard ?? context.opponentBoard,
-              opponentHandCount: ({ event }) => event.opponentHandCount ?? context.opponentHandCount,
+              opponentBoard: ({ event, context }) => event.opponentBoard ?? context.opponentBoard,
+              opponentHandCount: ({ event, context }) => event.opponentHandCount ?? context.opponentHandCount,
               selectedChoice: null,
               choicesHistory: ({ context }) =>
                 context.currentStep && context.selectedChoice
