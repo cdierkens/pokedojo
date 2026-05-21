@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/consistent-type-assertions -- Effect HTTP client returns unknown */
 import { HttpClient, HttpClientRequest } from "@effect/platform";
 import { db } from "@pokedojo/db";
 import { Context, Effect, Layer } from "effect";
@@ -163,7 +164,7 @@ export const YouTubeServiceLive = Layer.succeed(
           );
           const oembedJson = (yield* oembedRes.json.pipe(
             Effect.mapError((e) => new FetchError(e))
-          )) as Record<string, unknown>;
+          )) as Record<string, unknown>; // eslint-disable-line @typescript-eslint/consistent-type-assertions
 
           const title = typeof oembedJson.title === "string" ? oembedJson.title : "";
           const description = "";

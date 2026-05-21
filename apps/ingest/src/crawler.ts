@@ -79,7 +79,7 @@ export class Crawler {
             }
           }
         }
-      } catch (e) {
+      } catch (_e) {
         // Ignore invalid URLs
       }
     });

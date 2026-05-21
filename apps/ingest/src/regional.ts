@@ -111,12 +111,14 @@ export const RegionalServiceLive = Layer.succeed(
                     const standingRef = db.collection("standings").doc(standingId);
 
                     const docData: Record<string, unknown> = {
+                       
                       decklist: standing.decklist || null,
                       division,
                       drop: standing.drop,
                       name: standing.name,
                       placing: standing.placing,
                       record: standing.record,
+                       
                       resistances: standing.resistances || null,
                       rounds: standing.rounds,
                       source: "pokedata.ovh",

@@ -90,7 +90,7 @@ source_url: "${url}"
   };
 }
 
-function formatText($el: cheerio.Cheerio<any>): string {
+function formatText($el: cheerio.Cheerio<unknown>): string {
   // Handle basic formatting inside tags: a, strong, em
   const html = $el.html() || '';
   

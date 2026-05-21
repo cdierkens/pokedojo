@@ -40,7 +40,7 @@ const program = Effect.gen(function* () {
 
   const entries = registry
     .filter((e): e is typeof e & { id: string } => !!e.id)
-    .map((e) => ({ collection: e.collection, data: e.data as Record<string, unknown>, id: e.id }));
+    .map((e) => ({ collection: e.collection, data: e.data as Record<string, unknown>, id: e.id })); // eslint-disable-line @typescript-eslint/consistent-type-assertions
 
   const results = yield* Effect.all(entries.map((e) => seedEntry(scopedDb, e)), { concurrency: 5 });
 

@@ -207,7 +207,7 @@ function readMdxFiles(
       Effect.mapError((e) => new GlossaryGenerateError(`Directory not found: ${dir} (${e})`)),
     );
     if (!exists) {
-      return [] as MdxFile[];
+      return [];
     }
 
     const entries = yield* fs.readDirectory(dir).pipe(
