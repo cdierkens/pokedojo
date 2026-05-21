@@ -6,7 +6,8 @@
     "dev": "turbo dev",
     "lint": "turbo lint",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
-    "type-check": "turbo type-check",
+    "typecheck": "turbo typecheck",
+    "test": "turbo test",
     "e2e:local": "bash scripts/e2e-local.sh",
     "prepare": "husky"
   },

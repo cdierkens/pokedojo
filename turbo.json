@@ -12,7 +12,10 @@
       "cache": false,
       "persistent": true
     },
-    "type-check": {
+    "typecheck": {
+      "dependsOn": ["^build"]
+    },
+    "test": {
       "dependsOn": ["^build"]
     }
   }

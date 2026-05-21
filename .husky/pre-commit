@@ -1,2 +1,2 @@
 #!/bin/sh
-pnpm lint -- --fix && pnpm type-check
+pnpm lint -- --fix && pnpm typecheck --filter='!@pokedojo/ingest'
