@@ -106,21 +106,10 @@ jobs:
         env:
           FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
           GOOGLE_CLOUD_PROJECT: test-project
-      - name: Wait for seed to propagate
-        run: sleep 3
-      - name: Start dev server
-        run: pnpm --filter web dev &
+      - run: pnpm --filter web test:e2e
         env:
           FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
           GOOGLE_CLOUD_PROJECT: test-project
-      - name: Wait for dev server
-        run: timeout 30 bash -c 'while ! curl -sf http://localhost:5173; do sleep 1; done'
-      - name: Run E2E tests
-        run: pnpm --filter web test:e2e
-        env:
-          FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
-          GOOGLE_CLOUD_PROJECT: test-project
-          PLAYWRIGHT_REUSE_SERVER: "true"
       - name: Stop Emulator
         if: always()
         run: kill $(cat /tmp/emulator.pid) 2>/dev/null || true

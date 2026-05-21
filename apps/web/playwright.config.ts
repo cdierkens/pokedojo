@@ -21,9 +21,9 @@ export default defineConfig({
     command: "npm run dev",
     url: "http://localhost:5173",
     reuseExistingServer: !process.env.CI,
-    env: {
-      ...(process.env.FIRESTORE_EMULATOR_HOST && { FIRESTORE_EMULATOR_HOST: process.env.FIRESTORE_EMULATOR_HOST }),
-      ...(process.env.GOOGLE_CLOUD_PROJECT && { GOOGLE_CLOUD_PROJECT: process.env.GOOGLE_CLOUD_PROJECT }),
-    },
+    env: process.env.FIRESTORE_EMULATOR_HOST ? {
+      FIRESTORE_EMULATOR_HOST: process.env.FIRESTORE_EMULATOR_HOST,
+      GOOGLE_CLOUD_PROJECT: process.env.GOOGLE_CLOUD_PROJECT || 'test-project',
+    } : undefined,
   },
 });
