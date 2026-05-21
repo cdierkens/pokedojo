@@ -1,10 +1,9 @@
 import { Effect } from 'effect';
 import { registry } from '@pokedojo/db/seed';
 import { assertAllIds } from '@pokedojo/db/seed/types';
-import { ScopedDb, ScopedDbLive } from '@pokedojo/db/scoped-db';
-import { isScoped } from '@pokedojo/db/collections';
+import { makeScopedDb } from '@pokedojo/db/scoped-db';
 
-function seedEntry(scopedDb: ScopedDb, entry: { id: string; collection: string; data: Record<string, unknown> }) {
+function seedEntry(scopedDb: ReturnType<typeof makeScopedDb>, entry: { id: string; collection: string; data: Record<string, unknown> }) {
   const docRef = scopedDb.scopedCollection(entry.collection).doc(entry.id);
 
   return Effect.tryPromise({
@@ -13,10 +12,7 @@ function seedEntry(scopedDb: ScopedDb, entry: { id: string; collection: string; 
       if (doc.exists) {
         return 'skipped' as const;
       }
-      const data = isScoped(entry.collection)
-        ? { ...entry.data, _seededAt: new Date(), environment: scopedDb.environment }
-        : { ...entry.data, _seededAt: new Date() };
-      await docRef.set(data);
+      await docRef.set({ ...entry.data, _seededAt: new Date() });
       return 'created' as const;
     },
     catch: (error) => new Error(`Failed to seed ${entry.id}: ${error}`),
@@ -24,7 +20,7 @@ function seedEntry(scopedDb: ScopedDb, entry: { id: string; collection: string; 
 }
 
 const program = Effect.gen(function* () {
-  const scopedDb = yield* ScopedDb;
+  const scopedDb = makeScopedDb();
 
   const missing = assertAllIds(registry);
   if (missing.length > 0) {
@@ -48,7 +44,7 @@ const program = Effect.gen(function* () {
   yield* Effect.logInfo(`Seed complete (${scopedDb.environment}): ${created} created, ${skipped} skipped`);
 });
 
-Effect.runPromise(program.pipe(Effect.provide(ScopedDbLive))).catch((err) => {
+Effect.runPromise(program).catch((err) => {
   console.error('Seed failed:', err);
   process.exit(1);
 });

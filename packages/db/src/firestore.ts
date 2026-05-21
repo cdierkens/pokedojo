@@ -37,7 +37,6 @@ export function addToWaitlist(scopedDb: ScopedDb, email: string) {
         email: email.toLowerCase(),
         isWaitlisted: true,
         updatedAt: Timestamp.now(),
-        environment: scopedDb.environment,
       }, { merge: true });
 
       const doc = await userRef.get();

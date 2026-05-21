@@ -1,7 +1,7 @@
 import { Effect, Layer } from 'effect';
 import { ScenarioNotFoundError, ScenarioQueries } from './scenarios.js';
 import type { ScenarioDoc, UserProgressDoc } from '../scenarios.js';
-import { ScopedDb, ScopedDbLive } from '../scoped-db.js';
+import { ScopedDb, makeScopedDb } from '../scoped-db.js';
 
 export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
   loadBySlug: (slug: string) =>
@@ -45,7 +45,6 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
             completed: false,
             completedAt: null,
             updatedAt: new Date(),
-            environment: scopedDb.environment,
           },
           { merge: true },
         );
@@ -68,9 +67,7 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
     ),
 });
 
-const ScenarioQueriesRaw = Layer.effect(
+export const ScenarioQueriesLive = Layer.effect(
   ScenarioQueries,
-  Effect.map(ScopedDb, makeScenarioQueries),
+  Effect.sync(() => makeScenarioQueries(makeScopedDb())),
 );
-
-export const ScenarioQueriesLive = Layer.merge(ScenarioQueriesRaw, ScopedDbLive);

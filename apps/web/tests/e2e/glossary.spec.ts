@@ -13,6 +13,7 @@ test("glossary page displays concepts and allows searching", async ({ page }) =>
   // Search for "Sequencing"
   const searchInput = page.getByPlaceholder("Search concepts, aliases, or strategic rules...");
   await searchInput.fill("Sequencing");
+  await page.waitForURL(/q=Sequencing/);
 
   // Check results
   await expect(page.getByRole("heading", { name: "Sequencing" })).toBeVisible();
@@ -20,6 +21,7 @@ test("glossary page displays concepts and allows searching", async ({ page }) =>
 
   // Search for slang "The Map"
   await searchInput.fill("The Map");
+  await page.waitForURL(/q=The\+Map/);
   await expect(page.getByRole("heading", { name: "Prize Mapping" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Sequencing" })).not.toBeVisible();
 });
@@ -47,6 +49,7 @@ test("glossary search filters by category", async ({ page }) => {
 
   // Search by category name
   await searchInput.fill("Game State");
+  await page.waitForURL(/q=Game\+State/);
 
   // Should show concepts in that category
   await expect(page.getByRole("heading", { name: "Sequencing" })).toBeVisible();
