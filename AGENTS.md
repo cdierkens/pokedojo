@@ -201,17 +201,40 @@ See `agent-patterns/effect-remix-integration.md` for detailed patterns.
 - `packages/config` — Shared configuration (Tailwind, etc.)
 - `infra` — Pulumi infrastructure (GCP)
 
-## SDLC Workflow
+## Workflow
 
-All development MUST follow: **Plan → PRD → Issues → Spec → Implement**
+**The agent checks for relevant skills before any task. These are mandatory workflows, not suggestions.**
 
-1. **Plan:** Define objective and scope
-2. **PRD:** Use `to-prd` skill to create requirements document
-3. **Issues:** Use `to-issues` skill to create vertical slice tickets
-4. **Spec:** Use `grill-with-docs` skill to define interfaces and types
-5. **Implement:** Use `tdd` skill for red-green-refactor
+### The Basic Workflow
 
-See `docs/sdlc.md` for detailed rules.
+1. **brainstorming** — Activates before writing code. Refines rough ideas through questions, explores alternatives, presents design in sections for validation. Saves design document.
+
+2. **using-git-worktrees** — Activates after design approval. Creates isolated workspace on new branch, runs project setup, verifies clean test baseline.
+
+3. **writing-plans** — Activates with approved design. Breaks work into bite-sized tasks (2-5 minutes each). Every task has exact file paths, complete code, verification steps.
+
+4. **subagent-driven-development** or **executing-plans** — Activates with plan. Dispatches fresh subagent per task with two-stage review (spec compliance, then code quality), or executes in batches with human checkpoints.
+
+5. **test-driven-development** — Activates during implementation. Enforces RED-GREEN-REFACTOR: write failing test, watch it fail, write minimal code, watch it pass, commit. Deletes code written before tests.
+
+6. **requesting-code-review** — Activates between tasks. Reviews against plan, reports issues by severity. Critical issues block progress.
+
+7. **finishing-a-development-branch** — Activates when tasks complete. Verifies tests, presents options (merge/PR/keep/discard), cleans up worktree.
+
+### Superpowers Delegation
+
+All skills above are provided by the [superpowers](https://github.com/obra/superpowers) plugin, registered in `opencode.json`. The agent MUST invoke the `skill` tool to load them before acting.
+
+### Custom Skills
+
+Project-specific skills in `.agents/skills/`:
+- `iterative-ci-fix` — Never guess CI fixes; run failing commands locally until green
+- `xstate-scenarios` — XState patterns for training simulator
+- `remix-v3-patterns` — Remix v3 conventions
+- `effect-remix-integration` — Effect + Remix wiring
+- `pokedojo-workflow` — SDLC enforcement
+
+These complement superpowers — they do not replace it.
 
 ## Domain Language
 
@@ -224,15 +247,6 @@ Read `CONTEXT.md` for domain terms:
 - **Master Kits:** 60-card competitive decks
 - **Uptrading:** Positive prize-exchange ratio
 - **Check-Step KO:** Knocking out between turns
-
-## Agent Skills
-
-Available skills in `.agents/skills/`:
-- `iterative-ci-fix` — Never guess CI fixes; run failing commands locally until green
-- `xstate-scenarios` — XState patterns for training simulator
-- `remix-v3-patterns` — Remix v3 conventions
-- `effect-remix-integration` — Effect + Remix wiring
-- `pokedojo-workflow` — SDLC enforcement
 
 ## Reference Files
 
