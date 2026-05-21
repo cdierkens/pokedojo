@@ -64,10 +64,10 @@ jobs:
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
       - name: Set up Firestore credentials
-        if: env.FIRESTORE_SERVICE_ACCOUNT_KEY != ''
-        run: echo "$FIRESTORE_SERVICE_ACCOUNT_KEY" > /tmp/firestore-key.json
+        if: env.FIRESTORE_SERVICE_ACCOUNT_KEY_B64 != ''
+        run: echo "$FIRESTORE_SERVICE_ACCOUNT_KEY_B64" | base64 -d > /tmp/firestore-key.json
         env:
-          FIRESTORE_SERVICE_ACCOUNT_KEY: ${{ secrets.FIRESTORE_SERVICE_ACCOUNT_KEY }}
+          FIRESTORE_SERVICE_ACCOUNT_KEY_B64: ${{ secrets.FIRESTORE_SERVICE_ACCOUNT_KEY_B64 }}
       - run: pnpm --filter web test:e2e
         env:
           GOOGLE_APPLICATION_CREDENTIALS: /tmp/firestore-key.json
