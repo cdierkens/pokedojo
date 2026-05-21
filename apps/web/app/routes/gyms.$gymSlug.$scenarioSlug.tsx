@@ -1,7 +1,7 @@
 import { useLoaderData } from 'react-router';
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
-import { Effect, Exit, Layer } from 'effect';
-import { ScenarioQueriesLive, ScenarioQueries } from '@pokedojo/db';
+import { Effect, Exit, Layer, Cause } from 'effect';
+import { ScenarioQueriesLive, ScenarioQueries, ScenarioNotFoundError } from '@pokedojo/db';
 import { ScopedDbLive } from '@pokedojo/db/scoped-db';
 import { ScenarioPlayer } from '~/features/scenario-player/index.js';
 import type { BoardState, DecisionScenario } from '@pokedojo/types';
@@ -38,7 +38,22 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     };
   }
 
-  throw new Response('Failed to load scenario', { status: 500 });
+  // Log the actual error for debugging
+  const cause = exit.cause;
+  const errors = Cause.failures(cause);
+  const defect = Cause.defects(cause);
+  console.error(`[loader] Failed to load scenario "${scenarioSlug}"`);
+  console.error(`[loader] Cause failures:`, errors);
+  console.error(`[loader] Cause defects:`, defect);
+  console.error(`[loader] Full cause:`, Cause.pretty(cause));
+
+  // Check if it's a known error type
+  const scenarioNotFound = Cause.find(cause, (e): e is ScenarioNotFoundError => e._tag === 'ScenarioNotFoundError');
+  if (Exit.isSuccess(scenarioNotFound)) {
+    throw new Response(`Scenario "${scenarioSlug}" not found`, { status: 404 });
+  }
+
+  throw new Response(`Failed to load scenario: ${Cause.pretty(cause)}`, { status: 500 });
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -52,11 +67,19 @@ export async function action({ request, params }: ActionFunctionArgs) {
     yield* queries.saveProgress(sessionId, scenarioSlug, snapshot);
   });
 
-  await Effect.runPromise(program.pipe(
+  const exit = await Effect.runPromiseExit(program.pipe(
     Effect.provide(Layer.merge(ScenarioQueriesLive, ScopedDbLive)),
   ));
 
-  return { ok: true };
+  if (Exit.isSuccess(exit)) {
+    return { ok: true };
+  }
+
+  const cause = exit.cause;
+  console.error(`[action] Failed to save progress for scenario "${scenarioSlug}"`);
+  console.error(`[action] Full cause:`, Cause.pretty(cause));
+
+  throw new Response(`Failed to save progress: ${Cause.pretty(cause)}`, { status: 500 });
 }
 
 export default function ScenarioRoute() {
