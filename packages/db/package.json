@@ -8,7 +8,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./seed/scenarios": "./src/seed/scenarios/index.ts",
-    "./seed": "./src/seed/index.ts"
+    "./seed": "./src/seed/index.ts",
+    "./seed/types": "./src/seed/types.ts"
   },
   "scripts": {
     "type-check": "tsc --noEmit",
