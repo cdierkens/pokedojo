@@ -31,6 +31,26 @@ NO PUSH WITHOUT LOCAL VERIFICATION
 4. **Repeat** until the command exits 0
 5. **Commit** only after local verification
 
+## There Are No Pre-Existing Errors
+
+**This is a solo project. Every error in CI is yours.**
+
+Never rationalize a CI failure as "pre-existing" or "not from my changes." If CI is red, you fix it. Period.
+
+| Excuse | Reality |
+|--------|---------|
+| "This error is pre-existing" | You own this repo. Fix it. |
+| "This was already broken before my changes" | CI is red on your branch. You fix it. |
+| "That's unrelated to what I'm working on" | If CI is red, it's your problem. |
+| "The main branch has the same error" | Your branch must be green before merge. |
+
+**Red Flags:**
+- Saying "pre-existing" when CI fails
+- Ignoring errors not directly caused by your last commit
+- Only fixing the one error you introduced and leaving the rest
+
+**All of these mean: FIX EVERY ERROR. Run the command until it exits 0.**
+
 ## What NOT to Do
 
 - Don't read a CI log and guess the fix
@@ -48,6 +68,7 @@ NO PUSH WITHOUT LOCAL VERIFICATION
 | "I'll fix all errors at once" | Fixing one reveals cascading errors. Iterate. |
 | "The command takes too long to run" | If it takes 10s locally vs 2min CI round-trip, you're saving time. |
 | "I already fixed it, no need to verify" | Untested fixes are guesses. Verify. |
+| "This error is pre-existing" | You own this repo. Fix it. |
 
 ## Red Flags
 
@@ -55,6 +76,7 @@ NO PUSH WITHOUT LOCAL VERIFICATION
 - Saying "this should fix it" without evidence
 - Fixing multiple errors in one commit without intermediate verification
 - Reading CI logs and immediately writing code
+- Saying "pre-existing" when any error appears
 
 **All of these mean: STOP. Run the command locally first.**
 
