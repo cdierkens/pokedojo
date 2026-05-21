@@ -70,6 +70,7 @@ jobs:
         env:
           GOOGLE_APPLICATION_CREDENTIALS: /tmp/firestore-key.json
           GOOGLE_CLOUD_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}
+          FIRESTORE_DATABASE_ID: "(default)"
 
   deploy-web:
     name: Deploy Web
