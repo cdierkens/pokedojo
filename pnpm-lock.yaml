@@ -4,6 +4,42 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+catalogs:
+  default:
+    '@types/node':
+      specifier: ^22.10.2
+      version: 22.19.19
+    '@types/react':
+      specifier: ^19.0.2
+      version: 19.2.15
+    '@types/react-dom':
+      specifier: ^19.0.2
+      version: 19.2.3
+    effect:
+      specifier: ^3.12.0
+      version: 3.21.2
+    lucide-react:
+      specifier: ^0.473.0
+      version: 0.473.0
+    react:
+      specifier: ^19.0.0
+      version: 19.2.6
+    react-dom:
+      specifier: ^19.0.0
+      version: 19.2.6
+    tailwindcss:
+      specifier: ^3.4.17
+      version: 3.4.19
+    typescript:
+      specifier: ^5.7.2
+      version: 5.9.3
+    vite:
+      specifier: ^6.0.0
+      version: 6.4.2
+    vitest:
+      specifier: ^2.1.8
+      version: 2.1.9
+
 importers:
 
   .:
@@ -6277,54 +6313,6 @@ packages:
   zwitch@2.0.4:
     resolution: {integrity: sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A==}
 
-catalogs:
-  default:
-    '@react-router/dev':
-      specifier: ^7.0.0
-      version: 7.15.1
-    '@react-router/node':
-      specifier: ^7.0.0
-      version: 7.15.1
-    '@react-router/serve':
-      specifier: ^7.0.0
-      version: 7.15.1
-    '@types/node':
-      specifier: ^22.10.2
-      version: 22.19.19
-    '@types/react':
-      specifier: ^19.0.2
-      version: 19.2.14
-    '@types/react-dom':
-      specifier: ^19.0.2
-      version: 19.2.3
-    effect:
-      specifier: ^3.12.0
-      version: 3.21.2
-    lucide-react:
-      specifier: ^0.473.0
-      version: 0.473.0
-    react:
-      specifier: ^19.0.0
-      version: 19.2.6
-    react-dom:
-      specifier: ^19.0.0
-      version: 19.2.6
-    react-router:
-      specifier: ^7.0.0
-      version: 7.15.1
-    tailwindcss:
-      specifier: ^3.4.17
-      version: 3.4.19
-    typescript:
-      specifier: ^5.7.2
-      version: 5.9.3
-    vite:
-      specifier: ^6.0.0
-      version: 6.4.2
-    vitest:
-      specifier: ^2.1.8
-      version: 2.1.9
-
 snapshots:
 
   '@adobe/css-tools@4.4.4': {}
@@ -9598,13 +9586,14 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  eslint-module-utils@2.12.1(@typescript-eslint/parser@8.59.4(eslint@10.4.0(jiti@1.21.7))(typescript@5.9.3))(eslint-import-resolver-node@0.3.10)(eslint@10.4.0(jiti@1.21.7)):
+  eslint-module-utils@2.12.1(@typescript-eslint/parser@5.62.0(eslint@10.4.0(jiti@1.21.7))(typescript@5.9.3))(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1)(eslint@10.4.0(jiti@1.21.7)):
     dependencies:
       debug: 3.2.7
     optionalDependencies:
-      '@typescript-eslint/parser': 8.59.4(eslint@10.4.0(jiti@1.21.7))(typescript@5.9.3)
+      '@typescript-eslint/parser': 5.62.0(eslint@10.4.0(jiti@1.21.7))(typescript@5.9.3)
       eslint: 10.4.0(jiti@1.21.7)
       eslint-import-resolver-node: 0.3.10
+      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0)(eslint@10.4.0(jiti@1.21.7))
     transitivePeerDependencies:
       - supports-color
 
@@ -9625,7 +9614,7 @@ snapshots:
       doctrine: 2.1.0
       eslint: 10.4.0(jiti@1.21.7)
       eslint-import-resolver-node: 0.3.10
-      eslint-module-utils: 2.12.1(@typescript-eslint/parser@8.59.4(eslint@10.4.0(jiti@1.21.7))(typescript@5.9.3))(eslint-import-resolver-node@0.3.10)(eslint@10.4.0(jiti@1.21.7))
+      eslint-module-utils: 2.12.1(@typescript-eslint/parser@5.62.0(eslint@10.4.0(jiti@1.21.7))(typescript@5.9.3))(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1)(eslint@10.4.0(jiti@1.21.7))
       hasown: 2.0.3
       is-core-module: 2.16.2
       is-glob: 4.0.3
