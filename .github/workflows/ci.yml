@@ -93,17 +93,17 @@ jobs:
         run: |
           pnpm exec firebase emulators:start --only firestore --project test-project &
           echo $! > /tmp/emulator.pid
-          timeout 60 bash -c 'while ! curl -sf http://localhost:8080; do sleep 1; done'
+          timeout 60 bash -c 'while ! curl -sf http://127.0.0.1:8080; do sleep 1; done'
       - name: Seed Firestore Emulator
         run: pnpm --filter ingest seed
         env:
-          FIRESTORE_EMULATOR_HOST: localhost:8080
+          FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
           GOOGLE_CLOUD_PROJECT: test-project
       - name: Install Playwright browsers
         run: pnpm --filter web exec playwright install --with-deps chromium
       - run: pnpm --filter web test:e2e
         env:
-          FIRESTORE_EMULATOR_HOST: localhost:8080
+          FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
           GOOGLE_CLOUD_PROJECT: test-project
       - name: Stop Emulator
         if: always()
