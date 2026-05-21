@@ -167,6 +167,7 @@ Read `CONTEXT.md` for domain terms:
 ## Agent Skills
 
 Available skills in `.agents/skills/`:
+- `iterative-ci-fix` — Never guess CI fixes; run failing commands locally until green
 - `xstate-scenarios` — XState patterns for training simulator
 - `remix-v3-patterns` — Remix v3 conventions
 - `effect-remix-integration` — Effect + Remix wiring
