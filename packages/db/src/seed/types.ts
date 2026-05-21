@@ -9,7 +9,7 @@ export interface SeedEntry<T> {
 export const PREFIX_MAP: Record<string, string> = {
   scenarios: 'scn_',
   gyms: 'gym_',
-  users: 'usr_',
+  waitlist: 'usr_',
 };
 
 export function generateId(collection: string): string {
