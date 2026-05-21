@@ -91,7 +91,7 @@ jobs:
           java-version: '21'
       - name: Start Firestore Emulator
         run: |
-          npx firebase-tools emulators:start --only firestore --project test-project &
+          pnpm exec firebase-tools emulators:start --only firestore --project test-project &
           echo $! > /tmp/emulator.pid
           timeout 60 bash -c 'while ! curl -sf http://localhost:8080; do sleep 1; done'
       - name: Seed Firestore Emulator
