@@ -12,6 +12,7 @@ export default defineConfig({
       "protobufjs"
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   plugins: [!process.env.VITEST ? reactRouter() : null, tsconfigPaths()] as any,
   test: {
     globals: true,

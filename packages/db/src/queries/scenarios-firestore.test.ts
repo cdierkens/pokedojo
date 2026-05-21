@@ -4,7 +4,6 @@ import {
   makeScenarioQueries,
   ScenarioQueriesLive,
 } from './scenarios-firestore.js';
-import { ScenarioNotFoundError } from './scenarios.js';
 import type { ScenarioDoc } from '../scenarios.js';
 
 // Mock Firestore module
