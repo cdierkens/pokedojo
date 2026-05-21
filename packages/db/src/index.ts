@@ -1,7 +1,7 @@
 import { Timestamp } from "@google-cloud/firestore";
-import { db } from './firestore.js';
+import { getDb } from './firestore.js';
 
-export { db, Timestamp };
+export { getDb, Timestamp };
 export { USERS_COLLECTION } from './firestore.js';
 export type { UserDoc } from './firestore.js';
 export { addToWaitlist } from './firestore.js';
@@ -17,3 +17,4 @@ export {
 export type { ScenarioDoc, UserProgressDoc } from './scenarios.js';
 
 export { ScenarioQueries, ScenarioNotFoundError } from './queries/scenarios.js';
+export { ScenarioQueriesLive } from './queries/scenarios-firestore.js';

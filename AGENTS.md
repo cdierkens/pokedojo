@@ -12,6 +12,38 @@
 - **Dependency Injection:** Use Effect `Layers` and `Tags` to inject dependencies (like DB clients or API keys).
 - **Pure Logic:** Keep `packages/logic` free of side effects. All data-fetching must be handled at the application layer (`apps/ingest`) using Effect.
 
+## Conventional Commits
+
+**All commits MUST follow Conventional Commits format:**
+
+```
+<type>(<scope>): <description>
+
+[optional body]
+```
+
+**Types:**
+- `feat` — new feature
+- `fix` — bug fix
+- `docs` — documentation only
+- `chore` — maintenance, config, tooling
+- `refactor` — code change that neither fixes a bug nor adds a feature
+- `test` — adding or fixing tests
+- `ci` — CI/CD configuration changes
+
+**Scopes:** Use package or feature name (e.g., `web`, `db`, `scenario-player`, `ci`)
+
+**Examples:**
+- `feat(scenario-player): add HandViewer component`
+- `fix(db): make Firestore client lazy to prevent CI crash`
+- `chore: add husky pre-commit hooks`
+- `ci: wire Firestore credentials for E2E tests`
+
+**Rules:**
+- Lowercase type and scope
+- No period at end of description
+- Scope is optional but recommended for multi-package changes
+
 ## Version Baseline
 
 **CRITICAL:** All code MUST target the exact versions documented in `docs/agents/version-baseline.md`. Do NOT use APIs from newer versions found in public docs.
@@ -167,6 +199,7 @@ Read `CONTEXT.md` for domain terms:
 ## Agent Skills
 
 Available skills in `.agents/skills/`:
+- `iterative-ci-fix` — Never guess CI fixes; run failing commands locally until green
 - `xstate-scenarios` — XState patterns for training simulator
 - `remix-v3-patterns` — Remix v3 conventions
 - `effect-remix-integration` — Effect + Remix wiring

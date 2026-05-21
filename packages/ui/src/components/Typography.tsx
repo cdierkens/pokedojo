@@ -2,7 +2,7 @@ import React from "react";
 import { cn } from "../lib/utils";
 
 interface TypographyProps extends React.HTMLAttributes<HTMLElement> {
-  children: React.ReactNode;
+  children?: React.ReactNode;
 }
 
 export const H1 = ({ className, ...props }: TypographyProps) => (

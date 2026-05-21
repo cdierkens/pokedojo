@@ -1,8 +1,15 @@
 import { Firestore, Timestamp } from "@google-cloud/firestore";
 
-export const db = new Firestore({
-  projectId: process.env.GOOGLE_CLOUD_PROJECT || "pokemon-496719",
-});
+let _db: Firestore | null = null;
+
+export function getDb(): Firestore {
+  if (!_db) {
+    _db = new Firestore({
+      projectId: process.env.GOOGLE_CLOUD_PROJECT || "pokemon-496719",
+    });
+  }
+  return _db;
+}
 
 export { Timestamp };
 
@@ -18,8 +25,9 @@ export interface UserDoc {
 }
 
 export async function addToWaitlist(email: string) {
+  const db = getDb();
   const userRef = db.collection(USERS_COLLECTION).doc(email.toLowerCase());
-  
+
   await userRef.set({
     email: email.toLowerCase(),
     isWaitlisted: true,

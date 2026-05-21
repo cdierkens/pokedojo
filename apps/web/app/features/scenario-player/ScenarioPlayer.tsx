@@ -5,13 +5,13 @@ import { ChoicePanel } from './ChoicePanel.js';
 import { ConsequenceOverlay } from './ConsequenceOverlay.js';
 import { DiscardViewer } from './DiscardViewer.js';
 import { CardDetail } from './CardDetail.js';
-import type { DecisionStep } from '@pokedojo/types';
+import type { DecisionStep, BoardState } from '@pokedojo/types';
 
 interface ScenarioPlayerProps {
   scenarioSlug: string;
   sessionId: string;
   savedSnapshot: unknown | null;
-  onLoadScenario: (slug: string) => Promise<{ step: DecisionStep; boardState: BoardState }>;
+  onLoadScenario: (slug: string) => Promise<{ step: DecisionStep; boardState: BoardState; opponentBoard: BoardState; opponentHandCount: number }>;
   onSaveProgress: (snapshot: unknown) => Promise<void>;
 }
 
@@ -54,7 +54,7 @@ export function ScenarioPlayer(props: ScenarioPlayerProps) {
         playerBoard={boardState}
         opponentBoard={opponentBoard}
         opponentHandCount={opponentHandCount}
-        onDiscardInspect={(owner) => inspectDiscard(owner, (owner === 'player' ? boardState : opponentBoard).discard)}
+        onDiscardInspect={(owner) => inspectDiscard(owner, [...(owner === 'player' ? boardState : opponentBoard).discard])}
         onCardClick={(cardId) => setSelectedCard(cardId)}
       />
 
