@@ -4,20 +4,10 @@ let _db: Firestore | null = null;
 
 export function getDb(): Firestore {
   if (!_db) {
-    const emulatorHost = process.env.FIRESTORE_EMULATOR_HOST;
-    const config: ConstructorParameters<typeof Firestore>[0] = {
+    _db = new Firestore({
       projectId: process.env.GOOGLE_CLOUD_PROJECT || "pokemon-496719",
       databaseId: process.env.FIRESTORE_DATABASE_ID || "(default)",
-    };
-
-    if (emulatorHost) {
-      const [host, port] = emulatorHost.split(":");
-      config.host = host;
-      config.port = Number(port);
-      config.ssl = false;
-    }
-
-    _db = new Firestore(config);
+    });
   }
   return _db;
 }
