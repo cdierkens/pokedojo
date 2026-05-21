@@ -76,6 +76,7 @@ jobs:
 
   e2e-test:
     name: E2E Tests
+    needs: [type-check, lint, unit-test]
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.60.0-jammy
@@ -92,7 +93,14 @@ jobs:
         run: echo "$FIRESTORE_SERVICE_ACCOUNT_KEY_B64" | base64 -d > /tmp/firestore-key.json
         env:
           FIRESTORE_SERVICE_ACCOUNT_KEY_B64: ${{ secrets.FIRESTORE_SERVICE_ACCOUNT_KEY_B64 }}
+      - name: Seed Firestore for E2E
+        if: env.FIRESTORE_SERVICE_ACCOUNT_KEY_B64 != ''
+        run: pnpm --filter ingest seed
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: /tmp/firestore-key.json
+          GOOGLE_CLOUD_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}
       - run: pnpm --filter web test:e2e
+        if: env.FIRESTORE_SERVICE_ACCOUNT_KEY_B64 != ''
         env:
           GOOGLE_APPLICATION_CREDENTIALS: /tmp/firestore-key.json
       - uses: actions/upload-artifact@v7
