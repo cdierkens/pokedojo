@@ -3,15 +3,22 @@ import { ScenarioNotFoundError, ScenarioQueries } from './scenarios.js';
 import type { ScenarioDoc, UserProgressDoc } from '../scenarios.js';
 import { ScopedDb, makeScopedDb } from '../scoped-db.js';
 
+const getDbContext = () => ({
+  project: process.env.GOOGLE_CLOUD_PROJECT || "pokemon-496719",
+  database: process.env.FIRESTORE_DATABASE_ID || "(default)",
+  environment: process.env.POKEDOJO_ENV === 'prod' ? 'prod' : 'dev',
+});
+
 export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
   loadBySlug: (slug: string) =>
     Effect.tryPromise({
       try: async () => scopedDb.scopedCollection('scenarios').doc(slug).get(),
-      catch: (_error) => new ScenarioNotFoundError(slug),
+      catch: (_error) => new ScenarioNotFoundError(slug, getDbContext()),
     }).pipe(
       Effect.flatMap((doc) => {
         if (!doc.exists) {
-          return Effect.fail(new ScenarioNotFoundError(slug));
+          console.error(`[scenarios] loadBySlug("${slug}") not found in project=${getDbContext().project}, database=${getDbContext().database}, environment=${getDbContext().environment}`);
+          return Effect.fail(new ScenarioNotFoundError(slug, getDbContext()));
         }
         return Effect.succeed(doc.data() as ScenarioDoc);
       }),
@@ -28,7 +35,7 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
           ...doc.data(),
         })) as (ScenarioDoc & { slug: string })[];
       },
-      catch: () => new ScenarioNotFoundError(gymSlug),
+      catch: () => new ScenarioNotFoundError(gymSlug, getDbContext()),
     }).pipe(
       Effect.catchAll(() => Effect.succeed([] as (ScenarioDoc & { slug: string })[])),
     ),

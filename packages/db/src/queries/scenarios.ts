@@ -6,7 +6,15 @@ import {
 
 export class ScenarioNotFoundError {
   readonly _tag = 'ScenarioNotFoundError';
-  constructor(readonly slug: string) {}
+  constructor(
+    readonly slug: string,
+    readonly context?: { project: string; database: string; environment: string },
+  ) {}
+  toString() {
+    return this.context
+      ? `ScenarioNotFoundError(slug="${this.slug}", project="${this.context.project}", database="${this.context.database}", environment="${this.context.environment}")`
+      : `ScenarioNotFoundError(slug="${this.slug}")`;
+  }
 }
 
 export interface ScenarioQueries {
