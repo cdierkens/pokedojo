@@ -99,10 +99,12 @@ jobs:
         env:
           GOOGLE_APPLICATION_CREDENTIALS: /tmp/firestore-key.json
           GOOGLE_CLOUD_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}
+          FIRESTORE_DATABASE_ID: dev
       - run: pnpm --filter web test:e2e
         if: env.FIRESTORE_SERVICE_ACCOUNT_KEY_B64 != ''
         env:
           GOOGLE_APPLICATION_CREDENTIALS: /tmp/firestore-key.json
+          FIRESTORE_DATABASE_ID: dev
       - uses: actions/upload-artifact@v7
         if: always()
         with:
