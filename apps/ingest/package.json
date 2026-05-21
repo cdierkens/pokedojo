@@ -10,7 +10,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "seed": "tsx src/seed.ts",
-    "promote": "tsx src/promote.ts"
+    "promote": "tsx src/promote.ts",
+    "lint": "eslint ."
   },
   "dependencies": {
     "@effect/platform": "^0.96.1",

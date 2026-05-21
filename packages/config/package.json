@@ -2,7 +2,12 @@
   "name": "@pokedojo/config",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
   "main": "./tailwind.config.ts",
+  "exports": {
+    "./*": "./*",
+    "./eslint": "./eslint.config.js"
+  },
   "devDependencies": {
     "tailwindcss": "catalog:",
     "typescript": "catalog:"

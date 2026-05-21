@@ -18,7 +18,8 @@
     "test": "vitest run",
     "seed:apply-ids": "tsx src/seed/scripts/apply-ids.ts",
     "seed:assert-ids": "tsx src/seed/scripts/assert-ids.ts",
-    "seed:generate-id": "tsx src/seed/scripts/generate-id.ts"
+    "seed:generate-id": "tsx src/seed/scripts/generate-id.ts",
+    "lint": "eslint ."
   },
   "dependencies": {
     "@google-cloud/firestore": "^8.6.0",

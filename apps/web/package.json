@@ -6,7 +6,7 @@
   "scripts": {
     "build": "vite build",
     "dev": "vite",
-    "lint": "eslint --cache --cache-location ./node_modules/.cache/eslint .",
+    "lint": "eslint .",
     "start": "react-router-serve ./build/server/index.js",
     "typecheck": "tsc",
     "test": "vitest run",
@@ -43,12 +43,10 @@
     "zodix": "^0.4.4"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.60.0",
     "@pokedojo/config": "workspace:*",
     "@react-router/dev": "^7.0.0",
     "@react-router/fs-routes": "^7.15.1",
-    "@remix-run/eslint-config": "^2.17.4",
     "@storybook/addon-essentials": "^8.6.14",
     "@storybook/addon-interactions": "^8.6.14",
     "@storybook/addon-links": "^8.6.18",
@@ -63,7 +61,6 @@
     "@types/react-dom": "catalog:",
     "autoprefixer": "^10.5.0",
     "esbuild": "0.28.0",
-    "eslint": "^10.4.0",
     "jsdom": "^29.1.1",
     "postcss": "^8.5.15",
     "storybook": "^8.6.18",
@@ -71,7 +68,6 @@
     "tailwindcss-react-aria-components": "1",
     "tsx": "^4.22.3",
     "typescript": "catalog:",
-    "typescript-eslint": "^8.59.4",
     "vite": "catalog:",
     "vite-tsconfig-paths": "^6.1.1",
     "vitest": "catalog:"
