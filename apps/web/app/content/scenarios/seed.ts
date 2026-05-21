@@ -1,4 +1,4 @@
-import { db } from '@pokedojo/db';
+import { getDb } from '@pokedojo/db';
 
 const scenarios = [
   {
@@ -112,7 +112,7 @@ async function seed() {
   console.log('Seeding scenarios to Firestore...');
   for (const scenario of scenarios) {
     const { slug, ...data } = scenario;
-    await db.collection('scenarios').doc(slug).set(data);
+    await getDb().collection('scenarios').doc(slug).set(data);
     console.log(`  ✓ ${slug}`);
   }
   console.log('Done.');

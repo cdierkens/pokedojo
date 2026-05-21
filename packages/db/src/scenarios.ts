@@ -1,4 +1,4 @@
-import { db } from './firestore.js';
+import { getDb } from './firestore.js';
 
 export const SCENARIOS_COLLECTION = 'scenarios';
 export const USER_PROGRESS_COLLECTION = 'user_progress';
@@ -19,9 +19,9 @@ export interface UserProgressDoc {
   completedAt: Date | null;
 }
 
-export const scenariosRef = db.collection(SCENARIOS_COLLECTION);
-export const userProgressRef = db.collection(USER_PROGRESS_COLLECTION);
+export const scenariosRef = () => getDb().collection(SCENARIOS_COLLECTION);
+export const userProgressRef = () => getDb().collection(USER_PROGRESS_COLLECTION);
 
-export const scenarioDocRef = (slug: string) => scenariosRef.doc(slug);
+export const scenarioDocRef = (slug: string) => scenariosRef().doc(slug);
 export const userProgressDocRef = (sessionId: string, scenarioSlug: string) =>
-  userProgressRef.doc(`${sessionId}_${scenarioSlug}`);
+  userProgressRef().doc(`${sessionId}_${scenarioSlug}`);

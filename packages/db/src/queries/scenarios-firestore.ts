@@ -9,7 +9,7 @@ import { scenariosRef, userProgressRef } from '../scenarios.js';
 export const makeScenarioQueries = (): ScenarioQueries => ({
   loadBySlug: (slug: string) =>
     Effect.tryPromise({
-      try: async () => scenariosRef.doc(slug).get(),
+      try: async () => scenariosRef().doc(slug).get(),
       catch: (_error) => new ScenarioNotFoundError(slug),
     }).pipe(
       Effect.flatMap((doc) => {
@@ -23,7 +23,7 @@ export const makeScenarioQueries = (): ScenarioQueries => ({
   loadByGym: (gymSlug: string) =>
     Effect.tryPromise({
       try: async () => {
-        const snapshot = await scenariosRef.where('gymSlug', '==', gymSlug).get();
+        const snapshot = await scenariosRef().where('gymSlug', '==', gymSlug).get();
         return snapshot.docs.map((doc) => ({
           slug: doc.id,
           ...doc.data(),
@@ -37,7 +37,7 @@ export const makeScenarioQueries = (): ScenarioQueries => ({
   saveProgress: (sessionId: string, scenarioSlug: string, snapshot: unknown) =>
     Effect.tryPromise({
       try: async () => {
-        const ref = userProgressRef.doc(`${sessionId}_${scenarioSlug}`);
+        const ref = userProgressRef().doc(`${sessionId}_${scenarioSlug}`);
         await ref.set(
           {
             sessionId,
@@ -58,7 +58,7 @@ export const makeScenarioQueries = (): ScenarioQueries => ({
   loadProgress: (sessionId: string, scenarioSlug: string) =>
     Effect.tryPromise({
       try: async () => {
-        const doc = await userProgressRef.doc(`${sessionId}_${scenarioSlug}`).get();
+        const doc = await userProgressRef().doc(`${sessionId}_${scenarioSlug}`).get();
         if (!doc.exists) return null;
         return doc.data() as UserProgressDoc;
       },
