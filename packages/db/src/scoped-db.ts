@@ -25,7 +25,7 @@ export const ScopedDb = Context.GenericTag<ScopedDb>('@pokedojo/ScopedDb');
 const buildScopedDb = (): ScopedDb => {
   const db = getDb();
   const environment: 'dev' | 'prod' = process.env.POKEDOJO_ENV === 'prod' ? 'prod' : 'dev';
-  console.log(`[scoped-db] Resolved environment: ${environment} (POKEDOJO_ENV=${process.env.POKEDOJO_ENV ?? 'unset'})`);
+  console.error(`[scoped-db] Resolved environment: ${environment} (POKEDOJO_ENV=${process.env.POKEDOJO_ENV ?? 'unset'})`);
 
   return {
     db,
