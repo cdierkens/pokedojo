@@ -1,5 +1,5 @@
 import { Layer, Context } from 'effect';
-import { Firestore, CollectionReference } from '@google-cloud/firestore';
+import { Firestore, CollectionReference, Query } from '@google-cloud/firestore';
 import { getDb } from './firestore.js';
 import { isScoped } from './collections.js';
 
@@ -22,11 +22,11 @@ export const ScopedDbLive = Layer.sync(ScopedDb, () => {
     scopedCollection: (name: string) => {
       const ref = db.collection(name);
       if (isScoped(name)) {
-        return {
-          ...ref,
-          where: (...args: Parameters<typeof ref.where>) =>
-            ref.where(...args).where('environment', '==', environment),
-        } as CollectionReference;
+        const originalWhere = ref.where.bind(ref);
+        // Override where to auto-append environment filter
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (ref as any).where = (...args: Parameters<typeof originalWhere>): Query =>
+          originalWhere(...args).where('environment', '==', environment);
       }
       return ref;
     },
