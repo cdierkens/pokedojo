@@ -76,8 +76,6 @@ jobs:
   e2e-test:
     name: E2E Tests
     runs-on: ubuntu-latest
-    container:
-      image: mcr.microsoft.com/playwright:v1.60.0-jammy
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v4
@@ -91,6 +89,13 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-browsers-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Playwright browsers
+        run: pnpm --filter web exec playwright install --with-deps chromium
       - name: Start Firestore Emulator
         run: |
           pnpm exec firebase emulators:start --only firestore --project test-project &
@@ -101,10 +106,21 @@ jobs:
         env:
           FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
           GOOGLE_CLOUD_PROJECT: test-project
-      - run: pnpm --filter web test:e2e
+      - name: Wait for seed to propagate
+        run: sleep 3
+      - name: Start dev server
+        run: pnpm --filter web dev &
         env:
           FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
           GOOGLE_CLOUD_PROJECT: test-project
+      - name: Wait for dev server
+        run: timeout 30 bash -c 'while ! curl -sf http://localhost:5173; do sleep 1; done'
+      - name: Run E2E tests
+        run: pnpm --filter web test:e2e
+        env:
+          FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
+          GOOGLE_CLOUD_PROJECT: test-project
+          PLAYWRIGHT_REUSE_SERVER: "true"
       - name: Stop Emulator
         if: always()
         run: kill $(cat /tmp/emulator.pid) 2>/dev/null || true
