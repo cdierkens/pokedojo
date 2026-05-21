@@ -156,8 +156,8 @@ See `agent-patterns/effect-core.md`, `agent-patterns/effect-schema.md`, `agent-p
 - Use `useRouteError()` in error boundaries
 
 ### Single-Fetch
-- Single-fetch is NOT enabled in this project (`vite.config.ts` has no `future.v3_singleFetch` flag)
-- `clientLoader` and `clientAction` ARE available in `@remix-run/react` 2.17.4
+- Single-fetch is NOT enabled in this project
+- `clientLoader` and `clientAction` ARE available in React Router v7
 
 ### What to Avoid (React Router)
 - Don't use Remix v1 patterns (`useRouteLoaderData`, etc.)
@@ -165,16 +165,17 @@ See `agent-patterns/effect-core.md`, `agent-patterns/effect-schema.md`, `agent-p
 - Don't mutate data in loaders — use actions
 - Don't use `json()` helper — return raw objects (v7 deprecated it)
 - Don't use Next.js patterns (`getServerSideProps`, etc.)
+- Don't use `@remix-run/*` imports — use `react-router` directly
 
 See `agent-patterns/remix-routes.md`, `agent-patterns/remix-single-fetch.md`, `agent-patterns/remix-forms.md` for detailed patterns.
 
-## Effect + Remix Integration
+## Effect + React Router Integration
 
-- Run Effect programs in Remix loaders/actions with `Effect.runPromise`
+- Run Effect programs in React Router loaders/actions with `Effect.runPromise`
 - Convert Effect errors to HTTP responses (status codes, error bodies)
 - Create request-scoped Layers for DB clients, API clients
 - Use `@effect/schema` for form validation in actions
-- Propagate Effect error types to Remix error boundaries
+- Propagate Effect error types to React Router error boundaries
 
 See `agent-patterns/effect-remix-integration.md` for detailed patterns.
 
@@ -192,13 +193,13 @@ See `agent-patterns/effect-remix-integration.md` for detailed patterns.
 
 ## Monorepo Structure
 
-- `apps/web` — Remix application (SSR, Google Cloud Run)
+- `apps/web` — React Router v7 application (SSR, Google Cloud Run)
 - `apps/ingest` — Data pipeline (Effect + Node.js)
 - `packages/logic` — Pure business logic (NO side effects)
-- `packages/db` — Database schema and queries (Drizzle ORM)
-- `packages/types` — Shared type definitions
+- `packages/db` — Firestore queries and seed data (Effect services)
+- `packages/types` — Effect Schemas and shared type definitions
 - `packages/ui` — Shared UI components (React + Tailwind)
-- `packages/config` — Shared configuration (Tailwind, etc.)
+- `packages/config` — Shared configuration (ESLint, Tailwind, TypeScript)
 - `infra` — Pulumi infrastructure (GCP)
 
 ## Workflow
@@ -242,11 +243,50 @@ Read `CONTEXT.md` for domain terms:
 - **Gym:** Learning module within The Lab
 - **Jump Start:** Onboarding path using interactive Scenarios
 - **The Oracle:** Ingest/data processing engine
-- **The Lab:** Training hub (Remix + XState)
+- **The Lab:** Training hub (React Router v7 + XState)
 - **The Depot:** E-commerce for Master Kits
 - **Master Kits:** 60-card competitive decks
 - **Uptrading:** Positive prize-exchange ratio
 - **Check-Step KO:** Knocking out between turns
+
+## ESLint: Zero-Assertion Policy
+
+**This repo bans ALL type assertions.** The ESLint rule `@typescript-eslint/consistent-type-assertions` is set to `assertionStyle: "never"`.
+
+### What this means:
+- ❌ `as Type` — NEVER allowed
+- ❌ `as unknown as Type` — NEVER allowed
+- ❌ `<Type>value` — NEVER allowed
+- ✅ `as const` — allowed (it's a const assertion, not a type assertion)
+- ✅ XState `types: {} as { context: X; events: Y }` — allowed with targeted eslint-disable (ONLY place this is acceptable)
+
+### How to handle data from external boundaries:
+1. **Firestore/API responses** → Use `Schema.decodeUnknownSync(MySchema, { onExcessProperty: "ignore" })(data)`
+2. **MDX frontmatter** → Use shared `parseArticleFile()` / `parseGlossaryFile()` from `app/lib/frontmatter.ts`
+3. **URL params** → Validate with Effect Schema or throw `Response` with status code
+4. **Unknown objects** → Use a `toRecord()` helper with a single justified eslint-disable
+
+### NEVER do this:
+```typescript
+// ❌ DO NOT add eslint-disable comments for type assertions
+// eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+const data = rawData as MyType;
+
+// ❌ DO NOT cast at boundaries
+const scenario = doc.data() as DecisionScenario;
+
+// ✅ DO decode at boundaries
+const scenario = Schema.decodeUnknownSync(DecisionScenarioSchema, { onExcessProperty: "ignore" })(doc.data());
+```
+
+## Turbo Tasks
+
+Available root commands:
+- `pnpm lint` — ESLint all packages (with `--fix`)
+- `pnpm typecheck` — TypeScript check all packages
+- `pnpm test` — Run all unit tests (vitest)
+- `pnpm build` — Build all packages
+- `pnpm dev` — Start dev servers
 
 ## Reference Files
 

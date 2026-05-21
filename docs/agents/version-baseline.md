@@ -26,7 +26,7 @@ This document is the single source of truth for dependency versions in this repo
 |---------|---------|--------|-------|
 | `typescript` | **5.9.3** | Stable | Catalog-managed |
 | `vite` | **6.4.2** | Stable | Catalog-managed |
-| `vitest` | **2.1.9** | Stable | Catalog-managed |
+| `vitest` | **3.2.4** | Stable | Catalog-managed |
 | `turbo` | **2.9.14** | Stable | Root devDep |
 | `esbuild` | **0.28.0** | Stable | Pinned |
 | `eslint` | **10.4.0** | Stable | Pinned |
@@ -51,8 +51,8 @@ This document is the single source of truth for dependency versions in this repo
 | Package | Version | Status | Notes |
 |---------|---------|--------|-------|
 | `@effect/schema` | *(bundled with effect 3.21.2)* | Stable | Primary validation library. Replaces Zod per AGENTS.md |
-| `zod` | **4.4.3+** | Stable | Present in `apps/web` and `packages/types`. Tension with AGENTS.md mandate — `@effect/schema` should be preferred |
-| `zodix` | **0.4.4+** | Stable | Used in `apps/web` for Remix+Zod integration |
+| `zod` | **4.4.3+** | Legacy | Present but being migrated to `@effect/schema`. Do NOT add new Zod usage |
+| `zodix` | **0.4.4+** | Legacy | Being migrated. Do NOT add new Zod usage |
 | `@google-cloud/firestore` | **8.6.0+** | Stable | Used in `apps/web` and `packages/db` |
 | `@grpc/grpc-js` | **1.14.3+** | Stable | Used in `apps/web` |
 | `google-gax` | **5.0.6+** | Stable | Used in `apps/web` |
@@ -73,7 +73,8 @@ This document is the single source of truth for dependency versions in this repo
 
 | Package | Version | Status | Notes |
 |---------|---------|--------|-------|
-| `xstate` | *(see note)* | — | Referenced in CONTEXT.md but not found in lockfile — needs verification |
+| `xstate` | **5.31.1** | Stable | Scenario player state machines |
+| `@xstate/react` | **6.1.0** | Stable | React bindings for XState |
 
 ## Infrastructure
 
