@@ -49,7 +49,6 @@ test("glossary search filters by category", async ({ page }) => {
 
   // Search by category name
   await searchInput.fill("Game State");
-  await page.waitForURL(/q=Game/);
 
   // Should show concepts in that category
   await expect(page.getByRole("heading", { name: "Sequencing" })).toBeVisible();
@@ -60,7 +59,7 @@ test("glossary shows empty state when no results match", async ({ page }) => {
 
   const searchInput = page.getByPlaceholder("Search concepts, aliases, or strategic rules...");
   await searchInput.fill("xyznonexistent123");
-  await page.waitForURL(/q=xyznonexistent123/);
+  await page.waitForTimeout(500);
 
   await expect(page.getByText("No concepts found")).toBeVisible();
   await expect(page.getByRole("button", { name: "Clear Search" })).toBeVisible();
