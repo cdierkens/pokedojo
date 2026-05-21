@@ -75,10 +75,7 @@ jobs:
 
   e2e-test:
     name: E2E Tests
-    needs: [seed-firestore]
     runs-on: ubuntu-latest
-    container:
-      image: mcr.microsoft.com/playwright:v1.60.0-jammy
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v4
@@ -87,23 +84,62 @@ jobs:
           node-version: 24
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
-      - name: Set up Firestore credentials
-        if: env.FIRESTORE_SERVICE_ACCOUNT_KEY_B64 != ''
-        run: echo "$FIRESTORE_SERVICE_ACCOUNT_KEY_B64" | base64 -d > /tmp/firestore-key.json
-        env:
-          FIRESTORE_SERVICE_ACCOUNT_KEY_B64: ${{ secrets.FIRESTORE_SERVICE_ACCOUNT_KEY_B64 }}
-      - name: Seed Firestore for E2E
-        if: env.FIRESTORE_SERVICE_ACCOUNT_KEY_B64 != ''
+      - name: Start Firestore Emulator
+        run: |
+          npx firebase-tools emulators:start --only firestore --project test-project &
+          echo $! > /tmp/emulator.pid
+          timeout 60 bash -c 'while ! curl -sf http://localhost:8080; do sleep 1; done'
+      - name: Seed Firestore Emulator
         run: pnpm --filter ingest seed
         env:
-          GOOGLE_APPLICATION_CREDENTIALS: /tmp/firestore-key.json
-          GOOGLE_CLOUD_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}
-          FIRESTORE_DATABASE_ID: dev
+          FIRESTORE_EMULATOR_HOST: localhost:8080
+          GOOGLE_CLOUD_PROJECT: test-project
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
       - run: pnpm --filter web test:e2e
-        if: env.FIRESTORE_SERVICE_ACCOUNT_KEY_B64 != ''
         env:
-          GOOGLE_APPLICATION_CREDENTIALS: /tmp/firestore-key.json
-          FIRESTORE_DATABASE_ID: dev
+          FIRESTORE_EMULATOR_HOST: localhost:8080
+          GOOGLE_CLOUD_PROJECT: test-project
+      - name: Stop Emulator
+        if: always()
+        run: kill $(cat /tmp/emulator.pid) 2>/dev/null || true
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+      - run: pnpm --filter web test:e2e
+        env:
+          FIRESTORE_EMULATOR_HOST: localhost:8080
+          GOOGLE_CLOUD_PROJECT: test-project
+      - name: Stop Emulator
+        if: always()
+        run: kill $(cat /tmp/emulator.pid) 2>/dev/null || true
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+      - run: pnpm --filter web test:e2e
+        env:
+          FIRESTORE_EMULATOR_HOST: localhost:8080
+          GOOGLE_CLOUD_PROJECT: test-project
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+      - run: pnpm --filter web test:e2e
+        env:
+          FIRESTORE_EMULATOR_HOST: localhost:8080
+          GOOGLE_CLOUD_PROJECT: test-project
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+      - run: pnpm --filter web test:e2e
+        env:
+          FIRESTORE_EMULATOR_HOST: localhost:8080
+          GOOGLE_CLOUD_PROJECT: test-project
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+      - run: pnpm --filter web test:e2e
+        env:
+          FIRESTORE_EMULATOR_HOST: localhost:8080
+          GOOGLE_CLOUD_PROJECT: test-project
+      - run: pnpm --filter web test:e2e
+        env:
+          FIRESTORE_EMULATOR_HOST: localhost:8080
+          GOOGLE_CLOUD_PROJECT: test-project
       - uses: actions/upload-artifact@v7
         if: always()
         with:
