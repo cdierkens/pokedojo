@@ -1,46 +1,55 @@
+import { Effect } from 'effect';
 import { Firestore, Timestamp } from "@google-cloud/firestore";
+import type { ScopedDb } from './scoped-db.js';
 
 let _db: Firestore | null = null;
 
 export function getDb(): Firestore {
   if (!_db) {
-    _db = new Firestore({
-      projectId: process.env.GOOGLE_CLOUD_PROJECT || "pokemon-496719",
-      databaseId: process.env.FIRESTORE_DATABASE_ID || "(default)",
-    });
+    const projectId = process.env.GOOGLE_CLOUD_PROJECT || "pokemon-496719";
+    const databaseId = process.env.FIRESTORE_DATABASE_ID || "(default)";
+    const credPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
+    const credSource = credPath ? `file:${credPath}` : "default-credentials";
+    console.error(`[firestore] Initializing: project=${projectId}, database=${databaseId}, credentials=${credSource}`);
+    _db = new Firestore({ projectId, databaseId });
   }
   return _db;
 }
 
 export { Timestamp };
 
-export const USERS_COLLECTION = "users";
+export const WAITLIST_COLLECTION = "waitlist";
 
 export interface UserDoc {
   email: string;
   displayName?: string;
   photoUrl?: string;
   isWaitlisted: boolean;
+  environment?: 'dev' | 'prod';
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
 
-export async function addToWaitlist(email: string) {
-  const db = getDb();
-  const userRef = db.collection(USERS_COLLECTION).doc(email.toLowerCase());
+export function addToWaitlist(scopedDb: ScopedDb, email: string) {
+  const userRef = scopedDb.scopedCollection(WAITLIST_COLLECTION).doc(email.toLowerCase());
 
-  await userRef.set({
-    email: email.toLowerCase(),
-    isWaitlisted: true,
-    updatedAt: Timestamp.now(),
-  }, { merge: true });
+  return Effect.tryPromise({
+    try: async () => {
+      await userRef.set({
+        email: email.toLowerCase(),
+        isWaitlisted: true,
+        updatedAt: Timestamp.now(),
+      }, { merge: true });
 
-  const doc = await userRef.get();
-  if (!doc.get("createdAt")) {
-    await userRef.update({
-      createdAt: Timestamp.now(),
-    });
-  }
+      const doc = await userRef.get();
+      if (!doc.get("createdAt")) {
+        await userRef.update({
+          createdAt: Timestamp.now(),
+        });
+      }
 
-  return { email: email.toLowerCase() };
+      return { email: email.toLowerCase() };
+    },
+    catch: (error) => new Error(`Failed to add to waitlist: ${error}`),
+  });
 }

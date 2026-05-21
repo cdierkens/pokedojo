@@ -3,6 +3,8 @@ import { Effect, Layer } from 'effect';
 import { ScenarioNotFoundError, ScenarioQueries } from './scenarios.js';
 
 const mockScenarioDoc = {
+  _id: 'scn_mock',
+  slug: 'opening-hand-analysis',
   gymSlug: 'card-chain',
   order: 1,
   definition: { id: 'scenario', initial: 'idle', states: {} },

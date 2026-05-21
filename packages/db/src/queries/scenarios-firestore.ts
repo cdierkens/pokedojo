@@ -2,42 +2,60 @@ import { Effect, Layer } from 'effect';
 import {
   ScenarioNotFoundError,
   ScenarioQueries,
+  classifyFirestoreError,
 } from './scenarios.js';
 import type { ScenarioDoc, UserProgressDoc } from '../scenarios.js';
-import { scenariosRef, userProgressRef } from '../scenarios.js';
+import { ScopedDb, makeScopedDb } from '../scoped-db.js';
 
-export const makeScenarioQueries = (): ScenarioQueries => ({
+const getDbContext = () => ({
+  project: process.env.GOOGLE_CLOUD_PROJECT || "pokemon-496719",
+  database: process.env.FIRESTORE_DATABASE_ID || "(default)",
+  environment: process.env.POKEDOJO_ENV === 'prod' ? 'prod' : 'dev',
+});
+
+export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
   loadBySlug: (slug: string) =>
     Effect.tryPromise({
-      try: async () => scenariosRef().doc(slug).get(),
-      catch: (_error) => new ScenarioNotFoundError(slug),
-    }).pipe(
-      Effect.flatMap((doc) => {
-        if (!doc.exists) {
-          return Effect.fail(new ScenarioNotFoundError(slug));
+      try: async () => {
+        const snapshot = await scopedDb.scopedCollection('scenarios')
+          .where('slug', '==', slug)
+          .limit(1)
+          .get();
+        if (snapshot.empty) {
+          return { exists: false as const };
         }
-        return Effect.succeed(doc.data() as ScenarioDoc);
+        return { exists: true as const, doc: snapshot.docs[0] };
+      },
+      catch: (err) => classifyFirestoreError('loadBySlug', err),
+    }).pipe(
+      Effect.flatMap((result) => {
+        if (!result.exists) {
+          return Effect.fail(new ScenarioNotFoundError(slug, getDbContext()));
+        }
+        return Effect.succeed({ ...result.doc.data(), _id: result.doc.id } as ScenarioDoc);
       }),
     ),
 
   loadByGym: (gymSlug: string) =>
     Effect.tryPromise({
       try: async () => {
-        const snapshot = await scenariosRef().where('gymSlug', '==', gymSlug).get();
+        const snapshot = await scopedDb.scopedCollection('scenarios')
+          .where('gymSlug', '==', gymSlug)
+          .get();
         return snapshot.docs.map((doc) => ({
-          slug: doc.id,
           ...doc.data(),
-        })) as (ScenarioDoc & { slug: string })[];
+          _id: doc.id,
+        })) as ScenarioDoc[];
       },
-      catch: () => new ScenarioNotFoundError(gymSlug),
+      catch: (err) => classifyFirestoreError('loadByGym', err),
     }).pipe(
-      Effect.catchAll(() => Effect.succeed([] as (ScenarioDoc & { slug: string })[])),
+      Effect.catchAll(() => Effect.succeed([] as ScenarioDoc[])),
     ),
 
   saveProgress: (sessionId: string, scenarioSlug: string, snapshot: unknown) =>
     Effect.tryPromise({
       try: async () => {
-        const ref = userProgressRef().doc(`${sessionId}_${scenarioSlug}`);
+        const ref = scopedDb.scopedCollection('user_progress').doc(`${sessionId}_${scenarioSlug}`);
         await ref.set(
           {
             sessionId,
@@ -50,7 +68,7 @@ export const makeScenarioQueries = (): ScenarioQueries => ({
           { merge: true },
         );
       },
-      catch: () => new Error('Failed to save progress'),
+      catch: (err) => classifyFirestoreError('saveProgress', err),
     }).pipe(
       Effect.catchAll(() => Effect.succeed(undefined)),
     ),
@@ -58,17 +76,17 @@ export const makeScenarioQueries = (): ScenarioQueries => ({
   loadProgress: (sessionId: string, scenarioSlug: string) =>
     Effect.tryPromise({
       try: async () => {
-        const doc = await userProgressRef().doc(`${sessionId}_${scenarioSlug}`).get();
+        const doc = await scopedDb.scopedCollection('user_progress').doc(`${sessionId}_${scenarioSlug}`).get();
         if (!doc.exists) return null;
         return doc.data() as UserProgressDoc;
       },
-      catch: () => new Error('Failed to load progress'),
+      catch: (err) => classifyFirestoreError('loadProgress', err),
     }).pipe(
       Effect.catchAll(() => Effect.succeed(null as UserProgressDoc | null)),
     ),
 });
 
-export const ScenarioQueriesLive = Layer.succeed(
+export const ScenarioQueriesLive = Layer.effect(
   ScenarioQueries,
-  makeScenarioQueries(),
+  Effect.sync(() => makeScenarioQueries(makeScopedDb())),
 );

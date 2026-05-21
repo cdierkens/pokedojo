@@ -5,7 +5,7 @@ export const openingHandAnalysis: SeedEntry<DecisionScenario> = {
   id: 'scn_rsYL4g-k7y6xKx52b-wgU',
   collection: 'scenarios',
   data: {
-    id: 'opening-hand-analysis',
+    slug: 'opening-hand-analysis',
     gymSlug: 'card-chain',
     title: 'Opening Hand Analysis',
     description: 'Learn the optimal opening sequence.',

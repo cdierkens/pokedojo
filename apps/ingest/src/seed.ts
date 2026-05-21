@@ -1,14 +1,19 @@
 import { Effect } from 'effect';
-import { getDb } from '@pokedojo/db';
 import { registry } from '@pokedojo/db/seed';
 import { assertAllIds } from '@pokedojo/db/seed/types';
+import { makeScopedDb } from '@pokedojo/db/scoped-db';
 
-function seedEntry(entry: { id: string; collection: string; data: Record<string, unknown> }) {
-  const db = getDb();
-  const docRef = db.collection(entry.collection).doc(entry.id);
+const force = process.argv.includes('--force');
+
+function seedEntry(scopedDb: ReturnType<typeof makeScopedDb>, entry: { id: string; collection: string; data: Record<string, unknown> }) {
+  const docRef = scopedDb.scopedCollection(entry.collection).doc(entry.id);
 
   return Effect.tryPromise({
     try: async () => {
+      if (force) {
+        await docRef.set({ ...entry.data, _seededAt: new Date() });
+        return 'created' as const;
+      }
       const doc = await docRef.get();
       if (doc.exists) {
         return 'skipped' as const;
@@ -21,6 +26,8 @@ function seedEntry(entry: { id: string; collection: string; data: Record<string,
 }
 
 const program = Effect.gen(function* () {
+  const scopedDb = makeScopedDb();
+
   const missing = assertAllIds(registry);
   if (missing.length > 0) {
     yield* Effect.logError(`${missing.length} seed entries missing IDs`);
@@ -35,12 +42,12 @@ const program = Effect.gen(function* () {
     .filter((e): e is typeof e & { id: string } => !!e.id)
     .map((e) => ({ id: e.id, collection: e.collection, data: e.data as Record<string, unknown> }));
 
-  const results = yield* Effect.all(entries.map(seedEntry), { concurrency: 5 });
+  const results = yield* Effect.all(entries.map((e) => seedEntry(scopedDb, e)), { concurrency: 5 });
 
   const created = results.filter((r) => r === 'created').length;
   const skipped = results.filter((r) => r === 'skipped').length;
 
-  yield* Effect.logInfo(`Seed complete: ${created} created, ${skipped} skipped`);
+  yield* Effect.logInfo(`Seed complete (${scopedDb.environment}): ${created} created, ${skipped} skipped${force ? ' (forced)' : ''}`);
 });
 
 Effect.runPromise(program).catch((err) => {

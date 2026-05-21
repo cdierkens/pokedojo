@@ -50,11 +50,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter web test
 
-  seed-firestore:
-    name: Seed Firestore
-    if: github.ref == 'refs/heads/main'
+  e2e-test:
+    name: E2E Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v4
@@ -67,15 +66,26 @@ jobs:
         run: echo "$FIRESTORE_SERVICE_ACCOUNT_KEY_B64" | base64 -d > /tmp/firestore-key.json
         env:
           FIRESTORE_SERVICE_ACCOUNT_KEY_B64: ${{ secrets.FIRESTORE_SERVICE_ACCOUNT_KEY_B64 }}
-      - run: pnpm --filter ingest seed
+      - name: Seed Firestore (dev)
+        run: pnpm --filter ingest seed
         env:
           GOOGLE_APPLICATION_CREDENTIALS: /tmp/firestore-key.json
           GOOGLE_CLOUD_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}
-          FIRESTORE_DATABASE_ID: dev
+          FIRESTORE_DATABASE_ID: "(default)"
+          POKEDOJO_ENV: dev
+      - name: Install Playwright browsers
+        run: pnpm --filter web exec playwright install chromium --with-deps
+      - name: Run Playwright E2E tests
+        run: pnpm --filter web test:e2e
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: /tmp/firestore-key.json
+          GOOGLE_CLOUD_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}
+          FIRESTORE_DATABASE_ID: "(default)"
+          POKEDOJO_ENV: dev
 
   success:
     name: Success
-    needs: [type-check, lint, unit-test, seed-firestore]
+    needs: [type-check, lint, unit-test, e2e-test]
     runs-on: ubuntu-latest
     if: always()
     steps:

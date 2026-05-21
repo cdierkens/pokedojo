@@ -1,7 +1,7 @@
 import { useLoaderData } from 'react-router';
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
-import { Effect, Exit } from 'effect';
-import { ScenarioQueriesLive, ScenarioQueries } from '@pokedojo/db';
+import { Effect, Exit, Cause } from 'effect';
+import { ScenarioQueriesLive, ScenarioQueries, ScenarioNotFoundError, FirestoreConnectionError, FirestorePermissionError, FirestoreUnknownError } from '@pokedojo/db';
 import { ScenarioPlayer } from '~/features/scenario-player/index.js';
 import type { BoardState, DecisionScenario } from '@pokedojo/types';
 
@@ -12,33 +12,65 @@ function getSessionId(request: Request): string {
   return crypto.randomUUID();
 }
 
+function handleFirestoreError(error: unknown, scenarioSlug: string): never {
+  if (error instanceof ScenarioNotFoundError) {
+    console.error(`[loader] Scenario not found: "${scenarioSlug}" (${error})`);
+    throw new Response(`Scenario "${scenarioSlug}" not found`, { status: 404 });
+  }
+  if (error instanceof FirestoreConnectionError) {
+    console.error(`[loader] Firestore connection error for "${scenarioSlug}": ${error}`);
+    throw new Response('Database unavailable', { status: 503 });
+  }
+  if (error instanceof FirestorePermissionError) {
+    console.error(`[loader] Firestore permission error for "${scenarioSlug}": ${error}`);
+    throw new Response('Database access denied', { status: 500 });
+  }
+  if (error instanceof FirestoreUnknownError) {
+    console.error(`[loader] Unknown Firestore error for "${scenarioSlug}": ${error}`);
+    throw new Response('Internal server error', { status: 500 });
+  }
+  console.error(`[loader] Unexpected error for "${scenarioSlug}":`, error);
+  throw new Response('Internal server error', { status: 500 });
+}
+
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const scenarioSlug = params.scenarioSlug!;
   const sessionId = getSessionId(request);
 
-  // Try Firestore first, fall back to hardcoded seed data
   const program = Effect.gen(function* () {
     const queries = yield* ScenarioQueries;
     const scenario = yield* queries.loadBySlug(scenarioSlug);
     const progress = yield* queries.loadProgress(sessionId, scenarioSlug);
     return { scenario, progress };
-  }).pipe(
-    Effect.provide(ScenarioQueriesLive),
-  );
+  });
 
-  const exit = await Effect.runPromiseExit(program);
+  const exit = await Effect.runPromiseExit(program.pipe(
+    Effect.provide(ScenarioQueriesLive),
+  ));
 
   if (Exit.isSuccess(exit)) {
     const { scenario, progress } = exit.value;
     return {
       scenarioSlug,
       sessionId,
-      scenario: scenario.definition as DecisionScenario,
+      scenario: scenario as unknown as DecisionScenario,
       savedSnapshot: progress?.snapshot ?? null,
     };
   }
 
-  throw new Response('Failed to load scenario', { status: 500 });
+  const cause = exit.cause;
+  const errors = Cause.failures(cause);
+  const firstError = errors[0];
+  if (firstError) {
+    handleFirestoreError(firstError, scenarioSlug);
+  }
+
+  const defect = Cause.defects(cause);
+  if (defect.length > 0) {
+    handleFirestoreError(defect[0], scenarioSlug);
+  }
+
+  throw new Response(`Failed to load scenario: ${Cause.pretty(cause)}`, { status: 500 });
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -50,11 +82,31 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const program = Effect.gen(function* () {
     const queries = yield* ScenarioQueries;
     yield* queries.saveProgress(sessionId, scenarioSlug, snapshot);
-  }).pipe(Effect.provide(ScenarioQueriesLive));
+  });
 
-  await Effect.runPromise(program);
+  const exit = await Effect.runPromiseExit(program.pipe(
+    Effect.provide(ScenarioQueriesLive),
+  ));
 
-  return { ok: true };
+  if (Exit.isSuccess(exit)) {
+    return { ok: true };
+  }
+
+  const cause = exit.cause;
+  const errors = Cause.failures(cause);
+  const firstError = errors[0];
+  if (firstError) {
+    console.error(`[action] Failed to save progress for scenario "${scenarioSlug}": ${firstError}`);
+    if (firstError instanceof FirestoreConnectionError) {
+      throw new Response('Database unavailable', { status: 503 });
+    }
+    if (firstError instanceof FirestorePermissionError) {
+      throw new Response('Database access denied', { status: 500 });
+    }
+  }
+
+  console.error(`[action] Full cause:`, Cause.pretty(cause));
+  throw new Response('Failed to save progress', { status: 500 });
 }
 
 export default function ScenarioRoute() {

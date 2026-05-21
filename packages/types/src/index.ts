@@ -116,7 +116,7 @@ export const DecisionStepSchema = S.Struct({
 });
 
 export const DecisionScenarioSchema = S.Struct({
-  id: S.String,
+  slug: S.String,
   gymSlug: S.String,
   title: S.String,
   description: S.String,

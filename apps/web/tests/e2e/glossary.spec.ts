@@ -13,6 +13,7 @@ test("glossary page displays concepts and allows searching", async ({ page }) =>
   // Search for "Sequencing"
   const searchInput = page.getByPlaceholder("Search concepts, aliases, or strategic rules...");
   await searchInput.fill("Sequencing");
+  await page.waitForURL(/q=Sequencing/);
 
   // Check results
   await expect(page.getByRole("heading", { name: "Sequencing" })).toBeVisible();
@@ -20,6 +21,7 @@ test("glossary page displays concepts and allows searching", async ({ page }) =>
 
   // Search for slang "The Map"
   await searchInput.fill("The Map");
+  await page.waitForURL(/q=The/);
   await expect(page.getByRole("heading", { name: "Prize Mapping" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Sequencing" })).not.toBeVisible();
 });
@@ -57,9 +59,7 @@ test("glossary shows empty state when no results match", async ({ page }) => {
 
   const searchInput = page.getByPlaceholder("Search concepts, aliases, or strategic rules...");
   await searchInput.fill("xyznonexistent123");
-
-  // Wait for the search to trigger a loader response
-  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(500);
 
   await expect(page.getByText("No concepts found")).toBeVisible();
   await expect(page.getByRole("button", { name: "Clear Search" })).toBeVisible();
