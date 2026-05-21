@@ -50,6 +50,29 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter web test
 
+  seed-firestore:
+    name: Seed Firestore
+    needs: [type-check, lint, unit-test]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Set up Firestore credentials
+        run: echo "$FIRESTORE_SERVICE_ACCOUNT_KEY_B64" | base64 -d > /tmp/firestore-key.json
+        env:
+          FIRESTORE_SERVICE_ACCOUNT_KEY_B64: ${{ secrets.FIRESTORE_SERVICE_ACCOUNT_KEY_B64 }}
+      - run: pnpm --filter ingest seed
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: /tmp/firestore-key.json
+          GOOGLE_CLOUD_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}
+
   e2e-test:
     name: E2E Tests
     runs-on: ubuntu-latest
@@ -80,7 +103,7 @@ jobs:
 
   success:
     name: Success
-    needs: [type-check, lint, unit-test, e2e-test]
+    needs: [type-check, lint, unit-test, seed-firestore, e2e-test]
     runs-on: ubuntu-latest
     if: always()
     steps:
