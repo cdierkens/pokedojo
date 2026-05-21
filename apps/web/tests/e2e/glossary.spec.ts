@@ -59,8 +59,7 @@ test("glossary shows empty state when no results match", async ({ page }) => {
 
   const searchInput = page.getByPlaceholder("Search concepts, aliases, or strategic rules...");
   await searchInput.fill("xyznonexistent123");
-  await page.waitForTimeout(500);
 
-  await expect(page.getByText("No concepts found")).toBeVisible();
+  await expect(page.getByText("No concepts found")).toBeVisible({ timeout: 10000 });
   await expect(page.getByRole("button", { name: "Clear Search" })).toBeVisible();
 });
