@@ -40,7 +40,7 @@ export const Callout = ({
       )}
       {...props}
     >
-      {icon || icons[variant]}
+      {icon ?? icons[variant]}
       {title && (
         <h5 className="mb-1 font-bold leading-none tracking-tight">
           {title}

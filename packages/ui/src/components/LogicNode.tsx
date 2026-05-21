@@ -54,7 +54,7 @@ export const LogicNode = ({
 }: LogicNodeProps) => {
   const style = variantStyles[variant];
 
-  const ensureArray = (val: any) => {
+  const ensureArray = (val: unknown) => {
     if (Array.isArray(val)) return val;
     if (typeof val === "string") {
       try {
@@ -62,21 +62,21 @@ export const LogicNode = ({
         const fixed = val.trim().replace(/^\{(.*)\}$/, "$1");
         const parsed = JSON.parse(fixed.replace(/'/g, '"'));
         if (Array.isArray(parsed)) return parsed;
-      } catch (e) {
+      } catch (_e) {
         return val.split(",").map(s => s.trim());
       }
     }
     return [];
   };
 
-  const ensureMetadataArray = (val: any) => {
+  const ensureMetadataArray = (val: unknown) => {
     if (Array.isArray(val)) return val;
     if (typeof val === "string") {
       try {
         const fixed = val.trim().replace(/^\{(.*)\}$/, "$1");
         const parsed = JSON.parse(fixed.replace(/'/g, '"'));
         if (Array.isArray(parsed)) return parsed;
-      } catch (e) {}
+      } catch (_e) {}
     }
     return [];
   };
