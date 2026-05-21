@@ -1,5 +1,9 @@
 import { Effect, Layer } from 'effect';
-import { ScenarioNotFoundError, ScenarioQueries } from './scenarios.js';
+import {
+  ScenarioNotFoundError,
+  ScenarioQueries,
+  classifyFirestoreError,
+} from './scenarios.js';
 import type { ScenarioDoc, UserProgressDoc } from '../scenarios.js';
 import { ScopedDb, makeScopedDb } from '../scoped-db.js';
 
@@ -13,7 +17,7 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
   loadBySlug: (slug: string) =>
     Effect.tryPromise({
       try: async () => scopedDb.scopedCollection('scenarios').doc(slug).get(),
-      catch: (_error) => new ScenarioNotFoundError(slug, getDbContext()),
+      catch: (err) => classifyFirestoreError('loadBySlug', err),
     }).pipe(
       Effect.flatMap((doc) => {
         if (!doc.exists) {
@@ -35,7 +39,7 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
           ...doc.data(),
         })) as (ScenarioDoc & { slug: string })[];
       },
-      catch: () => new ScenarioNotFoundError(gymSlug, getDbContext()),
+      catch: (err) => classifyFirestoreError('loadByGym', err),
     }).pipe(
       Effect.catchAll(() => Effect.succeed([] as (ScenarioDoc & { slug: string })[])),
     ),
@@ -56,7 +60,7 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
           { merge: true },
         );
       },
-      catch: () => new Error('Failed to save progress'),
+      catch: (err) => classifyFirestoreError('saveProgress', err),
     }).pipe(
       Effect.catchAll(() => Effect.succeed(undefined)),
     ),
@@ -68,7 +72,7 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
         if (!doc.exists) return null;
         return doc.data() as UserProgressDoc;
       },
-      catch: () => new Error('Failed to load progress'),
+      catch: (err) => classifyFirestoreError('loadProgress', err),
     }).pipe(
       Effect.catchAll(() => Effect.succeed(null as UserProgressDoc | null)),
     ),
