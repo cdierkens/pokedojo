@@ -76,6 +76,8 @@ jobs:
   e2e-test:
     name: E2E Tests
     runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.60.0-jammy
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v4
@@ -99,8 +101,6 @@ jobs:
         env:
           FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
           GOOGLE_CLOUD_PROJECT: test-project
-      - name: Install Playwright browsers
-        run: pnpm --filter web exec playwright install --with-deps chromium
       - run: pnpm --filter web test:e2e
         env:
           FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
