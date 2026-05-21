@@ -52,7 +52,6 @@ jobs:
 
   seed-firestore:
     name: Seed Firestore
-    needs: [type-check, lint, unit-test]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -76,7 +75,7 @@ jobs:
 
   e2e-test:
     name: E2E Tests
-    needs: [type-check, lint, unit-test]
+    needs: [seed-firestore]
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.60.0-jammy
