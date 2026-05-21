@@ -2,7 +2,7 @@ import { Timestamp } from "@google-cloud/firestore";
 import { getDb } from './firestore.js';
 
 export { getDb, Timestamp };
-export { USERS_COLLECTION } from './firestore.js';
+export { WAITLIST_COLLECTION } from './firestore.js';
 export type { UserDoc } from './firestore.js';
 export { addToWaitlist } from './firestore.js';
 

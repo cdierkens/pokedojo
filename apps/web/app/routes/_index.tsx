@@ -4,11 +4,13 @@ import { Link, useActionData, useLoaderData, useNavigation } from "react-router"
 import { WaitlistForm } from "~/components/WaitlistForm";
 import * as S from "effect/Schema";
 import { addToWaitlist } from "@pokedojo/db";
+import { ScopedDb, ScopedDbLive } from "@pokedojo/db/scoped-db";
 import { subscribeToLoops } from "@pokedojo/logic";
 import fs from "fs";
 import path from "path";
 import matter from "gray-matter";
 import { BookOpen, ArrowRight, Dumbbell, FileText, Search } from "lucide-react";
+import { Effect } from "effect";
 
 const WaitlistSchema = S.Struct({
   email: S.String.pipe(S.filter((s) => s.includes("@"), { message: () => "Please enter a valid trainer email." })),
@@ -25,21 +27,25 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   try {
-    await addToWaitlist(email);
+    const result = await Effect.runPromise(
+      Effect.flatMap(ScopedDb, (scopedDb) => addToWaitlist(scopedDb, email)).pipe(
+        Effect.provide(ScopedDbLive),
+      ),
+    );
 
     if (process.env.LOOPS_API_KEY) {
       const loopsResult = await subscribeToLoops({
-        email,
+        email: result.email,
         apiKey: process.env.LOOPS_API_KEY,
         listId: process.env.LOOPS_LIST_ID,
       });
-      
+
       if (!loopsResult.success) {
         console.error("Failed to sync to Loops:", loopsResult.error);
       }
     }
 
-    return { success: true, email } as const;
+    return { success: true, email: result.email } as const;
   } catch (e) {
     console.error("Waitlist error:", e);
     return Response.json({ error: "Something went wrong. Please try again later." }, { status: 500 });
