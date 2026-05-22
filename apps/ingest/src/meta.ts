@@ -1,7 +1,8 @@
 import { HttpClient, HttpClientRequest } from "@effect/platform";
-import { getDb } from "@pokedojo/db";
 import { Context, Effect, Layer } from "effect";
 import * as S from "effect/Schema";
+
+import { FirestoreClient } from "./firestore-client.js";
 
 // --- Schemas ---
 
@@ -45,7 +46,7 @@ export const LimitlessStandingSchema = S.Struct({
 // --- Errors ---
 
 export interface MetaService {
-  readonly syncRecentTournaments: (days: number) => Effect.Effect<number, DbError | FetchError | ParseError, HttpClient.HttpClient>;
+  readonly syncRecentTournaments: (days: number) => Effect.Effect<number, DbError | FetchError | ParseError, FirestoreClient | HttpClient.HttpClient>;
 }
 
 export class DbError {
@@ -75,6 +76,7 @@ export const MetaServiceLive = Layer.succeed(
     syncRecentTournaments: (days: number) =>
       Effect.gen(function* () {
         const client = yield* HttpClient.HttpClient;
+        const { db } = yield* FirestoreClient;
 
         console.log(`Fetching PTCG Standard tournaments from Play Limitless...`);
 
@@ -114,7 +116,7 @@ export const MetaServiceLive = Layer.succeed(
               console.log(`Processing tournament: ${tournament.name} (${tournament.date})`);
 
               // 1. Save Tournament Metadata
-              const tournamentRef = getDb().collection("tournaments").doc(tournament.id);
+              const tournamentRef = db.collection("tournaments").doc(tournament.id);
               yield* Effect.tryPromise({
                 catch: (e) => new DbError(e),
                 try: () => tournamentRef.set({
@@ -144,11 +146,11 @@ export const MetaServiceLive = Layer.succeed(
                 s.decklist !== undefined
               );
               
-              const batch = getDb().batch();
+              const batch = db.batch();
               for (const standing of topStandings) {
                 // Standing ID: tournamentId_placing
                 const standingId = `${tournament.id}_${standing.placing}`;
-                const standingRef = getDb().collection("standings").doc(standingId);
+                const standingRef = db.collection("standings").doc(standingId);
                 
                 // Clean up data for Firestore (remove nulls and empty objects)
                 const cleanedStanding = JSON.parse(JSON.stringify({
