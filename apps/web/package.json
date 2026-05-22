@@ -4,7 +4,7 @@
   "sideEffects": false,
   "type": "module",
   "scripts": {
-    "build": "vite build",
+    "build": "react-router build",
     "dev": "vite",
     "lint": "eslint .",
     "start": "react-router-serve ./build/server/index.js",
