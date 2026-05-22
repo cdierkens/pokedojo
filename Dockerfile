@@ -21,4 +21,4 @@ COPY --from=builder /app/apps/web/build ./build
 EXPOSE 8080
 ENV PORT=8080
 
-CMD ["node", "node_modules/@remix-run/serve/dist/cli.js", "./build/server/index.js"]
+CMD ["node_modules/.bin/react-router-serve", "./build/server/index.js"]
