@@ -17,49 +17,103 @@ interface CardLegality {
 }
 
 // TCG Live set codes → TCGdex set IDs
-// TCG Live uses abbreviations; TCGdex uses sv01, sv02, etc.
 const LIVE_TO_TCGDEX: Record<string, string> = {
+  // XY era
+  AOR: "xy7",
+  // Scarlet & Violet era
   ASC: "me02.5",
   ASR: "swsh10",
-  BRS: "swsh09",
-  BST: "swsh05",
-  CRE: "swsh06",
+  // Black & White era
+  BCR: "bw7",
+  BKP: "xy9",
+  BKT: "xy8",
+  BLK: "sv10.5b",
+  BLW: "bw1",
+  BRS: "swsh9",
+  BST: "swsh5",
+  BUS: "sm3",
+  BWP: "bwp",
+  CEC: "sm12",
+  CES: "sm7",
+  CIN: "sm4",
+  CPA: "swsh3.5",
+  CRE: "swsh6",
   CRZ: "swsh12.5",
-  DAA: "swsh03",
+  DAA: "swsh3",
+  DEX: "bw5",
+  DRM: "sm7.5",
+  DRX: "bw6",
   DSR: "sv10",
-  EVS: "swsh07",
-  FST: "swsh08",
+  EPO: "bw2",
+  EVO: "xy12",
+  EVS: "swsh7",
+  FCO: "xy10",
+  FFI: "xy3",
+  FLF: "xy2",
+  FLI: "sm6",
+  FST: "swsh8",
+  GRI: "sm2",
+  HIF: "sm115",
   JTG: "sv09",
   LOR: "swsh11",
+  LOT: "sm8",
+  LTR: "bw11",
   MEE: "mee",
-  // Mega Evolution era (TCG Live 2025+)
   MEG: "me01",
   MEP: "mep",
   MEW: "sv03.5",
+  NVI: "bw3",
+  NXD: "bw4",
   OBF: "sv03",
   PAF: "sv04.5",
   PAL: "sv02",
   PAR: "sv04",
+  PGO: "swsh10.5",
+  PHF: "xy4",
+  PLB: "bw10",
+  PLF: "bw9",
+  PLS: "bw8",
   POR: "me03",
   PR: "svp",
+  PRC: "xy5",
   PRE: "sv08.5",
-  RCL: "swsh02",
+  RCL: "swsh2",
+  ROS: "xy6",
   SCR: "sv07",
   SFA: "sv06.5",
+  SHF: "swsh4.5",
   SIT: "swsh12",
-  // Sword & Shield era (expanded)
-  SSH: "swsh01",
+  SLG: "sm3.5",
+  SMP: "smp",
+  SSH: "swsh1",
   SSP: "sv08",
+  STS: "xy11",
+  SUM: "sm1",
   SVALT: "sve",
   SVE: "sve",
-  // Scarlet & Violet era
   SVI: "sv01",
-  // SV Promos & Energy
   SVP: "svp",
+  SWP: "swshp",
   TEF: "sv05",
+  TEU: "sm9",
   TWM: "sv06",
-  VIV: "swsh04",
+  UNB: "sm10",
+  UNM: "sm11",
+  UPR: "sm5",
+  VIV: "swsh4",
+  WHT: "sv10.5w",
+  XY: "xy1",
+  XYP: "xyp",
 };
+
+// Sets that use zero-padded card IDs (e.g., "076" instead of "76")
+const ZERO_PADDED_SETS = new Set([
+  "me01", "me02.5", "me03", "mee", "mep",
+  "sv01", "sv02", "sv03", "sv03.5", "sv04", "sv04.5",
+  "sv05", "sv06", "sv06.5", "sv07", "sv08", "sv08.5",
+  "sv09", "sv10", "sv10.5b", "sv10.5w",
+  "sve", "svp",
+]);
 
 // Basic energy card names — always legal regardless of set/print
 const BASIC_ENERGY_NAMES = new Set([
@@ -103,9 +157,11 @@ async function fetchCardLegality(
     const tcgdexSetId = LIVE_TO_TCGDEX[setCode];
     if (!tcgdexSetId) return null;
 
-    // TCGdex uses zero-padded localId (e.g., "076" not "76")
-    const paddedId = String(collectorNumber).padStart(3, "0");
-    const cardId = `${tcgdexSetId}-${paddedId}`;
+    // SV and ME eras use zero-padded IDs; older eras don't
+    const localId = ZERO_PADDED_SETS.has(tcgdexSetId)
+      ? String(collectorNumber).padStart(3, "0")
+      : String(collectorNumber);
+    const cardId = `${tcgdexSetId}-${localId}`;
 
     const res = await fetch(`https://api.tcgdex.net/v2/en/cards/${cardId}`, {
       signal: AbortSignal.timeout(5000),
