@@ -1,14 +1,14 @@
 import { HttpClient, HttpClientRequest } from "@effect/platform";
-import { getDb } from "@pokedojo/db";
 import { Array as A, Context, Effect, Layer, Option, Schedule } from "effect";
 import * as S from "effect/Schema";
 
+import { FirestoreClient } from "./firestore-client.js";
 import { PokeDojoCard, TcgDexCard, TcgDexCardSchema } from "./schemas.js";
 
 // --- Errors ---
 
 export interface RegistryService {
-  readonly syncStandardCards: () => Effect.Effect<number, DbError | FetchError | ParseError, HttpClient.HttpClient>;
+  readonly syncStandardCards: () => Effect.Effect<number, DbError | FetchError | ParseError, FirestoreClient | HttpClient.HttpClient>;
 }
 
 export class DbError {
@@ -44,6 +44,7 @@ export const RegistryServiceLive = Layer.succeed(
     syncStandardCards: () =>
       Effect.gen(function* () {
         const client = yield* HttpClient.HttpClient;
+        const { db } = yield* FirestoreClient;
 
         // 1. Fetch IDs for Standard legal cards (Regulation Marks H, I, J)
         const marks = ["H", "I", "J"];
@@ -116,10 +117,10 @@ export const RegistryServiceLive = Layer.succeed(
           batches,
           (chunk, index) =>
             Effect.gen(function* () {
-              const batch = getDb().batch();
+              const batch = db.batch();
 
               for (const card of chunk) {
-                const cardRef = getDb().collection("cards").doc(card.id);
+                const cardRef = db.collection("cards").doc(card.id);
 
                 const cardData: PokeDojoCard = {
                   id: card.id,

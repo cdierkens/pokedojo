@@ -1,14 +1,14 @@
 import { HttpClient, HttpClientRequest } from "@effect/platform";
-import { getDb } from "@pokedojo/db";
 import { Array as A, Context, Effect, Layer, Schedule } from "effect";
 import * as S from "effect/Schema";
 
+import { FirestoreClient } from "./firestore-client.js";
 import { PokedataRegionalSchema } from "./schemas.js";
 
 // --- Errors ---
 
 export interface RegionalService {
-  readonly syncRegionals: (eventIds: string[]) => Effect.Effect<number, DbError | FetchError | ParseError, HttpClient.HttpClient>;
+  readonly syncRegionals: (eventIds: string[]) => Effect.Effect<number, DbError | FetchError | ParseError, FirestoreClient | HttpClient.HttpClient>;
 }
 
 export class DbError {
@@ -42,6 +42,7 @@ export const RegionalServiceLive = Layer.succeed(
     syncRegionals: (eventIds: string[]) =>
       Effect.gen(function* () {
         const client = yield* HttpClient.HttpClient;
+        const { db } = yield* FirestoreClient;
 
         let totalStandings = 0;
 
@@ -50,7 +51,7 @@ export const RegionalServiceLive = Layer.succeed(
           console.log(`\nSyncing Regional event ${paddedId}...`);
 
           // 1. Save Tournament Metadata
-          const tournamentRef = getDb().collection("tournaments").doc(paddedId);
+          const tournamentRef = db.collection("tournaments").doc(paddedId);
           yield* Effect.tryPromise({
             catch: (e) => new DbError(e),
             try: () => tournamentRef.set({
@@ -104,11 +105,11 @@ export const RegionalServiceLive = Layer.succeed(
               batches,
               (chunk, batchIndex) =>
                 Effect.gen(function* () {
-                  const batch = getDb().batch();
+                  const batch = db.batch();
 
                   for (const standing of chunk) {
                     const standingId = `${paddedId}_${division}_${standing.placing}`;
-                    const standingRef = getDb().collection("standings").doc(standingId);
+                    const standingRef = db.collection("standings").doc(standingId);
 
                     const docData: Record<string, unknown> = {
                        

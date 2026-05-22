@@ -4,6 +4,7 @@ import { Cause, Effect } from "effect";
 import * as path from "path";
 
 import { Crawler } from "./crawler.js";
+import { FirestoreClientLive } from "./firestore-client.js";
 import { GlossaryExtractService, GlossaryExtractServiceLive } from "./glossary-extract.js";
 import { GlossaryGenerateServiceLive, GlossaryGenerateServiceTag } from "./glossary-generate.js";
 import { MetaService, MetaServiceLive } from "./meta.js";
@@ -73,7 +74,8 @@ program
       return yield* service.syncStandardCards();
     }).pipe(
       Effect.provide(RegistryServiceLive),
-      Effect.provide(NodeHttpClient.layer)
+      Effect.provide(NodeHttpClient.layer),
+      Effect.provide(FirestoreClientLive)
     );
 
     const result = await Effect.runPromiseExit(runnable);
@@ -98,7 +100,8 @@ program
       return yield* service.syncRecentTournaments(days);
     }).pipe(
       Effect.provide(MetaServiceLive),
-      Effect.provide(NodeHttpClient.layer)
+      Effect.provide(NodeHttpClient.layer),
+      Effect.provide(FirestoreClientLive)
     );
 
     const result = await Effect.runPromiseExit(runnable);
@@ -123,7 +126,8 @@ program
       return yield* service.syncRegionals(eventIds);
     }).pipe(
       Effect.provide(RegionalServiceLive),
-      Effect.provide(NodeHttpClient.layer)
+      Effect.provide(NodeHttpClient.layer),
+      Effect.provide(FirestoreClientLive)
     );
 
     const result = await Effect.runPromiseExit(runnable);
@@ -147,7 +151,8 @@ program
       return yield* service.syncVideos(urls);
     }).pipe(
       Effect.provide(YouTubeServiceLive),
-      Effect.provide(NodeHttpClient.layer)
+      Effect.provide(NodeHttpClient.layer),
+      Effect.provide(FirestoreClientLive)
     );
 
     const result = await Effect.runPromiseExit(runnable);

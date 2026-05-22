@@ -1,8 +1,9 @@
 import { HttpClient, HttpClientRequest } from "@effect/platform";
-import { getDb } from "@pokedojo/db";
 import { Context, Effect, Layer } from "effect";
 import * as S from "effect/Schema";
 import { fetchTranscript } from "youtube-transcript";
+
+import { FirestoreClient } from "./firestore-client.js";
 
 // --- Errors ---
 
@@ -57,7 +58,7 @@ export const YouTubeVideoDocSchema = S.Struct({
 });
 
 export interface YouTubeService {
-  readonly syncVideos: (videoUrls: string[]) => Effect.Effect<number, DbError | FetchError | ParseError | TranscriptError, HttpClient.HttpClient>;
+  readonly syncVideos: (videoUrls: string[]) => Effect.Effect<number, DbError | FetchError | ParseError | TranscriptError, FirestoreClient | HttpClient.HttpClient>;
 }
 
 // --- Service Definition ---
@@ -129,6 +130,7 @@ export const YouTubeServiceLive = Layer.succeed(
   YouTubeService.of({
     syncVideos: (videoUrls: string[]) =>
       Effect.gen(function* () {
+        const { db } = yield* FirestoreClient;
         let syncedCount = 0;
 
         for (const url of videoUrls) {
@@ -143,7 +145,7 @@ export const YouTubeServiceLive = Layer.succeed(
           // Check if already synced
           const existing = yield* Effect.tryPromise({
             catch: (e) => new DbError(e),
-            try: () => getDb().collection("videos").doc(videoId).get(),
+            try: () => db.collection("videos").doc(videoId).get(),
           });
 
           if (existing.exists) {
@@ -219,7 +221,7 @@ export const YouTubeServiceLive = Layer.succeed(
 
           yield* Effect.tryPromise({
             catch: (e) => new DbError(e),
-            try: () => getDb().collection("videos").doc(videoId).set(docData),
+            try: () => db.collection("videos").doc(videoId).set(docData),
           });
 
           console.log(`  Saved ${transcript.length} transcript entries.`);
