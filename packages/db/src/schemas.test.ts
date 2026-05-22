@@ -74,7 +74,7 @@ describe("UserProgressDocSchema", () => {
     environment: "prod" as const,
     scenarioSlug: "opening-hand-analysis",
     sessionId: "sess-abc-123",
-    snapshot: { currentStep: 3, choices: ["a", "b"] },
+    snapshot: { choices: ["a", "b"], currentStep: 3 },
   };
 
   it("decodes a valid progress document", () => {
@@ -82,7 +82,7 @@ describe("UserProgressDocSchema", () => {
     expect(result.completed).toBe(true);
     expect(result.sessionId).toBe("sess-abc-123");
     expect(result.scenarioSlug).toBe("opening-hand-analysis");
-    expect(result.snapshot).toEqual({ currentStep: 3, choices: ["a", "b"] });
+    expect(result.snapshot).toEqual({ choices: ["a", "b"], currentStep: 3 });
   });
 
   it("decodes with null completedAt and snapshot", () => {
@@ -100,7 +100,7 @@ describe("UserProgressDocSchema", () => {
   });
 
   it("ignores excess metadata fields", () => {
-    const withExtras = { ...validProgress, updatedAt: "2024-06-01", _version: 3 };
+    const withExtras = { ...validProgress, _version: 3, updatedAt: "2024-06-01" };
     const result = decodeUserProgressDoc(withExtras);
     expect(result).not.toHaveProperty("updatedAt");
     expect(result).not.toHaveProperty("_version");
