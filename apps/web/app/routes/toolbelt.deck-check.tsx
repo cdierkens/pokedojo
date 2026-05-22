@@ -113,6 +113,7 @@ const ZERO_PADDED_SETS = new Set([
   "sv05", "sv06", "sv06.5", "sv07", "sv08", "sv08.5",
   "sv09", "sv10", "sv10.5b", "sv10.5w",
   "sve", "svp",
+  "swsh9", "swsh10", "swsh11", "swsh12", "swsh12.5",
 ]);
 
 // Basic energy card names — always legal regardless of set/print
