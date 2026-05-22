@@ -2,7 +2,12 @@ import { Context, Effect, Layer } from "effect";
 
 import type { IngestRun, RunStats } from "./types.js";
 
-import { RunTrackerError } from "./errors.js";
+import {
+  FirestoreIndexMissingError,
+  FirestoreNotFoundError,
+  FirestorePermissionError,
+  RunTrackerError,
+} from "./errors.js";
 
 // --- Service Interface ---
 
@@ -10,21 +15,80 @@ export interface RunTracker {
   readonly completeRun: (
     runId: string,
     stats: RunStats
-  ) => Effect.Effect<void, RunTrackerError>;
+  ) => Effect.Effect<void, TrackerError>;
   readonly failRun: (
     runId: string,
     errors: readonly string[]
-  ) => Effect.Effect<void, RunTrackerError>;
+  ) => Effect.Effect<void, TrackerError>;
   readonly getLastRun: (
     source: string
-  ) => Effect.Effect<IngestRun | null, RunTrackerError>;
+  ) => Effect.Effect<IngestRun | null, TrackerError>;
   readonly startRun: (
     source: string
-  ) => Effect.Effect<IngestRun, RunTrackerError>;
+  ) => Effect.Effect<IngestRun, TrackerError>;
 }
+
+type TrackerError =
+  | FirestoreIndexMissingError
+  | FirestoreNotFoundError
+  | FirestorePermissionError
+  | RunTrackerError;
 
 export const RunTracker =
   Context.GenericTag<RunTracker>("@pokedojo/RunTracker");
+
+// --- gRPC error code mapping ---
+
+const classifyFirestoreError = (
+  cause: unknown,
+  operation: string
+): TrackerError => {
+  const code = extractGrpcCode(cause);
+  const msg = cause instanceof Error ? cause.message : String(cause);
+
+  switch (code) {
+    case 5:
+      return new FirestoreNotFoundError({
+        cause,
+        message: `Firestore NOT_FOUND: ${msg}`,
+        operation,
+      });
+    case 7:
+      return new FirestorePermissionError({
+        cause,
+        message: `Firestore PERMISSION_DENIED: ${msg}`,
+        operation,
+      });
+    case 9: {
+      const indexUrl = extractIndexUrl(msg);
+      return new FirestoreIndexMissingError({
+        cause,
+        indexUrl,
+        message: `Firestore FAILED_PRECONDITION: ${msg}`,
+        operation,
+      });
+    }
+    default:
+      return new RunTrackerError({
+        cause,
+        message: `Firestore error in ${operation}: ${msg}`,
+        operation,
+      });
+  }
+};
+
+const extractGrpcCode = (err: unknown): null | number => {
+  if (err == null || typeof err !== "object") return null;
+  if (!("code" in err)) return null;
+  const record = Object.assign({}, err);
+  const code = record.code;
+  return typeof code === "number" ? code : null;
+};
+
+const extractIndexUrl = (msg: string): string | undefined => {
+  const match = /https:\/\/console\.firebase\.google\.com[^\s]+/.exec(msg);
+  return match?.[0];
+};
 
 // --- Firestore Implementation ---
 
@@ -45,11 +109,7 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
     RunTracker.of({
       completeRun: (runId, stats) =>
         Effect.tryPromise({
-          catch: (cause) =>
-            new RunTrackerError({
-              cause,
-              message: `Failed to complete run: ${runId}`,
-            }),
+          catch: (cause) => classifyFirestoreError(cause, `completeRun(${runId})`),
           try: async () => {
             await client.db
               .collection(INGEST_RUNS_COLLECTION)
@@ -66,11 +126,7 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
 
       failRun: (runId, errors) =>
         Effect.tryPromise({
-          catch: (cause) =>
-            new RunTrackerError({
-              cause,
-              message: `Failed to mark run as failed: ${runId}`,
-            }),
+          catch: (cause) => classifyFirestoreError(cause, `failRun(${runId})`),
           try: async () => {
             await client.db
               .collection(INGEST_RUNS_COLLECTION)
@@ -85,11 +141,7 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
 
       getLastRun: (source) =>
         Effect.tryPromise({
-          catch: (cause) =>
-            new RunTrackerError({
-              cause,
-              message: `Failed to get last run for source: ${source}`,
-            }),
+          catch: (cause) => classifyFirestoreError(cause, `getLastRun(${source})`),
           try: async () => {
             const snapshot = await client.db
               .collection(INGEST_RUNS_COLLECTION)
@@ -146,11 +198,7 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
 
       startRun: (source) =>
         Effect.tryPromise({
-          catch: (cause) =>
-            new RunTrackerError({
-              cause,
-              message: `Failed to start run for source: ${source}`,
-            }),
+          catch: (cause) => classifyFirestoreError(cause, `startRun(${source})`),
           try: async () => {
             const id = `${source}-${Date.now()}`;
             const run: IngestRun = {

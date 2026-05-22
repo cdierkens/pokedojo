@@ -232,7 +232,7 @@ describe("runIngest", () => {
           : Effect.succeed({ data: unit.id }),
       (input, unit) =>
         unit.id === "transform-fail"
-          ? Effect.fail(new TransformError({ message: "transform broke", source: "test", inputId: unit.id }))
+          ? Effect.fail(new TransformError({ inputId: unit.id, message: "transform broke", source: "test" }))
           : Effect.succeed([{ collection: "items", data: { value: input }, docId: unit.id }])
     );
 

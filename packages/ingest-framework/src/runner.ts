@@ -10,8 +10,16 @@ import type {
 } from "./types.js";
 
 import { BatchLoader, type LoadResult } from "./batch-loader.js";
-import { type DiscoverError, type FetchError, LoadError, type TransformError } from "./errors.js";
-import { RunTrackerError } from "./errors.js";
+import {
+  type DiscoverError,
+  type FetchError,
+  type FirestoreIndexMissingError,
+  type FirestoreNotFoundError,
+  type FirestorePermissionError,
+  LoadError,
+  type RunTrackerError,
+  type TransformError,
+} from "./errors.js";
 import { RunTracker } from "./run-tracker.js";
 
 /** Result of a full ingest run */
@@ -26,6 +34,9 @@ export interface IngestResult {
 type RunError =
   | DiscoverError
   | FetchError
+  | FirestoreIndexMissingError
+  | FirestoreNotFoundError
+  | FirestorePermissionError
   | LoadError
   | RunTrackerError
   | TransformError;
@@ -45,8 +56,19 @@ export const runIngest = <TConfig, TInput>(
     const tracker = yield* RunTracker;
     const loader = yield* BatchLoader;
 
-    // 1. Get last run for cursor resumption
-    const lastRun = yield* tracker.getLastRun(source.name);
+    // 1. Get last run for cursor resumption (null on first run)
+    const lastRun = yield* tracker.getLastRun(source.name).pipe(
+      Effect.catchTags({
+        FirestoreIndexMissingError: (e) => {
+          // Log the index URL so the developer can create it
+          if (e.indexUrl) {
+            Effect.logWarning(`Missing Firestore index. Create it: ${e.indexUrl}`);
+          }
+          return Effect.succeed(null);
+        },
+        FirestoreNotFoundError: () => Effect.succeed(null),
+      })
+    );
 
     // 2. Start a new run
     const run = yield* tracker.startRun(source.name);
