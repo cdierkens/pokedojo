@@ -1,15 +1,16 @@
-import { type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
-import { BrandLogo, Button, H1, H2, P } from "@pokedojo/ui";
-import { Link, useActionData, useLoaderData, useNavigation } from "react-router";
-import { WaitlistForm } from "~/components/WaitlistForm";
-import * as S from "effect/Schema";
 import { addToWaitlist, ScopedDb, ScopedDbLive } from "@pokedojo/db";
-import { subscribeToLoops } from "@pokedojo/logic";
-import fs from "fs";
-import path from "path";
-import matter from "gray-matter";
-import { BookOpen, ArrowRight, Dumbbell, FileText, Search } from "lucide-react";
+import { BrandLogo, Button, H1, H2, P } from "@pokedojo/ui";
 import { Effect } from "effect";
+import * as S from "effect/Schema";
+import fs from "fs";
+import { ArrowRight, BookOpen, Dumbbell, FileText, Search } from "lucide-react";
+import path from "path";
+import { type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
+import { Link, useActionData, useLoaderData, useNavigation } from "react-router";
+
+import { WaitlistForm } from "~/components/WaitlistForm";
+import { parseArticleFile } from "~/lib/frontmatter";
+import { subscribeToLoops } from "~/lib/loops.server";
 
 const WaitlistSchema = S.Struct({
   email: S.String.pipe(S.filter((s) => s.includes("@"), { message: () => "Please enter a valid trainer email." })),
@@ -33,18 +34,20 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     );
 
     if (process.env.LOOPS_API_KEY) {
-      const loopsResult = await subscribeToLoops({
-        email: result.email,
-        apiKey: process.env.LOOPS_API_KEY,
-        listId: process.env.LOOPS_LIST_ID,
-      });
+      const loopsResult = await Effect.runPromise(
+        subscribeToLoops({
+          apiKey: process.env.LOOPS_API_KEY,
+          email: result.email,
+          listId: process.env.LOOPS_LIST_ID,
+        }).pipe(Effect.catchAll((err) => Effect.succeed({ error: err.message, success: false }))),
+      );
 
       if (!loopsResult.success) {
         console.error("Failed to sync to Loops:", loopsResult.error);
       }
     }
 
-    return { success: true, email: result.email } as const;
+    return { email: result.email, success: true } as const;
   } catch (e) {
     console.error("Waitlist error:", e);
     return Response.json({ error: "Something went wrong. Please try again later." }, { status: 500 });
@@ -52,10 +55,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 interface ArticlePreview {
-  slug: string;
-  title: string;
   category: string;
   description: string;
+  slug: string;
+  title: string;
 }
 
 export const loader = async (_args: LoaderFunctionArgs) => {
@@ -69,14 +72,13 @@ export const loader = async (_args: LoaderFunctionArgs) => {
     .filter((file) => file.endsWith(".mdx") || file.endsWith(".md"))
     .map((file) => {
       const filePath = path.join(articlesDir, file);
-      const fileContent = fs.readFileSync(filePath, "utf8");
-      const { data } = matter(fileContent);
+      const { frontmatter } = parseArticleFile(filePath);
       const slug = file.replace(/\.(mdx|md)$/, "");
       return {
+        category: frontmatter.category,
+        description: frontmatter.description,
         slug,
-        title: (data.title as string) || slug,
-        category: (data.category as string) || "General",
-        description: (data.description as string) || "",
+        title: frontmatter.title || slug,
       };
     })
     .slice(0, 3);
@@ -113,7 +115,7 @@ export default function Index() {
                 We've added <strong>{actionData.email}</strong> to the PokeDojo waitlist. 
                 Get ready to level up.
               </P>
-              <Button variant="secondary" size="sm" className="mt-6" onClick={() => window.location.reload()}>
+              <Button className="mt-6" onClick={() => window.location.reload()} size="sm" variant="secondary">
                 Add another
               </Button>
             </div>
@@ -151,9 +153,9 @@ export default function Index() {
             {recentArticles.length > 0 ? (
               recentArticles.map((article) => (
                 <Link
+                  className="group flex flex-col rounded-xl border border-border/50 bg-surface-raised p-6 transition-all hover:border-brand/50 hover:shadow-lg hover:shadow-brand/5"
                   key={article.slug}
                   to={`/articles/${article.slug}`}
-                  className="group flex flex-col rounded-xl border border-border/50 bg-surface-raised p-6 transition-all hover:border-brand/50 hover:shadow-lg hover:shadow-brand/5"
                 >
                   <span className="mb-3 inline-flex self-start rounded-full bg-surface-sunken px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-content-subtle border border-border/50">
                     {article.category}
@@ -180,15 +182,15 @@ export default function Index() {
           </div>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Link to="/articles" className="group">
-              <Button variant="brand" size="lg" className="gap-2">
+            <Link className="group" to="/articles">
+              <Button className="gap-2" size="lg" variant="brand">
                 <FileText className="h-4 w-4" />
                 Browse Articles
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </Button>
             </Link>
-            <Link to="/glossary" className="group">
-              <Button variant="secondary" size="lg" className="gap-2">
+            <Link className="group" to="/glossary">
+              <Button className="gap-2" size="lg" variant="secondary">
                 <Search className="h-4 w-4" />
                 Explore Glossary
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />

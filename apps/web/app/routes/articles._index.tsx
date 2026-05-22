@@ -1,17 +1,18 @@
-import { type LoaderFunctionArgs } from "react-router";
-import { useLoaderData, Link } from "react-router";
+import { BrandLogo, Button, H1, H2, P } from "@pokedojo/ui";
 import fs from "fs";
+import { ArrowRight, BookOpen, Calendar } from "lucide-react";
 import path from "path";
-import matter from "gray-matter";
-import { H1, H2, P, Button, BrandLogo } from "@pokedojo/ui";
-import { BookOpen, ArrowRight, Calendar } from "lucide-react";
+import { type LoaderFunctionArgs } from "react-router";
+import { Link, useLoaderData } from "react-router";
+
+import { parseArticleFile } from "~/lib/frontmatter";
 
 interface ArticleMeta {
-  slug: string;
-  title: string;
   category: string;
   description: string;
   publishedAt: string;
+  slug: string;
+  title: string;
 }
 
 export const loader = async (_args: LoaderFunctionArgs) => {
@@ -25,15 +26,14 @@ export const loader = async (_args: LoaderFunctionArgs) => {
     .filter((file) => file.endsWith(".mdx") || file.endsWith(".md"))
     .map((file) => {
       const filePath = path.join(articlesDir, file);
-      const fileContent = fs.readFileSync(filePath, "utf8");
-      const { data } = matter(fileContent);
+      const { frontmatter } = parseArticleFile(filePath);
       const slug = file.replace(/\.(mdx|md)$/, "");
       return {
+        category: frontmatter.category,
+        description: frontmatter.description,
+        publishedAt: frontmatter.publishedAt,
         slug,
-        title: (data.title as string) || slug,
-        category: (data.category as string) || "General",
-        description: (data.description as string) || "",
-        publishedAt: (data.publishedAt as string) || "",
+        title: frontmatter.title || slug,
       };
     })
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
@@ -49,14 +49,14 @@ export default function ArticlesIndex() {
       {/* Header */}
       <header className="sticky top-0 z-50 border-b border-border/50 bg-background/80 backdrop-blur-md">
         <div className="container mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
-          <Link to="/" className="flex items-center gap-2">
+          <Link className="flex items-center gap-2" to="/">
             <BrandLogo className="h-8 w-8" />
             <span className="text-lg font-bold tracking-tight text-brand uppercase">PokeDojo</span>
           </Link>
           <nav className="hidden md:flex items-center gap-6">
-            <Link to="/glossary" className="text-sm font-medium text-content-subtle hover:text-brand transition-colors">Glossary</Link>
-            <Link to="/articles" className="text-sm font-medium text-brand">Articles</Link>
-            <Button variant="secondary" size="sm">Laboratory</Button>
+            <Link className="text-sm font-medium text-content-subtle hover:text-brand transition-colors" to="/glossary">Glossary</Link>
+            <Link className="text-sm font-medium text-brand" to="/articles">Articles</Link>
+            <Button size="sm" variant="secondary">Laboratory</Button>
           </nav>
         </div>
       </header>
@@ -79,9 +79,9 @@ export default function ArticlesIndex() {
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {articles.map((article) => (
               <Link
+                className="group flex flex-col rounded-xl border border-border/50 bg-surface-raised p-6 transition-all hover:border-brand/50 hover:shadow-lg hover:shadow-brand/5"
                 key={article.slug}
                 to={`/articles/${article.slug}`}
-                className="group flex flex-col rounded-xl border border-border/50 bg-surface-raised p-6 transition-all hover:border-brand/50 hover:shadow-lg hover:shadow-brand/5"
               >
                 <div className="mb-4 flex items-center justify-between">
                   <span className="rounded-full bg-surface-sunken px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-content-subtle border border-border/50">

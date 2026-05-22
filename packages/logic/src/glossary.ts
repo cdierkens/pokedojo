@@ -24,7 +24,7 @@ export function searchGlossary(
   }
 
   const scored: ScoredConcept[] = concepts
-    .map((concept): ScoredConcept | null => {
+    .map((concept): null | ScoredConcept => {
       const nameLower = concept.name.toLowerCase();
       const definitionLower = concept.definition.toLowerCase();
       const categoryLower = concept.category.toLowerCase();

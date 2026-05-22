@@ -1,10 +1,11 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import * as Effect from "effect/Effect";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
-import { GlossaryExtractService, GlossaryExtractServiceLive, GlossaryExtractError } from "./glossary-extract";
+import * as Effect from "effect/Effect";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { GlossaryExtractService, GlossaryExtractServiceLive } from "./glossary-extract";
 
 describe("GlossaryExtractService", () => {
   let tmpDir: string;
@@ -14,7 +15,7 @@ describe("GlossaryExtractService", () => {
   });
 
   afterAll(() => {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+    fs.rmSync(tmpDir, { force: true, recursive: true });
   });
 
   it("should extract terms from markdown files in a directory", async () => {

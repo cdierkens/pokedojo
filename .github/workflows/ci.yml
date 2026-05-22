@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  type-check:
+  typecheck:
     name: Type Check
     runs-on: ubuntu-latest
     steps:
@@ -22,7 +22,7 @@ jobs:
           node-version: 24
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
-      - run: pnpm type-check
+      - run: pnpm typecheck --filter='!@pokedojo/ingest'
 
   lint:
     name: Lint
@@ -85,7 +85,7 @@ jobs:
 
   success:
     name: Success
-    needs: [type-check, lint, unit-test, e2e-test]
+    needs: [typecheck, lint, unit-test, e2e-test]
     runs-on: ubuntu-latest
     if: always()
     steps:

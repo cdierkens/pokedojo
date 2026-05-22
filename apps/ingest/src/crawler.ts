@@ -1,19 +1,20 @@
+import * as cheerio from 'cheerio';
 import * as fs from 'fs/promises';
 import * as path from 'path';
-import * as cheerio from 'cheerio';
+
 import { parseJustinBasilHtml } from './parser.js';
 
 export interface CrawlerOptions {
-  startUrl: string;
   baseDomain: string;
-  outputDir: string;
   delayMs: number;
+  outputDir: string;
+  startUrl: string;
 }
 
 export class Crawler {
-  private visited = new Set<string>();
-  private queue: string[] = [];
   private options: CrawlerOptions;
+  private queue: string[] = [];
+  private visited = new Set<string>();
 
   constructor(options: CrawlerOptions) {
     this.options = options;
@@ -78,21 +79,10 @@ export class Crawler {
             }
           }
         }
-      } catch (e) {
+      } catch (_e) {
         // Ignore invalid URLs
       }
     });
-  }
-
-  private shouldFollow(url: string): boolean {
-    // Avoid binary files or store links that might be problematic
-    const extensions = ['.png', '.jpg', '.jpeg', '.pdf', '.zip'];
-    if (extensions.some(ext => url.toLowerCase().endsWith(ext))) return false;
-    
-    // Skip some known dynamic or external-facing paths if needed
-    if (url.includes('/cart') || url.includes('/account')) return false;
-
-    return true;
   }
 
   private async saveFile(url: string, content: string) {
@@ -110,5 +100,16 @@ export class Crawler {
     await fs.mkdir(dirPath, { recursive: true });
     await fs.writeFile(filePath, content, 'utf8');
     console.log(`Saved: ${filePath}`);
+  }
+
+  private shouldFollow(url: string): boolean {
+    // Avoid binary files or store links that might be problematic
+    const extensions = ['.png', '.jpg', '.jpeg', '.pdf', '.zip'];
+    if (extensions.some(ext => url.toLowerCase().endsWith(ext))) return false;
+    
+    // Skip some known dynamic or external-facing paths if needed
+    if (url.includes('/cart') || url.includes('/account')) return false;
+
+    return true;
   }
 }

@@ -1,5 +1,5 @@
+import { COLLECTION_SCOPES, getDb } from '@pokedojo/db';
 import { Command } from 'commander';
-import { getDb, COLLECTION_SCOPES } from '@pokedojo/db';
 
 const program = new Command();
 
@@ -20,6 +20,28 @@ if (collections.length === 0 || (collections.length === 1 && collections[0] === 
 }
 
 const db = getDb();
+
+async function main() {
+  const force = options.force;
+  const dryRun = options.dryRun;
+
+  for (const collection of collections) {
+    if (!COLLECTION_SCOPES[collection] || COLLECTION_SCOPES[collection] !== 'scoped') {
+      console.error(`ERROR: ${collection} is not a scoped collection`);
+      process.exit(1);
+    }
+  }
+
+  if (dryRun) {
+    console.log('[DRY RUN] No changes will be made');
+  }
+
+  for (const collection of collections) {
+    await promoteCollection(collection, force, dryRun);
+  }
+
+  console.log('\nPromotion complete');
+}
 
 async function promoteCollection(collection: string, force: boolean, dryRun: boolean) {
   console.log(`\nPromoting ${collection}...`);
@@ -78,28 +100,6 @@ async function promoteCollection(collection: string, force: boolean, dryRun: boo
   }
 
   console.log(`  ${collection}: ${created} created, ${overwritten} overwritten, ${skipped} skipped`);
-}
-
-async function main() {
-  const force = options.force;
-  const dryRun = options.dryRun;
-
-  for (const collection of collections) {
-    if (!COLLECTION_SCOPES[collection] || COLLECTION_SCOPES[collection] !== 'scoped') {
-      console.error(`ERROR: ${collection} is not a scoped collection`);
-      process.exit(1);
-    }
-  }
-
-  if (dryRun) {
-    console.log('[DRY RUN] No changes will be made');
-  }
-
-  for (const collection of collections) {
-    await promoteCollection(collection, force, dryRun);
-  }
-
-  console.log('\nPromotion complete');
 }
 
 main().catch((err) => {

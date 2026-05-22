@@ -1,5 +1,5 @@
-import { assertAllIds } from '../types.js';
 import { registry } from '../index.js';
+import { assertAllIds } from '../types.js';
 
 function main() {
   const missing = assertAllIds(registry);

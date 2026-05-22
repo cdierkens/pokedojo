@@ -1,43 +1,45 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import type { BoardState, DecisionChoice, DecisionStep } from '@pokedojo/types';
+
 import { useActor } from '@xstate/react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+
 import { scenarioMachine } from './scenario-machine.js';
-import type { BoardState, DecisionStep, DecisionChoice } from '@pokedojo/types';
 
 interface UseScenarioPlayerOptions {
-  scenarioSlug: string;
-  onLoadScenario: (slug: string) => Promise<{ step: DecisionStep; boardState: BoardState; opponentBoard: BoardState; opponentHandCount: number; steps?: DecisionStep[] }>;
+  onLoadScenario: (slug: string) => Promise<{ boardState: BoardState; opponentBoard: BoardState; opponentHandCount: number; step: DecisionStep; steps?: DecisionStep[] }>;
   onSaveProgress: (snapshot: unknown) => Promise<void>;
+  scenarioSlug: string;
 }
 
-export function useScenarioPlayer({ scenarioSlug, onLoadScenario, onSaveProgress }: UseScenarioPlayerOptions) {
+export function useScenarioPlayer({ onLoadScenario, onSaveProgress, scenarioSlug }: UseScenarioPlayerOptions) {
   const [state, send] = useActor(scenarioMachine);
-  const [discardViewer, setDiscardViewer] = useState<{ owner: 'player' | 'opponent'; cards: string[] } | null>(null);
+  const [discardViewer, setDiscardViewer] = useState<null | { cards: string[]; owner: 'opponent' | 'player'; }>(null);
   const allSteps = useRef<DecisionStep[]>([]);
 
   useEffect(() => {
-    send({ type: 'LOAD_SCENARIO', scenarioSlug });
+    send({ scenarioSlug, type: 'LOAD_SCENARIO' });
   }, [scenarioSlug, send]);
 
   useEffect(() => {
-    const snapshot = { value: state.value, context: state.context };
+    const snapshot = { context: state.context, value: state.value };
     onSaveProgress(snapshot).catch(() => {});
   }, [state.value, onSaveProgress, state.context]);
 
   useEffect(() => {
     if (state.value === 'loading') {
       onLoadScenario(scenarioSlug)
-        .then(({ step, boardState, opponentBoard, opponentHandCount, steps }) => {
+        .then(({ boardState, opponentBoard, opponentHandCount, step, steps }) => {
           if (steps) allSteps.current = steps;
-          send({ type: 'SCENARIO_LOADED', step, boardState, opponentBoard, opponentHandCount });
+          send({ boardState, opponentBoard, opponentHandCount, step, type: 'SCENARIO_LOADED' });
         })
         .catch(err => {
-          send({ type: 'SET_ERROR', error: String(err) });
+          send({ error: String(err), type: 'SET_ERROR' });
         });
     }
   }, [state.value, scenarioSlug, onLoadScenario, send]);
 
   const selectChoice = useCallback((choice: DecisionChoice) => {
-    send({ type: 'SELECT_CHOICE', choice });
+    send({ choice, type: 'SELECT_CHOICE' });
   }, [send]);
 
   const playConsequence = useCallback(() => {
@@ -51,16 +53,16 @@ export function useScenarioPlayer({ scenarioSlug, onLoadScenario, onSaveProgress
       ? allSteps.current.find(s => s.id === nextStepId) ?? null
       : null;
     send({
-      type: 'ADVANCE_STEP',
-      step: nextStep,
       boardState: nextStep ? nextStep.boardState : null,
       opponentBoard: nextStep ? nextStep.opponentBoard : null,
       opponentHandCount: nextStep ? (nextStep.opponentHandCount ?? null) : null,
+      step: nextStep,
+      type: 'ADVANCE_STEP',
     });
   }, [state.context.selectedChoice, send]);
 
-  const inspectDiscard = useCallback((owner: 'player' | 'opponent', cards: string[]) => {
-    setDiscardViewer({ owner, cards });
+  const inspectDiscard = useCallback((owner: 'opponent' | 'player', cards: string[]) => {
+    setDiscardViewer({ cards, owner });
   }, []);
 
   const closeDiscardViewer = useCallback(() => {
@@ -68,13 +70,13 @@ export function useScenarioPlayer({ scenarioSlug, onLoadScenario, onSaveProgress
   }, []);
 
   return {
-    state,
-    send,
-    discardViewer,
-    selectChoice,
-    playConsequence,
     advance,
-    inspectDiscard,
     closeDiscardViewer,
+    discardViewer,
+    inspectDiscard,
+    playConsequence,
+    selectChoice,
+    send,
+    state,
   };
 }

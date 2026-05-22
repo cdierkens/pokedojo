@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 test("glossary page displays concepts and allows searching", async ({ page }) => {
   await page.goto("/glossary");
@@ -59,8 +59,9 @@ test("glossary shows empty state when no results match", async ({ page }) => {
 
   const searchInput = page.getByPlaceholder("Search concepts, aliases, or strategic rules...");
   await searchInput.fill("xyznonexistent123");
-  await page.waitForTimeout(500);
 
-  await expect(page.getByText("No concepts found")).toBeVisible();
+  // Search triggers loader navigation via setSearchParams — wait for it to settle
+  await page.waitForURL(/[?&]q=xyznonexistent123/);
+  await expect(page.getByText("No concepts found")).toBeVisible({ timeout: 10000 });
   await expect(page.getByRole("button", { name: "Clear Search" })).toBeVisible();
 });

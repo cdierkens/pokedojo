@@ -1,12 +1,13 @@
-import { Layer, Context } from 'effect';
 import { Firestore, Query, WriteResult } from '@google-cloud/firestore';
-import { getDb } from './firestore.js';
-import { isScoped } from './collections.js';
+import { Context, Layer } from 'effect';
 
-interface ScopedDocumentReference {
-  get(): Promise<FirebaseFirestore.DocumentSnapshot>;
-  set(data: Record<string, unknown>, options?: FirebaseFirestore.SetOptions): Promise<WriteResult>;
-  update(data: Record<string, unknown>): Promise<WriteResult>;
+import { isScoped } from './collections.js';
+import { getDb } from './firestore.js';
+
+export interface ScopedDb {
+  readonly db: Firestore;
+  readonly environment: 'dev' | 'prod';
+  readonly scopedCollection: (name: string) => ScopedCollection;
 }
 
 interface ScopedCollection {
@@ -14,10 +15,10 @@ interface ScopedCollection {
   where(fieldPath: string, opStr: FirebaseFirestore.WhereFilterOp, value: unknown): Query;
 }
 
-export interface ScopedDb {
-  readonly db: Firestore;
-  readonly environment: 'dev' | 'prod';
-  readonly scopedCollection: (name: string) => ScopedCollection;
+interface ScopedDocumentReference {
+  get(): Promise<FirebaseFirestore.DocumentSnapshot>;
+  set(data: Record<string, unknown>, options?: FirebaseFirestore.SetOptions): Promise<WriteResult>;
+  update(data: Record<string, unknown>): Promise<WriteResult>;
 }
 
 export const ScopedDb = Context.GenericTag<ScopedDb>('@pokedojo/ScopedDb');

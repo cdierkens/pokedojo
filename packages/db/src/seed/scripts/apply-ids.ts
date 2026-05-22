@@ -1,14 +1,15 @@
-import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { generateId } from '../types.js';
+import { fileURLToPath } from 'node:url';
+
 import { registry } from '../index.js';
+import { generateId } from '../types.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const seedDir = join(__dirname, '..');
 
-function findEntryFile(dataId: string, collection: string): string | null {
+function findEntryFile(dataId: string, collection: string): null | string {
   const collectionDir = join(seedDir, collection);
   if (!existsSync(collectionDir)) return null;
 
@@ -29,6 +30,7 @@ function main() {
   for (const entry of registry) {
     if (entry.id) continue;
 
+    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Seed registry uses generic unknown
     const dataId = (entry.data as Record<string, unknown>).id as string | undefined;
     if (!dataId) {
       console.warn(`WARNING: Entry in ${entry.collection} has no data.id`);

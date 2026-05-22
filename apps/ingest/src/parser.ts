@@ -1,16 +1,16 @@
 import * as cheerio from 'cheerio';
 
 export interface ScrapedPage {
-  title: string;
-  sourceUrl: string;
   markdown: string;
+  sourceUrl: string;
+  title: string;
 }
 
 export function parseJustinBasilHtml(html: string, url: string): ScrapedPage {
   const $ = cheerio.load(html);
   
   // Extract Title (cleaning up the site suffix)
-  let title = $('title').text().replace(" — JustInBasil's Pokémon TCG Resources", "").trim();
+  const title = $('title').text().replace(" — JustInBasil's Pokémon TCG Resources", "").trim();
   
   // Find Main Content
   const mainContent = $('.Main-content');
@@ -45,21 +45,8 @@ export function parseJustinBasilHtml(html: string, url: string): ScrapedPage {
       case 'h4':
         markdown += `#### ${$el.text().trim()}\n\n`;
         break;
-      case 'p':
-        const text = formatText($el);
-        if (text) markdown += `${text}\n\n`;
-        break;
-      case 'ul':
-        $el.children('li').each((_, li) => {
-          markdown += `* ${formatText($(li))}\n`;
-        });
-        markdown += '\n';
-        break;
-      case 'ol':
-        $el.children('li').each((i, li) => {
-          markdown += `${i + 1}. ${formatText($(li))}\n`;
-        });
-        markdown += '\n';
+      case 'hr':
+        markdown += `---\n\n`;
         break;
       case 'img':
         const src = $el.attr('src') || $el.attr('data-src');
@@ -70,8 +57,21 @@ export function parseJustinBasilHtml(html: string, url: string): ScrapedPage {
           markdown += `![${alt}](${fullSrc})\n\n`;
         }
         break;
-      case 'hr':
-        markdown += `---\n\n`;
+      case 'ol':
+        $el.children('li').each((i, li) => {
+          markdown += `${i + 1}. ${formatText($(li))}\n`;
+        });
+        markdown += '\n';
+        break;
+      case 'p':
+        const text = formatText($el);
+        if (text) markdown += `${text}\n\n`;
+        break;
+      case 'ul':
+        $el.children('li').each((_, li) => {
+          markdown += `* ${formatText($(li))}\n`;
+        });
+        markdown += '\n';
         break;
     }
   });
@@ -84,15 +84,15 @@ source_url: "${url}"
 `;
 
   return {
-    title,
-    sourceUrl: url,
     markdown: frontmatter + markdown.trim(),
+    sourceUrl: url,
+    title,
   };
 }
 
-function formatText($el: cheerio.Cheerio<any>): string {
+function formatText($el: cheerio.Cheerio<unknown>): string {
   // Handle basic formatting inside tags: a, strong, em
-  let html = $el.html() || '';
+  const html = $el.html() || '';
   
   // Replace links
   const $temp = cheerio.load(html);

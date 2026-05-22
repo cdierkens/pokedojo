@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { useEffect, useState } from 'react';
+
 import { Card } from './Card.js';
 
 interface HandViewerProps {
@@ -32,10 +33,10 @@ export function HandViewer({ cardIds, onCardClick }: HandViewerProps) {
   return (
     <div className="flex flex-col gap-2">
       <button
-        onClick={() => setExpanded(!expanded)}
-        className="text-xs text-content-muted uppercase tracking-wider hover:text-brand transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded px-1"
         aria-expanded={expanded}
         aria-label={`${cardIds.length} cards in hand`}
+        className="text-xs text-content-muted uppercase tracking-wider hover:text-brand transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded px-1"
+        onClick={() => setExpanded(!expanded)}
       >
         {cardIds.length} card{cardIds.length !== 1 ? 's' : ''}
       </button>
@@ -43,11 +44,11 @@ export function HandViewer({ cardIds, onCardClick }: HandViewerProps) {
       <AnimatePresence>
         {expanded && (
           <motion.div
-            initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2 }}
             className="overflow-hidden"
+            exit={{ height: 0, opacity: 0 }}
+            initial={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2 }}
           >
             <motion.div
               className="flex gap-1.5 flex-nowrap overflow-x-auto pb-1 pt-1"
@@ -56,17 +57,17 @@ export function HandViewer({ cardIds, onCardClick }: HandViewerProps) {
               <AnimatePresence mode="popLayout">
                 {cardIds.map(id => (
                   <motion.div
-                    key={id}
-                    layout
-                    initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -10 }}
-                    transition={{ type: 'spring', stiffness: 300, damping: 25 }}
+                    initial={{ opacity: 0, y: 10 }}
+                    key={id}
+                    layout
+                    transition={{ damping: 25, stiffness: 300, type: 'spring' }}
                   >
                     <Card
                       cardId={id}
-                      size="sm"
                       onClick={() => onCardClick(id)}
+                      size="sm"
                     />
                   </motion.div>
                 ))}

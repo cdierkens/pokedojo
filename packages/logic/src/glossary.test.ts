@@ -1,60 +1,61 @@
-import { describe, it, expect } from "vitest";
-import { searchGlossary, GlossaryConceptWithFrequency } from "./glossary";
 import { GlossaryConcept } from "@pokedojo/types";
+import { describe, expect, it } from "vitest";
+
+import { GlossaryConceptWithFrequency, searchGlossary } from "./glossary";
 
 const mockConcepts: GlossaryConcept[] = [
   {
-    id: "sequencing",
-    name: "Sequencing",
-    category: "Game State",
     aliases: ["Turn Order"],
-    related: [],
+    category: "Game State",
     definition: "The order of operations.",
     developer_rule: "Rule 1",
+    id: "sequencing",
+    name: "Sequencing",
+    related: [],
   },
   {
-    id: "prize_mapping",
-    name: "Prize Mapping",
-    category: "Strategy",
     aliases: ["The Map"],
-    related: [],
+    category: "Strategy",
     definition: "Planning prizes.",
     developer_rule: "Rule 2",
+    id: "prize_mapping",
+    name: "Prize Mapping",
+    related: [],
   },
 ];
 
 const mockConceptsWithFrequency: GlossaryConceptWithFrequency[] = [
   {
-    id: "sequencing",
-    name: "Sequencing",
-    category: "Game State",
     aliases: ["Turn Order"],
-    related: [],
+    category: "Game State",
     definition: "The order of operations.",
     developer_rule: "Rule 1",
     frequency: 10,
+    id: "sequencing",
+    name: "Sequencing",
+    related: [],
     weight: 0.8,
   },
   {
-    id: "prize_mapping",
-    name: "Prize Mapping",
-    category: "Strategy",
     aliases: ["The Map"],
-    related: [],
+    category: "Strategy",
     definition: "Planning prizes.",
     developer_rule: "Rule 2",
     frequency: 4,
+    id: "prize_mapping",
+    name: "Prize Mapping",
+    related: [],
     weight: 0.13,
   },
   {
-    id: "thinning",
-    name: "Thinning",
-    category: "Resource Management",
     aliases: ["Deck Thinning"],
-    related: [],
+    category: "Resource Management",
     definition: "Removing unnecessary cards from your deck.",
     developer_rule: "Rule 3",
     frequency: 7,
+    id: "thinning",
+    name: "Thinning",
+    related: [],
     weight: 0.5,
   },
 ];

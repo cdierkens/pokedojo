@@ -1,20 +1,21 @@
-import { motion } from 'framer-motion';
 import type { DecisionChoice } from '@pokedojo/types';
 
+import { motion } from 'framer-motion';
+
 interface ChoicePanelProps {
-  question: string;
-  contextNarrative: string;
   choices: DecisionChoice[];
-  onSelect: (choice: DecisionChoice) => void;
+  contextNarrative: string;
   disabled?: boolean;
+  onSelect: (choice: DecisionChoice) => void;
+  question: string;
 }
 
-export function ChoicePanel({ question, contextNarrative, choices, onSelect, disabled }: ChoicePanelProps) {
+export function ChoicePanel({ choices, contextNarrative, disabled, onSelect, question }: ChoicePanelProps) {
   return (
     <motion.div
-      initial={{ y: 20, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
+      animate={{ opacity: 1, y: 0 }}
       className="w-full max-w-4xl mx-auto mt-6"
+      initial={{ opacity: 0, y: 20 }}
     >
       <div className="bg-surface-100 rounded-xl p-6 border border-border/50">
         <p className="text-content-secondary text-sm mb-2">{contextNarrative}</p>
@@ -22,12 +23,12 @@ export function ChoicePanel({ question, contextNarrative, choices, onSelect, dis
         <div className="flex flex-wrap gap-3">
           {choices.map(choice => (
             <motion.button
+              className="px-4 py-3 rounded-lg bg-brand/10 hover:bg-brand/20 border border-brand/30 text-content-primary text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              disabled={disabled}
               key={choice.id}
+              onClick={() => onSelect(choice)}
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
-              onClick={() => onSelect(choice)}
-              disabled={disabled}
-              className="px-4 py-3 rounded-lg bg-brand/10 hover:bg-brand/20 border border-brand/30 text-content-primary text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {choice.choiceText}
             </motion.button>

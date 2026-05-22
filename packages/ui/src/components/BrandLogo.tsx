@@ -1,5 +1,6 @@
 import { PLATFORM_NAME } from "@pokedojo/types";
 import { Trophy } from "lucide-react";
+
 import { cn } from "../lib/utils";
 
 export function BrandLogo({ className }: { className?: string }) {

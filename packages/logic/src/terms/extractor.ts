@@ -1,22 +1,22 @@
 import type { GlossaryTerm, SourceRef } from "@pokedojo/types";
 
 export interface KnownTerm {
-  name: string;
-  category: string;
   aliases: string[];
+  category: string;
+  name: string;
 }
 
 export const KNOWN_TERMS: KnownTerm[] = [
-  { name: "Sequencing", category: "Game State", aliases: ["turn order", "sequence"] },
-  { name: "Prize Mapping", category: "Strategy", aliases: ["prize map", "prize race"] },
-  { name: "Uptrading", category: "Prize Exchange", aliases: ["uptrade", "up trade"] },
-  { name: "Check-Step KO", category: "Game State", aliases: ["check step ko", "checkstep ko"] },
-  { name: "Fail Search", category: "Strategy", aliases: ["fail searching", "search fail"] },
-  { name: "Slot Conflict", category: "Game State", aliases: ["slot confliction", "bench conflict"] },
-  { name: "Board State", category: "Game State", aliases: ["game state", "field state"] },
-  { name: "Thinning", category: "Strategy", aliases: ["deck thinning"] },
-  { name: "Liability", category: "Strategy", aliases: ["liabilities", "dead card", "dead cards"] },
-  { name: "Pivot", category: "Strategy", aliases: ["pivoting", "switch strategy"] },
+  { aliases: ["turn order", "sequence"], category: "Game State", name: "Sequencing" },
+  { aliases: ["prize map", "prize race"], category: "Strategy", name: "Prize Mapping" },
+  { aliases: ["uptrade", "up trade"], category: "Prize Exchange", name: "Uptrading" },
+  { aliases: ["check step ko", "checkstep ko"], category: "Game State", name: "Check-Step KO" },
+  { aliases: ["fail searching", "search fail"], category: "Strategy", name: "Fail Search" },
+  { aliases: ["slot confliction", "bench conflict"], category: "Game State", name: "Slot Conflict" },
+  { aliases: ["game state", "field state"], category: "Game State", name: "Board State" },
+  { aliases: ["deck thinning"], category: "Strategy", name: "Thinning" },
+  { aliases: ["liabilities", "dead card", "dead cards"], category: "Strategy", name: "Liability" },
+  { aliases: ["pivoting", "switch strategy"], category: "Strategy", name: "Pivot" },
 ];
 
 export function extractTerms(text: string): Map<string, number> {
@@ -45,15 +45,15 @@ export function termsToGlossaryEntries(
   for (const [name, frequency] of termCounts) {
     const knownTerm = KNOWN_TERMS.find((t) => t.name === name);
     entries.push({
+      aliases: knownTerm?.aliases ?? [],
+      category: knownTerm?.category ?? "Uncategorized",
+      definition: "",
+      examples: [],
+      frequency,
       id: slugify(name),
       name,
-      category: knownTerm?.category ?? "Uncategorized",
-      aliases: knownTerm?.aliases ?? [],
       related: [],
-      definition: "",
-      frequency,
       sourceRefs: [sourceRef],
-      examples: [],
       weight: 0,
     });
   }

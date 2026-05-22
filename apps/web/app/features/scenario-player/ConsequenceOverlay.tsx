@@ -1,6 +1,7 @@
-import { motion, AnimatePresence } from 'framer-motion';
 import type { DecisionChoice } from '@pokedojo/types';
+
 import { Button } from '@pokedojo/ui';
+import { AnimatePresence, motion } from 'framer-motion';
 
 interface ConsequenceOverlayProps {
   choice: DecisionChoice;
@@ -11,16 +12,16 @@ export function ConsequenceOverlay({ choice, onContinue }: ConsequenceOverlayPro
   return (
     <AnimatePresence>
       <motion.div
-        initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
         className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4"
+        exit={{ opacity: 0 }}
+        initial={{ opacity: 0 }}
       >
         <motion.div
-          initial={{ scale: 0.95, y: 20 }}
           animate={{ scale: 1, y: 0 }}
-          exit={{ scale: 0.95, y: 20 }}
           className="bg-surface-100 rounded-2xl p-8 max-w-lg w-full border border-border/50 shadow-2xl"
+          exit={{ scale: 0.95, y: 20 }}
+          initial={{ scale: 0.95, y: 20 }}
         >
           <div className="mb-4">
             <span className={`inline-block px-2 py-1 rounded text-xs font-semibold ${
@@ -39,7 +40,7 @@ export function ConsequenceOverlay({ choice, onContinue }: ConsequenceOverlayPro
             </p>
           </div>
           <div className="mt-6 flex justify-end">
-            <Button variant="brand" onClick={onContinue}>
+            <Button onClick={onContinue} variant="brand">
               Continue
             </Button>
           </div>

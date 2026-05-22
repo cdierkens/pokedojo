@@ -11,7 +11,7 @@ PokeDojo is an interactive training platform for the Pokémon TCG. It bridges th
 
 ## The Three Pillars
 1.  **The Oracle (Ingest):** An LLM-powered pipeline that transforms raw PTCGL logs into structured `.jsonl` data and sequencing audits.
-2.  **The Lab (Instruction):** The "Jump Start" training hub. A Remix-based simulator using XState to guide users through "Decision Scenarios."
+2.  **The Lab (Instruction):** The "Jump Start" training hub. A React Router v7 simulator using XState to guide users through "Decision Scenarios."
 3.  **The Depot (E-Commerce):** A direct-to-consumer fulfillment service for **Master Kits** (60-card meta decks), funded by SaaS subscription revenue.
 
 ## Domain Language
@@ -28,7 +28,9 @@ All development in PokeDojo MUST follow the codified SDLC: **Plan -> PRD -> Issu
 
 ## Tech Stack
 *   **Monorepo:** Turborepo + pnpm
-*   **App:** Remix (SSR) on Google Cloud Run
-*   **Database:** AlloyDB (PostgreSQL) + Drizzle ORM
-*   **Simulation:** XState
+*   **App:** React Router v7 (SSR) on Google Cloud Run
+*   **Database:** Firestore (Google Cloud)
+*   **Validation:** Effect Schema (`@effect/schema`)
+*   **Side Effects:** Effect-TS 3.21.2
+*   **Simulation:** XState 5.31.1
 *   **IaC:** Pulumi (TypeScript)

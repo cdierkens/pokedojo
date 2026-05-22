@@ -1,21 +1,39 @@
 import { Effect, Layer } from 'effect';
+
+import { decodeScenarioDoc, decodeUserProgressDoc } from '../schemas.js';
+import { makeScopedDb, ScopedDb } from '../scoped-db.js';
 import {
+  classifyFirestoreError,
   ScenarioNotFoundError,
   ScenarioQueries,
-  classifyFirestoreError,
 } from './scenarios.js';
-import type { ScenarioDoc, UserProgressDoc } from '../scenarios.js';
-import { ScopedDb, makeScopedDb } from '../scoped-db.js';
 
 const getDbContext = () => ({
-  project: process.env.GOOGLE_CLOUD_PROJECT || "pokemon-496719",
-  database: process.env.FIRESTORE_DATABASE_ID || "(default)",
+  database: process.env.FIRESTORE_DATABASE_ID ?? "(default)",
   environment: process.env.POKEDOJO_ENV === 'prod' ? 'prod' : 'dev',
+  project: process.env.GOOGLE_CLOUD_PROJECT ?? "pokemon-496719",
 });
 
 export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
+  loadByGym: (gymSlug: string) =>
+    Effect.tryPromise({
+      catch: (err) => classifyFirestoreError('loadByGym', err),
+      try: async () => {
+        const snapshot = await scopedDb.scopedCollection('scenarios')
+          .where('gymSlug', '==', gymSlug)
+          .get();
+        return snapshot.docs.map((doc) => decodeScenarioDoc({
+          ...doc.data(),
+          _id: doc.id,
+        }));  
+      },
+    }).pipe(
+      Effect.catchAll(() => Effect.succeed([])),
+    ),
+
   loadBySlug: (slug: string) =>
     Effect.tryPromise({
+      catch: (err) => classifyFirestoreError('loadBySlug', err),
       try: async () => {
         const snapshot = await scopedDb.scopedCollection('scenarios')
           .where('slug', '==', slug)
@@ -24,65 +42,48 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
         if (snapshot.empty) {
           return { exists: false as const };
         }
-        return { exists: true as const, doc: snapshot.docs[0] };
+        return { doc: snapshot.docs[0], exists: true as const };
       },
-      catch: (err) => classifyFirestoreError('loadBySlug', err),
     }).pipe(
       Effect.flatMap((result) => {
         if (!result.exists) {
           return Effect.fail(new ScenarioNotFoundError(slug, getDbContext()));
         }
-        return Effect.succeed({ ...result.doc.data(), _id: result.doc.id } as ScenarioDoc);
+        return Effect.succeed(decodeScenarioDoc({ ...result.doc.data(), _id: result.doc.id }));
       }),
     ),
 
-  loadByGym: (gymSlug: string) =>
+  loadProgress: (sessionId: string, scenarioSlug: string) =>
     Effect.tryPromise({
+      catch: (err) => classifyFirestoreError('loadProgress', err),
       try: async () => {
-        const snapshot = await scopedDb.scopedCollection('scenarios')
-          .where('gymSlug', '==', gymSlug)
-          .get();
-        return snapshot.docs.map((doc) => ({
-          ...doc.data(),
-          _id: doc.id,
-        })) as ScenarioDoc[];
+        const doc = await scopedDb.scopedCollection('user_progress').doc(`${sessionId}_${scenarioSlug}`).get();
+        if (!doc.exists) return null;
+        return doc.data() ? decodeUserProgressDoc(doc.data()) : null;
       },
-      catch: (err) => classifyFirestoreError('loadByGym', err),
     }).pipe(
-      Effect.catchAll(() => Effect.succeed([] as ScenarioDoc[])),
+      Effect.catchAll(() => Effect.succeed(null)),
     ),
 
   saveProgress: (sessionId: string, scenarioSlug: string, snapshot: unknown) =>
     Effect.tryPromise({
+      catch: (err) => classifyFirestoreError('saveProgress', err),
       try: async () => {
         const ref = scopedDb.scopedCollection('user_progress').doc(`${sessionId}_${scenarioSlug}`);
         await ref.set(
           {
-            sessionId,
-            scenarioSlug,
-            snapshot,
             completed: false,
             completedAt: null,
+            scenarioSlug,
+            sessionId,
+            snapshot,
             updatedAt: new Date(),
           },
           { merge: true },
         );
       },
-      catch: (err) => classifyFirestoreError('saveProgress', err),
     }).pipe(
       Effect.catchAll(() => Effect.succeed(undefined)),
-    ),
-
-  loadProgress: (sessionId: string, scenarioSlug: string) =>
-    Effect.tryPromise({
-      try: async () => {
-        const doc = await scopedDb.scopedCollection('user_progress').doc(`${sessionId}_${scenarioSlug}`).get();
-        if (!doc.exists) return null;
-        return doc.data() as UserProgressDoc;
-      },
-      catch: (err) => classifyFirestoreError('loadProgress', err),
-    }).pipe(
-      Effect.catchAll(() => Effect.succeed(null as UserProgressDoc | null)),
     ),
 });
 

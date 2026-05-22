@@ -1,79 +1,42 @@
-import { createMachine, assign } from 'xstate';
-import type { BoardState, DecisionStep, DecisionChoice } from '@pokedojo/types';
+import type { BoardState, DecisionChoice, DecisionStep } from '@pokedojo/types';
+
+import { assign, createMachine } from 'xstate';
 
 export interface ScenarioContext {
-  scenarioSlug: string;
-  currentStep: DecisionStep | null;
-  currentChoices: DecisionChoice[];
-  selectedChoice: DecisionChoice | null;
-  choicesHistory: { stepId: string; choiceId: string }[];
   boardState: BoardState | null;
+  choicesHistory: { choiceId: string; stepId: string; }[];
+  currentChoices: DecisionChoice[];
+  currentStep: DecisionStep | null;
+  error: null | string;
   opponentBoard: BoardState;
   opponentHandCount: number;
-  error: string | null;
+  scenarioSlug: string;
+  selectedChoice: DecisionChoice | null;
 }
 
 export type ScenarioEvent =
-  | { type: 'LOAD_SCENARIO'; scenarioSlug: string }
-  | { type: 'SCENARIO_LOADED'; step: DecisionStep; boardState: BoardState; opponentBoard: BoardState; opponentHandCount: number }
-  | { type: 'SELECT_CHOICE'; choice: DecisionChoice }
-  | { type: 'PLAY_CONSEQUENCE' }
-  | { type: 'ADVANCE_STEP'; step: DecisionStep | null; boardState: BoardState | null; opponentBoard: BoardState | null; opponentHandCount: number | null }
-  | { type: 'SET_ERROR'; error: string };
+  | { boardState: BoardState; opponentBoard: BoardState; opponentHandCount: number; step: DecisionStep; type: 'SCENARIO_LOADED'; }
+  | { boardState: BoardState | null; opponentBoard: BoardState | null; opponentHandCount: null | number; step: DecisionStep | null; type: 'ADVANCE_STEP'; }
+  | { choice: DecisionChoice; type: 'SELECT_CHOICE'; }
+  | { error: string; type: 'SET_ERROR'; }
+  | { scenarioSlug: string; type: 'LOAD_SCENARIO'; }
+  | { type: 'PLAY_CONSEQUENCE' };
 
 export const scenarioMachine = createMachine({
-  id: 'scenario',
-  types: {} as {
-    context: ScenarioContext;
-    events: ScenarioEvent;
-  },
-  initial: 'idle',
   context: {
-    scenarioSlug: '',
-    currentStep: null,
-    currentChoices: [],
-    selectedChoice: null,
-    choicesHistory: [],
     boardState: null,
-    opponentBoard: { active: '', bench: [], hand: [], discard: [], prizes: 6, deckCount: 60 },
-    opponentHandCount: 3,
+    choicesHistory: [],
+    currentChoices: [],
+    currentStep: null,
     error: null,
+    opponentBoard: { active: '', bench: [], deckCount: 60, discard: [], hand: [], prizes: 6 },
+    opponentHandCount: 3,
+    scenarioSlug: '',
+    selectedChoice: null,
   },
+  id: 'scenario',
+  initial: 'idle',
   states: {
-    idle: {
-      on: {
-        LOAD_SCENARIO: {
-          target: 'loading',
-          actions: assign({ scenarioSlug: ({ event }) => event.scenarioSlug }),
-        },
-      },
-    },
-    loading: {
-      on: {
-        SCENARIO_LOADED: {
-          target: 'presenting',
-          actions: assign({
-            currentStep: ({ event }) => event.step,
-            currentChoices: ({ event }) => [...event.step.choices] as DecisionChoice[],
-            boardState: ({ event }) => event.boardState,
-            opponentBoard: ({ event }) => event.opponentBoard,
-            opponentHandCount: ({ event }) => event.opponentHandCount,
-          }),
-        },
-        SET_ERROR: {
-          target: 'error',
-          actions: assign({ error: ({ event }) => event.error }),
-        },
-      },
-    },
-    presenting: {
-      on: {
-        SELECT_CHOICE: {
-          target: 'choosing',
-          actions: assign({ selectedChoice: ({ event }) => event.choice }),
-        },
-      },
-    },
     choosing: {
       on: {
         PLAY_CONSEQUENCE: {
@@ -81,43 +44,82 @@ export const scenarioMachine = createMachine({
         },
       },
     },
+    complete: {
+      type: 'final',
+    },
     consequence: {
       on: {
         ADVANCE_STEP: [
           {
+            actions: assign({
+              boardState: ({ event }) => event.boardState,
+              choicesHistory: ({ context }) =>
+                context.currentStep && context.selectedChoice
+                  ? [...context.choicesHistory, { choiceId: context.selectedChoice.id, stepId: context.currentStep.id }]
+                  : context.choicesHistory,
+              currentChoices: ({ event }) => event.step ? [...event.step.choices] : [],
+              currentStep: ({ event }) => event.step,
+              opponentBoard: ({ context, event }) => event.opponentBoard ?? context.opponentBoard,
+              opponentHandCount: ({ context, event }) => event.opponentHandCount ?? context.opponentHandCount,
+              selectedChoice: null,
+            }),
             guard: ({ event }) => event.step !== null,
             target: 'presenting',
-            actions: assign({
-              currentStep: ({ event }) => event.step,
-              currentChoices: ({ event }) => event.step ? [...event.step.choices] as DecisionChoice[] : [],
-              boardState: ({ event }) => event.boardState,
-              opponentBoard: ({ event, context }) => event.opponentBoard ?? context.opponentBoard,
-              opponentHandCount: ({ event, context }) => event.opponentHandCount ?? context.opponentHandCount,
-              selectedChoice: null,
-              choicesHistory: ({ context }) =>
-                context.currentStep && context.selectedChoice
-                  ? [...context.choicesHistory, { stepId: context.currentStep.id, choiceId: context.selectedChoice.id }]
-                  : context.choicesHistory,
-            }),
           },
           {
-            target: 'complete',
             actions: assign({
-              selectedChoice: null,
               choicesHistory: ({ context }) =>
                 context.currentStep && context.selectedChoice
-                  ? [...context.choicesHistory, { stepId: context.currentStep.id, choiceId: context.selectedChoice.id }]
+                  ? [...context.choicesHistory, { choiceId: context.selectedChoice.id, stepId: context.currentStep.id }]
                   : context.choicesHistory,
+              selectedChoice: null,
             }),
+            target: 'complete',
           },
         ],
       },
     },
-    complete: {
-      type: 'final',
-    },
     error: {
       type: 'final',
     },
+    idle: {
+      on: {
+        LOAD_SCENARIO: {
+          actions: assign({ scenarioSlug: ({ event }) => event.scenarioSlug }),
+          target: 'loading',
+        },
+      },
+    },
+    loading: {
+      on: {
+        SCENARIO_LOADED: {
+          actions: assign({
+            boardState: ({ event }) => event.boardState,
+            currentChoices: ({ event }) => [...event.step.choices],
+            currentStep: ({ event }) => event.step,
+            opponentBoard: ({ event }) => event.opponentBoard,
+            opponentHandCount: ({ event }) => event.opponentHandCount,
+          }),
+          target: 'presenting',
+        },
+        SET_ERROR: {
+          actions: assign({ error: ({ event }) => event.error }),
+          target: 'error',
+        },
+      },
+    },
+    presenting: {
+      on: {
+        SELECT_CHOICE: {
+          actions: assign({ selectedChoice: ({ event }) => event.choice }),
+          target: 'choosing',
+        },
+      },
+    },
+  },
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- XState v5 machine typing pattern
+  types: {} as {
+    context: ScenarioContext;
+    events: ScenarioEvent;
   },
 });

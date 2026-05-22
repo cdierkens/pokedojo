@@ -1,4 +1,5 @@
-import { describe, it, expect } from "vitest";
+import { describe, expect, it } from "vitest";
+
 import { extractTerms, termsToGlossaryEntries } from "./extractor";
 
 describe("extractTerms", () => {
@@ -44,16 +45,16 @@ describe("extractTerms", () => {
 describe("termsToGlossaryEntries", () => {
   it("should convert term counts to glossary entries with sourceRef", () => {
     const counts = new Map<string, number>([
-      ["Sequencing", 3],
       ["Prize Mapping", 1],
+      ["Sequencing", 3],
     ]);
-    const sourceRef = { source: "test", url: "https://test.com", retrievedAt: "2026-01-01" };
+    const sourceRef = { retrievedAt: "2026-01-01", source: "test", url: "https://test.com" };
     const result = termsToGlossaryEntries(counts, sourceRef);
     expect(result).toHaveLength(2);
-    expect(result[0].name).toBe("Sequencing");
-    expect(result[0].frequency).toBe(3);
-    expect(result[0].sourceRefs).toContainEqual(sourceRef);
-    expect(result[1].name).toBe("Prize Mapping");
-    expect(result[1].frequency).toBe(1);
+    const sequencing = result.find((t) => t.name === "Sequencing");
+    const prizeMapping = result.find((t) => t.name === "Prize Mapping");
+    expect(sequencing?.frequency).toBe(3);
+    expect(sequencing?.sourceRefs).toContainEqual(sourceRef);
+    expect(prizeMapping?.frequency).toBe(1);
   });
 });

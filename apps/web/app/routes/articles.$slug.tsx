@@ -1,33 +1,34 @@
-import { type LoaderFunctionArgs } from "react-router";
-import { useLoaderData, Link } from "react-router";
+import { BrandLogo, Button, Callout, H1, H2, H3, H4, InlineCode, LogicNode, P } from "@pokedojo/ui";
 import fs from "fs";
-import path from "path";
-import matter from "gray-matter";
-import Markdown from "markdown-to-jsx";
-import { H1, H2, H3, H4, P, InlineCode, Callout, LogicNode, Button, BrandLogo } from "@pokedojo/ui";
 import { ArrowLeft, Calendar, Tag } from "lucide-react";
+import Markdown from "markdown-to-jsx";
+import path from "path";
+import { type LoaderFunctionArgs } from "react-router";
+import { Link, useLoaderData } from "react-router";
+
+import { parseArticleFile } from "~/lib/frontmatter";
 
 const MDXComponents = {
-  h1: (props: Record<string, unknown>) => <H2 className="mt-8 mb-4" {...props} />,
-  h2: (props: Record<string, unknown>) => <H3 className="mt-6 mb-2" {...props} />,
-  h3: (props: Record<string, unknown>) => <H4 className="mt-4 mb-2" {...props} />,
-  p: P,
-  code: InlineCode,
   blockquote: ({ children }: { children: React.ReactNode }) => (
-    <Callout variant="info" title="Strategy Note" className="my-6">
+    <Callout className="my-6" title="Strategy Note" variant="info">
       {children}
     </Callout>
   ),
+  code: InlineCode,
+  h1: (props: Record<string, unknown>) => <H2 className="mt-8 mb-4" {...props} />,
+  h2: (props: Record<string, unknown>) => <H3 className="mt-6 mb-2" {...props} />,
+  h3: (props: Record<string, unknown>) => <H4 className="mt-4 mb-2" {...props} />,
   LogicNode,
+  p: P,
 };
 
 interface ArticleData {
-  slug: string;
-  title: string;
   category: string;
+  content: string;
   description: string;
   publishedAt: string;
-  content: string;
+  slug: string;
+  title: string;
 }
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
@@ -47,16 +48,15 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
     throw new Response("Not Found", { status: 404 });
   }
 
-  const fileContent = fs.readFileSync(resolvedPath, "utf8");
-  const { data, content } = matter(fileContent);
+  const { content, frontmatter } = parseArticleFile(resolvedPath);
 
   const article: ArticleData = {
-    slug,
-    title: (data.title as string) || slug,
-    category: (data.category as string) || "General",
-    description: (data.description as string) || "",
-    publishedAt: (data.publishedAt as string) || "",
+    category: frontmatter.category,
     content,
+    description: frontmatter.description,
+    publishedAt: frontmatter.publishedAt,
+    slug,
+    title: frontmatter.title || slug,
   };
 
   return { article };
@@ -70,14 +70,14 @@ export default function ArticleDetail() {
       {/* Header */}
       <header className="sticky top-0 z-50 border-b border-border/50 bg-background/80 backdrop-blur-md">
         <div className="container mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
-          <Link to="/" className="flex items-center gap-2">
+          <Link className="flex items-center gap-2" to="/">
             <BrandLogo className="h-8 w-8" />
             <span className="text-lg font-bold tracking-tight text-brand uppercase">PokeDojo</span>
           </Link>
           <nav className="hidden md:flex items-center gap-6">
-            <Link to="/glossary" className="text-sm font-medium text-content-subtle hover:text-brand transition-colors">Glossary</Link>
-            <Link to="/articles" className="text-sm font-medium text-brand">Articles</Link>
-            <Button variant="secondary" size="sm">Laboratory</Button>
+            <Link className="text-sm font-medium text-content-subtle hover:text-brand transition-colors" to="/glossary">Glossary</Link>
+            <Link className="text-sm font-medium text-brand" to="/articles">Articles</Link>
+            <Button size="sm" variant="secondary">Laboratory</Button>
           </nav>
         </div>
       </header>
@@ -85,8 +85,8 @@ export default function ArticleDetail() {
       <main className="container mx-auto max-w-6xl px-6 py-12">
         {/* Back Link */}
         <Link
-          to="/articles"
           className="mb-8 inline-flex items-center gap-2 text-sm font-medium text-brand hover:underline"
+          to="/articles"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Articles
@@ -120,8 +120,8 @@ export default function ArticleDetail() {
         {/* Bottom Navigation */}
         <div className="mt-16 border-t border-border/30 pt-8">
           <Link
-            to="/articles"
             className="inline-flex items-center gap-2 text-sm font-medium text-brand hover:underline"
+            to="/articles"
           >
             <ArrowLeft className="h-4 w-4" />
             Back to Articles

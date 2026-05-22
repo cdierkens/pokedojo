@@ -1,31 +1,33 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook, act, waitFor } from '@testing-library/react';
-import { useScenarioPlayer } from './useScenarioPlayer.js';
 import type { BoardState, DecisionStep } from '@pokedojo/types';
+
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { useScenarioPlayer } from './useScenarioPlayer.js';
 
 const mockBoardState: BoardState = {
   active: 'swsh12-123',
   bench: [],
-  hand: ['swsh12-456'],
-  discard: [],
-  prizes: 6,
   deckCount: 50,
+  discard: [],
+  hand: ['swsh12-456'],
+  prizes: 6,
 };
 
 const mockStep: DecisionStep = {
-  id: 'step-1',
-  stepNumber: 1,
   boardState: mockBoardState,
+  choices: [
+    { choiceText: 'Option A', consequenceNarrative: 'Good', explanation: 'Test', id: 'a', isCorrect: true, nextStepId: null },
+  ],
+  contextNarrative: 'Test context',
+  id: 'step-1',
   opponentBoard: mockBoardState,
   opponentHandCount: 3,
   question: 'What do you play?',
-  contextNarrative: 'Test context',
-  choices: [
-    { id: 'a', choiceText: 'Option A', isCorrect: true, consequenceNarrative: 'Good', explanation: 'Test', nextStepId: null },
-  ],
+  stepNumber: 1,
 };
 
-const mockOnLoad = vi.fn().mockResolvedValue({ step: mockStep, boardState: mockBoardState, opponentBoard: mockBoardState, opponentHandCount: 3 });
+const mockOnLoad = vi.fn().mockResolvedValue({ boardState: mockBoardState, opponentBoard: mockBoardState, opponentHandCount: 3, step: mockStep });
 const mockOnSave = vi.fn().mockResolvedValue(undefined);
 
 beforeEach(() => {
@@ -35,14 +37,14 @@ beforeEach(() => {
 describe('useScenarioPlayer', () => {
   it('starts in loading state', () => {
     const { result } = renderHook(() =>
-      useScenarioPlayer({ scenarioSlug: 'test', onLoadScenario: mockOnLoad, onSaveProgress: mockOnSave })
+      useScenarioPlayer({ onLoadScenario: mockOnLoad, onSaveProgress: mockOnSave, scenarioSlug: 'test' })
     );
     expect(result.current.state.matches('loading')).toBe(true);
   });
 
   it('loads scenario and transitions to presenting', async () => {
     const { result } = renderHook(() =>
-      useScenarioPlayer({ scenarioSlug: 'test', onLoadScenario: mockOnLoad, onSaveProgress: mockOnSave })
+      useScenarioPlayer({ onLoadScenario: mockOnLoad, onSaveProgress: mockOnSave, scenarioSlug: 'test' })
     );
 
     await waitFor(() => {
@@ -54,7 +56,7 @@ describe('useScenarioPlayer', () => {
 
   it('selects a choice and transitions to choosing', async () => {
     const { result } = renderHook(() =>
-      useScenarioPlayer({ scenarioSlug: 'test', onLoadScenario: mockOnLoad, onSaveProgress: mockOnSave })
+      useScenarioPlayer({ onLoadScenario: mockOnLoad, onSaveProgress: mockOnSave, scenarioSlug: 'test' })
     );
 
     await waitFor(() => {
@@ -71,7 +73,7 @@ describe('useScenarioPlayer', () => {
 
   it('advances to complete when no next step', async () => {
     const { result } = renderHook(() =>
-      useScenarioPlayer({ scenarioSlug: 'test', onLoadScenario: mockOnLoad, onSaveProgress: mockOnSave })
+      useScenarioPlayer({ onLoadScenario: mockOnLoad, onSaveProgress: mockOnSave, scenarioSlug: 'test' })
     );
 
     await waitFor(() => {
@@ -89,7 +91,7 @@ describe('useScenarioPlayer', () => {
 
   it('calls onSaveProgress on state changes', async () => {
     renderHook(() =>
-      useScenarioPlayer({ scenarioSlug: 'test', onLoadScenario: mockOnLoad, onSaveProgress: mockOnSave })
+      useScenarioPlayer({ onLoadScenario: mockOnLoad, onSaveProgress: mockOnSave, scenarioSlug: 'test' })
     );
 
     await waitFor(() => {
@@ -99,13 +101,13 @@ describe('useScenarioPlayer', () => {
 
   it('inspects discard pile', () => {
     const { result } = renderHook(() =>
-      useScenarioPlayer({ scenarioSlug: 'test', onLoadScenario: mockOnLoad, onSaveProgress: mockOnSave })
+      useScenarioPlayer({ onLoadScenario: mockOnLoad, onSaveProgress: mockOnSave, scenarioSlug: 'test' })
     );
 
     act(() => {
       result.current.inspectDiscard('player', ['card-1', 'card-2']);
     });
 
-    expect(result.current.discardViewer).toEqual({ owner: 'player', cards: ['card-1', 'card-2'] });
+    expect(result.current.discardViewer).toEqual({ cards: ['card-1', 'card-2'], owner: 'player' });
   });
 });

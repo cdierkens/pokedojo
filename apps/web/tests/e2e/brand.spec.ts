@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 test("landing page displays brand and waitlist form", async ({ page }) => {
   await page.goto("/");

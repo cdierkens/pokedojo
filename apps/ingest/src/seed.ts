@@ -1,14 +1,15 @@
-import { Effect } from 'effect';
+import { makeScopedDb } from '@pokedojo/db/scoped-db';
 import { registry } from '@pokedojo/db/seed';
 import { assertAllIds } from '@pokedojo/db/seed/types';
-import { makeScopedDb } from '@pokedojo/db/scoped-db';
+import { Effect } from 'effect';
 
 const force = process.argv.includes('--force');
 
-function seedEntry(scopedDb: ReturnType<typeof makeScopedDb>, entry: { id: string; collection: string; data: Record<string, unknown> }) {
+function seedEntry(scopedDb: ReturnType<typeof makeScopedDb>, entry: { collection: string; data: Record<string, unknown>; id: string; }) {
   const docRef = scopedDb.scopedCollection(entry.collection).doc(entry.id);
 
   return Effect.tryPromise({
+    catch: (error) => new Error(`Failed to seed ${entry.id}: ${error}`),
     try: async () => {
       if (force) {
         await docRef.set({ ...entry.data, _seededAt: new Date() });
@@ -21,7 +22,6 @@ function seedEntry(scopedDb: ReturnType<typeof makeScopedDb>, entry: { id: strin
       await docRef.set({ ...entry.data, _seededAt: new Date() });
       return 'created' as const;
     },
-    catch: (error) => new Error(`Failed to seed ${entry.id}: ${error}`),
   });
 }
 
@@ -40,7 +40,7 @@ const program = Effect.gen(function* () {
 
   const entries = registry
     .filter((e): e is typeof e & { id: string } => !!e.id)
-    .map((e) => ({ id: e.id, collection: e.collection, data: e.data as Record<string, unknown> }));
+    .map((e) => ({ collection: e.collection, data: e.data as Record<string, unknown>, id: e.id })); // eslint-disable-line @typescript-eslint/consistent-type-assertions
 
   const results = yield* Effect.all(entries.map((e) => seedEntry(scopedDb, e)), { concurrency: 5 });
 

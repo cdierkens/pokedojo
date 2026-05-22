@@ -1,17 +1,18 @@
 import { AnimatePresence, motion } from 'framer-motion';
+
 import { Card } from './Card.js';
 
 interface CardZoneProps {
-  label: string;
   cardIds: string[];
-  maxSlots?: number;
-  faceDown?: boolean;
-  count?: number;
-  onClick?: () => void;
   clickable?: boolean;
+  count?: number;
+  faceDown?: boolean;
+  label: string;
+  maxSlots?: number;
+  onClick?: () => void;
 }
 
-export function CardZone({ label, cardIds, maxSlots, faceDown = false, count, onClick, clickable = false }: CardZoneProps) {
+export function CardZone({ cardIds, clickable = false, count, faceDown = false, label, maxSlots, onClick }: CardZoneProps) {
   const slots = maxSlots ?? cardIds.length;
 
   return (
@@ -21,19 +22,19 @@ export function CardZone({ label, cardIds, maxSlots, faceDown = false, count, on
         <AnimatePresence mode="popLayout">
           {cardIds.map(id => (
             <motion.div
-              key={id}
-              layout
-              initial={{ opacity: 0, scale: 0.8 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.8, transition: { duration: 0.15 } }}
-              transition={{ type: 'spring', stiffness: 300, damping: 25 }}
+              initial={{ opacity: 0, scale: 0.8 }}
+              key={id}
+              layout
+              transition={{ damping: 25, stiffness: 300, type: 'spring' }}
             >
-              <Card cardId={id} size="sm" faceDown={faceDown} />
+              <Card cardId={id} faceDown={faceDown} size="sm" />
             </motion.div>
           ))}
         </AnimatePresence>
         {Array.from({ length: Math.max(0, slots - cardIds.length) }).map((_, i) => (
-          <div key={`empty-${i}`} className="w-12 h-16 rounded-lg border-2 border-dashed border-border/30" />
+          <div className="w-12 h-16 rounded-lg border-2 border-dashed border-border/30" key={`empty-${i}`} />
         ))}
         {count !== undefined && (
           <motion.span className="text-sm text-content-secondary self-center ml-2" layout>{count}</motion.span>
@@ -41,8 +42,8 @@ export function CardZone({ label, cardIds, maxSlots, faceDown = false, count, on
       </motion.div>
       {clickable && onClick && (
         <button
-          onClick={onClick}
           className="text-xs text-brand hover:underline mt-1 self-start"
+          onClick={onClick}
         >
           Inspect
         </button>

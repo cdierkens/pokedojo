@@ -1,9 +1,13 @@
 /// <reference types="vitest" />
 import { reactRouter } from "@react-router/dev/vite";
-import { defineConfig } from "vitest/config";
 import tsconfigPaths from "vite-tsconfig-paths";
+import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  plugins: [
+    !process.env.VITEST ? reactRouter() : null,
+    tsconfigPaths(),
+  ].filter(Boolean),
   ssr: {
     external: [
       "@google-cloud/firestore",
@@ -12,12 +16,10 @@ export default defineConfig({
       "protobufjs"
     ],
   },
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  plugins: [!process.env.VITEST ? reactRouter() : null, tsconfigPaths()] as any,
   test: {
-    globals: true,
     environment: "jsdom",
-    setupFiles: ["./test/setup.ts"],
     exclude: ["**/node_modules/**", "**/tests/e2e/**"],
+    globals: true,
+    setupFiles: ["./test/setup.ts"],
   },
 });

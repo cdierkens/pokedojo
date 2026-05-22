@@ -1,15 +1,19 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+ 
+/* eslint-disable @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any -- Firestore SDK mocks require type assertions */
 import { Effect } from 'effect';
-import { makeScenarioQueries } from './scenarios-firestore.js';
-import type { ScenarioDoc } from '../scenarios.js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { ScenarioDoc } from '../schemas.js';
 import type { ScopedDb } from '../scoped-db.js';
+
+import { makeScenarioQueries } from './scenarios-firestore.js';
 
 const mockGet = vi.fn();
 const mockSet = vi.fn();
 const mockWhereGet = vi.fn();
 const mockWhere = vi.fn().mockReturnValue({
-  limit: vi.fn().mockReturnValue({ get: mockWhereGet }),
   get: mockWhereGet,
+  limit: vi.fn().mockReturnValue({ get: mockWhereGet }),
 });
 
 const mockScopedDb: ScopedDb = {
@@ -28,29 +32,24 @@ const queries = makeScenarioQueries(mockScopedDb);
 
 const mockScenario: ScenarioDoc = {
   _id: 'opening-hand',
-  slug: 'opening-hand',
+  description: 'Test scenario',
   gymSlug: 'card-chain',
   order: 1,
-  definition: {
-    id: 'opening-hand',
-    gymSlug: 'card-chain',
-    title: 'Opening Hand',
-    description: 'Test scenario',
-    steps: [
-      {
-        id: 'step-1',
-        stepNumber: 1,
-        boardState: { active: 'sv08-001', bench: [], hand: [], discard: [], prizes: 6, deckCount: 60 },
-        question: 'Test?',
-        contextNarrative: 'Test context',
-        choices: [
-          { id: 'a', choiceText: 'Option A', isCorrect: true, consequenceNarrative: 'Good', explanation: 'Test', nextStepId: null },
-        ],
-      },
-    ],
-  },
+  slug: 'opening-hand',
+  steps: [
+    {
+      boardState: { active: 'sv08-001', bench: [], deckCount: 60, discard: [], hand: [], prizes: 6 },
+      choices: [
+        { choiceText: 'Option A', consequenceNarrative: 'Good', explanation: 'Test', id: 'a', isCorrect: true, nextStepId: null },
+      ],
+      contextNarrative: 'Test context',
+      id: 'step-1',
+      question: 'Test?',
+      stepNumber: 1,
+    },
+  ],
+  title: 'Opening Hand',
   version: 1,
-  createdAt: new Date(),
 };
 
 describe('ScenarioQueries', () => {
@@ -60,10 +59,10 @@ describe('ScenarioQueries', () => {
 
   it('loads scenario by slug', async () => {
     mockWhereGet.mockResolvedValue({
-      empty: false,
       docs: [
-        { id: 'opening-hand', data: () => ({ ...mockScenario, _id: 'opening-hand', slug: 'opening-hand' }) },
+        { data: () => ({ ...mockScenario, _id: 'opening-hand', slug: 'opening-hand' }), id: 'opening-hand' },
       ],
+      empty: false,
     });
 
     const result = await Effect.runPromise(queries.loadBySlug('opening-hand'));
@@ -72,7 +71,7 @@ describe('ScenarioQueries', () => {
   });
 
   it('returns ScenarioNotFoundError when slug not found', async () => {
-    mockWhereGet.mockResolvedValue({ empty: true, docs: [] });
+    mockWhereGet.mockResolvedValue({ docs: [], empty: true });
 
     const result = await Effect.runPromiseExit(queries.loadBySlug('missing'));
     expect(result._tag).toBe('Failure');
@@ -84,8 +83,8 @@ describe('ScenarioQueries', () => {
   it('loads scenarios by gym slug', async () => {
     mockWhereGet.mockResolvedValue({
       docs: [
-        { data: () => ({ ...mockScenario, _id: 'scenario-1', slug: 'scenario-1', gymSlug: 'card-chain' }) },
-        { data: () => ({ ...mockScenario, _id: 'scenario-2', slug: 'scenario-2', gymSlug: 'card-chain', order: 2 }) },
+        { data: () => ({ ...mockScenario, gymSlug: 'card-chain', slug: 'scenario-1' }), id: 'scenario-1' },
+        { data: () => ({ ...mockScenario, gymSlug: 'card-chain', order: 2, slug: 'scenario-2' }), id: 'scenario-2' },
       ],
     });
 
@@ -104,8 +103,8 @@ describe('ScenarioQueries', () => {
     expect(result._tag).toBe('Success');
     expect(mockSet).toHaveBeenCalledWith(
       expect.objectContaining({
-        sessionId: 'session-1',
         scenarioSlug: 'opening-hand',
+        sessionId: 'session-1',
       }),
       { merge: true },
     );
@@ -113,14 +112,14 @@ describe('ScenarioQueries', () => {
 
   it('loads progress', async () => {
     mockGet.mockResolvedValue({
-      exists: true,
       data: () => ({
-        sessionId: 'session-1',
-        scenarioSlug: 'opening-hand',
-        snapshot: { value: 'presenting' },
         completed: false,
         completedAt: null,
+        scenarioSlug: 'opening-hand',
+        sessionId: 'session-1',
+        snapshot: { value: 'presenting' },
       }),
+      exists: true,
     });
 
     const result = await Effect.runPromise(queries.loadProgress('session-1', 'opening-hand'));

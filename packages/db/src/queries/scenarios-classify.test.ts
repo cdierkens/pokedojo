@@ -1,4 +1,6 @@
-import { describe, it, expect } from 'vitest';
+/* eslint-disable @typescript-eslint/consistent-type-assertions -- Firestore SDK mocks require type assertions */
+import { describe, expect, it } from 'vitest';
+
 import {
   classifyFirestoreError,
   FirestoreConnectionError,

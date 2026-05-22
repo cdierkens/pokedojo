@@ -1,19 +1,14 @@
-import { Effect, Context, Layer, Schedule, Array as A, Option } from "effect";
-import * as S from "effect/Schema";
 import { HttpClient, HttpClientRequest } from "@effect/platform";
 import { db } from "@pokedojo/db";
-import { TcgDexCardSchema, PokeDojoCard, TcgDexCard } from "./schemas.js";
+import { Array as A, Context, Effect, Layer, Option, Schedule } from "effect";
+import * as S from "effect/Schema";
+
+import { PokeDojoCard, TcgDexCard, TcgDexCardSchema } from "./schemas.js";
 
 // --- Errors ---
 
-export class FetchError {
-  readonly _tag = "FetchError";
-  constructor(readonly reason: unknown) {}
-}
-
-export class ParseError {
-  readonly _tag = "ParseError";
-  constructor(readonly reason: unknown) {}
+export interface RegistryService {
+  readonly syncStandardCards: () => Effect.Effect<number, DbError | FetchError | ParseError, HttpClient.HttpClient>;
 }
 
 export class DbError {
@@ -21,10 +16,16 @@ export class DbError {
   constructor(readonly reason: unknown) {}
 }
 
+export class FetchError {
+  readonly _tag = "FetchError";
+  constructor(readonly reason: unknown) {}
+}
+
 // --- Service Definition ---
 
-export interface RegistryService {
-  readonly syncStandardCards: () => Effect.Effect<number, FetchError | ParseError | DbError, HttpClient.HttpClient>;
+export class ParseError {
+  readonly _tag = "ParseError";
+  constructor(readonly reason: unknown) {}
 }
 
 export const RegistryService = Context.GenericTag<RegistryService>("@pokedojo/RegistryService");
@@ -93,8 +94,8 @@ export const RegistryServiceLive = Layer.succeed(
               );
             }).pipe(
               Effect.retry({
-                times: 3,
                 schedule: Schedule.exponential("100 millis"),
+                times: 3,
               }),
               Effect.either
             ),
@@ -123,35 +124,35 @@ export const RegistryServiceLive = Layer.succeed(
                 const cardData: PokeDojoCard = {
                   id: card.id,
                   name: card.name,
-                  supertype: card.category,
                   subtypes: card.stage ? [card.stage] : [],
+                  supertype: card.category,
                   ...(card.hp !== undefined ? { hp: card.hp.toString() } : {}),
-                  types: card.types || [],
-                  rules: [],
-                  attacks: (card.attacks || []).map((a) => ({
-                    name: a.name,
-                    cost: a.cost || [],
-                    convertedEnergyCost: a.cost?.length || 0,
-                    damage: a.damage?.toString() || "",
-                    text: a.effect || "",
-                  })),
                   abilities: (card.abilities || []).map((a) => ({
                     name: a.name,
                     text: a.text,
                     type: a.type,
                   })),
+                  attacks: (card.attacks || []).map((a) => ({
+                    convertedEnergyCost: a.cost?.length || 0,
+                    cost: a.cost || [],
+                    damage: a.damage?.toString() || "",
+                    name: a.name,
+                    text: a.effect || "",
+                  })),
+                  rules: [],
+                  types: card.types || [],
                   ...(card.regulationMark !== undefined
                     ? { regulationMark: card.regulationMark }
                     : {}),
                   images: {
-                    small: card.image ? `${card.image}/low` : "",
                     large: card.image ? `${card.image}/high` : "",
+                    small: card.image ? `${card.image}/low` : "",
                   },
+                  number: card.localId,
                   set: {
                     id: card.set.id,
                     name: card.set.name,
                   },
-                  number: card.localId,
                   updatedAt: new Date().toISOString(),
                 };
 
@@ -159,8 +160,8 @@ export const RegistryServiceLive = Layer.succeed(
               }
 
               yield* Effect.tryPromise({
-                try: () => batch.commit(),
                 catch: (e) => new DbError(e),
+                try: () => batch.commit(),
               });
 
               console.log(`Synced batch ${index + 1} of ${batches.length}...`);

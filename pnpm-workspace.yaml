@@ -12,7 +12,7 @@ catalogs:
     tailwindcss: ^3.4.17
     typescript: ^5.7.2
     vite: ^6.0.0
-    vitest: ^2.1.8
+    vitest: ^3.2.4
     "@remix-run/node": ^2.15.2
     "@remix-run/react": ^2.15.2
     "@remix-run/serve": ^2.15.2
