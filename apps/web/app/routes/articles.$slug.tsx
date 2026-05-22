@@ -6,6 +6,7 @@ import path from "path";
 import { type LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData } from "react-router";
 
+import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { parseArticleFile } from "~/lib/frontmatter";
 
 const MDXComponents = {
@@ -130,4 +131,8 @@ export default function ArticleDetail() {
       </main>
     </div>
   );
+}
+
+export function ErrorBoundary() {
+  return <RouteErrorBoundary backTo={{ href: "/articles", label: "Back to Articles" }} />;
 }

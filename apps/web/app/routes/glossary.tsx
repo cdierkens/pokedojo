@@ -10,7 +10,12 @@ import path from "path";
 import { type LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData, useSearchParams } from "react-router";
 
+import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { parseGlossaryFile } from "~/lib/frontmatter";
+
+export function ErrorBoundary() {
+  return <RouteErrorBoundary backTo={{ href: "/", label: "Back to home" }} />;
+}
 
 // Component mapping for Markdown
 const MDXComponents = {

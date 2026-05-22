@@ -1,5 +1,11 @@
 import { Link, useLoaderData } from 'react-router';
 
+import { RouteErrorBoundary } from '~/components/route-error-boundary';
+
+export function ErrorBoundary() {
+  return <RouteErrorBoundary backTo={{ href: "/", label: "Back to home" }} />;
+}
+
 export default function GymsIndex() {
   const { gyms } = useLoaderData<typeof loader>();
 
