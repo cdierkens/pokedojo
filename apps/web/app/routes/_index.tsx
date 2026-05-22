@@ -1,5 +1,4 @@
 import { addToWaitlist, ScopedDb, ScopedDbLive } from "@pokedojo/db";
-import { subscribeToLoops } from "@pokedojo/logic";
 import { BrandLogo, Button, H1, H2, P } from "@pokedojo/ui";
 import { Effect } from "effect";
 import * as S from "effect/Schema";
@@ -11,6 +10,7 @@ import { Link, useActionData, useLoaderData, useNavigation } from "react-router"
 
 import { WaitlistForm } from "~/components/WaitlistForm";
 import { parseArticleFile } from "~/lib/frontmatter";
+import { subscribeToLoops } from "~/lib/loops.server";
 
 const WaitlistSchema = S.Struct({
   email: S.String.pipe(S.filter((s) => s.includes("@"), { message: () => "Please enter a valid trainer email." })),
@@ -34,11 +34,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     );
 
     if (process.env.LOOPS_API_KEY) {
-      const loopsResult = await subscribeToLoops({
-        apiKey: process.env.LOOPS_API_KEY,
-        email: result.email,
-        listId: process.env.LOOPS_LIST_ID,
-      });
+      const loopsResult = await Effect.runPromise(
+        subscribeToLoops({
+          apiKey: process.env.LOOPS_API_KEY,
+          email: result.email,
+          listId: process.env.LOOPS_LIST_ID,
+        }).pipe(Effect.catchAll((err) => Effect.succeed({ error: err.message, success: false }))),
+      );
 
       if (!loopsResult.success) {
         console.error("Failed to sync to Loops:", loopsResult.error);
