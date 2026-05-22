@@ -7,7 +7,7 @@ FROM base AS builder
 WORKDIR /app
 COPY . .
 RUN pnpm install --frozen-lockfile
-RUN pnpm build --filter web...
+RUN pnpm turbo build --filter=web
 # Use pnpm deploy to create a production-ready standalone directory for the web app
 RUN pnpm --filter web deploy --prod /app/out
 
