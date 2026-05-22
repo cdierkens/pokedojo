@@ -1,5 +1,5 @@
 import { HttpClient, HttpClientRequest } from "@effect/platform";
-import { db } from "@pokedojo/db";
+import { getDb } from "@pokedojo/db";
 import { Context, Effect, Layer } from "effect";
 import * as S from "effect/Schema";
 
@@ -114,7 +114,7 @@ export const MetaServiceLive = Layer.succeed(
               console.log(`Processing tournament: ${tournament.name} (${tournament.date})`);
 
               // 1. Save Tournament Metadata
-              const tournamentRef = db.collection("tournaments").doc(tournament.id);
+              const tournamentRef = getDb().collection("tournaments").doc(tournament.id);
               yield* Effect.tryPromise({
                 catch: (e) => new DbError(e),
                 try: () => tournamentRef.set({
@@ -144,11 +144,11 @@ export const MetaServiceLive = Layer.succeed(
                 s.decklist !== undefined
               );
               
-              const batch = db.batch();
+              const batch = getDb().batch();
               for (const standing of topStandings) {
                 // Standing ID: tournamentId_placing
                 const standingId = `${tournament.id}_${standing.placing}`;
-                const standingRef = db.collection("standings").doc(standingId);
+                const standingRef = getDb().collection("standings").doc(standingId);
                 
                 // Clean up data for Firestore (remove nulls and empty objects)
                 const cleanedStanding = JSON.parse(JSON.stringify({

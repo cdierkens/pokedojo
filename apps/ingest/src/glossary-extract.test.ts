@@ -5,7 +5,7 @@ import * as os from "os";
 import * as path from "path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { GlossaryExtractService, GlossaryExtractServiceLive } from "./glossary-extract";
+import { GlossaryExtractService, GlossaryExtractServiceLive } from "./glossary-extract.js";
 
 describe("GlossaryExtractService", () => {
   let tmpDir: string;

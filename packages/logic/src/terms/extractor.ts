@@ -39,8 +39,8 @@ export function extractTerms(text: string): Map<string, number> {
 export function termsToGlossaryEntries(
   termCounts: Map<string, number>,
   sourceRef: SourceRef,
-): Partial<GlossaryTerm>[] {
-  const entries: Partial<GlossaryTerm>[] = [];
+): GlossaryTerm[] {
+  const entries: GlossaryTerm[] = [];
 
   for (const [name, frequency] of termCounts) {
     const knownTerm = KNOWN_TERMS.find((t) => t.name === name);

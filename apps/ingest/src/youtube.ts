@@ -1,5 +1,5 @@
 import { HttpClient, HttpClientRequest } from "@effect/platform";
-import { db } from "@pokedojo/db";
+import { getDb } from "@pokedojo/db";
 import { Context, Effect, Layer } from "effect";
 import * as S from "effect/Schema";
 import { fetchTranscript } from "youtube-transcript";
@@ -143,7 +143,7 @@ export const YouTubeServiceLive = Layer.succeed(
           // Check if already synced
           const existing = yield* Effect.tryPromise({
             catch: (e) => new DbError(e),
-            try: () => db.collection("videos").doc(videoId).get(),
+            try: () => getDb().collection("videos").doc(videoId).get(),
           });
 
           if (existing.exists) {
@@ -219,7 +219,7 @@ export const YouTubeServiceLive = Layer.succeed(
 
           yield* Effect.tryPromise({
             catch: (e) => new DbError(e),
-            try: () => db.collection("videos").doc(videoId).set(docData),
+            try: () => getDb().collection("videos").doc(videoId).set(docData),
           });
 
           console.log(`  Saved ${transcript.length} transcript entries.`);

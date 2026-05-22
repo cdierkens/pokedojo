@@ -1,5 +1,5 @@
 import { HttpClient, HttpClientRequest } from "@effect/platform";
-import { db } from "@pokedojo/db";
+import { getDb } from "@pokedojo/db";
 import { Array as A, Context, Effect, Layer, Option, Schedule } from "effect";
 import * as S from "effect/Schema";
 
@@ -116,10 +116,10 @@ export const RegistryServiceLive = Layer.succeed(
           batches,
           (chunk, index) =>
             Effect.gen(function* () {
-              const batch = db.batch();
+              const batch = getDb().batch();
 
               for (const card of chunk) {
-                const cardRef = db.collection("cards").doc(card.id);
+                const cardRef = getDb().collection("cards").doc(card.id);
 
                 const cardData: PokeDojoCard = {
                   id: card.id,
