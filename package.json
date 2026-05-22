@@ -9,6 +9,7 @@
     "typecheck": "turbo typecheck",
     "test": "turbo test",
     "e2e:local": "bash scripts/e2e-local.sh",
+    "release": "bash scripts/release.sh",
     "prepare": "husky"
   },
   "devDependencies": {

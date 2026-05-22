@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Usage: pnpm release [patch|minor|major] or pnpm release v1.2.3
+# Defaults to patch if no argument given.
+
+BUMP="${1:-patch}"
+
+# If already a vX.Y.Z tag, use it directly
+if [[ "$BUMP" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  TAG="$BUMP"
+else
+  # Get latest tag, default to v0.0.0 if none
+  LATEST=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
+  IFS='.' read -r MAJOR MINOR PATCH <<< "${LATEST#v}"
+
+  case "$BUMP" in
+    major) MAJOR=$((MAJOR + 1)); MINOR=0; PATCH=0 ;;
+    minor) MINOR=$((MINOR + 1)); PATCH=0 ;;
+    patch) PATCH=$((PATCH + 1)) ;;
+    *) echo "Usage: pnpm release [patch|minor|major|vX.Y.Z]"; exit 1 ;;
+  esac
+
+  TAG="v${MAJOR}.${MINOR}.${PATCH}"
+fi
+
+echo "🏷️  Tagging $TAG and pushing..."
+git tag "$TAG"
+git push origin "$TAG"
+
+echo "🚀 Release $TAG pushed — production deploy will start shortly."
+echo "   Track: https://github.com/cdierkens/pokedojo/actions"
