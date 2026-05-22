@@ -8,15 +8,17 @@ WORKDIR /app
 COPY . .
 RUN pnpm install --frozen-lockfile
 RUN pnpm turbo build --filter=web
-# Use pnpm deploy to create a production-ready standalone directory for the web app
+# Verify build output exists
+RUN ls apps/web/build/server/index.js
+# Create production-ready standalone directory
 RUN pnpm --filter web deploy --prod /app/out
+# Copy build artifacts into the deploy output
+RUN cp -r apps/web/build /app/out/build
 
 FROM base AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=builder /app/out ./
-# Also copy the build artifacts from the web app since they might not be included in deploy if not in package.json
-COPY --from=builder /app/apps/web/build ./build
 
 EXPOSE 8080
 ENV PORT=8080
