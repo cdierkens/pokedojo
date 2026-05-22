@@ -1,5 +1,5 @@
 import { HttpClient, HttpClientRequest } from "@effect/platform";
-import { db } from "@pokedojo/db";
+import { getDb } from "@pokedojo/db";
 import { Array as A, Context, Effect, Layer, Schedule } from "effect";
 import * as S from "effect/Schema";
 
@@ -50,7 +50,7 @@ export const RegionalServiceLive = Layer.succeed(
           console.log(`\nSyncing Regional event ${paddedId}...`);
 
           // 1. Save Tournament Metadata
-          const tournamentRef = db.collection("tournaments").doc(paddedId);
+          const tournamentRef = getDb().collection("tournaments").doc(paddedId);
           yield* Effect.tryPromise({
             catch: (e) => new DbError(e),
             try: () => tournamentRef.set({
@@ -104,11 +104,11 @@ export const RegionalServiceLive = Layer.succeed(
               batches,
               (chunk, batchIndex) =>
                 Effect.gen(function* () {
-                  const batch = db.batch();
+                  const batch = getDb().batch();
 
                   for (const standing of chunk) {
                     const standingId = `${paddedId}_${division}_${standing.placing}`;
-                    const standingRef = db.collection("standings").doc(standingId);
+                    const standingRef = getDb().collection("standings").doc(standingId);
 
                     const docData: Record<string, unknown> = {
                        
