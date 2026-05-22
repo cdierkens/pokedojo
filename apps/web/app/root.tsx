@@ -1,10 +1,37 @@
-import { Links, Meta, NavLink, Outlet, Scripts, ScrollRestoration } from "react-router";
+import { isRouteErrorResponse, Links, Meta, NavLink, Outlet, Scripts, ScrollRestoration, useRouteError } from "react-router";
 import "@pokedojo/ui/src/globals.css";
 
 import "./tailwind.css";
 
 export default function App() {
   return <Outlet />;
+}
+
+export function ErrorBoundary() {
+  const error = useRouteError();
+
+  let title = "Something went wrong";
+  let message = "An unexpected error occurred. Please try again later.";
+  let status = 500;
+
+  if (isRouteErrorResponse(error)) {
+    status = error.status;
+    title = status === 404 ? "Page not found" : `Error ${status}`;
+    message = status === 404
+      ? "The page you're looking for doesn't exist or has been moved."
+      : error.statusText || message;
+  }
+
+  return (
+    <div className="flex min-h-[60vh] flex-col items-center justify-center px-6 text-center">
+      <p className="text-6xl font-bold text-brand">{status}</p>
+      <h1 className="mt-4 text-2xl font-bold">{title}</h1>
+      <p className="mt-2 text-content-subtle">{message}</p>
+      <a className="mt-6 text-brand hover:underline" href="/">
+        ← Back to home
+      </a>
+    </div>
+  );
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {
