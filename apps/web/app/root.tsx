@@ -1,5 +1,7 @@
-import { isRouteErrorResponse, Links, Meta, NavLink, Outlet, Scripts, ScrollRestoration, useRouteError } from "react-router";
+import type { LoaderFunctionArgs } from "react-router";
+
 import "@pokedojo/ui/src/globals.css";
+import { isRouteErrorResponse, Links, Meta, NavLink, Outlet, Scripts, ScrollRestoration, useRouteError } from "react-router";
 
 import "./tailwind.css";
 
@@ -90,4 +92,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </body>
     </html>
   );
+}
+
+export function loader({ request }: LoaderFunctionArgs) {
+  const url = new URL(request.url);
+  return { isDev: url.hostname.startsWith("dev.") || url.hostname === "localhost" };
+}
+
+export function meta({ data }: { data: { isDev: boolean } }) {
+  const tags: Record<string, string>[] = [
+    { title: "PokeDojo — Train the Logic. Master the Game." },
+  ];
+  if (data?.isDev) {
+    tags.push({ content: "noindex, nofollow", name: "robots" });
+  }
+  return tags;
 }

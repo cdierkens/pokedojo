@@ -33,6 +33,9 @@ type Pages = {
       "scenarioSlug": string;
     };
   };
+  "/robots.txt": {
+    params: {};
+  };
   "/gyms": {
     params: {};
   };
@@ -52,7 +55,7 @@ type Pages = {
 type RouteFiles = {
   "root.tsx": {
     id: "root";
-    page: "/" | "/articles" | "/articles/:slug" | "/gyms/:gymSlug" | "/gyms/:gymSlug/:scenarioSlug" | "/gyms" | "/glossary" | "/academy" | "/academy/:slug";
+    page: "/" | "/articles" | "/articles/:slug" | "/gyms/:gymSlug" | "/gyms/:gymSlug/:scenarioSlug" | "/robots.txt" | "/gyms" | "/glossary" | "/academy" | "/academy/:slug";
   };
   "routes/articles._index.tsx": {
     id: "routes/articles._index";
@@ -69,6 +72,10 @@ type RouteFiles = {
   "routes/gyms.$gymSlug.$scenarioSlug.tsx": {
     id: "routes/gyms.$gymSlug.$scenarioSlug";
     page: "/gyms/:gymSlug/:scenarioSlug";
+  };
+  "routes/robots[.]txt.ts": {
+    id: "routes/robots[.]txt";
+    page: "/robots.txt";
   };
   "routes/gyms._index.tsx": {
     id: "routes/gyms._index";
@@ -98,6 +105,7 @@ type RouteModules = {
   "routes/articles.$slug": typeof import("./app/routes/articles.$slug.tsx");
   "routes/gyms.$gymSlug": typeof import("./app/routes/gyms.$gymSlug.tsx");
   "routes/gyms.$gymSlug.$scenarioSlug": typeof import("./app/routes/gyms.$gymSlug.$scenarioSlug.tsx");
+  "routes/robots[.]txt": typeof import("./app/routes/robots[.]txt.ts");
   "routes/gyms._index": typeof import("./app/routes/gyms._index.tsx");
   "routes/glossary": typeof import("./app/routes/glossary.tsx");
   "routes/academy": typeof import("./app/routes/academy.tsx");
