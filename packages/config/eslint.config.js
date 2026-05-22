@@ -15,6 +15,7 @@ export default tseslint.config(
       "**/tailwind.config.ts",
       "**/.storybook/**",
       "**/postcss.config.*",
+      "**/public/**",
     ],
   },
   ...tseslint.configs.recommended,
