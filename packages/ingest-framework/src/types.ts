@@ -27,6 +27,8 @@ export interface IngestRun {
 export interface IngestRunnerConfig {
   readonly concurrency: number;
   readonly maxErrors: number;
+  /** Delay in ms between each fetch request (rate limiting). Default: 0 */
+  readonly requestDelayMs?: number;
 }
 
 /**

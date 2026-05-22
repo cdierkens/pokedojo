@@ -85,8 +85,14 @@ export const runIngest = <TConfig, TInput>(
     let itemsProcessed = 0;
     let itemsFailed = 0;
 
+    const delayMs = config.requestDelayMs ?? 0;
+
     const processUnit = (unit: WorkUnit) =>
       Effect.gen(function* () {
+        // Rate limit: pause before each fetch
+        if (delayMs > 0) {
+          yield* Effect.sleep(`${delayMs} millis`);
+        }
         const input = yield* Effect.catchAll(source.fetch(unit), (err) =>
           Effect.fail(err)
         );

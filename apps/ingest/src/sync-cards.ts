@@ -16,8 +16,9 @@ const main = Effect.gen(function* () {
 
   const source = tcgdexCardsSource();
   const result = yield* runIngest(source, {
-    concurrency: 3,
+    concurrency: 2,
     maxErrors: 20,
+    requestDelayMs: 500,
   });
 
   console.log("\n✅ Sync complete!");
