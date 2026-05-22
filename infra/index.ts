@@ -32,9 +32,6 @@ const repository = new gcp.artifactregistry.Repository("pokedojo-repo", {
     format: "DOCKER",
 });
 
-const imageTag = "latest";
-const imageUrl = pulumi.interpolate`${region}-docker.pkg.dev/${project}/${repository.repositoryId}/web:${imageTag}`;
-
 // --- Workload Identity Federation (GitHub Actions → GCP) ---
 
 const wifPool = new gcp.iam.WorkloadIdentityPool("github-pool", {
@@ -51,6 +48,8 @@ const wifProvider = new gcp.iam.WorkloadIdentityPoolProvider("github-provider", 
         "google.subject": "assertion.sub",
         "attribute.repository": "assertion.repository",
     },
+    attributeCondition:
+        'attribute.repository == "cdierkens/pokedojo"',
     oidc: {
         issuerUri: "https://token.actions.githubusercontent.com",
     },
@@ -90,37 +89,45 @@ new gcp.serviceaccount.IAMMember("deploy-sa-wif-binding", {
     member: pulumi.interpolate`principalSet://iam.googleapis.com/${wifPool.name}/attribute.repository/${githubRepo}`,
 });
 
-// --- Cloud Run Service ---
+// --- Cloud Run Services (dev + prod) ---
 
-const webService = new gcp.cloudrunv2.Service("pokedojo-web", {
-    location: region,
-    deletionProtection: false,
-    template: {
-        serviceAccount: deploySa.email,
-        containers: [{
-            image: imageUrl,
-            envs: [
-                { name: "GOOGLE_CLOUD_PROJECT", value: project },
-                { name: "FIRESTORE_DATABASE_ID", value: "(default)" },
-                { name: "POKEDOJO_ENV", value: "production" },
-            ],
-            ports: { containerPort: 8080 },
-        }],
-    },
-});
+function createCloudRunService(name: string, env: "dev" | "prod") {
+    const service = new gcp.cloudrunv2.Service(name, {
+        name,
+        location: region,
+        deletionProtection: false,
+        template: {
+            serviceAccount: deploySa.email,
+            containers: [{
+                image: "us-docker.pkg.dev/cloudrun/container/hello",
+                envs: [
+                    { name: "GOOGLE_CLOUD_PROJECT", value: project },
+                    { name: "FIRESTORE_DATABASE_ID", value: "(default)" },
+                    { name: "POKEDOJO_ENV", value: env },
+                ],
+                ports: { containerPort: 8080 },
+            }],
+        },
+    });
 
-// Allow unauthenticated access to the Cloud Run service
-const noauth = new gcp.cloudrunv2.ServiceIamMember("pokedojo-web-noauth", {
-    location: webService.location,
-    name: webService.name,
-    role: "roles/run.invoker",
-    member: "allUsers",
-});
+    new gcp.cloudrunv2.ServiceIamMember(`${name}-noauth`, {
+        location: service.location,
+        name: service.name,
+        role: "roles/run.invoker",
+        member: "allUsers",
+    });
+
+    return service;
+}
+
+const devService = createCloudRunService("pokedojo-web-dev", "dev");
+const prodService = createCloudRunService("pokedojo-web-prod", "prod");
 
 // --- Outputs ---
 
 export const firestoreDbName = firestoreDb.name;
 export const repositoryUrl = pulumi.interpolate`${region}-docker.pkg.dev/${project}/${repository.repositoryId}`;
-export const webUrl = webService.uri;
+export const devUrl = devService.uri;
+export const prodUrl = prodService.uri;
 export const wifProviderName = wifProvider.name;
 export const deployServiceAccount = deploySa.email;

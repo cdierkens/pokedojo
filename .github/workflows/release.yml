@@ -1,4 +1,4 @@
-name: Release
+name: Release (Production)
 
 on:
   push:
@@ -6,12 +6,12 @@ on:
       - 'v*'
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-prod
   cancel-in-progress: false
 
 jobs:
-  typecheck:
-    name: Type Check
+  checks:
+    name: Checks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -22,59 +22,12 @@ jobs:
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
-
-  lint:
-    name: Lint
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
       - run: pnpm lint
-
-  unit-test:
-    name: Unit Tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
       - run: pnpm --filter web test
 
-  seed-firestore:
-    name: Seed Firestore
-    needs: [typecheck, lint, unit-test]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
-      - name: Set up Firestore credentials
-        run: echo "$FIRESTORE_SERVICE_ACCOUNT_KEY_B64" | base64 -d > /tmp/firestore-key.json
-        env:
-          FIRESTORE_SERVICE_ACCOUNT_KEY_B64: ${{ secrets.FIRESTORE_SERVICE_ACCOUNT_KEY_B64 }}
-      - run: pnpm --filter ingest seed
-        env:
-          GOOGLE_APPLICATION_CREDENTIALS: /tmp/firestore-key.json
-          GOOGLE_CLOUD_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}
-          FIRESTORE_DATABASE_ID: "(default)"
-
   deploy-web:
-    name: Deploy Web
-    needs: [seed-firestore]
+    name: Deploy Web (prod)
+    needs: [checks]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -95,34 +48,9 @@ jobs:
           docker push "$IMAGE"
       - name: Deploy to Cloud Run
         run: |
-          gcloud run deploy pokedojo-web \
+          gcloud run deploy pokedojo-web-prod \
             --image "${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GOOGLE_CLOUD_PROJECT }}/pokedojo/web:${{ github.ref_name }}" \
             --region ${{ vars.GCP_REGION }} \
             --platform managed \
             --allow-unauthenticated \
-            --set-env-vars "GOOGLE_CLOUD_PROJECT=${{ vars.GOOGLE_CLOUD_PROJECT }},FIRESTORE_DATABASE_ID=(default),POKEDOJO_ENV=production,LOOPS_API_KEY=${{ secrets.LOOPS_API_KEY }},LOOPS_LIST_ID=${{ secrets.LOOPS_LIST_ID }}"
-
-  deploy-ingest:
-    name: Deploy Ingest
-    needs: [seed-firestore]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@v6
-      - uses: google-github-actions/auth@v2
-        with:
-          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
-          service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
-      - uses: google-github-actions/setup-gcloud@v2
-      - name: Deploy Ingest Cloud Run Job
-        run: |
-          echo "Ingest deploys as a Cloud Run Job (on-demand). Configure when ready."
-
-  success:
-    name: Release Complete
-    needs: [deploy-web, deploy-ingest]
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo "Release ${{ github.ref_name }} deployed successfully"
+            --set-env-vars "GOOGLE_CLOUD_PROJECT=${{ vars.GOOGLE_CLOUD_PROJECT }},FIRESTORE_DATABASE_ID=(default),POKEDOJO_ENV=production"
