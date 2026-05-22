@@ -3,7 +3,7 @@
 import { Effect } from 'effect';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { ScenarioDoc } from '../scenarios.js';
+import type { ScenarioDoc } from '../schemas.js';
 import type { ScopedDb } from '../scoped-db.js';
 
 import { makeScenarioQueries } from './scenarios-firestore.js';
@@ -32,28 +32,23 @@ const queries = makeScenarioQueries(mockScopedDb);
 
 const mockScenario: ScenarioDoc = {
   _id: 'opening-hand',
-  createdAt: new Date(),
-  definition: {
-    description: 'Test scenario',
-    gymSlug: 'card-chain',
-    id: 'opening-hand',
-    steps: [
-      {
-        boardState: { active: 'sv08-001', bench: [], deckCount: 60, discard: [], hand: [], prizes: 6 },
-        choices: [
-          { choiceText: 'Option A', consequenceNarrative: 'Good', explanation: 'Test', id: 'a', isCorrect: true, nextStepId: null },
-        ],
-        contextNarrative: 'Test context',
-        id: 'step-1',
-        question: 'Test?',
-        stepNumber: 1,
-      },
-    ],
-    title: 'Opening Hand',
-  },
+  description: 'Test scenario',
   gymSlug: 'card-chain',
   order: 1,
   slug: 'opening-hand',
+  steps: [
+    {
+      boardState: { active: 'sv08-001', bench: [], deckCount: 60, discard: [], hand: [], prizes: 6 },
+      choices: [
+        { choiceText: 'Option A', consequenceNarrative: 'Good', explanation: 'Test', id: 'a', isCorrect: true, nextStepId: null },
+      ],
+      contextNarrative: 'Test context',
+      id: 'step-1',
+      question: 'Test?',
+      stepNumber: 1,
+    },
+  ],
+  title: 'Opening Hand',
   version: 1,
 };
 
@@ -88,8 +83,8 @@ describe('ScenarioQueries', () => {
   it('loads scenarios by gym slug', async () => {
     mockWhereGet.mockResolvedValue({
       docs: [
-        { data: () => ({ ...mockScenario, _id: 'scenario-1', gymSlug: 'card-chain', slug: 'scenario-1' }) },
-        { data: () => ({ ...mockScenario, _id: 'scenario-2', gymSlug: 'card-chain', order: 2, slug: 'scenario-2' }) },
+        { data: () => ({ ...mockScenario, gymSlug: 'card-chain', slug: 'scenario-1' }), id: 'scenario-1' },
+        { data: () => ({ ...mockScenario, gymSlug: 'card-chain', order: 2, slug: 'scenario-2' }), id: 'scenario-2' },
       ],
     });
 

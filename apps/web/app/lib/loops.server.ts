@@ -13,6 +13,8 @@ class LoopsApiError {
   constructor(readonly message: string) {}
 }
 
+const decodeLoopsResponse = Schema.decodeUnknownSync(LoopsResponseSchema, { onExcessProperty: "ignore" });
+
 /**
  * Subscribes a user to the Loops.so mailing list.
  * Returns an Effect so the caller can handle errors explicitly.
@@ -42,21 +44,11 @@ export function subscribeToLoops(options: {
         }),
     });
 
-    if (!response.ok) {
-      const raw = yield* Effect.tryPromise({
-        catch: () => new LoopsApiError("Failed to parse Loops error response"),
-        try: () => response.json(),
-      });
-      const decoded = Schema.decodeUnknownSync(
-        Schema.Struct({ error: Schema.optional(Schema.String), message: Schema.optional(Schema.String) }),
-        { onExcessProperty: "ignore" },
-      )(raw);
-      return {
-        error: decoded.message ?? decoded.error ?? "Failed to subscribe to mailing list.",
-        success: false,
-      };
-    }
+    const raw = yield* Effect.tryPromise({
+      catch: () => new LoopsApiError("Failed to parse Loops response"),
+      try: () => response.json(),
+    });
 
-    return { success: true };
+    return decodeLoopsResponse(raw);
   });
 }

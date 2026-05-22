@@ -1,7 +1,6 @@
 import { Effect, Layer } from 'effect';
 
-import type { ScenarioDoc, UserProgressDoc } from '../scenarios.js';
-
+import { decodeScenarioDoc, decodeUserProgressDoc } from '../schemas.js';
 import { makeScopedDb, ScopedDb } from '../scoped-db.js';
 import {
   classifyFirestoreError,
@@ -23,10 +22,10 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
         const snapshot = await scopedDb.scopedCollection('scenarios')
           .where('gymSlug', '==', gymSlug)
           .get();
-        return snapshot.docs.map((doc) => ({ // eslint-disable-line @typescript-eslint/consistent-type-assertions
+        return snapshot.docs.map((doc) => decodeScenarioDoc({
           ...doc.data(),
           _id: doc.id,
-        })) as ScenarioDoc[];  
+        }));  
       },
     }).pipe(
       Effect.catchAll(() => Effect.succeed([])),
@@ -50,7 +49,7 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
         if (!result.exists) {
           return Effect.fail(new ScenarioNotFoundError(slug, getDbContext()));
         }
-        return Effect.succeed({ ...result.doc.data(), _id: result.doc.id } as ScenarioDoc); // eslint-disable-line @typescript-eslint/consistent-type-assertions
+        return Effect.succeed(decodeScenarioDoc({ ...result.doc.data(), _id: result.doc.id }));
       }),
     ),
 
@@ -60,7 +59,7 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
       try: async () => {
         const doc = await scopedDb.scopedCollection('user_progress').doc(`${sessionId}_${scenarioSlug}`).get();
         if (!doc.exists) return null;
-        return doc.data() as UserProgressDoc; // eslint-disable-line @typescript-eslint/consistent-type-assertions
+        return doc.data() ? decodeUserProgressDoc(doc.data()) : null;
       },
     }).pipe(
       Effect.catchAll(() => Effect.succeed(null)),

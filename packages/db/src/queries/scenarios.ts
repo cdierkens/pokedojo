@@ -3,7 +3,7 @@ import { Context, Effect, Schema } from 'effect';
 import {
   ScenarioDoc,
   UserProgressDoc,
-} from '../scenarios.js';
+} from '../schemas.js';
 
 export type FirestoreError =
   | FirestoreConnectionError

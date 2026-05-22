@@ -20,5 +20,6 @@ export {
   userProgressRef,
 } from './scenarios.js';
 
-export type { ScenarioDoc, UserProgressDoc } from './scenarios.js';
+export type { ScenarioDoc, UserProgressDoc } from './schemas.js';
+export { decodeScenarioDoc, decodeUserProgressDoc, ScenarioDocSchema, UserProgressDocSchema } from './schemas.js';
 export { ScopedDb, ScopedDbLive } from './scoped-db.js';
