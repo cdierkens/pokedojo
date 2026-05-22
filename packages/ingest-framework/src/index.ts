@@ -35,6 +35,7 @@ export {
 // Types
 export type {
   Budget,
+  ExecutionMode,
   IngestRun,
   IngestRunnerConfig,
   IngestSource,

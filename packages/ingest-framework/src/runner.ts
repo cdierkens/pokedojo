@@ -85,11 +85,12 @@ export const runIngest = <TConfig, TInput>(
     let itemsProcessed = 0;
     let itemsFailed = 0;
 
-    const delayMs = config.requestDelayMs ?? 0;
+    const mode = config.mode ?? "local";
+    const delayMs = mode === "local" ? (config.requestDelayMs ?? 0) : 0;
 
     const processUnit = (unit: WorkUnit) =>
       Effect.gen(function* () {
-        // Rate limit: pause before each fetch
+        // Rate limit: pause before each fetch (local mode only)
         if (delayMs > 0) {
           yield* Effect.sleep(`${delayMs} millis`);
         }
