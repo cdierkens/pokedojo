@@ -42,6 +42,12 @@ type Pages = {
   "/glossary": {
     params: {};
   };
+  "/toolbelt": {
+    params: {};
+  };
+  "/toolbelt/deck-check": {
+    params: {};
+  };
   "/academy": {
     params: {};
   };
@@ -55,7 +61,7 @@ type Pages = {
 type RouteFiles = {
   "root.tsx": {
     id: "root";
-    page: "/" | "/articles" | "/articles/:slug" | "/gyms/:gymSlug" | "/gyms/:gymSlug/:scenarioSlug" | "/robots.txt" | "/gyms" | "/glossary" | "/academy" | "/academy/:slug";
+    page: "/" | "/articles" | "/articles/:slug" | "/gyms/:gymSlug" | "/gyms/:gymSlug/:scenarioSlug" | "/robots.txt" | "/gyms" | "/glossary" | "/toolbelt" | "/toolbelt/deck-check" | "/academy" | "/academy/:slug";
   };
   "routes/articles._index.tsx": {
     id: "routes/articles._index";
@@ -85,6 +91,18 @@ type RouteFiles = {
     id: "routes/glossary";
     page: "/glossary";
   };
+  "routes/toolbelt.tsx": {
+    id: "routes/toolbelt";
+    page: "/toolbelt" | "/toolbelt/deck-check";
+  };
+  "routes/toolbelt.deck-check.tsx": {
+    id: "routes/toolbelt.deck-check";
+    page: "/toolbelt/deck-check";
+  };
+  "routes/toolbelt._index.tsx": {
+    id: "routes/toolbelt._index";
+    page: "/toolbelt";
+  };
   "routes/academy.tsx": {
     id: "routes/academy";
     page: "/academy" | "/academy/:slug";
@@ -108,6 +126,9 @@ type RouteModules = {
   "routes/robots[.]txt": typeof import("./app/routes/robots[.]txt.ts");
   "routes/gyms._index": typeof import("./app/routes/gyms._index.tsx");
   "routes/glossary": typeof import("./app/routes/glossary.tsx");
+  "routes/toolbelt": typeof import("./app/routes/toolbelt.tsx");
+  "routes/toolbelt.deck-check": typeof import("./app/routes/toolbelt.deck-check.tsx");
+  "routes/toolbelt._index": typeof import("./app/routes/toolbelt._index.tsx");
   "routes/academy": typeof import("./app/routes/academy.tsx");
   "routes/academy.$slug": typeof import("./app/routes/academy.$slug.tsx");
   "routes/_index": typeof import("./app/routes/_index.tsx");

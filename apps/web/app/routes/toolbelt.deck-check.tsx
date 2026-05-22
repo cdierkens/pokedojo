@@ -16,30 +16,103 @@ interface CardLegality {
   setCode: string;
 }
 
+// TCG Live set codes → TCGdex set IDs
+// TCG Live uses abbreviations; TCGdex uses sv01, sv02, etc.
+const LIVE_TO_TCGDEX: Record<string, string> = {
+  ASC: "me02.5",
+  ASR: "swsh10",
+  BRS: "swsh09",
+  BST: "swsh05",
+  CRE: "swsh06",
+  CRZ: "swsh12.5",
+  DAA: "swsh03",
+  DSR: "sv10",
+  EVS: "swsh07",
+  FST: "swsh08",
+  JTG: "sv09",
+  LOR: "swsh11",
+  MEE: "mee",
+  // Mega Evolution era (TCG Live 2025+)
+  MEG: "me01",
+  MEP: "mep",
+  MEW: "sv03.5",
+  OBF: "sv03",
+  PAF: "sv04.5",
+  PAL: "sv02",
+  PAR: "sv04",
+  POR: "me03",
+  PR: "svp",
+  PRE: "sv08.5",
+  RCL: "swsh02",
+  SCR: "sv07",
+  SFA: "sv06.5",
+  SIT: "swsh12",
+  // Sword & Shield era (expanded)
+  SSH: "swsh01",
+  SSP: "sv08",
+  SVALT: "sve",
+  SVE: "sve",
+  // Scarlet & Violet era
+  SVI: "sv01",
+  // SV Promos & Energy
+  SVP: "svp",
+  TEF: "sv05",
+  TWM: "sv06",
+  VIV: "swsh04",
+};
+
+// Basic energy card names — always legal regardless of set/print
+const BASIC_ENERGY_NAMES = new Set([
+  "basic darkness energy",
+  "basic fighting energy",
+  "basic fire energy",
+  "basic grass energy",
+  "basic lightning energy",
+  "basic metal energy",
+  "basic psychic energy",
+  "basic water energy",
+  "basic {d} energy",
+  "basic {f} energy",
+  "basic {g} energy",
+  "basic {l} energy",
+  "basic {m} energy",
+  "basic {p} energy",
+  "basic {r} energy",
+  "basic {w} energy",
+  "darkness energy",
+  "fighting energy",
+  "fire energy",
+  "grass energy",
+  "lightning energy",
+  "metal energy",
+  "psychic energy",
+  "water energy",
+]);
+
 async function fetchCardLegality(
   setCode: string,
   collectorNumber: number,
-): Promise<null | { expanded: boolean; regulationMark?: string; standard: boolean; }> {
-  // TCGdex uses different set IDs than TCG Live codes
-  // We'll try the search endpoint by set abbreviation
+  cardName: string,
+): Promise<null | { expanded: boolean; regulationMark?: string; standard: boolean }> {
+  // Basic energies are always legal in every format
+  if (BASIC_ENERGY_NAMES.has(cardName.toLowerCase())) {
+    return { expanded: true, standard: true };
+  }
+
   try {
-    const res = await fetch(
-      `https://api.tcgdex.net/v2/en/cards?set.abbreviation.official=${setCode}&localId=${collectorNumber}`,
-      { signal: AbortSignal.timeout(5000) },
-    );
-    if (!res.ok) return null;
+    const tcgdexSetId = LIVE_TO_TCGDEX[setCode];
+    if (!tcgdexSetId) return null;
 
-    const cards = await res.json();
-    if (!Array.isArray(cards) || cards.length === 0) return null;
+    // TCGdex uses zero-padded localId (e.g., "076" not "76")
+    const paddedId = String(collectorNumber).padStart(3, "0");
+    const cardId = `${tcgdexSetId}-${paddedId}`;
 
-    // Fetch full card data for legality
-    const cardId = cards[0].id;
-    const fullRes = await fetch(`https://api.tcgdex.net/v2/en/cards/${cardId}`, {
+    const res = await fetch(`https://api.tcgdex.net/v2/en/cards/${cardId}`, {
       signal: AbortSignal.timeout(5000),
     });
-    if (!fullRes.ok) return null;
+    if (!res.ok) return null;
 
-    const full = await fullRes.json();
+    const full = await res.json();
     return {
       expanded: full.legal?.expanded ?? false,
       regulationMark: full.regulationMark,
@@ -77,6 +150,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         const legality = await fetchCardLegality(
           entry.ref.setCode,
           entry.ref.collectorNumber,
+          entry.name,
         );
         return {
           collectorNumber: entry.ref.collectorNumber,
@@ -93,17 +167,20 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     cardResults.push(...results);
   }
 
-  const standardLegal = cardResults.filter((c) => c.isStandardLegal === true).length;
-  const rotated = cardResults.filter((c) => c.isStandardLegal === false).length;
-  const unknown = cardResults.filter((c) => c.isStandardLegal === null).length;
+  const standardLegal = cardResults.filter((c) => c.isStandardLegal === true).reduce((sum, c) => sum + c.count, 0);
+  const rotated = cardResults.filter((c) => c.isStandardLegal === false).reduce((sum, c) => sum + c.count, 0);
+  const unknown = cardResults.filter((c) => c.isStandardLegal === null).reduce((sum, c) => sum + c.count, 0);
+  const totalCards = cardResults.reduce((sum, c) => sum + c.count, 0);
+  const deckSizeValid = totalCards === 60;
 
   return {
     cards: cardResults,
     parsed,
     summary: {
+      deckSizeValid,
       rotated,
       standardLegal,
-      total: cardResults.length,
+      total: totalCards,
       unknown,
     },
   };
@@ -188,15 +265,20 @@ export default function DeckCheck() {
             <div>
               {/* Summary bar */}
               <div className="rounded-lg border border-border/50 bg-surface p-4 mb-6">
-                <div className="flex items-center gap-4 text-sm">
+                <div className="flex items-center gap-4 text-sm flex-wrap">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-content-subtle">{result.summary.total} cards</span>
+                  </div>
                   <div className="flex items-center gap-1.5">
                     <CheckCircle2 className="h-4 w-4 text-green-500" />
                     <span>{result.summary.standardLegal} legal</span>
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <XCircle className="h-4 w-4 text-red-400" />
-                    <span>{result.summary.rotated} rotated</span>
-                  </div>
+                  {result.summary.rotated > 0 && (
+                    <div className="flex items-center gap-1.5">
+                      <XCircle className="h-4 w-4 text-red-400" />
+                      <span>{result.summary.rotated} rotated</span>
+                    </div>
+                  )}
                   {result.summary.unknown > 0 && (
                     <div className="flex items-center gap-1.5">
                       <AlertCircle className="h-4 w-4 text-yellow-500" />
@@ -204,7 +286,12 @@ export default function DeckCheck() {
                     </div>
                   )}
                 </div>
-                {result.summary.rotated === 0 && result.summary.unknown === 0 && (
+                {!result.summary.deckSizeValid && (
+                  <p className="mt-2 text-sm text-red-300 font-medium">
+                    ✗ Deck has {result.summary.total} cards — Standard requires exactly 60.
+                  </p>
+                )}
+                {result.summary.deckSizeValid && result.summary.rotated === 0 && result.summary.unknown === 0 && (
                   <p className="mt-2 text-sm text-green-400 font-medium">
                     ✓ This deck is Standard-legal!
                   </p>
