@@ -1,0 +1,53 @@
+import { ClipboardCheck, Search, Wrench } from "lucide-react";
+import { Link } from "react-router";
+
+export default function ToolbeltIndex() {
+  return (
+    <div className="container mx-auto px-6 py-12 max-w-4xl">
+      <div className="mb-10">
+        <h1 className="text-3xl font-bold tracking-tight">
+          <Wrench className="inline-block mr-2 h-7 w-7 text-brand" />
+          Toolbelt
+        </h1>
+        <p className="mt-2 text-content-subtle text-lg">
+          Free tools for competitive Pokémon TCG players. Check legality, validate decks, and prep for tournament day.
+        </p>
+      </div>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <Link
+          className="group rounded-xl border border-border/50 bg-surface p-6 hover:border-brand/50 hover:shadow-lg transition-all"
+          to="/toolbelt/deck-check"
+        >
+          <div className="flex items-center gap-3 mb-3">
+            <div className="rounded-lg bg-brand/10 p-2.5">
+              <ClipboardCheck className="h-6 w-6 text-brand" />
+            </div>
+            <h2 className="text-xl font-semibold group-hover:text-brand transition-colors">
+              Deck Legality Check
+            </h2>
+          </div>
+          <p className="text-content-subtle text-sm leading-relaxed">
+            Paste your TCG Live deck export and instantly see which cards are 
+            Standard-legal, which have rotated, and whether legal reprints exist.
+          </p>
+        </Link>
+
+        <div className="rounded-xl border border-border/30 bg-surface/50 p-6 opacity-60">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="rounded-lg bg-surface-sunken p-2.5">
+              <Search className="h-6 w-6 text-content-subtle" />
+            </div>
+            <h2 className="text-xl font-semibold text-content-subtle">
+              Card Search
+            </h2>
+          </div>
+          <p className="text-content-subtle text-sm leading-relaxed">
+            Search any card by name and check its current format legality. 
+            Coming soon.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
