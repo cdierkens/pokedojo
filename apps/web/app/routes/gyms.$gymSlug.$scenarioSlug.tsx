@@ -6,6 +6,7 @@ import { DecisionScenarioSchema } from '@pokedojo/types';
 import { Cause, Chunk, Effect, Exit, Schema } from 'effect';
 import { useLoaderData } from 'react-router';
 
+import { RouteErrorBoundary } from '~/components/route-error-boundary';
 import { ScenarioPlayer } from '~/features/scenario-player/index.js';
 
 export async function action({ params, request }: ActionFunctionArgs) {
@@ -43,6 +44,10 @@ export async function action({ params, request }: ActionFunctionArgs) {
 
   console.error(`[action] Full cause:`, Cause.pretty(cause));
   throw new Response('Failed to save progress', { status: 500 });
+}
+
+export function ErrorBoundary() {
+  return <RouteErrorBoundary backTo={{ href: "/gyms", label: "Back to Gyms" }} />;
 }
 
 export async function loader({ params, request }: LoaderFunctionArgs) {

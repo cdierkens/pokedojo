@@ -3,6 +3,12 @@ import matter from "gray-matter";
 import path from "path";
 import { Link, useLoaderData } from "react-router";
 
+import { RouteErrorBoundary } from "~/components/route-error-boundary";
+
+export function ErrorBoundary() {
+  return <RouteErrorBoundary backTo={{ href: "/", label: "Back to home" }} />;
+}
+
 export const loader = async () => {
   const academyDir = path.join(process.cwd(), "app/content/academy");
   
