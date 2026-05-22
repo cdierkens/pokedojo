@@ -1,10 +1,8 @@
 import { getDb } from "@pokedojo/db";
-import {
-  BatchLoaderLive,
-  runIngest,
-  RunTrackerLive,
-  tcgdexCardsSource,
-} from "@pokedojo/ingest-framework";
+import { tcgdexCardsSource } from "@pokedojo/ingest-framework/src/adapters/tcgdex-cards.js";
+import { BatchLoaderLive } from "@pokedojo/ingest-framework/src/batch-loader.js";
+import { RunTrackerLive } from "@pokedojo/ingest-framework/src/run-tracker.js";
+import { runIngest } from "@pokedojo/ingest-framework/src/runner.js";
 /**
  * CLI entry point for syncing card data from TCGdex to Firestore.
  * Usage: pnpm --filter=@pokedojo/ingest sync-cards

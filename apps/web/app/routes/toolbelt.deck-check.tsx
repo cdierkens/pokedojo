@@ -1,6 +1,6 @@
 import type { DecklistEntry, DecklistSection } from "@pokedojo/logic/src/decklist/types";
 
-import { LIVE_TO_TCGDEX } from "@pokedojo/ingest-framework";
+import { LIVE_TO_TCGDEX } from "@pokedojo/ingest-framework/src/set-mapping.js";
 import { parseDecklist } from "@pokedojo/logic/src/decklist/parser";
 import { AlertCircle, CheckCircle2, ClipboardPaste, ExternalLink, Loader2, XCircle } from "lucide-react";
 import { type ActionFunctionArgs } from "react-router";

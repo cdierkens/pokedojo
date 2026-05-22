@@ -11,6 +11,14 @@ export interface Budget {
   readonly requestsUsed: number;
 }
 
+/**
+ * Execution mode determines rate limiting behavior:
+ * - "local": CLI/dev — applies requestDelayMs + concurrency limits
+ * - "cloud-task": Running as a fanned-out Cloud Task — no artificial delay
+ *   (rate limiting is managed by the Cloud Tasks queue dispatch rate)
+ */
+export type ExecutionMode = "cloud-task" | "local";
+
 /** Persisted run record */
 export interface IngestRun {
   readonly completedAt: Date | null;
@@ -24,19 +32,11 @@ export interface IngestRun {
   readonly status: "completed" | "failed" | "running";
 }
 
-/**
- * Execution mode determines rate limiting behavior:
- * - "local": CLI/dev — applies requestDelayMs + concurrency limits
- * - "cloud-task": Running as a fanned-out Cloud Task — no artificial delay
- *   (rate limiting is managed by the Cloud Tasks queue dispatch rate)
- */
-export type ExecutionMode = "cloud-task" | "local";
-
 export interface IngestRunnerConfig {
   readonly concurrency: number;
+  readonly maxErrors: number;
   /** Execution mode. Default: "local" */
   readonly mode?: ExecutionMode;
-  readonly maxErrors: number;
   /** Delay in ms between each fetch request (rate limiting). Only applies in "local" mode. Default: 0 */
   readonly requestDelayMs?: number;
 }
