@@ -1,5 +1,6 @@
 import type { DecklistEntry, DecklistSection } from "@pokedojo/logic/src/decklist/types";
 
+import { LIVE_TO_TCGDEX } from "@pokedojo/ingest-framework";
 import { parseDecklist } from "@pokedojo/logic/src/decklist/parser";
 import { AlertCircle, CheckCircle2, ClipboardPaste, ExternalLink, Loader2, XCircle } from "lucide-react";
 import { type ActionFunctionArgs } from "react-router";
@@ -15,51 +16,6 @@ interface CardLegality {
   regulationMark?: string;
   setCode: string;
 }
-
-// TCG Live set codes → TCGdex set IDs
-// TCG Live uses abbreviations; TCGdex uses sv01, sv02, etc.
-const LIVE_TO_TCGDEX: Record<string, string> = {
-  ASC: "me02.5",
-  ASR: "swsh10",
-  BRS: "swsh09",
-  BST: "swsh05",
-  CRE: "swsh06",
-  CRZ: "swsh12.5",
-  DAA: "swsh03",
-  DSR: "sv10",
-  EVS: "swsh07",
-  FST: "swsh08",
-  JTG: "sv09",
-  LOR: "swsh11",
-  MEE: "mee",
-  // Mega Evolution era (TCG Live 2025+)
-  MEG: "me01",
-  MEP: "mep",
-  MEW: "sv03.5",
-  OBF: "sv03",
-  PAF: "sv04.5",
-  PAL: "sv02",
-  PAR: "sv04",
-  POR: "me03",
-  PR: "svp",
-  PRE: "sv08.5",
-  RCL: "swsh02",
-  SCR: "sv07",
-  SFA: "sv06.5",
-  SIT: "swsh12",
-  // Sword & Shield era (expanded)
-  SSH: "swsh01",
-  SSP: "sv08",
-  SVALT: "sve",
-  SVE: "sve",
-  // Scarlet & Violet era
-  SVI: "sv01",
-  // SV Promos & Energy
-  SVP: "svp",
-  TEF: "sv05",
-  TWM: "sv06",
-  VIV: "swsh04",
-};
 
 // Basic energy card names — always legal regardless of set/print
 const BASIC_ENERGY_NAMES = new Set([

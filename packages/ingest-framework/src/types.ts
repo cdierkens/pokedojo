@@ -1,0 +1,107 @@
+import type { Effect, Stream } from "effect";
+
+import type { DiscoverError, FetchError, TransformError } from "./errors.js";
+
+// --- Core Types ---
+
+/** API budget tracking to prevent overuse */
+export interface Budget {
+  readonly isExhausted: () => boolean;
+  readonly maxRequests: number;
+  readonly requestsUsed: number;
+}
+
+/** Persisted run record */
+export interface IngestRun {
+  readonly completedAt: Date | null;
+  readonly errors: readonly string[];
+  readonly id: string;
+  readonly itemsFailed: number;
+  readonly itemsProcessed: number;
+  readonly metadata?: Record<string, unknown>;
+  readonly source: string;
+  readonly startedAt: Date;
+  readonly status: "completed" | "failed" | "running";
+}
+
+export interface IngestRunnerConfig {
+  readonly concurrency: number;
+  readonly maxErrors: number;
+}
+
+/**
+ * An ingest source adapter.
+ * TConfig = source-specific configuration (seeds, API keys, etc.)
+ * TInput = the raw data shape fetched for each work unit
+ */
+export interface IngestSource<TConfig, TInput> {
+  /** Configuration for this source */
+  readonly config: TConfig;
+
+  /**
+   * Discover work units to process.
+   * Returns a Stream to support unbounded discovery (pagination, crawl).
+   */
+  readonly discover: (
+    ctx: RunContext
+  ) => Stream.Stream<WorkUnit, DiscoverError>;
+
+  /**
+   * Fetch raw data for a work unit.
+   */
+  readonly fetch: (
+    unit: WorkUnit
+  ) => Effect.Effect<TInput, FetchError, never>;
+
+  /** Unique name for this source (used in run tracking) */
+  readonly name: string;
+
+  /**
+   * Optional filter: should this work unit be processed?
+   * Used for deduplication / change detection.
+   * Defaults to true if not provided.
+   */
+  readonly shouldProcess?: (
+    unit: WorkUnit,
+    ctx: RunContext
+  ) => Effect.Effect<boolean, never, never>;
+
+  /**
+   * Transform raw data into OutputItems for persistence.
+   * A single input may produce multiple outputs (e.g., cards + set metadata).
+   */
+  readonly transform: (
+    input: TInput,
+    unit: WorkUnit
+  ) => Effect.Effect<readonly OutputItem[], TransformError, never>;
+}
+
+/** An item to write to Firestore */
+export interface OutputItem {
+  readonly collection: string;
+  readonly data: Record<string, unknown>;
+  readonly docId: string;
+}
+
+/** Context passed to source methods for cursor resumption and budget tracking */
+export interface RunContext {
+  readonly budget: Budget;
+  readonly lastRun: IngestRun | null;
+}
+
+// --- Source Interface ---
+
+/** Stats returned after a run completes */
+export interface RunStats {
+  readonly errors: readonly string[];
+  readonly itemsFailed: number;
+  readonly itemsProcessed: number;
+}
+
+// --- Runner Configuration ---
+
+/** A unit of work discovered by a source (e.g., a set to sync) */
+export interface WorkUnit {
+  readonly id: string;
+  readonly metadata?: Record<string, unknown>;
+}

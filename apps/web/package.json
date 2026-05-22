@@ -18,6 +18,7 @@
     "@google-cloud/firestore": "^8.6.0",
     "@grpc/grpc-js": "^1.14.3",
     "@pokedojo/db": "workspace:^",
+    "@pokedojo/ingest-framework": "workspace:*",
     "@pokedojo/logic": "workspace:^",
     "@pokedojo/types": "workspace:*",
     "@pokedojo/ui": "workspace:*",

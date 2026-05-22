@@ -1,0 +1,51 @@
+import { getDb } from "@pokedojo/db";
+import {
+  BatchLoaderLive,
+  runIngest,
+  RunTrackerLive,
+  tcgdexCardsSource,
+} from "@pokedojo/ingest-framework";
+/**
+ * CLI entry point for syncing card data from TCGdex to Firestore.
+ * Usage: pnpm --filter=@pokedojo/ingest sync-cards
+ */
+import { Effect, Layer } from "effect";
+
+const main = Effect.gen(function* () {
+  console.log("🔄 Starting TCGdex card sync...\n");
+
+  const source = tcgdexCardsSource();
+  const result = yield* runIngest(source, {
+    concurrency: 3,
+    maxErrors: 20,
+  });
+
+  console.log("\n✅ Sync complete!");
+  console.log(`   Source: ${result.source}`);
+  console.log(`   Run ID: ${result.runId}`);
+  console.log(`   Sets processed: ${result.itemsProcessed}`);
+  console.log(`   Sets failed: ${result.itemsFailed}`);
+  if (result.errors.length > 0) {
+    console.log(`   Errors (${result.errors.length}):`);
+    for (const err of result.errors.slice(0, 10)) {
+      console.log(`     - ${err}`);
+    }
+    if (result.errors.length > 10) {
+      console.log(`     ... and ${result.errors.length - 10} more`);
+    }
+  }
+});
+
+// Wire up layers
+const db = getDb();
+const client = { db };
+const layers = Layer.merge(
+  RunTrackerLive(client),
+  BatchLoaderLive(client)
+);
+
+// Run
+Effect.runPromise(Effect.provide(main, layers)).catch((err) => {
+  console.error("❌ Fatal error:", err);
+  process.exit(1);
+});
