@@ -9,6 +9,7 @@
     "start": "node dist/index.js",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "sync-cards": "tsx src/sync-cards.ts",
     "seed": "tsx src/seed.ts",
     "promote": "tsx src/promote.ts",
     "lint": "eslint ."
@@ -17,6 +18,7 @@
     "@effect/platform": "^0.96.1",
     "@effect/platform-node": "^0.106.0",
     "@pokedojo/db": "workspace:^",
+    "@pokedojo/ingest-framework": "workspace:*",
     "@pokedojo/logic": "workspace:*",
     "@pokedojo/types": "workspace:*",
     "cheerio": "^1.2.0",

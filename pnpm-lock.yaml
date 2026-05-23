@@ -116,6 +116,9 @@ importers:
       '@pokedojo/db':
         specifier: workspace:^
         version: link:../../packages/db
+      '@pokedojo/ingest-framework':
+        specifier: workspace:*
+        version: link:../../packages/ingest-framework
       '@pokedojo/logic':
         specifier: workspace:*
         version: link:../../packages/logic
@@ -162,6 +165,9 @@ importers:
       '@pokedojo/db':
         specifier: workspace:^
         version: link:../../packages/db
+      '@pokedojo/ingest-framework':
+        specifier: workspace:*
+        version: link:../../packages/ingest-framework
       '@pokedojo/logic':
         specifier: workspace:^
         version: link:../../packages/logic
@@ -369,6 +375,28 @@ importers:
       vitest:
         specifier: ^4.1.7
         version: 4.1.7(@opentelemetry/api@1.9.1)(@types/node@25.9.0)(jsdom@29.1.1)(vite@6.4.2(@types/node@25.9.0)(jiti@1.21.7)(lightningcss@1.32.0)(tsx@4.22.3)(yaml@2.9.0))
+
+  packages/ingest-framework:
+    dependencies:
+      '@pokedojo/db':
+        specifier: workspace:*
+        version: link:../db
+      effect:
+        specifier: 'catalog:'
+        version: 3.21.2
+    devDependencies:
+      '@pokedojo/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.12.4
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+      vitest:
+        specifier: 'catalog:'
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@24.12.4)(jiti@1.21.7)(jsdom@29.1.1)(lightningcss@1.32.0)(tsx@4.22.3)(yaml@2.9.0)
 
   packages/logic:
     dependencies:
@@ -8904,7 +8932,7 @@ snapshots:
   '@types/body-parser@1.19.6':
     dependencies:
       '@types/connect': 3.4.38
-      '@types/node': 24.12.4
+      '@types/node': 25.9.0
 
   '@types/chai@5.2.3':
     dependencies:
@@ -8913,7 +8941,7 @@ snapshots:
 
   '@types/connect@3.4.38':
     dependencies:
-      '@types/node': 24.12.4
+      '@types/node': 25.9.0
 
   '@types/cookie@0.6.0': {}
 
@@ -8937,7 +8965,7 @@ snapshots:
 
   '@types/express-serve-static-core@4.19.8':
     dependencies:
-      '@types/node': 24.12.4
+      '@types/node': 25.9.0
       '@types/qs': 6.15.1
       '@types/range-parser': 1.2.7
       '@types/send': 1.2.1
@@ -8996,16 +9024,16 @@ snapshots:
   '@types/send@0.17.6':
     dependencies:
       '@types/mime': 1.3.5
-      '@types/node': 24.12.4
+      '@types/node': 25.9.0
 
   '@types/send@1.2.1':
     dependencies:
-      '@types/node': 24.12.4
+      '@types/node': 25.9.0
 
   '@types/serve-static@1.15.10':
     dependencies:
       '@types/http-errors': 2.0.5
-      '@types/node': 24.12.4
+      '@types/node': 25.9.0
       '@types/send': 0.17.6
 
   '@types/shimmer@1.2.0': {}

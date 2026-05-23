@@ -1,0 +1,23 @@
+{
+  "name": "@pokedojo/ingest-framework",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@pokedojo/db": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@pokedojo/config": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
