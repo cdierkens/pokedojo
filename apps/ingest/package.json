@@ -12,11 +12,14 @@
     "sync-cards": "tsx src/sync-cards.ts",
     "seed": "tsx src/seed.ts",
     "promote": "tsx src/promote.ts",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "serve": "tsx src/main.ts",
+    "serve:dry": "tsx src/main.ts --dry-run"
   },
   "dependencies": {
     "@effect/platform": "^0.96.1",
     "@effect/platform-node": "^0.106.0",
+    "@google-cloud/tasks": "^6.2.2",
     "@pokedojo/db": "workspace:^",
     "@pokedojo/ingest-framework": "workspace:*",
     "@pokedojo/logic": "workspace:*",

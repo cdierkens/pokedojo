@@ -1,0 +1,80 @@
+import * as pulumi from "@pulumi/pulumi";
+import * as gcp from "@pulumi/gcp";
+
+/**
+ * CI/CD infrastructure: WIF, deploy service account, Artifact Registry.
+ * Shared by all capabilities (web, ingest, etc.)
+ */
+export function createCiCd(args: {
+    githubRepo: string;
+    project: string;
+    region: string;
+}) {
+    const { githubRepo, project, region } = args;
+
+    // Artifact Registry for Docker images
+    const repository = new gcp.artifactregistry.Repository("pokedojo-repo", {
+        location: region,
+        repositoryId: "pokedojo",
+        format: "DOCKER",
+    });
+
+    // --- Workload Identity Federation (GitHub Actions → GCP) ---
+
+    const wifPool = new gcp.iam.WorkloadIdentityPool("github-pool", {
+        workloadIdentityPoolId: "github",
+        displayName: "GitHub Actions",
+        description: "WIF pool for GitHub Actions CI/CD",
+    });
+
+    const wifProvider = new gcp.iam.WorkloadIdentityPoolProvider("github-provider", {
+        workloadIdentityPoolId: wifPool.workloadIdentityPoolId,
+        workloadIdentityPoolProviderId: "github-actions",
+        displayName: "GitHub Actions OIDC",
+        attributeMapping: {
+            "google.subject": "assertion.sub",
+            "attribute.repository": "assertion.repository",
+        },
+        attributeCondition:
+            `attribute.repository == "${githubRepo}"`,
+        oidc: {
+            issuerUri: "https://token.actions.githubusercontent.com",
+        },
+    });
+
+    // Service account for GitHub Actions deploys
+    const deploySa = new gcp.serviceaccount.Account("github-deploy-sa", {
+        accountId: "github-deploy",
+        displayName: "GitHub Actions Deploy",
+    });
+
+    // IAM: deploy SA can manage Cloud Run
+    new gcp.projects.IAMMember("deploy-sa-run-admin", {
+        project,
+        role: "roles/run.admin",
+        member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
+    });
+
+    // IAM: deploy SA can push to Artifact Registry
+    new gcp.projects.IAMMember("deploy-sa-ar-writer", {
+        project,
+        role: "roles/artifactregistry.writer",
+        member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
+    });
+
+    // IAM: deploy SA can act as itself (needed for Cloud Run deploy)
+    new gcp.projects.IAMMember("deploy-sa-act-as", {
+        project,
+        role: "roles/iam.serviceAccountUser",
+        member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
+    });
+
+    // IAM: allow GitHub Actions to impersonate the deploy SA via WIF
+    new gcp.serviceaccount.IAMMember("deploy-sa-wif-binding", {
+        serviceAccountId: deploySa.name,
+        role: "roles/iam.workloadIdentityUser",
+        member: pulumi.interpolate`principalSet://iam.googleapis.com/${wifPool.name}/attribute.repository/${githubRepo}`,
+    });
+
+    return { deploySa, repository, wifPool, wifProvider };
+}

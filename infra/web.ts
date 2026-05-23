@@ -1,0 +1,47 @@
+import * as gcp from "@pulumi/gcp";
+import * as pulumi from "@pulumi/pulumi";
+
+/**
+ * Web infrastructure: Cloud Run services for dev + prod.
+ */
+export function createWebServices(args: {
+    deploySaEmail: pulumi.Output<string>;
+    project: string;
+    region: string;
+}) {
+    const { deploySaEmail, project, region } = args;
+
+    function createCloudRunService(name: string, env: "dev" | "prod") {
+        const service = new gcp.cloudrunv2.Service(name, {
+            name,
+            location: region,
+            deletionProtection: false,
+            template: {
+                serviceAccount: deploySaEmail,
+                containers: [{
+                    image: "us-docker.pkg.dev/cloudrun/container/hello",
+                    envs: [
+                        { name: "GOOGLE_CLOUD_PROJECT", value: project },
+                        { name: "FIRESTORE_DATABASE_ID", value: "(default)" },
+                        { name: "POKEDOJO_ENV", value: env },
+                    ],
+                    ports: { containerPort: 8080 },
+                }],
+            },
+        });
+
+        new gcp.cloudrunv2.ServiceIamMember(`${name}-noauth`, {
+            location: service.location,
+            name: service.name,
+            role: "roles/run.invoker",
+            member: "allUsers",
+        });
+
+        return service;
+    }
+
+    const devService = createCloudRunService("pokedojo-web-dev", "dev");
+    const prodService = createCloudRunService("pokedojo-web-prod", "prod");
+
+    return { devService, prodService };
+}

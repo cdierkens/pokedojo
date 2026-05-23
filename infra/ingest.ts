@@ -1,0 +1,102 @@
+import * as gcp from "@pulumi/gcp";
+import * as pulumi from "@pulumi/pulumi";
+
+/**
+ * Ingest infrastructure: Cloud Run ingest service, Cloud Tasks queue, ingest SA.
+ */
+export function createIngestInfra(args: {
+    deploySaEmail: pulumi.Output<string>;
+    project: string;
+    region: string;
+}) {
+    const { deploySaEmail, project, region } = args;
+
+    // Service account for the ingest worker
+    const ingestSa = new gcp.serviceaccount.Account("ingest-worker-sa", {
+        accountId: "ingest-worker",
+        displayName: "Ingest Worker",
+    });
+
+    // IAM: ingest SA can read/write Firestore
+    new gcp.projects.IAMMember("ingest-sa-datastore-user", {
+        project,
+        role: "roles/datastore.user",
+        member: pulumi.interpolate`serviceAccount:${ingestSa.email}`,
+    });
+
+    // IAM: ingest SA can invoke Cloud Run (for task callbacks)
+    new gcp.projects.IAMMember("ingest-sa-run-invoker", {
+        project,
+        role: "roles/run.invoker",
+        member: pulumi.interpolate`serviceAccount:${ingestSa.email}`,
+    });
+
+    // Cloud Tasks queue — the rate limiter
+    const ingestQueue = new gcp.cloudtasks.Queue("pokedojo-ingest-cards", {
+        name: "pokedojo-ingest-cards",
+        location: region,
+        rateLimits: {
+            maxDispatchesPerSecond: 5,
+            maxConcurrentDispatches: 5,
+        },
+        retryConfig: {
+            maxAttempts: 3,
+            minBackoff: "10s",
+            maxBackoff: "300s",
+            maxDoublings: 4,
+        },
+    });
+
+    // Cloud Run service for ingest workers
+    const ingestService = new gcp.cloudrunv2.Service("pokedojo-ingest", {
+        name: "pokedojo-ingest",
+        location: region,
+        deletionProtection: false,
+        ingress: "INGRESS_TRAFFIC_INTERNAL_ONLY",
+        template: {
+            serviceAccount: ingestSa.email,
+            containers: [{
+                image: "us-docker.pkg.dev/cloudrun/container/hello",
+                envs: [
+                    { name: "GOOGLE_CLOUD_PROJECT", value: project },
+                    { name: "FIRESTORE_DATABASE_ID", value: "(default)" },
+                    { name: "CLOUD_TASKS_QUEUE", valueSource: undefined, value: pulumi.interpolate`projects/${project}/locations/${region}/queues/${ingestQueue.name}` },
+                    { name: "INGEST_SERVICE_URL", valueSource: undefined, value: "" },
+                ],
+                ports: { containerPort: 8080 },
+                resources: {
+                    limits: { cpu: "1", memory: "512Mi" },
+                },
+            }],
+            scaling: {
+                minInstanceCount: 0,
+                maxInstanceCount: 5,
+            },
+            timeout: "300s",
+        },
+    });
+
+    // IAM: deploy SA can deploy to this service
+    new gcp.cloudrunv2.ServiceIamMember("ingest-deploy-access", {
+        location: ingestService.location,
+        name: ingestService.name,
+        role: "roles/run.admin",
+        member: pulumi.interpolate`serviceAccount:${deploySaEmail}`,
+    });
+
+    // IAM: ingest SA can create Cloud Tasks
+    new gcp.projects.IAMMember("ingest-sa-tasks-enqueuer", {
+        project,
+        role: "roles/cloudtasks.enqueuer",
+        member: pulumi.interpolate`serviceAccount:${ingestSa.email}`,
+    });
+
+    // IAM: deploy SA can actAs ingest-worker (required for Cloud Run deploy)
+    new gcp.serviceaccount.IAMMember("deploy-sa-actas-ingest", {
+        serviceAccountId: ingestSa.name,
+        role: "roles/iam.serviceAccountUser",
+        member: pulumi.interpolate`serviceAccount:${deploySaEmail}`,
+    });
+
+    return { ingestQueue, ingestSa, ingestService };
+}

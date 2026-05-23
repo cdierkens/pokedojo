@@ -1,22 +1,23 @@
 import * as pulumi from "@pulumi/pulumi";
 import * as gcp from "@pulumi/gcp";
 
-const config = new pulumi.Config();
+import { createCiCd } from "./cicd.js";
+import { createIngestInfra } from "./ingest.js";
+import { createWebServices } from "./web.js";
+
 const region = gcp.config.region || "us-central1";
 const project = gcp.config.project!;
 const githubRepo = "cdierkens/pokedojo";
 
-// Firestore Database (Scale-to-Zero / Free Tier)
-// Note: Google Cloud projects can have multiple Firestore databases, 
-// but the 'default' one is often used for the Free Tier.
+// --- Shared: Firestore ---
+
 const firestoreDb = new gcp.firestore.Database("pokedojo-firestore", {
-    name: "(default)", // The default database for the project
-    locationId: "us-east1", // Firestore locations use different identifiers (e.g. us-east1)
+    name: "(default)",
+    locationId: "us-east1",
     type: "FIRESTORE_NATIVE",
 });
 
-// Firestore Indexes (Optional for basic waitlist, but good to have)
-const waitlistIndex = new gcp.firestore.Index("waitlist-email-index", {
+new gcp.firestore.Index("waitlist-email-index", {
     database: firestoreDb.name,
     collection: "users",
     fields: [
@@ -25,103 +26,25 @@ const waitlistIndex = new gcp.firestore.Index("waitlist-email-index", {
     ],
 });
 
-// Artifact Registry for Docker images
-const repository = new gcp.artifactregistry.Repository("pokedojo-repo", {
-    location: region,
-    repositoryId: "pokedojo",
-    format: "DOCKER",
-});
+// --- CI/CD ---
 
-// --- Workload Identity Federation (GitHub Actions → GCP) ---
+const { deploySa, repository, wifProvider } = createCiCd({ githubRepo, project, region });
 
-const wifPool = new gcp.iam.WorkloadIdentityPool("github-pool", {
-    workloadIdentityPoolId: "github",
-    displayName: "GitHub Actions",
-    description: "WIF pool for GitHub Actions CI/CD",
-});
+// --- Web ---
 
-const wifProvider = new gcp.iam.WorkloadIdentityPoolProvider("github-provider", {
-    workloadIdentityPoolId: wifPool.workloadIdentityPoolId,
-    workloadIdentityPoolProviderId: "github-actions",
-    displayName: "GitHub Actions OIDC",
-    attributeMapping: {
-        "google.subject": "assertion.sub",
-        "attribute.repository": "assertion.repository",
-    },
-    attributeCondition:
-        'attribute.repository == "cdierkens/pokedojo"',
-    oidc: {
-        issuerUri: "https://token.actions.githubusercontent.com",
-    },
-});
-
-// Service account for GitHub Actions deploys
-const deploySa = new gcp.serviceaccount.Account("github-deploy-sa", {
-    accountId: "github-deploy",
-    displayName: "GitHub Actions Deploy",
-});
-
-// IAM: deploy SA can manage Cloud Run
-new gcp.projects.IAMMember("deploy-sa-run-admin", {
+const { devService, prodService } = createWebServices({
+    deploySaEmail: deploySa.email,
     project,
-    role: "roles/run.admin",
-    member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
+    region,
 });
 
-// IAM: deploy SA can push to Artifact Registry
-new gcp.projects.IAMMember("deploy-sa-ar-writer", {
+// --- Ingest ---
+
+const { ingestService, ingestQueue } = createIngestInfra({
+    deploySaEmail: deploySa.email,
     project,
-    role: "roles/artifactregistry.writer",
-    member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
+    region,
 });
-
-// IAM: deploy SA can act as itself (needed for Cloud Run deploy)
-new gcp.projects.IAMMember("deploy-sa-act-as", {
-    project,
-    role: "roles/iam.serviceAccountUser",
-    member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
-});
-
-// IAM: allow GitHub Actions to impersonate the deploy SA via WIF
-new gcp.serviceaccount.IAMMember("deploy-sa-wif-binding", {
-    serviceAccountId: deploySa.name,
-    role: "roles/iam.workloadIdentityUser",
-    member: pulumi.interpolate`principalSet://iam.googleapis.com/${wifPool.name}/attribute.repository/${githubRepo}`,
-});
-
-// --- Cloud Run Services (dev + prod) ---
-
-function createCloudRunService(name: string, env: "dev" | "prod") {
-    const service = new gcp.cloudrunv2.Service(name, {
-        name,
-        location: region,
-        deletionProtection: false,
-        template: {
-            serviceAccount: deploySa.email,
-            containers: [{
-                image: "us-docker.pkg.dev/cloudrun/container/hello",
-                envs: [
-                    { name: "GOOGLE_CLOUD_PROJECT", value: project },
-                    { name: "FIRESTORE_DATABASE_ID", value: "(default)" },
-                    { name: "POKEDOJO_ENV", value: env },
-                ],
-                ports: { containerPort: 8080 },
-            }],
-        },
-    });
-
-    new gcp.cloudrunv2.ServiceIamMember(`${name}-noauth`, {
-        location: service.location,
-        name: service.name,
-        role: "roles/run.invoker",
-        member: "allUsers",
-    });
-
-    return service;
-}
-
-const devService = createCloudRunService("pokedojo-web-dev", "dev");
-const prodService = createCloudRunService("pokedojo-web-prod", "prod");
 
 // --- Outputs ---
 
@@ -131,3 +54,5 @@ export const devUrl = devService.uri;
 export const prodUrl = prodService.uri;
 export const wifProviderName = wifProvider.name;
 export const deployServiceAccount = deploySa.email;
+export const ingestServiceUrl = ingestService.uri;
+export const ingestQueueName = ingestQueue.name;
