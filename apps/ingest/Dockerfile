@@ -12,10 +12,10 @@ RUN pnpm --filter @pokedojo/ingest deploy --prod /app/out
 FROM base AS runner
 WORKDIR /app
 ENV NODE_ENV=production
+RUN npm install -g tsx
 COPY --from=builder /app/out ./
 
 EXPOSE 8080
 ENV PORT=8080
 
-# Cloud Run sets CLOUD_RUN_JOB and CLOUD_RUN_EXECUTION env vars
-CMD ["node", "--import=tsx", "src/main.ts"]
+CMD ["tsx", "src/main.ts"]
