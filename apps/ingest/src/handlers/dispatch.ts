@@ -7,6 +7,8 @@ import { Dispatcher } from "../services/dispatcher.js";
 // --- Request Schema ---
 
 const DispatchBody = Schema.Struct({
+  limit: Schema.optional(Schema.Number),
+  setLimit: Schema.optional(Schema.Number),
   source: Schema.String,
 });
 
@@ -23,18 +25,22 @@ export const dispatchHandler = Effect.gen(function* () {
     );
   }
 
-  // Discover all card work units
-  const units = yield* discoverCards();
+  // Discover all card work units (setLimit caps how many sets to fetch)
+  const allUnits = yield* discoverCards(body.setLimit);
+
+  // Apply limit if specified (useful for test mode)
+  const units = body.limit ? allUnits.slice(0, body.limit) : allUnits;
 
   // Dispatch to workers (local or cloud)
   const dispatcher = yield* Dispatcher;
   const result = yield* dispatcher.dispatch(body.source, units);
 
   return yield* HttpServerResponse.json({
+    discovered: allUnits.length,
     dispatched: result.dispatched,
-    discovered: units.length,
     errors: result.errors.slice(0, 10),
     failed: result.failed,
+    limited: units.length,
     source: body.source,
   });
 }).pipe(

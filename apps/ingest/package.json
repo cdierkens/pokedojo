@@ -12,7 +12,9 @@
     "sync-cards": "tsx src/sync-cards.ts",
     "seed": "tsx src/seed.ts",
     "promote": "tsx src/promote.ts",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "serve": "tsx src/main.ts",
+    "serve:dry": "tsx src/main.ts --dry-run"
   },
   "dependencies": {
     "@effect/platform": "^0.96.1",

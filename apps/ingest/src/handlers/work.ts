@@ -1,7 +1,7 @@
+import type { WorkUnit } from "@pokedojo/ingest-framework/src/types.js";
+
 import { HttpServerRequest, HttpServerResponse } from "@effect/platform";
 import { Effect, Schema } from "effect";
-
-import type { WorkUnit } from "@pokedojo/ingest-framework/src/types.js";
 
 import { fetchAndLoad } from "../services/card-sync.js";
 
@@ -43,12 +43,10 @@ export const workHandler = Effect.gen(function* () {
   Effect.catchTags({
     FetchError: (e: { message: string }) =>
       HttpServerResponse.json({ error: e.message, tag: "FetchError" }, { status: 502 }),
-    TransformError: (e: { message: string }) =>
-      HttpServerResponse.json({ error: e.message, tag: "TransformError" }, { status: 422 }),
-    LoadError: (e: { message: string }) =>
-      HttpServerResponse.json({ error: e.message, tag: "LoadError" }, { status: 500 }),
     FirestorePermissionError: (e: { message: string }) =>
       HttpServerResponse.json({ error: e.message, tag: "FirestorePermissionError" }, { status: 403 }),
+    LoadError: (e: { message: string }) =>
+      HttpServerResponse.json({ error: e.message, tag: "LoadError" }, { status: 500 }),
     ParseError: () =>
       HttpServerResponse.json(
         { error: "Invalid request body. Expected { source: string, unit: { id, metadata? } }" },
@@ -56,5 +54,7 @@ export const workHandler = Effect.gen(function* () {
       ),
     RequestError: () =>
       HttpServerResponse.json({ error: "Failed to read request body" }, { status: 400 }),
+    TransformError: (e: { message: string }) =>
+      HttpServerResponse.json({ error: e.message, tag: "TransformError" }, { status: 422 }),
   })
 );

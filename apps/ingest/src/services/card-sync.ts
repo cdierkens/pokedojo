@@ -1,7 +1,6 @@
-import { Effect } from "effect";
-
 import type { OutputItem, WorkUnit } from "@pokedojo/ingest-framework/src/types.js";
 
+import { tcgdexCardsSource } from "@pokedojo/ingest-framework/src/adapters/tcgdex-cards.js";
 import { BatchLoader } from "@pokedojo/ingest-framework/src/batch-loader.js";
 import {
   DiscoverError,
@@ -13,7 +12,7 @@ import {
 import {
   TCGDEX_TO_LIVE,
 } from "@pokedojo/ingest-framework/src/set-mapping.js";
-import { tcgdexCardsSource } from "@pokedojo/ingest-framework/src/adapters/tcgdex-cards.js";
+import { Effect } from "effect";
 
 // --- Types ---
 
@@ -31,9 +30,10 @@ const source = tcgdexCardsSource();
 /**
  * Discover all card WorkUnits from TCGdex.
  * Pure Effect — no HTTP, no queue concerns.
+ * @param maxSets - Limit how many sets to fetch (default: all). Useful for testing.
  */
-export const discoverCards = (): Effect.Effect<
-  ReadonlyArray<WorkUnit>,
+export const discoverCards = (maxSets?: number): Effect.Effect<
+  readonly WorkUnit[],
   DiscoverError
 > =>
   Effect.tryPromise({
@@ -51,8 +51,13 @@ export const discoverCards = (): Effect.Effect<
       if (!setsRes.ok) {
         throw new Error(`TCGdex sets endpoint returned ${setsRes.status}`);
       }
-      const sets: Array<{ id: string; name: string }> = await setsRes.json();
-      const mappedSets = sets.filter((s) => TCGDEX_TO_LIVE[s.id] !== undefined);
+      const sets: { id: string; name: string }[] = await setsRes.json();
+      let mappedSets = sets.filter((s) => TCGDEX_TO_LIVE[s.id] !== undefined);
+
+      // Apply set limit for testing
+      if (maxSets !== undefined) {
+        mappedSets = mappedSets.slice(0, maxSets);
+      }
 
       // 2. For each mapped set, fetch card stubs to get IDs
       const workUnits: WorkUnit[] = [];
@@ -61,7 +66,7 @@ export const discoverCards = (): Effect.Effect<
         if (!setRes.ok) {
           throw new Error(`TCGdex set ${set.id} returned ${setRes.status}`);
         }
-        const setData: { cards: Array<{ id: string; localId: string; name: string }> } = await setRes.json();
+        const setData: { cards: { id: string; localId: string; name: string }[] } = await setRes.json();
 
         for (const card of setData.cards) {
           workUnits.push({

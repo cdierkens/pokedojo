@@ -1,8 +1,8 @@
-import { Context, Effect, Either } from "effect";
-
 import type { WorkUnit } from "@pokedojo/ingest-framework/src/types.js";
 
 import { BatchLoader } from "@pokedojo/ingest-framework/src/batch-loader.js";
+import { Context, Effect, Either } from "effect";
+
 import { EnqueueError } from "../errors.js";
 import { fetchAndLoad } from "./card-sync.js";
 
@@ -21,7 +21,7 @@ export class Dispatcher extends Context.Tag("Dispatcher")<
   {
     readonly dispatch: (
       source: string,
-      units: ReadonlyArray<WorkUnit>
+      units: readonly WorkUnit[]
     ) => Effect.Effect<DispatchResult, EnqueueError, BatchLoader>;
   }
 >() {}
