@@ -90,9 +90,11 @@ export const runIngest = <TConfig, TInput>(
       })
     );
 
-    // 4. Filter (shouldProcess)
+    // 4. Filter (shouldProcess) + apply maxWorkUnits cap
     const toProcess: WorkUnit[] = [];
+    const limit = config.maxWorkUnits ?? Infinity;
     for (const unit of workUnits) {
+      if (toProcess.length >= limit) break;
       if (source.shouldProcess) {
         const shouldDo = yield* source.shouldProcess(unit, ctx);
         if (shouldDo) toProcess.push(unit);
@@ -116,13 +118,8 @@ export const runIngest = <TConfig, TInput>(
         if (delayMs > 0) {
           yield* Effect.sleep(`${delayMs} millis`);
         }
-        const input = yield* Effect.catchAll(source.fetch(unit), (err) =>
-          Effect.fail(err)
-        );
-        const outputs = yield* Effect.catchAll(
-          source.transform(input, unit),
-          (err) => Effect.fail(err)
-        );
+        const input = yield* source.fetch(unit);
+        const outputs = yield* source.transform(input, unit);
         return outputs;
       });
 

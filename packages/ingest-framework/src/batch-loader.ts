@@ -39,43 +39,52 @@ export const BatchLoaderLive = (client: IngestFirestoreClient) =>
     BatchLoader,
     BatchLoader.of({
       loadItems: (items) =>
-        Effect.tryPromise({
-          catch: (cause) =>
-            new LoadError({
-              errors: [String(cause)],
-              failedCount: items.length,
-              message: `Unexpected error during batch load: ${cause instanceof Error ? cause.message : String(cause)}`,
-            }),
-          try: async () => {
-            let written = 0;
-            let failed = 0;
-            const errors: string[] = [];
+        Effect.gen(function* () {
+          let written = 0;
+          let failed = 0;
+          const errors: string[] = [];
 
-            // Chunk into batches of 500 (Firestore limit)
-            for (let i = 0; i < items.length; i += BATCH_SIZE) {
-              const chunk = items.slice(i, i + BATCH_SIZE);
-              const batch = client.db.batch();
+          // Chunk into batches of 500 (Firestore limit)
+          for (let i = 0; i < items.length; i += BATCH_SIZE) {
+            const chunk = items.slice(i, i + BATCH_SIZE);
+            const batch = client.db.batch();
 
-              for (const item of chunk) {
-                const ref = client.db
-                  .collection(item.collection)
-                  .doc(item.docId);
-                batch.set(ref, item.data, { merge: true });
-              }
-
-              try {
-                await batch.commit();
-                written += chunk.length;
-              } catch (err) {
-                failed += chunk.length;
-                errors.push(
-                  `Batch write failed for chunk starting at index ${i}: ${err instanceof Error ? err.message : String(err)}`
-                );
-              }
+            for (const item of chunk) {
+              const ref = client.db
+                .collection(item.collection)
+                .doc(item.docId);
+              batch.set(ref, item.data, { merge: true });
             }
 
-            return { errors, failed, written } satisfies LoadResult;
-          },
-        }),
+            // Graceful degradation: continue remaining batches on failure
+            const commitResult = yield* Effect.either(
+              Effect.tryPromise({
+                catch: (cause) => cause instanceof Error ? cause : new Error(String(cause)),
+                try: () => batch.commit(),
+              })
+            );
+
+            if (commitResult._tag === "Right") {
+              written += chunk.length;
+            } else {
+              failed += chunk.length;
+              errors.push(
+                `Batch write failed for chunk starting at index ${i}: ${commitResult.left.message}`
+              );
+            }
+          }
+
+          return { errors, failed, written } satisfies LoadResult;
+        }).pipe(
+          Effect.catchAllDefect((defect) =>
+            Effect.fail(
+              new LoadError({
+                errors: [String(defect)],
+                failedCount: items.length,
+                message: `Unexpected error during batch load: ${defect instanceof Error ? defect.message : String(defect)}`,
+              })
+            )
+          )
+        ),
     })
   );
