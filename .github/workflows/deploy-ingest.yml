@@ -55,18 +55,14 @@ jobs:
             --update-env-vars "INGEST_SERVICE_URL=$SERVICE_URL"
       - name: Smoke test (health check)
         run: |
-          TOKEN=$(gcloud auth print-identity-token \
-            --audiences="$SERVICE_URL" \
-            --impersonate-service-account="${{ vars.WIF_SERVICE_ACCOUNT }}")
+          TOKEN=$(gcloud auth print-access-token)
           STATUS=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $TOKEN" "$SERVICE_URL/health")
           echo "Health check: $STATUS"
           [ "$STATUS" = "200" ] || exit 1
       - name: Trigger test dispatch
         if: inputs.run_dispatch == 'true'
         run: |
-          TOKEN=$(gcloud auth print-identity-token \
-            --audiences="$SERVICE_URL" \
-            --impersonate-service-account="${{ vars.WIF_SERVICE_ACCOUNT }}")
+          TOKEN=$(gcloud auth print-access-token)
           curl -s -X POST "$SERVICE_URL/dispatch" \
             -H "Authorization: Bearer $TOKEN" \
             -H "Content-Type: application/json" \
