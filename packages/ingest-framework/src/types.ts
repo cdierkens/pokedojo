@@ -35,6 +35,8 @@ export interface IngestRun {
 export interface IngestRunnerConfig {
   readonly concurrency: number;
   readonly maxErrors: number;
+  /** Cap the number of work units to process. Useful for testing. Default: unlimited */
+  readonly maxWorkUnits?: number;
   /** Execution mode. Default: "local" */
   readonly mode?: ExecutionMode;
   /** Delay in ms between each fetch request (rate limiting). Only applies in "local" mode. Default: 0 */

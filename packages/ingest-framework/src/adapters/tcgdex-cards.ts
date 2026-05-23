@@ -30,28 +30,28 @@ interface TcgdexAttack {
   readonly name: string;
 }
 
-interface TcgdexCard {
+interface TcgdexCardFull {
   readonly abilities?: readonly TcgdexAbility[];
   readonly attacks?: readonly TcgdexAttack[];
   readonly category?: string;
   readonly hp?: number;
   readonly id: string;
   readonly image?: string;
-  readonly legal?: { readonly expanded?: boolean; readonly standard?: boolean; };
+  readonly legal?: { readonly expanded?: boolean; readonly standard?: boolean };
   readonly localId: string;
   readonly name: string;
   readonly rarity?: string;
   readonly regulationMark?: string;
+  readonly retreat?: number;
   readonly stage?: string;
   readonly subtypes?: readonly string[];
   readonly types?: readonly string[];
   readonly weaknesses?: readonly TcgdexWeakness[];
 }
 
-interface TcgdexSetFull {
-  readonly cardCount?: { readonly total?: number };
-  readonly cards: readonly TcgdexCard[];
+interface TcgdexCardStub {
   readonly id: string;
+  readonly localId: string;
   readonly name: string;
 }
 
@@ -60,8 +60,6 @@ interface TcgdexSetSummary {
   readonly id: string;
   readonly name: string;
 }
-
-// --- Config ---
 
 interface TcgdexWeakness {
   readonly type: string;
@@ -72,7 +70,7 @@ interface TcgdexWeakness {
 
 export const tcgdexCardsSource = (
   config: TcgdexCardsConfig = { baseUrl: "https://api.tcgdex.net/v2/en" }
-): IngestSource<TcgdexCardsConfig, TcgdexSetFull> => ({
+): IngestSource<TcgdexCardsConfig, TcgdexCardFull> => ({
   config,
   discover: (_ctx: RunContext) =>
     Stream.fromEffect(
@@ -80,28 +78,41 @@ export const tcgdexCardsSource = (
         catch: (cause) =>
           new DiscoverError({
             cause,
-            message: `Failed to fetch set list: ${cause instanceof Error ? cause.message : String(cause)}`,
+            message: `Failed to discover cards: ${cause instanceof Error ? cause.message : String(cause)}`,
             source: "tcgdex-cards",
           }),
         try: async () => {
-          const res = await fetch(`${config.baseUrl}/sets`);
-          if (!res.ok) {
-            throw new Error(`TCGdex sets endpoint returned ${res.status}`);
+          // 1. Fetch all sets
+          const setsRes = await fetch(`${config.baseUrl}/sets`);
+          if (!setsRes.ok) {
+            throw new Error(`TCGdex sets endpoint returned ${setsRes.status}`);
           }
-          const sets: TcgdexSetSummary[] = await res.json();
+          const sets: TcgdexSetSummary[] = await setsRes.json();
+          const mappedSets = sets.filter((s) => TCGDEX_TO_LIVE[s.id] !== undefined);
 
-          // Only include sets we have a live code mapping for
-          return sets
-            .filter((s) => TCGDEX_TO_LIVE[s.id] !== undefined)
-            .map(
-              (s): WorkUnit => ({
-                id: s.id,
+          // 2. For each mapped set, fetch card stubs to get IDs
+          const workUnits: WorkUnit[] = [];
+          for (const set of mappedSets) {
+            const setRes = await fetch(`${config.baseUrl}/sets/${set.id}`);
+            if (!setRes.ok) {
+              throw new Error(`TCGdex set ${set.id} returned ${setRes.status}`);
+            }
+            const setData: { cards: TcgdexCardStub[] } = await setRes.json();
+
+            for (const card of setData.cards) {
+              workUnits.push({
+                id: card.id,
                 metadata: {
-                  expectedCardCount: s.cardCount?.total,
-                  name: s.name,
+                  localId: card.localId,
+                  name: card.name,
+                  setId: set.id,
+                  setName: set.name,
                 },
-              })
-            );
+              });
+            }
+          }
+
+          return workUnits;
         },
       })
     ).pipe(Stream.flatMap((units) => Stream.fromIterable(units))),
@@ -111,75 +122,55 @@ export const tcgdexCardsSource = (
       catch: (cause) =>
         new FetchError({
           cause,
-          message: `Failed to fetch set ${unit.id}: ${cause instanceof Error ? cause.message : String(cause)}`,
+          message: `Failed to fetch card ${unit.id}: ${cause instanceof Error ? cause.message : String(cause)}`,
           source: "tcgdex-cards",
           workUnitId: unit.id,
         }),
       try: async () => {
-        const res = await fetch(`${config.baseUrl}/sets/${unit.id}`);
+        const res = await fetch(`${config.baseUrl}/cards/${unit.id}`);
         if (!res.ok) {
-          throw new Error(
-            `TCGdex set ${unit.id} returned ${res.status}`
-          );
+          throw new Error(`TCGdex card ${unit.id} returned ${res.status}`);
         }
         // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- External API boundary
-        return (await res.json()) as TcgdexSetFull;
+        return (await res.json()) as TcgdexCardFull;
       },
     }),
 
   name: "tcgdex-cards",
 
-  transform: (setData, _unit) =>
+  transform: (card, unit) =>
     Effect.try({
       catch: (cause) =>
         new TransformError({
-          inputId: _unit.id,
-          message: `Transform failed for set ${_unit.id}: ${cause instanceof Error ? cause.message : String(cause)}`,
+          inputId: unit.id,
+          message: `Transform failed for card ${unit.id}: ${cause instanceof Error ? cause.message : String(cause)}`,
           source: "tcgdex-cards",
         }),
       try: () => {
-        const liveCode = TCGDEX_TO_LIVE[setData.id];
+        const setId = String(unit.metadata?.setId ?? "");
+        const liveCode = TCGDEX_TO_LIVE[setId];
         if (!liveCode) {
-          throw new Error(`No live code mapping for TCGdex set: ${setData.id}`);
+          throw new Error(`No live code mapping for TCGdex set: ${setId}`);
         }
 
-        const outputs: OutputItem[] = [];
+        const collectorNumber = parseCollectorNumber(card.localId);
+        if (collectorNumber === null) {
+          return [];
+        }
 
-        // Output for set metadata
-        outputs.push({
-          collection: "sets",
-          data: {
-            cardCount: setData.cards.length,
-            liveCode,
-            name: setData.name,
-            sources: {
-              tcgdex: { id: setData.id },
-            },
-            updatedAt: new Date().toISOString(),
+        const docId = buildCardDocId(liveCode, collectorNumber);
+        const searchTokens = generateSearchTokens(
+          {
+            category: card.category,
+            name: card.name,
+            subtypes: card.subtypes,
+            types: card.types,
           },
-          docId: liveCode,
-        });
+          String(unit.metadata?.setName ?? "")
+        );
 
-        // Output for each card
-        for (const card of setData.cards) {
-          const collectorNumber = parseCollectorNumber(
-            card.localId,
-            setData.id
-          );
-          if (collectorNumber === null) continue;
-
-          const docId = buildCardDocId(liveCode, collectorNumber);
-          const searchTokens = generateSearchTokens(
-            {
-              category: card.category,
-              name: card.name,
-              subtypes: card.subtypes,
-              types: card.types,
-            },
-            setData.name
-          );
-
-          outputs.push({
+        const outputs: OutputItem[] = [
+          {
             collection: "cards",
             data: {
               abilities: card.abilities ?? [],
@@ -194,6 +185,7 @@ export const tcgdexCardsSource = (
               name: card.name,
               rarity: card.rarity ?? null,
               regulationMark: card.regulationMark ?? null,
+              retreat: card.retreat ?? null,
               searchTokens,
               setCode: liveCode,
               sources: {
@@ -209,8 +201,8 @@ export const tcgdexCardsSource = (
               weaknesses: card.weaknesses ?? [],
             },
             docId,
-          });
-        }
+          },
+        ];
 
         return outputs;
       },
@@ -219,14 +211,9 @@ export const tcgdexCardsSource = (
 
 /**
  * Parse collector number from TCGdex localId.
- * Handles zero-padded ("076" → 76) and unpadded ("58" → 58) forms.
  * Returns null for non-numeric IDs (promos with prefixes like "SWSH001").
  */
-function parseCollectorNumber(
-  localId: string,
-  _tcgdexSetId: string
-): null | number {
-  // Some promos have letter prefixes — skip those
+function parseCollectorNumber(localId: string): null | number {
   const numericMatch = /^(\d+)$/.exec(localId);
   if (!numericMatch) return null;
   return parseInt(numericMatch[1], 10);
