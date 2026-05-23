@@ -1,9 +1,9 @@
 import * as pulumi from "@pulumi/pulumi";
 import * as gcp from "@pulumi/gcp";
 
-import { createCiCd } from "./cicd.js";
-import { createIngestInfra } from "./ingest.js";
-import { createWebServices } from "./web.js";
+import { createCiCd } from "./cicd";
+import { createIngestInfra } from "./ingest";
+import { createWebServices } from "./web";
 
 const region = gcp.config.region || "us-central1";
 const project = gcp.config.project!;
