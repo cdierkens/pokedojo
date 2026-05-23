@@ -26,11 +26,12 @@ import { Dispatcher, makeLocalDispatcher } from "./services/dispatcher.js";
 const isDryRun = process.argv.includes("--dry-run");
 const queuePath = process.env.CLOUD_TASKS_QUEUE;
 const serviceUrl = process.env.INGEST_SERVICE_URL;
+const serviceAccountEmail = process.env.INGEST_SERVICE_ACCOUNT_EMAIL;
 
 // --- Layers ---
 
-const DispatcherLive = queuePath && serviceUrl
-  ? Layer.succeed(Dispatcher, makeCloudDispatcher({ queuePath, serviceUrl }))
+const DispatcherLive = queuePath && serviceUrl && serviceAccountEmail
+  ? Layer.succeed(Dispatcher, makeCloudDispatcher({ queuePath, serviceAccountEmail, serviceUrl }))
   : Layer.succeed(Dispatcher, makeLocalDispatcher);
 
 const BatchLoaderLayer = isDryRun

@@ -91,5 +91,12 @@ export function createIngestInfra(args: {
         member: pulumi.interpolate`serviceAccount:${ingestSa.email}`,
     });
 
+    // IAM: deploy SA can actAs ingest-worker (required for Cloud Run deploy)
+    new gcp.serviceaccount.IAMMember("deploy-sa-actas-ingest", {
+        serviceAccountId: ingestSa.name,
+        role: "roles/iam.serviceAccountUser",
+        member: pulumi.interpolate`serviceAccount:${deploySaEmail}`,
+    });
+
     return { ingestQueue, ingestSa, ingestService };
 }

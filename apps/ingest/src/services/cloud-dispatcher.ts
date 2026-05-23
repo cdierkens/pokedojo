@@ -1,10 +1,11 @@
+import type { WorkUnit } from "@pokedojo/ingest-framework/src/types.js";
+
 import { CloudTasksClient } from "@google-cloud/tasks";
 import { Effect } from "effect";
 
-import type { WorkUnit } from "@pokedojo/ingest-framework/src/types.js";
+import type { DispatchResult } from "./dispatcher.js";
 
 import { EnqueueError } from "../errors.js";
-import type { DispatchResult } from "./dispatcher.js";
 import { Dispatcher } from "./dispatcher.js";
 
 /**
@@ -16,6 +17,7 @@ import { Dispatcher } from "./dispatcher.js";
  */
 export const makeCloudDispatcher = (args: {
   queuePath: string;
+  serviceAccountEmail: string;
   serviceUrl: string;
 }) =>
   Dispatcher.of({
@@ -33,6 +35,7 @@ export const makeCloudDispatcher = (args: {
               new EnqueueError({
                 cause,
                 message: `Failed to enqueue ${unit.id}: ${cause instanceof Error ? cause.message : String(cause)}`,
+                taskId: unit.id,
               }),
             try: () =>
               client.createTask({
@@ -44,6 +47,10 @@ export const makeCloudDispatcher = (args: {
                     ).toString("base64"),
                     headers: { "Content-Type": "application/json" },
                     httpMethod: "POST",
+                    oidcToken: {
+                      audience: args.serviceUrl,
+                      serviceAccountEmail: args.serviceAccountEmail,
+                    },
                     url: `${args.serviceUrl}/work`,
                   },
                 },

@@ -29,20 +29,27 @@ export const dispatchHandler = Effect.gen(function* () {
   const allUnits = yield* discoverCards(body.setLimit);
 
   // Apply limit if specified (useful for test mode)
-  const units = body.limit ? allUnits.slice(0, body.limit) : allUnits;
+  const units = body.limit !== undefined ? allUnits.slice(0, body.limit) : allUnits;
 
   // Dispatch to workers (local or cloud)
   const dispatcher = yield* Dispatcher;
   const result = yield* dispatcher.dispatch(body.source, units);
 
-  return yield* HttpServerResponse.json({
+  const responseBody = {
     discovered: allUnits.length,
     dispatched: result.dispatched,
     errors: result.errors.slice(0, 10),
     failed: result.failed,
     limited: units.length,
     source: body.source,
-  });
+  };
+
+  // Return 207 (Multi-Status) if partial failure, 500 if total failure
+  const status = result.failed === 0 ? 200
+    : result.dispatched === 0 ? 500
+    : 207;
+
+  return yield* HttpServerResponse.json(responseBody, { status });
 }).pipe(
   Effect.catchTags({
     DiscoverError: (e: { message: string }) =>

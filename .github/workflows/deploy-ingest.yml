@@ -45,7 +45,7 @@ jobs:
             --platform managed \
             --no-allow-unauthenticated \
             --service-account "ingest-worker@${{ vars.GOOGLE_CLOUD_PROJECT }}.iam.gserviceaccount.com" \
-            --set-env-vars "GOOGLE_CLOUD_PROJECT=${{ vars.GOOGLE_CLOUD_PROJECT }},FIRESTORE_DATABASE_ID=(default),CLOUD_TASKS_QUEUE=projects/${{ vars.GOOGLE_CLOUD_PROJECT }}/locations/${{ vars.GCP_REGION }}/queues/pokedojo-ingest-cards"
+            --set-env-vars "GOOGLE_CLOUD_PROJECT=${{ vars.GOOGLE_CLOUD_PROJECT }},FIRESTORE_DATABASE_ID=(default),CLOUD_TASKS_QUEUE=projects/${{ vars.GOOGLE_CLOUD_PROJECT }}/locations/${{ vars.GCP_REGION }}/queues/pokedojo-ingest-cards,INGEST_SERVICE_ACCOUNT_EMAIL=ingest-worker@${{ vars.GOOGLE_CLOUD_PROJECT }}.iam.gserviceaccount.com"
       - name: Set service URL env var
         run: |
           SERVICE_URL=$(gcloud run services describe pokedojo-ingest --region ${{ vars.GCP_REGION }} --format 'value(status.url)')

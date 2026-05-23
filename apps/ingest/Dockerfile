@@ -8,8 +8,6 @@ WORKDIR /app
 COPY . .
 RUN pnpm install --frozen-lockfile
 RUN pnpm --filter @pokedojo/ingest deploy --prod /app/out
-# tsx needed at runtime for TypeScript execution
-RUN cp -r node_modules/.pnpm/tsx*/node_modules/tsx /app/out/node_modules/tsx || true
 
 FROM base AS runner
 WORKDIR /app
