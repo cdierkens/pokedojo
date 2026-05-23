@@ -84,6 +84,14 @@ export function createIngestInfra(args: {
         member: pulumi.interpolate`serviceAccount:${deploySaEmail}`,
     });
 
+    // IAM: deploy SA can invoke the service (for smoke tests)
+    new gcp.cloudrunv2.ServiceIamMember("ingest-deploy-invoker", {
+        location: ingestService.location,
+        name: ingestService.name,
+        role: "roles/run.invoker",
+        member: pulumi.interpolate`serviceAccount:${deploySaEmail}`,
+    });
+
     // IAM: ingest SA can create Cloud Tasks
     new gcp.projects.IAMMember("ingest-sa-tasks-enqueuer", {
         project,

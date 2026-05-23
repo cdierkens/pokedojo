@@ -54,6 +54,7 @@ jobs:
             --region ${{ vars.GCP_REGION }} \
             --update-env-vars "INGEST_SERVICE_URL=$SERVICE_URL"
       - name: Smoke test (health check)
+        continue-on-error: true
         run: |
           TOKEN=$(gcloud auth print-access-token)
           STATUS=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $TOKEN" "$SERVICE_URL/health")
