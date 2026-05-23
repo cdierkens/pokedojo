@@ -4,5 +4,5 @@ import { Data } from "effect";
 export class EnqueueError extends Data.TaggedError("EnqueueError")<{
   readonly cause?: unknown;
   readonly message: string;
-  readonly taskCount: number;
+  readonly taskId?: string;
 }> {}

@@ -1,0 +1,67 @@
+import { CloudTasksClient } from "@google-cloud/tasks";
+import { Effect } from "effect";
+
+import type { WorkUnit } from "@pokedojo/ingest-framework/src/types.js";
+
+import { EnqueueError } from "../errors.js";
+import type { DispatchResult } from "./dispatcher.js";
+import { Dispatcher } from "./dispatcher.js";
+
+/**
+ * Cloud Tasks dispatcher — enqueues work units as HTTP tasks targeting /work.
+ *
+ * Requires env vars:
+ *   CLOUD_TASKS_QUEUE  — full queue name (projects/X/locations/Y/queues/Z)
+ *   INGEST_SERVICE_URL — base URL of the ingest Cloud Run service
+ */
+export const makeCloudDispatcher = (args: {
+  queuePath: string;
+  serviceUrl: string;
+}) =>
+  Dispatcher.of({
+    dispatch: (source: string, units: readonly WorkUnit[]) =>
+      Effect.gen(function* () {
+        const client = new CloudTasksClient();
+        const errors: string[] = [];
+        let dispatched = 0;
+        let failed = 0;
+
+        // Enqueue each unit as a separate Cloud Task
+        for (const unit of units) {
+          const result = yield* Effect.tryPromise({
+            catch: (cause) =>
+              new EnqueueError({
+                cause,
+                message: `Failed to enqueue ${unit.id}: ${cause instanceof Error ? cause.message : String(cause)}`,
+              }),
+            try: () =>
+              client.createTask({
+                parent: args.queuePath,
+                task: {
+                  httpRequest: {
+                    body: Buffer.from(
+                      JSON.stringify({ source, unit })
+                    ).toString("base64"),
+                    headers: { "Content-Type": "application/json" },
+                    httpMethod: "POST",
+                    url: `${args.serviceUrl}/work`,
+                  },
+                },
+              }),
+          }).pipe(Effect.either);
+
+          if (result._tag === "Right") {
+            dispatched++;
+          } else {
+            failed++;
+            errors.push(result.left.message);
+          }
+        }
+
+        yield* Effect.log(
+          `[${source}] Cloud dispatch complete: ${dispatched} enqueued, ${failed} failed`
+        );
+
+        return { dispatched, errors, failed } satisfies DispatchResult;
+      }),
+  });

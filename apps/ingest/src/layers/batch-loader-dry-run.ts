@@ -1,6 +1,5 @@
-import { Effect, Layer } from "effect";
-
 import { BatchLoader } from "@pokedojo/ingest-framework/src/batch-loader.js";
+import { Effect, Layer } from "effect";
 
 /**
  * Dry-run BatchLoader — logs what would be written without touching Firestore.

@@ -18,15 +18,20 @@ import { Effect, Layer, Logger, LogLevel } from "effect";
 
 import { BatchLoaderDryRun } from "./layers/batch-loader-dry-run.js";
 import { HttpLive } from "./server.js";
+import { makeCloudDispatcher } from "./services/cloud-dispatcher.js";
 import { Dispatcher, makeLocalDispatcher } from "./services/dispatcher.js";
 
 // --- Parse CLI flags ---
 
 const isDryRun = process.argv.includes("--dry-run");
+const queuePath = process.env.CLOUD_TASKS_QUEUE;
+const serviceUrl = process.env.INGEST_SERVICE_URL;
 
 // --- Layers ---
 
-const DispatcherLive = Layer.succeed(Dispatcher, makeLocalDispatcher);
+const DispatcherLive = queuePath && serviceUrl
+  ? Layer.succeed(Dispatcher, makeCloudDispatcher({ queuePath, serviceUrl }))
+  : Layer.succeed(Dispatcher, makeLocalDispatcher);
 
 const BatchLoaderLayer = isDryRun
   ? BatchLoaderDryRun
@@ -46,6 +51,8 @@ Effect.runFork(
   )
 );
 
+const mode = isDryRun ? "dry-run" : queuePath ? "cloud" : "local";
+
 console.log(
-  `🚀 Ingest server starting on :${process.env.PORT ?? "8080"} (${isDryRun ? "dry-run" : "live"} mode)`
+  `🚀 Ingest server starting on :${process.env.PORT ?? "8080"} (${mode} mode)`
 );

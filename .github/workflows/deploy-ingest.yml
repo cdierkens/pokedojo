@@ -1,0 +1,69 @@
+name: Deploy Ingest
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_dispatch:
+        description: 'Trigger a dispatch after deploy (POST /dispatch with setLimit=1, limit=5)'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+
+concurrency:
+  group: deploy-ingest
+  cancel-in-progress: true
+
+jobs:
+  deploy-ingest:
+    name: Deploy Ingest Service
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker ${{ vars.GCP_REGION }}-docker.pkg.dev --quiet
+      - name: Build and push Docker image
+        run: |
+          IMAGE="${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GOOGLE_CLOUD_PROJECT }}/pokedojo/ingest:${{ github.sha }}"
+          docker build -t "$IMAGE" -f apps/ingest/Dockerfile .
+          docker push "$IMAGE"
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy pokedojo-ingest \
+            --image "${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GOOGLE_CLOUD_PROJECT }}/pokedojo/ingest:${{ github.sha }}" \
+            --region ${{ vars.GCP_REGION }} \
+            --platform managed \
+            --no-allow-unauthenticated \
+            --service-account "ingest-worker@${{ vars.GOOGLE_CLOUD_PROJECT }}.iam.gserviceaccount.com" \
+            --set-env-vars "GOOGLE_CLOUD_PROJECT=${{ vars.GOOGLE_CLOUD_PROJECT }},FIRESTORE_DATABASE_ID=(default),CLOUD_TASKS_QUEUE=projects/${{ vars.GOOGLE_CLOUD_PROJECT }}/locations/${{ vars.GCP_REGION }}/queues/pokedojo-ingest-cards"
+      - name: Set service URL env var
+        run: |
+          SERVICE_URL=$(gcloud run services describe pokedojo-ingest --region ${{ vars.GCP_REGION }} --format 'value(status.url)')
+          echo "SERVICE_URL=$SERVICE_URL" >> $GITHUB_ENV
+          gcloud run services update pokedojo-ingest \
+            --region ${{ vars.GCP_REGION }} \
+            --update-env-vars "INGEST_SERVICE_URL=$SERVICE_URL"
+      - name: Smoke test (health check)
+        run: |
+          TOKEN=$(gcloud auth print-identity-token --audiences="$SERVICE_URL")
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $TOKEN" "$SERVICE_URL/health")
+          echo "Health check: $STATUS"
+          [ "$STATUS" = "200" ] || exit 1
+      - name: Trigger test dispatch
+        if: inputs.run_dispatch == 'true'
+        run: |
+          TOKEN=$(gcloud auth print-identity-token --audiences="$SERVICE_URL")
+          curl -s -X POST "$SERVICE_URL/dispatch" \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Content-Type: application/json" \
+            -d '{"source":"tcgdex-cards","setLimit":1,"limit":5}' | jq .

@@ -19,6 +19,7 @@
   "dependencies": {
     "@effect/platform": "^0.96.1",
     "@effect/platform-node": "^0.106.0",
+    "@google-cloud/tasks": "^6.2.2",
     "@pokedojo/db": "workspace:^",
     "@pokedojo/ingest-framework": "workspace:*",
     "@pokedojo/logic": "workspace:*",

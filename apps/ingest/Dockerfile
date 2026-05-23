@@ -20,4 +20,4 @@ EXPOSE 8080
 ENV PORT=8080
 
 # Cloud Run sets CLOUD_RUN_JOB and CLOUD_RUN_EXECUTION env vars
-CMD ["node", "--import=tsx", "src/server.ts"]
+CMD ["node", "--import=tsx", "src/main.ts"]
