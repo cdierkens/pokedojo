@@ -1,3 +1,8 @@
+---
+name: pokedojo-workflow
+description: Use when starting new features, following the SDLC, or needing workflow guidance for this repo
+---
+
 # PokeDojo Workflow
 
 Enforces the PokeDojo SDLC and provides workflow guidance for this repo.

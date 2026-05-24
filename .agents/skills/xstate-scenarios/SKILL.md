@@ -1,3 +1,8 @@
+---
+name: xstate-scenarios
+description: Use when building or modifying XState state machines for training scenarios in The Lab
+---
+
 # XState Scenarios
 
 XState state machine patterns for the PokeDojo training simulator.

@@ -1,3 +1,8 @@
+---
+name: effect-remix-integration
+description: Use when wiring Effect 3.21.2 into Remix server functions with explicit error handling and Layer-based DI
+---
+
 # Effect + Remix Integration
 
 Wiring Effect 3.21.2 into Remix server functions with explicit error handling and Layer-based DI.
