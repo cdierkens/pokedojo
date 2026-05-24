@@ -75,21 +75,21 @@ const CommunityTournamentSchema = Schema.Struct({
 export const scrapeOfficialResults = (options?: {
   maxResults?: number;
 }): Effect.Effect<
-  Array<typeof NewsletterItemSchema.Type>,
+  typeof NewsletterItemSchema.Type[],
   LimitlessApiError | LimitlessParseError
 > => {
   const maxResults = options?.maxResults ?? 10;
 
   return Effect.tryPromise({
-    try: () => fetch(OFFICIAL_TOURNAMENTS_URL).then((r) => {
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return r.text();
-    }),
     catch: (e) =>
       new LimitlessApiError({
         message: `Failed to fetch official results: ${String(e)}`,
         statusCode: 0,
       }),
+    try: () => fetch(OFFICIAL_TOURNAMENTS_URL).then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.text();
+    }),
   }).pipe(
     Effect.flatMap((html) => parseOfficialTournaments(html, maxResults)),
   );
@@ -103,21 +103,21 @@ export const scrapeOfficialTopCut = (
   tournamentId: string,
   topN = 8,
 ): Effect.Effect<
-  Array<{ name: string; placement: number }>,
+  { name: string; placement: number }[],
   LimitlessApiError | LimitlessParseError
 > => {
   const url = `${OFFICIAL_BASE}/tournaments/${tournamentId}`;
 
   return Effect.tryPromise({
-    try: () => fetch(url).then((r) => {
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return r.text();
-    }),
     catch: (e) =>
       new LimitlessApiError({
         message: `Failed to fetch tournament ${tournamentId}: ${String(e)}`,
         statusCode: 0,
       }),
+    try: () => fetch(url).then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.text();
+    }),
   }).pipe(
     Effect.flatMap((html) => parseTopCut(html, topN)),
   );
@@ -135,7 +135,7 @@ export const scrapeCommunityMegaEvents = (options?: {
   maxResults?: number;
   minPlayers?: number;
 }): Effect.Effect<
-  Array<typeof NewsletterItemSchema.Type>,
+  typeof NewsletterItemSchema.Type[],
   LimitlessApiError
 > => {
   const minPlayers = options?.minPlayers ?? COMMUNITY_MIN_PLAYERS;
@@ -143,15 +143,15 @@ export const scrapeCommunityMegaEvents = (options?: {
   const url = `${COMMUNITY_API}/tournaments?game=PTCG&format=STANDARD&limit=200`;
 
   return Effect.tryPromise({
-    try: () => fetch(url).then((r) => {
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return r.json();
-    }),
     catch: (e) =>
       new LimitlessApiError({
         message: `Failed to fetch community API: ${String(e)}`,
         statusCode: 0,
       }),
+    try: () => fetch(url).then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    }),
   }).pipe(
     Effect.flatMap((raw) =>
       Schema.decodeUnknown(Schema.Array(CommunityTournamentSchema))(raw).pipe(
@@ -183,14 +183,31 @@ export const scrapeCommunityMegaEvents = (options?: {
 
 // --- Internal: Parsers ---
 
+function inferEventType(name: string): string {
+  const lower = name.toLowerCase();
+  if (lower.includes("international") || lower.includes("euic") || lower.includes("naic")) {
+    return "International Championship";
+  }
+  if (lower.includes("regional")) return "Regional Championship";
+  if (lower.includes("special")) return "Special Event";
+  if (lower.includes("worlds") || lower.includes("world")) return "World Championship";
+  if (lower.includes("champions league")) return "Champions League";
+  if (lower.includes("league")) return "League Event";
+  return "Championship Event";
+}
+
 function parseOfficialTournaments(
   html: string,
   maxResults: number,
-): Effect.Effect<Array<typeof NewsletterItemSchema.Type>, LimitlessParseError> {
+): Effect.Effect<typeof NewsletterItemSchema.Type[], LimitlessParseError> {
   return Effect.try({
+    catch: (e) =>
+      new LimitlessParseError({
+        message: `Failed to parse official results: ${String(e)}`,
+      }),
     try: () => {
       const $ = cheerio.load(html);
-      const items: Array<typeof NewsletterItemSchema.Type> = [];
+      const items: typeof NewsletterItemSchema.Type[] = [];
 
       $("tr[data-date][data-name]").each((_, row) => {
         if (items.length >= maxResults) return;
@@ -206,7 +223,7 @@ function parseOfficialTournaments(
 
         // Extract tournament ID from the link in the row
         const link = $row.find('a[href^="/tournaments/"]').attr("href") ?? "";
-        const idMatch = link.match(/\/tournaments\/(\d+)/);
+        const idMatch = /\/tournaments\/(\d+)/.exec(link);
         const tournamentId = idMatch?.[1] ?? "";
         const url = tournamentId
           ? `${OFFICIAL_BASE}/tournaments/${tournamentId}`
@@ -235,21 +252,21 @@ function parseOfficialTournaments(
 
       return items;
     },
-    catch: (e) =>
-      new LimitlessParseError({
-        message: `Failed to parse official results: ${String(e)}`,
-      }),
   });
 }
 
 function parseTopCut(
   html: string,
   topN: number,
-): Effect.Effect<Array<{ name: string; placement: number }>, LimitlessParseError> {
+): Effect.Effect<{ name: string; placement: number }[], LimitlessParseError> {
   return Effect.try({
+    catch: (e) =>
+      new LimitlessParseError({
+        message: `Failed to parse top cut: ${String(e)}`,
+      }),
     try: () => {
       const $ = cheerio.load(html);
-      const results: Array<{ name: string; placement: number }> = [];
+      const results: { name: string; placement: number }[] = [];
 
       $("table tr").each((_, row) => {
         if (results.length >= topN) return;
@@ -267,22 +284,5 @@ function parseTopCut(
 
       return results;
     },
-    catch: (e) =>
-      new LimitlessParseError({
-        message: `Failed to parse top cut: ${String(e)}`,
-      }),
   });
-}
-
-function inferEventType(name: string): string {
-  const lower = name.toLowerCase();
-  if (lower.includes("international") || lower.includes("euic") || lower.includes("naic")) {
-    return "International Championship";
-  }
-  if (lower.includes("regional")) return "Regional Championship";
-  if (lower.includes("special")) return "Special Event";
-  if (lower.includes("worlds") || lower.includes("world")) return "World Championship";
-  if (lower.includes("champions league")) return "Champions League";
-  if (lower.includes("league")) return "League Event";
-  return "Championship Event";
 }

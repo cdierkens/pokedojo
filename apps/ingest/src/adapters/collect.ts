@@ -51,11 +51,10 @@ export const collectAll = (): Effect.Effect<NewsletterItem[], never> =>
           }),
         ),
 
-        // PokéBeach: requires browser context
+        // PokéBeach: direct HTTP, no browser needed
         scrapeLatestArticles().pipe(
-          Effect.provide(BrowserScraperLive),
           Effect.catchAll((e) => {
-            console.warn(`[pokebeach] ${e._tag}: ${String(e)}`);
+            console.warn(`[pokebeach] ${e._tag}: ${e.message}`);
             return Effect.succeed([]);
           }),
         ),

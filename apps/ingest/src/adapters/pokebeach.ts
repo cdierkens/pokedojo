@@ -1,140 +1,130 @@
 /**
  * PokéBeach adapter — scrapes news articles, set reveals, and competitive content.
  *
- * Requires a pre-captured browser context (via `pnpm context:capture pokebeach`)
- * because the site has anti-bot protection.
+ * PokéBeach serves full HTML without WAF protection — no browser context needed.
+ * Direct HTTP fetch with cheerio parsing.
  */
 import * as cheerio from "cheerio";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 
 import type { NewsletterItem } from "./newsletter-item.js";
 
-import {
-  type BrowserLaunchError,
-  BrowserScraper,
-  type ContextNotFoundError,
-  type NavigationError,
-  type StaleContextError,
-} from "../browser-scrape.js";
-
 // --- Errors ---
 
-export class PokeBeachParseError {
-  readonly _tag = "PokeBeachParseError";
-  constructor(
-    readonly url: string,
-    readonly reason: string,
-  ) {}
-}
+export class PokeBeachFetchError extends Schema.TaggedError<PokeBeachFetchError>()(
+  "PokeBeachFetchError",
+  { message: Schema.String, statusCode: Schema.Number },
+) {}
+
+export class PokeBeachParseError extends Schema.TaggedError<PokeBeachParseError>()(
+  "PokeBeachParseError",
+  { message: Schema.String },
+) {}
 
 // --- URLs ---
 
 const POKEBEACH_HOME = "https://www.pokebeach.com/";
-const POKEBEACH_NEWS = "https://www.pokebeach.com/category/pokemon-tcg";
-
-// --- Implementation ---
-
-export function scrapeLatestArticles(): Effect.Effect<
-  NewsletterItem[],
-  BrowserLaunchError | ContextNotFoundError | NavigationError | PokeBeachParseError | StaleContextError,
-  BrowserScraper
-> {
-  return Effect.gen(function* () {
-    const scraper = yield* BrowserScraper;
-    const result = yield* scraper.scrapeWithContext(
-      "pokebeach",
-      POKEBEACH_NEWS,
-    );
-
-    const parsed = parseArticleListing(result.html);
-
-    if (parsed.length === 0) {
-      // Fall back to homepage if category page structure changed
-      const homeResult = yield* scraper.scrapeWithContext(
-        "pokebeach",
-        POKEBEACH_HOME,
-      );
-      const homeParsed = parseArticleListing(homeResult.html);
-
-      if (homeParsed.length === 0) {
-        yield* Effect.fail(
-          new PokeBeachParseError(
-            POKEBEACH_NEWS,
-            "No articles found — page structure may have changed",
-          ),
-        );
-      }
-
-      return homeParsed.map((item) => ({
-        ...item,
-        rawHtml: undefined,
-        source: "pokebeach" as const,
-      }));
-    }
-
-    return parsed.map((item) => ({
-      ...item,
-      rawHtml: undefined,
-      source: "pokebeach" as const,
-    }));
-  });
-}
 
 // --- Public API ---
 
+/**
+ * Scrape latest PokéBeach articles from the homepage.
+ * No browser context required — plain HTTP.
+ */
+export const scrapeLatestArticles = (options?: {
+  maxResults?: number;
+}): Effect.Effect<
+  NewsletterItem[],
+  PokeBeachFetchError | PokeBeachParseError
+> => {
+  const maxResults = options?.maxResults ?? 15;
+
+  return Effect.tryPromise({
+    try: () => fetch(POKEBEACH_HOME).then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.text();
+    }),
+    catch: (e) =>
+      new PokeBeachFetchError({
+        message: `Failed to fetch PokéBeach: ${String(e)}`,
+        statusCode: 0,
+      }),
+  }).pipe(
+    Effect.flatMap((html) => parseArticleListing(html, maxResults)),
+  );
+};
+
+// --- Internal ---
+
 function parseArticleListing(
   html: string,
-): Omit<NewsletterItem, "rawHtml" | "source">[] {
-  const $ = cheerio.load(html);
-  const items: Omit<NewsletterItem, "rawHtml" | "source">[] = [];
+  maxResults: number,
+): Effect.Effect<NewsletterItem[], PokeBeachParseError> {
+  return Effect.try({
+    try: () => {
+      const $ = cheerio.load(html);
+      const items: NewsletterItem[] = [];
+      const seen = new Set<string>();
 
-  // PokéBeach uses article elements with standard blog structure
-  $("article, .post, [class*='entry'], [class*='article']").each((_, el) => {
-    const $el = $(el);
-    const titleEl = $el.find("h2 a, h3 a, .entry-title a, [class*='title'] a").first();
-    const dateEl = $el.find("time, .entry-date, [class*='date'], [datetime]").first();
-    const summaryEl = $el.find(".entry-content p, .excerpt, [class*='summary']").first();
-    const imgEl = $el.find("img").first();
+      // PokéBeach article links follow pattern: pokebeach.com/YYYY/MM/slug
+      $('a[href*="pokebeach.com/202"]').each((_, el) => {
+        if (items.length >= maxResults) return;
 
-    const title = titleEl.text().trim();
-    const href = titleEl.attr("href");
-    const dateStr = dateEl.attr("datetime") ?? dateEl.text().trim() ?? "";
-    const summary = summaryEl.text().trim();
-    const imageUrl = imgEl.attr("src") ?? undefined;
+        const $el = $(el);
+        const href = $el.attr("href") ?? "";
+        const text = $el.text().trim();
 
-    if (!title || !href) return;
+        // Skip non-article links (comments, categories, short text)
+        if (!href.match(/pokebeach\.com\/202\d\/\d{2}\/[\w-]+/)) return;
+        if (href.includes("#")) return;
+        if (text.length < 15) return;
+        if (seen.has(href)) return;
+        seen.add(href);
 
-    const url = href.startsWith("http")
-      ? href
-      : `https://www.pokebeach.com${href}`;
+        // Extract date from URL path: /2026/05/slug
+        const dateMatch = href.match(/\/(\d{4})\/(\d{2})\//);
+        const publishedAt = dateMatch
+          ? `${dateMatch[1]}-${dateMatch[2]}-01`
+          : new Date().toISOString().split("T")[0] ?? "";
 
-    // Categorize based on title/content signals
-    const lowerTitle = title.toLowerCase();
-    const category = lowerTitle.includes("reveal") ||
-      lowerTitle.includes("card image") ||
-      lowerTitle.includes("new cards")
-      ? ("set-reveal" as const)
-      : lowerTitle.includes("tournament") ||
-          lowerTitle.includes("results") ||
-          lowerTitle.includes("winning")
-        ? ("tournament-results" as const)
-        : lowerTitle.includes("meta") ||
-            lowerTitle.includes("deck") ||
-            lowerTitle.includes("strategy")
-          ? ("strategy" as const)
-          : lowerTitle.includes("rule") || lowerTitle.includes("ban")
-            ? ("rules-update" as const)
-            : ("news" as const);
+        const category = inferCategory(text);
 
-    items.push({
-      category,
-      imageUrl,
-      publishedAt: dateStr || new Date().toISOString(),
-      summary: summary.slice(0, 300) || title,
-      title,
-      url,
-    });
+        items.push({
+          category,
+          publishedAt,
+          source: "pokebeach",
+          summary: text,
+          title: text,
+          url: href,
+        });
+      });
+
+      return items;
+    },
+    catch: (e) =>
+      new PokeBeachParseError({
+        message: `Failed to parse PokéBeach HTML: ${String(e)}`,
+      }),
   });
+}
 
-  return items;
+function inferCategory(title: string): NewsletterItem["category"] {
+  const lower = title.toLowerCase();
+
+  if (lower.includes("reveal") || lower.includes("secret rare") || lower.includes("new cards")) {
+    return "set-reveal";
+  }
+  if (lower.includes("tournament") || lower.includes("results") || lower.includes("recap")) {
+    return "tournament-results";
+  }
+  if (lower.includes("meta") || lower.includes("deck") || lower.includes("strategy") || lower.includes("why ")) {
+    return "strategy";
+  }
+  if (lower.includes("rule") || lower.includes("ban") || lower.includes("errata")) {
+    return "rules-update";
+  }
+  if (lower.includes("event") || lower.includes("convention") || lower.includes("announced")) {
+    return "event-announcement";
+  }
+  return "news";
 }
