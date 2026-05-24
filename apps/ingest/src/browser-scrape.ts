@@ -117,14 +117,6 @@ export const BrowserScraper = Context.GenericTag<BrowserScraper>(
 
 // --- Helpers ---
 
-function getContextPath(site: string): string {
-  return path.join(CONTEXTS_DIR, `${site}.json`);
-}
-
-function getChromePath(): string {
-  return CHROME_PATHS[process.platform] ?? CHROME_PATHS.linux;
-}
-
 function assertContextExists(
   site: string,
 ): Effect.Effect<string, ContextNotFoundError> {
@@ -138,45 +130,13 @@ function assertContextExists(
   });
 }
 
-/**
- * Spawn a headed Chrome process positioned off-screen and wait for CDP.
- * Returns the child process and a temp profile dir (caller must clean up).
- */
-function spawnChrome(
-  url: string,
-): Effect.Effect<{ chrome: ChildProcess; profileDir: string }, BrowserLaunchError> {
-  return Effect.tryPromise({
-    catch: (err) => new BrowserLaunchError(err),
-    try: async () => {
-      const profileDir = await mkdtemp(path.join(tmpdir(), ".chrome-scrape-"));
-
-      const chrome = spawn(getChromePath(), [
-        `--remote-debugging-port=${CDP_PORT}`,
-        `--user-data-dir=${profileDir}`,
-        "--no-first-run",
-        "--no-default-browser-check",
-        "--window-position=10000,10000",
-        "--window-size=1280,800",
-        url,
-      ], { stdio: "pipe" });
-
-      // Wait for CDP to be ready
-      await new Promise<void>((resolve, reject) => {
-        const timeout = setTimeout(() => resolve(), 5000);
-        chrome.stderr?.on("data", (d: Buffer) => {
-          if (d.toString().includes("DevTools listening")) {
-            clearTimeout(timeout);
-            resolve();
-          }
-        });
-        chrome.on("error", (e) => {
-          clearTimeout(timeout);
-          reject(e);
-        });
-      });
-
-      return { chrome, profileDir };
-    },
+function cleanupChrome(
+  chrome: ChildProcess,
+  profileDir: string,
+): Effect.Effect<void, never> {
+  return Effect.sync(() => {
+    chrome.kill("SIGTERM");
+    rm(profileDir, { force: true, recursive: true }).catch(() => {});
   });
 }
 
@@ -221,14 +181,12 @@ function extractPageContent(
   );
 }
 
-function cleanupChrome(
-  chrome: ChildProcess,
-  profileDir: string,
-): Effect.Effect<void, never> {
-  return Effect.sync(() => {
-    chrome.kill("SIGTERM");
-    rm(profileDir, { recursive: true, force: true }).catch(() => {});
-  });
+function getChromePath(): string {
+  return CHROME_PATHS[process.platform] ?? CHROME_PATHS.linux;
+}
+
+function getContextPath(site: string): string {
+  return path.join(CONTEXTS_DIR, `${site}.json`);
 }
 
 /**
@@ -258,6 +216,50 @@ function scrapeUrl(
   });
 }
 
+/**
+ * Spawn a headed Chrome process positioned off-screen and wait for CDP.
+ * Returns the child process and a temp profile dir (caller must clean up).
+ */
+function spawnChrome(
+  url: string,
+): Effect.Effect<{ chrome: ChildProcess; profileDir: string }, BrowserLaunchError> {
+  return Effect.tryPromise({
+    catch: (err) => new BrowserLaunchError(err),
+    try: async () => {
+      const profileDir = await mkdtemp(path.join(tmpdir(), ".chrome-scrape-"));
+
+      const chrome = spawn(getChromePath(), [
+        `--remote-debugging-port=${CDP_PORT}`,
+        `--user-data-dir=${profileDir}`,
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--window-position=10000,10000",
+        "--window-size=1280,800",
+        url,
+      ], { stdio: "pipe" });
+
+      // Wait for CDP to be ready — kill Chrome if startup fails
+      await new Promise<void>((resolve, reject) => {
+        const timeout = setTimeout(() => resolve(), 5000);
+        chrome.stderr?.on("data", (d: Buffer) => {
+          if (d.toString().includes("DevTools listening")) {
+            clearTimeout(timeout);
+            resolve();
+          }
+        });
+        chrome.on("error", (e) => {
+          clearTimeout(timeout);
+          chrome.kill("SIGTERM");
+          rm(profileDir, { force: true, recursive: true }).catch(() => {});
+          reject(e);
+        });
+      });
+
+      return { chrome, profileDir };
+    },
+  });
+}
+
 // --- Layer ---
 
 export const BrowserScraperLive = Layer.succeed(BrowserScraper, {
@@ -265,12 +267,11 @@ export const BrowserScraperLive = Layer.succeed(BrowserScraper, {
     return Effect.gen(function* () {
       const results: ScrapeResult[] = [];
 
-      for (const url of urls) {
-        const result = yield* scrapeUrl(site, url);
+      for (let i = 0; i < urls.length; i++) {
+        const result = yield* scrapeUrl(site, urls[i]);
         results.push(result);
 
-        // Respectful delay between requests
-        if (urls.indexOf(url) < urls.length - 1) {
+        if (i < urls.length - 1) {
           yield* Effect.sleep(Duration.millis(DELAY_BETWEEN_REQUESTS_MS));
         }
       }

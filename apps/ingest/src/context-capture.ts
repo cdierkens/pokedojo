@@ -78,9 +78,13 @@ async function main() {
 
   // Kill any existing Chrome debug sessions on this port
   try {
-    execSync(`lsof -ti:${CDP_PORT} | xargs kill -9 2>/dev/null`, {
-      stdio: "ignore",
-    });
+    const pids = execSync(`lsof -ti:${String(CDP_PORT)}`, {
+      encoding: "utf8",
+      stdio: ["pipe", "pipe", "ignore"],
+    }).trim();
+    for (const pid of pids.split("\n").filter(Boolean)) {
+      try { process.kill(Number(pid), "SIGTERM"); } catch { /* already gone */ }
+    }
   } catch {
     // No process on that port, that's fine
   }
@@ -137,6 +141,9 @@ async function main() {
   await contexts[0].storageState({ path: contextPath });
 
   await browser.close();
+
+  // Kill the Chrome process we spawned
+  chromeProcess.kill("SIGTERM");
 
   console.log(`\n✅ Context saved to: ${contextPath}`);
   console.log(`   Cookies and localStorage captured.`);
