@@ -3,11 +3,13 @@
  *
  * Usage: pnpm context:capture <pokemon|pokebeach>
  *
- * Opens a headed Chromium browser to the target site. The user navigates
- * manually to establish a valid session (solve CAPTCHAs, accept cookies, etc).
- * When done, press Enter in the terminal to save the browser context
- * (cookies + localStorage) to disk for later headless reuse.
+ * Strategy: Launch Chrome as a normal process (no automation attached) with
+ * remote debugging enabled. The user navigates freely — WAFs see a normal
+ * browser. Once past any challenges, press Enter and we connect via CDP to
+ * extract cookies/storage.
  */
+import { execSync, spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import * as path from "node:path";
 import * as readline from "node:readline";
@@ -32,6 +34,18 @@ const CONTEXTS_DIR = path.resolve(
   "contexts",
 );
 
+const CDP_PORT = 9222;
+
+const CHROME_PATHS = [
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  "/usr/bin/google-chrome",
+  "/usr/bin/google-chrome-stable",
+];
+
+function findChrome(): string | undefined {
+  return CHROME_PATHS.find((p) => existsSync(p));
+}
+
 function getContextPath(site: string): string {
   return path.join(CONTEXTS_DIR, `${site}.json`);
 }
@@ -55,32 +69,78 @@ async function main() {
 
   await mkdir(CONTEXTS_DIR, { recursive: true });
 
-  console.log(`\n🌐 Launching browser for ${site.name}...`);
+  const chromePath = findChrome();
+  if (!chromePath) {
+    console.error("❌ Could not find Chrome. Searched:");
+    CHROME_PATHS.forEach((p) => console.error(`   ${p}`));
+    process.exit(1);
+  }
+
+  // Kill any existing Chrome debug sessions on this port
+  try {
+    execSync(`lsof -ti:${CDP_PORT} | xargs kill -9 2>/dev/null`, {
+      stdio: "ignore",
+    });
+  } catch {
+    // No process on that port, that's fine
+  }
+
+  console.log(`\n🌐 Launching Chrome for ${site.name}...`);
   console.log(`   URL: ${site.url}`);
-  console.log(`   Context will save to: ${contextPath}\n`);
+  console.log(`   Using: ${chromePath}`);
+  console.log(`   Debug port: ${CDP_PORT}\n`);
 
-  const browser = await chromium.launch({ headless: false });
-  const context = await browser.newContext({
-    userAgent:
-      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-  });
-  const page = await context.newPage();
+  // Launch Chrome as a normal subprocess with remote debugging.
+  // No automation flags — this is a real Chrome process.
+  const userDataDir = path.join(CONTEXTS_DIR, `.chrome-profile-${siteKey}`);
+  const chromeProcess = spawn(
+    chromePath,
+    [
+      `--remote-debugging-port=${CDP_PORT}`,
+      `--user-data-dir=${userDataDir}`,
+      "--no-first-run",
+      "--no-default-browser-check",
+      site.url,
+    ],
+    { detached: true, stdio: "ignore" },
+  );
+  chromeProcess.unref();
 
-  await page.goto(site.url, { waitUntil: "domcontentloaded" });
+  // Give Chrome a moment to start
+  await new Promise((resolve) => setTimeout(resolve, 3000));
 
-  console.log("✅ Browser is open. Navigate the site freely:");
-  console.log("   • Solve any CAPTCHAs or cookie banners");
-  console.log("   • Visit pages you want to scrape later");
+  console.log("✅ Chrome is open (unautomated — WAFs can't detect this).");
+  console.log("   Navigate freely:");
+  console.log("   • Solve any CAPTCHAs or challenges");
+  console.log("   • Accept cookie banners");
+  console.log("   • Visit pages you want to scrape");
   console.log("   • Ensure you can see real content\n");
 
-  await waitForEnter("Press Enter when ready to save the context...\n");
+  await waitForEnter(
+    "Press Enter when you can see real content and want to save...\n",
+  );
 
-  console.log("💾 Saving browser context...");
-  await context.storageState({ path: contextPath });
+  console.log("💾 Connecting to Chrome to extract context...");
+
+  // Now connect via CDP — the WAF challenge is already passed
+  const browser = await chromium.connectOverCDP(
+    `http://localhost:${CDP_PORT}`,
+  );
+  const contexts = browser.contexts();
+
+  if (contexts.length === 0) {
+    console.error("❌ No browser contexts found. Is Chrome still open?");
+    process.exit(1);
+  }
+
+  // Save the first context's state (cookies + localStorage)
+  await contexts[0].storageState({ path: contextPath });
+
   await browser.close();
 
   console.log(`\n✅ Context saved to: ${contextPath}`);
-  console.log(`   You can now run scrapers that load this context.`);
+  console.log(`   Cookies and localStorage captured.`);
+  console.log(`   You can now run headless scrapers with this context.`);
 }
 
 function waitForEnter(prompt: string): Promise<void> {

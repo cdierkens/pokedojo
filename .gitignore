@@ -25,3 +25,4 @@ storybook-static/
 
 # Browser context captures (contain session cookies)
 apps/ingest/data/contexts/*.json
+apps/ingest/data/contexts/.chrome-profile-*
