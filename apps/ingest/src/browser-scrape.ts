@@ -197,6 +197,13 @@ export const BrowserScraperLive = Layer.succeed(BrowserScraper, {
         }
       }
 
+      // Save updated context (rotated cookies, extended expiry) to keep
+      // the session looking fresh on next run
+      yield* Effect.tryPromise({
+        catch: (err) => new BrowserLaunchError(err),
+        try: () => context.storageState({ path: ctxPath }),
+      });
+
       yield* Effect.tryPromise({
         catch: (err) => new BrowserLaunchError(err),
         try: () => browser.close(),
@@ -217,6 +224,12 @@ export const BrowserScraperLive = Layer.succeed(BrowserScraper, {
       });
 
       const result = yield* navigateAndCapture(page, url, site);
+
+      // Save updated context so cookies stay fresh
+      yield* Effect.tryPromise({
+        catch: (err) => new BrowserLaunchError(err),
+        try: () => context.storageState({ path: ctxPath }),
+      });
 
       yield* Effect.tryPromise({
         catch: (err) => new BrowserLaunchError(err),
