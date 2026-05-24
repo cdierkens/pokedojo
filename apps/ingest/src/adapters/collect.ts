@@ -9,11 +9,11 @@
  */
 import { Effect } from "effect";
 
-import { BrowserScraperLive } from "../browser-scrape.js";
-
-import { deduplicateItems } from "./dedup.js";
 import type { NewsletterItem } from "./newsletter-item.js";
-import { scrapeRecentTournaments } from "./limitless.js";
+
+import { BrowserScraperLive } from "../browser-scrape.js";
+import { deduplicateItems } from "./dedup.js";
+import { scrapeCommunityMegaEvents, scrapeOfficialResults } from "./limitless.js";
 import { scrapeLatestArticles } from "./pokebeach.js";
 import { scrapeNews } from "./pokemon-com.js";
 
@@ -26,10 +26,18 @@ export const collectAll = (): Effect.Effect<NewsletterItem[], never> =>
   Effect.gen(function* () {
     const results = yield* Effect.all(
       [
-        // Limitless: no browser needed, pure HTTP
-        scrapeRecentTournaments().pipe(
+        // Official Play! Pokémon results (Regionals, ICs, Worlds, Special Events)
+        scrapeOfficialResults().pipe(
           Effect.catchAll((e) => {
-            console.warn(`[limitless] ${e._tag}: ${e.message}`);
+            console.warn(`[limitless/official] ${e._tag}: ${e.message}`);
+            return Effect.succeed([]);
+          }),
+        ),
+
+        // Large community events (300+ players, meta-relevant)
+        scrapeCommunityMegaEvents().pipe(
+          Effect.catchAll((e) => {
+            console.warn(`[limitless/community] ${e._tag}: ${e.message}`);
             return Effect.succeed([]);
           }),
         ),
@@ -52,7 +60,7 @@ export const collectAll = (): Effect.Effect<NewsletterItem[], never> =>
           }),
         ),
       ],
-      { concurrency: 3 },
+      { concurrency: 4 },
     );
 
     const allItems = results.flat();

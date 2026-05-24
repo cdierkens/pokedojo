@@ -1,30 +1,22 @@
 /**
- * Limitless TCG adapter — fetches recent tournament results from the
- * play.limitlesstcg.com public API. No authentication or browser context required.
+ * Limitless TCG adapter — fetches official Play! Pokémon tournament results.
+ *
+ * Two data sources on the same platform:
+ *
+ * 1. limitlesstcg.com/tournaments — Official Play! Pokémon events (Regionals,
+ *    Internationals, Special Events, Champions League, Worlds). Server-rendered
+ *    HTML with data-* attributes containing date, players, winner, etc.
+ *    This is the PRIMARY source for competitive TCG results.
+ *
+ * 2. play.limitlesstcg.com/api — Community-hosted online events. JSON API with
+ *    full standings. Only surfaced for very large events (300+ players).
+ *
+ * No browser context is required — both are plain HTTP.
  */
+import * as cheerio from "cheerio";
 import { Effect, Schema } from "effect";
 
 import { NewsletterItemSchema } from "./newsletter-item.js";
-
-// --- API Response Schemas ---
-
-const LimitlessTournamentSchema = Schema.Struct({
-  id: Schema.String,
-  name: Schema.String,
-  game: Schema.String,
-  format: Schema.NullOr(Schema.String),
-  date: Schema.String,
-  players: Schema.Number,
-  organizerId: Schema.Number,
-});
-
-type LimitlessTournament = typeof LimitlessTournamentSchema.Type;
-
-const LimitlessStandingSchema = Schema.Struct({
-  name: Schema.String,
-  country: Schema.optional(Schema.String),
-  decklist: Schema.optional(Schema.Unknown),
-});
 
 // --- Error types ---
 
@@ -33,54 +25,136 @@ export class LimitlessApiError extends Schema.TaggedError<LimitlessApiError>()(
   { message: Schema.String, statusCode: Schema.Number },
 ) {}
 
+export class LimitlessParseError extends Schema.TaggedError<LimitlessParseError>()(
+  "LimitlessParseError",
+  { message: Schema.String },
+) {}
+
 // --- Constants ---
 
-const BASE_URL = "https://play.limitlesstcg.com";
-const API_URL = `${BASE_URL}/api`;
+const OFFICIAL_BASE = "https://limitlesstcg.com";
 
 /**
- * Minimum players to be considered "high-profile" — filters out tiny locals.
- * Community online events with 150+ are generally well-known series.
+ * Official event types supported by server-side filtering:
+ * regional, international, worlds, special
+ * Comma-separated in query param. "time=3months" keeps results recent.
  */
-const DEFAULT_MIN_PLAYERS = 150;
+const OFFICIAL_EVENT_TYPES = "regional,international,worlds,special";
+const OFFICIAL_TOURNAMENTS_URL =
+  `${OFFICIAL_BASE}/tournaments?type=${encodeURIComponent(OFFICIAL_EVENT_TYPES)}&format=standard&time=3months`;
+
+const COMMUNITY_BASE = "https://play.limitlesstcg.com";
+const COMMUNITY_API = `${COMMUNITY_BASE}/api`;
+
+/** Only surface community events with 300+ players */
+const COMMUNITY_MIN_PLAYERS = 300;
+
+// --- Schemas (community API) ---
+
+const CommunityTournamentSchema = Schema.Struct({
+  date: Schema.String,
+  format: Schema.NullOr(Schema.String),
+  game: Schema.String,
+  id: Schema.String,
+  name: Schema.String,
+  organizerId: Schema.Number,
+  players: Schema.Number,
+});
+
+// ============================================================
+// OFFICIAL PLAY! POKEMON RESULTS (limitlesstcg.com)
+// ============================================================
 
 /**
- * Known recurring high-quality competitive series (organizer-run but large).
- * These get included even if slightly below the player threshold.
+ * Scrape recent official Play! Pokémon results from limitlesstcg.com.
+ * Returns Regionals, Internationals, Special Events, Champions League, etc.
+ *
+ * Data is parsed from server-rendered HTML table rows with data-* attributes:
+ * data-date, data-country, data-name, data-format, data-players, data-winner
  */
-const NOTABLE_SERIES_KEYWORDS = [
-  "regional",
-  "international",
-  "worlds",
-  "league cup",
-  "special event",
-  "moujii",
-  "sunny's weekly",
-  "tournament of doom",
-  "trainers travel",
-  "last prize",
-  "rare candy club",
-] as const;
+export const scrapeOfficialResults = (options?: {
+  maxResults?: number;
+}): Effect.Effect<
+  Array<typeof NewsletterItemSchema.Type>,
+  LimitlessApiError | LimitlessParseError
+> => {
+  const maxResults = options?.maxResults ?? 10;
 
-// --- Helpers ---
+  return Effect.tryPromise({
+    try: () => fetch(OFFICIAL_TOURNAMENTS_URL).then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.text();
+    }),
+    catch: (e) =>
+      new LimitlessApiError({
+        message: `Failed to fetch official results: ${String(e)}`,
+        statusCode: 0,
+      }),
+  }).pipe(
+    Effect.flatMap((html) => parseOfficialTournaments(html, maxResults)),
+  );
+};
 
-const fetchJson = <A>(
-  url: string,
-  schema: Schema.Schema<A>,
-): Effect.Effect<A, LimitlessApiError> =>
-  Effect.tryPromise({
+/**
+ * Scrape top cut results for a specific official tournament.
+ * Returns player names and placements from the results table.
+ */
+export const scrapeOfficialTopCut = (
+  tournamentId: string,
+  topN = 8,
+): Effect.Effect<
+  Array<{ name: string; placement: number }>,
+  LimitlessApiError | LimitlessParseError
+> => {
+  const url = `${OFFICIAL_BASE}/tournaments/${tournamentId}`;
+
+  return Effect.tryPromise({
+    try: () => fetch(url).then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.text();
+    }),
+    catch: (e) =>
+      new LimitlessApiError({
+        message: `Failed to fetch tournament ${tournamentId}: ${String(e)}`,
+        statusCode: 0,
+      }),
+  }).pipe(
+    Effect.flatMap((html) => parseTopCut(html, topN)),
+  );
+};
+
+// ============================================================
+// COMMUNITY MEGA-EVENTS (play.limitlesstcg.com API)
+// ============================================================
+
+/**
+ * Fetch recent large community tournaments (300+ players).
+ * These are NOT official but are competitively meaningful for meta analysis.
+ */
+export const scrapeCommunityMegaEvents = (options?: {
+  maxResults?: number;
+  minPlayers?: number;
+}): Effect.Effect<
+  Array<typeof NewsletterItemSchema.Type>,
+  LimitlessApiError
+> => {
+  const minPlayers = options?.minPlayers ?? COMMUNITY_MIN_PLAYERS;
+  const maxResults = options?.maxResults ?? 5;
+  const url = `${COMMUNITY_API}/tournaments?game=PTCG&format=STANDARD&limit=200`;
+
+  return Effect.tryPromise({
     try: () => fetch(url).then((r) => {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return r.json();
     }),
     catch: (e) =>
       new LimitlessApiError({
-        message: `Failed to fetch ${url}: ${String(e)}`,
+        message: `Failed to fetch community API: ${String(e)}`,
         statusCode: 0,
       }),
   }).pipe(
     Effect.flatMap((raw) =>
-      Schema.decodeUnknown(schema)(raw).pipe(
+      Schema.decodeUnknown(Schema.Array(CommunityTournamentSchema))(raw).pipe(
         Effect.mapError(
           (e) =>
             new LimitlessApiError({
@@ -90,88 +164,125 @@ const fetchJson = <A>(
         ),
       ),
     ),
-  );
-
-// --- Public API ---
-
-/**
- * Fetch recent high-profile PTCG tournaments.
- *
- * "High-profile" means either:
- * - 150+ players (large community events), OR
- * - Matches a known notable series keyword (regardless of size)
- *
- * Returns at most `maxResults` NewsletterItems sorted by player count.
- */
-export const scrapeRecentTournaments = (options?: {
-  minPlayers?: number;
-  maxResults?: number;
-  format?: string;
-}): Effect.Effect<
-  Array<typeof NewsletterItemSchema.Type>,
-  LimitlessApiError
-> => {
-  const minPlayers = options?.minPlayers ?? DEFAULT_MIN_PLAYERS;
-  const maxResults = options?.maxResults ?? 10;
-  const format = options?.format ?? "STANDARD";
-
-  const url = `${API_URL}/tournaments?game=PTCG&format=${format}&limit=200`;
-
-  return fetchJson(url, Schema.Array(LimitlessTournamentSchema)).pipe(
     Effect.map((tournaments) =>
       tournaments
-        .filter((t) => isHighProfile(t, minPlayers))
+        .filter((t) => t.players >= minPlayers)
         .sort((a, b) => b.players - a.players)
         .slice(0, maxResults)
-        .map(tournamentToNewsletterItem),
+        .map((t) => ({
+          category: "tournament-results" as const,
+          publishedAt: t.date.split("T")[0] ?? t.date,
+          source: "limitless" as const,
+          summary: `${t.players} players • Community event • ${t.format ?? "Standard"} format`,
+          title: t.name,
+          url: `${COMMUNITY_BASE}/tournaments/${t.id}`,
+        })),
     ),
   );
 };
 
-/**
- * Fetch standings (top cut) for a specific tournament.
- * Returns the winner's name and deck info for newsletter summaries.
- */
-export const fetchTournamentStandings = (
-  tournamentId: string,
-  topN = 8,
-): Effect.Effect<
-  Array<{ name: string; country: string | undefined }>,
-  LimitlessApiError
-> =>
-  fetchJson(
-    `${API_URL}/tournaments/${tournamentId}/standings`,
-    Schema.Array(LimitlessStandingSchema),
-  ).pipe(
-    Effect.map((standings) =>
-      standings.slice(0, topN).map((s) => ({
-        name: s.name,
-        country: s.country,
-      })),
-    ),
-  );
+// --- Internal: Parsers ---
 
-// --- Internal ---
+function parseOfficialTournaments(
+  html: string,
+  maxResults: number,
+): Effect.Effect<Array<typeof NewsletterItemSchema.Type>, LimitlessParseError> {
+  return Effect.try({
+    try: () => {
+      const $ = cheerio.load(html);
+      const items: Array<typeof NewsletterItemSchema.Type> = [];
 
-function isHighProfile(t: LimitlessTournament, minPlayers: number): boolean {
-  if (t.players >= minPlayers) return true;
+      $("tr[data-date][data-name]").each((_, row) => {
+        if (items.length >= maxResults) return;
 
-  const nameLower = t.name.toLowerCase();
-  return NOTABLE_SERIES_KEYWORDS.some((kw) => nameLower.includes(kw));
+        const $row = $(row);
+        const name = $row.attr("data-name") ?? "";
+        const date = $row.attr("data-date") ?? "";
+        const players = $row.attr("data-players") ?? "";
+        const winner = $row.attr("data-winner") ?? "";
+        const country = $row.attr("data-country") ?? "";
+
+        if (!name) return;
+
+        // Extract tournament ID from the link in the row
+        const link = $row.find('a[href^="/tournaments/"]').attr("href") ?? "";
+        const idMatch = link.match(/\/tournaments\/(\d+)/);
+        const tournamentId = idMatch?.[1] ?? "";
+        const url = tournamentId
+          ? `${OFFICIAL_BASE}/tournaments/${tournamentId}`
+          : `${OFFICIAL_BASE}/tournaments`;
+
+        // Winner format is "CC-Name" where CC is country code
+        const winnerName = winner.includes("-")
+          ? winner.split("-").slice(1).join("-")
+          : winner;
+
+        const eventType = inferEventType(name);
+        const parts = [`Official ${eventType}`];
+        if (players) parts.push(`${players} players`);
+        if (country) parts.push(country);
+        if (winnerName) parts.push(`Won by ${winnerName}`);
+
+        items.push({
+          category: "tournament-results",
+          publishedAt: date,
+          source: "limitless",
+          summary: parts.join(" • "),
+          title: name,
+          url,
+        });
+      });
+
+      return items;
+    },
+    catch: (e) =>
+      new LimitlessParseError({
+        message: `Failed to parse official results: ${String(e)}`,
+      }),
+  });
 }
 
-function tournamentToNewsletterItem(
-  t: LimitlessTournament,
-): typeof NewsletterItemSchema.Type {
-  const tournamentUrl = `${BASE_URL}/tournaments/${t.id}`;
-  const dateStr = t.date.split("T")[0] ?? t.date;
+function parseTopCut(
+  html: string,
+  topN: number,
+): Effect.Effect<Array<{ name: string; placement: number }>, LimitlessParseError> {
+  return Effect.try({
+    try: () => {
+      const $ = cheerio.load(html);
+      const results: Array<{ name: string; placement: number }> = [];
 
-  return {
-    source: "limitless",
-    category: "tournament-results",
-    title: t.name,
-    url: tournamentUrl,
-    publishedAt: dateStr,
-    summary: `${t.players} players • ${t.format ?? "Unknown"} format`,
-  };
+      $("table tr").each((_, row) => {
+        if (results.length >= topN) return;
+
+        const cells = $(row).find("td");
+        if (cells.length < 2) return;
+
+        const placement = parseInt($(cells[0]).text().trim(), 10);
+        const name = $(cells[1]).text().trim();
+
+        if (!isNaN(placement) && name) {
+          results.push({ name, placement });
+        }
+      });
+
+      return results;
+    },
+    catch: (e) =>
+      new LimitlessParseError({
+        message: `Failed to parse top cut: ${String(e)}`,
+      }),
+  });
+}
+
+function inferEventType(name: string): string {
+  const lower = name.toLowerCase();
+  if (lower.includes("international") || lower.includes("euic") || lower.includes("naic")) {
+    return "International Championship";
+  }
+  if (lower.includes("regional")) return "Regional Championship";
+  if (lower.includes("special")) return "Special Event";
+  if (lower.includes("worlds") || lower.includes("world")) return "World Championship";
+  if (lower.includes("champions league")) return "Champions League";
+  if (lower.includes("league")) return "League Event";
+  return "Championship Event";
 }
