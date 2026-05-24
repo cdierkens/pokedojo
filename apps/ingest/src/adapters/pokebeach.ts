@@ -40,73 +40,25 @@ export const scrapeLatestArticles = (options?: {
   const maxResults = options?.maxResults ?? 15;
 
   return Effect.tryPromise({
+    catch: (e) => {
+      const status = e instanceof Error && e.message.startsWith("HTTP ")
+        ? Number(e.message.slice(5))
+        : 0;
+      return new PokeBeachFetchError({
+        message: `Failed to fetch PokéBeach: ${String(e)}`,
+        statusCode: status,
+      });
+    },
     try: () => fetch(POKEBEACH_HOME).then((r) => {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return r.text();
     }),
-    catch: (e) =>
-      new PokeBeachFetchError({
-        message: `Failed to fetch PokéBeach: ${String(e)}`,
-        statusCode: 0,
-      }),
   }).pipe(
     Effect.flatMap((html) => parseArticleListing(html, maxResults)),
   );
 };
 
 // --- Internal ---
-
-function parseArticleListing(
-  html: string,
-  maxResults: number,
-): Effect.Effect<NewsletterItem[], PokeBeachParseError> {
-  return Effect.try({
-    try: () => {
-      const $ = cheerio.load(html);
-      const items: NewsletterItem[] = [];
-      const seen = new Set<string>();
-
-      // PokéBeach article links follow pattern: pokebeach.com/YYYY/MM/slug
-      $('a[href*="pokebeach.com/202"]').each((_, el) => {
-        if (items.length >= maxResults) return;
-
-        const $el = $(el);
-        const href = $el.attr("href") ?? "";
-        const text = $el.text().trim();
-
-        // Skip non-article links (comments, categories, short text)
-        if (!href.match(/pokebeach\.com\/202\d\/\d{2}\/[\w-]+/)) return;
-        if (href.includes("#")) return;
-        if (text.length < 15) return;
-        if (seen.has(href)) return;
-        seen.add(href);
-
-        // Extract date from URL path: /2026/05/slug
-        const dateMatch = href.match(/\/(\d{4})\/(\d{2})\//);
-        const publishedAt = dateMatch
-          ? `${dateMatch[1]}-${dateMatch[2]}-01`
-          : new Date().toISOString().split("T")[0] ?? "";
-
-        const category = inferCategory(text);
-
-        items.push({
-          category,
-          publishedAt,
-          source: "pokebeach",
-          summary: text,
-          title: text,
-          url: href,
-        });
-      });
-
-      return items;
-    },
-    catch: (e) =>
-      new PokeBeachParseError({
-        message: `Failed to parse PokéBeach HTML: ${String(e)}`,
-      }),
-  });
-}
 
 function inferCategory(title: string): NewsletterItem["category"] {
   const lower = title.toLowerCase();
@@ -127,4 +79,56 @@ function inferCategory(title: string): NewsletterItem["category"] {
     return "event-announcement";
   }
   return "news";
+}
+
+function parseArticleListing(
+  html: string,
+  maxResults: number,
+): Effect.Effect<NewsletterItem[], PokeBeachParseError> {
+  return Effect.try({
+    catch: (e) =>
+      new PokeBeachParseError({
+        message: `Failed to parse PokéBeach HTML: ${String(e)}`,
+      }),
+    try: () => {
+      const $ = cheerio.load(html);
+      const items: NewsletterItem[] = [];
+      const seen = new Set<string>();
+
+      // PokéBeach article links follow pattern: pokebeach.com/YYYY/MM/slug
+      $('a[href*="pokebeach.com/202"]').each((_, el) => {
+        if (items.length >= maxResults) return;
+
+        const $el = $(el);
+        const href = $el.attr("href") ?? "";
+        const text = $el.text().trim();
+
+        // Skip non-article links (comments, categories, short text)
+        if (!(/pokebeach\.com\/202\d\/\d{2}\/[\w-]+/.exec(href))) return;
+        if (href.includes("#")) return;
+        if (text.length < 15) return;
+        if (seen.has(href)) return;
+        seen.add(href);
+
+        // Extract date from URL path: /2026/05/slug
+        const dateMatch = /\/(\d{4})\/(\d{2})\//.exec(href);
+        const publishedAt = dateMatch
+          ? `${dateMatch[1]}-${dateMatch[2]}-01`
+          : new Date().toISOString().split("T")[0] ?? "";
+
+        const category = inferCategory(text);
+
+        items.push({
+          category,
+          publishedAt,
+          source: "pokebeach",
+          summary: text,
+          title: text,
+          url: href,
+        });
+      });
+
+      return items;
+    },
+  });
 }

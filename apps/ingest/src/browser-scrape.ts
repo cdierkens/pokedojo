@@ -14,10 +14,9 @@ import { Context, Duration, Effect, Layer } from "effect";
  * This service implements that pattern as an Effect service.
  */
 import { type ChildProcess, spawn } from "node:child_process";
-import { access, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { access, writeFile } from "node:fs/promises";
 import * as path from "node:path";
-import { chromium } from "playwright";
+import { chromium } from "playwright-core";
 
 // --- Errors ---
 
@@ -130,16 +129,6 @@ function assertContextExists(
   });
 }
 
-function cleanupChrome(
-  chrome: ChildProcess,
-  profileDir: string,
-): Effect.Effect<void, never> {
-  return Effect.sync(() => {
-    chrome.kill("SIGTERM");
-    rm(profileDir, { force: true, recursive: true }).catch(() => {});
-  });
-}
-
 /**
  * Connect CDP to a running Chrome instance, wait for page hydration,
  * scroll to trigger lazy content, and extract the HTML.
@@ -191,6 +180,8 @@ function getContextPath(site: string): string {
 
 /**
  * Full scrape cycle: spawn Chrome → wait → connect → extract → cleanup.
+ * Uses the persistent Chrome profile created by context-capture so that
+ * cookies from prior sessions are available to help pass WAF challenges.
  */
 function scrapeUrl(
   site: string,
@@ -203,13 +194,14 @@ function scrapeUrl(
     // Context file must exist (proves user has done initial capture)
     yield* assertContextExists(site);
 
-    const { chrome, profileDir } = yield* spawnChrome(url);
+    const profileDir = path.join(CONTEXTS_DIR, `.chrome-profile-${site}`);
+    const { chrome } = yield* spawnChrome(url, profileDir);
 
     // Wait for Chrome to navigate and pass the JS challenge
     yield* Effect.sleep(Duration.millis(PAGE_LOAD_WAIT_MS));
 
     const { html, statusCode } = yield* extractPageContent(url, site).pipe(
-      Effect.ensuring(cleanupChrome(chrome, profileDir)),
+      Effect.ensuring(Effect.sync(() => { chrome.kill("SIGTERM"); })),
     );
 
     return { html, statusCode, url };
@@ -218,16 +210,15 @@ function scrapeUrl(
 
 /**
  * Spawn a headed Chrome process positioned off-screen and wait for CDP.
- * Returns the child process and a temp profile dir (caller must clean up).
+ * Uses the provided profile directory (persistent across runs) to retain cookies.
  */
 function spawnChrome(
   url: string,
-): Effect.Effect<{ chrome: ChildProcess; profileDir: string }, BrowserLaunchError> {
+  profileDir: string,
+): Effect.Effect<{ chrome: ChildProcess }, BrowserLaunchError> {
   return Effect.tryPromise({
     catch: (err) => new BrowserLaunchError(err),
     try: async () => {
-      const profileDir = await mkdtemp(path.join(tmpdir(), ".chrome-scrape-"));
-
       const chrome = spawn(getChromePath(), [
         `--remote-debugging-port=${CDP_PORT}`,
         `--user-data-dir=${profileDir}`,
@@ -250,12 +241,11 @@ function spawnChrome(
         chrome.on("error", (e) => {
           clearTimeout(timeout);
           chrome.kill("SIGTERM");
-          rm(profileDir, { force: true, recursive: true }).catch(() => {});
           reject(e);
         });
       });
 
-      return { chrome, profileDir };
+      return { chrome };
     },
   });
 }

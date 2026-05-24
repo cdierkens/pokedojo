@@ -16,7 +16,7 @@
 import * as cheerio from "cheerio";
 import { Effect, Schema } from "effect";
 
-import { NewsletterItemSchema } from "./newsletter-item.js";
+import type { NewsletterItem } from "./newsletter-item.js";
 
 // --- Error types ---
 
@@ -75,7 +75,7 @@ const CommunityTournamentSchema = Schema.Struct({
 export const scrapeOfficialResults = (options?: {
   maxResults?: number;
 }): Effect.Effect<
-  typeof NewsletterItemSchema.Type[],
+  NewsletterItem[],
   LimitlessApiError | LimitlessParseError
 > => {
   const maxResults = options?.maxResults ?? 10;
@@ -135,7 +135,7 @@ export const scrapeCommunityMegaEvents = (options?: {
   maxResults?: number;
   minPlayers?: number;
 }): Effect.Effect<
-  typeof NewsletterItemSchema.Type[],
+  NewsletterItem[],
   LimitlessApiError
 > => {
   const minPlayers = options?.minPlayers ?? COMMUNITY_MIN_PLAYERS;
@@ -199,7 +199,7 @@ function inferEventType(name: string): string {
 function parseOfficialTournaments(
   html: string,
   maxResults: number,
-): Effect.Effect<typeof NewsletterItemSchema.Type[], LimitlessParseError> {
+): Effect.Effect<NewsletterItem[], LimitlessParseError> {
   return Effect.try({
     catch: (e) =>
       new LimitlessParseError({
@@ -207,7 +207,7 @@ function parseOfficialTournaments(
       }),
     try: () => {
       const $ = cheerio.load(html);
-      const items: typeof NewsletterItemSchema.Type[] = [];
+      const items: NewsletterItem[] = [];
 
       $("tr[data-date][data-name]").each((_, row) => {
         if (items.length >= maxResults) return;

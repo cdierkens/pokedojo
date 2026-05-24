@@ -109,6 +109,14 @@ export function scrapeRulesPage(): Effect.Effect<
   });
 }
 
+/** Convert date strings like "May 22, 2026" to ISO 8601 (YYYY-MM-DD) */
+function normalizeDate(dateStr: string): string {
+  if (!dateStr) return new Date().toISOString().slice(0, 10);
+  const parsed = Date.parse(dateStr);
+  if (Number.isNaN(parsed)) return new Date().toISOString().slice(0, 10);
+  return new Date(parsed).toISOString().slice(0, 10);
+}
+
 /**
  * Parse the Pokemon.com /us/pokemon-news/ listing page.
  *
@@ -129,7 +137,7 @@ function parseNewsPage(
   $(".news-list li > a").each((_, el) => {
     const $a = $(el);
     const href = $a.attr("href");
-    if (!href || !href.includes("/pokemon-news/")) return;
+    if (!href?.includes("/pokemon-news/")) return;
 
     const url = href.startsWith("http")
       ? href
@@ -172,7 +180,7 @@ function parseNewsPage(
     items.push({
       category,
       imageUrl,
-      publishedAt: dateStr || new Date().toISOString(),
+      publishedAt: normalizeDate(dateStr),
       summary: summary || title,
       title,
       url,

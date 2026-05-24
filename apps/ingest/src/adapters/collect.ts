@@ -19,8 +19,8 @@ import { scrapeNews } from "./pokemon-com.js";
 
 /**
  * Collect newsletter items from all sources.
- * Browser-dependent sources (Pokemon.com, PokéBeach) gracefully degrade
- * if their context is missing — they log a warning and return empty.
+ * Browser-dependent sources (Pokemon.com) gracefully degrade if their
+ * context is missing — they log a warning and return empty.
  */
 export const collectAll = (): Effect.Effect<NewsletterItem[], never> =>
   Effect.gen(function* () {
@@ -46,7 +46,11 @@ export const collectAll = (): Effect.Effect<NewsletterItem[], never> =>
         scrapeNews().pipe(
           Effect.provide(BrowserScraperLive),
           Effect.catchAll((e) => {
-            console.warn(`[pokemon.com] ${e._tag}: ${String(e)}`);
+            const detail = "message" in e ? e.message
+              : "reason" in e ? String(e.reason)
+              : "site" in e ? `site=${e.site}`
+              : String(e);
+            console.warn(`[pokemon.com] ${e._tag}: ${detail}`);
             return Effect.succeed([]);
           }),
         ),

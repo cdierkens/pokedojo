@@ -13,7 +13,7 @@ import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import * as path from "node:path";
 import * as readline from "node:readline";
-import { chromium } from "playwright";
+import { chromium } from "playwright-core";
 
 // Site configs: name -> homepage URL
 const SITES: Record<string, { name: string; url: string }> = {
