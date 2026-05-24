@@ -38,21 +38,25 @@ jobs:
           docker build -t "$IMAGE" -f apps/ingest/Dockerfile .
           docker push "$IMAGE"
       - name: Deploy to Cloud Run
+        id: deploy
         run: |
-          gcloud run deploy pokedojo-ingest \
+          SERVICE_URL=$(gcloud run deploy pokedojo-ingest \
             --image "${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GOOGLE_CLOUD_PROJECT }}/pokedojo/ingest:${{ github.sha }}" \
             --region ${{ vars.GCP_REGION }} \
             --platform managed \
             --no-allow-unauthenticated \
             --service-account "ingest-worker@${{ vars.GOOGLE_CLOUD_PROJECT }}.iam.gserviceaccount.com" \
-            --set-env-vars "GOOGLE_CLOUD_PROJECT=${{ vars.GOOGLE_CLOUD_PROJECT }},FIRESTORE_DATABASE_ID=(default),CLOUD_TASKS_QUEUE=projects/${{ vars.GOOGLE_CLOUD_PROJECT }}/locations/${{ vars.GCP_REGION }}/queues/pokedojo-ingest-cards,INGEST_SERVICE_ACCOUNT_EMAIL=ingest-worker@${{ vars.GOOGLE_CLOUD_PROJECT }}.iam.gserviceaccount.com"
-      - name: Set service URL env var
-        run: |
-          SERVICE_URL=$(gcloud run services describe pokedojo-ingest --region ${{ vars.GCP_REGION }} --format 'value(status.url)')
+            --set-env-vars "GOOGLE_CLOUD_PROJECT=${{ vars.GOOGLE_CLOUD_PROJECT }},FIRESTORE_DATABASE_ID=(default),CLOUD_TASKS_QUEUE=projects/${{ vars.GOOGLE_CLOUD_PROJECT }}/locations/${{ vars.GCP_REGION }}/queues/pokedojo-ingest-cards,INGEST_SERVICE_ACCOUNT_EMAIL=ingest-worker@${{ vars.GOOGLE_CLOUD_PROJECT }}.iam.gserviceaccount.com" \
+            --format 'value(status.url)')
           echo "SERVICE_URL=$SERVICE_URL" >> $GITHUB_ENV
+          echo "Service URL: $SERVICE_URL"
+      - name: Set INGEST_SERVICE_URL on service
+        run: |
           gcloud run services update pokedojo-ingest \
             --region ${{ vars.GCP_REGION }} \
             --update-env-vars "INGEST_SERVICE_URL=$SERVICE_URL"
+      - name: Wait for revision readiness
+        run: sleep 10
       - name: Smoke test (health check)
         continue-on-error: true
         run: |
