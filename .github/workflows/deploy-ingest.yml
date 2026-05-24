@@ -47,6 +47,7 @@ jobs:
             --no-allow-unauthenticated \
             --service-account "ingest-worker@${{ vars.GOOGLE_CLOUD_PROJECT }}.iam.gserviceaccount.com" \
             --set-env-vars "GOOGLE_CLOUD_PROJECT=${{ vars.GOOGLE_CLOUD_PROJECT }},FIRESTORE_DATABASE_ID=(default),CLOUD_TASKS_QUEUE=projects/${{ vars.GOOGLE_CLOUD_PROJECT }}/locations/${{ vars.GCP_REGION }}/queues/pokedojo-ingest-cards,INGEST_SERVICE_ACCOUNT_EMAIL=ingest-worker@${{ vars.GOOGLE_CLOUD_PROJECT }}.iam.gserviceaccount.com" \
+            --startup-probe-path /health \
             --format 'value(status.url)')
           echo "SERVICE_URL=$SERVICE_URL" >> $GITHUB_ENV
           echo "Service URL: $SERVICE_URL"
@@ -55,20 +56,13 @@ jobs:
           gcloud run services update pokedojo-ingest \
             --region ${{ vars.GCP_REGION }} \
             --update-env-vars "INGEST_SERVICE_URL=$SERVICE_URL"
-      - name: Wait for revision readiness
-        run: sleep 10
-      - name: Smoke test (health check)
-        continue-on-error: true
-        run: |
-          TOKEN=$(gcloud auth print-access-token)
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $TOKEN" "$SERVICE_URL/health")
-          echo "Health check: $STATUS"
-          [ "$STATUS" = "200" ] || exit 1
-      - name: Trigger test dispatch
+      - name: Trigger full ingest
         if: inputs.run_dispatch == 'true'
         run: |
-          TOKEN=$(gcloud auth print-access-token)
-          curl -s -X POST "$SERVICE_URL/dispatch" \
-            -H "Authorization: Bearer $TOKEN" \
+          gcloud run services proxy pokedojo-ingest --region ${{ vars.GCP_REGION }} --port 9999 &
+          PROXY_PID=$!
+          sleep 3
+          curl -s -X POST "http://localhost:9999/dispatch" \
             -H "Content-Type: application/json" \
-            -d '{"source":"tcgdex-cards","setLimit":1,"limit":5}' | jq .
+            -d '{"source":"tcgdex-cards"}' | jq .
+          kill $PROXY_PID 2>/dev/null || true
