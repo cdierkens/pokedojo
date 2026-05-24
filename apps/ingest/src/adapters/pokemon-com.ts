@@ -109,45 +109,65 @@ export function scrapeRulesPage(): Effect.Effect<
   });
 }
 
+/**
+ * Parse the Pokemon.com /us/pokemon-news/ listing page.
+ *
+ * Actual structure (as of 2026-05):
+ *   div.news-list > div.clear > ul > li > a[href] > div.content-block > div.news-article
+ *     img[alt]
+ *     div.news-wrapper > div.date-and-tags > p.date + p.tags
+ *                       > h3 (title)
+ *                       > p.hidden-mobile (description)
+ */
 function parseNewsPage(
   html: string,
 ): Omit<NewsletterItem, "rawHtml" | "source">[] {
   const $ = cheerio.load(html);
   const items: Omit<NewsletterItem, "rawHtml" | "source">[] = [];
+  const seen = new Set<string>();
 
-  // Pokemon.com news listing page structure
-  $("li.news-list-item, article, [class*='news']").each((_, el) => {
-    const $el = $(el);
-    const titleEl = $el.find("h3, h2, [class*='title']").first();
-    const linkEl = $el.find("a").first();
-    const dateEl = $el.find("time, [class*='date'], [datetime]").first();
-    const summaryEl = $el.find("p, [class*='description']").first();
-    const imgEl = $el.find("img").first();
-
-    const title = titleEl.text().trim();
-    const href = linkEl.attr("href");
-    const dateStr =
-      dateEl.attr("datetime") ?? dateEl.text().trim() ?? "";
-    const summary = summaryEl.text().trim();
-    const imageUrl = imgEl.attr("src") ?? undefined;
-
-    if (!title || !href) return;
+  $(".news-list li > a").each((_, el) => {
+    const $a = $(el);
+    const href = $a.attr("href");
+    if (!href || !href.includes("/pokemon-news/")) return;
 
     const url = href.startsWith("http")
       ? href
       : `https://www.pokemon.com${href}`;
 
-    // Categorize based on content signals
-    const lowerTitle = title.toLowerCase();
-    const category = lowerTitle.includes("rule") ||
-      lowerTitle.includes("ban") ||
-      lowerTitle.includes("regulation")
+    // Deduplicate (page may render same article in featured + list)
+    if (seen.has(url)) return;
+    seen.add(url);
+
+    const $article = $a.find(".news-article");
+    const title = $article.find("h3").text().trim();
+    const dateStr = $article.find("p.date").first().text().trim();
+    const tags = $article.find("p.tags").text().trim();
+    const summary = $article.find("p.hidden-mobile").text().trim();
+    const imgSrc = $article.find("img").attr("src");
+
+    if (!title) return;
+
+    const imageUrl = imgSrc?.startsWith("http")
+      ? imgSrc
+      : imgSrc
+        ? `https://www.pokemon.com${imgSrc}`
+        : undefined;
+
+    // Categorize based on tags and title
+    const lower = `${title} ${tags}`.toLowerCase();
+    const category = lower.includes("rule") ||
+      lower.includes("ban") ||
+      lower.includes("regulation")
       ? ("rules-update" as const)
-      : lowerTitle.includes("championship") ||
-          lowerTitle.includes("tournament") ||
-          lowerTitle.includes("regional")
+      : lower.includes("championship") ||
+          lower.includes("tournament") ||
+          lower.includes("regional") ||
+          lower.includes("play! pokémon")
         ? ("event-announcement" as const)
-        : ("news" as const);
+        : lower.includes("trading card game") || lower.includes("tcg")
+          ? ("set-reveal" as const)
+          : ("news" as const);
 
     items.push({
       category,

@@ -1,19 +1,23 @@
 import { Context, Duration, Effect, Layer } from "effect";
 /**
- * Effect service for browser-based scraping with pre-captured contexts.
+ * Effect service for browser-based scraping using a real headed Chrome process.
  *
- * Loads a saved Playwright storageState (cookies + localStorage) to bypass
- * WAF protections on sites like Pokemon.com and PokéBeach. Runs headless
- * for automated pipeline use.
+ * Imperva WAF (used by Pokemon.com) detects ALL automated browsers — headless
+ * Chrome, Playwright Chromium, and even channel:"chrome" with CDP attached at
+ * launch. The only proven bypass is:
+ *
+ *   1. Spawn a real Chrome subprocess (headed, off-screen)
+ *   2. Let Chrome navigate and pass the JS challenge on its own
+ *   3. Connect CDP AFTER the page has loaded to extract content
+ *   4. Save cookies at the end to keep the session fresh
+ *
+ * This service implements that pattern as an Effect service.
  */
-import { access } from "node:fs/promises";
+import { type ChildProcess, spawn } from "node:child_process";
+import { access, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import * as path from "node:path";
-import {
-  type Browser,
-  type BrowserContext,
-  chromium,
-  type Page,
-} from "playwright";
+import { chromium } from "playwright";
 
 // --- Errors ---
 
@@ -65,6 +69,22 @@ const CONTEXTS_DIR = path.resolve(
 
 const DELAY_BETWEEN_REQUESTS_MS = 2000;
 
+/** Time for Chrome to load the page and pass JS challenges */
+const PAGE_LOAD_WAIT_MS = 12_000;
+
+/** Time for SPA content to hydrate after initial load */
+const HYDRATION_WAIT_MS = 3000;
+
+const CDP_PORT = 9223;
+
+const CHROME_PATHS: Record<string, string> = {
+  darwin: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  linux: "/usr/bin/google-chrome",
+  win32: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+};
+
+// --- Service Interface ---
+
 export interface BrowserScraper {
   /** Scrape multiple URLs sequentially with respectful delays */
   readonly scrapeMultiple: (
@@ -91,17 +111,19 @@ export interface BrowserScraper {
   >;
 }
 
-// --- Service Interface ---
+export const BrowserScraper = Context.GenericTag<BrowserScraper>(
+  "@pokedojo/ingest/BrowserScraper",
+);
+
+// --- Helpers ---
 
 function getContextPath(site: string): string {
   return path.join(CONTEXTS_DIR, `${site}.json`);
 }
 
-export const BrowserScraper = Context.GenericTag<BrowserScraper>(
-  "@pokedojo/ingest/BrowserScraper",
-);
-
-// --- Implementation ---
+function getChromePath(): string {
+  return CHROME_PATHS[process.platform] ?? CHROME_PATHS.linux;
+}
 
 function assertContextExists(
   site: string,
@@ -116,49 +138,121 @@ function assertContextExists(
   });
 }
 
-function createContext(
-  browser: Browser,
-  storagePath: string,
-): Effect.Effect<BrowserContext, BrowserLaunchError> {
+/**
+ * Spawn a headed Chrome process positioned off-screen and wait for CDP.
+ * Returns the child process and a temp profile dir (caller must clean up).
+ */
+function spawnChrome(
+  url: string,
+): Effect.Effect<{ chrome: ChildProcess; profileDir: string }, BrowserLaunchError> {
   return Effect.tryPromise({
     catch: (err) => new BrowserLaunchError(err),
-    try: () =>
-      browser.newContext({
-        storageState: storagePath,
-        userAgent:
-          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-      }),
+    try: async () => {
+      const profileDir = await mkdtemp(path.join(tmpdir(), ".chrome-scrape-"));
+
+      const chrome = spawn(getChromePath(), [
+        `--remote-debugging-port=${CDP_PORT}`,
+        `--user-data-dir=${profileDir}`,
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--window-position=10000,10000",
+        "--window-size=1280,800",
+        url,
+      ], { stdio: "pipe" });
+
+      // Wait for CDP to be ready
+      await new Promise<void>((resolve, reject) => {
+        const timeout = setTimeout(() => resolve(), 5000);
+        chrome.stderr?.on("data", (d: Buffer) => {
+          if (d.toString().includes("DevTools listening")) {
+            clearTimeout(timeout);
+            resolve();
+          }
+        });
+        chrome.on("error", (e) => {
+          clearTimeout(timeout);
+          reject(e);
+        });
+      });
+
+      return { chrome, profileDir };
+    },
   });
 }
 
-function launchBrowser(): Effect.Effect<Browser, BrowserLaunchError> {
-  return Effect.tryPromise({
-    catch: (err) => new BrowserLaunchError(err),
-    try: () => chromium.launch({ headless: true }),
-  });
-}
-
-function navigateAndCapture(
-  page: Page,
+/**
+ * Connect CDP to a running Chrome instance, wait for page hydration,
+ * scroll to trigger lazy content, and extract the HTML.
+ */
+function extractPageContent(
   url: string,
   site: string,
-): Effect.Effect<ScrapeResult, NavigationError | StaleContextError> {
+): Effect.Effect<{ html: string; statusCode: number }, NavigationError | StaleContextError> {
+  return Effect.tryPromise({
+    catch: (err) => new NavigationError(url, err),
+    try: async () => {
+      const browser = await chromium.connectOverCDP(`http://localhost:${CDP_PORT}`);
+      const ctx = browser.contexts()[0];
+      const page = ctx.pages()[0];
+
+      await page.waitForLoadState("networkidle").catch(() => {});
+
+      // Scroll to trigger lazy loading
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await new Promise((r) => setTimeout(r, HYDRATION_WAIT_MS));
+
+      const html = await page.content();
+
+      // Save fresh cookies before disconnecting
+      const state = await ctx.storageState();
+      await writeFile(getContextPath(site), JSON.stringify(state, null, 2));
+
+      await browser.close();
+      return { html, statusCode: 200 };
+    },
+  }).pipe(
+    Effect.flatMap(({ html, statusCode }) => {
+      // Detect Imperva block (small HTML with challenge script)
+      if (html.length < 2000 && html.includes("_Incapsula_Resource")) {
+        return Effect.fail(new StaleContextError(site, 403));
+      }
+      return Effect.succeed({ html, statusCode });
+    }),
+  );
+}
+
+function cleanupChrome(
+  chrome: ChildProcess,
+  profileDir: string,
+): Effect.Effect<void, never> {
+  return Effect.sync(() => {
+    chrome.kill("SIGTERM");
+    rm(profileDir, { recursive: true, force: true }).catch(() => {});
+  });
+}
+
+/**
+ * Full scrape cycle: spawn Chrome → wait → connect → extract → cleanup.
+ */
+function scrapeUrl(
+  site: string,
+  url: string,
+): Effect.Effect<
+  ScrapeResult,
+  BrowserLaunchError | ContextNotFoundError | NavigationError | StaleContextError
+> {
   return Effect.gen(function* () {
-    const response = yield* Effect.tryPromise({
-      catch: (err) => new NavigationError(url, err),
-      try: () => page.goto(url, { waitUntil: "networkidle" }),
-    });
+    // Context file must exist (proves user has done initial capture)
+    yield* assertContextExists(site);
 
-    const statusCode = response?.status() ?? 0;
+    const { chrome, profileDir } = yield* spawnChrome(url);
 
-    if (statusCode === 403 || statusCode === 429) {
-      yield* Effect.fail(new StaleContextError(site, statusCode));
-    }
+    // Wait for Chrome to navigate and pass the JS challenge
+    yield* Effect.sleep(Duration.millis(PAGE_LOAD_WAIT_MS));
 
-    const html = yield* Effect.tryPromise({
-      catch: (err) => new NavigationError(url, err),
-      try: () => page.content(),
-    });
+    const { html, statusCode } = yield* extractPageContent(url, site).pipe(
+      Effect.ensuring(cleanupChrome(chrome, profileDir)),
+    );
 
     return { html, statusCode, url };
   });
@@ -169,74 +263,23 @@ function navigateAndCapture(
 export const BrowserScraperLive = Layer.succeed(BrowserScraper, {
   scrapeMultiple(site, urls) {
     return Effect.gen(function* () {
-      const ctxPath = yield* assertContextExists(site);
-      const browser = yield* launchBrowser();
-      const context = yield* createContext(browser, ctxPath);
-
       const results: ScrapeResult[] = [];
 
       for (const url of urls) {
-        const page = yield* Effect.tryPromise({
-          catch: (err) => new NavigationError(url, err),
-          try: () => context.newPage(),
-        });
-
-        const result = yield* navigateAndCapture(page, url, site);
+        const result = yield* scrapeUrl(site, url);
         results.push(result);
-
-        yield* Effect.tryPromise({
-          catch: (err) => new NavigationError(url, err),
-          try: () => page.close(),
-        });
 
         // Respectful delay between requests
         if (urls.indexOf(url) < urls.length - 1) {
-          yield* Effect.sleep(
-            Duration.millis(DELAY_BETWEEN_REQUESTS_MS),
-          );
+          yield* Effect.sleep(Duration.millis(DELAY_BETWEEN_REQUESTS_MS));
         }
       }
-
-      // Save updated context (rotated cookies, extended expiry) to keep
-      // the session looking fresh on next run
-      yield* Effect.tryPromise({
-        catch: (err) => new BrowserLaunchError(err),
-        try: () => context.storageState({ path: ctxPath }),
-      });
-
-      yield* Effect.tryPromise({
-        catch: (err) => new BrowserLaunchError(err),
-        try: () => browser.close(),
-      });
 
       return results;
     });
   },
 
   scrapeWithContext(site, url) {
-    return Effect.gen(function* () {
-      const ctxPath = yield* assertContextExists(site);
-      const browser = yield* launchBrowser();
-      const context = yield* createContext(browser, ctxPath);
-      const page = yield* Effect.tryPromise({
-        catch: (err) => new NavigationError(url, err),
-        try: () => context.newPage(),
-      });
-
-      const result = yield* navigateAndCapture(page, url, site);
-
-      // Save updated context so cookies stay fresh
-      yield* Effect.tryPromise({
-        catch: (err) => new BrowserLaunchError(err),
-        try: () => context.storageState({ path: ctxPath }),
-      });
-
-      yield* Effect.tryPromise({
-        catch: (err) => new BrowserLaunchError(err),
-        try: () => browser.close(),
-      });
-
-      return result;
-    });
+    return scrapeUrl(site, url);
   },
 });
