@@ -52,7 +52,7 @@ export function createIngestInfra(args: {
         name: "pokedojo-ingest",
         location: region,
         deletionProtection: false,
-        ingress: "INGRESS_TRAFFIC_INTERNAL_ONLY",
+        ingress: "INGRESS_TRAFFIC_ALL",
         template: {
             serviceAccount: ingestSa.email,
             containers: [{
