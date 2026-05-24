@@ -1,0 +1,94 @@
+/**
+ * Unified newsletter item collection pipeline.
+ *
+ * Runs all adapters, deduplicates results, and returns a consolidated
+ * list of NewsletterItems sorted by date (newest first).
+ *
+ * Usage:
+ *   pnpm collect-newsletter
+ */
+import { Effect } from "effect";
+
+import { BrowserScraperLive } from "../browser-scrape.js";
+
+import { deduplicateItems } from "./dedup.js";
+import type { NewsletterItem } from "./newsletter-item.js";
+import { scrapeRecentTournaments } from "./limitless.js";
+import { scrapeLatestArticles } from "./pokebeach.js";
+import { scrapeNews } from "./pokemon-com.js";
+
+/**
+ * Collect newsletter items from all sources.
+ * Browser-dependent sources (Pokemon.com, PokéBeach) gracefully degrade
+ * if their context is missing — they log a warning and return empty.
+ */
+export const collectAll = (): Effect.Effect<NewsletterItem[], never> =>
+  Effect.gen(function* () {
+    const results = yield* Effect.all(
+      [
+        // Limitless: no browser needed, pure HTTP
+        scrapeRecentTournaments().pipe(
+          Effect.catchAll((e) => {
+            console.warn(`[limitless] ${e._tag}: ${e.message}`);
+            return Effect.succeed([]);
+          }),
+        ),
+
+        // Pokemon.com: requires browser context
+        scrapeNews().pipe(
+          Effect.provide(BrowserScraperLive),
+          Effect.catchAll((e) => {
+            console.warn(`[pokemon.com] ${e._tag}: ${String(e)}`);
+            return Effect.succeed([]);
+          }),
+        ),
+
+        // PokéBeach: requires browser context
+        scrapeLatestArticles().pipe(
+          Effect.provide(BrowserScraperLive),
+          Effect.catchAll((e) => {
+            console.warn(`[pokebeach] ${e._tag}: ${String(e)}`);
+            return Effect.succeed([]);
+          }),
+        ),
+      ],
+      { concurrency: 3 },
+    );
+
+    const allItems = results.flat();
+    const deduped = deduplicateItems(allItems);
+
+    // Sort newest first
+    deduped.sort(
+      (a, b) =>
+        new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime(),
+    );
+
+    return deduped;
+  });
+
+// --- CLI entrypoint ---
+if (import.meta.url === `file://${process.argv[1]}`) {
+  Effect.runPromise(collectAll()).then((items) => {
+    console.log(`\n📰 Collected ${items.length} newsletter items:\n`);
+
+    const byCategory = new Map<string, NewsletterItem[]>();
+    for (const item of items) {
+      const list = byCategory.get(item.category) ?? [];
+      list.push(item);
+      byCategory.set(item.category, list);
+    }
+
+    for (const [category, categoryItems] of byCategory) {
+      console.log(`── ${category} (${categoryItems.length}) ──`);
+      for (const item of categoryItems.slice(0, 5)) {
+        console.log(`  ${item.source} │ ${item.title.slice(0, 60)}`);
+        console.log(`           │ ${item.url}`);
+      }
+      if (categoryItems.length > 5) {
+        console.log(`  ... and ${categoryItems.length - 5} more`);
+      }
+      console.log();
+    }
+  });
+}

@@ -15,7 +15,8 @@
     "lint": "eslint .",
     "serve": "tsx src/main.ts",
     "serve:dry": "tsx src/main.ts --dry-run",
-    "context:capture": "tsx src/context-capture.ts"
+    "context:capture": "tsx src/context-capture.ts",
+    "collect-newsletter": "tsx src/adapters/collect.ts"
   },
   "dependencies": {
     "@effect/platform": "^0.96.1",
