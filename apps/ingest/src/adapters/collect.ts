@@ -1,0 +1,105 @@
+/**
+ * Unified newsletter item collection pipeline.
+ *
+ * Runs all adapters, deduplicates results, and returns a consolidated
+ * list of NewsletterItems sorted by date (newest first).
+ *
+ * Usage:
+ *   pnpm collect-newsletter
+ */
+import { Effect } from "effect";
+
+import type { NewsletterItem } from "./newsletter-item.js";
+
+import { BrowserScraperLive } from "../browser-scrape.js";
+import { deduplicateItems } from "./dedup.js";
+import { scrapeCommunityMegaEvents, scrapeOfficialResults } from "./limitless.js";
+import { scrapeLatestArticles } from "./pokebeach.js";
+import { scrapeNews } from "./pokemon-com.js";
+
+/**
+ * Collect newsletter items from all sources.
+ * Browser-dependent sources (Pokemon.com) gracefully degrade if their
+ * context is missing — they log a warning and return empty.
+ */
+export const collectAll = (): Effect.Effect<NewsletterItem[], never> =>
+  Effect.gen(function* () {
+    const results = yield* Effect.all(
+      [
+        // Official Play! Pokémon results (Regionals, ICs, Worlds, Special Events)
+        scrapeOfficialResults().pipe(
+          Effect.catchAll((e) => {
+            console.warn(`[limitless/official] ${e._tag}: ${e.message}`);
+            return Effect.succeed([]);
+          }),
+        ),
+
+        // Large community events (300+ players, meta-relevant)
+        scrapeCommunityMegaEvents().pipe(
+          Effect.catchAll((e) => {
+            console.warn(`[limitless/community] ${e._tag}: ${e.message}`);
+            return Effect.succeed([]);
+          }),
+        ),
+
+        // Pokemon.com: requires browser context
+        scrapeNews().pipe(
+          Effect.provide(BrowserScraperLive),
+          Effect.catchAll((e) => {
+            const detail = "message" in e ? e.message
+              : "reason" in e ? String(e.reason)
+              : "site" in e ? `site=${e.site}`
+              : String(e);
+            console.warn(`[pokemon.com] ${e._tag}: ${detail}`);
+            return Effect.succeed([]);
+          }),
+        ),
+
+        // PokéBeach: direct HTTP, no browser needed
+        scrapeLatestArticles().pipe(
+          Effect.catchAll((e) => {
+            console.warn(`[pokebeach] ${e._tag}: ${e.message}`);
+            return Effect.succeed([]);
+          }),
+        ),
+      ],
+      { concurrency: 4 },
+    );
+
+    const allItems = results.flat();
+    const deduped = deduplicateItems(allItems);
+
+    // Sort newest first
+    deduped.sort(
+      (a, b) =>
+        new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime(),
+    );
+
+    return deduped;
+  });
+
+// --- CLI entrypoint ---
+if (import.meta.url === `file://${process.argv[1]}`) {
+  Effect.runPromise(collectAll()).then((items) => {
+    console.log(`\n📰 Collected ${items.length} newsletter items:\n`);
+
+    const byCategory = new Map<string, NewsletterItem[]>();
+    for (const item of items) {
+      const list = byCategory.get(item.category) ?? [];
+      list.push(item);
+      byCategory.set(item.category, list);
+    }
+
+    for (const [category, categoryItems] of byCategory) {
+      console.log(`── ${category} (${categoryItems.length}) ──`);
+      for (const item of categoryItems.slice(0, 5)) {
+        console.log(`  ${item.source} │ ${item.title.slice(0, 60)}`);
+        console.log(`           │ ${item.url}`);
+      }
+      if (categoryItems.length > 5) {
+        console.log(`  ... and ${categoryItems.length - 5} more`);
+      }
+      console.log();
+    }
+  });
+}

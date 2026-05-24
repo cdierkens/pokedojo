@@ -1,3 +1,8 @@
+---
+name: remix-v3-patterns
+description: Use when creating or modifying Remix routes, loaders, actions, or forms with progressive enhancement
+---
+
 # Remix v3 Patterns
 
 Remix routing, data loading, and form conventions for `@remix-run/*` 2.17.4 + `remix` 3.0.0-beta.0.

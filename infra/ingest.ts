@@ -106,5 +106,12 @@ export function createIngestInfra(args: {
         member: pulumi.interpolate`serviceAccount:${deploySaEmail}`,
     });
 
+    // IAM: ingest-worker can actAs itself (required for Cloud Tasks OIDC token)
+    new gcp.serviceaccount.IAMMember("ingest-sa-actas-self", {
+        serviceAccountId: ingestSa.name,
+        role: "roles/iam.serviceAccountUser",
+        member: pulumi.interpolate`serviceAccount:${ingestSa.email}`,
+    });
+
     return { ingestQueue, ingestSa, ingestService };
 }

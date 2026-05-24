@@ -1,1 +1,3 @@
-export { default } from "@pokedojo/config/eslint";
+import config from "@pokedojo/config/eslint";
+
+export default [{ ignores: ["data/"] }, ...config];

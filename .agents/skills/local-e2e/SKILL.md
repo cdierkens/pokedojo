@@ -1,3 +1,8 @@
+---
+name: local-e2e
+description: Use when running local E2E tests with Playwright and Firestore emulator before pushing changes
+---
+
 # Local E2E Testing
 
 ## When to Use
