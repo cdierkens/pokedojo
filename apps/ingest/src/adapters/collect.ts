@@ -17,6 +17,7 @@ import { scrapeCommunityMegaEvents, scrapeOfficialResults } from "./limitless.js
 import { scrapeLatestArticles } from "./pokebeach.js";
 import { scrapeNews } from "./pokemon-com.js";
 import { scrapeRedditPosts } from "./reddit.js";
+import { scrapeYouTubeVideos } from "./youtube.js";
 
 /**
  * Collect newsletter items from all sources.
@@ -68,6 +69,14 @@ export const collectAll = (): Effect.Effect<NewsletterItem[], never> =>
         scrapeRedditPosts().pipe(
           Effect.catchAll((e) => {
             console.warn(`[reddit] ${e._tag}: ${e.message}`);
+            return Effect.succeed([]);
+          }),
+        ),
+
+        // YouTube: competitive Pokémon TCG videos (requires ADC)
+        scrapeYouTubeVideos().pipe(
+          Effect.catchAll((e) => {
+            console.warn(`[youtube] ${e._tag}: ${e.message}`);
             return Effect.succeed([]);
           }),
         ),
