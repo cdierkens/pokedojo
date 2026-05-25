@@ -1,4 +1,3 @@
-import { Duration, Effect, Schema } from "effect";
 /**
  * YouTube adapter — discovers competitive Pokémon TCG videos via search.
  *
@@ -12,6 +11,7 @@ import { Duration, Effect, Schema } from "effect";
  * Requires: YouTube Data API enabled in the GCP project.
  * Quota cost: ~100 units per search (free tier is 10,000 units/day).
  */
+import { Duration, Effect, Schema } from "effect";
 import { GoogleAuth } from "google-auth-library";
 
 import type { NewsletterItem } from "./newsletter-item.js";
@@ -225,9 +225,9 @@ type YouTubeSearchItem = Schema.Schema.Type<typeof YouTubeSearchItemSchema>;
 
 function inferCategory(item: YouTubeSearchItem): NewsletterItem["category"] {
   const title = item.snippet.title.toLowerCase();
-  const desc = item.snippet.description.toLowerCase();
+  const description = item.snippet.description.toLowerCase();
 
-  if (title.includes("tournament") || title.includes("regional") || title.includes("ic ")) {
+  if (title.includes("tournament") || title.includes("regional") || title.includes("internationals")) {
     return "tournament-results";
   }
   if (title.includes("deck") || title.includes("deck list") || title.includes("guide")) {
@@ -239,7 +239,7 @@ function inferCategory(item: YouTubeSearchItem): NewsletterItem["category"] {
   if (title.includes("reveal") || title.includes("new card") || title.includes("preview")) {
     return "set-reveal";
   }
-  if (title.includes("rule") || title.includes("ban") || desc.includes("banned")) {
+  if (title.includes("rule") || title.includes("ban") || description.includes("banned")) {
     return "rules-update";
   }
 
