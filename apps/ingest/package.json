@@ -16,7 +16,9 @@
     "serve": "tsx src/main.ts",
     "serve:dry": "tsx src/main.ts --dry-run",
     "context:capture": "tsx src/context-capture.ts",
-    "collect-newsletter": "tsx src/adapters/collect.ts"
+    "collect-newsletter": "tsx src/adapters/collect.ts",
+    "summarize-newsletter": "tsx src/summarize/pipeline.ts",
+    "generate-newsletter": "tsx src/summarize/pipeline.ts"
   },
   "dependencies": {
     "@effect/platform": "^0.96.1",
