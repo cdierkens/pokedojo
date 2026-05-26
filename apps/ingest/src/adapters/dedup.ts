@@ -2,15 +2,15 @@
  * Deduplication utility for newsletter items.
  * Uses URL as the primary key — items with the same canonical URL are merged.
  */
-import type { NewsletterItem } from "./newsletter-item.js";
+import type { EnrichedNewsletterItem } from "./newsletter-item.js";
 
 /**
  * Deduplicate newsletter items by canonical URL.
  * When duplicates are found, keeps the one with the longest summary
  * (most informative).
  */
-export function deduplicateItems(items: NewsletterItem[]): NewsletterItem[] {
-  const seen = new Map<string, NewsletterItem>();
+export function deduplicateItems(items: EnrichedNewsletterItem[]): EnrichedNewsletterItem[] {
+  const seen = new Map<string, EnrichedNewsletterItem>();
 
   for (const item of items) {
     const key = normalizeUrl(item.url);

@@ -39,3 +39,25 @@ export const NewsletterItemSchema = S.Struct({
 });
 
 export type NewsletterItem = S.Schema.Type<typeof NewsletterItemSchema>;
+
+/**
+ * Extended item with engagement data and source-native IDs.
+ * Adapters produce this; it converts directly to BigQuery rows.
+ */
+export const EnrichedNewsletterItemSchema = S.Struct({
+  ...NewsletterItemSchema.fields,
+  /** Comments/reply count from source */
+  comments: S.optional(S.Number),
+  /** Engagement score from source (Reddit score, likes, etc.) */
+  score: S.optional(S.Number),
+  /** Native identifier from the source platform */
+  sourceItemId: S.String,
+  /** Content tags (flairs, labels, categories) */
+  tags: S.optional(S.Array(S.String)),
+  /** View count from source */
+  views: S.optional(S.Number),
+});
+
+export type EnrichedNewsletterItem = S.Schema.Type<
+  typeof EnrichedNewsletterItemSchema
+>;

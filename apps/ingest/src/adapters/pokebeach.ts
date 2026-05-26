@@ -7,7 +7,7 @@
 import * as cheerio from "cheerio";
 import { Effect, Schema } from "effect";
 
-import type { NewsletterItem } from "./newsletter-item.js";
+import type { EnrichedNewsletterItem, NewsletterItem } from "./newsletter-item.js";
 
 // --- Errors ---
 
@@ -34,7 +34,7 @@ const POKEBEACH_HOME = "https://www.pokebeach.com/";
 export const scrapeLatestArticles = (options?: {
   maxResults?: number;
 }): Effect.Effect<
-  NewsletterItem[],
+  EnrichedNewsletterItem[],
   PokeBeachFetchError | PokeBeachParseError
 > => {
   const maxResults = options?.maxResults ?? 15;
@@ -87,7 +87,7 @@ function inferCategory(title: string): NewsletterItem["category"] {
 function parseArticleListing(
   html: string,
   maxResults: number,
-): Effect.Effect<NewsletterItem[], PokeBeachParseError> {
+): Effect.Effect<EnrichedNewsletterItem[], PokeBeachParseError> {
   return Effect.try({
     catch: (e) =>
       new PokeBeachParseError({
@@ -95,7 +95,7 @@ function parseArticleListing(
       }),
     try: () => {
       const $ = cheerio.load(html);
-      const items: NewsletterItem[] = [];
+      const items: EnrichedNewsletterItem[] = [];
       const seen = new Set<string>();
 
       // PokéBeach article links follow pattern: pokebeach.com/YYYY/MM/slug
@@ -119,12 +119,17 @@ function parseArticleListing(
           ? `${dateMatch[1]}-${dateMatch[2]}-01`
           : new Date().toISOString().split("T")[0] ?? "";
 
+        // Extract slug from URL for sourceItemId
+        const slugMatch = /\/\d{4}\/\d{2}\/([\w-]+)/.exec(href);
+        const sourceItemId = slugMatch?.[1] ?? href;
+
         const category = inferCategory(text);
 
         items.push({
           category,
           publishedAt,
           source: "pokebeach",
+          sourceItemId,
           summary: text,
           title: text,
           url: href,

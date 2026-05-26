@@ -9,7 +9,7 @@
  */
 import { Duration, Effect, Schema } from "effect";
 
-import type { NewsletterItem } from "./newsletter-item.js";
+import type { EnrichedNewsletterItem, NewsletterItem } from "./newsletter-item.js";
 
 // --- Errors ---
 
@@ -46,6 +46,7 @@ const HIGH_SIGNAL_FLAIRS = new Set([
 
 const RedditPostSchema = Schema.Struct({
   created_utc: Schema.Number,
+  id: Schema.String,
   link_flair_text: Schema.NullOr(Schema.String),
   num_comments: Schema.Number,
   permalink: Schema.String,
@@ -77,7 +78,7 @@ export const scrapeRedditPosts = (options?: {
   minScore?: number;
   sort?: "hot" | "new" | "top";
   timeframe?: "day" | "month" | "week" | "year";
-}): Effect.Effect<NewsletterItem[], RedditFetchError | RedditParseError> => {
+}): Effect.Effect<EnrichedNewsletterItem[], RedditFetchError | RedditParseError> => {
   const maxResults = options?.maxResults ?? 15;
   const minScore = options?.minScore ?? MIN_SCORE;
   const sort = options?.sort ?? "top";
@@ -172,7 +173,7 @@ function inferCategory(post: RedditPost): NewsletterItem["category"] {
 
 const EMPTY_SELFTEXT = new Set(["", "[deleted]", "[removed]"]);
 
-function toNewsletterItem(post: RedditPost): NewsletterItem {
+function toNewsletterItem(post: RedditPost): EnrichedNewsletterItem {
   const publishedAt = new Date(post.created_utc * 1000)
     .toISOString()
     .slice(0, 10);
@@ -182,11 +183,18 @@ function toNewsletterItem(post: RedditPost): NewsletterItem {
     ? trimmed.slice(0, 300).replace(/\n+/g, " ").trim()
     : post.title;
 
+  const tags: string[] = [];
+  if (post.link_flair_text) tags.push(post.link_flair_text);
+
   return {
     category: inferCategory(post),
+    comments: post.num_comments,
     publishedAt,
+    score: post.score,
     source: "reddit",
+    sourceItemId: post.id,
     summary: summary || post.title,
+    tags,
     title: post.title,
     url: `https://reddit.com${post.permalink}`,
   };

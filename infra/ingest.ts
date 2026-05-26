@@ -113,5 +113,59 @@ export function createIngestInfra(args: {
         member: pulumi.interpolate`serviceAccount:${ingestSa.email}`,
     });
 
-    return { ingestQueue, ingestSa, ingestService };
+    // --- BigQuery: raw ingest data store ---
+
+    const ingestDataset = new gcp.bigquery.Dataset("pokedojo-ingest", {
+        datasetId: "pokedojo_ingest",
+        location: "US",
+        description: "Raw ingested content for the PokeDojo data platform",
+        project,
+    });
+
+    const rawItemsTable = new gcp.bigquery.Table("raw-items", {
+        datasetId: ingestDataset.datasetId,
+        tableId: "raw_items",
+        project,
+        timePartitioning: {
+            type: "DAY",
+            field: "ingested_at",
+        },
+        clusterings: ["source", "category"],
+        schema: JSON.stringify([
+            { name: "row_id", type: "STRING", mode: "REQUIRED", description: "Unique observation ID: {source}:{source_item_id}:{run_id}" },
+            { name: "source_item_id", type: "STRING", mode: "REQUIRED", description: "Native ID from source platform" },
+            { name: "canonical_url", type: "STRING", mode: "REQUIRED", description: "Normalized URL" },
+            { name: "original_url", type: "STRING", mode: "REQUIRED", description: "Raw URL as scraped" },
+            { name: "content_hash", type: "STRING", mode: "REQUIRED", description: "SHA-256 of title+summary" },
+            { name: "run_id", type: "STRING", mode: "REQUIRED", description: "Pipeline execution ID" },
+            { name: "source", type: "STRING", mode: "REQUIRED", description: "Adapter name" },
+            { name: "category", type: "STRING", mode: "REQUIRED", description: "Content category" },
+            { name: "title", type: "STRING", mode: "REQUIRED", description: "Human-readable title" },
+            { name: "summary", type: "STRING", mode: "NULLABLE", description: "Short summary" },
+            { name: "published_at", type: "TIMESTAMP", mode: "REQUIRED", description: "Publication date" },
+            { name: "ingested_at", type: "TIMESTAMP", mode: "REQUIRED", description: "When this row was written" },
+            { name: "score", type: "INT64", mode: "NULLABLE", description: "Engagement score" },
+            { name: "views", type: "INT64", mode: "NULLABLE", description: "View count" },
+            { name: "comments", type: "INT64", mode: "NULLABLE", description: "Comment count" },
+            { name: "tags", type: "STRING", mode: "REPEATED", description: "Content tags" },
+            { name: "image_url", type: "STRING", mode: "NULLABLE", description: "Best image URL" },
+            { name: "metadata", type: "JSON", mode: "NULLABLE", description: "Source-specific extras" },
+        ]),
+    });
+
+    // IAM: ingest SA can write to BigQuery
+    new gcp.projects.IAMMember("ingest-sa-bigquery-editor", {
+        project,
+        role: "roles/bigquery.dataEditor",
+        member: pulumi.interpolate`serviceAccount:${ingestSa.email}`,
+    });
+
+    // IAM: ingest SA can run BigQuery jobs
+    new gcp.projects.IAMMember("ingest-sa-bigquery-jobuser", {
+        project,
+        role: "roles/bigquery.jobUser",
+        member: pulumi.interpolate`serviceAccount:${ingestSa.email}`,
+    });
+
+    return { ingestDataset, ingestQueue, ingestSa, ingestService, rawItemsTable };
 }
