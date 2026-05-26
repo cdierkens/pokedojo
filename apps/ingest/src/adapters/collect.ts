@@ -9,7 +9,7 @@
  */
 import { Effect } from "effect";
 
-import type { NewsletterItem } from "./newsletter-item.js";
+import type { EnrichedNewsletterItem } from "./newsletter-item.js";
 
 import { BrowserScraperLive } from "../browser-scrape.js";
 import { deduplicateItems } from "./dedup.js";
@@ -24,7 +24,7 @@ import { scrapeYouTubeVideos } from "./youtube.js";
  * Browser-dependent sources (Pokemon.com) gracefully degrade if their
  * context is missing — they log a warning and return empty.
  */
-export const collectAll = (): Effect.Effect<NewsletterItem[], never> =>
+export const collectAll = (): Effect.Effect<EnrichedNewsletterItem[], never> =>
   Effect.gen(function* () {
     const results = yield* Effect.all(
       [
@@ -111,7 +111,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   Effect.runPromise(collectAll()).then((items) => {
     writeStdout(`\n📰 Collected ${items.length} newsletter items:\n`);
 
-    const byCategory = new Map<string, NewsletterItem[]>();
+    const byCategory = new Map<string, EnrichedNewsletterItem[]>();
     for (const item of items) {
       const list = byCategory.get(item.category) ?? [];
       list.push(item);

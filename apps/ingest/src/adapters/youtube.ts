@@ -14,7 +14,7 @@
 import { Duration, Effect, Schema } from "effect";
 import { GoogleAuth } from "google-auth-library";
 
-import type { NewsletterItem } from "./newsletter-item.js";
+import type { EnrichedNewsletterItem, NewsletterItem } from "./newsletter-item.js";
 
 // --- Errors ---
 
@@ -76,7 +76,7 @@ export const scrapeYouTubeVideos = (options?: {
   daysBack?: number;
   maxResults?: number;
 }): Effect.Effect<
-  NewsletterItem[],
+  EnrichedNewsletterItem[],
   YouTubeAuthError | YouTubeFetchError | YouTubeParseError
 > => {
   const daysBack = options?.daysBack ?? 7;
@@ -97,7 +97,7 @@ export const scrapeYouTubeVideos = (options?: {
 
     // Deduplicate by videoId across queries
     const seen = new Set<string>();
-    const items: NewsletterItem[] = [];
+    const items: EnrichedNewsletterItem[] = [];
     for (const batch of results) {
       for (const item of batch) {
         const videoId = item.url.split("v=")[1];
@@ -156,7 +156,7 @@ const searchVideos = (params: {
   query: string;
   token: string;
 }): Effect.Effect<
-  NewsletterItem[],
+  EnrichedNewsletterItem[],
   YouTubeFetchError | YouTubeParseError
 > => {
   const searchParams = new URLSearchParams({
@@ -250,7 +250,7 @@ function inferCategory(item: YouTubeSearchItem): NewsletterItem["category"] {
   return "community";
 }
 
-function toNewsletterItem(item: YouTubeSearchItem): NewsletterItem {
+function toNewsletterItem(item: YouTubeSearchItem): EnrichedNewsletterItem {
   const publishedAt = item.snippet.publishedAt.slice(0, 10);
 
   const summary = item.snippet.description
@@ -261,6 +261,7 @@ function toNewsletterItem(item: YouTubeSearchItem): NewsletterItem {
     category: inferCategory(item),
     publishedAt,
     source: "youtube",
+    sourceItemId: item.id.videoId,
     summary: summary || item.snippet.title,
     title: `${item.snippet.title} — ${item.snippet.channelTitle}`,
     url: `https://youtube.com/watch?v=${item.id.videoId}`,

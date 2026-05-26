@@ -7,7 +7,7 @@
 import * as cheerio from "cheerio";
 import { Effect } from "effect";
 
-import type { NewsletterItem } from "./newsletter-item.js";
+import type { EnrichedNewsletterItem, NewsletterItem } from "./newsletter-item.js";
 
 import {
   type BrowserLaunchError,
@@ -36,7 +36,7 @@ const POKEMON_RULES_URL =
 // --- Implementation ---
 
 export function scrapeNews(): Effect.Effect<
-  NewsletterItem[],
+  EnrichedNewsletterItem[],
   BrowserLaunchError | ContextNotFoundError | NavigationError | PokemonComParseError | StaleContextError,
   BrowserScraper
 > {
@@ -62,6 +62,7 @@ export function scrapeNews(): Effect.Effect<
       ...item,
       rawHtml: undefined,
       source: "pokemon.com" as const,
+      sourceItemId: extractSlug(item.url),
     }));
   });
 }
@@ -69,7 +70,7 @@ export function scrapeNews(): Effect.Effect<
 // --- Public API ---
 
 export function scrapeRulesPage(): Effect.Effect<
-  NewsletterItem[],
+  EnrichedNewsletterItem[],
   BrowserLaunchError | ContextNotFoundError | NavigationError | PokemonComParseError | StaleContextError,
   BrowserScraper
 > {
@@ -81,7 +82,7 @@ export function scrapeRulesPage(): Effect.Effect<
     );
 
     const $ = cheerio.load(result.html);
-    const items: NewsletterItem[] = [];
+    const items: EnrichedNewsletterItem[] = [];
 
     // Look for PDF links, rule documents, ban lists
     $("a[href*='.pdf'], a[href*='rules'], a[href*='ban']").each((_, el) => {
@@ -99,6 +100,7 @@ export function scrapeRulesPage(): Effect.Effect<
         category: "rules-update",
         publishedAt: new Date().toISOString(),
         source: "pokemon.com",
+        sourceItemId: extractSlug(url),
         summary: `Official rules document: ${title}`,
         title,
         url,
@@ -107,6 +109,14 @@ export function scrapeRulesPage(): Effect.Effect<
 
     return items;
   });
+}
+
+/** Extract a URL path slug for use as sourceItemId */
+function extractSlug(url: string): string {
+  if (!URL.canParse(url)) return url;
+  const u = new URL(url);
+  const segments = u.pathname.split("/").filter(Boolean);
+  return segments[segments.length - 1] ?? u.pathname;
 }
 
 /** Convert date strings like "May 22, 2026" to ISO 8601 (YYYY-MM-DD) */

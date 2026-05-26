@@ -16,7 +16,7 @@
 import * as cheerio from "cheerio";
 import { Effect, Schema } from "effect";
 
-import type { NewsletterItem } from "./newsletter-item.js";
+import type { EnrichedNewsletterItem } from "./newsletter-item.js";
 
 // --- Error types ---
 
@@ -75,7 +75,7 @@ const CommunityTournamentSchema = Schema.Struct({
 export const scrapeOfficialResults = (options?: {
   maxResults?: number;
 }): Effect.Effect<
-  NewsletterItem[],
+  EnrichedNewsletterItem[],
   LimitlessApiError | LimitlessParseError
 > => {
   const maxResults = options?.maxResults ?? 10;
@@ -141,7 +141,7 @@ export const scrapeCommunityMegaEvents = (options?: {
   maxResults?: number;
   minPlayers?: number;
 }): Effect.Effect<
-  NewsletterItem[],
+  EnrichedNewsletterItem[],
   LimitlessApiError
 > => {
   const minPlayers = options?.minPlayers ?? COMMUNITY_MIN_PLAYERS;
@@ -182,6 +182,7 @@ export const scrapeCommunityMegaEvents = (options?: {
           category: "tournament-results" as const,
           publishedAt: t.date.split("T")[0] ?? t.date,
           source: "limitless" as const,
+          sourceItemId: String(t.id),
           summary: `${t.players} players • Community event • ${t.format ?? "Standard"} format`,
           title: t.name,
           url: `${COMMUNITY_BASE}/tournaments/${t.id}`,
@@ -208,7 +209,7 @@ function inferEventType(name: string): string {
 function parseOfficialTournaments(
   html: string,
   maxResults: number,
-): Effect.Effect<NewsletterItem[], LimitlessParseError> {
+): Effect.Effect<EnrichedNewsletterItem[], LimitlessParseError> {
   return Effect.try({
     catch: (e) =>
       new LimitlessParseError({
@@ -216,7 +217,7 @@ function parseOfficialTournaments(
       }),
     try: () => {
       const $ = cheerio.load(html);
-      const items: NewsletterItem[] = [];
+      const items: EnrichedNewsletterItem[] = [];
 
       $("tr[data-date][data-name]").each((_, row) => {
         if (items.length >= maxResults) return;
@@ -253,6 +254,7 @@ function parseOfficialTournaments(
           category: "tournament-results",
           publishedAt: date,
           source: "limitless",
+          sourceItemId: tournamentId || name.toLowerCase().replace(/\s+/g, "-"),
           summary: parts.join(" • "),
           title: name,
           url,
