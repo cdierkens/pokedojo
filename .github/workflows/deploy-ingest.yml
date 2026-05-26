@@ -64,5 +64,5 @@ jobs:
           sleep 3
           curl -s -X POST "http://localhost:9999/dispatch" \
             -H "Content-Type: application/json" \
-            -d '{"source":"tcgdex-cards"}' | jq .
+            -d '{"source":"tcgdex","params":{"setLimit":1}}' | jq .
           kill $PROXY_PID 2>/dev/null || true
