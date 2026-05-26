@@ -55,9 +55,12 @@ function makeMockTracker() {
         getActiveRun: () => Effect.succeed(null),
         getLastCompletedRun: () => Effect.succeed(null),
         getLastRun: (_source) => Effect.succeed(null),
+        // Metadata extensions (not used in runner tests)
+        getRun: () => Effect.succeed(null),
         getUnitStatus: () => Effect.succeed("pending" as const),
         markEnqueueFailures: () => Effect.void,
         markRunComplete: () => Effect.void,
+        setRunMetadata: () => Effect.void,
         setTotalDispatched: () => Effect.void,
         startRun: (source) =>
           Effect.succeed({

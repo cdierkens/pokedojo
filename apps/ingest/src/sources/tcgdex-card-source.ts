@@ -1,6 +1,7 @@
 import type {
   DiscoverContext,
   Source,
+  WatermarkContext,
   WorkContext,
 } from "@pokedojo/ingest-framework/src/source.js";
 
@@ -12,13 +13,15 @@ import type { BigQueryIngest } from "../bigquery/ingest.js";
 
 import { stableContentHash } from "../bigquery/schema.js";
 
-// --- TCGdex API Types ---
+// --- Watermark Shape ---
 
 interface TcgdexAbility {
   readonly effect: string;
   readonly name: string;
   readonly type: string;
 }
+
+// --- TCGdex API Types ---
 
 interface TcgdexAttack {
   readonly cost?: readonly string[];
@@ -62,9 +65,30 @@ interface TcgdexSetSummary {
   readonly name: string;
 }
 
+interface TcgdexWatermark {
+  /** Per-set card counts from last completed run */
+  readonly cardCounts: Record<string, number>;
+  /** ETag from the /sets endpoint */
+  readonly setsEtag: string;
+  /** ISO timestamp of last sync */
+  readonly syncedAt: string;
+}
+
 // --- Source Config ---
 
 const TCGDEX_BASE_URL = "https://api.tcgdex.net/v2/en";
+
+// Module-level state for passing discovery metadata to the dispatch orchestrator.
+// The dispatch orchestrator calls getLastDiscoveryMetadata() after discover() and stores
+// it on the run document via setRunMetadata(). When the run completes (in a different
+// process), computeWatermark reads from ctx.run.metadata.
+let lastDiscoveryMetadata: { cardCounts: Record<string, number>; setsEtag: string } = {
+  cardCounts: {},
+  setsEtag: "",
+};
+
+/** Get metadata from the most recent discover() call (for dispatch orchestrator to persist) */
+export const getLastDiscoveryMetadata = (): Record<string, unknown> => ({ ...lastDiscoveryMetadata });
 
 // --- Factory ---
 
@@ -75,6 +99,13 @@ const TCGDEX_BASE_URL = "https://api.tcgdex.net/v2/en";
 export const makeTcgdexCardSource = (deps: {
   bqIngest: BigQueryIngest;
 }): Source => ({
+  computeWatermark: (ctx: WatermarkContext) =>
+    Effect.succeed({
+      cardCounts: ctx.run.metadata?.cardCounts ?? {},
+      setsEtag: ctx.run.metadata?.setsEtag ?? "",
+      syncedAt: new Date().toISOString(),
+    }),
+
   discover: (ctx: DiscoverContext<unknown>) =>
     Effect.tryPromise({
       catch: (cause) =>
@@ -84,30 +115,64 @@ export const makeTcgdexCardSource = (deps: {
           source: "tcgdex",
         }),
       try: async () => {
-        // 1. Fetch all sets
-        const setsRes = await fetch(`${TCGDEX_BASE_URL}/sets`);
-        if (!setsRes.ok) {
-          return Promise.reject(
-            new Error(`TCGdex sets endpoint returned ${setsRes.status}`)
-          );
-        }
-        const sets: TcgdexSetSummary[] = await setsRes.json();
-        let mappedSets = sets.filter((s) => TCGDEX_TO_LIVE[s.id] !== undefined);
-
-        // Apply set limit for testing (from trigger params)
         const params =
           ctx.params != null && typeof ctx.params === "object"
             ? // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- narrowed via typeof checks
               (ctx.params as Record<string, unknown>)
             : {};
+        const force = params.force === true;
         const setLimit = typeof params.setLimit === "number" ? params.setLimit : undefined;
+
+        // Extract watermark from last completed run
+        const watermark = ctx.lastRun?.watermark as TcgdexWatermark | undefined; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- narrowed below
+
+        // 1. Fetch sets list — use ETag for incremental detection
+        const headers: Record<string, string> = {};
+        if (!force && watermark?.setsEtag) {
+          headers["If-None-Match"] = watermark.setsEtag;
+        }
+
+        const setsRes = await fetch(`${TCGDEX_BASE_URL}/sets`, { headers });
+
+        // 304 Not Modified → catalog unchanged, no work needed
+        if (setsRes.status === 304) {
+          return [];
+        }
+
+        if (!setsRes.ok) {
+          return Promise.reject(
+            new Error(`TCGdex sets endpoint returned ${setsRes.status}`)
+          );
+        }
+
+        const newEtag = setsRes.headers.get("etag") ?? "";
+        const sets: TcgdexSetSummary[] = await setsRes.json();
+        let mappedSets = sets.filter((s) => TCGDEX_TO_LIVE[s.id] !== undefined);
+
+        // Apply set limit for testing (from trigger params)
         if (typeof setLimit === "number" && setLimit > 0) {
           mappedSets = mappedSets.slice(0, setLimit);
         }
 
-        // 2. For each mapped set, fetch card stubs to get IDs
+        // 2. Determine which sets changed (unless force or first run)
+        const previousCounts = !force && watermark?.cardCounts ? watermark.cardCounts : {};
+        const setsToSync = mappedSets.filter((s) => {
+          const currentCount = s.cardCount?.total ?? 0;
+          const previousCount = previousCounts[s.id];
+          // Sync if: new set (not in watermark) OR count changed
+          return previousCount === undefined || previousCount !== currentCount;
+        });
+
+        // 3. For each set to sync, fetch card stubs
         const workUnits = [];
-        for (const set of mappedSets) {
+        const cardCounts: Record<string, number> = {};
+
+        // Track all mapped sets for watermark (not just synced ones)
+        for (const s of mappedSets) {
+          cardCounts[s.id] = s.cardCount?.total ?? 0;
+        }
+
+        for (const set of setsToSync) {
           const setRes = await fetch(`${TCGDEX_BASE_URL}/sets/${set.id}`);
           if (!setRes.ok) {
             return Promise.reject(
@@ -129,9 +194,18 @@ export const makeTcgdexCardSource = (deps: {
           }
         }
 
+        // Store ETag + card counts in run metadata for watermark computation
+        // The dispatch orchestrator stores params on the run, but we need run-level metadata
+        // We'll use a convention: store discovery metadata on the work units' parent context
+        // Actually, we store it via the Source interface's computeWatermark method
+        // For now, stash in a module-level variable that computeWatermark reads
+        lastDiscoveryMetadata = { cardCounts, setsEtag: newEtag };
+
         return workUnits;
       },
     }),
+
+  getDiscoveryMetadata: () => ({ ...lastDiscoveryMetadata }),
 
   name: "tcgdex",
 

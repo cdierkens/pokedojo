@@ -39,6 +39,16 @@ export interface Source<TParams = unknown> {
     ctx: DiscoverContext<TParams>
   ) => Effect.Effect<readonly WorkUnit[], DiscoverError>;
 
+  /**
+   * Return metadata collected during discover() to be stored on the run document.
+   * Called by the dispatch orchestrator immediately after discover().
+   * This metadata is available to computeWatermark() via ctx.run.metadata
+   * when the run completes (potentially in a different process).
+   *
+   * If omitted, no metadata is stored.
+   */
+  readonly getDiscoveryMetadata?: () => Record<string, unknown>;
+
   /** Unique identifier (e.g., "tcgdex-cards", "reddit", "youtube") */
   readonly name: string;
 
