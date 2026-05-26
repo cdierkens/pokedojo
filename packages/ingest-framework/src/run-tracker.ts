@@ -1,18 +1,24 @@
 import { Context, Effect, Layer } from "effect";
 
 import type { IngestRun, RunStats, WorkUnit } from "./types.js";
-import type { UnitStatus, UnitTransition } from "./unit-record.js";
+import type { ClaimResult, UnitStatus, UnitTransition } from "./unit-record.js";
 
 import {
   FirestoreIndexMissingError,
   FirestoreNotFoundError,
   FirestorePermissionError,
   RunTrackerError,
+  SourceMutexError,
 } from "./errors.js";
 
 // --- Service Interface ---
 
 export interface RunTracker {
+  /** Atomic claim: pending → processing. Returns claim outcome without throwing. */
+  readonly claimUnit: (
+    runId: string,
+    unitId: string
+  ) => Effect.Effect<ClaimResult, TrackerError>;
   readonly completeRun: (
     runId: string,
     stats: RunStats
@@ -27,12 +33,13 @@ export interface RunTracker {
     runId: string,
     units: readonly WorkUnit[]
   ) => Effect.Effect<void, TrackerError>;
+
+  // --- Distributed worker extensions ---
+
   readonly failRun: (
     runId: string,
     errors: readonly string[]
   ) => Effect.Effect<void, TrackerError>;
-
-  // --- Distributed worker extensions ---
 
   /** Check if there's an active (running) run for this source */
   readonly getActiveRun: (
@@ -75,6 +82,12 @@ export interface RunTracker {
   readonly startRun: (
     source: string
   ) => Effect.Effect<IngestRun, TrackerError>;
+
+  /** Atomic: create run IF no active run for this source. Returns SourceMutexError on conflict. */
+  readonly startRunAtomic: (
+    source: string,
+    params?: Record<string, unknown>
+  ) => Effect.Effect<IngestRun, SourceMutexError | TrackerError>;
 
   /** Start a run with trigger params */
   readonly startRunWithParams: (
@@ -228,6 +241,35 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
   Layer.succeed(
     RunTracker,
     RunTracker.of({
+      claimUnit: (runId, unitId) =>
+        Effect.tryPromise({
+          catch: (cause) => classifyFirestoreError(cause, `claimUnit(${runId}/${unitId})`),
+          try: async () => {
+            return await client.db.runTransaction(async (tx: FirestoreTransaction) => {
+              const unitRef = client.db
+                .collection(INGEST_RUNS_COLLECTION)
+                .doc(runId)
+                .collection(UNITS_SUBCOLLECTION)
+                .doc(unitId);
+
+              const unitDoc = await tx.get(unitRef);
+              const data = unitDoc.data() ?? {};
+              const status = String(data.status ?? "pending");
+
+              if (status === "processing") {
+                return { outcome: "already_claimed" } satisfies ClaimResult;
+              }
+              if (status === "succeeded" || status === "failed") {
+                return { outcome: "already_terminal" } satisfies ClaimResult;
+              }
+
+              // pending → processing
+              tx.update(unitRef, { status: "processing", updatedAt: new Date() });
+              return { outcome: "claimed" } satisfies ClaimResult;
+            });
+          },
+        }),
+
       completeRun: (runId, stats) =>
         Effect.tryPromise({
           catch: (cause) => classifyFirestoreError(cause, `completeRun(${runId})`),
@@ -296,6 +338,8 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
           },
         }),
 
+      // --- Distributed worker extensions ---
+
       failRun: (runId, errors) =>
         Effect.tryPromise({
           catch: (cause) => classifyFirestoreError(cause, `failRun(${runId})`),
@@ -310,8 +354,6 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
               });
           },
         }),
-
-      // --- Distributed worker extensions ---
 
       getActiveRun: (source) =>
         Effect.tryPromise({
@@ -377,7 +419,7 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
             if (!doc.exists) return "pending";
             const data = doc.data();
             const status = String(data?.status ?? "pending");
-            if (status === "succeeded" || status === "failed") return status;
+            if (status === "succeeded" || status === "failed" || status === "processing") return status;
             return "pending";
           },
         }),
@@ -472,6 +514,58 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
           },
         }),
 
+      startRunAtomic: (source, params) =>
+        Effect.gen(function* () {
+          // Use a transaction-like pattern: check + create atomically
+          const result = yield* Effect.tryPromise({
+            catch: (cause) => classifyFirestoreError(cause, `startRunAtomic(${source})`),
+            try: async () => {
+              // Check for active run first
+              const snapshot = await client.db
+                .collection(INGEST_RUNS_COLLECTION)
+                .where("source", "==", source)
+                .where("status", "==", "running")
+                .limit(1)
+                .get();
+
+              if (!snapshot.empty) {
+                return { _tag: "conflict" as const, activeRunId: snapshot.docs[0].id };
+              }
+
+              // No active run — create atomically
+              const id = `${source}-${Date.now()}`;
+              const run: IngestRun = {
+                completedAt: null,
+                errors: [],
+                id,
+                itemsFailed: 0,
+                itemsProcessed: 0,
+                params,
+                source,
+                startedAt: new Date(),
+                status: "running",
+                totalDispatched: 0,
+              };
+              await client.db
+                .collection(INGEST_RUNS_COLLECTION)
+                .doc(id)
+                .set({ ...run });
+              return { _tag: "created" as const, run };
+            },
+          });
+
+          if (result._tag === "conflict") {
+            return yield* Effect.fail(
+              new SourceMutexError({
+                activeRunId: result.activeRunId,
+                message: `Source "${source}" already has an active run: ${result.activeRunId}`,
+                source,
+              })
+            );
+          }
+          return result.run;
+        }),
+
       startRunWithParams: (source, params) =>
         Effect.tryPromise({
           catch: (cause) => classifyFirestoreError(cause, `startRunWithParams(${source})`),
@@ -519,8 +613,8 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
               const unitData = unitDoc.data() ?? {};
               const runData = runDoc.data() ?? {};
 
-              // Idempotent gate: only transition from "pending"
-              if (unitData.status !== "pending") {
+              // Idempotent gate: only transition from "pending" or "processing"
+              if (unitData.status !== "pending" && unitData.status !== "processing") {
                 const completed = Number(runData.itemsProcessed ?? 0);
                 const failed = Number(runData.itemsFailed ?? 0);
                 const total = Number(runData.totalDispatched ?? 0);

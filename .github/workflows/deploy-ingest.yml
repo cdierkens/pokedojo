@@ -47,7 +47,7 @@ jobs:
             --no-allow-unauthenticated \
             --service-account "ingest-worker@${{ vars.GOOGLE_CLOUD_PROJECT }}.iam.gserviceaccount.com" \
             --set-env-vars "GOOGLE_CLOUD_PROJECT=${{ vars.GOOGLE_CLOUD_PROJECT }},FIRESTORE_DATABASE_ID=(default),CLOUD_TASKS_QUEUE=projects/${{ vars.GOOGLE_CLOUD_PROJECT }}/locations/${{ vars.GCP_REGION }}/queues/pokedojo-ingest-cards,INGEST_SERVICE_ACCOUNT_EMAIL=ingest-worker@${{ vars.GOOGLE_CLOUD_PROJECT }}.iam.gserviceaccount.com" \
-            --startup-probe-path /health \
+            --startup-probe "httpGet.path=/health" \
             --format 'value(status.url)')
           echo "SERVICE_URL=$SERVICE_URL" >> $GITHUB_ENV
           echo "Service URL: $SERVICE_URL"
@@ -56,13 +56,26 @@ jobs:
           gcloud run services update pokedojo-ingest \
             --region ${{ vars.GCP_REGION }} \
             --update-env-vars "INGEST_SERVICE_URL=$SERVICE_URL"
+      - name: Get ID token for Cloud Run
+        if: inputs.run_dispatch == 'true'
+        id: id-token
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
+          token_format: 'id_token'
+          id_token_audience: ${{ env.SERVICE_URL }}
+          id_token_include_email: true
       - name: Trigger full ingest
         if: inputs.run_dispatch == 'true'
         run: |
-          gcloud run services proxy pokedojo-ingest --region ${{ vars.GCP_REGION }} --port 9999 &
-          PROXY_PID=$!
-          sleep 3
-          curl -s -X POST "http://localhost:9999/dispatch" \
+          RESPONSE=$(curl -s -w "\n%{http_code}" -X POST "$SERVICE_URL/dispatch" \
             -H "Content-Type: application/json" \
-            -d '{"source":"tcgdex-cards"}' | jq .
-          kill $PROXY_PID 2>/dev/null || true
+            -H "Authorization: Bearer ${{ steps.id-token.outputs.id_token }}" \
+            -d '{"source":"tcgdex","params":{"setLimit":1}}')
+          HTTP_CODE=$(echo "$RESPONSE" | tail -1)
+          BODY=$(echo "$RESPONSE" | head -n -1)
+          echo "$BODY" | jq . 2>/dev/null || echo "$BODY"
+          if [ "$HTTP_CODE" -ge 400 ]; then
+            echo "::warning::Dispatch returned HTTP $HTTP_CODE"
+          fi

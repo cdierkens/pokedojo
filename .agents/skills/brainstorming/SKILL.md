@@ -100,8 +100,6 @@ After enough branches are resolved, propose 2-3 approaches:
 - Cons: ...
 ```
 
-Apply YAGNI ruthlessly.
-
 ### 6. Present Design in Sections
 
 Once approach is chosen, present in digestible sections:

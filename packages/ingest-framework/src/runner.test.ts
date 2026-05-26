@@ -35,6 +35,8 @@ function makeMockTracker() {
     layer: Layer.succeed(
       RunTracker,
       RunTracker.of({
+        // Atomic extensions (not used in runner tests)
+        claimUnit: () => Effect.succeed({ outcome: "claimed" }),
         completeRun: (runId, _stats) =>
           Effect.sync(() => {
             calls.push(`complete:${runId}`);
@@ -67,6 +69,11 @@ function makeMockTracker() {
             source,
             startedAt: new Date(),
             status: "running",
+          } satisfies IngestRun),
+        startRunAtomic: (source) =>
+          Effect.succeed({
+            completedAt: null, errors: [], id: `${source}-atomic`, itemsFailed: 0,
+            itemsProcessed: 0, source, startedAt: new Date(), status: "running",
           } satisfies IngestRun),
         startRunWithParams: (source) =>
           Effect.succeed({
