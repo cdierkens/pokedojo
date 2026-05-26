@@ -174,5 +174,27 @@ export function createIngestInfra(args: {
         member: pulumi.interpolate`serviceAccount:${ingestSa.email}`,
     });
 
+    // --- Cloud Scheduler: daily card sync check ---
+
+    new gcp.cloudscheduler.Job("card-sync-daily", {
+        name: "pokedojo-card-sync-daily",
+        description: "Daily TCGdex card sync — ETag check means zero cost when no changes",
+        schedule: "0 8 * * *", // 8am UTC daily
+        timeZone: "Etc/UTC",
+        region,
+        httpTarget: {
+            uri: pulumi.interpolate`${ingestService.uri}/dispatch`,
+            httpMethod: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: Buffer.from(JSON.stringify({ source: "tcgdex", params: {} })).toString("base64"),
+            oidcToken: {
+                serviceAccountEmail: ingestSa.email,
+            },
+        },
+        retryConfig: {
+            retryCount: 1,
+        },
+    });
+
     return { ingestDataset, ingestQueue, ingestSa, ingestService, rawItemsTable };
 }
