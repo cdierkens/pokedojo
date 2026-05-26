@@ -22,12 +22,13 @@ jobs:
             if (!verificationMatch) {
               core.setFailed(
                 '❌ PR body is missing a "## Verification" section.\n\n' +
-                'This section should describe OBSERVABLE BEHAVIOR — not test results.\n' +
-                'CI already runs tests, lint, and typecheck. Verification proves the change works:\n\n' +
-                '  • Pipeline: "Ran against X, got Y docs in Z collection" + sample\n' +
-                '  • UI: Screenshot or recording of the change\n' +
-                '  • API: curl output showing new response\n' +
-                '  • Types only: "No runtime behavior change — compile-time only"\n\n' +
+                'Every PR must deliver a vertical slice of observable value.\n' +
+                'Ask: "What behaves differently after this merges?"\n\n' +
+                '  • Pipeline: "Dispatched 215 units → worker processed 215/215 → data in Firestore"\n' +
+                '  • UI: Screenshot of the new/changed behavior with real data\n' +
+                '  • API: curl output showing new endpoint response\n' +
+                '  • CI/DX: "This gate itself blocked a bad PR (see run link)"\n\n' +
+                'If nothing behaves differently, the work needs re-slicing.\n' +
                 'Use the PR template.'
               );
               return;
@@ -37,10 +38,10 @@ jobs:
             
             // Check it's not just the template placeholder
             const placeholders = [
-              'Ask yourself:',
-              'Prove the BEHAVIOR',
-              'Examples by change type',
-              'No observable runtime behavior',
+              'What behaves differently',
+              'vertical slice',
+              're-slice the work',
+              'PRs that only rearrange internals',
             ];
             
             // Strip HTML comments
@@ -49,8 +50,9 @@ jobs:
             if (cleaned.length < 20) {
               core.setFailed(
                 '❌ Verification section is empty or only contains template comments.\n\n' +
-                'Describe what behavior you observed. What changed in the app/data/API?\n' +
-                'If this is a types-only change with no runtime effect, say so explicitly.'
+                'Answer: "What behaves differently after this merges?"\n' +
+                'If nothing behaves differently, the work needs to be re-sliced into\n' +
+                'a vertical slice that delivers observable value.'
               );
               return;
             }

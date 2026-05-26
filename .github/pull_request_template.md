@@ -8,20 +8,29 @@
 
 ## Verification
 
-<!-- REQUIRED: Prove the BEHAVIOR changed as expected. CI already runs tests, lint, and typecheck — don't repeat those here.
+<!-- REQUIRED: Every PR must deliver a vertical slice of observable value.
+If nothing behaves differently after this merges, the work isn't sliced right.
 
-Ask yourself: "What can I show the reviewer that CI can't tell them?"
+"Observable" means ANY of:
+- A user sees something new/different
+- A system produces different output (new data, different API response, changed pipeline results)
+- An operator sees new metrics, logs, or alerts
+- A developer gets a new error message, CLI output, or DX improvement
 
-Examples by change type:
-- Pipeline/ingest: "Ran against X source, got Y new docs in Z collection" + sample doc
-- Web app UI: Screenshot or recording of the new/changed behavior
-- API endpoint: curl output showing the new response shape
-- Data model: Query showing the new data in Firestore/BigQuery
-- Types/interfaces only: "No runtime behavior change — types enforce correctness at compile time"
+Ask yourself: "What behaves differently after this merges?"
 
-If your change has NO observable runtime behavior (pure types, specs, docs), say so explicitly. -->
+If your answer is "nothing, I just moved code around" — re-slice the work so this PR
+includes the wiring that makes the new code actually run.
+
+Examples:
+- Pipeline: "Ran dispatch → 215 card units created in Firestore → worker processed 215/215"
+- UI: Screenshot of the new component rendering real data
+- API: curl showing the new endpoint response
+- CI/DX: "This PR itself triggered the new verification gate (see failed run → fixed)"
+
+PRs that only rearrange internals without changing behavior are not mergeable. -->
 
 ## Testing
 
 - [ ] CI passes (typecheck, lint, test)
-- [ ] Verification above shows observed behavior (not just "tests pass")
+- [ ] Verification describes what behaves differently after merge
