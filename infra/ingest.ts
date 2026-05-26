@@ -36,8 +36,8 @@ export function createIngestInfra(args: {
         name: "pokedojo-ingest-cards",
         location: region,
         rateLimits: {
-            maxDispatchesPerSecond: 5,
-            maxConcurrentDispatches: 5,
+            maxDispatchesPerSecond: 1,
+            maxConcurrentDispatches: 2,
         },
         retryConfig: {
             maxAttempts: 3,

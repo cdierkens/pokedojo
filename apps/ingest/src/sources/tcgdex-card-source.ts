@@ -174,9 +174,10 @@ export const makeTcgdexCardSource = (deps: {
           const previousCount = previousCounts[s.id];
           const hasCachedMapping = cachedMappings[s.id] !== undefined;
 
-          if (force || previousCount === undefined || previousCount !== currentCount) {
+          if (force || previousCount === undefined || previousCount !== currentCount || !hasCachedMapping) {
+            // Fetch details for: forced, new, changed, or sets missing mapping
             setsNeedingDetails.push(s);
-          } else if (hasCachedMapping) {
+          } else {
             // Unchanged set with known mapping — carry forward
             setsUnchanged.push(s);
           }
