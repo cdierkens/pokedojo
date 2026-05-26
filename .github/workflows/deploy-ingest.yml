@@ -59,8 +59,18 @@ jobs:
       - name: Trigger full ingest
         if: inputs.run_dispatch == 'true'
         run: |
-          TOKEN=$(gcloud auth print-identity-token --audiences="$SERVICE_URL")
-          curl -s -X POST "$SERVICE_URL/dispatch" \
+          # WIF credentials can generate ID tokens via IAM credentials API
+          TOKEN=$(gcloud auth print-identity-token \
+            --impersonate-service-account="${{ vars.WIF_SERVICE_ACCOUNT }}" \
+            --audiences="$SERVICE_URL" \
+            --include-email)
+          RESPONSE=$(curl -s -w "\n%{http_code}" -X POST "$SERVICE_URL/dispatch" \
             -H "Content-Type: application/json" \
             -H "Authorization: Bearer $TOKEN" \
-            -d '{"source":"tcgdex","params":{"setLimit":1}}' | jq .
+            -d '{"source":"tcgdex","params":{"setLimit":1}}')
+          HTTP_CODE=$(echo "$RESPONSE" | tail -1)
+          BODY=$(echo "$RESPONSE" | head -n -1)
+          echo "$BODY" | jq . 2>/dev/null || echo "$BODY"
+          if [ "$HTTP_CODE" -ge 400 ]; then
+            echo "::warning::Dispatch returned HTTP $HTTP_CODE"
+          fi
