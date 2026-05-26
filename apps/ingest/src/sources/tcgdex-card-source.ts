@@ -6,7 +6,6 @@ import type {
 } from "@pokedojo/ingest-framework/src/source.js";
 
 import { DiscoverError, WorkError } from "@pokedojo/ingest-framework";
-import { TCGDEX_TO_LIVE } from "@pokedojo/ingest-framework/src/set-mapping.js";
 import { Effect } from "effect";
 
 import type { BigQueryIngest } from "../bigquery/ingest.js";
@@ -56,6 +55,7 @@ interface TcgdexCardStub {
 }
 
 interface TcgdexSetDetails {
+  readonly abbreviation?: { readonly official?: string };
   readonly cards: readonly TcgdexCardStub[];
 }
 
@@ -68,6 +68,8 @@ interface TcgdexSetSummary {
 interface TcgdexWatermark {
   /** Per-set card counts from last completed run */
   readonly cardCounts: Record<string, number>;
+  /** Discovered set mappings: tcgdexId → liveCode (from abbreviation.official) */
+  readonly setMappings?: Record<string, string>;
   /** ETag from the /sets endpoint */
   readonly setsEtag: string;
   /** ISO timestamp of last sync */
@@ -82,8 +84,9 @@ const TCGDEX_BASE_URL = "https://api.tcgdex.net/v2/en";
 // The dispatch orchestrator calls getLastDiscoveryMetadata() after discover() and stores
 // it on the run document via setRunMetadata(). When the run completes (in a different
 // process), computeWatermark reads from ctx.run.metadata.
-let lastDiscoveryMetadata: { cardCounts: Record<string, number>; setsEtag: string } = {
+let lastDiscoveryMetadata: { cardCounts: Record<string, number>; setMappings: Record<string, string>; setsEtag: string } = {
   cardCounts: {},
+  setMappings: {},
   setsEtag: "",
 };
 
@@ -102,6 +105,7 @@ export const makeTcgdexCardSource = (deps: {
   computeWatermark: (ctx: WatermarkContext) =>
     Effect.succeed({
       cardCounts: ctx.run.metadata?.cardCounts ?? {},
+      setMappings: ctx.run.metadata?.setMappings ?? {},
       setsEtag: ctx.run.metadata?.setsEtag ?? "",
       syncedAt: new Date().toISOString(),
     }),
@@ -147,32 +151,49 @@ export const makeTcgdexCardSource = (deps: {
 
         const newEtag = setsRes.headers.get("etag") ?? "";
         const sets: TcgdexSetSummary[] = await setsRes.json();
-        let mappedSets = sets.filter((s) => TCGDEX_TO_LIVE[s.id] !== undefined);
+
+        // Use cached set mappings from watermark (tcgdexId → liveCode)
+        const cachedMappings = watermark?.setMappings ?? {};
 
         // Apply set limit for testing (from trigger params)
+        let setsToProcess = sets;
         if (typeof setLimit === "number" && setLimit > 0) {
-          mappedSets = mappedSets.slice(0, setLimit);
+          setsToProcess = setsToProcess.slice(0, setLimit);
         }
 
-        // 2. Determine which sets changed (unless force or first run)
+        // 2. Determine which sets need detail fetches:
+        //    - New sets (not in cached mappings AND not in cardCounts)
+        //    - Sets with changed card counts
+        //    - On force: all sets
         const previousCounts = !force && watermark?.cardCounts ? watermark.cardCounts : {};
-        const setsToSync = mappedSets.filter((s) => {
+        const setsNeedingDetails: TcgdexSetSummary[] = [];
+        const setsUnchanged: TcgdexSetSummary[] = [];
+
+        for (const s of setsToProcess) {
           const currentCount = s.cardCount?.total ?? 0;
           const previousCount = previousCounts[s.id];
-          // Sync if: new set (not in watermark) OR count changed
-          return previousCount === undefined || previousCount !== currentCount;
-        });
+          const hasCachedMapping = cachedMappings[s.id] !== undefined;
 
-        // 3. For each set to sync, fetch card stubs
-        const workUnits = [];
-        const cardCounts: Record<string, number> = {};
-
-        // Track all mapped sets for watermark (not just synced ones)
-        for (const s of mappedSets) {
-          cardCounts[s.id] = s.cardCount?.total ?? 0;
+          if (force || previousCount === undefined || previousCount !== currentCount) {
+            setsNeedingDetails.push(s);
+          } else if (hasCachedMapping) {
+            // Unchanged set with known mapping — carry forward
+            setsUnchanged.push(s);
+          }
         }
 
-        for (const set of setsToSync) {
+        // 3. Fetch set details for changed/new sets → extract abbreviation + cards
+        const workUnits = [];
+        const cardCounts: Record<string, number> = {};
+        const setMappings: Record<string, string> = {};
+
+        // Carry forward cached mappings for unchanged sets
+        for (const s of setsUnchanged) {
+          cardCounts[s.id] = s.cardCount?.total ?? 0;
+          setMappings[s.id] = cachedMappings[s.id];
+        }
+
+        for (const set of setsNeedingDetails) {
           const setRes = await fetch(`${TCGDEX_BASE_URL}/sets/${set.id}`);
           if (!setRes.ok) {
             return Promise.reject(
@@ -181,10 +202,23 @@ export const makeTcgdexCardSource = (deps: {
           }
           const setData: TcgdexSetDetails = await setRes.json();
 
+          // Extract Live code from abbreviation.official
+          const liveCode = setData.abbreviation?.official;
+          if (!liveCode) {
+            // No Live code — skip this set (not Live-legal)
+            cardCounts[set.id] = set.cardCount?.total ?? 0;
+            continue;
+          }
+
+          // Valid Live set — include in mappings and emit work units
+          cardCounts[set.id] = set.cardCount?.total ?? 0;
+          setMappings[set.id] = liveCode;
+
           for (const card of setData.cards) {
             workUnits.push({
               id: card.id,
               metadata: {
+                liveCode,
                 localId: card.localId,
                 name: card.name,
                 setId: set.id,
@@ -194,12 +228,7 @@ export const makeTcgdexCardSource = (deps: {
           }
         }
 
-        // Store ETag + card counts in run metadata for watermark computation
-        // The dispatch orchestrator stores params on the run, but we need run-level metadata
-        // We'll use a convention: store discovery metadata on the work units' parent context
-        // Actually, we store it via the Source interface's computeWatermark method
-        // For now, stash in a module-level variable that computeWatermark reads
-        lastDiscoveryMetadata = { cardCounts, setsEtag: newEtag };
+        lastDiscoveryMetadata = { cardCounts, setMappings, setsEtag: newEtag };
 
         return workUnits;
       },
