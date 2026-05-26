@@ -36,7 +36,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
   const { slug } = params;
 
   if (!slug) {
-    throw new Response("Not Found", { status: 404 });
+    return Promise.reject(new Response("Not Found", { status: 404 }));
   }
 
   const articlesDir = path.join(process.cwd(), "app/content/articles");
@@ -46,7 +46,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
   const resolvedPath = fs.existsSync(filePath) ? filePath : fs.existsSync(fallbackPath) ? fallbackPath : null;
 
   if (!resolvedPath) {
-    throw new Response("Not Found", { status: 404 });
+    return Promise.reject(new Response("Not Found", { status: 404 }));
   }
 
   const { content, frontmatter } = parseArticleFile(resolvedPath);

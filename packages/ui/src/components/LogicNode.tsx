@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { ArrowRight, Database, Play, ShieldAlert } from "lucide-react";
 import React from "react";
 
@@ -43,6 +44,64 @@ const variantStyles = {
   },
 };
 
+type LogicNodeMetadata = NonNullable<LogicNodeProps["metadata"]>[number];
+
+const normalizeSerializedValue = (value: string) => value.trim().replace(/^\{(.*)\}$/, "$1").replace(/'/g, '"');
+
+const parseSerializedValue = (value: string): unknown => {
+  const result = Effect.runSync(
+    Effect.either(
+      Effect.try({
+        catch: () => new Error("Invalid serialized LogicNode value"),
+        try: () => JSON.parse(normalizeSerializedValue(value)),
+      }),
+    ),
+  );
+
+  return result._tag === "Right" ? result.right : null;
+};
+
+const isLogicNodeMetadata = (value: unknown): value is LogicNodeMetadata =>
+  typeof value === "object" &&
+  value !== null &&
+  "label" in value &&
+  typeof value.label === "string" &&
+  "value" in value &&
+  typeof value.value === "string";
+
+const ensureStringArray = (value: unknown): string[] => {
+  if (Array.isArray(value)) {
+    return value.filter((item): item is string => typeof item === "string");
+  }
+
+  if (typeof value !== "string") {
+    return [];
+  }
+
+  const parsed = parseSerializedValue(value);
+  if (Array.isArray(parsed)) {
+    return parsed.filter((item): item is string => typeof item === "string");
+  }
+
+  return value
+    .split(",")
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+};
+
+const ensureMetadataArray = (value: unknown): LogicNodeMetadata[] => {
+  if (Array.isArray(value)) {
+    return value.filter(isLogicNodeMetadata);
+  }
+
+  if (typeof value !== "string") {
+    return [];
+  }
+
+  const parsed = parseSerializedValue(value);
+  return Array.isArray(parsed) ? parsed.filter(isLogicNodeMetadata) : [];
+};
+
 export const LogicNode = ({
   actions: rawActions,
   className,
@@ -54,44 +113,9 @@ export const LogicNode = ({
 }: LogicNodeProps) => {
   const style = variantStyles[variant];
 
-  const ensureArray = (val: unknown) => {
-    if (Array.isArray(val)) return val;
-    if (typeof val === "string") {
-      try {
-        // Try to fix common MDX/Markdown string issues
-        const fixed = val.trim().replace(/^\{(.*)\}$/, "$1");
-        const parsed = JSON.parse(fixed.replace(/'/g, '"'));
-        if (Array.isArray(parsed)) return parsed;
-      } catch (_e) {
-        return val.split(",").map(s => s.trim());
-      }
-    }
-    return [];
-  };
-
-  const ensureMetadataArray = (val: unknown) => {
-    if (Array.isArray(val)) return val;
-    if (typeof val === "string") {
-      try {
-        const fixed = val.trim().replace(/^\{(.*)\}$/, "$1");
-        const parsed = JSON.parse(fixed.replace(/'/g, '"'));
-        if (Array.isArray(parsed)) return parsed;
-      } catch (_e) {}
-    }
-    return [];
-  };
-
-  const conditions = ensureArray(rawConditions);
-  const actions = ensureArray(rawActions);
+  const conditions = ensureStringArray(rawConditions);
+  const actions = ensureStringArray(rawActions);
   const metadata = ensureMetadataArray(rawMetadata);
-
-  if (!Array.isArray(conditions) || !Array.isArray(actions) || !Array.isArray(metadata)) {
-    console.error("LogicNode: Prop is not an array after ensureArray!", { 
-      actions: typeof actions, 
-      conditions: typeof conditions, 
-      metadata: typeof metadata 
-    });
-  }
 
   return (
     <div

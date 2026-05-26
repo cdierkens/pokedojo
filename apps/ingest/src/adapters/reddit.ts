@@ -97,7 +97,9 @@ export const scrapeRedditPosts = (options?: {
     },
     try: async () => {
       const r = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      if (!r.ok) {
+        return Promise.reject(new Error(`HTTP ${r.status}`));
+      }
       return r.text();
     },
   }).pipe(
@@ -190,13 +192,17 @@ function toNewsletterItem(post: RedditPost): NewsletterItem {
   };
 }
 
+const writeStdout = (line = ""): void => {
+  process.stdout.write(`${line}\n`);
+};
+
 // --- CLI entrypoint ---
 if (import.meta.url === `file://${process.argv[1]}`) {
   Effect.runPromise(scrapeRedditPosts()).then((items) => {
-    console.log(`\n🔴 Reddit r/${SUBREDDIT} — ${items.length} items (top/week):\n`);
+    writeStdout(`\n🔴 Reddit r/${SUBREDDIT} — ${items.length} items (top/week):\n`);
     for (const item of items) {
-      console.log(`  [${item.category}] ${item.title.slice(0, 70)}`);
-      console.log(`    ${item.url}\n`);
+      writeStdout(`  [${item.category}] ${item.title.slice(0, 70)}`);
+      writeStdout(`    ${item.url}\n`);
     }
   });
 }

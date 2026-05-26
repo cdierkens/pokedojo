@@ -15,11 +15,15 @@ const options = program.opts();
 const collections = options.collections.split(',').map((c: string) => c.trim());
 
 if (collections.length === 0 || (collections.length === 1 && collections[0] === '')) {
-  console.error('ERROR: No collections specified');
+  process.stderr.write('ERROR: No collections specified\n');
   process.exit(1);
 }
 
 const db = getDb();
+
+const writeStdout = (line = ""): void => {
+  process.stdout.write(`${line}\n`);
+};
 
 async function main() {
   const force = options.force;
@@ -27,33 +31,33 @@ async function main() {
 
   for (const collection of collections) {
     if (!COLLECTION_SCOPES[collection] || COLLECTION_SCOPES[collection] !== 'scoped') {
-      console.error(`ERROR: ${collection} is not a scoped collection`);
+      process.stderr.write(`ERROR: ${collection} is not a scoped collection\n`);
       process.exit(1);
     }
   }
 
   if (dryRun) {
-    console.log('[DRY RUN] No changes will be made');
+    writeStdout('[DRY RUN] No changes will be made');
   }
 
   for (const collection of collections) {
     await promoteCollection(collection, force, dryRun);
   }
 
-  console.log('\nPromotion complete');
+  writeStdout('\nPromotion complete');
 }
 
 async function promoteCollection(collection: string, force: boolean, dryRun: boolean) {
-  console.log(`\nPromoting ${collection}...`);
+  writeStdout(`\nPromoting ${collection}...`);
 
   const devSnapshot = await db.collection(collection).where('environment', '==', 'dev').get();
 
   if (devSnapshot.empty) {
-    console.log(`  No dev docs found in ${collection}`);
+    writeStdout(`  No dev docs found in ${collection}`);
     return;
   }
 
-  console.log(`  Found ${devSnapshot.size} dev docs`);
+  writeStdout(`  Found ${devSnapshot.size} dev docs`);
 
   const prodRefs = devSnapshot.docs.map(doc => db.collection(collection).doc(doc.id));
   const prodDocs = await db.getAll(...prodRefs);
@@ -67,7 +71,7 @@ async function promoteCollection(collection: string, force: boolean, dryRun: boo
     const prodDoc = prodDocs[i];
 
     if (!prodDoc) {
-      console.error(`  ERROR: Failed to fetch prod doc for ${devDoc.id}`);
+      process.stderr.write(`  ERROR: Failed to fetch prod doc for ${devDoc.id}\n`);
       skipped++;
       continue;
     }
@@ -78,31 +82,36 @@ async function promoteCollection(collection: string, force: boolean, dryRun: boo
     }
 
     if (dryRun) {
-      console.log(`  [DRY RUN] Would ${prodDoc.exists ? 'overwrite' : 'create'} ${devDoc.id}`);
+      writeStdout(`  [DRY RUN] Would ${prodDoc.exists ? 'overwrite' : 'create'} ${devDoc.id}`);
       if (prodDoc.exists) overwritten++;
       else created++;
       continue;
     }
 
-    try {
-      const data = { ...devDoc.data(), environment: 'prod' };
-      await prodDoc.ref.set(data, { merge: true });
+    const promoted = await prodDoc.ref
+      .set({ ...devDoc.data(), environment: 'prod' }, { merge: true })
+      .then(() => true)
+      .catch((err) => {
+        process.stderr.write(`  ERROR: Failed to promote ${devDoc.id}: ${String(err)}\n`);
+        return false;
+      });
 
-      if (prodDoc.exists) {
-        overwritten++;
-      } else {
-        created++;
-      }
-    } catch (err) {
-      console.error(`  ERROR: Failed to promote ${devDoc.id}: ${err}`);
+    if (!promoted) {
       skipped++;
+      continue;
+    }
+
+    if (prodDoc.exists) {
+      overwritten++;
+    } else {
+      created++;
     }
   }
 
-  console.log(`  ${collection}: ${created} created, ${overwritten} overwritten, ${skipped} skipped`);
+  writeStdout(`  ${collection}: ${created} created, ${overwritten} overwritten, ${skipped} skipped`);
 }
 
 main().catch((err) => {
-  console.error('Promotion failed:', err);
+  process.stderr.write(`Promotion failed: ${String(err)}\n`);
   process.exit(1);
 });

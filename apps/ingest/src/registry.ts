@@ -48,7 +48,9 @@ export const RegistryServiceLive = Layer.succeed(
 
         // 1. Fetch IDs for Standard legal cards (Regulation Marks H, I, J)
         const marks = ["H", "I", "J"];
-        console.log(`Fetching card IDs for regulation marks: ${marks.join(", ")}`);
+        yield* Effect.logInfo(
+          `Fetching card IDs for regulation marks: ${marks.join(", ")}`,
+        );
 
         const allCardIds = yield* Effect.forEach(
           marks,
@@ -74,10 +76,14 @@ export const RegistryServiceLive = Layer.succeed(
           Effect.map((ids) => Array.from(new Set(ids)))
         );
 
-        console.log(`Found ${allCardIds.length} unique Standard-legal card IDs.`);
+        yield* Effect.logInfo(
+          `Found ${allCardIds.length} unique Standard-legal card IDs.`,
+        );
 
         // 2. Fetch full metadata for each card with concurrency
-        console.log("Fetching full card metadata (this may take a while)...");
+        yield* Effect.logInfo(
+          "Fetching full card metadata (this may take a while)...",
+        );
 
         const results = yield* Effect.forEach(
           allCardIds,
@@ -107,7 +113,9 @@ export const RegistryServiceLive = Layer.succeed(
           e._tag === "Right" ? Option.some(e.right) : Option.none()
         );
         
-        console.log(`Successfully fetched ${validCards.length} cards. Syncing to Firestore...`);
+        yield* Effect.logInfo(
+          `Successfully fetched ${validCards.length} cards. Syncing to Firestore...`,
+        );
 
         // 3. Batch processing for Firestore using Array.chunksOf
         const BATCH_SIZE = 500;
@@ -165,7 +173,9 @@ export const RegistryServiceLive = Layer.succeed(
                 try: () => batch.commit(),
               });
 
-              console.log(`Synced batch ${index + 1} of ${batches.length}...`);
+              yield* Effect.logInfo(
+                `Synced batch ${index + 1} of ${batches.length}...`,
+              );
             }),
           { concurrency: 1 }
         );

@@ -32,18 +32,23 @@ export async function action({ params, request }: ActionFunctionArgs) {
   const cause = exit.cause;
   const errors = Chunk.toReadonlyArray(Cause.failures(cause));
   const firstError = errors[0];
-  if (firstError) {
-    console.error(`[action] Failed to save progress for scenario "${scenarioSlug}": ${firstError}`);
-    if (firstError instanceof FirestoreConnectionError) {
-      throw new Response('Database unavailable', { status: 503 });
-    }
-    if (firstError instanceof FirestorePermissionError) {
-      throw new Response('Database access denied', { status: 500 });
-    }
+  if (firstError instanceof FirestoreConnectionError) {
+    return rejectWithLoggedResponse(
+      `[action] Failed to save progress for scenario "${scenarioSlug}": ${firstError}`,
+      new Response('Database unavailable', { status: 503 }),
+    );
+  }
+  if (firstError instanceof FirestorePermissionError) {
+    return rejectWithLoggedResponse(
+      `[action] Failed to save progress for scenario "${scenarioSlug}": ${firstError}`,
+      new Response('Database access denied', { status: 500 }),
+    );
   }
 
-  console.error(`[action] Full cause:`, Cause.pretty(cause));
-  throw new Response('Failed to save progress', { status: 500 });
+  return rejectWithLoggedResponse(
+    `[action] Failed to save progress for scenario "${scenarioSlug}": ${Cause.pretty(cause)}`,
+    new Response('Failed to save progress', { status: 500 }),
+  );
 }
 
 export function ErrorBoundary() {
@@ -58,7 +63,8 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     const queries = yield* ScenarioQueries;
     const scenario = yield* queries.loadBySlug(scenarioSlug);
     const progress = yield* queries.loadProgress(sessionId, scenarioSlug);
-    return { progress, scenario };
+    const decoded = yield* Schema.decodeUnknown(DecisionScenarioSchema, { onExcessProperty: "ignore" })(scenario);
+    return { progress, scenario: decoded };
   });
 
   const exit = await Effect.runPromiseExit(program.pipe(
@@ -67,10 +73,9 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
 
   if (Exit.isSuccess(exit)) {
     const { progress, scenario } = exit.value;
-    const decoded = Schema.decodeUnknownSync(DecisionScenarioSchema, { onExcessProperty: "ignore" })(scenario);
     return {
       savedSnapshot: progress?.snapshot ?? null,
-      scenario: decoded,
+      scenario,
       scenarioSlug,
       sessionId,
     };
@@ -80,15 +85,18 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
   const errors = Chunk.toReadonlyArray(Cause.failures(cause));
   const firstError = errors[0];
   if (firstError) {
-    handleFirestoreError(firstError, scenarioSlug);
+    return handleFirestoreError(firstError, scenarioSlug);
   }
 
   const defects = Chunk.toReadonlyArray(Cause.defects(cause));
   if (defects.length > 0) {
-    handleFirestoreError(defects[0], scenarioSlug);
+    return handleFirestoreError(defects[0], scenarioSlug);
   }
 
-  throw new Response(`Failed to load scenario: ${Cause.pretty(cause)}`, { status: 500 });
+  return rejectWithLoggedResponse(
+    `[loader] Failed to load scenario "${scenarioSlug}": ${Cause.pretty(cause)}`,
+    new Response(`Failed to load scenario: ${Cause.pretty(cause)}`, { status: 500 }),
+  );
 }
 
 export default function ScenarioRoute() {
@@ -109,14 +117,10 @@ export default function ScenarioRoute() {
   const handleSaveProgress = async (snapshot: unknown) => {
     const formData = new FormData();
     formData.append('snapshot', JSON.stringify(snapshot));
-    try {
-      await fetch(`/gyms/card-chain/${scenarioSlug}`, {
-        body: formData,
-        method: 'POST',
-      });
-    } catch {
-      // Silently fail — progress is best-effort
-    }
+    return fetch(`/gyms/card-chain/${scenarioSlug}`, {
+      body: formData,
+      method: 'POST',
+    }).then(() => undefined, () => undefined);
   };
 
   return (
@@ -139,23 +143,39 @@ function getSessionId(request: Request): string {
   return crypto.randomUUID();
 }
 
-function handleFirestoreError(error: unknown, scenarioSlug: string): never {
+function handleFirestoreError(error: unknown, scenarioSlug: string): Promise<never> {
   if (error instanceof ScenarioNotFoundError) {
-    console.error(`[loader] Scenario not found: "${scenarioSlug}" (${error})`);
-    throw new Response(`Scenario "${scenarioSlug}" not found`, { status: 404 });
+    return rejectWithLoggedResponse(
+      `[loader] Scenario not found: "${scenarioSlug}" (${error})`,
+      new Response(`Scenario "${scenarioSlug}" not found`, { status: 404 }),
+    );
   }
   if (error instanceof FirestoreConnectionError) {
-    console.error(`[loader] Firestore connection error for "${scenarioSlug}": ${error}`);
-    throw new Response('Database unavailable', { status: 503 });
+    return rejectWithLoggedResponse(
+      `[loader] Firestore connection error for "${scenarioSlug}": ${error}`,
+      new Response('Database unavailable', { status: 503 }),
+    );
   }
   if (error instanceof FirestorePermissionError) {
-    console.error(`[loader] Firestore permission error for "${scenarioSlug}": ${error}`);
-    throw new Response('Database access denied', { status: 500 });
+    return rejectWithLoggedResponse(
+      `[loader] Firestore permission error for "${scenarioSlug}": ${error}`,
+      new Response('Database access denied', { status: 500 }),
+    );
   }
   if (error instanceof FirestoreUnknownError) {
-    console.error(`[loader] Unknown Firestore error for "${scenarioSlug}": ${error}`);
-    throw new Response('Internal server error', { status: 500 });
+    return rejectWithLoggedResponse(
+      `[loader] Unknown Firestore error for "${scenarioSlug}": ${error}`,
+      new Response('Internal server error', { status: 500 }),
+    );
   }
-  console.error(`[loader] Unexpected error for "${scenarioSlug}":`, error);
-  throw new Response('Internal server error', { status: 500 });
+
+  return rejectWithLoggedResponse(
+    `[loader] Unexpected error for "${scenarioSlug}": ${String(error)}`,
+    new Response('Internal server error', { status: 500 }),
+  );
+}
+
+async function rejectWithLoggedResponse(message: string, response: Response): Promise<never> {
+  await Effect.runPromise(Effect.logError(message));
+  return Promise.reject(response);
 }

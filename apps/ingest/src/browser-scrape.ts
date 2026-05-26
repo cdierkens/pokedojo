@@ -148,7 +148,7 @@ function extractPageContent(
 
       // Scroll to trigger lazy loading
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-      await new Promise((r) => setTimeout(r, HYDRATION_WAIT_MS));
+      await Effect.runPromise(Effect.sleep(Duration.millis(HYDRATION_WAIT_MS)));
 
       const html = await page.content();
 
@@ -230,20 +230,33 @@ function spawnChrome(
       ], { stdio: "pipe" });
 
       // Wait for CDP to be ready — kill Chrome if startup fails
-      await new Promise<void>((resolve, reject) => {
-        const timeout = setTimeout(() => resolve(), 5000);
-        chrome.stderr?.on("data", (d: Buffer) => {
-          if (d.toString().includes("DevTools listening")) {
+      await Effect.runPromise(
+        Effect.async<void, Error>((resume) => {
+          const cleanup = () => {
+            chrome.stderr?.off("data", onData);
+            chrome.off("error", onError);
+          };
+          const timeout = setTimeout(() => {
+            cleanup();
+            resume(Effect.void);
+          }, 5000);
+          const onData = (data: Buffer) => {
+            if (data.toString().includes("DevTools listening")) {
+              clearTimeout(timeout);
+              cleanup();
+              resume(Effect.void);
+            }
+          };
+          const onError = (error: Error) => {
             clearTimeout(timeout);
-            resolve();
-          }
-        });
-        chrome.on("error", (e) => {
-          clearTimeout(timeout);
-          chrome.kill("SIGTERM");
-          reject(e);
-        });
-      });
+            cleanup();
+            chrome.kill("SIGTERM");
+            resume(Effect.fail(error));
+          };
+          chrome.stderr?.on("data", onData);
+          chrome.on("error", onError);
+        }),
+      );
 
       return { chrome };
     },

@@ -8,11 +8,12 @@
  * browser. Once past any challenges, press Enter and we connect via CDP to
  * extract cookies/storage.
  */
-import { execSync, spawn } from "node:child_process";
+import { Effect } from "effect";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import * as path from "node:path";
-import * as readline from "node:readline";
+import * as readline from "node:readline/promises";
 import { chromium } from "playwright-core";
 
 // Site configs: name -> homepage URL
@@ -54,12 +55,12 @@ async function main() {
   const siteKey = process.argv[2];
 
   if (!siteKey || !SITES[siteKey]) {
-    console.error(
-      `Usage: pnpm context:capture <${Object.keys(SITES).join("|")}>`,
+    process.stderr.write(
+      `Usage: pnpm context:capture <${Object.keys(SITES).join("|")}>\n`,
     );
-    console.error(`\nAvailable sites:`);
+    process.stderr.write("\nAvailable sites:\n");
     for (const [key, { name, url }] of Object.entries(SITES)) {
-      console.error(`  ${key} — ${name} (${url})`);
+      process.stderr.write(`  ${key} — ${name} (${url})\n`);
     }
     process.exit(1);
   }
@@ -71,28 +72,24 @@ async function main() {
 
   const chromePath = findChrome();
   if (!chromePath) {
-    console.error("❌ Could not find Chrome. Searched:");
-    CHROME_PATHS.forEach((p) => console.error(`   ${p}`));
+    process.stderr.write("❌ Could not find Chrome. Searched:\n");
+    CHROME_PATHS.forEach((p) => process.stderr.write(`   ${p}\n`));
     process.exit(1);
   }
 
   // Kill any existing Chrome debug sessions on this port
-  try {
-    const pids = execSync(`lsof -ti:${String(CDP_PORT)}`, {
-      encoding: "utf8",
-      stdio: ["pipe", "pipe", "ignore"],
-    }).trim();
-    for (const pid of pids.split("\n").filter(Boolean)) {
-      try { process.kill(Number(pid), "SIGTERM"); } catch { /* already gone */ }
-    }
-  } catch {
-    // No process on that port, that's fine
+  const lsofResult = spawnSync("lsof", [`-ti:${String(CDP_PORT)}`], {
+    encoding: "utf8",
+    stdio: ["pipe", "pipe", "ignore"],
+  });
+  for (const pid of lsofResult.stdout.split("\n").filter(Boolean)) {
+    spawnSync("kill", ["-TERM", pid], { stdio: "ignore" });
   }
 
-  console.log(`\n🌐 Launching Chrome for ${site.name}...`);
-  console.log(`   URL: ${site.url}`);
-  console.log(`   Using: ${chromePath}`);
-  console.log(`   Debug port: ${CDP_PORT}\n`);
+  process.stdout.write(`\n🌐 Launching Chrome for ${site.name}...\n`);
+  process.stdout.write(`   URL: ${site.url}\n`);
+  process.stdout.write(`   Using: ${chromePath}\n`);
+  process.stdout.write(`   Debug port: ${CDP_PORT}\n\n`);
 
   // Launch Chrome as a normal subprocess with remote debugging.
   // No automation flags — this is a real Chrome process.
@@ -111,20 +108,20 @@ async function main() {
   chromeProcess.unref();
 
   // Give Chrome a moment to start
-  await new Promise((resolve) => setTimeout(resolve, 3000));
+  await Effect.runPromise(Effect.sleep("3 seconds"));
 
-  console.log("✅ Chrome is open (unautomated — WAFs can't detect this).");
-  console.log("   Navigate freely:");
-  console.log("   • Solve any CAPTCHAs or challenges");
-  console.log("   • Accept cookie banners");
-  console.log("   • Visit pages you want to scrape");
-  console.log("   • Ensure you can see real content\n");
+  process.stdout.write("✅ Chrome is open (unautomated — WAFs can't detect this).\n");
+  process.stdout.write("   Navigate freely:\n");
+  process.stdout.write("   • Solve any CAPTCHAs or challenges\n");
+  process.stdout.write("   • Accept cookie banners\n");
+  process.stdout.write("   • Visit pages you want to scrape\n");
+  process.stdout.write("   • Ensure you can see real content\n\n");
 
   await waitForEnter(
     "Press Enter when you can see real content and want to save...\n",
   );
 
-  console.log("💾 Connecting to Chrome to extract context...");
+  process.stdout.write("💾 Connecting to Chrome to extract context...\n");
 
   // Now connect via CDP — the WAF challenge is already passed
   const browser = await chromium.connectOverCDP(
@@ -133,7 +130,7 @@ async function main() {
   const contexts = browser.contexts();
 
   if (contexts.length === 0) {
-    console.error("❌ No browser contexts found. Is Chrome still open?");
+    process.stderr.write("❌ No browser contexts found. Is Chrome still open?\n");
     process.exit(1);
   }
 
@@ -145,25 +142,21 @@ async function main() {
   // Kill the Chrome process we spawned
   chromeProcess.kill("SIGTERM");
 
-  console.log(`\n✅ Context saved to: ${contextPath}`);
-  console.log(`   Cookies and localStorage captured.`);
-  console.log(`   You can now run headless scrapers with this context.`);
+  process.stdout.write(`\n✅ Context saved to: ${contextPath}\n`);
+  process.stdout.write("   Cookies and localStorage captured.\n");
+  process.stdout.write("   You can now run headless scrapers with this context.\n");
 }
 
-function waitForEnter(prompt: string): Promise<void> {
+async function waitForEnter(prompt: string): Promise<void> {
   const rl = readline.createInterface({
     input: process.stdin,
     output: process.stdout,
   });
-  return new Promise((resolve) => {
-    rl.question(prompt, () => {
-      rl.close();
-      resolve();
-    });
-  });
+  await rl.question(prompt);
+  rl.close();
 }
 
 main().catch((err: unknown) => {
-  console.error("Fatal error:", err);
+  process.stderr.write(`Fatal error: ${String(err)}\n`);
   process.exit(1);
 });

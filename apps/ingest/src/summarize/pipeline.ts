@@ -55,22 +55,24 @@ export const summarize = (
       return yield* Effect.fail(new InsufficientItemsError({ count: items.length }));
     }
 
-    console.log(`\n🤖 Summarizing ${items.length} items...\n`);
+    yield* Effect.logInfo(`\n🤖 Summarizing ${items.length} items...\n`);
 
     // Pass 1: Cluster
-    console.log("  📦 Pass 1/3: Clustering items by topic...");
+    yield* Effect.logInfo("  📦 Pass 1/3: Clustering items by topic...");
     const clusters = yield* clusterItems(items);
-    console.log(`     → ${clusters.length} clusters identified`);
+    yield* Effect.logInfo(`     → ${clusters.length} clusters identified`);
 
     // Pass 2: Rank
-    console.log("  🏅 Pass 2/3: Ranking stories...");
+    yield* Effect.logInfo("  🏅 Pass 2/3: Ranking stories...");
     const ranked = yield* rankClusters(clusters);
-    console.log(`     → Top ${ranked.length} stories selected`);
+    yield* Effect.logInfo(`     → Top ${ranked.length} stories selected`);
 
     // Pass 3: Write
-    console.log("  ✍️  Pass 3/3: Writing editorial blurbs...");
+    yield* Effect.logInfo("  ✍️  Pass 3/3: Writing editorial blurbs...");
     const edition = yield* writeEdition(ranked, clusters, items);
-    console.log(`     → Newsletter generated: "${edition.intro.slice(0, 60)}..."\n`);
+    yield* Effect.logInfo(
+      `     → Newsletter generated: "${edition.intro.slice(0, 60)}..."\n`,
+    );
 
     return edition;
   }).pipe(Effect.provide(GeminiServiceLive));
@@ -79,14 +81,18 @@ export const summarize = (
 // CLI entrypoint
 // ---------------------------------------------------------------------------
 
+const writeStdout = (line = ""): void => {
+  process.stdout.write(`${line}\n`);
+};
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const { collectAll } = await import("../adapters/collect.js");
 
   const program = Effect.gen(function* () {
     // Step 1: Collect
-    console.log("📰 Collecting newsletter items from all sources...");
+    yield* Effect.logInfo("📰 Collecting newsletter items from all sources...");
     const items = yield* collectAll();
-    console.log(`   Collected ${items.length} items`);
+    yield* Effect.logInfo(`   Collected ${items.length} items`);
 
     // Step 2: Summarize
     const edition = yield* summarize(items);
@@ -98,7 +104,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   });
 
   Effect.runPromise(program).catch((err) => {
-    console.error("\n❌ Pipeline failed:", err);
+    process.stderr.write(`\n❌ Pipeline failed: ${String(err)}\n`);
     process.exit(1);
   });
 }
@@ -108,26 +114,28 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 // ---------------------------------------------------------------------------
 
 function printEdition(edition: NewsletterEdition): void {
-  console.log("═".repeat(60));
-  console.log(`  📬 DOJO DISPATCH — ${edition.id}`);
-  console.log("═".repeat(60));
-  console.log(`\n${edition.intro}\n`);
+  writeStdout("═".repeat(60));
+  writeStdout(`  📬 DOJO DISPATCH — ${edition.id}`);
+  writeStdout("═".repeat(60));
+  writeStdout(`\n${edition.intro}\n`);
 
   for (const section of edition.sections) {
-    console.log(`${section.emoji} ${section.category.toUpperCase()}`);
-    console.log("─".repeat(40));
+    writeStdout(`${section.emoji} ${section.category.toUpperCase()}`);
+    writeStdout("─".repeat(40));
 
     for (const story of section.stories) {
-      console.log(`\n  ▸ ${story.headline}`);
-      console.log(`    ${story.blurb}`);
+      writeStdout(`\n  ▸ ${story.headline}`);
+      writeStdout(`    ${story.blurb}`);
       for (const src of story.sources) {
-        console.log(`    🔗 ${src.label}: ${src.url}`);
+        writeStdout(`    🔗 ${src.label}: ${src.url}`);
       }
     }
-    console.log();
+    writeStdout();
   }
 
-  console.log("═".repeat(60));
-  console.log(`Generated: ${edition.generatedAt}`);
-  console.log(`Sections: ${edition.sections.length} | Stories: ${edition.sections.reduce((n, s) => n + s.stories.length, 0)}`);
+  writeStdout("═".repeat(60));
+  writeStdout(`Generated: ${edition.generatedAt}`);
+  writeStdout(
+    `Sections: ${edition.sections.length} | Stories: ${edition.sections.reduce((n, s) => n + s.stories.length, 0)}`,
+  );
 }

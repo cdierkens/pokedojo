@@ -13,17 +13,24 @@ export const PREFIX_MAP: Record<string, string> = {
 };
 
 export function assertAllIds<T>(entries: SeedEntry<T>[]): string[] {
-  const missing = entries
-    .filter((e) => !e.id)
-    .map((e) => {
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- SeedEntry<T> generic, data is unknown
-      const dataId = (e.data as Record<string, unknown>).id;
-      return dataId ? `${e.collection}:${dataId}` : `${e.collection} (unknown)`;
+  return entries
+    .filter((entry) => !entry.id)
+    .map((entry) => {
+      const dataId = getSeedDataId(entry.data);
+      return dataId ? `${entry.collection}:${dataId}` : `${entry.collection} (unknown)`;
     });
-  return missing;
 }
 
 export function generateId(collection: string): string {
   const prefix = PREFIX_MAP[collection] ?? `${collection.slice(0, 3)}_`;
   return `${prefix}${nanoid(21)}`;
+}
+
+export function getSeedDataId(data: unknown): string | undefined {
+  if (typeof data !== 'object' || data === null) {
+    return undefined;
+  }
+
+  const id = Object.getOwnPropertyDescriptor(data, 'id')?.value;
+  return typeof id === 'string' ? id : undefined;
 }

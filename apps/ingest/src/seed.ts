@@ -1,9 +1,11 @@
 import { makeScopedDb } from '@pokedojo/db/scoped-db';
 import { registry } from '@pokedojo/db/seed';
 import { assertAllIds } from '@pokedojo/db/seed/types';
-import { Effect } from 'effect';
+import { Data, Effect } from 'effect';
 
 const force = process.argv.includes('--force');
+
+class MissingSeedIdsError extends Data.TaggedError('MissingSeedIdsError') {}
 
 function seedEntry(scopedDb: ReturnType<typeof makeScopedDb>, entry: { collection: string; data: Record<string, unknown>; id: string; }) {
   const docRef = scopedDb.scopedCollection(entry.collection).doc(entry.id);
@@ -25,6 +27,13 @@ function seedEntry(scopedDb: ReturnType<typeof makeScopedDb>, entry: { collectio
   });
 }
 
+function toRecord(value: unknown): Record<string, unknown> {
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+    return Object.fromEntries(Object.entries(value));
+  }
+  return {};
+}
+
 const program = Effect.gen(function* () {
   const scopedDb = makeScopedDb();
 
@@ -35,12 +44,12 @@ const program = Effect.gen(function* () {
       yield* Effect.logError(`  - ${m}`);
     }
     yield* Effect.logError('Run `pnpm --filter @pokedojo/db seed:apply-ids` first.');
-    return yield* Effect.fail(new Error('Missing seed entry IDs'));
+    return yield* Effect.fail(new MissingSeedIdsError());
   }
 
   const entries = registry
     .filter((e): e is typeof e & { id: string } => !!e.id)
-    .map((e) => ({ collection: e.collection, data: e.data as Record<string, unknown>, id: e.id })); // eslint-disable-line @typescript-eslint/consistent-type-assertions
+    .map((e) => ({ collection: e.collection, data: toRecord(e.data), id: e.id }));
 
   const results = yield* Effect.all(entries.map((e) => seedEntry(scopedDb, e)), { concurrency: 5 });
 
@@ -51,6 +60,6 @@ const program = Effect.gen(function* () {
 });
 
 Effect.runPromise(program).catch((err) => {
-  console.error('Seed failed:', err);
+  process.stderr.write(`Seed failed: ${String(err)}\n`);
   process.exit(1);
 });

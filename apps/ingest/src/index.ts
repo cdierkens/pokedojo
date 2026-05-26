@@ -13,6 +13,20 @@ import { RegionalService, RegionalServiceLive } from "./regional.js";
 import { RegistryService, RegistryServiceLive } from "./registry.js";
 import { YouTubeService, YouTubeServiceLive } from "./youtube.js";
 
+const writeStdout = (line = ""): void => {
+  process.stdout.write(`${line}\n`);
+};
+
+const writeStderr = (line = ""): void => {
+  process.stderr.write(`${line}\n`);
+};
+
+const exitWithCause = (prefix: string, cause: Cause.Cause<unknown>): never => {
+  writeStderr(prefix);
+  writeStderr(Cause.pretty(cause));
+  process.exit(1);
+};
+
 const program = new Command();
 
 program
@@ -24,24 +38,29 @@ program
   .command("fetch")
   .description("Fetch and parse a single URL")
   .argument("<url>", "URL to fetch")
-  .action(async (url: string) => {
-    console.log(`Fetching ${url}...`);
-    try {
-      const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error(`Failed to fetch ${url}: ${response.statusText}`);
-      }
-      const html = await response.text();
-      const result = parseJustinBasilHtml(html, url);
-      
-      console.log(`Success! Page title: ${result.title}`);
-      console.log("\n--- MARKDOWN START ---\n");
-      console.log(result.markdown);
-      console.log("\n--- MARKDOWN END ---\n");
-    } catch (error) {
-      console.error(`Error fetching URL: ${error instanceof Error ? error.message : String(error)}`);
-      process.exit(1);
-    }
+  .action((url: string) => {
+    writeStdout(`Fetching ${url}...`);
+    return fetch(url)
+      .then((response) => {
+        if (!response.ok) {
+          return Promise.reject(
+            new Error(`Failed to fetch ${url}: ${response.statusText}`),
+          );
+        }
+        return response.text();
+      })
+      .then((html) => {
+        const result = parseJustinBasilHtml(html, url);
+
+        writeStdout(`Success! Page title: ${result.title}`);
+        writeStdout("\n--- MARKDOWN START ---\n");
+        writeStdout(result.markdown);
+        writeStdout("\n--- MARKDOWN END ---\n");
+      })
+      .catch((error: unknown) => {
+        writeStderr(`Error fetching URL: ${error instanceof Error ? error.message : String(error)}`);
+        process.exit(1);
+      });
   });
 
 program
@@ -61,7 +80,7 @@ program
       startUrl: startUrl,
     });
 
-    console.log(`Starting crawl from ${startUrl}...`);
+    writeStdout(`Starting crawl from ${startUrl}...`);
     await crawler.run();
   });
 
@@ -81,11 +100,9 @@ program
     const result = await Effect.runPromiseExit(runnable);
     
     if (result._tag === "Success") {
-      console.log(`Sync complete. Total cards in registry: ${result.value}`);
+      writeStdout(`Sync complete. Total cards in registry: ${result.value}`);
     } else {
-      console.error("Sync failed:");
-      console.error(Cause.pretty(result.cause));
-      process.exit(1);
+      exitWithCause("Sync failed:", result.cause);
     }
   });
 
@@ -107,11 +124,9 @@ program
     const result = await Effect.runPromiseExit(runnable);
     
     if (result._tag === "Success") {
-      console.log(`Meta sync complete. Total standings synced: ${result.value}`);
+      writeStdout(`Meta sync complete. Total standings synced: ${result.value}`);
     } else {
-      console.error("Meta sync failed:");
-      console.error(Cause.pretty(result.cause));
-      process.exit(1);
+      exitWithCause("Meta sync failed:", result.cause);
     }
   });
 
@@ -133,11 +148,9 @@ program
     const result = await Effect.runPromiseExit(runnable);
     
     if (result._tag === "Success") {
-      console.log(`Regional sync complete. Total standings synced: ${result.value}`);
+      writeStdout(`Regional sync complete. Total standings synced: ${result.value}`);
     } else {
-      console.error("Regional sync failed:");
-      console.error(Cause.pretty(result.cause));
-      process.exit(1);
+      exitWithCause("Regional sync failed:", result.cause);
     }
   });
 
@@ -158,11 +171,9 @@ program
     const result = await Effect.runPromiseExit(runnable);
     
     if (result._tag === "Success") {
-      console.log(`YouTube sync complete. Total videos synced: ${result.value}`);
+      writeStdout(`YouTube sync complete. Total videos synced: ${result.value}`);
     } else {
-      console.error("YouTube sync failed:");
-      console.error(Cause.pretty(result.cause));
-      process.exit(1);
+      exitWithCause("YouTube sync failed:", result.cause);
     }
   });
 
@@ -184,12 +195,10 @@ program
     const result = await Effect.runPromiseExit(runnable);
 
     if (result._tag === "Success") {
-      console.log(`Extracted ${result.value.length} glossary terms:`);
-      console.log(JSON.stringify(result.value, null, 2));
+      writeStdout(`Extracted ${result.value.length} glossary terms:`);
+      writeStdout(JSON.stringify(result.value, null, 2));
     } else {
-      console.error("Glossary extraction failed:");
-      console.error(Cause.pretty(result.cause));
-      process.exit(1);
+      exitWithCause("Glossary extraction failed:", result.cause);
     }
   });
 
@@ -214,11 +223,9 @@ program
     const result = await Effect.runPromiseExit(runnable);
 
     if (result._tag === "Success") {
-      console.log(`Generated ${result.value} glossary MDX files in ${outputDir}`);
+      writeStdout(`Generated ${result.value} glossary MDX files in ${outputDir}`);
     } else {
-      console.error("Glossary generation failed:");
-      console.error(Cause.pretty(result.cause));
-      process.exit(1);
+      exitWithCause("Glossary generation failed:", result.cause);
     }
   });
 
@@ -244,14 +251,12 @@ program
 
     if (result._tag === "Success") {
       const { copied, merged, skipped } = result.value;
-      console.log(`Glossary merge complete:`);
-      console.log(`  Merged (hand-crafted + frequency/weight): ${merged}`);
-      console.log(`  Copied (generated only): ${copied}`);
-      console.log(`  Skipped (hand-crafted only): ${skipped}`);
+      writeStdout("Glossary merge complete:");
+      writeStdout(`  Merged (hand-crafted + frequency/weight): ${merged}`);
+      writeStdout(`  Copied (generated only): ${copied}`);
+      writeStdout(`  Skipped (hand-crafted only): ${skipped}`);
     } else {
-      console.error("Glossary merge failed:");
-      console.error(Cause.pretty(result.cause));
-      process.exit(1);
+      exitWithCause("Glossary merge failed:", result.cause);
     }
   });
 

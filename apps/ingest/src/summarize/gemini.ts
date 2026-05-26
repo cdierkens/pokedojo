@@ -100,7 +100,9 @@ const makeGeminiService = Effect.gen(function* () {
         const client = await auth.getClient();
         const tokenResponse = await client.getAccessToken();
         const token = typeof tokenResponse === "string" ? tokenResponse : tokenResponse.token;
-        if (!token) throw new Error("No token returned");
+        if (!token) {
+          return Promise.reject(new Error("No token returned"));
+        }
         return token;
       },
     });
@@ -172,16 +174,14 @@ const makeGeminiService = Effect.gen(function* () {
   const generateJson: GeminiServiceApi["generateJson"] = (options) =>
     Effect.gen(function* () {
       const text = yield* generateContent({ ...options, jsonMode: true });
-      try {
-        return JSON.parse(text);
-      } catch (e) {
-        return yield* Effect.fail(
+      return yield* Effect.try({
+        catch: (e) =>
           new GeminiParseError({
             message: `Failed to parse Gemini JSON response: ${e instanceof Error ? e.message : String(e)}`,
             raw: text.slice(0, 500),
           }),
-        );
-      }
+        try: () => JSON.parse(text),
+      });
     });
 
   return { generateContent, generateJson } satisfies GeminiServiceApi;

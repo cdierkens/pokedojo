@@ -17,7 +17,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
   const filePath = path.join(process.cwd(), "app/content/academy", `${slug}.md`);
 
   if (!fs.existsSync(filePath)) {
-    throw new Response("Page not found", { status: 404 });
+    return Promise.reject(new Response("Page not found", { status: 404 }));
   }
 
   const fileContent = fs.readFileSync(filePath, "utf8");

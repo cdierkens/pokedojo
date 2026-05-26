@@ -1,6 +1,6 @@
 import { addToWaitlist, ScopedDb, ScopedDbLive } from "@pokedojo/db";
 import { BrandLogo, Button, H1, H2, P } from "@pokedojo/ui";
-import { Effect } from "effect";
+import { Cause, Effect, Exit } from "effect";
 import * as S from "effect/Schema";
 import fs from "fs";
 import { ArrowRight, BookOpen, Dumbbell, FileText, Search } from "lucide-react";
@@ -20,38 +20,37 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const formData = await request.formData();
   const email = formData.get("email")?.toString() || "";
 
-  try {
-    S.decodeUnknownSync(WaitlistSchema)({ email });
-  } catch {
+  const validation = await Effect.runPromiseExit(S.decodeUnknown(WaitlistSchema)({ email }));
+  if (Exit.isFailure(validation)) {
     return Response.json({ error: "Please enter a valid trainer email." }, { status: 400 });
   }
 
-  try {
-    const result = await Effect.runPromise(
-      Effect.flatMap(ScopedDb, (scopedDb) => addToWaitlist(scopedDb, email)).pipe(
-        Effect.provide(ScopedDbLive),
-      ),
-    );
+  const program = Effect.gen(function* () {
+    const scopedDb = yield* ScopedDb;
+    const result = yield* addToWaitlist(scopedDb, email);
 
     if (process.env.LOOPS_API_KEY) {
-      const loopsResult = await Effect.runPromise(
-        subscribeToLoops({
-          apiKey: process.env.LOOPS_API_KEY,
-          email: result.email,
-          listId: process.env.LOOPS_LIST_ID,
-        }).pipe(Effect.catchAll((err) => Effect.succeed({ error: err.message, success: false }))),
-      );
+      const loopsResult = yield* subscribeToLoops({
+        apiKey: process.env.LOOPS_API_KEY,
+        email: result.email,
+        listId: process.env.LOOPS_LIST_ID,
+      }).pipe(Effect.catchAll((err) => Effect.succeed({ error: err.message, success: false })));
 
       if (!loopsResult.success) {
-        console.error("Failed to sync to Loops:", loopsResult.error);
+        yield* Effect.logWarning(`Failed to sync waitlist signup to Loops for ${result.email}: ${loopsResult.error}`);
       }
     }
 
-    return { email: result.email, success: true } as const;
-  } catch (e) {
-    console.error("Waitlist error:", e);
-    return Response.json({ error: "Something went wrong. Please try again later." }, { status: 500 });
+    return result;
+  }).pipe(Effect.provide(ScopedDbLive));
+
+  const exit = await Effect.runPromiseExit(program);
+  if (Exit.isSuccess(exit)) {
+    return { email: exit.value.email, success: true } as const;
   }
+
+  await Effect.runPromise(Effect.logError(`Waitlist error: ${Cause.pretty(exit.cause)}`));
+  return Response.json({ error: "Something went wrong. Please try again later." }, { status: 500 });
 };
 
 interface ArticlePreview {
