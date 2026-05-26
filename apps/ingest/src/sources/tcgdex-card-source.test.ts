@@ -22,12 +22,15 @@ afterEach(() => {
 
 // --- Helpers ---
 
-const MAPPED_SET_ID = "sv08"; // This set exists in TCGDEX_TO_LIVE
-const UNMAPPED_SET_ID = "base1"; // This set is NOT in TCGDEX_TO_LIVE
+const LIVE_SET_ID = "sv08"; // Has abbreviation.official
+const NON_LIVE_SET_ID = "base1"; // No abbreviation.official (old set)
 
-/** Create a set details response with card stubs */
-function makeSetDetailsResponse(cards: { id: string; localId: string; name: string }[]) {
-  return { cards };
+/** Create a set details response with card stubs and optional abbreviation */
+function makeSetDetailsResponse(
+  cards: { id: string; localId: string; name: string }[],
+  abbreviation?: { official?: string }
+) {
+  return { abbreviation, cards };
 }
 
 /** Create a minimal sets list response */
@@ -50,10 +53,10 @@ describe("tcgdex-card-source discover", () => {
   const source = makeTcgdexCardSource({ bqIngest: mockBqIngest as never });
 
   describe("first run (no watermark)", () => {
-    it("syncs all mapped sets", async () => {
+    it("syncs sets that have abbreviation.official", async () => {
       const setsPayload = makeSetsResponse([
-        { cardCount: 252, id: MAPPED_SET_ID, name: "Surging Sparks" },
-        { cardCount: 102, id: UNMAPPED_SET_ID, name: "Base Set" },
+        { cardCount: 252, id: LIVE_SET_ID, name: "Surging Sparks" },
+        { cardCount: 102, id: NON_LIVE_SET_ID, name: "Base Set" },
       ]);
 
       // /sets endpoint
@@ -64,14 +67,30 @@ describe("tcgdex-card-source discover", () => {
         status: 200,
       });
 
-      // /sets/sv08 details
+      // /sets/sv08 details — has Live code
       mockFetch.mockResolvedValueOnce({
         json: () =>
           Promise.resolve(
-            makeSetDetailsResponse([
-              { id: "sv08-1", localId: "1", name: "Pikachu" },
-              { id: "sv08-2", localId: "2", name: "Charizard" },
-            ])
+            makeSetDetailsResponse(
+              [
+                { id: "sv08-1", localId: "1", name: "Pikachu" },
+                { id: "sv08-2", localId: "2", name: "Charizard" },
+              ],
+              { official: "SSP" }
+            )
+          ),
+        ok: true,
+        status: 200,
+      });
+
+      // /sets/base1 details — no Live code
+      mockFetch.mockResolvedValueOnce({
+        json: () =>
+          Promise.resolve(
+            makeSetDetailsResponse(
+              [{ id: "base1-1", localId: "1", name: "Bulbasaur" }],
+              undefined // no abbreviation
+            )
           ),
         ok: true,
         status: 200,
@@ -82,12 +101,13 @@ describe("tcgdex-card-source discover", () => {
         params: {},
       });
 
+      // Only sv08 cards (base1 skipped — no abbreviation)
       expect(units).toHaveLength(2);
-      expect(units[0]).toMatchObject({ id: "sv08-1", metadata: { setId: MAPPED_SET_ID } });
-      expect(units[1]).toMatchObject({ id: "sv08-2", metadata: { setId: MAPPED_SET_ID } });
+      expect(units[0]).toMatchObject({ id: "sv08-1", metadata: { liveCode: "SSP", setId: LIVE_SET_ID } });
+      expect(units[1]).toMatchObject({ id: "sv08-2", metadata: { liveCode: "SSP", setId: LIVE_SET_ID } });
 
-      // Should NOT have fetched details for unmapped base1
-      expect(mockFetch).toHaveBeenCalledTimes(2); // /sets + /sets/sv08
+      // Fetched details for BOTH sets (to discover abbreviations)
+      expect(mockFetch).toHaveBeenCalledTimes(3); // /sets + /sets/sv08 + /sets/base1
     });
   });
 
@@ -110,7 +130,8 @@ describe("tcgdex-card-source discover", () => {
           startedAt: new Date(),
           status: "completed",
           watermark: {
-            cardCounts: { [MAPPED_SET_ID]: 252 },
+            cardCounts: { [LIVE_SET_ID]: 252 },
+            setMappings: { [LIVE_SET_ID]: "SSP" },
             setsEtag: 'W/"abc123"',
             syncedAt: "2025-01-01T00:00:00Z",
           },
@@ -131,10 +152,10 @@ describe("tcgdex-card-source discover", () => {
   });
 
   describe("new set in catalog", () => {
-    it("only syncs sets with changed card counts", async () => {
+    it("only fetches details for sets with changed card counts", async () => {
       const setsPayload = makeSetsResponse([
-        { cardCount: 252, id: MAPPED_SET_ID, name: "Surging Sparks" }, // unchanged
-        { cardCount: 200, id: "sv09", name: "Journey Together" }, // new set
+        { cardCount: 252, id: LIVE_SET_ID, name: "Surging Sparks" }, // unchanged
+        { cardCount: 200, id: "me04", name: "Chaos Rising" }, // new set
       ]);
 
       // /sets endpoint — 200 (ETag changed)
@@ -145,13 +166,14 @@ describe("tcgdex-card-source discover", () => {
         status: 200,
       });
 
-      // /sets/sv09 details (only new set should be fetched)
+      // /sets/me04 details (only new set should be fetched)
       mockFetch.mockResolvedValueOnce({
         json: () =>
           Promise.resolve(
-            makeSetDetailsResponse([
-              { id: "sv09-1", localId: "1", name: "Eevee" },
-            ])
+            makeSetDetailsResponse(
+              [{ id: "me04-1", localId: "1", name: "Eevee" }],
+              { official: "CRI" }
+            )
           ),
         ok: true,
         status: 200,
@@ -168,7 +190,8 @@ describe("tcgdex-card-source discover", () => {
           startedAt: new Date(),
           status: "completed",
           watermark: {
-            cardCounts: { [MAPPED_SET_ID]: 252 }, // sv08 unchanged at 252
+            cardCounts: { [LIVE_SET_ID]: 252 }, // sv08 unchanged at 252
+            setMappings: { [LIVE_SET_ID]: "SSP" }, // known mapping
             setsEtag: 'W/"oldetag"',
             syncedAt: "2025-01-01T00:00:00Z",
           },
@@ -178,9 +201,9 @@ describe("tcgdex-card-source discover", () => {
 
       // Only the new set's cards
       expect(units).toHaveLength(1);
-      expect(units[0]).toMatchObject({ id: "sv09-1", metadata: { setId: "sv09" } });
+      expect(units[0]).toMatchObject({ id: "me04-1", metadata: { liveCode: "CRI", setId: "me04" } });
 
-      // /sets + /sets/sv09 (NOT /sets/sv08 since it's unchanged)
+      // /sets + /sets/me04 (NOT /sets/sv08 since it's unchanged and already cached)
       expect(mockFetch).toHaveBeenCalledTimes(2);
     });
   });
@@ -188,7 +211,7 @@ describe("tcgdex-card-source discover", () => {
   describe("force: true", () => {
     it("ignores ETag and syncs all sets", async () => {
       const setsPayload = makeSetsResponse([
-        { cardCount: 252, id: MAPPED_SET_ID, name: "Surging Sparks" },
+        { cardCount: 252, id: LIVE_SET_ID, name: "Surging Sparks" },
       ]);
 
       mockFetch.mockResolvedValueOnce({
@@ -201,7 +224,10 @@ describe("tcgdex-card-source discover", () => {
       mockFetch.mockResolvedValueOnce({
         json: () =>
           Promise.resolve(
-            makeSetDetailsResponse([{ id: "sv08-1", localId: "1", name: "Pikachu" }])
+            makeSetDetailsResponse(
+              [{ id: "sv08-1", localId: "1", name: "Pikachu" }],
+              { official: "SSP" }
+            )
           ),
         ok: true,
         status: 200,
@@ -218,7 +244,8 @@ describe("tcgdex-card-source discover", () => {
           startedAt: new Date(),
           status: "completed",
           watermark: {
-            cardCounts: { [MAPPED_SET_ID]: 252 }, // same count
+            cardCounts: { [LIVE_SET_ID]: 252 }, // same count
+            setMappings: { [LIVE_SET_ID]: "SSP" },
             setsEtag: 'W/"same"', // same ETag
             syncedAt: "2025-01-01T00:00:00Z",
           },
@@ -228,6 +255,7 @@ describe("tcgdex-card-source discover", () => {
 
       // Force bypasses both ETag and card count delta
       expect(units).toHaveLength(1);
+      expect(units[0]).toMatchObject({ metadata: { liveCode: "SSP" } });
 
       // Should NOT have sent If-None-Match
       const fetchCall = mockFetch.mock.calls[0];
@@ -239,8 +267,8 @@ describe("tcgdex-card-source discover", () => {
   describe("setLimit override", () => {
     it("caps the number of sets processed", async () => {
       const setsPayload = makeSetsResponse([
-        { cardCount: 252, id: MAPPED_SET_ID, name: "Surging Sparks" },
-        { cardCount: 200, id: "sv09", name: "Journey Together" },
+        { cardCount: 252, id: LIVE_SET_ID, name: "Surging Sparks" },
+        { cardCount: 200, id: "me04", name: "Chaos Rising" },
       ]);
 
       mockFetch.mockResolvedValueOnce({
@@ -253,7 +281,10 @@ describe("tcgdex-card-source discover", () => {
       mockFetch.mockResolvedValueOnce({
         json: () =>
           Promise.resolve(
-            makeSetDetailsResponse([{ id: "sv08-1", localId: "1", name: "Pikachu" }])
+            makeSetDetailsResponse(
+              [{ id: "sv08-1", localId: "1", name: "Pikachu" }],
+              { official: "SSP" }
+            )
           ),
         ok: true,
         status: 200,
@@ -264,11 +295,11 @@ describe("tcgdex-card-source discover", () => {
         params: { setLimit: 1 }, // Only 1 set
       });
 
-      // Only first mapped set processed
+      // Only first set processed
       expect(units).toHaveLength(1);
-      expect(units[0]).toMatchObject({ metadata: { setId: MAPPED_SET_ID } });
+      expect(units[0]).toMatchObject({ metadata: { liveCode: "SSP", setId: LIVE_SET_ID } });
 
-      // /sets + /sets/sv08 only (not sv09)
+      // /sets + /sets/sv08 only (not me04)
       expect(mockFetch).toHaveBeenCalledTimes(2);
     });
   });
