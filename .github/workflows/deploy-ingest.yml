@@ -47,7 +47,7 @@ jobs:
             --no-allow-unauthenticated \
             --service-account "ingest-worker@${{ vars.GOOGLE_CLOUD_PROJECT }}.iam.gserviceaccount.com" \
             --set-env-vars "GOOGLE_CLOUD_PROJECT=${{ vars.GOOGLE_CLOUD_PROJECT }},FIRESTORE_DATABASE_ID=(default),CLOUD_TASKS_QUEUE=projects/${{ vars.GOOGLE_CLOUD_PROJECT }}/locations/${{ vars.GCP_REGION }}/queues/pokedojo-ingest-cards,INGEST_SERVICE_ACCOUNT_EMAIL=ingest-worker@${{ vars.GOOGLE_CLOUD_PROJECT }}.iam.gserviceaccount.com" \
-            --startup-probe-path /health \
+            --startup-probe "httpGet.path=/health" \
             --format 'value(status.url)')
           echo "SERVICE_URL=$SERVICE_URL" >> $GITHUB_ENV
           echo "Service URL: $SERVICE_URL"
