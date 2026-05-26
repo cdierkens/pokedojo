@@ -113,6 +113,13 @@ export function createCiCd(args: {
         member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
     });
 
+    // IAM: deploy SA can read/write Pulumi state in GCS bucket
+    new gcp.storage.BucketIAMMember("deploy-sa-pulumi-state", {
+        bucket: `pokedojo-pulumi-state-${project}`,
+        role: "roles/storage.objectAdmin",
+        member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
+    });
+
     // IAM: allow GitHub Actions to impersonate the deploy SA via WIF
     new gcp.serviceaccount.IAMMember("deploy-sa-wif-binding", {
         serviceAccountId: deploySa.name,
