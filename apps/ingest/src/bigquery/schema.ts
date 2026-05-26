@@ -2,8 +2,8 @@ import * as S from "effect/Schema";
 /**
  * BigQuery `raw_items` table schema and conversion functions.
  *
- * RawItemRow is the shape of a BigQuery row.
- * Conversion functions map between adapter types and BQ rows.
+ * RawItemRow is the shape of a BigQuery row — lean 10-column schema.
+ * Source-specific fields live in the `metadata` JSON blob.
  */
 import { createHash } from "node:crypto";
 
@@ -18,10 +18,12 @@ export const SourceLiteral = S.Literal(
   "limitless",
   "pokebeach",
   "pokemon-com",
+  "tcgdex",
 );
 
 export const CategoryLiteral = S.Literal(
   "community",
+  "core",
   "event-announcement",
   "meta-analysis",
   "news",
@@ -32,24 +34,17 @@ export const CategoryLiteral = S.Literal(
 );
 
 export const RawItemRowSchema = S.Struct({
-  canonical_url: S.String,
   category: CategoryLiteral,
-  comments: S.NullOr(S.Number),
   content_hash: S.String,
-  image_url: S.NullOr(S.String),
   ingested_at: S.String,
   metadata: S.NullOr(S.Unknown),
-  original_url: S.String,
   published_at: S.String,
   row_id: S.String,
   run_id: S.String,
-  score: S.NullOr(S.Number),
   source: SourceLiteral,
   source_item_id: S.String,
-  summary: S.NullOr(S.String),
   tags: S.Array(S.String),
   title: S.String,
-  views: S.NullOr(S.Number),
 });
 
 export type RawItemRow = S.Schema.Type<typeof RawItemRowSchema>;
@@ -79,16 +74,30 @@ export function normalizeUrl(url: string): string {
   return normalized;
 }
 
+/**
+ * Stable content hash for structured data (e.g. card payloads).
+ * Sorts keys deterministically before hashing.
+ */
+export function stableContentHash(fields: Record<string, unknown>): string {
+  const sorted = JSON.stringify(fields, Object.keys(fields).sort());
+  return createHash("sha256").update(sorted).digest("hex");
+}
+
 /** Convert a BigQuery row back to a NewsletterItem (for the summarize pipeline) */
 export function toNewsletterItem(row: RawItemRow): NewsletterItem {
+  const meta = toRecord(row.metadata);
+  const imageUrl = typeof meta.imageUrl === "string" ? meta.imageUrl : undefined;
+  const summary = typeof meta.summary === "string" ? meta.summary : row.title;
+  const canonicalUrl = typeof meta.canonicalUrl === "string" ? meta.canonicalUrl : "";
+
   return {
-    category: row.category,
-    imageUrl: row.image_url ?? undefined,
+    category: narrowCategory(row.category),
+    imageUrl,
     publishedAt: row.published_at.slice(0, 10),
     source: fromBqSource(row.source),
-    summary: row.summary ?? row.title,
+    summary,
     title: row.title,
-    url: row.canonical_url,
+    url: canonicalUrl,
   };
 }
 
@@ -102,39 +111,62 @@ export function toRawItemRow(
   const source = toBqSource(item.source);
 
   return {
-    canonical_url: canonical,
     category: item.category,
-    comments: item.comments ?? null,
     content_hash: hash,
-    image_url: item.imageUrl ?? null,
     ingested_at: new Date().toISOString(),
-    metadata: null,
-    original_url: item.url,
+    metadata: {
+      canonicalUrl: canonical,
+      comments: item.comments ?? null,
+      imageUrl: item.imageUrl ?? null,
+      originalUrl: item.url,
+      score: item.score ?? null,
+      summary: item.summary || null,
+      views: item.views ?? null,
+    },
     published_at: new Date(item.publishedAt).toISOString(),
     row_id: `${source}:${item.sourceItemId}:${runId}`,
     run_id: runId,
-    score: item.score ?? null,
     source,
     source_item_id: item.sourceItemId,
-    summary: item.summary || null,
     tags: item.tags ?? [],
     title: item.title,
-    views: item.views ?? null,
   };
 }
-
-// --- Conversion functions ---
 
 /** Map BQ source literal back to adapter source literal */
 function fromBqSource(source: RawItemRow["source"]): NewsletterItem["source"] {
   if (source === "pokemon-com") return "pokemon.com";
-  return source;
+  const newsletterSources = ["reddit", "youtube", "limitless", "pokebeach"] as const;
+  const found = newsletterSources.find((s) => s === source);
+  return found ?? "reddit";
+}
+
+// --- Conversion functions ---
+
+/** Narrow BQ category to newsletter category (drops "core" which is card-only) */
+function narrowCategory(cat: RawItemRow["category"]): NewsletterItem["category"] {
+  const valid: readonly NewsletterItem["category"][] = [
+    "community", "event-announcement", "meta-analysis", "news",
+    "rules-update", "set-reveal", "strategy", "tournament-results",
+  ];
+  const found = valid.find((c) => c === cat);
+  return found ?? "news";
 }
 
 /** Map adapter source literal to BQ source literal */
 function toBqSource(source: string): RawItemRow["source"] {
   if (source === "pokemon.com") return "pokemon-com";
-  const validSources = ["reddit", "youtube", "limitless", "pokebeach", "pokemon-com"] as const;
+  const validSources = ["reddit", "youtube", "limitless", "pokebeach", "pokemon-com", "tcgdex"] as const;
   const found = validSources.find((s) => s === source);
   return found ?? "reddit";
+}
+
+/** Safely convert unknown metadata to a string-keyed record */
+function toRecord(value: unknown): Record<string, unknown> {
+  if (value != null && typeof value === "object" && !Array.isArray(value)) {
+    // Narrowed to non-null object — safe to treat as record
+    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+    return value as Record<string, unknown>;
+  }
+  return {};
 }
