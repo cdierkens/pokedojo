@@ -69,6 +69,50 @@ export function createCiCd(args: {
         member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
     });
 
+    // --- Additional roles for Pulumi-managed infra ---
+
+    // IAM: deploy SA can manage Cloud Scheduler jobs
+    new gcp.projects.IAMMember("deploy-sa-scheduler-admin", {
+        project,
+        role: "roles/cloudscheduler.admin",
+        member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
+    });
+
+    // IAM: deploy SA can manage Cloud Tasks queues
+    new gcp.projects.IAMMember("deploy-sa-tasks-admin", {
+        project,
+        role: "roles/cloudtasks.admin",
+        member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
+    });
+
+    // IAM: deploy SA can manage BigQuery datasets/tables
+    new gcp.projects.IAMMember("deploy-sa-bigquery-admin", {
+        project,
+        role: "roles/bigquery.admin",
+        member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
+    });
+
+    // IAM: deploy SA can manage Firestore (indexes, databases)
+    new gcp.projects.IAMMember("deploy-sa-datastore-owner", {
+        project,
+        role: "roles/datastore.owner",
+        member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
+    });
+
+    // IAM: deploy SA can manage service accounts and IAM bindings
+    new gcp.projects.IAMMember("deploy-sa-iam-admin", {
+        project,
+        role: "roles/iam.serviceAccountAdmin",
+        member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
+    });
+
+    // IAM: deploy SA can set IAM policies on resources
+    new gcp.projects.IAMMember("deploy-sa-project-iam-admin", {
+        project,
+        role: "roles/resourcemanager.projectIamAdmin",
+        member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
+    });
+
     // IAM: allow GitHub Actions to impersonate the deploy SA via WIF
     new gcp.serviceaccount.IAMMember("deploy-sa-wif-binding", {
         serviceAccountId: deploySa.name,

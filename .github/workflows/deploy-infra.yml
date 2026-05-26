@@ -31,10 +31,12 @@ jobs:
         with:
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}
           service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
       - uses: pulumi/actions@v6
         with:
           command: up
           stack-name: dev
           work-dir: infra
+          cloud-url: gs://pokedojo-pulumi-state-pokemon-496719
         env:
-          PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
+          PULUMI_CONFIG_PASSPHRASE: ""
