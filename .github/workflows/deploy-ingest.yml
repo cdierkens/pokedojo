@@ -56,17 +56,22 @@ jobs:
           gcloud run services update pokedojo-ingest \
             --region ${{ vars.GCP_REGION }} \
             --update-env-vars "INGEST_SERVICE_URL=$SERVICE_URL"
+      - name: Get ID token for Cloud Run
+        if: inputs.run_dispatch == 'true'
+        id: id-token
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
+          token_format: 'id_token'
+          id_token_audience: ${{ env.SERVICE_URL }}
+          id_token_include_email: true
       - name: Trigger full ingest
         if: inputs.run_dispatch == 'true'
         run: |
-          # WIF credentials can generate ID tokens via IAM credentials API
-          TOKEN=$(gcloud auth print-identity-token \
-            --impersonate-service-account="${{ vars.WIF_SERVICE_ACCOUNT }}" \
-            --audiences="$SERVICE_URL" \
-            --include-email)
           RESPONSE=$(curl -s -w "\n%{http_code}" -X POST "$SERVICE_URL/dispatch" \
             -H "Content-Type: application/json" \
-            -H "Authorization: Bearer $TOKEN" \
+            -H "Authorization: Bearer ${{ steps.id-token.outputs.id_token }}" \
             -d '{"source":"tcgdex","params":{"setLimit":1}}')
           HTTP_CODE=$(echo "$RESPONSE" | tail -1)
           BODY=$(echo "$RESPONSE" | head -n -1)
