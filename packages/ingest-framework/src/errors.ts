@@ -74,3 +74,9 @@ export class TransformError extends Data.TaggedError("TransformError")<{
   readonly message: string;
   readonly source: string;
 }> {}
+
+/** Requested source name is not registered */
+export class UnknownSourceError extends Data.TaggedError("UnknownSourceError")<{
+  readonly message: string;
+  readonly source: string;
+}> {}

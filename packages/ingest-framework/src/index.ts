@@ -10,6 +10,7 @@ export {
   RunTrackerError,
   SourceMutexError,
   TransformError,
+  UnknownSourceError,
 } from "./errors.js";
 export { RunTracker } from "./run-tracker.js";
 export type { IngestFirestoreClient, TrackerError } from "./run-tracker.js";
@@ -32,4 +33,4 @@ export type {
 } from "./source.js";
 export { isTransientError, TransientWorkError, WorkError } from "./source.js";
 export type { IngestRun, RunStats, WorkUnit } from "./types.js";
-export type { UnitRecord, UnitStatus, UnitTransition } from "./unit-record.js";
+export type { ClaimResult, UnitRecord, UnitStatus, UnitTransition } from "./unit-record.js";
