@@ -18,6 +18,7 @@
     "context:capture": "tsx src/context-capture.ts",
     "collect-newsletter": "tsx src/adapters/collect.ts",
     "ingest-newsletter": "tsx src/ingest-newsletter.ts",
+    "ingest-newsletter:dry": "tsx src/ingest-newsletter.ts --dry-run",
     "curate-newsletter": "tsx src/curate-newsletter.ts",
     "summarize-newsletter": "tsx src/summarize/pipeline.ts",
     "generate-newsletter": "tsx src/summarize/pipeline.ts"

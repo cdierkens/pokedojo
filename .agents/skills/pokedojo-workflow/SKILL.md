@@ -35,8 +35,9 @@ INSERT INTO todos (id, title, description, status) VALUES
   ('wf-preflight', 'Loading Effect preflight', 'Load effect-preflight skill. Walk through 9 steps. Confirm which patterns apply.', 'pending'),
   ('wf-implement', 'TDD implementation', 'Invoke test-driven-development skill. RED → GREEN → REFACTOR per task. Commit after each green.', 'pending'),
   ('wf-verify', 'Full verification', 'pnpm lint && pnpm typecheck && pnpm test — ALL must pass.', 'pending'),
+  ('wf-qa', 'QA verification gate', 'Run domain-appropriate verification and capture output. Pipeline: pnpm ingest-newsletter:dry or similar --dry-run. UI: run Playwright or describe manual QA. Infra: show plan output. Save evidence for PR body.', 'pending'),
   ('wf-review', 'Code review', 'Invoke code-review skill. Then invoke finishing-branch.', 'pending'),
-  ('wf-finish', 'Opening PR and finishing', 'Push, open PR (conventional commit title + template), clean up branch.', 'pending');
+  ('wf-finish', 'Opening PR and finishing', 'Push, open PR with verification evidence in ## Verification section. CI will block merge if section is empty.', 'pending');
 
 INSERT INTO todo_deps (todo_id, depends_on) VALUES
   ('wf-spec', 'wf-brainstorm'),
@@ -46,7 +47,8 @@ INSERT INTO todo_deps (todo_id, depends_on) VALUES
   ('wf-preflight', 'wf-plan'),
   ('wf-implement', 'wf-preflight'),
   ('wf-verify', 'wf-implement'),
-  ('wf-review', 'wf-verify'),
+  ('wf-qa', 'wf-verify'),
+  ('wf-review', 'wf-qa'),
   ('wf-finish', 'wf-review');
 ```
 
@@ -94,6 +96,39 @@ Must produce before implementation:
 - [ ] Services injected via Layers (no global singletons)
 - [ ] Tests cover happy path AND error paths
 - [ ] No `as` assertions, no `console.*`, no `try/catch`
+
+### QA Verification Gate (after verify, before PR)
+
+**Non-negotiable:** Before opening a PR, you MUST run domain-appropriate verification
+and capture the output. This evidence goes in the PR body's `## Verification` section.
+CI will block merge if the section is empty or placeholder-only.
+
+| Domain | Verification command | What to capture |
+|--------|---------------------|-----------------|
+| Ingest pipeline | `pnpm --filter ingest ingest-newsletter:dry` | Item counts by source, sample items |
+| Curate pipeline | `pnpm --filter ingest curate-newsletter --dry-run` | Item read count, edition preview |
+| Web UI | `pnpm --filter web test:e2e` or manual QA | Playwright results or described flow |
+| Infrastructure | `pulumi preview` | Resource diff output |
+| Pure logic | Unit test output showing coverage | Test names + pass count |
+
+**Capture format:**
+```markdown
+## Verification
+
+Ran `pnpm --filter ingest ingest-newsletter:dry`:
+
+\```
+[timestamp] Starting ingest run: abc-123 [DRY RUN]
+[timestamp] Collected 47 items from adapters
+[timestamp] --- DRY RUN SUMMARY ---
+[timestamp]   reddit: 12 items
+[timestamp]   youtube: 8 items
+...
+\```
+```
+
+**If no dry-run exists for your domain:** describe the manual steps you took and what
+you observed. "I started the dev server, navigated to /route, confirmed X renders."
 
 ---
 
