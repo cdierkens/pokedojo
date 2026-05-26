@@ -5,10 +5,16 @@ description: Use when starting any development work, picking up a ticket, making
 
 # PokeDojo Development Lifecycle
 
-Full development lifecycle for the PokeDojo monorepo. Orchestrates the
-**superpowers** plugin skills (brainstorming, writing-plans, test-driven-development,
-requesting-code-review, finishing-a-development-branch) with PokeDojo-specific
-gates for Effect patterns and schema-first design.
+Full development lifecycle for the PokeDojo monorepo. Orchestrates these skills:
+
+- **brainstorming** — design exploration (hard gate: no code until approved)
+- **writing-plans** — break spec into 2-5 min tasks with full code
+- **effect-preflight** — 9-step Effect pattern checklist
+- **test-driven-development** — RED-GREEN-REFACTOR enforcement
+- **code-review** — 3-lens review before PR
+- **finishing-branch** — verify + PR/merge/discard
+
+Each skill is self-contained. This workflow orchestrates WHEN to invoke each one.
 
 ## Non-Negotiable Rules
 
@@ -31,17 +37,17 @@ gates for Effect patterns and schema-first design.
 
 ```sql
 INSERT INTO todos (id, title, description, status) VALUES
-  ('wf-brainstorm', 'Brainstorming scope and design', 'Invoke superpowers "brainstorming" skill. Define what we''re building and why. Explore alternatives. Ask clarifying questions. Also reference CONTEXT.md for domain language and docs/adr/ for past decisions. Skip ONLY if trivial fix or user says "skip brainstorm".', 'pending'),
+  ('wf-brainstorm', 'Brainstorming scope and design', 'Invoke "brainstorming" skill. Define what we''re building and why. Explore alternatives. Ask clarifying questions. Also reference CONTEXT.md for domain language and docs/adr/ for past decisions. Skip ONLY if trivial fix or user says "skip brainstorm".', 'pending'),
   ('wf-spec', 'Writing technical spec', 'PokeDojo-specific gate: define @effect/schema shapes, Data.TaggedError classes, Context.Tag service interfaces, Layer composition plan. Reference agent-patterns/ docs. Output: types and interfaces defined BEFORE implementation.', 'pending'),
-  ('wf-branch', 'Creating feature branch', 'Invoke superpowers "using-git-worktrees" skill OR create branch from main: feat/<description> or fix/<description>. Run pnpm install.', 'pending'),
+  ('wf-branch', 'Creating feature branch', 'Create branch from main: feat/<description> or fix/<description>. Run pnpm install.', 'pending'),
   ('wf-baseline', 'Verifying baseline passes', 'Run pnpm lint && pnpm typecheck && pnpm test on clean branch BEFORE any changes. If failing, it''s pre-existing — note it and proceed.', 'pending'),
-  ('wf-plan', 'Writing implementation plan', 'Invoke superpowers "writing-plans" skill. Break the spec into bite-sized tasks (2-5 min each). Each task: exact file paths, what to write, verification step.', 'pending'),
-  ('wf-preflight', 'Loading Effect preflight patterns', 'Load .agents/skills/effect-preflight/SKILL.md. Walk through the 9 steps. Confirm which patterns apply to this task. This prevents writing code that immediately violates lint rules.', 'pending'),
-  ('wf-implement', 'TDD implementation', 'Invoke superpowers "test-driven-development" skill. For each task: RED → GREEN → REFACTOR. Commit after each green with conventional commit message.', 'pending'),
+  ('wf-plan', 'Writing implementation plan', 'Invoke "writing-plans" skill. Break the spec into bite-sized tasks (2-5 min each). Each task: exact file paths, complete code, verification step. No placeholders.', 'pending'),
+  ('wf-preflight', 'Loading Effect preflight patterns', 'Load "effect-preflight" skill. Walk through the 9 steps. Confirm which patterns apply to this task. This prevents writing code that immediately violates lint rules.', 'pending'),
+  ('wf-implement', 'TDD implementation', 'Invoke "test-driven-development" skill. For each task: RED → GREEN → REFACTOR. Commit after each green with conventional commit message.', 'pending'),
   ('wf-verify', 'Full verification', 'Run pnpm lint && pnpm typecheck && pnpm test — ALL must pass. Fix any issues before proceeding.', 'pending'),
-  ('wf-review', 'Requesting code review', 'Invoke superpowers "requesting-code-review" skill. Also self-check: all TaggedError types used? Schema validation at boundaries? Tests cover error paths?', 'pending'),
+  ('wf-review', 'Requesting code review', 'Invoke "code-review" skill. 3-lens check: spec compliance, code quality, testing. Also self-check: all TaggedError types used? Schema validation at boundaries? Tests cover error paths?', 'pending'),
   ('wf-pr', 'Opening PR', 'Push branch. Open PR with conventional commit title and Summary/Changes/Testing template. Link to issue if applicable.', 'pending'),
-  ('wf-finish', 'Finishing branch', 'Invoke superpowers "finishing-a-development-branch" skill. Close issues, update docs, clean up.', 'pending');
+  ('wf-finish', 'Finishing branch', 'Invoke "finishing-branch" skill. Verify tests, present options (PR/merge/keep/discard), clean up.', 'pending');
 
 INSERT INTO todo_deps (todo_id, depends_on) VALUES
   ('wf-spec', 'wf-brainstorm'),
@@ -80,7 +86,7 @@ AND NOT EXISTS (
 
 ### 1. Brainstorm (`wf-brainstorm`)
 
-**Skill:** superpowers → `brainstorming`
+**Skill:** `brainstorming`
 
 **PokeDojo additions:**
 - Reference `CONTEXT.md` for domain language (Gym, Jump Start, The Oracle, etc.)
@@ -121,8 +127,6 @@ Reference docs:
 
 ### 3. Feature Branch (`wf-branch`)
 
-**Skill:** superpowers → `using-git-worktrees` (if available), otherwise:
-
 ```bash
 git checkout -b feat/<short-description> main
 # or: fix/<short-description>, refactor/<short-description>
@@ -140,19 +144,17 @@ pnpm lint && pnpm typecheck && pnpm test
 
 ### 5. Implementation Plan (`wf-plan`)
 
-**Skill:** superpowers → `writing-plans`
+**Skill:** `writing-plans`
 
 Each task in the plan must specify:
 - Exact file path(s) to create/modify
+- Complete code (no placeholders, no "implement logic here")
 - What the test should assert (behavior, not implementation)
-- What the implementation does
 - How to verify (`pnpm test` or specific filter command)
 
 ### 6. Effect Preflight (`wf-preflight`)
 
-**PokeDojo-specific gate.** Load and walk through:
-
-> `.agents/skills/effect-preflight/SKILL.md`
+**Skill:** `effect-preflight`
 
 The 9 steps:
 1. Identify Effect boundary
@@ -167,7 +169,7 @@ The 9 steps:
 
 ### 7. TDD Implementation (`wf-implement`)
 
-**Skill:** superpowers → `test-driven-development`
+**Skill:** `test-driven-development`
 
 For EACH sub-task:
 1. **RED** — Write failing test → `pnpm test` (fails)
@@ -187,7 +189,7 @@ All three MUST pass. Fix any failures before proceeding.
 
 ### 9. Code Review (`wf-review`)
 
-**Skill:** superpowers → `requesting-code-review`
+**Skill:** `code-review`
 
 **PokeDojo self-check additions:**
 - [ ] All TaggedError types from spec are used (no `unknown` errors)
@@ -219,11 +221,11 @@ PR body template:
 
 ### 11. Finish (`wf-finish`)
 
-**Skill:** superpowers → `finishing-a-development-branch`
+**Skill:** `finishing-branch`
 
 - Close related GitHub issues
 - Update docs if behavior changed
-- Clean up branch/worktree
+- Clean up branch
 
 ---
 
