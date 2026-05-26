@@ -86,10 +86,13 @@ export const scrapeOfficialResults = (options?: {
         message: `Failed to fetch official results: ${String(e)}`,
         statusCode: 0,
       }),
-    try: () => fetch(OFFICIAL_TOURNAMENTS_URL).then((r) => {
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return r.text();
-    }),
+    try: () =>
+      fetch(OFFICIAL_TOURNAMENTS_URL).then((r) => {
+        if (!r.ok) {
+          return Promise.reject(new Error(`HTTP ${r.status}`));
+        }
+        return r.text();
+      }),
   }).pipe(
     Effect.flatMap((html) => parseOfficialTournaments(html, maxResults)),
   );
@@ -114,10 +117,13 @@ export const scrapeOfficialTopCut = (
         message: `Failed to fetch tournament ${tournamentId}: ${String(e)}`,
         statusCode: 0,
       }),
-    try: () => fetch(url).then((r) => {
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return r.text();
-    }),
+    try: () =>
+      fetch(url).then((r) => {
+        if (!r.ok) {
+          return Promise.reject(new Error(`HTTP ${r.status}`));
+        }
+        return r.text();
+      }),
   }).pipe(
     Effect.flatMap((html) => parseTopCut(html, topN)),
   );
@@ -148,10 +154,13 @@ export const scrapeCommunityMegaEvents = (options?: {
         message: `Failed to fetch community API: ${String(e)}`,
         statusCode: 0,
       }),
-    try: () => fetch(url).then((r) => {
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return r.json();
-    }),
+    try: () =>
+      fetch(url).then((r) => {
+        if (!r.ok) {
+          return Promise.reject(new Error(`HTTP ${r.status}`));
+        }
+        return r.json();
+      }),
   }).pipe(
     Effect.flatMap((raw) =>
       Schema.decodeUnknown(Schema.Array(CommunityTournamentSchema))(raw).pipe(

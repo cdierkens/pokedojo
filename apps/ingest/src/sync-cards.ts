@@ -12,7 +12,9 @@ import { Effect, Layer } from "effect";
 const main = Effect.gen(function* () {
   const limitArg = process.argv.find((a) => a.startsWith("--limit="));
   const limit = limitArg ? parseInt(limitArg.split("=")[1], 10) || undefined : undefined;
-  console.log(`🔄 Starting TCGdex card sync...${limit ? ` (limited to ${limit} cards)` : ""}\n`);
+  yield* Effect.logInfo(
+    `🔄 Starting TCGdex card sync...${limit ? ` (limited to ${limit} cards)` : ""}\n`,
+  );
 
   const source = tcgdexCardsSource();
   const result = yield* runIngest(source, {
@@ -22,18 +24,18 @@ const main = Effect.gen(function* () {
     requestDelayMs: 500,
   });
 
-  console.log("\n✅ Sync complete!");
-  console.log(`   Source: ${result.source}`);
-  console.log(`   Run ID: ${result.runId}`);
-  console.log(`   Cards processed: ${result.itemsProcessed}`);
-  console.log(`   Cards failed: ${result.itemsFailed}`);
+  yield* Effect.logInfo("\n✅ Sync complete!");
+  yield* Effect.logInfo(`   Source: ${result.source}`);
+  yield* Effect.logInfo(`   Run ID: ${result.runId}`);
+  yield* Effect.logInfo(`   Cards processed: ${result.itemsProcessed}`);
+  yield* Effect.logInfo(`   Cards failed: ${result.itemsFailed}`);
   if (result.errors.length > 0) {
-    console.log(`   Errors (${result.errors.length}):`);
+    yield* Effect.logInfo(`   Errors (${result.errors.length}):`);
     for (const err of result.errors.slice(0, 10)) {
-      console.log(`     - ${err}`);
+      yield* Effect.logInfo(`     - ${err}`);
     }
     if (result.errors.length > 10) {
-      console.log(`     ... and ${result.errors.length - 10} more`);
+      yield* Effect.logInfo(`     ... and ${result.errors.length - 10} more`);
     }
   }
 });
@@ -48,6 +50,6 @@ const layers = Layer.merge(
 
 // Run
 Effect.runPromise(Effect.provide(main, layers)).catch((err) => {
-  console.error("❌ Fatal error:", err);
+  process.stderr.write(`❌ Fatal error: ${String(err)}\n`);
   process.exit(1);
 });

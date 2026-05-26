@@ -1,22 +1,26 @@
 import { getDb } from '@pokedojo/db';
 import { SCENARIOS_COLLECTION } from '@pokedojo/db';
 
+const writeStdout = (line = ""): void => {
+  process.stdout.write(`${line}\n`);
+};
+
 async function verifySeed() {
   const db = getDb();
   const snapshot = await db.collection(SCENARIOS_COLLECTION).get();
-  
+
   if (snapshot.empty) {
-    console.error('ERROR: No scenarios found in Firestore');
+    process.stderr.write("ERROR: No scenarios found in Firestore\n");
     process.exit(1);
   }
-  
-  console.log(`Found ${snapshot.size} scenarios:`);
-  snapshot.docs.forEach(doc => {
-    console.log(`  - ${doc.id}`);
+
+  writeStdout(`Found ${snapshot.size} scenarios:`);
+  snapshot.docs.forEach((doc) => {
+    writeStdout(`  - ${doc.id}`);
   });
 }
 
-verifySeed().catch(err => {
-  console.error('Verification failed:', err);
+verifySeed().catch((err) => {
+  process.stderr.write(`Verification failed: ${String(err)}\n`);
   process.exit(1);
 });

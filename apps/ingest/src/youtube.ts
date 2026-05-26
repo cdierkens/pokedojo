@@ -136,11 +136,11 @@ export const YouTubeServiceLive = Layer.succeed(
         for (const url of videoUrls) {
           const videoId = extractVideoId(url);
           if (!videoId) {
-            console.log(`  Skipping invalid URL: ${url}`);
+            yield* Effect.logInfo(`  Skipping invalid URL: ${url}`);
             continue;
           }
 
-          console.log(`\nProcessing video: ${videoId}`);
+          yield* Effect.logInfo(`\nProcessing video: ${videoId}`);
 
           // Check if already synced
           const existing = yield* Effect.tryPromise({
@@ -149,19 +149,21 @@ export const YouTubeServiceLive = Layer.succeed(
           });
 
           if (existing.exists) {
-            console.log(`  Video ${videoId} already synced, skipping.`);
+            yield* Effect.logInfo(`  Video ${videoId} already synced, skipping.`);
             continue;
           }
 
           // Fetch transcript
-          console.log(`  Fetching transcript...`);
+          yield* Effect.logInfo("  Fetching transcript...");
           const transcript = yield* Effect.tryPromise({
             catch: (e) => new TranscriptError(e),
             try: () => fetchTranscript(videoId),
           });
 
           if (!transcript || transcript.length === 0) {
-            console.log(`  No transcript available for ${videoId}, skipping.`);
+            yield* Effect.logInfo(
+              `  No transcript available for ${videoId}, skipping.`,
+            );
             continue;
           }
 
@@ -182,18 +184,20 @@ export const YouTubeServiceLive = Layer.succeed(
           // Match to tournament
           const tournamentId = matchTournament(title);
           if (!tournamentId) {
-            console.log(`  Could not match tournament for: ${title}`);
+            yield* Effect.logInfo(`  Could not match tournament for: ${title}`);
             continue;
           }
 
-          console.log(`  Matched tournament: ${tournamentId}`);
+          yield* Effect.logInfo(`  Matched tournament: ${tournamentId}`);
 
           // Extract players and stage
           const { player1, player2, stage } = extractPlayers(title);
           if (player1 || player2) {
-            console.log(`  Players: ${player1} vs ${player2} (${stage})`);
+            yield* Effect.logInfo(
+              `  Players: ${player1} vs ${player2} (${stage})`,
+            );
           } else {
-            console.log(`  Stage: ${stage}`);
+            yield* Effect.logInfo(`  Stage: ${stage}`);
           }
 
           // Build transcript text
@@ -224,7 +228,9 @@ export const YouTubeServiceLive = Layer.succeed(
             try: () => db.collection("videos").doc(videoId).set(docData),
           });
 
-          console.log(`  Saved ${transcript.length} transcript entries.`);
+          yield* Effect.logInfo(
+            `  Saved ${transcript.length} transcript entries.`,
+          );
           syncedCount++;
 
           // Be polite to YouTube

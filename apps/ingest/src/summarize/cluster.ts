@@ -1,0 +1,163 @@
+/**
+ * Pass 1: Cluster — groups raw newsletter items into story topics.
+ *
+ * Uses Gemini Flash to semantically group items that cover the same
+ * event or topic (e.g., Reddit thread + YouTube video + article about NAIC).
+ * Then computes engagement signals per cluster for the ranking pass.
+ */
+import { Effect, Schema } from "effect";
+
+import type { NewsletterItem } from "../adapters/newsletter-item.js";
+import type { StoryCluster } from "./types.js";
+
+import { GeminiApiError, GeminiAuthError, GeminiParseError, GeminiService } from "./gemini.js";
+import { ClusterResponseSchema } from "./types.js";
+
+// ---------------------------------------------------------------------------
+// Prompt
+// ---------------------------------------------------------------------------
+
+const SYSTEM_PROMPT = `You are a content clustering engine for a competitive Pokémon TCG newsletter.
+
+Your job: group newsletter items that cover the same event, topic, or announcement into clusters.
+
+Rules:
+- Items about the same tournament, card reveal, meta shift, or news story belong together
+- A single item with no related items becomes its own cluster (size 1)
+- Each cluster gets a short descriptive topic name (e.g., "NAIC 2026 Results", "Charizard ex Deck Guide")
+- Assign one category per cluster from: community, event-announcement, meta-analysis, news, rules-update, set-reveal, strategy, tournament-results
+- Use the most specific category that fits (prefer tournament-results over news for tournament coverage)
+
+Respond with valid JSON matching this shape:
+{
+  "clusters": [
+    { "id": "slug-id", "topic": "Human Topic Name", "category": "category-key", "itemIndices": [0, 3, 7] }
+  ]
+}
+
+itemIndices reference the position in the input array (0-indexed).
+Every input item must appear in exactly one cluster.`;
+
+function buildPrompt(items: NewsletterItem[]): string {
+  const compact = items.map((item, i) => ({
+    category: item.category,
+    idx: i,
+    source: item.source,
+    summary: item.summary.slice(0, 150),
+    title: item.title,
+  }));
+
+  return `Group these ${items.length} newsletter items into story clusters:\n\n${JSON.stringify(compact, null, 2)}`;
+}
+
+// ---------------------------------------------------------------------------
+// Signal computation
+// ---------------------------------------------------------------------------
+
+function computeSignals(items: NewsletterItem[]): StoryCluster["signals"] {
+  const sources = new Set(items.map((i) => i.source));
+  const now = Date.now();
+  const mostRecent = Math.max(...items.map((i) => new Date(i.publishedAt).getTime()));
+  const recencyHours = Math.round((now - mostRecent) / (1000 * 60 * 60));
+
+  // Extract Reddit scores from summary (we embed "Score: N" in Reddit adapter summaries)
+  const redditScores = items
+    .filter((i) => i.source === "reddit")
+    .map((i) => {
+      const match = /Score:\s*(\d+)/i.exec(i.summary);
+      return match ? parseInt(match[1], 10) : undefined;
+    })
+    .filter((s): s is number => s !== undefined);
+
+  return {
+    ...(redditScores.length > 0 && { maxRedditScore: Math.max(...redditScores) }),
+    recencyHours,
+    sourceCount: sources.size,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Main
+// ---------------------------------------------------------------------------
+
+export const clusterItems = (
+  items: NewsletterItem[],
+): Effect.Effect<
+  StoryCluster[],
+  GeminiApiError | GeminiAuthError | GeminiParseError,
+  GeminiService
+> =>
+  Effect.gen(function* () {
+    if (items.length === 0) return [];
+
+    // For very small batches, skip LLM — each item is its own cluster
+    if (items.length <= 3) {
+      return items.map((item, i) => ({
+        category: item.category,
+        id: `single-${i}`,
+        itemIndices: [i],
+        signals: computeSignals([item]),
+        topic: item.title,
+      }));
+    }
+
+    const gemini = yield* GeminiService;
+    const prompt = buildPrompt(items);
+
+    const raw = yield* gemini.generateJson({
+      model: "gemini-2.0-flash",
+      prompt,
+      systemPrompt: SYSTEM_PROMPT,
+    });
+
+    const parsed = yield* Effect.mapError(
+      Schema.decodeUnknown(ClusterResponseSchema)(raw),
+      (e) => new GeminiParseError({ message: `Invalid cluster response: ${String(e)}` }),
+    );
+
+    // Validate all indices are accounted for — collect orphans
+    const allIndices = new Set(parsed.clusters.flatMap((c) => c.itemIndices));
+    const orphans: { category: string; id: string; itemIndices: number[]; topic: string }[] = [];
+    for (let i = 0; i < items.length; i++) {
+      if (!allIndices.has(i)) {
+        orphans.push({
+          category: items[i].category,
+          id: `orphan-${i}`,
+          itemIndices: [i],
+          topic: items[i].title,
+        });
+      }
+    }
+
+    const allClusters = [...parsed.clusters, ...orphans];
+
+    // Enrich with computed signals
+    const categoryFallback = (raw: string): StoryCluster["category"] => {
+      switch (raw) {
+        case "community":
+        case "event-announcement":
+        case "meta-analysis":
+        case "news":
+        case "rules-update":
+        case "set-reveal":
+        case "strategy":
+        case "tournament-results":
+          return raw;
+        default:
+          return "community";
+      }
+    };
+
+    const clusters: StoryCluster[] = allClusters.map((c) => {
+      const clusterItems = c.itemIndices.map((idx) => items[idx]).filter(Boolean);
+      return {
+        category: categoryFallback(c.category),
+        id: c.id,
+        itemIndices: [...c.itemIndices],
+        signals: computeSignals(clusterItems),
+        topic: c.topic,
+      };
+    });
+
+    return clusters;
+  });

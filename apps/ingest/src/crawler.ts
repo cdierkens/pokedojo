@@ -1,5 +1,6 @@
 import * as cheerio from 'cheerio';
 import * as fs from 'fs/promises';
+import { setTimeout as sleep } from 'node:timers/promises';
 import * as path from 'path';
 
 import { parseJustinBasilHtml } from './parser.js';
@@ -28,59 +29,56 @@ export class Crawler {
       if (this.visited.has(url)) continue;
 
       this.visited.add(url);
-      console.log(`Scraping: ${url} ...`);
+      process.stdout.write(`Scraping: ${url} ...\n`);
 
-      try {
-        const response = await fetch(url);
-        if (!response.ok) {
-          console.error(`Failed to fetch ${url}: ${response.statusText}`);
-          continue;
-        }
+      await fetch(url)
+        .then(async (response) => {
+          if (!response.ok) {
+            process.stderr.write(`Failed to fetch ${url}: ${response.statusText}\n`);
+            return;
+          }
 
-        const html = await response.text();
-        const result = parseJustinBasilHtml(html, url);
+          const html = await response.text();
+          const result = parseJustinBasilHtml(html, url);
 
-        // Save to file
-        await this.saveFile(url, result.markdown);
+          // Save to file
+          await this.saveFile(url, result.markdown);
 
-        // Find more links
-        this.discoverLinks(html, url);
+          // Find more links
+          this.discoverLinks(html, url);
 
-        // Respectful delay
-        if (this.queue.length > 0) {
-          await new Promise(resolve => setTimeout(resolve, this.options.delayMs));
-        }
-      } catch (error) {
-        console.error(`Error processing ${url}:`, error);
-      }
+          // Respectful delay
+          if (this.queue.length > 0) {
+            await sleep(this.options.delayMs);
+          }
+        })
+        .catch((error: unknown) => {
+          process.stderr.write(`Error processing ${url}: ${String(error)}\n`);
+        });
     }
 
-    console.log('Crawling complete!');
+    process.stdout.write('Crawling complete!\n');
   }
 
   private discoverLinks(html: string, currentUrl: string) {
     const $ = cheerio.load(html);
     $('a[href]').each((_, el) => {
       const href = $(el).attr('href');
-      if (!href) return;
+      if (!href || !URL.canParse(href, currentUrl)) return;
 
-      try {
-        const absoluteUrl = new URL(href, currentUrl).href;
-        const urlObj = new URL(absoluteUrl);
+      const absoluteUrl = new URL(href, currentUrl).href;
+      const urlObj = new URL(absoluteUrl);
 
-        // Only follow links on the same domain
-        if (urlObj.hostname === this.options.baseDomain) {
-          // Remove hash and trailing slash for consistency
-          const cleanUrl = absoluteUrl.split('#')[0].replace(/\/$/, '');
-          if (!this.visited.has(cleanUrl) && !this.queue.includes(cleanUrl)) {
-            // Filter out some obvious non-content links if any
-            if (this.shouldFollow(cleanUrl)) {
-              this.queue.push(cleanUrl);
-            }
+      // Only follow links on the same domain
+      if (urlObj.hostname === this.options.baseDomain) {
+        // Remove hash and trailing slash for consistency
+        const cleanUrl = absoluteUrl.split('#')[0].replace(/\/$/, '');
+        if (!this.visited.has(cleanUrl) && !this.queue.includes(cleanUrl)) {
+          // Filter out some obvious non-content links if any
+          if (this.shouldFollow(cleanUrl)) {
+            this.queue.push(cleanUrl);
           }
         }
-      } catch (_e) {
-        // Ignore invalid URLs
       }
     });
   }
@@ -99,7 +97,7 @@ export class Crawler {
 
     await fs.mkdir(dirPath, { recursive: true });
     await fs.writeFile(filePath, content, 'utf8');
-    console.log(`Saved: ${filePath}`);
+    process.stdout.write(`Saved: ${filePath}\n`);
   }
 
   private shouldFollow(url: string): boolean {

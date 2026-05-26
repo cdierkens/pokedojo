@@ -36,6 +36,33 @@ export default tseslint.config(
       "@typescript-eslint/no-empty-function": ["error", { allow: ["arrowFunctions"] }],
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" }],
       "@typescript-eslint/prefer-nullish-coalescing": "off",
+      // ─── Effect Best Practices ──────────────────────────────────────────
+      // These enforce idiomatic Effect-TS patterns at lint time.
+      "no-console": ["error"],
+      "no-restricted-syntax": [
+        "error",
+        {
+          message:
+            "Use Effect.try({ try: ..., catch: (e) => new YourError(...) }) or Effect.tryPromise({ try, catch }) instead of try/catch.",
+          selector: "TryStatement",
+        },
+        {
+          message:
+            "Use Effect.fail(new YourTaggedError({ ... })) instead of throw. All errors must be typed in the Effect channel.",
+          selector: "ThrowStatement",
+        },
+        {
+          message:
+            "Use Effect.promise(() => ...) or Effect.tryPromise({ try, catch }) instead of new Promise(). Keep async in the Effect channel.",
+          selector: "NewExpression[callee.name='Promise']",
+        },
+        {
+          message:
+            "Use Effect.all([...], { concurrency: 'unbounded' }) instead of Promise.all/race/any. Effect tracks errors and supports interruption.",
+          selector:
+            "CallExpression[callee.object.name='Promise'][callee.property.name=/^(all|race|any|allSettled)$/]",
+        },
+      ],
     },
   },
 );

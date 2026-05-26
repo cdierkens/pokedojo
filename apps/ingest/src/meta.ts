@@ -78,7 +78,9 @@ export const MetaServiceLive = Layer.succeed(
         const client = yield* HttpClient.HttpClient;
         const { db } = yield* FirestoreClient;
 
-        console.log(`Fetching PTCG Standard tournaments from Play Limitless...`);
+        yield* Effect.logInfo(
+          "Fetching PTCG Standard tournaments from Play Limitless...",
+        );
 
         const request = HttpClientRequest.get("https://play.limitlesstcg.com/api/tournaments").pipe(
           HttpClientRequest.appendUrlParam("game", "PTCG"),
@@ -104,7 +106,9 @@ export const MetaServiceLive = Layer.succeed(
         const recentTournaments = tournaments.filter(t => new Date(t.date) > cutoff);
         recentTournaments.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
         
-        console.log(`Found ${recentTournaments.length} tournaments in the last ${days} days.`);
+        yield* Effect.logInfo(
+          `Found ${recentTournaments.length} tournaments in the last ${days} days.`,
+        );
 
         let totalStandings = 0;
 
@@ -113,7 +117,9 @@ export const MetaServiceLive = Layer.succeed(
           recentTournaments,
           (tournament) =>
             Effect.gen(function* () {
-              console.log(`Processing tournament: ${tournament.name} (${tournament.date})`);
+              yield* Effect.logInfo(
+                `Processing tournament: ${tournament.name} (${tournament.date})`,
+              );
 
               // 1. Save Tournament Metadata
               const tournamentRef = db.collection("tournaments").doc(tournament.id);
@@ -168,7 +174,9 @@ export const MetaServiceLive = Layer.succeed(
               });
 
               totalStandings += topStandings.length;
-              console.log(`Synced ${topStandings.length} standings for ${tournament.name}`);
+              yield* Effect.logInfo(
+                `Synced ${topStandings.length} standings for ${tournament.name}`,
+              );
             }),
           { concurrency: 2 } // Be polite to Limitless API
         );

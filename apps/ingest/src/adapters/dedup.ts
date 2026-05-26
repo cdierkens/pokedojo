@@ -29,19 +29,18 @@ export function deduplicateItems(items: NewsletterItem[]): NewsletterItem[] {
  * lowercases the hostname, removes common tracking params.
  */
 function normalizeUrl(url: string): string {
-  try {
-    const u = new URL(url);
-    u.hostname = u.hostname.toLowerCase();
-    // Remove common tracking params
-    u.searchParams.delete("utm_source");
-    u.searchParams.delete("utm_medium");
-    u.searchParams.delete("utm_campaign");
-    u.searchParams.delete("ref");
-    // Strip trailing slash
-    u.pathname = u.pathname.replace(/\/+$/, "");
-    return u.toString();
-  } catch {
-    // If URL parsing fails, use raw string
+  if (!URL.canParse(url)) {
     return url.toLowerCase().replace(/\/+$/, "");
   }
+
+  const u = new URL(url);
+  u.hostname = u.hostname.toLowerCase();
+  // Remove common tracking params
+  u.searchParams.delete("utm_source");
+  u.searchParams.delete("utm_medium");
+  u.searchParams.delete("utm_campaign");
+  u.searchParams.delete("ref");
+  // Strip trailing slash
+  u.pathname = u.pathname.replace(/\/+$/, "");
+  return u.toString();
 }

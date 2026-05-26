@@ -2,6 +2,7 @@ import type { DecklistEntry, DecklistSection } from "@pokedojo/logic/src/decklis
 
 import { LIVE_TO_TCGDEX } from "@pokedojo/ingest-framework/src/set-mapping.js";
 import { parseDecklist } from "@pokedojo/logic/src/decklist/parser";
+import { Effect } from "effect";
 import { AlertCircle, CheckCircle2, ClipboardPaste, ExternalLink, Loader2, XCircle } from "lucide-react";
 import { type ActionFunctionArgs } from "react-router";
 import { Form, Link, useActionData, useNavigation } from "react-router";
@@ -55,28 +56,29 @@ async function fetchCardLegality(
     return { expanded: true, standard: true };
   }
 
-  try {
-    const tcgdexSetId = LIVE_TO_TCGDEX[setCode];
-    if (!tcgdexSetId) return null;
+  const tcgdexSetId = LIVE_TO_TCGDEX[setCode];
+  if (!tcgdexSetId) return null;
 
-    // TCGdex uses zero-padded localId (e.g., "076" not "76")
-    const paddedId = String(collectorNumber).padStart(3, "0");
-    const cardId = `${tcgdexSetId}-${paddedId}`;
+  // TCGdex uses zero-padded localId (e.g., "076" not "76")
+  const paddedId = String(collectorNumber).padStart(3, "0");
+  const cardId = `${tcgdexSetId}-${paddedId}`;
 
-    const res = await fetch(`https://api.tcgdex.net/v2/en/cards/${cardId}`, {
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!res.ok) return null;
+  return fetch(`https://api.tcgdex.net/v2/en/cards/${cardId}`, {
+    signal: AbortSignal.timeout(5000),
+  })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((full) => {
+      if (full === null) {
+        return null;
+      }
 
-    const full = await res.json();
-    return {
-      expanded: full.legal?.expanded ?? false,
-      regulationMark: full.regulationMark,
-      standard: full.legal?.standard ?? false,
-    };
-  } catch {
-    return null;
-  }
+      return {
+        expanded: full.legal?.expanded ?? false,
+        regulationMark: full.regulationMark,
+        standard: full.legal?.standard ?? false,
+      };
+    })
+    .catch(() => null);
 }
 
 export const action = async ({ request }: ActionFunctionArgs) => {
@@ -101,24 +103,28 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const batchSize = 5;
   for (let i = 0; i < allEntries.length; i += batchSize) {
     const batch = allEntries.slice(i, i + batchSize);
-    const results = await Promise.all(
-      batch.map(async (entry) => {
-        const legality = await fetchCardLegality(
-          entry.ref.setCode,
-          entry.ref.collectorNumber,
-          entry.name,
-        );
-        return {
-          collectorNumber: entry.ref.collectorNumber,
-          count: entry.count,
-          error: legality === null ? "Could not resolve" : undefined,
-          isExpandedLegal: legality?.expanded ?? null,
-          isStandardLegal: legality?.standard ?? null,
-          name: entry.name,
-          regulationMark: legality?.regulationMark,
-          setCode: entry.ref.setCode,
-        };
-      }),
+    const results = await Effect.runPromise(
+      Effect.all(
+        batch.map((entry) =>
+          Effect.promise(() =>
+            fetchCardLegality(
+              entry.ref.setCode,
+              entry.ref.collectorNumber,
+              entry.name,
+            ).then((legality) => ({
+              collectorNumber: entry.ref.collectorNumber,
+              count: entry.count,
+              error: legality === null ? "Could not resolve" : undefined,
+              isExpandedLegal: legality?.expanded ?? null,
+              isStandardLegal: legality?.standard ?? null,
+              name: entry.name,
+              regulationMark: legality?.regulationMark,
+              setCode: entry.ref.setCode,
+            })),
+          ),
+        ),
+        { concurrency: "unbounded" },
+      ),
     );
     cardResults.push(...results);
   }

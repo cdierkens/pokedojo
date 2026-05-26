@@ -143,7 +143,9 @@ const getAccessToken = (): Effect.Effect<
       const token = typeof tokenResponse === "string"
         ? tokenResponse
         : tokenResponse?.token;
-      if (!token) throw new Error("No access token returned");
+      if (!token) {
+        return Promise.reject(new Error("No access token returned"));
+      }
       return token;
     },
   });
@@ -192,7 +194,9 @@ const searchVideos = (params: {
         : { Authorization: `Bearer ${params.token}` };
 
       const r = await fetch(finalUrl, { headers });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      if (!r.ok) {
+        return Promise.reject(new Error(`HTTP ${r.status}`));
+      }
       return r.text();
     },
   }).pipe(
@@ -263,16 +267,20 @@ function toNewsletterItem(item: YouTubeSearchItem): NewsletterItem {
   };
 }
 
+const writeStdout = (line = ""): void => {
+  process.stdout.write(`${line}\n`);
+};
+
 // --- CLI entrypoint ---
 if (import.meta.url === `file://${process.argv[1]}`) {
   Effect.runPromise(scrapeYouTubeVideos()).then((items) => {
-    console.log(`\n🎬 YouTube — ${items.length} competitive PTCG videos (past week):\n`);
+    writeStdout(`\n🎬 YouTube — ${items.length} competitive PTCG videos (past week):\n`);
     for (const item of items) {
-      console.log(`  [${item.category}] ${item.title.slice(0, 70)}`);
-      console.log(`    ${item.url}\n`);
+      writeStdout(`  [${item.category}] ${item.title.slice(0, 70)}`);
+      writeStdout(`    ${item.url}\n`);
     }
   }).catch((e) => {
-    console.error("Failed:", e);
+    process.stderr.write(`Failed: ${String(e)}\n`);
     process.exit(1);
   });
 }

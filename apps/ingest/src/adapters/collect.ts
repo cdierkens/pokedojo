@@ -30,18 +30,20 @@ export const collectAll = (): Effect.Effect<NewsletterItem[], never> =>
       [
         // Official Play! Pokémon results (Regionals, ICs, Worlds, Special Events)
         scrapeOfficialResults().pipe(
-          Effect.catchAll((e) => {
-            console.warn(`[limitless/official] ${e._tag}: ${e.message}`);
-            return Effect.succeed([]);
-          }),
+          Effect.catchAll((e) =>
+            Effect.logWarning(`[limitless/official] ${e._tag}: ${e.message}`).pipe(
+              Effect.as([]),
+            )
+          ),
         ),
 
         // Large community events (300+ players, meta-relevant)
         scrapeCommunityMegaEvents().pipe(
-          Effect.catchAll((e) => {
-            console.warn(`[limitless/community] ${e._tag}: ${e.message}`);
-            return Effect.succeed([]);
-          }),
+          Effect.catchAll((e) =>
+            Effect.logWarning(
+              `[limitless/community] ${e._tag}: ${e.message}`,
+            ).pipe(Effect.as([]))
+          ),
         ),
 
         // Pokemon.com: requires browser context
@@ -52,33 +54,37 @@ export const collectAll = (): Effect.Effect<NewsletterItem[], never> =>
               : "reason" in e ? String(e.reason)
               : "site" in e ? `site=${e.site}`
               : String(e);
-            console.warn(`[pokemon.com] ${e._tag}: ${detail}`);
-            return Effect.succeed([]);
+            return Effect.logWarning(`[pokemon.com] ${e._tag}: ${detail}`).pipe(
+              Effect.as([]),
+            );
           }),
         ),
 
         // PokéBeach: direct HTTP, no browser needed
         scrapeLatestArticles().pipe(
-          Effect.catchAll((e) => {
-            console.warn(`[pokebeach] ${e._tag}: ${e.message}`);
-            return Effect.succeed([]);
-          }),
+          Effect.catchAll((e) =>
+            Effect.logWarning(`[pokebeach] ${e._tag}: ${e.message}`).pipe(
+              Effect.as([]),
+            )
+          ),
         ),
 
         // Reddit r/pkmntcg: top posts from the past week
         scrapeRedditPosts().pipe(
-          Effect.catchAll((e) => {
-            console.warn(`[reddit] ${e._tag}: ${e.message}`);
-            return Effect.succeed([]);
-          }),
+          Effect.catchAll((e) =>
+            Effect.logWarning(`[reddit] ${e._tag}: ${e.message}`).pipe(
+              Effect.as([]),
+            )
+          ),
         ),
 
         // YouTube: competitive Pokémon TCG videos (requires ADC)
         scrapeYouTubeVideos().pipe(
-          Effect.catchAll((e) => {
-            console.warn(`[youtube] ${e._tag}: ${e.message}`);
-            return Effect.succeed([]);
-          }),
+          Effect.catchAll((e) =>
+            Effect.logWarning(`[youtube] ${e._tag}: ${e.message}`).pipe(
+              Effect.as([]),
+            )
+          ),
         ),
       ],
       { concurrency: 4 },
@@ -96,10 +102,14 @@ export const collectAll = (): Effect.Effect<NewsletterItem[], never> =>
     return deduped;
   });
 
+const writeStdout = (line = ""): void => {
+  process.stdout.write(`${line}\n`);
+};
+
 // --- CLI entrypoint ---
 if (import.meta.url === `file://${process.argv[1]}`) {
   Effect.runPromise(collectAll()).then((items) => {
-    console.log(`\n📰 Collected ${items.length} newsletter items:\n`);
+    writeStdout(`\n📰 Collected ${items.length} newsletter items:\n`);
 
     const byCategory = new Map<string, NewsletterItem[]>();
     for (const item of items) {
@@ -109,15 +119,15 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     }
 
     for (const [category, categoryItems] of byCategory) {
-      console.log(`── ${category} (${categoryItems.length}) ──`);
+      writeStdout(`── ${category} (${categoryItems.length}) ──`);
       for (const item of categoryItems.slice(0, 5)) {
-        console.log(`  ${item.source} │ ${item.title.slice(0, 60)}`);
-        console.log(`           │ ${item.url}`);
+        writeStdout(`  ${item.source} │ ${item.title.slice(0, 60)}`);
+        writeStdout(`           │ ${item.url}`);
       }
       if (categoryItems.length > 5) {
-        console.log(`  ... and ${categoryItems.length - 5} more`);
+        writeStdout(`  ... and ${categoryItems.length - 5} more`);
       }
-      console.log();
+      writeStdout();
     }
   });
 }

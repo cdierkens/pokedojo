@@ -1,114 +1,124 @@
 ---
 name: pokedojo-workflow
-description: Use when starting new features, following the SDLC, or needing workflow guidance for this repo
+description: Use when starting development work, picking up a ticket, making a fix, or deciding what to do next.
 ---
 
-# PokeDojo Workflow
+# PokeDojo Development Lifecycle
 
-Enforces the PokeDojo SDLC and provides workflow guidance for this repo.
+Orchestrator skill for the PokeDojo monorepo. Routes to sub-skills — does not
+repeat their content.
 
-## When to activate
+## Non-Negotiable Rules
 
-- Starting any new feature or bug fix
-- The user asks "what should I do next?" or "how do I work on this?"
-- An agent needs to understand the repo's development process
-- Creating issues, PRDs, or specs
+| Rule | Violation |
+|------|-----------|
+| Load `effect-preflight` before writing any `.ts` file | ❌ Coding without loading patterns |
+| Define errors first (TaggedError classes) | ❌ Logic before failure modes |
+| Schema-first for any new data shape | ❌ UI before schema exists |
+| TDD — failing test before implementation code | ❌ Code not driven by a test |
+| Version lock — only versions from `docs/agents/version-baseline.md` | ❌ Newer APIs |
+| Conventional commits — `type(scope): description` | ❌ Generic messages |
+| Zero type assertions — no `as`, no `<Type>value` | ❌ ESLint enforces |
+| `pnpm lint && pnpm typecheck && pnpm test` before PR | ❌ Pushing without verification |
 
-## SDLC: The Five-Phase Flow
+---
 
-All development MUST follow this sequence. Never skip phases.
+## On Invocation: Create Persistent Todos
 
-### 1. Plan
-**Goal:** Define the objective and explore the solution space.
-- Interactive chat to define scope and direction
-- Output: Shared understanding of the "What" and "Why"
+```sql
+INSERT INTO todos (id, title, description, status) VALUES
+  ('wf-brainstorm', 'Brainstorming scope and design', 'Invoke brainstorming skill. Reference CONTEXT.md + docs/adr/. Skip ONLY if trivial fix or user says "skip brainstorm".', 'pending'),
+  ('wf-spec', 'Writing technical spec', 'Define @effect/schema shapes, Data.TaggedError classes, Context.Tag interfaces, Layer plan. Reference agent-patterns/. Output: types BEFORE implementation.', 'pending'),
+  ('wf-branch', 'Creating feature branch', 'Invoke using-worktrees skill. Branch from main: feat/<desc> or fix/<desc>. Run pnpm install.', 'pending'),
+  ('wf-baseline', 'Verifying baseline passes', 'Run pnpm lint && pnpm typecheck && pnpm test on clean branch. Pre-existing failure? Note it, proceed.', 'pending'),
+  ('wf-plan', 'Writing implementation plan', 'Invoke writing-plans skill. Break spec into 2-5 min tasks with exact file paths, full code, verification steps.', 'pending'),
+  ('wf-preflight', 'Loading Effect preflight', 'Load effect-preflight skill. Walk through 9 steps. Confirm which patterns apply.', 'pending'),
+  ('wf-implement', 'TDD implementation', 'Invoke test-driven-development skill. RED → GREEN → REFACTOR per task. Commit after each green.', 'pending'),
+  ('wf-verify', 'Full verification', 'pnpm lint && pnpm typecheck && pnpm test — ALL must pass.', 'pending'),
+  ('wf-review', 'Code review', 'Invoke code-review skill. Then invoke finishing-branch.', 'pending'),
+  ('wf-finish', 'Opening PR and finishing', 'Push, open PR (conventional commit title + template), clean up branch.', 'pending');
 
-### 2. PRD
-**Goal:** Document the high-level "Source of Truth" for the feature.
-- Use `to-prd` skill to create requirements document
-- Content: Vision, user stories, functional/non-functional requirements, success metrics
-- Exit Criteria: PRD published to GitHub Issues and approved
+INSERT INTO todo_deps (todo_id, depends_on) VALUES
+  ('wf-spec', 'wf-brainstorm'),
+  ('wf-branch', 'wf-spec'),
+  ('wf-baseline', 'wf-branch'),
+  ('wf-plan', 'wf-baseline'),
+  ('wf-preflight', 'wf-plan'),
+  ('wf-implement', 'wf-preflight'),
+  ('wf-verify', 'wf-implement'),
+  ('wf-review', 'wf-verify'),
+  ('wf-finish', 'wf-review');
+```
 
-### 3. Issues
-**Goal:** Decompose the PRD into independently-grabbable technical tasks.
-- Use `to-issues` skill to create vertical slice tickets
-- Process: Create "Tracer Bullet" vertical slices
-- Exit Criteria: GitHub issues labeled and ready for triage
+**Skip brainstorm + spec (trivial fix / user opt-out):**
+```sql
+UPDATE todos SET status = 'done' WHERE id IN ('wf-brainstorm', 'wf-spec');
+```
 
-### 4. Spec
-**Goal:** Define the "Deep Module" interfaces and implementation details.
-- Use `grill-with-docs` skill to define interfaces and types
-- Select a `ready-for-agent` issue
-- Draft the technical spec (interfaces, schemas, state machines)
-- Grill the spec against existing ADRs and domain language
-- Exit Criteria: Finalized technical specification approved by user
+**Query what's next:**
+```sql
+SELECT t.* FROM todos t WHERE t.status = 'pending'
+AND NOT EXISTS (
+  SELECT 1 FROM todo_deps td JOIN todos dep ON td.depends_on = dep.id
+  WHERE td.todo_id = t.id AND dep.status != 'done'
+) LIMIT 1;
+```
 
-### 5. Implement
-**Goal:** Execute the spec using high-fidelity engineering practices.
-- Use `tdd` skill for red-green-refactor
-- RED: Write behavioral test for public interface
-- GREEN: Write minimal code to pass the test
-- REFACTOR: Optimize without changing behavior
-- Exit Criteria: Code committed, tests passing, issue closed
+---
 
-## Issue Tracker
+## Phase → Skill Routing
 
-- **Platform:** GitHub Issues
-- **Repository:** `cdierkens/pokedojo`
-- **CLI:** `gh` (authenticated via `gh auth login`)
-- **See:** `docs/agents/issue-tracker.md`
+| Phase | Skill to invoke | PokeDojo additions |
+|-------|----------------|-------------------|
+| Brainstorm | `brainstorming` | Reference `CONTEXT.md`, `docs/adr/` |
+| Spec | *(inline — see below)* | Effect types/interfaces before code |
+| Branch | `using-worktrees` | Branch from `main` |
+| Plan | `writing-plans` | — |
+| Preflight | `effect-preflight` | — |
+| Implement | `test-driven-development` | Commit after each GREEN |
+| Review | `code-review` → `finishing-branch` | Effect self-check (see below) |
 
-## Triage Labels
+### Technical Spec (PokeDojo-specific gate)
 
-| Label | Meaning |
-|-------|---------|
-| `needs-triage` | Maintainer needs to evaluate |
-| `needs-info` | Waiting on reporter |
-| `ready-for-agent` | Fully specified, AFK-ready |
-| `ready-for-human` | Needs human implementation |
-| `wontfix` | Will not be actioned |
+Must produce before implementation:
+- `@effect/schema` definitions for new data shapes
+- `Data.TaggedError` classes for every failure mode
+- Service interfaces (`Context.Tag` + `Layer` providers)
+- Layer composition plan (test vs live)
+- File locations for each new module
 
-**See:** `docs/agents/triage-labels.md`
+### Effect Self-Check (at review time)
 
-## Domain Docs
+- [ ] All TaggedError types from spec are used (no `unknown` errors)
+- [ ] Schema validation at every external boundary
+- [ ] Services injected via Layers (no global singletons)
+- [ ] Tests cover happy path AND error paths
+- [ ] No `as` assertions, no `console.*`, no `try/catch`
 
-- **Context:** Multi-context repo (see `CONTEXT-MAP.md`)
-- **Main Context:** `CONTEXT.md` — PokeDojo domain language
-- **ADRs:** `docs/adr/` — Architectural decisions
-- **SDLC:** `docs/sdlc.md` — Detailed execution rules
-- **Version Baseline:** `docs/agents/version-baseline.md` — Exact dependency versions
-
-**See:** `docs/agents/domain.md`
+---
 
 ## Monorepo Structure
 
-| Package | Purpose |
-|---------|---------|
-| `apps/web` | Remix application (SSR, Google Cloud Run) |
-| `apps/ingest` | Data pipeline (Effect + Node.js) |
-| `packages/logic` | Pure business logic (NO side effects) |
-| `packages/db` | Database schema and queries (Drizzle ORM) |
-| `packages/types` | Shared type definitions |
-| `packages/ui` | Shared UI components (React + Tailwind) |
-| `packages/config` | Shared configuration (Tailwind, etc.) |
-| `infra` | Pulumi infrastructure (GCP) |
+| Package | Purpose | Side Effects? |
+|---------|---------|---------------|
+| `apps/web` | React Router v7 app (SSR, Cloud Run) | Yes |
+| `apps/ingest` | Data pipeline (Effect + Node.js) | Yes |
+| `packages/logic` | Pure business logic | **NO** |
+| `packages/db` | Firestore queries + seed data | Yes |
+| `packages/types` | Effect Schemas + shared types | No |
+| `packages/ui` | React + Tailwind components | No |
+| `packages/config` | ESLint, Tailwind, TS config | No |
+| `packages/ingest-framework` | Adapter framework for ingest | Yes |
+| `infra` | Pulumi infrastructure (GCP) | N/A |
 
-## Strategic Mandates
+## Reference
 
-- **Schema-First:** Always define the schema/DB table in the Spec phase before writing UI code
-- **Behavior-First Testing:** Focus on testing "What" the system does, not "How" it works
-- **Traceability:** Every commit must be traceable back to an Issue, which is traceable to a PRD
-- **Version Lock:** All code MUST target versions in `docs/agents/version-baseline.md`
-
-## Agent Skills
-
-| Skill | Purpose |
-|-------|---------|
-| `to-prd` | Create PRD from conversation context |
-| `to-issues` | Break plan into vertical slice issues |
-| `grill-with-docs` | Spec definition against domain docs |
-| `tdd` | Red-green-refactor implementation |
-| `remix-v3-patterns` | Remix v3 conventions |
-| `effect-remix-integration` | Effect + Remix wiring |
-| `xstate-scenarios` | XState patterns for simulator |
-| `diagnose` | Debug bugs and performance regressions |
+| Resource | Location |
+|----------|----------|
+| Domain language | `CONTEXT.md` |
+| Architecture decisions | `docs/adr/` |
+| Version baseline | `docs/agents/version-baseline.md` |
+| Effect patterns | `agent-patterns/effect-core.md`, `effect-schema.md`, `effect-layers.md` |
+| React Router patterns | `agent-patterns/react-router-routes.md`, `react-router-forms.md`, `react-router-data-loading.md` |
+| Effect + React Router | `agent-patterns/effect-react-router-integration.md` |
+| XState scenarios | `agent-patterns/xstate-scenarios.md` |

@@ -54,6 +54,6 @@ Effect.runFork(
 
 const mode = isDryRun ? "dry-run" : queuePath ? "cloud" : "local";
 
-console.log(
-  `🚀 Ingest server starting on :${process.env.PORT ?? "8080"} (${mode} mode)`
+process.stdout.write(
+  `🚀 Ingest server starting on :${process.env.PORT ?? "8080"} (${mode} mode)\n`,
 );

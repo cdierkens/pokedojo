@@ -49,7 +49,9 @@ export const discoverCards = (maxSets?: number): Effect.Effect<
       // 1. Fetch all sets
       const setsRes = await fetch(`${baseUrl}/sets`);
       if (!setsRes.ok) {
-        throw new Error(`TCGdex sets endpoint returned ${setsRes.status}`);
+        return Promise.reject(
+          new Error(`TCGdex sets endpoint returned ${setsRes.status}`),
+        );
       }
       const sets: { id: string; name: string }[] = await setsRes.json();
       let mappedSets = sets.filter((s) => TCGDEX_TO_LIVE[s.id] !== undefined);
@@ -64,7 +66,9 @@ export const discoverCards = (maxSets?: number): Effect.Effect<
       for (const set of mappedSets) {
         const setRes = await fetch(`${baseUrl}/sets/${set.id}`);
         if (!setRes.ok) {
-          throw new Error(`TCGdex set ${set.id} returned ${setRes.status}`);
+          return Promise.reject(
+            new Error(`TCGdex set ${set.id} returned ${setRes.status}`),
+          );
         }
         const setData: { cards: { id: string; localId: string; name: string }[] } = await setRes.json();
 

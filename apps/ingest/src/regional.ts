@@ -48,7 +48,7 @@ export const RegionalServiceLive = Layer.succeed(
 
         for (const eventId of eventIds) {
           const paddedId = eventId.padStart(7, "0");
-          console.log(`\nSyncing Regional event ${paddedId}...`);
+          yield* Effect.logInfo(`\nSyncing Regional event ${paddedId}...`);
 
           // 1. Save Tournament Metadata
           const tournamentRef = db.collection("tournaments").doc(paddedId);
@@ -65,7 +65,7 @@ export const RegionalServiceLive = Layer.succeed(
           for (const division of DIVISIONS) {
             const divisionCapitalized = division.charAt(0).toUpperCase() + division.slice(1);
             const url = `${BASE_URL}/${paddedId}/${division}/${paddedId}_${divisionCapitalized}.json?`;
-            console.log(`  Fetching ${division} division...`);
+            yield* Effect.logInfo(`  Fetching ${division} division...`);
 
             const request = HttpClientRequest.get(url);
             const response = yield* client.execute(request).pipe(
@@ -78,7 +78,9 @@ export const RegionalServiceLive = Layer.succeed(
 
             // Skip if division doesn't exist (404)
             if (response.status === 404) {
-              console.log(`  No ${division} standings found, skipping.`);
+              yield* Effect.logInfo(
+                `  No ${division} standings found, skipping.`,
+              );
               continue;
             }
 
@@ -91,11 +93,15 @@ export const RegionalServiceLive = Layer.succeed(
             );
 
             if (standings.length === 0) {
-              console.log(`  No ${division} standings found, skipping.`);
+              yield* Effect.logInfo(
+                `  No ${division} standings found, skipping.`,
+              );
               continue;
             }
 
-            console.log(`  Found ${standings.length} ${division} players.`);
+            yield* Effect.logInfo(
+              `  Found ${standings.length} ${division} players.`,
+            );
 
             // 3. Batch write to Firestore
             const BATCH_SIZE = 500;
@@ -135,7 +141,9 @@ export const RegionalServiceLive = Layer.succeed(
                     try: () => batch.commit(),
                   });
 
-                  console.log(`  Synced ${division} batch ${batchIndex + 1} of ${batches.length}...`);
+                  yield* Effect.logInfo(
+                    `  Synced ${division} batch ${batchIndex + 1} of ${batches.length}...`,
+                  );
                 }),
               { concurrency: 1 }
             );

@@ -49,10 +49,13 @@ export const scrapeLatestArticles = (options?: {
         statusCode: status,
       });
     },
-    try: () => fetch(POKEBEACH_HOME).then((r) => {
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return r.text();
-    }),
+    try: () =>
+      fetch(POKEBEACH_HOME).then((r) => {
+        if (!r.ok) {
+          return Promise.reject(new Error(`HTTP ${r.status}`));
+        }
+        return r.text();
+      }),
   }).pipe(
     Effect.flatMap((html) => parseArticleListing(html, maxResults)),
   );

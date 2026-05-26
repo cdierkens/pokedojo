@@ -1,8 +1,3 @@
----
-name: xstate-scenarios
-description: Use when building or modifying XState state machines for training scenarios in The Lab
----
-
 # XState Scenarios
 
 XState state machine patterns for the PokeDojo training simulator.
@@ -102,22 +97,25 @@ context: ({ spawn }) => ({
 
 ### Server-Side Machine State
 
-```ts
-// In a Remix loader
+```tsx
+// In a loader
+import type { LoaderFunctionArgs } from "react-router";
+
 export async function loader({ request }: LoaderFunctionArgs) {
   const scenario = await getScenarioFromDb(request);
-  return json({
+  return {
     scenario,
     initialState: scenarioMachine.initialState
-  });
+  };
 }
 ```
 
 ### Client-Side Hydration
 
 ```tsx
-// In a Remix route component
+// In a React Router route component
 import { useMachine } from '@xstate/react';
+import { useLoaderData } from 'react-router';
 
 export default function ScenarioRoute() {
   const { scenario, initialState } = useLoaderData<typeof loader>();
@@ -133,19 +131,11 @@ export default function ScenarioRoute() {
 
 - Serialize `state` to hidden form fields or URL params
 - On form submission, reconstruct state from serialized data
-- Use Remix actions to persist progress to DB
-
-## SDLC Alignment
-
-All XState work must follow the PokeDojo SDLC:
-1. **PRD:** Define the scenario's learning objective
-2. **Issues:** Break into vertical slices
-3. **Spec:** Define the machine's states, events, guards, and context shape
-4. **Implement:** Write behavioral tests for the machine, then implement
+- Use React Router actions to persist progress to DB
 
 ## References
 
 - `docs/agents/version-baseline.md` — installed XState version
 - `CONTEXT.md` — domain language
-- `docs/sdlc.md` — engineering workflow
+- `agent-patterns/react-router-routes.md` — route conventions
 - `docs/adr/` — architectural decisions

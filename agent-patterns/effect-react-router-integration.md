@@ -1,38 +1,35 @@
-# Effect + Remix Integration
+# Effect + React Router v7 Integration
 
-> **Target:** Effect 3.21.2 + Remix 2.17.4/3.0.0-beta.0
+> **Target:** Effect 3.21.2 + `react-router` 7.15.1
 
 ## Running Effect in Loaders
 
-The standard pattern: build an Effect pipeline, run it with `Effect.runPromise`, return the result.
+Build an Effect pipeline, run it with `Effect.runPromise`, return the result:
 
 ```tsx
-import { json, type LoaderFunctionArgs } from "@remix-run/node";
+import type { LoaderFunctionArgs } from "react-router";
 import { Effect } from 'effect';
 
-// Define your Effect
 const loadScenarios = Effect.gen(function* () {
   const db = yield* Database;
   const scenarios = yield* db.findAll();
   return scenarios;
 });
 
-// In the loader
 export async function loader({ request }: LoaderFunctionArgs) {
   const scenarios = await loadScenarios.pipe(
     Effect.provide(createRequestLayer(request)),
     Effect.runPromise
   );
-  return json({ scenarios });
+  return { scenarios };
 }
 ```
 
 ## Running Effect in Actions
 
-Same pattern for mutations:
-
 ```tsx
-import { json, redirect, type ActionFunctionArgs } from "@remix-run/node";
+import type { ActionFunctionArgs } from "react-router";
+import { redirect } from "react-router";
 import { Effect, Schema } from 'effect';
 
 const CreateScenarioSchema = Schema.Struct({
@@ -57,7 +54,7 @@ export async function action({ request }: ActionFunctionArgs) {
   );
 
   if (result._tag === "Failure") {
-    return json({ error: "Failed to create scenario" }, { status: 400 });
+    return { error: "Failed to create scenario" };
   }
 
   return redirect(`/scenarios/${result.value.id}`);
@@ -66,39 +63,34 @@ export async function action({ request }: ActionFunctionArgs) {
 
 ## Error-to-HTTP-Response Conversion
 
-Map Effect errors to Remix responses:
+Map Effect errors to thrown Responses (caught by ErrorBoundary):
 
 ```tsx
-import { json, type LoaderFunctionArgs } from "@remix-run/node";
+import type { LoaderFunctionArgs } from "react-router";
 import { Effect } from 'effect';
 
-// Define error types
-class NotFoundError { readonly _tag = "NotFoundError"; }
-class ValidationError { readonly _tag = "ValidationError"; }
+class NotFoundError extends Data.TaggedError("NotFoundError")<{ readonly id: string }> {}
+class ValidationError extends Data.TaggedError("ValidationError")<{ readonly message: string }> {}
 
 const loadScenario = (id: string) =>
   Effect.gen(function* () {
     const db = yield* Database;
     const scenario = yield* db.findById(id);
-    if (!scenario) return yield* new NotFoundError();
+    if (!scenario) return yield* new NotFoundError({ id });
     return scenario;
   });
 
 export async function loader({ params }: LoaderFunctionArgs) {
-  const result = await loadScenario(params.id).pipe(
+  const scenario = await loadScenario(params.id!).pipe(
     Effect.catchTags({
-      NotFoundError: () => Effect.fail({ status: 404, body: "Not found" }),
-      ValidationError: (e) => Effect.fail({ status: 400, body: e.message })
+      NotFoundError: () => Effect.fail(new Response("Not found", { status: 404 })),
+      ValidationError: (e) => Effect.fail(new Response(e.message, { status: 400 }))
     }),
-    Effect.provide(createRequestLayer(request)),
-    Effect.runPromiseExit
+    Effect.provide(createRequestLayer()),
+    Effect.runPromise
   );
 
-  if (result._tag === "Failure") {
-    return json({ error: result.cause }, { status: result.cause.status });
-  }
-
-  return json({ scenario: result.value });
+  return { scenario };
 }
 ```
 
@@ -107,24 +99,23 @@ export async function loader({ params }: LoaderFunctionArgs) {
 Create a fresh layer per request for tenant isolation:
 
 ```tsx
-function createRequestLayer(request: Request): Layer.Layer<Database | Config, never, never> {
-  const tenantId = request.headers.get("x-tenant-id") || "default";
+import { Layer, Effect } from 'effect';
 
+function createRequestLayer(request?: Request) {
   return Layer.mergeAll(
     Layer.effect(
       Database,
-      Effect.sync(() => createDbClient(tenantId))
+      Effect.sync(() => createDbClient())
     ),
-    Layer.succeed(Config, { tenantId })
+    Layer.succeed(Config, { baseUrl: "..." })
   );
 }
 
-// Usage in loader
 export async function loader({ request }: LoaderFunctionArgs) {
   return Effect.gen(function* () {
     const db = yield* Database;
     const data = yield* db.findAll();
-    return json({ data });
+    return { data };
   }).pipe(
     Effect.provide(createRequestLayer(request)),
     Effect.runPromise
@@ -134,19 +125,16 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 ## Error Boundaries with Effect
 
-Propagate Effect error types to Remix error boundaries:
-
 ```tsx
+import { useRouteError, isRouteErrorResponse } from "react-router";
+
 export function ErrorBoundary() {
   const error = useRouteError();
 
-  // Check for Effect error patterns
-  if (error.status === 404) {
-    return <NotFound />;
-  }
-
-  if (error.status === 400) {
-    return <ValidationError message={error.message} />;
+  if (isRouteErrorResponse(error)) {
+    if (error.status === 404) return <NotFound />;
+    if (error.status === 400) return <ValidationError message={error.data} />;
+    return <div>Error {error.status}</div>;
   }
 
   return <ServerError />;
@@ -158,7 +146,8 @@ export function ErrorBoundary() {
 ```tsx
 import * as Schema from 'effect/Schema';
 import { Effect } from 'effect';
-import { json, redirect, type ActionFunctionArgs } from "@remix-run/node";
+import type { ActionFunctionArgs } from "react-router";
+import { redirect } from "react-router";
 
 const LoginSchema = Schema.Struct({
   email: Schema.String.pipe(Schema.pattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)),
@@ -176,7 +165,7 @@ export async function action({ request }: ActionFunctionArgs) {
   );
 
   if (result._tag === "Failure") {
-    return json({ error: "Invalid credentials" }, { status: 401 });
+    return { error: "Invalid credentials" };
   }
 
   return redirect("/dashboard");
@@ -186,8 +175,9 @@ export async function action({ request }: ActionFunctionArgs) {
 ## What to Avoid
 
 - **Don't** run Effect without providing required Layers — will fail at runtime
-- **Don't** use `Effect.runSync` in Remix — use `Effect.runPromise` for async
+- **Don't** use `Effect.runSync` in loaders/actions — use `Effect.runPromise`
 - **Don't** catch Effect errors with generic `try/catch` — use `catchTags` or `runPromiseExit`
-- **Don't** create Layers inside loaders — create them as reusable functions
-- **Don't** mix Effect error types with plain `Error` — keep them explicit
-- **Don't** forget to provide Layers — the `R` in `Effect<A, E, R>` must be satisfied
+- **Don't** create Layers inside loaders — create reusable factory functions
+- **Don't** mix Effect error types with plain `Error` — keep them typed
+- **Don't** use `json()` — return plain objects (deprecated in v7)
+- **Don't** import from `@remix-run/*` — use `"react-router"`

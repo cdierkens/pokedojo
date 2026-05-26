@@ -1,19 +1,19 @@
-# Remix Forms & Actions
+# React Router v7 Forms & Actions
 
-> **Target:** `@remix-run/*` 2.17.4 + `remix` 3.0.0-beta.0
+> **Target:** `react-router` 7.15.1
 
 ## Basic Form + Action
 
 ```tsx
-import { json, redirect, type ActionFunctionArgs } from "@remix-run/node";
-import { Form, useActionData, useNavigation } from "@remix-run/react";
+import type { ActionFunctionArgs } from "react-router";
+import { Form, useActionData, useNavigation, redirect } from "react-router";
 
 export async function action({ request }: ActionFunctionArgs) {
   const formData = await request.formData();
   const name = formData.get("name");
 
   if (!name || typeof name !== "string") {
-    return json({ error: "Name is required" }, { status: 400 });
+    return { error: "Name is required" };
   }
 
   await createScenario({ name });
@@ -45,7 +45,8 @@ export default function NewScenario() {
 ```tsx
 import * as Schema from 'effect/Schema';
 import { Effect } from 'effect';
-import { json, redirect, type ActionFunctionArgs } from "@remix-run/node";
+import type { ActionFunctionArgs } from "react-router";
+import { redirect } from "react-router";
 
 const CreateScenarioSchema = Schema.Struct({
   name: Schema.String.pipe(Schema.minLength(1)),
@@ -57,17 +58,15 @@ export async function action({ request }: ActionFunctionArgs) {
   const formData = await request.formData();
   const raw = Object.fromEntries(formData.entries());
 
-  // Decode with Effect Schema
   const result = await Schema.decodeUnknown(CreateScenarioSchema)(raw).pipe(
     Effect.runPromiseExit
   );
 
   if (result._tag === "Failure") {
-    return json({ error: "Validation failed", details: result.cause }, { status: 400 });
+    return { error: "Validation failed" };
   }
 
-  const data = result.value;
-  await createScenario(data);
+  await createScenario(result.value);
   return redirect("/scenarios");
 }
 ```
@@ -75,7 +74,7 @@ export async function action({ request }: ActionFunctionArgs) {
 ## Form with useFetcher (Client-Side Submission)
 
 ```tsx
-import { Form, useFetcher } from "@remix-run/react";
+import { useFetcher } from "react-router";
 
 export function ScenarioCard({ scenario }: { scenario: Scenario }) {
   const fetcher = useFetcher();
@@ -91,27 +90,9 @@ export function ScenarioCard({ scenario }: { scenario: Scenario }) {
 }
 ```
 
-## File Uploads
-
-```tsx
-import { unstable_parseMultipartFormData, type ActionFunctionArgs } from "@remix-run/node";
-import { uploadHandler } from "~/upload.server";
-
-export async function action({ request }: ActionFunctionArgs) {
-  const formData = await unstable_parseMultipartFormData(
-    request,
-    uploadHandler
-  );
-
-  const file = formData.get("file");
-  await saveFile(file);
-  return redirect("/files");
-}
-```
-
 ## Progressive Enhancement
 
-Forms work without JavaScript. Remix enhances them with client-side navigation:
+Forms work without JavaScript. React Router enhances them with client-side navigation:
 
 ```tsx
 // This form works with or without JS
@@ -123,47 +104,44 @@ Forms work without JavaScript. Remix enhances them with client-side navigation:
 
 ## Action Response Patterns
 
-### JSON Response
+### Return data (for actionData)
 
 ```tsx
-return json({ success: true, data: result });
+return { success: true, data: result };
 ```
 
 ### Redirect
 
 ```tsx
+import { redirect } from "react-router";
 return redirect("/scenarios");
 ```
 
-### Redirect with State
+### Error response (caught by ErrorBoundary)
 
 ```tsx
-const cookie = await commitSession(session);
-return redirect("/scenarios", {
-  headers: { "Set-Cookie": cookie }
-});
+throw new Response("Not found", { status: 404 });
 ```
 
-### Error Response
+### Return validation errors (for actionData)
 
 ```tsx
-throw json({ error: "Not found" }, { status: 404 });
-// or
-return json({ error: "Bad request" }, { status: 400 });
+return { errors: { name: "Required", email: "Invalid format" } };
 ```
 
 ## Nested Forms
 
 ```tsx
-// Parent route action
+// Parent route action — discriminate by intent
 export async function action({ request, params }: ActionFunctionArgs) {
-  const intent = request.headers.get("X-Intent");
+  const formData = await request.formData();
+  const intent = formData.get("_action");
 
   if (intent === "delete") {
     return deleteScenario(params.id);
   }
 
-  return updateScenario(params.id, request);
+  return updateScenario(params.id, formData);
 }
 
 // Child form specifies intent
@@ -177,7 +155,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
 - **Don't** use `fetch()` for form submissions — use `<Form>` or `useFetcher`
 - **Don't** validate on client only — always validate in action
-- **Don't** return HTML from actions — return `json()` or `redirect()`
+- **Don't** use `json()` — return plain objects (deprecated in v7)
 - **Don't** use `useState` for form state — use `useActionData` and `useNavigation`
-- **Don't** forget to handle loading states — use `useNavigation.state`
-- **Don't** use Zod for validation — use `@effect/schema` per AGENTS.md
+- **Don't** forget to handle loading states — use `useNavigation().state`
+- **Don't** use Zod for validation — use `@effect/schema`
+- **Don't** import from `@remix-run/*` — use `"react-router"`
