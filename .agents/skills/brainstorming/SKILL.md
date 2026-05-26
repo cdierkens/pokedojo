@@ -9,111 +9,132 @@ description: Use before any new feature, design, or significant change that has 
 
 **NO implementation code until this skill produces an approved design.**
 
-If you catch yourself writing production code before design approval: STOP. Delete it. Come back here.
-
-"Too simple to need a design" is almost always wrong. Even a 20-line feature benefits from 2-3 questions that surface hidden assumptions.
+Write code before approval? DELETE IT. Come back here.
 
 ## When to Skip
 
-Only skip if the user explicitly says "skip brainstorm" OR the task is truly trivial (typo fix, version bump, dependency update with no behavioral change).
+Only skip if user explicitly says "skip brainstorm" OR task is truly trivial
+(typo, version bump, dep update with no behavioral change).
 
 ## The Process
 
-### 1. Explore Context
+### 1. Explore Context First
 
-Before asking questions:
-- Read relevant code, docs, and existing patterns
-- Understand what already exists
-- Identify constraints and conventions
+Before asking anything:
+- Read relevant code, docs, existing patterns
+- Read `CONTEXT.md` for domain language
+- Check `docs/adr/` for prior architectural decisions
+- If a question can be answered from the codebase, don't ask — just answer it
 
-### 2. Ask Questions — One at a Time
+### 2. Grill — One Question at a Time
+
+Interview relentlessly. Walk each branch of the design tree, resolving
+dependencies between decisions one-by-one.
 
 **Rules:**
 - ONE question per message
+- **Provide your recommended answer** with each question
 - Prefer multiple-choice (faster for the user)
-- Ask the most important/blocking question first
+- Most important/blocking question first
 - Each question should resolve a design branch
 
-**Good questions surface:**
+**What to grill on:**
 - Hidden assumptions ("Does X need to handle Y case?")
 - Scope boundaries ("Should this also cover Z?")
 - Trade-offs ("Fast-but-brittle vs. slower-but-robust?")
-- Integration points ("How does this interact with existing W?")
+- Integration points ("How does this interact with W?")
+- **Concrete scenarios** — invent edge cases that probe boundaries
 
-**Bad questions:**
-- Ones you can answer by reading the code
+**Challenge against the glossary:**
+When the user uses a term that conflicts with `CONTEXT.md`, call it out:
+"Your glossary defines 'scenario' as X, but you seem to mean Y — which is it?"
+
+**Cross-reference with code:**
+When the user states how something works, verify against the code. If you find
+a contradiction, surface it: "Your code does X, but you just said Y — which
+is right?"
+
+**Bad questions (don't ask):**
+- Ones answerable from the code
 - Implementation details (save for the plan)
-- Vague "what do you think?" without options
+- Vague "what do you think?" without your recommendation
 
-### 3. Propose Approaches
+### 3. Update CONTEXT.md Inline
 
-After enough questions are resolved, propose 2-3 approaches:
+When a term is resolved during grilling, update `CONTEXT.md` immediately.
+Don't batch — capture as decisions crystallize.
+
+Format:
+```md
+**Term Name**:
+One or two sentence definition of what it IS.
+_Avoid_: alternate-name, confusing-synonym
+```
+
+Create `CONTEXT.md` lazily if it doesn't exist yet.
+
+### 4. Offer ADRs Sparingly
+
+Only create an ADR when ALL THREE are true:
+1. **Hard to reverse** — meaningful cost to change later
+2. **Surprising without context** — future reader will wonder why
+3. **Real trade-off** — genuine alternatives existed
+
+If any is missing, skip the ADR. Most decisions don't need one.
+
+ADR format: `docs/adr/NNNN-slug.md` — can be a single paragraph.
+
+### 5. Propose Approaches
+
+After enough branches are resolved, propose 2-3 approaches:
 
 ```
 ## Approach A: [Name]
-- How it works: ...
+- How: ...
 - Pros: ...
 - Cons: ...
-- Effort: ...
 
 ## Approach B: [Name]
-- How it works: ...
+- How: ...
 - Pros: ...
 - Cons: ...
-- Effort: ...
 ```
 
-Apply YAGNI ruthlessly — cut anything that isn't needed for the immediate goal.
+Apply YAGNI ruthlessly.
 
-### 4. Present Design in Sections
+### 6. Present Design in Sections
 
-Once an approach is chosen, present the design in digestible sections:
+Once approach is chosen, present in digestible sections:
 - Data model / types
 - Key interfaces
 - Flow / sequence
 - Error cases
 - What's explicitly OUT of scope
 
-Get approval on each section before moving to the next.
+Get approval on each section before the next.
 
-### 5. Write Spec Document
+### 7. Write Spec + Get Approval
 
-Save the approved design to the session files folder or `docs/specs/`:
+Save approved design to session files or `docs/specs/`. Self-review:
+- Every interface has error types?
+- No "TODO" or "TBD" remaining?
+- Follows Effect-TS patterns (services, layers, explicit errors)?
+- Scope creep contained?
 
-```markdown
-# [Feature Name] — Technical Spec
-
-## Problem
-## Approach
-## Data Model
-## Interfaces
-## Error Handling
-## Out of Scope
-## Open Questions (resolved)
-```
-
-### 6. Self-Review the Spec
-
-Before asking the user to approve:
-- Does every interface have error types defined?
-- Are there any "TODO" or "TBD" items remaining?
-- Does the design follow Effect-TS patterns (services, layers, explicit errors)?
-- Is scope creep contained?
-
-### 7. Get User Approval
-
-Present the spec summary and ask: "Ready to move to planning?"
+Then ask: "Ready to move to planning?"
 
 ## Anti-Patterns
 
 | Temptation | Reality |
 |-----------|---------|
-| "This is too simple for design" | Even simple features have edge cases |
+| "Too simple for design" | Even simple features have edge cases |
 | "I'll figure it out as I code" | That's how you get 3 rewrites |
-| "The user seems impatient" | 5 good questions save hours of rework |
-| "I already know the best approach" | Present options anyway — user has context you don't |
-| Asking 5 questions in one message | Overwhelming. One at a time. |
+| "User seems impatient" | 5 good questions save hours of rework |
+| "I know the best approach" | Present options — user has context you don't |
+| Asking 5 questions at once | Overwhelming. One at a time. |
+| Listing questions without recommendations | Lead the discovery — provide your best answer |
+| Batch updating CONTEXT.md at end | Update inline as terms resolve |
 
 ## Handoff
 
-After spec approval, invoke `writing-plans` to break the design into implementation tasks.
+After spec approval, invoke `writing-plans` to break design into tasks.
