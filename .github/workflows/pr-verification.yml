@@ -1,0 +1,59 @@
+name: PR Verification Check
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, synchronize]
+
+jobs:
+  check-verification:
+    name: Verification Evidence
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check PR body has verification evidence
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const body = context.payload.pull_request.body || '';
+            
+            // Find the Verification section
+            const verificationMatch = body.match(/## Verification\s*\n([\s\S]*?)(?=\n## |\n$)/);
+            
+            if (!verificationMatch) {
+              core.setFailed('PR body is missing a "## Verification" section. Use the PR template.');
+              return;
+            }
+            
+            const section = verificationMatch[1].trim();
+            
+            // Check it's not just the template placeholder
+            const placeholders = [
+              'REQUIRED: Describe what you actually ran',
+              'Paste command output',
+              'For pipelines: dry-run output',
+            ];
+            
+            const isPlaceholderOnly = placeholders.some(p => section.includes(p)) && 
+              !section.replace(/<!--[\s\S]*?-->/g, '').replace(/```[\s\S]*?```/g, '').trim();
+            
+            if (isPlaceholderOnly || section.length < 20) {
+              core.setFailed(
+                'Verification section is empty or contains only template placeholders.\n' +
+                'Add real evidence: command output, screenshots, or observed behavior.'
+              );
+              return;
+            }
+            
+            // Check the code block has actual content
+            const codeBlockMatch = section.match(/```\n?([\s\S]*?)```/);
+            if (codeBlockMatch) {
+              const codeContent = codeBlockMatch[1].replace(/<!--[\s\S]*?-->/g, '').trim();
+              if (codeContent.length < 10) {
+                core.setFailed(
+                  'Verification code block is empty. Paste actual command output or test results.'
+                );
+                return;
+              }
+            }
+            
+            console.log('✅ Verification section contains evidence.');
