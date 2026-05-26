@@ -1,6 +1,7 @@
 import {
   type WorkResult as FrameworkWorkResult,
   RunTracker,
+  type Source,
   type TrackerError,
   TransientWorkError,
   type UnknownSourceError,
@@ -10,6 +11,8 @@ import {
 import { Context, Effect, Layer } from "effect";
 
 import { SourceRegistry } from "../sources/registry.js";
+
+// --- Helpers ---
 
 /**
  * Work orchestration result.
@@ -41,6 +44,21 @@ export class WorkOrchestrator extends Context.Tag("WorkOrchestrator")<
     ) => Effect.Effect<WorkResult, TrackerError | UnknownSourceError | WorkError>;
   }
 >() {}
+
+/** Compute watermark for a completed run by reading the run doc and calling source.computeWatermark */
+function computeWatermarkForRun(
+  source: Source,
+  runId: string,
+  runTracker: Context.Tag.Service<typeof RunTracker>
+): Effect.Effect<Record<string, unknown> | undefined, TrackerError> {
+  if (!source.computeWatermark) return Effect.succeed(undefined);
+
+  return Effect.gen(function* () {
+    const run = yield* runTracker.getRun(runId);
+    if (!run) return undefined;
+    return yield* source.computeWatermark!({ params: run.params ?? {}, run });
+  });
+}
 
 /**
  * Effect Layer for WorkOrchestrator.
@@ -95,9 +113,10 @@ export const WorkOrchestratorLive = Layer.effect(
               status: "failed",
             });
 
-            // If run complete, mark it and optionally compute watermark
+            // If run complete, compute watermark and mark done
             if (transition.isComplete) {
-              yield* runTracker.markRunComplete(runId, undefined);
+              const watermark = yield* computeWatermarkForRun(sourceImpl, runId, runTracker);
+              yield* runTracker.markRunComplete(runId, watermark);
             }
 
             return {
@@ -114,9 +133,10 @@ export const WorkOrchestratorLive = Layer.effect(
             status: "succeeded",
           });
 
-          // If run complete, mark it and optionally compute watermark
+          // If run complete, compute watermark and mark done
           if (transition.isComplete) {
-            yield* runTracker.markRunComplete(runId, undefined);
+            const watermark = yield* computeWatermarkForRun(sourceImpl, runId, runTracker);
+            yield* runTracker.markRunComplete(runId, watermark);
           }
 
           return {

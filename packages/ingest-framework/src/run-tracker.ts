@@ -55,6 +55,11 @@ export interface RunTracker {
     source: string
   ) => Effect.Effect<IngestRun | null, TrackerError>;
 
+  /** Get a run by ID */
+  readonly getRun: (
+    runId: string
+  ) => Effect.Effect<IngestRun | null, TrackerError>;
+
   /** Read unit status (for idempotent gate) */
   readonly getUnitStatus: (
     runId: string,
@@ -71,6 +76,12 @@ export interface RunTracker {
   readonly markRunComplete: (
     runId: string,
     watermark?: Record<string, unknown>
+  ) => Effect.Effect<void, TrackerError>;
+
+  /** Store source-specific metadata on the run doc (e.g., discovery ETag, card counts) */
+  readonly setRunMetadata: (
+    runId: string,
+    metadata: Record<string, unknown>
   ) => Effect.Effect<void, TrackerError>;
 
   /** Set totalDispatched after enqueue (actual success count) */
@@ -405,6 +416,20 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
           },
         }),
 
+      getRun: (runId) =>
+        Effect.tryPromise({
+          catch: (cause) => classifyFirestoreError(cause, `getRun(${runId})`),
+          try: async () => {
+            const doc = await client.db
+              .collection(INGEST_RUNS_COLLECTION)
+              .doc(runId)
+              .get();
+
+            if (!doc.exists) return null;
+            return docToIngestRun(doc);
+          },
+        }),
+
       getUnitStatus: (runId, unitId) =>
         Effect.tryPromise({
           catch: (cause) => classifyFirestoreError(cause, `getUnitStatus(${runId}/${unitId})`),
@@ -477,6 +502,17 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
               }
               tx.update(runRef, update);
             });
+          },
+        }),
+
+      setRunMetadata: (runId, metadata) =>
+        Effect.tryPromise({
+          catch: (cause) => classifyFirestoreError(cause, `setRunMetadata(${runId})`),
+          try: async () => {
+            await client.db
+              .collection(INGEST_RUNS_COLLECTION)
+              .doc(runId)
+              .update({ metadata });
           },
         }),
 

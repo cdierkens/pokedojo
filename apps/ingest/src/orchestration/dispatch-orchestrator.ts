@@ -72,9 +72,14 @@ export const DispatchOrchestratorLive = Layer.effect(
           };
           const units = yield* sourceImpl.discover(discoverContext);
 
-          // Zero units → immediate completion
+          // Store discovery metadata on run (for computeWatermark at completion)
+          if (sourceImpl.getDiscoveryMetadata) {
+            yield* runTracker.setRunMetadata(run.id, sourceImpl.getDiscoveryMetadata());
+          }
+
+          // Zero units → immediate completion (preserve previous watermark)
           if (units.length === 0) {
-            yield* runTracker.markRunComplete(run.id);
+            yield* runTracker.markRunComplete(run.id, lastCompletedRun?.watermark);
             return {
               discovered: 0,
               dispatched: 0,

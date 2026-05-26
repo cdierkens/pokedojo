@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       run_dispatch:
-        description: 'Trigger a dispatch after deploy (POST /dispatch with setLimit=1, limit=5)'
+        description: 'Trigger a dispatch after deploy (POST /dispatch for full sync)'
         required: false
         default: 'false'
         type: choice
@@ -72,7 +72,7 @@ jobs:
           RESPONSE=$(curl -s -w "\n%{http_code}" -X POST "$SERVICE_URL/dispatch" \
             -H "Content-Type: application/json" \
             -H "Authorization: Bearer ${{ steps.id-token.outputs.id_token }}" \
-            -d '{"source":"tcgdex","params":{"setLimit":1}}')
+            -d '{"source":"tcgdex","params":{}}')
           HTTP_CODE=$(echo "$RESPONSE" | tail -1)
           BODY=$(echo "$RESPONSE" | head -n -1)
           echo "$BODY" | jq . 2>/dev/null || echo "$BODY"
