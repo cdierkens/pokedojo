@@ -32,11 +32,14 @@ jobs:
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}
           service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
       - uses: google-github-actions/setup-gcloud@v2
-      - uses: pulumi/actions@v6
+      - name: Install Pulumi CLI
+        uses: pulumi/actions@v6
         with:
-          command: up
-          stack-name: dev
-          work-dir: infra
-          cloud-url: gs://pokedojo-pulumi-state-pokemon-496719
+          command: version
+      - name: Pulumi up
+        working-directory: infra
+        run: |
+          pulumi login gs://pokedojo-pulumi-state-pokemon-496719
+          pulumi up --yes --stack dev
         env:
           PULUMI_CONFIG_PASSPHRASE: ""
