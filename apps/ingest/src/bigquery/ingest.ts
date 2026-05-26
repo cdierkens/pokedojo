@@ -63,7 +63,16 @@ export const BigQueryIngestLive = Layer.effect(
             .dataset(client.dataset)
             .table(client.table);
 
-          await table.insert(unique, {
+          // BigQuery JSON columns require metadata as a JSON string for streaming inserts
+          const rows = unique.map((item) => ({
+            ...item,
+            metadata:
+              item.metadata != null
+                ? JSON.stringify(item.metadata)
+                : null,
+          }));
+
+          await table.insert(rows, {
             ignoreUnknownValues: false,
             skipInvalidRows: true,
           });
