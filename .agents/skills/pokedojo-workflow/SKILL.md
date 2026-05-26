@@ -258,8 +258,11 @@ PR body template:
 | Effect core patterns | `agent-patterns/effect-core.md` |
 | Effect schema patterns | `agent-patterns/effect-schema.md` |
 | Effect layer patterns | `agent-patterns/effect-layers.md` |
-| Effect + React Router | `agent-patterns/effect-remix-integration.md` |
-| React Router routes | `agent-patterns/remix-routes.md` |
+| Effect + React Router | `agent-patterns/effect-react-router-integration.md` |
+| React Router routes | `agent-patterns/react-router-routes.md` |
+| React Router forms | `agent-patterns/react-router-forms.md` |
+| React Router data loading | `agent-patterns/react-router-data-loading.md` |
+| XState scenarios | `agent-patterns/xstate-scenarios.md` |
 | Effect preflight | `.agents/skills/effect-preflight/SKILL.md` |
 
 ## Triage Labels

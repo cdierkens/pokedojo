@@ -1,19 +1,17 @@
-# Remix Data Loading
+# React Router v7 Data Loading
 
-> **Target:** `@remix-run/*` 2.17.4 + `remix` 3.0.0-beta.0  
-> **Note:** Single-fetch is NOT enabled in this project. `vite.config.ts` does not set `future.v3_singleFetch`. All loaders use standard v2 behavior.
+> **Target:** `react-router` 7.15.1  
+> **Note:** `clientLoader` and `clientAction` are available in React Router v7. Single-fetch is the default behavior.
 
-## Loader Pattern (v2 — current)
-
-Each route's loader runs independently. No single-fetch consolidation.
+## Loader Pattern
 
 ```tsx
-import { json, type LoaderFunctionArgs } from "@remix-run/node";
-import { useLoaderData } from "@remix-run/react";
+import type { LoaderFunctionArgs } from "react-router";
+import { useLoaderData } from "react-router";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const data = await getScenario(params.id);
-  return json({ data });
+  return { data };
 }
 
 export default function ScenarioRoute() {
@@ -24,23 +22,20 @@ export default function ScenarioRoute() {
 
 ## Client Loader (Hydration)
 
-`clientLoader` runs on the client during navigation and hydration:
+`clientLoader` runs on the client during navigation:
 
 ```tsx
-import { json, type ClientLoaderFunctionArgs } from "@remix-run/react";
+import type { ClientLoaderFunctionArgs } from "react-router";
 
-export async function clientLoader({ request, params, serverLoader }: ClientLoaderFunctionArgs) {
-  // Call server loader first
+export async function clientLoader({ params, serverLoader }: ClientLoaderFunctionArgs) {
   const serverData = await serverLoader();
 
-  // Optionally transform or cache
   return {
     ...serverData,
     clientTimestamp: Date.now()
   };
 }
 
-// Opt into client loader
 clientLoader.hydrate = true as const;
 ```
 
@@ -49,7 +44,7 @@ clientLoader.hydrate = true as const;
 `clientAction` runs on the client for form submissions:
 
 ```tsx
-import { type ClientActionFunctionArgs } from "@remix-run/react";
+import type { ClientActionFunctionArgs } from "react-router";
 
 export async function clientAction({ request, serverAction }: ClientActionFunctionArgs) {
   const formData = await request.formData();
@@ -59,7 +54,6 @@ export async function clientAction({ request, serverAction }: ClientActionFuncti
     throw new Response("Name is required", { status: 400 });
   }
 
-  // Call server action
   return serverAction();
 }
 ```
@@ -69,13 +63,12 @@ export async function clientAction({ request, serverAction }: ClientActionFuncti
 ### Parallel Loading
 
 ```tsx
-// Load multiple resources in parallel
 export async function loader({ params }: LoaderFunctionArgs) {
   const [scenarios, gyms] = await Promise.all([
     getScenarios(),
     getGyms()
   ]);
-  return json({ scenarios, gyms });
+  return { scenarios, gyms };
 }
 ```
 
@@ -90,7 +83,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     ? await getFilteredScenarios(filter)
     : await getAllScenarios();
 
-  return json({ data });
+  return { data };
 }
 ```
 
@@ -103,28 +96,25 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const limit = 20;
 
   const { items, total } = await getScenarios({ page, limit });
-  return json({ items, total, page, hasNext: page * limit < total });
+  return { items, total, page, hasNext: page * limit < total };
 }
 ```
 
 ## Caching
 
 ```tsx
-export async function loader({ request }: LoaderFunctionArgs) {
-  const data = await getScenario(id);
+import type { HeadersFunction } from "react-router";
 
-  return json(data, {
-    headers: {
-      "Cache-Control": "public, max-age=60, s-maxage=300"
-    }
-  });
-}
+export const headers: HeadersFunction = () => ({
+  "Cache-Control": "public, max-age=60, s-maxage=300"
+});
 ```
 
 ## Error Responses
 
 ```tsx
-import { json, type LoaderFunctionArgs } from "@remix-run/node";
+import type { LoaderFunctionArgs } from "react-router";
+import { useRouteError, isRouteErrorResponse } from "react-router";
 
 export async function loader({ params }: LoaderFunctionArgs) {
   const scenario = await getScenario(params.id);
@@ -133,33 +123,25 @@ export async function loader({ params }: LoaderFunctionArgs) {
     throw new Response("Not Found", { status: 404 });
   }
 
-  return json({ scenario });
+  return { scenario };
 }
 
-// In ErrorBoundary
 export function ErrorBoundary() {
   const error = useRouteError();
 
-  if (error.status === 404) {
-    return <NotFound />;
+  if (isRouteErrorResponse(error)) {
+    if (error.status === 404) return <NotFound />;
+    return <div>Error {error.status}</div>;
   }
 
-  return <ServerError message={error.message} />;
+  return <ServerError />;
 }
 ```
 
-## Single-Fetch Status
-
-Single-fetch is **NOT enabled** in this project (`vite.config.ts` has no `future.v3_singleFetch` flag).
-
-- `clientLoader` and `clientAction` ARE available in `@remix-run/react` 2.17.4
-- To enable single-fetch: add `future: { v3_singleFetch: true }` to remix() plugin in vite.config.ts
-- Test thoroughly before enabling — it changes how all loaders are called
-
 ## What to Avoid
 
-- **Don't** use `useFetcher` for initial page load — use loaders
+- **Don't** use `json()` helper — return plain objects (deprecated in v7)
+- **Don't** import from `@remix-run/*` — use `"react-router"`
 - **Don't** fetch in `useEffect` — use `clientLoader` for client-side fetching
-- **Don't** assume single-fetch is stable — it's beta
-- **Don't** mix v1 `loader` patterns with v3 `clientLoader` without understanding the difference
 - **Don't** cache sensitive data without proper `Cache-Control` headers
+- **Don't** use `useFetcher` for initial page load — use loaders

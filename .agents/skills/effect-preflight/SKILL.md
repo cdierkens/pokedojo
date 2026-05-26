@@ -1,3 +1,8 @@
+---
+name: effect-preflight
+description: Use when writing or modifying any TypeScript file to enforce Effect patterns before coding begins
+---
+
 # Effect Preflight Checklist
 
 **When to load:** BEFORE writing or modifying any `.ts` file in this repo.
