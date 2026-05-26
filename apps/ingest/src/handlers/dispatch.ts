@@ -33,7 +33,8 @@ export const dispatchHandler = Effect.gen(function* () {
 
   // Dispatch to workers (local or cloud)
   const dispatcher = yield* Dispatcher;
-  const result = yield* dispatcher.dispatch(body.source, units);
+  const runId = `${body.source}-${Date.now()}`;
+  const result = yield* dispatcher.dispatch(body.source, runId, units);
 
   const responseBody = {
     discovered: allUnits.length,

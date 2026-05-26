@@ -21,7 +21,7 @@ export const makeCloudDispatcher = (args: {
   serviceUrl: string;
 }) =>
   Dispatcher.of({
-    dispatch: (source: string, units: readonly WorkUnit[]) =>
+    dispatch: (source: string, runId: string, units: readonly WorkUnit[]) =>
       Effect.gen(function* () {
         const client = new CloudTasksClient();
         const errors: string[] = [];
@@ -43,7 +43,7 @@ export const makeCloudDispatcher = (args: {
                 task: {
                   httpRequest: {
                     body: Buffer.from(
-                      JSON.stringify({ source, unit })
+                      JSON.stringify({ runId, source, unit })
                     ).toString("base64"),
                     headers: { "Content-Type": "application/json" },
                     httpMethod: "POST",

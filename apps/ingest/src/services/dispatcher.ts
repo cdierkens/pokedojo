@@ -21,6 +21,7 @@ export class Dispatcher extends Context.Tag("Dispatcher")<
   {
     readonly dispatch: (
       source: string,
+      runId: string,
       units: readonly WorkUnit[]
     ) => Effect.Effect<DispatchResult, EnqueueError, BatchLoader>;
   }
@@ -30,7 +31,7 @@ export class Dispatcher extends Context.Tag("Dispatcher")<
 // Calls fetchAndLoad inline with concurrency. BatchLoader provided by layer stack.
 
 export const makeLocalDispatcher = Dispatcher.of({
-  dispatch: (source, units) =>
+  dispatch: (source, _runId, units) =>
     Effect.gen(function* () {
       const errors: string[] = [];
       let dispatched = 0;
