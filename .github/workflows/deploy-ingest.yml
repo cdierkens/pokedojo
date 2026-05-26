@@ -59,10 +59,8 @@ jobs:
       - name: Trigger full ingest
         if: inputs.run_dispatch == 'true'
         run: |
-          gcloud run services proxy pokedojo-ingest --region ${{ vars.GCP_REGION }} --port 9999 &
-          PROXY_PID=$!
-          sleep 3
-          curl -s -X POST "http://localhost:9999/dispatch" \
+          TOKEN=$(gcloud auth print-identity-token --audiences="$SERVICE_URL")
+          curl -s -X POST "$SERVICE_URL/dispatch" \
             -H "Content-Type: application/json" \
+            -H "Authorization: Bearer $TOKEN" \
             -d '{"source":"tcgdex","params":{"setLimit":1}}' | jq .
-          kill $PROXY_PID 2>/dev/null || true
