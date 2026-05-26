@@ -274,21 +274,25 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
         Effect.tryPromise({
           catch: (cause) => classifyFirestoreError(cause, `createUnits(${runId})`),
           try: async () => {
-            const batch = client.db.batch();
+            const BATCH_LIMIT = 500;
             const unitsCol = client.db
               .collection(INGEST_RUNS_COLLECTION)
               .doc(runId)
               .collection(UNITS_SUBCOLLECTION);
 
-            for (const unit of units) {
-              const ref = unitsCol.doc(unit.id);
-              batch.set(ref, {
-                id: unit.id,
-                status: "pending",
-                updatedAt: new Date(),
-              });
+            for (let i = 0; i < units.length; i += BATCH_LIMIT) {
+              const chunk = units.slice(i, i + BATCH_LIMIT);
+              const batch = client.db.batch();
+              for (const unit of chunk) {
+                const ref = unitsCol.doc(unit.id);
+                batch.set(ref, {
+                  id: unit.id,
+                  status: "pending",
+                  updatedAt: new Date(),
+                });
+              }
+              await batch.commit();
             }
-            await batch.commit();
           },
         }),
 
@@ -397,9 +401,11 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
               });
             }
 
-            // Also increment failed counter on run
+            // Also increment failed counter on run (read-modify-write to avoid overwrite)
             const runRef = client.db.collection(INGEST_RUNS_COLLECTION).doc(runId);
-            batch.update(runRef, { itemsFailed: unitIds.length });
+            const runDoc = await runRef.get();
+            const currentFailed = Number(runDoc.data()?.itemsFailed ?? 0);
+            batch.update(runRef, { itemsFailed: currentFailed + unitIds.length });
 
             await batch.commit();
           },
