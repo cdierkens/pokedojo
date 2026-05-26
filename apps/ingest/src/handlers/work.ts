@@ -1,14 +1,13 @@
-import type { WorkUnit } from "@pokedojo/ingest-framework/src/types.js";
-
 import { HttpServerRequest, HttpServerResponse } from "@effect/platform";
 import { Effect, Schema } from "effect";
 
-import { fetchAndLoad } from "../services/card-sync.js";
+import { WorkOrchestrator } from "../orchestration/index.js";
 
 // --- Request Schema ---
 
 const WorkBody = Schema.Struct({
   source: Schema.String,
+  runId: Schema.String,
   unit: Schema.Struct({
     id: Schema.String,
     metadata: Schema.optional(Schema.Record({ key: Schema.String, value: Schema.Unknown })),
@@ -20,41 +19,70 @@ const WorkBody = Schema.Struct({
 export const workHandler = Effect.gen(function* () {
   const body = yield* HttpServerRequest.schemaBodyJson(WorkBody);
 
-  if (body.source !== "tcgdex-cards") {
-    return yield* HttpServerResponse.json(
-      { error: `Unknown source: ${body.source}` },
-      { status: 400 }
-    );
-  }
+  const orchestrator = yield* WorkOrchestrator;
+  const result = yield* orchestrator.work(
+    body.source,
+    body.runId,
+    body.unit.id,
+    body.unit.metadata ?? {}
+  );
 
-  const unit: WorkUnit = {
-    id: body.unit.id,
-    metadata: body.unit.metadata,
-  };
-
-  const result = yield* fetchAndLoad(unit);
-
-  return yield* HttpServerResponse.json({
-    cardId: result.cardId,
-    outputCount: result.outputs.length,
-    status: "ok",
-  });
+  // 200 for success (even if already processed or permanently failed)
+  return yield* HttpServerResponse.json(
+    {
+      unitId: result.unitId,
+      status: result.status,
+      rowsWritten: result.rowsWritten,
+      error: result.error,
+    },
+    { status: 200 }
+  );
 }).pipe(
-  Effect.catchTags({
-    FetchError: (e: { message: string }) =>
-      HttpServerResponse.json({ error: e.message, tag: "FetchError" }, { status: 502 }),
-    FirestorePermissionError: (e: { message: string }) =>
-      HttpServerResponse.json({ error: e.message, tag: "FirestorePermissionError" }, { status: 403 }),
-    LoadError: (e: { message: string }) =>
-      HttpServerResponse.json({ error: e.message, tag: "LoadError" }, { status: 500 }),
-    ParseError: () =>
-      HttpServerResponse.json(
-        { error: "Invalid request body. Expected { source: string, unit: { id, metadata? } }" },
-        { status: 400 }
-      ),
-    RequestError: () =>
-      HttpServerResponse.json({ error: "Failed to read request body" }, { status: 400 }),
-    TransformError: (e: { message: string }) =>
-      HttpServerResponse.json({ error: e.message, tag: "TransformError" }, { status: 422 }),
+  Effect.catchAll((error) => {
+    const message = error && typeof error === "object" && "message" in error 
+      ? String(error.message)
+      : "Unknown error";
+    
+    if (error && typeof error === "object" && "_tag" in error) {
+      const tag = String(error._tag);
+      switch (tag) {
+        case "WorkError":
+          // WorkError means transient failure - Cloud Tasks will retry on 5xx
+          return HttpServerResponse.json(
+            { error: message, tag },
+            { status: 500 }
+          );
+        case "RunTrackerError":
+        case "FirestoreIndexMissingError":
+        case "FirestoreNotFoundError":
+        case "FirestorePermissionError":
+          // Tracker errors are transient (Firestore contention)
+          return HttpServerResponse.json(
+            { error: message, tag },
+            { status: 500 }
+          );
+        case "UnknownSourceError":
+          // Unknown source = permanent error, don't retry
+          return HttpServerResponse.json(
+            { error: message, tag },
+            { status: 400 }
+          );
+        case "ParseError":
+          return HttpServerResponse.json(
+            { error: "Invalid request body. Expected { source, runId, unit: { id, metadata? } }" },
+            { status: 400 }
+          );
+        case "RequestError":
+          return HttpServerResponse.json(
+            { error: "Failed to read request body" },
+            { status: 400 }
+          );
+      }
+    }
+    // Unknown error
+    return HttpServerResponse.json(
+      { error: "Internal server error", tag: "UnknownError" },
+      { status: 500 }
+    );
   })
 );

@@ -1,15 +1,12 @@
 import { HttpServerRequest, HttpServerResponse } from "@effect/platform";
 import { Effect, Schema } from "effect";
-
-import { discoverCards } from "../services/card-sync.js";
-import { Dispatcher } from "../services/dispatcher.js";
+import { DispatchOrchestrator } from "../orchestration/index.js";
 
 // --- Request Schema ---
 
 const DispatchBody = Schema.Struct({
-  limit: Schema.optional(Schema.Number),
-  setLimit: Schema.optional(Schema.Number),
   source: Schema.String,
+  params: Schema.optional(Schema.Record({ key: Schema.String, value: Schema.Unknown })),
 });
 
 // --- Handler ---
@@ -17,49 +14,67 @@ const DispatchBody = Schema.Struct({
 export const dispatchHandler = Effect.gen(function* () {
   const body = yield* HttpServerRequest.schemaBodyJson(DispatchBody);
 
-  // For now, only "tcgdex-cards" is supported
-  if (body.source !== "tcgdex-cards") {
-    return yield* HttpServerResponse.json(
-      { error: `Unknown source: ${body.source}` },
-      { status: 400 }
-    );
-  }
-
-  // Discover all card work units (setLimit caps how many sets to fetch)
-  const allUnits = yield* discoverCards(body.setLimit);
-
-  // Apply limit if specified (useful for test mode)
-  const units = body.limit !== undefined ? allUnits.slice(0, body.limit) : allUnits;
-
-  // Dispatch to workers (local or cloud)
-  const dispatcher = yield* Dispatcher;
-  const runId = `${body.source}-${Date.now()}`;
-  const result = yield* dispatcher.dispatch(body.source, runId, units);
+  const orchestrator = yield* DispatchOrchestrator;
+  const result = yield* orchestrator.dispatch(body.source, body.params ?? {});
 
   const responseBody = {
-    discovered: allUnits.length,
-    dispatched: result.dispatched,
-    errors: result.errors.slice(0, 10),
-    failed: result.failed,
-    limited: units.length,
+    runId: result.runId,
     source: body.source,
+    discovered: result.discovered,
+    dispatched: result.dispatched,
+    failed: result.failed,
   };
 
-  // Return 207 (Multi-Status) if partial failure, 500 if total failure
-  const status = result.failed === 0 ? 200
-    : result.dispatched === 0 ? 500
-    : 207;
-
-  return yield* HttpServerResponse.json(responseBody, { status });
+  // Return 200 for success (even if zero discovered or partial failures)
+  return yield* HttpServerResponse.json(responseBody, { status: 200 });
 }).pipe(
-  Effect.catchTags({
-    DiscoverError: (e: { message: string }) =>
-      HttpServerResponse.json({ error: e.message, tag: "DiscoverError" }, { status: 502 }),
-    EnqueueError: (e: { message: string }) =>
-      HttpServerResponse.json({ error: e.message, tag: "EnqueueError" }, { status: 500 }),
-    ParseError: () =>
-      HttpServerResponse.json({ error: "Invalid request body. Expected { source: string }" }, { status: 400 }),
-    RequestError: () =>
-      HttpServerResponse.json({ error: "Failed to read request body" }, { status: 400 }),
+  Effect.catchAll((error) => {
+    const message = error && typeof error === "object" && "message" in error 
+      ? String(error.message)
+      : "Unknown error";
+    
+    if (error && typeof error === "object" && "_tag" in error) {
+      const tag = String(error._tag);
+      switch (tag) {
+        case "SourceMutexError":
+          return HttpServerResponse.json(
+            { error: message, tag },
+            { status: 409 }
+          );
+        case "UnknownSourceError":
+          return HttpServerResponse.json(
+            { error: message, tag },
+            { status: 400 }
+          );
+        case "DiscoverError":
+          return HttpServerResponse.json(
+            { error: message, tag },
+            { status: 502 }
+          );
+        case "RunTrackerError":
+        case "FirestoreIndexMissingError":
+        case "FirestoreNotFoundError":
+        case "FirestorePermissionError":
+          return HttpServerResponse.json(
+            { error: message, tag },
+            { status: 500 }
+          );
+        case "ParseError":
+          return HttpServerResponse.json(
+            { error: "Invalid request body. Expected { source: string, params?: object }" },
+            { status: 400 }
+          );
+        case "RequestError":
+          return HttpServerResponse.json(
+            { error: "Failed to read request body" },
+            { status: 400 }
+          );
+      }
+    }
+    // Unknown error
+    return HttpServerResponse.json(
+      { error: "Internal server error", tag: "UnknownError" },
+      { status: 500 }
+    );
   })
 );

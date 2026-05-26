@@ -2,24 +2,31 @@
  * Ingest server entrypoint.
  *
  * Modes:
- *   --dry-run   Uses no-op BatchLoader (logs instead of writing to Firestore)
- *   default     Uses Firestore BatchLoader (requires GOOGLE_CLOUD_PROJECT env)
+ *   --dry-run   Uses no-op BatchLoader (logs instead of writing to BigQuery)
+ *   default     Uses BatchLoader (requires GOOGLE_CLOUD_PROJECT env)
  *
  * Start locally:
  *   pnpm --filter @pokedojo/ingest start --dry-run
  *
  * Test with curl:
  *   curl http://localhost:8080/health
- *   curl -X POST http://localhost:8080/dispatch -H 'Content-Type: application/json' -d '{"source":"tcgdex-cards"}'
+ *   curl -X POST http://localhost:8080/dispatch -H 'Content-Type: application/json' -d '{"source":"tcgdex","params":{"setLimit":1}}'
  */
 import { getDb } from "@pokedojo/db";
 import { BatchLoaderLive } from "@pokedojo/ingest-framework/src/batch-loader.js";
+import { RunTrackerLive } from "@pokedojo/ingest-framework/src/run-tracker.js";
 import { Effect, Layer, Logger, LogLevel } from "effect";
 
+import { BigQueryClientLive } from "./bigquery/client.js";
+import { BigQueryIngest, BigQueryIngestLive } from "./bigquery/ingest.js";
 import { BatchLoaderDryRun } from "./layers/batch-loader-dry-run.js";
+import { DispatchOrchestratorLive } from "./orchestration/dispatch-orchestrator.js";
+import { WorkOrchestratorLive } from "./orchestration/work-orchestrator.js";
 import { HttpLive } from "./server.js";
 import { makeCloudDispatcher } from "./services/cloud-dispatcher.js";
 import { Dispatcher, makeLocalDispatcher } from "./services/dispatcher.js";
+import { makeSourceRegistry } from "./sources/registry.js";
+import { makeTcgdexCardSource } from "./sources/tcgdex-card-source.js";
 
 // --- Parse CLI flags ---
 
@@ -30,15 +37,47 @@ const serviceAccountEmail = process.env.INGEST_SERVICE_ACCOUNT_EMAIL;
 
 // --- Layers ---
 
+const db = getDb();
+
+const BatchLoaderLayer = isDryRun
+  ? BatchLoaderDryRun
+  : BatchLoaderLive({ db });
+
 const DispatcherLive = queuePath && serviceUrl && serviceAccountEmail
   ? Layer.succeed(Dispatcher, makeCloudDispatcher({ queuePath, serviceAccountEmail, serviceUrl }))
   : Layer.succeed(Dispatcher, makeLocalDispatcher);
 
-const BatchLoaderLayer = isDryRun
-  ? BatchLoaderDryRun
-  : BatchLoaderLive({ db: getDb() });
+// Wrap Firestore client to match IngestFirestoreClient interface
+const firestoreClient = { db };
 
-const AppLayer = Layer.mergeAll(DispatcherLive, BatchLoaderLayer);
+const RunTrackerLayer = RunTrackerLive(firestoreClient);
+
+// BigQuery stack: Client → Ingest
+const BigQueryStack = BigQueryIngestLive.pipe(Layer.provide(BigQueryClientLive));
+
+// Source registry needs BigQueryIngest to build TCGdex source
+const SourceRegistryLayer = Layer.unwrapEffect(
+  Effect.gen(function* () {
+    const bqIngest = yield* BigQueryIngest;
+    return makeSourceRegistry({
+      tcgdex: makeTcgdexCardSource({ bqIngest }),
+    });
+  })
+).pipe(Layer.provide(BigQueryStack));
+
+// Orchestrators depend on: RunTracker, SourceRegistry, Dispatcher
+// BatchLoader requirement propagates up from Dispatcher.dispatch calls
+const OrchestratorLayers = Layer.mergeAll(
+  DispatchOrchestratorLive,
+  WorkOrchestratorLive
+).pipe(
+  Layer.provide(RunTrackerLayer),
+  Layer.provide(SourceRegistryLayer),
+  Layer.provide(DispatcherLive)
+);
+
+// App layer provides everything, including BatchLoader for Dispatcher calls
+const AppLayer = Layer.mergeAll(OrchestratorLayers, BatchLoaderLayer);
 
 // --- Boot ---
 
