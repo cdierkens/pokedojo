@@ -113,6 +113,19 @@ export function createIngestInfra(args: {
         member: pulumi.interpolate`serviceAccount:${ingestSa.email}`,
     });
 
+    // --- Firestore: composite indexes for run queries ---
+
+    new gcp.firestore.Index("ingest-runs-source-status-started", {
+        project,
+        database: "(default)",
+        collection: "ingest_runs",
+        fields: [
+            { fieldPath: "source", order: "ASCENDING" },
+            { fieldPath: "status", order: "ASCENDING" },
+            { fieldPath: "startedAt", order: "DESCENDING" },
+        ],
+    });
+
     // --- BigQuery: raw ingest data store ---
 
     const ingestDataset = new gcp.bigquery.Dataset("pokedojo-ingest", {
