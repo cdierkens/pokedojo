@@ -20,7 +20,17 @@ jobs:
             const verificationMatch = body.match(/## Verification\s*\n([\s\S]*?)(?=\n## |\n$)/);
             
             if (!verificationMatch) {
-              core.setFailed('PR body is missing a "## Verification" section. Use the PR template.');
+              core.setFailed(
+                '❌ PR body is missing a "## Verification" section.\n\n' +
+                'Every PR must deliver a vertical slice of observable value.\n' +
+                'Ask: "What behaves differently after this merges?"\n\n' +
+                '  • Pipeline: "Dispatched 215 units → worker processed 215/215 → data in Firestore"\n' +
+                '  • UI: Screenshot of the new/changed behavior with real data\n' +
+                '  • API: curl output showing new endpoint response\n' +
+                '  • CI/DX: "This gate itself blocked a bad PR (see run link)"\n\n' +
+                'If nothing behaves differently, the work needs re-slicing.\n' +
+                'Use the PR template.'
+              );
               return;
             }
             
@@ -28,32 +38,41 @@ jobs:
             
             // Check it's not just the template placeholder
             const placeholders = [
-              'REQUIRED: Describe what you actually ran',
-              'Paste command output',
-              'For pipelines: dry-run output',
+              'What behaves differently',
+              'vertical slice',
+              're-slice the work',
+              'PRs that only rearrange internals',
             ];
             
-            const isPlaceholderOnly = placeholders.some(p => section.includes(p)) && 
-              !section.replace(/<!--[\s\S]*?-->/g, '').replace(/```[\s\S]*?```/g, '').trim();
+            // Strip HTML comments
+            const cleaned = section.replace(/<!--[\s\S]*?-->/g, '').trim();
             
-            if (isPlaceholderOnly || section.length < 20) {
+            if (cleaned.length < 20) {
               core.setFailed(
-                'Verification section is empty or contains only template placeholders.\n' +
-                'Add real evidence: command output, screenshots, or observed behavior.'
+                '❌ Verification section is empty or only contains template comments.\n\n' +
+                'Answer: "What behaves differently after this merges?"\n' +
+                'If nothing behaves differently, the work needs to be re-sliced into\n' +
+                'a vertical slice that delivers observable value.'
               );
               return;
             }
             
-            // Check the code block has actual content
-            const codeBlockMatch = section.match(/```\n?([\s\S]*?)```/);
-            if (codeBlockMatch) {
-              const codeContent = codeBlockMatch[1].replace(/<!--[\s\S]*?-->/g, '').trim();
-              if (codeContent.length < 10) {
-                core.setFailed(
-                  'Verification code block is empty. Paste actual command output or test results.'
-                );
-                return;
-              }
+            // Warn if it looks like just CI output (but don't block)
+            const ciOnlyPatterns = [
+              /^[\s\S]*pnpm (typecheck|lint|test)[\s\S]*$/,
+              /^[\s\S]*Tests:\s+\d+ passed[\s\S]*$/,
+              /^[\s\S]*✓.*test[\s\S]*$/,
+            ];
+            
+            const looksLikeCIOnly = ciOnlyPatterns.some(p => p.test(cleaned)) &&
+              !cleaned.match(/screenshot|collection|document|endpoint|curl|browser|firestore|bigquery|UI|page|screen/i);
+            
+            if (looksLikeCIOnly) {
+              core.warning(
+                '⚠️ Verification looks like CI output (test/lint results). ' +
+                'CI already checks those. Consider adding behavioral evidence: ' +
+                'what changed in the app, what data was produced, what you observed.'
+              );
             }
             
             console.log('✅ Verification section contains evidence.');

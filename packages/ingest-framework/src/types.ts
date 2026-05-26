@@ -27,9 +27,15 @@ export interface IngestRun {
   readonly itemsFailed: number;
   readonly itemsProcessed: number;
   readonly metadata?: Record<string, unknown>;
+  /** Trigger params (for debugging/replay) */
+  readonly params?: Record<string, unknown>;
   readonly source: string;
   readonly startedAt: Date;
-  readonly status: "completed" | "failed" | "running";
+  readonly status: "completed" | "completed_with_errors" | "failed" | "running";
+  /** Total work units dispatched to Cloud Tasks */
+  readonly totalDispatched?: number;
+  /** Watermark data — source-specific, opaque to orchestration */
+  readonly watermark?: Record<string, unknown>;
 }
 
 export interface IngestRunnerConfig {
