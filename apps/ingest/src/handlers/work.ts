@@ -6,8 +6,8 @@ import { WorkOrchestrator } from "../orchestration/index.js";
 // --- Request Schema ---
 
 const WorkBody = Schema.Struct({
-  source: Schema.String,
   runId: Schema.String,
+  source: Schema.String,
   unit: Schema.Struct({
     id: Schema.String,
     metadata: Schema.optional(Schema.Record({ key: Schema.String, value: Schema.Unknown })),
@@ -30,10 +30,10 @@ export const workHandler = Effect.gen(function* () {
   // 200 for success (even if already processed or permanently failed)
   return yield* HttpServerResponse.json(
     {
-      unitId: result.unitId,
-      status: result.status,
-      rowsWritten: result.rowsWritten,
       error: result.error,
+      rowsWritten: result.rowsWritten,
+      status: result.status,
+      unitId: result.unitId,
     },
     { status: 200 }
   );
@@ -46,26 +46,14 @@ export const workHandler = Effect.gen(function* () {
     if (error && typeof error === "object" && "_tag" in error) {
       const tag = String(error._tag);
       switch (tag) {
-        case "WorkError":
-          // WorkError means transient failure - Cloud Tasks will retry on 5xx
-          return HttpServerResponse.json(
-            { error: message, tag },
-            { status: 500 }
-          );
-        case "RunTrackerError":
         case "FirestoreIndexMissingError":
         case "FirestoreNotFoundError":
         case "FirestorePermissionError":
+        case "RunTrackerError":
           // Tracker errors are transient (Firestore contention)
           return HttpServerResponse.json(
             { error: message, tag },
             { status: 500 }
-          );
-        case "UnknownSourceError":
-          // Unknown source = permanent error, don't retry
-          return HttpServerResponse.json(
-            { error: message, tag },
-            { status: 400 }
           );
         case "ParseError":
           return HttpServerResponse.json(
@@ -76,6 +64,18 @@ export const workHandler = Effect.gen(function* () {
           return HttpServerResponse.json(
             { error: "Failed to read request body" },
             { status: 400 }
+          );
+        case "UnknownSourceError":
+          // Unknown source = permanent error, don't retry
+          return HttpServerResponse.json(
+            { error: message, tag },
+            { status: 400 }
+          );
+        case "WorkError":
+          // WorkError means transient failure - Cloud Tasks will retry on 5xx
+          return HttpServerResponse.json(
+            { error: message, tag },
+            { status: 500 }
           );
       }
     }

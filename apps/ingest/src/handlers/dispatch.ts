@@ -1,12 +1,13 @@
 import { HttpServerRequest, HttpServerResponse } from "@effect/platform";
 import { Effect, Schema } from "effect";
+
 import { DispatchOrchestrator } from "../orchestration/index.js";
 
 // --- Request Schema ---
 
 const DispatchBody = Schema.Struct({
-  source: Schema.String,
   params: Schema.optional(Schema.Record({ key: Schema.String, value: Schema.Unknown })),
+  source: Schema.String,
 });
 
 // --- Handler ---
@@ -18,11 +19,11 @@ export const dispatchHandler = Effect.gen(function* () {
   const result = yield* orchestrator.dispatch(body.source, body.params ?? {});
 
   const responseBody = {
-    runId: result.runId,
-    source: body.source,
     discovered: result.discovered,
     dispatched: result.dispatched,
     failed: result.failed,
+    runId: result.runId,
+    source: body.source,
   };
 
   // Return 200 for success (even if zero discovered or partial failures)
@@ -36,25 +37,15 @@ export const dispatchHandler = Effect.gen(function* () {
     if (error && typeof error === "object" && "_tag" in error) {
       const tag = String(error._tag);
       switch (tag) {
-        case "SourceMutexError":
-          return HttpServerResponse.json(
-            { error: message, tag },
-            { status: 409 }
-          );
-        case "UnknownSourceError":
-          return HttpServerResponse.json(
-            { error: message, tag },
-            { status: 400 }
-          );
         case "DiscoverError":
           return HttpServerResponse.json(
             { error: message, tag },
             { status: 502 }
           );
-        case "RunTrackerError":
         case "FirestoreIndexMissingError":
         case "FirestoreNotFoundError":
         case "FirestorePermissionError":
+        case "RunTrackerError":
           return HttpServerResponse.json(
             { error: message, tag },
             { status: 500 }
@@ -67,6 +58,16 @@ export const dispatchHandler = Effect.gen(function* () {
         case "RequestError":
           return HttpServerResponse.json(
             { error: "Failed to read request body" },
+            { status: 400 }
+          );
+        case "SourceMutexError":
+          return HttpServerResponse.json(
+            { error: message, tag },
+            { status: 409 }
+          );
+        case "UnknownSourceError":
+          return HttpServerResponse.json(
+            { error: message, tag },
             { status: 400 }
           );
       }

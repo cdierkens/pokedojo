@@ -1,23 +1,24 @@
-import { Effect, Context, Layer } from "effect";
 import {
+  type WorkResult as FrameworkWorkResult,
   RunTracker,
   type TrackerError,
-  type UnknownSourceError,
-  type WorkUnit,
-  type WorkResult as FrameworkWorkResult,
   TransientWorkError,
+  type UnknownSourceError,
   WorkError,
+  type WorkUnit,
 } from "@pokedojo/ingest-framework";
+import { Context, Effect, Layer } from "effect";
+
 import { SourceRegistry } from "../sources/registry.js";
 
 /**
  * Work orchestration result.
  */
 export interface WorkResult {
-  unitId: string;
-  status: "succeeded" | "failed" | "already_processed";
-  rowsWritten?: number;
   error?: string;
+  rowsWritten?: number;
+  status: "already_processed" | "failed" | "succeeded";
+  unitId: string;
 }
 
 /**
@@ -67,8 +68,8 @@ export const WorkOrchestratorLive = Layer.effect(
           // Already processed (terminal or processing by another worker)
           if (claimResult.outcome !== "claimed") {
             return {
-              unitId,
               status: "already_processed" as const,
+              unitId,
             };
           }
 
@@ -90,52 +91,38 @@ export const WorkOrchestratorLive = Layer.effect(
 
             // Permanent error → transition to failed, return 200
             const transition = yield* runTracker.transitionUnit(runId, unitId, {
-              status: "failed",
               error: error.message,
+              status: "failed",
             });
 
-            // If run complete, compute watermark
+            // If run complete, mark it and optionally compute watermark
             if (transition.isComplete) {
-              const run = yield* runTracker.getLastCompletedRun(source);
-              if (run && sourceImpl.computeWatermark) {
-                const watermark = yield* sourceImpl.computeWatermark({
-                  params: run.params || {},
-                  run,
-                });
-                yield* runTracker.markRunComplete(run.id, watermark);
-              }
+              yield* runTracker.markRunComplete(runId, undefined);
             }
 
             return {
-              unitId,
-              status: "failed" as const,
               error: error.message,
+              status: "failed" as const,
+              unitId,
             };
           }
 
           // Success → transition to succeeded
           const workResult: FrameworkWorkResult = workResultOrError.right;
           const transition = yield* runTracker.transitionUnit(runId, unitId, {
-            status: "succeeded",
             rowsWritten: workResult.rowsWritten,
+            status: "succeeded",
           });
 
-          // If run complete, compute watermark
+          // If run complete, mark it and optionally compute watermark
           if (transition.isComplete) {
-            const run = yield* runTracker.getLastCompletedRun(source);
-            if (run && sourceImpl.computeWatermark) {
-              const watermark = yield* sourceImpl.computeWatermark({
-                params: run.params || {},
-                run,
-              });
-              yield* runTracker.markRunComplete(run.id, watermark);
-            }
+            yield* runTracker.markRunComplete(runId, undefined);
           }
 
           return {
-            unitId,
-            status: "succeeded" as const,
             rowsWritten: workResult.rowsWritten,
+            status: "succeeded" as const,
+            unitId,
           };
         }),
     };

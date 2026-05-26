@@ -1,23 +1,24 @@
-import { Effect, Context, Layer } from "effect";
 import {
+  BatchLoader,
+  type DiscoverError,
   RunTracker,
   type SourceMutexError,
   type TrackerError,
   type UnknownSourceError,
-  type DiscoverError,
-  BatchLoader,
 } from "@pokedojo/ingest-framework";
-import { SourceRegistry } from "../sources/registry.js";
+import { Context, Effect, Layer } from "effect";
+
 import { Dispatcher, type DispatchResult as DispatcherResult } from "../services/dispatcher.js";
+import { SourceRegistry } from "../sources/registry.js";
 
 /**
  * Dispatch orchestration result.
  */
 export interface DispatchResult {
-  runId: string;
   discovered: number;
   dispatched: number;
   failed: number;
+  runId: string;
 }
 
 /**
@@ -38,7 +39,7 @@ export class DispatchOrchestrator extends Context.Tag("DispatchOrchestrator")<
       params: Record<string, unknown>
     ) => Effect.Effect<
       DispatchResult,
-      SourceMutexError | TrackerError | UnknownSourceError | DiscoverError,
+      DiscoverError | SourceMutexError | TrackerError | UnknownSourceError,
       BatchLoader
     >;
   }
@@ -66,8 +67,8 @@ export const DispatchOrchestratorLive = Layer.effect(
           // Discover work units
           const lastCompletedRun = yield* runTracker.getLastCompletedRun(source);
           const discoverContext = {
-            params,
             lastRun: lastCompletedRun,
+            params,
           };
           const units = yield* sourceImpl.discover(discoverContext);
 
@@ -75,10 +76,10 @@ export const DispatchOrchestratorLive = Layer.effect(
           if (units.length === 0) {
             yield* runTracker.markRunComplete(run.id);
             return {
-              runId: run.id,
               discovered: 0,
               dispatched: 0,
               failed: 0,
+              runId: run.id,
             };
           }
 
@@ -99,10 +100,10 @@ export const DispatchOrchestratorLive = Layer.effect(
             yield* runTracker.setTotalDispatched(run.id, 0);
             yield* runTracker.markRunComplete(run.id);
             return {
-              runId: run.id,
               discovered: units.length,
               dispatched: 0,
               failed: units.length,
+              runId: run.id,
             };
           }
 
@@ -125,10 +126,10 @@ export const DispatchOrchestratorLive = Layer.effect(
           }
 
           return {
-            runId: run.id,
             discovered: units.length,
             dispatched: result.dispatched,
             failed: result.failed,
+            runId: run.id,
           };
         }),
     };
