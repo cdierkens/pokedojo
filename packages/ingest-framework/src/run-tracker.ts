@@ -1,6 +1,7 @@
 import { Context, Effect, Layer } from "effect";
 
-import type { IngestRun, RunStats } from "./types.js";
+import type { IngestRun, RunStats, WorkUnit } from "./types.js";
+import type { UnitStatus, UnitTransition } from "./unit-record.js";
 
 import {
   FirestoreIndexMissingError,
@@ -16,19 +17,81 @@ export interface RunTracker {
     runId: string,
     stats: RunStats
   ) => Effect.Effect<void, TrackerError>;
+  /** Create a run that's immediately completed (zero-unit short circuit) */
+  readonly createCompletedRun: (
+    source: string,
+    meta: { readonly params?: Record<string, unknown>; readonly totalDispatched: 0 }
+  ) => Effect.Effect<IngestRun, TrackerError>;
+  /** Batch-create unit docs in subcollection (all status: "pending") */
+  readonly createUnits: (
+    runId: string,
+    units: readonly WorkUnit[]
+  ) => Effect.Effect<void, TrackerError>;
   readonly failRun: (
     runId: string,
     errors: readonly string[]
   ) => Effect.Effect<void, TrackerError>;
+
+  // --- Distributed worker extensions ---
+
+  /** Check if there's an active (running) run for this source */
+  readonly getActiveRun: (
+    source: string
+  ) => Effect.Effect<IngestRun | null, TrackerError>;
+
+  /** Get the last completed (or completed_with_errors) run for watermark */
+  readonly getLastCompletedRun: (
+    source: string
+  ) => Effect.Effect<IngestRun | null, TrackerError>;
+
   readonly getLastRun: (
     source: string
   ) => Effect.Effect<IngestRun | null, TrackerError>;
+
+  /** Read unit status (for idempotent gate) */
+  readonly getUnitStatus: (
+    runId: string,
+    unitId: string
+  ) => Effect.Effect<UnitStatus, TrackerError>;
+
+  /** Mark specific units as failed (enqueue failures) */
+  readonly markEnqueueFailures: (
+    runId: string,
+    unitIds: readonly string[]
+  ) => Effect.Effect<void, TrackerError>;
+
+  /** Atomic: mark run as completed/completed_with_errors (double-complete guard) */
+  readonly markRunComplete: (
+    runId: string,
+    watermark?: Record<string, unknown>
+  ) => Effect.Effect<void, TrackerError>;
+
+  /** Set totalDispatched after enqueue (actual success count) */
+  readonly setTotalDispatched: (
+    runId: string,
+    count: number
+  ) => Effect.Effect<void, TrackerError>;
+
   readonly startRun: (
     source: string
   ) => Effect.Effect<IngestRun, TrackerError>;
+
+  /** Start a run with trigger params */
+  readonly startRunWithParams: (
+    source: string,
+    params?: Record<string, unknown>
+  ) => Effect.Effect<IngestRun, TrackerError>;
+
+  /** Atomic: transition unit + increment aggregate + check completion */
+  readonly transitionUnit: (
+    runId: string,
+    unitId: string,
+    result: UnitTransition
+  ) => Effect.Effect<{ readonly isComplete: boolean }, TrackerError>;
 }
 
-type TrackerError =
+/** Base tracker errors (used by all RunTracker methods) */
+export type TrackerError =
   | FirestoreIndexMissingError
   | FirestoreNotFoundError
   | FirestorePermissionError
@@ -93,6 +156,7 @@ const extractIndexUrl = (msg: string): string | undefined => {
 // --- Firestore Implementation ---
 
 const INGEST_RUNS_COLLECTION = "ingest_runs";
+const UNITS_SUBCOLLECTION = "units";
 
 /** Minimal Firestore-compatible interface for framework usage */
  
@@ -100,8 +164,65 @@ export interface IngestFirestoreClient {
   readonly db: {
     batch(): any; // eslint-disable-line @typescript-eslint/no-explicit-any
     collection(path: string): any; // eslint-disable-line @typescript-eslint/no-explicit-any
+    runTransaction(fn: (tx: FirestoreTransaction) => Promise<any>): Promise<any>; // eslint-disable-line @typescript-eslint/no-explicit-any
   };
 }
+
+/** Minimal Firestore transaction interface */
+interface FirestoreTransaction {
+  get(ref: any): Promise<any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  set(ref: any, data: Record<string, unknown>): void; // eslint-disable-line @typescript-eslint/no-explicit-any
+  update(ref: any, data: Record<string, unknown>): void; // eslint-disable-line @typescript-eslint/no-explicit-any
+}
+
+// --- Helpers ---
+
+const toDate = (val: unknown): Date => {
+  if (val != null && typeof val === "object" && "toDate" in val) {
+    const fn = (val as never as { toDate: () => Date }).toDate; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- Firestore Timestamp has toDate()
+    if (typeof fn === "function") return fn.call(val);
+  }
+  return new Date(String(val));
+};
+
+const docToIngestRun = (doc: { data(): Record<string, unknown>; id: string; }): IngestRun => {
+  const data = doc.data();
+
+  const startedAt = toDate(data.startedAt);
+  const completedAt = data.completedAt != null ? toDate(data.completedAt) : null;
+
+  const errorsRaw = data.errors;
+  const errors: readonly string[] = Array.isArray(errorsRaw)
+    ? errorsRaw.map(String)
+    : [];
+
+  const statusRaw = String(data.status ?? "completed");
+  const status: IngestRun["status"] =
+    statusRaw === "running" || statusRaw === "failed" || statusRaw === "completed_with_errors"
+      ? statusRaw
+      : "completed";
+
+  return {
+    completedAt,
+    errors,
+    id: doc.id,
+    itemsFailed: Number(data.itemsFailed ?? 0),
+    itemsProcessed: Number(data.itemsProcessed ?? 0),
+    metadata: typeof data.metadata === "object" && data.metadata != null
+      ? (data.metadata as Record<string, unknown>) // eslint-disable-line @typescript-eslint/consistent-type-assertions -- narrowed above
+      : undefined,
+    params: typeof data.params === "object" && data.params != null
+      ? (data.params as Record<string, unknown>) // eslint-disable-line @typescript-eslint/consistent-type-assertions -- narrowed above
+      : undefined,
+    source: String(data.source),
+    startedAt,
+    status,
+    totalDispatched: data.totalDispatched != null ? Number(data.totalDispatched) : undefined,
+    watermark: typeof data.watermark === "object" && data.watermark != null
+      ? (data.watermark as Record<string, unknown>) // eslint-disable-line @typescript-eslint/consistent-type-assertions -- narrowed above
+      : undefined,
+  } satisfies IngestRun;
+};
 
 export const RunTrackerLive = (client: IngestFirestoreClient) =>
   Layer.succeed(
@@ -124,6 +245,53 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
           },
         }),
 
+      createCompletedRun: (source, meta) =>
+        Effect.tryPromise({
+          catch: (cause) => classifyFirestoreError(cause, `createCompletedRun(${source})`),
+          try: async () => {
+            const id = `${source}-${Date.now()}`;
+            const run: IngestRun = {
+              completedAt: new Date(),
+              errors: [],
+              id,
+              itemsFailed: 0,
+              itemsProcessed: 0,
+              params: meta.params,
+              source,
+              startedAt: new Date(),
+              status: "completed",
+              totalDispatched: 0,
+            };
+            await client.db
+              .collection(INGEST_RUNS_COLLECTION)
+              .doc(id)
+              .set({ ...run });
+            return run;
+          },
+        }),
+
+      createUnits: (runId, units) =>
+        Effect.tryPromise({
+          catch: (cause) => classifyFirestoreError(cause, `createUnits(${runId})`),
+          try: async () => {
+            const batch = client.db.batch();
+            const unitsCol = client.db
+              .collection(INGEST_RUNS_COLLECTION)
+              .doc(runId)
+              .collection(UNITS_SUBCOLLECTION);
+
+            for (const unit of units) {
+              const ref = unitsCol.doc(unit.id);
+              batch.set(ref, {
+                id: unit.id,
+                status: "pending",
+                updatedAt: new Date(),
+              });
+            }
+            await batch.commit();
+          },
+        }),
+
       failRun: (runId, errors) =>
         Effect.tryPromise({
           catch: (cause) => classifyFirestoreError(cause, `failRun(${runId})`),
@@ -136,6 +304,41 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
                 errors: [...errors],
                 status: "failed",
               });
+          },
+        }),
+
+      // --- Distributed worker extensions ---
+
+      getActiveRun: (source) =>
+        Effect.tryPromise({
+          catch: (cause) => classifyFirestoreError(cause, `getActiveRun(${source})`),
+          try: async () => {
+            const snapshot = await client.db
+              .collection(INGEST_RUNS_COLLECTION)
+              .where("source", "==", source)
+              .where("status", "==", "running")
+              .limit(1)
+              .get();
+
+            if (snapshot.empty) return null;
+            return docToIngestRun(snapshot.docs[0]);
+          },
+        }),
+
+      getLastCompletedRun: (source) =>
+        Effect.tryPromise({
+          catch: (cause) => classifyFirestoreError(cause, `getLastCompletedRun(${source})`),
+          try: async () => {
+            const snapshot = await client.db
+              .collection(INGEST_RUNS_COLLECTION)
+              .where("source", "==", source)
+              .where("status", "in", ["completed", "completed_with_errors"])
+              .orderBy("startedAt", "desc")
+              .limit(1)
+              .get();
+
+            if (snapshot.empty) return null;
+            return docToIngestRun(snapshot.docs[0]);
           },
         }),
 
@@ -152,47 +355,91 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
               .get();
 
             if (snapshot.empty) return null;
+            return docToIngestRun(snapshot.docs[0]);
+          },
+        }),
 
-            const doc = snapshot.docs[0];
+      getUnitStatus: (runId, unitId) =>
+        Effect.tryPromise({
+          catch: (cause) => classifyFirestoreError(cause, `getUnitStatus(${runId}/${unitId})`),
+          try: async () => {
+            const doc = await client.db
+              .collection(INGEST_RUNS_COLLECTION)
+              .doc(runId)
+              .collection(UNITS_SUBCOLLECTION)
+              .doc(unitId)
+              .get();
+
+            if (!doc.exists) return "pending";
             const data = doc.data();
+            const status = String(data?.status ?? "pending");
+            if (status === "succeeded" || status === "failed") return status;
+            return "pending";
+          },
+        }),
 
-            const toDate = (val: unknown): Date => {
-              if (val != null && typeof val === "object" && "toDate" in val) {
-                const fn = (val as never as { toDate: () => Date }).toDate; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- Firestore Timestamp has toDate()
-                if (typeof fn === "function") return fn.call(val);
+      markEnqueueFailures: (runId, unitIds) =>
+        Effect.tryPromise({
+          catch: (cause) => classifyFirestoreError(cause, `markEnqueueFailures(${runId})`),
+          try: async () => {
+            const batch = client.db.batch();
+            const unitsCol = client.db
+              .collection(INGEST_RUNS_COLLECTION)
+              .doc(runId)
+              .collection(UNITS_SUBCOLLECTION);
+
+            for (const unitId of unitIds) {
+              const ref = unitsCol.doc(unitId);
+              batch.update(ref, {
+                error: "Failed to enqueue to Cloud Tasks",
+                status: "failed",
+                updatedAt: new Date(),
+              });
+            }
+
+            // Also increment failed counter on run
+            const runRef = client.db.collection(INGEST_RUNS_COLLECTION).doc(runId);
+            batch.update(runRef, { itemsFailed: unitIds.length });
+
+            await batch.commit();
+          },
+        }),
+
+      markRunComplete: (runId, watermark) =>
+        Effect.tryPromise({
+          catch: (cause) => classifyFirestoreError(cause, `markRunComplete(${runId})`),
+          try: async () => {
+            await client.db.runTransaction(async (tx: FirestoreTransaction) => {
+              const runRef = client.db.collection(INGEST_RUNS_COLLECTION).doc(runId);
+              const runDoc = await tx.get(runRef);
+              const data = runDoc.data() ?? {};
+
+              // Double-complete guard
+              if (data.status !== "running") return;
+
+              const failed = Number(data.itemsFailed ?? 0);
+              const status = failed > 0 ? "completed_with_errors" : "completed";
+
+              const update: Record<string, unknown> = {
+                completedAt: new Date(),
+                status,
+              };
+              if (watermark) {
+                update.watermark = watermark;
               }
-              return new Date(String(val));
-            };
+              tx.update(runRef, update);
+            });
+          },
+        }),
 
-            const startedAt = toDate(data.startedAt);
-            const completedAt = data.completedAt != null
-              ? toDate(data.completedAt)
-              : null;
-
-            const errorsRaw = data.errors;
-            const errors: readonly string[] = Array.isArray(errorsRaw)
-              ? errorsRaw.map(String)
-              : [];
-
-            const statusRaw = String(data.status ?? "completed");
-            const status: IngestRun["status"] =
-              statusRaw === "running" || statusRaw === "failed"
-                ? statusRaw
-                : "completed";
-
-            return {
-              completedAt,
-              errors,
-              id: doc.id,
-              itemsFailed: Number(data.itemsFailed ?? 0),
-              itemsProcessed: Number(data.itemsProcessed ?? 0),
-              metadata: typeof data.metadata === "object" && data.metadata != null
-                ? data.metadata
-                : undefined,
-              source: String(data.source),
-              startedAt,
-              status,
-            } satisfies IngestRun;
+      setTotalDispatched: (runId, count) =>
+        Effect.tryPromise({
+          catch: (cause) => classifyFirestoreError(cause, `setTotalDispatched(${runId})`),
+          try: async () => {
+            await client.db
+              .collection(INGEST_RUNS_COLLECTION)
+              .doc(runId)
+              .update({ totalDispatched: count });
           },
         }),
 
@@ -216,6 +463,93 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
               .doc(id)
               .set({ ...run });
             return run;
+          },
+        }),
+
+      startRunWithParams: (source, params) =>
+        Effect.tryPromise({
+          catch: (cause) => classifyFirestoreError(cause, `startRunWithParams(${source})`),
+          try: async () => {
+            const id = `${source}-${Date.now()}`;
+            const run: IngestRun = {
+              completedAt: null,
+              errors: [],
+              id,
+              itemsFailed: 0,
+              itemsProcessed: 0,
+              params,
+              source,
+              startedAt: new Date(),
+              status: "running",
+              totalDispatched: 0,
+            };
+            await client.db
+              .collection(INGEST_RUNS_COLLECTION)
+              .doc(id)
+              .set({ ...run });
+            return run;
+          },
+        }),
+
+      transitionUnit: (runId, unitId, result) =>
+        Effect.tryPromise({
+          catch: (cause) => classifyFirestoreError(cause, `transitionUnit(${runId}/${unitId})`),
+          try: async () => {
+            return await client.db.runTransaction(async (tx: FirestoreTransaction) => {
+              const unitRef = client.db
+                .collection(INGEST_RUNS_COLLECTION)
+                .doc(runId)
+                .collection(UNITS_SUBCOLLECTION)
+                .doc(unitId);
+              const runRef = client.db
+                .collection(INGEST_RUNS_COLLECTION)
+                .doc(runId);
+
+              // eslint-disable-next-line no-restricted-syntax -- Firestore transaction requires native Promise, not Effect
+              const [unitDoc, runDoc] = await Promise.all([
+                tx.get(unitRef),
+                tx.get(runRef),
+              ]);
+              const unitData = unitDoc.data() ?? {};
+              const runData = runDoc.data() ?? {};
+
+              // Idempotent gate: only transition from "pending"
+              if (unitData.status !== "pending") {
+                const completed = Number(runData.itemsProcessed ?? 0);
+                const failed = Number(runData.itemsFailed ?? 0);
+                const total = Number(runData.totalDispatched ?? 0);
+                return { isComplete: (completed + failed) >= total && total > 0 };
+              }
+
+              // Transition unit
+              tx.update(unitRef, {
+                error: result.error ?? null,
+                rowsWritten: result.rowsWritten ?? null,
+                status: result.status,
+                updatedAt: new Date(),
+              });
+
+              // Increment aggregate counter on run
+              const currentCompleted = Number(runData.itemsProcessed ?? 0);
+              const currentFailed = Number(runData.itemsFailed ?? 0);
+              const total = Number(runData.totalDispatched ?? 0);
+
+              const newCompleted = currentCompleted + (result.status === "succeeded" ? 1 : 0);
+              const newFailed = currentFailed + (result.status === "failed" ? 1 : 0);
+
+              const runUpdate: Record<string, unknown> = {
+                itemsFailed: newFailed,
+                itemsProcessed: newCompleted,
+              };
+              if (result.status === "failed" && result.error) {
+                const errors = Array.isArray(runData.errors) ? runData.errors : [];
+                runUpdate.errors = [...errors, result.error];
+              }
+              tx.update(runRef, runUpdate);
+
+              const isComplete = (newCompleted + newFailed) >= total && total > 0;
+              return { isComplete };
+            });
           },
         }),
     })

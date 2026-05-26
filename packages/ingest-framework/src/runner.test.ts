@@ -39,11 +39,24 @@ function makeMockTracker() {
           Effect.sync(() => {
             calls.push(`complete:${runId}`);
           }),
+        createCompletedRun: (source) =>
+          Effect.succeed({
+            completedAt: new Date(), errors: [], id: `${source}-done`, itemsFailed: 0,
+            itemsProcessed: 0, source, startedAt: new Date(), status: "completed",
+          } satisfies IngestRun),
+        createUnits: () => Effect.void,
         failRun: (runId, _errors) =>
           Effect.sync(() => {
             calls.push(`fail:${runId}`);
           }),
+        // Distributed extensions (not used in runner tests)
+        getActiveRun: () => Effect.succeed(null),
+        getLastCompletedRun: () => Effect.succeed(null),
         getLastRun: (_source) => Effect.succeed(null),
+        getUnitStatus: () => Effect.succeed("pending" as const),
+        markEnqueueFailures: () => Effect.void,
+        markRunComplete: () => Effect.void,
+        setTotalDispatched: () => Effect.void,
         startRun: (source) =>
           Effect.succeed({
             completedAt: null,
@@ -55,6 +68,12 @@ function makeMockTracker() {
             startedAt: new Date(),
             status: "running",
           } satisfies IngestRun),
+        startRunWithParams: (source) =>
+          Effect.succeed({
+            completedAt: null, errors: [], id: `${source}-test`, itemsFailed: 0,
+            itemsProcessed: 0, source, startedAt: new Date(), status: "running",
+          } satisfies IngestRun),
+        transitionUnit: () => Effect.succeed({ isComplete: false }),
       })
     ),
   };

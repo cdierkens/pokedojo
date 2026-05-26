@@ -8,14 +8,22 @@ export class DiscoverError extends Data.TaggedError("DiscoverError")<{
   readonly source: string;
 }> {}
 
+/** Enqueue to Cloud Tasks failed for some units */
+export class EnqueueError extends Data.TaggedError("EnqueueError")<{
+  readonly dispatched: number;
+  readonly errors: readonly string[];
+  readonly failed: number;
+  readonly message: string;
+}> {}
+
+// --- Firestore Infrastructure Errors ---
+
 export class FetchError extends Data.TaggedError("FetchError")<{
   readonly cause?: unknown;
   readonly message: string;
   readonly source: string;
   readonly workUnitId: string;
 }> {}
-
-// --- Firestore Infrastructure Errors ---
 
 /** gRPC 9: Missing composite index or other precondition */
 export class FirestoreIndexMissingError extends Data.TaggedError("FirestoreIndexMissingError")<{
@@ -49,6 +57,15 @@ export class RunTrackerError extends Data.TaggedError("RunTrackerError")<{
   readonly cause?: unknown;
   readonly message: string;
   readonly operation: string;
+}> {}
+
+// --- Orchestration Errors ---
+
+/** Source is already running — mutex prevents concurrent dispatch */
+export class SourceMutexError extends Data.TaggedError("SourceMutexError")<{
+  readonly activeRunId: string;
+  readonly message: string;
+  readonly source: string;
 }> {}
 
 export class TransformError extends Data.TaggedError("TransformError")<{
