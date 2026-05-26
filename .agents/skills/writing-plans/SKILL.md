@@ -1,6 +1,6 @@
 ---
 name: writing-plans
-description: Use when you have an approved spec/design and need to break it into bite-sized implementation tasks. Every task must be 2-5 minutes with exact file paths, complete code, and verification steps.
+description: Use when an approved spec or design needs to be converted into implementation tasks.
 ---
 
 # Writing Plans

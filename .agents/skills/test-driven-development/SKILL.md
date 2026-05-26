@@ -1,6 +1,6 @@
 ---
 name: test-driven-development
-description: Use during implementation. Enforces RED-GREEN-REFACTOR — no production code without a failing test first. If code was written before a test, DELETE IT and start over.
+description: Use when implementing a feature or bugfix that requires production code changes.
 ---
 
 # Test-Driven Development

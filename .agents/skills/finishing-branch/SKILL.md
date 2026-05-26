@@ -1,6 +1,6 @@
 ---
 name: finishing-branch
-description: Use when implementation is complete and all tests pass. Guides completion by verifying tests, presenting structured options (merge/PR/keep/discard), and cleaning up.
+description: Use when implementation is complete, tests pass, and the branch needs an integration decision (merge/PR/keep/discard).
 ---
 
 # Finishing a Development Branch

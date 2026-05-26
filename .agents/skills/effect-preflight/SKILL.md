@@ -121,53 +121,9 @@ const fetchData = (url: string): Effect.Effect<Data, FetchError, HttpClient> =>
 
 ---
 
-## Quick Reference: Common Patterns
+## Pattern Reference
 
-### HTTP fetch
-```ts
-const fetchJson = (url: string) =>
-  Effect.gen(function* () {
-    const response = yield* Effect.tryPromise({
-      catch: (e) => new FetchError({ message: String(e), url }),
-      try: () => fetch(url),
-    });
-    if (!response.ok) {
-      return yield* Effect.fail(new FetchError({ message: `HTTP ${response.status}`, status: response.status, url }));
-    }
-    const json: unknown = yield* Effect.tryPromise({
-      catch: () => new FetchError({ message: "Invalid JSON", url }),
-      try: () => response.json(),
-    });
-    return yield* Schema.decodeUnknown(MySchema)(json).pipe(
-      Effect.mapError((e) => new FetchError({ message: String(e), url })),
-    );
-  });
-```
-
-### CLI entrypoint
-```ts
-const program = Effect.gen(function* () {
-  yield* Effect.logInfo("Starting...");
-  const result = yield* doWork();
-  yield* Effect.logInfo(`Done: ${result.count} items`);
-  return result;
-});
-
-Effect.runPromise(program).catch((err) => {
-  process.stderr.write(`Failed: ${err}\n`);
-  process.exit(1);
-});
-```
-
-### Retry with backoff
-```ts
-import { Schedule } from "effect";
-
-const withRetry = myEffect.pipe(
-  Effect.retry(
-    Schedule.exponential("500 millis").pipe(
-      Schedule.compose(Schedule.recurs(3)),
-    ),
-  ),
-);
-```
+For code examples (HTTP fetch, CLI entrypoints, retries, etc.), see:
+- `agent-patterns/effect-core.md` — constructors, gen, error handling, retry
+- `agent-patterns/effect-schema.md` — validation patterns
+- `agent-patterns/effect-layers.md` — DI and testing

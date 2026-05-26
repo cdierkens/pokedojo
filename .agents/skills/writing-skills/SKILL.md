@@ -1,6 +1,6 @@
 ---
 name: writing-skills
-description: Use when creating new skills, editing existing skills, or verifying skills work before deployment. TDD applied to process documentation.
+description: Use when creating, editing, or verifying repository skills before deployment.
 ---
 
 # Writing Skills

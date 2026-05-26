@@ -1,6 +1,6 @@
 ---
 name: brainstorming
-description: Use before any new feature, design, or significant change. Explores the design space through questioning until every decision is resolved. Hard gate — NO implementation until design is approved.
+description: Use before any new feature, design, or significant change that has multiple implementation paths or unanswered questions.
 ---
 
 # Brainstorming

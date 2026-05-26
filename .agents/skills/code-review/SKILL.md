@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: Use after implementation is complete, before opening a PR. Reviews work against the plan and spec for correctness, missed requirements, and code quality.
+description: Use when implementation is complete and before opening a PR or merging to main.
 ---
 
 # Code Review

@@ -1,6 +1,6 @@
 ---
 name: using-worktrees
-description: Use when starting feature work that needs isolation from current workspace. Ensures an isolated git worktree exists before any implementation begins.
+description: Use when starting feature work that needs isolation from the current workspace.
 ---
 
 # Using Git Worktrees
