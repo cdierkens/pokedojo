@@ -1,10 +1,9 @@
 import type { WorkUnit } from "@pokedojo/ingest-framework/src/types.js";
 
 import { BatchLoader } from "@pokedojo/ingest-framework/src/batch-loader.js";
-import { Context, Effect, Either } from "effect";
+import { Context, Effect } from "effect";
 
 import { EnqueueError } from "../errors.js";
-import { fetchAndLoad } from "./card-sync.js";
 
 // --- Types ---
 
@@ -27,36 +26,14 @@ export class Dispatcher extends Context.Tag("Dispatcher")<
   }
 >() {}
 
-// --- Local implementation (inline execution) ---
-// Calls fetchAndLoad inline with concurrency. BatchLoader provided by layer stack.
+// --- Local stub (used when Cloud Tasks env vars are missing) ---
 
 export const makeLocalDispatcher = Dispatcher.of({
-  dispatch: (source, _runId, units) =>
+  dispatch: (_source, _runId, units) =>
     Effect.gen(function* () {
-      const errors: string[] = [];
-      let dispatched = 0;
-      let failed = 0;
-
-      const results = yield* Effect.forEach(
-        units,
-        (unit) => Effect.either(fetchAndLoad(unit)),
-        { concurrency: 5 }
+      yield* Effect.logWarning(
+        `Local dispatcher stub: ${units.length} units would be dispatched. Set CLOUD_TASKS_QUEUE_PATH to enable Cloud Tasks.`
       );
-
-      for (const result of results) {
-        if (Either.isRight(result)) {
-          dispatched++;
-        } else {
-          failed++;
-          const err = result.left;
-          errors.push(`${err._tag}: ${err.message}`);
-        }
-      }
-
-      yield* Effect.log(
-        `[${source}] Local dispatch complete: ${dispatched} succeeded, ${failed} failed`
-      );
-
-      return { dispatched, errors, failed } satisfies DispatchResult;
+      return { dispatched: 0, errors: ["Local dispatch not supported — configure Cloud Tasks"], failed: units.length } satisfies DispatchResult;
     }),
 });

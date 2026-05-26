@@ -9,7 +9,6 @@
     "start": "node dist/index.js",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "sync-cards": "tsx src/sync-cards.ts",
     "seed": "tsx src/seed.ts",
     "promote": "tsx src/promote.ts",
     "lint": "eslint .",
