@@ -39,7 +39,7 @@ Each skill is self-contained. This workflow orchestrates WHEN to invoke each one
 INSERT INTO todos (id, title, description, status) VALUES
   ('wf-brainstorm', 'Brainstorming scope and design', 'Invoke "brainstorming" skill. Define what we''re building and why. Explore alternatives. Ask clarifying questions. Also reference CONTEXT.md for domain language and docs/adr/ for past decisions. Skip ONLY if trivial fix or user says "skip brainstorm".', 'pending'),
   ('wf-spec', 'Writing technical spec', 'PokeDojo-specific gate: define @effect/schema shapes, Data.TaggedError classes, Context.Tag service interfaces, Layer composition plan. Reference agent-patterns/ docs. Output: types and interfaces defined BEFORE implementation.', 'pending'),
-  ('wf-branch', 'Creating feature branch', 'Create branch from main: feat/<description> or fix/<description>. Run pnpm install.', 'pending'),
+  ('wf-branch', 'Creating feature branch', 'Invoke "using-worktrees" skill for isolation. Branch from main: feat/<description> or fix/<description>. Run pnpm install.', 'pending'),
   ('wf-baseline', 'Verifying baseline passes', 'Run pnpm lint && pnpm typecheck && pnpm test on clean branch BEFORE any changes. If failing, it''s pre-existing — note it and proceed.', 'pending'),
   ('wf-plan', 'Writing implementation plan', 'Invoke "writing-plans" skill. Break the spec into bite-sized tasks (2-5 min each). Each task: exact file paths, complete code, verification step. No placeholders.', 'pending'),
   ('wf-preflight', 'Loading Effect preflight patterns', 'Load "effect-preflight" skill. Walk through the 9 steps. Confirm which patterns apply to this task. This prevents writing code that immediately violates lint rules.', 'pending'),
@@ -127,9 +127,14 @@ Reference docs:
 
 ### 3. Feature Branch (`wf-branch`)
 
+**Skill:** `using-worktrees`
+
+Creates an isolated worktree with proper branch naming, runs `pnpm install`,
+and verifies baseline. If worktrees aren't appropriate (already isolated, user
+declines), works in place with a new branch:
+
 ```bash
 git checkout -b feat/<short-description> main
-# or: fix/<short-description>, refactor/<short-description>
 pnpm install
 ```
 
