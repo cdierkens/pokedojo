@@ -13,12 +13,13 @@ import type { EnrichedNewsletterItem } from "../adapters/newsletter-item.js";
 // --- BigQuery row schema ---
 
 export const SourceLiteral = S.Literal(
-  "reddit",
-  "youtube",
   "limitless",
   "pokebeach",
   "pokemon-com",
+  "reddit",
   "tcgdex",
+  "twitter",
+  "youtube",
 );
 
 export const CategoryLiteral = S.Literal(
@@ -43,6 +44,7 @@ export const ContentTypeLiteral = S.Literal(
   "post",
   "tournament_result",
   "transcript",
+  "tweet",
   "vod_transcript",
 );
 

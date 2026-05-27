@@ -29,6 +29,10 @@ const SITES: Record<string, { name: string; url: string }> = {
     name: "Pokemon.com",
     url: "https://www.pokemon.com/us/pokemon-tcg",
   },
+  twitter: {
+    name: "Twitter/X",
+    url: "https://x.com/home",
+  },
 };
 
 const CONTEXTS_DIR = path.resolve(

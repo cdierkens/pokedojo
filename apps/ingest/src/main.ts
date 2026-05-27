@@ -34,6 +34,7 @@ import { makePokemonNewsSource } from "./sources/pokemon-news-source.js";
 import { makeRedditPostsSource } from "./sources/reddit-posts-source.js";
 import { makeSourceRegistry } from "./sources/registry.js";
 import { makeTcgdexCardSource } from "./sources/tcgdex-card-source.js";
+import { makeTwitterSource } from "./sources/twitter-source.js";
 import { makeYouTubeCommunitySource } from "./sources/youtube-community-source.js";
 import { makeYouTubeVodSource } from "./sources/youtube-vod-source.js";
 import { makeYouTubeApiClient } from "./youtube/index.js";
@@ -85,6 +86,7 @@ const SourceRegistryLayer = Layer.unwrapEffect(
       "pokemon-news": makePokemonNewsSource({ bqIngest, browserScraper }),
       "reddit-posts": makeRedditPostsSource({ bqIngest }),
       tcgdex: makeTcgdexCardSource({ bqIngest }),
+      twitter: makeTwitterSource({ bqIngest, browserScraper }),
       "youtube-community": makeYouTubeCommunitySource({
         bqIngest,
         config: {
