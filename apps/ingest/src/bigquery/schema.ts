@@ -31,14 +31,17 @@ export const CategoryLiteral = S.Literal(
   "set-reveal",
   "strategy",
   "tournament-results",
+  "video",
 );
 
 export const ContentTypeLiteral = S.Literal(
   "article",
   "card",
+  "community_video",
   "deck_list",
   "tournament_result",
   "transcript",
+  "vod_transcript",
 );
 
 export const RawItemRowSchema = S.Struct({
