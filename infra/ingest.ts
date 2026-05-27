@@ -384,5 +384,25 @@ export function createIngestInfra(args: {
         },
     });
 
+    new gcp.cloudscheduler.Job("twitter-daily", {
+        name: "pokedojo-twitter-daily",
+        description: "Daily Twitter/X home feed — scrapes tweets via browser context",
+        schedule: "0 8 * * *", // 08:00 UTC daily
+        timeZone: "Etc/UTC",
+        region,
+        httpTarget: {
+            uri: pulumi.interpolate`${ingestService.uri}/dispatch`,
+            httpMethod: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: Buffer.from(JSON.stringify({ source: "twitter", params: {} })).toString("base64"),
+            oidcToken: {
+                serviceAccountEmail: ingestSa.email,
+            },
+        },
+        retryConfig: {
+            retryCount: 2,
+        },
+    });
+
     return { ingestDataset, ingestQueue, ingestSa, ingestService, rawItemsTable };
 }
