@@ -156,6 +156,7 @@ export function createIngestInfra(args: {
             { name: "published_at", type: "TIMESTAMP", mode: "REQUIRED", description: "Publication date" },
             { name: "ingested_at", type: "TIMESTAMP", mode: "REQUIRED", description: "When this row was written" },
             { name: "tags", type: "STRING", mode: "REPEATED", description: "Content tags" },
+            { name: "content_type", type: "STRING", mode: "NULLABLE", description: "Semantic type: card, deck_list, tournament_result, article, transcript" },
             { name: "metadata", type: "JSON", mode: "NULLABLE", description: "Source-specific data (URLs, engagement, card payload, etc.)" },
         ]),
     });
@@ -187,6 +188,50 @@ export function createIngestInfra(args: {
             httpMethod: "POST",
             headers: { "Content-Type": "application/json" },
             body: Buffer.from(JSON.stringify({ source: "tcgdex", params: {} })).toString("base64"),
+            oidcToken: {
+                serviceAccountEmail: ingestSa.email,
+            },
+        },
+        retryConfig: {
+            retryCount: 1,
+        },
+    });
+
+    // --- Cloud Scheduler: daily tournament sync ---
+
+    new gcp.cloudscheduler.Job("tournament-sync-daily", {
+        name: "pokedojo-tournament-sync-daily",
+        description: "Daily Limitless tournament results sync — watermark skips already-processed events",
+        schedule: "15 8 * * *", // 8:15am UTC daily
+        timeZone: "Etc/UTC",
+        region,
+        httpTarget: {
+            uri: pulumi.interpolate`${ingestService.uri}/dispatch`,
+            httpMethod: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: Buffer.from(JSON.stringify({ source: "limitless-tournaments", params: {} })).toString("base64"),
+            oidcToken: {
+                serviceAccountEmail: ingestSa.email,
+            },
+        },
+        retryConfig: {
+            retryCount: 1,
+        },
+    });
+
+    // --- Cloud Scheduler: daily deck list sync ---
+
+    new gcp.cloudscheduler.Job("decklist-sync-daily", {
+        name: "pokedojo-decklist-sync-daily",
+        description: "Daily Limitless deck list sync — discovers new decks from tournament standings",
+        schedule: "30 8 * * *", // 8:30am UTC daily
+        timeZone: "Etc/UTC",
+        region,
+        httpTarget: {
+            uri: pulumi.interpolate`${ingestService.uri}/dispatch`,
+            httpMethod: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: Buffer.from(JSON.stringify({ source: "limitless-decklists", params: {} })).toString("base64"),
             oidcToken: {
                 serviceAccountEmail: ingestSa.email,
             },
