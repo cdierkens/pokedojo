@@ -24,6 +24,38 @@ export const POKEMON_NEWS_URL = "https://www.pokemon.com/us/pokemon-news/";
 
 // --- Public API ---
 
+/** Extract a URL path slug for use as sourceItemId */
+export function extractSlug(url: string): string {
+  if (!URL.canParse(url)) return url;
+  const u = new URL(url);
+  const segments = u.pathname.split("/").filter(Boolean);
+  return segments[segments.length - 1] ?? u.pathname;
+}
+
+// --- Helpers ---
+
+/** Categorize based on tags and title keywords */
+export function inferCategory(title: string, tags: string): string {
+  const lower = `${title} ${tags}`.toLowerCase();
+
+  if (lower.includes("rule") || lower.includes("ban") || lower.includes("regulation")) {
+    return "rules-update";
+  }
+  if (
+    lower.includes("championship") ||
+    lower.includes("tournament") ||
+    lower.includes("regional") ||
+    lower.includes("play! pokémon") ||
+    lower.includes("worlds")
+  ) {
+    return "event-announcement";
+  }
+  if (lower.includes("revealed") || lower.includes("expansion") || lower.includes("new set")) {
+    return "set-reveal";
+  }
+  return "news";
+}
+
 /**
  * Parse the Pokemon.com /us/pokemon-news/ listing page HTML into articles.
  *
@@ -82,38 +114,6 @@ export function parseNewsPage(html: string): PokemonComArticle[] {
   });
 
   return items;
-}
-
-// --- Helpers ---
-
-/** Extract a URL path slug for use as sourceItemId */
-export function extractSlug(url: string): string {
-  if (!URL.canParse(url)) return url;
-  const u = new URL(url);
-  const segments = u.pathname.split("/").filter(Boolean);
-  return segments[segments.length - 1] ?? u.pathname;
-}
-
-/** Categorize based on tags and title keywords */
-export function inferCategory(title: string, tags: string): string {
-  const lower = `${title} ${tags}`.toLowerCase();
-
-  if (lower.includes("rule") || lower.includes("ban") || lower.includes("regulation")) {
-    return "rules-update";
-  }
-  if (
-    lower.includes("championship") ||
-    lower.includes("tournament") ||
-    lower.includes("regional") ||
-    lower.includes("play! pokémon") ||
-    lower.includes("worlds")
-  ) {
-    return "event-announcement";
-  }
-  if (lower.includes("revealed") || lower.includes("expansion") || lower.includes("new set")) {
-    return "set-reveal";
-  }
-  return "news";
 }
 
 /** Convert date strings like "May 22, 2026" to ISO 8601 (YYYY-MM-DD) */
