@@ -10,6 +10,7 @@ export function createIngestInfra(args: {
     region: string;
 }) {
     const { deploySaEmail, project, region } = args;
+    const config = new pulumi.Config();
 
     // Service account for the ingest worker
     const ingestSa = new gcp.serviceaccount.Account("ingest-worker-sa", {
@@ -62,6 +63,7 @@ export function createIngestInfra(args: {
                     { name: "FIRESTORE_DATABASE_ID", value: "(default)" },
                     { name: "CLOUD_TASKS_QUEUE", valueSource: undefined, value: pulumi.interpolate`projects/${project}/locations/${region}/queues/${ingestQueue.name}` },
                     { name: "INGEST_SERVICE_URL", valueSource: undefined, value: "" },
+                    { name: "YOUTUBE_API_KEY", value: config.requireSecret("youtubeApiKey") },
                 ],
                 ports: { containerPort: 8080 },
                 resources: {
@@ -232,6 +234,46 @@ export function createIngestInfra(args: {
             httpMethod: "POST",
             headers: { "Content-Type": "application/json" },
             body: Buffer.from(JSON.stringify({ source: "limitless-decklists", params: {} })).toString("base64"),
+            oidcToken: {
+                serviceAccountEmail: ingestSa.email,
+            },
+        },
+        retryConfig: {
+            retryCount: 1,
+        },
+    });
+
+    new gcp.cloudscheduler.Job("youtube-vods-daily", {
+        name: "pokedojo-youtube-vods-daily",
+        description: "Daily YouTube VOD sync — tournament match footage from Play! Pokémon and Top Cut",
+        schedule: "45 8 * * *", // 8:45am UTC daily
+        timeZone: "Etc/UTC",
+        region,
+        httpTarget: {
+            uri: pulumi.interpolate`${ingestService.uri}/dispatch`,
+            httpMethod: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: Buffer.from(JSON.stringify({ source: "youtube-vods", params: {} })).toString("base64"),
+            oidcToken: {
+                serviceAccountEmail: ingestSa.email,
+            },
+        },
+        retryConfig: {
+            retryCount: 1,
+        },
+    });
+
+    new gcp.cloudscheduler.Job("youtube-community-daily", {
+        name: "pokedojo-youtube-community-daily",
+        description: "Daily YouTube community sync — trending TCG content with 7-day engagement refresh",
+        schedule: "45 8 * * *", // 8:45am UTC daily
+        timeZone: "Etc/UTC",
+        region,
+        httpTarget: {
+            uri: pulumi.interpolate`${ingestService.uri}/dispatch`,
+            httpMethod: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: Buffer.from(JSON.stringify({ source: "youtube-community", params: {} })).toString("base64"),
             oidcToken: {
                 serviceAccountEmail: ingestSa.email,
             },
