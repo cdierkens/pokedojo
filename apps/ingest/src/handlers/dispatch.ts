@@ -61,10 +61,7 @@ export const dispatchHandler = Effect.gen(function* () {
             { status: 400 }
           );
         case "SourceMutexError":
-          return HttpServerResponse.json(
-            { error: message, tag },
-            { status: 409 }
-          );
+          return HttpServerResponse.empty({ status: 204 });
         case "UnknownSourceError":
           return HttpServerResponse.json(
             { error: message, tag },
