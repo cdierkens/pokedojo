@@ -1,0 +1,5 @@
+encryptionsalt: v1:fPTQfPaNuLg=:v1:g1lHTZplzihyY/A2:KsGQP2z4ufNctQILkChD0HxwiF04PQ==
+config:
+  gcp:project: pokemon-496719
+  pokedojo-infra:youtubeApiKey:
+    secure: v1:yyfVG088/V1csVyX:Eun43a1aC/ovCrZ1cDl8NHei3id+7+4oq2jINuBCxLWvP4c8qBy0FSgfb/w7jvhK3UGB/f9czQ==

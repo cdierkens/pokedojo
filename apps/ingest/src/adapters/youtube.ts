@@ -1,6 +1,8 @@
 /**
- * YouTube adapter — discovers competitive Pokémon TCG videos via search.
+ * @deprecated Use `src/sources/youtube-community-source.ts` instead.
+ * This adapter remains for the legacy newsletter pipeline until it is migrated.
  *
+ * YouTube adapter — discovers competitive Pokémon TCG videos via search.
  * Uses YouTube Data API v3 with Google Cloud ADC (Application Default Credentials).
  * Searches for recent competitive content, filtering by relevance and view count.
  *

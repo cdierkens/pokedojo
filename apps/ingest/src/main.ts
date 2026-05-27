@@ -29,6 +29,10 @@ import { makeLimitlessDecklistSource } from "./sources/limitless-decklist-source
 import { makeLimitlessTournamentSource } from "./sources/limitless-tournament-source.js";
 import { makeSourceRegistry } from "./sources/registry.js";
 import { makeTcgdexCardSource } from "./sources/tcgdex-card-source.js";
+import { makeYouTubeCommunitySource } from "./sources/youtube-community-source.js";
+import { makeYouTubeVodSource } from "./sources/youtube-vod-source.js";
+import { makeYouTubeApiClient } from "./youtube/index.js";
+import { makeTranscriptService } from "./youtube/index.js";
 
 // --- Parse CLI flags ---
 
@@ -36,6 +40,7 @@ const isDryRun = process.argv.includes("--dry-run");
 const queuePath = process.env.CLOUD_TASKS_QUEUE;
 const serviceUrl = process.env.INGEST_SERVICE_URL;
 const serviceAccountEmail = process.env.INGEST_SERVICE_ACCOUNT_EMAIL;
+const youtubeApiKey = process.env.YOUTUBE_API_KEY ?? "";
 
 // --- Layers ---
 
@@ -61,10 +66,39 @@ const BigQueryStack = BigQueryIngestLive.pipe(Layer.provide(BigQueryClientLive))
 const SourceRegistryLayer = Layer.unwrapEffect(
   Effect.gen(function* () {
     const bqIngest = yield* BigQueryIngest;
+
+    // YouTube shared services
+    const youtube = makeYouTubeApiClient(youtubeApiKey);
+    const transcript = makeTranscriptService();
+
     return makeSourceRegistry({
       "limitless-decklists": makeLimitlessDecklistSource({ bqIngest }),
       "limitless-tournaments": makeLimitlessTournamentSource({ bqIngest }),
       tcgdex: makeTcgdexCardSource({ bqIngest }),
+      "youtube-community": makeYouTubeCommunitySource({
+        bqIngest,
+        config: {
+          queries: [
+            "pokemon tcg competitive",
+            "pokemon tcg deck profile",
+            "pokemon tcg tournament",
+          ],
+        },
+        transcript,
+        youtube,
+      }),
+      "youtube-vods": makeYouTubeVodSource({
+        bqIngest,
+        config: {
+          playlistIds: [
+            "UUFctpiB_Ber2lkTDOWCgMjg", // Play! Pokémon
+            "UU-Z4r1sWlbIr9JR0s9OE3IA", // Top Cut
+          ],
+          tournaments: [], // Loaded at runtime from BQ via params
+        },
+        transcript,
+        youtube,
+      }),
     });
   })
 ).pipe(Layer.provide(BigQueryStack));

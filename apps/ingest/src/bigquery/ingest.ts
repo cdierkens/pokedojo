@@ -15,11 +15,22 @@ export interface BigQueryIngest {
     items: readonly RawItemRow[],
     runId: string,
   ) => Effect.Effect<LoadResult, BigQueryAuthError | BigQueryWriteError>;
+
+  readonly mergeItems: (
+    items: readonly RawItemRow[],
+    mergeKeys: readonly string[],
+  ) => Effect.Effect<MergeResult, BigQueryAuthError | BigQueryWriteError>;
 }
 
 export interface LoadResult {
   readonly insertedCount: number;
   readonly skippedCount: number;
+}
+
+export interface MergeResult {
+  readonly insertedCount: number;
+  readonly mergedCount: number;
+  readonly updatedCount: number;
 }
 
 export const BigQueryIngest = Context.GenericTag<BigQueryIngest>(
@@ -81,5 +92,99 @@ export const BigQueryIngestLive = Layer.effect(
         },
       });
     },
+
+    mergeItems: (
+      items: readonly RawItemRow[],
+      mergeKeys: readonly string[],
+    ): Effect.Effect<MergeResult, BigQueryAuthError | BigQueryWriteError> => {
+      if (items.length === 0) {
+        return Effect.succeed({ insertedCount: 0, mergedCount: 0, updatedCount: 0 });
+      }
+
+      return Effect.tryPromise({
+        catch: (e) =>
+          new BigQueryWriteError({
+            failedRows: items.length,
+            message: `BigQuery MERGE failed: ${String(e)}`,
+          }),
+        try: async () => {
+          const fullTable = `\`${client.instance.projectId}.${client.dataset}.${client.table}\``;
+
+          // Build MERGE condition from mergeKeys
+          const onCondition = mergeKeys
+            .map((key) => `target.${key} = source.${key}`)
+            .join(" AND ");
+
+          // All columns except the merge keys for the UPDATE SET clause
+          const allColumns = [
+            "row_id", "source", "source_item_id", "content_type", "category",
+            "title", "published_at", "ingested_at", "content_hash", "run_id",
+            "metadata", "tags",
+          ];
+          const updateColumns = allColumns.filter((c) => !mergeKeys.includes(c));
+
+          const updateSet = updateColumns
+            .map((col) => `target.${col} = source.${col}`)
+            .join(", ");
+
+          const insertColumns = allColumns.join(", ");
+          const insertValues = allColumns.map((col) => `source.${col}`).join(", ");
+
+          // Build the source rows as a STRUCT array
+          const sourceRows = items.map((item) => {
+            const meta = item.metadata != null ? JSON.stringify(item.metadata) : null;
+            const tags = item.tags != null ? JSON.stringify(item.tags) : "[]";
+            return `STRUCT(
+              ${sqlString(item.row_id)} AS row_id,
+              ${sqlString(item.source)} AS source,
+              ${sqlString(item.source_item_id)} AS source_item_id,
+              ${sqlString(item.content_type)} AS content_type,
+              ${sqlString(item.category)} AS category,
+              ${sqlString(item.title)} AS title,
+              TIMESTAMP(${sqlString(item.published_at)}) AS published_at,
+              TIMESTAMP(${sqlString(item.ingested_at)}) AS ingested_at,
+              ${sqlString(item.content_hash)} AS content_hash,
+              ${sqlString(item.run_id)} AS run_id,
+              PARSE_JSON(${sqlString(meta ?? "{}")}) AS metadata,
+              JSON_VALUE_ARRAY(${sqlString(tags)}) AS tags
+            )`;
+          });
+
+          const mergeQuery = `
+            MERGE ${fullTable} AS target
+            USING UNNEST([${sourceRows.join(",\n")}]) AS source
+            ON ${onCondition}
+            WHEN MATCHED THEN
+              UPDATE SET ${updateSet}
+            WHEN NOT MATCHED THEN
+              INSERT (${insertColumns})
+              VALUES (${insertValues})
+          `;
+
+          const [job] = await client.instance.createQueryJob({ query: mergeQuery });
+          await job.getQueryResults();
+
+          // BQ MERGE returns numDmlAffectedRows in the job metadata
+          const metadata = job.metadata;
+          const stats = metadata?.statistics?.query?.dmlStats;
+          const inserted = Number(stats?.insertedRowCount ?? items.length);
+          const updated = Number(stats?.updatedRowCount ?? 0);
+
+          return {
+            insertedCount: inserted,
+            mergedCount: inserted + updated,
+            updatedCount: updated,
+          };
+        },
+      });
+    },
   })),
 );
+
+// --- Helpers ---
+
+/** Escape a string value for use in a BigQuery SQL literal. */
+function sqlString(value: null | string): string {
+  if (value === null) return "NULL";
+  return `'${value.replace(/'/g, "\\'")}'`;
+}
