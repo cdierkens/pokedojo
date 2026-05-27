@@ -14,7 +14,6 @@ import type { EnrichedNewsletterItem } from "./newsletter-item.js";
 import { deduplicateItems } from "./dedup.js";
 import { scrapeCommunityMegaEvents, scrapeOfficialResults } from "./limitless.js";
 import { scrapeLatestArticles } from "./pokebeach.js";
-import { scrapeRedditPosts } from "./reddit.js";
 import { scrapeYouTubeVideos } from "./youtube.js";
 
 /**
@@ -48,15 +47,6 @@ export const collectAll = (): Effect.Effect<EnrichedNewsletterItem[], never> =>
         scrapeLatestArticles().pipe(
           Effect.catchAll((e) =>
             Effect.logWarning(`[pokebeach] ${e._tag}: ${e.message}`).pipe(
-              Effect.as([]),
-            )
-          ),
-        ),
-
-        // Reddit r/pkmntcg: top posts from the past week
-        scrapeRedditPosts().pipe(
-          Effect.catchAll((e) =>
-            Effect.logWarning(`[reddit] ${e._tag}: ${e.message}`).pipe(
               Effect.as([]),
             )
           ),

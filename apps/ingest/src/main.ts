@@ -30,6 +30,7 @@ import { makeLimitlessDecklistSource } from "./sources/limitless-decklist-source
 import { makeLimitlessTournamentSource } from "./sources/limitless-tournament-source.js";
 import { makePokeBeachArticleSource } from "./sources/pokebeach-article-source.js";
 import { makePokemonNewsSource } from "./sources/pokemon-news-source.js";
+import { makeRedditPostsSource } from "./sources/reddit-posts-source.js";
 import { makeSourceRegistry } from "./sources/registry.js";
 import { makeTcgdexCardSource } from "./sources/tcgdex-card-source.js";
 import { makeYouTubeCommunitySource } from "./sources/youtube-community-source.js";
@@ -80,6 +81,7 @@ const SourceRegistryLayer = Layer.unwrapEffect(
       "limitless-tournaments": makeLimitlessTournamentSource({ bqIngest }),
       "pokebeach-articles": makePokeBeachArticleSource({ bqIngest, browserScraper }),
       "pokemon-news": makePokemonNewsSource({ bqIngest, browserScraper }),
+      "reddit-posts": makeRedditPostsSource({ bqIngest }),
       tcgdex: makeTcgdexCardSource({ bqIngest }),
       "youtube-community": makeYouTubeCommunitySource({
         bqIngest,
