@@ -11,11 +11,9 @@ import { Effect } from "effect";
 
 import type { EnrichedNewsletterItem } from "./newsletter-item.js";
 
-import { BrowserScraperLive } from "../browser-scrape.js";
 import { deduplicateItems } from "./dedup.js";
 import { scrapeCommunityMegaEvents, scrapeOfficialResults } from "./limitless.js";
 import { scrapeLatestArticles } from "./pokebeach.js";
-import { scrapeNews } from "./pokemon-com.js";
 import { scrapeRedditPosts } from "./reddit.js";
 import { scrapeYouTubeVideos } from "./youtube.js";
 
@@ -44,20 +42,6 @@ export const collectAll = (): Effect.Effect<EnrichedNewsletterItem[], never> =>
               `[limitless/community] ${e._tag}: ${e.message}`,
             ).pipe(Effect.as([]))
           ),
-        ),
-
-        // Pokemon.com: requires browser context
-        scrapeNews().pipe(
-          Effect.provide(BrowserScraperLive),
-          Effect.catchAll((e) => {
-            const detail = "message" in e ? e.message
-              : "reason" in e ? String(e.reason)
-              : "site" in e ? `site=${e.site}`
-              : String(e);
-            return Effect.logWarning(`[pokemon.com] ${e._tag}: ${detail}`).pipe(
-              Effect.as([]),
-            );
-          }),
         ),
 
         // PokéBeach: direct HTTP, no browser needed
