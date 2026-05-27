@@ -21,6 +21,16 @@ export interface PokemonComArticle {
 // --- Constants ---
 
 export const POKEMON_NEWS_URL = "https://www.pokemon.com/us/pokemon-news/";
+export const POKEMON_TCG_NEWS_URL =
+  "https://www.pokemon.com/us/pokemon-news?articleTopic=trading-card-game";
+export const POKEMON_STRATEGY_URL =
+  "https://www.pokemon.com/us/strategy?articleType=strategy&articleTopic=trading-card-game";
+
+/** All discovery URLs for the pokemon-news source */
+export const POKEMON_DISCOVERY_URLS = [
+  POKEMON_NEWS_URL,
+  POKEMON_STRATEGY_URL,
+] as const;
 
 // --- Public API ---
 
@@ -35,8 +45,11 @@ export function extractSlug(url: string): string {
 // --- Helpers ---
 
 /** Categorize based on tags and title keywords */
-export function inferCategory(title: string, tags: string): string {
+export function inferCategory(title: string, tags: string, url?: string): string {
   const lower = `${title} ${tags}`.toLowerCase();
+
+  // Strategy articles from /us/strategy/ path
+  if (url?.includes("/strategy/")) return "strategy";
 
   if (lower.includes("rule") || lower.includes("ban") || lower.includes("regulation")) {
     return "rules-update";
@@ -71,10 +84,14 @@ export function parseNewsPage(html: string): PokemonComArticle[] {
   const items: PokemonComArticle[] = [];
   const seen = new Set<string>();
 
-  $(".news-list li > a").each((_, el) => {
+  // Both .news-list and .news-list-featured use the same article structure
+  $(".news-list li > a, .news-list-featured li > a").each((_, el) => {
     const $a = $(el);
     const href = $a.attr("href");
-    if (!href?.includes("/pokemon-news/")) return;
+    // Accept /pokemon-news/ and /strategy/ article links
+    if (!href?.includes("/pokemon-news/") && !href?.includes("/strategy/")) return;
+    // Skip filter/category links (they have query params but no slug path)
+    if (href.includes("articleType=") || href.includes("articleTopic=")) return;
 
     const url = href.startsWith("http")
       ? href
@@ -100,7 +117,7 @@ export function parseNewsPage(html: string): PokemonComArticle[] {
         : undefined;
 
     const slug = extractSlug(url);
-    const category = inferCategory(title, tags);
+    const category = inferCategory(title, tags, url);
 
     items.push({
       category,

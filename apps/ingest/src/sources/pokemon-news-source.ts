@@ -20,7 +20,7 @@ import type { RawItemRow } from "../bigquery/schema.js";
 import type { BrowserScraper } from "../browser-scrape.js";
 
 import { stableContentHash } from "../bigquery/schema.js";
-import { parseNewsPage, POKEMON_NEWS_URL } from "../pokemon-com/scraper.js";
+import { parseNewsPage, POKEMON_DISCOVERY_URLS } from "../pokemon-com/scraper.js";
 
 // --- Watermark shape ---
 
@@ -59,24 +59,34 @@ export const makePokemonNewsSource = (deps: {
 
   discover: (ctx: DiscoverContext<unknown>) =>
     Effect.gen(function* () {
-      // Use BrowserScraper to bypass Imperva WAF
-      const scrapeResult = yield* deps.browserScraper
-        .scrapeWithContext("pokemon", POKEMON_NEWS_URL)
-        .pipe(
-          Effect.mapError((cause) =>
-            new DiscoverError({
-              cause,
-              message: `Failed to load Pokemon news listing: ${cause._tag}`,
-              source: "pokemon-news",
-            }),
-          ),
-        );
+      // Scrape all discovery URLs (news listing + strategy)
+      const allArticles: ReturnType<typeof parseNewsPage> = [];
 
-      if (scrapeResult.statusCode !== 200) {
-        return [];
+      for (const url of POKEMON_DISCOVERY_URLS) {
+        const scrapeResult = yield* deps.browserScraper
+          .scrapeWithContext("pokemon", url)
+          .pipe(
+            Effect.mapError((cause) =>
+              new DiscoverError({
+                cause,
+                message: `Failed to load ${url}: ${cause._tag}`,
+                source: "pokemon-news",
+              }),
+            ),
+          );
+
+        if (scrapeResult.statusCode === 200) {
+          allArticles.push(...parseNewsPage(scrapeResult.html));
+        }
       }
 
-      const articles = parseNewsPage(scrapeResult.html);
+      // Deduplicate across pages (same slug can appear on both)
+      const seen = new Set<string>();
+      const articles = allArticles.filter((a) => {
+        if (seen.has(a.slug)) return false;
+        seen.add(a.slug);
+        return true;
+      });
 
       // Filter out already-processed slugs
       const watermark = ctx.lastRun?.watermark as PokemonNewsWatermark | undefined; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- opaque watermark

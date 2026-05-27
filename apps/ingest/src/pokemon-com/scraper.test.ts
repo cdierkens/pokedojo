@@ -208,5 +208,96 @@ describe("pokemon-com/scraper", () => {
     it("defaults to news", () => {
       expect(inferCategory("Pikachu is cute", "General")).toBe("news");
     });
+
+    it("detects strategy from URL", () => {
+      expect(inferCategory("Build a Lucario Deck", "TCG", "https://www.pokemon.com/us/strategy/build-a-lucario-deck")).toBe("strategy");
+    });
+
+    it("falls back to keyword logic when no strategy URL", () => {
+      expect(inferCategory("New Expansion Revealed", "TCG", "https://www.pokemon.com/us/pokemon-news/new-expansion")).toBe("set-reveal");
+    });
+  });
+
+  describe("parseNewsPage — strategy page", () => {
+    const STRATEGY_HTML = `
+    <html><body>
+    <div class="news-list-featured" data-size="2">
+      <div class="clear">
+        <ul>
+          <li>
+            <a href="/us/strategy/build-mega-lucario-deck">
+              <div class="content-block content-block-full">
+                <div class="news-article">
+                  <img src="https://assets.pokemon.com/img/strategy1.png" alt="Mega Lucario" />
+                  <div class="news-wrapper">
+                    <div class="date-and-tags">
+                      <p class="date">May 25, 2026</p>
+                      <p class="tags">Trading Card Game</p>
+                    </div>
+                    <h3>Build a Mega Lucario ex Deck</h3>
+                    <p>Master the fighting type with this competitive deck list.</p>
+                  </div>
+                </div>
+              </div>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </div>
+    <div class="news-list">
+      <div class="clear">
+        <ul>
+          <li>
+            <a href="/us/strategy/top-five-cards-chaos-rising">
+              <div class="content-block content-block-full">
+                <div class="news-article">
+                  <img src="/img/strategy2.png" alt="Top Five" />
+                  <div class="news-wrapper">
+                    <div class="date-and-tags">
+                      <p class="date">May 27, 2026</p>
+                      <p class="tags">Trading Card Game</p>
+                    </div>
+                    <h3>Top Five Cards from Chaos Rising</h3>
+                    <p>Xander Pero breaks down the best pulls.</p>
+                  </div>
+                </div>
+              </div>
+            </a>
+          </li>
+          <li>
+            <a href="/us/strategy?articleType=strategy&articleTopic=trading-card-game">
+              <div class="content-block"><div class="news-article">
+                <div class="news-wrapper"><h3>Filter Link</h3></div>
+              </div></div>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </div>
+    </body></html>
+    `;
+
+    it("parses articles from strategy page (featured + list)", () => {
+      const articles = parseNewsPage(STRATEGY_HTML);
+      expect(articles).toHaveLength(2);
+    });
+
+    it("categorizes strategy articles as 'strategy'", () => {
+      const articles = parseNewsPage(STRATEGY_HTML);
+      expect(articles[0].category).toBe("strategy");
+      expect(articles[1].category).toBe("strategy");
+    });
+
+    it("extracts slug from strategy URLs", () => {
+      const articles = parseNewsPage(STRATEGY_HTML);
+      expect(articles[0].slug).toBe("build-mega-lucario-deck");
+      expect(articles[1].slug).toBe("top-five-cards-chaos-rising");
+    });
+
+    it("skips filter/category links with query params", () => {
+      const articles = parseNewsPage(STRATEGY_HTML);
+      const filterArticle = articles.find((a) => a.title === "Filter Link");
+      expect(filterArticle).toBeUndefined();
+    });
   });
 });
