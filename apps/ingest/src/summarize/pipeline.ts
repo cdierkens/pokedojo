@@ -49,12 +49,12 @@ export const summarize = (
   NewsletterEdition,
   SummarizeError,
   never
-> =>
-  Effect.gen(function* () {
-    if (items.length < 3) {
-      return yield* Effect.fail(new InsufficientItemsError({ count: items.length }));
-    }
+> => {
+  if (items.length < 3) {
+    return Effect.fail(new InsufficientItemsError({ count: items.length }));
+  }
 
+  return Effect.gen(function* () {
     yield* Effect.logInfo(`\n🤖 Summarizing ${items.length} items...\n`);
 
     // Pass 1: Cluster
@@ -76,6 +76,7 @@ export const summarize = (
 
     return edition;
   }).pipe(Effect.provide(GeminiServiceLive));
+};
 
 // ---------------------------------------------------------------------------
 // CLI entrypoint
