@@ -364,5 +364,25 @@ export function createIngestInfra(args: {
         },
     });
 
+    new gcp.cloudscheduler.Job("limitless-meta-weekly", {
+        name: "pokedojo-limitless-meta-weekly",
+        description: "Weekly Limitless metagame snapshot — scrapes /decks for archetype rankings",
+        schedule: "0 12 * * 3", // 12:00 UTC every Wednesday
+        timeZone: "Etc/UTC",
+        region,
+        httpTarget: {
+            uri: pulumi.interpolate`${ingestService.uri}/dispatch`,
+            httpMethod: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: Buffer.from(JSON.stringify({ source: "limitless-meta", params: {} })).toString("base64"),
+            oidcToken: {
+                serviceAccountEmail: ingestSa.email,
+            },
+        },
+        retryConfig: {
+            retryCount: 1,
+        },
+    });
+
     return { ingestDataset, ingestQueue, ingestSa, ingestService, rawItemsTable };
 }

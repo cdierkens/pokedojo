@@ -27,6 +27,7 @@ import { HttpLive } from "./server.js";
 import { makeCloudDispatcher } from "./services/cloud-dispatcher.js";
 import { Dispatcher, makeLocalDispatcher } from "./services/dispatcher.js";
 import { makeLimitlessDecklistSource } from "./sources/limitless-decklist-source.js";
+import { makeLimitlessMetaSource } from "./sources/limitless-meta-source.js";
 import { makeLimitlessTournamentSource } from "./sources/limitless-tournament-source.js";
 import { makePokeBeachArticleSource } from "./sources/pokebeach-article-source.js";
 import { makePokemonNewsSource } from "./sources/pokemon-news-source.js";
@@ -78,6 +79,7 @@ const SourceRegistryLayer = Layer.unwrapEffect(
 
     return makeSourceRegistry({
       "limitless-decklists": makeLimitlessDecklistSource({ bqIngest }),
+      "limitless-meta": makeLimitlessMetaSource({ bqIngest }),
       "limitless-tournaments": makeLimitlessTournamentSource({ bqIngest }),
       "pokebeach-articles": makePokeBeachArticleSource({ bqIngest, browserScraper }),
       "pokemon-news": makePokemonNewsSource({ bqIngest, browserScraper }),
