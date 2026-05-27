@@ -8,6 +8,7 @@ import { makeRedditPostsSource } from "./reddit-posts-source.js";
 function makeMockBqIngest() {
   return {
     loadItems: vi.fn().mockReturnValue(Effect.succeed({ insertedCount: 1 })),
+    mergeItems: vi.fn().mockReturnValue(Effect.succeed({ mergedCount: 0 })),
   };
 }
 
@@ -64,7 +65,7 @@ describe("reddit-posts-source", () => {
       const source = makeRedditPostsSource({ bqIngest });
 
       const units = await Effect.runPromise(
-        source.discover({ lastRun: null }),
+        source.discover({ lastRun: null, params: {} }),
       );
 
       expect(units).toHaveLength(2);
@@ -79,8 +80,17 @@ describe("reddit-posts-source", () => {
       const units = await Effect.runPromise(
         source.discover({
           lastRun: {
+            completedAt: new Date(),
+            errors: [],
+            id: "run-prev",
+            itemsFailed: 0,
+            itemsProcessed: 2,
+            source: "reddit-posts",
+            startedAt: new Date(),
+            status: "completed",
             watermark: { processedIds: ["abc123"], syncedAt: "2024-01-01" },
           },
+          params: {},
         }),
       );
 
@@ -95,8 +105,17 @@ describe("reddit-posts-source", () => {
       const units = await Effect.runPromise(
         source.discover({
           lastRun: {
+            completedAt: new Date(),
+            errors: [],
+            id: "run-prev",
+            itemsFailed: 0,
+            itemsProcessed: 2,
+            source: "reddit-posts",
+            startedAt: new Date(),
+            status: "completed",
             watermark: { processedIds: ["abc123", "def456"], syncedAt: "2024-01-01" },
           },
+          params: {},
         }),
       );
 
@@ -125,7 +144,7 @@ describe("reddit-posts-source", () => {
       };
 
       const result = await Effect.runPromise(
-        source.work(unit, { runId: "run-001" }),
+        source.work(unit, { runId: "run-001", source: "reddit-posts" }),
       );
 
       expect(result).toEqual({ rowsWritten: 1 });
@@ -167,7 +186,7 @@ describe("reddit-posts-source", () => {
         },
       };
 
-      await Effect.runPromise(source.work(unit, { runId: "run-002" }));
+      await Effect.runPromise(source.work(unit, { runId: "run-002", source: "reddit-posts" }));
 
       const [rows] = bqIngest.loadItems.mock.calls[0];
       expect(rows[0].metadata.selftext).toBe("Link Post Title");
@@ -181,12 +200,21 @@ describe("reddit-posts-source", () => {
       const source = makeRedditPostsSource({ bqIngest });
 
       // Trigger discover first to populate lastDiscoveredIds
-      await Effect.runPromise(source.discover({ lastRun: null }));
+      await Effect.runPromise(source.discover({ lastRun: null, params: {} }));
 
       const watermark = await Effect.runPromise(
-        source.computeWatermark({
+        source.computeWatermark!({
+          params: {},
           run: {
-            metadata: source.getDiscoveryMetadata(),
+            completedAt: new Date(),
+            errors: [],
+            id: "run-1",
+            itemsFailed: 0,
+            itemsProcessed: 2,
+            metadata: source.getDiscoveryMetadata?.() ?? {},
+            source: "reddit-posts",
+            startedAt: new Date(),
+            status: "completed",
             watermark: { processedIds: ["old1"], syncedAt: "2024-01-01" },
           },
         }),
