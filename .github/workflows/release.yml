@@ -23,7 +23,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm lint
-      - run: pnpm --filter web test
+      - run: pnpm test
 
   deploy-web:
     name: Deploy Web (prod)
@@ -46,11 +46,8 @@ jobs:
           IMAGE="${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GOOGLE_CLOUD_PROJECT }}/pokedojo/web:${{ github.ref_name }}"
           docker build -t "$IMAGE" .
           docker push "$IMAGE"
-      - name: Deploy to Cloud Run
+      - name: Update Cloud Run service image
         run: |
-          gcloud run deploy pokedojo-web-prod \
+          gcloud run services update pokedojo-web-prod \
             --image "${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GOOGLE_CLOUD_PROJECT }}/pokedojo/web:${{ github.ref_name }}" \
-            --region ${{ vars.GCP_REGION }} \
-            --platform managed \
-            --allow-unauthenticated \
-            --set-env-vars "GOOGLE_CLOUD_PROJECT=${{ vars.GOOGLE_CLOUD_PROJECT }},FIRESTORE_DATABASE_ID=(default),POKEDOJO_ENV=production"
+            --region ${{ vars.GCP_REGION }}
