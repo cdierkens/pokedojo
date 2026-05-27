@@ -12,6 +12,10 @@ export function createIngestInfra(args: {
     const { deploySaEmail, project, region } = args;
     const config = new pulumi.Config();
 
+    // Look up project number for deterministic Cloud Run URL
+    const projectInfo = gcp.organizations.getProjectOutput({ projectId: project });
+    const serviceUrl = pulumi.interpolate`https://pokedojo-ingest-${projectInfo.number}.${region}.run.app`;
+
     // Service account for the ingest worker
     const ingestSa = new gcp.serviceaccount.Account("ingest-worker-sa", {
         accountId: "ingest-worker",
@@ -81,7 +85,8 @@ export function createIngestInfra(args: {
                     { name: "GOOGLE_CLOUD_PROJECT", value: project },
                     { name: "FIRESTORE_DATABASE_ID", value: "(default)" },
                     { name: "CLOUD_TASKS_QUEUE", valueSource: undefined, value: pulumi.interpolate`projects/${project}/locations/${region}/queues/${ingestQueue.name}` },
-                    { name: "INGEST_SERVICE_URL", valueSource: undefined, value: "" },
+                    { name: "INGEST_SERVICE_URL", valueSource: undefined, value: serviceUrl },
+                    { name: "INGEST_SERVICE_ACCOUNT_EMAIL", valueSource: undefined, value: ingestSa.email },
                     { name: "YOUTUBE_API_KEY", value: config.requireSecret("youtubeApiKey") },
                     { name: "BROWSER_CONTEXT_BUCKET", valueSource: undefined, value: pulumi.interpolate`${contextBucket.name}` },
                 ],
