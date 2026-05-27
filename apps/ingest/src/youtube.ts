@@ -1,3 +1,8 @@
+/**
+ * @deprecated Use `src/youtube/` module and `src/sources/youtube-vod-source.ts` /
+ * `src/sources/youtube-community-source.ts` instead. This file remains for the
+ * legacy newsletter pipeline until it is migrated.
+ */
 import { HttpClient, HttpClientRequest } from "@effect/platform";
 import { Context, Effect, Layer } from "effect";
 import * as S from "effect/Schema";
