@@ -224,3 +224,31 @@ jobs:
           gcloud run services update pokedojo-ingest \
             --image "${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GOOGLE_CLOUD_PROJECT }}/pokedojo/ingest:${{ github.sha }}" \
             --region ${{ vars.GCP_REGION }}
+
+  # ─── Success Gate (branch protection target) ──────────────────────────
+  success:
+    name: Success
+    needs: [typecheck, lint, unit-test, e2e-test, deploy-infra, deploy-web, deploy-ingest]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check required jobs
+        run: |
+          if [[ "${{ needs.typecheck.result }}" != "success" ]] || \
+             [[ "${{ needs.lint.result }}" != "success" ]] || \
+             [[ "${{ needs.unit-test.result }}" != "success" ]] || \
+             [[ "${{ needs.e2e-test.result }}" != "success" ]]; then
+            echo "❌ Required checks failed"
+            exit 1
+          fi
+          # Deploy jobs are optional — only fail if they ran and failed
+          for job in deploy-infra deploy-web deploy-ingest; do
+            result="${{ needs[job].result }}" 2>/dev/null || result="skipped"
+          done
+          if [[ "${{ needs.deploy-infra.result }}" == "failure" ]] || \
+             [[ "${{ needs.deploy-web.result }}" == "failure" ]] || \
+             [[ "${{ needs.deploy-ingest.result }}" == "failure" ]]; then
+            echo "❌ Deploy job failed"
+            exit 1
+          fi
+          echo "✅ All required checks passed"
