@@ -323,5 +323,25 @@ export function createIngestInfra(args: {
         },
     });
 
+    new gcp.cloudscheduler.Job("reddit-posts-daily", {
+        name: "pokedojo-reddit-posts-daily",
+        description: "Daily Reddit r/pkmntcg top posts — fetches top/week via JSON API",
+        schedule: "0 11 * * *", // 11:00am UTC daily
+        timeZone: "Etc/UTC",
+        region,
+        httpTarget: {
+            uri: pulumi.interpolate`${ingestService.uri}/dispatch`,
+            httpMethod: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: Buffer.from(JSON.stringify({ source: "reddit-posts", params: {} })).toString("base64"),
+            oidcToken: {
+                serviceAccountEmail: ingestSa.email,
+            },
+        },
+        retryConfig: {
+            retryCount: 2,
+        },
+    });
+
     return { ingestDataset, ingestQueue, ingestSa, ingestService, rawItemsTable };
 }
