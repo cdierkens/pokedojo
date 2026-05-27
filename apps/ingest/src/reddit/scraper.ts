@@ -156,10 +156,10 @@ export const fetchRedditPosts = (
     Effect.map((posts) => filterPosts(posts, { maxResults, minScore })),
     Effect.map((posts) => posts.map(toParsedPost)),
     Effect.timeoutFail({
-      duration: Duration.seconds(15),
+      duration: Duration.seconds(options?.browserScraper ? 45 : 15),
       onTimeout: () =>
         new RedditFetchError({
-          message: `Request to r/${SUBREDDIT} timed out after 15s`,
+          message: `Request to r/${SUBREDDIT} timed out`,
           statusCode: 0,
         }),
     }),
