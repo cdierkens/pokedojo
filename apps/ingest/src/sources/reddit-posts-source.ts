@@ -1,7 +1,7 @@
 /**
  * Reddit Posts source — discovers top posts from r/pkmntcg and writes to BigQuery.
  *
- * Discovery: Fetches top/week from old.reddit.com JSON API (no auth, no browser).
+ * Discovery: BrowserScraper loads old.reddit.com JSON endpoint (bypasses IP blocking).
  * Work: Writes post content + engagement metadata to BQ as content_type "post".
  */
 import type {
@@ -16,6 +16,7 @@ import { Effect } from "effect";
 
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
+import type { BrowserScraper } from "../browser-scrape.js";
 
 import { stableContentHash } from "../bigquery/schema.js";
 import { fetchRedditPosts, getPostContent } from "../reddit/scraper.js";
@@ -34,10 +35,11 @@ let lastDiscoveredIds: string[] = [];
 // --- Factory ---
 
 /**
- * Create a Reddit Posts source with injected BigQuery writer.
+ * Create a Reddit Posts source with injected BigQuery writer and BrowserScraper.
  */
 export const makeRedditPostsSource = (deps: {
   bqIngest: BigQueryIngest;
+  browserScraper: BrowserScraper;
 }): Source => ({
   computeWatermark: (ctx: WatermarkContext) => {
     const prevWatermark = ctx.run.watermark as RedditPostsWatermark | undefined; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- opaque watermark from previous run
@@ -55,7 +57,7 @@ export const makeRedditPostsSource = (deps: {
   },
 
   discover: (ctx: DiscoverContext<unknown>) =>
-    fetchRedditPosts({ maxResults: 25 }).pipe(
+    fetchRedditPosts({ browserScraper: deps.browserScraper, maxResults: 25 }).pipe(
       Effect.map((posts) => {
         // Dedup against watermark
         const watermark = ctx.lastRun?.watermark as RedditPostsWatermark | undefined; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- opaque watermark

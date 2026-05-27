@@ -12,6 +12,13 @@ function makeMockBqIngest() {
   };
 }
 
+function makeMockBrowserScraper() {
+  return {
+    scrapeMultiple: vi.fn(),
+    scrapeWithContext: vi.fn(),
+  };
+}
+
 // --- Mock scraper (module-level mock) ---
 
 const mockPosts = [
@@ -62,7 +69,7 @@ describe("reddit-posts-source", () => {
   describe("discover", () => {
     it("returns work units for new posts", async () => {
       const bqIngest = makeMockBqIngest();
-      const source = makeRedditPostsSource({ bqIngest });
+      const source = makeRedditPostsSource({ bqIngest, browserScraper: makeMockBrowserScraper() });
 
       const units = await Effect.runPromise(
         source.discover({ lastRun: null, params: {} }),
@@ -75,7 +82,7 @@ describe("reddit-posts-source", () => {
 
     it("deduplicates against watermark processedIds", async () => {
       const bqIngest = makeMockBqIngest();
-      const source = makeRedditPostsSource({ bqIngest });
+      const source = makeRedditPostsSource({ bqIngest, browserScraper: makeMockBrowserScraper() });
 
       const units = await Effect.runPromise(
         source.discover({
@@ -100,7 +107,7 @@ describe("reddit-posts-source", () => {
 
     it("returns empty array when all posts already processed", async () => {
       const bqIngest = makeMockBqIngest();
-      const source = makeRedditPostsSource({ bqIngest });
+      const source = makeRedditPostsSource({ bqIngest, browserScraper: makeMockBrowserScraper() });
 
       const units = await Effect.runPromise(
         source.discover({
@@ -126,7 +133,7 @@ describe("reddit-posts-source", () => {
   describe("work", () => {
     it("writes correct BQ row with full metadata", async () => {
       const bqIngest = makeMockBqIngest();
-      const source = makeRedditPostsSource({ bqIngest });
+      const source = makeRedditPostsSource({ bqIngest, browserScraper: makeMockBrowserScraper() });
 
       const unit = {
         id: "abc123",
@@ -169,7 +176,7 @@ describe("reddit-posts-source", () => {
 
     it("handles empty selftext (uses title as content)", async () => {
       const bqIngest = makeMockBqIngest();
-      const source = makeRedditPostsSource({ bqIngest });
+      const source = makeRedditPostsSource({ bqIngest, browserScraper: makeMockBrowserScraper() });
 
       const unit = {
         id: "xyz789",
@@ -197,7 +204,7 @@ describe("reddit-posts-source", () => {
   describe("computeWatermark", () => {
     it("appends new IDs to existing watermark", async () => {
       const bqIngest = makeMockBqIngest();
-      const source = makeRedditPostsSource({ bqIngest });
+      const source = makeRedditPostsSource({ bqIngest, browserScraper: makeMockBrowserScraper() });
 
       // Trigger discover first to populate lastDiscoveredIds
       await Effect.runPromise(source.discover({ lastRun: null, params: {} }));

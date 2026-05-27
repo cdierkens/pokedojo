@@ -1,11 +1,13 @@
 /**
- * Reddit r/pkmntcg scraper — fetches top competitive posts via JSON API.
+ * Reddit r/pkmntcg scraper — fetches top competitive posts via browser.
  *
- * Uses old.reddit.com JSON endpoints (no auth required, no browser needed).
+ * Uses BrowserScraper to load old.reddit.com JSON endpoint in a real Chrome
+ * browser (bypasses Reddit's IP/UA blocking of fetch-based requests on Cloud Run).
  * Filters for high-signal posts by score threshold and flair relevance.
- * One request per invocation — well under Reddit's 60 req/min limit.
  */
 import { Duration, Effect, Schema } from "effect";
+
+import type { BrowserScraper } from "../browser-scrape.js";
 
 // --- Errors ---
 
@@ -94,34 +96,53 @@ export interface RedditPost {
 const EMPTY_SELFTEXT = new Set(["", "[deleted]", "[removed]"]);
 
 /**
- * Fetch top posts from r/pkmntcg (past week), filter for quality, and return parsed posts.
+ * Fetch top posts from r/pkmntcg (past week) using BrowserScraper, filter for quality, and return parsed posts.
  */
 export const fetchRedditPosts = (
-  options?: FetchOptions,
+  options?: FetchOptions & { readonly browserScraper?: BrowserScraper },
 ): Effect.Effect<readonly ParsedRedditPost[], RedditFetchError | RedditParseError> => {
   const maxResults = options?.maxResults ?? 15;
   const minScore = options?.minScore ?? DEFAULT_MIN_SCORE;
   const url = `${BASE_URL}/top.json?t=week&limit=50`;
 
-  return Effect.tryPromise({
-    catch: (e) => {
-      const status =
-        e instanceof Error && e.message.startsWith("HTTP ")
-          ? Number(e.message.slice(5))
-          : 0;
-      return new RedditFetchError({
-        message: `Failed to fetch r/${SUBREDDIT}: ${String(e)}`,
-        statusCode: status,
+  const fetchEffect = options?.browserScraper
+    ? // Use BrowserScraper (real Chrome) — immune to UA/IP blocking
+      options.browserScraper.scrapeWithContext("reddit", url).pipe(
+        Effect.map((result) => {
+          // Browser renders JSON as text in <pre> or raw body
+          const text = result.html.replace(/<[^>]*>/g, "").trim();
+          return text;
+        }),
+        Effect.mapError(
+          (e) =>
+            new RedditFetchError({
+              message: `Browser scrape failed for r/${SUBREDDIT}: ${String(e)}`,
+              statusCode: 0,
+            }),
+        ),
+      )
+    : // Fallback to direct fetch (works locally, may fail on Cloud Run)
+      Effect.tryPromise({
+        catch: (e) => {
+          const status =
+            e instanceof Error && e.message.startsWith("HTTP ")
+              ? Number(e.message.slice(5))
+              : 0;
+          return new RedditFetchError({
+            message: `Failed to fetch r/${SUBREDDIT}: ${String(e)}`,
+            statusCode: status,
+          });
+        },
+        try: async () => {
+          const r = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
+          if (!r.ok) {
+            return Promise.reject(new Error(`HTTP ${r.status}`));
+          }
+          return r.text();
+        },
       });
-    },
-    try: async () => {
-      const r = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
-      if (!r.ok) {
-        return Promise.reject(new Error(`HTTP ${r.status}`));
-      }
-      return r.text();
-    },
-  }).pipe(
+
+  return fetchEffect.pipe(
     Effect.flatMap((text) =>
       Effect.try({
         catch: (e) =>
