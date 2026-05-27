@@ -6,6 +6,17 @@
  */
 import { Effect, Schema } from "effect";
 
+// --- Types ---
+
+export interface MetaDeck {
+  readonly deckId: string;
+  readonly name: string;
+  readonly points: number;
+  readonly pokemonIcons: string[];
+  readonly rank: number;
+  readonly sharePct: number;
+}
+
 // --- Errors ---
 
 export class LimitlessMetaFetchError extends Schema.TaggedError<LimitlessMetaFetchError>()(
@@ -17,17 +28,6 @@ export class LimitlessMetaParseError extends Schema.TaggedError<LimitlessMetaPar
   "LimitlessMetaParseError",
   { message: Schema.String },
 ) {}
-
-// --- Types ---
-
-export interface MetaDeck {
-  readonly rank: number;
-  readonly name: string;
-  readonly deckId: string;
-  readonly points: number;
-  readonly sharePct: number;
-  readonly pokemonIcons: string[];
-}
 
 // --- Constants ---
 
@@ -116,8 +116,12 @@ export function parseMetaTable(html: string): readonly MetaDeck[] {
     const rank = rankMatch ? parseInt(rankMatch[1], 10) : 0;
 
     // Cell 1: pokemon icons
-    const iconMatches = cells[1].matchAll(/alt="([^"]+)"/g);
-    const pokemonIcons = [...iconMatches].map((m) => m[1]);
+    const iconRegex = /alt="([^"]+)"/g;
+    const pokemonIcons: string[] = [];
+    let iconMatch: RegExpExecArray | null;
+    while ((iconMatch = iconRegex.exec(cells[1])) !== null) {
+      pokemonIcons.push(iconMatch[1]);
+    }
 
     // Cell 2: deck name + link
     const linkMatch = cells[2].match(/href="\/decks\/(\d+)"/);
