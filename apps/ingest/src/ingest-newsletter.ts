@@ -34,7 +34,10 @@ const program = Effect.gen(function* () {
   }
 
   // Convert to BigQuery rows
-  const rows = items.map((item) => toRawItemRow(item, runId));
+  const rows = items.map((item) => {
+    const contentType = item.category === "tournament-results" ? "tournament_result" as const : "article" as const;
+    return toRawItemRow(item, runId, contentType);
+  });
   yield* Effect.logInfo(`Converted ${rows.length} rows for BigQuery`);
 
   if (isDryRun) {

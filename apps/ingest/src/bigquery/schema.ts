@@ -33,9 +33,18 @@ export const CategoryLiteral = S.Literal(
   "tournament-results",
 );
 
+export const ContentTypeLiteral = S.Literal(
+  "article",
+  "card",
+  "deck_list",
+  "tournament_result",
+  "transcript",
+);
+
 export const RawItemRowSchema = S.Struct({
   category: CategoryLiteral,
   content_hash: S.String,
+  content_type: ContentTypeLiteral,
   ingested_at: S.String,
   metadata: S.NullOr(S.Unknown),
   published_at: S.String,
@@ -105,6 +114,7 @@ export function toNewsletterItem(row: RawItemRow): NewsletterItem {
 export function toRawItemRow(
   item: EnrichedNewsletterItem,
   runId: string,
+  contentType: RawItemRow["content_type"] = "article",
 ): RawItemRow {
   const canonical = normalizeUrl(item.url);
   const hash = contentHash(item.title, item.summary);
@@ -113,6 +123,7 @@ export function toRawItemRow(
   return {
     category: item.category,
     content_hash: hash,
+    content_type: contentType,
     ingested_at: new Date().toISOString(),
     metadata: {
       canonicalUrl: canonical,

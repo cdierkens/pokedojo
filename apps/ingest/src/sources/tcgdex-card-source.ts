@@ -305,6 +305,7 @@ export const makeTcgdexCardSource = (deps: {
       const row = {
         category: "core" as const,
         content_hash: hash,
+        content_type: "card" as const,
         ingested_at: new Date().toISOString(),
         metadata: {
           ...semanticFields,
