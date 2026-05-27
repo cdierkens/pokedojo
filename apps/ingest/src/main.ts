@@ -25,6 +25,7 @@ import { WorkOrchestratorLive } from "./orchestration/work-orchestrator.js";
 import { HttpLive } from "./server.js";
 import { makeCloudDispatcher } from "./services/cloud-dispatcher.js";
 import { Dispatcher, makeLocalDispatcher } from "./services/dispatcher.js";
+import { makeLimitlessDecklistSource } from "./sources/limitless-decklist-source.js";
 import { makeLimitlessTournamentSource } from "./sources/limitless-tournament-source.js";
 import { makeSourceRegistry } from "./sources/registry.js";
 import { makeTcgdexCardSource } from "./sources/tcgdex-card-source.js";
@@ -61,6 +62,7 @@ const SourceRegistryLayer = Layer.unwrapEffect(
   Effect.gen(function* () {
     const bqIngest = yield* BigQueryIngest;
     return makeSourceRegistry({
+      "limitless-decklists": makeLimitlessDecklistSource({ bqIngest }),
       "limitless-tournaments": makeLimitlessTournamentSource({ bqIngest }),
       tcgdex: makeTcgdexCardSource({ bqIngest }),
     });
