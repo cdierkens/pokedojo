@@ -67,7 +67,7 @@ export function createIngestInfra(args: {
                 ],
                 ports: { containerPort: 8080 },
                 resources: {
-                    limits: { cpu: "1", memory: "512Mi" },
+                    limits: { cpu: "1", memory: "1Gi" },
                 },
             }],
             scaling: {
@@ -274,6 +274,26 @@ export function createIngestInfra(args: {
             httpMethod: "POST",
             headers: { "Content-Type": "application/json" },
             body: Buffer.from(JSON.stringify({ source: "youtube-community", params: {} })).toString("base64"),
+            oidcToken: {
+                serviceAccountEmail: ingestSa.email,
+            },
+        },
+        retryConfig: {
+            retryCount: 1,
+        },
+    });
+
+    new gcp.cloudscheduler.Job("pokebeach-articles-daily", {
+        name: "pokedojo-pokebeach-articles-daily",
+        description: "Daily PokeBeach article sync — scrapes homepage for new TCG articles",
+        schedule: "0 9 * * *", // 9:00am UTC daily
+        timeZone: "Etc/UTC",
+        region,
+        httpTarget: {
+            uri: pulumi.interpolate`${ingestService.uri}/dispatch`,
+            httpMethod: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: Buffer.from(JSON.stringify({ source: "pokebeach-articles", params: {} })).toString("base64"),
             oidcToken: {
                 serviceAccountEmail: ingestSa.email,
             },
