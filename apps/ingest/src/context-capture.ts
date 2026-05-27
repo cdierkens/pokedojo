@@ -7,7 +7,10 @@
  * remote debugging enabled. The user navigates freely — WAFs see a normal
  * browser. Once past any challenges, press Enter and we connect via CDP to
  * extract cookies/storage.
+ *
+ * If BROWSER_CONTEXT_BUCKET is set, also uploads the context to GCS.
  */
+import { Storage } from "@google-cloud/storage";
 import { Effect } from "effect";
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -144,6 +147,16 @@ async function main() {
 
   process.stdout.write(`\n✅ Context saved to: ${contextPath}\n`);
   process.stdout.write("   Cookies and localStorage captured.\n");
+
+  // Upload to GCS if bucket is configured
+  const bucket = process.env.BROWSER_CONTEXT_BUCKET;
+  if (bucket) {
+    const gcsKey = `contexts/${siteKey}.json`;
+    const storage = new Storage();
+    await storage.bucket(bucket).upload(contextPath, { destination: gcsKey });
+    process.stdout.write(`   Uploaded to gs://${bucket}/${gcsKey}\n`);
+  }
+
   process.stdout.write("   You can now run headless scrapers with this context.\n");
 }
 

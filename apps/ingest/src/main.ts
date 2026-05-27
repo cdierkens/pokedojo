@@ -19,6 +19,7 @@ import { Effect, Layer, Logger, LogLevel } from "effect";
 
 import { BigQueryClientLive } from "./bigquery/client.js";
 import { BigQueryIngest, BigQueryIngestLive } from "./bigquery/ingest.js";
+import { BrowserScraper, BrowserScraperLive } from "./browser-scrape.js";
 import { BatchLoaderDryRun } from "./layers/batch-loader-dry-run.js";
 import { DispatchOrchestratorLive } from "./orchestration/dispatch-orchestrator.js";
 import { WorkOrchestratorLive } from "./orchestration/work-orchestrator.js";
@@ -27,6 +28,7 @@ import { makeCloudDispatcher } from "./services/cloud-dispatcher.js";
 import { Dispatcher, makeLocalDispatcher } from "./services/dispatcher.js";
 import { makeLimitlessDecklistSource } from "./sources/limitless-decklist-source.js";
 import { makeLimitlessTournamentSource } from "./sources/limitless-tournament-source.js";
+import { makePokeBeachArticleSource } from "./sources/pokebeach-article-source.js";
 import { makeSourceRegistry } from "./sources/registry.js";
 import { makeTcgdexCardSource } from "./sources/tcgdex-card-source.js";
 import { makeYouTubeCommunitySource } from "./sources/youtube-community-source.js";
@@ -66,6 +68,7 @@ const BigQueryStack = BigQueryIngestLive.pipe(Layer.provide(BigQueryClientLive))
 const SourceRegistryLayer = Layer.unwrapEffect(
   Effect.gen(function* () {
     const bqIngest = yield* BigQueryIngest;
+    const browserScraper = yield* BrowserScraper;
 
     // YouTube shared services
     const youtube = makeYouTubeApiClient(youtubeApiKey);
@@ -74,6 +77,7 @@ const SourceRegistryLayer = Layer.unwrapEffect(
     return makeSourceRegistry({
       "limitless-decklists": makeLimitlessDecklistSource({ bqIngest }),
       "limitless-tournaments": makeLimitlessTournamentSource({ bqIngest }),
+      "pokebeach-articles": makePokeBeachArticleSource({ bqIngest, browserScraper }),
       tcgdex: makeTcgdexCardSource({ bqIngest }),
       "youtube-community": makeYouTubeCommunitySource({
         bqIngest,
@@ -101,7 +105,7 @@ const SourceRegistryLayer = Layer.unwrapEffect(
       }),
     });
   })
-).pipe(Layer.provide(BigQueryStack));
+).pipe(Layer.provide(BigQueryStack), Layer.provide(BrowserScraperLive));
 
 // Orchestrators depend on: RunTracker, SourceRegistry, Dispatcher
 // BatchLoader requirement propagates up from Dispatcher.dispatch calls

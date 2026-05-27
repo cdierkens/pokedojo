@@ -1,3 +1,4 @@
+import { Storage } from "@google-cloud/storage";
 import { Context, Duration, Effect, Layer } from "effect";
 /**
  * Effect service for browser-based scraping using a real headed Chrome process.
@@ -12,9 +13,12 @@ import { Context, Duration, Effect, Layer } from "effect";
  *   4. Save cookies at the end to keep the session fresh
  *
  * This service implements that pattern as an Effect service.
+ *
+ * Context files (cookies/storage state) are persisted to GCS when
+ * BROWSER_CONTEXT_BUCKET is set, with local filesystem as fallback for dev.
  */
 import { type ChildProcess, spawn } from "node:child_process";
-import { access, writeFile } from "node:fs/promises";
+import { access, mkdir, writeFile } from "node:fs/promises";
 import * as path from "node:path";
 import { chromium } from "playwright-core";
 
@@ -114,18 +118,50 @@ export const BrowserScraper = Context.GenericTag<BrowserScraper>(
   "@pokedojo/ingest/BrowserScraper",
 );
 
-// --- Helpers ---
+// --- GCS Context Storage ---
+
+const CONTEXT_BUCKET = process.env.BROWSER_CONTEXT_BUCKET;
 
 function assertContextExists(
   site: string,
 ): Effect.Effect<string, ContextNotFoundError> {
   const ctxPath = getContextPath(site);
+
+  // If GCS bucket is configured, download context from there
+  if (CONTEXT_BUCKET) {
+    return downloadContextFromGcs(site);
+  }
+
+  // Local filesystem fallback (dev mode)
   return Effect.gen(function* () {
     yield* Effect.tryPromise({
       catch: () => new ContextNotFoundError(site, ctxPath),
       try: () => access(ctxPath),
     });
     return ctxPath;
+  });
+}
+
+/**
+ * Download a context file from GCS to the local filesystem.
+ * Returns the local path where the file was written.
+ */
+function downloadContextFromGcs(
+  site: string,
+): Effect.Effect<string, ContextNotFoundError> {
+  const localPath = getContextPath(site);
+  const gcsKey = `contexts/${site}.json`;
+  return Effect.tryPromise({
+    catch: () => new ContextNotFoundError(site, `gs://${CONTEXT_BUCKET}/${gcsKey}`),
+    try: async () => {
+      const storage = getGcsStorage();
+       
+      const bucket = storage.bucket(CONTEXT_BUCKET!);
+      const [contents] = await bucket.file(gcsKey).download();
+      await mkdir(path.dirname(localPath), { recursive: true });
+      await writeFile(localPath, contents);
+      return localPath;
+    },
   });
 }
 
@@ -152,9 +188,12 @@ function extractPageContent(
 
       const html = await page.content();
 
-      // Save fresh cookies before disconnecting
+      // Save fresh cookies locally
       const state = await ctx.storageState();
       await writeFile(getContextPath(site), JSON.stringify(state, null, 2));
+
+      // Upload refreshed context to GCS for persistence across instances
+      await Effect.runPromise(uploadContextToGcs(site));
 
       await browser.close();
       return { html, statusCode: 200 };
@@ -170,12 +209,18 @@ function extractPageContent(
   );
 }
 
+// --- Helpers ---
+
 function getChromePath(): string {
   return CHROME_PATHS[process.platform] ?? CHROME_PATHS.linux;
 }
 
 function getContextPath(site: string): string {
   return path.join(CONTEXTS_DIR, `${site}.json`);
+}
+
+function getGcsStorage(): Storage {
+  return new Storage();
 }
 
 /**
@@ -261,6 +306,31 @@ function spawnChrome(
       return { chrome };
     },
   });
+}
+
+/**
+ * Upload a context file from local filesystem to GCS.
+ */
+function uploadContextToGcs(site: string): Effect.Effect<void, never> {
+  if (!CONTEXT_BUCKET) return Effect.void;
+  const localPath = getContextPath(site);
+  const gcsKey = `contexts/${site}.json`;
+  return Effect.tryPromise({
+    catch: () => undefined,
+    try: async () => {
+      const storage = getGcsStorage();
+      const bucket = storage.bucket(CONTEXT_BUCKET);
+      await bucket.upload(localPath, { destination: gcsKey });
+    },
+  }).pipe(
+    Effect.tapError(() =>
+      Effect.sync(() => {
+        // eslint-disable-next-line no-console
+        console.warn(`[BrowserScraper] Failed to upload context to GCS for ${site}`);
+      }),
+    ),
+    Effect.catchAll(() => Effect.void),
+  );
 }
 
 // --- Layer ---

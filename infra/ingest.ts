@@ -48,6 +48,25 @@ export function createIngestInfra(args: {
         },
     });
 
+    // --- GCS: browser context storage for WAF-protected sites ---
+
+    const contextBucket = new gcp.storage.Bucket("browser-contexts", {
+        name: `${project}-browser-contexts`,
+        location: "US",
+        uniformBucketLevelAccess: true,
+        lifecycleRules: [{
+            action: { type: "Delete" },
+            condition: { age: 90 }, // contexts older than 90 days are stale
+        }],
+    });
+
+    // IAM: ingest SA can read/write context files
+    new gcp.storage.BucketIAMMember("ingest-sa-context-access", {
+        bucket: contextBucket.name,
+        role: "roles/storage.objectUser",
+        member: pulumi.interpolate`serviceAccount:${ingestSa.email}`,
+    });
+
     // Cloud Run service for ingest workers
     const ingestService = new gcp.cloudrunv2.Service("pokedojo-ingest", {
         name: "pokedojo-ingest",
@@ -64,10 +83,11 @@ export function createIngestInfra(args: {
                     { name: "CLOUD_TASKS_QUEUE", valueSource: undefined, value: pulumi.interpolate`projects/${project}/locations/${region}/queues/${ingestQueue.name}` },
                     { name: "INGEST_SERVICE_URL", valueSource: undefined, value: "" },
                     { name: "YOUTUBE_API_KEY", value: config.requireSecret("youtubeApiKey") },
+                    { name: "BROWSER_CONTEXT_BUCKET", valueSource: undefined, value: pulumi.interpolate`${contextBucket.name}` },
                 ],
                 ports: { containerPort: 8080 },
                 resources: {
-                    limits: { cpu: "1", memory: "512Mi" },
+                    limits: { cpu: "1", memory: "1Gi" },
                 },
             }],
             scaling: {
@@ -274,6 +294,26 @@ export function createIngestInfra(args: {
             httpMethod: "POST",
             headers: { "Content-Type": "application/json" },
             body: Buffer.from(JSON.stringify({ source: "youtube-community", params: {} })).toString("base64"),
+            oidcToken: {
+                serviceAccountEmail: ingestSa.email,
+            },
+        },
+        retryConfig: {
+            retryCount: 1,
+        },
+    });
+
+    new gcp.cloudscheduler.Job("pokebeach-articles-daily", {
+        name: "pokedojo-pokebeach-articles-daily",
+        description: "Daily PokeBeach article sync — scrapes homepage for new TCG articles",
+        schedule: "0 9 * * *", // 9:00am UTC daily
+        timeZone: "Etc/UTC",
+        region,
+        httpTarget: {
+            uri: pulumi.interpolate`${ingestService.uri}/dispatch`,
+            httpMethod: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: Buffer.from(JSON.stringify({ source: "pokebeach-articles", params: {} })).toString("base64"),
             oidcToken: {
                 serviceAccountEmail: ingestSa.email,
             },
