@@ -84,7 +84,7 @@ const SourceRegistryLayer = Layer.unwrapEffect(
       "limitless-tournaments": makeLimitlessTournamentSource({ bqIngest }),
       "pokebeach-articles": makePokeBeachArticleSource({ bqIngest, browserScraper }),
       "pokemon-news": makePokemonNewsSource({ bqIngest, browserScraper }),
-      "reddit-posts": makeRedditPostsSource({ bqIngest }),
+      "reddit-posts": makeRedditPostsSource({ bqIngest, browserScraper }),
       tcgdex: makeTcgdexCardSource({ bqIngest }),
       twitter: makeTwitterSource({ bqIngest, browserScraper }),
       "youtube-community": makeYouTubeCommunitySource({
