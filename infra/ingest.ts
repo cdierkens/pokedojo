@@ -48,6 +48,25 @@ export function createIngestInfra(args: {
         },
     });
 
+    // --- GCS: browser context storage for WAF-protected sites ---
+
+    const contextBucket = new gcp.storage.Bucket("browser-contexts", {
+        name: `${project}-browser-contexts`,
+        location: "US",
+        uniformBucketLevelAccess: true,
+        lifecycleRules: [{
+            action: { type: "Delete" },
+            condition: { age: 90 }, // contexts older than 90 days are stale
+        }],
+    });
+
+    // IAM: ingest SA can read/write context files
+    new gcp.storage.BucketIAMMember("ingest-sa-context-access", {
+        bucket: contextBucket.name,
+        role: "roles/storage.objectUser",
+        member: pulumi.interpolate`serviceAccount:${ingestSa.email}`,
+    });
+
     // Cloud Run service for ingest workers
     const ingestService = new gcp.cloudrunv2.Service("pokedojo-ingest", {
         name: "pokedojo-ingest",
@@ -64,6 +83,7 @@ export function createIngestInfra(args: {
                     { name: "CLOUD_TASKS_QUEUE", valueSource: undefined, value: pulumi.interpolate`projects/${project}/locations/${region}/queues/${ingestQueue.name}` },
                     { name: "INGEST_SERVICE_URL", valueSource: undefined, value: "" },
                     { name: "YOUTUBE_API_KEY", value: config.requireSecret("youtubeApiKey") },
+                    { name: "BROWSER_CONTEXT_BUCKET", valueSource: undefined, value: pulumi.interpolate`${contextBucket.name}` },
                 ],
                 ports: { containerPort: 8080 },
                 resources: {
