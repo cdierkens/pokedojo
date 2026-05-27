@@ -94,7 +94,7 @@ export const fetchMetaSnapshot = (
  */
 export function parseMetaTable(html: string): readonly MetaDeck[] {
   // Find the data table
-  const tableMatch = html.match(/<table[^>]*class="[^"]*data-table[^"]*"[^>]*>([\s\S]*?)<\/table>/);
+  const tableMatch = /<table[^>]*class="[^"]*data-table[^"]*"[^>]*>([\s\S]*?)<\/table>/.exec(html);
   if (!tableMatch) return [];
 
   const tableHtml = tableMatch[1];
@@ -112,22 +112,22 @@ export function parseMetaTable(html: string): readonly MetaDeck[] {
     if (!cells || cells.length < 5) continue;
 
     // Cell 0: rank number
-    const rankMatch = cells[0].match(/>(\d+)<\/td>/);
+    const rankMatch = />(\d+)<\/td>/.exec(cells[0]);
     const rank = rankMatch ? parseInt(rankMatch[1], 10) : 0;
 
     // Cell 1: pokemon icons
     const iconRegex = /alt="([^"]+)"/g;
     const pokemonIcons: string[] = [];
-    let iconMatch: RegExpExecArray | null;
+    let iconMatch: null | RegExpExecArray;
     while ((iconMatch = iconRegex.exec(cells[1])) !== null) {
       pokemonIcons.push(iconMatch[1]);
     }
 
     // Cell 2: deck name + link
-    const linkMatch = cells[2].match(/href="\/decks\/(\d+)"/);
+    const linkMatch = /href="\/decks\/(\d+)"/.exec(cells[2]);
     const deckId = linkMatch ? linkMatch[1] : "";
     // Get deck name — strip HTML tags and annotation spans
-    const nameHtml = cells[2].match(/<a[^>]*>([\s\S]*?)<\/a>/);
+    const nameHtml = /<a[^>]*>([\s\S]*?)<\/a>/.exec(cells[2]);
     const rawName = nameHtml ? nameHtml[1] : "";
     const name = rawName
       .replace(/<span[^>]*>([^<]*)<\/span>/g, "$1")
@@ -135,11 +135,11 @@ export function parseMetaTable(html: string): readonly MetaDeck[] {
       .trim();
 
     // Cell 3: points
-    const pointsMatch = cells[3].match(/>(\d+)<\/td>/);
+    const pointsMatch = />(\d+)<\/td>/.exec(cells[3]);
     const points = pointsMatch ? parseInt(pointsMatch[1], 10) : 0;
 
     // Cell 4: share percentage
-    const shareMatch = cells[4].match(/([\d.]+)%/);
+    const shareMatch = /([\d.]+)%/.exec(cells[4]);
     const sharePct = shareMatch ? parseFloat(shareMatch[1]) : 0;
 
     if (deckId && name) {

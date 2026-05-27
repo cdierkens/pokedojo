@@ -38,14 +38,14 @@ async function main() {
         }
         return Effect.succeed({ insertedCount: rows.length, skippedCount: 0 });
       },
-      mergeItems: (rows) => {
+      mergeItems: (rows, _mergeKeys) => {
         console.log(`[DRY RUN] Would merge ${rows.length} rows`);
-        return Effect.succeed({ mergedCount: rows.length });
+        return Effect.succeed({ insertedCount: 0, mergedCount: rows.length, updatedCount: 0 });
       },
     };
   } else {
     const bq = new BigQuery();
-    const layer = Layer.succeed(BigQueryClient, { client: bq });
+    const layer = Layer.succeed(BigQueryClient, { dataset: "pokedojo", instance: bq, table: "raw_items" });
     bqIngest = await Effect.runPromise(
       BigQueryIngest.pipe(Effect.provide(BigQueryIngestLive), Effect.provide(layer)),
     );
@@ -68,7 +68,7 @@ async function main() {
 
   // Print summary
   for (const unit of units) {
-    const meta = unit.metadata as Record<string, unknown>; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- e2e script
+    const meta = unit.metadata!;
     const line = `  #${meta.rank} ${meta.name} — ${meta.sharePct}% (${meta.points} pts)`;
     console.log(line);
     if (verbose) {
