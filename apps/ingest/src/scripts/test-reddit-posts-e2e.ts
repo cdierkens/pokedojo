@@ -18,6 +18,7 @@ import { Effect, Layer } from "effect";
 
 import { BigQueryClient } from "../bigquery/client.js";
 import { BigQueryIngest, BigQueryIngestLive } from "../bigquery/ingest.js";
+import { BrowserScraper, BrowserScraperLive } from "../browser-scrape.js";
 import { makeRedditPostsSource } from "../sources/reddit-posts-source.js";
 
 const dryRun = process.argv.includes("--dry-run");
@@ -54,7 +55,13 @@ async function main() {
     );
   }
 
-  const source = makeRedditPostsSource({ bqIngest });
+  const browserScraper = await Effect.runPromise(
+    Effect.provide(
+      Effect.map(BrowserScraper, (s) => s),
+      BrowserScraperLive,
+    ),
+  );
+  const source = makeRedditPostsSource({ bqIngest, browserScraper });
 
   // 1. Discover
   console.log("--- DISCOVER ---");

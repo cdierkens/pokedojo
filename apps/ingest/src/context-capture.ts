@@ -29,6 +29,10 @@ const SITES: Record<string, { name: string; url: string }> = {
     name: "Pokemon.com",
     url: "https://www.pokemon.com/us/pokemon-tcg",
   },
+  reddit: {
+    name: "Reddit r/pkmntcg",
+    url: "https://old.reddit.com/r/pkmntcg/top/?t=week",
+  },
   twitter: {
     name: "Twitter/X",
     url: "https://x.com/home",

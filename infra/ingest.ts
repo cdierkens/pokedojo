@@ -215,7 +215,10 @@ export function createIngestInfra(args: {
             },
         },
         retryConfig: {
-            retryCount: 1,
+            retryCount: 3,
+            minBackoffDuration: "30s",
+            maxBackoffDuration: "120s",
+            maxDoublings: 2,
         },
     });
 
@@ -237,7 +240,10 @@ export function createIngestInfra(args: {
             },
         },
         retryConfig: {
-            retryCount: 1,
+            retryCount: 3,
+            minBackoffDuration: "30s",
+            maxBackoffDuration: "120s",
+            maxDoublings: 2,
         },
     });
 
@@ -259,7 +265,10 @@ export function createIngestInfra(args: {
             },
         },
         retryConfig: {
-            retryCount: 1,
+            retryCount: 3,
+            minBackoffDuration: "30s",
+            maxBackoffDuration: "120s",
+            maxDoublings: 2,
         },
     });
 
@@ -279,7 +288,10 @@ export function createIngestInfra(args: {
             },
         },
         retryConfig: {
-            retryCount: 1,
+            retryCount: 3,
+            minBackoffDuration: "30s",
+            maxBackoffDuration: "120s",
+            maxDoublings: 2,
         },
     });
 
@@ -299,7 +311,10 @@ export function createIngestInfra(args: {
             },
         },
         retryConfig: {
-            retryCount: 1,
+            retryCount: 3,
+            minBackoffDuration: "30s",
+            maxBackoffDuration: "120s",
+            maxDoublings: 2,
         },
     });
 
@@ -319,7 +334,10 @@ export function createIngestInfra(args: {
             },
         },
         retryConfig: {
-            retryCount: 1,
+            retryCount: 3,
+            minBackoffDuration: "30s",
+            maxBackoffDuration: "120s",
+            maxDoublings: 2,
         },
     });
 
@@ -340,7 +358,10 @@ export function createIngestInfra(args: {
             },
         },
         retryConfig: {
-            retryCount: 1,
+            retryCount: 3,
+            minBackoffDuration: "30s",
+            maxBackoffDuration: "120s",
+            maxDoublings: 2,
         },
     });
 
@@ -360,7 +381,10 @@ export function createIngestInfra(args: {
             },
         },
         retryConfig: {
-            retryCount: 2,
+            retryCount: 3,
+            minBackoffDuration: "30s",
+            maxBackoffDuration: "120s",
+            maxDoublings: 2,
         },
     });
 
@@ -380,7 +404,10 @@ export function createIngestInfra(args: {
             },
         },
         retryConfig: {
-            retryCount: 1,
+            retryCount: 3,
+            minBackoffDuration: "30s",
+            maxBackoffDuration: "120s",
+            maxDoublings: 2,
         },
     });
 
@@ -400,7 +427,10 @@ export function createIngestInfra(args: {
             },
         },
         retryConfig: {
-            retryCount: 2,
+            retryCount: 3,
+            minBackoffDuration: "30s",
+            maxBackoffDuration: "120s",
+            maxDoublings: 2,
         },
     });
 
