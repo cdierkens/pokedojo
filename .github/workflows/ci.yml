@@ -5,12 +5,25 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy_target:
+        description: 'Force deploy target (bypasses change detection)'
+        required: false
+        type: choice
+        options:
+          - 'none'
+          - 'all'
+          - 'infra'
+          - 'web'
+          - 'ingest'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # ─── Checks (always run) ───────────────────────────────────────────────
   typecheck:
     name: Type Check
     runs-on: ubuntu-latest
@@ -48,7 +61,7 @@ jobs:
           node-version: 24
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter web test
+      - run: pnpm test
 
   e2e-test:
     name: E2E Tests
@@ -83,10 +96,131 @@ jobs:
           FIRESTORE_DATABASE_ID: "(default)"
           POKEDOJO_ENV: dev
 
-  success:
-    name: Success
-    needs: [typecheck, lint, unit-test, e2e-test]
+  # ─── Change Detection (only on main/dispatch) ─────────────────────────
+  detect-changes:
+    name: Detect Changes
     runs-on: ubuntu-latest
-    if: always()
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    outputs:
+      infra: ${{ steps.filter.outputs.infra }}
+      web: ${{ steps.filter.outputs.web }}
+      ingest: ${{ steps.filter.outputs.ingest }}
     steps:
-      - run: echo "All checks passed"
+      - uses: actions/checkout@v6
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            infra:
+              - 'infra/**'
+            web:
+              - 'apps/web/**'
+              - 'packages/**'
+              - 'Dockerfile'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+            ingest:
+              - 'apps/ingest/**'
+              - 'packages/**'
+              - 'pnpm-lock.yaml'
+
+  # ─── Deploy Infrastructure (Pulumi) ───────────────────────────────────
+  deploy-infra:
+    name: Deploy Infra
+    needs: [typecheck, lint, unit-test, detect-changes]
+    if: |
+      needs.detect-changes.outputs.infra == 'true' ||
+      github.event.inputs.deploy_target == 'infra' ||
+      github.event.inputs.deploy_target == 'all'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Install Pulumi CLI
+        run: curl -fsSL https://get.pulumi.com | sh && echo "$HOME/.pulumi/bin" >> $GITHUB_PATH
+      - name: Pulumi up
+        working-directory: infra
+        run: |
+          pulumi login gs://pokedojo-pulumi-state-pokemon-496719
+          pulumi up --yes --stack dev
+        env:
+          PULUMI_CONFIG_PASSPHRASE: ${{ secrets.PULUMI_CONFIG_PASSPHRASE }}
+
+  # ─── Deploy Web ───────────────────────────────────────────────────────
+  deploy-web:
+    name: Deploy Web
+    needs: [typecheck, lint, unit-test, e2e-test, detect-changes, deploy-infra]
+    if: |
+      always() &&
+      (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success' && needs.e2e-test.result == 'success') &&
+      (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') &&
+      (needs.detect-changes.outputs.web == 'true' || github.event.inputs.deploy_target == 'web' || github.event.inputs.deploy_target == 'all')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker ${{ vars.GCP_REGION }}-docker.pkg.dev --quiet
+      - name: Build and push Docker image
+        run: |
+          IMAGE="${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GOOGLE_CLOUD_PROJECT }}/pokedojo/web:${{ github.sha }}"
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+      - name: Update Cloud Run service image
+        run: |
+          gcloud run services update pokedojo-web-dev \
+            --image "${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GOOGLE_CLOUD_PROJECT }}/pokedojo/web:${{ github.sha }}" \
+            --region ${{ vars.GCP_REGION }}
+
+  # ─── Deploy Ingest ────────────────────────────────────────────────────
+  deploy-ingest:
+    name: Deploy Ingest
+    needs: [typecheck, lint, unit-test, detect-changes, deploy-infra]
+    if: |
+      always() &&
+      (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success') &&
+      (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') &&
+      (needs.detect-changes.outputs.ingest == 'true' || github.event.inputs.deploy_target == 'ingest' || github.event.inputs.deploy_target == 'all')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker ${{ vars.GCP_REGION }}-docker.pkg.dev --quiet
+      - name: Build and push Docker image
+        run: |
+          IMAGE="${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GOOGLE_CLOUD_PROJECT }}/pokedojo/ingest:${{ github.sha }}"
+          docker build -t "$IMAGE" -f apps/ingest/Dockerfile .
+          docker push "$IMAGE"
+      - name: Update Cloud Run service image
+        run: |
+          gcloud run services update pokedojo-ingest \
+            --image "${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GOOGLE_CLOUD_PROJECT }}/pokedojo/ingest:${{ github.sha }}" \
+            --region ${{ vars.GCP_REGION }}
