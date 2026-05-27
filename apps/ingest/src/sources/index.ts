@@ -1,4 +1,5 @@
 export { makeLimitlessDecklistSource } from "./limitless-decklist-source.js";
+export { makeLimitlessMetaSource } from "./limitless-meta-source.js";
 export { makeLimitlessTournamentSource } from "./limitless-tournament-source.js";
 export { makePokeBeachArticleSource } from "./pokebeach-article-source.js";
 export { makePokemonNewsSource } from "./pokemon-news-source.js";

@@ -34,9 +34,9 @@ const FORMAT = "TEF-POR";
 export const makeLimitlessMetaSource = (deps: {
   bqIngest: BigQueryIngest;
 }): Source => ({
-  computeWatermark: (_ctx: WatermarkContext) => Effect.succeed(null),
+  computeWatermark: (_ctx: WatermarkContext) => Effect.succeed({} as Record<string, unknown>), // eslint-disable-line @typescript-eslint/consistent-type-assertions -- empty watermark (no dedup)
 
-  discover: (ctx: DiscoverContext<unknown>) =>
+  discover: (_ctx: DiscoverContext<unknown>) =>
     fetchMetaSnapshot({ format: FORMAT }).pipe(
       Effect.map((decks) =>
         decks.map((deck) => ({

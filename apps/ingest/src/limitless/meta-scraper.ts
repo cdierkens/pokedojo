@@ -4,7 +4,7 @@
  * Fetches server-rendered HTML from limitlesstcg.com/decks and extracts the
  * meta share table. No browser needed — the table is in the initial HTML response.
  */
-import { Duration, Effect, Schema } from "effect";
+import { Effect, Schema } from "effect";
 
 // --- Errors ---
 
@@ -85,7 +85,7 @@ export const fetchMetaSnapshot = (
     });
 
     return parseMetaTable(html);
-  }).pipe(Effect.timeout(Duration.millis(timeoutMs + 5000)));
+  });
 };
 
 /**

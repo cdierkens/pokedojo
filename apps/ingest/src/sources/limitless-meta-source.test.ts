@@ -112,12 +112,13 @@ describe("limitless-meta source", () => {
     });
   });
 
-  it("computeWatermark returns null (no dedup)", async () => {
+  it("computeWatermark returns empty object (no dedup)", async () => {
     const bqIngest = makeMockBqIngest();
     const source = makeLimitlessMetaSource({ bqIngest });
 
     const watermark = await Effect.runPromise(
-      source.computeWatermark({
+      source.computeWatermark!({
+        params: {},
         run: {
           completedAt: null,
           errors: [],
@@ -126,21 +127,21 @@ describe("limitless-meta source", () => {
           itemsProcessed: 0,
           metadata: {},
           source: "limitless-meta",
-          startedAt: new Date().toISOString(),
+          startedAt: new Date(),
           status: "running",
-          watermark: null,
+          watermark: undefined,
         },
       }),
     );
 
-    expect(watermark).toBeNull();
+    expect(watermark).toEqual({});
   });
 
   it("getDiscoveryMetadata returns format info", () => {
     const bqIngest = makeMockBqIngest();
     const source = makeLimitlessMetaSource({ bqIngest });
 
-    const meta = source.getDiscoveryMetadata?.();
+    const meta = source.getDiscoveryMetadata!();
     expect(meta).toEqual({ format: "TEF-POR" });
   });
 });
