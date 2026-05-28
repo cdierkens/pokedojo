@@ -9,6 +9,7 @@ import type { Pipeline } from "./types.js";
 
 import { decisionTrainerPipeline } from "./decision-trainer/pipeline.js";
 import { PipelineNotFoundError } from "./errors.js";
+import { newsletterPipeline } from "./newsletter/pipeline.js";
 
 // ---------------------------------------------------------------------------
 // Registry
@@ -16,7 +17,7 @@ import { PipelineNotFoundError } from "./errors.js";
 
 const pipelines = new Map<string, Pipeline>([
   [decisionTrainerPipeline.name, decisionTrainerPipeline],
-  // Newsletter pipeline will be added here after migration
+  [newsletterPipeline.name, newsletterPipeline],
 ]);
 
 /** Get a pipeline by name, or return a PipelineNotFoundError Effect */
