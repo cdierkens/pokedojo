@@ -56,6 +56,36 @@ describe("Extraction Pass", () => {
     expect(result[0].prompt_hash).toHaveLength(64);
   });
 
+  it("extracts transcript from transcript_text field (BQ naming)", async () => {
+    const input = [
+      {
+        content_type: "vod_transcript",
+        metadata: { transcript_text: "Turn 1: Moffitt plays Nest Ball..." },
+        source_item_id: "yt:video-bq-field",
+      },
+    ];
+
+    const result = await Effect.runPromise(extractionPass.execute(input, makeCtx()));
+
+    expect(result).toHaveLength(1);
+    expect(result[0].source_item_id).toBe("yt:video-bq-field");
+  });
+
+  it("extracts transcript from string-encoded JSON metadata", async () => {
+    const input = [
+      {
+        content_type: "vod_transcript",
+        metadata: JSON.stringify({ transcript_text: "Turn 1: Moffitt plays Nest Ball..." }),
+        source_item_id: "yt:video-json-str",
+      },
+    ];
+
+    const result = await Effect.runPromise(extractionPass.execute(input, makeCtx()));
+
+    expect(result).toHaveLength(1);
+    expect(result[0].source_item_id).toBe("yt:video-json-str");
+  });
+
   it("returns empty array for items with no transcript", async () => {
     const input = [
       {

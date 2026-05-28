@@ -13,7 +13,13 @@ import { makeDecisionTrainerPipeline } from "../transform/decision-trainer/pipel
 import { createDecisionTrainerSink } from "../transform/decision-trainer/sink.js";
 import { runPipeline } from "../transform/runner.js";
 import { TransformerLLM, TransformerRunner, TransformerRunnerLive } from "../transform/transformer-runner.js";
-import { WatermarkServiceLive } from "../transform/watermark.js";
+import { WatermarkFirestoreClient, WatermarkServiceLive } from "../transform/watermark.js";
+
+/** Bridge: provide WatermarkFirestoreClient from FirestoreClient */
+const WatermarkFirestoreClientLive = Layer.effect(
+  WatermarkFirestoreClient,
+  Effect.map(FirestoreClient, ({ db }) => ({ db })),
+);
 
 /** TransformerLLM layer — wraps GeminiService for the TransformerRunner */
 const TransformerLLMLive = Layer.effect(
@@ -109,6 +115,7 @@ export const transformHandler = Effect.gen(function* () {
   Effect.provide(TransformerBQReaderLive),
   Effect.provide(BigQueryClientLive),
   Effect.provide(WatermarkServiceLive),
+  Effect.provide(WatermarkFirestoreClientLive),
   Effect.provide(FirestoreClientLive),
   Effect.provide(GeminiServiceLive),
   Effect.catchAll((error) => {

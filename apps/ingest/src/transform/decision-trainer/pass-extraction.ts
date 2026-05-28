@@ -84,10 +84,33 @@ export const extractionPass: Pass<ExtractionInput, VodExtraction> = {
 // ---------------------------------------------------------------------------
 
 function extractTranscript(metadata: unknown): string | undefined {
-  if (metadata != null && typeof metadata === "object" && "transcript" in metadata) {
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- narrowed via "in" check
-    const val = (metadata as { transcript: unknown }).transcript;
-    return typeof val === "string" && val.length > 0 ? val : undefined;
+  if (metadata == null) return undefined;
+  // BQ SDK may return JSON columns as strings or parsed objects
+  const obj = parseMetadataObject(metadata);
+  if (!obj) return undefined;
+  // Support both "transcript_text" (BQ column name) and "transcript" (legacy)
+  const val = obj.transcript_text ?? obj.transcript;
+  return typeof val === "string" && val.length > 0 ? val : undefined;
+}
+
+function parseMetadataObject(metadata: unknown): Record<string, unknown> | undefined {
+  if (typeof metadata === "string") {
+    const parsed: unknown = safeJsonParse(metadata);
+    if (parsed && typeof parsed === "object") {
+      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- justified: JSON.parse returns unknown, narrowed via typeof
+      return parsed as Record<string, unknown>;
+    }
+    return undefined;
+  }
+  if (typeof metadata === "object") {
+    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- justified: narrowed via typeof above
+    return metadata as Record<string, unknown>;
   }
   return undefined;
+}
+
+function safeJsonParse(str: string): unknown {
+  return Effect.runSync(
+    Effect.try({ catch: () => undefined, try: () => JSON.parse(str) }),
+  );
 }

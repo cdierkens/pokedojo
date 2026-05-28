@@ -69,9 +69,10 @@ export const TransformerBQReaderLive = Layer.effect(
             },
           });
 
-          return rows.map((row: unknown) =>
-            Schema.decodeUnknownSync(RawItemRowSchema, { onExcessProperty: "ignore" })(row),
-          );
+          return rows.map((row: unknown) => {
+            const normalized = normalizeTimestamps(row);
+            return Schema.decodeUnknownSync(RawItemRowSchema, { onExcessProperty: "ignore" })(normalized);
+          });
         }),
     };
   }),
@@ -90,4 +91,31 @@ function metadataOpToSql(op: MetadataFilter["op"]): string {
     case "lte":
       return "<=";
   }
+}
+
+/** Coerce BigQuery SDK timestamp objects ({ value: string }) to plain ISO strings */
+function normalizeTimestamps(row: unknown): unknown {
+  if (!row || typeof row !== "object") return row;
+  const record = toRecord(row);
+  const out: Record<string, unknown> = {};
+  for (const [key, val] of Object.entries(record)) {
+    if (isBigQueryTimestamp(val)) {
+      out[key] = val.value;
+    } else {
+      out[key] = val;
+    }
+  }
+  return out;
+}
+
+function isBigQueryTimestamp(val: unknown): val is { readonly value: string } {
+  if (val == null || typeof val !== "object") return false;
+  if (!("value" in val)) return false;
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- justified: narrowed via in-check above
+  return typeof (val as Record<string, unknown>).value === "string";
+}
+
+function toRecord(obj: object): Record<string, unknown> {
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- single justified boundary for Object.entries
+  return obj as Record<string, unknown>;
 }
