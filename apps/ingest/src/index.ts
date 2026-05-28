@@ -4,6 +4,8 @@ import { Cause, Effect } from "effect";
 import * as fs from "fs";
 import * as path from "path";
 
+import type { PassContext } from "./transform/types.js";
+
 import { Crawler } from "./crawler.js";
 import { FirestoreClientLive } from "./firestore-client.js";
 import { GlossaryExtractService, GlossaryExtractServiceLive } from "./glossary-extract.js";
@@ -15,9 +17,8 @@ import { RegistryService, RegistryServiceLive } from "./registry.js";
 import { GeminiService, GeminiServiceLive } from "./summarize/gemini.js";
 import { parseDecklistsFromTranscript, toPassContextDecklists } from "./transform/decision-trainer/decklist-parser.js";
 import { decisionTrainerPipeline } from "./transform/decision-trainer/pipeline.js";
-import { runPipeline } from "./transform/runner.js";
-import type { PassContext } from "./transform/types.js";
 import { PassExecutionError } from "./transform/errors.js";
+import { runPipeline } from "./transform/runner.js";
 import { YouTubeService, YouTubeServiceLive } from "./youtube.js";
 
 const writeStdout = (line = ""): void => {

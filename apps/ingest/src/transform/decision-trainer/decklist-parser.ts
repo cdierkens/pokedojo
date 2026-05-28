@@ -59,7 +59,7 @@ export function parseDecklistLine(line: string): DecklistEntry | null {
   // Format: <count> <card name> <setCode> <number>
   // Card names can have spaces (e.g. "Mega Lucario ex", "Lillie's Determination")
   // Set code is always 2-3 uppercase letters, number is digits
-  const match = trimmed.match(/^(\d+)\s+(.+?)\s+([A-Z]{2,4})\s+(\d+)$/);
+  const match = /^(\d+)\s+(.+?)\s+([A-Z]{2,4})\s+(\d+)$/.exec(trimmed);
   if (!match) return null;
 
   const count = parseInt(match[1], 10);
