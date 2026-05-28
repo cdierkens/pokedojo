@@ -53,6 +53,18 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
       }),
     ),
 
+  loadProgress: (sessionId: string, scenarioSlug: string) =>
+    Effect.tryPromise({
+      catch: (err) => classifyFirestoreError('loadProgress', err),
+      try: async () => {
+        const doc = await scopedDb.scopedCollection('user_progress').doc(`${sessionId}_${scenarioSlug}`).get();
+        if (!doc.exists) return null;
+        return doc.data() ? decodeUserProgressDoc(doc.data()) : null;
+      },
+    }).pipe(
+      Effect.catchAll(() => Effect.succeed(null)),
+    ),
+
   loadRawBySlug: (slug: string) =>
     Effect.tryPromise({
       catch: (err) => classifyFirestoreError('loadRawBySlug', err),
@@ -73,18 +85,6 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
         }
         return Effect.succeed(Object.fromEntries(Object.entries({ ...result.doc.data(), _id: result.doc.id })));
       }),
-    ),
-
-  loadProgress: (sessionId: string, scenarioSlug: string) =>
-    Effect.tryPromise({
-      catch: (err) => classifyFirestoreError('loadProgress', err),
-      try: async () => {
-        const doc = await scopedDb.scopedCollection('user_progress').doc(`${sessionId}_${scenarioSlug}`).get();
-        if (!doc.exists) return null;
-        return doc.data() ? decodeUserProgressDoc(doc.data()) : null;
-      },
-    }).pipe(
-      Effect.catchAll(() => Effect.succeed(null)),
     ),
 
   saveProgress: (sessionId: string, scenarioSlug: string, snapshot: unknown) =>

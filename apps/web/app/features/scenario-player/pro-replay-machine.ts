@@ -71,22 +71,6 @@ export const proReplayMachine = createMachine({
         },
       },
     },
-    idle: {
-      on: {
-        LOAD_SCENARIO: {
-          actions: assign({
-            currentActionIndex: 0,
-            opponentBoard: ({ event }) => event.scenario.initialBoard.opponent,
-            opponentHandCount: ({ event }) => event.scenario.initialBoard.opponentHandCount,
-            playerBoard: ({ event }) => event.scenario.initialBoard.player,
-            scenario: ({ event }) => event.scenario,
-            score: { correct: 0, incorrect: 0 },
-            visibleActions: ({ event }) => [...event.scenario.actions],
-          }),
-          target: "presenting",
-        },
-      },
-    },
     correct: {
       on: {
         DISMISS_EXPLANATION: [
@@ -109,6 +93,22 @@ export const proReplayMachine = createMachine({
             target: "complete",
           },
         ],
+      },
+    },
+    idle: {
+      on: {
+        LOAD_SCENARIO: {
+          actions: assign({
+            currentActionIndex: 0,
+            opponentBoard: ({ event }) => event.scenario.initialBoard.opponent,
+            opponentHandCount: ({ event }) => event.scenario.initialBoard.opponentHandCount,
+            playerBoard: ({ event }) => event.scenario.initialBoard.player,
+            scenario: ({ event }) => event.scenario,
+            score: { correct: 0, incorrect: 0 },
+            visibleActions: ({ event }) => [...event.scenario.actions],
+          }),
+          target: "presenting",
+        },
       },
     },
     presenting: {

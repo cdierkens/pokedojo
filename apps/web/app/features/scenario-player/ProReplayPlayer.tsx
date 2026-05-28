@@ -14,21 +14,6 @@ interface ProReplayPlayerProps {
   scenario: null | ProReplayScenario;
 }
 
-/**
- * Convert a ReplayBoardState (with {cardId, name} objects) to the existing
- * BoardState format (with plain string cardIds) used by the Board component.
- */
-function toBoardState(replay: ReplayBoardState): BoardState {
-  return {
-    active: replay.active.cardId,
-    bench: replay.bench.map((c) => c.cardId),
-    deckCount: replay.deckCount,
-    discard: replay.discard.map((c) => c.cardId),
-    hand: replay.hand.map((c) => c.cardId),
-    prizes: replay.prizes,
-  };
-}
-
 export function ProReplayPlayer({ scenario }: ProReplayPlayerProps) {
   const [selectedCard, setSelectedCard] = useState<null | string>(null);
 
@@ -251,4 +236,19 @@ export function ProReplayPlayer({ scenario }: ProReplayPlayerProps) {
       )}
     </div>
   );
+}
+
+/**
+ * Convert a ReplayBoardState (with {cardId, name} objects) to the existing
+ * BoardState format (with plain string cardIds) used by the Board component.
+ */
+function toBoardState(replay: ReplayBoardState): BoardState {
+  return {
+    active: replay.active.cardId,
+    bench: replay.bench.map((c) => c.cardId),
+    deckCount: replay.deckCount,
+    discard: replay.discard.map((c) => c.cardId),
+    hand: replay.hand.map((c) => c.cardId),
+    prizes: replay.prizes,
+  };
 }
