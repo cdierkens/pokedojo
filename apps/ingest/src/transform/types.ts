@@ -24,6 +24,8 @@ export interface Pass<TInput = unknown, TOutput = unknown> {
 export interface PassContext {
   readonly llm: GeminiServiceApi;
   readonly params: Record<string, unknown>;
+  /** Accumulated outputs from previous passes, keyed by pass name */
+  readonly passOutputs: Record<string, readonly unknown[]>;
   readonly runId: string;
 }
 

@@ -31,6 +31,7 @@ export const runPipeline = (
 ): Effect.Effect<PipelineRunResult, never> => {
   const { ctx, passes, startFromPass = 0, writeToBQ } = options;
   let currentInput: readonly unknown[] = options.input;
+  const passOutputs: Record<string, readonly unknown[]> = {};
 
   return Effect.gen(function* () {
     const passResults: PassResult[] = [];
@@ -40,9 +41,10 @@ export const runPipeline = (
 
     for (const pass of activePasses) {
       const startTime = Date.now();
+      const passCtx = { ...ctx, passOutputs: { ...passOutputs } };
 
       const result = yield* pass
-        .execute(currentInput, ctx)
+        .execute(currentInput, passCtx)
         .pipe(
           Effect.matchEffect({
             onFailure: (error) => {
@@ -96,6 +98,9 @@ export const runPipeline = (
           }),
         );
       }
+
+      // Store output for downstream passes to access
+      passOutputs[pass.name] = result.output;
 
       // Chain output to next pass's input
       currentInput = result.output;

@@ -43,7 +43,7 @@ export const transformHandler = Effect.gen(function* () {
 
   // Build context
   const llm = yield* GeminiService;
-  const ctx: PassContext = { llm, params, runId };
+  const ctx: PassContext = { llm, params, passOutputs: {}, runId };
 
   // Input: either passed directly (for testing) or read from BQ (future)
   const input = body.input ?? [];

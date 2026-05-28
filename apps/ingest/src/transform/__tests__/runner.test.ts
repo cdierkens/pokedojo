@@ -14,6 +14,7 @@ const makeCtx = (): PassContext => ({
     generateJson: () => Effect.succeed({}),
   },
   params: {},
+  passOutputs: {},
   runId: "test-run-001",
 });
 

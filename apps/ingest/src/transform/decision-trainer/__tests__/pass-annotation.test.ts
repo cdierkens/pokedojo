@@ -76,6 +76,7 @@ describe("annotationPass", () => {
     const ctx: PassContext = {
       llm: mockLlm,
       params: {},
+      passOutputs: {},
       runId: "test-run-annotation",
     };
 
