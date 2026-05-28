@@ -44,6 +44,7 @@ interface VodWatermark {
 // --- Constants ---
 
 const TCG_TITLE_FILTER = /pok[eé]mon\s+tcg/i;
+const VS_FILTER = /\bvs\.?\b/i;
 
 // --- Title parsing ---
 
@@ -147,8 +148,9 @@ export const makeYouTubeVodSource = (deps: {
           );
 
           for (const item of page.items) {
-            // Filter: only TCG content
+            // Filter: only TCG match videos (must have "vs" for player matchups)
             if (!TCG_TITLE_FILTER.test(item.title)) continue;
+            if (!VS_FILTER.test(item.title)) continue;
             // Skip already processed
             if (processedIds.has(item.videoId)) continue;
 
