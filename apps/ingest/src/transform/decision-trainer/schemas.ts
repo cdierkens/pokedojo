@@ -126,3 +126,65 @@ export const AnnotationLLMResponseSchema = S.Struct({
 });
 
 export type AnnotationLLMResponse = S.Schema.Type<typeof AnnotationLLMResponseSchema>;
+
+// ---------------------------------------------------------------------------
+// Pass 3: Scenario Generation
+// ---------------------------------------------------------------------------
+
+export const ChoiceSchema = S.Struct({
+  detail: S.String,
+  feedback: S.String,
+  is_correct: S.Boolean,
+  label: S.String,
+});
+
+export type Choice = S.Schema.Type<typeof ChoiceSchema>;
+
+export const ScenarioSetupSchema = S.Struct({
+  board_state_description: S.String,
+  hand_description: S.String,
+  narrative: S.String,
+  prizes_taken: S.Struct({ a: S.Number, b: S.Number }),
+});
+
+export type ScenarioSetup = S.Schema.Type<typeof ScenarioSetupSchema>;
+
+export const ScenarioExplanationSchema = S.Struct({
+  correct_choice_index: S.Number,
+  dojo_discipline: S.String,
+  follow_up_line: S.String,
+  full_explanation: S.String,
+});
+
+export type ScenarioExplanation = S.Schema.Type<typeof ScenarioExplanationSchema>;
+
+export const DecisionScenarioSchema = S.Struct({
+  choices: S.Array(ChoiceSchema),
+  decks: S.Struct({ a: S.String, b: S.String }),
+  difficulty: S.Literal("advanced", "beginner", "intermediate"),
+  event_name: S.String,
+  explanation: ScenarioExplanationSchema,
+  generated_at: S.String,
+  players: S.Struct({ a: S.String, b: S.String }),
+  prompt: S.String,
+  prompt_hash: S.String,
+  row_id: S.String,
+  run_id: S.String,
+  scenario_id: S.String,
+  setup: ScenarioSetupSchema,
+  source_item_id: S.String,
+  turn_number: S.Number,
+});
+
+export type DecisionScenario = S.Schema.Type<typeof DecisionScenarioSchema>;
+
+export const ScenarioLLMResponseSchema = S.Struct({
+  scenarios: S.Array(S.Struct({
+    choices: S.Array(ChoiceSchema),
+    explanation: ScenarioExplanationSchema,
+    prompt: S.String,
+    setup: ScenarioSetupSchema,
+  })),
+});
+
+export type ScenarioLLMResponse = S.Schema.Type<typeof ScenarioLLMResponseSchema>;
