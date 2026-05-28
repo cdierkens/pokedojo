@@ -103,8 +103,7 @@ const SourceRegistryLayer = Layer.unwrapEffect(
         bqIngest,
         config: {
           playlistIds: [
-            "UUFctpiB_Ber2lkTDOWCgMjg", // Play! Pokémon
-            "UU-Z4r1sWlbIr9JR0s9OE3IA", // Top Cut
+            "PL1ZXmduPrAdk4aMFw0JTOtry_ahbq8ZUR", // Play! Pokémon TCG matches
           ],
           tournaments: [], // Loaded at runtime from BQ via params
         },

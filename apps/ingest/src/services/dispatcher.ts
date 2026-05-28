@@ -26,14 +26,52 @@ export class Dispatcher extends Context.Tag("Dispatcher")<
   }
 >() {}
 
-// --- Local stub (used when Cloud Tasks env vars are missing) ---
+// --- Local inline dispatcher (executes work via localhost HTTP) ---
 
 export const makeLocalDispatcher = Dispatcher.of({
-  dispatch: (_source, _runId, units) =>
+  dispatch: (source, runId, units) =>
     Effect.gen(function* () {
-      yield* Effect.logWarning(
-        `Local dispatcher stub: ${units.length} units would be dispatched. Set CLOUD_TASKS_QUEUE_PATH to enable Cloud Tasks.`
+      const port = process.env.PORT ?? "8080";
+      const baseUrl = `http://localhost:${port}/work`;
+
+      let dispatched = 0;
+      let failed = 0;
+      const errors: string[] = [];
+
+      yield* Effect.logInfo(
+        `[${source}] Local dispatch: processing ${units.length} units inline`
       );
-      return { dispatched: 0, errors: ["Local dispatch not supported — configure Cloud Tasks"], failed: units.length } satisfies DispatchResult;
+
+      for (const unit of units) {
+        const result = yield* Effect.tryPromise({
+          catch: (cause) => new EnqueueError({
+            message: `Local work call failed for ${unit.id}: ${cause instanceof Error ? cause.message : String(cause)}`,
+          }),
+          try: async () => {
+            const res = await fetch(baseUrl, {
+              body: JSON.stringify({ runId, source, unit: { id: unit.id, metadata: unit.metadata } }),
+              headers: { "Content-Type": "application/json" },
+              method: "POST",
+            });
+            const body: Record<string, unknown> = await res.json();
+            return { body, status: res.status };
+          },
+        });
+
+        if (result.status === 200 && result.body.status === "succeeded") {
+          dispatched++;
+        } else {
+          failed++;
+          const errMsg = typeof result.body.error === "string" ? result.body.error : `HTTP ${result.status}`;
+          errors.push(`${unit.id}: ${errMsg}`);
+          yield* Effect.logWarning(`[${source}] Unit ${unit.id} failed: ${errMsg}`);
+        }
+      }
+
+      yield* Effect.logInfo(
+        `[${source}] Local dispatch complete: ${dispatched} succeeded, ${failed} failed`
+      );
+
+      return { dispatched, errors, failed } satisfies DispatchResult;
     }),
 });
