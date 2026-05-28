@@ -4,6 +4,7 @@ export { promptHash } from "./prompt-hash.js";
 export { runPipeline } from "./runner.js";
 export { TransformerBQReader, TransformerLLM, TransformerRunner, TransformerRunnerLive } from "./transformer-runner.js";
 export type {
+  MetadataFilter,
   Pass,
   PassContext,
   PassResult,

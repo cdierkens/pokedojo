@@ -66,6 +66,13 @@ export interface Pipeline {
   readonly sink?: PipelineSink;
 }
 
+/** Condition applied to a JSON metadata field */
+export interface MetadataFilter {
+  readonly field: string;
+  readonly op: "eq" | "gt" | "gte" | "lt" | "lte";
+  readonly value: number | string;
+}
+
 /** Query params for fetching pipeline input from BigQuery */
 export interface PipelineInputQuery {
   /** Filter by category values */
@@ -74,6 +81,8 @@ export interface PipelineInputQuery {
   /** Exclude specific content types */
   readonly excludeContentTypes?: readonly string[];
   readonly limit?: number;
+  /** JSON metadata field conditions (e.g., duration_seconds < 3600) */
+  readonly metadataFilters?: readonly MetadataFilter[];
   readonly since?: string;
   readonly source?: string;
   readonly table?: string;
