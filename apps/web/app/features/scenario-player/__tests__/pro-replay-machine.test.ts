@@ -1,7 +1,7 @@
 import type { ActionStep, ProReplayScenario, ReplayBoardState } from "@pokedojo/types";
 
-import { createActor } from "xstate";
 import { describe, expect, it } from "vitest";
+import { createActor } from "xstate";
 
 import { proReplayMachine } from "../pro-replay-machine.js";
 

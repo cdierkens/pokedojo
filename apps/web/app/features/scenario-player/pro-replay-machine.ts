@@ -13,10 +13,10 @@ import { assign, createMachine } from "xstate";
 
 export interface ProReplayContext {
   currentActionIndex: number;
-  opponentBoard: ReplayBoardState | null;
+  opponentBoard: null | ReplayBoardState;
   opponentHandCount: number;
-  playerBoard: ReplayBoardState | null;
-  scenario: ProReplayScenario | null;
+  playerBoard: null | ReplayBoardState;
+  scenario: null | ProReplayScenario;
   score: { correct: number; incorrect: number };
   visibleActions: ActionStep[];
 }
