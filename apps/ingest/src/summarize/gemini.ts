@@ -66,7 +66,7 @@ export class GeminiService extends Context.Tag("GeminiService")<
 // Configuration
 // ---------------------------------------------------------------------------
 
-const GCP_PROJECT = process.env.GCP_PROJECT ?? "pokedojo";
+const GCP_PROJECT = process.env.GCP_PROJECT ?? "pokemon-496719";
 const GCP_REGION = process.env.GCP_REGION ?? "us-central1";
 const VERTEX_SCOPES = ["https://www.googleapis.com/auth/cloud-platform"];
 const TIMEOUT = Duration.seconds(180);
@@ -176,13 +176,14 @@ const makeGeminiService = Effect.gen(function* () {
   const generateJson: GeminiServiceApi["generateJson"] = (options) =>
     Effect.gen(function* () {
       const text = yield* generateContent({ ...options, jsonMode: true });
+      const cleaned = stripMarkdownFences(text);
       return yield* Effect.try({
         catch: (e) =>
           new GeminiParseError({
             message: `Failed to parse Gemini JSON response: ${e instanceof Error ? e.message : String(e)}`,
-            raw: text.slice(0, 500),
+            raw: cleaned.slice(0, 500),
           }),
-        try: () => JSON.parse(text),
+        try: () => JSON.parse(cleaned),
       });
     });
 
@@ -220,4 +221,16 @@ function extractVertexText(json: unknown): string | undefined {
 
 function hasKey<K extends string>(obj: object, key: K): obj is Record<K, unknown> {
   return key in obj;
+}
+
+function stripMarkdownFences(text: string): string {
+  const trimmed = text.trim();
+  if (trimmed.startsWith("```")) {
+    const firstNewline = trimmed.indexOf("\n");
+    const lastFence = trimmed.lastIndexOf("```");
+    if (lastFence > firstNewline) {
+      return trimmed.slice(firstNewline + 1, lastFence).trim();
+    }
+  }
+  return trimmed;
 }

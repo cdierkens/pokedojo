@@ -14,6 +14,14 @@ type Pages = {
   "/": {
     params: {};
   };
+  "/newsletter/:editionId": {
+    params: {
+      "editionId": string;
+    };
+  };
+  "/newsletter": {
+    params: {};
+  };
   "/articles": {
     params: {};
   };
@@ -61,7 +69,15 @@ type Pages = {
 type RouteFiles = {
   "root.tsx": {
     id: "root";
-    page: "/" | "/articles" | "/articles/:slug" | "/gyms/:gymSlug" | "/gyms/:gymSlug/:scenarioSlug" | "/robots.txt" | "/gyms" | "/glossary" | "/toolbelt" | "/toolbelt/deck-check" | "/academy" | "/academy/:slug";
+    page: "/" | "/newsletter/:editionId" | "/newsletter" | "/articles" | "/articles/:slug" | "/gyms/:gymSlug" | "/gyms/:gymSlug/:scenarioSlug" | "/robots.txt" | "/gyms" | "/glossary" | "/toolbelt" | "/toolbelt/deck-check" | "/academy" | "/academy/:slug";
+  };
+  "routes/newsletter.$editionId.tsx": {
+    id: "routes/newsletter.$editionId";
+    page: "/newsletter/:editionId";
+  };
+  "routes/newsletter._index.tsx": {
+    id: "routes/newsletter._index";
+    page: "/newsletter";
   };
   "routes/articles._index.tsx": {
     id: "routes/articles._index";
@@ -119,6 +135,8 @@ type RouteFiles = {
 
 type RouteModules = {
   "root": typeof import("./app/root.tsx");
+  "routes/newsletter.$editionId": typeof import("./app/routes/newsletter.$editionId.tsx");
+  "routes/newsletter._index": typeof import("./app/routes/newsletter._index.tsx");
   "routes/articles._index": typeof import("./app/routes/articles._index.tsx");
   "routes/articles.$slug": typeof import("./app/routes/articles.$slug.tsx");
   "routes/gyms.$gymSlug": typeof import("./app/routes/gyms.$gymSlug.tsx");

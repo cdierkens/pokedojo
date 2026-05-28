@@ -109,7 +109,7 @@ export function toNewsletterItem(row: RawItemRow): NewsletterItem {
   return {
     category: narrowCategory(row.category),
     imageUrl,
-    publishedAt: row.published_at.slice(0, 10),
+    publishedAt: String(row.published_at).slice(0, 10),
     source: fromBqSource(row.source),
     summary,
     title: row.title,

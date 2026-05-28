@@ -111,7 +111,7 @@ export const EditorialStorySchema = S.Struct({
   /** Punchy 5-10 word headline */
   headline: S.String,
   /** Optional image URL (best from the cluster) */
-  imageUrl: S.optional(S.String),
+  imageUrl: S.optional(S.NullOr(S.String)),
   /** Source links */
   sources: S.Array(StorySourceSchema),
 });
