@@ -9,10 +9,10 @@ export interface UseProReplayPlayerReturn {
   currentStep: ActionStep | null;
   dismissExplanation: () => void;
   loadScenario: (scenario: ProReplayScenario) => void;
-  opponentBoard: ReplayBoardState | null;
+  opponentBoard: null | ReplayBoardState;
   playerAction: (action: ActionEvent) => void;
-  playerBoard: ReplayBoardState | null;
-  scenario: ProReplayScenario | null;
+  playerBoard: null | ReplayBoardState;
+  scenario: null | ProReplayScenario;
   score: { correct: number; incorrect: number };
   state: string;
 }

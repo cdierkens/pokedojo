@@ -1,6 +1,6 @@
 import type { ProReplayScenario, ReplayBoardState } from "@pokedojo/types";
 
-import { renderHook, act } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { useProReplayPlayer } from "../useProReplayPlayer.js";
