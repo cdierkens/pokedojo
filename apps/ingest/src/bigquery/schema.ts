@@ -102,9 +102,16 @@ export function stableContentHash(fields: Record<string, unknown>): string {
 /** Convert a BigQuery row back to a NewsletterItem (for the summarize pipeline) */
 export function toNewsletterItem(row: RawItemRow): NewsletterItem {
   const meta = toRecord(row.metadata);
-  const imageUrl = typeof meta.imageUrl === "string" ? meta.imageUrl : undefined;
+  const imageUrl =
+    typeof meta.imageUrl === "string"
+      ? meta.imageUrl
+      : typeof meta.thumbnail_url === "string"
+        ? meta.thumbnail_url
+        : typeof meta.image_url === "string"
+          ? meta.image_url
+          : undefined;
   const summary = typeof meta.summary === "string" ? meta.summary : row.title;
-  const canonicalUrl = typeof meta.canonicalUrl === "string" ? meta.canonicalUrl : "";
+  const canonicalUrl = resolveItemUrl(row, meta);
 
   return {
     category: narrowCategory(row.category),
@@ -115,6 +122,16 @@ export function toNewsletterItem(row: RawItemRow): NewsletterItem {
     title: row.title,
     url: canonicalUrl,
   };
+}
+
+function resolveItemUrl(row: RawItemRow, meta: Record<string, unknown>): string {
+  if (typeof meta.canonicalUrl === "string") return meta.canonicalUrl;
+  if (typeof meta.source_url === "string") return meta.source_url;
+  // Construct URLs from source_item_id for sources that don't store a full URL
+  if (row.source === "youtube") {
+    return `https://www.youtube.com/watch?v=${row.source_item_id}`;
+  }
+  return "";
 }
 
 /** Convert an enriched adapter item to a BigQuery row */

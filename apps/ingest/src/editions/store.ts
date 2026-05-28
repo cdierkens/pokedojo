@@ -24,7 +24,7 @@ export interface EditionDocument {
     readonly stories: readonly {
       readonly blurb: string;
       readonly headline: string;
-      readonly imageUrl?: string | null;
+      readonly imageUrl?: null | string;
       readonly sources: readonly {
         readonly label: string;
         readonly title: string;
