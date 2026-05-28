@@ -2,12 +2,13 @@ import type { BoardState } from '@pokedojo/types';
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 
 import { FirestoreConnectionError, FirestorePermissionError, FirestoreUnknownError, ScenarioNotFoundError, ScenarioQueries, ScenarioQueriesLive } from '@pokedojo/db';
-import { DecisionScenarioSchema } from '@pokedojo/types';
+import { DecisionScenarioSchema, ProReplayScenarioSchema } from '@pokedojo/types';
 import { Cause, Chunk, Effect, Exit, Schema } from 'effect';
 import { useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
 import { ScenarioPlayer } from '~/features/scenario-player/index.js';
+import { ProReplayPlayer } from '~/features/scenario-player/ProReplayPlayer.js';
 
 export async function action({ params, request }: ActionFunctionArgs) {
   const sessionId = getSessionId(request);
@@ -57,14 +58,22 @@ export function ErrorBoundary() {
 
 export async function loader({ params, request }: LoaderFunctionArgs) {
   const scenarioSlug = params.scenarioSlug!;
+  const gymSlug = params.gymSlug!;
   const sessionId = getSessionId(request);
 
   const program = Effect.gen(function* () {
     const queries = yield* ScenarioQueries;
-    const scenario = yield* queries.loadBySlug(scenarioSlug);
     const progress = yield* queries.loadProgress(sessionId, scenarioSlug);
+
+    if (gymSlug === "play-like-a-pro") {
+      const raw = yield* queries.loadRawBySlug(scenarioSlug);
+      const decoded = yield* Schema.decodeUnknown(ProReplayScenarioSchema, { onExcessProperty: "ignore" })(raw);
+      return { gymSlug, progress, proReplayScenario: decoded, scenario: null };
+    }
+
+    const scenario = yield* queries.loadBySlug(scenarioSlug);
     const decoded = yield* Schema.decodeUnknown(DecisionScenarioSchema, { onExcessProperty: "ignore" })(scenario);
-    return { progress, scenario: decoded };
+    return { gymSlug, progress, proReplayScenario: null, scenario: decoded };
   });
 
   const exit = await Effect.runPromiseExit(program.pipe(
@@ -72,8 +81,10 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
   ));
 
   if (Exit.isSuccess(exit)) {
-    const { progress, scenario } = exit.value;
+    const { gymSlug: gym, progress, proReplayScenario, scenario } = exit.value;
     return {
+      gymSlug: gym,
+      proReplayScenario,
       savedSnapshot: progress?.snapshot ?? null,
       scenario,
       scenarioSlug,
@@ -100,7 +111,19 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
 }
 
 export default function ScenarioRoute() {
-  const { savedSnapshot, scenario, scenarioSlug, sessionId } = useLoaderData<typeof loader>();
+  const { gymSlug, proReplayScenario, savedSnapshot, scenario, scenarioSlug, sessionId } = useLoaderData<typeof loader>();
+
+  // Pro Replay mode
+  if (gymSlug === "play-like-a-pro") {
+    return (
+      <div className="max-w-6xl mx-auto py-6 px-4">
+        <ProReplayPlayer scenario={proReplayScenario} />
+      </div>
+    );
+  }
+
+  // Legacy decision trainer mode
+  if (!scenario) return null;
 
   const handleLoadScenario = async (_slug: string) => {
     const firstStep = scenario.steps[0];
@@ -117,7 +140,7 @@ export default function ScenarioRoute() {
   const handleSaveProgress = async (snapshot: unknown) => {
     const formData = new FormData();
     formData.append('snapshot', JSON.stringify(snapshot));
-    return fetch(`/gyms/card-chain/${scenarioSlug}`, {
+    return fetch(`/gyms/${gymSlug}/${scenarioSlug}`, {
       body: formData,
       method: 'POST',
     }).then(() => undefined, () => undefined);

@@ -1,7 +1,10 @@
 import { NodeFileSystem, NodeHttpClient } from "@effect/platform-node";
 import { Command } from "commander";
 import { Cause, Effect } from "effect";
+import * as fs from "fs";
 import * as path from "path";
+
+import type { PassContext } from "./transform/types.js";
 
 import { Crawler } from "./crawler.js";
 import { FirestoreClientLive } from "./firestore-client.js";
@@ -11,6 +14,11 @@ import { MetaService, MetaServiceLive } from "./meta.js";
 import { parseJustinBasilHtml } from "./parser.js";
 import { RegionalService, RegionalServiceLive } from "./regional.js";
 import { RegistryService, RegistryServiceLive } from "./registry.js";
+import { GeminiService, GeminiServiceLive } from "./summarize/gemini.js";
+import { parseDecklistsFromTranscript, toPassContextDecklists } from "./transform/decision-trainer/decklist-parser.js";
+import { decisionTrainerPipeline } from "./transform/decision-trainer/pipeline.js";
+import { PassExecutionError } from "./transform/errors.js";
+import { runPipeline } from "./transform/runner.js";
 import { YouTubeService, YouTubeServiceLive } from "./youtube.js";
 
 const writeStdout = (line = ""): void => {
@@ -257,6 +265,146 @@ program
       writeStdout(`  Skipped (hand-crafted only): ${skipped}`);
     } else {
       exitWithCause("Glossary merge failed:", result.cause);
+    }
+  });
+
+program
+  .command("transform")
+  .description("Run the decision-trainer pipeline against a transcript file")
+  .argument("<transcript>", "Path to transcript markdown file")
+  .option("-p, --pass <number>", "Start from a specific pass (0-based)", "0")
+  .option("-o, --output <path>", "Write JSON output to file instead of Firestore")
+  .option("--dry-run", "Run pipeline but don't write to Firestore")
+  .action(async (transcriptPath: string, options: { dryRun?: boolean; output?: string; pass: string }) => {
+    const resolvedPath = path.resolve(transcriptPath);
+    if (!fs.existsSync(resolvedPath)) {
+      writeStderr(`Transcript file not found: ${resolvedPath}`);
+      process.exit(1);
+    }
+
+    const transcript = fs.readFileSync(resolvedPath, "utf-8");
+    writeStdout(`Read transcript: ${resolvedPath} (${transcript.length} chars)`);
+
+    // Parse decklists from the transcript
+    const parsedDecklists = parseDecklistsFromTranscript(transcript);
+    writeStdout(`Player A decklist: ${parsedDecklists.playerA.length} unique cards`);
+    writeStdout(`Player B decklist: ${parsedDecklists.playerB.length} unique cards`);
+
+    if (parsedDecklists.playerA.length === 0 || parsedDecklists.playerB.length === 0) {
+      writeStderr("Warning: Could not parse decklists from transcript. Pipeline may produce incomplete results.");
+    }
+
+    const startFromPass = parseInt(options.pass, 10);
+    const runId = `decision-trainer-${Date.now()}`;
+
+    const runnable = Effect.gen(function* () {
+      const llm = yield* GeminiService;
+
+      const ctx: PassContext = {
+        decklists: toPassContextDecklists(parsedDecklists),
+        llm,
+        params: {},
+        passOutputs: {},
+        runId,
+      };
+
+      // Pipeline input: wrap transcript as an extraction input item
+      const input = [{
+        content_type: "vod_transcript",
+        metadata: { transcript },
+        source_item_id: `file:${path.basename(resolvedPath, ".md")}`,
+      }];
+
+      writeStdout(`\nRunning pipeline "${decisionTrainerPipeline.name}" (starting from pass ${startFromPass})...`);
+      writeStdout(`Run ID: ${runId}\n`);
+
+      const result = yield* runPipeline({
+        ctx,
+        input,
+        passes: decisionTrainerPipeline.passes,
+        startFromPass,
+        writeToBQ: (_table, _rows) => Effect.succeed(undefined), // Skip BQ writes for CLI
+      });
+
+      // Report results
+      for (const pr of result.passResults) {
+        const status = pr.errors.length > 0 ? "⚠️" : "✅";
+        writeStdout(`${status} Pass "${pr.passName}": ${pr.inputCount} in → ${pr.outputCount} out`);
+        for (const err of pr.errors) {
+          writeStderr(`   Error: ${err}`);
+        }
+      }
+
+      writeStdout(`\nPipeline status: ${result.status}`);
+      writeStdout(`Total scenarios generated: ${result.outputs.length}`);
+
+      return result;
+    }).pipe(
+      Effect.provide(GeminiServiceLive),
+    );
+
+    const result = await Effect.runPromiseExit(runnable);
+
+    if (result._tag !== "Success") {
+      exitWithCause("Pipeline failed:", result.cause);
+    }
+
+    // TypeScript doesn't narrow after never-returning function, so we access directly
+    const pipelineResult = (result._tag === "Success") ? result.value : undefined;
+    if (!pipelineResult) return;
+
+    // Write output
+    if (options.output) {
+      const outputPath = path.resolve(options.output);
+      fs.writeFileSync(outputPath, JSON.stringify(pipelineResult.outputs, null, 2));
+      writeStdout(`\nOutput written to: ${outputPath}`);
+    } else if (!options.dryRun && pipelineResult.outputs.length > 0) {
+      writeStdout(`\nWriting ${pipelineResult.outputs.length} scenarios to Firestore...`);
+
+      const writeRunnable = Effect.gen(function* () {
+        const { getDb } = yield* Effect.tryPromise({
+          catch: (e) => new PassExecutionError({
+            message: `Failed to import db: ${e instanceof Error ? e.message : String(e)}`,
+            pass: "firestore-write",
+          }),
+          try: () => import("@pokedojo/db").then(m => ({ getDb: m.getDb })),
+        });
+
+        const db = getDb();
+        const batch = db.batch();
+
+        for (const scenario of pipelineResult.outputs) {
+          if (scenario && typeof scenario === "object" && "slug" in scenario) {
+            // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- narrowed via "in" check
+            const slug = String((scenario as Record<string, unknown>).slug);
+            const docRef = db.collection("scenarios").doc(slug);
+            batch.set(docRef, scenario);
+          }
+        }
+
+        yield* Effect.tryPromise({
+          catch: (e) => new PassExecutionError({
+            message: `Firestore batch write failed: ${e instanceof Error ? e.message : String(e)}`,
+            pass: "firestore-write",
+          }),
+          try: () => batch.commit(),
+        });
+
+        return pipelineResult.outputs.length;
+      });
+
+      const writeResult = await Effect.runPromiseExit(writeRunnable);
+      if (writeResult._tag === "Success") {
+        writeStdout(`✅ Written ${writeResult.value} scenarios to Firestore`);
+      } else {
+        exitWithCause("Firestore write failed:", writeResult.cause);
+      }
+    } else if (options.dryRun) {
+      writeStdout("\n(dry-run mode — no Firestore write)");
+      if (pipelineResult.outputs.length > 0) {
+        writeStdout("\nFirst scenario preview:");
+        writeStdout(JSON.stringify(pipelineResult.outputs[0], null, 2).slice(0, 2000));
+      }
     }
   });
 

@@ -2,9 +2,9 @@ import type { Pipeline } from "../types.js";
 
 import { annotationPass } from "./pass-annotation.js";
 import { extractionPass } from "./pass-extraction.js";
-import { scenarioPass } from "./pass-scenario.js";
+import { proReplayPass } from "./pass-pro-replay.js";
 
-/** Decision Trainer pipeline — 3 passes: extraction → annotation → scenario */
+/** Decision Trainer pipeline — 3 passes: extraction → annotation → pro-replay */
 export const decisionTrainerPipeline: Pipeline = {
   inputQuery: (params) => ({
     contentType: "vod_transcript",
@@ -12,6 +12,6 @@ export const decisionTrainerPipeline: Pipeline = {
     source: "youtube",
   }),
   name: "decision-trainer",
-  passes: [extractionPass, annotationPass, scenarioPass],
+  passes: [extractionPass, annotationPass, proReplayPass],
   schedule: "0 6 * * 1", // Monday 6am — after weekend tournaments
 };

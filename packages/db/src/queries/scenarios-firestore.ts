@@ -65,6 +65,28 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
       Effect.catchAll(() => Effect.succeed(null)),
     ),
 
+  loadRawBySlug: (slug: string) =>
+    Effect.tryPromise({
+      catch: (err) => classifyFirestoreError('loadRawBySlug', err),
+      try: async () => {
+        const snapshot = await scopedDb.scopedCollection('scenarios')
+          .where('slug', '==', slug)
+          .limit(1)
+          .get();
+        if (snapshot.empty) {
+          return { exists: false as const };
+        }
+        return { doc: snapshot.docs[0], exists: true as const };
+      },
+    }).pipe(
+      Effect.flatMap((result) => {
+        if (!result.exists) {
+          return Effect.fail(new ScenarioNotFoundError(slug, getDbContext()));
+        }
+        return Effect.succeed(Object.fromEntries(Object.entries({ ...result.doc.data(), _id: result.doc.id })));
+      }),
+    ),
+
   saveProgress: (sessionId: string, scenarioSlug: string, snapshot: unknown) =>
     Effect.tryPromise({
       catch: (err) => classifyFirestoreError('saveProgress', err),

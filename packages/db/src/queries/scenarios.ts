@@ -88,6 +88,10 @@ export interface ScenarioQueries {
     null | UserProgressDoc,
     FirestoreConnectionError | FirestorePermissionError | FirestoreUnknownError
   >;
+  readonly loadRawBySlug: (slug: string) => Effect.Effect<
+    Record<string, unknown>,
+    FirestoreConnectionError | FirestorePermissionError | FirestoreUnknownError | ScenarioNotFoundError
+  >;
   readonly saveProgress: (
     sessionId: string,
     scenarioSlug: string,

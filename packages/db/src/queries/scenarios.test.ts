@@ -20,6 +20,10 @@ const TestQueriesLive = Layer.succeed(ScenarioQueries, {
       ? Effect.succeed(mockScenarioDoc)
       : Effect.fail(new ScenarioNotFoundError(slug)),
   loadProgress: () => Effect.succeed(null),
+  loadRawBySlug: (slug: string) =>
+    slug === 'opening-hand-analysis'
+      ? Effect.succeed({ ...mockScenarioDoc })
+      : Effect.fail(new ScenarioNotFoundError(slug)),
   saveProgress: () => Effect.succeed(undefined),
 });
 

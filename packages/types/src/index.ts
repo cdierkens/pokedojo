@@ -5,6 +5,29 @@ export const PLATFORM_NAME = "PokeDojo";
 export { GlossaryTermSchema, SourceRefSchema } from "./glossary.js";
 export type { GlossaryTerm, SourceRef } from "./glossary.js";
 
+export {
+  ActionAlternativeSchema,
+  ActionEventSchema,
+  ActionEventTypeSchema,
+  ActionStepSchema,
+  CardRefSchema,
+  EnergyAttachmentSchema,
+  ProReplayScenarioSchema,
+  ReplayBoardStateSchema,
+  SourceMatchSchema,
+} from "./pro-replay.js";
+export type {
+  ActionAlternative,
+  ActionEvent,
+  ActionEventType,
+  ActionStep,
+  CardRef,
+  EnergyAttachment,
+  ProReplayScenario,
+  ReplayBoardState,
+  SourceMatch,
+} from "./pro-replay.js";
+
 /**
  * Core TCG Card Definition
  */
