@@ -126,11 +126,11 @@ export const ProReplayScenarioSchema = S.Struct({
     player: S.Array(CardRefSchema),
   }),
 
-  // Overall scenario difficulty (highest action difficulty in the turn)
-  difficulty: S.Literal("advanced", "beginner", "intermediate"),
-
   // Description of this turn's significance
   description: S.String,
+
+  // Overall scenario difficulty (highest action difficulty in the turn)
+  difficulty: S.Literal("advanced", "beginner", "intermediate"),
 
   // Pipeline metadata
   generatedAt: S.String,

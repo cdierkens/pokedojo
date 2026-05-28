@@ -22,6 +22,11 @@ export interface Pass<TInput = unknown, TOutput = unknown> {
 
 /** Context available to every pass during execution */
 export interface PassContext {
+  /** Decklists for both players (resolved card names + TCGDex IDs) */
+  readonly decklists?: {
+    readonly playerA: ReadonlyArray<{ readonly cardId: string; readonly name: string }>;
+    readonly playerB: ReadonlyArray<{ readonly cardId: string; readonly name: string }>;
+  };
   readonly llm: GeminiServiceApi;
   readonly params: Record<string, unknown>;
   /** Accumulated outputs from previous passes, keyed by pass name */
