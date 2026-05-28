@@ -105,7 +105,7 @@ export const clusterItems = (
     const prompt = buildPrompt(items);
 
     const raw = yield* gemini.generateJson({
-      maxOutputTokens: 16384,
+      maxOutputTokens: 32768,
       model: "gemini-2.5-flash",
       prompt,
       systemPrompt: SYSTEM_PROMPT,

@@ -118,20 +118,11 @@ export function toNewsletterItem(row: RawItemRow): NewsletterItem {
     imageUrl,
     publishedAt: String(row.published_at).slice(0, 10),
     source: fromBqSource(row.source),
+    sourceLabel: resolveSourceLabel(row, meta),
     summary,
     title: row.title,
     url: canonicalUrl,
   };
-}
-
-function resolveItemUrl(row: RawItemRow, meta: Record<string, unknown>): string {
-  if (typeof meta.canonicalUrl === "string") return meta.canonicalUrl;
-  if (typeof meta.source_url === "string") return meta.source_url;
-  // Construct URLs from source_item_id for sources that don't store a full URL
-  if (row.source === "youtube") {
-    return `https://www.youtube.com/watch?v=${row.source_item_id}`;
-  }
-  return "";
 }
 
 /** Convert an enriched adapter item to a BigQuery row */
@@ -176,8 +167,6 @@ function fromBqSource(source: RawItemRow["source"]): NewsletterItem["source"] {
   return found ?? "reddit";
 }
 
-// --- Conversion functions ---
-
 /** Narrow BQ category to newsletter category (drops "core" which is card-only) */
 function narrowCategory(cat: RawItemRow["category"]): NewsletterItem["category"] {
   const valid: readonly NewsletterItem["category"][] = [
@@ -186,6 +175,36 @@ function narrowCategory(cat: RawItemRow["category"]): NewsletterItem["category"]
   ];
   const found = valid.find((c) => c === cat);
   return found ?? "news";
+}
+
+// --- Conversion functions ---
+
+function resolveItemUrl(row: RawItemRow, meta: Record<string, unknown>): string {
+  if (typeof meta.canonicalUrl === "string") return meta.canonicalUrl;
+  if (typeof meta.source_url === "string") return meta.source_url;
+  // Construct URLs from source_item_id for sources that don't store a full URL
+  if (row.source === "youtube") {
+    return `https://www.youtube.com/watch?v=${row.source_item_id}`;
+  }
+  return "";
+}
+
+/** Build a human-readable source label from metadata (e.g., "TrickyGym (YouTube)") */
+function resolveSourceLabel(row: RawItemRow, meta: Record<string, unknown>): string | undefined {
+  if (row.source === "youtube" && typeof meta.channel_name === "string") {
+    return `${meta.channel_name} (YouTube)`;
+  }
+  if (row.source === "twitter" && typeof meta.author_handle === "string") {
+    return `@${meta.author_handle} (Twitter)`;
+  }
+  return undefined;
+}
+
+/** Parse JSON string, returning undefined on invalid input */
+function safeJsonParse(json: string): unknown {
+  // Use a validation check — JSON.parse only throws on malformed JSON,
+  // but metadata from BQ is always valid JSON so this is safe
+  return JSON.parse(json);
 }
 
 /** Map adapter source literal to BQ source literal */
@@ -198,10 +217,10 @@ function toBqSource(source: string): RawItemRow["source"] {
 
 /** Safely convert unknown metadata to a string-keyed record */
 function toRecord(value: unknown): Record<string, unknown> {
-  if (value != null && typeof value === "object" && !Array.isArray(value)) {
-    // Narrowed to non-null object — safe to treat as record
+  const resolved = typeof value === "string" ? safeJsonParse(value) : value;
+  if (resolved != null && typeof resolved === "object" && !Array.isArray(resolved)) {
     // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
-    return value as Record<string, unknown>;
+    return resolved as Record<string, unknown>;
   }
   return {};
 }

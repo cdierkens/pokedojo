@@ -11,7 +11,7 @@ import type { NewsletterItem } from "../adapters/newsletter-item.js";
 import type { NewsletterEdition, RankedStory, StoryCluster } from "./types.js";
 
 import { GeminiApiError, GeminiAuthError, GeminiParseError, GeminiService } from "./gemini.js";
-import { SECTION_META, WriteResponseSchema } from "./types.js";
+import { GeminiWriteResponseSchema, SECTION_META } from "./types.js";
 
 // ---------------------------------------------------------------------------
 // Prompt
@@ -41,13 +41,14 @@ Output format — respond with valid JSON:
         {
           "headline": "Short Punchy Headline",
           "blurb": "2-3 sentence editorial summary.",
-          "sources": [{ "label": "Source Name", "title": "Original Title", "url": "https://..." }],
           "imageUrl": "optional-best-image-url"
         }
       ]
     }
   ]
 }
+
+Do NOT include source links — they will be added automatically from the source data.
 
 Group stories by section. Order sections by importance (tournament results first, community last).`;
 
@@ -90,7 +91,7 @@ Write the Dojo Dispatch newsletter for these ${stories.length} stories:
 
 ${JSON.stringify(stories, null, 2)}
 
-Remember: group by section, include source links, pick the best image from each story's items (prefer PokéBeach/Pokemon.com images over YouTube thumbnails).`;
+Remember: group by section, pick the best image from each story's items (prefer PokéBeach/Pokemon.com images over YouTube thumbnails). Do NOT generate source links — they are added automatically.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -132,10 +133,77 @@ export const writeEdition = (
       systemPrompt: SYSTEM_PROMPT,
     });
 
-    const edition = yield* Effect.mapError(
-      Schema.decodeUnknown(WriteResponseSchema)(raw),
+    // Decode without sources — Gemini only produces headline/blurb/imageUrl
+    const geminiResponse = yield* Effect.mapError(
+      Schema.decodeUnknown(GeminiWriteResponseSchema)(raw),
       (e) => new GeminiParseError({ message: `Invalid write response: ${String(e)}` }),
     );
 
-    return edition;
+    // Build a lookup: clusterId → cluster
+    const clusterMap = new Map(clusters.map((c) => [c.id, c]));
+
+    // Build a lookup: category → ordered list of clusters (matching ranked order)
+    const categoryToClusters = new Map<string, StoryCluster[]>();
+    for (const r of ranked) {
+      const cluster = clusterMap.get(r.clusterId);
+      if (!cluster) continue;
+      const existing = categoryToClusters.get(cluster.category) ?? [];
+      existing.push(cluster);
+      categoryToClusters.set(cluster.category, existing);
+    }
+
+    // Attach real sources to each story
+    const sections = geminiResponse.sections.map((section) => {
+      const clustersForCategory = categoryToClusters.get(section.category) ?? [];
+
+      const stories = section.stories.map((story, storyIdx) => {
+        const cluster = clustersForCategory[storyIdx];
+        const sources = cluster
+          ? buildSourcesFromCluster(cluster, items)
+          : [];
+
+        return {
+          blurb: story.blurb,
+          headline: story.headline,
+          imageUrl: story.imageUrl,
+          sources,
+        };
+      });
+
+      return {
+        category: section.category,
+        emoji: section.emoji,
+        stories,
+      };
+    });
+
+    return {
+      generatedAt: geminiResponse.generatedAt,
+      id: geminiResponse.id,
+      intro: geminiResponse.intro,
+      sections,
+    };
   });
+
+/** Build deduplicated source links from a cluster's real items */
+function buildSourcesFromCluster(
+  cluster: StoryCluster,
+  items: NewsletterItem[],
+): { label: string; title: string; url: string }[] {
+  const seen = new Set<string>();
+  const sources: { label: string; title: string; url: string }[] = [];
+
+  for (const idx of cluster.itemIndices) {
+    const item = items[idx];
+    if (!item?.url) continue;
+
+    const normalizedUrl = item.url.toLowerCase();
+    if (seen.has(normalizedUrl)) continue;
+    seen.add(normalizedUrl);
+
+    const label = item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source;
+    sources.push({ label, title: item.title, url: item.url });
+  }
+
+  return sources;
+}

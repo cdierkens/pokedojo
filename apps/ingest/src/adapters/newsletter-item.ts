@@ -30,6 +30,8 @@ export const NewsletterItemSchema = S.Struct({
     "reddit",
     "youtube",
   ),
+  /** Override display label (e.g., "TrickyGym (YouTube)") */
+  sourceLabel: S.optional(S.String),
   /** Short summary for the newsletter (1-3 sentences) */
   summary: S.String,
   /** Human-readable title */

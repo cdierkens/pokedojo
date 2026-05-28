@@ -148,6 +148,37 @@ export type NewsletterEdition = S.Schema.Type<typeof NewsletterEditionSchema>;
 export const WriteResponseSchema = NewsletterEditionSchema;
 
 // ---------------------------------------------------------------------------
+// Gemini raw response (no sources — sources are built deterministically)
+// ---------------------------------------------------------------------------
+
+/** Raw story from Gemini — headline + blurb only, no sources */
+export const GeminiWriteStorySchema = S.Struct({
+  /** 2-3 sentence editorial blurb */
+  blurb: S.String,
+  /** Punchy 5-10 word headline */
+  headline: S.String,
+  /** Optional image URL (best from the cluster) */
+  imageUrl: S.optional(S.NullOr(S.String)),
+});
+
+export type GeminiWriteStory = S.Schema.Type<typeof GeminiWriteStorySchema>;
+
+/** Raw section from Gemini */
+export const GeminiWriteSectionSchema = S.Struct({
+  category: S.String,
+  emoji: S.String,
+  stories: S.Array(GeminiWriteStorySchema),
+});
+
+/** Raw Gemini write pass response — no sources in stories */
+export const GeminiWriteResponseSchema = S.Struct({
+  generatedAt: S.String,
+  id: S.String,
+  intro: S.String,
+  sections: S.Array(GeminiWriteSectionSchema),
+});
+
+// ---------------------------------------------------------------------------
 // Section metadata
 // ---------------------------------------------------------------------------
 
