@@ -1,10 +1,10 @@
 import type { VodExtraction } from "../schemas.js";
 
 // ---------------------------------------------------------------------------
-// Developer Rules (from docs/knowledge-base/core-concepts.md)
+// Dojo Disciplines (from docs/knowledge-base/core-concepts.md)
 // ---------------------------------------------------------------------------
 
-const DEVELOPER_RULES = `## Developer Rules for Pokémon TCG
+const DOJO_DISCIPLINES = `## Dojo Disciplines — Pokémon TCG
 
 ### Sequencing
 Always draw cards *before* playing cards that require discards, unless the discard is a prerequisite for the draw.
@@ -30,13 +30,13 @@ Plan the path to collecting all 6 Prize cards by identifying which of the oppone
 
 export const ANNOTATION_SYSTEM_PROMPT = `You are a Pokémon TCG strategic analyst. You receive structured game data from a tournament match (turns, actions, board states) and annotate each turn with strategic analysis.
 
-${DEVELOPER_RULES}
+${DOJO_DISCIPLINES}
 
 ## Your Task
 
 For each turn:
 1. Evaluate the sequencing of actions — were they optimal, suboptimal, or a critical error?
-2. Identify which Developer Rules were applied (or should have been applied)
+2. Identify which Dojo Disciplines were applied (or should have been applied)
 3. Add strategic notes when a play demonstrates advanced concepts
 
 Also identify the most important decision points in the game — moments where the player faced a meaningful choice that affected the outcome.

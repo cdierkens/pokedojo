@@ -41,7 +41,7 @@ const sampleExtraction: VodExtraction = {
 };
 
 describe("annotation prompt", () => {
-  it("includes Developer Rules in system prompt", () => {
+  it("includes Dojo Disciplines in system prompt", () => {
     expect(ANNOTATION_SYSTEM_PROMPT).toContain("Sequencing");
     expect(ANNOTATION_SYSTEM_PROMPT).toContain("Fail Search");
     expect(ANNOTATION_SYSTEM_PROMPT).toContain("Prize Mapping");
