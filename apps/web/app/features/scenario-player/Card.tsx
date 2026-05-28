@@ -68,9 +68,15 @@ export function Card({ cardId, className = '', faceDown = false, onClick, size =
 }
 
 function getCardImageUrl(cardId: string): string {
+  // cardId format: "sv6-092" or "swsh12-123"
+  // TCGdex URL: https://assets.tcgdex.net/en/{group}/{setId}/{num}/high.webp
+  // Set group: "sv6" → group "sv", padded setId "sv06"
+  //            "swsh12" → group "swsh", setId "swsh12" (already 2 digits)
   const parts = cardId.split('-');
-  const setId = parts[0];
+  const rawSet = parts[0];
   const num = parts[parts.length - 1];
-  const setGroup = setId.startsWith('sv') ? 'sv' : setId.replace(/[0-9.]/g, '');
-  return `https://assets.tcgdex.net/en/${setGroup}/${setId}/${num}/high.webp`;
+  const setGroup = rawSet.replace(/[0-9.]/g, '');
+  const setDigits = rawSet.replace(/[^0-9.]/g, '').replace('.', '');
+  const paddedSet = `${setGroup}${setDigits.padStart(2, '0')}`;
+  return `https://assets.tcgdex.net/en/${setGroup}/${paddedSet}/${num}/high.webp`;
 }

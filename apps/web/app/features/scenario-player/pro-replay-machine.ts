@@ -35,7 +35,13 @@ export type ProReplayEvent =
 // ---------------------------------------------------------------------------
 
 function actionsMatch(a: ActionEvent, b: ActionEvent): boolean {
-  return a.type === b.type && (a.cardId ?? null) === (b.cardId ?? null);
+  // For card-based actions, matching on cardId is sufficient for the decision trainer.
+  // The player picks the right card — the action type (PLAY_ITEM vs PLAY_SUPPORTER) is implied.
+  if (a.cardId && b.cardId) {
+    return a.cardId === b.cardId;
+  }
+  // For non-card actions (PASS, ATTACK, RETREAT, USE_ABILITY), match on type
+  return a.type === b.type;
 }
 
 // ---------------------------------------------------------------------------
@@ -60,6 +66,29 @@ export const proReplayMachine = createMachine({
     },
     consequence: {
       on: {
+        DISMISS_EXPLANATION: {
+          target: "presenting",
+        },
+      },
+    },
+    idle: {
+      on: {
+        LOAD_SCENARIO: {
+          actions: assign({
+            currentActionIndex: 0,
+            opponentBoard: ({ event }) => event.scenario.initialBoard.opponent,
+            opponentHandCount: ({ event }) => event.scenario.initialBoard.opponentHandCount,
+            playerBoard: ({ event }) => event.scenario.initialBoard.player,
+            scenario: ({ event }) => event.scenario,
+            score: { correct: 0, incorrect: 0 },
+            visibleActions: ({ event }) => [...event.scenario.actions],
+          }),
+          target: "presenting",
+        },
+      },
+    },
+    correct: {
+      on: {
         DISMISS_EXPLANATION: [
           {
             actions: assign({
@@ -82,31 +111,12 @@ export const proReplayMachine = createMachine({
         ],
       },
     },
-    idle: {
-      on: {
-        LOAD_SCENARIO: {
-          actions: assign({
-            currentActionIndex: 0,
-            opponentBoard: ({ event }) => event.scenario.initialBoard.opponent,
-            opponentHandCount: ({ event }) => event.scenario.initialBoard.opponentHandCount,
-            playerBoard: ({ event }) => event.scenario.initialBoard.player,
-            scenario: ({ event }) => event.scenario,
-            score: { correct: 0, incorrect: 0 },
-            visibleActions: ({ event }) => [...event.scenario.actions],
-          }),
-          target: "presenting",
-        },
-      },
-    },
     presenting: {
       on: {
         PLAYER_ACTION: [
           {
-            // Correct action & more actions remain → stay presenting
+            // Correct action → show positive feedback
             actions: assign({
-              currentActionIndex: ({ context }) => context.currentActionIndex + 1,
-              playerBoard: ({ context }) =>
-                context.visibleActions[context.currentActionIndex]?.boardAfter ?? context.playerBoard,
               score: ({ context }) => ({
                 ...context.score,
                 correct: context.score.correct + 1,
@@ -116,32 +126,10 @@ export const proReplayMachine = createMachine({
               const step = context.visibleActions[context.currentActionIndex];
               return (
                 step !== undefined &&
-                actionsMatch(event.action, step.correctAction) &&
-                context.currentActionIndex < context.visibleActions.length - 1
+                actionsMatch(event.action, step.correctAction)
               );
             },
-            target: "presenting",
-          },
-          {
-            // Correct action & last action → complete
-            actions: assign({
-              currentActionIndex: ({ context }) => context.currentActionIndex + 1,
-              playerBoard: ({ context }) =>
-                context.visibleActions[context.currentActionIndex]?.boardAfter ?? context.playerBoard,
-              score: ({ context }) => ({
-                ...context.score,
-                correct: context.score.correct + 1,
-              }),
-            }),
-            guard: ({ context, event }) => {
-              const step = context.visibleActions[context.currentActionIndex];
-              return (
-                step !== undefined &&
-                actionsMatch(event.action, step.correctAction) &&
-                context.currentActionIndex >= context.visibleActions.length - 1
-              );
-            },
-            target: "complete",
+            target: "correct",
           },
           {
             // Incorrect action → consequence

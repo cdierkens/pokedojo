@@ -123,6 +123,11 @@ describe("useProReplayPlayer", () => {
     expect(result.current.currentStep?.actionIndex).toBe(0);
 
     act(() => result.current.playerAction({ cardId: "sv6-161", type: "PLAY_ITEM" }));
+    // Now in "correct" state — still showing step 0 explanation
+    expect(result.current.state).toBe("correct");
+    expect(result.current.currentStep?.actionIndex).toBe(0);
+    // Dismiss advances to step 1
+    act(() => result.current.dismissExplanation());
     expect(result.current.currentStep?.actionIndex).toBe(1);
   });
 });

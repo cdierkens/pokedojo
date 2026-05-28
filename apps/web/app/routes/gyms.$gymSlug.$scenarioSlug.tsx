@@ -7,8 +7,8 @@ import { Cause, Chunk, Effect, Exit, Schema } from 'effect';
 import { useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
-import { ProReplayPlayer } from '~/features/scenario-player/ProReplayPlayer.js';
 import { ScenarioPlayer } from '~/features/scenario-player/index.js';
+import { ProReplayPlayer } from '~/features/scenario-player/ProReplayPlayer.js';
 
 export async function action({ params, request }: ActionFunctionArgs) {
   const sessionId = getSessionId(request);
@@ -63,14 +63,15 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
 
   const program = Effect.gen(function* () {
     const queries = yield* ScenarioQueries;
-    const scenario = yield* queries.loadBySlug(scenarioSlug);
     const progress = yield* queries.loadProgress(sessionId, scenarioSlug);
 
     if (gymSlug === "play-like-a-pro") {
-      const decoded = yield* Schema.decodeUnknown(ProReplayScenarioSchema, { onExcessProperty: "ignore" })(scenario);
+      const raw = yield* queries.loadRawBySlug(scenarioSlug);
+      const decoded = yield* Schema.decodeUnknown(ProReplayScenarioSchema, { onExcessProperty: "ignore" })(raw);
       return { gymSlug, progress, proReplayScenario: decoded, scenario: null };
     }
 
+    const scenario = yield* queries.loadBySlug(scenarioSlug);
     const decoded = yield* Schema.decodeUnknown(DecisionScenarioSchema, { onExcessProperty: "ignore" })(scenario);
     return { gymSlug, progress, proReplayScenario: null, scenario: decoded };
   });
@@ -80,7 +81,7 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
   ));
 
   if (Exit.isSuccess(exit)) {
-    const { gymSlug: gym, proReplayScenario, progress, scenario } = exit.value;
+    const { gymSlug: gym, progress, proReplayScenario, scenario } = exit.value;
     return {
       gymSlug: gym,
       proReplayScenario,

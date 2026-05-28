@@ -115,16 +115,21 @@ describe("proReplayMachine", () => {
     actor.stop();
   });
 
-  it("stays in presenting on correct PLAYER_ACTION", () => {
+  it("transitions to correct on correct PLAYER_ACTION", () => {
     const actor = createActor(proReplayMachine);
     actor.start();
     actor.send({ scenario: sampleScenario, type: "LOAD_SCENARIO" });
     // Send the correct action for step 0
     actor.send({ action: { cardId: "sv6-161", type: "PLAY_ITEM" }, type: "PLAYER_ACTION" });
-    // Should advance to next action (index 1), still presenting
+    // Should go to "correct" state (not immediately advance)
+    expect(actor.getSnapshot().value).toBe("correct");
+    expect(actor.getSnapshot().context.score.correct).toBe(1);
+    // Board hasn't changed yet
+    expect(actor.getSnapshot().context.currentActionIndex).toBe(0);
+    // Dismiss advances to next action
+    actor.send({ type: "DISMISS_EXPLANATION" });
     expect(actor.getSnapshot().value).toBe("presenting");
     expect(actor.getSnapshot().context.currentActionIndex).toBe(1);
-    // Board should update to boardAfter
     expect(actor.getSnapshot().context.playerBoard).toEqual(boardAfterPoffin);
     actor.stop();
   });
@@ -139,17 +144,17 @@ describe("proReplayMachine", () => {
     actor.stop();
   });
 
-  it("transitions back to presenting on DISMISS_EXPLANATION from consequence", () => {
+  it("returns to same action on DISMISS_EXPLANATION from consequence (try again)", () => {
     const actor = createActor(proReplayMachine);
     actor.start();
     actor.send({ scenario: sampleScenario, type: "LOAD_SCENARIO" });
     actor.send({ action: { cardId: "sv7-91", type: "PLAY_SUPPORTER" }, type: "PLAYER_ACTION" });
     expect(actor.getSnapshot().value).toBe("consequence");
     actor.send({ type: "DISMISS_EXPLANATION" });
-    // Should auto-apply correct action and advance
+    // Wrong answer: stay on same action, player tries again
     expect(actor.getSnapshot().value).toBe("presenting");
-    expect(actor.getSnapshot().context.currentActionIndex).toBe(1);
-    expect(actor.getSnapshot().context.playerBoard).toEqual(boardAfterPoffin);
+    expect(actor.getSnapshot().context.currentActionIndex).toBe(0);
+    expect(actor.getSnapshot().context.playerBoard).toEqual(sampleScenario.initialBoard.player);
     actor.stop();
   });
 
@@ -157,10 +162,13 @@ describe("proReplayMachine", () => {
     const actor = createActor(proReplayMachine);
     actor.start();
     actor.send({ scenario: sampleScenario, type: "LOAD_SCENARIO" });
-    // Step 0 correct
+    // Step 0 correct → correct state → dismiss
     actor.send({ action: { cardId: "sv6-161", type: "PLAY_ITEM" }, type: "PLAYER_ACTION" });
-    // Step 1 correct
+    actor.send({ type: "DISMISS_EXPLANATION" });
+    // Step 1 correct → correct state → dismiss → complete
     actor.send({ action: { cardId: "sv7-91", type: "PLAY_SUPPORTER" }, type: "PLAYER_ACTION" });
+    expect(actor.getSnapshot().value).toBe("correct");
+    actor.send({ type: "DISMISS_EXPLANATION" });
     expect(actor.getSnapshot().value).toBe("complete");
     actor.stop();
   });
@@ -169,13 +177,17 @@ describe("proReplayMachine", () => {
     const actor = createActor(proReplayMachine);
     actor.start();
     actor.send({ scenario: sampleScenario, type: "LOAD_SCENARIO" });
-    // Step 0 wrong
+    // Step 0 wrong → consequence → dismiss → try again (same action)
     actor.send({ action: { cardId: "sv7-91", type: "PLAY_SUPPORTER" }, type: "PLAYER_ACTION" });
     actor.send({ type: "DISMISS_EXPLANATION" });
-    // Step 1 correct
+    // Step 0 correct this time → correct → dismiss → advance to step 1
+    actor.send({ action: { cardId: "sv6-161", type: "PLAY_ITEM" }, type: "PLAYER_ACTION" });
+    actor.send({ type: "DISMISS_EXPLANATION" });
+    // Step 1 correct → correct → dismiss → complete
     actor.send({ action: { cardId: "sv7-91", type: "PLAY_SUPPORTER" }, type: "PLAYER_ACTION" });
+    actor.send({ type: "DISMISS_EXPLANATION" });
     expect(actor.getSnapshot().value).toBe("complete");
-    expect(actor.getSnapshot().context.score).toEqual({ correct: 1, incorrect: 1 });
+    expect(actor.getSnapshot().context.score).toEqual({ correct: 2, incorrect: 1 });
     actor.stop();
   });
 });

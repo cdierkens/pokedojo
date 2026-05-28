@@ -12,7 +12,7 @@ A turn-by-turn replay simulator where the player IS the winning pro, making acti
 | 2 | Pacing | Difficulty-gated — beginners see fewer action steps, advanced see all |
 | 3 | Visuals | Existing Board/Card/HandViewer components (TCGDex images) |
 | 4 | Interaction (MVP) | Click-to-select (drag-drop is future polish) |
-| 5 | Wrong play | Snap-back + explanation overlay → auto-advance correct action |
+| 5 | Wrong play | Snap-back + explanation overlay → dismiss → try again (same action) |
 | 6 | Pass/End Turn | Always visible as a button (avoids telegraphing when pass is correct) |
 | 7 | Card ID resolution | Decklists parsed at ingest → embedded card IDs. LLM uses decklists for validation |
 | 8 | Scenario scope | One turn = one scenario |
@@ -197,7 +197,7 @@ In **presenting** state, on `PLAYER_ACTION`:
 1. Compare `event.action` to `visibleActions[currentActionIndex].correctAction`
 2. If match → update board to `boardAfter`, increment index, stay in `presenting` (or → `complete` if last action)
 3. If mismatch → go to `consequence` state, show explanation
-4. In `consequence`, on `DISMISS_EXPLANATION` → auto-apply correct action, update board, advance index, go to `presenting`
+4. In `consequence`, on `DISMISS_EXPLANATION` → return to `presenting` with same action index (try again)
 
 ### Difficulty Filtering
 
