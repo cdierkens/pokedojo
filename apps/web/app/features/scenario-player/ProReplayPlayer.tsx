@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { useProReplayPlayer } from "./useProReplayPlayer.js";
 
 interface ProReplayPlayerProps {
-  scenario: ProReplayScenario | null;
+  scenario: null | ProReplayScenario;
 }
 
 export function ProReplayPlayer({ scenario }: ProReplayPlayerProps) {
@@ -34,7 +34,7 @@ export function ProReplayPlayer({ scenario }: ProReplayPlayerProps) {
     return (
       <div className="flex flex-col items-center gap-4 p-8">
         <h2 className="text-xl font-bold">Scenario Complete!</h2>
-        <div data-testid="score-display" className="text-lg">
+        <div className="text-lg" data-testid="score-display">
           {score.correct} correct / {score.incorrect} incorrect
         </div>
       </div>
@@ -46,7 +46,7 @@ export function ProReplayPlayer({ scenario }: ProReplayPlayerProps) {
       {/* Header: title + score */}
       <div className="flex items-center justify-between px-4 py-2">
         <h2 className="text-lg font-semibold">{scenario.title}</h2>
-        <div data-testid="score-display" className="text-sm text-gray-500">
+        <div className="text-sm text-gray-500" data-testid="score-display">
           ✓ {score.correct} / ✗ {score.incorrect}
         </div>
       </div>
