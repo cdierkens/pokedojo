@@ -4,8 +4,10 @@ import { Cause, Effect } from "effect";
 import * as fs from "fs";
 import * as path from "path";
 
+import type { RawItemRow } from "./bigquery/schema.js";
 import type { PassContext } from "./transform/types.js";
 
+import { BigQueryClient, BigQueryClientLive } from "./bigquery/client.js";
 import { Crawler } from "./crawler.js";
 import { FirestoreClientLive } from "./firestore-client.js";
 import { GlossaryExtractService, GlossaryExtractServiceLive } from "./glossary-extract.js";
@@ -18,6 +20,7 @@ import { GeminiService, GeminiServiceLive } from "./summarize/gemini.js";
 import { parseDecklistsFromTranscript, toPassContextDecklists } from "./transform/decision-trainer/decklist-parser.js";
 import { decisionTrainerPipeline } from "./transform/decision-trainer/pipeline.js";
 import { PassExecutionError } from "./transform/errors.js";
+import { createNewsletterPipeline } from "./transform/newsletter/pipeline.js";
 import { runPipeline } from "./transform/runner.js";
 import { YouTubeService, YouTubeServiceLive } from "./youtube.js";
 
@@ -404,6 +407,141 @@ program
       if (pipelineResult.outputs.length > 0) {
         writeStdout("\nFirst scenario preview:");
         writeStdout(JSON.stringify(pipelineResult.outputs[0], null, 2).slice(0, 2000));
+      }
+    }
+  });
+
+program
+  .command("newsletter")
+  .description("Run the newsletter pipeline: BQ → cluster → rank → write → Firestore")
+  .option("--since <date>", "Only include items ingested after this ISO date")
+  .option("--dry-run", "Run pipeline but don't write to Firestore")
+  .option("-o, --output <path>", "Write JSON output to file instead of Firestore")
+  .action(async (options: { dryRun?: boolean; output?: string; since?: string }) => {
+    writeStdout("📰 Newsletter Pipeline");
+    writeStdout("=".repeat(40));
+
+    // 1. Query BigQuery for raw items
+    const queryRunnable = Effect.gen(function* () {
+      const bq = yield* BigQueryClient;
+      const since = options.since ?? new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+      writeStdout(`Querying BQ for items since ${since}...`);
+
+      const query = `
+        SELECT * FROM \`${bq.dataset}.${bq.table}\`
+        WHERE ingested_at >= @since
+          AND content_type NOT IN ('card', 'deck_list', 'vod_transcript')
+        ORDER BY published_at DESC
+      `;
+
+      const [rows] = yield* Effect.tryPromise({
+        catch: (e) => new PassExecutionError({
+          message: `BigQuery query failed: ${e instanceof Error ? e.message : String(e)}`,
+          pass: "bq-query",
+        }),
+        try: () => bq.instance.query({ params: { since }, query }),
+      });
+
+      writeStdout(`Found ${rows.length} items from BQ`);
+      return rows;
+    }).pipe(Effect.provide(BigQueryClientLive));
+
+    const queryResult = await Effect.runPromiseExit(queryRunnable);
+    if (queryResult._tag !== "Success") {
+      exitWithCause("BigQuery query failed:", queryResult.cause);
+    }
+    // TypeScript doesn't narrow after never-returning function
+    const rows = (queryResult._tag === "Success") ? queryResult.value : undefined;
+    if (!rows) return;
+
+    if (rows.length === 0) {
+      writeStdout("No items found. Try a wider --since date.");
+      return;
+    }
+
+    // 2. Run pipeline — cluster pass handles RawItemRow→NewsletterItem conversion internally
+    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- BQ rows match RawItemRow shape
+    const rawItems = rows as unknown as RawItemRow[];
+    writeStdout(`${rawItems.length} items ready for pipeline`);
+
+    const runId = `newsletter-${Date.now()}`;
+    const pipelineRunnable = Effect.gen(function* () {
+      const llm = yield* GeminiService;
+      const ctx: PassContext = {
+        llm,
+        params: { since: options.since },
+        passOutputs: {},
+        rawItems,
+        runId,
+      };
+
+      writeStdout(`\nRunning pipeline (run: ${runId})...\n`);
+
+      const result = yield* runPipeline({
+        ctx,
+        input: rawItems,
+        passes: createNewsletterPipeline(undefined!).passes, // sink handled separately
+        startFromPass: 0,
+        writeToBQ: (_table, _rows) => Effect.succeed(undefined),
+      });
+
+      for (const pr of result.passResults) {
+        const status = pr.errors.length > 0 ? "⚠️" : "✅";
+        writeStdout(`${status} Pass "${pr.passName}": ${pr.inputCount} in → ${pr.outputCount} out`);
+        for (const err of pr.errors) {
+          writeStderr(`   Error: ${err}`);
+        }
+      }
+
+      writeStdout(`\nPipeline status: ${result.status}`);
+      return result;
+    }).pipe(Effect.provide(GeminiServiceLive));
+
+    const pipelineResult = await Effect.runPromiseExit(pipelineRunnable);
+    if (pipelineResult._tag !== "Success") {
+      exitWithCause("Pipeline failed:", pipelineResult.cause);
+    }
+
+    // TypeScript doesn't narrow after never-returning function
+    const result = (pipelineResult._tag === "Success") ? pipelineResult.value : undefined;
+    if (!result) return;
+
+    // 3. Output
+    if (options.output) {
+      const outputPath = path.resolve(options.output);
+      fs.writeFileSync(outputPath, JSON.stringify(result.outputs, null, 2));
+      writeStdout(`\nOutput written to: ${outputPath}`);
+    } else if (!options.dryRun && result.outputs.length > 0) {
+      writeStdout(`\nWriting edition to Firestore...`);
+      const writeRunnable = Effect.gen(function* () {
+        const { getDb } = yield* Effect.tryPromise({
+          catch: (e) => new PassExecutionError({
+            message: `Failed to import db: ${e instanceof Error ? e.message : String(e)}`,
+            pass: "firestore-write",
+          }),
+          try: () => import("@pokedojo/db").then(m => ({ getDb: m.getDb })),
+        });
+        const db = getDb();
+        const sink = createNewsletterPipeline(db).sink!;
+        const sinkResult = yield* sink.write(result.outputs, {
+          params: {},
+          pipelineName: "newsletter",
+          runId,
+        });
+        return sinkResult;
+      });
+
+      const writeResult = await Effect.runPromiseExit(writeRunnable);
+      if (writeResult._tag === "Success") {
+        writeStdout(`✅ Written ${writeResult.value.documentsWritten} edition(s) to Firestore`);
+      } else {
+        exitWithCause("Firestore write failed:", writeResult.cause);
+      }
+    } else if (options.dryRun) {
+      writeStdout("\n(dry-run mode — no Firestore write)");
+      if (result.outputs.length > 0) {
+        writeStdout("\nEdition preview:");
+        writeStdout(JSON.stringify(result.outputs[0], null, 2).slice(0, 3000));
       }
     }
   });
