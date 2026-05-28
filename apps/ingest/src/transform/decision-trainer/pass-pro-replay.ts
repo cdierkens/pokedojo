@@ -7,6 +7,7 @@ import type { Pass, PassContext } from "../types.js";
 import type { VodAnnotation } from "./schemas.js";
 
 import { PassExecutionError } from "../errors.js";
+import { buildProReplayPrompt, PRO_REPLAY_SYSTEM_PROMPT } from "./prompts/pro-replay.js";
 import { VodExtractionSchema } from "./schemas.js";
 
 // ---------------------------------------------------------------------------
@@ -26,14 +27,6 @@ const ProReplayLLMResponseSchema = Schema.Struct({
     winnerSide: Schema.Literal("a", "b"),
   })),
 });
-
-// ---------------------------------------------------------------------------
-// System prompt (placeholder — will be expanded in task 3.2)
-// ---------------------------------------------------------------------------
-
-export const PRO_REPLAY_SYSTEM_PROMPT = `You are a Pokémon TCG analysis engine.
-Given a match extraction and annotation, produce structured replay scenarios
-for the winning player's key decision turns.`;
 
 // ---------------------------------------------------------------------------
 // Pass 3: Pro Replay Scenario Generation
@@ -64,10 +57,12 @@ export const proReplayPass: Pass<VodAnnotation, ProReplayScenario> = {
 
         if (!extraction) continue;
 
+        const userPrompt = buildProReplayPrompt(extraction, annotation, ctx.decklists ?? { playerA: [], playerB: [] });
+
         const raw = yield* ctx.llm.generateJson({
           maxOutputTokens: 32768,
           model: "gemini-2.5-pro",
-          prompt: JSON.stringify({ annotation, decklists: ctx.decklists, extraction }),
+          prompt: userPrompt,
           systemPrompt: PRO_REPLAY_SYSTEM_PROMPT,
         }).pipe(
           Effect.mapError(

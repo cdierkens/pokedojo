@@ -95,8 +95,8 @@ Return valid JSON matching this structure:
 // ---------------------------------------------------------------------------
 
 interface Decklists {
-  readonly playerA: ReadonlyArray<{ readonly cardId: string; readonly name: string }>;
-  readonly playerB: ReadonlyArray<{ readonly cardId: string; readonly name: string }>;
+  readonly playerA: readonly { readonly cardId: string; readonly name: string }[];
+  readonly playerB: readonly { readonly cardId: string; readonly name: string }[];
 }
 
 export function buildProReplayPrompt(
