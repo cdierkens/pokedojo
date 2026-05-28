@@ -6,6 +6,7 @@ import { proReplayPass } from "./pass-pro-replay.js";
 
 /** Decision Trainer pipeline — 3 passes: extraction → annotation → pro-replay */
 export const decisionTrainerPipeline: Pipeline = {
+  description: "Generate game scenarios from pro VOD transcripts",
   inputQuery: (params) => ({
     contentType: "vod_transcript",
     since: typeof params.since === "string" ? params.since : undefined,

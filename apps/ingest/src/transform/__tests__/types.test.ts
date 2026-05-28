@@ -26,6 +26,7 @@ describe("Transform core types", () => {
 
   it("Pipeline interface is structurally correct", () => {
     const pipeline: Pipeline = {
+      description: "Test pipeline for type checking",
       inputQuery: (params) => ({
         contentType: "vod_transcript",
         since: typeof params.since === "string" ? params.since : undefined,

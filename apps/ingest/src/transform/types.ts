@@ -1,8 +1,9 @@
 import type { Duration, Effect } from "effect";
 import type { Schema } from "effect";
 
+import type { RawItemRow } from "../bigquery/schema.js";
 import type { GeminiServiceApi } from "../summarize/gemini.js";
-import type { PassExecutionError } from "./errors.js";
+import type { PassExecutionError, SinkWriteError } from "./errors.js";
 
 // ---------------------------------------------------------------------------
 // Pass
@@ -28,14 +29,16 @@ export interface PassContext {
     readonly playerB: readonly { readonly cardId: string; readonly name: string }[];
   };
   readonly llm: GeminiServiceApi;
-  readonly params: Record<string, unknown>;
+  readonly params: PipelineParams;
   /** Accumulated outputs from previous passes, keyed by pass name */
   readonly passOutputs: Record<string, readonly unknown[]>;
+  /** Raw BQ items (available for passes that need source context) */
+  readonly rawItems?: readonly RawItemRow[];
   readonly runId: string;
 }
 
 // ---------------------------------------------------------------------------
-// Pipeline
+// Pipeline Params
 // ---------------------------------------------------------------------------
 
 export interface PassResult {
@@ -46,31 +49,90 @@ export interface PassResult {
   readonly passName: string;
 }
 
+// ---------------------------------------------------------------------------
+// Pipeline Sink
+// ---------------------------------------------------------------------------
+
 /** A complete multi-pass pipeline definition */
 export interface Pipeline {
-  readonly inputQuery: (params: Record<string, unknown>) => PipelineInputQuery;
+  readonly description: string;
+  readonly inputQuery: (params: PipelineParams) => PipelineInputQuery;
   readonly name: string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly passes: readonly Pass<any, any>[];
-  readonly schedule?: string;
+  /** Cron expression for scheduling. Null = manual only. */
+  readonly schedule?: null | string;
+  /** Where to write final output. Omit for dry-run/output-to-file only. */
+  readonly sink?: PipelineSink;
 }
-
-// ---------------------------------------------------------------------------
-// Results
-// ---------------------------------------------------------------------------
 
 /** Query params for fetching pipeline input from BigQuery */
 export interface PipelineInputQuery {
+  /** Filter by category values */
+  readonly categories?: readonly string[];
   readonly contentType?: string;
+  /** Exclude specific content types */
+  readonly excludeContentTypes?: readonly string[];
   readonly limit?: number;
   readonly since?: string;
   readonly source?: string;
   readonly table?: string;
 }
 
+export interface PipelineParams {
+  /** Force run even if watermark is recent or insufficient items */
+  readonly force?: boolean;
+  /** Additional pipeline-specific params */
+  readonly [key: string]: unknown;
+  /** Override: process since this date instead of watermark */
+  readonly since?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Pipeline
+// ---------------------------------------------------------------------------
+
 export interface PipelineRunResult {
   readonly outputs: readonly unknown[];
   readonly passResults: readonly PassResult[];
   readonly runId: string;
   readonly status: "completed" | "completed_with_errors" | "failed";
+}
+
+/** Writes final pipeline output to a destination store (e.g., Firestore) */
+export interface PipelineSink {
+  readonly write: (
+    outputs: readonly unknown[],
+    ctx: SinkContext,
+  ) => Effect.Effect<SinkResult, SinkWriteError>;
+}
+
+// ---------------------------------------------------------------------------
+// Results
+// ---------------------------------------------------------------------------
+
+export interface SinkContext {
+  readonly params: PipelineParams;
+  readonly pipelineName: string;
+  readonly runId: string;
+}
+
+export interface SinkResult {
+  readonly collection: string;
+  readonly documentsWritten: number;
+}
+
+// ---------------------------------------------------------------------------
+// Transformer Run (watermark tracking)
+// ---------------------------------------------------------------------------
+
+/** Persisted in Firestore: transformer_runs/{pipelineName} */
+export interface TransformerRun {
+  readonly errors: readonly string[];
+  readonly itemsProcessed: number;
+  readonly lastRunAt: string;
+  readonly lastWatermark: string;
+  readonly outputCount: number;
+  readonly pipelineName: string;
+  readonly status: "completed" | "failed";
 }

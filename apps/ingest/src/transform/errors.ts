@@ -14,3 +14,15 @@ export class PassValidationError extends Data.TaggedError("PassValidationError")
 export class PipelineNotFoundError extends Data.TaggedError("PipelineNotFoundError")<{
   readonly pipeline: string;
 }> {}
+
+export class SinkWriteError extends Data.TaggedError("SinkWriteError")<{
+  readonly cause?: unknown;
+  readonly collection: string;
+  readonly message: string;
+}> {}
+
+export class WatermarkError extends Data.TaggedError("WatermarkError")<{
+  readonly cause?: unknown;
+  readonly message: string;
+  readonly pipeline: string;
+}> {}
