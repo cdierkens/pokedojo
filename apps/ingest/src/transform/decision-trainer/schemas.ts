@@ -38,9 +38,29 @@ export const MatchMetadataSchema = S.Struct({
   player_a: S.String,
   player_b: S.String,
   stage: S.String,
+  winner: S.optional(S.Union(S.String, S.Null)),
 });
 
 export type MatchMetadata = S.Schema.Type<typeof MatchMetadataSchema>;
+
+// ---------------------------------------------------------------------------
+// Decklists (pipeline-wide input for card resolution & LLM context)
+// ---------------------------------------------------------------------------
+
+export const DecklistEntrySchema = S.Struct({
+  card_id: S.String,
+  card_name: S.String,
+  count: S.Number,
+});
+
+export type DecklistEntry = S.Schema.Type<typeof DecklistEntrySchema>;
+
+export const DecklistsSchema = S.Struct({
+  player_a: S.Array(DecklistEntrySchema),
+  player_b: S.Array(DecklistEntrySchema),
+});
+
+export type Decklists = S.Schema.Type<typeof DecklistsSchema>;
 
 export const VodExtractionSchema = S.Struct({
   extracted_at: S.String,
