@@ -127,7 +127,7 @@ export const writeEdition = (
     const prompt = buildPrompt(ranked, clusters, items);
 
     const raw = yield* gemini.generateJson({
-      model: "gemini-2.0-pro",
+      model: "gemini-2.5-pro",
       prompt,
       systemPrompt: SYSTEM_PROMPT,
     });

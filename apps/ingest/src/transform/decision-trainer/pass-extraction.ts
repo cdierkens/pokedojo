@@ -1,0 +1,93 @@
+import { Effect, Schema } from "effect";
+
+import type { Pass, PassContext } from "../types.js";
+import type { VodExtraction } from "./schemas.js";
+
+import { PassExecutionError } from "../errors.js";
+import { promptHash } from "../prompt-hash.js";
+import { buildExtractionPrompt, EXTRACTION_SYSTEM_PROMPT } from "./prompts/extraction.js";
+import { ExtractionLLMResponseSchema, VodExtractionSchema } from "./schemas.js";
+
+// ---------------------------------------------------------------------------
+// Input shape (subset of RawItemRow relevant to this pass)
+// ---------------------------------------------------------------------------
+
+interface ExtractionInput {
+  readonly content_type: string;
+  readonly metadata: unknown;
+  readonly source_item_id: string;
+}
+
+// ---------------------------------------------------------------------------
+// Pass definition
+// ---------------------------------------------------------------------------
+
+export const extractionPass: Pass<ExtractionInput, VodExtraction> = {
+  execute: (input: readonly ExtractionInput[], ctx: PassContext) =>
+    Effect.gen(function* () {
+      const results: VodExtraction[] = [];
+      const hash = promptHash(EXTRACTION_SYSTEM_PROMPT);
+
+      for (const item of input) {
+        const transcript = extractTranscript(item.metadata);
+        if (!transcript) {
+          yield* Effect.logWarning(
+            `Skipping ${item.source_item_id}: no transcript in metadata`,
+          );
+          continue;
+        }
+
+        const prompt = buildExtractionPrompt(transcript);
+        const raw = yield* ctx.llm
+          .generateJson({ maxOutputTokens: 16384, model: "gemini-2.5-flash", prompt, systemPrompt: EXTRACTION_SYSTEM_PROMPT })
+          .pipe(
+            Effect.mapError(
+              (e) =>
+                new PassExecutionError({
+                  message: `LLM call failed for ${item.source_item_id}: ${e.message}`,
+                  pass: "extraction",
+                }),
+            ),
+          );
+
+        const parsed = yield* Schema.decodeUnknown(ExtractionLLMResponseSchema)(raw).pipe(
+          Effect.mapError(
+            (e) =>
+              new PassExecutionError({
+                message: `Schema validation failed for ${item.source_item_id}: ${String(e)}`,
+                pass: "extraction",
+              }),
+          ),
+        );
+
+        results.push({
+          extracted_at: new Date().toISOString(),
+          match_metadata: parsed.match_metadata,
+          prompt_hash: hash,
+          row_id: `${item.source_item_id}:${ctx.runId}`,
+          run_id: ctx.runId,
+          source_item_id: item.source_item_id,
+          turn_count: parsed.turns.length,
+          turns: parsed.turns,
+        });
+      }
+
+      return results;
+    }),
+  name: "extraction",
+  outputSchema: VodExtractionSchema,
+  outputTable: "vod_extractions",
+};
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+function extractTranscript(metadata: unknown): string | undefined {
+  if (metadata != null && typeof metadata === "object" && "transcript" in metadata) {
+    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- narrowed via "in" check
+    const val = (metadata as { transcript: unknown }).transcript;
+    return typeof val === "string" && val.length > 0 ? val : undefined;
+  }
+  return undefined;
+}

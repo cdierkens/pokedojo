@@ -1,0 +1,70 @@
+import { Effect } from "effect";
+import { describe, expect, it } from "vitest";
+
+import type { PassContext } from "../../types.js";
+
+import { extractionPass } from "../pass-extraction.js";
+
+const MOCK_LLM_RESPONSE = {
+  match_metadata: {
+    deck_a: "Dragapult ex",
+    deck_b: "Charizard ex",
+    event: "LA Regionals 2026",
+    player_a: "Moffitt",
+    player_b: "Phelan",
+    stage: "Top 8",
+  },
+  turns: [
+    {
+      actions: [
+        { action_type: "play_card", card_name: "Nest Ball", sub_actions: ["search Dreepy"] },
+        { action_type: "bench", card_name: "Dreepy" },
+      ],
+      player: "Moffitt",
+      turn_number: 1,
+    },
+  ],
+};
+
+const makeCtx = (): PassContext => ({
+  llm: {
+    generateContent: () => Effect.succeed(JSON.stringify(MOCK_LLM_RESPONSE)),
+    generateJson: () => Effect.succeed(MOCK_LLM_RESPONSE),
+  },
+  params: {},
+  runId: "test-run-001",
+});
+
+describe("Extraction Pass", () => {
+  it("transforms raw_items transcript rows into VodExtraction rows", async () => {
+    const input = [
+      {
+        content_type: "vod_transcript",
+        metadata: { transcript: "Turn 1: Moffitt plays Nest Ball..." },
+        source_item_id: "yt:video-abc",
+      },
+    ];
+
+    const result = await Effect.runPromise(extractionPass.execute(input, makeCtx()));
+
+    expect(result).toHaveLength(1);
+    expect(result[0].source_item_id).toBe("yt:video-abc");
+    expect(result[0].match_metadata.player_a).toBe("Moffitt");
+    expect(result[0].turns).toHaveLength(1);
+    expect(result[0].run_id).toBe("test-run-001");
+    expect(result[0].prompt_hash).toHaveLength(64);
+  });
+
+  it("returns empty array for items with no transcript", async () => {
+    const input = [
+      {
+        content_type: "vod_transcript",
+        metadata: {},
+        source_item_id: "yt:no-transcript",
+      },
+    ];
+
+    const result = await Effect.runPromise(extractionPass.execute(input, makeCtx()));
+    expect(result).toHaveLength(0);
+  });
+});

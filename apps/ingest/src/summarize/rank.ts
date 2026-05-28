@@ -86,7 +86,7 @@ export const rankClusters = (
     const prompt = buildPrompt(clusters);
 
     const raw = yield* gemini.generateJson({
-      model: "gemini-2.0-flash",
+      model: "gemini-2.5-flash",
       prompt,
       systemPrompt: SYSTEM_PROMPT,
     });

@@ -105,7 +105,7 @@ export const clusterItems = (
     const prompt = buildPrompt(items);
 
     const raw = yield* gemini.generateJson({
-      model: "gemini-2.0-flash",
+      model: "gemini-2.5-flash",
       prompt,
       systemPrompt: SYSTEM_PROMPT,
     });
