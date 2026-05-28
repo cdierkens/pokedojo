@@ -150,7 +150,7 @@ describe("scenarioPass", () => {
     expect(result).toHaveLength(1);
     expect(result[0].source_item_id).toBe("yt:test-match");
     expect(result[0].run_id).toBe("test-run-scenario");
-    expect(result[0].scenario_id).toBe("yt:test-match:turn-1");
+    expect(result[0].scenario_id).toBe("yt-test-match-turn-1");
     expect(result[0].choices).toHaveLength(3);
     expect(result[0].choices[0].is_correct).toBe(true);
     expect(result[0].setup.narrative).toContain("Dragapult");

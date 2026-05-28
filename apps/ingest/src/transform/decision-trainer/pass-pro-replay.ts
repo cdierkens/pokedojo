@@ -88,7 +88,12 @@ export const proReplayPass: Pass<VodAnnotation, ProReplayScenario> = {
 
         const scenarios: ProReplayScenario[] = parsed.scenarios.map((s, i) => {
           const dp = annotation.key_decision_points[i];
-          const scenarioSlug = `${annotation.source_item_id}:turn-${dp?.turn_number ?? s.turnNumber}`;
+          const rawSlug = `${annotation.source_item_id}-turn-${dp?.turn_number ?? s.turnNumber}`;
+          const scenarioSlug = rawSlug
+            .replace(/[^a-zA-Z0-9-]/g, "-")
+            .replace(/-+/g, "-")
+            .replace(/^-|-$/g, "")
+            .toLowerCase();
 
           return Schema.decodeUnknownSync(ProReplayScenarioSchema, {
             onExcessProperty: "ignore",

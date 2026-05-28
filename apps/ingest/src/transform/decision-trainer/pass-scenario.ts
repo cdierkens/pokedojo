@@ -71,7 +71,12 @@ export const scenarioPass: Pass<VodAnnotation, DecisionScenario> = {
 
         const scenarios: DecisionScenario[] = parsed.scenarios.map((s, i) => {
           const dp = annotation.key_decision_points[i];
-          const scenarioId = `${annotation.source_item_id}:turn-${dp?.turn_number ?? i}`;
+          const rawId = `${annotation.source_item_id}-turn-${dp?.turn_number ?? i}`;
+          const scenarioId = rawId
+            .replace(/[^a-zA-Z0-9-]/g, "-")
+            .replace(/-+/g, "-")
+            .replace(/^-|-$/g, "")
+            .toLowerCase();
 
           return Schema.decodeUnknownSync(DecisionScenarioSchema, {
             onExcessProperty: "ignore",
