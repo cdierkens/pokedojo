@@ -39,7 +39,7 @@ export const extractionPass: Pass<ExtractionInput, VodExtraction> = {
 
         const prompt = buildExtractionPrompt(transcript);
         const raw = yield* ctx.llm
-          .generateJson({ model: "gemini-2.0-flash", prompt, systemPrompt: EXTRACTION_SYSTEM_PROMPT })
+          .generateJson({ maxOutputTokens: 16384, model: "gemini-2.5-flash", prompt, systemPrompt: EXTRACTION_SYSTEM_PROMPT })
           .pipe(
             Effect.mapError(
               (e) =>

@@ -16,15 +16,15 @@ export const ActionSchema = S.Struct({
     "use_ability",
   ),
   card_name: S.String,
-  notes: S.optional(S.String),
-  sub_actions: S.optional(S.Array(S.String)),
+  notes: S.optional(S.Union(S.String, S.Null)),
+  sub_actions: S.optional(S.Union(S.Array(S.String), S.Null)),
 });
 
 export type Action = S.Schema.Type<typeof ActionSchema>;
 
 export const TurnSchema = S.Struct({
   actions: S.Array(ActionSchema),
-  board_state_delta: S.optional(S.String),
+  board_state_delta: S.optional(S.Union(S.String, S.Null)),
   player: S.String,
   turn_number: S.Number,
 });

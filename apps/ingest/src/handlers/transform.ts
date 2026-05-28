@@ -61,6 +61,7 @@ export const transformHandler = Effect.gen(function* () {
 
   return yield* HttpServerResponse.json(
     {
+      outputs: result.outputs,
       passResults: result.passResults.map((r) => ({
         errors: r.errors,
         inputCount: r.inputCount,

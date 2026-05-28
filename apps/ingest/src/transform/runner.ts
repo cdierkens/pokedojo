@@ -73,6 +73,7 @@ export const runPipeline = (
 
       if (result.failed) {
         return {
+          outputs: emptyOutput,
           passResults,
           runId: ctx.runId,
           status: "failed" as const,
@@ -101,6 +102,6 @@ export const runPipeline = (
     }
 
     const status = hasErrors ? "completed_with_errors" as const : "completed" as const;
-    return { passResults, runId: ctx.runId, status };
+    return { outputs: currentInput, passResults, runId: ctx.runId, status };
   });
 };

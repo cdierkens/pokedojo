@@ -62,6 +62,7 @@ export interface PipelineInputQuery {
 }
 
 export interface PipelineRunResult {
+  readonly outputs: readonly unknown[];
   readonly passResults: readonly PassResult[];
   readonly runId: string;
   readonly status: "completed" | "completed_with_errors" | "failed";

@@ -21,7 +21,8 @@ export interface GeminiServiceApi {
    */
   readonly generateContent: (options: {
     jsonMode?: boolean;
-    model: "gemini-2.0-flash" | "gemini-2.0-pro";
+    maxOutputTokens?: number;
+    model: "gemini-2.5-flash" | "gemini-2.5-pro";
     prompt: string;
     systemPrompt?: string;
   }) => Effect.Effect<string, GeminiApiError | GeminiAuthError>;
@@ -31,7 +32,8 @@ export interface GeminiServiceApi {
    * Returns `unknown` — callers validate with Schema.decodeUnknown.
    */
   readonly generateJson: (options: {
-    model: "gemini-2.0-flash" | "gemini-2.0-pro";
+    maxOutputTokens?: number;
+    model: "gemini-2.5-flash" | "gemini-2.5-pro";
     prompt: string;
     systemPrompt?: string;
   }) => Effect.Effect<unknown, GeminiApiError | GeminiAuthError | GeminiParseError>;
@@ -115,7 +117,7 @@ const makeGeminiService = Effect.gen(function* () {
       const body: Record<string, unknown> = {
         contents: [{ parts: [{ text: options.prompt }], role: "user" }],
         generationConfig: {
-          maxOutputTokens: 4096,
+          maxOutputTokens: options.maxOutputTokens ?? 8192,
           temperature: options.jsonMode ? 0.1 : 0.7,
           ...(options.jsonMode && { responseMimeType: "application/json" }),
         },

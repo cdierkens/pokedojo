@@ -47,11 +47,11 @@ describe("GeminiService mock", () => {
     const program = Effect.gen(function* () {
       const gemini = yield* GeminiService;
       const r1 = yield* gemini.generateContent({
-        model: "gemini-2.0-flash",
+        model: "gemini-2.5-flash",
         prompt: "test",
       });
       const r2 = yield* gemini.generateContent({
-        model: "gemini-2.0-flash",
+        model: "gemini-2.5-flash",
         prompt: "test2",
       });
       return [r1, r2];
@@ -67,7 +67,7 @@ describe("GeminiService mock", () => {
     const program = Effect.gen(function* () {
       const gemini = yield* GeminiService;
       return yield* gemini.generateJson({
-        model: "gemini-2.0-flash",
+        model: "gemini-2.5-flash",
         prompt: "test",
       });
     }).pipe(Effect.provide(layer));
