@@ -1,9 +1,10 @@
 import type { BoardState } from "@pokedojo/types";
 import type { ProReplayScenario, ReplayBoardState } from "@pokedojo/types";
 
-import { Button } from "@pokedojo/ui";
-import { AnimatePresence, motion } from "framer-motion";
+import { Button as UiButton } from "@pokedojo/ui";
+import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
+import { Button, Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 
 import { Board } from "./Board.js";
 import { Card } from "./Card.js";
@@ -16,6 +17,7 @@ interface ProReplayPlayerProps {
 
 export function ProReplayPlayer({ scenario }: ProReplayPlayerProps) {
   const [selectedCard, setSelectedCard] = useState<null | string>(null);
+  const [discardOwner, setDiscardOwner] = useState<"opponent" | "player" | null>(null);
 
   const {
     currentStep,
@@ -89,15 +91,9 @@ export function ProReplayPlayer({ scenario }: ProReplayPlayerProps) {
       {/* Game board — reuses existing polished Board component */}
       <Board
         onCardClick={(cardId) => {
-          if (state === "presenting" && playerBoard) {
-            const handCard = playerBoard.hand.find((c) => c.cardId === cardId);
-            if (handCard) {
-              playerAction({ cardId: handCard.cardId, type: "PLAY_ITEM" });
-              return;
-            }
-          }
           setSelectedCard(cardId);
         }}
+        onDiscardInspect={(owner) => setDiscardOwner(owner)}
         opponentBoard={opponentBoardState}
         opponentHandCount={opponentHandCount}
         playerBoard={playerBoardState}
@@ -110,7 +106,7 @@ export function ProReplayPlayer({ scenario }: ProReplayPlayerProps) {
           className="w-full max-w-4xl mx-auto mt-6"
           initial={{ opacity: 0, y: 20 }}
         >
-          <div className="bg-surface-100 rounded-xl p-4 border border-border/50">
+          <div className="bg-surface-raised rounded-xl p-4 border border-border/50">
             <div className="flex items-center justify-between mb-3">
               <div>
                 <p className="text-xs text-content-muted uppercase tracking-wider">Your Hand</p>
@@ -118,114 +114,167 @@ export function ProReplayPlayer({ scenario }: ProReplayPlayerProps) {
                   Action {(currentStep?.actionIndex ?? 0) + 1} of {scenario.actions.length} — What would the pro play?
                 </p>
               </div>
-              <Button
+              <UiButton
                 onClick={() => playerAction({ type: "PASS" })}
                 size="sm"
                 variant="secondary"
               >
                 End Turn / Pass
-              </Button>
+              </UiButton>
             </div>
             <div className="flex gap-3 flex-wrap justify-center">
               {playerBoard.hand.map((card) => (
-                <motion.div
-                  className="flex flex-col items-center gap-1 cursor-pointer"
+                <motion.button
+                  className="flex flex-col items-center gap-1 cursor-pointer rounded-lg focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-accent ring-offset-surface-raised p-1"
                   key={card.cardId + "-" + card.name}
+                  onClick={() => playerAction({ cardId: card.cardId, type: "PLAY_ITEM" })}
+                  type="button"
                   whileHover={{ scale: 1.05, y: -4 }}
                   whileTap={{ scale: 0.95 }}
                 >
                   <Card
                     cardId={card.cardId}
-                    onClick={() => playerAction({ cardId: card.cardId, type: "PLAY_ITEM" })}
                     size="md"
                   />
                   <span className="text-xs text-content-muted max-w-[64px] text-center truncate">
                     {card.name}
                   </span>
-                </motion.div>
+                </motion.button>
               ))}
             </div>
           </div>
         </motion.div>
       )}
 
-      {/* Correct overlay — positive feedback showing what happened */}
-      {state === "correct" && currentStep && (
-        <AnimatePresence>
-          <motion.div
-            animate={{ opacity: 1 }}
-            className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4"
-            exit={{ opacity: 0 }}
-            initial={{ opacity: 0 }}
-          >
-            <motion.div
-              animate={{ scale: 1, y: 0 }}
-              className="bg-surface-100 rounded-2xl p-8 max-w-lg w-full border border-border/50 shadow-2xl"
-              exit={{ scale: 0.95, y: 20 }}
-              initial={{ scale: 0.95, y: 20 }}
-            >
-              <div className="mb-4">
-                <span className="inline-block px-2 py-1 rounded text-xs font-semibold bg-status-positive/20 text-status-positive">
-                  ✓ Pro Play!
-                </span>
-                <span className="ml-2 text-sm text-content-secondary">
-                  {currentStep.correctAction.cardId &&
-                    playerBoard?.hand.find((c) => c.cardId === currentStep.correctAction.cardId)?.name}
-                </span>
-              </div>
-              <p className="text-content-primary text-base mb-4">
-                {currentStep.explanation.why}
-              </p>
-              <div className="mt-6 flex justify-end">
-                <Button onClick={dismissExplanation} variant="brand">
-                  Continue
-                </Button>
-              </div>
-            </motion.div>
-          </motion.div>
-        </AnimatePresence>
-      )}
-
-      {/* Consequence overlay — when player made a wrong choice */}
-      {state === "consequence" && currentStep && (
-        <AnimatePresence>
-          <motion.div
-            animate={{ opacity: 1 }}
-            className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4"
-            exit={{ opacity: 0 }}
-            initial={{ opacity: 0 }}
-          >
-            <motion.div
-              animate={{ scale: 1, y: 0 }}
-              className="bg-surface-100 rounded-2xl p-8 max-w-lg w-full border border-border/50 shadow-2xl"
-              exit={{ scale: 0.95, y: 20 }}
-              initial={{ scale: 0.95, y: 20 }}
-            >
-              <div className="mb-4">
-                <span className="inline-block px-2 py-1 rounded text-xs font-semibold bg-status-caution/20 text-status-caution">
-                  Not the Pro Play
-                </span>
-              </div>
-              <p className="text-content-primary text-base mb-4">
-                {currentStep.explanation.why}
-              </p>
-              {currentStep.explanation.alternatives.length > 0 && (
-                <div className="bg-surface-200 rounded-lg p-4 border-l-4 border-brand mb-4">
-                  <p className="text-content-secondary text-sm">
-                    <span className="font-semibold text-content-primary">Your choice:</span>{" "}
-                    {currentStep.explanation.alternatives[0].reasoning}
-                  </p>
+      {/* Correct overlay — proper modal with keyboard trap */}
+      <ModalOverlay
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 entering:animate-in entering:fade-in exiting:animate-out exiting:fade-out"
+        isDismissable
+        isOpen={state === "correct" && currentStep != null}
+        onOpenChange={(open) => { if (!open) dismissExplanation(); }}
+      >
+        <Modal className="relative max-w-lg w-full mx-4 entering:animate-in entering:zoom-in-95 exiting:animate-out exiting:zoom-out-95" style={{ outline: "none" }}>
+          <Dialog aria-label="Correct play feedback" className="outline-none bg-surface-raised rounded-2xl p-8 border border-border/50 shadow-2xl">
+            {({ close }) => (
+              <>
+                <Heading className="sr-only" slot="title">Pro Play!</Heading>
+                <div className="mb-4">
+                  <span className="inline-block px-2 py-1 rounded text-xs font-semibold bg-status-positive/20 text-status-positive">
+                    ✓ Pro Play!
+                  </span>
+                  <span className="ml-2 text-sm text-content-secondary">
+                    {currentStep?.correctAction.cardId &&
+                      playerBoard?.hand.find((c) => c.cardId === currentStep.correctAction.cardId)?.name}
+                  </span>
                 </div>
-              )}
-              <div className="mt-6 flex justify-end">
-                <Button onClick={dismissExplanation} variant="brand">
-                  Continue
-                </Button>
-              </div>
-            </motion.div>
-          </motion.div>
-        </AnimatePresence>
-      )}
+                <p className="text-content-primary text-base mb-4">
+                  {currentStep?.explanation.why}
+                </p>
+                <div className="mt-6 flex justify-end">
+                  <Button
+                    autoFocus
+                    className="px-4 py-2 rounded-lg bg-brand text-brand-foreground font-medium hover:bg-brand-accent focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-accent ring-offset-surface-raised"
+                    onPress={close}
+                  >
+                    Continue
+                  </Button>
+                </div>
+              </>
+            )}
+          </Dialog>
+        </Modal>
+      </ModalOverlay>
+
+      {/* Consequence overlay — proper modal with keyboard trap */}
+      <ModalOverlay
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 entering:animate-in entering:fade-in exiting:animate-out exiting:fade-out"
+        isDismissable
+        isOpen={state === "consequence" && currentStep != null}
+        onOpenChange={(open) => { if (!open) dismissExplanation(); }}
+      >
+        <Modal className="relative max-w-lg w-full mx-4 entering:animate-in entering:zoom-in-95 exiting:animate-out exiting:zoom-out-95" style={{ outline: "none" }}>
+          <Dialog aria-label="Incorrect play feedback" className="outline-none bg-surface-raised rounded-2xl p-8 border border-border/50 shadow-2xl">
+            {({ close }) => (
+              <>
+                <Heading className="sr-only" slot="title">Not the Pro Play</Heading>
+                <div className="mb-4">
+                  <span className="inline-block px-2 py-1 rounded text-xs font-semibold bg-status-caution/20 text-status-caution">
+                    Not the Pro Play
+                  </span>
+                </div>
+                <p className="text-content-primary text-base mb-4">
+                  {currentStep?.explanation.why}
+                </p>
+                {currentStep?.explanation.alternatives && currentStep.explanation.alternatives.length > 0 && (
+                  <div className="bg-surface-subdued rounded-lg p-4 border-l-4 border-brand mb-4">
+                    <p className="text-content-secondary text-sm">
+                      <span className="font-semibold text-content-primary">Your choice:</span>{" "}
+                      {currentStep.explanation.alternatives[0].reasoning}
+                    </p>
+                  </div>
+                )}
+                <div className="mt-6 flex justify-end">
+                  <Button
+                    autoFocus
+                    className="px-4 py-2 rounded-lg bg-brand text-brand-foreground font-medium hover:bg-brand-accent focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-accent ring-offset-surface-raised"
+                    onPress={close}
+                  >
+                    Try Again
+                  </Button>
+                </div>
+              </>
+            )}
+          </Dialog>
+        </Modal>
+      </ModalOverlay>
+
+      {/* Discard pile modal */}
+      <ModalOverlay
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 entering:animate-in entering:fade-in exiting:animate-out exiting:fade-out"
+        isDismissable
+        isOpen={discardOwner != null}
+        onOpenChange={(open) => { if (!open) setDiscardOwner(null); }}
+      >
+        <Modal className="relative max-w-md w-full mx-4 entering:animate-in entering:zoom-in-95 exiting:animate-out exiting:zoom-out-95" style={{ outline: "none" }}>
+          <Dialog aria-label="Discard pile" className="outline-none bg-surface-raised rounded-2xl p-6 border border-border/50 shadow-2xl">
+            {({ close }) => {
+              const discardCards = discardOwner === "player"
+                ? (playerBoard?.discard ?? [])
+                : (opponentBoard?.discard ?? []);
+              return (
+                <>
+                  <Heading className="text-lg font-semibold text-content-primary mb-4" slot="title">
+                    {discardOwner === "player" ? "Your" : "Opponent's"} Discard Pile ({discardCards.length})
+                  </Heading>
+                  {discardCards.length === 0 ? (
+                    <p className="text-content-muted text-sm">No cards in discard.</p>
+                  ) : (
+                    <div className="flex flex-wrap gap-2 justify-center max-h-[60vh] overflow-y-auto">
+                      {discardCards.map((card, i) => (
+                        <div className="flex flex-col items-center gap-1" key={`${card.cardId}-${i}`}>
+                          <Card cardId={card.cardId} size="sm" />
+                          <span className="text-xs text-content-muted max-w-[48px] text-center truncate">
+                            {card.name}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div className="mt-6 flex justify-end">
+                    <Button
+                      autoFocus
+                      className="px-4 py-2 rounded-lg bg-surface-subdued text-content-primary font-medium hover:bg-surface-sunken focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-accent ring-offset-surface-raised"
+                      onPress={close}
+                    >
+                      Close
+                    </Button>
+                  </div>
+                </>
+              );
+            }}
+          </Dialog>
+        </Modal>
+      </ModalOverlay>
 
       {/* Card detail modal */}
       {selectedCard && (
