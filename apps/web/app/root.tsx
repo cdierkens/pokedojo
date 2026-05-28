@@ -78,6 +78,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </NavLink>
               <NavLink 
                 className={({ isActive }) => isActive ? "text-brand" : "text-content-subtle hover:text-foreground transition-colors"} 
+                to="/newsletter"
+              >
+                Newsletter
+              </NavLink>
+              <NavLink 
+                className={({ isActive }) => isActive ? "text-brand" : "text-content-subtle hover:text-foreground transition-colors"} 
                 to="/toolbelt"
               >
                 Toolbelt

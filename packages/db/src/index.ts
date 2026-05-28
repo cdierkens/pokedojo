@@ -8,6 +8,11 @@ export { WAITLIST_COLLECTION } from './firestore.js';
 export type { UserDoc } from './firestore.js';
 
 export { addToWaitlist } from './firestore.js';
+export type { NewsletterEditionDoc } from './newsletter-schema.js';
+export { decodeEditionDoc, NewsletterEditionDocSchema } from './newsletter-schema.js';
+export { NewsletterQueriesLive } from './queries/newsletter-firestore.js';
+export { EditionNotFoundError, NewsletterQueries } from './queries/newsletter.js';
+export type { NewsletterFirestoreError } from './queries/newsletter.js';
 export { ScenarioQueriesLive } from './queries/scenarios-firestore.js';
 
 export { classifyFirestoreError, FirestoreConnectionError, FirestorePermissionError, FirestoreUnknownError, ScenarioNotFoundError, ScenarioQueries } from './queries/scenarios.js';

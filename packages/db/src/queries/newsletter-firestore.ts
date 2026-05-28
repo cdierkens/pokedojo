@@ -1,0 +1,61 @@
+/**
+ * Newsletter query service — Live Firestore implementation.
+ *
+ * Queries `newsletter_editions` collection directly (no ScopedDb env-scoping).
+ */
+import { Effect, Layer } from 'effect';
+
+import { getDb } from '../firestore.js';
+import { decodeEditionDoc } from '../newsletter-schema.js';
+import { EditionNotFoundError, NewsletterQueries } from './newsletter.js';
+import {
+  classifyFirestoreError,
+  FirestoreConnectionError,
+  FirestorePermissionError,
+  FirestoreUnknownError,
+} from './scenarios.js';
+
+const COLLECTION = 'newsletter_editions';
+
+type FirestoreQueryError = FirestoreConnectionError | FirestorePermissionError | FirestoreUnknownError;
+
+function classifyAsQueryError(operation: string, err: unknown): FirestoreQueryError {
+  const classified = classifyFirestoreError(operation, err);
+  // classifyFirestoreError can return ScenarioNotFoundError, but we never pass
+  // that case — remap to FirestoreUnknownError as a safety fallback
+  if (classified._tag === 'ScenarioNotFoundError') {
+    return new FirestoreUnknownError(operation, err instanceof Error ? err : new Error(String(err)));
+  }
+  return classified;
+}
+
+export const makeNewsletterQueries = (db: FirebaseFirestore.Firestore): NewsletterQueries => ({
+  getEdition: (id: string) =>
+    Effect.tryPromise({
+      catch: (err) => classifyAsQueryError('getEdition', err),
+      try: async () => db.collection(COLLECTION).doc(id).get(),
+    }).pipe(
+      Effect.flatMap((doc) =>
+        doc.exists
+          ? Effect.succeed(decodeEditionDoc({ ...doc.data(), id: doc.id }))
+          : Effect.fail(new EditionNotFoundError(id)),
+      ),
+    ),
+
+  listEditions: () =>
+    Effect.tryPromise({
+      catch: (err) => classifyAsQueryError('listEditions', err),
+      try: async () => {
+        const snapshot = await db.collection(COLLECTION)
+          .orderBy('generatedAt', 'desc')
+          .limit(50)
+          .get();
+        return snapshot.docs.map((doc) => decodeEditionDoc({ ...doc.data(), id: doc.id }));
+      },
+    }),
+});
+
+export const NewsletterQueriesLive = Layer.succeed(
+  NewsletterQueries,
+  makeNewsletterQueries(getDb()),
+);

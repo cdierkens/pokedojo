@@ -8,8 +8,8 @@ import type { Pipeline } from "../types.js";
 
 import { clusterPass } from "./pass-cluster.js";
 import { rankPass } from "./pass-rank.js";
-import { createNewsletterSink } from "./sink.js";
 import { writePass } from "./pass-write.js";
+import { createNewsletterSink } from "./sink.js";
 
 /** Pipeline definition without sink (for testing / registry) */
 export const newsletterPipeline: Pipeline = {
