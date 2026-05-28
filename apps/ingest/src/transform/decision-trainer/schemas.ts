@@ -65,3 +65,64 @@ export const ExtractionLLMResponseSchema = S.Struct({
 });
 
 export type ExtractionLLMResponse = S.Schema.Type<typeof ExtractionLLMResponseSchema>;
+
+// ---------------------------------------------------------------------------
+// Pass 2: Strategic Annotation
+// ---------------------------------------------------------------------------
+
+export const SequencingAuditSchema = S.Struct({
+  explanation: S.optional(S.Union(S.String, S.Null)),
+  rules_applied: S.Array(S.String),
+  status: S.Literal("optimal", "suboptimal", "critical_error"),
+});
+
+export type SequencingAudit = S.Schema.Type<typeof SequencingAuditSchema>;
+
+export const AnnotatedTurnSchema = S.Struct({
+  actions: S.Array(ActionSchema),
+  player: S.String,
+  sequencing_audit: SequencingAuditSchema,
+  strategic_notes: S.optional(S.Union(S.String, S.Null)),
+  turn_number: S.Number,
+});
+
+export type AnnotatedTurn = S.Schema.Type<typeof AnnotatedTurnSchema>;
+
+export const DecisionPointSchema = S.Struct({
+  context: S.String,
+  decision_type: S.Literal(
+    "bench_positioning",
+    "energy_routing",
+    "prize_mapping",
+    "resource_management",
+    "sequencing",
+    "tempo",
+  ),
+  difficulty: S.Literal("advanced", "beginner", "intermediate"),
+  optimal_play: S.String,
+  player: S.String,
+  turn_number: S.Number,
+  why: S.String,
+});
+
+export type DecisionPoint = S.Schema.Type<typeof DecisionPointSchema>;
+
+export const VodAnnotationSchema = S.Struct({
+  annotated_at: S.String,
+  annotated_turns: S.Array(AnnotatedTurnSchema),
+  key_decision_points: S.Array(DecisionPointSchema),
+  match_metadata: MatchMetadataSchema,
+  prompt_hash: S.String,
+  row_id: S.String,
+  run_id: S.String,
+  source_item_id: S.String,
+});
+
+export type VodAnnotation = S.Schema.Type<typeof VodAnnotationSchema>;
+
+export const AnnotationLLMResponseSchema = S.Struct({
+  annotated_turns: S.Array(AnnotatedTurnSchema),
+  key_decision_points: S.Array(DecisionPointSchema),
+});
+
+export type AnnotationLLMResponse = S.Schema.Type<typeof AnnotationLLMResponseSchema>;

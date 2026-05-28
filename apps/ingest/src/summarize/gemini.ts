@@ -69,7 +69,7 @@ export class GeminiService extends Context.Tag("GeminiService")<
 const GCP_PROJECT = process.env.GCP_PROJECT ?? "pokedojo";
 const GCP_REGION = process.env.GCP_REGION ?? "us-central1";
 const VERTEX_SCOPES = ["https://www.googleapis.com/auth/cloud-platform"];
-const TIMEOUT = Duration.seconds(60);
+const TIMEOUT = Duration.seconds(180);
 
 // ---------------------------------------------------------------------------
 // Implementation
@@ -170,7 +170,7 @@ const makeGeminiService = Effect.gen(function* () {
       return text;
     }).pipe(Effect.timeoutFail({
       duration: TIMEOUT,
-      onTimeout: () => new GeminiApiError({ message: "Vertex AI request timed out (60s)" }),
+      onTimeout: () => new GeminiApiError({ message: "Vertex AI request timed out (180s)" }),
     }));
 
   const generateJson: GeminiServiceApi["generateJson"] = (options) =>
