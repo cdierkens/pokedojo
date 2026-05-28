@@ -152,6 +152,9 @@ export const ProReplayScenarioSchema = S.Struct({
   sourceItemId: S.String,
   sourceMatch: SourceMatchSchema,
 
+  // Approval workflow status
+  status: S.optional(S.Literal("approved", "draft", "rejected")),
+
   title: S.String,
 
   // Turn info

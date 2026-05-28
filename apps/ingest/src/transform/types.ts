@@ -9,6 +9,13 @@ import type { PassExecutionError, SinkWriteError } from "./errors.js";
 // Pass
 // ---------------------------------------------------------------------------
 
+/** Condition applied to a JSON metadata field */
+export interface MetadataFilter {
+  readonly field: string;
+  readonly op: "eq" | "gt" | "gte" | "lt" | "lte";
+  readonly value: number | string;
+}
+
 /** A single transformation pass within a pipeline */
 export interface Pass<TInput = unknown, TOutput = unknown> {
   readonly execute: (
@@ -20,6 +27,10 @@ export interface Pass<TInput = unknown, TOutput = unknown> {
   /** BQ table to persist output. Omit for in-memory-only passes. */
   readonly outputTable?: string;
 }
+
+// ---------------------------------------------------------------------------
+// Pipeline Params
+// ---------------------------------------------------------------------------
 
 /** Context available to every pass during execution */
 export interface PassContext {
@@ -38,7 +49,7 @@ export interface PassContext {
 }
 
 // ---------------------------------------------------------------------------
-// Pipeline Params
+// Pipeline Sink
 // ---------------------------------------------------------------------------
 
 export interface PassResult {
@@ -48,10 +59,6 @@ export interface PassResult {
   readonly outputCount: number;
   readonly passName: string;
 }
-
-// ---------------------------------------------------------------------------
-// Pipeline Sink
-// ---------------------------------------------------------------------------
 
 /** A complete multi-pass pipeline definition */
 export interface Pipeline {
@@ -64,13 +71,6 @@ export interface Pipeline {
   readonly schedule?: null | string;
   /** Where to write final output. Omit for dry-run/output-to-file only. */
   readonly sink?: PipelineSink;
-}
-
-/** Condition applied to a JSON metadata field */
-export interface MetadataFilter {
-  readonly field: string;
-  readonly op: "eq" | "gt" | "gte" | "lt" | "lte";
-  readonly value: number | string;
 }
 
 /** Query params for fetching pipeline input from BigQuery */

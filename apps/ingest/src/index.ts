@@ -546,4 +546,12 @@ program
     }
   });
 
+program
+  .command("approve-scenarios")
+  .description("Review and approve/reject draft scenarios")
+  .action(async () => {
+    const { approveScenarios } = await import("./commands/approve-scenarios.js");
+    await approveScenarios();
+  });
+
 program.parse();

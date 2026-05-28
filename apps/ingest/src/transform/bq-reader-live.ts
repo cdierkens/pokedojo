@@ -1,0 +1,93 @@
+import { Effect, Layer, Schema } from "effect";
+
+import type { MetadataFilter, Pipeline, PipelineParams } from "./types.js";
+
+import { BigQueryClient } from "../bigquery/client.js";
+import { BigQueryReadError } from "../bigquery/errors.js";
+import { RawItemRowSchema } from "../bigquery/schema.js";
+import { TransformerBQReader } from "./transformer-runner.js";
+
+export const TransformerBQReaderLive = Layer.effect(
+  TransformerBQReader,
+  Effect.map(BigQueryClient, (client) => {
+    const fullTableId = `${client.dataset}.${client.table}`;
+
+    return {
+      queryForPipeline: (pipeline: Pipeline, params: PipelineParams, since: null | string) =>
+        Effect.gen(function* () {
+          const query = pipeline.inputQuery(params);
+          const conditions: string[] = [];
+          const queryParams: Record<string, unknown> = {};
+
+          if (since) {
+            conditions.push("ingested_at > @since");
+            queryParams.since = since;
+          }
+          if (query.source) {
+            conditions.push("source = @source");
+            queryParams.source = query.source;
+          }
+          if (query.contentType) {
+            conditions.push("content_type = @contentType");
+            queryParams.contentType = query.contentType;
+          }
+          if (query.categories && query.categories.length > 0) {
+            conditions.push("category IN UNNEST(@categories)");
+            queryParams.categories = query.categories;
+          }
+          if (query.excludeContentTypes && query.excludeContentTypes.length > 0) {
+            conditions.push("content_type NOT IN UNNEST(@excludeContentTypes)");
+            queryParams.excludeContentTypes = query.excludeContentTypes;
+          }
+
+          // Metadata JSON filters (e.g., duration_seconds < 3600)
+          if (query.metadataFilters) {
+            for (const filter of query.metadataFilters) {
+              const paramKey = `meta_${filter.field}`;
+              const opSql = metadataOpToSql(filter.op);
+              const cast = typeof filter.value === "number" ? "SAFE_CAST(" : "";
+              const castEnd = typeof filter.value === "number" ? " AS FLOAT64)" : "";
+              conditions.push(
+                `${cast}JSON_VALUE(metadata, '$.${filter.field}')${castEnd} ${opSql} @${paramKey}`,
+              );
+              queryParams[paramKey] = filter.value;
+            }
+          }
+
+          const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+          const limit = query.limit ?? 100;
+          const sql = `SELECT * FROM \`${fullTableId}\` ${whereClause} ORDER BY ingested_at DESC LIMIT @limit`;
+
+          const rows = yield* Effect.tryPromise({
+            catch: (e) => new BigQueryReadError({ message: `BQ query failed: ${String(e)}` }),
+            try: async () => {
+              const [result] = await client.instance.query({
+                params: { ...queryParams, limit },
+                query: sql,
+              });
+              return result;
+            },
+          });
+
+          return rows.map((row: unknown) =>
+            Schema.decodeUnknownSync(RawItemRowSchema, { onExcessProperty: "ignore" })(row),
+          );
+        }),
+    };
+  }),
+);
+
+function metadataOpToSql(op: MetadataFilter["op"]): string {
+  switch (op) {
+    case "eq":
+      return "=";
+    case "gt":
+      return ">";
+    case "gte":
+      return ">=";
+    case "lt":
+      return "<";
+    case "lte":
+      return "<=";
+  }
+}

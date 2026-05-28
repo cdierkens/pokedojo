@@ -1,21 +1,25 @@
 import { HttpServerRequest, HttpServerResponse } from "@effect/platform";
 import { HttpRouter } from "@effect/platform";
-import { Effect, Schema } from "effect";
+import { Effect, Layer, Schema } from "effect";
 import { randomUUID } from "node:crypto";
 
 import type { PassContext, Pipeline } from "../transform/types.js";
 
+import { BigQueryClientLive } from "../bigquery/client.js";
+import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
 import { GeminiService, GeminiServiceLive } from "../summarize/gemini.js";
-import { decisionTrainerPipeline } from "../transform/decision-trainer/pipeline.js";
+import { TransformerBQReaderLive } from "../transform/bq-reader-live.js";
+import { makeDecisionTrainerPipeline } from "../transform/decision-trainer/pipeline.js";
+import { createDecisionTrainerSink } from "../transform/decision-trainer/sink.js";
 import { runPipeline } from "../transform/runner.js";
+import { TransformerLLM, TransformerRunner, TransformerRunnerLive } from "../transform/transformer-runner.js";
+import { WatermarkServiceLive } from "../transform/watermark.js";
 
-// --- Pipeline registry ---
-
-const pipelines: Record<string, Pipeline> = {
-  "decision-trainer": decisionTrainerPipeline,
-};
-
-// --- Request Schema ---
+/** TransformerLLM layer — wraps GeminiService for the TransformerRunner */
+const TransformerLLMLive = Layer.effect(
+  TransformerLLM,
+  Effect.map(GeminiService, (service) => ({ service })),
+);
 
 const TransformBody = Schema.Struct({
   input: Schema.optional(Schema.Array(Schema.Unknown)),
@@ -29,6 +33,12 @@ export const transformHandler = Effect.gen(function* () {
   const routeParams = yield* HttpRouter.params;
   const pipelineName = routeParams.pipeline ?? "";
 
+  // Build pipeline with sink when available
+  const firestoreClient = yield* FirestoreClient;
+  const pipelines: Record<string, Pipeline> = {
+    "decision-trainer": makeDecisionTrainerPipeline(createDecisionTrainerSink(firestoreClient.db)),
+  };
+
   const pipeline = pipelines[pipelineName];
   if (!pipeline) {
     return yield* HttpServerResponse.json(
@@ -39,21 +49,41 @@ export const transformHandler = Effect.gen(function* () {
 
   const body = yield* HttpServerRequest.schemaBodyJson(TransformBody);
   const params = body.params ?? {};
-  const runId = `${pipeline.name}-${randomUUID().slice(0, 8)}`;
 
-  // Build context
+  // Scheduled invocations pass no input — use TransformerRunner for full BQ→sink flow
+  if (!body.input || body.input.length === 0) {
+    const runner = yield* TransformerRunner;
+    const result = yield* runner.run({ params, pipeline });
+
+    return yield* HttpServerResponse.json(
+      {
+        itemsRead: result.itemsRead,
+        outputs: result.pipelineResult.outputs.length,
+        passResults: result.pipelineResult.passResults.map((r) => ({
+          errors: r.errors,
+          inputCount: r.inputCount,
+          outputCount: r.outputCount,
+          passName: r.passName,
+        })),
+        runId: result.runId,
+        skipped: result.skipped,
+        status: result.pipelineResult.status,
+      },
+      { status: result.pipelineResult.status === "failed" ? 500 : 200 },
+    );
+  }
+
+  // Manual invocation with explicit input (testing/development)
+  const runId = `${pipeline.name}-${randomUUID().slice(0, 8)}`;
   const llm = yield* GeminiService;
   const ctx: PassContext = { llm, params, passOutputs: {}, runId };
-
-  // Input: either passed directly (for testing) or read from BQ (future)
-  const input = body.input ?? [];
 
   const writeToBQ = (_table: string, _rows: readonly unknown[]) =>
     Effect.succeed(undefined);
 
   const result = yield* runPipeline({
     ctx,
-    input,
+    input: body.input,
     passes: pipeline.passes,
     startFromPass: body.startFromPass,
     writeToBQ,
@@ -74,6 +104,12 @@ export const transformHandler = Effect.gen(function* () {
     { status: result.status === "failed" ? 500 : 200 },
   );
 }).pipe(
+  Effect.provide(TransformerRunnerLive),
+  Effect.provide(TransformerLLMLive),
+  Effect.provide(TransformerBQReaderLive),
+  Effect.provide(BigQueryClientLive),
+  Effect.provide(WatermarkServiceLive),
+  Effect.provide(FirestoreClientLive),
   Effect.provide(GeminiServiceLive),
   Effect.catchAll((error) => {
     if (error && typeof error === "object" && "_tag" in error) {

@@ -439,5 +439,28 @@ export function createIngestInfra(args: {
         },
     });
 
+    new gcp.cloudscheduler.Job("decision-trainer-daily", {
+        name: "pokedojo-decision-trainer-daily",
+        description: "Daily decision trainer transform — processes new VOD transcripts into scenarios",
+        schedule: "0 9 * * *", // 09:00 UTC daily (after scraping completes)
+        timeZone: "Etc/UTC",
+        region,
+        httpTarget: {
+            uri: pulumi.interpolate`${ingestService.uri}/transform/decision-trainer`,
+            httpMethod: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: Buffer.from(JSON.stringify({})).toString("base64"),
+            oidcToken: {
+                serviceAccountEmail: ingestSa.email,
+            },
+        },
+        retryConfig: {
+            retryCount: 2,
+            minBackoffDuration: "60s",
+            maxBackoffDuration: "300s",
+            maxDoublings: 1,
+        },
+    });
+
     return { ingestDataset, ingestQueue, ingestSa, ingestService, rawItemsTable };
 }

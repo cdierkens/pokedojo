@@ -17,6 +17,7 @@ export const ScenarioDocSchema = S.Struct({
   gymSlug: S.String,
   order: S.optional(S.Number),
   slug: S.String,
+  status: S.optional(S.Literal("approved", "draft", "rejected")),
   steps: S.optional(S.Array(S.Unknown)),
   title: S.optional(S.String),
   version: S.optional(S.Number),

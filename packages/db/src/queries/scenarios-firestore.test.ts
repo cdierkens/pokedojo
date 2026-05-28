@@ -11,10 +11,13 @@ import { makeScenarioQueries } from './scenarios-firestore.js';
 const mockGet = vi.fn();
 const mockSet = vi.fn();
 const mockWhereGet = vi.fn();
-const mockWhere = vi.fn().mockReturnValue({
+const mockChainable: any = {
   get: mockWhereGet,
   limit: vi.fn().mockReturnValue({ get: mockWhereGet }),
-});
+  orderBy: vi.fn().mockReturnThis(),
+  where: vi.fn().mockReturnThis(),
+};
+const mockWhere = vi.fn().mockReturnValue(mockChainable);
 
 const mockScopedDb: ScopedDb = {
   db: {} as any,

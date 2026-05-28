@@ -21,11 +21,14 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
       try: async () => {
         const snapshot = await scopedDb.scopedCollection('scenarios')
           .where('gymSlug', '==', gymSlug)
+          .where('status', '==', 'approved')
+          .orderBy('difficulty')
+          .orderBy('generatedAt', 'desc')
           .get();
         return snapshot.docs.map((doc) => decodeScenarioDoc({
           ...doc.data(),
           _id: doc.id,
-        }));  
+        }));
       },
     }).pipe(
       Effect.catchAll(() => Effect.succeed([])),
