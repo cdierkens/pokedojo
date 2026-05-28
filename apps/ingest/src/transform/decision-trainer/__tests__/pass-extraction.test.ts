@@ -32,6 +32,7 @@ const makeCtx = (): PassContext => ({
     generateJson: () => Effect.succeed(MOCK_LLM_RESPONSE),
   },
   params: {},
+  passOutputs: {},
   runId: "test-run-001",
 });
 
