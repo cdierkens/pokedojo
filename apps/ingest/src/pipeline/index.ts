@@ -1,7 +1,7 @@
 /**
  * Pipeline module barrel — distributed multi-pass pipeline orchestrator.
  */
-export { PipelineIntermediatesLive, makePipelineIntermediatesTest } from "./intermediates.js";
+export { makePipelineIntermediatesTest, PipelineIntermediatesLive } from "./intermediates.js";
 export { PipelineLayers } from "./layers.js";
 export { dispatchPipeline, PipelineEnqueueError, PipelineTaskDispatcher } from "./pipeline-dispatcher.js";
 export { PipelineRunTrackerLive } from "./pipeline-tracker-live.js";

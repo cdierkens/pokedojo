@@ -22,7 +22,7 @@ export const annotationPass: Pass<VodExtraction, VodAnnotation> = {
         const prompt = buildAnnotationPrompt(extraction);
         const raw = yield* ctx.llm
           .generateJson({
-            maxOutputTokens: 16384,
+            maxOutputTokens: 65536,
             model: "gemini-2.5-pro",
             prompt,
             systemPrompt: ANNOTATION_SYSTEM_PROMPT,

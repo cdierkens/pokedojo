@@ -82,10 +82,10 @@ export const workHandler = Effect.gen(function* () {
             { error: "Invalid request body" },
             { status: 400 }
           );
+        case "PipelineChainError":
         case "PipelineIntermediateReadError":
         case "PipelineOutputWriteError":
         case "PipelinePassError":
-        case "PipelineChainError":
           // Transient pipeline errors — Cloud Tasks will retry on 5xx
           return HttpServerResponse.json(
             { error: message, tag },

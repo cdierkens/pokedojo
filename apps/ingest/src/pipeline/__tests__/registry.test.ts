@@ -2,6 +2,7 @@ import { Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
 import type { PassContext } from "../../transform/types.js";
+
 import { makePipelineRegistry, registerPipeline } from "../registry.js";
 
 describe("PipelineRegistry", () => {
@@ -62,7 +63,7 @@ describe("PipelineRegistry", () => {
         name: "__test-pipeline__",
         passes: [{ isFinal: true, name: "only-pass", outputTable: "test_out" }],
       },
-      passes: [{ name: "only-pass", outputSchema: Schema.Unknown, execute: (_input: readonly unknown[], _ctx: PassContext) => Effect.succeed([]) }],
+      passes: [{ execute: (_input: readonly unknown[], _ctx: PassContext) => Effect.succeed([]), name: "only-pass", outputSchema: Schema.Unknown }],
     });
 
     const registry = makePipelineRegistry();

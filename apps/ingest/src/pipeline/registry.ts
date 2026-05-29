@@ -89,6 +89,7 @@ registerPipeline({
     description: "Generate game scenarios from pro VOD transcripts",
     inputQuery: (params) => ({
       contentType: "vod_transcript",
+      limit: typeof params.limit === "number" ? params.limit : undefined,
       metadataFilters: [{ field: "duration_seconds", op: "lt", value: 3600 }],
       since: typeof params.since === "string" ? params.since : undefined,
       source: "youtube",

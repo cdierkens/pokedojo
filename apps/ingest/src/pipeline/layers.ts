@@ -60,7 +60,7 @@ const PipelineTaskDispatcherLocal = Layer.succeed(PipelineTaskDispatcher, {
           });
           if (!res.ok) {
             const body = await res.text();
-            throw new Error(`HTTP ${res.status}: ${body}`);
+            return Promise.reject(new Error(`HTTP ${res.status}: ${body}`));
           }
         },
       });
