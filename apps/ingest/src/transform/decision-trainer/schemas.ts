@@ -18,7 +18,7 @@ export const ActionSchema = S.Struct({
     "search_deck",
     "use_ability",
   ),
-  card_name: S.String,
+  card_name: S.optional(S.Union(S.String, S.Null)),
   notes: S.optional(S.Union(S.String, S.Null)),
   sub_actions: S.optional(S.Union(S.Array(S.String), S.Null)),
 });
