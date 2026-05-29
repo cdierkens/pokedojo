@@ -19,9 +19,17 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
     Effect.tryPromise({
       catch: (err) => classifyFirestoreError('loadByGym', err),
       try: async () => {
-        const snapshot = await scopedDb.scopedCollection('scenarios')
-          .where('gymSlug', '==', gymSlug)
-          .where('status', '==', 'approved')
+        const isProd = process.env.POKEDOJO_ENV === 'prod';
+        let query = scopedDb.scopedCollection('scenarios')
+          .where('gymSlug', '==', gymSlug);
+
+        if (isProd) {
+          query = query.where('status', '==', 'approved');
+        } else {
+          query = query.where('status', 'in', ['approved', 'draft']);
+        }
+
+        const snapshot = await query
           .orderBy('difficulty')
           .orderBy('generatedAt', 'desc')
           .get();
