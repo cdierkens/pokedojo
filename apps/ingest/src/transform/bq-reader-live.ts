@@ -78,6 +78,13 @@ export const TransformerBQReaderLive = Layer.effect(
   }),
 );
 
+function isBigQueryTimestamp(val: unknown): val is { readonly value: string } {
+  if (val == null || typeof val !== "object") return false;
+  if (!("value" in val)) return false;
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- justified: narrowed via in-check above
+  return typeof (val as Record<string, unknown>).value === "string";
+}
+
 function metadataOpToSql(op: MetadataFilter["op"]): string {
   switch (op) {
     case "eq":
@@ -106,13 +113,6 @@ function normalizeTimestamps(row: unknown): unknown {
     }
   }
   return out;
-}
-
-function isBigQueryTimestamp(val: unknown): val is { readonly value: string } {
-  if (val == null || typeof val !== "object") return false;
-  if (!("value" in val)) return false;
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- justified: narrowed via in-check above
-  return typeof (val as Record<string, unknown>).value === "string";
 }
 
 function toRecord(obj: object): Record<string, unknown> {

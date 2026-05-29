@@ -8,10 +8,10 @@ import type { TrackerError } from "./run-tracker.js";
 
 /** Result of completing a unit and optionally chaining the next pass */
 export interface ChainResult {
-  /** Whether the entire run is now complete (all units terminal) */
-  readonly isRunComplete: boolean;
   /** Whether any units in the run failed */
   readonly hasFailures: boolean;
+  /** Whether the entire run is now complete (all units terminal) */
+  readonly isRunComplete: boolean;
 }
 
 /** A unit that was created but never picked up (orphaned after enqueue failure) */
@@ -28,7 +28,7 @@ export interface PipelineRunTracker {
    * Idempotent: no-op if unit is already terminal.
    */
   readonly completeUnitAndChain: (args: {
-    readonly childUnitId: string | null;
+    readonly childUnitId: null | string;
     readonly runId: string;
     readonly unitId: string;
   }) => Effect.Effect<ChainResult, TrackerError>;
@@ -80,8 +80,8 @@ export const makePipelineUnitId = (
 /** Parse a pipeline unit ID back into components */
 export const parsePipelineUnitId = (
   unitId: string,
-): { readonly itemId: string; readonly passIndex: number; readonly runId: string } | null => {
-  const match = unitId.match(/^(.+):pass-(\d+):(.+)$/);
+): null | { readonly itemId: string; readonly passIndex: number; readonly runId: string } => {
+  const match = /^(.+):pass-(\d+):(.+)$/.exec(unitId);
   if (!match) return null;
   return {
     itemId: match[3],

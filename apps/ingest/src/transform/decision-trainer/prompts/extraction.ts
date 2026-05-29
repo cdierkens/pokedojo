@@ -20,7 +20,7 @@ Output MUST be valid JSON matching this schema:
       "player": string,
       "actions": [
         {
-          "action_type": "play_card" | "attach_energy" | "use_ability" | "attack" | "retreat" | "evolve" | "bench" | "other",
+          "action_type": "play_card" | "attach_energy" | "use_ability" | "attack" | "retreat" | "evolve" | "bench" | "promote" | "draw" | "search_deck" | "other",
           "card_name": string,
           "sub_actions": string[] | undefined,
           "notes": string | undefined

@@ -69,7 +69,7 @@ export class GeminiService extends Context.Tag("GeminiService")<
 const GCP_PROJECT = process.env.GCP_PROJECT ?? "pokemon-496719";
 const GCP_REGION = process.env.GCP_REGION ?? "us-central1";
 const VERTEX_SCOPES = ["https://www.googleapis.com/auth/cloud-platform"];
-const TIMEOUT = Duration.seconds(180);
+const TIMEOUT = Duration.seconds(300);
 
 // ---------------------------------------------------------------------------
 // Implementation
