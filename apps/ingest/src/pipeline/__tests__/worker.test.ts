@@ -411,6 +411,255 @@ describe("workPipelineUnit", () => {
     // or it could contain both — depends on design. At minimum, extraction must be there.
   });
 
+  // ---------------------------------------------------------------------------
+  // Context Grounding Tests
+  // ---------------------------------------------------------------------------
+
+  it("resolves context grounding and injects cacheName into PassContext", async () => {
+    const enqueued: PipelineTaskPayload[] = [];
+    const { layer: intermediatesLayer } = makePipelineIntermediatesTest();
+
+    const fakeItems: RawItemRow[] = [
+      fakeRawItemRow({ source_item_id: "video-1", title: "Tord Reklev vs Andrew Hedrick | NAIC 2024 Finals" }),
+    ];
+
+    let capturedCtx: null | PassContext = null;
+    const resolveHook = vi.fn(() => Effect.succeed("cached-model-123"));
+    const cleanupHook = vi.fn(() => Effect.succeed(undefined));
+
+    const fakeRegistry: Context.Tag.Service<typeof PipelineRegistry> = {
+      resolve: () =>
+        Effect.succeed({
+          config: {
+            description: "Test",
+            inputQuery: () => ({ contentType: "vod_transcript", source: "youtube" }),
+            name: "decision-trainer",
+            passes: [
+              { isFinal: true, name: "extraction", outputTable: "dt_extraction" },
+            ],
+          },
+          contextGrounding: {
+            cleanup: cleanupHook,
+            resolve: resolveHook,
+          },
+          passes: [
+            {
+              execute: (_input: readonly unknown[], ctx: PassContext) => {
+                capturedCtx = ctx;
+                return Effect.succeed([{ result: "done" }]);
+              },
+              name: "extraction",
+              outputSchema: Schema.Unknown,
+            },
+          ],
+        }),
+    };
+
+    const layers = Layer.mergeAll(
+      mockRunTracker(),
+      mockPipelineRunTracker({ completeUnitAndChain: () => Effect.succeed({ hasFailures: false, isRunComplete: true }) }),
+      mockBQReader(fakeItems),
+      mockTaskDispatcher(enqueued),
+      mockLLM(),
+      Layer.succeed(PipelineRegistry, PipelineRegistry.of(fakeRegistry)),
+      intermediatesLayer,
+    );
+
+    const payload: PipelineTaskPayload = {
+      itemId: "video-1",
+      passIndex: 0,
+      pipeline: "decision-trainer",
+      runId: "run-abc",
+      type: "pipeline",
+    };
+
+    const result = await Effect.runPromise(
+      workPipelineUnit(payload).pipe(Effect.provide(layers)),
+    );
+
+    expect(result.status).toBe("succeeded");
+    expect(capturedCtx).not.toBeNull();
+    expect(capturedCtx!.cacheName).toBe("cached-model-123");
+    expect(resolveHook).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Tord Reklev vs Andrew Hedrick | NAIC 2024 Finals" }),
+    );
+  });
+
+  it("reuses cached context from intermediates on subsequent passes", async () => {
+    const { layer: intermediatesLayer, store } = makePipelineIntermediatesTest();
+    // Simulate context already resolved by a prior pass in this run
+    store.set("run-abc/_context/video-1", [{ cacheName: "already-cached-456" }]);
+    store.set("run-abc/extraction/video-1", [{ extracted: "data" }]);
+
+    let capturedCtx: null | PassContext = null;
+    const resolveHook = vi.fn(() => Effect.succeed("should-not-be-called"));
+
+    const fakeRegistry: Context.Tag.Service<typeof PipelineRegistry> = {
+      resolve: () =>
+        Effect.succeed({
+          config: {
+            description: "Test",
+            inputQuery: () => ({ contentType: "vod_transcript", source: "youtube" }),
+            name: "decision-trainer",
+            passes: [
+              { isFinal: false, name: "extraction", outputTable: "dt_extraction" },
+              { isFinal: true, name: "annotation", outputTable: "dt_annotation" },
+            ],
+          },
+          contextGrounding: {
+            cleanup: () => Effect.succeed(undefined),
+            resolve: resolveHook,
+          },
+          passes: [
+            { execute: (_input: readonly unknown[], _ctx: PassContext) => Effect.succeed([]), name: "extraction", outputSchema: Schema.Unknown },
+            {
+              execute: (_input: readonly unknown[], ctx: PassContext) => {
+                capturedCtx = ctx;
+                return Effect.succeed([{ annotated: true }]);
+              },
+              name: "annotation",
+              outputSchema: Schema.Unknown,
+            },
+          ],
+        }),
+    };
+
+    const layers = Layer.mergeAll(
+      mockRunTracker(),
+      mockPipelineRunTracker({ completeUnitAndChain: () => Effect.succeed({ hasFailures: false, isRunComplete: true }) }),
+      mockBQReader([]),
+      mockTaskDispatcher(),
+      mockLLM(),
+      Layer.succeed(PipelineRegistry, PipelineRegistry.of(fakeRegistry)),
+      intermediatesLayer,
+    );
+
+    const payload: PipelineTaskPayload = {
+      itemId: "video-1",
+      passIndex: 1,
+      pipeline: "decision-trainer",
+      runId: "run-abc",
+      type: "pipeline",
+    };
+
+    const result = await Effect.runPromise(
+      workPipelineUnit(payload).pipe(Effect.provide(layers)),
+    );
+
+    expect(result.status).toBe("succeeded");
+    expect(capturedCtx!.cacheName).toBe("already-cached-456");
+    // resolve should NOT have been called since cache was already in intermediates
+    expect(resolveHook).not.toHaveBeenCalled();
+  });
+
+  it("cleans up context cache when run completes", async () => {
+    const { layer: intermediatesLayer, store } = makePipelineIntermediatesTest();
+    store.set("run-abc/_context/video-1", [{ cacheName: "cache-to-cleanup" }]);
+    store.set("run-abc/extraction/video-1", [{ extracted: "data" }]);
+
+    const cleanupHook = vi.fn(() => Effect.succeed(undefined));
+
+    const fakeRegistry: Context.Tag.Service<typeof PipelineRegistry> = {
+      resolve: () =>
+        Effect.succeed({
+          config: {
+            description: "Test",
+            inputQuery: () => ({ contentType: "vod_transcript", source: "youtube" }),
+            name: "decision-trainer",
+            passes: [
+              { isFinal: false, name: "extraction", outputTable: "dt_extraction" },
+              { isFinal: true, name: "annotation", outputTable: "dt_annotation" },
+            ],
+          },
+          contextGrounding: {
+            cleanup: cleanupHook,
+            resolve: () => Effect.succeed("cache-to-cleanup"),
+          },
+          passes: [
+            { execute: (_input: readonly unknown[], _ctx: PassContext) => Effect.succeed([]), name: "extraction", outputSchema: Schema.Unknown },
+            { execute: (_input: readonly unknown[], _ctx: PassContext) => Effect.succeed([{ done: true }]), name: "annotation", outputSchema: Schema.Unknown },
+          ],
+        }),
+    };
+
+    const layers = Layer.mergeAll(
+      mockRunTracker(),
+      mockPipelineRunTracker({ completeUnitAndChain: () => Effect.succeed({ hasFailures: false, isRunComplete: true }) }),
+      mockBQReader([]),
+      mockTaskDispatcher(),
+      mockLLM(),
+      Layer.succeed(PipelineRegistry, PipelineRegistry.of(fakeRegistry)),
+      intermediatesLayer,
+    );
+
+    const payload: PipelineTaskPayload = {
+      itemId: "video-1",
+      passIndex: 1,
+      pipeline: "decision-trainer",
+      runId: "run-abc",
+      type: "pipeline",
+    };
+
+    await Effect.runPromise(
+      workPipelineUnit(payload).pipe(Effect.provide(layers)),
+    );
+
+    expect(cleanupHook).toHaveBeenCalledWith("cache-to-cleanup");
+  });
+
+  it("fails pipeline when context grounding resolve fails (hard gate)", async () => {
+    const { layer: intermediatesLayer } = makePipelineIntermediatesTest();
+
+    const fakeItems: RawItemRow[] = [
+      fakeRawItemRow({ source_item_id: "video-1", title: "Unknown Players | Some Event" }),
+    ];
+
+    const fakeRegistry: Context.Tag.Service<typeof PipelineRegistry> = {
+      resolve: () =>
+        Effect.succeed({
+          config: {
+            description: "Test",
+            inputQuery: () => ({ contentType: "vod_transcript", source: "youtube" }),
+            name: "decision-trainer",
+            passes: [
+              { isFinal: true, name: "extraction", outputTable: "dt_extraction" },
+            ],
+          },
+          contextGrounding: {
+            cleanup: () => Effect.succeed(undefined),
+            resolve: () => Effect.fail(new Error("Decklists not found for players")),
+          },
+          passes: [
+            { execute: (_input: readonly unknown[], _ctx: PassContext) => Effect.succeed([]), name: "extraction", outputSchema: Schema.Unknown },
+          ],
+        }),
+    };
+
+    const layers = Layer.mergeAll(
+      mockRunTracker(),
+      mockPipelineRunTracker(),
+      mockBQReader(fakeItems),
+      mockTaskDispatcher(),
+      mockLLM(),
+      Layer.succeed(PipelineRegistry, PipelineRegistry.of(fakeRegistry)),
+      intermediatesLayer,
+    );
+
+    const payload: PipelineTaskPayload = {
+      itemId: "video-1",
+      passIndex: 0,
+      pipeline: "decision-trainer",
+      runId: "run-abc",
+      type: "pipeline",
+    };
+
+    const exit = await Effect.runPromiseExit(
+      workPipelineUnit(payload).pipe(Effect.provide(layers)),
+    );
+
+    expect(exit._tag).toBe("Failure");
+  });
+
   it("fails unit when no input is available", async () => {
     const { layer: intermediatesLayer } = makePipelineIntermediatesTest();
 
