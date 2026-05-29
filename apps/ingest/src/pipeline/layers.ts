@@ -20,7 +20,7 @@ import { GeminiService, GeminiServiceLive } from "../summarize/gemini.js";
 import { TransformerBQReaderLive } from "../transform/bq-reader-live.js";
 import { TransformerLLM } from "../transform/transformer-runner.js";
 import { PipelineIntermediatesLive } from "./intermediates.js";
-import { PipelineTaskDispatcher } from "./pipeline-dispatcher.js";
+import { PipelineEnqueueError, PipelineTaskDispatcher } from "./pipeline-dispatcher.js";
 import { PipelineRunTrackerLive } from "./pipeline-tracker-live.js";
 import { makePipelineRegistry, PipelineRegistry } from "./registry.js";
 
@@ -35,13 +35,36 @@ const PipelineRunTrackerLayer = Layer.effect(
 
 const PipelineRegistryLive = Layer.succeed(PipelineRegistry, makePipelineRegistry());
 
-// --- PipelineTaskDispatcher (TODO: bridge to Cloud Tasks in prod) ---
+// --- PipelineTaskDispatcher (calls /work locally, Cloud Tasks in prod) ---
 
-const PipelineTaskDispatcherStub = Layer.succeed(PipelineTaskDispatcher, {
+const PipelineTaskDispatcherLocal = Layer.succeed(PipelineTaskDispatcher, {
   enqueue: (payload) =>
-    Effect.logInfo(`[pipeline-task-dispatcher] would enqueue: ${JSON.stringify(payload)}`).pipe(
-      Effect.as(undefined),
-    ),
+    Effect.gen(function* () {
+      const port = process.env.PORT ?? "8080";
+      const url = `http://localhost:${port}/work`;
+
+      yield* Effect.logInfo(
+        `[pipeline-task-dispatcher] enqueuing locally: ${payload.pipeline} pass=${payload.passIndex} item=${payload.itemId}`,
+      );
+
+      yield* Effect.tryPromise({
+        catch: (cause) => {
+          const msg = cause instanceof Error ? cause.message : String(cause);
+          return new PipelineEnqueueError({ message: `Local pipeline work call failed: ${msg}`, payload });
+        },
+        try: async () => {
+          const res = await fetch(url, {
+            body: JSON.stringify({ ...payload, type: "pipeline" }),
+            headers: { "Content-Type": "application/json" },
+            method: "POST",
+          });
+          if (!res.ok) {
+            const body = await res.text();
+            throw new Error(`HTTP ${res.status}: ${body}`);
+          }
+        },
+      });
+    }),
 });
 
 // --- PipelineIntermediates (already wired to pull FirestoreClient) ---
@@ -63,7 +86,7 @@ const TransformerLLMLive = Layer.effect(
 export const PipelineLayers = Layer.mergeAll(
   PipelineRunTrackerLayer,
   PipelineRegistryLive,
-  PipelineTaskDispatcherStub,
+  PipelineTaskDispatcherLocal,
   PipelineIntermediatesLive,
   TransformerBQReaderLive,
   TransformerLLMLive,
