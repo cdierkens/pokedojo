@@ -33,6 +33,8 @@ export interface ResolvedPipeline {
   readonly config: DistributedPipeline;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly passes: readonly Pass<any, any>[];
+  /** Optional: called after the final pass to publish outputs (e.g. to scenarios collection) */
+  readonly publish?: (outputs: readonly unknown[]) => Effect.Effect<void, Error>;
 }
 
 export const PipelineRegistry =
@@ -46,6 +48,7 @@ interface PipelineRegistration {
   readonly config: DistributedPipeline;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly passes: readonly Pass<any, any>[];
+  readonly publish?: (outputs: readonly unknown[]) => Effect.Effect<void, Error>;
 }
 
 const registrations = new Map<string, PipelineRegistration>();
@@ -66,13 +69,15 @@ export const makePipelineRegistry = (): PipelineRegistry =>
             new PipelineNotRegisteredError({ pipeline: name }),
           );
         }
-        return { config: registration.config, passes: registration.passes };
+        return { config: registration.config, passes: registration.passes, publish: registration.publish };
       }),
   });
 
 // ---------------------------------------------------------------------------
 // Decision Trainer Registration
 // ---------------------------------------------------------------------------
+
+import { getDb, SCENARIOS_COLLECTION } from "@pokedojo/db";
 
 import { annotationPass } from "../transform/decision-trainer/pass-annotation.js";
 import { extractionPass } from "../transform/decision-trainer/pass-extraction.js";
@@ -83,6 +88,28 @@ const decisionTrainerPassConfigs: readonly PipelinePassConfig[] = [
   { isFinal: false, name: "annotation", outputTable: "dt_annotation" },
   { isFinal: true, name: "pro-replay", outputTable: "dt_pro_replay" },
 ];
+
+/**
+ * Publish pro-replay scenarios to the `scenarios` Firestore collection with status: 'draft'.
+ * Each scenario is keyed by its slug for idempotent upserts.
+ */
+const publishScenarios = (outputs: readonly unknown[]): Effect.Effect<void, Error> =>
+  Effect.tryPromise({
+    catch: (err) => new Error(`Failed to publish scenarios: ${String(err)}`),
+    try: async () => {
+      const db = getDb();
+      const batch = db.batch();
+      for (const output of outputs) {
+        if (typeof output !== "object" || output === null) continue;
+        const record = Object.fromEntries(Object.entries(output));
+        const slug = typeof record.slug === "string" ? record.slug : "";
+        if (!slug) continue;
+        const docRef = db.collection(SCENARIOS_COLLECTION).doc(slug);
+        batch.set(docRef, { ...record, status: "draft" }, { merge: true });
+      }
+      await batch.commit();
+    },
+  });
 
 registerPipeline({
   config: {
@@ -98,4 +125,5 @@ registerPipeline({
     passes: decisionTrainerPassConfigs,
   },
   passes: [extractionPass, annotationPass, proReplayPass],
+  publish: publishScenarios,
 });

@@ -240,6 +240,71 @@ describe("workPipelineUnit", () => {
     });
   });
 
+  it("final pass: calls publish with outputs when defined", async () => {
+    const enqueued: PipelineTaskPayload[] = [];
+    const { layer: intermediatesLayer, store } = makePipelineIntermediatesTest();
+    store.set("run-abc/annotation/video-1", [{ annotated: "data" }]);
+
+    const published: unknown[] = [];
+    const fakeRegistry: Context.Tag.Service<typeof PipelineRegistry> = {
+      resolve: (name) => {
+        if (name !== "decision-trainer") {
+          return Effect.fail(new PipelineNotRegisteredError({ pipeline: name }));
+        }
+        return Effect.succeed({
+          config: {
+            description: "Test",
+            inputQuery: () => ({ contentType: "vod_transcript", source: "youtube" }),
+            name: "decision-trainer",
+            passes: [
+              { isFinal: false, name: "extraction", outputTable: "dt_extraction" },
+              { isFinal: false, name: "annotation", outputTable: "dt_annotation" },
+              { isFinal: true, name: "pro-replay", outputTable: "dt_pro_replay" },
+            ],
+          },
+          passes: [
+            { execute: (_input: readonly unknown[], _ctx: PassContext) => Effect.succeed([]), name: "extraction", outputSchema: Schema.Unknown },
+            { execute: (_input: readonly unknown[], _ctx: PassContext) => Effect.succeed([]), name: "annotation", outputSchema: Schema.Unknown },
+            { execute: (_input: readonly unknown[], _ctx: PassContext) => Effect.succeed([{ scenario: "s1" }, { scenario: "s2" }]), name: "pro-replay", outputSchema: Schema.Unknown },
+          ],
+          publish: (outputs: readonly unknown[]) => {
+            published.push(...outputs);
+            return Effect.succeed(undefined);
+          },
+        });
+      },
+    };
+
+    const completeUnitAndChain = vi.fn(() =>
+      Effect.succeed({ hasFailures: false, isRunComplete: true }),
+    );
+
+    const layers = Layer.mergeAll(
+      mockRunTracker(),
+      mockPipelineRunTracker({ completeUnitAndChain }),
+      mockBQReader([]),
+      mockTaskDispatcher(enqueued),
+      mockLLM(),
+      Layer.succeed(PipelineRegistry, PipelineRegistry.of(fakeRegistry)),
+      intermediatesLayer,
+    );
+
+    const payload: PipelineTaskPayload = {
+      itemId: "video-1",
+      passIndex: 2,
+      pipeline: "decision-trainer",
+      runId: "run-abc",
+      type: "pipeline",
+    };
+
+    const result = await Effect.runPromise(
+      workPipelineUnit(payload).pipe(Effect.provide(layers)),
+    );
+
+    expect(result.status).toBe("succeeded");
+    expect(published).toEqual([{ scenario: "s1" }, { scenario: "s2" }]);
+  });
+
   it("returns already_processed when unit was already terminal", async () => {
     const { layer: intermediatesLayer } = makePipelineIntermediatesTest();
 

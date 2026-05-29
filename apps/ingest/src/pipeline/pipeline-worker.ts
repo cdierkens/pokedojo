@@ -210,8 +210,21 @@ export const workPipelineUnit = (payload: PipelineTaskPayload) =>
       runId,
     });
 
-    // 6. Determine child unit (next pass)
+    // 5b. Publish final outputs (e.g. write to scenarios collection)
     const isLastPass = passConfig.isFinal;
+    if (isLastPass && outputs.length > 0 && resolved.publish) {
+      yield* Effect.mapError(resolved.publish(outputs), (cause) =>
+        new PipelinePassError({
+          cause,
+          itemId,
+          message: `Publish failed: ${cause.message}`,
+          passIndex,
+          passName: passConfig.name,
+        }),
+      );
+    }
+
+    // 6. Determine child unit (next pass)
     const childUnitId = isLastPass
       ? null
       : makePipelineUnitId(runId, passIndex + 1, itemId);
