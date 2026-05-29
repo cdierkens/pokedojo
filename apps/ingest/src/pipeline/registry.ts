@@ -15,11 +15,24 @@ import {
 } from "@pokedojo/ingest-framework";
 import { Context, Effect } from "effect";
 
+import type { GeminiServiceApi } from "../summarize/gemini.js";
 import type { Pass } from "../transform/types.js";
 
 // ---------------------------------------------------------------------------
 // Service Interface
 // ---------------------------------------------------------------------------
+
+/** Hook that resolves shared context (decklists + cache) before pipeline passes execute */
+export interface ContextGroundingHook {
+  /** Clean up the Vertex AI context cache after the run completes */
+  readonly cleanup: (cacheName: string) => Effect.Effect<void, Error>;
+  /** Parse title, fetch decklists, create cache. Returns the cache name. */
+  readonly resolve: (opts: {
+    readonly displayName: string;
+    readonly llm: GeminiServiceApi;
+    readonly title: string;
+  }) => Effect.Effect<string, Error>;
+}
 
 export interface PipelineRegistry {
   /** Get a pipeline by name, or fail with PipelineNotRegisteredError */
@@ -31,6 +44,13 @@ export interface PipelineRegistry {
 /** Resolved pipeline with both config and executable pass implementations */
 export interface ResolvedPipeline {
   readonly config: DistributedPipeline;
+  /**
+   * Optional context grounding hook — runs once per pipeline run before any pass.
+   * Parses player/event info from the raw item title, fetches authoritative
+   * card data, and creates a Vertex AI context cache. If configured, it acts
+   * as a hard gate: failure to resolve context aborts the pipeline.
+   */
+  readonly contextGrounding?: ContextGroundingHook;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly passes: readonly Pass<any, any>[];
   /** Optional: called after the final pass to publish outputs (e.g. to scenarios collection) */

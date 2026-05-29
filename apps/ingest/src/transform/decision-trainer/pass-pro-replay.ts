@@ -59,19 +59,43 @@ export const proReplayPass: Pass<VodAnnotation, ProReplayScenario> = {
 
         const userPrompt = buildProReplayPrompt(extraction, annotation, ctx.decklists ?? { playerA: [], playerB: [] });
 
-        const raw = yield* ctx.llm.generateJson({
-          maxOutputTokens: 32768,
-          model: "gemini-2.5-pro",
-          prompt: userPrompt,
-          systemPrompt: PRO_REPLAY_SYSTEM_PROMPT,
-        }).pipe(
-          Effect.mapError(
-            (e) =>
-              new PassExecutionError({
-                message: `LLM call failed for ${annotation.source_item_id}: ${e.message}`,
-                pass: "pro-replay",
-              }),
-          ),
+        const raw = yield* (ctx.cacheName
+          ? ctx.llm.generateWithCache({
+              cacheName: ctx.cacheName,
+              jsonMode: true,
+              maxOutputTokens: 32768,
+              model: "gemini-2.5-pro",
+              prompt: userPrompt,
+            }).pipe(
+              Effect.flatMap((text) =>
+                Effect.try({
+                  catch: () => new PassExecutionError({
+                    message: `JSON parse failed for ${annotation.source_item_id}`,
+                    pass: "pro-replay",
+                  }),
+                  try: () => JSON.parse(text),
+                }),
+              ),
+              Effect.mapError((e) =>
+                new PassExecutionError({
+                  message: `LLM call failed for ${annotation.source_item_id}: ${e.message}`,
+                  pass: "pro-replay",
+                }),
+              ),
+            )
+          : ctx.llm.generateJson({
+              maxOutputTokens: 32768,
+              model: "gemini-2.5-pro",
+              prompt: userPrompt,
+              systemPrompt: PRO_REPLAY_SYSTEM_PROMPT,
+            }).pipe(
+              Effect.mapError((e) =>
+                new PassExecutionError({
+                  message: `LLM call failed for ${annotation.source_item_id}: ${e.message}`,
+                  pass: "pro-replay",
+                }),
+              ),
+            )
         );
 
         const parsed = yield* Schema.decodeUnknown(ProReplayLLMResponseSchema, {

@@ -1,9 +1,9 @@
 import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { GeminiApiError } from "../../summarize/gemini.js";
 import type { GeminiServiceApi } from "../../summarize/gemini.js";
 
+import { GeminiApiError } from "../../summarize/gemini.js";
 import { geminiCacheStubs } from "../../test-helpers/gemini-stubs.js";
 import {
   ContextResolver,

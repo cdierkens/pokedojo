@@ -178,8 +178,60 @@ export const workPipelineUnit = (payload: PipelineTaskPayload) =>
       }
     }
 
-    // 5. Execute pass
+    // 5. Resolve shared context (runs once per run, cached via intermediates)
+    //    If contextGrounding is configured, it's a hard gate — no context = no pipeline.
+    let cacheName: string | undefined;
+    if (resolved.contextGrounding) {
+      // Check if context was already resolved for this run
+      const cachedContext = yield* Effect.catchAll(
+        intermediates.read({ itemId, passName: "_context", runId }),
+        () => Effect.succeed(null),
+      );
+      // Intermediates write stores as array — extract cacheName from first element
+      cacheName = extractCacheName(cachedContext);
+      if (!cacheName) {
+        // First unit in this run — resolve context from raw item title
+        const firstInput = input[0];
+        const title = extractTitle(firstInput);
+        if (!title) {
+          return yield* Effect.fail(
+            new PipelinePassError({
+              itemId,
+              message: "Context grounding required but raw item has no title to parse players from",
+              passIndex,
+              passName: passConfig.name,
+            }),
+          );
+        }
+        cacheName = yield* Effect.mapError(
+          resolved.contextGrounding.resolve({
+            displayName: `${pipeline}/${runId}/${itemId}`,
+            llm: llm.service,
+            title,
+          }),
+          (err) =>
+            new PipelinePassError({
+              cause: err,
+              itemId,
+              message: `Context grounding failed: ${err.message}`,
+              passIndex,
+              passName: passConfig.name,
+            }),
+        );
+        // Persist for subsequent passes
+        yield* Effect.catchAll(
+          intermediates.write({ itemId, output: [{ cacheName }], passName: "_context", runId }),
+          (err) =>
+            Effect.logWarning(
+              `[pipeline:${pipeline}] Failed to persist context cache name: ${err.message}`,
+            ),
+        );
+      }
+    }
+
+    // 6. Execute pass
     const ctx: PassContext = {
+      cacheName,
       llm: llm.service,
       params: {},
       passOutputs,
@@ -264,12 +316,22 @@ export const workPipelineUnit = (payload: PipelineTaskPayload) =>
       );
     }
 
-    // 9. If final pass completed and run is done → handle watermark
+    // 9. If final pass completed and run is done → handle watermark + cleanup
     if (chainResult.isRunComplete) {
       yield* Effect.logInfo(
         `[pipeline:${pipeline}] Run ${runId} complete` +
         (chainResult.hasFailures ? " (with failures)" : ""),
       );
+      // Clean up context cache if one was created
+      if (cacheName && resolved.contextGrounding) {
+        yield* Effect.catchAll(
+          resolved.contextGrounding.cleanup(cacheName),
+          (err) =>
+            Effect.logWarning(
+              `[pipeline:${pipeline}] Context cache cleanup failed: ${err.message}`,
+            ),
+        );
+      }
       if (!chainResult.hasFailures) {
         yield* runTracker.markRunComplete(runId);
       } else {
@@ -287,3 +349,26 @@ export const workPipelineUnit = (payload: PipelineTaskPayload) =>
       status: "succeeded" as const,
     } satisfies PipelineWorkResult;
   });
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+/** Extract cacheName from intermediates read result (stored as [{cacheName}]) */
+function extractCacheName(data: unknown): string | undefined {
+  if (!Array.isArray(data) || data.length === 0) return undefined;
+  const first: unknown = data[0];
+  if (typeof first !== "object" || first === null) return undefined;
+  if (!("cacheName" in first)) return undefined;
+  // 'in' narrows to object with key, safe to access
+  const val = first.cacheName;
+  return typeof val === "string" ? val : undefined;
+}
+
+/** Extract title string from a raw input item */
+function extractTitle(item: unknown): string | undefined {
+  if (typeof item !== "object" || item === null) return undefined;
+  if (!("title" in item)) return undefined;
+  const val = item.title;
+  return typeof val === "string" && val.length > 0 ? val : undefined;
+}
