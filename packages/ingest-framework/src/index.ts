@@ -12,6 +12,29 @@ export {
   TransformError,
   UnknownSourceError,
 } from "./errors.js";
+export { PipelineOrchestrator } from "./pipeline.js";
+export type {
+  DistributedPipeline,
+  PipelineDispatchError,
+  PipelineDispatchParams,
+  PipelineDispatchResult,
+  PipelineInputQueryConfig,
+  PipelinePassConfig,
+  PipelineTaskPayload,
+  PipelineWorkError,
+  PipelineWorkResult,
+} from "./pipeline.js";
+export {
+  PipelineChainError,
+  PipelineInputReadError,
+  PipelineIntermediateReadError,
+  PipelineNotRegisteredError,
+  PipelineOutputWriteError,
+  PipelinePassError,
+  PipelineUnitAlreadyProcessedError,
+} from "./pipeline-errors.js";
+export { makePipelineUnitId, parsePipelineUnitId, PipelineRunTracker } from "./pipeline-tracker.js";
+export type { ChainResult, OrphanedUnit } from "./pipeline-tracker.js";
 export { RunTracker } from "./run-tracker.js";
 export type { IngestFirestoreClient, TrackerError } from "./run-tracker.js";
 export { runIngest } from "./runner.js";
