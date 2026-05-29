@@ -20,7 +20,8 @@
     "ingest-newsletter:dry": "tsx src/ingest-newsletter.ts --dry-run",
     "curate-newsletter": "tsx src/curate-newsletter.ts",
     "summarize-newsletter": "tsx src/summarize/pipeline.ts",
-    "generate-newsletter": "tsx src/summarize/pipeline.ts"
+    "generate-newsletter": "tsx src/summarize/pipeline.ts",
+    "audit-cards": "tsx src/commands/audit-card-accuracy.ts"
   },
   "dependencies": {
     "@effect/platform": "^0.96.1",
