@@ -28,6 +28,25 @@ export interface GeminiServiceApi {
   }) => Effect.Effect<string, GeminiApiError | GeminiAuthError>;
 
   /**
+   * Create an explicit context cache for grounding LLM calls.
+   * Returns the cache resource name for use in generateWithCache.
+   */
+  readonly createContextCache: (options: {
+    contents: string;
+    displayName: string;
+    model: "gemini-2.5-flash" | "gemini-2.5-pro";
+    systemInstruction: string;
+    ttlSeconds?: number;
+  }) => Effect.Effect<string, GeminiApiError | GeminiAuthError>;
+
+  /**
+   * Delete a context cache (cleanup after pipeline run).
+   */
+  readonly deleteContextCache: (options: {
+    cacheName: string;
+  }) => Effect.Effect<void, GeminiApiError | GeminiAuthError>;
+
+  /**
    * Call generateContent with JSON mode and parse the response.
    * Returns `unknown` — callers validate with Schema.decodeUnknown.
    */
@@ -37,6 +56,19 @@ export interface GeminiServiceApi {
     prompt: string;
     systemPrompt?: string;
   }) => Effect.Effect<unknown, GeminiApiError | GeminiAuthError | GeminiParseError>;
+
+  /**
+   * Call generateContent using a cached context.
+   * System instruction and grounding data come from the cache — do NOT
+   * include them in the request body.
+   */
+  readonly generateWithCache: (options: {
+    cacheName: string;
+    jsonMode?: boolean;
+    maxOutputTokens?: number;
+    model: "gemini-2.5-flash" | "gemini-2.5-pro";
+    prompt: string;
+  }) => Effect.Effect<string, GeminiApiError | GeminiAuthError>;
 }
 
 export class GeminiApiError extends Data.TaggedError("GeminiApiError")<{
@@ -187,7 +219,169 @@ const makeGeminiService = Effect.gen(function* () {
       });
     });
 
-  return { generateContent, generateJson } satisfies GeminiServiceApi;
+  // -------------------------------------------------------------------------
+  // Context Cache methods
+  // -------------------------------------------------------------------------
+
+  function buildCacheEndpoint(model: string): string {
+    return `https://${GCP_REGION}-aiplatform.googleapis.com/v1/projects/${GCP_PROJECT}/locations/${GCP_REGION}/publishers/google/models/${model}/cachedContents`;
+  }
+
+  const createContextCache: GeminiServiceApi["createContextCache"] = (options) =>
+    Effect.gen(function* () {
+      const token = yield* getToken();
+      const endpoint = buildCacheEndpoint(options.model);
+
+      const body = {
+        contents: [{
+          parts: [{ text: options.contents }],
+          role: "user",
+        }],
+        displayName: options.displayName,
+        model: `publishers/google/models/${options.model}`,
+        systemInstruction: {
+          parts: [{ text: options.systemInstruction }],
+        },
+        ttl: `${options.ttlSeconds ?? 3600}s`,
+      };
+
+      const response = yield* Effect.tryPromise({
+        catch: (e) =>
+          new GeminiApiError({
+            message: `Context cache creation failed: ${e instanceof Error ? e.message : String(e)}`,
+          }),
+        try: () =>
+          fetch(endpoint, {
+            body: JSON.stringify(body),
+            headers: {
+              "Authorization": `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            method: "POST",
+          }),
+      });
+
+      if (!response.ok) {
+        const errorText = yield* Effect.tryPromise({
+          catch: () => new GeminiApiError({ message: `HTTP ${response.status} creating cache`, status: response.status }),
+          try: () => response.text(),
+        });
+        return yield* Effect.fail(
+          new GeminiApiError({ message: `Cache creation failed: ${errorText}`, status: response.status }),
+        );
+      }
+
+      const json: unknown = yield* Effect.tryPromise({
+        catch: () => new GeminiApiError({ message: "Failed to parse cache creation response" }),
+        try: () => response.json(),
+      });
+
+      // Extract cache resource name from response
+      if (typeof json !== "object" || json === null || !hasKey(json, "name")) {
+        return yield* Effect.fail(
+          new GeminiApiError({ message: "No 'name' field in cache creation response" }),
+        );
+      }
+      const name = json.name;
+      if (typeof name !== "string") {
+        return yield* Effect.fail(
+          new GeminiApiError({ message: "Cache 'name' is not a string" }),
+        );
+      }
+      return name;
+    }).pipe(Effect.timeoutFail({
+      duration: Duration.seconds(60),
+      onTimeout: () => new GeminiApiError({ message: "Context cache creation timed out (60s)" }),
+    }));
+
+  const generateWithCache: GeminiServiceApi["generateWithCache"] = (options) =>
+    Effect.gen(function* () {
+      const token = yield* getToken();
+      const endpoint = buildEndpoint(options.model);
+
+      const body: Record<string, unknown> = {
+        cachedContent: options.cacheName,
+        contents: [{ parts: [{ text: options.prompt }], role: "user" }],
+        generationConfig: {
+          maxOutputTokens: options.maxOutputTokens ?? 8192,
+          temperature: options.jsonMode ? 0.1 : 0.7,
+          ...(options.jsonMode && { responseMimeType: "application/json" }),
+        },
+      };
+
+      const response = yield* Effect.tryPromise({
+        catch: (e) =>
+          new GeminiApiError({
+            message: `Vertex AI cached request failed: ${e instanceof Error ? e.message : String(e)}`,
+          }),
+        try: () =>
+          fetch(endpoint, {
+            body: JSON.stringify(body),
+            headers: {
+              "Authorization": `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            method: "POST",
+          }),
+      });
+
+      if (!response.ok) {
+        const errorText = yield* Effect.tryPromise({
+          catch: () => new GeminiApiError({ message: `HTTP ${response.status}`, status: response.status }),
+          try: () => response.text(),
+        });
+        return yield* Effect.fail(
+          new GeminiApiError({ message: errorText, status: response.status }),
+        );
+      }
+
+      const json: unknown = yield* Effect.tryPromise({
+        catch: () => new GeminiApiError({ message: "Failed to parse cached response JSON" }),
+        try: () => response.json(),
+      });
+
+      const text = extractVertexText(json);
+      if (!text) {
+        return yield* Effect.fail(
+          new GeminiApiError({ message: "No text in cached Vertex AI response" }),
+        );
+      }
+
+      return text;
+    }).pipe(Effect.timeoutFail({
+      duration: TIMEOUT,
+      onTimeout: () => new GeminiApiError({ message: "Vertex AI cached request timed out" }),
+    }));
+
+  const deleteContextCache: GeminiServiceApi["deleteContextCache"] = (options) =>
+    Effect.gen(function* () {
+      const token = yield* getToken();
+      const endpoint = `https://${GCP_REGION}-aiplatform.googleapis.com/v1/${options.cacheName}`;
+
+      const response = yield* Effect.tryPromise({
+        catch: (e) =>
+          new GeminiApiError({
+            message: `Cache deletion failed: ${e instanceof Error ? e.message : String(e)}`,
+          }),
+        try: () =>
+          fetch(endpoint, {
+            headers: { "Authorization": `Bearer ${token}` },
+            method: "DELETE",
+          }),
+      });
+
+      if (!response.ok && response.status !== 404) {
+        const errorText = yield* Effect.tryPromise({
+          catch: () => new GeminiApiError({ message: `HTTP ${response.status} deleting cache`, status: response.status }),
+          try: () => response.text(),
+        });
+        return yield* Effect.fail(
+          new GeminiApiError({ message: `Cache deletion failed: ${errorText}`, status: response.status }),
+        );
+      }
+    });
+
+  return { createContextCache, deleteContextCache, generateContent, generateJson, generateWithCache } satisfies GeminiServiceApi;
 });
 
 export const GeminiServiceLive: Layer.Layer<GeminiService, GeminiAuthError> = Layer.effect(

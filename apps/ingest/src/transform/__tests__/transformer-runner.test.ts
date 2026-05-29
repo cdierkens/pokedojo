@@ -1,6 +1,7 @@
 import { Effect, Layer, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
+import { geminiCacheStubs } from "../../test-helpers/gemini-stubs.js";
 import type { RawItemRow } from "../../bigquery/schema.js";
 import type { GeminiServiceApi } from "../../summarize/gemini.js";
 import type { Pipeline, PipelineSink } from "../types.js";
@@ -53,6 +54,7 @@ const mockItem: RawItemRow = {
 };
 
 const noopLLM: GeminiServiceApi = {
+  ...geminiCacheStubs,
   generateContent: () => Effect.succeed(""),
   generateJson: () => Effect.succeed("{}"),
 };

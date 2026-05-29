@@ -2,6 +2,7 @@ import { ProReplayScenarioSchema } from "@pokedojo/types";
 import { Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
+import { geminiCacheStubs } from "../../../test-helpers/gemini-stubs.js";
 import type { GeminiServiceApi } from "../../../summarize/gemini.js";
 import type { PassContext } from "../../types.js";
 import type { VodAnnotation, VodExtraction } from "../schemas.js";
@@ -199,6 +200,7 @@ describe("proReplayPass", () => {
 
   it("transforms annotation + extraction into ProReplayScenario with mock LLM", async () => {
     const mockLlm: GeminiServiceApi = {
+      ...geminiCacheStubs,
       generateContent: () => Effect.succeed(""),
       generateJson: () => Effect.succeed(mockLLMResponse),
     };
@@ -239,6 +241,7 @@ describe("proReplayPass", () => {
     };
 
     const mockLlm: GeminiServiceApi = {
+      ...geminiCacheStubs,
       generateContent: () => Effect.succeed(""),
       generateJson: () => Effect.succeed(mockLLMResponse),
     };
@@ -260,6 +263,7 @@ describe("proReplayPass", () => {
 
   it("skips when no matching extraction found", async () => {
     const mockLlm: GeminiServiceApi = {
+      ...geminiCacheStubs,
       generateContent: () => Effect.succeed(""),
       generateJson: () => Effect.succeed(mockLLMResponse),
     };

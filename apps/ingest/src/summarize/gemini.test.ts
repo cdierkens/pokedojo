@@ -5,6 +5,7 @@
 import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 
+import { geminiCacheStubs } from "../test-helpers/gemini-stubs.js";
 import { GeminiService, type GeminiServiceApi } from "./gemini.js";
 
 // ---------------------------------------------------------------------------
@@ -22,6 +23,7 @@ export function makeTestGeminiService(
 ): Layer.Layer<GeminiService> {
   let callIndex = 0;
   const service: GeminiServiceApi = {
+    ...geminiCacheStubs,
     generateContent: () =>
       Effect.gen(function* () {
         const response = responses[callIndex++];

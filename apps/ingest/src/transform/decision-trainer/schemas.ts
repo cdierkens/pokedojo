@@ -41,6 +41,8 @@ export const MatchMetadataSchema = S.Struct({
   player_a: S.String,
   player_b: S.String,
   stage: S.String,
+  tournament_id: S.optional(S.Union(S.String, S.Null)),
+  tournament_name: S.optional(S.Union(S.String, S.Null)),
   winner: S.optional(S.Union(S.String, S.Null)),
 });
 

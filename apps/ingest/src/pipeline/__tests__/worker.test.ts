@@ -13,6 +13,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { RawItemRow } from "../../bigquery/schema.js";
 import type { PassContext } from "../../transform/types.js";
 
+import { geminiCacheStubs } from "../../test-helpers/gemini-stubs.js";
 import { TransformerBQReader, TransformerLLM } from "../../transform/transformer-runner.js";
 import { makePipelineIntermediatesTest } from "../intermediates.js";
 import { PipelineTaskDispatcher } from "../pipeline-dispatcher.js";
@@ -86,6 +87,7 @@ const mockLLM = () =>
     TransformerLLM,
     TransformerLLM.of({
       service: {
+        ...geminiCacheStubs,
         generateContent: () => Effect.succeed("mocked response"),
         generateJson: () => Effect.succeed({}),
       },

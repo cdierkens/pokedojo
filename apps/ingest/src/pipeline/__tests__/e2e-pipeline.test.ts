@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 import type { RawItemRow } from "../../bigquery/schema.js";
 import type { PassContext } from "../../transform/types.js";
 
+import { geminiCacheStubs } from "../../test-helpers/gemini-stubs.js";
 import { TransformerBQReader, TransformerLLM } from "../../transform/transformer-runner.js";
 import { makePipelineIntermediatesTest } from "../intermediates.js";
 import { PipelineTaskDispatcher } from "../pipeline-dispatcher.js";
@@ -190,6 +191,7 @@ describe("Pipeline E2E: dispatch → work all passes → run complete", () => {
       TransformerLLM,
       TransformerLLM.of({
         service: {
+          ...geminiCacheStubs,
           generateContent: () => Effect.succeed("mocked"),
           generateJson: () => Effect.succeed({}),
         },

@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
+import { geminiCacheStubs } from "../../test-helpers/gemini-stubs.js";
 import type { Pass, PassContext } from "../types.js";
 
 import { PassExecutionError } from "../errors.js";
@@ -10,6 +11,7 @@ import { runPipeline } from "../runner.js";
 
 const makeCtx = (): PassContext => ({
   llm: {
+    ...geminiCacheStubs,
     generateContent: () => Effect.succeed("test"),
     generateJson: () => Effect.succeed({}),
   },

@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
+import { geminiCacheStubs } from "../../../test-helpers/gemini-stubs.js";
 import type { GeminiServiceApi } from "../../../summarize/gemini.js";
 import type { PassContext } from "../../types.js";
 import type { VodExtraction } from "../schemas.js";
@@ -69,6 +70,7 @@ const mockLLMResponse = {
 describe("annotationPass", () => {
   it("transforms extraction into annotation with mock LLM", async () => {
     const mockLlm: GeminiServiceApi = {
+      ...geminiCacheStubs,
       generateContent: () => Effect.succeed(""),
       generateJson: () => Effect.succeed(mockLLMResponse),
     };

@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
+import { geminiCacheStubs } from "../../../test-helpers/gemini-stubs.js";
 import type { PassContext } from "../../types.js";
 
 import { extractionPass } from "../pass-extraction.js";
@@ -28,6 +29,7 @@ const MOCK_LLM_RESPONSE = {
 
 const makeCtx = (): PassContext => ({
   llm: {
+    ...geminiCacheStubs,
     generateContent: () => Effect.succeed(JSON.stringify(MOCK_LLM_RESPONSE)),
     generateJson: () => Effect.succeed(MOCK_LLM_RESPONSE),
   },

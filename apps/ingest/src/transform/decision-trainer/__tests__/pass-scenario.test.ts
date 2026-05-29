@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
+import { geminiCacheStubs } from "../../../test-helpers/gemini-stubs.js";
 import type { GeminiServiceApi } from "../../../summarize/gemini.js";
 import type { PassContext } from "../../types.js";
 import type { VodAnnotation, VodExtraction } from "../schemas.js";
@@ -132,6 +133,7 @@ const mockLLMResponse = {
 describe("scenarioPass", () => {
   it("transforms annotation into scenarios with mock LLM", async () => {
     const mockLlm: GeminiServiceApi = {
+      ...geminiCacheStubs,
       generateContent: () => Effect.succeed(""),
       generateJson: () => Effect.succeed(mockLLMResponse),
     };
@@ -164,6 +166,7 @@ describe("scenarioPass", () => {
 
   it("skips annotations with no decision points", async () => {
     const mockLlm: GeminiServiceApi = {
+      ...geminiCacheStubs,
       generateContent: () => Effect.succeed(""),
       generateJson: () => Effect.succeed({ scenarios: [] }),
     };
@@ -189,6 +192,7 @@ describe("scenarioPass", () => {
 
   it("skips annotations with no matching extraction", async () => {
     const mockLlm: GeminiServiceApi = {
+      ...geminiCacheStubs,
       generateContent: () => Effect.succeed(""),
       generateJson: () => Effect.succeed(mockLLMResponse),
     };
