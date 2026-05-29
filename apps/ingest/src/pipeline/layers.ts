@@ -14,24 +14,22 @@ import {
 } from "@pokedojo/ingest-framework";
 import { Effect, Layer } from "effect";
 
-import { FirestoreClientLive } from "../firestore-client.js";
+import { BigQueryClientLive } from "../bigquery/client.js";
+import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
 import { GeminiService, GeminiServiceLive } from "../summarize/gemini.js";
 import { TransformerBQReaderLive } from "../transform/bq-reader-live.js";
 import { TransformerLLM } from "../transform/transformer-runner.js";
-import { BigQueryClientLive } from "../bigquery/client.js";
 import { PipelineIntermediatesLive } from "./intermediates.js";
 import { PipelineTaskDispatcher } from "./pipeline-dispatcher.js";
+import { PipelineRunTrackerLive } from "./pipeline-tracker-live.js";
 import { makePipelineRegistry, PipelineRegistry } from "./registry.js";
 
-// --- PipelineRunTracker stub (Task 8 will replace with Live) ---
+// --- PipelineRunTracker (Firestore-backed) ---
 
-const PipelineRunTrackerStub = Layer.succeed(PipelineRunTracker, {
-  completeUnitAndChain: () =>
-    Effect.succeed({ hasFailures: false, isRunComplete: false }),
-  createPipelineRun: () => Effect.void,
-  failUnit: () => Effect.succeed({ hasFailures: true, isRunComplete: false }),
-  findOrphanedUnits: () => Effect.succeed([]),
-});
+const PipelineRunTrackerLayer = Layer.effect(
+  PipelineRunTracker,
+  Effect.map(FirestoreClient, (client) => PipelineRunTrackerLive(client)),
+);
 
 // --- PipelineRegistry ---
 
@@ -63,7 +61,7 @@ const TransformerLLMLive = Layer.effect(
  * Provide this to any Effect that calls dispatchPipeline / workPipelineUnit.
  */
 export const PipelineLayers = Layer.mergeAll(
-  PipelineRunTrackerStub,
+  PipelineRunTrackerLayer,
   PipelineRegistryLive,
   PipelineTaskDispatcherStub,
   PipelineIntermediatesLive,
