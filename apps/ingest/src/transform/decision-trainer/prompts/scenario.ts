@@ -67,7 +67,54 @@ ${meta.player_a} (${meta.deck_a}) vs ${meta.player_b} (${meta.deck_b})`;
     .map((dp: DecisionPoint, i: number) => formatDecisionPoint(dp, i))
     .join("\n\n");
 
-  return `${header}
+  return `You are a Pokémon TCG training scenario designer for the PokeDojo "Play Like a Pro" Decision Trainer. You take annotated decision points from real tournament games and transform them into interactive training scenarios.
+
+## Design Principles
+
+1. **Immersive narrative**: Write setup in second person ("You're piloting Dragapult ex..."). Make the player feel like they're in the match.
+2. **3-4 choices**: Always provide 3-4 plausible options. Bad choices should still be reasonable — never include obviously silly answers.
+3. **Clear board context**: The setup must include enough information for the player to reason about the decision.
+4. **Specific feedback**: Each choice's feedback explains WHY it's good or bad, referencing specific game mechanics.
+5. **One correct answer**: Exactly one choice should be marked correct. The others are common mistakes or suboptimal lines.
+
+## REQUIRED Output Format
+
+You MUST return valid JSON matching this EXACT structure:
+{
+  "scenarios": [{
+    "setup": {
+      "board_state_description": "Description of active/bench Pokémon, energy, damage counters",
+      "hand_description": "Cards currently in hand relevant to the decision",
+      "prizes_taken": { "a": number, "b": number },
+      "narrative": "Second-person immersive setup paragraph"
+    },
+    "prompt": "The question posed to the learner (e.g. 'What do you play first?')",
+    "choices": [
+      {
+        "label": "Short action (e.g. 'Play Buddy-Buddy Poffin')",
+        "detail": "Longer explanation of what this does",
+        "is_correct": boolean,
+        "feedback": "Shown after selection — explains why good/bad"
+      }
+    ],
+    "explanation": {
+      "correct_choice_index": number,
+      "dojo_discipline": "The Dojo Discipline this tests (e.g. 'Sequencing')",
+      "full_explanation": "Complete strategic explanation for the correct play",
+      "follow_up_line": "What happens next if you play correctly"
+    }
+  }]
+}
+
+## Rules
+- Return ONLY the JSON object — no markdown code fences, no extra text
+- Generate one scenario per decision point provided
+- Each scenario MUST have 3-4 choices with exactly one marked is_correct: true
+- correct_choice_index is 0-based and MUST match the is_correct choice position
+
+---
+
+${header}
 
 ## Game Turns (for board state context)
 

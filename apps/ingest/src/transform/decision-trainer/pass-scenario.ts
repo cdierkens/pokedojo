@@ -42,19 +42,44 @@ export const scenarioPass: Pass<VodAnnotation, DecisionScenario> = {
         const userPrompt = buildScenarioPrompt(extraction, annotation);
         const hash = promptHash(SCENARIO_SYSTEM_PROMPT);
 
-        const raw = yield* ctx.llm.generateJson({
-          maxOutputTokens: 16384,
-          model: "gemini-2.5-pro",
-          prompt: userPrompt,
-          systemPrompt: SCENARIO_SYSTEM_PROMPT,
-        }).pipe(
-          Effect.mapError(
-            (e) =>
-              new PassExecutionError({
-                message: `LLM call failed for ${annotation.source_item_id}: ${e.message}`,
-                pass: "scenario",
-              }),
-          ),
+        const raw = yield* (ctx.cacheName
+          ? ctx.llm.generateWithCache({
+              cacheName: ctx.cacheName,
+              jsonMode: true,
+              maxOutputTokens: 16384,
+              model: "gemini-2.5-pro",
+              prompt: userPrompt,
+            }).pipe(
+              Effect.flatMap((text) =>
+                Effect.try({
+                  catch: () => new PassExecutionError({
+                    message: `JSON parse failed for ${annotation.source_item_id}`,
+                    pass: "scenario",
+                  }),
+                  try: () => JSON.parse(text),
+                }),
+              ),
+              Effect.mapError((e) =>
+                new PassExecutionError({
+                  message: `LLM call failed for ${annotation.source_item_id}: ${e.message}`,
+                  pass: "scenario",
+                }),
+              ),
+            )
+          : ctx.llm.generateJson({
+              maxOutputTokens: 16384,
+              model: "gemini-2.5-pro",
+              prompt: userPrompt,
+              systemPrompt: SCENARIO_SYSTEM_PROMPT,
+            }).pipe(
+              Effect.mapError(
+                (e) =>
+                  new PassExecutionError({
+                    message: `LLM call failed for ${annotation.source_item_id}: ${e.message}`,
+                    pass: "scenario",
+                  }),
+              ),
+            )
         );
 
         const parsed = yield* Schema.decodeUnknown(ScenarioLLMResponseSchema, {
