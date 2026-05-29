@@ -223,8 +223,8 @@ const makeGeminiService = Effect.gen(function* () {
   // Context Cache methods
   // -------------------------------------------------------------------------
 
-  function buildCacheEndpoint(model: string): string {
-    return `https://${GCP_REGION}-aiplatform.googleapis.com/v1/projects/${GCP_PROJECT}/locations/${GCP_REGION}/publishers/google/models/${model}/cachedContents`;
+  function buildCacheEndpoint(_model: string): string {
+    return `https://${GCP_REGION}-aiplatform.googleapis.com/v1/projects/${GCP_PROJECT}/locations/${GCP_REGION}/cachedContents`;
   }
 
   const createContextCache: GeminiServiceApi["createContextCache"] = (options) =>
@@ -238,7 +238,7 @@ const makeGeminiService = Effect.gen(function* () {
           role: "user",
         }],
         displayName: options.displayName,
-        model: `publishers/google/models/${options.model}`,
+        model: `projects/${GCP_PROJECT}/locations/${GCP_REGION}/publishers/google/models/${options.model}`,
         systemInstruction: {
           parts: [{ text: options.systemInstruction }],
         },
@@ -290,8 +290,8 @@ const makeGeminiService = Effect.gen(function* () {
       }
       return name;
     }).pipe(Effect.timeoutFail({
-      duration: Duration.seconds(60),
-      onTimeout: () => new GeminiApiError({ message: "Context cache creation timed out (60s)" }),
+      duration: Duration.seconds(120),
+      onTimeout: () => new GeminiApiError({ message: "Context cache creation timed out (120s)" }),
     }));
 
   const generateWithCache: GeminiServiceApi["generateWithCache"] = (options) =>

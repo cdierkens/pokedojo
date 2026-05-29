@@ -43,7 +43,7 @@ export const extractionPass: Pass<ExtractionInput, VodExtraction> = {
               cacheName: ctx.cacheName,
               jsonMode: true,
               maxOutputTokens: 65536,
-              model: "gemini-2.5-flash",
+              model: "gemini-2.5-pro",
               prompt,
             }).pipe(
               Effect.flatMap((text) =>

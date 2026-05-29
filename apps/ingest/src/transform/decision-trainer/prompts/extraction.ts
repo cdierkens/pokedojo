@@ -47,5 +47,38 @@ export function buildExtractionPrompt(transcriptText: string): string {
 ${transcriptText}
 </transcript>
 
-Return ONLY valid JSON matching the schema described in your instructions. No markdown, no explanation — just JSON.`;
+Return ONLY valid JSON matching this EXACT schema:
+{
+  "match_metadata": {
+    "player_a": string,
+    "player_b": string,
+    "deck_a": string (archetype name, e.g. "Dragapult ex"),
+    "deck_b": string (archetype name),
+    "event": string (tournament name),
+    "stage": string (e.g. "Top 4", "Swiss Round 5")
+  },
+  "turns": [
+    {
+      "turn_number": number (starts at 1, increments per player turn),
+      "player": string (player name),
+      "actions": [
+        {
+          "action_type": "play_card" | "attach_energy" | "use_ability" | "attack" | "retreat" | "evolve" | "bench" | "promote" | "draw" | "search_deck" | "other",
+          "card_name": string (official card name from the decklists),
+          "sub_actions": string[] | null,
+          "notes": string | null
+        }
+      ],
+      "board_state_delta": string | null
+    }
+  ]
+}
+
+RULES:
+- Output MUST be a single JSON object with "match_metadata" and "turns" keys — NO other top-level structure
+- action_type MUST be one of the listed literals
+- card_name MUST use exact card names from the provided decklists
+- Include ALL actions within a turn, in sequence order
+- Do NOT split into multiple games — combine all game actions into one sequential turns array
+- No markdown, no explanation — ONLY the JSON object`;
 }

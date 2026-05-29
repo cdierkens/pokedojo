@@ -155,7 +155,7 @@ export const ContextResolverLive: Layer.Layer<ContextResolver, never, DecklistSo
           const cacheName = yield* options.llm.createContextCache({
             contents: contextDocument,
             displayName: options.displayName,
-            model: "gemini-2.5-flash",
+            model: "gemini-2.5-pro",
             systemInstruction: SYSTEM_INSTRUCTION,
             ttlSeconds: 3600,
           }).pipe(
