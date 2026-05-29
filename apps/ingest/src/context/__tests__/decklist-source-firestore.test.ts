@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import { DecklistSource } from "../context-resolver.js";
 import {
+  DecklistFirestoreClient,
   DecklistSourceLive,
-  FirestoreClient,
   type StandingDoc,
 } from "../decklist-source-firestore.js";
 
@@ -61,7 +61,8 @@ const noDecklistStanding: StandingDoc = {
 // ---------------------------------------------------------------------------
 
 function makeTestLayer(standings: readonly StandingDoc[]) {
-  const mockClient = Layer.succeed(FirestoreClient, {
+  const mockClient = Layer.succeed(DecklistFirestoreClient, {
+    getVideoMetadata: () => Effect.succeed(null),
     queryStandings: () => Effect.succeed(standings),
   });
   return DecklistSourceLive.pipe(Layer.provide(mockClient));

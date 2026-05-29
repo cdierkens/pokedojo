@@ -1,6 +1,7 @@
 /**
  * Context Grounding Hook — concrete implementation that bridges:
  * - Title parser (extracts player names from YouTube video title)
+ * - Video metadata lookup (fetches tournamentId from Firestore)
  * - ContextResolver service (fetches decklists, creates Vertex AI cache)
  *
  * This is the implementation of ContextGroundingHook from registry.ts.
@@ -12,14 +13,17 @@ import type { ContextGroundingHook } from "../pipeline/registry.js";
 import type { GeminiServiceApi } from "../summarize/gemini.js";
 
 import { ContextResolver, type ContextResolverApi } from "./context-resolver.js";
+import { type DecklistFirestoreClientApi } from "./decklist-source-firestore.js";
 import { parsePlayersFromTitle } from "./title-parser.js";
 
 /**
  * Creates a ContextGroundingHook.
- * Overload 1: Takes ContextResolverApi directly (for static registration).
- * Overload 2: Reads ContextResolver from Effect context (for dynamic use).
+ * Takes ContextResolverApi + optional FirestoreClientApi for video metadata lookup.
  */
-export function makeContextGroundingHookFrom(resolver: ContextResolverApi): ContextGroundingHook {
+export function makeContextGroundingHookFrom(
+  resolver: ContextResolverApi,
+  firestoreClient?: DecklistFirestoreClientApi,
+): ContextGroundingHook {
   let capturedLlm: GeminiServiceApi | null = null;
 
   const resolve: ContextGroundingHook["resolve"] = (opts) =>
@@ -33,13 +37,28 @@ export function makeContextGroundingHookFrom(resolver: ContextResolverApi): Cont
 
       capturedLlm = opts.llm;
 
+      // Look up tournamentId from Firestore videos collection
+      let tournamentId = "";
+      if (firestoreClient && opts.itemId) {
+        const videoMeta = yield* Effect.catchAll(
+          firestoreClient.getVideoMetadata(opts.itemId),
+          () => Effect.succeed(null),
+        );
+        if (videoMeta?.tournamentId) {
+          tournamentId = videoMeta.tournamentId;
+          yield* Effect.logInfo(
+            `Context grounding: resolved tournamentId="${tournamentId}" for video ${opts.itemId}`,
+          );
+        }
+      }
+
       const result = yield* Effect.mapError(
         resolver.resolveContext({
           displayName: opts.displayName,
           llm: opts.llm,
           player1: parsed.player1,
           player2: parsed.player2,
-          tournamentId: "",
+          tournamentId,
         }),
         (err) => new Error(err.message),
       );

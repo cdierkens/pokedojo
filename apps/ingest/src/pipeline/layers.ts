@@ -15,6 +15,8 @@ import {
 import { Effect, Layer } from "effect";
 
 import { BigQueryClientLive } from "../bigquery/client.js";
+import { ContextResolverLive } from "../context/context-resolver.js";
+import { DecklistFirestoreClientLive, DecklistSourceLive } from "../context/decklist-source-firestore.js";
 import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
 import { GeminiService, GeminiServiceLive } from "../summarize/gemini.js";
 import { TransformerBQReaderLive } from "../transform/bq-reader-live.js";
@@ -90,6 +92,11 @@ export const PipelineLayers = Layer.mergeAll(
   PipelineIntermediatesLive,
   TransformerBQReaderLive,
   TransformerLLMLive,
+  ContextResolverLive.pipe(
+    Layer.provide(DecklistSourceLive),
+    Layer.provide(DecklistFirestoreClientLive),
+  ),
+  DecklistFirestoreClientLive,
 ).pipe(
   Layer.provide(FirestoreClientLive),
   Layer.provide(BigQueryClientLive),

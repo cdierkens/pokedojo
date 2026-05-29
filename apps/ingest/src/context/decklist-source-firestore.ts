@@ -21,10 +21,11 @@ import {
 } from "./player-matching.js";
 
 // ---------------------------------------------------------------------------
-// Firestore dependency (injected so tests can mock)
+// DecklistFirestoreClient — injectable abstraction over Firestore queries
 // ---------------------------------------------------------------------------
 
-export interface FirestoreClientApi {
+export interface DecklistFirestoreClientApi {
+  readonly getVideoMetadata: (videoId: string) => Effect.Effect<null | VideoMetadata, FirestoreQueryError>;
   readonly queryStandings: (options: {
     readonly division: string;
     readonly tournamentId: string;
@@ -50,9 +51,15 @@ export interface StandingDoc {
   readonly tournamentId: string;
 }
 
-export class FirestoreClient extends Context.Tag("FirestoreClient")<
-  FirestoreClient,
-  FirestoreClientApi
+export interface VideoMetadata {
+  readonly player1: string;
+  readonly player2: string;
+  readonly tournamentId: string;
+}
+
+export class DecklistFirestoreClient extends Context.Tag("DecklistFirestoreClient")<
+  DecklistFirestoreClient,
+  DecklistFirestoreClientApi
 >() {}
 
 export class FirestoreQueryError extends Error {
@@ -89,11 +96,11 @@ function standingToDeck(standing: StandingDoc): readonly DecklistCard[] {
 // Live Layer
 // ---------------------------------------------------------------------------
 
-export const DecklistSourceLive: Layer.Layer<DecklistSource, never, FirestoreClient> =
+export const DecklistSourceLive: Layer.Layer<DecklistSource, never, DecklistFirestoreClient> =
   Layer.effect(
     DecklistSource,
     Effect.gen(function* () {
-      const firestore = yield* FirestoreClient;
+      const firestore = yield* DecklistFirestoreClient;
 
       const fetchDecklists: DecklistSourceApi["fetchDecklists"] = (options) =>
         Effect.gen(function* () {
@@ -167,36 +174,58 @@ export const DecklistSourceLive: Layer.Layer<DecklistSource, never, FirestoreCli
   );
 
 // ---------------------------------------------------------------------------
-// Firestore Client Live (actual @google-cloud/firestore)
+// DecklistFirestoreClient Live — uses @pokedojo/db Firestore instance
 // ---------------------------------------------------------------------------
 
-export const FirestoreClientLive: Layer.Layer<FirestoreClient> = Layer.succeed(
-  FirestoreClient,
-  {
-    queryStandings: (options) =>
-      Effect.tryPromise({
-        catch: (e) => new FirestoreQueryError(`Failed to query standings: ${e}`, e),
-        try: async () => {
-          const { Firestore } = await import("@google-cloud/firestore");
-          const db = new Firestore();
+import { FirestoreClient } from "../firestore-client.js";
 
-          const snap = await db
-            .collection("standings")
-            .where("tournamentId", "==", options.tournamentId)
-            .where("division", "==", options.division)
-            .get();
+export const DecklistFirestoreClientLive: Layer.Layer<DecklistFirestoreClient, never, FirestoreClient> =
+  Layer.effect(
+    DecklistFirestoreClient,
+    Effect.gen(function* () {
+      const { db } = yield* FirestoreClient;
 
-          return snap.docs.map((doc) => {
+      const getVideoMetadata: DecklistFirestoreClientApi["getVideoMetadata"] = (videoId) =>
+        Effect.tryPromise({
+          catch: (e) => new FirestoreQueryError(`Failed to get video metadata: ${e}`, e),
+          try: async () => {
+            const doc = await db.collection("videos").doc(videoId).get();
+            if (!doc.exists) return null;
+
             const data = doc.data();
+            if (!data) return null;
+
             return {
-              decklist: data.decklist ?? null,
-              division: String(data.division ?? ""),
-              name: String(data.name ?? ""),
-              placing: Number(data.placing ?? 0),
+              player1: String(data.player1 ?? ""),
+              player2: String(data.player2 ?? ""),
               tournamentId: String(data.tournamentId ?? ""),
-            } satisfies StandingDoc;
-          });
-        },
-      }),
-  },
-);
+            } satisfies VideoMetadata;
+          },
+        });
+
+      const queryStandings: DecklistFirestoreClientApi["queryStandings"] = (options) =>
+        Effect.tryPromise({
+          catch: (e) => new FirestoreQueryError(`Failed to query standings: ${e}`, e),
+          try: async () => {
+            const snap = await db
+              .collection("standings")
+              .where("tournamentId", "==", options.tournamentId)
+              .where("division", "==", options.division)
+              .get();
+
+            return snap.docs.map((doc) => {
+              const data = doc.data();
+              return {
+                decklist: data.decklist ?? null,
+                division: String(data.division ?? ""),
+                name: String(data.name ?? ""),
+                placing: Number(data.placing ?? 0),
+                tournamentId: String(data.tournamentId ?? ""),
+              } satisfies StandingDoc;
+            });
+          },
+        });
+
+      return { getVideoMetadata, queryStandings } satisfies DecklistFirestoreClientApi;
+    }),
+  );

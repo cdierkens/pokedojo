@@ -24,6 +24,7 @@ import type { PassContext } from "../transform/types.js";
 
 import { makeContextGroundingHookFrom } from "../context/context-grounding-hook.js";
 import { ContextResolver } from "../context/context-resolver.js";
+import { DecklistFirestoreClient } from "../context/decklist-source-firestore.js";
 import { TransformerBQReader } from "../transform/transformer-runner.js";
 import { TransformerLLM } from "../transform/transformer-runner.js";
 import { PipelineIntermediates } from "./intermediates.js";
@@ -53,7 +54,9 @@ export const workPipelineUnit = (payload: PipelineTaskPayload) =>
     if (resolved.needsContextGrounding && !resolved.contextGrounding) {
       const maybeResolver = yield* Effect.serviceOption(ContextResolver);
       if (Option.isSome(maybeResolver)) {
-        resolved = { ...resolved, contextGrounding: makeContextGroundingHookFrom(maybeResolver.value) };
+        const maybeFirestore = yield* Effect.serviceOption(DecklistFirestoreClient);
+        const firestoreClient = Option.isSome(maybeFirestore) ? maybeFirestore.value : undefined;
+        resolved = { ...resolved, contextGrounding: makeContextGroundingHookFrom(maybeResolver.value, firestoreClient) };
       }
     }
 
@@ -217,6 +220,7 @@ export const workPipelineUnit = (payload: PipelineTaskPayload) =>
         cacheName = yield* Effect.mapError(
           resolved.contextGrounding.resolve({
             displayName: `${pipeline}/${runId}/${itemId}`,
+            itemId,
             llm: llm.service,
             title,
           }),

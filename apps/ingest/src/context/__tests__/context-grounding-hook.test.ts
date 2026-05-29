@@ -54,6 +54,7 @@ describe("makeContextGroundingHook", () => {
         const hook = yield* makeContextGroundingHook();
         return yield* hook.resolve({
           displayName: "test/run-1/item-1",
+          itemId: "HVAsRXDFn04",
           llm: fakeLlm,
           title: "Tord Reklev vs Andrew Hedrick | NAIC 2024 Finals",
         });
@@ -77,6 +78,7 @@ describe("makeContextGroundingHook", () => {
         const hook = yield* makeContextGroundingHook();
         return yield* hook.resolve({
           displayName: "test/run-1/item-1",
+          itemId: "HVAsRXDFn04",
           llm: fakeLlm,
           title: "2024 NAIC Day 1 Stream",
         });
@@ -94,6 +96,7 @@ describe("makeContextGroundingHook", () => {
         const hook = yield* makeContextGroundingHook();
         return yield* hook.resolve({
           displayName: "decision-trainer/run-xyz/video-abc",
+          itemId: "HVAsRXDFn04",
           llm: fakeLlm,
           title: "Player A vs Player B | Event 2024",
         });
@@ -123,6 +126,7 @@ describe("makeContextGroundingHook", () => {
         const hook = yield* makeContextGroundingHook();
         return yield* hook.resolve({
           displayName: "test/run-1/item-1",
+          itemId: "HVAsRXDFn04",
           llm: fakeLlm,
           title: "Unknown Player vs Another Player | Event 2024",
         });
@@ -143,6 +147,7 @@ describe("makeContextGroundingHook", () => {
         // Must resolve first to capture llm reference
         yield* hook.resolve({
           displayName: "test/run-1/item-1",
+          itemId: "HVAsRXDFn04",
           llm: fakeLlm,
           title: "Player A vs Player B | Event 2024",
         });

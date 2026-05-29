@@ -29,6 +29,7 @@ export interface ContextGroundingHook {
   /** Parse title, fetch decklists, create cache. Returns the cache name. */
   readonly resolve: (opts: {
     readonly displayName: string;
+    readonly itemId: string;
     readonly llm: GeminiServiceApi;
     readonly title: string;
   }) => Effect.Effect<string, Error>;
