@@ -159,11 +159,30 @@ export const workPipelineUnit = (payload: PipelineTaskPayload) =>
       } satisfies PipelineWorkResult;
     }
 
-    // 4. Execute pass
+    // 4. Build passOutputs from all prior passes (pass-0 through pass-(N-2))
+    //    The immediate predecessor (pass-(N-1)) provides the `input` array.
+    //    All earlier passes go into passOutputs for context.
+    const passOutputs: Record<string, readonly unknown[]> = {};
+    if (passIndex >= 2) {
+      // Load intermediates from all passes before the immediate predecessor
+      for (let i = 0; i < passIndex - 1; i++) {
+        const priorPassName = resolved.config.passes[i]?.name;
+        if (!priorPassName) continue;
+        const priorOutput = yield* Effect.catchAll(
+          intermediates.read({ itemId, passName: priorPassName, runId }),
+          () => Effect.succeed(null),
+        );
+        if (priorOutput !== null) {
+          passOutputs[priorPassName] = Array.isArray(priorOutput) ? priorOutput : [priorOutput];
+        }
+      }
+    }
+
+    // 5. Execute pass
     const ctx: PassContext = {
       llm: llm.service,
       params: {},
-      passOutputs: {},
+      passOutputs,
       runId,
     };
 

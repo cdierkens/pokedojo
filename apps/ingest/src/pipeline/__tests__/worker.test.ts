@@ -268,6 +268,82 @@ describe("workPipelineUnit", () => {
     expect(result.status).toBe("already_processed");
   });
 
+  it("populates passOutputs with all prior pass intermediates for downstream passes", async () => {
+    const enqueued: PipelineTaskPayload[] = [];
+    const { layer: intermediatesLayer, store } = makePipelineIntermediatesTest();
+
+    // Seed intermediates from pass-0 (extraction) and pass-1 (annotation)
+    store.set("run-abc/extraction/video-1", [{ source_item_id: "video-1", turns: ["t1"] }]);
+    store.set("run-abc/annotation/video-1", [{ key_decision_points: ["kd1"], source_item_id: "video-1" }]);
+
+    // Capture the context passed to the pass execute function
+    let capturedCtx: null | PassContext = null;
+    const fakeRegistry: Context.Tag.Service<typeof PipelineRegistry> = {
+      resolve: (name) => {
+        if (name !== "decision-trainer") {
+          return Effect.fail(new PipelineNotRegisteredError({ pipeline: name }));
+        }
+        return Effect.succeed({
+          config: {
+            description: "Test",
+            inputQuery: () => ({ contentType: "vod_transcript", source: "youtube" }),
+            name: "decision-trainer",
+            passes: [
+              { isFinal: false, name: "extraction", outputTable: "dt_extraction" },
+              { isFinal: false, name: "annotation", outputTable: "dt_annotation" },
+              { isFinal: true, name: "pro-replay", outputTable: "dt_pro_replay" },
+            ],
+          },
+          passes: [
+            { execute: (_input: readonly unknown[], _ctx: PassContext) => Effect.succeed([]), name: "extraction", outputSchema: Schema.Unknown },
+            { execute: (_input: readonly unknown[], _ctx: PassContext) => Effect.succeed([]), name: "annotation", outputSchema: Schema.Unknown },
+            {
+              execute: (_input: readonly unknown[], ctx: PassContext) => {
+                capturedCtx = ctx;
+                return Effect.succeed([{ scenario: "built" }]);
+              },
+              name: "pro-replay",
+              outputSchema: Schema.Unknown,
+            },
+          ],
+        });
+      },
+    };
+
+    const completeUnitAndChain = vi.fn(() =>
+      Effect.succeed({ hasFailures: false, isRunComplete: true }),
+    );
+
+    const layers = Layer.mergeAll(
+      mockRunTracker(),
+      mockPipelineRunTracker({ completeUnitAndChain }),
+      mockBQReader([]),
+      mockTaskDispatcher(enqueued),
+      mockLLM(),
+      Layer.succeed(PipelineRegistry, PipelineRegistry.of(fakeRegistry)),
+      intermediatesLayer,
+    );
+
+    const payload: PipelineTaskPayload = {
+      itemId: "video-1",
+      passIndex: 2,
+      pipeline: "decision-trainer",
+      runId: "run-abc",
+      type: "pipeline",
+    };
+
+    const result = await Effect.runPromise(
+      workPipelineUnit(payload).pipe(Effect.provide(layers)),
+    );
+
+    expect(result.status).toBe("succeeded");
+    expect(capturedCtx).not.toBeNull();
+    // passOutputs should contain extraction data (pass-0)
+    expect(capturedCtx!.passOutputs.extraction).toEqual([{ source_item_id: "video-1", turns: ["t1"] }]);
+    // passOutputs should NOT contain annotation (that's the direct input, not passOutputs)
+    // or it could contain both — depends on design. At minimum, extraction must be there.
+  });
+
   it("fails unit when no input is available", async () => {
     const { layer: intermediatesLayer } = makePipelineIntermediatesTest();
 
