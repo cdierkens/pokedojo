@@ -13,6 +13,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { RawItemRow } from "../../bigquery/schema.js";
 import type { PassContext } from "../../transform/types.js";
 
+import { ContextResolver } from "../../context/context-resolver.js";
 import { geminiCacheStubs } from "../../test-helpers/gemini-stubs.js";
 import { TransformerBQReader, TransformerLLM } from "../../transform/transformer-runner.js";
 import { makePipelineIntermediatesTest } from "../intermediates.js";
@@ -122,6 +123,20 @@ const mockRegistryWithFakePass = (passOutput: readonly unknown[] = [{ result: "d
   return Layer.succeed(PipelineRegistry, PipelineRegistry.of(fakeRegistry));
 };
 
+/** No-op ContextResolver for tests that don't need context grounding */
+const mockContextResolver = () =>
+  Layer.succeed(
+    ContextResolver,
+    ContextResolver.of({
+      cleanup: () => Effect.succeed(undefined),
+      resolveContext: () => Effect.succeed({
+        cacheName: "test-cache",
+        decklistA: { cards: [], player: "Player A" },
+        decklistB: { cards: [], player: "Player B" },
+      }),
+    }),
+  );
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -136,6 +151,7 @@ describe("workPipelineUnit", () => {
     ];
 
     const layers = Layer.mergeAll(
+      mockContextResolver(),
       mockRunTracker(),
       mockPipelineRunTracker(),
       mockBQReader(fakeItems),
@@ -172,6 +188,7 @@ describe("workPipelineUnit", () => {
     store.set("run-abc/extraction/video-1", [{ extracted: "data" }]);
 
     const layers = Layer.mergeAll(
+      mockContextResolver(),
       mockRunTracker(),
       mockPipelineRunTracker(),
       mockBQReader([]),
@@ -209,6 +226,7 @@ describe("workPipelineUnit", () => {
     );
 
     const layers = Layer.mergeAll(
+      mockContextResolver(),
       mockRunTracker(),
       mockPipelineRunTracker({ completeUnitAndChain }),
       mockBQReader([]),
@@ -282,6 +300,7 @@ describe("workPipelineUnit", () => {
     );
 
     const layers = Layer.mergeAll(
+      mockContextResolver(),
       mockRunTracker(),
       mockPipelineRunTracker({ completeUnitAndChain }),
       mockBQReader([]),
@@ -311,6 +330,7 @@ describe("workPipelineUnit", () => {
     const { layer: intermediatesLayer } = makePipelineIntermediatesTest();
 
     const layers = Layer.mergeAll(
+      mockContextResolver(),
       mockRunTracker({ claimUnit: () => Effect.succeed({ outcome: "already_terminal" }) }),
       mockPipelineRunTracker(),
       mockBQReader([]),
@@ -382,6 +402,7 @@ describe("workPipelineUnit", () => {
     );
 
     const layers = Layer.mergeAll(
+      mockContextResolver(),
       mockRunTracker(),
       mockPipelineRunTracker({ completeUnitAndChain }),
       mockBQReader([]),
@@ -456,6 +477,7 @@ describe("workPipelineUnit", () => {
     };
 
     const layers = Layer.mergeAll(
+      mockContextResolver(),
       mockRunTracker(),
       mockPipelineRunTracker({ completeUnitAndChain: () => Effect.succeed({ hasFailures: false, isRunComplete: true }) }),
       mockBQReader(fakeItems),
@@ -525,6 +547,7 @@ describe("workPipelineUnit", () => {
     };
 
     const layers = Layer.mergeAll(
+      mockContextResolver(),
       mockRunTracker(),
       mockPipelineRunTracker({ completeUnitAndChain: () => Effect.succeed({ hasFailures: false, isRunComplete: true }) }),
       mockBQReader([]),
@@ -583,6 +606,7 @@ describe("workPipelineUnit", () => {
     };
 
     const layers = Layer.mergeAll(
+      mockContextResolver(),
       mockRunTracker(),
       mockPipelineRunTracker({ completeUnitAndChain: () => Effect.succeed({ hasFailures: false, isRunComplete: true }) }),
       mockBQReader([]),
@@ -636,6 +660,7 @@ describe("workPipelineUnit", () => {
     };
 
     const layers = Layer.mergeAll(
+      mockContextResolver(),
       mockRunTracker(),
       mockPipelineRunTracker(),
       mockBQReader(fakeItems),
@@ -666,6 +691,7 @@ describe("workPipelineUnit", () => {
     const failUnit = vi.fn(() => Effect.succeed({ hasFailures: true, isRunComplete: false }));
 
     const layers = Layer.mergeAll(
+      mockContextResolver(),
       mockRunTracker(),
       mockPipelineRunTracker({ failUnit }),
       mockBQReader([]),

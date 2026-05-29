@@ -51,6 +51,11 @@ export interface ResolvedPipeline {
    * as a hard gate: failure to resolve context aborts the pipeline.
    */
   readonly contextGrounding?: ContextGroundingHook;
+  /**
+   * Flag from registration indicating this pipeline needs context grounding.
+   * The worker uses this to construct the hook from the Effect context at runtime.
+   */
+  readonly needsContextGrounding?: boolean;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly passes: readonly Pass<any, any>[];
   /** Optional: called after the final pass to publish outputs (e.g. to scenarios collection) */
@@ -66,6 +71,8 @@ export const PipelineRegistry =
 
 interface PipelineRegistration {
   readonly config: DistributedPipeline;
+  /** If true, the pipeline worker will construct a ContextGroundingHook from the Effect context */
+  readonly needsContextGrounding?: boolean;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly passes: readonly Pass<any, any>[];
   readonly publish?: (outputs: readonly unknown[]) => Effect.Effect<void, Error>;
@@ -89,7 +96,12 @@ export const makePipelineRegistry = (): PipelineRegistry =>
             new PipelineNotRegisteredError({ pipeline: name }),
           );
         }
-        return { config: registration.config, passes: registration.passes, publish: registration.publish };
+        return {
+          config: registration.config,
+          needsContextGrounding: registration.needsContextGrounding,
+          passes: registration.passes,
+          publish: registration.publish,
+        };
       }),
   });
 
@@ -144,6 +156,7 @@ registerPipeline({
     name: "decision-trainer",
     passes: decisionTrainerPassConfigs,
   },
+  needsContextGrounding: true,
   passes: [extractionPass, annotationPass, proReplayPass],
   publish: publishScenarios,
 });

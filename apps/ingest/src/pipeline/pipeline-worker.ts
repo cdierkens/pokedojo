@@ -17,11 +17,13 @@ import {
  * 4. Atomic chain: write output + mark done + create child unit
  * 5. Enqueue next pass (or write to sink if final)
  */
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 
 import type { RawItemRow } from "../bigquery/schema.js";
 import type { PassContext } from "../transform/types.js";
 
+import { makeContextGroundingHookFrom } from "../context/context-grounding-hook.js";
+import { ContextResolver } from "../context/context-resolver.js";
 import { TransformerBQReader } from "../transform/transformer-runner.js";
 import { TransformerLLM } from "../transform/transformer-runner.js";
 import { PipelineIntermediates } from "./intermediates.js";
@@ -45,7 +47,16 @@ export const workPipelineUnit = (payload: PipelineTaskPayload) =>
     const llm = yield* TransformerLLM;
 
     // 1. Resolve pipeline + pass
-    const resolved = yield* registry.resolve(pipeline);
+    let resolved = yield* registry.resolve(pipeline);
+
+    // Construct context grounding hook from Effect context if flagged and not already set
+    if (resolved.needsContextGrounding && !resolved.contextGrounding) {
+      const maybeResolver = yield* Effect.serviceOption(ContextResolver);
+      if (Option.isSome(maybeResolver)) {
+        resolved = { ...resolved, contextGrounding: makeContextGroundingHookFrom(maybeResolver.value) };
+      }
+    }
+
     const passConfig = resolved.config.passes[passIndex];
     const pass = resolved.passes[passIndex];
 
