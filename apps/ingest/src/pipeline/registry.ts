@@ -105,7 +105,7 @@ const publishScenarios = (outputs: readonly unknown[]): Effect.Effect<void, Erro
         const slug = typeof record.slug === "string" ? record.slug : "";
         if (!slug) continue;
         const docRef = db.collection(SCENARIOS_COLLECTION).doc(slug);
-        batch.set(docRef, { ...record, status: "draft" }, { merge: true });
+        batch.set(docRef, { ...record, environment: "dev", status: "draft" }, { merge: true });
       }
       await batch.commit();
     },
