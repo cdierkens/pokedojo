@@ -26,6 +26,25 @@ new gcp.firestore.Index("waitlist-email-index", {
     ],
 });
 
+new gcp.firestore.Index("standings-tournament-division-name-index", {
+    database: firestoreDb.name,
+    collection: "standings",
+    fields: [
+        { fieldPath: "tournamentId", order: "ASCENDING" },
+        { fieldPath: "division", order: "ASCENDING" },
+        { fieldPath: "name", order: "ASCENDING" },
+    ],
+});
+
+new gcp.firestore.Index("standings-tournament-placing-index", {
+    database: firestoreDb.name,
+    collection: "standings",
+    fields: [
+        { fieldPath: "tournamentId", order: "ASCENDING" },
+        { fieldPath: "placing", order: "ASCENDING" },
+    ],
+});
+
 // --- CI/CD ---
 
 const { deploySa, repository, wifProvider } = createCiCd({ githubRepo, project, region });

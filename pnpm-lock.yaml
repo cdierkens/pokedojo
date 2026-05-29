@@ -116,6 +116,9 @@ importers:
       '@google-cloud/bigquery':
         specifier: ^8.3.1
         version: 8.3.1
+      '@google-cloud/firestore':
+        specifier: ^8.6.0
+        version: 8.6.0
       '@google-cloud/storage':
         specifier: ^7.19.0
         version: 7.19.0

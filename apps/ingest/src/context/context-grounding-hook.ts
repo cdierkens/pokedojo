@@ -8,10 +8,10 @@
  */
 import { Effect } from "effect";
 
-import type { GeminiServiceApi } from "../summarize/gemini.js";
 import type { ContextGroundingHook } from "../pipeline/registry.js";
+import type { GeminiServiceApi } from "../summarize/gemini.js";
 
-import { type ContextResolverApi, ContextResolver } from "./context-resolver.js";
+import { ContextResolver, type ContextResolverApi } from "./context-resolver.js";
 import { parsePlayersFromTitle } from "./title-parser.js";
 
 /**

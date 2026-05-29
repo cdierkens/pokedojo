@@ -111,7 +111,8 @@ export async function auditCardAccuracy(): Promise<void> {
     runIds = runs.map((r) => r.id);
     console.log(`Found ${runs.length} run(s):`);
     for (const run of runs) {
-      console.log(`  • ${run.id} (started: ${String(run.startedAt ?? "unknown")})`);
+      const started = run.startedAt?.toDate?.() ?? run.startedAt;
+      console.log(`  • ${run.id} (started: ${String(started ?? "unknown")})`);
     }
     console.log("");
   }
@@ -129,16 +130,30 @@ export async function auditCardAccuracy(): Promise<void> {
     console.log(`📋 Run: ${runId}`);
     console.log(`${"═".repeat(70)}`);
 
-    const outputs = await readProReplayOutputs(db, runId);
-    if (outputs.length === 0) {
+    const rawOutputs = await readProReplayOutputs(db, runId);
+    if (rawOutputs.length === 0) {
       console.log("  (no pro-replay outputs found)");
       continue;
     }
 
-    console.log(`  Found ${outputs.length} scenario(s)\n`);
+    // Flatten: each doc may contain an array of scenarios in `output`
+    const scenarios: { id: string; scenario: ScenarioData }[] = [];
+    for (const { data: doc, id } of rawOutputs) {
+      const raw = doc.output ?? doc;
+      if (Array.isArray(raw)) {
+        for (const [i, item] of raw.entries()) {
+          // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Firestore boundary
+          scenarios.push({ id: `${id}[${String(i)}]`, scenario: item as ScenarioData });
+        }
+      } else {
+        // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Firestore boundary
+        scenarios.push({ id, scenario: raw as ScenarioData });
+      }
+    }
 
-    for (const { data: doc, id } of outputs) {
-      const scenarioData = toScenarioData(doc);
+    console.log(`  Found ${scenarios.length} scenario(s) across ${rawOutputs.length} doc(s)\n`);
+
+    for (const { id, scenario: scenarioData } of scenarios) {
       const result = auditScenario(scenarioData);
       const coverage = checkDecklistCoverage(scenarioData);
 
@@ -341,7 +356,6 @@ function extractCardRefsFromBoard(board: BoardState | undefined): CardRef[] {
 
 async function findRecentRuns(db: Firestore, limit: number) {
   const snap = await db.collection("ingest_runs")
-    .where("source", "==", "youtube")
     .orderBy("startedAt", "desc")
     .limit(limit)
     .get();
@@ -358,16 +372,6 @@ async function readProReplayOutputs(db: Firestore, runId: string) {
     .collection("pro-replay")
     .get();
   return snap.docs.map((d) => ({ data: d.data(), id: d.id }));
-}
-
-/**
- * Firestore docs are untyped. ScenarioData has all-optional fields so
- * structural access is safe — missing fields just return undefined.
- */
-function toScenarioData(doc: Record<string, unknown>): ScenarioData {
-  const raw = doc.output ?? doc;
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Firestore boundary
-  return raw as ScenarioData;
 }
 
 // Direct execution

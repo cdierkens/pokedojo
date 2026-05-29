@@ -17,29 +17,27 @@ export interface ParsedPlayers {
  * Parse two player names from a YouTube VOD title.
  * Returns null if the title doesn't contain a recognizable "vs" separator.
  */
-export function parsePlayersFromTitle(title: string): ParsedPlayers | null {
+export function parsePlayersFromTitle(title: string): null | ParsedPlayers {
   if (!title) return null;
 
   // Strip common prefixes before player names
-  let cleaned = title.replace(/^Pokémon\s+TCG\s*[-–—:]\s*/i, "");
+  const cleaned = title.replace(/^Pokémon\s+TCG\s*[-–—:]\s*/i, "");
 
   // Find the "vs" separator (case-insensitive, optional period)
-  const vsMatch = cleaned.match(/^(.+?)\s+(?:vs\.?|VS\.?|Vs\.?)\s+(.+)$/);
+  const vsMatch = /^(.+?)\s+(?:vs\.?|VS\.?|Vs\.?)\s+(.+)$/.exec(cleaned);
   if (!vsMatch) return null;
 
   const player1Raw = vsMatch[1].trim();
   let player2Raw = vsMatch[2].trim();
 
   // Player2 ends at the first pipe or dash separator (event info follows)
-  const separatorMatch = player2Raw.match(/^(.+?)\s+[-–—|]\s/);
+  const separatorMatch = /^(.+?)\s+[-–—|]\s/.exec(player2Raw);
   if (separatorMatch) {
     player2Raw = separatorMatch[1].trim();
   } else {
     // No explicit separator — try to detect where the name ends and event starts
     // Event names often start with a year (4 digits) or known keywords
-    const eventBoundary = player2Raw.match(
-      /^(.+?)\s+(?:\d{4}|NAIC|EUIC|LAIC|OCIC|Worlds|Regional|International|Championship)/,
-    );
+    const eventBoundary = /^(.+?)\s+(?:\d{4}|NAIC|EUIC|LAIC|OCIC|Worlds|Regional|International|Championship)/.exec(player2Raw);
     if (eventBoundary) {
       player2Raw = eventBoundary[1].trim();
     }
