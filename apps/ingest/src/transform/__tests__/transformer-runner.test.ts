@@ -1,12 +1,12 @@
 import { Effect, Layer, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { geminiCacheStubs } from "../../test-helpers/gemini-stubs.js";
 import type { RawItemRow } from "../../bigquery/schema.js";
 import type { GeminiServiceApi } from "../../summarize/gemini.js";
 import type { Pipeline, PipelineSink } from "../types.js";
 import type { WatermarkFirestoreClient as WFCType } from "../watermark.js";
 
+import { geminiCacheStubs } from "../../test-helpers/gemini-stubs.js";
 import { PassExecutionError } from "../errors.js";
 import {
   TransformerBQReader,

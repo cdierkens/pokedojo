@@ -1,11 +1,11 @@
 import { Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { geminiCacheStubs } from "../../../test-helpers/gemini-stubs.js";
 import type { GeminiServiceApi } from "../../../summarize/gemini.js";
 import type { PassContext } from "../../types.js";
 import type { VodAnnotation, VodExtraction } from "../schemas.js";
 
+import { geminiCacheStubs } from "../../../test-helpers/gemini-stubs.js";
 import { scenarioPass } from "../pass-scenario.js";
 import { buildScenarioPrompt } from "../prompts/scenario.js";
 import { DecisionScenarioSchema } from "../schemas.js";

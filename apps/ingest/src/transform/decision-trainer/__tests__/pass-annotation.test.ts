@@ -1,11 +1,11 @@
 import { Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { geminiCacheStubs } from "../../../test-helpers/gemini-stubs.js";
 import type { GeminiServiceApi } from "../../../summarize/gemini.js";
 import type { PassContext } from "../../types.js";
 import type { VodExtraction } from "../schemas.js";
 
+import { geminiCacheStubs } from "../../../test-helpers/gemini-stubs.js";
 import { annotationPass } from "../pass-annotation.js";
 import { VodAnnotationSchema } from "../schemas.js";
 

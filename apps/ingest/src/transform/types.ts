@@ -34,6 +34,8 @@ export interface Pass<TInput = unknown, TOutput = unknown> {
 
 /** Context available to every pass during execution */
 export interface PassContext {
+  /** Vertex AI context cache name (if resolved) */
+  readonly cacheName?: string;
   /** Decklists for both players (resolved card names + TCGDex IDs) */
   readonly decklists?: {
     readonly playerA: readonly { readonly cardId: string; readonly name: string }[];

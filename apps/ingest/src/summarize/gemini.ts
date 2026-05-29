@@ -16,18 +16,6 @@ import { GoogleAuth } from "google-auth-library";
 
 export interface GeminiServiceApi {
   /**
-   * Call Vertex AI generateContent and return the text response.
-   * When `jsonMode` is true, sets response_mime_type to application/json.
-   */
-  readonly generateContent: (options: {
-    jsonMode?: boolean;
-    maxOutputTokens?: number;
-    model: "gemini-2.5-flash" | "gemini-2.5-pro";
-    prompt: string;
-    systemPrompt?: string;
-  }) => Effect.Effect<string, GeminiApiError | GeminiAuthError>;
-
-  /**
    * Create an explicit context cache for grounding LLM calls.
    * Returns the cache resource name for use in generateWithCache.
    */
@@ -45,6 +33,18 @@ export interface GeminiServiceApi {
   readonly deleteContextCache: (options: {
     cacheName: string;
   }) => Effect.Effect<void, GeminiApiError | GeminiAuthError>;
+
+  /**
+   * Call Vertex AI generateContent and return the text response.
+   * When `jsonMode` is true, sets response_mime_type to application/json.
+   */
+  readonly generateContent: (options: {
+    jsonMode?: boolean;
+    maxOutputTokens?: number;
+    model: "gemini-2.5-flash" | "gemini-2.5-pro";
+    prompt: string;
+    systemPrompt?: string;
+  }) => Effect.Effect<string, GeminiApiError | GeminiAuthError>;
 
   /**
    * Call generateContent with JSON mode and parse the response.
