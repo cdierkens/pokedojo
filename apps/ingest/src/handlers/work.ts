@@ -2,10 +2,12 @@ import { HttpServerRequest, HttpServerResponse } from "@effect/platform";
 import { Effect, Schema } from "effect";
 
 import { WorkOrchestrator } from "../orchestration/index.js";
+import { PipelineLayers } from "../pipeline/layers.js";
+import { workPipelineUnit } from "../pipeline/pipeline-worker.js";
 
-// --- Request Schema ---
+// --- Request Schemas ---
 
-const WorkBody = Schema.Struct({
+const SourceWorkBody = Schema.Struct({
   runId: Schema.String,
   source: Schema.String,
   unit: Schema.Struct({
@@ -14,11 +16,33 @@ const WorkBody = Schema.Struct({
   }),
 });
 
+const PipelineWorkBody = Schema.Struct({
+  itemId: Schema.String,
+  passIndex: Schema.Number,
+  pipeline: Schema.String,
+  runId: Schema.String,
+  type: Schema.Literal("pipeline"),
+});
+
 // --- Handler ---
 
 export const workHandler = Effect.gen(function* () {
-  const body = yield* HttpServerRequest.schemaBodyJson(WorkBody);
+  // Read raw body to discriminate
+  const raw = yield* HttpServerRequest.schemaBodyJson(
+    Schema.Record({ key: Schema.String, value: Schema.Unknown }),
+  );
 
+  // Pipeline work
+  if ("type" in raw && raw.type === "pipeline") {
+    const body = yield* Schema.decodeUnknown(PipelineWorkBody)(raw);
+    const result = yield* workPipelineUnit(body).pipe(
+      Effect.provide(PipelineLayers),
+    );
+    return yield* HttpServerResponse.json(result, { status: 200 });
+  }
+
+  // Source work (existing behavior)
+  const body = yield* Schema.decodeUnknown(SourceWorkBody)(raw);
   const orchestrator = yield* WorkOrchestrator;
   const result = yield* orchestrator.work(
     body.source,
@@ -27,7 +51,6 @@ export const workHandler = Effect.gen(function* () {
     body.unit.metadata ?? {}
   );
 
-  // 200 for success (even if already processed or permanently failed)
   return yield* HttpServerResponse.json(
     {
       error: result.error,
@@ -50,15 +73,35 @@ export const workHandler = Effect.gen(function* () {
         case "FirestoreNotFoundError":
         case "FirestorePermissionError":
         case "RunTrackerError":
-          // Tracker errors are transient (Firestore contention)
           return HttpServerResponse.json(
             { error: message, tag },
             { status: 500 }
           );
         case "ParseError":
           return HttpServerResponse.json(
-            { error: "Invalid request body. Expected { source, runId, unit: { id, metadata? } }" },
+            { error: "Invalid request body" },
             { status: 400 }
+          );
+        case "PipelineIntermediateReadError":
+        case "PipelineOutputWriteError":
+        case "PipelinePassError":
+        case "PipelineChainError":
+          // Transient pipeline errors — Cloud Tasks will retry on 5xx
+          return HttpServerResponse.json(
+            { error: message, tag },
+            { status: 500 }
+          );
+        case "PipelineNotRegisteredError":
+          // Permanent error — don't retry
+          return HttpServerResponse.json(
+            { error: message, tag },
+            { status: 400 }
+          );
+        case "PipelineUnitAlreadyProcessedError":
+          // Idempotent — already done, 200
+          return HttpServerResponse.json(
+            { message: "Already processed", tag },
+            { status: 200 }
           );
         case "RequestError":
           return HttpServerResponse.json(
@@ -66,13 +109,11 @@ export const workHandler = Effect.gen(function* () {
             { status: 400 }
           );
         case "UnknownSourceError":
-          // Unknown source = permanent error, don't retry
           return HttpServerResponse.json(
             { error: message, tag },
             { status: 400 }
           );
         case "WorkError":
-          // WorkError means transient failure - Cloud Tasks will retry on 5xx
           return HttpServerResponse.json(
             { error: message, tag },
             { status: 500 }

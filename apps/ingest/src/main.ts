@@ -126,7 +126,7 @@ const OrchestratorLayers = Layer.mergeAll(
 );
 
 // App layer provides everything, including BatchLoader for Dispatcher calls
-const AppLayer = Layer.mergeAll(OrchestratorLayers, BatchLoaderLayer);
+const AppLayer = Layer.mergeAll(OrchestratorLayers, BatchLoaderLayer, RunTrackerLayer);
 
 // --- Boot ---
 

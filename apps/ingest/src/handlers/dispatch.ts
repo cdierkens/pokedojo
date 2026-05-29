@@ -2,19 +2,40 @@ import { HttpServerRequest, HttpServerResponse } from "@effect/platform";
 import { Effect, Schema } from "effect";
 
 import { DispatchOrchestrator } from "../orchestration/index.js";
+import { PipelineLayers } from "../pipeline/layers.js";
+import { dispatchPipeline } from "../pipeline/pipeline-dispatcher.js";
 
-// --- Request Schema ---
+// --- Request Schemas ---
 
-const DispatchBody = Schema.Struct({
+const SourceDispatchBody = Schema.Struct({
   params: Schema.optional(Schema.Record({ key: Schema.String, value: Schema.Unknown })),
   source: Schema.String,
+});
+
+const PipelineDispatchBody = Schema.Struct({
+  params: Schema.optional(Schema.Record({ key: Schema.String, value: Schema.Unknown })),
+  pipeline: Schema.String,
 });
 
 // --- Handler ---
 
 export const dispatchHandler = Effect.gen(function* () {
-  const body = yield* HttpServerRequest.schemaBodyJson(DispatchBody);
+  // Read raw body to discriminate
+  const raw = yield* HttpServerRequest.schemaBodyJson(
+    Schema.Record({ key: Schema.String, value: Schema.Unknown }),
+  );
 
+  // Pipeline dispatch
+  if ("pipeline" in raw && typeof raw.pipeline === "string") {
+    const body = yield* Schema.decodeUnknown(PipelineDispatchBody)(raw);
+    const result = yield* dispatchPipeline(body.pipeline, body.params ?? {}).pipe(
+      Effect.provide(PipelineLayers),
+    );
+    return yield* HttpServerResponse.json(result, { status: 200 });
+  }
+
+  // Source dispatch (existing behavior)
+  const body = yield* Schema.decodeUnknown(SourceDispatchBody)(raw);
   const orchestrator = yield* DispatchOrchestrator;
   const result = yield* orchestrator.dispatch(body.source, body.params ?? {});
 
@@ -26,7 +47,6 @@ export const dispatchHandler = Effect.gen(function* () {
     source: body.source,
   };
 
-  // Return 200 for success (even if zero discovered or partial failures)
   return yield* HttpServerResponse.json(responseBody, { status: 200 });
 }).pipe(
   Effect.catchAll((error) => {
@@ -52,7 +72,13 @@ export const dispatchHandler = Effect.gen(function* () {
           );
         case "ParseError":
           return HttpServerResponse.json(
-            { error: "Invalid request body. Expected { source: string, params?: object }" },
+            { error: "Invalid request body. Expected { source: string, params?: object } or { pipeline: string, params?: object }" },
+            { status: 400 }
+          );
+        case "PipelineInputReadError":
+        case "PipelineNotRegisteredError":
+          return HttpServerResponse.json(
+            { error: message, tag },
             { status: 400 }
           );
         case "RequestError":
