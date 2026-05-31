@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ExtractedAction } from "../schemas.js";
+
 import { normalizeAction, normalizeActions } from "../normalize-actions.js";
 
 describe("normalizeAction", () => {
@@ -52,20 +53,20 @@ describe("normalizeAction", () => {
   it("passes through game events like KNOCK_OUT", () => {
     const input: ExtractedAction = {
       kind: "KNOCK_OUT",
-      meta: { targetId: "sv06-088", source: "Phantom Dive" },
+      meta: { source: "Phantom Dive", targetId: "sv06-088" },
     };
     const result = normalizeAction(input);
     expect(result).toEqual({
       kind: "KNOCK_OUT",
-      meta: { targetId: "sv06-088", source: "Phantom Dive" },
+      meta: { source: "Phantom Dive", targetId: "sv06-088" },
     });
   });
 
   it("maps unknown kinds to UNCLASSIFIED", () => {
     const input: ExtractedAction = {
+      detail: "Buddy-Buddy Poffin",
       kind: "PLAY_CARD",
       meta: { cardId: "sv06-161" },
-      detail: "Buddy-Buddy Poffin",
     };
     const result = normalizeAction(input);
     expect(result).toEqual({
@@ -116,7 +117,7 @@ describe("normalizeActions", () => {
   it("normalizes an array of extracted actions", () => {
     const inputs: ExtractedAction[] = [
       { kind: "PLAY_ITEM", meta: { cardId: "sv06-161" } },
-      { kind: "INVALID_KIND", detail: "mystery play" },
+      { detail: "mystery play", kind: "INVALID_KIND" },
       { kind: "ATTACK", meta: { attackName: "Phantom Dive", damage: 200 } },
     ];
     const results = normalizeActions(inputs);

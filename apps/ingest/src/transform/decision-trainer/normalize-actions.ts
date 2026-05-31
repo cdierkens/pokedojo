@@ -1,6 +1,5 @@
-import { Schema as S } from "effect";
-
 import { GAME_ACTION_KINDS, GAME_EVENT_KINDS, GameEntrySchema } from "@pokedojo/types";
+import { Schema as S } from "effect";
 
 import type { ExtractedAction } from "./schemas.js";
 
