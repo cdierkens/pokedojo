@@ -2,6 +2,21 @@ import { Schema as S } from "effect";
 
 export const PLATFORM_NAME = "PokeDojo";
 
+export {
+  GAME_ACTION_KINDS,
+  GAME_EVENT_KINDS,
+  GameActionSchema,
+  GameEntrySchema,
+  GameEventSchema,
+  UnclassifiedSchema,
+} from "./game-action.js";
+export type {
+  GameAction,
+  GameEntry,
+  GameEvent,
+  UnclassifiedEntry,
+} from "./game-action.js";
+
 export { GlossaryTermSchema, SourceRefSchema } from "./glossary.js";
 export type { GlossaryTerm, SourceRef } from "./glossary.js";
 
