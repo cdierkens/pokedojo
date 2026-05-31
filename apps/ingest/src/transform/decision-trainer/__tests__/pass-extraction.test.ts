@@ -18,8 +18,8 @@ const MOCK_LLM_RESPONSE = {
   turns: [
     {
       actions: [
-        { action_type: "play_card", card_name: "Nest Ball", sub_actions: ["search Dreepy"] },
-        { action_type: "bench", card_name: "Dreepy" },
+        { kind: "PLAY_ITEM", meta: { cardId: "sv01-181" }, detail: "searched for Dreepy" },
+        { kind: "PLAY_POKEMON", meta: { cardId: "sv06-088" } },
       ],
       player: "Moffitt",
       turn_number: 1,
@@ -54,6 +54,8 @@ describe("Extraction Pass", () => {
     expect(result[0].source_item_id).toBe("yt:video-abc");
     expect(result[0].match_metadata.player_a).toBe("Moffitt");
     expect(result[0].turns).toHaveLength(1);
+    expect(result[0].turns[0].actions[0].kind).toBe("PLAY_ITEM");
+    expect(result[0].turns[0].actions[0].meta).toEqual({ cardId: "sv01-181" });
     expect(result[0].run_id).toBe("test-run-001");
     expect(result[0].prompt_hash).toHaveLength(64);
   });

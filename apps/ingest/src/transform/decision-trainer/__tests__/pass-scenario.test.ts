@@ -28,8 +28,8 @@ const sampleExtraction: VodExtraction = {
   turns: [
     {
       actions: [
-        { action_type: "play_card", card_name: "Buddy-Buddy Poffin" },
-        { action_type: "bench", card_name: "Dreepy" },
+        { kind: "PLAY_ITEM", meta: { cardId: "sv06-161" }, detail: "searched 2 basics" },
+        { kind: "PLAY_POKEMON", meta: { cardId: "sv06-088" } },
       ],
       board_state_delta: "Dreepy benched",
       player: "Nicholas Moffitt",
@@ -37,8 +37,8 @@ const sampleExtraction: VodExtraction = {
     },
     {
       actions: [
-        { action_type: "play_card", card_name: "Lillie's Clefairy" },
-        { action_type: "attach_energy", card_name: "Psychic Energy", notes: "to Dragapult ex" },
+        { kind: "PLAY_SUPPORTER", meta: { cardId: "sv07-091" } },
+        { kind: "ATTACH_ENERGY", meta: { cardId: "sv-energy-psychic", targetId: "sv06-092" }, detail: "to Dragapult ex" },
       ],
       board_state_delta: "Energy on Dragapult",
       player: "Nicholas Moffitt",
@@ -52,8 +52,8 @@ const sampleAnnotation: VodAnnotation = {
   annotated_turns: [
     {
       actions: [
-        { action_type: "play_card", card_name: "Buddy-Buddy Poffin" },
-        { action_type: "bench", card_name: "Dreepy" },
+        { kind: "PLAY_ITEM", meta: { cardId: "sv06-161" }, detail: "searched 2 basics" },
+        { kind: "PLAY_POKEMON", meta: { cardId: "sv06-088" } },
       ],
       player: "Nicholas Moffitt",
       sequencing_audit: {
@@ -249,7 +249,7 @@ describe("buildScenarioPrompt", () => {
     const prompt = buildScenarioPrompt(sampleExtraction, sampleAnnotation);
 
     expect(prompt).toContain("Turn 1 [Nicholas Moffitt]");
-    expect(prompt).toContain("play_card: Buddy-Buddy Poffin");
+    expect(prompt).toContain("PLAY_ITEM: sv06-161");
     expect(prompt).toContain("Board: Dreepy benched");
   });
 });

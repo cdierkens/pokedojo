@@ -27,8 +27,8 @@ const sampleExtraction: VodExtraction = {
   turns: [
     {
       actions: [
-        { action_type: "play_card", card_name: "Risky Ruins" },
-        { action_type: "attach_energy", card_name: "Psychic Energy", notes: "to Dreepy" },
+        { kind: "PLAY_STADIUM", meta: { cardId: "sv06-091" } },
+        { kind: "ATTACH_ENERGY", meta: { cardId: "sv-energy-psychic", targetId: "sv06-088" }, detail: "to Dreepy" },
       ],
       board_state_delta: "Risky Ruins places damage",
       player: "Nicholas Moffitt",
@@ -41,8 +41,8 @@ const mockLLMResponse = {
   annotated_turns: [
     {
       actions: [
-        { action_type: "play_card", card_name: "Risky Ruins" },
-        { action_type: "attach_energy", card_name: "Psychic Energy", notes: "to Dreepy" },
+        { kind: "PLAY_STADIUM", meta: { cardId: "sv06-091" } },
+        { kind: "ATTACH_ENERGY", meta: { cardId: "sv-energy-psychic", targetId: "sv06-088" }, detail: "to Dreepy" },
       ],
       player: "Nicholas Moffitt",
       sequencing_audit: {

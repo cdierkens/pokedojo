@@ -138,7 +138,7 @@ function formatDecisionPoint(dp: DecisionPoint, index: number): string {
 
 function formatTurnForContext(turn: Turn): string {
   const actions = turn.actions
-    .map((a) => `  - ${a.action_type}${a.card_name ? `: ${a.card_name}` : ""}${a.notes ? ` (${a.notes})` : ""}`)
+    .map((a) => `  - ${a.kind}${a.meta?.cardId ? `: ${a.meta.cardId}` : ""}${a.detail ? ` (${a.detail})` : ""}`)
     .join("\n");
   return `Turn ${turn.turn_number} [${turn.player}]:\n${actions}${turn.board_state_delta ? `\n  Board: ${turn.board_state_delta}` : ""}`;
 }

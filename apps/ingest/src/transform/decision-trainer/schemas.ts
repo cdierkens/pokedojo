@@ -4,6 +4,32 @@ import * as S from "effect/Schema";
 // Pass 1: Structural Extraction
 // ---------------------------------------------------------------------------
 
+/**
+ * Lenient extraction action schema — accepts what the LLM returns.
+ * The `kind` field is a string (not a literal union) so we can normalize
+ * or classify as UNCLASSIFIED in post-processing rather than failing the
+ * entire extraction pass.
+ *
+ * After extraction, a normalization step maps these to strict GameEntry
+ * (from @pokedojo/types) before persistence.
+ */
+export const ExtractedActionSchema = S.Struct({
+  /** Optional detail about the action (search targets, discard choices, etc.) */
+  detail: S.optional(S.Union(S.String, S.Null)),
+  /** Taxonomy kind — should be one of GAME_ACTION_KINDS or GAME_EVENT_KINDS */
+  kind: S.String,
+  /** Metadata object — shape depends on kind (cardId, targetId, etc.) */
+  meta: S.optional(S.Union(
+    S.Record({ key: S.String, value: S.Unknown }),
+    S.Null,
+  )),
+  /** For UNCLASSIFIED entries — raw text from the transcript */
+  raw_description: S.optional(S.Union(S.String, S.Null)),
+});
+
+export type ExtractedAction = S.Schema.Type<typeof ExtractedActionSchema>;
+
+/** @deprecated Use ExtractedActionSchema — kept for legacy scenario pass compatibility */
 export const ActionSchema = S.Struct({
   action_type: S.Literal(
     "attach_energy",
@@ -23,10 +49,11 @@ export const ActionSchema = S.Struct({
   sub_actions: S.optional(S.Union(S.Array(S.String), S.Null)),
 });
 
+/** @deprecated */
 export type Action = S.Schema.Type<typeof ActionSchema>;
 
 export const TurnSchema = S.Struct({
-  actions: S.Array(ActionSchema),
+  actions: S.Array(ExtractedActionSchema),
   board_state_delta: S.optional(S.Union(S.String, S.Null)),
   player: S.String,
   turn_number: S.Number,
@@ -104,7 +131,7 @@ export const SequencingAuditSchema = S.Struct({
 export type SequencingAudit = S.Schema.Type<typeof SequencingAuditSchema>;
 
 export const AnnotatedTurnSchema = S.Struct({
-  actions: S.Array(ActionSchema),
+  actions: S.Array(ExtractedActionSchema),
   player: S.String,
   sequencing_audit: SequencingAuditSchema,
   strategic_notes: S.optional(S.Union(S.String, S.Null)),
