@@ -21,6 +21,24 @@ PokeDojo is an interactive training platform for the Pokémon TCG. It bridges th
 *   **Uptrading:** Forcing a positive prize-exchange ratio.
 *   **Check-Step KO:** Knocking out a target between turns to enable a double-KO turn.
 
+## Terminology Mapping (Internal → Public)
+
+Internal inspiration draws from software engineering metaphors. These MUST NOT appear in user-facing content.
+
+| Internal (docs/code only) | Public (user-facing) | Notes |
+|---------------------------|---------------------|-------|
+| Developer Rule | Dojo Discipline | Glossary rule headings |
+| Algorithmic instruction | Structured training | Homepage copy |
+| Developer-Style logic rules | *(internal only)* | CONTEXT.md — never rendered |
+| Game algorithms | Training sequences | If user-facing |
+| State object / mutation | Board position / change | Glossary content |
+| Deck array | Deck | Glossary content |
+| Decouple dependencies | Resolve conflicts | Glossary content |
+| Functions (code sense) | Roles | Glossary content |
+| Logical capacity | Strategic capacity | Glossary content |
+
+**Rule:** If a term would confuse a 14-year-old TCG player, it doesn't belong in the UI.
+
 ## Engineering Workflow (The Bible)
 All development in PokeDojo MUST follow the codified SDLC: **Plan -> PRD -> Issues -> Spec -> Implement**.
 *   See [docs/sdlc.md](./docs/sdlc.md) for the detailed execution rules.

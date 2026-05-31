@@ -102,7 +102,7 @@ export default function Index() {
           </H1>
           <P className="max-w-xl text-lg text-content-secondary leading-relaxed">
             Free strategy articles and glossary. Interactive training coming soon. 
-            Master the prize race through algorithmic instruction.
+            Master the prize race through structured training.
           </P>
         </div>
         
@@ -210,7 +210,7 @@ export default function Index() {
             Interactive <span className="text-brand underline decoration-brand/30">Training</span>
           </H2>
           <P className="mt-4 max-w-xl mx-auto text-content-secondary">
-            Algorithmic instruction for competitive TCG. Practice decision-making, 
+            Structured training for competitive TCG. Practice decision-making, 
             learn the logic, and master the prize race through interactive scenarios.
           </P>
           <div className="mt-8 inline-flex items-center gap-2 rounded-xl bg-surface-raised border border-border/50 px-6 py-4 text-sm text-content-subtle">
