@@ -1,4 +1,4 @@
-import { BrandLogo, Button, Callout, H1, H2, H3, H4, InlineCode, LogicNode, P } from "@pokedojo/ui";
+import { Callout, H1, H2, H3, H4, InlineCode, LogicNode, P } from "@pokedojo/ui";
 import fs from "fs";
 import { ArrowLeft, Calendar, Tag } from "lucide-react";
 import Markdown from "markdown-to-jsx";
@@ -68,20 +68,6 @@ export default function ArticleDetail() {
 
   return (
     <div className="min-h-screen bg-background text-foreground selection:bg-brand/30">
-      {/* Header */}
-      <header className="sticky top-0 z-50 border-b border-border/50 bg-background/80 backdrop-blur-md">
-        <div className="container mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
-          <Link className="flex items-center gap-2" to="/">
-            <BrandLogo />
-          </Link>
-          <nav className="hidden md:flex items-center gap-6">
-            <Link className="text-sm font-medium text-content-subtle hover:text-brand transition-colors" to="/glossary">Glossary</Link>
-            <Link className="text-sm font-medium text-brand" to="/articles">Articles</Link>
-            <Button size="sm" variant="secondary">Laboratory</Button>
-          </nav>
-        </div>
-      </header>
-
       <main className="container mx-auto max-w-6xl px-6 py-12">
         {/* Back Link */}
         <Link
