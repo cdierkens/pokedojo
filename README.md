@@ -30,5 +30,9 @@ This repository is organized as a knowledge-first codebase:
 *   `docs/knowledge-base/`: Structured TCG concepts and archetypes.
 *   `docs/transcripts/`: Turn-by-turn match data in `.jsonl` format.
 
+## Documentation
+
+📂 **[docs/INDEX.md](docs/INDEX.md)** — Master project index with links to every spec, design, ADR, and feature status.
+
 ## Roadmap
-See [docs/project-roadmap.md](docs/project-roadmap.md) for the phased execution plan.
+See [docs/INDEX.md](docs/INDEX.md) for the current feature status and priority order.
