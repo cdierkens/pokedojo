@@ -61,13 +61,10 @@ describe("feature-flags.server", () => {
       process.env.NODE_ENV = "production";
       const { requireFlag } = await import("./feature-flags.server");
       const request = new Request("https://pokedojo.com/gyms");
-      try {
-        await requireFlag("gyms", request);
-        expect.fail("should have thrown");
-      } catch (e) {
-        expect(e).toBeInstanceOf(Response);
-        expect((e as Response).status).toBe(404);
-      }
+      const result = requireFlag("gyms", request).catch((e: unknown) => e);
+      const thrown = await result;
+      expect(thrown).toBeInstanceOf(Response);
+      expect((thrown instanceof Response) && thrown.status).toBe(404);
     });
   });
 

@@ -7,9 +7,9 @@ import { Cause, Chunk, Effect, Exit, Schema } from 'effect';
 import { useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
-import { requireFlag } from '~/lib/feature-flags.server';
 import { ScenarioPlayer } from '~/features/scenario-player/index.js';
 import { ProReplayPlayer } from '~/features/scenario-player/ProReplayPlayer.js';
+import { requireFlag } from '~/lib/feature-flags.server';
 
 export async function action({ params, request }: ActionFunctionArgs) {
   const sessionId = getSessionId(request);

@@ -1,4 +1,5 @@
 import type { LoaderFunctionArgs } from 'react-router';
+
 import { Link, useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';

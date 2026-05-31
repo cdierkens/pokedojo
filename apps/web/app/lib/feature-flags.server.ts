@@ -1,16 +1,35 @@
-import { OpenFeature, InMemoryProvider } from "@openfeature/server-sdk";
+import { InMemoryProvider, OpenFeature } from "@openfeature/server-sdk";
 
-export type FeatureFlag = "academy" | "gyms" | "card-search";
+export type FeatureFlag = "academy" | "card-search" | "gyms";
 
-const FLAG_DEFINITIONS: Record<string, { defaultVariant: string; variants: Record<string, boolean>; disabled: boolean }> = {
-  "academy": { defaultVariant: "off", variants: { off: false, on: true }, disabled: false },
-  "card-search": { defaultVariant: "off", variants: { off: false, on: true }, disabled: false },
-  "gyms": { defaultVariant: "off", variants: { off: false, on: true }, disabled: false },
+const FLAG_DEFINITIONS: Record<string, { defaultVariant: string; disabled: boolean; variants: Record<string, boolean>; }> = {
+  "academy": { defaultVariant: "off", disabled: false, variants: { off: false, on: true } },
+  "card-search": { defaultVariant: "off", disabled: false, variants: { off: false, on: true } },
+  "gyms": { defaultVariant: "off", disabled: false, variants: { off: false, on: true } },
 };
 
 const provider = new InMemoryProvider(FLAG_DEFINITIONS);
 OpenFeature.setProvider(provider);
 const client = OpenFeature.getClient();
+
+export interface NavItem {
+  flag?: FeatureFlag;
+  label: string;
+  to: string;
+}
+
+export async function isEnabled(flag: FeatureFlag, request?: Request): Promise<boolean> {
+  if (isDevContext(request)) return true;
+  return client.getBooleanValue(flag, false);
+}
+
+export async function requireFlag(flag: FeatureFlag, request: Request): Promise<void> {
+  const enabled = await isEnabled(flag, request);
+  if (!enabled) {
+    // eslint-disable-next-line no-restricted-syntax -- React Router requires throwing Response for route-level 404s
+    throw new Response("Not Found", { status: 404 });
+  }
+}
 
 function isDevContext(request?: Request): boolean {
   if (process.env.POKEDOJO_ENV === "dev") return true;
@@ -22,24 +41,6 @@ function isDevContext(request?: Request): boolean {
     }
   }
   return false;
-}
-
-export async function isEnabled(flag: FeatureFlag, request?: Request): Promise<boolean> {
-  if (isDevContext(request)) return true;
-  return client.getBooleanValue(flag, false);
-}
-
-export async function requireFlag(flag: FeatureFlag, request: Request): Promise<void> {
-  const enabled = await isEnabled(flag, request);
-  if (!enabled) {
-    throw new Response("Not Found", { status: 404 });
-  }
-}
-
-export interface NavItem {
-  to: string;
-  label: string;
-  flag?: FeatureFlag;
 }
 
 const NAV_ITEMS: NavItem[] = [

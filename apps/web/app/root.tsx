@@ -4,6 +4,7 @@ import "@pokedojo/ui/src/globals.css";
 import { isRouteErrorResponse, Links, Meta, NavLink, Outlet, Scripts, ScrollRestoration, useRouteError, useRouteLoaderData } from "react-router";
 
 import type { NavItem } from "~/lib/feature-flags.server";
+
 import { getVisibleNavItems } from "~/lib/feature-flags.server";
 
 import "./tailwind.css";
@@ -36,24 +37,6 @@ export function ErrorBoundary() {
         ← Back to home
       </a>
     </div>
-  );
-}
-
-function NavItems() {
-  const data = useRouteLoaderData<typeof loader>("root");
-  const navItems: NavItem[] = data?.navItems ?? [];
-  return (
-    <>
-      {navItems.map((item) => (
-        <NavLink
-          className={({ isActive }) => isActive ? "text-brand" : "text-content-subtle hover:text-foreground transition-colors"}
-          key={item.to}
-          to={item.to}
-        >
-          {item.label}
-        </NavLink>
-      ))}
-    </>
   );
 }
 
@@ -107,4 +90,22 @@ export function meta({ data }: { data: { isDev: boolean } }) {
     tags.push({ content: "noindex, nofollow", name: "robots" });
   }
   return tags;
+}
+
+function NavItems() {
+  const data = useRouteLoaderData<typeof loader>("root");
+  const navItems: NavItem[] = data?.navItems ?? [];
+  return (
+    <>
+      {navItems.map((item) => (
+        <NavLink
+          className={({ isActive }) => isActive ? "text-brand" : "text-content-subtle hover:text-foreground transition-colors"}
+          key={item.to}
+          to={item.to}
+        >
+          {item.label}
+        </NavLink>
+      ))}
+    </>
+  );
 }
