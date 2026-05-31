@@ -17,6 +17,7 @@
   "dependencies": {
     "@google-cloud/firestore": "^8.6.0",
     "@grpc/grpc-js": "^1.14.3",
+    "@openfeature/server-sdk": "^1.21.0",
     "@pokedojo/db": "workspace:^",
     "@pokedojo/ingest-framework": "workspace:*",
     "@pokedojo/logic": "workspace:^",
