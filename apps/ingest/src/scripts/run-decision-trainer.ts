@@ -57,7 +57,7 @@ const RunTrackerLayer = Layer.succeed(
   RunTracker.of({
     claimUnit: () => Effect.succeed({ outcome: "claimed" }),
     completeRun: () => Effect.succeed(undefined),
-    createCompletedRun: () => Effect.succeed({ id: `run-${Date.now()}`, source: PIPELINE, startedAt: new Date(), completedAt: new Date(), errors: [], itemsFailed: 0, itemsProcessed: 0, status: "completed" }),
+    createCompletedRun: () => Effect.succeed({ completedAt: new Date(), errors: [], id: `run-${Date.now()}`, itemsFailed: 0, itemsProcessed: 0, source: PIPELINE, startedAt: new Date(), status: "completed" }),
     createUnits: () => Effect.succeed(undefined),
     failRun: () => Effect.succeed(undefined),
     getActiveRun: () => Effect.succeed(null),
@@ -69,9 +69,9 @@ const RunTrackerLayer = Layer.succeed(
     markRunComplete: () => Effect.succeed(undefined),
     setRunMetadata: () => Effect.succeed(undefined),
     setTotalDispatched: () => Effect.succeed(undefined),
-    startRun: () => Effect.succeed({ id: `run-${Date.now()}`, source: PIPELINE, startedAt: new Date(), completedAt: null, errors: [], itemsFailed: 0, itemsProcessed: 0, status: "running" }),
-    startRunAtomic: () => Effect.succeed({ id: `run-${Date.now()}`, source: PIPELINE, startedAt: new Date(), completedAt: null, errors: [], itemsFailed: 0, itemsProcessed: 0, status: "running" }),
-    startRunWithParams: () => Effect.succeed({ id: `run-${Date.now()}`, source: PIPELINE, startedAt: new Date(), completedAt: null, errors: [], itemsFailed: 0, itemsProcessed: 0, status: "running" }),
+    startRun: () => Effect.succeed({ completedAt: null, errors: [], id: `run-${Date.now()}`, itemsFailed: 0, itemsProcessed: 0, source: PIPELINE, startedAt: new Date(), status: "running" }),
+    startRunAtomic: () => Effect.succeed({ completedAt: null, errors: [], id: `run-${Date.now()}`, itemsFailed: 0, itemsProcessed: 0, source: PIPELINE, startedAt: new Date(), status: "running" }),
+    startRunWithParams: () => Effect.succeed({ completedAt: null, errors: [], id: `run-${Date.now()}`, itemsFailed: 0, itemsProcessed: 0, source: PIPELINE, startedAt: new Date(), status: "running" }),
     transitionUnit: () => Effect.succeed({ isComplete: false }),
   }),
 );
