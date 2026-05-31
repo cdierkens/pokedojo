@@ -48,12 +48,15 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 | Feature | Status | Docs |
 |---------|--------|------|
 | Landing Page / Brand | 🟢 Built | [PRD: Launch Phase 1](https://github.com/cdierkens/pokedojo/issues/2) |
-| Glossary (browse + search) | 🟢 Built | [PRD: Launch Phase 1](https://github.com/cdierkens/pokedojo/issues/2) |
-| Articles (MDX) | 🟢 Built | — |
-| Newsletter (editions viewer) | 🟢 Built | — |
-| Gyms / Decision Trainer | 🟡 In Progress | [Play Like a Pro v2](specs/play-like-a-pro-v2.md) |
-| Deck Check (Toolbelt) | 🟡 In Progress | [PRD: Deck Health Auditor](https://github.com/cdierkens/pokedojo/issues/12) |
-| Waitlist / Email Capture | ⭕ Planned | [PRD: Launch Phase 1](https://github.com/cdierkens/pokedojo/issues/2) |
+| Glossary (10 hand-crafted + 5 generated, searchable) | 🟢 Built | [PRD: Launch Phase 1](https://github.com/cdierkens/pokedojo/issues/2) |
+| Articles (7 MDX files, full rendering) | 🟢 Built | — |
+| Academy (24 archived guides from JustinBasil) | 🟢 Built | — |
+| Newsletter (Firestore-backed editions viewer) | 🟢 Built | [PRD: Dojo Dispatch](https://github.com/cdierkens/pokedojo/issues/65) |
+| Waitlist / Email Capture (Loops.so + DB) | 🟢 Built | [PRD: Launch Phase 1](https://github.com/cdierkens/pokedojo/issues/2) |
+| Deck Check (TCGdex legality validation) | 🟢 Built | [PRD: Deck Health Auditor](https://github.com/cdierkens/pokedojo/issues/12) |
+| Scenario Player (interactive, XState) | 🟢 Built | [Play Like a Pro v2](specs/play-like-a-pro-v2.md) |
+| Gyms Index (listing/progression) | 🟡 Partial | Hardcoded mock data — needs real Firestore query |
+| Card Search (Toolbelt) | ⭕ Planned | UI placeholder ("Coming Soon") |
 | Auth (Google Identity) | ⭕ Planned | — |
 | Subscription / Paywall | ⭕ Planned | — |
 
@@ -62,26 +65,37 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 | Feature | Status | Docs |
 |---------|--------|------|
 | Card Registry (TCGdex sync) | 🟢 Built | [Core Ingestion Pipeline](specs/core-ingestion-pipeline.md) |
-| Web Scraping / Crawling | 🟢 Built | [Ingest Framework](specs/2025-05-22-ingest-framework.md) |
 | BigQuery Raw Items Store | 🟢 Built | [Cloud Ingest Pipeline](specs/2025-05-23-cloud-ingest-pipeline.md) |
-| Glossary Extraction (LLM) | 🟢 Built | — |
-| Newsletter Curation (LLM) | 🟢 Built | [PRD: Dojo Dispatch](https://github.com/cdierkens/pokedojo/issues/65) |
-| Transformer Framework | 🟢 Built | [Transformer Framework](specs/2026-05-27-transformer-framework.md) |
-| Pipeline Orchestrator | 🟡 In Progress | [Pipeline Orchestrator](specs/2026-05-28-pipeline-orchestrator.md) |
-| Context Grounding (card lookup for LLM) | 🟡 In Progress | [Context Grounding](specs/2026-05-29-context-grounding.md) |
-| Decision Trainer Generation | 🟡 In Progress | [Game Event Taxonomy](https://github.com/cdierkens/pokedojo/issues/98) |
-| Generalized Orchestration | ⭕ Planned | [Generalized Orchestration](specs/2025-07-14-generalized-ingest-orchestration.md) |
+| 10 Data Sources (Limitless, YouTube, PokéBeach, etc.) | 🟢 Built | [Ingest Framework](specs/2025-05-22-ingest-framework.md) |
+| Newsletter Curation (Gemini: cluster→rank→write) | 🟢 Built | [PRD: Dojo Dispatch](https://github.com/cdierkens/pokedojo/issues/65) |
+| Transformer Framework (multi-pass LLM pipeline) | 🟢 Built | [Transformer Framework](specs/2026-05-27-transformer-framework.md) |
+| Pipeline Orchestrator (dispatch + worker + Cloud Tasks) | 🟢 Built | [Pipeline Orchestrator](specs/2026-05-28-pipeline-orchestrator.md) |
+| Context Grounding (decklist fetch + Vertex AI cache) | 🟢 Built | [Context Grounding](specs/2026-05-29-context-grounding.md) |
+| Decision Trainer Pipeline (3-pass: extract→annotate→scenario) | 🟢 Built | [Game Event Taxonomy](https://github.com/cdierkens/pokedojo/issues/98) |
+| Glossary Extraction (LLM) | 🟢 Built | Not integrated into main loop |
+| Web Scraping (browser-based) | ⚠️ Risk | Works locally, **blocked on Cloud Run** — see Risks below |
+| Scenario Approval CLI | 🟢 Built | `pnpm promote` / approve-scenarios command |
 
 ### Infrastructure
 
 | Feature | Status | Docs |
 |---------|--------|------|
-| GCP Project + Cloud Run | 🟢 Built | [Infrastructure](infrastructure.md) |
-| Firestore (dev/prod) | 🟢 Built | [Firestore Env Scoping](superpowers/specs/2026-05-21-firestore-env-scoping-design.md) |
-| Pulumi IaC | 🟢 Built | [Infrastructure](infrastructure.md) |
-| CI/CD (GitHub Actions) | 🟢 Built | — |
+| GCP Project + Cloud Run (dev + prod) | 🟢 Built | [Infrastructure](infrastructure.md) |
+| Firestore (dev/prod with env scoping) | 🟢 Built | [Firestore Env Scoping](superpowers/specs/2026-05-21-firestore-env-scoping-design.md) |
+| BigQuery (raw items + pipeline intermediates) | 🟢 Built | [Infrastructure](infrastructure.md) |
+| Cloud Tasks (ingest queue, rate-limited) | 🟢 Built | [Infrastructure](infrastructure.md) |
+| Pulumi IaC (full stack) | 🟢 Built | [Infrastructure](infrastructure.md) |
+| CI/CD (typecheck, lint, test, conditional deploy) | 🟢 Built | `.github/workflows/ci.yml` |
 | Seed Pipeline (dev data) | 🟢 Built | [Seed Pipeline](superpowers/plans/2026-05-21-seed-pipeline.md) |
-| E2E Tests in CI | ⭕ Planned | [Firestore Env Scoping](superpowers/specs/2026-05-21-firestore-env-scoping-design.md) |
+| E2E Tests in CI | 🟡 Partial | Workflow exists but emulator reliability issues |
+
+### ⚠️ Known Risks
+
+| Risk | Impact | Mitigation |
+|------|--------|------------|
+| Browser scraping blocked on Cloud Run | 4/10 sources (PokéBeach, Pokemon.com, Twitter, Reddit) cannot auto-collect | Run manually on local schedule; consider GCE VM or Cloud Build for scraping |
+| Cloud Run image is placeholder ("hello") | Web app not yet deployed from real build | Wire Docker build in CI deploy step |
+| Gym index uses hardcoded data | Users can't discover scenarios dynamically | Wire Firestore query for gym listing |
 
 ---
 
@@ -170,12 +184,29 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 
 ---
 
-## 🚀 What's Next (Priority Order)
+## 🚀 What's Next — Launch Blockers
 
-1. **Finish the Oracle pipeline** — Context Grounding + Pipeline Orchestrator specs are in draft; these unblock automated Decision Trainer scenario generation
-2. **Decision Trainer MVP** — The "Play Like a Pro v2" spec needs finalization, then implementation in the Gyms routes
-3. **Newsletter launch** — Dojo Dispatch pipeline is built; needs the web UI edition viewer polished and email integration
-4. **Launch Phase 1 polish** — Waitlist capture, SEO meta tags, analytics, and the public marketing push
+The core product (Archive + Scenario Player + Toolbelt) is **built**. The gap is operational:
+
+### Launch-Critical (Must Do)
+
+1. **Deploy the real web app** — Cloud Run is serving a "hello" placeholder. Wire the Docker build + deploy in CI.
+2. **Wire Gyms Index to Firestore** — Replace hardcoded mock data with real scenario queries so users can discover training content.
+3. **Generate & approve initial scenarios** — Run the decision-trainer pipeline on VOD transcripts, review with `pnpm promote`, seed production.
+4. **SEO & meta tags** — Open Graph, Twitter cards, structured data for glossary/articles pages.
+5. **Analytics** — Basic tracking (Plausible or GA4) to measure launch impact.
+
+### Launch-Nice-to-Have
+
+6. **Newsletter email delivery** — Edition viewer exists; wire Loops.so campaign sends.
+7. **Scraping schedule** — Set up local cron or GCE VM for the 4 browser-based sources.
+8. **Content gap fill** — More articles, glossary entries, and academy content.
+
+### Post-Launch
+
+9. **Auth + subscription** — User accounts, progress persistence, paywall.
+10. **Card Search tool** — Second toolbelt feature.
+11. **More scenarios** — Scale the decision-trainer pipeline to cover more VODs/matchups.
 
 ---
 
