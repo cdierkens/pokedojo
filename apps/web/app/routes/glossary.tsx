@@ -1,6 +1,6 @@
 import { GlossaryConceptWithFrequency, searchGlossary } from "@pokedojo/logic";
 import { 
-  BrandLogo, Button, Callout, H1, H2, H3, 
+  Button, Callout, H1, H2, H3, 
   H4, InlineCode, LogicNode, P 
 } from "@pokedojo/ui";
 import fs from "fs";
@@ -70,19 +70,6 @@ export default function Glossary() {
 
   return (
     <div className="min-h-screen bg-background text-foreground selection:bg-brand/30">
-      {/* Header */}
-      <header className="sticky top-0 z-50 border-b border-border/50 bg-background/80 backdrop-blur-md">
-        <div className="container mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
-          <Link className="flex items-center gap-2" to="/">
-            <BrandLogo />
-          </Link>
-          <nav className="hidden md:flex items-center gap-6">
-            <Link className="text-sm font-medium text-brand" to="/glossary">Glossary</Link>
-            <Button size="sm" variant="secondary">Laboratory</Button>
-          </nav>
-        </div>
-      </header>
-
       <main className="container mx-auto max-w-6xl px-6 py-12">
         {/* Hero Section */}
         <div className="mb-16 flex flex-col gap-6 text-center md:text-left">

@@ -1,4 +1,4 @@
-import { BrandLogo, Button, H1, H2, P } from "@pokedojo/ui";
+import { H1, H2, P } from "@pokedojo/ui";
 import fs from "fs";
 import { ArrowRight, BookOpen, Calendar } from "lucide-react";
 import path from "path";
@@ -51,20 +51,6 @@ export default function ArticlesIndex() {
 
   return (
     <div className="min-h-screen bg-background text-foreground selection:bg-brand/30">
-      {/* Header */}
-      <header className="sticky top-0 z-50 border-b border-border/50 bg-background/80 backdrop-blur-md">
-        <div className="container mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
-          <Link className="flex items-center gap-2" to="/">
-            <BrandLogo />
-          </Link>
-          <nav className="hidden md:flex items-center gap-6">
-            <Link className="text-sm font-medium text-content-subtle hover:text-brand transition-colors" to="/glossary">Glossary</Link>
-            <Link className="text-sm font-medium text-brand" to="/articles">Articles</Link>
-            <Button size="sm" variant="secondary">Laboratory</Button>
-          </nav>
-        </div>
-      </header>
-
       <main className="container mx-auto max-w-6xl px-6 py-12">
         {/* Hero Section */}
         <div className="mb-16 flex flex-col gap-6 text-center md:text-left">
