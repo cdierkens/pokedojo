@@ -67,11 +67,12 @@ Every major question must be anchored:
 2. **Tension:** "That conflicts with / leaves open Y…"
 3. **Trade-off:** "Option A gives us P but costs Q; Option B gives us R but costs S"
 4. **Recommendation:** "I'd go with A because…"
-5. **Question:** "Does that match your intent, or is there context I'm missing?"
+5. **Multiple choice:** Present 2-3 options for the user to pick or react to
 
 ONE question per message. Most important/blocking question first.
 Lead with your recommendation — give the user something to react to,
-not a blank canvas.
+not a blank canvas. Use the `ask_user` tool with choices when possible
+for faster iteration.
 
 ### When to Push Back
 
