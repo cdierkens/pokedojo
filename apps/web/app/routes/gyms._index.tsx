@@ -1,6 +1,8 @@
+import type { LoaderFunctionArgs } from 'react-router';
 import { Link, useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
+import { requireFlag } from '~/lib/feature-flags.server';
 
 export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/", label: "Back to home" }} />;
@@ -46,7 +48,8 @@ export default function GymsIndex() {
   );
 }
 
-export async function loader() {
+export async function loader({ request }: LoaderFunctionArgs) {
+  await requireFlag("gyms", request);
   return {
     gyms: [
       {

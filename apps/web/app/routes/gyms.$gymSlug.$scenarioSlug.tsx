@@ -7,6 +7,7 @@ import { Cause, Chunk, Effect, Exit, Schema } from 'effect';
 import { useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
+import { requireFlag } from '~/lib/feature-flags.server';
 import { ScenarioPlayer } from '~/features/scenario-player/index.js';
 import { ProReplayPlayer } from '~/features/scenario-player/ProReplayPlayer.js';
 
@@ -57,6 +58,7 @@ export function ErrorBoundary() {
 }
 
 export async function loader({ params, request }: LoaderFunctionArgs) {
+  await requireFlag("gyms", request);
   const scenarioSlug = params.scenarioSlug!;
   const gymSlug = params.gymSlug!;
   const sessionId = getSessionId(request);
