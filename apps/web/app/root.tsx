@@ -1,7 +1,11 @@
 import type { LoaderFunctionArgs } from "react-router";
 
 import "@pokedojo/ui/src/globals.css";
-import { isRouteErrorResponse, Links, Meta, NavLink, Outlet, Scripts, ScrollRestoration, useRouteError } from "react-router";
+import { isRouteErrorResponse, Links, Meta, NavLink, Outlet, Scripts, ScrollRestoration, useRouteError, useRouteLoaderData } from "react-router";
+
+import type { NavItem } from "~/lib/feature-flags.server";
+
+import { getVisibleNavItems } from "~/lib/feature-flags.server";
 
 import "./tailwind.css";
 
@@ -52,42 +56,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <span className="text-brand">Poke</span>Dojo
             </NavLink>
             <div className="flex gap-8 items-center text-sm font-medium">
-              <NavLink 
-                className={({ isActive }) => isActive ? "text-brand" : "text-content-subtle hover:text-foreground transition-colors"} 
-                to="/academy"
-              >
-                Academy
-              </NavLink>
-              <NavLink 
-                className={({ isActive }) => isActive ? "text-brand" : "text-content-subtle hover:text-foreground transition-colors"} 
-                to="/gyms"
-              >
-                Dojo
-              </NavLink>
-              <NavLink 
-                className={({ isActive }) => isActive ? "text-brand" : "text-content-subtle hover:text-foreground transition-colors"} 
-                to="/glossary"
-              >
-                Glossary
-              </NavLink>
-              <NavLink 
-                className={({ isActive }) => isActive ? "text-brand" : "text-content-subtle hover:text-foreground transition-colors"} 
-                to="/articles"
-              >
-                Articles
-              </NavLink>
-              <NavLink 
-                className={({ isActive }) => isActive ? "text-brand" : "text-content-subtle hover:text-foreground transition-colors"} 
-                to="/newsletter"
-              >
-                Newsletter
-              </NavLink>
-              <NavLink 
-                className={({ isActive }) => isActive ? "text-brand" : "text-content-subtle hover:text-foreground transition-colors"} 
-                to="/toolbelt"
-              >
-                Toolbelt
-              </NavLink>
+              <NavItems />
             </div>
           </nav>
         </header>
@@ -106,9 +75,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function loader({ request }: LoaderFunctionArgs) {
+export async function loader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url);
-  return { isDev: url.hostname.startsWith("dev.") || url.hostname === "localhost" };
+  const isDev = url.hostname.startsWith("dev.") || url.hostname === "localhost";
+  const navItems = await getVisibleNavItems(request);
+  return { isDev, navItems };
 }
 
 export function meta({ data }: { data: { isDev: boolean } }) {
@@ -119,4 +90,22 @@ export function meta({ data }: { data: { isDev: boolean } }) {
     tags.push({ content: "noindex, nofollow", name: "robots" });
   }
   return tags;
+}
+
+function NavItems() {
+  const data = useRouteLoaderData<typeof loader>("root");
+  const navItems: NavItem[] = data?.navItems ?? [];
+  return (
+    <>
+      {navItems.map((item) => (
+        <NavLink
+          className={({ isActive }) => isActive ? "text-brand" : "text-content-subtle hover:text-foreground transition-colors"}
+          key={item.to}
+          to={item.to}
+        >
+          {item.label}
+        </NavLink>
+      ))}
+    </>
+  );
 }

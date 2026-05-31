@@ -4,12 +4,14 @@ import path from "path";
 import { Link, useLoaderData } from "react-router";
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
+import { requireFlag } from "~/lib/feature-flags.server";
 
 export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/", label: "Back to home" }} />;
 }
 
-export const loader = async () => {
+export const loader = async ({ request }: { request: Request }) => {
+  await requireFlag("academy", request);
   const academyDir = path.join(process.cwd(), "app/content/academy");
   
   if (!fs.existsSync(academyDir)) {

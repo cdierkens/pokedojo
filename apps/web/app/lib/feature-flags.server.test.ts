@@ -1,0 +1,98 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+describe("feature-flags.server", () => {
+  const originalEnv = process.env;
+
+  beforeEach(() => {
+    vi.resetModules();
+    process.env = { ...originalEnv };
+  });
+
+  afterEach(() => {
+    process.env = originalEnv;
+  });
+
+  describe("isEnabled", () => {
+    it("returns true for all flags when POKEDOJO_ENV=dev", async () => {
+      process.env.POKEDOJO_ENV = "dev";
+      const { isEnabled } = await import("./feature-flags.server");
+      expect(await isEnabled("academy")).toBe(true);
+      expect(await isEnabled("gyms")).toBe(true);
+      expect(await isEnabled("card-search")).toBe(true);
+    });
+
+    it("returns true when request hostname is localhost", async () => {
+      process.env.POKEDOJO_ENV = "production";
+      process.env.NODE_ENV = "production";
+      const { isEnabled } = await import("./feature-flags.server");
+      const request = new Request("http://localhost:3000/gyms");
+      expect(await isEnabled("gyms", request)).toBe(true);
+    });
+
+    it("returns true when request hostname starts with dev.", async () => {
+      process.env.POKEDOJO_ENV = "production";
+      process.env.NODE_ENV = "production";
+      const { isEnabled } = await import("./feature-flags.server");
+      const request = new Request("https://dev.pokedojo.com/academy");
+      expect(await isEnabled("academy", request)).toBe(true);
+    });
+
+    it("returns false for gated flags in production", async () => {
+      process.env.POKEDOJO_ENV = "production";
+      process.env.NODE_ENV = "production";
+      const { isEnabled } = await import("./feature-flags.server");
+      const request = new Request("https://pokedojo.com/");
+      expect(await isEnabled("academy", request)).toBe(false);
+      expect(await isEnabled("gyms", request)).toBe(false);
+      expect(await isEnabled("card-search", request)).toBe(false);
+    });
+  });
+
+  describe("requireFlag", () => {
+    it("does not throw when flag is enabled", async () => {
+      process.env.POKEDOJO_ENV = "dev";
+      const { requireFlag } = await import("./feature-flags.server");
+      const request = new Request("http://localhost:3000/gyms");
+      await expect(requireFlag("gyms", request)).resolves.toBeUndefined();
+    });
+
+    it("throws a 404 Response when flag is disabled", async () => {
+      process.env.POKEDOJO_ENV = "production";
+      process.env.NODE_ENV = "production";
+      const { requireFlag } = await import("./feature-flags.server");
+      const request = new Request("https://pokedojo.com/gyms");
+      const result = requireFlag("gyms", request).catch((e: unknown) => e);
+      const thrown = await result;
+      expect(thrown).toBeInstanceOf(Response);
+      expect((thrown instanceof Response) && thrown.status).toBe(404);
+    });
+  });
+
+  describe("getVisibleNavItems", () => {
+    it("returns all nav items in dev", async () => {
+      process.env.POKEDOJO_ENV = "dev";
+      const { getVisibleNavItems } = await import("./feature-flags.server");
+      const items = await getVisibleNavItems();
+      const labels = items.map((i) => i.label);
+      expect(labels).toContain("Academy");
+      expect(labels).toContain("Dojo");
+      expect(labels).toContain("Glossary");
+      expect(labels).toContain("Toolbelt");
+    });
+
+    it("excludes gated items in production", async () => {
+      process.env.POKEDOJO_ENV = "production";
+      process.env.NODE_ENV = "production";
+      const { getVisibleNavItems } = await import("./feature-flags.server");
+      const request = new Request("https://pokedojo.com/");
+      const items = await getVisibleNavItems(request);
+      const labels = items.map((i) => i.label);
+      expect(labels).not.toContain("Academy");
+      expect(labels).not.toContain("Dojo");
+      expect(labels).toContain("Glossary");
+      expect(labels).toContain("Articles");
+      expect(labels).toContain("Newsletter");
+      expect(labels).toContain("Toolbelt");
+    });
+  });
+});

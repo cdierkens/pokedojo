@@ -7,12 +7,14 @@ import { Link, useLoaderData } from "react-router";
 import remarkGfm from "remark-gfm";
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
+import { requireFlag } from "~/lib/feature-flags.server";
 
 export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/academy", label: "Back to Academy" }} />;
 }
 
-export const loader = async ({ params }: LoaderFunctionArgs) => {
+export const loader = async ({ params, request }: LoaderFunctionArgs) => {
+  await requireFlag("academy", request);
   const { slug } = params;
   const filePath = path.join(process.cwd(), "app/content/academy", `${slug}.md`);
 
