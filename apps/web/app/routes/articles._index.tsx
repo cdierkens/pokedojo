@@ -55,8 +55,7 @@ export default function ArticlesIndex() {
       <header className="sticky top-0 z-50 border-b border-border/50 bg-background/80 backdrop-blur-md">
         <div className="container mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
           <Link className="flex items-center gap-2" to="/">
-            <BrandLogo className="h-8 w-8" />
-            <span className="text-lg font-bold tracking-tight text-brand uppercase">PokeDojo</span>
+            <BrandLogo />
           </Link>
           <nav className="hidden md:flex items-center gap-6">
             <Link className="text-sm font-medium text-content-subtle hover:text-brand transition-colors" to="/glossary">Glossary</Link>
