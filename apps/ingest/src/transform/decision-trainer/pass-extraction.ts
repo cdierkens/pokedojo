@@ -4,8 +4,8 @@ import type { Pass, PassContext } from "../types.js";
 import type { VodExtraction } from "./schemas.js";
 
 import { PassExecutionError } from "../errors.js";
-import { normalizeActions } from "./normalize-actions.js";
 import { promptHash } from "../prompt-hash.js";
+import { normalizeActions } from "./normalize-actions.js";
 import { buildExtractionPrompt, EXTRACTION_SYSTEM_PROMPT } from "./prompts/extraction.js";
 import { ExtractionLLMResponseSchema, VodExtractionSchema } from "./schemas.js";
 
