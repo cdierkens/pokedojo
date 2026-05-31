@@ -18,7 +18,7 @@ const MOCK_LLM_RESPONSE = {
   turns: [
     {
       actions: [
-        { kind: "PLAY_ITEM", meta: { cardId: "sv01-181" }, detail: "searched for Dreepy" },
+        { detail: "searched for Dreepy", kind: "PLAY_ITEM", meta: { cardId: "sv01-181" } },
         { kind: "PLAY_POKEMON", meta: { cardId: "sv06-088" } },
       ],
       player: "Moffitt",

@@ -28,7 +28,7 @@ const sampleExtraction: VodExtraction = {
   turns: [
     {
       actions: [
-        { kind: "PLAY_ITEM", meta: { cardId: "sv06-161" }, detail: "searched 2 basics" },
+        { detail: "searched 2 basics", kind: "PLAY_ITEM", meta: { cardId: "sv06-161" } },
         { kind: "PLAY_POKEMON", meta: { cardId: "sv06-088" } },
       ],
       board_state_delta: "Dreepy benched",
@@ -38,7 +38,7 @@ const sampleExtraction: VodExtraction = {
     {
       actions: [
         { kind: "PLAY_SUPPORTER", meta: { cardId: "sv07-091" } },
-        { kind: "ATTACH_ENERGY", meta: { cardId: "sv-energy-psychic", targetId: "sv06-092" }, detail: "to Dragapult ex" },
+        { detail: "to Dragapult ex", kind: "ATTACH_ENERGY", meta: { cardId: "sv-energy-psychic", targetId: "sv06-092" } },
       ],
       board_state_delta: "Energy on Dragapult",
       player: "Nicholas Moffitt",
@@ -52,7 +52,7 @@ const sampleAnnotation: VodAnnotation = {
   annotated_turns: [
     {
       actions: [
-        { kind: "PLAY_ITEM", meta: { cardId: "sv06-161" }, detail: "searched 2 basics" },
+        { detail: "searched 2 basics", kind: "PLAY_ITEM", meta: { cardId: "sv06-161" } },
         { kind: "PLAY_POKEMON", meta: { cardId: "sv06-088" } },
       ],
       player: "Nicholas Moffitt",

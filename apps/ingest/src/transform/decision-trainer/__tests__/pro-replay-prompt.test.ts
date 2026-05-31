@@ -23,7 +23,7 @@ const sampleExtraction: VodExtraction = {
   turns: [
     {
       actions: [
-        { kind: "PLAY_ITEM", meta: { cardId: "sv06-161" }, detail: "searched 2 basics" },
+        { detail: "searched 2 basics", kind: "PLAY_ITEM", meta: { cardId: "sv06-161" } },
         { kind: "PLAY_POKEMON", meta: { cardId: "sv06-088" } },
       ],
       board_state_delta: "Dreepy benched",
@@ -38,7 +38,7 @@ const sampleAnnotation: VodAnnotation = {
   annotated_turns: [
     {
       actions: [
-        { kind: "PLAY_ITEM", meta: { cardId: "sv06-161" }, detail: "searched 2 basics" },
+        { detail: "searched 2 basics", kind: "PLAY_ITEM", meta: { cardId: "sv06-161" } },
         { kind: "PLAY_POKEMON", meta: { cardId: "sv06-088" } },
       ],
       player: "Nicholas Moffitt",

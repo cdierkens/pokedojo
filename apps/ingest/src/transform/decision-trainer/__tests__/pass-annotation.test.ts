@@ -28,7 +28,7 @@ const sampleExtraction: VodExtraction = {
     {
       actions: [
         { kind: "PLAY_STADIUM", meta: { cardId: "sv06-091" } },
-        { kind: "ATTACH_ENERGY", meta: { cardId: "sv-energy-psychic", targetId: "sv06-088" }, detail: "to Dreepy" },
+        { detail: "to Dreepy", kind: "ATTACH_ENERGY", meta: { cardId: "sv-energy-psychic", targetId: "sv06-088" } },
       ],
       board_state_delta: "Risky Ruins places damage",
       player: "Nicholas Moffitt",
@@ -42,7 +42,7 @@ const mockLLMResponse = {
     {
       actions: [
         { kind: "PLAY_STADIUM", meta: { cardId: "sv06-091" } },
-        { kind: "ATTACH_ENERGY", meta: { cardId: "sv-energy-psychic", targetId: "sv06-088" }, detail: "to Dreepy" },
+        { detail: "to Dreepy", kind: "ATTACH_ENERGY", meta: { cardId: "sv-energy-psychic", targetId: "sv06-088" } },
       ],
       player: "Nicholas Moffitt",
       sequencing_audit: {

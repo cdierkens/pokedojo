@@ -54,7 +54,7 @@ describe("ExtractedActionSchema", () => {
   it("accepts game events like KNOCK_OUT", () => {
     const raw = {
       kind: "KNOCK_OUT",
-      meta: { targetId: "sv06-091", source: "Phantom Dive" },
+      meta: { source: "Phantom Dive", targetId: "sv06-091" },
     };
     const result = Schema.decodeUnknownSync(ExtractedActionSchema)(raw);
     expect(result.kind).toBe("KNOCK_OUT");
@@ -88,7 +88,7 @@ describe("TurnSchema with new actions", () => {
   it("decodes a turn with taxonomy-based actions", () => {
     const raw = {
       actions: [
-        { kind: "PLAY_ITEM", meta: { cardId: "sv01-181" }, detail: "searched for Dreepy" },
+        { detail: "searched for Dreepy", kind: "PLAY_ITEM", meta: { cardId: "sv01-181" } },
         { kind: "PLAY_POKEMON", meta: { cardId: "sv06-088" } },
         { kind: "ATTACH_ENERGY", meta: { cardId: "sv-energy-psychic", targetId: "sv06-088" } },
         { kind: "ATTACK", meta: { attackName: "Phantom Dive", damage: 200 } },
