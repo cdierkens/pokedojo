@@ -1,6 +1,7 @@
 import type { LoaderFunctionArgs } from "react-router";
 
 import "@pokedojo/ui/src/globals.css";
+import { BrandLogo } from "@pokedojo/ui";
 import { isRouteErrorResponse, Links, Meta, NavLink, Outlet, Scripts, ScrollRestoration, useRouteError, useRouteLoaderData } from "react-router";
 
 import type { NavItem } from "~/lib/feature-flags.server";
@@ -52,8 +53,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <body className="bg-background text-foreground antialiased min-h-screen flex flex-col">
         <header className="border-b border-border/50 bg-background/50 backdrop-blur-md sticky top-0 z-50">
           <nav className="container mx-auto px-6 h-16 flex items-center justify-between">
-            <NavLink className="text-xl font-bold tracking-tighter flex items-center gap-2" to="/">
-              <span className="text-brand">Poke</span>Dojo
+            <NavLink className="text-xl tracking-tighter" to="/">
+              <BrandLogo />
             </NavLink>
             <div className="flex gap-8 items-center text-sm font-medium">
               <NavItems />
