@@ -17,6 +17,6 @@ catalogs:
     "@remix-run/react": ^2.15.2
     "@remix-run/serve": ^2.15.2
     "@remix-run/dev": ^2.15.2
-    "@types/react": ^19.0.2
-    "@types/react-dom": ^19.0.2
+    "@types/react": 19.2.15
+    "@types/react-dom": 19.2.3
     "@types/node": ^24.0.0
