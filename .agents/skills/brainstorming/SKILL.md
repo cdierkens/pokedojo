@@ -31,7 +31,23 @@ Before asking the user anything, inspect the relevant code and docs.
 Use explore agents for broad/unfamiliar areas; use direct file reads for
 narrow scope. Scale the audit to the task — don't over-audit a tiny change.
 
-**Open with findings, not questions. Present:**
+### Check Agent Patterns First
+
+**MANDATORY:** Before diving into code, read any relevant `agent-patterns/*.md`
+docs that cover the area you're working in. These document architecture,
+data flow, service dependencies, and integration points that are NOT obvious
+from reading individual source files.
+
+```bash
+ls agent-patterns/
+```
+
+Read the ones relevant to your task. If you're working on the ingest pipeline,
+read `ingest-pipeline.md`. If you're working on Effect services, read
+`effect-layers.md`. If none exist for your area, note it — you may need to
+write one after the brainstorm resolves.
+
+### Open with findings, not questions. Present:
 
 - What exists now (implementation patterns, with file references)
 - Current invariants and constraints

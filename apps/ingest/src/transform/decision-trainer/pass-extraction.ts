@@ -5,6 +5,7 @@ import type { VodExtraction } from "./schemas.js";
 
 import { PassExecutionError } from "../errors.js";
 import { promptHash } from "../prompt-hash.js";
+import { normalizeActions } from "./normalize-actions.js";
 import { buildExtractionPrompt, EXTRACTION_SYSTEM_PROMPT } from "./prompts/extraction.js";
 import { ExtractionLLMResponseSchema, VodExtractionSchema } from "./schemas.js";
 
@@ -87,6 +88,12 @@ export const extractionPass: Pass<ExtractionInput, VodExtraction> = {
           ),
         );
 
+        // Normalize lenient LLM actions → strict GameEntry before persistence
+        const normalizedTurns = parsed.turns.map((turn) => ({
+          ...turn,
+          actions: normalizeActions(turn.actions),
+        }));
+
         results.push({
           extracted_at: new Date().toISOString(),
           match_metadata: parsed.match_metadata,
@@ -94,8 +101,8 @@ export const extractionPass: Pass<ExtractionInput, VodExtraction> = {
           row_id: `${item.source_item_id}:${ctx.runId}`,
           run_id: ctx.runId,
           source_item_id: item.source_item_id,
-          turn_count: parsed.turns.length,
-          turns: parsed.turns,
+          turn_count: normalizedTurns.length,
+          turns: normalizedTurns,
         });
       }
 

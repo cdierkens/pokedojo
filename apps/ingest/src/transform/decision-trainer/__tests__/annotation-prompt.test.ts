@@ -22,8 +22,8 @@ const sampleExtraction: VodExtraction = {
   turns: [
     {
       actions: [
-        { action_type: "play_card", card_name: "Risky Ruins" },
-        { action_type: "attach_energy", card_name: "Basic Energy", notes: "to Munkidori" },
+        { kind: "PLAY_STADIUM", meta: { cardId: "sv06-091" } },
+        { detail: "to Munkidori", kind: "ATTACH_ENERGY", meta: { cardId: "sv-energy-psychic", targetId: "sv07-063" } },
       ],
       board_state_delta: "Risky Ruins damages own bench",
       player: "Nicholas Moffitt",
@@ -31,8 +31,8 @@ const sampleExtraction: VodExtraction = {
     },
     {
       actions: [
-        { action_type: "use_ability", card_name: "Lunatone", sub_actions: ["Lunar Cycle"] },
-        { action_type: "attach_energy", card_name: "Fighting Energy", notes: "to Riolu" },
+        { kind: "USE_ABILITY", meta: { abilityName: "Lunar Cycle", cardId: "sv04-091" } },
+        { detail: "to Riolu", kind: "ATTACH_ENERGY", meta: { cardId: "sv-energy-fighting", targetId: "sv06-075" } },
       ],
       player: "Xavier Phelan",
       turn_number: 2,
