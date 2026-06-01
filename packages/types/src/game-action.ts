@@ -52,6 +52,7 @@ const Retreat = S.Struct({ kind: S.Literal("RETREAT"), meta: RetreatMeta });
 const Attack = S.Struct({ kind: S.Literal("ATTACK"), meta: AttackMeta });
 const UseAbility = S.Struct({ kind: S.Literal("USE_ABILITY"), meta: AbilityMeta });
 const SwitchActive = S.Struct({ kind: S.Literal("SWITCH_ACTIVE"), meta: SwitchMeta });
+const Promote = S.Struct({ kind: S.Literal("PROMOTE"), meta: SwitchMeta });
 const TakePrize = S.Struct({ kind: S.Literal("TAKE_PRIZE"), meta: PrizeMeta });
 const Pass = S.Struct({ kind: S.Literal("PASS"), meta: EmptyMeta });
 const Concede = S.Struct({ kind: S.Literal("CONCEDE"), meta: EmptyMeta });
@@ -59,7 +60,7 @@ const Concede = S.Struct({ kind: S.Literal("CONCEDE"), meta: EmptyMeta });
 export const GameActionSchema = S.Union(
   PlayItem, PlaySupporter, PlayStadium, PlayTool,
   PlayPokemon, Evolve, AttachEnergy, Retreat,
-  Attack, UseAbility, SwitchActive, TakePrize,
+  Attack, UseAbility, SwitchActive, Promote, TakePrize,
   Pass, Concede,
 );
 
@@ -137,7 +138,7 @@ export type GameEntry = S.Schema.Type<typeof GameEntrySchema>;
 export const GAME_ACTION_KINDS = [
   "PLAY_ITEM", "PLAY_SUPPORTER", "PLAY_STADIUM", "PLAY_TOOL",
   "PLAY_POKEMON", "EVOLVE", "ATTACH_ENERGY", "RETREAT",
-  "ATTACK", "USE_ABILITY", "SWITCH_ACTIVE", "TAKE_PRIZE",
+  "ATTACK", "USE_ABILITY", "SWITCH_ACTIVE", "PROMOTE", "TAKE_PRIZE",
   "PASS", "CONCEDE",
 ] as const;
 

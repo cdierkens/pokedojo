@@ -135,8 +135,8 @@ describe("GameEntrySchema", () => {
 // ---------------------------------------------------------------------------
 
 describe("Kind constants", () => {
-  it("has 14 action kinds", () => {
-    expect(GAME_ACTION_KINDS).toHaveLength(14);
+  it("has 15 action kinds", () => {
+    expect(GAME_ACTION_KINDS).toHaveLength(15);
   });
 
   it("has 9 event kinds", () => {

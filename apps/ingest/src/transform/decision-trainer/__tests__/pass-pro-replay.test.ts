@@ -261,6 +261,76 @@ describe("proReplayPass", () => {
     expect(result).toHaveLength(0);
   });
 
+  it("accepts boardAfter.active as null (post-KO state)", () => {
+    const postKOBoard = {
+      active: null,
+      bench: [{ cardId: "sv6-92", name: "Dreepy" }],
+      deckCount: 45,
+      discard: [{ cardId: "sv6-93", name: "Drakloak" }],
+      energyAttached: [],
+      hand: [],
+      prizes: 4,
+      stadium: null,
+    };
+
+    const scenario = {
+      actions: [
+        {
+          actionIndex: 0,
+          boardAfter: postKOBoard,
+          correctAction: { cardId: "sv6-92", detail: "Promote Dreepy", type: "PROMOTE" },
+          difficulty: "beginner",
+          explanation: {
+            alternatives: [],
+            why: "Only bench option available after KO",
+          },
+        },
+      ],
+      decklists: {
+        opponent: [{ cardId: "sv5-108", name: "Mega Lucario ex" }],
+        player: [{ cardId: "sv6-92", name: "Dreepy" }],
+      },
+      description: "Post-KO promotion decision",
+      difficulty: "beginner",
+      generatedAt: "2026-05-31T00:00:00Z",
+      gymSlug: "play-like-a-pro",
+      initialBoard: {
+        opponent: {
+          active: { cardId: "sv5-108", name: "Mega Lucario ex" },
+          bench: [],
+          deckCount: 50,
+          discard: [],
+          energyAttached: [],
+          hand: [],
+          prizes: 4,
+          stadium: null,
+        },
+        opponentHandCount: 5,
+        player: postKOBoard,
+      },
+      runId: "test-run-ko",
+      slug: "post-ko-promotion",
+      sourceItemId: "test-item",
+      sourceMatch: {
+        deckA: "Dragapult ex",
+        deckB: "Lucario ex",
+        eventName: "LA Regionals 2026",
+        playerA: "Nicholas Moffitt",
+        playerB: "Ian Phelan",
+        stage: "Top 8",
+        winner: "Nicholas Moffitt",
+      },
+      title: "Post-KO Promotion",
+      turnNumber: 8,
+      winnerSide: "a",
+    };
+
+    const decoded = Schema.decodeUnknownEither(ProReplayScenarioSchema, {
+      onExcessProperty: "ignore",
+    })(scenario);
+    expect(decoded._tag).toBe("Right");
+  });
+
   it("skips when no matching extraction found", async () => {
     const mockLlm: GeminiServiceApi = {
       ...geminiCacheStubs,

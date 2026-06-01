@@ -293,7 +293,7 @@ export function ProReplayPlayer({ scenario }: ProReplayPlayerProps) {
  */
 function toBoardState(replay: ReplayBoardState): BoardState {
   return {
-    active: replay.active.cardId,
+    active: replay.active?.cardId ?? "",
     bench: replay.bench.map((c) => c.cardId),
     deckCount: replay.deckCount,
     discard: replay.discard.map((c) => c.cardId),

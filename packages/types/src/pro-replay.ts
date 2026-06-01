@@ -27,7 +27,7 @@ export type EnergyAttachment = S.Schema.Type<typeof EnergyAttachmentSchema>;
 // ---------------------------------------------------------------------------
 
 export const ReplayBoardStateSchema = S.Struct({
-  active: CardRefSchema,
+  active: S.Union(CardRefSchema, S.Null),
   bench: S.Array(CardRefSchema),
   deckCount: S.Number,
   discard: S.Array(CardRefSchema),
@@ -46,13 +46,18 @@ export type ReplayBoardState = S.Schema.Type<typeof ReplayBoardStateSchema>;
 export const ActionEventTypeSchema = S.Literal(
   "ATTACH_ENERGY",
   "ATTACK",
+  "CONCEDE",
+  "EVOLVE",
   "PASS",
   "PLAY_ITEM",
   "PLAY_POKEMON",
   "PLAY_STADIUM",
   "PLAY_SUPPORTER",
   "PLAY_TOOL",
+  "PROMOTE",
   "RETREAT",
+  "SWITCH_ACTIVE",
+  "TAKE_PRIZE",
   "USE_ABILITY",
 );
 
