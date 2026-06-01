@@ -73,11 +73,6 @@ export function NewsletterEditionEmail({ edition }: NewsletterEditionEmailProps)
             <Text style={footerTextStyle}>
               You're receiving this because you signed up for PokeDojo updates.
             </Text>
-            <Text style={footerTextStyle}>
-              <Link href="{{{ unsubscribe }}}" style={unsubLinkStyle}>
-                Unsubscribe
-              </Link>
-            </Text>
           </Section>
         </Container>
       </Body>
@@ -181,7 +176,3 @@ const footerTextStyle: React.CSSProperties = {
   margin: "4px 0",
 };
 
-const unsubLinkStyle: React.CSSProperties = {
-  color: "#64748b",
-  textDecoration: "underline",
-};
