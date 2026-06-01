@@ -1,0 +1,187 @@
+import type { NewsletterEditionDoc } from "@pokedojo/db";
+
+import {
+  Body,
+  Container,
+  Head,
+  Heading,
+  Hr,
+  Html,
+  Link,
+  Preview,
+  Section,
+  Text,
+} from "@react-email/components";
+import * as React from "react";
+
+export interface NewsletterEditionEmailProps {
+  readonly edition: NewsletterEditionDoc;
+}
+
+export function NewsletterEditionEmail({ edition }: NewsletterEditionEmailProps) {
+  return (
+    <Html>
+      <Head />
+      <Preview>PokeDojo Weekly — {edition.intro.slice(0, 80)}</Preview>
+      <Body style={bodyStyle}>
+        <Container style={containerStyle}>
+          {/* Header */}
+          <Section style={headerStyle}>
+            <Heading style={logoStyle}>⚡ PokeDojo Weekly</Heading>
+          </Section>
+
+          {/* Intro */}
+          <Section style={introSectionStyle}>
+            <Text style={introStyle}>{edition.intro}</Text>
+          </Section>
+
+          <Hr style={dividerStyle} />
+
+          {/* Sections */}
+          {edition.sections.map((section) => (
+            <Section key={section.category} style={sectionStyle}>
+              <Heading as="h2" style={sectionHeadingStyle}>
+                {section.emoji} {section.category.replace(/-/g, " ")}
+              </Heading>
+              {section.stories.map((story, i) => (
+                <Section key={`${section.category}-${String(i)}`} style={storyStyle}>
+                  <Heading as="h3" style={storyHeadlineStyle}>
+                    {story.headline}
+                  </Heading>
+                  <Text style={storyBlurbStyle}>{story.blurb}</Text>
+                  {story.sources.length > 0 && (
+                    <Text style={sourcesStyle}>
+                      {story.sources.map((src, j) => (
+                        <React.Fragment key={src.url}>
+                          {j > 0 && " · "}
+                          <Link href={src.url} style={sourceLinkStyle}>
+                            {src.label} ↗
+                          </Link>
+                        </React.Fragment>
+                      ))}
+                    </Text>
+                  )}
+                </Section>
+              ))}
+            </Section>
+          ))}
+
+          <Hr style={dividerStyle} />
+
+          {/* Footer */}
+          <Section style={footerStyle}>
+            <Text style={footerTextStyle}>
+              You're receiving this because you signed up for PokeDojo updates.
+            </Text>
+            <Text style={footerTextStyle}>
+              <Link href="{{{UNSUBSCRIBE_URL}}}" style={unsubLinkStyle}>
+                Unsubscribe
+              </Link>
+            </Text>
+          </Section>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+// --- Styles ---
+
+const bodyStyle: React.CSSProperties = {
+  backgroundColor: "#0f0f23",
+  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+  margin: "0",
+  padding: "0",
+};
+
+const containerStyle: React.CSSProperties = {
+  margin: "0 auto",
+  maxWidth: "600px",
+  padding: "20px",
+};
+
+const headerStyle: React.CSSProperties = {
+  padding: "20px 0",
+  textAlign: "center" as const,
+};
+
+const logoStyle: React.CSSProperties = {
+  color: "#fbbf24",
+  fontSize: "28px",
+  fontWeight: "bold",
+  margin: "0",
+};
+
+const introSectionStyle: React.CSSProperties = {
+  padding: "10px 0 20px",
+};
+
+const introStyle: React.CSSProperties = {
+  color: "#e2e8f0",
+  fontSize: "16px",
+  lineHeight: "1.6",
+};
+
+const dividerStyle: React.CSSProperties = {
+  borderColor: "#2d2d44",
+  margin: "20px 0",
+};
+
+const sectionStyle: React.CSSProperties = {
+  padding: "10px 0",
+};
+
+const sectionHeadingStyle: React.CSSProperties = {
+  color: "#fbbf24",
+  fontSize: "20px",
+  fontWeight: "600",
+  margin: "0 0 16px",
+  textTransform: "capitalize" as const,
+};
+
+const storyStyle: React.CSSProperties = {
+  backgroundColor: "#1a1a2e",
+  borderRadius: "8px",
+  marginBottom: "12px",
+  padding: "16px",
+};
+
+const storyHeadlineStyle: React.CSSProperties = {
+  color: "#f1f5f9",
+  fontSize: "16px",
+  fontWeight: "600",
+  margin: "0 0 8px",
+};
+
+const storyBlurbStyle: React.CSSProperties = {
+  color: "#94a3b8",
+  fontSize: "14px",
+  lineHeight: "1.5",
+  margin: "0 0 8px",
+};
+
+const sourcesStyle: React.CSSProperties = {
+  fontSize: "12px",
+  margin: "0",
+};
+
+const sourceLinkStyle: React.CSSProperties = {
+  color: "#60a5fa",
+  textDecoration: "none",
+};
+
+const footerStyle: React.CSSProperties = {
+  padding: "20px 0",
+  textAlign: "center" as const,
+};
+
+const footerTextStyle: React.CSSProperties = {
+  color: "#64748b",
+  fontSize: "12px",
+  margin: "4px 0",
+};
+
+const unsubLinkStyle: React.CSSProperties = {
+  color: "#64748b",
+  textDecoration: "underline",
+};

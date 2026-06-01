@@ -53,6 +53,16 @@ export const makeNewsletterQueries = (db: FirebaseFirestore.Firestore): Newslett
         return snapshot.docs.map((doc) => decodeEditionDoc({ ...doc.data(), id: doc.id }));
       },
     }),
+
+  updateEditionStatus: (id: string, status: "approved" | "sent", sentAt?: string) =>
+    Effect.tryPromise({
+      catch: (err) => classifyAsQueryError('updateEditionStatus', err),
+      try: async () => {
+        const update: Record<string, string> = { status };
+        if (sentAt) update.sentAt = sentAt;
+        await db.collection(COLLECTION).doc(id).update(update);
+      },
+    }),
 });
 
 export const NewsletterQueriesLive = Layer.succeed(

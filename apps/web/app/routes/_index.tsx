@@ -1,6 +1,7 @@
 import { addToWaitlist, ScopedDb, ScopedDbLive } from "@pokedojo/db";
+import { MailerSendClient, MailerSendClientLive, MailerSendConfig } from "@pokedojo/email";
 import { BrandLogo, Button, H1, H2, P } from "@pokedojo/ui";
-import { Cause, Effect, Exit } from "effect";
+import { Cause, Effect, Exit, Layer } from "effect";
 import * as S from "effect/Schema";
 import fs from "fs";
 import { ArrowRight, BookOpen, Dumbbell, FileText, Search } from "lucide-react";
@@ -10,11 +11,18 @@ import { Link, useActionData, useLoaderData, useNavigation } from "react-router"
 
 import { WaitlistForm } from "~/components/WaitlistForm";
 import { parseArticleFile } from "~/lib/frontmatter";
-import { subscribeToLoops } from "~/lib/loops.server";
 
 const WaitlistSchema = S.Struct({
   email: S.String.pipe(S.filter((s) => s.includes("@"), { message: () => "Please enter a valid trainer email." })),
 });
+
+const MailerSendConfigLive = Layer.succeed(MailerSendConfig, {
+  apiKey: process.env.MAILERSEND_API_KEY ?? "",
+  fromEmail: process.env.MAILERSEND_FROM_EMAIL ?? "newsletter@mail.pokedojo.pro",
+  fromName: "PokeDojo",
+});
+
+const MailerSendLive = MailerSendClientLive.pipe(Layer.provide(MailerSendConfigLive));
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const formData = await request.formData();
@@ -29,24 +37,19 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const scopedDb = yield* ScopedDb;
     const result = yield* addToWaitlist(scopedDb, email);
 
-    if (process.env.LOOPS_API_KEY) {
-      const loopsResult = yield* subscribeToLoops({
-        apiKey: process.env.LOOPS_API_KEY,
-        email: result.email,
-        listId: process.env.LOOPS_LIST_ID,
-      }).pipe(Effect.catchAll((err) => Effect.succeed({ error: err.message, success: false })));
-
-      if (!loopsResult.success) {
-        yield* Effect.logWarning(`Failed to sync waitlist signup to Loops for ${result.email}: ${loopsResult.error}`);
-      }
+    if (process.env.MAILERSEND_API_KEY) {
+      const mailerSend = yield* MailerSendClient;
+      yield* mailerSend.addRecipient({ email: result.email }).pipe(
+        Effect.catchAll((err) => Effect.logWarning(`Failed to sync waitlist signup to MailerSend for ${result.email}: ${err._tag}`)),
+      );
     }
 
     return result;
-  }).pipe(Effect.provide(ScopedDbLive));
+  }).pipe(Effect.provide(ScopedDbLive), Effect.provide(MailerSendLive));
 
   const exit = await Effect.runPromiseExit(program);
   if (Exit.isSuccess(exit)) {
-    return { email: exit.value.email, success: true } as const;
+    return { email: exit.value.email, success: true };
   }
 
   await Effect.runPromise(Effect.logError(`Waitlist error: ${Cause.pretty(exit.cause)}`));

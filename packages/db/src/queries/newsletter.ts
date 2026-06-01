@@ -26,6 +26,14 @@ export interface NewsletterQueries {
     readonly NewsletterEditionDoc[],
     FirestoreConnectionError | FirestorePermissionError | FirestoreUnknownError
   >;
+  readonly updateEditionStatus: (
+    id: string,
+    status: "approved" | "sent",
+    sentAt?: string,
+  ) => Effect.Effect<
+    void,
+    FirestoreConnectionError | FirestorePermissionError | FirestoreUnknownError
+  >;
 }
 
 export class EditionNotFoundError {
