@@ -3,9 +3,21 @@ import { Context, Effect } from "effect";
 import type { MailerSendApiError, MailerSendRateLimitError } from "./errors.js";
 
 export interface MailerSendClient {
+  /** Send individual emails to many recipients via the bulk endpoint. Each recipient gets their own email with personalized unsubscribe. */
+  readonly sendBulk: (
+    opts: SendBulkOptions,
+  ) => Effect.Effect<{ bulkEmailId: string }, MailerSendApiError | MailerSendRateLimitError>;
+
   readonly sendEmail: (
     opts: SendEmailOptions,
   ) => Effect.Effect<{ messageId: string }, MailerSendApiError | MailerSendRateLimitError>;
+}
+
+export interface SendBulkOptions {
+  readonly html: string;
+  readonly recipients: readonly { email: string; name?: string }[];
+  readonly subject: string;
+  readonly text?: string;
 }
 
 export interface SendEmailOptions {

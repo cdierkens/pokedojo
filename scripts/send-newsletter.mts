@@ -79,19 +79,20 @@ const program = Effect.gen(function* () {
     return;
   }
 
-  // Send in batches of 50 (MailerSend limit per request)
-  const batchSize = 50;
+  // Send via bulk endpoint — each recipient gets their own individual email
+  // MailerSend bulk accepts up to 500 messages per request
+  const batchSize = 500;
   let sent = 0;
   for (let i = 0; i < emails.length; i += batchSize) {
     const batch = emails.slice(i, i + batchSize).map((email) => ({ email }));
-    yield* mailerSend.sendEmail({
+    const result = yield* mailerSend.sendBulk({
       html,
+      recipients: batch,
       subject: `⚡ PokeDojo Weekly — ${editionId}`,
       text,
-      to: batch,
     });
     sent += batch.length;
-    yield* Effect.logInfo(`Sent batch: ${String(sent)}/${String(emails.length)}`);
+    yield* Effect.logInfo(`Sent batch: ${String(sent)}/${String(emails.length)} (bulk_email_id: ${result.bulkEmailId})`);
   }
 
   yield* queries.updateEditionStatus(editionId, "sent", new Date().toISOString());
