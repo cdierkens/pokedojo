@@ -11,8 +11,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-// Load .env from apps/web/.env (same file the dev server uses)
-const envPath = resolve(import.meta.dirname, "../apps/web/.env");
+// Load .env from project root
+const envPath = resolve(import.meta.dirname, "../.env");
 try {
   const envFile = readFileSync(envPath, "utf-8");
   for (const line of envFile.split("\n")) {
