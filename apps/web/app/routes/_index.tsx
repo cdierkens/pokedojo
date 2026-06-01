@@ -10,7 +10,6 @@ import { Link, useActionData, useLoaderData, useNavigation } from "react-router"
 
 import { WaitlistForm } from "~/components/WaitlistForm";
 import { parseArticleFile } from "~/lib/frontmatter";
-import { subscribeToLoops } from "~/lib/loops.server";
 
 const WaitlistSchema = S.Struct({
   email: S.String.pipe(S.filter((s) => s.includes("@"), { message: () => "Please enter a valid trainer email." })),
@@ -27,26 +26,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   const program = Effect.gen(function* () {
     const scopedDb = yield* ScopedDb;
-    const result = yield* addToWaitlist(scopedDb, email);
-
-    if (process.env.LOOPS_API_KEY) {
-      const loopsResult = yield* subscribeToLoops({
-        apiKey: process.env.LOOPS_API_KEY,
-        email: result.email,
-        listId: process.env.LOOPS_LIST_ID,
-      }).pipe(Effect.catchAll((err) => Effect.succeed({ error: err.message, success: false })));
-
-      if (!loopsResult.success) {
-        yield* Effect.logWarning(`Failed to sync waitlist signup to Loops for ${result.email}: ${loopsResult.error}`);
-      }
-    }
-
-    return result;
+    return yield* addToWaitlist(scopedDb, email);
   }).pipe(Effect.provide(ScopedDbLive));
 
   const exit = await Effect.runPromiseExit(program);
   if (Exit.isSuccess(exit)) {
-    return { email: exit.value.email, success: true } as const;
+    return { email: exit.value.email, success: true };
   }
 
   await Effect.runPromise(Effect.logError(`Waitlist error: ${Cause.pretty(exit.cause)}`));

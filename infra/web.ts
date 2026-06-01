@@ -3,6 +3,7 @@ import * as pulumi from "@pulumi/pulumi";
 
 /**
  * Web infrastructure: Cloud Run services for dev + prod.
+ * MailerSend is used only by the CLI send script (not the web app).
  */
 export function createWebServices(args: {
     deploySaEmail: pulumi.Output<string>;
@@ -10,6 +11,8 @@ export function createWebServices(args: {
     region: string;
 }) {
     const { deploySaEmail, project, region } = args;
+
+    // --- Cloud Run Services ---
 
     function createCloudRunService(name: string, env: "dev" | "prod") {
         const service = new gcp.cloudrunv2.Service(name, {
