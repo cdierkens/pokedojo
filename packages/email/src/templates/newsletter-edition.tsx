@@ -74,7 +74,7 @@ export function NewsletterEditionEmail({ edition }: NewsletterEditionEmailProps)
               You're receiving this because you signed up for PokeDojo updates.
             </Text>
             <Text style={footerTextStyle}>
-              <Link href="{{{UNSUBSCRIBE_URL}}}" style={unsubLinkStyle}>
+              <Link href="{{{ unsubscribe }}}" style={unsubLinkStyle}>
                 Unsubscribe
               </Link>
             </Text>
