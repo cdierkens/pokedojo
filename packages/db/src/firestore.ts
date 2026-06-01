@@ -35,6 +35,11 @@ export interface UserDoc {
   updatedAt: Timestamp;
 }
 
+export class ListWaitlistError {
+  readonly _tag = "ListWaitlistError";
+  constructor(readonly cause: unknown) {}
+}
+
 export function addToWaitlist(scopedDb: ScopedDb, email: string) {
   const userRef = scopedDb.scopedCollection(WAITLIST_COLLECTION).doc(email.toLowerCase());
 
@@ -61,19 +66,27 @@ export function addToWaitlist(scopedDb: ScopedDb, email: string) {
 
 export function listWaitlistEmails(scopedDb: ScopedDb) {
   return Effect.tryPromise({
-    catch: (error) => new Error(`Failed to list waitlist emails: ${error}`),
+    catch: (error) => new ListWaitlistError(error),
     try: async () => {
       const snapshot = await scopedDb
         .scopedCollection(WAITLIST_COLLECTION)
         .where("isWaitlisted", "==", true)
         .get();
 
-      return snapshot.docs
-        .map((doc) => {
-          const email: unknown = doc.get("email");
-          return typeof email === "string" ? email : "";
-        })
-        .filter(Boolean);
+      const seen = new Set<string>();
+      const emails: string[] = [];
+
+      for (const doc of snapshot.docs) {
+        const raw: unknown = doc.get("email");
+        if (typeof raw !== "string") continue;
+        const normalized = raw.trim().toLowerCase();
+        if (!normalized?.includes("@")) continue;
+        if (seen.has(normalized)) continue;
+        seen.add(normalized);
+        emails.push(normalized);
+      }
+
+      return emails;
     },
   });
 }

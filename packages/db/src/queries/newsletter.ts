@@ -28,7 +28,7 @@ export interface NewsletterQueries {
   >;
   readonly updateEditionStatus: (
     id: string,
-    status: "approved" | "sent",
+    status: "approved" | "sending" | "sent",
     sentAt?: string,
   ) => Effect.Effect<
     void,

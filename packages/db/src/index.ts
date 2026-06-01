@@ -7,7 +7,7 @@ export { COLLECTION_SCOPES, isScoped } from './collections.js';
 export { WAITLIST_COLLECTION } from './firestore.js';
 export type { UserDoc } from './firestore.js';
 
-export { addToWaitlist, listWaitlistEmails } from './firestore.js';
+export { addToWaitlist, listWaitlistEmails, ListWaitlistError } from './firestore.js';
 export type { NewsletterEditionDoc } from './newsletter-schema.js';
 export { decodeEditionDoc, NewsletterEditionDocSchema } from './newsletter-schema.js';
 export { NewsletterQueriesLive } from './queries/newsletter-firestore.js';

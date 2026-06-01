@@ -35,7 +35,7 @@ export const NewsletterEditionDocSchema = S.Struct({
   runId: S.optional(S.String),
   sections: S.Array(SectionSchema),
   sentAt: S.optional(S.String),
-  status: S.Literal("draft", "approved", "sent"),
+  status: S.Literal("draft", "approved", "sending", "sent"),
 });
 
 export type NewsletterEditionDoc = S.Schema.Type<typeof NewsletterEditionDocSchema>;
