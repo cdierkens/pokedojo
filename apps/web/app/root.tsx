@@ -66,7 +66,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </main>
         <footer className="border-t border-border/30 py-12 bg-surface-sunken/50">
           <div className="container mx-auto px-6 text-center text-content-subtle text-sm">
-            <p>© {new Date().getFullYear()} PokeDojo. Train the logic. Master the game.</p>
+            <p>© {new Date().getFullYear()} PokeDojo. Master every matchup.</p>
           </div>
         </footer>
         <ScrollRestoration />
@@ -85,7 +85,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 export function meta({ data }: { data: { isDev: boolean } }) {
   const tags: Record<string, string>[] = [
-    { title: "PokeDojo — Train the Logic. Master the Game." },
+    { title: "PokeDojo — Master Every Matchup." },
   ];
   if (data?.isDev) {
     tags.push({ content: "noindex, nofollow", name: "robots" });
