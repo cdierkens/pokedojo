@@ -5,95 +5,14 @@ import {
   NewsletterQueries,
   NewsletterQueriesLive,
 } from '@pokedojo/db';
-import { MailerSendClient, MailerSendClientLive, MailerSendConfig, renderEditionEmail } from '@pokedojo/email';
-import { Cause, Chunk, Effect, Exit, Layer } from 'effect';
-import { type ActionFunctionArgs, type LoaderFunctionArgs } from 'react-router';
-import { Form, Link, useActionData, useLoaderData } from 'react-router';
+import { Cause, Chunk, Effect, Exit } from 'effect';
+import { type LoaderFunctionArgs } from 'react-router';
+import { Link, useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
 
 export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/newsletter", label: "Back to newsletter" }} />;
-}
-
-const MailerSendConfigLive = Layer.succeed(MailerSendConfig, {
-  apiKey: process.env.MAILERSEND_API_KEY ?? "",
-  fromEmail: process.env.MAILERSEND_FROM_EMAIL ?? "newsletter@mail.pokedojo.pro",
-  fromName: "PokeDojo",
-});
-
-const MailerSendLive = MailerSendClientLive.pipe(Layer.provide(MailerSendConfigLive));
-
-export async function action({ params, request }: ActionFunctionArgs) {
-  const adminSecret = process.env.ADMIN_SECRET;
-  const formData = await request.formData();
-  const submittedSecret = formData.get("adminSecret")?.toString();
-
-  if (!adminSecret || submittedSecret !== adminSecret) {
-    return Response.json({ error: "Unauthorized" }, { status: 403 });
-  }
-
-  const editionId = params.editionId;
-  if (!editionId) {
-    return Response.json({ error: "Edition ID required" }, { status: 400 });
-  }
-
-  const program = Effect.gen(function* () {
-    const queries = yield* NewsletterQueries;
-    const mailerSend = yield* MailerSendClient;
-
-    // Fetch edition
-    const edition = yield* queries.getEdition(editionId);
-
-    // Guard: only send approved editions
-    if (edition.status === "sent") {
-      return { alreadySent: true };
-    }
-
-    // Render email
-    const { html, text } = yield* renderEditionEmail(edition);
-
-    // Get all recipients
-    const recipients = yield* mailerSend.listRecipients();
-    if (recipients.length === 0) {
-      return { error: "No recipients found" };
-    }
-
-    // Send in batches of 50
-    const batches: { email: string }[][] = [];
-    for (let i = 0; i < recipients.length; i += 50) {
-      batches.push(recipients.slice(i, i + 50).map((r) => ({ email: r.email })));
-    }
-
-    for (const batch of batches) {
-      yield* mailerSend.sendEmail({
-        html,
-        subject: `⚡ PokeDojo Weekly — ${editionId}`,
-        text,
-        to: batch,
-      });
-    }
-
-    // Update status
-    yield* queries.updateEditionStatus(editionId, "sent", new Date().toISOString());
-
-    return { recipientCount: recipients.length, sent: true };
-  });
-
-  const exit = await Effect.runPromiseExit(
-    program.pipe(
-      Effect.provide(NewsletterQueriesLive),
-      Effect.provide(MailerSendLive),
-    ),
-  );
-
-  if (Exit.isSuccess(exit)) {
-    return exit.value;
-  }
-
-  const errors = Chunk.toReadonlyArray(Cause.failures(exit.cause));
-  await Effect.runPromise(Effect.logError(`Newsletter send error: ${JSON.stringify(errors)}`));
-  return Response.json({ error: "Failed to send newsletter" }, { status: 500 });
 }
 
 export async function loader({ params }: LoaderFunctionArgs) {
@@ -131,7 +50,6 @@ export async function loader({ params }: LoaderFunctionArgs) {
 
 export default function NewsletterDetail() {
   const { edition } = useLoaderData<typeof loader>();
-  const actionData = useActionData<typeof action>();
 
   return (
     <div className="max-w-4xl mx-auto py-12 px-4">
@@ -159,36 +77,6 @@ export default function NewsletterDetail() {
           )}
         </div>
       </div>
-
-      {/* Send Action */}
-      {edition.status !== 'sent' && process.env.ADMIN_SECRET && (
-        <div className="mb-8 p-4 rounded-lg border border-brand/30 bg-surface-100">
-          <Form method="post">
-            <input name="adminSecret" type="hidden" value={process.env.ADMIN_SECRET} />
-            <button
-              className="px-4 py-2 bg-brand text-black font-semibold rounded-md hover:bg-brand/90 transition-colors"
-              type="submit"
-            >
-              Send to all subscribers
-            </button>
-          </Form>
-          {actionData && 'sent' in actionData && (
-            <p className="mt-2 text-green-400 text-sm">
-              ✅ Newsletter sent to {actionData.recipientCount} subscribers!
-            </p>
-          )}
-          {actionData && 'alreadySent' in actionData && (
-            <p className="mt-2 text-yellow-400 text-sm">
-              ⚠️ This edition has already been sent.
-            </p>
-          )}
-          {actionData && 'error' in actionData && (
-            <p className="mt-2 text-red-400 text-sm">
-              ❌ {actionData.error}
-            </p>
-          )}
-        </div>
-      )}
 
       {/* Intro */}
       <p className="text-content-secondary text-lg mb-10 leading-relaxed">
