@@ -12,8 +12,3 @@ export class MailerSendApiError extends Data.TaggedError("MailerSendApiError")<{
 export class MailerSendRateLimitError extends Data.TaggedError("MailerSendRateLimitError")<{
   readonly retryAfter?: number;
 }> {}
-
-export class MailerSendValidationError extends Data.TaggedError("MailerSendValidationError")<{
-  readonly field?: string;
-  readonly message: string;
-}> {}

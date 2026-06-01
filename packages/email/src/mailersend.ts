@@ -1,21 +1,8 @@
 import { Context, Effect } from "effect";
 
-import type { MailerSendApiError, MailerSendRateLimitError, MailerSendValidationError } from "./errors.js";
+import type { MailerSendApiError, MailerSendRateLimitError } from "./errors.js";
 
 export interface MailerSendClient {
-  readonly addRecipient: (opts: {
-    email: string;
-  }) => Effect.Effect<void, MailerSendApiError | MailerSendValidationError>;
-
-  readonly listRecipients: () => Effect.Effect<
-    readonly { email: string; id: string; }[],
-    MailerSendApiError
-  >;
-
-  readonly removeRecipient: (opts: {
-    email: string;
-  }) => Effect.Effect<void, MailerSendApiError>;
-
   readonly sendEmail: (
     opts: SendEmailOptions,
   ) => Effect.Effect<{ messageId: string }, MailerSendApiError | MailerSendRateLimitError>;

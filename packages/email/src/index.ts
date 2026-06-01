@@ -1,4 +1,4 @@
-export { EmailRenderError, MailerSendApiError, MailerSendRateLimitError, MailerSendValidationError } from "./errors.js";
+export { EmailRenderError, MailerSendApiError, MailerSendRateLimitError } from "./errors.js";
 export { MailerSendClientLive } from "./mailersend-live.js";
 export { MailerSendClient, MailerSendConfig } from "./mailersend.js";
 export type { MailerSendClient as MailerSendClientInterface, SendEmailOptions } from "./mailersend.js";

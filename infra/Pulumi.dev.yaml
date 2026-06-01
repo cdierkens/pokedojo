@@ -3,7 +3,3 @@ config:
   gcp:project: pokemon-496719
   pokedojo-infra:youtubeApiKey:
     secure: v1:yyfVG088/V1csVyX:Eun43a1aC/ovCrZ1cDl8NHei3id+7+4oq2jINuBCxLWvP4c8qBy0FSgfb/w7jvhK3UGB/f9czQ==
-  pokedojo-infra:mailersendApiKey:
-    secure: v1:uInwL214AF/agIUx:Oy0OuVjptPAgAsFhMzk9aSdkOfjzp/4XCW3/jYcS0mKJNmVpoYB2qXypuer0XdOSrFsiizvTH6oOixG95bPlehuo+CusoqI+/IJNzt4W7oHtv8MUOw==
-  pokedojo-infra:adminSecret:
-    secure: v1:xfsCIhEvplUx80CU:rnan3Fy78jBH64c163BPJuSXzB6jOt+vcQWz4ZtWruuKLLV3gDCEEHNCUyT6JWuZ+tF97Rr0Q+ifeMOjVkXCXBY8tLeLKtEOcLoTeC1t9ww=

@@ -1,38 +1,18 @@
 #!/usr/bin/env npx tsx
 /**
- * CLI script to send a newsletter edition to all MailerSend recipients.
+ * CLI script to send a newsletter edition to all waitlist subscribers.
  *
  * Usage:
- *   npx tsx scripts/send-newsletter.mts <editionId> [--dry-run]
+ *   pnpm tsx scripts/send-newsletter.mts <editionId> [--dry-run]
  *
- * Loads environment from apps/web/.env automatically.
+ * Expects MAILERSEND_API_KEY and MAILERSEND_FROM_EMAIL in environment (via .envrc).
+ * Pulls subscriber list from Firestore waitlist collection.
+ * MailerSend handles unsubscribe suppression automatically at send time.
  * The --dry-run flag renders the email and lists recipients without sending.
  */
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-
-// Load .env from project root
-const envPath = resolve(import.meta.dirname, "../.env");
-try {
-  const envFile = readFileSync(envPath, "utf-8");
-  for (const line of envFile.split("\n")) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const eqIdx = trimmed.indexOf("=");
-    if (eqIdx === -1) continue;
-    const key = trimmed.slice(0, eqIdx);
-    const value = trimmed.slice(eqIdx + 1);
-    if (!process.env[key]) {
-      process.env[key] = value;
-    }
-  }
-} catch {
-  // .env not found — rely on environment variables
-}
-
 import { Effect, Layer } from "effect";
 
-import { NewsletterQueries, NewsletterQueriesLive } from "@pokedojo/db";
+import { listWaitlistEmails, NewsletterQueries, NewsletterQueriesLive, ScopedDb, ScopedDbLive } from "@pokedojo/db";
 import {
   MailerSendClient,
   MailerSendClientLive,
@@ -44,7 +24,7 @@ const editionId = process.argv[2];
 const dryRun = process.argv.includes("--dry-run");
 
 if (!editionId) {
-  process.stderr.write("Usage: npx tsx scripts/send-newsletter.mts <editionId> [--dry-run]\n");
+  process.stderr.write("Usage: pnpm tsx scripts/send-newsletter.mts <editionId> [--dry-run]\n");
   process.exit(1);
 }
 
@@ -64,6 +44,7 @@ const MailerSendLive = MailerSendClientLive.pipe(Layer.provide(MailerSendConfigL
 const program = Effect.gen(function* () {
   const queries = yield* NewsletterQueries;
   const mailerSend = yield* MailerSendClient;
+  const scopedDb = yield* ScopedDb;
 
   yield* Effect.logInfo(`Fetching edition: ${editionId}`);
   const edition = yield* queries.getEdition(editionId);
@@ -77,32 +58,32 @@ const program = Effect.gen(function* () {
   const { html, text } = yield* renderEditionEmail(edition);
   yield* Effect.logInfo(`Rendered: ${String(html.length)} chars HTML, ${String(text.length)} chars text`);
 
-  yield* Effect.logInfo("Fetching recipients from MailerSend...");
-  const recipients = yield* mailerSend.listRecipients();
-  yield* Effect.logInfo(`Found ${String(recipients.length)} recipients`);
+  yield* Effect.logInfo("Fetching subscribers from Firestore...");
+  const emails = yield* listWaitlistEmails(scopedDb);
+  yield* Effect.logInfo(`Found ${String(emails.length)} subscribers`);
 
-  if (recipients.length === 0) {
-    yield* Effect.logWarning("No recipients found. Aborting.");
+  if (emails.length === 0) {
+    yield* Effect.logWarning("No subscribers found. Aborting.");
     return;
   }
 
   if (dryRun) {
     yield* Effect.logInfo("[DRY RUN] Would send to:");
-    for (const r of recipients.slice(0, 10)) {
-      yield* Effect.logInfo(`  - ${r.email}`);
+    for (const email of emails.slice(0, 10)) {
+      yield* Effect.logInfo(`  - ${email}`);
     }
-    if (recipients.length > 10) {
-      yield* Effect.logInfo(`  ... and ${String(recipients.length - 10)} more`);
+    if (emails.length > 10) {
+      yield* Effect.logInfo(`  ... and ${String(emails.length - 10)} more`);
     }
     yield* Effect.logInfo("[DRY RUN] No emails sent.");
     return;
   }
 
-  // Send in batches of 50
+  // Send in batches of 50 (MailerSend limit per request)
   const batchSize = 50;
   let sent = 0;
-  for (let i = 0; i < recipients.length; i += batchSize) {
-    const batch = recipients.slice(i, i + batchSize).map((r) => ({ email: r.email }));
+  for (let i = 0; i < emails.length; i += batchSize) {
+    const batch = emails.slice(i, i + batchSize).map((email) => ({ email }));
     yield* mailerSend.sendEmail({
       html,
       subject: `⚡ PokeDojo Weekly — ${editionId}`,
@@ -110,17 +91,18 @@ const program = Effect.gen(function* () {
       to: batch,
     });
     sent += batch.length;
-    yield* Effect.logInfo(`Sent batch: ${String(sent)}/${String(recipients.length)}`);
+    yield* Effect.logInfo(`Sent batch: ${String(sent)}/${String(emails.length)}`);
   }
 
   yield* queries.updateEditionStatus(editionId, "sent", new Date().toISOString());
-  yield* Effect.logInfo(`✅ Done! Newsletter sent to ${String(recipients.length)} recipients.`);
+  yield* Effect.logInfo(`✅ Done! Newsletter sent to ${String(emails.length)} subscribers.`);
 });
 
 Effect.runPromise(
   program.pipe(
     Effect.provide(NewsletterQueriesLive),
     Effect.provide(MailerSendLive),
+    Effect.provide(ScopedDbLive),
   ),
 ).catch((err: unknown) => {
   process.stderr.write(`Fatal error: ${String(err)}\n`);

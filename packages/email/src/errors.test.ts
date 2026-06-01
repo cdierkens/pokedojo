@@ -5,7 +5,6 @@ import {
   EmailRenderError,
   MailerSendApiError,
   MailerSendRateLimitError,
-  MailerSendValidationError,
 } from "./errors.js";
 
 describe("email errors", () => {
@@ -20,12 +19,6 @@ describe("email errors", () => {
     const error = new MailerSendRateLimitError({ retryAfter: 60 });
     expect(error._tag).toBe("MailerSendRateLimitError");
     expect(error.retryAfter).toBe(60);
-  });
-
-  it("MailerSendValidationError has correct tag", () => {
-    const error = new MailerSendValidationError({ field: "email", message: "invalid" });
-    expect(error._tag).toBe("MailerSendValidationError");
-    expect(error.field).toBe("email");
   });
 
   it("EmailRenderError has correct tag", () => {

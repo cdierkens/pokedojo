@@ -58,3 +58,22 @@ export function addToWaitlist(scopedDb: ScopedDb, email: string) {
     },
   });
 }
+
+export function listWaitlistEmails(scopedDb: ScopedDb) {
+  return Effect.tryPromise({
+    catch: (error) => new Error(`Failed to list waitlist emails: ${error}`),
+    try: async () => {
+      const snapshot = await scopedDb
+        .scopedCollection(WAITLIST_COLLECTION)
+        .where("isWaitlisted", "==", true)
+        .get();
+
+      return snapshot.docs
+        .map((doc) => {
+          const email: unknown = doc.get("email");
+          return typeof email === "string" ? email : "";
+        })
+        .filter(Boolean);
+    },
+  });
+}
