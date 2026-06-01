@@ -4,7 +4,6 @@ import tsconfigPaths from "vite-tsconfig-paths";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  envDir: "../..",
   plugins: [
     !process.env.VITEST ? reactRouter() : null,
     tsconfigPaths(),
