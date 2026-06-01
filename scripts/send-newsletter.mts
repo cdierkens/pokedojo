@@ -5,13 +5,31 @@
  * Usage:
  *   npx tsx scripts/send-newsletter.mts <editionId> [--dry-run]
  *
- * Environment:
- *   MAILERSEND_API_KEY       — MailerSend API token
- *   MAILERSEND_FROM_EMAIL    — Sender address (default: newsletter@mail.pokedojo.pro)
- *   GOOGLE_CLOUD_PROJECT     — GCP project for Firestore
- *
+ * Loads environment from apps/web/.env automatically.
  * The --dry-run flag renders the email and lists recipients without sending.
  */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+// Load .env from apps/web/.env (same file the dev server uses)
+const envPath = resolve(import.meta.dirname, "../apps/web/.env");
+try {
+  const envFile = readFileSync(envPath, "utf-8");
+  for (const line of envFile.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eqIdx = trimmed.indexOf("=");
+    if (eqIdx === -1) continue;
+    const key = trimmed.slice(0, eqIdx);
+    const value = trimmed.slice(eqIdx + 1);
+    if (!process.env[key]) {
+      process.env[key] = value;
+    }
+  }
+} catch {
+  // .env not found — rely on environment variables
+}
+
 import { Effect, Layer } from "effect";
 
 import { NewsletterQueries, NewsletterQueriesLive } from "@pokedojo/db";
