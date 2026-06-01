@@ -54,6 +54,7 @@ export const ActionEventTypeSchema = S.Literal(
   "PLAY_STADIUM",
   "PLAY_SUPPORTER",
   "PLAY_TOOL",
+  "PROMOTE",
   "RETREAT",
   "SWITCH_ACTIVE",
   "TAKE_PRIZE",

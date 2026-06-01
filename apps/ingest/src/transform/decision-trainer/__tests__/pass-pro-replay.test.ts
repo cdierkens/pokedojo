@@ -278,7 +278,7 @@ describe("proReplayPass", () => {
         {
           actionIndex: 0,
           boardAfter: postKOBoard,
-          correctAction: { cardId: "sv6-92", detail: "Promote Dreepy", type: "SWITCH_ACTIVE" },
+          correctAction: { cardId: "sv6-92", detail: "Promote Dreepy", type: "PROMOTE" },
           difficulty: "beginner",
           explanation: {
             alternatives: [],

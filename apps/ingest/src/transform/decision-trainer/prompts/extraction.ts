@@ -41,7 +41,8 @@ Each action is an object with:
 | RETREAT | costPaid (number of energy discarded) |
 | ATTACK | attackName, damage (optional number) |
 | USE_ABILITY | abilityName, cardId (Pokémon with the ability) |
-| SWITCH_ACTIVE | targetId (new active Pokémon cardId) |
+| SWITCH_ACTIVE | targetId (new active Pokémon cardId) — voluntary swap |
+| PROMOTE | targetId (new active Pokémon cardId) — forced after KO |
 | TAKE_PRIZE | count (number of prizes taken) |
 | PASS | {} (empty) |
 | CONCEDE | {} (empty) |
