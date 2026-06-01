@@ -54,7 +54,7 @@ export const makeNewsletterQueries = (db: FirebaseFirestore.Firestore): Newslett
       },
     }),
 
-  updateEditionStatus: (id: string, status: "approved" | "sent", sentAt?: string) =>
+  updateEditionStatus: (id: string, status: "approved" | "sending" | "sent", sentAt?: string) =>
     Effect.tryPromise({
       catch: (err) => classifyAsQueryError('updateEditionStatus', err),
       try: async () => {

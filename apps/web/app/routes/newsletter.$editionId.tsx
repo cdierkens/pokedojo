@@ -75,6 +75,11 @@ export default function NewsletterDetail() {
               Sent
             </span>
           )}
+          {edition.status === 'sending' && (
+            <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-400 uppercase">
+              Sending
+            </span>
+          )}
         </div>
       </div>
 

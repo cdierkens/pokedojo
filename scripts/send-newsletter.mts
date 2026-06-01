@@ -33,9 +33,14 @@ if (!process.env.MAILERSEND_API_KEY) {
   process.exit(1);
 }
 
+if (!process.env.MAILERSEND_FROM_EMAIL) {
+  process.stderr.write("Error: MAILERSEND_FROM_EMAIL environment variable is required\n");
+  process.exit(1);
+}
+
 const MailerSendConfigLive = Layer.succeed(MailerSendConfig, {
   apiKey: process.env.MAILERSEND_API_KEY,
-  fromEmail: process.env.MAILERSEND_FROM_EMAIL ?? "newsletter@mail.pokedojo.pro",
+  fromEmail: process.env.MAILERSEND_FROM_EMAIL,
   fromName: "PokeDojo",
 });
 
@@ -46,11 +51,25 @@ const program = Effect.gen(function* () {
   const mailerSend = yield* MailerSendClient;
   const scopedDb = yield* ScopedDb;
 
+  // Environment guard — log which DB we're targeting
+  const env = process.env.POKEDOJO_ENV ?? "dev";
+  yield* Effect.logInfo(`Environment: ${env}`);
+
+  if (!dryRun && env !== "prod") {
+    yield* Effect.logWarning("⚠️  Not running in prod! Set POKEDOJO_ENV=prod for real sends.");
+    yield* Effect.logWarning("Continuing anyway — MailerSend suppression will filter test addresses.");
+  }
+
   yield* Effect.logInfo(`Fetching edition: ${editionId}`);
   const edition = yield* queries.getEdition(editionId);
 
+  // Status guard — only send approved editions
   if (edition.status === "sent") {
     yield* Effect.logWarning("This edition has already been sent. Aborting.");
+    return;
+  }
+  if (edition.status !== "approved" && !dryRun) {
+    yield* Effect.logWarning(`Edition status is "${edition.status}" — must be "approved" to send. Aborting.`);
     return;
   }
 
@@ -60,7 +79,7 @@ const program = Effect.gen(function* () {
 
   yield* Effect.logInfo("Fetching subscribers from Firestore...");
   const emails = yield* listWaitlistEmails(scopedDb);
-  yield* Effect.logInfo(`Found ${String(emails.length)} subscribers`);
+  yield* Effect.logInfo(`Found ${String(emails.length)} subscribers (deduplicated + validated)`);
 
   if (emails.length === 0) {
     yield* Effect.logWarning("No subscribers found. Aborting.");
@@ -78,6 +97,10 @@ const program = Effect.gen(function* () {
     yield* Effect.logInfo("[DRY RUN] No emails sent.");
     return;
   }
+
+  // Mark as sending to prevent duplicate sends from concurrent runs
+  yield* queries.updateEditionStatus(editionId, "sending");
+  yield* Effect.logInfo("Edition marked as 'sending'");
 
   // Send via bulk endpoint — each recipient gets their own individual email
   // MailerSend bulk accepts up to 500 messages per request
