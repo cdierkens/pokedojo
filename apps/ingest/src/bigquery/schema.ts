@@ -197,6 +197,9 @@ function resolveItemUrl(row: RawItemRow, meta: Record<string, unknown>): string 
   if (row.source === "youtube") {
     return `https://www.youtube.com/watch?v=${row.source_item_id}`;
   }
+  if (row.source === "reddit") {
+    return `https://reddit.com/r/pkmntcg/comments/${row.source_item_id}`;
+  }
   return "";
 }
 
