@@ -8,8 +8,8 @@
 import { Effect, Schema } from "effect";
 
 import type { NewsletterItem } from "../adapters/newsletter-item.js";
-import type { GeminiRankedSource, NewsletterEdition, RankedStory, StoryCluster } from "./types.js";
 import type { CreatorAppearance } from "../editions/creator-history.js";
+import type { GeminiRankedSource, NewsletterEdition, RankedStory, StoryCluster } from "./types.js";
 
 import { GeminiApiError, GeminiAuthError, GeminiParseError, GeminiService } from "./gemini.js";
 import { GeminiWriteResponseSchema, SECTION_META } from "./types.js";
@@ -138,6 +138,14 @@ export function sourceLabel(source: string): string {
 
 const MAX_SOURCES = 3;
 
+export interface WriteEditionOptions {
+  readonly creatorHistory?: readonly CreatorAppearance[];
+}
+
+// ---------------------------------------------------------------------------
+// Main
+// ---------------------------------------------------------------------------
+
 /**
  * Select the top sources for a story:
  * 1. Match LLM-ranked URLs against real cluster items (capped at 3)
@@ -208,14 +216,6 @@ export function selectTopSources(
   }
 
   return matched;
-}
-
-// ---------------------------------------------------------------------------
-// Main
-// ---------------------------------------------------------------------------
-
-export interface WriteEditionOptions {
-  readonly creatorHistory?: readonly CreatorAppearance[];
 }
 
 export const writeEdition = (

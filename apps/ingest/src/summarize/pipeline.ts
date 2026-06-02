@@ -28,20 +28,20 @@ export type SummarizeError =
   | GeminiParseError
   | InsufficientItemsError;
 
-export class InsufficientItemsError extends Data.TaggedError("InsufficientItemsError")<{
-  readonly count: number;
-}> {
-  get message(): string {
-    return `Not enough items to generate a newsletter (got ${this.count}, need at least 3)`;
-  }
+export interface SummarizeOptions {
+  readonly creatorHistory?: readonly CreatorAppearance[];
 }
 
 // ---------------------------------------------------------------------------
 // Pipeline
 // ---------------------------------------------------------------------------
 
-export interface SummarizeOptions {
-  readonly creatorHistory?: readonly CreatorAppearance[];
+export class InsufficientItemsError extends Data.TaggedError("InsufficientItemsError")<{
+  readonly count: number;
+}> {
+  get message(): string {
+    return `Not enough items to generate a newsletter (got ${this.count}, need at least 3)`;
+  }
 }
 
 /**

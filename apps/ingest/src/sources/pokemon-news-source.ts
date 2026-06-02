@@ -20,6 +20,7 @@ import type { RawItemRow } from "../bigquery/schema.js";
 import type { BrowserScraper } from "../browser-scrape.js";
 
 import { stableContentHash } from "../bigquery/schema.js";
+import { isOnTopic } from "../content-filter.js";
 import { parseNewsPage, POKEMON_DISCOVERY_URLS } from "../pokemon-com/scraper.js";
 
 // --- Watermark shape ---
@@ -122,6 +123,14 @@ export const makePokemonNewsSource = (deps: {
 
       const url = typeof meta.url === "string" ? meta.url : `https://www.pokemon.com/us/pokemon-news/${unit.id}`;
       const title = typeof meta.title === "string" ? meta.title : unit.id;
+
+      // Topic filter — skip off-topic content
+      const topicCheck = isOnTopic(title);
+      if (!topicCheck.pass) {
+        yield* Effect.logInfo(`Blocked off-topic news: "${title}" (reason: ${topicCheck.reason})`);
+        return { rowsWritten: 0, skipped: "off-topic" };
+      }
+
       const publishedAt = typeof meta.publishedAt === "string" ? meta.publishedAt : new Date().toISOString().slice(0, 10);
       const category = typeof meta.category === "string" ? meta.category : "news";
       const summary = typeof meta.summary === "string" ? meta.summary : title;

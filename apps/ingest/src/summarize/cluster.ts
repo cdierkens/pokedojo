@@ -28,10 +28,26 @@ Rules:
 - Assign one category per cluster from: community, event-announcement, meta-analysis, news, rules-update, set-reveal, strategy, tournament-results
 - Use the most specific category that fits (prefer tournament-results over news for tournament coverage)
 
+TOPIC REJECTION:
+This newsletter covers the physical Pokémon Trading Card Game ONLY.
+Mark a cluster with "rejected": true if it is primarily about any of these OFF-TOPIC games:
+- Pokémon TCG Pocket (mobile game — different rules, different card pool)
+- Digimon Card Game
+- Yu-Gi-Oh!
+- Magic: The Gathering / MTG
+- One Piece Card Game
+- Disney Lorcana
+- Flesh and Blood
+- Cardfight!! Vanguard
+- Hearthstone
+Do NOT reject clusters about Pokémon TCG Live or PTCGO (these are digital versions of the same physical game).
+If a cluster mixes on-topic and off-topic items, keep it (do not reject) but exclude off-topic item indices.
+
 Respond with valid JSON matching this shape:
 {
   "clusters": [
-    { "id": "slug-id", "topic": "Human Topic Name", "category": "category-key", "itemIndices": [0, 3, 7] }
+    { "id": "slug-id", "topic": "Human Topic Name", "category": "category-key", "itemIndices": [0, 3, 7] },
+    { "id": "off-topic-slug", "topic": "Off-Topic Name", "category": "news", "itemIndices": [2], "rejected": true }
   ]
 }
 
@@ -130,7 +146,9 @@ export const clusterItems = (
       }
     }
 
-    const allClusters = [...parsed.clusters, ...orphans];
+    const allClusters = [...parsed.clusters, ...orphans].filter(
+      (c) => !("rejected" in c && c.rejected),
+    );
 
     // Enrich with computed signals
     const categoryFallback = (raw: string): StoryCluster["category"] => {

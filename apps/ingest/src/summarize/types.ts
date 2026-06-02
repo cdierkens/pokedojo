@@ -58,6 +58,7 @@ export const ClusterResponseSchema = S.Struct({
       category: S.String,
       id: S.String,
       itemIndices: S.Array(S.Number),
+      rejected: S.optional(S.Boolean),
       topic: S.String,
     }),
   ),

@@ -22,6 +22,7 @@ import type { RawItemRow } from "../bigquery/schema.js";
 import type { TranscriptService, YouTubeApiClient } from "../youtube/index.js";
 
 import { stableContentHash } from "../bigquery/schema.js";
+import { isOnTopic } from "../content-filter.js";
 
 // --- Watermark ---
 
@@ -199,6 +200,13 @@ export const makeYouTubeCommunitySource = (deps: {
       const video = details[0];
       if (!video) {
         return yield* Effect.fail(new WorkError(`No video details returned for ${videoId}`));
+      }
+
+      // Topic filter — skip off-topic content
+      const topicCheck = isOnTopic(video.title);
+      if (!topicCheck.pass) {
+        yield* Effect.logInfo(`Blocked off-topic video: "${video.title}" (reason: ${topicCheck.reason})`);
+        return { rowsWritten: 0, skipped: "off-topic" };
       }
 
       // 2. Fetch transcript (skip for refresh-only — already have it)

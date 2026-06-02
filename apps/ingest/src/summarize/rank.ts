@@ -40,6 +40,12 @@ Additional rules:
 - More recent content is preferred over older content
 - Pick exactly ${MIN_STORIES} to ${MAX_STORIES} stories
 
+EXCLUSION (safety net):
+NEVER select stories primarily about these off-topic games, even if they appear in the input:
+- Pokémon TCG Pocket (mobile game)
+- Digimon, Yu-Gi-Oh!, Magic: The Gathering, One Piece, Lorcana, Flesh and Blood, Vanguard, Hearthstone
+Stories about Pokémon TCG Live / PTCGO ARE allowed (same physical card game, digital client).
+
 Respond with valid JSON:
 {
   "selected": [

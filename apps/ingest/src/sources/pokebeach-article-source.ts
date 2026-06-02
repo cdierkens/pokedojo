@@ -20,6 +20,7 @@ import type { RawItemRow } from "../bigquery/schema.js";
 import type { BrowserScraper } from "../browser-scrape.js";
 
 import { stableContentHash } from "../bigquery/schema.js";
+import { isOnTopic } from "../content-filter.js";
 import { discoverArticles, extractArticleBody, inferCategory } from "../pokebeach/scraper.js";
 
 // --- Watermark shape ---
@@ -105,6 +106,14 @@ export const makePokeBeachArticleSource = (deps: {
 
       const url = typeof meta.url === "string" ? meta.url : `https://www.pokebeach.com/2026/01/${unit.id}`;
       const title = typeof meta.title === "string" ? meta.title : unit.id;
+
+      // Topic filter — skip off-topic content
+      const topicCheck = isOnTopic(title);
+      if (!topicCheck.pass) {
+        yield* Effect.logInfo(`Blocked off-topic article: "${title}" (reason: ${topicCheck.reason})`);
+        return { rowsWritten: 0, skipped: "off-topic" };
+      }
+
       const publishedAt = typeof meta.publishedAt === "string" ? meta.publishedAt : new Date().toISOString().slice(0, 10);
       const category = typeof meta.category === "string" ? meta.category : inferCategory(title);
 
