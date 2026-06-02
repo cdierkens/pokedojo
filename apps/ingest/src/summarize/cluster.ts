@@ -19,11 +19,16 @@ import { ClusterResponseSchema } from "./types.js";
 
 const SYSTEM_PROMPT = `You are a content clustering engine for a competitive Pokémon TCG newsletter.
 
-Your job: group newsletter items that cover the same event, topic, or announcement into clusters.
+Your job: group newsletter items into BROAD thematic clusters. Each cluster should represent a newsletter-worthy topic with multiple perspectives and sources.
 
 Rules:
-- Items about the same tournament, card reveal, meta shift, or news story belong together
-- A single item with no related items becomes its own cluster (size 1)
+- Target 8-15 clusters total. Prefer FEWER, BROADER clusters over many narrow ones.
+- Group liberally: items about the same tournament, format, meta archetype, creator, or news theme belong together.
+  - Example: all videos/posts about a single Regional Championship → one cluster
+  - Example: multiple deck guides for the same archetype → one cluster
+  - Example: several meta analysis videos from different creators → one cluster
+- A cluster should ideally have 5-15 items. Clusters with only 1-2 items suggest you're splitting too narrowly.
+- Only create a single-item cluster if the item is truly unique with no thematic overlap.
 - Each cluster gets a short descriptive topic name (e.g., "NAIC 2026 Results", "Charizard ex Deck Guide")
 - Assign one category per cluster from: community, event-announcement, meta-analysis, news, rules-update, set-reveal, strategy, tournament-results
 - Use the most specific category that fits (prefer tournament-results over news for tournament coverage)
@@ -46,7 +51,7 @@ If a cluster mixes on-topic and off-topic items, keep it (do not reject) but exc
 Respond with valid JSON matching this shape:
 {
   "clusters": [
-    { "id": "slug-id", "topic": "Human Topic Name", "category": "category-key", "itemIndices": [0, 3, 7] },
+    { "id": "slug-id", "topic": "Human Topic Name", "category": "category-key", "itemIndices": [0, 3, 7, 12, 15, 20] },
     { "id": "off-topic-slug", "topic": "Off-Topic Name", "category": "news", "itemIndices": [2], "rejected": true }
   ]
 }
