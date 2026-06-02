@@ -10,6 +10,17 @@ import { createHash } from "node:crypto";
 import type { NewsletterItem } from "../adapters/newsletter-item.js";
 import type { EnrichedNewsletterItem } from "../adapters/newsletter-item.js";
 
+// BigQuery returns TIMESTAMP columns as BigQueryTimestamp objects ({ value: string })
+// rather than plain strings. This schema handles both forms.
+const BigQueryTimestampString = S.transform(
+  S.Union(S.String, S.Struct({ value: S.String })),
+  S.String,
+  {
+    decode: (input) => (typeof input === "string" ? input : input.value),
+    encode: (s) => s,
+  },
+);
+
 // --- BigQuery row schema ---
 
 export const SourceLiteral = S.Literal(
@@ -52,9 +63,9 @@ export const RawItemRowSchema = S.Struct({
   category: CategoryLiteral,
   content_hash: S.String,
   content_type: ContentTypeLiteral,
-  ingested_at: S.String,
+  ingested_at: BigQueryTimestampString,
   metadata: S.NullOr(S.Unknown),
-  published_at: S.String,
+  published_at: BigQueryTimestampString,
   row_id: S.String,
   run_id: S.String,
   source: SourceLiteral,
