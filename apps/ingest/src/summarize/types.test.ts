@@ -7,6 +7,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   ClusterResponseSchema,
+  GeminiRankedSourceSchema,
+  GeminiWriteResponseSchema,
   type NewsletterEdition,
   NewsletterEditionSchema,
   RankResponseSchema,
@@ -225,6 +227,111 @@ describe("NewsletterEditionSchema", () => {
     );
 
     await expect(result).rejects.toThrow();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// GeminiRankedSourceSchema
+// ---------------------------------------------------------------------------
+
+describe("GeminiRankedSourceSchema", () => {
+  it("should decode a valid ranked source", async () => {
+    const raw = {
+      reason: "Best tournament coverage",
+      url: "https://pokebeach.com/naic-results",
+    };
+
+    const result = await Effect.runPromise(
+      Schema.decodeUnknown(GeminiRankedSourceSchema)(raw),
+    );
+
+    expect(result.url).toBe("https://pokebeach.com/naic-results");
+    expect(result.reason).toBe("Best tournament coverage");
+  });
+
+  it("should reject missing url", async () => {
+    const raw = { reason: "Good source" };
+
+    const result = Effect.runPromise(
+      Schema.decodeUnknown(GeminiRankedSourceSchema)(raw),
+    );
+
+    await expect(result).rejects.toThrow();
+  });
+
+  it("should reject missing reason", async () => {
+    const raw = { url: "https://example.com" };
+
+    const result = Effect.runPromise(
+      Schema.decodeUnknown(GeminiRankedSourceSchema)(raw),
+    );
+
+    await expect(result).rejects.toThrow();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// GeminiWriteResponseSchema (with topSources)
+// ---------------------------------------------------------------------------
+
+describe("GeminiWriteResponseSchema with topSources", () => {
+  it("should decode a write response that includes topSources", async () => {
+    const raw = {
+      generatedAt: "2026-06-02T12:00:00Z",
+      id: "2026-06-02",
+      intro: "A big week.",
+      sections: [
+        {
+          category: "strategy",
+          emoji: "🎯",
+          stories: [
+            {
+              blurb: "Gardevoir adapts.",
+              headline: "Gardevoir Keeps Winning",
+              topSources: [
+                { reason: "Best analysis", url: "https://youtube.com/watch?v=1" },
+                { reason: "Data-backed", url: "https://pokebeach.com/gardevoir" },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    const result = await Effect.runPromise(
+      Schema.decodeUnknown(GeminiWriteResponseSchema)(raw),
+    );
+
+    expect(result.sections[0].stories[0].topSources).toHaveLength(2);
+    expect(result.sections[0].stories[0].topSources?.[0].url).toBe(
+      "https://youtube.com/watch?v=1",
+    );
+  });
+
+  it("should decode a write response without topSources (backward compat)", async () => {
+    const raw = {
+      generatedAt: "2026-06-02T12:00:00Z",
+      id: "2026-06-02",
+      intro: "A big week.",
+      sections: [
+        {
+          category: "strategy",
+          emoji: "🎯",
+          stories: [
+            {
+              blurb: "Gardevoir adapts.",
+              headline: "Gardevoir Keeps Winning",
+            },
+          ],
+        },
+      ],
+    };
+
+    const result = await Effect.runPromise(
+      Schema.decodeUnknown(GeminiWriteResponseSchema)(raw),
+    );
+
+    expect(result.sections[0].stories[0].topSources).toBeUndefined();
   });
 });
 
