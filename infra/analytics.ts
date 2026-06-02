@@ -45,6 +45,33 @@ export function createAnalytics(args: {
         member: sink.writerIdentity,
     });
 
+    // --- Log-Based Metric: Page Views by URL ---
+
+    const pageViewMetric = new gcp.logging.Metric("page-views-by-url", {
+        name: "pokedojo/page_views_by_url",
+        description: "Counts page views per URL path, excluding data fetches and static assets",
+        filter: [
+            'resource.type = "cloud_run_revision"',
+            '(resource.labels.service_name = "pokedojo-web-prod" OR resource.labels.service_name = "pokedojo-web-dev")',
+            'httpRequest.requestMethod = "GET"',
+            'httpRequest.status = 200',
+            'NOT httpRequest.requestUrl =~ "\\.(data|js|css|ico|png|jpg|svg|woff2?)$"',
+            'NOT httpRequest.requestUrl =~ "/__manifest"',
+        ].join("\n AND "),
+        labelExtractors: {
+            url_path: 'REGEXP_EXTRACT(httpRequest.requestUrl, "https?://[^/]+(/[^?]*)")',
+            service: "EXTRACT(resource.labels.service_name)",
+        },
+        metricDescriptor: {
+            metricKind: "DELTA",
+            valueType: "INT64",
+            labels: [
+                { key: "url_path", valueType: "STRING", description: "URL path" },
+                { key: "service", valueType: "STRING", description: "Cloud Run service name" },
+            ],
+        },
+    });
+
     // --- Cloud Monitoring Dashboard ---
 
     const dashboardJson = {
@@ -198,6 +225,32 @@ export function createAnalytics(args: {
                         },
                     },
                 },
+                {
+                    xPos: 0,
+                    yPos: 8,
+                    width: 12,
+                    height: 4,
+                    widget: {
+                        title: "Page Views by URL (prod)",
+                        xyChart: {
+                            dataSets: [{
+                                timeSeriesQuery: {
+                                    timeSeriesFilter: {
+                                        filter: 'metric.type = "logging.googleapis.com/user/pokedojo/page_views_by_url" AND metric.labels.service = "pokedojo-web-prod"',
+                                        aggregation: {
+                                            alignmentPeriod: "3600s",
+                                            perSeriesAligner: "ALIGN_SUM",
+                                            crossSeriesReducer: "REDUCE_SUM",
+                                            groupByFields: ["metric.labels.url_path"],
+                                        },
+                                    },
+                                },
+                                plotType: "STACKED_BAR",
+                            }],
+                            yAxis: { label: "views" },
+                        },
+                    },
+                },
             ],
         },
     };
@@ -206,5 +259,5 @@ export function createAnalytics(args: {
         dashboardJson: JSON.stringify(dashboardJson),
     });
 
-    return { dataset, sink, dashboard };
+    return { dataset, sink, dashboard, pageViewMetric };
 }
