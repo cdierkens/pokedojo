@@ -150,7 +150,11 @@ export const EditionStoreLive = Layer.effect(
               message: `Failed to save edition ${edition.id}: ${String(e)}`,
             }),
           try: async () => {
-            await col.doc(edition.id).set(edition);
+            const docRef = col.doc(edition.id);
+            // Write latest (top-level doc for web app reads)
+            await docRef.set(edition);
+            // Write versioned copy to runs subcollection
+            await docRef.collection("runs").doc(edition.runId).set(edition);
           },
         }),
 
