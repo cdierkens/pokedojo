@@ -1,6 +1,7 @@
 import * as pulumi from "@pulumi/pulumi";
 import * as gcp from "@pulumi/gcp";
 
+import { createAnalytics } from "./analytics";
 import { createCiCd } from "./cicd";
 import { createIngestInfra } from "./ingest";
 import { createWebServices } from "./web";
@@ -65,6 +66,10 @@ const { ingestService, ingestQueue } = createIngestInfra({
     region,
 });
 
+// --- Analytics ---
+
+const { dataset: analyticsDataset } = createAnalytics({ project, region });
+
 // --- Outputs ---
 
 export const firestoreDbName = firestoreDb.name;
@@ -75,3 +80,4 @@ export const wifProviderName = wifProvider.name;
 export const deployServiceAccount = deploySa.email;
 export const ingestServiceUrl = ingestService.uri;
 export const ingestQueueName = ingestQueue.name;
+export const analyticsDatasetId = analyticsDataset.datasetId;
