@@ -132,8 +132,8 @@ const program = Effect.gen(function* () {
 
   const reader = yield* BigQueryReader;
   const rows = yield* reader.queryLatestPerItem({
-    since: window.since,
-    until: window.until,
+    publishedSince: window.since,
+    publishedUntil: window.until,
   });
   yield* Effect.logInfo(`Read ${rows.length} unique items from BigQuery`);
 
