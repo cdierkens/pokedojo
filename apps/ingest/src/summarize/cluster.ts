@@ -23,11 +23,12 @@ Your job: group newsletter items into BROAD thematic clusters. Each cluster shou
 
 Rules:
 - Target 8-15 clusters total. Prefer FEWER, BROADER clusters over many narrow ones.
-- Group liberally: items about the same tournament, format, meta archetype, creator, or news theme belong together.
-  - Example: all videos/posts about a single Regional Championship → one cluster
-  - Example: multiple deck guides for the same archetype → one cluster
-  - Example: several meta analysis videos from different creators → one cluster
-- A cluster should ideally have 5-15 items. Clusters with only 1-2 items suggest you're splitting too narrowly.
+- CROSS-PLATFORM GROUPING IS CRITICAL: A YouTube video, a Reddit discussion, and an article about the SAME TOPIC belong in the SAME cluster. The "source" field tells you where it came from — ignore it when deciding clusters. Group by TOPIC, not by platform.
+  - Example: A YouTube tier list video + a Reddit "what's the best deck?" thread + a PokéBeach meta article → ALL in one "Meta Analysis" cluster
+  - Example: A YouTube tournament recap + a Reddit tournament discussion + a Limitless standings page → ALL in one tournament cluster
+  - Example: A YouTube deck profile + a Reddit "how to play X?" thread → same strategy cluster
+- Group liberally: items about the same tournament, format, meta archetype, or news theme belong together REGARDLESS of whether they are videos, Reddit posts, articles, or data.
+- A cluster should ideally have 5-15 items from MULTIPLE platforms. Clusters with only YouTube or only Reddit suggest you're splitting by source instead of topic.
 - Only create a single-item cluster if the item is truly unique with no thematic overlap.
 - Each cluster gets a short descriptive topic name (e.g., "NAIC 2026 Results", "Charizard ex Deck Guide")
 - Assign one category per cluster from: community, event-announcement, meta-analysis, news, rules-update, set-reveal, strategy, tournament-results

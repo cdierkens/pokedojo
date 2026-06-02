@@ -30,6 +30,16 @@ const LOOKBACK_DAYS = 7;
 const HISTORY_LOOKBACK_WEEKS = 4;
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
+/** Content types eligible for the newsletter pipeline (allowlist). */
+const NEWSLETTER_CONTENT_TYPES = [
+  "article",
+  "community_video",
+  "post",
+  "tournament_result",
+  "tweet",
+  "vod_transcript",
+] as const;
+
 // ---------------------------------------------------------------------------
 // Exported helpers (tested independently)
 // ---------------------------------------------------------------------------
@@ -132,6 +142,7 @@ const program = Effect.gen(function* () {
 
   const reader = yield* BigQueryReader;
   const rows = yield* reader.queryLatestPerItem({
+    includeContentTypes: NEWSLETTER_CONTENT_TYPES,
     publishedSince: window.since,
     publishedUntil: window.until,
   });

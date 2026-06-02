@@ -22,6 +22,7 @@ export interface BigQueryReader {
 
 export interface QueryParams {
   readonly category?: string;
+  readonly includeContentTypes?: readonly string[];
   readonly limit?: number;
   readonly publishedSince?: Date;
   readonly publishedUntil?: Date;
@@ -68,6 +69,10 @@ export const BigQueryReaderLive = Layer.effect(
       if (params.category) {
         conditions.push("category = @category");
         queryParams.category = params.category;
+      }
+      if (params.includeContentTypes && params.includeContentTypes.length > 0) {
+        conditions.push("content_type IN UNNEST(@includeContentTypes)");
+        queryParams.includeContentTypes = [...params.includeContentTypes];
       }
 
       const clause = conditions.length > 0 ? conditions.join(" AND ") : "TRUE";
