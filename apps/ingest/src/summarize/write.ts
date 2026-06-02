@@ -32,7 +32,9 @@ Style rules:
 Source ranking rules:
 - For each story, pick the top 3 most relevant sources from the provided items
 - Rank by editorial value: which links would YOU click to learn more?
-- Prefer diverse creators — don't put the same creator as the #1 source in more than 2 stories
+- CRITICAL: Prefer source diversity — pick from DIFFERENT platforms (Reddit, PokéBeach, YouTube, etc.) before picking multiple links from the same platform
+- Don't put the same creator as the #1 source in more than 2 stories
+- If a cluster has Reddit threads, articles, AND videos, the topSources should ideally include at least one of each type
 - Return them in the "topSources" field as [{url, reason}]
 
 Output format — respond with valid JSON:
@@ -150,103 +152,80 @@ export interface WriteEditionOptions {
 // ---------------------------------------------------------------------------
 
 /**
- * Select the top sources for a story:
- * 1. Match LLM-ranked URLs against real cluster items (capped at 3)
- * 2. If fewer than 3 match, fall back to first diverse sources from cluster
+ * Select the top sources for a story with enforced platform diversity:
+ * 1. Match LLM-ranked URLs against real cluster items
+ * 2. Enforce diversity: if all matches are from the same platform and alternatives exist, swap in
+ * 3. If fewer than 3 match, fill from cluster preferring different platforms
  */
 export function selectTopSources(
   llmRanked: readonly GeminiRankedSource[] | undefined,
   clusterItems: readonly NewsletterItem[],
 ): { label: string; title: string; url: string }[] {
-  const matched: { label: string; title: string; url: string }[] = [];
+  type Source = { label: string; title: string; url: string; source: string };
 
+  const toSource = (item: NewsletterItem): Source => ({
+    label: item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source,
+    source: item.source,
+    title: item.title,
+    url: item.url,
+  });
+
+  // Step 1: match LLM picks
+  let matched: Source[] = [];
   if (llmRanked && llmRanked.length > 0) {
     const itemsByUrl = new Map(
       clusterItems.map((item) => [item.url.toLowerCase(), item]),
     );
-
     for (const ranked of llmRanked) {
       if (matched.length >= MAX_SOURCES) break;
       const item = itemsByUrl.get(ranked.url.toLowerCase());
-      if (item) {
-        matched.push({
-          label: item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source,
-          title: item.title,
-          url: item.url,
-        });
+      if (item) matched.push(toSource(item));
+    }
+  }
+
+  // Step 2: enforce platform diversity on LLM picks
+  if (matched.length >= 2) {
+    const platforms = new Set(matched.map((m) => m.source));
+    if (platforms.size === 1) {
+      // All from same platform — try to swap the last pick with a different-platform item
+      const matchedUrls = new Set(matched.map((m) => m.url.toLowerCase()));
+      const samePlatform = matched[0].source;
+      const diverse = clusterItems.find(
+        (item) =>
+          item.source !== samePlatform &&
+          !matchedUrls.has(item.url.toLowerCase()),
+      );
+      if (diverse) {
+        matched[matched.length - 1] = toSource(diverse);
       }
     }
   }
 
-  // If we got enough, return them
-  if (matched.length >= MAX_SOURCES) {
-    return matched;
-  }
+  // Step 3: fill to MAX_SOURCES using diversity-first from cluster
+  if (matched.length < MAX_SOURCES) {
+    const usedUrls = new Set(matched.map((m) => m.url.toLowerCase()));
+    const usedPlatforms = new Set(matched.map((m) => m.source));
 
-  // Fallback: fill with diverse sources from the cluster (skip already-matched)
-  if (matched.length === 0) {
-    // Full fallback — prefer diverse sources (different platforms)
-    const seen = new Set<string>();
-    const seenSources = new Set<string>();
-    const fallback: { label: string; title: string; url: string }[] = [];
-
-    // First pass: pick one per unique source platform
+    // First: different platforms
     for (const item of clusterItems) {
-      if (fallback.length >= MAX_SOURCES) break;
-      const normalizedUrl = item.url.toLowerCase();
-      if (seen.has(normalizedUrl)) continue;
-      if (seenSources.has(item.source)) continue;
-      seen.add(normalizedUrl);
-      seenSources.add(item.source);
-
-      fallback.push({
-        label: item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source,
-        title: item.title,
-        url: item.url,
-      });
+      if (matched.length >= MAX_SOURCES) break;
+      if (usedUrls.has(item.url.toLowerCase())) continue;
+      if (usedPlatforms.has(item.source)) continue;
+      usedUrls.add(item.url.toLowerCase());
+      usedPlatforms.add(item.source);
+      matched.push(toSource(item));
     }
 
-    // Second pass: fill remaining slots if needed
+    // Then: any remaining
     for (const item of clusterItems) {
-      if (fallback.length >= MAX_SOURCES) break;
-      const normalizedUrl = item.url.toLowerCase();
-      if (seen.has(normalizedUrl)) continue;
-      seen.add(normalizedUrl);
-
-      fallback.push({
-        label: item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source,
-        title: item.title,
-        url: item.url,
-      });
+      if (matched.length >= MAX_SOURCES) break;
+      if (usedUrls.has(item.url.toLowerCase())) continue;
+      usedUrls.add(item.url.toLowerCase());
+      matched.push(toSource(item));
     }
-
-    return fallback;
   }
 
-  // Partial match — fill remaining from unmatched items, preferring source diversity
-  const matchedUrls = new Set(matched.map((m) => m.url.toLowerCase()));
-  const matchedSources = new Set(matched.map((m) => m.label));
-
-  // First: prefer items from different sources
-  for (const item of clusterItems) {
-    if (matched.length >= MAX_SOURCES) break;
-    if (matchedUrls.has(item.url.toLowerCase())) continue;
-    const label = item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source;
-    if (matchedSources.has(label)) continue;
-    matchedUrls.add(item.url.toLowerCase());
-    matchedSources.add(label);
-    matched.push({ label, title: item.title, url: item.url });
-  }
-
-  // Then: fill any remaining slots regardless of source
-  for (const item of clusterItems) {
-    if (matched.length >= MAX_SOURCES) break;
-    if (matchedUrls.has(item.url.toLowerCase())) continue;
-    const label = item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source;
-    matched.push({ label, title: item.title, url: item.url });
-  }
-
-  return matched;
+  return matched.map(({ label, title, url }) => ({ label, title, url }));
 }
 
 export const writeEdition = (
