@@ -8,7 +8,8 @@
 import { Effect, Schema } from "effect";
 
 import type { NewsletterItem } from "../adapters/newsletter-item.js";
-import type { NewsletterEdition, RankedStory, StoryCluster } from "./types.js";
+import type { GeminiRankedSource, NewsletterEdition, RankedStory, StoryCluster } from "./types.js";
+import type { CreatorAppearance } from "../editions/creator-history.js";
 
 import { GeminiApiError, GeminiAuthError, GeminiParseError, GeminiService } from "./gemini.js";
 import { GeminiWriteResponseSchema, SECTION_META } from "./types.js";
@@ -28,6 +29,12 @@ Style rules:
 - Use present tense for current events ("Charizard ex dominates..." not "dominated")
 - Include specific details when available (player names, deck archetypes, tournament names)
 
+Source ranking rules:
+- For each story, pick the top 3 most relevant sources from the provided items
+- Rank by editorial value: which links would YOU click to learn more?
+- Prefer diverse creators — don't put the same creator as the #1 source in more than 2 stories
+- Return them in the "topSources" field as [{url, reason}]
+
 Output format — respond with valid JSON:
 {
   "id": "YYYY-MM-DD",
@@ -41,14 +48,17 @@ Output format — respond with valid JSON:
         {
           "headline": "Short Punchy Headline",
           "blurb": "2-3 sentence editorial summary.",
-          "imageUrl": "optional-best-image-url"
+          "imageUrl": "optional-best-image-url",
+          "topSources": [
+            {"url": "exact-url-from-items", "reason": "why this source is most relevant"}
+          ]
         }
       ]
     }
   ]
 }
 
-Do NOT include source links — they will be added automatically from the source data.
+The topSources URLs MUST be exact matches from the source items provided. Pick up to 3 per story.
 
 Group stories by section. Order sections by importance (tournament results first, community last).`;
 
@@ -56,6 +66,7 @@ function buildPrompt(
   ranked: RankedStory[],
   clusters: StoryCluster[],
   items: NewsletterItem[],
+  creatorHistory?: readonly CreatorAppearance[],
 ): string {
   const today = new Date().toISOString().slice(0, 10);
   const clusterMap = new Map(clusters.map((c) => [c.id, c]));
@@ -70,6 +81,7 @@ function buildPrompt(
       .map((item) => ({
         imageUrl: item.imageUrl,
         source: item.source,
+        sourceLabel: item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source,
         summary: item.summary,
         title: item.title,
         url: item.url,
@@ -85,13 +97,23 @@ function buildPrompt(
     };
   }).filter(Boolean);
 
+  let historyBlock = "";
+  if (creatorHistory && creatorHistory.length > 0) {
+    const lines = creatorHistory.map(
+      (a) => `  - ${a.creatorId}: featured ${String(a.storyCount)} time(s) in edition ${a.editionId}`,
+    );
+    historyBlock = `\n\nCreator history (recent editions — try to avoid over-featuring the same creators):\n${lines.join("\n")}`;
+  }
+
   return `Today's date: ${today}
 
 Write the Dojo Dispatch newsletter for these ${stories.length} stories:
 
 ${JSON.stringify(stories, null, 2)}
 
-Remember: group by section, pick the best image from each story's items (prefer PokéBeach/Pokemon.com images over YouTube thumbnails). Do NOT generate source links — they are added automatically.`;
+For each story, select the top 3 most relevant source URLs from the storyItems and include them in "topSources". The URLs must exactly match the item URLs provided.${historyBlock}
+
+Remember: group by section, pick the best image from each story's items (prefer PokéBeach/Pokemon.com images over YouTube thumbnails).`;
 }
 
 // ---------------------------------------------------------------------------
@@ -111,13 +133,96 @@ export function sourceLabel(source: string): string {
 }
 
 // ---------------------------------------------------------------------------
+// Source selection — picks top 3 from LLM ranking or falls back
+// ---------------------------------------------------------------------------
+
+const MAX_SOURCES = 3;
+
+/**
+ * Select the top sources for a story:
+ * 1. Match LLM-ranked URLs against real cluster items (capped at 3)
+ * 2. If fewer than 3 match, fall back to first diverse sources from cluster
+ */
+export function selectTopSources(
+  llmRanked: readonly GeminiRankedSource[] | undefined,
+  clusterItems: readonly NewsletterItem[],
+): { label: string; title: string; url: string }[] {
+  const matched: { label: string; title: string; url: string }[] = [];
+
+  if (llmRanked && llmRanked.length > 0) {
+    const itemsByUrl = new Map(
+      clusterItems.map((item) => [item.url.toLowerCase(), item]),
+    );
+
+    for (const ranked of llmRanked) {
+      if (matched.length >= MAX_SOURCES) break;
+      const item = itemsByUrl.get(ranked.url.toLowerCase());
+      if (item) {
+        matched.push({
+          label: item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source,
+          title: item.title,
+          url: item.url,
+        });
+      }
+    }
+  }
+
+  // If we got enough, return them
+  if (matched.length >= MAX_SOURCES) {
+    return matched;
+  }
+
+  // Fallback: fill with diverse sources from the cluster (skip already-matched)
+  if (matched.length === 0) {
+    // Full fallback — return first MAX_SOURCES unique items
+    const seen = new Set<string>();
+    const fallback: { label: string; title: string; url: string }[] = [];
+
+    for (const item of clusterItems) {
+      if (fallback.length >= MAX_SOURCES) break;
+      const normalizedUrl = item.url.toLowerCase();
+      if (seen.has(normalizedUrl)) continue;
+      seen.add(normalizedUrl);
+
+      fallback.push({
+        label: item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source,
+        title: item.title,
+        url: item.url,
+      });
+    }
+
+    return fallback;
+  }
+
+  // Partial match — fill remaining from unmatched items
+  const matchedUrls = new Set(matched.map((m) => m.url.toLowerCase()));
+  for (const item of clusterItems) {
+    if (matched.length >= MAX_SOURCES) break;
+    if (matchedUrls.has(item.url.toLowerCase())) continue;
+
+    matched.push({
+      label: item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source,
+      title: item.title,
+      url: item.url,
+    });
+  }
+
+  return matched;
+}
+
+// ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
+
+export interface WriteEditionOptions {
+  readonly creatorHistory?: readonly CreatorAppearance[];
+}
 
 export const writeEdition = (
   ranked: RankedStory[],
   clusters: StoryCluster[],
   items: NewsletterItem[],
+  options?: WriteEditionOptions,
 ): Effect.Effect<
   NewsletterEdition,
   GeminiApiError | GeminiAuthError | GeminiParseError,
@@ -125,7 +230,7 @@ export const writeEdition = (
 > =>
   Effect.gen(function* () {
     const gemini = yield* GeminiService;
-    const prompt = buildPrompt(ranked, clusters, items);
+    const prompt = buildPrompt(ranked, clusters, items, options?.creatorHistory);
 
     const raw = yield* gemini.generateJson({
       model: "gemini-2.5-pro",
@@ -133,7 +238,7 @@ export const writeEdition = (
       systemPrompt: SYSTEM_PROMPT,
     });
 
-    // Decode without sources — Gemini only produces headline/blurb/imageUrl
+    // Decode — now includes optional topSources per story
     const geminiResponse = yield* Effect.mapError(
       Schema.decodeUnknown(GeminiWriteResponseSchema)(raw),
       (e) => new GeminiParseError({ message: `Invalid write response: ${String(e)}` }),
@@ -152,15 +257,17 @@ export const writeEdition = (
       categoryToClusters.set(cluster.category, existing);
     }
 
-    // Attach real sources to each story
+    // Attach real sources to each story using LLM ranking
     const sections = geminiResponse.sections.map((section) => {
       const clustersForCategory = categoryToClusters.get(section.category) ?? [];
 
       const stories = section.stories.map((story, storyIdx) => {
         const cluster = clustersForCategory[storyIdx];
-        const sources = cluster
-          ? buildSourcesFromCluster(cluster, items)
+        const clusterRealItems = cluster
+          ? cluster.itemIndices.map((idx) => items[idx]).filter(Boolean)
           : [];
+
+        const sources = selectTopSources(story.topSources, clusterRealItems);
 
         return {
           blurb: story.blurb,
@@ -185,25 +292,3 @@ export const writeEdition = (
     };
   });
 
-/** Build deduplicated source links from a cluster's real items */
-function buildSourcesFromCluster(
-  cluster: StoryCluster,
-  items: NewsletterItem[],
-): { label: string; title: string; url: string }[] {
-  const seen = new Set<string>();
-  const sources: { label: string; title: string; url: string }[] = [];
-
-  for (const idx of cluster.itemIndices) {
-    const item = items[idx];
-    if (!item?.url) continue;
-
-    const normalizedUrl = item.url.toLowerCase();
-    if (seen.has(normalizedUrl)) continue;
-    seen.add(normalizedUrl);
-
-    const label = item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source;
-    sources.push({ label, title: item.title, url: item.url });
-  }
-
-  return sources;
-}

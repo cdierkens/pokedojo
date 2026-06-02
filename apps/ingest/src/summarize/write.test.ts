@@ -10,7 +10,7 @@ import type { NewsletterItem } from "../adapters/newsletter-item.js";
 import type { RankedStory, StoryCluster } from "./types.js";
 
 import { makeTestGeminiService } from "./gemini.test.js";
-import { sourceLabel, writeEdition } from "./write.js";
+import { selectTopSources, sourceLabel, writeEdition } from "./write.js";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -122,5 +122,72 @@ describe("sourceLabel", () => {
 
   it("should return the raw source for unknown sources", () => {
     expect(sourceLabel("unknown-source")).toBe("unknown-source");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// selectTopSources
+// ---------------------------------------------------------------------------
+
+describe("selectTopSources", () => {
+  const clusterItems: NewsletterItem[] = [
+    makeItem({ source: "pokebeach", sourceLabel: "PokéBeach", title: "NAIC Day 2", url: "https://pokebeach.com/naic" }),
+    makeItem({ source: "youtube", sourceLabel: "TrickyGym (YouTube)", title: "NAIC Guide", url: "https://youtube.com/watch?v=abc" }),
+    makeItem({ source: "reddit", sourceLabel: "r/pkmntcg", title: "NAIC Thread", url: "https://reddit.com/r/pkmntcg/naic" }),
+    makeItem({ source: "youtube", sourceLabel: "Celio's Network (YouTube)", title: "Deck Tech", url: "https://youtube.com/watch?v=xyz" }),
+  ];
+
+  it("should select sources matching LLM-ranked URLs (capped at 3)", () => {
+    const llmRanked = [
+      { reason: "Best recap", url: "https://youtube.com/watch?v=abc" },
+      { reason: "Data source", url: "https://pokebeach.com/naic" },
+      { reason: "Discussion", url: "https://reddit.com/r/pkmntcg/naic" },
+      { reason: "Extra", url: "https://youtube.com/watch?v=xyz" },
+    ];
+
+    const result = selectTopSources(llmRanked, clusterItems);
+
+    expect(result).toHaveLength(3);
+    expect(result[0].url).toBe("https://youtube.com/watch?v=abc");
+    expect(result[1].url).toBe("https://pokebeach.com/naic");
+    expect(result[2].url).toBe("https://reddit.com/r/pkmntcg/naic");
+  });
+
+  it("should fall back to first 3 diverse sources when LLM picks don't match", () => {
+    const llmRanked = [
+      { reason: "Not real", url: "https://example.com/fake" },
+      { reason: "Also fake", url: "https://example.com/fake2" },
+    ];
+
+    const result = selectTopSources(llmRanked, clusterItems);
+
+    expect(result).toHaveLength(3);
+    // Falls back to first 3 items from the cluster
+    expect(result[0].url).toBe("https://pokebeach.com/naic");
+    expect(result[1].url).toBe("https://youtube.com/watch?v=abc");
+    expect(result[2].url).toBe("https://reddit.com/r/pkmntcg/naic");
+  });
+
+  it("should handle empty LLM ranked list (returns fallback)", () => {
+    const result = selectTopSources([], clusterItems);
+
+    expect(result).toHaveLength(3);
+  });
+
+  it("should handle undefined LLM ranked list (returns fallback)", () => {
+    const result = selectTopSources(undefined, clusterItems);
+
+    expect(result).toHaveLength(3);
+  });
+
+  it("should not exceed available items when cluster has fewer than 3", () => {
+    const fewItems: NewsletterItem[] = [
+      makeItem({ source: "pokebeach", title: "Solo", url: "https://pokebeach.com/solo" }),
+    ];
+
+    const result = selectTopSources(undefined, fewItems);
+
+    expect(result).toHaveLength(1);
+    expect(result[0].url).toBe("https://pokebeach.com/solo");
   });
 });
