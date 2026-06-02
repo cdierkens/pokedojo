@@ -144,43 +144,71 @@ export interface WriteEditionOptions {
 // ---------------------------------------------------------------------------
 
 /**
- * Match LLM source picks against real cluster items.
- * Falls back to cluster items if LLM picks don't resolve.
+ * Pick up to MAX_SOURCES items, enforcing platform diversity:
+ * 1. Best item from each unique platform (one per platform)
+ * 2. Fill remaining slots with next-best from any platform
+ *
+ * Uses LLM picks as the priority ordering when available,
+ * falls back to cluster item order.
  */
 export function selectTopSources(
   llmRanked: readonly GeminiRankedSource[] | undefined,
   clusterItems: readonly NewsletterItem[],
 ): { label: string; title: string; url: string }[] {
-  const result: { label: string; title: string; url: string }[] = [];
-
   // Only consider items with actual URLs
   const validItems = clusterItems.filter((item) => item.url.length > 0);
 
+  // Build priority-ordered candidate list: LLM picks first, then remaining cluster items
+  const itemsByUrl = new Map(
+    validItems.map((item) => [item.url.toLowerCase(), item]),
+  );
+  const candidates: NewsletterItem[] = [];
+  const usedUrls = new Set<string>();
+
+  // LLM picks get priority ordering
   if (llmRanked && llmRanked.length > 0) {
-    const itemsByUrl = new Map(
-      validItems.map((item) => [item.url.toLowerCase(), item]),
-    );
     for (const ranked of llmRanked) {
-      if (result.length >= MAX_SOURCES) break;
       if (!ranked.url) continue;
       const item = itemsByUrl.get(ranked.url.toLowerCase());
-      if (item) {
-        result.push({
-          label: item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source,
-          title: item.title,
-          url: item.url,
-        });
+      if (item && !usedUrls.has(item.url.toLowerCase())) {
+        candidates.push(item);
+        usedUrls.add(item.url.toLowerCase());
       }
     }
   }
 
-  // Fill remaining from cluster if LLM picks didn't fully resolve
-  if (result.length < MAX_SOURCES) {
-    const usedUrls = new Set(result.map((r) => r.url.toLowerCase()));
-    for (const item of validItems) {
-      if (result.length >= MAX_SOURCES) break;
-      if (usedUrls.has(item.url.toLowerCase())) continue;
+  // Append remaining valid items not already in candidates
+  for (const item of validItems) {
+    if (!usedUrls.has(item.url.toLowerCase())) {
+      candidates.push(item);
       usedUrls.add(item.url.toLowerCase());
+    }
+  }
+
+  // --- Platform-diverse selection ---
+  // Pass 1: Pick the best (first) item from each unique platform
+  const result: { label: string; title: string; url: string }[] = [];
+  const pickedPlatforms = new Set<string>();
+  const pickedUrls = new Set<string>();
+
+  for (const item of candidates) {
+    if (result.length >= MAX_SOURCES) break;
+    if (pickedPlatforms.has(item.source)) continue;
+    pickedPlatforms.add(item.source);
+    pickedUrls.add(item.url.toLowerCase());
+    result.push({
+      label: item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source,
+      title: item.title,
+      url: item.url,
+    });
+  }
+
+  // Pass 2: Fill remaining slots from any platform (allow duplicates)
+  if (result.length < MAX_SOURCES) {
+    for (const item of candidates) {
+      if (result.length >= MAX_SOURCES) break;
+      if (pickedUrls.has(item.url.toLowerCase())) continue;
+      pickedUrls.add(item.url.toLowerCase());
       result.push({
         label: item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source,
         title: item.title,
@@ -200,14 +228,21 @@ const SOURCE_SELECT_SYSTEM = `You are a link curator for Dojo Dispatch, a weekly
 
 Your job: pick the 3 best source links for each story in the newsletter. You see the FULL newsletter and ALL available items per story, so you can ensure diversity across the entire edition.
 
-Rules:
-- Pick exactly 3 sources per story (or fewer only if the cluster has < 3 items with valid URLs)
-- PER-STORY DIVERSITY: Each story's 3 links should come from DIFFERENT platforms when possible. If a cluster has YouTube, Reddit, AND PokéBeach items — pick one of each. A reader wants: a video to watch, a thread to discuss, an article to read.
-- GLOBAL CREATOR DIVERSITY: Track your picks across ALL stories. Don't feature the same creator (channel name / Reddit user / site) more than twice in the entire newsletter.
-- GLOBAL PLATFORM BALANCE: If you've already picked 6 YouTube links across prior stories, strongly prefer Reddit/PokéBeach/Limitless for remaining stories.
-- EDITORIAL VALUE: Pick links readers would actually click. A Reddit discussion thread > a single card image post. A detailed deck guide > a reaction video. A tournament recap article > a clip with no context.
-- URLs must EXACTLY match the provided item URLs (copy-paste, don't modify)
-- NEVER pick items with empty URLs
+HARD RULES (violations = failure):
+1. PER-STORY PLATFORM MIX IS MANDATORY: If a story's available items include multiple platforms (YouTube, Reddit, Limitless, PokéBeach, etc.), you MUST pick from different platforms. Three YouTube links for the same story is NEVER acceptable when other platforms are available.
+2. Pick exactly 3 sources per story (or fewer only if the cluster has < 3 items with valid URLs)
+3. GLOBAL CREATOR DIVERSITY: Don't feature the same creator more than twice in the entire newsletter.
+4. GLOBAL PLATFORM BALANCE: Count your picks. If YouTube exceeds 60% of total picks, you MUST pick non-YouTube for remaining stories where alternatives exist.
+5. URLs must EXACTLY match the provided item URLs (copy-paste, don't modify)
+6. NEVER pick items with empty URLs
+
+PLATFORM VALUE GUIDE — all platforms add unique value:
+- YouTube: video walkthroughs, deck profiles, tournament coverage
+- Reddit: community discussion, meta debate, player experiences, theory posts
+- Limitless TCG: tournament data, standings, decklists
+- PokéBeach/pokemon.com: official news, set reveals, articles
+
+A good story has: one VIDEO (YouTube) + one DISCUSSION (Reddit) + one REFERENCE (article/data). This gives readers three ways to engage with the topic.
 
 Output format — respond with valid JSON:
 {
@@ -248,7 +283,15 @@ function buildSourceSelectPrompt(
 
   return `Here is the full newsletter with available source items per story. Pick the best 3 links for each, maximizing BOTH platform diversity and creator diversity across the entire newsletter.
 
-${JSON.stringify(storiesWithItems, null, 2)}
+IMPORTANT: For each story, I've listed the platform breakdown. If multiple platforms are available, you MUST pick from different platforms.
+
+${JSON.stringify(storiesWithItems.map((s) => {
+    const platformCounts: Record<string, number> = {};
+    for (const item of s.availableItems) {
+      platformCounts[item.source] = (platformCounts[item.source] ?? 0) + 1;
+    }
+    return { ...s, platformSummary: platformCounts };
+  }), null, 2)}
 
 Remember: track your picks globally. If you've already linked 3 YouTube videos, prefer Reddit/PokéBeach/Limitless for the next story where those are available.`;
 }
@@ -340,7 +383,7 @@ export const writeEdition = (
         return {
           blurb: story.blurb,
           headline: story.headline,
-          imageUrl: story.imageUrl,
+          ...(story.imageUrl ? { imageUrl: story.imageUrl } : {}),
           sources,
         };
       });

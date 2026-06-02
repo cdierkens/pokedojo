@@ -203,4 +203,52 @@ describe("selectTopSources", () => {
     expect(result).toHaveLength(1);
     expect(result[0].url).toBe("https://pokebeach.com/solo");
   });
+
+  it("should enforce platform diversity even when LLM picks are all same platform", () => {
+    const mixedCluster: NewsletterItem[] = [
+      makeItem({ source: "youtube", sourceLabel: "AzulGG (YouTube)", title: "Prague Top 16", url: "https://youtube.com/watch?v=aaa" }),
+      makeItem({ source: "youtube", sourceLabel: "TrickyGym (YouTube)", title: "Meta Recap", url: "https://youtube.com/watch?v=bbb" }),
+      makeItem({ source: "reddit", sourceLabel: "r/pkmntcg", title: "Hammer vs Catcher debate", url: "https://reddit.com/r/pkmntcg/comments/xyz" }),
+      makeItem({ source: "youtube", sourceLabel: "OmniPoke (YouTube)", title: "Tier List", url: "https://youtube.com/watch?v=ccc" }),
+      makeItem({ source: "limitless", sourceLabel: "Limitless TCG", title: "Tournament Results", url: "https://limitlesstcg.com/tournaments/536" }),
+    ];
+
+    // LLM picked 3 YouTube links
+    const llmRanked = [
+      { reason: "Best video", url: "https://youtube.com/watch?v=aaa" },
+      { reason: "Good recap", url: "https://youtube.com/watch?v=bbb" },
+      { reason: "Great list", url: "https://youtube.com/watch?v=ccc" },
+    ];
+
+    const result = selectTopSources(llmRanked, mixedCluster);
+
+    expect(result).toHaveLength(3);
+    // Should pick one YouTube (LLM's top pick), one Reddit, one Limitless
+    const platforms = result.map((r) => {
+      if (r.url.includes("youtube")) return "youtube";
+      if (r.url.includes("reddit")) return "reddit";
+      if (r.url.includes("limitless")) return "limitless";
+      return "other";
+    });
+    expect(new Set(platforms).size).toBe(3); // all different platforms
+    expect(platforms).toContain("youtube");
+    expect(platforms).toContain("reddit");
+    expect(platforms).toContain("limitless");
+  });
+
+  it("should allow duplicate platforms when no alternatives exist", () => {
+    const youtubeOnly: NewsletterItem[] = [
+      makeItem({ source: "youtube", sourceLabel: "Creator A (YouTube)", title: "Vid 1", url: "https://youtube.com/watch?v=111" }),
+      makeItem({ source: "youtube", sourceLabel: "Creator B (YouTube)", title: "Vid 2", url: "https://youtube.com/watch?v=222" }),
+      makeItem({ source: "youtube", sourceLabel: "Creator C (YouTube)", title: "Vid 3", url: "https://youtube.com/watch?v=333" }),
+    ];
+
+    const result = selectTopSources(undefined, youtubeOnly);
+
+    expect(result).toHaveLength(3);
+    // All YouTube is fine when that's all that's available
+    expect(result[0].url).toBe("https://youtube.com/watch?v=111");
+    expect(result[1].url).toBe("https://youtube.com/watch?v=222");
+    expect(result[2].url).toBe("https://youtube.com/watch?v=333");
+  });
 });
