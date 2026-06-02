@@ -49,17 +49,18 @@ export function createAnalytics(args: {
 
     const pageViewMetric = new gcp.logging.Metric("page-views-by-url", {
         name: "pokedojo/page_views_by_url",
-        description: "Counts page views per URL path, excluding data fetches and static assets",
+        description: "Counts page views per URL path, including client-side navigations (.data requests)",
         filter: [
             'resource.type = "cloud_run_revision"',
             '(resource.labels.service_name = "pokedojo-web-prod" OR resource.labels.service_name = "pokedojo-web-dev")',
             'httpRequest.requestMethod = "GET"',
             'httpRequest.status = 200',
-            'NOT httpRequest.requestUrl =~ "\\.(data|js|css|ico|png|jpg|svg|woff2?)$"',
+            'NOT httpRequest.requestUrl =~ "\\.(js|css|ico|png|jpg|svg|woff2?)$"',
             'NOT httpRequest.requestUrl =~ "/__manifest"',
+            'NOT httpRequest.requestUrl =~ "/sw\\.js"',
         ].join("\n AND "),
         labelExtractors: {
-            url_path: 'REGEXP_EXTRACT(httpRequest.requestUrl, "https?://[^/]+(/[^?]*)")',
+            url_path: 'REGEXP_EXTRACT(httpRequest.requestUrl, "https?://[^/]+(/[^?]*?)(?:\\\\.data)?$")',
             service: "EXTRACT(resource.labels.service_name)",
         },
         metricDescriptor: {
