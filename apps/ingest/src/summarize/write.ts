@@ -153,12 +153,16 @@ export function selectTopSources(
 ): { label: string; title: string; url: string }[] {
   const result: { label: string; title: string; url: string }[] = [];
 
+  // Only consider items with actual URLs
+  const validItems = clusterItems.filter((item) => item.url.length > 0);
+
   if (llmRanked && llmRanked.length > 0) {
     const itemsByUrl = new Map(
-      clusterItems.map((item) => [item.url.toLowerCase(), item]),
+      validItems.map((item) => [item.url.toLowerCase(), item]),
     );
     for (const ranked of llmRanked) {
       if (result.length >= MAX_SOURCES) break;
+      if (!ranked.url) continue;
       const item = itemsByUrl.get(ranked.url.toLowerCase());
       if (item) {
         result.push({
@@ -173,7 +177,7 @@ export function selectTopSources(
   // Fill remaining from cluster if LLM picks didn't fully resolve
   if (result.length < MAX_SOURCES) {
     const usedUrls = new Set(result.map((r) => r.url.toLowerCase()));
-    for (const item of clusterItems) {
+    for (const item of validItems) {
       if (result.length >= MAX_SOURCES) break;
       if (usedUrls.has(item.url.toLowerCase())) continue;
       usedUrls.add(item.url.toLowerCase());
@@ -197,11 +201,13 @@ const SOURCE_SELECT_SYSTEM = `You are a link curator for Dojo Dispatch, a weekly
 Your job: pick the 3 best source links for each story in the newsletter. You see the FULL newsletter and ALL available items per story, so you can ensure diversity across the entire edition.
 
 Rules:
-- Pick exactly 3 sources per story (or fewer only if the cluster has < 3 items)
-- PLATFORM DIVERSITY: Across the whole newsletter, balance YouTube, Reddit, PokéBeach, Limitless, and Pokemon.com links. If a story has a Reddit thread AND a YouTube video AND an article, pick one of each.
-- CREATOR DIVERSITY: Don't feature the same creator (channel/author) more than twice across the entire newsletter. Track what you've already picked.
-- EDITORIAL VALUE: Pick links readers would actually click. A Reddit discussion with 50 comments > a generic YouTube short. A detailed deck guide > a reaction video.
+- Pick exactly 3 sources per story (or fewer only if the cluster has < 3 items with valid URLs)
+- PER-STORY DIVERSITY: Each story's 3 links should come from DIFFERENT platforms when possible. If a cluster has YouTube, Reddit, AND PokéBeach items — pick one of each. A reader wants: a video to watch, a thread to discuss, an article to read.
+- GLOBAL CREATOR DIVERSITY: Track your picks across ALL stories. Don't feature the same creator (channel name / Reddit user / site) more than twice in the entire newsletter.
+- GLOBAL PLATFORM BALANCE: If you've already picked 6 YouTube links across prior stories, strongly prefer Reddit/PokéBeach/Limitless for remaining stories.
+- EDITORIAL VALUE: Pick links readers would actually click. A Reddit discussion thread > a single card image post. A detailed deck guide > a reaction video. A tournament recap article > a clip with no context.
 - URLs must EXACTLY match the provided item URLs (copy-paste, don't modify)
+- NEVER pick items with empty URLs
 
 Output format — respond with valid JSON:
 {
@@ -233,10 +239,10 @@ function buildSourceSelectPrompt(
 ): string {
   const storiesWithItems = sections.flatMap((section) =>
     section.stories.map((story) => ({
+      availableItems: clusterItemsMap.get(story.clusterId ?? "") ?? [],
       category: section.category,
       clusterId: story.clusterId ?? "unknown",
       headline: story.headline,
-      availableItems: clusterItemsMap.get(story.clusterId ?? "") ?? [],
     })),
   );
 
@@ -288,6 +294,7 @@ export const writeEdition = (
         const storyItems = cluster.itemIndices
           .map((idx) => items[idx])
           .filter(Boolean)
+          .filter((item) => item.url.length > 0)
           .map((item) => ({
             source: item.source,
             sourceLabel: item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source,
@@ -326,7 +333,7 @@ export const writeEdition = (
           : undefined;
 
         const sources = selectTopSources(
-          picked?.map((p) => ({ url: p.url, reason: p.reason })),
+          picked?.map((p) => ({ reason: p.reason, url: p.url })),
           clusterRealItems,
         );
 

@@ -86,8 +86,8 @@ describe("writeEdition", () => {
         {
           clusterId: "naic",
           sources: [
-            { url: "https://pokebeach.com/naic", reason: "detailed article coverage" },
-            { url: "https://reddit.com/r/pkmntcg", reason: "community discussion" },
+            { reason: "detailed article coverage", url: "https://pokebeach.com/naic" },
+            { reason: "community discussion", url: "https://reddit.com/r/pkmntcg" },
           ],
         },
       ],
