@@ -10,10 +10,6 @@ import { FirestoreClient } from "./store.js";
 
 // --- Types ---
 
-export class CreatorHistoryError extends Data.TaggedError("CreatorHistoryError")<{
-  readonly message: string;
-}> {}
-
 export interface CreatorAppearance {
   readonly creatorId: string;
   readonly editionId: string;
@@ -24,15 +20,6 @@ export interface CreatorAppearance {
 export interface CreatorAppearanceInput {
   readonly creatorId: string;
   readonly storyCount: number;
-}
-
-/** Minimal Firestore interface needed by this service (for testability) */
-export interface CreatorHistoryDocSnapshot {
-  readonly data: () => unknown;
-}
-
-export interface CreatorHistoryQuerySnapshot {
-  readonly docs: readonly CreatorHistoryDocSnapshot[];
 }
 
 export interface CreatorHistoryCollection {
@@ -54,7 +41,14 @@ export interface CreatorHistoryDb {
   readonly collection: (name: string) => CreatorHistoryCollection;
 }
 
-// --- Service interface ---
+/** Minimal Firestore interface needed by this service (for testability) */
+export interface CreatorHistoryDocSnapshot {
+  readonly data: () => unknown;
+}
+
+export interface CreatorHistoryQuerySnapshot {
+  readonly docs: readonly CreatorHistoryDocSnapshot[];
+}
 
 export interface CreatorHistoryService {
   readonly getRecentAppearances: (
@@ -66,6 +60,12 @@ export interface CreatorHistoryService {
   ) => Effect.Effect<void, CreatorHistoryError>;
 }
 
+// --- Service interface ---
+
+export class CreatorHistoryError extends Data.TaggedError("CreatorHistoryError")<{
+  readonly message: string;
+}> {}
+
 export const CreatorHistory = Context.GenericTag<CreatorHistoryService>(
   "@pokedojo/CreatorHistory",
 );
@@ -74,24 +74,6 @@ export const CreatorHistory = Context.GenericTag<CreatorHistoryService>(
 
 const COLLECTION = "creator_appearances";
 const MILLISECONDS_PER_WEEK = 7 * 24 * 60 * 60 * 1000;
-
-function toRecord(value: unknown): Record<string, unknown> {
-  if (typeof value === "object" && value !== null) {
-    // Object.fromEntries + Object.entries is assertion-free
-    return Object.fromEntries(Object.entries(value));
-  }
-  return {};
-}
-
-function toCreatorAppearance(raw: unknown): CreatorAppearance {
-  const record = toRecord(raw);
-  return {
-    creatorId: typeof record.creatorId === "string" ? record.creatorId : "",
-    editionId: typeof record.editionId === "string" ? record.editionId : "",
-    featuredAt: typeof record.featuredAt === "string" ? record.featuredAt : "",
-    storyCount: typeof record.storyCount === "number" ? record.storyCount : 0,
-  };
-}
 
 export function makeCreatorHistoryService(
   db: CreatorHistoryDb,
@@ -148,6 +130,24 @@ export function makeCreatorHistoryService(
         },
       }),
   };
+}
+
+function toCreatorAppearance(raw: unknown): CreatorAppearance {
+  const record = toRecord(raw);
+  return {
+    creatorId: typeof record.creatorId === "string" ? record.creatorId : "",
+    editionId: typeof record.editionId === "string" ? record.editionId : "",
+    featuredAt: typeof record.featuredAt === "string" ? record.featuredAt : "",
+    storyCount: typeof record.storyCount === "number" ? record.storyCount : 0,
+  };
+}
+
+function toRecord(value: unknown): Record<string, unknown> {
+  if (typeof value === "object" && value !== null) {
+    // Object.fromEntries + Object.entries is assertion-free
+    return Object.fromEntries(Object.entries(value));
+  }
+  return {};
 }
 
 // --- Live layer (uses FirestoreClient directly) ---

@@ -68,6 +68,28 @@ export const parseDateFlag = (
     return parsed;
   });
 
+export function countCreatorAppearances(
+  edition: Pick<EditionDocument, "sections">,
+): readonly { readonly creatorId: string; readonly storyCount: number }[] {
+  const counts = new Map<string, number>();
+
+  for (const section of edition.sections) {
+    for (const story of section.stories) {
+      for (const source of story.sources) {
+        counts.set(source.label, (counts.get(source.label) ?? 0) + 1);
+      }
+    }
+  }
+
+  return Array.from(counts.entries())
+    .map(([creatorId, storyCount]) => ({ creatorId, storyCount }))
+    .sort(
+      (left, right) =>
+        right.storyCount - left.storyCount
+        || left.creatorId.localeCompare(right.creatorId),
+    );
+}
+
 export function resolveQueryWindow(
   runDate: Date | undefined,
   now: Date,
@@ -91,28 +113,6 @@ export function resolveQueryWindow(
     since,
     until: new Date(runDate.getTime() + MILLISECONDS_PER_DAY),
   };
-}
-
-export function countCreatorAppearances(
-  edition: Pick<EditionDocument, "sections">,
-): readonly { readonly creatorId: string; readonly storyCount: number }[] {
-  const counts = new Map<string, number>();
-
-  for (const section of edition.sections) {
-    for (const story of section.stories) {
-      for (const source of story.sources) {
-        counts.set(source.label, (counts.get(source.label) ?? 0) + 1);
-      }
-    }
-  }
-
-  return Array.from(counts.entries())
-    .map(([creatorId, storyCount]) => ({ creatorId, storyCount }))
-    .sort(
-      (left, right) =>
-        right.storyCount - left.storyCount
-        || left.creatorId.localeCompare(right.creatorId),
-    );
 }
 
 // ---------------------------------------------------------------------------

@@ -2,22 +2,12 @@ import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
 import {
-  makeCreatorHistoryService,
   type CreatorAppearance,
   type CreatorHistoryDb,
   type CreatorHistoryDocSnapshot,
   type CreatorHistoryQuerySnapshot,
+  makeCreatorHistoryService,
 } from "../creator-history.js";
-
-function makeSnapshot(rows: readonly unknown[]): CreatorHistoryQuerySnapshot {
-  return {
-    docs: rows.map(
-      (row): CreatorHistoryDocSnapshot => ({
-        data: () => row,
-      }),
-    ),
-  };
-}
 
 function makeDb(initialRows: readonly CreatorAppearance[] = []): {
   readonly added: unknown[];
@@ -51,6 +41,16 @@ function makeDb(initialRows: readonly CreatorAppearance[] = []): {
   };
 
   return { added, db };
+}
+
+function makeSnapshot(rows: readonly unknown[]): CreatorHistoryQuerySnapshot {
+  return {
+    docs: rows.map(
+      (row): CreatorHistoryDocSnapshot => ({
+        data: () => row,
+      }),
+    ),
+  };
 }
 
 describe("CreatorHistory service", () => {
