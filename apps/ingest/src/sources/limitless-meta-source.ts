@@ -106,11 +106,11 @@ export const makeLimitlessMetaSource = (deps: {
       };
 
       const result = yield* deps.bqIngest
-        .loadItems([row], ctx.runId)
+        .mergeItems([row], ["source_item_id", "source", "content_type"])
         .pipe(
           Effect.mapError((e) => new WorkError(`BigQuery write failed: ${e.message}`, e)),
         );
 
-      return { rowsWritten: result.insertedCount };
+      return { rowsWritten: result.insertedCount + result.updatedCount };
     }),
 });
