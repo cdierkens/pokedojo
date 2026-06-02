@@ -10,7 +10,7 @@ import type { NewsletterItem } from "../adapters/newsletter-item.js";
 import type { RankedStory, StoryCluster } from "./types.js";
 
 import { makeTestGeminiService } from "./gemini.test.js";
-import { sourceLabel, writeEdition } from "./write.js";
+import { selectTopSources, sourceLabel, writeEdition } from "./write.js";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -73,17 +73,27 @@ describe("writeEdition", () => {
           stories: [
             {
               blurb: "Charizard ex dominated the field at NAIC.",
+              clusterId: "naic",
               headline: "Charizard ex Sweeps NAIC",
-              sources: [
-                { label: "PokéBeach", title: "NAIC Day 2", url: "https://pokebeach.com/naic" },
-              ],
             },
           ],
         },
       ],
     };
 
-    const layer = makeTestGeminiService([llmResponse]);
+    const sourceSelectResponse = {
+      picks: [
+        {
+          clusterId: "naic",
+          sources: [
+            { reason: "detailed article coverage", url: "https://pokebeach.com/naic" },
+            { reason: "community discussion", url: "https://reddit.com/r/pkmntcg" },
+          ],
+        },
+      ],
+    };
+
+    const layer = makeTestGeminiService([llmResponse, sourceSelectResponse]);
 
     const result = await Effect.runPromise(
       writeEdition(testRanked, testClusters, testItems).pipe(Effect.provide(layer)),
@@ -93,6 +103,9 @@ describe("writeEdition", () => {
     expect(result.intro).toBe("Big week in Pokémon TCG!");
     expect(result.sections).toHaveLength(1);
     expect(result.sections[0].stories[0].headline).toBe("Charizard ex Sweeps NAIC");
+    expect(result.sections[0].stories[0].sources).toHaveLength(2);
+    expect(result.sections[0].stories[0].sources[0].label).toBe("PokéBeach");
+    expect(result.sections[0].stories[0].sources[1].label).toBe("r/pkmntcg");
   });
 
   it("should fail with GeminiParseError on invalid LLM response", async () => {
@@ -122,5 +135,120 @@ describe("sourceLabel", () => {
 
   it("should return the raw source for unknown sources", () => {
     expect(sourceLabel("unknown-source")).toBe("unknown-source");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// selectTopSources
+// ---------------------------------------------------------------------------
+
+describe("selectTopSources", () => {
+  const clusterItems: NewsletterItem[] = [
+    makeItem({ source: "pokebeach", sourceLabel: "PokéBeach", title: "NAIC Day 2", url: "https://pokebeach.com/naic" }),
+    makeItem({ source: "youtube", sourceLabel: "TrickyGym (YouTube)", title: "NAIC Guide", url: "https://youtube.com/watch?v=abc" }),
+    makeItem({ source: "reddit", sourceLabel: "r/pkmntcg", title: "NAIC Thread", url: "https://reddit.com/r/pkmntcg/naic" }),
+    makeItem({ source: "youtube", sourceLabel: "Celio's Network (YouTube)", title: "Deck Tech", url: "https://youtube.com/watch?v=xyz" }),
+  ];
+
+  it("should select sources matching LLM-ranked URLs (capped at 3)", () => {
+    const llmRanked = [
+      { reason: "Best recap", url: "https://youtube.com/watch?v=abc" },
+      { reason: "Data source", url: "https://pokebeach.com/naic" },
+      { reason: "Discussion", url: "https://reddit.com/r/pkmntcg/naic" },
+      { reason: "Extra", url: "https://youtube.com/watch?v=xyz" },
+    ];
+
+    const result = selectTopSources(llmRanked, clusterItems);
+
+    expect(result).toHaveLength(3);
+    expect(result[0].url).toBe("https://youtube.com/watch?v=abc");
+    expect(result[1].url).toBe("https://pokebeach.com/naic");
+    expect(result[2].url).toBe("https://reddit.com/r/pkmntcg/naic");
+  });
+
+  it("should fall back to first 3 diverse sources when LLM picks don't match", () => {
+    const llmRanked = [
+      { reason: "Not real", url: "https://example.com/fake" },
+      { reason: "Also fake", url: "https://example.com/fake2" },
+    ];
+
+    const result = selectTopSources(llmRanked, clusterItems);
+
+    expect(result).toHaveLength(3);
+    // Falls back to first 3 items from the cluster
+    expect(result[0].url).toBe("https://pokebeach.com/naic");
+    expect(result[1].url).toBe("https://youtube.com/watch?v=abc");
+    expect(result[2].url).toBe("https://reddit.com/r/pkmntcg/naic");
+  });
+
+  it("should handle empty LLM ranked list (returns fallback)", () => {
+    const result = selectTopSources([], clusterItems);
+
+    expect(result).toHaveLength(3);
+  });
+
+  it("should handle undefined LLM ranked list (returns fallback)", () => {
+    const result = selectTopSources(undefined, clusterItems);
+
+    expect(result).toHaveLength(3);
+  });
+
+  it("should not exceed available items when cluster has fewer than 3", () => {
+    const fewItems: NewsletterItem[] = [
+      makeItem({ source: "pokebeach", title: "Solo", url: "https://pokebeach.com/solo" }),
+    ];
+
+    const result = selectTopSources(undefined, fewItems);
+
+    expect(result).toHaveLength(1);
+    expect(result[0].url).toBe("https://pokebeach.com/solo");
+  });
+
+  it("should enforce platform diversity even when LLM picks are all same platform", () => {
+    const mixedCluster: NewsletterItem[] = [
+      makeItem({ source: "youtube", sourceLabel: "AzulGG (YouTube)", title: "Prague Top 16", url: "https://youtube.com/watch?v=aaa" }),
+      makeItem({ source: "youtube", sourceLabel: "TrickyGym (YouTube)", title: "Meta Recap", url: "https://youtube.com/watch?v=bbb" }),
+      makeItem({ source: "reddit", sourceLabel: "r/pkmntcg", title: "Hammer vs Catcher debate", url: "https://reddit.com/r/pkmntcg/comments/xyz" }),
+      makeItem({ source: "youtube", sourceLabel: "OmniPoke (YouTube)", title: "Tier List", url: "https://youtube.com/watch?v=ccc" }),
+      makeItem({ source: "limitless", sourceLabel: "Limitless TCG", title: "Tournament Results", url: "https://limitlesstcg.com/tournaments/536" }),
+    ];
+
+    // LLM picked 3 YouTube links
+    const llmRanked = [
+      { reason: "Best video", url: "https://youtube.com/watch?v=aaa" },
+      { reason: "Good recap", url: "https://youtube.com/watch?v=bbb" },
+      { reason: "Great list", url: "https://youtube.com/watch?v=ccc" },
+    ];
+
+    const result = selectTopSources(llmRanked, mixedCluster);
+
+    expect(result).toHaveLength(3);
+    // Should pick one YouTube (LLM's top pick), one Reddit, one Limitless
+    const platforms = result.map((r) => {
+      if (r.url.includes("youtube")) return "youtube";
+      if (r.url.includes("reddit")) return "reddit";
+      if (r.url.includes("limitless")) return "limitless";
+      return "other";
+    });
+    expect(new Set(platforms).size).toBe(3); // all different platforms
+    expect(platforms).toContain("youtube");
+    expect(platforms).toContain("reddit");
+    expect(platforms).toContain("limitless");
+  });
+
+  it("should allow duplicate platforms when no alternatives exist", () => {
+    const youtubeOnly: NewsletterItem[] = [
+      makeItem({ source: "youtube", sourceLabel: "Creator A (YouTube)", title: "Vid 1", url: "https://youtube.com/watch?v=111" }),
+      makeItem({ source: "youtube", sourceLabel: "Creator B (YouTube)", title: "Vid 2", url: "https://youtube.com/watch?v=222" }),
+      makeItem({ source: "youtube", sourceLabel: "Creator C (YouTube)", title: "Vid 3", url: "https://youtube.com/watch?v=333" }),
+    ];
+
+    const result = selectTopSources(undefined, youtubeOnly);
+
+    expect(result).toHaveLength(3);
+    // All YouTube is fine when that's all that's available
+    expect(result[0].url).toBe("https://youtube.com/watch?v=111");
+    expect(result[1].url).toBe("https://youtube.com/watch?v=222");
+    expect(result[2].url).toBe("https://youtube.com/watch?v=333");
   });
 });

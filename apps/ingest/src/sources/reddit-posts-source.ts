@@ -19,6 +19,7 @@ import type { RawItemRow } from "../bigquery/schema.js";
 import type { BrowserScraper } from "../browser-scrape.js";
 
 import { stableContentHash } from "../bigquery/schema.js";
+import { isOnTopic } from "../content-filter.js";
 import { fetchRedditPosts, getPostContent } from "../reddit/scraper.js";
 
 // --- Watermark shape ---
@@ -105,6 +106,14 @@ export const makeRedditPostsSource = (deps: {
           : {};
 
       const title = typeof meta.title === "string" ? meta.title : unit.id;
+
+      // Topic filter — skip off-topic content
+      const topicCheck = isOnTopic(title);
+      if (!topicCheck.pass) {
+        yield* Effect.logInfo(`Blocked off-topic item: "${title}" (reason: ${topicCheck.reason})`);
+        return { rowsWritten: 0, skipped: "off-topic" };
+      }
+
       const url = typeof meta.url === "string" ? meta.url : `https://reddit.com/r/pkmntcg/comments/${unit.id}`;
       const selftext = typeof meta.selftext === "string" ? meta.selftext : "";
       const score = typeof meta.score === "number" ? meta.score : 0;

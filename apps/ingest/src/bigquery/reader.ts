@@ -22,8 +22,11 @@ export interface BigQueryReader {
 
 export interface QueryParams {
   readonly category?: string;
+  readonly includeContentTypes?: readonly string[];
   readonly limit?: number;
-  readonly since: Date;
+  readonly publishedSince?: Date;
+  readonly publishedUntil?: Date;
+  readonly since?: Date;
   readonly source?: string;
   readonly until?: Date;
 }
@@ -40,14 +43,24 @@ export const BigQueryReaderLive = Layer.effect(
     const fullTableId = `${client.dataset}.${client.table}`;
 
     function buildWhereClause(params: QueryParams): { clause: string; queryParams: Record<string, unknown> } {
-      const conditions: string[] = ["ingested_at >= @since"];
-      const queryParams: Record<string, unknown> = {
-        since: params.since.toISOString(),
-      };
+      const conditions: string[] = [];
+      const queryParams: Record<string, unknown> = {};
 
+      if (params.since) {
+        conditions.push("ingested_at >= @since");
+        queryParams.since = params.since.toISOString();
+      }
       if (params.until) {
         conditions.push("ingested_at < @until");
         queryParams.until = params.until.toISOString();
+      }
+      if (params.publishedSince) {
+        conditions.push("published_at >= @publishedSince");
+        queryParams.publishedSince = params.publishedSince.toISOString();
+      }
+      if (params.publishedUntil) {
+        conditions.push("published_at < @publishedUntil");
+        queryParams.publishedUntil = params.publishedUntil.toISOString();
       }
       if (params.source) {
         conditions.push("source = @source");
@@ -57,8 +70,13 @@ export const BigQueryReaderLive = Layer.effect(
         conditions.push("category = @category");
         queryParams.category = params.category;
       }
+      if (params.includeContentTypes && params.includeContentTypes.length > 0) {
+        conditions.push("content_type IN UNNEST(@includeContentTypes)");
+        queryParams.includeContentTypes = [...params.includeContentTypes];
+      }
 
-      return { clause: conditions.join(" AND "), queryParams };
+      const clause = conditions.length > 0 ? conditions.join(" AND ") : "TRUE";
+      return { clause, queryParams };
     }
 
     return {

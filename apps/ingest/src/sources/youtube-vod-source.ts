@@ -23,6 +23,7 @@ import type { TournamentRef, YouTubeApiClient } from "../youtube/index.js";
 import type { TranscriptService } from "../youtube/index.js";
 
 import { stableContentHash } from "../bigquery/schema.js";
+import { isOnTopic } from "../content-filter.js";
 import { matchVideoToTournament } from "../youtube/index.js";
 
 // --- Watermark ---
@@ -151,6 +152,7 @@ export const makeYouTubeVodSource = (deps: {
             // Filter: only TCG match videos (must have "vs" for player matchups)
             if (!TCG_TITLE_FILTER.test(item.title)) continue;
             if (!VS_FILTER.test(item.title)) continue;
+            if (!isOnTopic(item.title).pass) continue;
             // Skip already processed
             if (processedIds.has(item.videoId)) continue;
 

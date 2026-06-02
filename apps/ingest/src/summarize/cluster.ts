@@ -19,19 +19,41 @@ import { ClusterResponseSchema } from "./types.js";
 
 const SYSTEM_PROMPT = `You are a content clustering engine for a competitive Pokémon TCG newsletter.
 
-Your job: group newsletter items that cover the same event, topic, or announcement into clusters.
+Your job: group newsletter items into BROAD thematic clusters. Each cluster should represent a newsletter-worthy topic with multiple perspectives and sources.
 
 Rules:
-- Items about the same tournament, card reveal, meta shift, or news story belong together
-- A single item with no related items becomes its own cluster (size 1)
+- Target 8-15 clusters total. Prefer FEWER, BROADER clusters over many narrow ones.
+- CROSS-PLATFORM GROUPING IS CRITICAL: A YouTube video, a Reddit discussion, and an article about the SAME TOPIC belong in the SAME cluster. The "source" field tells you where it came from — ignore it when deciding clusters. Group by TOPIC, not by platform.
+  - Example: A YouTube tier list video + a Reddit "what's the best deck?" thread + a PokéBeach meta article → ALL in one "Meta Analysis" cluster
+  - Example: A YouTube tournament recap + a Reddit tournament discussion + a Limitless standings page → ALL in one tournament cluster
+  - Example: A YouTube deck profile + a Reddit "how to play X?" thread → same strategy cluster
+- Group liberally: items about the same tournament, format, meta archetype, or news theme belong together REGARDLESS of whether they are videos, Reddit posts, articles, or data.
+- A cluster should ideally have 5-15 items from MULTIPLE platforms. Clusters with only YouTube or only Reddit suggest you're splitting by source instead of topic.
+- Only create a single-item cluster if the item is truly unique with no thematic overlap.
 - Each cluster gets a short descriptive topic name (e.g., "NAIC 2026 Results", "Charizard ex Deck Guide")
 - Assign one category per cluster from: community, event-announcement, meta-analysis, news, rules-update, set-reveal, strategy, tournament-results
 - Use the most specific category that fits (prefer tournament-results over news for tournament coverage)
 
+TOPIC REJECTION:
+This newsletter covers the physical Pokémon Trading Card Game ONLY.
+Mark a cluster with "rejected": true if it is primarily about any of these OFF-TOPIC games:
+- Pokémon TCG Pocket (mobile game — different rules, different card pool)
+- Digimon Card Game
+- Yu-Gi-Oh!
+- Magic: The Gathering / MTG
+- One Piece Card Game
+- Disney Lorcana
+- Flesh and Blood
+- Cardfight!! Vanguard
+- Hearthstone
+Do NOT reject clusters about Pokémon TCG Live or PTCGO (these are digital versions of the same physical game).
+If a cluster mixes on-topic and off-topic items, keep it (do not reject) but exclude off-topic item indices.
+
 Respond with valid JSON matching this shape:
 {
   "clusters": [
-    { "id": "slug-id", "topic": "Human Topic Name", "category": "category-key", "itemIndices": [0, 3, 7] }
+    { "id": "slug-id", "topic": "Human Topic Name", "category": "category-key", "itemIndices": [0, 3, 7, 12, 15, 20] },
+    { "id": "off-topic-slug", "topic": "Off-Topic Name", "category": "news", "itemIndices": [2], "rejected": true }
   ]
 }
 
@@ -130,7 +152,9 @@ export const clusterItems = (
       }
     }
 
-    const allClusters = [...parsed.clusters, ...orphans];
+    const allClusters = [...parsed.clusters, ...orphans].filter(
+      (c) => !("rejected" in c && c.rejected),
+    );
 
     // Enrich with computed signals
     const categoryFallback = (raw: string): StoryCluster["category"] => {

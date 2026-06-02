@@ -58,6 +58,7 @@ export const ClusterResponseSchema = S.Struct({
       category: S.String,
       id: S.String,
       itemIndices: S.Array(S.Number),
+      rejected: S.optional(S.Boolean),
       topic: S.String,
     }),
   ),
@@ -148,17 +149,31 @@ export type NewsletterEdition = S.Schema.Type<typeof NewsletterEditionSchema>;
 export const WriteResponseSchema = NewsletterEditionSchema;
 
 // ---------------------------------------------------------------------------
-// Gemini raw response (no sources — sources are built deterministically)
+// Gemini raw response (sources ranked by LLM relevance)
 // ---------------------------------------------------------------------------
 
-/** Raw story from Gemini — headline + blurb only, no sources */
+/** A source ranked by the LLM as most relevant to a story */
+export const GeminiRankedSourceSchema = S.Struct({
+  /** Brief reason this source was selected */
+  reason: S.String,
+  /** URL that must match a real item in the cluster */
+  url: S.String,
+});
+
+export type GeminiRankedSource = S.Schema.Type<typeof GeminiRankedSourceSchema>;
+
+/** Raw story from Gemini — headline + blurb + optional top sources */
 export const GeminiWriteStorySchema = S.Struct({
   /** 2-3 sentence editorial blurb */
   blurb: S.String,
+  /** Cluster ID this story was generated from */
+  clusterId: S.optional(S.String),
   /** Punchy 5-10 word headline */
   headline: S.String,
   /** Optional image URL (best from the cluster) */
   imageUrl: S.optional(S.NullOr(S.String)),
+  /** LLM-ranked top sources (max 3) — matched against real cluster items */
+  topSources: S.optional(S.Array(GeminiRankedSourceSchema)),
 });
 
 export type GeminiWriteStory = S.Schema.Type<typeof GeminiWriteStorySchema>;
