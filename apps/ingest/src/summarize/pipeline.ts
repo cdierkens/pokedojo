@@ -10,6 +10,7 @@
 import { Data, Effect } from "effect";
 
 import type { NewsletterItem } from "../adapters/newsletter-item.js";
+import type { CreatorAppearance } from "../editions/creator-history.js";
 import type { NewsletterEdition } from "./types.js";
 
 import { clusterItems } from "./cluster.js";
@@ -39,12 +40,17 @@ export class InsufficientItemsError extends Data.TaggedError("InsufficientItemsE
 // Pipeline
 // ---------------------------------------------------------------------------
 
+export interface SummarizeOptions {
+  readonly creatorHistory?: readonly CreatorAppearance[];
+}
+
 /**
  * Run the full summarization pipeline on a set of collected items.
  * Returns a NewsletterEdition ready for human review.
  */
 export const summarize = (
   items: NewsletterItem[],
+  options?: SummarizeOptions,
 ): Effect.Effect<
   NewsletterEdition,
   SummarizeError,
@@ -69,7 +75,9 @@ export const summarize = (
 
     // Pass 3: Write
     yield* Effect.logInfo("  ✍️  Pass 3/3: Writing editorial blurbs...");
-    const edition = yield* writeEdition(ranked, clusters, items);
+    const edition = yield* writeEdition(ranked, clusters, items, {
+      creatorHistory: options?.creatorHistory,
+    });
     yield* Effect.logInfo(
       `     → Newsletter generated: "${edition.intro.slice(0, 60)}..."\n`,
     );
