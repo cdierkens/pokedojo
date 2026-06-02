@@ -166,6 +166,8 @@ export type GeminiRankedSource = S.Schema.Type<typeof GeminiRankedSourceSchema>;
 export const GeminiWriteStorySchema = S.Struct({
   /** 2-3 sentence editorial blurb */
   blurb: S.String,
+  /** Cluster ID this story was generated from */
+  clusterId: S.optional(S.String),
   /** Punchy 5-10 word headline */
   headline: S.String,
   /** Optional image URL (best from the cluster) */

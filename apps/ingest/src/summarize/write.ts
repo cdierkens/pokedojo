@@ -46,6 +46,7 @@ Output format — respond with valid JSON:
       "emoji": "emoji",
       "stories": [
         {
+          "clusterId": "the-cluster-id-from-input",
           "headline": "Short Punchy Headline",
           "blurb": "2-3 sentence editorial summary.",
           "imageUrl": "optional-best-image-url",
@@ -59,6 +60,7 @@ Output format — respond with valid JSON:
 }
 
 The topSources URLs MUST be exact matches from the source items provided. Pick up to 3 per story.
+Each story MUST include the clusterId from the input data so sources can be matched correctly.
 
 Group stories by section. Order sections by importance (tournament results first, community last).`;
 
@@ -89,6 +91,7 @@ function buildPrompt(
 
     return {
       category: cluster.category,
+      clusterId: r.clusterId,
       rank: r.rank,
       sectionEmoji: SECTION_META[cluster.category]?.emoji ?? "📰",
       sectionHeading: SECTION_META[cluster.category]?.heading ?? "News",
@@ -111,7 +114,7 @@ Write the Dojo Dispatch newsletter for these ${stories.length} stories:
 
 ${JSON.stringify(stories, null, 2)}
 
-For each story, select the top 3 most relevant source URLs from the storyItems and include them in "topSources". The URLs must exactly match the item URLs provided.${historyBlock}
+For each story, select the top 3 most relevant source URLs from the storyItems and include them in "topSources". The URLs must exactly match the item URLs provided. Always include the "clusterId" field from each story's input data in your output.${historyBlock}
 
 Remember: group by section, pick the best image from each story's items (prefer PokéBeach/Pokemon.com images over YouTube thumbnails).`;
 }
@@ -182,10 +185,28 @@ export function selectTopSources(
 
   // Fallback: fill with diverse sources from the cluster (skip already-matched)
   if (matched.length === 0) {
-    // Full fallback — return first MAX_SOURCES unique items
+    // Full fallback — prefer diverse sources (different platforms)
     const seen = new Set<string>();
+    const seenSources = new Set<string>();
     const fallback: { label: string; title: string; url: string }[] = [];
 
+    // First pass: pick one per unique source platform
+    for (const item of clusterItems) {
+      if (fallback.length >= MAX_SOURCES) break;
+      const normalizedUrl = item.url.toLowerCase();
+      if (seen.has(normalizedUrl)) continue;
+      if (seenSources.has(item.source)) continue;
+      seen.add(normalizedUrl);
+      seenSources.add(item.source);
+
+      fallback.push({
+        label: item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source,
+        title: item.title,
+        url: item.url,
+      });
+    }
+
+    // Second pass: fill remaining slots if needed
     for (const item of clusterItems) {
       if (fallback.length >= MAX_SOURCES) break;
       const normalizedUrl = item.url.toLowerCase();
@@ -202,17 +223,27 @@ export function selectTopSources(
     return fallback;
   }
 
-  // Partial match — fill remaining from unmatched items
+  // Partial match — fill remaining from unmatched items, preferring source diversity
   const matchedUrls = new Set(matched.map((m) => m.url.toLowerCase()));
+  const matchedSources = new Set(matched.map((m) => m.label));
+
+  // First: prefer items from different sources
   for (const item of clusterItems) {
     if (matched.length >= MAX_SOURCES) break;
     if (matchedUrls.has(item.url.toLowerCase())) continue;
+    const label = item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source;
+    if (matchedSources.has(label)) continue;
+    matchedUrls.add(item.url.toLowerCase());
+    matchedSources.add(label);
+    matched.push({ label, title: item.title, url: item.url });
+  }
 
-    matched.push({
-      label: item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source,
-      title: item.title,
-      url: item.url,
-    });
+  // Then: fill any remaining slots regardless of source
+  for (const item of clusterItems) {
+    if (matched.length >= MAX_SOURCES) break;
+    if (matchedUrls.has(item.url.toLowerCase())) continue;
+    const label = item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source;
+    matched.push({ label, title: item.title, url: item.url });
   }
 
   return matched;
@@ -247,22 +278,13 @@ export const writeEdition = (
     // Build a lookup: clusterId → cluster
     const clusterMap = new Map(clusters.map((c) => [c.id, c]));
 
-    // Build a lookup: category → ordered list of clusters (matching ranked order)
-    const categoryToClusters = new Map<string, StoryCluster[]>();
-    for (const r of ranked) {
-      const cluster = clusterMap.get(r.clusterId);
-      if (!cluster) continue;
-      const existing = categoryToClusters.get(cluster.category) ?? [];
-      existing.push(cluster);
-      categoryToClusters.set(cluster.category, existing);
-    }
-
-    // Attach real sources to each story using LLM ranking
+    // Attach real sources to each story using clusterId for direct mapping
     const sections = geminiResponse.sections.map((section) => {
-      const clustersForCategory = categoryToClusters.get(section.category) ?? [];
-
-      const stories = section.stories.map((story, storyIdx) => {
-        const cluster = clustersForCategory[storyIdx];
+      const stories = section.stories.map((story) => {
+        // Direct lookup by clusterId (preferred) — falls back to empty
+        const cluster = story.clusterId
+          ? clusterMap.get(story.clusterId)
+          : undefined;
         const clusterRealItems = cluster
           ? cluster.itemIndices.map((idx) => items[idx]).filter(Boolean)
           : [];
