@@ -68,6 +68,19 @@ export function NewsletterEditionEmail({ edition }: NewsletterEditionEmailProps)
 
           <Hr style={dividerStyle} />
 
+          {/* CTA */}
+          <Section style={ctaSectionStyle}>
+            <Text style={ctaHeadingStyle}>🥋 Want to level up your game?</Text>
+            <Text style={ctaBodyStyle}>
+              PokeDojo&apos;s interactive training scenarios teach you to read
+              the board and make winning plays. Join the waitlist for early
+              access.
+            </Text>
+            <Link href="https://pokemon.dierkens.dev" style={ctaLinkStyle}>
+              Learn more →
+            </Link>
+          </Section>
+
           {/* Footer */}
           <Section style={footerStyle}>
             <Text style={footerTextStyle}>
@@ -162,6 +175,40 @@ const sourcesStyle: React.CSSProperties = {
 
 const sourceLinkStyle: React.CSSProperties = {
   color: "#60a5fa",
+  textDecoration: "none",
+};
+
+const ctaSectionStyle: React.CSSProperties = {
+  backgroundColor: "#1a1a2e",
+  border: "1px solid #2d2d44",
+  borderRadius: "12px",
+  margin: "20px 0",
+  padding: "24px",
+  textAlign: "center" as const,
+};
+
+const ctaHeadingStyle: React.CSSProperties = {
+  color: "#fbbf24",
+  fontSize: "20px",
+  fontWeight: "700",
+  margin: "0 0 10px",
+};
+
+const ctaBodyStyle: React.CSSProperties = {
+  color: "#e2e8f0",
+  fontSize: "14px",
+  lineHeight: "1.6",
+  margin: "0 0 16px",
+};
+
+const ctaLinkStyle: React.CSSProperties = {
+  backgroundColor: "#fbbf24",
+  borderRadius: "9999px",
+  color: "#0f0f23",
+  display: "inline-block",
+  fontSize: "14px",
+  fontWeight: "700",
+  padding: "12px 18px",
   textDecoration: "none",
 };
 
