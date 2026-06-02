@@ -30,12 +30,8 @@ Style rules:
 - Include specific details when available (player names, deck archetypes, tournament names)
 
 Source ranking rules:
-- For each story, pick the top 3 most relevant sources from the provided items
-- Rank by editorial value: which links would YOU click to learn more?
-- CRITICAL: Prefer source diversity — pick from DIFFERENT platforms (Reddit, PokéBeach, YouTube, etc.) before picking multiple links from the same platform
-- Don't put the same creator as the #1 source in more than 2 stories
-- If a cluster has Reddit threads, articles, AND videos, the topSources should ideally include at least one of each type
-- Return them in the "topSources" field as [{url, reason}]
+- Do NOT pick sources in this pass. Leave topSources empty or omit it.
+- Source selection happens in a dedicated follow-up pass with full newsletter context.
 
 Output format — respond with valid JSON:
 {
@@ -51,17 +47,13 @@ Output format — respond with valid JSON:
           "clusterId": "the-cluster-id-from-input",
           "headline": "Short Punchy Headline",
           "blurb": "2-3 sentence editorial summary.",
-          "imageUrl": "optional-best-image-url",
-          "topSources": [
-            {"url": "exact-url-from-items", "reason": "why this source is most relevant"}
-          ]
+          "imageUrl": "optional-best-image-url"
         }
       ]
     }
   ]
 }
 
-The topSources URLs MUST be exact matches from the source items provided. Pick up to 3 per story.
 Each story MUST include the clusterId from the input data so sources can be matched correctly.
 
 Group stories by section. Order sections by importance (tournament results first, community last).`;
@@ -116,7 +108,7 @@ Write the Dojo Dispatch newsletter for these ${stories.length} stories:
 
 ${JSON.stringify(stories, null, 2)}
 
-For each story, select the top 3 most relevant source URLs from the storyItems and include them in "topSources". The URLs must exactly match the item URLs provided. Always include the "clusterId" field from each story's input data in your output.${historyBlock}
+Always include the "clusterId" field from each story's input data in your output. Do NOT include topSources — source selection is handled separately.${historyBlock}
 
 Remember: group by section, pick the best image from each story's items (prefer PokéBeach/Pokemon.com images over YouTube thumbnails).`;
 }
@@ -152,81 +144,112 @@ export interface WriteEditionOptions {
 // ---------------------------------------------------------------------------
 
 /**
- * Select the top sources for a story with enforced platform diversity:
- * 1. Match LLM-ranked URLs against real cluster items
- * 2. Enforce diversity: if all matches are from the same platform and alternatives exist, swap in
- * 3. If fewer than 3 match, fill from cluster preferring different platforms
+ * Match LLM source picks against real cluster items.
+ * Falls back to cluster items if LLM picks don't resolve.
  */
 export function selectTopSources(
   llmRanked: readonly GeminiRankedSource[] | undefined,
   clusterItems: readonly NewsletterItem[],
 ): { label: string; title: string; url: string }[] {
-  type Source = { label: string; title: string; url: string; source: string };
+  const result: { label: string; title: string; url: string }[] = [];
 
-  const toSource = (item: NewsletterItem): Source => ({
-    label: item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source,
-    source: item.source,
-    title: item.title,
-    url: item.url,
-  });
-
-  // Step 1: match LLM picks
-  let matched: Source[] = [];
   if (llmRanked && llmRanked.length > 0) {
     const itemsByUrl = new Map(
       clusterItems.map((item) => [item.url.toLowerCase(), item]),
     );
     for (const ranked of llmRanked) {
-      if (matched.length >= MAX_SOURCES) break;
+      if (result.length >= MAX_SOURCES) break;
       const item = itemsByUrl.get(ranked.url.toLowerCase());
-      if (item) matched.push(toSource(item));
-    }
-  }
-
-  // Step 2: enforce platform diversity on LLM picks
-  if (matched.length >= 2) {
-    const platforms = new Set(matched.map((m) => m.source));
-    if (platforms.size === 1) {
-      // All from same platform — try to swap the last pick with a different-platform item
-      const matchedUrls = new Set(matched.map((m) => m.url.toLowerCase()));
-      const samePlatform = matched[0].source;
-      const diverse = clusterItems.find(
-        (item) =>
-          item.source !== samePlatform &&
-          !matchedUrls.has(item.url.toLowerCase()),
-      );
-      if (diverse) {
-        matched[matched.length - 1] = toSource(diverse);
+      if (item) {
+        result.push({
+          label: item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source,
+          title: item.title,
+          url: item.url,
+        });
       }
     }
   }
 
-  // Step 3: fill to MAX_SOURCES using diversity-first from cluster
-  if (matched.length < MAX_SOURCES) {
-    const usedUrls = new Set(matched.map((m) => m.url.toLowerCase()));
-    const usedPlatforms = new Set(matched.map((m) => m.source));
-
-    // First: different platforms
+  // Fill remaining from cluster if LLM picks didn't fully resolve
+  if (result.length < MAX_SOURCES) {
+    const usedUrls = new Set(result.map((r) => r.url.toLowerCase()));
     for (const item of clusterItems) {
-      if (matched.length >= MAX_SOURCES) break;
-      if (usedUrls.has(item.url.toLowerCase())) continue;
-      if (usedPlatforms.has(item.source)) continue;
-      usedUrls.add(item.url.toLowerCase());
-      usedPlatforms.add(item.source);
-      matched.push(toSource(item));
-    }
-
-    // Then: any remaining
-    for (const item of clusterItems) {
-      if (matched.length >= MAX_SOURCES) break;
+      if (result.length >= MAX_SOURCES) break;
       if (usedUrls.has(item.url.toLowerCase())) continue;
       usedUrls.add(item.url.toLowerCase());
-      matched.push(toSource(item));
+      result.push({
+        label: item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source,
+        title: item.title,
+        url: item.url,
+      });
     }
   }
 
-  return matched.map(({ label, title, url }) => ({ label, title, url }));
+  return result;
 }
+
+// ---------------------------------------------------------------------------
+// Source selection pass — picks sources with full newsletter context
+// ---------------------------------------------------------------------------
+
+const SOURCE_SELECT_SYSTEM = `You are a link curator for Dojo Dispatch, a weekly Pokémon TCG newsletter.
+
+Your job: pick the 3 best source links for each story in the newsletter. You see the FULL newsletter and ALL available items per story, so you can ensure diversity across the entire edition.
+
+Rules:
+- Pick exactly 3 sources per story (or fewer only if the cluster has < 3 items)
+- PLATFORM DIVERSITY: Across the whole newsletter, balance YouTube, Reddit, PokéBeach, Limitless, and Pokemon.com links. If a story has a Reddit thread AND a YouTube video AND an article, pick one of each.
+- CREATOR DIVERSITY: Don't feature the same creator (channel/author) more than twice across the entire newsletter. Track what you've already picked.
+- EDITORIAL VALUE: Pick links readers would actually click. A Reddit discussion with 50 comments > a generic YouTube short. A detailed deck guide > a reaction video.
+- URLs must EXACTLY match the provided item URLs (copy-paste, don't modify)
+
+Output format — respond with valid JSON:
+{
+  "picks": [
+    {
+      "clusterId": "cluster-id",
+      "sources": [
+        {"url": "exact-url", "reason": "why this adds unique value"}
+      ]
+    }
+  ]
+}`;
+
+const SourcePickSchema = Schema.Struct({
+  clusterId: Schema.String,
+  sources: Schema.Array(Schema.Struct({
+    reason: Schema.String,
+    url: Schema.String,
+  })),
+});
+
+const SourceSelectResponseSchema = Schema.Struct({
+  picks: Schema.Array(SourcePickSchema),
+});
+
+function buildSourceSelectPrompt(
+  sections: readonly { category: string; stories: readonly { clusterId?: string; headline: string }[] }[],
+  clusterItemsMap: ReadonlyMap<string, readonly { source: string; sourceLabel: string; title: string; url: string }[]>,
+): string {
+  const storiesWithItems = sections.flatMap((section) =>
+    section.stories.map((story) => ({
+      category: section.category,
+      clusterId: story.clusterId ?? "unknown",
+      headline: story.headline,
+      availableItems: clusterItemsMap.get(story.clusterId ?? "") ?? [],
+    })),
+  );
+
+  return `Here is the full newsletter with available source items per story. Pick the best 3 links for each, maximizing BOTH platform diversity and creator diversity across the entire newsletter.
+
+${JSON.stringify(storiesWithItems, null, 2)}
+
+Remember: track your picks globally. If you've already linked 3 YouTube videos, prefer Reddit/PokéBeach/Limitless for the next story where those are available.`;
+}
+
+// ---------------------------------------------------------------------------
+// Main
+// ---------------------------------------------------------------------------
 
 export const writeEdition = (
   ranked: RankedStory[],
@@ -240,35 +263,72 @@ export const writeEdition = (
 > =>
   Effect.gen(function* () {
     const gemini = yield* GeminiService;
-    const prompt = buildPrompt(ranked, clusters, items, options?.creatorHistory);
+    const clusterMap = new Map(clusters.map((c) => [c.id, c]));
 
+    // --- Pass 3a: Write editorial blurbs ---
+    const prompt = buildPrompt(ranked, clusters, items, options?.creatorHistory);
     const raw = yield* gemini.generateJson({
       model: "gemini-2.5-pro",
       prompt,
       systemPrompt: SYSTEM_PROMPT,
     });
 
-    // Decode — now includes optional topSources per story
     const geminiResponse = yield* Effect.mapError(
       Schema.decodeUnknown(GeminiWriteResponseSchema)(raw),
       (e) => new GeminiParseError({ message: `Invalid write response: ${String(e)}` }),
     );
 
-    // Build a lookup: clusterId → cluster
-    const clusterMap = new Map(clusters.map((c) => [c.id, c]));
+    // --- Pass 3b: Source selection with full newsletter context ---
+    const clusterItemsMap = new Map<string, { source: string; sourceLabel: string; title: string; url: string }[]>();
+    for (const section of geminiResponse.sections) {
+      for (const story of section.stories) {
+        if (!story.clusterId) continue;
+        const cluster = clusterMap.get(story.clusterId);
+        if (!cluster) continue;
+        const storyItems = cluster.itemIndices
+          .map((idx) => items[idx])
+          .filter(Boolean)
+          .map((item) => ({
+            source: item.source,
+            sourceLabel: item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source,
+            title: item.title,
+            url: item.url,
+          }));
+        clusterItemsMap.set(story.clusterId, storyItems);
+      }
+    }
 
-    // Attach real sources to each story using clusterId for direct mapping
+    const sourcePrompt = buildSourceSelectPrompt(geminiResponse.sections, clusterItemsMap);
+    const sourceRaw = yield* gemini.generateJson({
+      model: "gemini-2.5-flash",
+      prompt: sourcePrompt,
+      systemPrompt: SOURCE_SELECT_SYSTEM,
+    });
+
+    const sourceResponse = yield* Effect.mapError(
+      Schema.decodeUnknown(SourceSelectResponseSchema)(sourceRaw),
+      (e) => new GeminiParseError({ message: `Invalid source-select response: ${String(e)}` }),
+    );
+
+    // Build lookup: clusterId → picked URLs
+    const pickedByCluster = new Map(
+      sourceResponse.picks.map((p) => [p.clusterId, p.sources]),
+    );
+
+    // --- Merge: attach sources to stories ---
     const sections = geminiResponse.sections.map((section) => {
       const stories = section.stories.map((story) => {
-        // Direct lookup by clusterId (preferred) — falls back to empty
-        const cluster = story.clusterId
-          ? clusterMap.get(story.clusterId)
-          : undefined;
-        const clusterRealItems = cluster
-          ? cluster.itemIndices.map((idx) => items[idx]).filter(Boolean)
+        const clusterRealItems: NewsletterItem[] = story.clusterId
+          ? (clusterMap.get(story.clusterId)?.itemIndices.map((idx) => items[idx]).filter(Boolean) ?? [])
           : [];
+        const picked = story.clusterId
+          ? pickedByCluster.get(story.clusterId)
+          : undefined;
 
-        const sources = selectTopSources(story.topSources, clusterRealItems);
+        const sources = selectTopSources(
+          picked?.map((p) => ({ url: p.url, reason: p.reason })),
+          clusterRealItems,
+        );
 
         return {
           blurb: story.blurb,

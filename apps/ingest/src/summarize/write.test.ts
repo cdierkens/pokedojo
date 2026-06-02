@@ -73,17 +73,27 @@ describe("writeEdition", () => {
           stories: [
             {
               blurb: "Charizard ex dominated the field at NAIC.",
+              clusterId: "naic",
               headline: "Charizard ex Sweeps NAIC",
-              sources: [
-                { label: "PokéBeach", title: "NAIC Day 2", url: "https://pokebeach.com/naic" },
-              ],
             },
           ],
         },
       ],
     };
 
-    const layer = makeTestGeminiService([llmResponse]);
+    const sourceSelectResponse = {
+      picks: [
+        {
+          clusterId: "naic",
+          sources: [
+            { url: "https://pokebeach.com/naic", reason: "detailed article coverage" },
+            { url: "https://reddit.com/r/pkmntcg", reason: "community discussion" },
+          ],
+        },
+      ],
+    };
+
+    const layer = makeTestGeminiService([llmResponse, sourceSelectResponse]);
 
     const result = await Effect.runPromise(
       writeEdition(testRanked, testClusters, testItems).pipe(Effect.provide(layer)),
@@ -93,6 +103,9 @@ describe("writeEdition", () => {
     expect(result.intro).toBe("Big week in Pokémon TCG!");
     expect(result.sections).toHaveLength(1);
     expect(result.sections[0].stories[0].headline).toBe("Charizard ex Sweeps NAIC");
+    expect(result.sections[0].stories[0].sources).toHaveLength(2);
+    expect(result.sections[0].stories[0].sources[0].label).toBe("PokéBeach");
+    expect(result.sections[0].stories[0].sources[1].label).toBe("r/pkmntcg");
   });
 
   it("should fail with GeminiParseError on invalid LLM response", async () => {
