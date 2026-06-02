@@ -10,7 +10,7 @@ import { makeRedditPostsSource } from "./reddit-posts-source.js";
 function makeMockBqIngest() {
   return {
     loadItems: vi.fn().mockReturnValue(Effect.succeed({ insertedCount: 1 })),
-    mergeItems: vi.fn().mockReturnValue(Effect.succeed({ mergedCount: 0 })),
+    mergeItems: vi.fn().mockReturnValue(Effect.succeed({ insertedCount: 1, mergedCount: 1, updatedCount: 0 })),
   };
 }
 
@@ -157,9 +157,10 @@ describe("reddit-posts-source", () => {
       );
 
       expect(result).toEqual({ rowsWritten: 1 });
-      expect(bqIngest.loadItems).toHaveBeenCalledOnce();
+      expect(bqIngest.mergeItems).toHaveBeenCalledOnce();
 
-      const [rows] = bqIngest.loadItems.mock.calls[0];
+      const [rows, mergeKeys] = bqIngest.mergeItems.mock.calls[0];
+      expect(mergeKeys).toEqual(["source_item_id", "source", "content_type"]);
       expect(rows[0].source).toBe("reddit");
       expect(rows[0].content_type).toBe("post");
       expect(rows[0].title).toBe("My Deck Guide");
@@ -197,7 +198,7 @@ describe("reddit-posts-source", () => {
 
       await Effect.runPromise(source.work(unit, { runId: "run-002", source: "reddit-posts" }));
 
-      const [rows] = bqIngest.loadItems.mock.calls[0];
+      const [rows] = bqIngest.mergeItems.mock.calls[0];
       expect(rows[0].metadata.selftext).toBe("Link Post Title");
       expect(rows[0].tags).toEqual([]);
     });

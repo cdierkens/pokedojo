@@ -153,6 +153,26 @@ export function createIngestInfra(args: {
         ],
     });
 
+    new gcp.firestore.Index("ingest-runs-source-status", {
+        project,
+        database: "(default)",
+        collection: "ingest_runs",
+        fields: [
+            { fieldPath: "source", order: "ASCENDING" },
+            { fieldPath: "status", order: "ASCENDING" },
+        ],
+    });
+
+    new gcp.firestore.Index("ingest-runs-source-started", {
+        project,
+        database: "(default)",
+        collection: "ingest_runs",
+        fields: [
+            { fieldPath: "source", order: "ASCENDING" },
+            { fieldPath: "startedAt", order: "DESCENDING" },
+        ],
+    });
+
     // --- BigQuery: raw ingest data store ---
 
     const ingestDataset = new gcp.bigquery.Dataset("pokedojo-ingest", {
