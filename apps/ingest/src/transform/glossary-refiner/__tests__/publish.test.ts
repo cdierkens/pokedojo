@@ -3,7 +3,7 @@ import type { GlossaryDoc } from "@pokedojo/types";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { publishGlossaryTerms } from "../publish.js";
+import { publishDefinedTerms, publishGlossaryTerms } from "../publish.js";
 
 function makeMockQueries(existingDocs: GlossaryDoc[] = []) {
   const upserted: GlossaryDoc[] = [];
@@ -139,5 +139,142 @@ describe("publishGlossaryTerms", () => {
     const { queries } = makeMockQueries([]);
     const count = await Effect.runPromise(publishGlossaryTerms([], queries));
     expect(count).toBe(0);
+  });
+});
+
+describe("publishDefinedTerms", () => {
+  it("promotes extracted terms to draft with improved definition", async () => {
+    const existing: GlossaryDoc = {
+      aliases: ["gust"],
+      categories: ["mechanic"],
+      confidence: "extracted",
+      contentMode: "plain",
+      createdAt: "2025-01-01T00:00:00Z",
+      definition: "Old short definition",
+      frequency: 5,
+      id: "gusting",
+      lastRefinedAt: "2025-01-01T00:00:00Z",
+      name: "gusting",
+      related: [],
+      sourceRefs: [{ contentType: "extracted", retrievedAt: "2025-01-01T00:00:00Z", source: "youtube" }],
+      usageContexts: ["He gusted up"],
+      weight: 0,
+    };
+
+    const { queries, upserted } = makeMockQueries([existing]);
+
+    const results = [
+      {
+        definition: "A strategy where a player forces the opponent's benched Pokémon into the active position.",
+        promptHash: "abc123",
+        relatedTerms: ["boss", "escape-rope"],
+        termId: "gusting",
+      },
+    ];
+
+    const count = await Effect.runPromise(publishDefinedTerms(results, [existing], queries));
+
+    expect(count).toBe(1);
+    expect(upserted[0].confidence).toBe("draft");
+    expect(upserted[0].definedBy).toBe("llm");
+    expect(upserted[0].definition).toContain("forces the opponent");
+    expect(upserted[0].related).toContain("boss");
+    expect(upserted[0].related).toContain("escape-rope");
+  });
+
+  it("skips curated terms", async () => {
+    const existing: GlossaryDoc = {
+      aliases: [],
+      categories: ["mechanic"],
+      confidence: "curated",
+      contentMode: "plain",
+      createdAt: "2025-01-01T00:00:00Z",
+      definition: "Human-written definition",
+      frequency: 10,
+      id: "gusting",
+      lastRefinedAt: "2025-01-01T00:00:00Z",
+      name: "gusting",
+      related: [],
+      sourceRefs: [],
+      usageContexts: [],
+      weight: 0.9,
+    };
+
+    const { queries, upserted } = makeMockQueries([existing]);
+
+    const results = [
+      {
+        definition: "LLM definition (should be ignored)",
+        promptHash: "abc123",
+        relatedTerms: [],
+        termId: "gusting",
+      },
+    ];
+
+    const count = await Effect.runPromise(publishDefinedTerms(results, [existing], queries));
+
+    expect(count).toBe(0);
+    expect(upserted).toHaveLength(0);
+  });
+
+  it("skips terms not found in existing list", async () => {
+    const { queries, upserted } = makeMockQueries([]);
+
+    const results = [
+      {
+        definition: "New def",
+        promptHash: "abc123",
+        relatedTerms: [],
+        termId: "nonexistent",
+      },
+    ];
+
+    const count = await Effect.runPromise(publishDefinedTerms(results, [], queries));
+
+    expect(count).toBe(0);
+    expect(upserted).toHaveLength(0);
+  });
+
+  it("returns 0 for empty results", async () => {
+    const { queries } = makeMockQueries([]);
+    const count = await Effect.runPromise(publishDefinedTerms([], [], queries));
+    expect(count).toBe(0);
+  });
+
+  it("merges related terms with existing", async () => {
+    const existing: GlossaryDoc = {
+      aliases: [],
+      categories: ["mechanic"],
+      confidence: "extracted",
+      contentMode: "plain",
+      createdAt: "2025-01-01T00:00:00Z",
+      definition: "Old def",
+      frequency: 3,
+      id: "gusting",
+      lastRefinedAt: "2025-01-01T00:00:00Z",
+      name: "gusting",
+      related: ["boss"],
+      sourceRefs: [{ contentType: "extracted", retrievedAt: "2025-01-01T00:00:00Z", source: "youtube" }],
+      usageContexts: ["example"],
+      weight: 0,
+    };
+
+    const { queries, upserted } = makeMockQueries([existing]);
+
+    const results = [
+      {
+        definition: "Better def",
+        promptHash: "abc123",
+        relatedTerms: ["boss", "escape-rope"],
+        termId: "gusting",
+      },
+    ];
+
+    await Effect.runPromise(publishDefinedTerms(results, [existing], queries));
+
+    expect(upserted[0].related).toContain("boss");
+    expect(upserted[0].related).toContain("escape-rope");
+    // No duplicates
+    expect(upserted[0].related.filter((r) => r === "boss")).toHaveLength(1);
   });
 });
