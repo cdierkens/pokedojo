@@ -13,6 +13,9 @@ export { decodeEditionDoc, NewsletterEditionDocSchema } from './newsletter-schem
 export { NewsletterQueriesLive } from './queries/newsletter-firestore.js';
 export { EditionNotFoundError, NewsletterQueries } from './queries/newsletter.js';
 export type { NewsletterFirestoreError } from './queries/newsletter.js';
+export { GlossaryQueriesLive } from './queries/glossary-firestore.js';
+export { GlossaryNotFoundError, GlossaryQueries } from './queries/glossary.js';
+export type { GlossaryQueryError, GlossaryWriteError, ListOptions, SearchOptions } from './queries/glossary.js';
 export { ScenarioQueriesLive } from './queries/scenarios-firestore.js';
 
 export { classifyFirestoreError, FirestoreConnectionError, FirestorePermissionError, FirestoreUnknownError, ScenarioNotFoundError, ScenarioQueries } from './queries/scenarios.js';
