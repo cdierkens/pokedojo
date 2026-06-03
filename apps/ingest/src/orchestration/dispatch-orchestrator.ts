@@ -91,6 +91,10 @@ export const DispatchOrchestratorLive = Layer.effect(
           // Create unit records in Firestore
           yield* runTracker.createUnits(run.id, units);
 
+          // Set totalDispatched BEFORE dispatching so completion detection works
+          // in local mode (where units are processed inline/synchronously)
+          yield* runTracker.setTotalDispatched(run.id, units.length);
+
           // Dispatch to Cloud Tasks (takes array) - requires BatchLoader
           const dispatchResult = yield* Effect.either(
             dispatcher.dispatch(source, run.id, units)
@@ -122,12 +126,27 @@ export const DispatchOrchestratorLive = Layer.effect(
             yield* runTracker.markEnqueueFailures(run.id, failedUnitIds);
           }
 
-          // Update run with total dispatched (successful enqueues only)
-          yield* runTracker.setTotalDispatched(run.id, result.dispatched);
+          // Correct totalDispatched if some failed to enqueue
+          if (result.dispatched !== units.length) {
+            yield* runTracker.setTotalDispatched(run.id, result.dispatched);
+          }
 
-          // Check if run is already complete (all units failed)
+          // Check if run is already complete:
+          // - All units failed to enqueue, OR
+          // - In local mode, units completed inline before we get here
           if (result.dispatched === 0 && result.failed > 0) {
             yield* runTracker.markRunComplete(run.id);
+          } else {
+            // Re-check completion: in local mode, all dispatched units may have
+            // already finished inline. Now that totalDispatched is correct, verify.
+            const currentRun = yield* runTracker.getActiveRun(source);
+            if (currentRun?.id === run.id) {
+              const total = result.dispatched;
+              const done = currentRun.itemsProcessed + currentRun.itemsFailed;
+              if (total > 0 && done >= total) {
+                yield* runTracker.markRunComplete(run.id);
+              }
+            }
           }
 
           return {
