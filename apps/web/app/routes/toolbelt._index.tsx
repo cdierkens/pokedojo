@@ -1,6 +1,16 @@
 import { ClipboardCheck, Search, Wrench } from "lucide-react";
 import { Link } from "react-router";
 
+import { buildMeta, SITE_URL } from "~/lib/meta";
+
+export function meta() {
+  return buildMeta({
+    description: "Free tools for competitive Pokémon TCG players. Check legality, validate decks, and prep for tournament day.",
+    title: "Toolbelt",
+    url: `${SITE_URL}/toolbelt`,
+  });
+}
+
 export default function ToolbeltIndex() {
   return (
     <div className="container mx-auto px-6 py-12 max-w-4xl">

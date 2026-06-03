@@ -3,15 +3,15 @@ export const SITE_URL = "https://pokedojo.pro";
 export const DEFAULT_OG_IMAGE = `${SITE_URL}/images/og-default.png`;
 
 export interface MetaInput {
-  title: string;
   description: string;
-  url: string;
   image?: string;
-  type?: "website" | "article";
   noSuffix?: boolean;
+  title: string;
+  type?: "article" | "website";
+  url: string;
 }
 
-export function buildMeta({ title, description, url, image, type = "article", noSuffix }: MetaInput) {
+export function buildMeta({ description, image, noSuffix, title, type = "article", url }: MetaInput) {
   const fullTitle = noSuffix ? title : `${title} | ${SITE_NAME}`;
   const ogImage = image ?? DEFAULT_OG_IMAGE;
 

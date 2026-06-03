@@ -1,10 +1,10 @@
 import { SITE_NAME, SITE_URL } from "./meta";
 
 export interface RssItem {
-  title: string;
-  link: string;
   description: string;
+  link: string;
   pubDate: string;
+  title: string;
 }
 
 export function buildRssFeed(items: RssItem[]): string {

@@ -1,12 +1,12 @@
 export interface SitemapEntry {
-  loc: string;
+  changefreq?: "always" | "daily" | "hourly" | "monthly" | "never" | "weekly" | "yearly";
   lastmod?: string;
-  changefreq?: "always" | "hourly" | "daily" | "weekly" | "monthly" | "yearly" | "never";
+  loc: string;
   priority?: number;
 }
 
 export interface SitemapHandle {
-  getSitemapEntries: (request: Request) => Promise<SitemapEntry[] | null> | SitemapEntry[] | null;
+  getSitemapEntries: (request: Request) => null | Promise<null | SitemapEntry[]> | SitemapEntry[];
 }
 
 export function buildSitemapXml(entries: SitemapEntry[]): string {

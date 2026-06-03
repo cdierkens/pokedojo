@@ -8,8 +8,11 @@ import path from "path";
 import { type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 import { Link, useActionData, useLoaderData, useNavigation } from "react-router";
 
+import { JsonLd } from "~/components/json-ld";
 import { WaitlistForm } from "~/components/WaitlistForm";
 import { parseArticleFile } from "~/lib/frontmatter";
+import { buildMeta, SITE_URL } from "~/lib/meta";
+import { organizationJsonLd, webSiteJsonLd } from "~/lib/structured-data";
 
 const WaitlistSchema = S.Struct({
   email: S.String.pipe(S.filter((s) => s.includes("@"), { message: () => "Please enter a valid trainer email." })),
@@ -78,6 +81,8 @@ export default function Index() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
+      <JsonLd data={webSiteJsonLd()} />
+      <JsonLd data={organizationJsonLd()} />
       {/* Hero Section */}
       <section className="flex flex-col items-center justify-center gap-10 p-4 text-center pt-24 pb-16">
         <div className="flex flex-col items-center gap-6">
@@ -206,4 +211,14 @@ export default function Index() {
       </section>
     </div>
   );
+}
+
+export function meta() {
+  return buildMeta({
+    description: "Pokémon TCG training, strategy guides, and competitive resources. Master every matchup.",
+    noSuffix: true,
+    title: "PokeDojo — Master Every Matchup",
+    type: "website",
+    url: SITE_URL,
+  });
 }

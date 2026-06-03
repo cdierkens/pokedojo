@@ -8,6 +8,7 @@ import { Cause, Chunk, Effect, Exit } from 'effect';
 import { Link, useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
+import { buildMeta, SITE_URL } from '~/lib/meta';
 
 export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/", label: "Back to home" }} />;
@@ -36,6 +37,14 @@ export async function loader() {
     return Promise.reject(new Response('Database access denied', { status: 500 }));
   }
   return Promise.reject(new Response('Unexpected error loading newsletter editions', { status: 500 }));
+}
+
+export function meta() {
+  return buildMeta({
+    description: "PokeDojo newsletter — competitive Pokémon TCG insights delivered to your inbox.",
+    title: "Newsletter",
+    url: `${SITE_URL}/newsletter`,
+  });
 }
 
 export default function NewsletterIndex() {

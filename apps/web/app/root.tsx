@@ -76,6 +76,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
+export function links() {
+  return [
+    { href: "/feed.xml", rel: "alternate", title: "PokeDojo RSS", type: "application/rss+xml" },
+  ];
+}
+
 export async function loader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url);
   const isDev = url.hostname.startsWith("dev.") || url.hostname === "localhost";

@@ -1,37 +1,19 @@
 import { SITE_NAME, SITE_URL } from "./meta";
 
-export function webSiteJsonLd() {
-  return {
-    "@context": "https://schema.org",
-    "@type": "WebSite",
-    description: "Pokémon TCG training, strategy guides, and competitive resources.",
-    name: SITE_NAME,
-    url: SITE_URL,
-  };
-}
-
-export function organizationJsonLd() {
-  return {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    logo: {
-      "@type": "ImageObject",
-      url: `${SITE_URL}/images/logo.png`,
-    },
-    name: SITE_NAME,
-    url: SITE_URL,
-  };
-}
-
 interface ArticleJsonLdInput {
-  title: string;
   description: string;
-  url: string;
   publishedAt: string;
+  title: string;
   updatedAt?: string;
+  url: string;
 }
 
-export function articleJsonLd({ title, description, url, publishedAt, updatedAt }: ArticleJsonLdInput) {
+interface BreadcrumbItem {
+  name: string;
+  url?: string;
+}
+
+export function articleJsonLd({ description, publishedAt, title, updatedAt, url }: ArticleJsonLdInput) {
   return {
     "@context": "https://schema.org",
     "@type": "Article",
@@ -55,11 +37,6 @@ export function articleJsonLd({ title, description, url, publishedAt, updatedAt 
   };
 }
 
-interface BreadcrumbItem {
-  name: string;
-  url?: string;
-}
-
 export function breadcrumbJsonLd(items: BreadcrumbItem[]) {
   return {
     "@context": "https://schema.org",
@@ -70,5 +47,28 @@ export function breadcrumbJsonLd(items: BreadcrumbItem[]) {
       position: index + 1,
       ...(item.url ? { item: item.url } : {}),
     })),
+  };
+}
+
+export function organizationJsonLd() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    logo: {
+      "@type": "ImageObject",
+      url: `${SITE_URL}/images/logo.png`,
+    },
+    name: SITE_NAME,
+    url: SITE_URL,
+  };
+}
+
+export function webSiteJsonLd() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    description: "Pokémon TCG training, strategy guides, and competitive resources.",
+    name: SITE_NAME,
+    url: SITE_URL,
   };
 }

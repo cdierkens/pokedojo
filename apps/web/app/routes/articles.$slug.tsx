@@ -6,8 +6,11 @@ import path from "path";
 import { type LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData } from "react-router";
 
+import { JsonLd } from "~/components/json-ld";
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { parseArticleFile } from "~/lib/frontmatter";
+import { buildMeta, SITE_URL } from "~/lib/meta";
+import { articleJsonLd, breadcrumbJsonLd } from "~/lib/structured-data";
 
 const MDXComponents = {
   blockquote: ({ children }: { children: React.ReactNode }) => (
@@ -68,6 +71,17 @@ export default function ArticleDetail() {
 
   return (
     <div className="min-h-screen bg-background text-foreground selection:bg-brand/30">
+      <JsonLd data={articleJsonLd({
+        description: article.description,
+        publishedAt: article.publishedAt,
+        title: article.title,
+        url: `${SITE_URL}/articles/${article.slug}`,
+      })} />
+      <JsonLd data={breadcrumbJsonLd([
+        { name: "Home", url: SITE_URL },
+        { name: "Articles", url: `${SITE_URL}/articles` },
+        { name: article.title },
+      ])} />
       <main className="container mx-auto max-w-6xl px-6 py-12">
         {/* Back Link */}
         <Link
@@ -120,4 +134,13 @@ export default function ArticleDetail() {
 
 export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/articles", label: "Back to Articles" }} />;
+}
+
+export function meta({ data }: { data: undefined | { article: { description: string; slug: string; title: string; } } }) {
+  if (!data?.article) return [{ title: "Article Not Found | PokeDojo" }];
+  return buildMeta({
+    description: data.article.description,
+    title: data.article.title,
+    url: `${SITE_URL}/articles/${data.article.slug}`,
+  });
 }
