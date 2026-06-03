@@ -33,4 +33,23 @@ describe("buildRssFeed", () => {
     expect(xml).toContain("Tips &amp; Tricks");
     expect(xml).toContain("&amp; italic");
   });
+
+  it("escapes ampersands in link and guid", () => {
+    const items: RssItem[] = [
+      { description: "Desc", link: "https://pokedojo.pro/articles/test?a=1&b=2", pubDate: "2026-01-15", title: "Test" },
+    ];
+    const xml = buildRssFeed(items);
+    expect(xml).toContain("<link>https://pokedojo.pro/articles/test?a=1&amp;b=2</link>");
+    expect(xml).toContain("<guid>https://pokedojo.pro/articles/test?a=1&amp;b=2</guid>");
+  });
+
+  it("filters out items with invalid dates", () => {
+    const items: RssItem[] = [
+      { description: "Valid", link: "https://pokedojo.pro/articles/good", pubDate: "2026-01-15", title: "Good" },
+      { description: "Invalid", link: "https://pokedojo.pro/articles/bad", pubDate: "not-a-date", title: "Bad" },
+    ];
+    const xml = buildRssFeed(items);
+    expect(xml).toContain("Good");
+    expect(xml).not.toContain("Bad");
+  });
 });

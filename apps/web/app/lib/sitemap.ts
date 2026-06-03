@@ -13,7 +13,7 @@ export function buildSitemapXml(entries: SitemapEntry[]): string {
   const urls = entries.map((entry) => {
     let url = `  <url>\n    <loc>${escapeXml(entry.loc)}</loc>`;
     if (entry.lastmod) {
-      url += `\n    <lastmod>${entry.lastmod}</lastmod>`;
+      url += `\n    <lastmod>${escapeXml(entry.lastmod)}</lastmod>`;
     }
     if (entry.changefreq) {
       url += `\n    <changefreq>${entry.changefreq}</changefreq>`;

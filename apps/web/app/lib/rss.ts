@@ -8,12 +8,17 @@ export interface RssItem {
 }
 
 export function buildRssFeed(items: RssItem[]): string {
-  const itemsXml = items.map((item) => `    <item>
+  const validItems = items.filter((item) => {
+    const d = new Date(item.pubDate);
+    return !isNaN(d.getTime());
+  });
+
+  const itemsXml = validItems.map((item) => `    <item>
       <title>${escapeXml(item.title)}</title>
-      <link>${item.link}</link>
+      <link>${escapeXml(item.link)}</link>
       <description>${escapeXml(item.description)}</description>
       <pubDate>${new Date(item.pubDate).toUTCString()}</pubDate>
-      <guid>${item.link}</guid>
+      <guid>${escapeXml(item.link)}</guid>
     </item>`).join("\n");
 
   return `<?xml version="1.0" encoding="UTF-8"?>
