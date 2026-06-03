@@ -26,6 +26,8 @@ export interface IngestRun {
   readonly id: string;
   readonly itemsFailed: number;
   readonly itemsProcessed: number;
+  /** Last activity timestamp — bumped on each unit transition. Used for TTL-based mutex expiry. */
+  readonly lastActivity?: Date;
   readonly metadata?: Record<string, unknown>;
   /** Trigger params (for debugging/replay) */
   readonly params?: Record<string, unknown>;

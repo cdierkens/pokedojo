@@ -552,11 +552,12 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
 
       startRunAtomic: (source, params) =>
         Effect.gen(function* () {
-          // Use a transaction-like pattern: check + create atomically
+          const MUTEX_TTL_MS = 10 * 60 * 1000; // 10 minutes
+
           const result = yield* Effect.tryPromise({
             catch: (cause) => classifyFirestoreError(cause, `startRunAtomic(${source})`),
             try: async () => {
-              // Check for active run first
+              // Query for any running run (outside transaction — queries aren't transactional)
               const snapshot = await client.db
                 .collection(INGEST_RUNS_COLLECTION)
                 .where("source", "==", source)
@@ -565,10 +566,53 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
                 .get();
 
               if (!snapshot.empty) {
-                return { _tag: "conflict" as const, activeRunId: snapshot.docs[0].id };
+                const staleDocId = snapshot.docs[0].id;
+
+                // Use a transaction to atomically verify + expire the stale run
+                const expireResult = await client.db.runTransaction(async (tx: FirestoreTransaction) => {
+                  const staleRef = client.db.collection(INGEST_RUNS_COLLECTION).doc(staleDocId);
+                  const staleDoc = await tx.get(staleRef);
+                  const staleData = staleDoc.data();
+
+                  // Re-verify it's still running (another process may have completed it)
+                  if (staleData?.status !== "running") {
+                    return { _tag: "cleared" as const };
+                  }
+
+                  const lastActivity = staleData.lastActivity?.toDate?.() ?? staleData.startedAt?.toDate?.() ?? new Date(0);
+                  const age = Date.now() - lastActivity.getTime();
+
+                  if (age <= MUTEX_TTL_MS) {
+                    return { _tag: "conflict" as const, activeRunId: staleDocId };
+                  }
+
+                  // TTL expired — determine correct final status
+                  const processed = Number(staleData.itemsProcessed ?? 0);
+                  const failed = Number(staleData.itemsFailed ?? 0);
+                  const total = Number(staleData.totalDispatched ?? 0);
+                  const isActuallyComplete = total > 0 && (processed + failed) >= total;
+
+                  if (isActuallyComplete) {
+                    const status = failed > 0 ? "completed_with_errors" : "completed";
+                    tx.update(staleRef, { completedAt: new Date(), status });
+                  } else {
+                    tx.update(staleRef, {
+                      completedAt: new Date(),
+                      errors: [...(Array.isArray(staleData.errors) ? staleData.errors : []), "Run expired: no activity for 10 minutes"],
+                      status: "failed",
+                    });
+                  }
+
+                  return { _tag: "cleared" as const };
+                });
+
+                if (expireResult._tag === "conflict") {
+                  return expireResult;
+                }
               }
 
-              // No active run — create atomically
+              // No active run (or stale one was cleared) — create new run
+              const now = new Date();
               const id = `${source}-${Date.now()}`;
               const run: IngestRun = {
                 completedAt: null,
@@ -576,9 +620,10 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
                 id,
                 itemsFailed: 0,
                 itemsProcessed: 0,
+                lastActivity: now,
                 params,
                 source,
-                startedAt: new Date(),
+                startedAt: now,
                 status: "running",
                 totalDispatched: 0,
               };
@@ -676,6 +721,7 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
               const runUpdate: Record<string, unknown> = {
                 itemsFailed: newFailed,
                 itemsProcessed: newCompleted,
+                lastActivity: new Date(),
               };
               if (result.status === "failed" && result.error) {
                 const errors = Array.isArray(runData.errors) ? runData.errors : [];
