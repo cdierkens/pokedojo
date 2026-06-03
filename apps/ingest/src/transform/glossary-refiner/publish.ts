@@ -3,6 +3,7 @@ import type { GlossaryDoc } from "@pokedojo/types";
 import { Effect } from "effect";
 
 import type { AggregatedTerm } from "./aggregate-terms.js";
+import type { DefinitionResult } from "./pass-definition.js";
 
 // ---------------------------------------------------------------------------
 // Minimal interface for the queries we need (avoids coupling to full service)
@@ -15,6 +16,57 @@ interface GlossaryQueriesSubset {
 
 // ---------------------------------------------------------------------------
 // Publish
+// ---------------------------------------------------------------------------
+
+/**
+ * Apply improved definitions to Firestore terms.
+ * Promotes confidence from "extracted" → "draft", sets definedBy: "llm".
+ * Skips curated/verified terms (should already be filtered, but defense-in-depth).
+ */
+export function publishDefinedTerms(
+  results: readonly DefinitionResult[],
+  existingTerms: readonly GlossaryDoc[],
+  queries: GlossaryQueriesSubset,
+): Effect.Effect<number, unknown> {
+  return Effect.gen(function* () {
+    if (results.length === 0) return 0;
+
+    const existingMap = new Map(existingTerms.map((doc) => [doc.id, doc]));
+    const now = new Date().toISOString();
+    const toUpsert: GlossaryDoc[] = [];
+
+    for (const result of results) {
+      const existing = existingMap.get(result.termId);
+      if (!existing) {
+        yield* Effect.logWarning(`[glossary-define] Term ${result.termId} not found in existing terms, skipping`);
+        continue;
+      }
+
+      if (existing.confidence === "curated" || existing.confidence === "verified") {
+        yield* Effect.logDebug(`[glossary-define] Skipping protected term: ${result.termId}`);
+        continue;
+      }
+
+      toUpsert.push({
+        ...existing,
+        confidence: "draft",
+        definedBy: "llm",
+        definition: result.definition,
+        lastRefinedAt: now,
+        related: Array.from(new Set([...existing.related, ...result.relatedTerms])),
+      });
+    }
+
+    if (toUpsert.length === 0) return 0;
+
+    const count = yield* queries.batchUpsert(toUpsert);
+    yield* Effect.logInfo(`[glossary-define] Promoted ${count} terms to draft`);
+    return count;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Publish Definitions (Pass 2)
 // ---------------------------------------------------------------------------
 
 /**
