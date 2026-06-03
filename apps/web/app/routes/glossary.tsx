@@ -33,12 +33,21 @@ const MDXComponents = {
   p: P,
 };
 
+function categoryToDisplayLabel(cat: string | undefined): "Advanced Logic" | "Game State" | "Resource Management" | "Strategy" {
+  switch (cat) {
+    case "card-verb": return "Advanced Logic";
+    case "format": return "Resource Management";
+    case "mechanic": return "Game State";
+    case "slang": return "Strategy";
+    default: return "Strategy";
+  }
+}
+
 /** Map Firestore GlossaryDoc to the existing UI shape */
 function toConceptWithFrequency(doc: GlossaryDoc): GlossaryConceptWithFrequency {
   // The old GlossaryConcept uses discipline categories ("Game State", "Strategy", etc.)
-  // The new GlossaryDoc uses TCG categories ("mechanic", "slang", etc.) + optional discipline.
-  // Map discipline if present, otherwise default to "Strategy".
-  const category = doc.discipline ?? "Strategy";
+  // Map discipline if present, otherwise derive from categories array.
+  const category = doc.discipline ?? categoryToDisplayLabel(doc.categories[0]);
   return {
     aliases: doc.aliases,
     category,

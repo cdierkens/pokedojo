@@ -3,9 +3,10 @@ import type { GlossaryDoc } from "@pokedojo/types";
 import { GlossaryDocSchema } from "@pokedojo/types";
 import { Effect, Layer, Schema as S } from "effect";
 
+import type { GlossaryQueryError, ListOptions, SearchOptions } from "./glossary.js";
+
 import { getDb } from "../firestore.js";
 import { GlossaryNotFoundError, GlossaryQueries } from "./glossary.js";
-import type { GlossaryQueryError, ListOptions, SearchOptions } from "./glossary.js";
 import {
   classifyFirestoreError,
   FirestoreUnknownError,
@@ -16,6 +17,14 @@ const COLLECTION = "glossary";
 const CONFIDENCE_ORDER = ["extracted", "draft", "verified", "curated"] as const;
 
 const decodeGlossaryDoc = S.decodeUnknownSync(GlossaryDocSchema, { onExcessProperty: "ignore" });
+
+/** Safely decode a Firestore doc, returning null for invalid docs */
+function safeDecodeGlossaryDoc(raw: unknown): GlossaryDoc | null {
+  const result = S.decodeUnknownEither(GlossaryDocSchema, { onExcessProperty: "ignore" })(raw);
+  return result._tag === "Right" ? result.right : null;
+}
+
+const FIRESTORE_BATCH_LIMIT = 500;
 
 function classifyGlossaryError(operation: string, err: unknown): GlossaryQueryError {
   const classified = classifyFirestoreError(operation, err);
@@ -38,12 +47,15 @@ export const makeGlossaryQueries = (db: FirebaseFirestore.Firestore): GlossaryQu
     Effect.tryPromise({
       catch: (err) => classifyGlossaryError("glossary.batchUpsert", err),
       try: async () => {
-        const batch = db.batch();
-        for (const term of terms) {
-          const ref = db.collection(COLLECTION).doc(term.id);
-          batch.set(ref, { ...term }, { merge: true });
+        for (let i = 0; i < terms.length; i += FIRESTORE_BATCH_LIMIT) {
+          const chunk = terms.slice(i, i + FIRESTORE_BATCH_LIMIT);
+          const batch = db.batch();
+          for (const term of chunk) {
+            const ref = db.collection(COLLECTION).doc(term.id);
+            batch.set(ref, { ...term }, { merge: true });
+          }
+          await batch.commit();
         }
-        await batch.commit();
         return terms.length;
       },
     }),
@@ -79,14 +91,18 @@ export const makeGlossaryQueries = (db: FirebaseFirestore.Firestore): GlossaryQu
           query = query.where("confidence", "in", allowedValues);
         }
 
-        query = query.orderBy("weight", "desc");
+        const snapshot = await query.get();
+        const docs = snapshot.docs
+          .map((doc) => safeDecodeGlossaryDoc(doc.data()))
+          .filter((d): d is GlossaryDoc => d !== null);
+
+        // Sort client-side to avoid requiring a composite index
+        docs.sort((a, b) => b.weight - a.weight);
 
         if (opts?.limit) {
-          query = query.limit(opts.limit);
+          return docs.slice(0, opts.limit);
         }
-
-        const snapshot = await query.get();
-        return snapshot.docs.map((doc) => decodeGlossaryDoc(doc.data()));
+        return docs;
       },
     }),
 
@@ -103,7 +119,9 @@ export const makeGlossaryQueries = (db: FirebaseFirestore.Firestore): GlossaryQu
         }
 
         const snapshot = await query.get();
-        const allDocs = snapshot.docs.map((doc) => decodeGlossaryDoc(doc.data()));
+        const allDocs = snapshot.docs
+          .map((doc) => safeDecodeGlossaryDoc(doc.data()))
+          .filter((d): d is GlossaryDoc => d !== null);
 
         if (!queryText.trim()) return allDocs;
 
