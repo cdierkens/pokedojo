@@ -1,0 +1,215 @@
+# Ingest Architecture
+
+## System Overview
+
+The ingest system (`apps/ingest`) is a Cloud Run service that crawls external
+data sources and writes structured items to BigQuery + Firestore. It runs on
+a dispatch/work pattern orchestrated by Cloud Scheduler.
+
+```
+Cloud Scheduler → POST /dispatch {source} → Discover units → POST /work per unit → BigQuery/Firestore
+```
+
+**Runtime:** Cloud Run (production), localhost:8080 (local dev)
+**GCP Project:** `pokemon-496719`, region `us-central1`
+
+---
+
+## Data Destinations
+
+### BigQuery: `pokedojo_ingest.raw_items`
+
+The primary data lake. ALL sources write here via `BigQueryIngest.mergeItems()`.
+Partitioned by `ingested_at` (DAY), clustered on `source, category`.
+
+| Column | Description |
+|--------|-------------|
+| `source` | Logical source name (see table below) |
+| `source_item_id` | Dedupe key — MERGE uses this + source + content_type |
+| `category` | Content classification (meta-analysis, news, strategy, etc.) |
+| `content_type` | MIME-like type (article, decklist, card, video, etc.) |
+| `title` | Human-readable title |
+| `content` | Full content body (JSON or text) |
+| `url` | Original source URL |
+| `ingested_at` | Timestamp of ingest |
+| `metadata` | JSON blob of source-specific fields |
+
+### Firestore Collections (written by specific sources/transforms)
+
+| Collection | Populated By | Purpose |
+|---|---|---|
+| `cards` | tcgdex-card-source | Full card database from TCGDex |
+| `sets` | tcgdex-card-source | TCG set metadata |
+| `tournaments` | pokedata.ovh (legacy sync) | Community tournament list — NOT official events |
+| `standings` | limitless-tournament-source | Official tournament standings |
+| `scenarios` | decision-trainer transform | Interactive training scenarios |
+| `videos` | youtube-vod-source | VOD metadata + tournament ID mapping |
+| `ingest_runs` | ingest-framework | Run lifecycle tracking (mutex, completion) |
+| `pipeline_intermediates` | decision-trainer transform | Multi-pass intermediate results |
+| `transformer_runs` | decision-trainer transform | Transform pipeline run tracking |
+| `glossary` | manual/seed | TCG term definitions |
+| `newsletter_editions` | newsletter pipeline | Curated newsletter content |
+
+### IMPORTANT: Tournament Data Split
+
+- **Official Play! Pokémon events** (Regionals, ICs, Worlds, Specials) → BigQuery as `source='limitless', category='tournament-results'` and `category='meta-analysis'` (decklists)
+- **Community tournaments** (online, locals) → Firestore `tournaments` collection (from pokedata.ovh, legacy)
+- These are COMPLETELY SEPARATE systems. The Firestore `tournaments` collection is NOT the source of official event data.
+
+---
+
+## Sources
+
+### Source → Scheduler → BQ Source Name Mapping
+
+| Source ID (code) | Scheduler Job | BQ `source` | State | What It Crawls |
+|---|---|---|---|---|
+| `limitless-tournaments` | pokedojo-tournament-sync-daily | `limitless` | ENABLED | Official tournament metadata from limitlesstcg.com |
+| `limitless-decklists` | pokedojo-decklist-sync-daily | `limitless` | ENABLED | Decklists from official events (last 3 months) |
+| `limitless-meta` | pokedojo-limitless-meta-weekly | `limitless` | ENABLED | Meta game analysis/archetype stats |
+| `tcgdex` | pokedojo-card-sync-daily | `tcgdex` | ENABLED | Full card database (TCGDex API → BQ + Firestore) |
+| `youtube-vods` | pokedojo-youtube-vods-daily | `youtube` | ENABLED | Tournament VOD videos from tracked channels |
+| `youtube-community` | pokedojo-youtube-community-daily | `youtube` | ENABLED | Community posts from tracked YouTube channels |
+| `decision-trainer` | pokedojo-decision-trainer-daily | N/A | ENABLED | Transform pipeline (BQ → Firestore scenarios) |
+| `twitter` | pokedojo-twitter-daily | `twitter` | PAUSED | Pokémon TCG Twitter/X posts (needs local Chrome) |
+| `pokemon-news` | pokedojo-pokemon-news-daily | `pokemon-com` | PAUSED | pokemon.com news articles (needs local Chrome) |
+| `reddit-posts` | pokedojo-reddit-posts-daily | `reddit` | PAUSED | r/PTCG subreddit posts |
+| `pokebeach-articles` | pokedojo-pokebeach-articles-daily | `pokebeach` | PAUSED | PokeBeach.com articles (needs local Chrome) |
+
+### Why Sources Are Paused
+
+Sources requiring a local Chrome browser (Playwright/Puppeteer) cannot run in
+Cloud Run. They must be triggered locally:
+
+```bash
+pnpm --filter @pokedojo/ingest serve
+curl -X POST http://localhost:8080/dispatch -d '{"source":"twitter"}'
+curl -X POST http://localhost:8080/dispatch -d '{"source":"pokemon-news"}'
+curl -X POST http://localhost:8080/dispatch -d '{"source":"reddit-posts"}'
+curl -X POST http://localhost:8080/dispatch -d '{"source":"pokebeach-articles"}'
+```
+
+---
+
+## Limitless Sources Detail
+
+The `limitless-*` sources ONLY crawl official Play! Pokémon events:
+
+```typescript
+const OFFICIAL_EVENT_TYPES = "regional,international,worlds,special";
+const OFFICIAL_TOURNAMENTS_URL =
+  `${OFFICIAL_BASE}/tournaments?type=${encodeURIComponent(OFFICIAL_EVENT_TYPES)}&format=standard&time=3months`;
+```
+
+- `limitless-tournaments`: Discovers tournaments, writes standings + metadata
+- `limitless-decklists`: For each tournament, scrapes all published decklists
+- `limitless-meta`: Weekly archetype meta snapshot
+
+All three write to BQ with `source='limitless'` but different `category` values:
+- `tournament-results` — tournament standings/results
+- `meta-analysis` — individual decklists AND meta snapshots
+
+---
+
+## Dispatch/Work Architecture
+
+### Endpoints
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /dispatch` | Starts a run: discovers units, dispatches work |
+| `POST /work` | Processes a single unit |
+| `GET /health` | Health check |
+
+### Run Lifecycle
+
+```
+1. POST /dispatch {source}
+2. startRunAtomic(source) → creates ingest_runs doc (status: "running")
+   - If existing "running" doc found: check TTL (10 min)
+   - If expired: mark completed/failed, create new run
+   - If active: return 429 + Retry-After: 600
+3. source.discover() → returns DispatchUnit[]
+4. setTotalDispatched(runId, units.length)  ← SET BEFORE dispatching
+5. dispatcher.dispatch(units) → POST /work for each unit
+6. Each /work call: source.process(unit) → BigQuery write
+7. transitionUnit(runId, "completed"|"failed") → bumps lastActivity, checks completion
+8. When (processed + failed) >= totalDispatched → markRunComplete()
+```
+
+### Mutex / Run Lock
+
+- **One active run per source** — enforced by Firestore doc with `status: "running"`
+- **TTL: 10 minutes** — runs expire if `lastActivity` not refreshed
+- **lastActivity** bumped on every `transitionUnit` call (zero extra writes, same transaction)
+- **Expiry resolution**: checks if `(processed + failed) >= total` to mark as `completed` vs `failed`
+- **Conflict response**: 429 + `Retry-After: 600` (Cloud Scheduler will retry)
+
+### Local vs Cloud Dispatch
+
+- **Cloud (production)**: Cloud Tasks dispatches units as separate HTTP requests to the same Cloud Run service
+- **Local**: `makeLocalDispatcher` processes units synchronously via HTTP to localhost
+
+**Critical ordering**: `setTotalDispatched` MUST be called BEFORE dispatch begins.
+In local mode, units process inline — if total isn't set first, the completion
+check (`totalDispatched > 0`) will never trigger.
+
+---
+
+## Decision Trainer Transform
+
+**File:** `apps/ingest/src/transform/decision-trainer/pipeline.ts`
+
+```
+BigQuery (raw_items where content_type='vod_transcript') → Pass 1 → Pass 2 → Pass 3 → Firestore (scenarios)
+```
+
+### Passes
+
+1. **Extraction:** Raw transcript → structured turns with actions
+2. **Annotation:** Adds strategic analysis, sequencing audit, key decision points
+3. **Pro-Replay:** Generates interactive replay scenarios with board state snapshots
+
+### Context Service
+
+Before passes run, resolves:
+- Player names (from YouTube title)
+- Tournament ID (from Firestore `videos`)
+- Decklists (from Firestore by tournamentId + player)
+- Card metadata (HP, attacks, abilities)
+- Creates Vertex AI context cache shared across all passes
+
+---
+
+## Key Files
+
+| File | Purpose |
+|---|---|
+| `apps/ingest/src/handlers/dispatch.ts` | HTTP handler for /dispatch |
+| `apps/ingest/src/handlers/work.ts` | HTTP handler for /work |
+| `apps/ingest/src/orchestration/dispatch-orchestrator.ts` | Orchestrates discovery + dispatch |
+| `apps/ingest/src/orchestration/work-orchestrator.ts` | Orchestrates unit processing + completion |
+| `apps/ingest/src/sources/registry.ts` | Source registry (DI via Effect Layer) |
+| `apps/ingest/src/sources/*.ts` | Individual source implementations |
+| `apps/ingest/src/bigquery/ingest.ts` | BigQuery MERGE writer |
+| `apps/ingest/src/services/dispatcher.ts` | Cloud Tasks / local dispatcher |
+| `packages/ingest-framework/src/run-tracker.ts` | Run lifecycle, mutex, TTL |
+| `packages/ingest-framework/src/types.ts` | IngestRun, DispatchUnit types |
+| `packages/ingest-framework/src/source.ts` | Source interface (discover + process) |
+
+---
+
+## BQ Content Categories
+
+| Category | What It Contains |
+|---|---|
+| `meta-analysis` | Decklists, archetype analysis, meta snapshots |
+| `tournament-results` | Official tournament standings and results |
+| `news` | News articles (pokemon.com, PokeBeach) |
+| `strategy` | Strategy content (articles, videos, Reddit posts) |
+| `set-reveal` | New card reveals and set announcements |
+| `rules-update` | Rule changes and errata |
+| `event-announcement` | Upcoming event announcements |
+| `community` | Community discussion (Reddit, Twitter, YouTube) |
+| `video` | YouTube VOD metadata |
+| `core` | Reference data (TCGDex card data) |
