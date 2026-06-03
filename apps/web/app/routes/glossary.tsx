@@ -51,7 +51,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   const program = Effect.gen(function* () {
     const glossary = yield* GlossaryQueries;
-    return yield* glossary.list({ minConfidence: "verified" });
+    return yield* glossary.list({ minConfidence: "draft" });
   });
 
   const exit = await Effect.runPromiseExit(program.pipe(
