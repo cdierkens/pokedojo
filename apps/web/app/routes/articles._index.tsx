@@ -7,6 +7,7 @@ import { Link, useLoaderData } from "react-router";
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { parseArticleFile } from "~/lib/frontmatter";
+import { buildMeta, SITE_URL } from "~/lib/meta";
 
 interface ArticleMeta {
   category: string;
@@ -18,6 +19,14 @@ interface ArticleMeta {
 
 export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/", label: "Back to home" }} />;
+}
+
+export function meta() {
+  return buildMeta({
+    description: "Strategy guides, deck analyses, and competitive insights for Pokémon TCG players.",
+    title: "Articles",
+    url: `${SITE_URL}/articles`,
+  });
 }
 
 export const loader = async (_args: LoaderFunctionArgs) => {

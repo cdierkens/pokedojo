@@ -12,9 +12,18 @@ import { type LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData, useSearchParams } from "react-router";
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
+import { buildMeta, SITE_URL } from "~/lib/meta";
 
 export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/", label: "Back to home" }} />;
+}
+
+export function meta() {
+  return buildMeta({
+    description: "Complete glossary of Pokémon TCG terms, mechanics, and competitive strategy vocabulary.",
+    title: "Glossary",
+    url: `${SITE_URL}/glossary`,
+  });
 }
 
 
