@@ -1,8 +1,10 @@
 /**
  * Reddit Posts source — discovers top posts from r/pkmntcg and writes to BigQuery.
  *
- * Discovery: Fetches top/week from old.reddit.com JSON API (no auth, no browser).
- * Work: Writes post content + engagement metadata to BQ as content_type "post".
+ * Destination: BQ (source='reddit', category=inferred, content_type='post')
+ * Scheduler:   pokedojo-reddit-posts-daily (PAUSED — uses BrowserScraper for content)
+ * Discovery:   Fetches top/week from old.reddit.com JSON API (no auth, no browser).
+ * Work:        BrowserScraper fetches full post content, writes to BQ.
  */
 import type {
   DiscoverContext,

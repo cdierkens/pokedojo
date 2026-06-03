@@ -2,9 +2,11 @@
  * Limitless Meta source — discovers current metagame archetype rankings
  * from limitlesstcg.com/decks and writes to BigQuery.
  *
- * Discovery: Fetches the /decks page for the current standard format.
- * Work: Writes one row per archetype with rank, points, and share %.
- * No watermark dedup — each run captures a fresh time-series snapshot.
+ * Destination: BQ (source='limitless', category='meta-analysis', content_type='meta_snapshot')
+ * Scheduler:   pokedojo-limitless-meta-weekly (ENABLED, Wednesdays)
+ * Discovery:   Fetches the /decks page for the current standard format.
+ * Work:        Writes one row per archetype with rank, points, and share %.
+ * Note:        No watermark dedup — each run captures a fresh time-series snapshot.
  */
 import type {
   DiscoverContext,

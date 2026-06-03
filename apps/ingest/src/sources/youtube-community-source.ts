@@ -2,8 +2,10 @@
  * youtube-community source — Discovers trending competitive Pokémon TCG content
  * from the broader creator community via keyword search.
  *
- * Discovery: Searches YouTube for recent TCG content + refreshes last 7 days.
- * Work: Fetches transcript + video details, upserts to BQ via MERGE.
+ * Destination: BQ (source='youtube', category='video'|'strategy'|etc, content_type='vod_transcript')
+ * Scheduler:   pokedojo-youtube-community-daily (ENABLED)
+ * Discovery:   Searches YouTube for recent TCG content + refreshes last 7 days.
+ * Work:        Fetches transcript + video details, upserts to BQ via MERGE.
  */
 import type {
   DiscoverContext,

@@ -2,8 +2,11 @@
  * youtube-vods source — Discovers and ingests tournament match footage
  * from official Pokémon TCG channels (Play! Pokémon, Top Cut).
  *
- * Discovery: Fetches upload playlists, filters for TCG content.
- * Work: Fetches transcript + video details, links to tournament, writes to BQ.
+ * Destination: BQ (source='youtube', category='video', content_type='vod_transcript')
+ *              + Firestore `videos` collection (tournament linkage)
+ * Scheduler:   pokedojo-youtube-vods-daily (ENABLED)
+ * Discovery:   Fetches upload playlists, filters for TCG content.
+ * Work:        Fetches transcript + video details, links to tournament, writes to BQ.
  */
 import type {
   DiscoverContext,
