@@ -1,0 +1,74 @@
+import { SITE_NAME, SITE_URL } from "./meta";
+
+export function webSiteJsonLd() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    description: "Pokémon TCG training, strategy guides, and competitive resources.",
+    name: SITE_NAME,
+    url: SITE_URL,
+  };
+}
+
+export function organizationJsonLd() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    logo: {
+      "@type": "ImageObject",
+      url: `${SITE_URL}/images/logo.png`,
+    },
+    name: SITE_NAME,
+    url: SITE_URL,
+  };
+}
+
+interface ArticleJsonLdInput {
+  title: string;
+  description: string;
+  url: string;
+  publishedAt: string;
+  updatedAt?: string;
+}
+
+export function articleJsonLd({ title, description, url, publishedAt, updatedAt }: ArticleJsonLdInput) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    author: {
+      "@type": "Organization",
+      name: SITE_NAME,
+    },
+    dateModified: updatedAt,
+    datePublished: publishedAt,
+    description,
+    headline: title,
+    mainEntityOfPage: url,
+    publisher: {
+      "@type": "Organization",
+      logo: {
+        "@type": "ImageObject",
+        url: `${SITE_URL}/images/logo.png`,
+      },
+      name: SITE_NAME,
+    },
+  };
+}
+
+interface BreadcrumbItem {
+  name: string;
+  url?: string;
+}
+
+export function breadcrumbJsonLd(items: BreadcrumbItem[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((item, index) => ({
+      "@type": "ListItem",
+      name: item.name,
+      position: index + 1,
+      ...(item.url ? { item: item.url } : {}),
+    })),
+  };
+}
