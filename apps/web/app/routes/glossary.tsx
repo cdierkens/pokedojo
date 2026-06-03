@@ -3,12 +3,11 @@ import type { GlossaryDoc } from "@pokedojo/types";
 import { GlossaryQueries, GlossaryQueriesLive } from "@pokedojo/db";
 import { GlossaryConceptWithFrequency, searchGlossary } from "@pokedojo/logic";
 import { 
-  Button, Callout, H1, H2, H3, 
-  H4, InlineCode, LogicNode, P 
+  Button, H1, H2, H3, 
+  H4, P 
 } from "@pokedojo/ui";
 import { Effect, Exit } from "effect";
 import { ArrowRight, BookOpen, Hash, Search } from "lucide-react";
-import Markdown from "markdown-to-jsx";
 import { type LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData, useSearchParams } from "react-router";
 
@@ -18,20 +17,6 @@ export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/", label: "Back to home" }} />;
 }
 
-// Component mapping for Markdown
-const MDXComponents = {
-  blockquote: ({ children }: { children: React.ReactNode }) => (
-    <Callout className="my-6" title="Strategy Note" variant="info">
-      {children}
-    </Callout>
-  ),
-  code: InlineCode,
-  h1: (props: Record<string, unknown>) => <H2 className="mt-8 mb-4" {...props} />,
-  h2: (props: Record<string, unknown>) => <H3 className="mt-6 mb-2" {...props} />,
-  h3: (props: Record<string, unknown>) => <H4 className="mt-4 mb-2" {...props} />,
-  LogicNode,
-  p: P,
-};
 
 function categoryToDisplayLabel(cat: string | undefined): "Advanced Logic" | "Game State" | "Resource Management" | "Strategy" {
   switch (cat) {
@@ -106,6 +91,7 @@ export default function Glossary() {
             <input
               className="w-full rounded-xl border border-border/50 bg-surface-raised px-12 py-4 text-lg outline-none transition-all focus:border-brand/50 focus:ring-2 focus:ring-brand/20 shadow-sm"
               defaultValue={query}
+              key={query}
               onChange={(e) => {
                 const q = e.target.value;
                 setSearchParams((prev) => {
@@ -162,9 +148,7 @@ export default function Glossary() {
                 </div>
 
                 <div className="prose prose-invert max-w-none">
-                  <Markdown options={{ overrides: MDXComponents }}>
-                    {concept.definition}
-                  </Markdown>
+                  <P>{concept.definition}</P>
                 </div>
 
                 {concept.related.length > 0 && (

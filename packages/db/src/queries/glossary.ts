@@ -10,12 +10,16 @@ import {
 
 // --- Errors ---
 
-export class GlossaryNotFoundError {
-  readonly _tag = "GlossaryNotFoundError";
-  constructor(readonly id: string) {}
-  toString() {
-    return `GlossaryNotFoundError(id="${this.id}")`;
-  }
+export interface GlossaryQueries {
+  readonly batchUpsert: (terms: GlossaryDoc[]) => Effect.Effect<number, GlossaryWriteError>;
+
+  readonly getById: (id: string) => Effect.Effect<GlossaryDoc, GlossaryNotFoundError | GlossaryQueryError>;
+
+  readonly list: (opts?: ListOptions) => Effect.Effect<GlossaryDoc[], GlossaryQueryError>;
+
+  readonly search: (query: string, opts?: SearchOptions) => Effect.Effect<GlossaryDoc[], GlossaryQueryError>;
+
+  readonly upsert: (term: GlossaryDoc) => Effect.Effect<void, GlossaryWriteError>;
 }
 
 export type GlossaryQueryError =
@@ -40,16 +44,12 @@ export interface SearchOptions {
   readonly minConfidence?: GlossaryConfidence;
 }
 
-export interface GlossaryQueries {
-  readonly batchUpsert: (terms: GlossaryDoc[]) => Effect.Effect<number, GlossaryWriteError>;
-
-  readonly getById: (id: string) => Effect.Effect<GlossaryDoc, GlossaryNotFoundError | GlossaryQueryError>;
-
-  readonly list: (opts?: ListOptions) => Effect.Effect<GlossaryDoc[], GlossaryQueryError>;
-
-  readonly search: (query: string, opts?: SearchOptions) => Effect.Effect<GlossaryDoc[], GlossaryQueryError>;
-
-  readonly upsert: (term: GlossaryDoc) => Effect.Effect<void, GlossaryWriteError>;
+export class GlossaryNotFoundError {
+  readonly _tag = "GlossaryNotFoundError";
+  constructor(readonly id: string) {}
+  toString() {
+    return `GlossaryNotFoundError(id="${this.id}")`;
+  }
 }
 
 export const GlossaryQueries = Context.GenericTag<GlossaryQueries>("@pokedojo/GlossaryQueries");
