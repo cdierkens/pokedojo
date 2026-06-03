@@ -17,6 +17,19 @@ export type {
   UnclassifiedEntry,
 } from "./game-action.js";
 
+export {
+  GlossaryCategoryLiteral,
+  GlossaryConfidenceLiteral,
+  GlossaryDocSchema,
+  GlossarySourceRefSchema,
+} from "./glossary-doc.js";
+export type {
+  GlossaryCategory,
+  GlossaryConfidence,
+  GlossaryDoc,
+  GlossarySourceRef,
+} from "./glossary-doc.js";
+
 export { GlossaryTermSchema, SourceRefSchema } from "./glossary.js";
 export type { GlossaryTerm, SourceRef } from "./glossary.js";
 
