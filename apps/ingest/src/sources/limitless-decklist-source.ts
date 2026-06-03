@@ -36,8 +36,14 @@ let lastDiscoveredIds: string[] = [];
 
 /**
  * Create a Limitless Decklist Source with injected BigQuery writer.
- * Piggybacks on tournament discovery: fetches tournament standings pages
- * and extracts all deck list links as work units.
+ *
+ * Destination: BQ (source='limitless', category='meta-analysis', content_type='decklist')
+ * Scheduler:   pokedojo-decklist-sync-daily (ENABLED)
+ * Discovery:   Fetches official tournament pages (same filter as tournament source:
+ *              regional, international, worlds, special), scrapes standings to find
+ *              all published deck list links.
+ * Work:        Fetches individual decklist page, extracts archetype + card list, writes to BQ.
+ * Note:        Dispatch count scales with tournament size (e.g., 1000+ for a Regional).
  */
 export const makeLimitlessDecklistSource = (deps: {
   bqIngest: BigQueryIngest;

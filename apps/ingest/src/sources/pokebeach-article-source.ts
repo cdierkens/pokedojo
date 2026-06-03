@@ -2,8 +2,10 @@
  * PokeBeach Articles source — discovers articles from the homepage and
  * fetches full article body via BrowserScraper (Cloudflare bypass).
  *
- * Discovery: Plain HTTP fetch of homepage → cheerio parse article links
- * Work: BrowserScraper.scrapeWithContext("pokebeach", url) → extract body text
+ * Destination: BQ (source='pokebeach', category=inferred, content_type='article')
+ * Scheduler:   pokedojo-pokebeach-articles-daily (PAUSED — requires local Chrome)
+ * Discovery:   Plain HTTP fetch of homepage → cheerio parse article links
+ * Work:        BrowserScraper.scrapeWithContext("pokebeach", url) → extract body text
  */
 import type {
   DiscoverContext,

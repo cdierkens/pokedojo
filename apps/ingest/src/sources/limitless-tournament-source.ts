@@ -36,8 +36,12 @@ let lastDiscoveredIds: string[] = [];
 
 /**
  * Create a Limitless Tournament Source with injected BigQuery writer.
- * Discovers official Play! Pokémon tournaments and writes tournament_result
- * content type rows to BigQuery.
+ *
+ * Destination: BQ (source='limitless', category='tournament-results', content_type='tournament_result')
+ * Scheduler:   pokedojo-tournament-sync-daily (ENABLED)
+ * Discovery:   Scrapes limitlesstcg.com/tournaments filtered to official events only
+ *              (regional, international, worlds, special) in standard format, last 3 months.
+ * Work:        Fetches standings page per tournament, writes results to BQ.
  */
 export const makeLimitlessTournamentSource = (deps: {
   bqIngest: BigQueryIngest;

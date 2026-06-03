@@ -1,3 +1,13 @@
+/**
+ * TCGDex Card source — full Pokémon TCG card database sync from api.tcgdex.net.
+ *
+ * Destination: BQ (source='tcgdex', category='core', content_type='card')
+ *              + Firestore `cards` and `sets` collections
+ * Scheduler:   pokedojo-card-sync-daily (ENABLED)
+ * Discovery:   Fetches all card IDs from TCGDex API, dedupes against watermark.
+ * Work:        Fetches full card details, writes to BQ + upserts Firestore.
+ * Note:        ~20k cards total. After initial sync, net-new only on set releases.
+ */
 import type {
   DiscoverContext,
   Source,

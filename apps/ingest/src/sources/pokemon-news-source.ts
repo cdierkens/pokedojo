@@ -2,8 +2,10 @@
  * Pokemon News source — discovers articles from the /us/pokemon-news/ listing
  * page using BrowserScraper (Imperva WAF bypass).
  *
- * Discovery: BrowserScraper loads listing → cheerio parse article metadata
- * Work: Write discovered metadata directly to BigQuery (no secondary scrape needed)
+ * Destination: BQ (source='pokemon-com', category=inferred, content_type='article')
+ * Scheduler:   pokedojo-pokemon-news-daily (PAUSED — requires local Chrome)
+ * Discovery:   BrowserScraper loads listing → cheerio parse article metadata
+ * Work:        Write discovered metadata directly to BigQuery (no secondary scrape needed)
  */
 import type {
   DiscoverContext,
