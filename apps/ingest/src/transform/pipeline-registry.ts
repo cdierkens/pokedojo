@@ -9,6 +9,7 @@ import type { Pipeline } from "./types.js";
 
 import { decisionTrainerPipeline } from "./decision-trainer/pipeline.js";
 import { PipelineNotFoundError } from "./errors.js";
+import { glossaryRefinerPipeline } from "./glossary-refiner/pipeline.js";
 import { newsletterPipeline } from "./newsletter/pipeline.js";
 
 // ---------------------------------------------------------------------------
@@ -17,6 +18,7 @@ import { newsletterPipeline } from "./newsletter/pipeline.js";
 
 const pipelines = new Map<string, Pipeline>([
   [decisionTrainerPipeline.name, decisionTrainerPipeline],
+  [glossaryRefinerPipeline.name, glossaryRefinerPipeline],
   [newsletterPipeline.name, newsletterPipeline],
 ]);
 
