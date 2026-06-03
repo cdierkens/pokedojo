@@ -13,7 +13,6 @@
 import type { GlossaryCategory, GlossaryDoc } from "@pokedojo/types";
 
 import fs from "fs";
-import matter from "gray-matter";
 import path from "path";
 import { fileURLToPath } from "url";
 
@@ -66,9 +65,32 @@ function tcgEntryToDoc(entry: (typeof TCG_GLOSSARY)[number]): GlossaryDoc {
   };
 }
 
+function parseFrontmatter(fileContent: string): { content: string; data: Record<string, unknown> } {
+  const match = fileContent.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+  if (!match) return { content: fileContent, data: {} };
+  const [, yaml, content] = match;
+  const data: Record<string, unknown> = {};
+  for (const line of yaml.split("\n")) {
+    const kv = line.match(/^(\w+):\s*(.+)$/);
+    if (!kv) continue;
+    const [, key, rawVal] = kv;
+    let val: unknown = rawVal;
+    // Parse arrays like ["a", "b"]
+    if (rawVal.startsWith("[")) {
+      val = rawVal.replace(/^\[|\]$/g, "").split(",").map(s => s.trim().replace(/^["']|["']$/g, "")).filter(Boolean);
+    } else if (rawVal.match(/^\d+(\.\d+)?$/)) {
+      val = Number(rawVal);
+    } else {
+      val = rawVal.replace(/^["']|["']$/g, "");
+    }
+    data[key] = val;
+  }
+  return { content, data };
+}
+
 function mdxFileToDoc(filePath: string, confidence: "curated" | "extracted"): GlossaryDoc {
   const fileContent = fs.readFileSync(filePath, "utf8");
-  const { content, data } = matter(fileContent);
+  const { content, data } = parseFrontmatter(fileContent);
   const definition = content
     .replace(/^#\s+.*$/m, "")
     .replace(/^##.*$/gm, "")

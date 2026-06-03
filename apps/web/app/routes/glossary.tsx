@@ -1,17 +1,18 @@
+import type { GlossaryDoc } from "@pokedojo/types";
+
+import { GlossaryQueries, GlossaryQueriesLive } from "@pokedojo/db";
 import { GlossaryConceptWithFrequency, searchGlossary } from "@pokedojo/logic";
 import { 
   Button, Callout, H1, H2, H3, 
   H4, InlineCode, LogicNode, P 
 } from "@pokedojo/ui";
-import fs from "fs";
+import { Effect, Exit } from "effect";
 import { ArrowRight, BookOpen, Hash, Search } from "lucide-react";
 import Markdown from "markdown-to-jsx";
-import path from "path";
 import { type LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData, useSearchParams } from "react-router";
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
-import { parseGlossaryFile } from "~/lib/frontmatter";
 
 export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/", label: "Back to home" }} />;
@@ -32,34 +33,43 @@ const MDXComponents = {
   p: P,
 };
 
+/** Map Firestore GlossaryDoc to the existing UI shape */
+function toConceptWithFrequency(doc: GlossaryDoc): GlossaryConceptWithFrequency {
+  // The old GlossaryConcept uses discipline categories ("Game State", "Strategy", etc.)
+  // The new GlossaryDoc uses TCG categories ("mechanic", "slang", etc.) + optional discipline.
+  // Map discipline if present, otherwise default to "Strategy".
+  const category = doc.discipline ?? "Strategy";
+  return {
+    aliases: doc.aliases,
+    category,
+    definition: doc.definition,
+    frequency: doc.frequency,
+    id: doc.id,
+    name: doc.name,
+    related: doc.related ?? [],
+    weight: doc.weight,
+  };
+}
+
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const url = new URL(request.url);
   const query = url.searchParams.get("q") || "";
 
-  const glossaryDir = path.join(process.cwd(), "app/content/glossary");
-  const generatedDir = path.join(process.cwd(), "app/content/glossary-generated");
+  const program = Effect.gen(function* () {
+    const glossary = yield* GlossaryQueries;
+    return yield* glossary.list({ minConfidence: "verified" });
+  });
 
-  const readConceptsFromDir = (dir: string): GlossaryConceptWithFrequency[] => {
-    if (!fs.existsSync(dir)) return [];
-    return fs.readdirSync(dir)
-      .filter((file) => file.endsWith(".mdx"))
-      .map((file) => {
-        const filePath = path.join(dir, file);
-        const { definition, frontmatter } = parseGlossaryFile(filePath);
-        return {
-          ...frontmatter,
-          definition,
-        };
-      });
-  };
+  const exit = await Effect.runPromiseExit(program.pipe(
+    Effect.provide(GlossaryQueriesLive),
+  ));
 
-  const handCrafted = readConceptsFromDir(glossaryDir);
-  const generated = readConceptsFromDir(generatedDir);
+  if (Exit.isFailure(exit)) {
+    return Promise.reject(new Response("Failed to load glossary", { status: 500 }));
+  }
 
-  const handCraftedIds = new Set(handCrafted.map((c) => c.id));
-  const merged = [...handCrafted, ...generated.filter((c) => !handCraftedIds.has(c.id))];
-
-  const filteredConcepts = searchGlossary(merged, query);
+  const allDocs = exit.value.map(toConceptWithFrequency);
+  const filteredConcepts = searchGlossary(allDocs, query);
 
   return { concepts: filteredConcepts, query };
 };
