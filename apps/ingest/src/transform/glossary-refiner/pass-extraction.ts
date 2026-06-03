@@ -2,7 +2,6 @@ import { Effect, Schema } from "effect";
 
 import type { Pass, PassContext } from "../types.js";
 
-import { PassExecutionError } from "../errors.js";
 import { promptHash } from "../prompt-hash.js";
 import { extractTextFromItem } from "./extract-text.js";
 import { buildGlossaryExtractionPrompt, GLOSSARY_EXTRACTION_SYSTEM_PROMPT } from "./prompts/extraction.js";
@@ -62,37 +61,36 @@ export const glossaryExtractionPass: Pass<GlossaryExtractionInput, GlossaryExtra
         }
 
         const prompt = buildGlossaryExtractionPrompt(text);
-        const raw = yield* ctx.llm.generateJson({
+        const itemResult = yield* ctx.llm.generateJson({
           maxOutputTokens: 4096,
           model: "gemini-2.5-flash",
           prompt,
           systemPrompt: GLOSSARY_EXTRACTION_SYSTEM_PROMPT,
         }).pipe(
-          Effect.mapError((e) =>
-            new PassExecutionError({
-              message: `LLM call failed for ${item.source_item_id}: ${String(e)}`,
-              pass: "glossary-extraction",
+          Effect.flatMap((raw) =>
+            Schema.decodeUnknown(GlossaryExtractionResponseSchema)(raw),
+          ),
+          Effect.map((parsed) => ({
+            extracted_at: new Date().toISOString(),
+            prompt_hash: hash,
+            run_id: ctx.runId,
+            source: item.source,
+            source_item_id: item.source_item_id,
+            terms: parsed.terms,
+          })),
+          Effect.catchAll((e) =>
+            Effect.gen(function* () {
+              yield* Effect.logWarning(
+                `Skipping ${item.source_item_id}: ${String(e)}`,
+              );
+              return null;
             }),
           ),
         );
 
-        const parsed = yield* Schema.decodeUnknown(GlossaryExtractionResponseSchema)(raw).pipe(
-          Effect.mapError((e) =>
-            new PassExecutionError({
-              message: `Schema validation failed for ${item.source_item_id}: ${String(e)}`,
-              pass: "glossary-extraction",
-            }),
-          ),
-        );
-
-        results.push({
-          extracted_at: new Date().toISOString(),
-          prompt_hash: hash,
-          run_id: ctx.runId,
-          source: item.source,
-          source_item_id: item.source_item_id,
-          terms: parsed.terms,
-        });
+        if (itemResult) {
+          results.push(itemResult);
+        }
       }
 
       return results;
