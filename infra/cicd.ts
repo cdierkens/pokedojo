@@ -99,6 +99,20 @@ export function createCiCd(args: {
         member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
     });
 
+    // IAM: deploy SA can manage log-based metrics
+    new gcp.projects.IAMMember("deploy-sa-logging-admin", {
+        project,
+        role: "roles/logging.admin",
+        member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
+    });
+
+    // IAM: deploy SA can manage monitoring dashboards and alert policies
+    new gcp.projects.IAMMember("deploy-sa-monitoring-admin", {
+        project,
+        role: "roles/monitoring.admin",
+        member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
+    });
+
     // IAM: deploy SA can manage service accounts and IAM bindings
     new gcp.projects.IAMMember("deploy-sa-iam-admin", {
         project,
