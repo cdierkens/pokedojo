@@ -53,6 +53,7 @@ export const ContentTypeLiteral = S.Literal(
   "deck_list",
   "meta_snapshot",
   "post",
+  "set",
   "tournament_result",
   "transcript",
   "tweet",

@@ -407,7 +407,7 @@ program
       const query = `
         SELECT * FROM \`${bq.dataset}.${bq.table}\`
         WHERE ingested_at >= @since
-          AND content_type NOT IN ('card', 'deck_list', 'vod_transcript')
+          AND content_type NOT IN ('card', 'deck_list', 'set', 'vod_transcript')
         ORDER BY published_at DESC
       `;
 

@@ -101,10 +101,11 @@ describe("tcgdex-card-source discover", () => {
         params: {},
       });
 
-      // Only sv08 cards (base1 skipped — no abbreviation)
-      expect(units).toHaveLength(2);
-      expect(units[0]).toMatchObject({ id: "sv08-1", metadata: { liveCode: "SSP", setId: LIVE_SET_ID } });
-      expect(units[1]).toMatchObject({ id: "sv08-2", metadata: { liveCode: "SSP", setId: LIVE_SET_ID } });
+      // Only sv08 cards + set (base1 skipped — no abbreviation)
+      expect(units).toHaveLength(3);
+      expect(units[0]).toMatchObject({ id: "set:sv08", metadata: { contentType: "set", liveCode: "SSP" } });
+      expect(units[1]).toMatchObject({ id: "sv08-1", metadata: { liveCode: "SSP", setId: LIVE_SET_ID } });
+      expect(units[2]).toMatchObject({ id: "sv08-2", metadata: { liveCode: "SSP", setId: LIVE_SET_ID } });
 
       // Fetched details for BOTH sets (to discover abbreviations)
       expect(mockFetch).toHaveBeenCalledTimes(3); // /sets + /sets/sv08 + /sets/base1
@@ -199,9 +200,10 @@ describe("tcgdex-card-source discover", () => {
         params: {},
       });
 
-      // Only the new set's cards
-      expect(units).toHaveLength(1);
-      expect(units[0]).toMatchObject({ id: "me04-1", metadata: { liveCode: "CRI", setId: "me04" } });
+      // Only the new set's cards + set unit
+      expect(units).toHaveLength(2);
+      expect(units[0]).toMatchObject({ id: "set:me04", metadata: { contentType: "set", liveCode: "CRI" } });
+      expect(units[1]).toMatchObject({ id: "me04-1", metadata: { liveCode: "CRI", setId: "me04" } });
 
       // /sets + /sets/me04 (NOT /sets/sv08 since it's unchanged and already cached)
       expect(mockFetch).toHaveBeenCalledTimes(2);
@@ -254,8 +256,9 @@ describe("tcgdex-card-source discover", () => {
       });
 
       // Force bypasses both ETag and card count delta
-      expect(units).toHaveLength(1);
-      expect(units[0]).toMatchObject({ metadata: { liveCode: "SSP" } });
+      expect(units).toHaveLength(2);
+      expect(units[0]).toMatchObject({ id: "set:sv08", metadata: { contentType: "set", liveCode: "SSP" } });
+      expect(units[1]).toMatchObject({ metadata: { liveCode: "SSP" } });
 
       // Should NOT have sent If-None-Match
       const fetchCall = mockFetch.mock.calls[0];
@@ -295,9 +298,10 @@ describe("tcgdex-card-source discover", () => {
         params: { setLimit: 1 }, // Only 1 set
       });
 
-      // Only first set processed
-      expect(units).toHaveLength(1);
-      expect(units[0]).toMatchObject({ metadata: { liveCode: "SSP", setId: LIVE_SET_ID } });
+      // Only first set processed (1 set unit + 1 card)
+      expect(units).toHaveLength(2);
+      expect(units[0]).toMatchObject({ id: "set:sv08", metadata: { contentType: "set", liveCode: "SSP" } });
+      expect(units[1]).toMatchObject({ metadata: { liveCode: "SSP", setId: LIVE_SET_ID } });
 
       // /sets + /sets/sv08 only (not me04)
       expect(mockFetch).toHaveBeenCalledTimes(2);
