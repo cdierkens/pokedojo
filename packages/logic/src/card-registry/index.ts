@@ -1,5 +1,6 @@
 export { CardRepository } from "./repository.js";
 export { resolve } from "./resolver.js";
+export { fromLiveCode, fromTcgdexId } from "./set-mapping.js";
 export type {
   CardNotFoundError,
   CardReference,
