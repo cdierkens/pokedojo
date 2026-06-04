@@ -153,7 +153,9 @@ you observed. "I started the dev server, navigated to /route, confirmed X render
 | Domain language | `CONTEXT.md` |
 | Architecture decisions | `docs/adr/` |
 | Version baseline | `docs/agents/version-baseline.md` |
-| Effect patterns | `agent-patterns/effect-core.md`, `effect-schema.md`, `effect-layers.md` |
+| Effect patterns (project) | `agent-patterns/effect-core.md`, `effect-schema.md`, `effect-layers.md` |
+| Effect patterns (extended) | `vendor/effect-patterns/content/published/patterns/` (304 patterns, full MDX) |
+| Effect pattern search | `pnpm ep search "keyword"` → `pnpm ep show <id> --json` |
 | React Router patterns | `agent-patterns/react-router-routes.md`, `react-router-forms.md`, `react-router-data-loading.md` |
 | Effect + React Router | `agent-patterns/effect-react-router-integration.md` |
 | XState scenarios | `agent-patterns/xstate-scenarios.md` |
