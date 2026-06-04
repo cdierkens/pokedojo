@@ -37,8 +37,6 @@ export type {
 } from "./pipeline.js";
 export { RunTracker } from "./run-tracker.js";
 export type { IngestFirestoreClient, TrackerError } from "./run-tracker.js";
-export { runIngest } from "./runner.js";
-export type { IngestResult } from "./runner.js";
 export { generateSearchTokens } from "./search-tokens.js";
 export {
   buildCardDocId,

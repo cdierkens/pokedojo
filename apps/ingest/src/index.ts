@@ -15,7 +15,6 @@ import { GlossaryGenerateServiceLive, GlossaryGenerateServiceTag } from "./gloss
 import { MetaService, MetaServiceLive } from "./meta.js";
 import { parseJustinBasilHtml } from "./parser.js";
 import { RegionalService, RegionalServiceLive } from "./regional.js";
-import { RegistryService, RegistryServiceLive } from "./registry.js";
 import { GeminiService, GeminiServiceLive } from "./summarize/gemini.js";
 import { parseDecklistsFromTranscript, toPassContextDecklists } from "./transform/decision-trainer/decklist-parser.js";
 import { decisionTrainerPipeline } from "./transform/decision-trainer/pipeline.js";
@@ -93,28 +92,6 @@ program
 
     writeStdout(`Starting crawl from ${startUrl}...`);
     await crawler.run();
-  });
-
-program
-  .command("registry-sync")
-  .description("Sync Standard-legal card metadata from TCGdex.dev to Firestore")
-  .action(async () => {
-    const runnable = Effect.gen(function* () {
-      const service = yield* RegistryService;
-      return yield* service.syncStandardCards();
-    }).pipe(
-      Effect.provide(RegistryServiceLive),
-      Effect.provide(NodeHttpClient.layer),
-      Effect.provide(FirestoreClientLive)
-    );
-
-    const result = await Effect.runPromiseExit(runnable);
-    
-    if (result._tag === "Success") {
-      writeStdout(`Sync complete. Total cards in registry: ${result.value}`);
-    } else {
-      exitWithCause("Sync failed:", result.cause);
-    }
   });
 
 program
