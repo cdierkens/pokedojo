@@ -155,7 +155,6 @@ jobs:
         working-directory: infra
         run: |
           pulumi login gs://pokedojo-pulumi-state-pokemon-496719
-          pulumi refresh --yes --stack dev
           pulumi up --yes --stack dev
         env:
           PULUMI_CONFIG_PASSPHRASE: ${{ secrets.PULUMI_CONFIG_PASSPHRASE }}
