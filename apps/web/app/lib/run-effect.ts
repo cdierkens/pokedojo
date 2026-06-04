@@ -8,12 +8,19 @@ interface Tagged<T extends string = string> {
   readonly _tag: T;
 }
 
-const getStatus = <E extends Tagged>(tag: ErrorTag<E>, errorMap?: ErrorStatusMap<E>): number => errorMap?.[tag] ?? 500;
+/** Base infrastructure errors mapped for all routes */
+const BASE_ERROR_MAP: Readonly<Record<string, number>> = {
+  FirestoreConnectionError: 503,
+  FirestorePermissionError: 403,
+  FirestoreUnknownError: 500,
+};
 
 export async function runLoader<A, E extends Tagged>(
   effect: Effect.Effect<A, E, never>,
   errorMap?: ErrorStatusMap<E>,
 ): Promise<A> {
+  const mergedMap: Readonly<Record<string, number>> = { ...BASE_ERROR_MAP, ...errorMap };
+
   const exit = await Effect.runPromise(
     Effect.gen(function* () {
       return yield* Effect.exit(effect);
@@ -29,7 +36,7 @@ export async function runLoader<A, E extends Tagged>(
 
   if (firstFailure !== undefined) {
     const tag = firstFailure._tag;
-    const status = getStatus<E>(tag, errorMap);
+    const status = mergedMap[tag] ?? 500;
     globalThis.console.error(`[runLoader] ${tag}:`, firstFailure);
     // eslint-disable-next-line no-restricted-syntax -- Intentional: React Router requires thrown Response for error boundaries
     throw new Response(tag, { status });

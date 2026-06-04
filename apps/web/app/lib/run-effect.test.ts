@@ -81,4 +81,72 @@ describe("runLoader", () => {
 
     expect(value).toBe("action-ok");
   });
+
+  describe("BASE_ERROR_MAP", () => {
+    it("maps FirestoreConnectionError to 503 without explicit errorMap", async () => {
+      class FirestoreConnectionError {
+        readonly _tag = "FirestoreConnectionError" as const;
+        constructor(readonly operation: string, readonly cause: Error) {}
+      }
+
+      const effect = Effect.fail(new FirestoreConnectionError("list", new Error("ECONNREFUSED")));
+      const thrown = await runLoader(effect).catch((error: unknown) => error);
+
+      expect(thrown).toBeInstanceOf(Response);
+      if (!(thrown instanceof Response)) {
+        expect.fail("expected a Response");
+      }
+      expect(thrown.status).toBe(503);
+    });
+
+    it("maps FirestorePermissionError to 403 without explicit errorMap", async () => {
+      class FirestorePermissionError {
+        readonly _tag = "FirestorePermissionError" as const;
+        constructor(readonly operation: string, readonly cause: Error) {}
+      }
+
+      const effect = Effect.fail(new FirestorePermissionError("write", new Error("PERMISSION_DENIED")));
+      const thrown = await runLoader(effect).catch((error: unknown) => error);
+
+      expect(thrown).toBeInstanceOf(Response);
+      if (!(thrown instanceof Response)) {
+        expect.fail("expected a Response");
+      }
+      expect(thrown.status).toBe(403);
+    });
+
+    it("maps FirestoreUnknownError to 500 without explicit errorMap", async () => {
+      class FirestoreUnknownError {
+        readonly _tag = "FirestoreUnknownError" as const;
+        constructor(readonly operation: string, readonly cause: Error) {}
+      }
+
+      const effect = Effect.fail(new FirestoreUnknownError("get", new Error("???")));
+      const thrown = await runLoader(effect).catch((error: unknown) => error);
+
+      expect(thrown).toBeInstanceOf(Response);
+      if (!(thrown instanceof Response)) {
+        expect.fail("expected a Response");
+      }
+      expect(thrown.status).toBe(500);
+      await expect(thrown.text()).resolves.toBe("FirestoreUnknownError");
+    });
+
+    it("route-specific errorMap overrides base map", async () => {
+      class FirestoreConnectionError {
+        readonly _tag = "FirestoreConnectionError" as const;
+        constructor(readonly operation: string, readonly cause: Error) {}
+      }
+
+      const effect = Effect.fail(new FirestoreConnectionError("list", new Error("timeout")));
+      // Route says 502 instead of the base 503
+      const thrown = await runLoader(effect, { FirestoreConnectionError: 502 }).catch((error: unknown) => error);
+
+      expect(thrown).toBeInstanceOf(Response);
+      if (!(thrown instanceof Response)) {
+        expect.fail("expected a Response");
+      }
+      expect(thrown.status).toBe(502);
+    });
+  });
 });
