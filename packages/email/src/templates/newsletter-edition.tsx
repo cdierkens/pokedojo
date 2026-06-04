@@ -21,7 +21,11 @@ export interface NewsletterEditionEmailProps {
 export function NewsletterEditionEmail({ edition }: NewsletterEditionEmailProps) {
   return (
     <Html>
-      <Head />
+      <Head>
+        <style>{`
+          body a { color: #60a5fa; }
+        `}</style>
+      </Head>
       <Preview>PokeDojo Weekly — {edition.intro.slice(0, 80)}</Preview>
       <Body style={bodyStyle}>
         <Container style={containerStyle}>
@@ -76,7 +80,7 @@ export function NewsletterEditionEmail({ edition }: NewsletterEditionEmailProps)
               the board and make winning plays. Join the waitlist for early
               access.
             </Text>
-            <Link href="https://pokemon.dierkens.dev" style={ctaLinkStyle}>
+            <Link href="https://pokedojo.pro" style={ctaLinkStyle}>
               Learn more →
             </Link>
           </Section>
@@ -97,15 +101,18 @@ export function NewsletterEditionEmail({ edition }: NewsletterEditionEmailProps)
 
 const bodyStyle: React.CSSProperties = {
   backgroundColor: "#0f0f23",
+  color: "#94a3b8",
   fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
   margin: "0",
   padding: "0",
+  textAlign: "center" as const,
 };
 
 const containerStyle: React.CSSProperties = {
   margin: "0 auto",
   maxWidth: "600px",
   padding: "20px",
+  textAlign: "left" as const,
 };
 
 const headerStyle: React.CSSProperties = {

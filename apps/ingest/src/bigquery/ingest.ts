@@ -7,6 +7,7 @@ import type { RawItemRow } from "./schema.js";
 
 import { BigQueryClient } from "./client.js";
 import { BigQueryAuthError, BigQueryWriteError } from "./errors.js";
+import { sqlString } from "./sql-string.js";
 
 // --- Service interface ---
 
@@ -184,7 +185,4 @@ export const BigQueryIngestLive = Layer.effect(
 // --- Helpers ---
 
 /** Escape a string value for use in a BigQuery SQL literal. */
-function sqlString(value: null | string): string {
-  if (value === null) return "NULL";
-  return `'${value.replace(/'/g, "\\'")}'`;
-}
+export { sqlString } from "./sql-string.js";

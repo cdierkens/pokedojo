@@ -45,7 +45,7 @@ describe("NewsletterEditionEmail", () => {
 
     expect(ctaIndex).toBeGreaterThan(-1);
     expect(footerIndex).toBeGreaterThan(ctaIndex);
-    expect(html).toContain("https://pokemon.dierkens.dev");
+    expect(html).toContain("https://pokedojo.pro");
     expect(html).toContain("Learn more →");
   });
 
