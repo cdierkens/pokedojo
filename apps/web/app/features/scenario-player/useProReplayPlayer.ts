@@ -1,9 +1,8 @@
 import type { ActionEvent, ActionStep, ProReplayScenario, ReplayBoardState } from "@pokedojo/types";
 
+import { proReplayMachine } from "@pokedojo/logic";
 import { useActor } from "@xstate/react";
 import { useCallback, useMemo } from "react";
-
-import { proReplayMachine } from "./pro-replay-machine.js";
 
 export interface UseProReplayPlayerReturn {
   currentStep: ActionStep | null;

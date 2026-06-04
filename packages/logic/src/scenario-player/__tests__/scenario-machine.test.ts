@@ -3,7 +3,7 @@ import type { BoardState, DecisionStep } from '@pokedojo/types';
 import { describe, expect, it } from 'vitest';
 import { createActor } from 'xstate';
 
-import { scenarioMachine } from './scenario-machine.js';
+import { scenarioMachine } from '../scenario-machine.js';
 
 const mockBoardState: BoardState = {
   active: 'swsh12-123',

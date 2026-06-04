@@ -1,11 +1,10 @@
 import type { BoardState, DecisionStep } from '@pokedojo/types';
 
 import { ScenarioQueries } from '@pokedojo/db';
+import { scenarioMachine } from '@pokedojo/logic';
 import { DecisionScenarioSchema } from '@pokedojo/types';
 import { Effect, Schema } from 'effect';
 import { createActor, type SnapshotFrom } from 'xstate';
-
-import { scenarioMachine } from './scenario-machine.js';
 
 export class LoadScenarioError {
   readonly _tag = 'LoadScenarioError';

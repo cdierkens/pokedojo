@@ -12,7 +12,8 @@
   },
   "dependencies": {
     "@pokedojo/types": "workspace:*",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "xstate": "^5.31.1"
   },
   "devDependencies": {
     "@pokedojo/config": "workspace:*",
