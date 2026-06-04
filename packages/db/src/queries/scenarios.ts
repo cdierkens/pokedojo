@@ -1,5 +1,7 @@
 import { Context, Effect } from 'effect';
 
+import type { FirestoreInfraError } from './errors.js';
+
 import {
   ScenarioDoc,
   UserProgressDoc,
@@ -10,7 +12,6 @@ import {
   FirestorePermissionError,
   FirestoreUnknownError,
 } from './errors.js';
-import type { FirestoreInfraError } from './errors.js';
 
 export type FirestoreError =
   | FirestoreInfraError
@@ -23,19 +24,6 @@ export {
   FirestoreUnknownError,
 };
 export type { FirestoreInfraError };
-
-export class ScenarioNotFoundError {
-  readonly _tag = 'ScenarioNotFoundError';
-  constructor(
-    readonly slug: string,
-    readonly context?: { database: string; environment: string; project: string; },
-  ) {}
-  toString() {
-    return this.context
-      ? `ScenarioNotFoundError(slug="${this.slug}", project="${this.context.project}", database="${this.context.database}", environment="${this.context.environment}")`
-      : `ScenarioNotFoundError(slug="${this.slug}")`;
-  }
-}
 
 export interface ScenarioQueries {
   readonly loadByGym: (gymSlug: string) => Effect.Effect<
@@ -65,6 +53,19 @@ export interface ScenarioQueries {
     void,
     FirestoreConnectionError | FirestorePermissionError | FirestoreUnknownError
   >;
+}
+
+export class ScenarioNotFoundError {
+  readonly _tag = 'ScenarioNotFoundError';
+  constructor(
+    readonly slug: string,
+    readonly context?: { database: string; environment: string; project: string; },
+  ) {}
+  toString() {
+    return this.context
+      ? `ScenarioNotFoundError(slug="${this.slug}", project="${this.context.project}", database="${this.context.database}", environment="${this.context.environment}")`
+      : `ScenarioNotFoundError(slug="${this.slug}")`;
+  }
 }
 
 export const ScenarioQueries = Context.GenericTag<ScenarioQueries>('@pokedojo/ScenarioQueries');
