@@ -1,7 +1,8 @@
 import { Firestore, Query, WriteResult } from '@google-cloud/firestore';
-import { Context, Layer } from 'effect';
+import { Context, Effect, Layer } from 'effect';
 
 import { isScoped } from './collections.js';
+import { FirestoreClient, FirestoreClientLive } from './firestore-client.js';
 import { getDb } from './firestore.js';
 
 export interface ScopedDb {
@@ -23,10 +24,7 @@ interface ScopedDocumentReference {
 
 export const ScopedDb = Context.GenericTag<ScopedDb>('@pokedojo/ScopedDb');
 
-const buildScopedDb = (): ScopedDb => {
-  const db = getDb();
-  const environment: 'dev' | 'prod' = process.env.POKEDOJO_ENV === 'prod' ? 'prod' : 'dev';
-
+const buildScopedDb = (db: Firestore, environment: 'dev' | 'prod'): ScopedDb => {
   return {
     db,
     environment,
@@ -57,7 +55,18 @@ const buildScopedDb = (): ScopedDb => {
   };
 };
 
-export const ScopedDbLive = Layer.sync(ScopedDb, buildScopedDb);
+export const ScopedDbLayer = Layer.effect(
+  ScopedDb,
+  Effect.gen(function* () {
+    const { db } = yield* FirestoreClient;
+    const environment: 'dev' | 'prod' = process.env.POKEDOJO_ENV === 'prod' ? 'prod' : 'dev';
+    return buildScopedDb(db, environment);
+  }),
+);
 
-export const makeScopedDb = (): ScopedDb => buildScopedDb();
+export const ScopedDbLive = ScopedDbLayer.pipe(Layer.provide(FirestoreClientLive));
+
+export const makeScopedDb = (): ScopedDb => {
+  return buildScopedDb(getDb(), process.env.POKEDOJO_ENV === 'prod' ? 'prod' : 'dev');
+};
 

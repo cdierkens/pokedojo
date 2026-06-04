@@ -31,4 +31,6 @@ export {
 
 export type { ScenarioDoc, UserProgressDoc } from './schemas.js';
 export { decodeScenarioDoc, decodeUserProgressDoc, ScenarioDocSchema, UserProgressDocSchema } from './schemas.js';
-export { ScopedDb, ScopedDbLive } from './scoped-db.js';
+export { FirestoreClient, FirestoreClientLive } from './firestore-client.js';
+export type { FirestoreClient as FirestoreClientType } from './firestore-client.js';
+export { ScopedDb, ScopedDbLayer, ScopedDbLive } from './scoped-db.js';
