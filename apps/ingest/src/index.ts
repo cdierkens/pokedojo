@@ -12,9 +12,7 @@ import { Crawler } from "./crawler.js";
 import { FirestoreClientLive } from "./firestore-client.js";
 import { GlossaryExtractService, GlossaryExtractServiceLive } from "./glossary-extract.js";
 import { GlossaryGenerateServiceLive, GlossaryGenerateServiceTag } from "./glossary-generate.js";
-import { MetaService, MetaServiceLive } from "./meta.js";
 import { parseJustinBasilHtml } from "./parser.js";
-import { RegionalService, RegionalServiceLive } from "./regional.js";
 import { GeminiService, GeminiServiceLive } from "./summarize/gemini.js";
 import { parseDecklistsFromTranscript, toPassContextDecklists } from "./transform/decision-trainer/decklist-parser.js";
 import { decisionTrainerPipeline } from "./transform/decision-trainer/pipeline.js";
@@ -92,54 +90,6 @@ program
 
     writeStdout(`Starting crawl from ${startUrl}...`);
     await crawler.run();
-  });
-
-program
-  .command("meta-sync")
-  .description("Sync recent tournament standings and decklists from Play Limitless")
-  .option("-d, --days <number>", "Number of past days to sync", "7")
-  .action(async (options) => {
-    const days = parseInt(options.days);
-    const runnable = Effect.gen(function* () {
-      const service = yield* MetaService;
-      return yield* service.syncRecentTournaments(days);
-    }).pipe(
-      Effect.provide(MetaServiceLive),
-      Effect.provide(NodeHttpClient.layer),
-      Effect.provide(FirestoreClientLive)
-    );
-
-    const result = await Effect.runPromiseExit(runnable);
-    
-    if (result._tag === "Success") {
-      writeStdout(`Meta sync complete. Total standings synced: ${result.value}`);
-    } else {
-      exitWithCause("Meta sync failed:", result.cause);
-    }
-  });
-
-program
-  .command("regional-sync")
-  .description("Sync Regional Championship standings and decklists from pokedata.ovh")
-  .option("-e, --events <ids>", "Comma-separated event IDs to sync", "203,204,205")
-  .action(async (options) => {
-    const eventIds = options.events.split(",").map((id: string) => id.trim());
-    const runnable = Effect.gen(function* () {
-      const service = yield* RegionalService;
-      return yield* service.syncRegionals(eventIds);
-    }).pipe(
-      Effect.provide(RegionalServiceLive),
-      Effect.provide(NodeHttpClient.layer),
-      Effect.provide(FirestoreClientLive)
-    );
-
-    const result = await Effect.runPromiseExit(runnable);
-    
-    if (result._tag === "Success") {
-      writeStdout(`Regional sync complete. Total standings synced: ${result.value}`);
-    } else {
-      exitWithCause("Regional sync failed:", result.cause);
-    }
   });
 
 program
