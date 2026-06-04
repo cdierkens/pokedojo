@@ -41,6 +41,16 @@ export function ErrorBoundary() {
   );
 }
 
+export function headers() {
+  return {
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "SAMEORIGIN",
+  };
+}
+
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html className="dark" lang="en">
