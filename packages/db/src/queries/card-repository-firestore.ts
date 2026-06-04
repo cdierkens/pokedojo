@@ -18,7 +18,7 @@ import type {
 import { CardRepository as CardRepositoryTag } from "@pokedojo/logic";
 import { Effect, Layer } from "effect";
 
-import { getDb } from "../firestore.js";
+import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -211,7 +211,14 @@ function padCollectorNumber(num: number, paddingWidth: number): string {
 // Layer
 // ---------------------------------------------------------------------------
 
-export const CardRepositoryLive = Layer.succeed(
+export const CardRepositoryLayer = Layer.effect(
   CardRepositoryTag,
-  makeCardRepository(getDb()),
+  Effect.gen(function* () {
+    const { db } = yield* FirestoreClient;
+    return makeCardRepository(db);
+  }),
+);
+
+export const CardRepositoryLive = CardRepositoryLayer.pipe(
+  Layer.provide(FirestoreClientLive),
 );

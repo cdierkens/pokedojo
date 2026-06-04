@@ -5,7 +5,7 @@
  */
 import { Effect, Layer } from 'effect';
 
-import { getDb } from '../firestore.js';
+import { FirestoreClient, FirestoreClientLive } from '../firestore-client.js';
 import { decodeEditionDoc } from '../newsletter-schema.js';
 import { EditionNotFoundError, NewsletterQueries } from './newsletter.js';
 import {
@@ -65,7 +65,14 @@ export const makeNewsletterQueries = (db: FirebaseFirestore.Firestore): Newslett
     }),
 });
 
-export const NewsletterQueriesLive = Layer.succeed(
+export const NewsletterQueriesLayer = Layer.effect(
   NewsletterQueries,
-  makeNewsletterQueries(getDb()),
+  Effect.gen(function* () {
+    const { db } = yield* FirestoreClient;
+    return makeNewsletterQueries(db);
+  }),
+);
+
+export const NewsletterQueriesLive = NewsletterQueriesLayer.pipe(
+  Layer.provide(FirestoreClientLive),
 );
