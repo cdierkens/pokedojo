@@ -1,9 +1,8 @@
 import type { BoardState, DecisionChoice, DecisionStep } from '@pokedojo/types';
 
+import { scenarioMachine } from '@pokedojo/logic';
 import { useActor } from '@xstate/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-
-import { scenarioMachine } from './scenario-machine.js';
 
 interface UseScenarioPlayerOptions {
   onLoadScenario: (slug: string) => Promise<{ boardState: BoardState; opponentBoard: BoardState; opponentHandCount: number; step: DecisionStep; steps?: DecisionStep[] }>;
