@@ -30,6 +30,7 @@ export const dispatchHandler = Effect.gen(function* () {
     const body = yield* Schema.decodeUnknown(PipelineDispatchBody)(raw);
     const result = yield* dispatchPipeline(body.pipeline, body.params ?? {}).pipe(
       Effect.provide(PipelineLayers),
+      Effect.annotateLogs({ mode: "dispatch", pipeline: body.pipeline }),
     );
     return yield* HttpServerResponse.json(result, { status: 200 });
   }
@@ -37,7 +38,9 @@ export const dispatchHandler = Effect.gen(function* () {
   // Source dispatch (existing behavior)
   const body = yield* Schema.decodeUnknown(SourceDispatchBody)(raw);
   const orchestrator = yield* DispatchOrchestrator;
-  const result = yield* orchestrator.dispatch(body.source, body.params ?? {});
+  const result = yield* orchestrator.dispatch(body.source, body.params ?? {}).pipe(
+    Effect.annotateLogs({ mode: "dispatch", source: body.source }),
+  );
 
   const responseBody = {
     discovered: result.discovered,

@@ -37,6 +37,7 @@ export const workHandler = Effect.gen(function* () {
     const body = yield* Schema.decodeUnknown(PipelineWorkBody)(raw);
     const result = yield* workPipelineUnit(body).pipe(
       Effect.provide(PipelineLayers),
+      Effect.annotateLogs({ mode: "work", pipeline: body.pipeline, runId: body.runId }),
     );
     return yield* HttpServerResponse.json(result, { status: 200 });
   }
@@ -49,6 +50,8 @@ export const workHandler = Effect.gen(function* () {
     body.runId,
     body.unit.id,
     body.unit.metadata ?? {}
+  ).pipe(
+    Effect.annotateLogs({ mode: "work", runId: body.runId, source: body.source, unitId: body.unit.id }),
   );
 
   return yield* HttpServerResponse.json(
