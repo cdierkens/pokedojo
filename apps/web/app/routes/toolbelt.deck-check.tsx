@@ -1,6 +1,7 @@
 import type { DecklistEntry, DecklistSection } from "@pokedojo/logic/src/decklist/types";
 
-import { LIVE_TO_TCGDEX } from "@pokedojo/ingest-framework/src/set-mapping.js";
+import { CardRepositoryLive } from "@pokedojo/db";
+import { CardRepository } from "@pokedojo/logic";
 import { parseDecklist } from "@pokedojo/logic/src/decklist/parser";
 import { Effect } from "effect";
 import { AlertCircle, CheckCircle2, ClipboardPaste, ExternalLink, Loader2, XCircle } from "lucide-react";
@@ -56,39 +57,36 @@ const BASIC_ENERGY_NAMES = new Set([
   "water energy",
 ]);
 
-async function fetchCardLegality(
+function resolveCardLegality(
   setCode: string,
   collectorNumber: number,
   cardName: string,
-): Promise<null | { expanded: boolean; regulationMark?: string; standard: boolean }> {
+): Effect.Effect<
+  null | { expanded: boolean; regulationMark?: string; standard: boolean },
+  never,
+  CardRepository
+> {
   // Basic energies are always legal in every format
   if (BASIC_ENERGY_NAMES.has(cardName.toLowerCase())) {
-    return { expanded: true, standard: true };
+    return Effect.succeed({ expanded: true, standard: true });
   }
 
-  const tcgdexSetId = LIVE_TO_TCGDEX[setCode];
-  if (!tcgdexSetId) return null;
+  return Effect.gen(function* () {
+    const repo = yield* CardRepository;
+    const card = yield* repo.getCard({ collectorNumber, setCode }).pipe(
+      Effect.catchAll(() => Effect.succeed(null)),
+    );
 
-  // TCGdex uses zero-padded localId (e.g., "076" not "76")
-  const paddedId = String(collectorNumber).padStart(3, "0");
-  const cardId = `${tcgdexSetId}-${paddedId}`;
+    if (card === null) {
+      return null;
+    }
 
-  return fetch(`https://api.tcgdex.net/v2/en/cards/${cardId}`, {
-    signal: AbortSignal.timeout(5000),
-  })
-    .then((res) => (res.ok ? res.json() : null))
-    .then((full) => {
-      if (full === null) {
-        return null;
-      }
-
-      return {
-        expanded: full.legal?.expanded ?? false,
-        regulationMark: full.regulationMark,
-        standard: full.legal?.standard ?? false,
-      };
-    })
-    .catch(() => null);
+    return {
+      expanded: card.legality.expanded,
+      regulationMark: card.regulationMark,
+      standard: card.legality.standard,
+    };
+  });
 }
 
 export const action = async ({ request }: ActionFunctionArgs) => {
@@ -107,21 +105,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   // Collect unique card refs and resolve legality
   const allEntries = parsed.sections.flatMap((s) => s.entries);
-  const cardResults: CardLegality[] = [];
 
-  // Batch-resolve legality (limit concurrency to avoid hammering API)
-  const batchSize = 5;
-  for (let i = 0; i < allEntries.length; i += batchSize) {
-    const batch = allEntries.slice(i, i + batchSize);
-    const results = await Effect.runPromise(
-      Effect.all(
+  const program = Effect.gen(function* () {
+    const cardResults: CardLegality[] = [];
+
+    // Batch-resolve legality (limit concurrency to avoid Firestore contention)
+    const batchSize = 10;
+    for (let i = 0; i < allEntries.length; i += batchSize) {
+      const batch = allEntries.slice(i, i + batchSize);
+      const results = yield* Effect.all(
         batch.map((entry) =>
-          Effect.promise(() =>
-            fetchCardLegality(
-              entry.ref.setCode,
-              entry.ref.collectorNumber,
-              entry.name,
-            ).then((legality) => ({
+          resolveCardLegality(entry.ref.setCode, entry.ref.collectorNumber, entry.name).pipe(
+            Effect.map((legality) => ({
               collectorNumber: entry.ref.collectorNumber,
               count: entry.count,
               error: legality === null ? "Could not resolve" : undefined,
@@ -134,10 +129,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           ),
         ),
         { concurrency: "unbounded" },
-      ),
-    );
-    cardResults.push(...results);
-  }
+      );
+      cardResults.push(...results);
+    }
+
+    return cardResults;
+  });
+
+  const cardResults = await Effect.runPromise(
+    program.pipe(Effect.provide(CardRepositoryLive)),
+  );
 
   const standardLegal = cardResults.filter((c) => c.isStandardLegal === true).reduce((sum, c) => sum + c.count, 0);
   const rotated = cardResults.filter((c) => c.isStandardLegal === false).reduce((sum, c) => sum + c.count, 0);

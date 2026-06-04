@@ -15,7 +15,7 @@ import { createNewsletterSink } from "./sink.js";
 export const newsletterPipeline: Pipeline = {
   description: "Weekly newsletter generation from ingested content",
   inputQuery: (params) => ({
-    excludeContentTypes: ["card", "deck_list", "vod_transcript"],
+    excludeContentTypes: ["card", "deck_list", "set", "vod_transcript"],
     since: typeof params.since === "string" ? params.since : undefined,
   }),
   name: "newsletter",

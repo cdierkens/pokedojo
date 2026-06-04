@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@google-cloud/firestore": "^8.6.0",
+    "@pokedojo/logic": "workspace:^",
     "@pokedojo/types": "workspace:*",
     "effect": "^3.21.2",
     "nanoid": "^5.1.11"

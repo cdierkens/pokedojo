@@ -1,12 +1,13 @@
 /**
  * TCGDex Card source — full Pokémon TCG card database sync from api.tcgdex.net.
  *
- * Destination: BQ (source='tcgdex', category='core', content_type='card')
- *              + Firestore `cards` and `sets` collections
+ * Destination: BQ (source='tcgdex', category='core')
+ *              content_type='card' — individual card metadata (~20k)
+ *              content_type='set'  — set metadata with Live code mapping (~150)
  * Scheduler:   pokedojo-card-sync-daily (ENABLED)
- * Discovery:   Fetches all card IDs from TCGDex API, dedupes against watermark.
- * Work:        Fetches full card details, writes to BQ + upserts Firestore.
- * Note:        ~20k cards total. After initial sync, net-new only on set releases.
+ * Discovery:   Fetches all sets, resolves abbreviation.official for Live codes,
+ *              emits work units for both sets and cards.
+ * Work:        Sets write metadata directly; cards fetch full details from API.
  */
 import type {
   DiscoverContext,
@@ -66,7 +67,13 @@ interface TcgdexCardStub {
 
 interface TcgdexSetDetails {
   readonly abbreviation?: { readonly official?: string };
+  readonly cardCount?: { readonly official?: number; readonly total?: number };
   readonly cards: readonly TcgdexCardStub[];
+  readonly id: string;
+  readonly legal?: { readonly expanded?: boolean; readonly standard?: boolean };
+  readonly name: string;
+  readonly releaseDate?: string;
+  readonly serie?: { readonly id: string; readonly name: string };
 }
 
 interface TcgdexSetSummary {
@@ -225,6 +232,27 @@ export const makeTcgdexCardSource = (deps: {
           cardCounts[set.id] = set.cardCount?.total ?? 0;
           setMappings[set.id] = liveCode;
 
+          // Derive padding width from first card's localId format
+          const firstCard = setData.cards[0];
+          const paddingWidth = firstCard && /^\d+$/.test(firstCard.localId)
+            ? firstCard.localId.length
+            : 3; // default to 3 for non-numeric IDs
+
+          // Emit set work unit (content_type='set')
+          workUnits.push({
+            id: `set:${set.id}`,
+            metadata: {
+              cardCount: setData.cardCount?.official ?? setData.cards.length,
+              contentType: "set",
+              era: setData.serie?.id ?? "unknown",
+              liveCode,
+              name: setData.name,
+              paddingWidth,
+              releaseDate: setData.releaseDate ?? null,
+              tcgdexId: set.id,
+            },
+          });
+
           for (const card of setData.cards) {
             workUnits.push({
               id: card.id,
@@ -251,7 +279,51 @@ export const makeTcgdexCardSource = (deps: {
 
   work: (unit, ctx: WorkContext) =>
     Effect.gen(function* () {
-      // Fetch full card data from TCGdex
+      // Extract metadata safely
+      const rawMeta =
+        unit.metadata != null && typeof unit.metadata === "object"
+          ? // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- narrowed via typeof checks
+            (unit.metadata as Record<string, unknown>)
+          : {};
+
+      // --- Set work units: all data is in metadata, no API fetch needed ---
+      if (rawMeta.contentType === "set") {
+        const setFields = {
+          cardCount: rawMeta.cardCount ?? null,
+          era: rawMeta.era ?? null,
+          liveCode: rawMeta.liveCode ?? null,
+          name: rawMeta.name ?? null,
+          paddingWidth: rawMeta.paddingWidth ?? null,
+          releaseDate: rawMeta.releaseDate ?? null,
+          tcgdexId: rawMeta.tcgdexId ?? null,
+        };
+
+        const hash = stableContentHash(setFields);
+        const row = {
+          category: "core" as const,
+          content_hash: hash,
+          content_type: "set" as const,
+          ingested_at: new Date().toISOString(),
+          metadata: setFields,
+          published_at: typeof rawMeta.releaseDate === "string" ? rawMeta.releaseDate : new Date().toISOString(),
+          row_id: `tcgdex:${unit.id}:${ctx.runId}`,
+          run_id: ctx.runId,
+          source: "tcgdex" as const,
+          source_item_id: unit.id,
+          tags: [],
+          title: typeof rawMeta.name === "string" ? rawMeta.name : unit.id,
+        };
+
+        const result = yield* deps.bqIngest
+          .mergeItems([row], ["source_item_id", "source", "content_type"])
+          .pipe(
+            Effect.mapError((e) => new WorkError(`BigQuery write failed: ${e.message}`, e))
+          );
+
+        return { rowsWritten: result.insertedCount + result.updatedCount };
+      }
+
+      // --- Card work units: fetch full data from TCGdex API ---
       const cardRes = yield* Effect.tryPromise({
         catch: (cause) =>
           new WorkError(
@@ -276,15 +348,13 @@ export const makeTcgdexCardSource = (deps: {
         try: () => cardRes.json(),
       });
 
-      // Extract metadata safely
-      const rawMeta =
-        unit.metadata != null && typeof unit.metadata === "object"
-          ? // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- narrowed via typeof checks
-            (unit.metadata as Record<string, unknown>)
-          : {};
       const meta =
         typeof rawMeta.setId === "string" && typeof rawMeta.setName === "string"
-          ? { setId: rawMeta.setId, setName: rawMeta.setName }
+          ? {
+              liveCode: typeof rawMeta.liveCode === "string" ? rawMeta.liveCode : undefined,
+              setId: rawMeta.setId,
+              setName: rawMeta.setName,
+            }
           : undefined;
       if (!meta) {
         return yield* Effect.fail(
@@ -300,6 +370,7 @@ export const makeTcgdexCardSource = (deps: {
         hp: card.hp ?? null,
         image: card.image ?? null,
         legal: card.legal ?? null,
+        liveCode: meta.liveCode ?? null,
         localId: card.localId,
         name: card.name,
         rarity: card.rarity ?? null,
@@ -322,7 +393,7 @@ export const makeTcgdexCardSource = (deps: {
           setId: meta.setId,
           setName: meta.setName,
         },
-        published_at: new Date().toISOString(), // cards don't have real publish dates
+        published_at: new Date().toISOString(),
         row_id: `tcgdex:${unit.id}:${ctx.runId}`,
         run_id: ctx.runId,
         source: "tcgdex" as const,

@@ -6,10 +6,11 @@ export { getDb, Timestamp };
 export { COLLECTION_SCOPES, isScoped } from './collections.js';
 export { WAITLIST_COLLECTION } from './firestore.js';
 export type { UserDoc } from './firestore.js';
-
 export { addToWaitlist, listWaitlistEmails, ListWaitlistError } from './firestore.js';
+
 export type { NewsletterEditionDoc } from './newsletter-schema.js';
 export { decodeEditionDoc, NewsletterEditionDocSchema } from './newsletter-schema.js';
+export { CardRepositoryLive, makeCardRepository } from './queries/card-repository-firestore.js';
 export { GlossaryQueriesLive } from './queries/glossary-firestore.js';
 export { GlossaryNotFoundError, GlossaryQueries } from './queries/glossary.js';
 export type { GlossaryQueryError, GlossaryWriteError, ListOptions, SearchOptions } from './queries/glossary.js';
