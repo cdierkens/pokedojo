@@ -35,7 +35,7 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
   return {
     getAllSets: () =>
       Effect.tryPromise({
-        catch: (): readonly SetInfo[] => [],
+        catch: (err) => ({ _tag: "FirestoreError", cause: err }),
         try: async (): Promise<readonly SetInfo[]> => {
           const snap = await db.collection(SETS_COLLECTION).get();
           const sets: SetInfo[] = [];
@@ -116,7 +116,7 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
 
     getCardsByName: (name: string) =>
       Effect.tryPromise({
-        catch: (): readonly ResolvedCard[] => [],
+        catch: (err) => ({ _tag: "FirestoreError", cause: err }),
         try: async (): Promise<readonly ResolvedCard[]> => {
           const snap = await db
             .collection(CARDS_COLLECTION)

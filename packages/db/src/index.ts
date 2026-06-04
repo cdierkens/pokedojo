@@ -23,6 +23,7 @@ export type { NewsletterFirestoreError } from './queries/newsletter.js';
 export { ScenarioQueriesLayer, ScenarioQueriesLive } from './queries/scenarios-firestore.js';
 
 export { classifyFirestoreError, FirestoreConnectionError, FirestorePermissionError, FirestoreUnknownError, ScenarioNotFoundError, ScenarioQueries } from './queries/scenarios.js';
+export type { FirestoreInfraError } from './queries/scenarios.js';
 export {
   scenarioDocRef,
   SCENARIOS_COLLECTION,

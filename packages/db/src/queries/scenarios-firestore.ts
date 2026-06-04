@@ -39,9 +39,7 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
           _id: doc.id,
         }));
       },
-    }).pipe(
-      Effect.catchAll(() => Effect.succeed([])),
-    ),
+    }),
 
   loadBySlug: (slug: string) =>
     Effect.tryPromise({
@@ -73,9 +71,7 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
         if (!doc.exists) return null;
         return doc.data() ? decodeUserProgressDoc(doc.data()) : null;
       },
-    }).pipe(
-      Effect.catchAll(() => Effect.succeed(null)),
-    ),
+    }),
 
   loadRawBySlug: (slug: string) =>
     Effect.tryPromise({
@@ -116,9 +112,7 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
           { merge: true },
         );
       },
-    }).pipe(
-      Effect.catchAll(() => Effect.succeed(undefined)),
-    ),
+    }),
 });
 
 export const ScenarioQueriesLayer = Layer.effect(
