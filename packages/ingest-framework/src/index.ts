@@ -46,5 +46,13 @@ export type {
   WorkResult,
 } from "./source.js";
 export { isTransientError, TransientWorkError, WorkError } from "./source.js";
+export { getStatusSummary, KNOWN_SOURCES } from "./status.js";
+export type {
+  ActiveRunSummary,
+  RunSummary,
+  SourceHealth,
+  SourceStatus,
+  StatusSummary,
+} from "./status.js";
 export type { IngestRun, RunStats, WorkUnit } from "./types.js";
 export type { ClaimResult, UnitRecord, UnitStatus, UnitTransition } from "./unit-record.js";
