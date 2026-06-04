@@ -127,3 +127,25 @@ For code examples (HTTP fetch, CLI entrypoints, retries, etc.), see:
 - `agent-patterns/effect-core.md` — constructors, gen, error handling, retry
 - `agent-patterns/effect-schema.md` — validation patterns
 - `agent-patterns/effect-layers.md` — DI and testing
+
+### Extended Pattern Library (304 patterns)
+
+When encountering an unfamiliar Effect pattern or designing a new architecture boundary:
+
+1. **Search:** `pnpm ep search "keyword"` — finds pattern IDs by topic
+2. **Quick view:** `pnpm ep show <pattern-id> --json` — returns code example (good example only)
+3. **Full reference:** `cat vendor/effect-patterns/content/published/patterns/<category>/<id>.mdx` — includes rationale, anti-patterns, strategy tables
+
+**When to consult:**
+- Designing new Layer/service architecture
+- Implementing unfamiliar Effect primitives (Streams, Scheduling, Concurrency)
+- Complex error handling or Cause manipulation
+- Data pipeline patterns (dead letter queues, backpressure, batching)
+- Testing strategies (property-based, mocking services)
+
+**When to skip:**
+- Following established repo patterns already in `agent-patterns/`
+- Routine route/loader changes
+- Small bug fixes where the pattern is clear
+
+**Categories:** core-concepts, error-management, schema, resource-management, concurrency, streams, building-apis, building-data-pipelines, domain-modeling, making-http-requests, observability, platform, scheduling, testing, tooling-and-debugging, getting-started
