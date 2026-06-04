@@ -1,5 +1,7 @@
 import { Cause, Chunk, Effect, Exit } from "effect";
 
+import { TracingRuntime } from "./tracing.server";
+
 export type ErrorStatusMap<E extends Tagged> = Partial<Record<ErrorTag<E>, number>>;
 
 type ErrorTag<E extends Tagged> = E["_tag"];
@@ -15,15 +17,25 @@ const BASE_ERROR_MAP: Readonly<Record<string, number>> = {
   FirestoreUnknownError: 500,
 };
 
+export interface RunOptions<E extends Tagged> {
+  readonly errorMap?: ErrorStatusMap<E>;
+  readonly spanName?: string;
+}
+
 export async function runLoader<A, E extends Tagged>(
   effect: Effect.Effect<A, E, never>,
-  errorMap?: ErrorStatusMap<E>,
+  options?: RunOptions<E>,
 ): Promise<A> {
-  const mergedMap: Readonly<Record<string, number>> = { ...BASE_ERROR_MAP, ...errorMap };
+  const mergedMap: Readonly<Record<string, number>> = { ...BASE_ERROR_MAP, ...options?.errorMap };
 
-  const exit = await Effect.runPromise(
+  // Wrap in root span if name provided
+  const traced = options?.spanName
+    ? effect.pipe(Effect.withSpan(options.spanName))
+    : effect;
+
+  const exit = await TracingRuntime.runPromise(
     Effect.gen(function* () {
-      return yield* Effect.exit(effect);
+      return yield* Effect.exit(traced);
     }),
   );
 

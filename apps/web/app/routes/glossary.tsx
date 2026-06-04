@@ -66,7 +66,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   const allDocs = await runLoader(
     program.pipe(Effect.provide(GlossaryQueriesLive)),
-    { FirestoreConnectionError: 503 },
+    { errorMap: { FirestoreConnectionError: 503 }, spanName: "loader.glossary" },
   );
 
   const filteredConcepts = searchGlossary(allDocs.map(toConceptWithFrequency), query);

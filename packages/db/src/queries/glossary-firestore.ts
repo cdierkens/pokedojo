@@ -73,7 +73,7 @@ export const makeGlossaryQueries = (db: FirebaseFirestore.Firestore): GlossaryQu
         return yield* Effect.fail(new GlossaryNotFoundError(id));
       }
       return decodeGlossaryDoc(result);
-    }),
+    }).pipe(Effect.withSpan("db.glossary.getById", { attributes: { "db.glossary.id": id } })),
 
   list: (opts?: ListOptions) =>
     Effect.tryPromise({
@@ -104,7 +104,7 @@ export const makeGlossaryQueries = (db: FirebaseFirestore.Firestore): GlossaryQu
         }
         return docs;
       },
-    }),
+    }).pipe(Effect.withSpan("db.glossary.list")),
 
   search: (queryText: string, opts?: SearchOptions) =>
     Effect.tryPromise({

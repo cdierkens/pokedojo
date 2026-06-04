@@ -21,7 +21,7 @@ export async function loader() {
 
   const editions = await runLoader(
     program.pipe(Effect.provide(NewsletterQueriesLive)),
-    { FirestoreConnectionError: 503 },
+    { errorMap: { FirestoreConnectionError: 503 } },
   );
 
   return { editions };
