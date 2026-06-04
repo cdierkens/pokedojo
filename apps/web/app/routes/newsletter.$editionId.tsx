@@ -29,8 +29,10 @@ export async function loader({ params }: LoaderFunctionArgs) {
   const edition = await runLoader(
     program.pipe(Effect.provide(NewsletterQueriesLive)),
     {
-      EditionNotFoundError: 404,
-      FirestoreConnectionError: 503,
+      errorMap: {
+        EditionNotFoundError: 404,
+        FirestoreConnectionError: 503,
+      },
     },
   );
 

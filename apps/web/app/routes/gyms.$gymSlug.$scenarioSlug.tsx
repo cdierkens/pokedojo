@@ -28,7 +28,7 @@ export async function action({ params, request }: ActionFunctionArgs) {
 
   return runAction(
     program.pipe(Effect.provide(ScenarioQueriesLive)),
-    { FirestoreConnectionError: 503 },
+    { errorMap: { FirestoreConnectionError: 503 } },
   );
 }
 
@@ -64,8 +64,10 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
   const { gymSlug: gym, proReplayScenario, scenario } = await runLoader(
     loadScenarioEffect.pipe(Effect.provide(ScenarioQueriesLive)),
     {
-      FirestoreConnectionError: 503,
-      ScenarioNotFoundError: 404,
+      errorMap: {
+        FirestoreConnectionError: 503,
+        ScenarioNotFoundError: 404,
+      },
     },
   );
 

@@ -35,7 +35,7 @@ describe("runLoader", () => {
 
   it("throws a mapped Response for typed errors", async () => {
     const effect = Effect.fail(new TestNotFound("123"));
-    const thrown = await runLoader(effect, { TestNotFound: 404 }).catch((error: unknown) => error);
+    const thrown = await runLoader(effect, { errorMap: { TestNotFound: 404 } }).catch((error: unknown) => error);
 
     expect(thrown).toBeInstanceOf(Response);
     if (!(thrown instanceof Response)) {
@@ -140,7 +140,7 @@ describe("runLoader", () => {
 
       const effect = Effect.fail(new FirestoreConnectionError("list", new Error("timeout")));
       // Route says 502 instead of the base 503
-      const thrown = await runLoader(effect, { FirestoreConnectionError: 502 }).catch((error: unknown) => error);
+      const thrown = await runLoader(effect, { errorMap: { FirestoreConnectionError: 502 } }).catch((error: unknown) => error);
 
       expect(thrown).toBeInstanceOf(Response);
       if (!(thrown instanceof Response)) {
