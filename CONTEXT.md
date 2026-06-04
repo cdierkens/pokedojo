@@ -1,133 +1,113 @@
-# PokeDojo Domain Language
+# PokeDojo Context
 
-PokeDojo is an interactive Pokémon TCG training platform that delivers structured, interactive content instead of walls of text.
+> This file helps AI coding agents make correct engineering decisions. It is NOT user-facing documentation.
 
-> For architecture, package boundaries, and data flow see `agent-patterns/architecture.md`.
-> For specific decisions see `docs/adr/`. For version pins see `docs/agents/version-baseline.md`.
+## Vision
 
-## Architecture
-
-**Source**:
-A registered ingest adapter that discovers and fetches data from an external API.
-_Avoid_: fetcher, scraper, crawler
-
-**Raw item**:
-A row in BigQuery `pokedojo_ingest.raw_items` preserving source data before normalization. Not the app's final read model.
-_Avoid_: record, document, entry
-
-**Transformer**:
-A pipeline that reads BQ raw data and writes app-ready Firestore documents. Multi-pass capable.
-_Avoid_: normalizer (use as synonym only in compound names like "card-normalizer"), processor, handler
-
-**Firestore read model**:
-App-facing normalized collections (`cards`, `sets`, `standings`, `scenarios`) derived from BigQuery.
-_Avoid_: database, store, cache
-
-**Work unit**:
-A single item discovered by a source and processed independently. Processing MUST be idempotent.
-_Avoid_: task, job, message
-
-**Watermark**:
-Source-specific cursor stored after a completed run. Enables incremental discovery.
-_Avoid_: checkpoint, bookmark, offset
-
-**Ingest run**:
-Firestore-tracked lifecycle for one source execution. Has status, counts, metadata, mutex, TTL.
-_Avoid_: job, execution, batch
-
-**Content type**:
-BQ field classifying the row shape: `card`, `set`, `deck_list`, `tournament_result`, `vod_transcript`.
-_Avoid_: kind, category (that's a separate field)
-
-## Pokémon TCG
-
-**Standard rotation**:
-Only cards with certain regulation marks are legal in Standard format.
-_Avoid_: ban list, rotation list
-
-**Regulation mark**:
-Letter printed on modern cards (D, E, F, G, H, I) determining format legality. Standard currently allows G+.
-_Avoid_: set symbol, format marker
-
-**Reprint legality**:
-A card with the same name in a newer legal set makes ALL printings of that name Standard-legal.
-_Avoid_: reprint rule, functional reprint (that's a different concept)
-
-**Card identity**:
-A gameplay card defined by name and rules text. Multiple printings share one identity.
-_Avoid_: card, printing (use "printing" for the physical/specific version)
-
-**Printing**:
-A specific release of a card identity in a specific set (e.g., `sv08-076`).
-_Avoid_: card (ambiguous), version
-
-**Live code**:
-TCG Live's set abbreviation (e.g., "SSP", "SVI", "MEW"). Maps to TCGdex `abbreviation.official`.
-_Avoid_: set code, set ID, abbreviation
-
-**Deck export format**:
-TCG Live's text format for decklists. Format: `{count} {name} {liveCode} {number}`.
-_Avoid_: deck list text, paste format
-
-**Archetype**:
-A meta deck family/classification (e.g., "Charizard ex", "Lugia VSTAR"). NOT a literal decklist.
-_Avoid_: deck, list, build
-
-**Standing**:
-Tournament result for a specific player/placement. Distinct from decklist and tournament metadata.
-_Avoid_: result, placement, finish
-
-## Training & Simulation
-
-**Board state**:
-Serialized game state for a scenario step. Must be deterministic and serializable.
-_Avoid_: game state, component state, UI state
-
-**Game action**:
-A player choice (play card, attack, retreat). Defined in `packages/types`.
-_Avoid_: move, event (that's a consequence, not a choice)
-
-**Game event**:
-A consequence/state change (damage dealt, prize taken). Distinct from game action.
-_Avoid_: action (that's a player choice), effect
-
-**Scenario**:
-An interactive training exercise with decision points. Has an approval lifecycle before going live.
-_Avoid_: lesson, tutorial, exercise
-
-## Naming Conventions
-
-**Card doc ID**:
-`{LIVE_CODE}-{localId}` (e.g., `SSP-076`, `SVI-001`). Padding is era-dependent.
-_Avoid_: card ID, document key
-
-**Set doc ID**:
-Live code (e.g., `SSP`, `SVI`).
-_Avoid_: set ID, set key
-
-**TCGdex ID**:
-Internal API identifier (e.g., `sv08`, `sv08-076`). NOT used as Firestore doc IDs.
-_Avoid_: card ID, doc ID
-
-**LocalId**:
-The collector number within a set. Padding varies by era (3-digit for SV+, unpadded for early SWSH).
-_Avoid_: card number, collector number (acceptable in user-facing text only)
+PokeDojo is an interactive Pokémon TCG training platform. The industry only produces walls of text — PokeDojo delivers interactive, structured training that updates with the meta. Free content and tools drive traffic; paid interactive tutorials are the revenue model.
 
 ## Product Surfaces
 
-**Content Hub**:
-Articles, Glossary, Guides. SEO/traffic driver. MDX + Firestore.
-_Avoid_: blog, docs, wiki
+| Surface | Status | Description |
+|---------|--------|-------------|
+| **Content Hub** | Live | Articles, Glossary, Guides (MDX + Firestore). SEO/traffic driver. |
+| **The Toolbelt** | Live | Deck Checker, Meta Dashboard. Free utility tools for competitive players. |
+| **The Lab** | In progress | Interactive training scenarios (XState). Future paid tier. |
+| **The Oracle** | Internal | Ingest pipeline (Source→BigQuery→Transform→Firestore). Never user-facing. |
 
-**The Toolbelt**:
-Free utility tools for competitive players (Deck Checker, Meta Dashboard).
-_Avoid_: tools page, utilities
+## Data Flow & Ownership
 
-**The Lab**:
-Interactive training scenarios (XState). Future paid tier.
-_Avoid_: simulator, game, trainer
+```
+External APIs ──→ Source ──→ BigQuery (raw_items) ──→ Transformer ──→ Firestore (read model)
+                              ↑ single source of truth               ↑ app-facing data
+```
 
-**The Oracle**:
-Ingest pipeline. Source→BigQuery→Transform→Firestore. Never user-facing.
-_Avoid_: backend, ETL, data pipeline (acceptable in technical docs)
+### Ownership rules
+
+- **Card/set reference data**: TCGdex → ingest → BQ → card-normalizer → Firestore `cards`, `sets`
+- **Tournament/standings data**: Limitless → ingest → BQ → standings-normalizer → Firestore `standings`
+- **Training scenarios**: YouTube VODs → ingest → BQ → decision-trainer → Firestore `scenarios`
+- **Articles/glossary/guides**: MDX files in repo → build-time static routes
+- **`apps/web` MUST NOT call external Pokémon APIs directly** — all external data flows through ingest
+
+### Generated vs authored
+
+- **Authored**: MDX articles, glossary entries, guides (committed to repo)
+- **Ingested raw**: BigQuery `raw_items` table (preserved source data, not app-facing)
+- **Normalized read model**: Firestore `cards`, `sets`, `standings` (derived from BQ)
+- **Generated training**: Firestore `scenarios` (generated from pipeline, has approval lifecycle)
+
+## Package Boundaries
+
+| Package | Responsibility | Hard rule |
+|---------|---------------|-----------|
+| `apps/web` | React Router v7 SSR. Reads Firestore via loaders. | No external API calls. No side effects in components. |
+| `apps/ingest` | Sources, transformers, CLI. All external fetching. | Owns all data pipeline code. |
+| `packages/logic` | Pure business logic (legality, reprints, scoring). | **Zero side effects.** No Firestore, HTTP, env vars, FS. |
+| `packages/db` | Firestore query services (Effect Layers). | Only DB operations. No business logic. |
+| `packages/types` | Effect Schemas and shared type contracts. | No runtime code beyond schemas. |
+| `packages/ui` | Shared React + Tailwind components. | No data fetching. |
+| `infra` | Pulumi IaC for GCP. | No app logic. |
+
+## Engineering Domain Glossary
+
+### Architecture terms
+
+- **Source**: A registered ingest adapter that discovers and fetches data from an external API (TCGdex, Limitless, YouTube). Runs on Cloud Scheduler → Cloud Tasks dispatch.
+- **Raw item**: A row in BigQuery `pokedojo_ingest.raw_items`. Preserves source data before normalization. NOT the app's final read model.
+- **Source item ID**: Per-source dedupe key (combined with `source` + `content_type`). Must be stable across runs.
+- **Transformer / Normalizer**: A pipeline that reads BQ raw data and writes app-ready Firestore documents. Multi-pass capable. Examples: `card-normalizer`, `standings-normalizer`, `decision-trainer`.
+- **Firestore read model**: App-facing normalized collections (`cards`, `sets`, `standings`, `scenarios`). Derived from BigQuery — never hand-edited.
+- **Work unit**: A single item discovered by a source and processed independently (via Cloud Tasks in prod). Processing MUST be idempotent.
+- **Watermark**: Source-specific cursor/state stored after a completed run. Enables incremental discovery.
+- **Ingest run**: Firestore-tracked lifecycle for one source execution. Has status, counts, metadata, mutex, TTL.
+- **Content type**: BQ `content_type` field classifying the row shape: `card`, `set`, `article`, `deck_list`, `tournament_result`, `vod_transcript`, etc.
+- **Category**: BQ `category` field for product/semantic classification: `core`, `meta-analysis`, `tournament-results`, `strategy`, `video`, etc.
+
+### Pokémon TCG terms (code-relevant)
+
+- **Standard rotation**: Only cards with certain regulation marks are legal in Standard format. Drives deck checker legality.
+- **Regulation mark**: Letter printed on modern cards (D, E, F, G, H, I) determining format legality. Standard currently allows G+.
+- **Reprint legality**: A card with the same name in a newer legal set makes ALL printings of that name Standard-legal. Key for deck checker correctness.
+- **Card identity vs printing**: "Charizard ex" (gameplay name) ≠ `sv03-006` (specific printing ID). Reprints share identity but have different printing IDs.
+- **Live code**: TCG Live's set abbreviation (e.g., "SSP", "SVI", "MEW"). Maps to TCGdex `abbreviation.official`. Used in deck exports.
+- **Deck export format**: TCG Live's text format for decklists. Format: `{count} {name} {liveCode} {number}`. Sections: Pokémon, Trainer, Energy.
+- **Archetype**: A meta deck family/classification (e.g., "Charizard ex", "Lugia VSTAR"). Used for meta dashboards and standings grouping. NOT a literal decklist.
+- **Standing**: Tournament result for a specific player/placement. Distinct from decklist and tournament metadata.
+- **Board state**: Serialized game state for a scenario step. Must be deterministic and serializable — not React component state.
+- **Game action vs game event**: `GameAction` is a player choice (play card, attack, retreat). `GameEvent` is a consequence/state change (damage dealt, prize taken). Defined in `packages/types`.
+
+### Naming conventions
+
+- **Card doc ID**: `{LIVE_CODE}-{localId}` (e.g., `SSP-076`, `SVI-001`). Padding is era-dependent.
+- **Set doc ID**: Live code (e.g., `SSP`, `SVI`).
+- **TCGdex ID**: Internal API identifier (e.g., `sv08`, `sv08-076`). NOT used as Firestore doc IDs.
+- **LocalId**: The collector number within a set. Padding varies by era (3-digit for SV+, unpadded for early SWSH).
+
+## Terminology Mapping (Internal → Public)
+
+Engineering metaphors MUST NOT appear in user-facing content.
+
+| Internal (docs/code) | Public (user-facing) | Where |
+|---------------------|---------------------|-------|
+| The Oracle | *(never shown)* | Internal only |
+| Transformer/normalizer | *(never shown)* | Internal only |
+| Developer Rule | Dojo Discipline | Glossary headings |
+| Game algorithms | Training sequences | Copy |
+| Board state object | Board position | Scenario UI |
+| Deck array | Deck | All user content |
+
+**Rule:** If a term would confuse a 14-year-old TCG player, it doesn't belong in the UI.
+
+## Tech Stack
+
+- **Monorepo**: Turborepo + pnpm
+- **App**: React Router v7 (SSR) on Google Cloud Run
+- **Database**: Firestore (app data) + BigQuery (raw data warehouse)
+- **Validation**: Effect Schema (`@effect/schema`)
+- **Side Effects**: Effect-TS 3.21.2
+- **Simulation**: XState 5.31.1
+- **IaC**: Pulumi (TypeScript)
+- **Content**: MDX files in repo
+- **Versions**: See `docs/agents/version-baseline.md` for exact pinned versions
 
