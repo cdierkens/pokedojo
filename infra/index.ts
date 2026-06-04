@@ -4,6 +4,7 @@ import * as gcp from "@pulumi/gcp";
 import { createAnalytics } from "./analytics";
 import { createCiCd } from "./cicd";
 import { createIngestInfra } from "./ingest";
+import { createIngestMonitoring } from "./ingest-monitoring";
 import { createWebServices } from "./web";
 
 const region = gcp.config.region || "us-central1";
@@ -69,6 +70,10 @@ const { ingestService, ingestQueue } = createIngestInfra({
 // --- Analytics ---
 
 const { dataset: analyticsDataset } = createAnalytics({ project, region });
+
+// --- Ingest Monitoring ---
+
+createIngestMonitoring({ project });
 
 // --- Outputs ---
 
