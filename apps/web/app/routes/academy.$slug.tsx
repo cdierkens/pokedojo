@@ -8,9 +8,19 @@ import remarkGfm from "remark-gfm";
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { requireFlag } from "~/lib/feature-flags.server";
+import { buildMeta, SITE_URL } from "~/lib/meta";
 
 export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/academy", label: "Back to Academy" }} />;
+}
+
+export function meta({ data }: { data: undefined | { title: string } }) {
+  if (!data) return [{ title: "Academy | PokeDojo" }];
+  return buildMeta({
+    description: `${data.title} — PokéDojo Academy guide for competitive Pokémon TCG players.`,
+    title: data.title,
+    url: `${SITE_URL}/academy/${data.title.toLowerCase().replace(/\s+/g, "-")}`,
+  });
 }
 
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {

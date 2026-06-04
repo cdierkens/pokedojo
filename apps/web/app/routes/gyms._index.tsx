@@ -4,6 +4,7 @@ import { Link, useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
 import { requireFlag } from '~/lib/feature-flags.server';
+import { buildMeta, SITE_URL } from '~/lib/meta';
 
 export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/", label: "Back to home" }} />;
@@ -66,4 +67,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
       },
     ],
   };
+}
+
+export function meta() {
+  return buildMeta({
+    description: "Interactive training scenarios to master Pokémon TCG decision-making in real game situations.",
+    title: "The Dojo",
+    url: `${SITE_URL}/gyms`,
+  });
 }
