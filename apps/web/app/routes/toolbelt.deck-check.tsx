@@ -1,14 +1,15 @@
 import type { DecklistEntry, DecklistSection } from "@pokedojo/logic/src/decklist/types";
+import type { ActionFunctionArgs } from "react-router";
 
 import { CardRepositoryLive } from "@pokedojo/db";
 import { CardRepository } from "@pokedojo/logic";
 import { parseDecklist } from "@pokedojo/logic/src/decklist/parser";
 import { Effect } from "effect";
 import { AlertCircle, CheckCircle2, ClipboardPaste, ExternalLink, Loader2, XCircle } from "lucide-react";
-import { type ActionFunctionArgs } from "react-router";
 import { Form, Link, useActionData, useNavigation } from "react-router";
 
 import { buildMeta, SITE_URL } from "~/lib/meta";
+import { runAction } from "~/lib/run-effect";
 
 interface CardLegality {
   collectorNumber: number;
@@ -136,7 +137,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return cardResults;
   });
 
-  const cardResults = await Effect.runPromise(
+  const cardResults = await runAction(
     program.pipe(Effect.provide(CardRepositoryLive)),
   );
 
@@ -193,7 +194,20 @@ export default function DeckCheck() {
               className="w-full h-64 rounded-lg border border-border bg-surface-sunken p-4 font-mono text-sm placeholder:text-content-subtle/50 focus:border-brand focus:ring-1 focus:ring-brand outline-none resize-none"
               id="decklist"
               name="decklist"
-              placeholder={`Pokémon: 12\n2 Latias ex SSP 76\n1 Chien-Pao SSP 56\n...\n\nTrainer: 13\n4 Ultra Ball ASC 264\n...\n\nEnergy: 9\n5 Basic {G} Energy MEE 1\n...\n\nTotal Cards: 60`}
+              placeholder={`Pokémon: 12
+2 Latias ex SSP 76
+1 Chien-Pao SSP 56
+...
+
+Trainer: 13
+4 Ultra Ball ASC 264
+...
+
+Energy: 9
+5 Basic {G} Energy MEE 1
+...
+
+Total Cards: 60`}
             />
             <button
               className="mt-4 w-full rounded-lg bg-brand px-4 py-2.5 font-medium text-white hover:bg-brand/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"

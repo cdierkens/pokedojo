@@ -1,14 +1,13 @@
 import {
-  FirestoreConnectionError,
-  FirestorePermissionError,
   NewsletterQueries,
   NewsletterQueriesLive,
 } from '@pokedojo/db';
-import { Cause, Chunk, Effect, Exit } from 'effect';
+import { Effect } from 'effect';
 import { Link, useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
 import { buildMeta, SITE_URL } from '~/lib/meta';
+import { runLoader } from '~/lib/run-effect';
 
 export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/", label: "Back to home" }} />;
@@ -20,23 +19,12 @@ export async function loader() {
     return yield* queries.listEditions();
   });
 
-  const exit = await Effect.runPromiseExit(program.pipe(
-    Effect.provide(NewsletterQueriesLive),
-  ));
+  const editions = await runLoader(
+    program.pipe(Effect.provide(NewsletterQueriesLive)),
+    { FirestoreConnectionError: 503 },
+  );
 
-  if (Exit.isSuccess(exit)) {
-    return { editions: exit.value };
-  }
-
-  const errors = Chunk.toReadonlyArray(Cause.failures(exit.cause));
-  const firstError = errors[0];
-  if (firstError instanceof FirestoreConnectionError) {
-    return Promise.reject(new Response('Database unavailable', { status: 503 }));
-  }
-  if (firstError instanceof FirestorePermissionError) {
-    return Promise.reject(new Response('Database access denied', { status: 500 }));
-  }
-  return Promise.reject(new Response('Unexpected error loading newsletter editions', { status: 500 }));
+  return { editions };
 }
 
 export function meta() {
