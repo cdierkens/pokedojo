@@ -1,0 +1,345 @@
+import * as gcp from "@pulumi/gcp";
+import * as pulumi from "@pulumi/pulumi";
+
+/**
+ * Ingest monitoring: log-based metrics, alert policies, notification channel, and dashboard.
+ *
+ * Depends on structured logging (PR #178) which outputs JSON with:
+ *   { severity, message, pipeline, source, runId, mode }
+ *
+ * Alert conditions:
+ *   1. Error spike: >5 ERROR-severity logs from ingest in 5 minutes
+ *   2. No completions: zero dispatch completions in 24 hours (stalled pipeline)
+ */
+export function createIngestMonitoring(args: {
+    project: string;
+}) {
+    const { project } = args;
+    const config = new pulumi.Config();
+    const alertEmail = config.requireSecret("alertEmail");
+
+    // --- Notification Channel ---
+
+    const emailChannel = new gcp.monitoring.NotificationChannel("ingest-alert-email", {
+        displayName: "Ingest Pipeline Alerts (Email)",
+        type: "email",
+        labels: {
+            email_address: alertEmail,
+        },
+    });
+
+    // --- Log-Based Metrics ---
+
+    const ingestErrorMetric = new gcp.logging.Metric("ingest-errors", {
+        name: "pokedojo/ingest_errors",
+        description: "Count of ERROR+ severity logs from the ingest service",
+        filter: [
+            'resource.type = "cloud_run_revision"',
+            'resource.labels.service_name = "pokedojo-ingest"',
+            'severity >= "ERROR"',
+        ].join("\n AND "),
+        labelExtractors: {
+            pipeline: 'EXTRACT(jsonPayload.pipeline)',
+            source: 'EXTRACT(jsonPayload.source)',
+            mode: 'EXTRACT(jsonPayload.mode)',
+        },
+        metricDescriptor: {
+            metricKind: "DELTA",
+            valueType: "INT64",
+            labels: [
+                { key: "pipeline", valueType: "STRING", description: "Pipeline name" },
+                { key: "source", valueType: "STRING", description: "Source name" },
+                { key: "mode", valueType: "STRING", description: "Operation mode (dispatch/work/transform)" },
+            ],
+        },
+    });
+
+    // NOTE: This only captures pipeline dispatches (which log "Dispatch complete").
+    // Source dispatches don't currently emit a structured completion log.
+    // TODO: Add source dispatch completion logging for full coverage.
+    const ingestDispatchMetric = new gcp.logging.Metric("ingest-dispatches", {
+        name: "pokedojo/ingest_dispatches",
+        description: "Count of successful dispatch completions (indicates pipeline is running)",
+        filter: [
+            'resource.type = "cloud_run_revision"',
+            'resource.labels.service_name = "pokedojo-ingest"',
+            'jsonPayload.message =~ "Dispatch complete"',
+        ].join("\n AND "),
+        labelExtractors: {
+            pipeline: 'EXTRACT(jsonPayload.pipeline)',
+            source: 'EXTRACT(jsonPayload.source)',
+        },
+        metricDescriptor: {
+            metricKind: "DELTA",
+            valueType: "INT64",
+            labels: [
+                { key: "pipeline", valueType: "STRING", description: "Pipeline name" },
+                { key: "source", valueType: "STRING", description: "Source name" },
+            ],
+        },
+    });
+
+    // --- Alert Policies ---
+
+    const errorSpikeAlert = new gcp.monitoring.AlertPolicy("ingest-error-spike", {
+        displayName: "Ingest Error Spike (>5 errors in 5min)",
+        combiner: "OR",
+        conditions: [{
+            displayName: "Ingest error rate exceeds threshold",
+            conditionThreshold: {
+                filter: `metric.type = "logging.googleapis.com/user/pokedojo/ingest_errors" AND resource.type = "cloud_run_revision"`,
+                comparison: "COMPARISON_GT",
+                thresholdValue: 5,
+                duration: "0s",
+                aggregations: [{
+                    alignmentPeriod: "300s",
+                    perSeriesAligner: "ALIGN_SUM",
+                    crossSeriesReducer: "REDUCE_SUM",
+                }],
+            },
+        }],
+        notificationChannels: [emailChannel.name],
+        alertStrategy: {
+            autoClose: "1800s", // Auto-close after 30min of silence
+        },
+        documentation: {
+            content: "The ingest pipeline produced more than 5 errors in a 5-minute window.\n\nCheck Cloud Logging with filter:\n```\nresource.labels.service_name = \"pokedojo-ingest\"\nseverity >= ERROR\n```\n\nCommon causes:\n- Firestore permission/quota issues\n- BigQuery read failures\n- LLM API rate limits",
+            mimeType: "text/markdown",
+        },
+    });
+
+    const noDispatchAlert = new gcp.monitoring.AlertPolicy("ingest-no-dispatches", {
+        displayName: "Ingest Stalled — No dispatches in 24h",
+        combiner: "OR",
+        conditions: [{
+            displayName: "No dispatch completions in 24 hours",
+            conditionAbsent: {
+                filter: `metric.type = "logging.googleapis.com/user/pokedojo/ingest_dispatches" AND resource.type = "cloud_run_revision"`,
+                duration: "86400s",
+                aggregations: [{
+                    alignmentPeriod: "3600s",
+                    perSeriesAligner: "ALIGN_SUM",
+                    crossSeriesReducer: "REDUCE_SUM",
+                }],
+            },
+        }],
+        notificationChannels: [emailChannel.name],
+        alertStrategy: {
+            autoClose: "86400s", // Auto-close after 24h (next cycle should fix it)
+        },
+        documentation: {
+            content: "No ingest dispatch completions detected in the past 24 hours.\n\nThis means Cloud Scheduler jobs may be failing silently, or the ingest service is down.\n\nCheck:\n1. Cloud Scheduler job history in GCP Console\n2. Cloud Run service status for pokedojo-ingest\n3. Cloud Tasks queue for stuck/failed tasks",
+            mimeType: "text/markdown",
+        },
+    });
+
+    // --- Dashboard ---
+
+    const dashboardJson = {
+        displayName: "PokeDojo Ingest Pipeline",
+        mosaicLayout: {
+            columns: 12,
+            tiles: [
+                {
+                    xPos: 0,
+                    yPos: 0,
+                    width: 6,
+                    height: 4,
+                    widget: {
+                        title: "Ingest Request Rate",
+                        xyChart: {
+                            dataSets: [{
+                                timeSeriesQuery: {
+                                    timeSeriesFilter: {
+                                        filter: 'resource.type = "cloud_run_revision" AND resource.labels.service_name = "pokedojo-ingest" AND metric.type = "run.googleapis.com/request_count"',
+                                        aggregation: {
+                                            alignmentPeriod: "300s",
+                                            perSeriesAligner: "ALIGN_RATE",
+                                        },
+                                    },
+                                },
+                                plotType: "LINE",
+                            }],
+                            yAxis: { label: "req/s" },
+                        },
+                    },
+                },
+                {
+                    xPos: 6,
+                    yPos: 0,
+                    width: 6,
+                    height: 4,
+                    widget: {
+                        title: "Ingest Response Latency p50/p95",
+                        xyChart: {
+                            dataSets: [
+                                {
+                                    timeSeriesQuery: {
+                                        timeSeriesFilter: {
+                                            filter: 'resource.type = "cloud_run_revision" AND resource.labels.service_name = "pokedojo-ingest" AND metric.type = "run.googleapis.com/request_latencies"',
+                                            aggregation: {
+                                                alignmentPeriod: "300s",
+                                                perSeriesAligner: "ALIGN_PERCENTILE_50",
+                                            },
+                                        },
+                                    },
+                                    plotType: "LINE",
+                                },
+                                {
+                                    timeSeriesQuery: {
+                                        timeSeriesFilter: {
+                                            filter: 'resource.type = "cloud_run_revision" AND resource.labels.service_name = "pokedojo-ingest" AND metric.type = "run.googleapis.com/request_latencies"',
+                                            aggregation: {
+                                                alignmentPeriod: "300s",
+                                                perSeriesAligner: "ALIGN_PERCENTILE_95",
+                                            },
+                                        },
+                                    },
+                                    plotType: "LINE",
+                                },
+                            ],
+                            yAxis: { label: "ms" },
+                        },
+                    },
+                },
+                {
+                    xPos: 0,
+                    yPos: 4,
+                    width: 6,
+                    height: 4,
+                    widget: {
+                        title: "Ingest Errors by Pipeline/Source",
+                        xyChart: {
+                            dataSets: [{
+                                timeSeriesQuery: {
+                                    timeSeriesFilter: {
+                                        filter: 'metric.type = "logging.googleapis.com/user/pokedojo/ingest_errors"',
+                                        aggregation: {
+                                            alignmentPeriod: "300s",
+                                            perSeriesAligner: "ALIGN_SUM",
+                                            crossSeriesReducer: "REDUCE_SUM",
+                                            groupByFields: ["metric.labels.pipeline", "metric.labels.source"],
+                                        },
+                                    },
+                                },
+                                plotType: "STACKED_BAR",
+                            }],
+                            yAxis: { label: "errors" },
+                        },
+                    },
+                },
+                {
+                    xPos: 6,
+                    yPos: 4,
+                    width: 6,
+                    height: 4,
+                    widget: {
+                        title: "Dispatch Completions",
+                        xyChart: {
+                            dataSets: [{
+                                timeSeriesQuery: {
+                                    timeSeriesFilter: {
+                                        filter: 'metric.type = "logging.googleapis.com/user/pokedojo/ingest_dispatches"',
+                                        aggregation: {
+                                            alignmentPeriod: "3600s",
+                                            perSeriesAligner: "ALIGN_SUM",
+                                            crossSeriesReducer: "REDUCE_SUM",
+                                            groupByFields: ["metric.labels.pipeline", "metric.labels.source"],
+                                        },
+                                    },
+                                },
+                                plotType: "STACKED_BAR",
+                            }],
+                            yAxis: { label: "completions" },
+                        },
+                    },
+                },
+                {
+                    xPos: 0,
+                    yPos: 8,
+                    width: 4,
+                    height: 4,
+                    widget: {
+                        title: "5xx Responses",
+                        xyChart: {
+                            dataSets: [{
+                                timeSeriesQuery: {
+                                    timeSeriesFilter: {
+                                        filter: 'resource.type = "cloud_run_revision" AND resource.labels.service_name = "pokedojo-ingest" AND metric.type = "run.googleapis.com/request_count" AND metric.labels.response_code_class = "5xx"',
+                                        aggregation: {
+                                            alignmentPeriod: "300s",
+                                            perSeriesAligner: "ALIGN_SUM",
+                                        },
+                                    },
+                                },
+                                plotType: "LINE",
+                            }],
+                            yAxis: { label: "count" },
+                        },
+                    },
+                },
+                {
+                    xPos: 4,
+                    yPos: 8,
+                    width: 4,
+                    height: 4,
+                    widget: {
+                        title: "Instance Count",
+                        xyChart: {
+                            dataSets: [{
+                                timeSeriesQuery: {
+                                    timeSeriesFilter: {
+                                        filter: 'resource.type = "cloud_run_revision" AND resource.labels.service_name = "pokedojo-ingest" AND metric.type = "run.googleapis.com/container/instance_count"',
+                                        aggregation: {
+                                            alignmentPeriod: "60s",
+                                            perSeriesAligner: "ALIGN_MAX",
+                                        },
+                                    },
+                                },
+                                plotType: "LINE",
+                            }],
+                            yAxis: { label: "instances" },
+                        },
+                    },
+                },
+                {
+                    xPos: 8,
+                    yPos: 8,
+                    width: 4,
+                    height: 4,
+                    widget: {
+                        title: "Cloud Tasks Queue Depth",
+                        xyChart: {
+                            dataSets: [{
+                                timeSeriesQuery: {
+                                    timeSeriesFilter: {
+                                        filter: 'resource.type = "cloud_tasks_queue" AND resource.labels.queue_id = "pokedojo-ingest-cards" AND metric.type = "cloudtasks.googleapis.com/queue/depth"',
+                                        aggregation: {
+                                            alignmentPeriod: "60s",
+                                            perSeriesAligner: "ALIGN_MAX",
+                                        },
+                                    },
+                                },
+                                plotType: "LINE",
+                            }],
+                            yAxis: { label: "tasks" },
+                        },
+                    },
+                },
+            ],
+        },
+    };
+
+    const dashboard = new gcp.monitoring.Dashboard("pokedojo-ingest-dashboard", {
+        dashboardJson: JSON.stringify(dashboardJson),
+    });
+
+    return {
+        dashboard,
+        emailChannel,
+        errorSpikeAlert,
+        ingestDispatchMetric,
+        ingestErrorMetric,
+        noDispatchAlert,
+    };
+}
