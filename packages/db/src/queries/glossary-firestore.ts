@@ -5,7 +5,7 @@ import { Effect, Layer, Schema as S } from "effect";
 
 import type { GlossaryQueryError, ListOptions, SearchOptions } from "./glossary.js";
 
-import { getDb } from "../firestore.js";
+import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
 import { GlossaryNotFoundError, GlossaryQueries } from "./glossary.js";
 import {
   classifyFirestoreError,
@@ -147,7 +147,14 @@ export const makeGlossaryQueries = (db: FirebaseFirestore.Firestore): GlossaryQu
     }),
 });
 
-export const GlossaryQueriesLive = Layer.effect(
+export const GlossaryQueriesLayer = Layer.effect(
   GlossaryQueries,
-  Effect.sync(() => makeGlossaryQueries(getDb())),
+  Effect.gen(function* () {
+    const { db } = yield* FirestoreClient;
+    return makeGlossaryQueries(db);
+  }),
+);
+
+export const GlossaryQueriesLive = GlossaryQueriesLayer.pipe(
+  Layer.provide(FirestoreClientLive),
 );

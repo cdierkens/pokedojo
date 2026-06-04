@@ -1,9 +1,9 @@
 import type { BoardState } from '@pokedojo/types';
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 
-import { FirestoreConnectionError, FirestorePermissionError, FirestoreUnknownError, ScenarioNotFoundError, ScenarioQueries, ScenarioQueriesLive } from '@pokedojo/db';
+import { ScenarioQueries, ScenarioQueriesLive } from '@pokedojo/db';
 import { DecisionScenarioSchema, ProReplayScenarioSchema } from '@pokedojo/types';
-import { Cause, Chunk, Effect, Exit, Schema } from 'effect';
+import { Effect, Schema } from 'effect';
 import { useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
@@ -11,6 +11,7 @@ import { ScenarioPlayer } from '~/features/scenario-player/index.js';
 import { ProReplayPlayer } from '~/features/scenario-player/ProReplayPlayer.js';
 import { requireFlag } from '~/lib/feature-flags.server';
 import { buildMeta, SITE_URL } from '~/lib/meta';
+import { runAction, runLoader } from '~/lib/run-effect';
 
 export async function action({ params, request }: ActionFunctionArgs) {
   const sessionId = getSessionId(request);
@@ -22,35 +23,12 @@ export async function action({ params, request }: ActionFunctionArgs) {
   const program = Effect.gen(function* () {
     const queries = yield* ScenarioQueries;
     yield* queries.saveProgress(sessionId, scenarioSlug, snapshot);
+    return { ok: true };
   });
 
-  const exit = await Effect.runPromiseExit(program.pipe(
-    Effect.provide(ScenarioQueriesLive),
-  ));
-
-  if (Exit.isSuccess(exit)) {
-    return { ok: true };
-  }
-
-  const cause = exit.cause;
-  const errors = Chunk.toReadonlyArray(Cause.failures(cause));
-  const firstError = errors[0];
-  if (firstError instanceof FirestoreConnectionError) {
-    return rejectWithLoggedResponse(
-      `[action] Failed to save progress for scenario "${scenarioSlug}": ${firstError}`,
-      new Response('Database unavailable', { status: 503 }),
-    );
-  }
-  if (firstError instanceof FirestorePermissionError) {
-    return rejectWithLoggedResponse(
-      `[action] Failed to save progress for scenario "${scenarioSlug}": ${firstError}`,
-      new Response('Database access denied', { status: 500 }),
-    );
-  }
-
-  return rejectWithLoggedResponse(
-    `[action] Failed to save progress for scenario "${scenarioSlug}": ${Cause.pretty(cause)}`,
-    new Response('Failed to save progress', { status: 500 }),
+  return runAction(
+    program.pipe(Effect.provide(ScenarioQueriesLive)),
+    { FirestoreConnectionError: 503 },
   );
 }
 
@@ -64,53 +42,48 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
   const gymSlug = params.gymSlug!;
   const sessionId = getSessionId(request);
 
-  const program = Effect.gen(function* () {
+  const loadScenarioEffect = Effect.gen(function* () {
     const queries = yield* ScenarioQueries;
-    const progress = yield* queries.loadProgress(sessionId, scenarioSlug);
 
     if (gymSlug === "play-like-a-pro") {
       const raw = yield* queries.loadRawBySlug(scenarioSlug);
       const decoded = yield* Schema.decodeUnknown(ProReplayScenarioSchema, { onExcessProperty: "ignore" })(raw);
-      return { gymSlug, progress, proReplayScenario: decoded, scenario: null };
+      return { gymSlug, proReplayScenario: decoded, scenario: null };
     }
 
     const scenario = yield* queries.loadBySlug(scenarioSlug);
     const decoded = yield* Schema.decodeUnknown(DecisionScenarioSchema, { onExcessProperty: "ignore" })(scenario);
-    return { gymSlug, progress, proReplayScenario: null, scenario: decoded };
+    return { gymSlug, proReplayScenario: null, scenario: decoded };
   });
 
-  const exit = await Effect.runPromiseExit(program.pipe(
-    Effect.provide(ScenarioQueriesLive),
-  ));
+  const loadProgressEffect = Effect.gen(function* () {
+    const queries = yield* ScenarioQueries;
+    return yield* queries.loadProgress(sessionId, scenarioSlug);
+  });
 
-  if (Exit.isSuccess(exit)) {
-    const { gymSlug: gym, progress, proReplayScenario, scenario } = exit.value;
-    return {
-      gymSlug: gym,
-      proReplayScenario,
-      savedSnapshot: progress?.snapshot ?? null,
-      scenario,
-      scenarioSlug,
-      sessionId,
-    };
-  }
-
-  const cause = exit.cause;
-  const errors = Chunk.toReadonlyArray(Cause.failures(cause));
-  const firstError = errors[0];
-  if (firstError) {
-    return handleFirestoreError(firstError, scenarioSlug);
-  }
-
-  const defects = Chunk.toReadonlyArray(Cause.defects(cause));
-  if (defects.length > 0) {
-    return handleFirestoreError(defects[0], scenarioSlug);
-  }
-
-  return rejectWithLoggedResponse(
-    `[loader] Failed to load scenario "${scenarioSlug}": ${Cause.pretty(cause)}`,
-    new Response(`Failed to load scenario: ${Cause.pretty(cause)}`, { status: 500 }),
+  const { gymSlug: gym, proReplayScenario, scenario } = await runLoader(
+    loadScenarioEffect.pipe(Effect.provide(ScenarioQueriesLive)),
+    {
+      FirestoreConnectionError: 503,
+      ScenarioNotFoundError: 404,
+    },
   );
+
+  const progress = await Effect.runPromise(
+    loadProgressEffect.pipe(
+      Effect.provide(ScenarioQueriesLive),
+      Effect.catchAll(() => Effect.succeed(null)),
+    ),
+  );
+
+  return {
+    gymSlug: gym,
+    proReplayScenario,
+    savedSnapshot: progress?.snapshot ?? null,
+    scenario,
+    scenarioSlug,
+    sessionId,
+  };
 }
 
 export function meta({ params }: { params: { gymSlug?: string; scenarioSlug?: string } }) {
@@ -177,41 +150,4 @@ function getSessionId(request: Request): string {
   const match = /pokedojo-session=([^;]+)/.exec(cookie);
   if (match) return match[1];
   return crypto.randomUUID();
-}
-
-function handleFirestoreError(error: unknown, scenarioSlug: string): Promise<never> {
-  if (error instanceof ScenarioNotFoundError) {
-    return rejectWithLoggedResponse(
-      `[loader] Scenario not found: "${scenarioSlug}" (${error})`,
-      new Response(`Scenario "${scenarioSlug}" not found`, { status: 404 }),
-    );
-  }
-  if (error instanceof FirestoreConnectionError) {
-    return rejectWithLoggedResponse(
-      `[loader] Firestore connection error for "${scenarioSlug}": ${error}`,
-      new Response('Database unavailable', { status: 503 }),
-    );
-  }
-  if (error instanceof FirestorePermissionError) {
-    return rejectWithLoggedResponse(
-      `[loader] Firestore permission error for "${scenarioSlug}": ${error}`,
-      new Response('Database access denied', { status: 500 }),
-    );
-  }
-  if (error instanceof FirestoreUnknownError) {
-    return rejectWithLoggedResponse(
-      `[loader] Unknown Firestore error for "${scenarioSlug}": ${error}`,
-      new Response('Internal server error', { status: 500 }),
-    );
-  }
-
-  return rejectWithLoggedResponse(
-    `[loader] Unexpected error for "${scenarioSlug}": ${String(error)}`,
-    new Response('Internal server error', { status: 500 }),
-  );
-}
-
-async function rejectWithLoggedResponse(message: string, response: Response): Promise<never> {
-  await Effect.runPromise(Effect.logError(message));
-  return Promise.reject(response);
 }

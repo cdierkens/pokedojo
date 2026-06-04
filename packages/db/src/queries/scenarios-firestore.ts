@@ -1,7 +1,8 @@
 import { Effect, Layer } from 'effect';
 
+import { FirestoreClientLive } from '../firestore-client.js';
 import { decodeScenarioDoc, decodeUserProgressDoc } from '../schemas.js';
-import { makeScopedDb, ScopedDb } from '../scoped-db.js';
+import { ScopedDb, ScopedDbLive } from '../scoped-db.js';
 import {
   classifyFirestoreError,
   ScenarioNotFoundError,
@@ -38,9 +39,7 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
           _id: doc.id,
         }));
       },
-    }).pipe(
-      Effect.catchAll(() => Effect.succeed([])),
-    ),
+    }),
 
   loadBySlug: (slug: string) =>
     Effect.tryPromise({
@@ -72,9 +71,7 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
         if (!doc.exists) return null;
         return doc.data() ? decodeUserProgressDoc(doc.data()) : null;
       },
-    }).pipe(
-      Effect.catchAll(() => Effect.succeed(null)),
-    ),
+    }),
 
   loadRawBySlug: (slug: string) =>
     Effect.tryPromise({
@@ -115,12 +112,18 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
           { merge: true },
         );
       },
-    }).pipe(
-      Effect.catchAll(() => Effect.succeed(undefined)),
-    ),
+    }),
 });
 
-export const ScenarioQueriesLive = Layer.effect(
+export const ScenarioQueriesLayer = Layer.effect(
   ScenarioQueries,
-  Effect.sync(() => makeScenarioQueries(makeScopedDb())),
+  Effect.gen(function* () {
+    const scopedDb = yield* ScopedDb;
+    return makeScenarioQueries(scopedDb);
+  }),
+);
+
+export const ScenarioQueriesLive = ScenarioQueriesLayer.pipe(
+  Layer.provide(ScopedDbLive),
+  Layer.provide(FirestoreClientLive),
 );

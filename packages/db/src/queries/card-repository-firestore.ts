@@ -18,7 +18,7 @@ import type {
 import { CardRepository as CardRepositoryTag } from "@pokedojo/logic";
 import { Effect, Layer } from "effect";
 
-import { getDb } from "../firestore.js";
+import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -35,7 +35,7 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
   return {
     getAllSets: () =>
       Effect.tryPromise({
-        catch: (): readonly SetInfo[] => [],
+        catch: (err) => ({ _tag: "FirestoreError", cause: err }),
         try: async (): Promise<readonly SetInfo[]> => {
           const snap = await db.collection(SETS_COLLECTION).get();
           const sets: SetInfo[] = [];
@@ -116,7 +116,7 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
 
     getCardsByName: (name: string) =>
       Effect.tryPromise({
-        catch: (): readonly ResolvedCard[] => [],
+        catch: (err) => ({ _tag: "FirestoreError", cause: err }),
         try: async (): Promise<readonly ResolvedCard[]> => {
           const snap = await db
             .collection(CARDS_COLLECTION)
@@ -211,7 +211,14 @@ function padCollectorNumber(num: number, paddingWidth: number): string {
 // Layer
 // ---------------------------------------------------------------------------
 
-export const CardRepositoryLive = Layer.succeed(
+export const CardRepositoryLayer = Layer.effect(
   CardRepositoryTag,
-  makeCardRepository(getDb()),
+  Effect.gen(function* () {
+    const { db } = yield* FirestoreClient;
+    return makeCardRepository(db);
+  }),
+);
+
+export const CardRepositoryLive = CardRepositoryLayer.pipe(
+  Layer.provide(FirestoreClientLive),
 );

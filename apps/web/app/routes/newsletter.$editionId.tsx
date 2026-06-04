@@ -1,16 +1,15 @@
+import type { LoaderFunctionArgs } from 'react-router';
+
 import {
-  EditionNotFoundError,
-  FirestoreConnectionError,
-  FirestorePermissionError,
   NewsletterQueries,
   NewsletterQueriesLive,
 } from '@pokedojo/db';
-import { Cause, Chunk, Effect, Exit } from 'effect';
-import { type LoaderFunctionArgs } from 'react-router';
+import { Effect } from 'effect';
 import { Link, useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
 import { buildMeta, SITE_URL } from '~/lib/meta';
+import { runLoader } from '~/lib/run-effect';
 
 export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/newsletter", label: "Back to newsletter" }} />;
@@ -27,26 +26,15 @@ export async function loader({ params }: LoaderFunctionArgs) {
     return yield* queries.getEdition(editionId);
   });
 
-  const exit = await Effect.runPromiseExit(program.pipe(
-    Effect.provide(NewsletterQueriesLive),
-  ));
+  const edition = await runLoader(
+    program.pipe(Effect.provide(NewsletterQueriesLive)),
+    {
+      EditionNotFoundError: 404,
+      FirestoreConnectionError: 503,
+    },
+  );
 
-  if (Exit.isSuccess(exit)) {
-    return { edition: exit.value };
-  }
-
-  const errors = Chunk.toReadonlyArray(Cause.failures(exit.cause));
-  const firstError = errors[0];
-  if (firstError instanceof EditionNotFoundError) {
-    return Promise.reject(new Response('Edition not found', { status: 404 }));
-  }
-  if (firstError instanceof FirestoreConnectionError) {
-    return Promise.reject(new Response('Database unavailable', { status: 503 }));
-  }
-  if (firstError instanceof FirestorePermissionError) {
-    return Promise.reject(new Response('Database access denied', { status: 500 }));
-  }
-  return Promise.reject(new Response('Unexpected error loading edition', { status: 500 }));
+  return { edition };
 }
 
 export function meta({ data }: { data: undefined | { edition: { id: string } } }) {

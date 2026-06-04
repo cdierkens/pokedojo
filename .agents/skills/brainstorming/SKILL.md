@@ -122,20 +122,22 @@ surface it: "Your code does X, but you just said Y — which is right?"
 
 ## Phase 3 — Crystallize
 
-Only after decision branches are resolved:
+Decisions persist to the codebase as they resolve — not at the end.
 
 ### Update CONTEXT.md Inline
 
-When a term resolves, update immediately. Don't batch.
+**Mandatory.** When a term resolves during the session, update `CONTEXT.md`
+immediately. Don't batch. Don't defer. Each term update is a side effect of
+the grilling session, not a post-hoc cleanup task.
 
-```md
-**Term Name**:
-One or two sentence definition of what it IS.
-_Avoid_: alternate-name, confusing-synonym
-```
+See [CONTEXT-FORMAT.md](./CONTEXT-FORMAT.md) for the exact format and rules
+about what belongs vs. what doesn't.
 
-Create `CONTEXT.md` lazily if it doesn't exist yet.
-Keep it devoid of implementation details — glossary only.
+Key rules:
+- Glossary only — no implementation details, no architecture diagrams
+- One or two sentences per term. Define what it IS.
+- `_Avoid_:` lists competing synonyms so agents don't drift
+- Remove dead terms when concepts are deprecated
 
 ### Offer ADRs Sparingly
 
@@ -144,7 +146,10 @@ Only when ALL THREE are true:
 2. **Surprising without context** — future reader will wonder why
 3. **Real trade-off** — genuine alternatives existed
 
-ADR format: `docs/adr/NNNN-slug.md` — can be a single paragraph.
+See [ADR-FORMAT.md](./ADR-FORMAT.md) for the template and examples.
+
+ADRs can be a single paragraph. The value is recording *that* a decision was
+made and *why*. Don't ceremony-pad them.
 
 ### Propose Approaches
 

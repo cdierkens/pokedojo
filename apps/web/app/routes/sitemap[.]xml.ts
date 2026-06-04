@@ -1,17 +1,18 @@
 import type { LoaderFunctionArgs } from "react-router";
 
 import {
-  GlossaryQueries,
-  GlossaryQueriesLive,
   NewsletterQueries,
   NewsletterQueriesLive,
 } from "@pokedojo/db";
-import { Effect, Exit } from "effect";
+import { Effect } from "effect";
 import fs from "fs";
 import path from "path";
 
+import type { SitemapEntry } from "~/lib/sitemap";
+
 import { SITE_URL } from "~/lib/meta";
-import { buildSitemapXml, type SitemapEntry } from "~/lib/sitemap";
+import { runLoader } from "~/lib/run-effect";
+import { buildSitemapXml } from "~/lib/sitemap";
 
 export async function loader(_args: LoaderFunctionArgs) {
   const entries: SitemapEntry[] = [];
@@ -48,31 +49,19 @@ export async function loader(_args: LoaderFunctionArgs) {
     }
   }
 
-  // Glossary terms from Firestore
-  const glossaryProgram = Effect.gen(function* () {
-    const glossary = yield* GlossaryQueries;
-    return yield* glossary.list({ minConfidence: "draft" });
-  });
-  const glossaryExit = await Effect.runPromiseExit(
-    glossaryProgram.pipe(Effect.provide(GlossaryQueriesLive)),
-  );
-  if (Exit.isSuccess(glossaryExit)) {
-    // Glossary is a single page with anchors, no per-term URLs needed
-    // but we could add them if we create individual term pages later
-  }
-
   // Newsletter editions from Firestore
   const newsletterProgram = Effect.gen(function* () {
     const queries = yield* NewsletterQueries;
     return yield* queries.listEditions();
   });
-  const newsletterExit = await Effect.runPromiseExit(
-    newsletterProgram.pipe(Effect.provide(NewsletterQueriesLive)),
+  const newsletterEditions = await runLoader(
+    newsletterProgram.pipe(
+      Effect.provide(NewsletterQueriesLive),
+      Effect.catchAll(() => Effect.succeed([])),
+    ),
   );
-  if (Exit.isSuccess(newsletterExit)) {
-    for (const edition of newsletterExit.value) {
-      entries.push({ loc: `${SITE_URL}/newsletter/${edition.id}`, priority: 0.6 });
-    }
+  for (const edition of newsletterEditions) {
+    entries.push({ loc: `${SITE_URL}/newsletter/${edition.id}`, priority: 0.6 });
   }
 
   const xml = buildSitemapXml(entries);

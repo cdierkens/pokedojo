@@ -4,22 +4,26 @@ import { getDb } from './firestore.js';
 
 export { getDb, Timestamp };
 export { COLLECTION_SCOPES, isScoped } from './collections.js';
+export { FirestoreClient, FirestoreClientLive } from './firestore-client.js';
+export type { FirestoreClient as FirestoreClientType } from './firestore-client.js';
 export { WAITLIST_COLLECTION } from './firestore.js';
 export type { UserDoc } from './firestore.js';
 export { addToWaitlist, listWaitlistEmails, ListWaitlistError } from './firestore.js';
 
 export type { NewsletterEditionDoc } from './newsletter-schema.js';
 export { decodeEditionDoc, NewsletterEditionDocSchema } from './newsletter-schema.js';
-export { CardRepositoryLive, makeCardRepository } from './queries/card-repository-firestore.js';
-export { GlossaryQueriesLive } from './queries/glossary-firestore.js';
+export { CardRepositoryLayer, CardRepositoryLive, makeCardRepository } from './queries/card-repository-firestore.js';
+export { GlossaryQueriesLayer, GlossaryQueriesLive } from './queries/glossary-firestore.js';
 export { GlossaryNotFoundError, GlossaryQueries } from './queries/glossary.js';
 export type { GlossaryQueryError, GlossaryWriteError, ListOptions, SearchOptions } from './queries/glossary.js';
-export { NewsletterQueriesLive } from './queries/newsletter-firestore.js';
+export { NewsletterQueriesLayer, NewsletterQueriesLive } from './queries/newsletter-firestore.js';
 export { EditionNotFoundError, NewsletterQueries } from './queries/newsletter.js';
+
 export type { NewsletterFirestoreError } from './queries/newsletter.js';
-export { ScenarioQueriesLive } from './queries/scenarios-firestore.js';
+export { ScenarioQueriesLayer, ScenarioQueriesLive } from './queries/scenarios-firestore.js';
 
 export { classifyFirestoreError, FirestoreConnectionError, FirestorePermissionError, FirestoreUnknownError, ScenarioNotFoundError, ScenarioQueries } from './queries/scenarios.js';
+export type { FirestoreInfraError } from './queries/scenarios.js';
 export {
   scenarioDocRef,
   SCENARIOS_COLLECTION,
@@ -28,7 +32,6 @@ export {
   userProgressDocRef,
   userProgressRef,
 } from './scenarios.js';
-
 export type { ScenarioDoc, UserProgressDoc } from './schemas.js';
 export { decodeScenarioDoc, decodeUserProgressDoc, ScenarioDocSchema, UserProgressDocSchema } from './schemas.js';
-export { ScopedDb, ScopedDbLive } from './scoped-db.js';
+export { ScopedDb, ScopedDbLayer, ScopedDbLive } from './scoped-db.js';

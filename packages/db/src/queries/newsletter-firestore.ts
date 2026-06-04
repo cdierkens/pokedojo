@@ -5,28 +5,18 @@
  */
 import { Effect, Layer } from 'effect';
 
-import { getDb } from '../firestore.js';
+import { FirestoreClient, FirestoreClientLive } from '../firestore-client.js';
 import { decodeEditionDoc } from '../newsletter-schema.js';
 import { EditionNotFoundError, NewsletterQueries } from './newsletter.js';
 import {
   classifyFirestoreError,
-  FirestoreConnectionError,
-  FirestorePermissionError,
-  FirestoreUnknownError,
+  type FirestoreInfraError,
 } from './scenarios.js';
 
 const COLLECTION = 'newsletter_editions';
 
-type FirestoreQueryError = FirestoreConnectionError | FirestorePermissionError | FirestoreUnknownError;
-
-function classifyAsQueryError(operation: string, err: unknown): FirestoreQueryError {
-  const classified = classifyFirestoreError(operation, err);
-  // classifyFirestoreError can return ScenarioNotFoundError, but we never pass
-  // that case — remap to FirestoreUnknownError as a safety fallback
-  if (classified._tag === 'ScenarioNotFoundError') {
-    return new FirestoreUnknownError(operation, err instanceof Error ? err : new Error(String(err)));
-  }
-  return classified;
+function classifyAsQueryError(operation: string, err: unknown): FirestoreInfraError {
+  return classifyFirestoreError(operation, err);
 }
 
 export const makeNewsletterQueries = (db: FirebaseFirestore.Firestore): NewsletterQueries => ({
@@ -65,7 +55,14 @@ export const makeNewsletterQueries = (db: FirebaseFirestore.Firestore): Newslett
     }),
 });
 
-export const NewsletterQueriesLive = Layer.succeed(
+export const NewsletterQueriesLayer = Layer.effect(
   NewsletterQueries,
-  makeNewsletterQueries(getDb()),
+  Effect.gen(function* () {
+    const { db } = yield* FirestoreClient;
+    return makeNewsletterQueries(db);
+  }),
+);
+
+export const NewsletterQueriesLive = NewsletterQueriesLayer.pipe(
+  Layer.provide(FirestoreClientLive),
 );

@@ -6,10 +6,13 @@ import {
 } from '../schemas.js';
 
 export type FirestoreError =
+  | FirestoreInfraError
+  | ScenarioNotFoundError;
+
+export type FirestoreInfraError =
   | FirestoreConnectionError
   | FirestorePermissionError
-  | FirestoreUnknownError
-  | ScenarioNotFoundError;
+  | FirestoreUnknownError;
 
 export class FirestoreConnectionError {
   readonly _tag = 'FirestoreConnectionError';
@@ -105,7 +108,7 @@ export interface ScenarioQueries {
 export function classifyFirestoreError(
   operation: string,
   error: unknown,
-): FirestoreError {
+): FirestoreInfraError {
   const ctx = {
     database: process.env.FIRESTORE_DATABASE_ID ?? "(default)",
     environment: process.env.POKEDOJO_ENV === 'prod' ? 'prod' : 'dev',

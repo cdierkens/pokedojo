@@ -1,18 +1,19 @@
 import type { GlossaryDoc } from "@pokedojo/types";
+import type { LoaderFunctionArgs } from "react-router";
 
 import { GlossaryQueries, GlossaryQueriesLive } from "@pokedojo/db";
 import { GlossaryConceptWithFrequency, searchGlossary } from "@pokedojo/logic";
-import { 
-  Button, H1, H2, H3, 
-  H4, P 
+import {
+  Button, H1, H2, H3,
+  H4, P
 } from "@pokedojo/ui";
-import { Effect, Exit } from "effect";
+import { Effect } from "effect";
 import { ArrowRight, BookOpen, Hash, Search } from "lucide-react";
-import { type LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData, useSearchParams } from "react-router";
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { buildMeta, SITE_URL } from "~/lib/meta";
+import { runLoader } from "~/lib/run-effect";
 
 export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/", label: "Back to home" }} />;
@@ -63,16 +64,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     return yield* glossary.list({ minConfidence: "draft" });
   });
 
-  const exit = await Effect.runPromiseExit(program.pipe(
-    Effect.provide(GlossaryQueriesLive),
-  ));
+  const allDocs = await runLoader(
+    program.pipe(Effect.provide(GlossaryQueriesLive)),
+    { FirestoreConnectionError: 503 },
+  );
 
-  if (Exit.isFailure(exit)) {
-    return Promise.reject(new Response("Failed to load glossary", { status: 500 }));
-  }
-
-  const allDocs = exit.value.map(toConceptWithFrequency);
-  const filteredConcepts = searchGlossary(allDocs, query);
+  const filteredConcepts = searchGlossary(allDocs.map(toConceptWithFrequency), query);
 
   return { concepts: filteredConcepts, query };
 };
@@ -94,7 +91,7 @@ export default function Glossary() {
           <P className="max-w-2xl text-lg opacity-80">
             Translating competitive TCG slang into actionable game logic. Map the state, execute the sequence, secure the checkmate.
           </P>
-          
+
           <div className="relative mt-4 max-w-2xl">
             <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-content-subtle" />
             <input
@@ -134,7 +131,7 @@ export default function Glossary() {
                       {concept.category}
                     </span>
                   </div>
-                  
+
                   {concept.aliases.length > 0 && (
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-[10px] font-bold uppercase text-content-subtle">Also known as:</span>
