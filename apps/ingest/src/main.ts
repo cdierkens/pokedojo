@@ -21,6 +21,7 @@ import { BigQueryClientLive } from "./bigquery/client.js";
 import { BigQueryIngest, BigQueryIngestLive } from "./bigquery/ingest.js";
 import { BrowserScraper, BrowserScraperLive } from "./browser-scrape.js";
 import { BatchLoaderDryRun } from "./layers/batch-loader-dry-run.js";
+import { makeAppLogger } from "./logger.js";
 import { DispatchOrchestratorLive } from "./orchestration/dispatch-orchestrator.js";
 import { WorkOrchestratorLive } from "./orchestration/work-orchestrator.js";
 import { HttpLive } from "./server.js";
@@ -134,7 +135,7 @@ const program = Layer.launch(Layer.provide(HttpLive, AppLayer));
 
 Effect.runFork(
   program.pipe(
-    Effect.provide(Logger.pretty),
+    Effect.provide(makeAppLogger()),
     Logger.withMinimumLogLevel(LogLevel.Debug),
     Effect.tapErrorCause(Effect.logError)
   )

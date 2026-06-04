@@ -185,7 +185,9 @@ export const TransformerRunnerLive = Layer.effect(
             runId,
             skipped: false,
           };
-        });
+        }).pipe(
+          Effect.annotateLogs({ mode: "transform", pipeline: pipeline.name }),
+        );
       },
     })),
   ),
