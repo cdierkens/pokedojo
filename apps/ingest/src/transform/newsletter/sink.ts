@@ -10,18 +10,7 @@ import type { NewsletterEdition } from "../../summarize/types.js";
 import type { PipelineSink, SinkContext, SinkResult } from "../types.js";
 
 import { SinkWriteError } from "../errors.js";
-
-// ---------------------------------------------------------------------------
-// Firestore client dependency
-// ---------------------------------------------------------------------------
-
-export interface NewsletterFirestoreClient {
-  readonly db: FirebaseFirestore.Firestore;
-}
-
-export const NewsletterFirestoreClient = Context.GenericTag<NewsletterFirestoreClient>(
-  "@pokedojo/NewsletterFirestoreClient",
-);
+import { SinkFirestoreClient } from "../sink-client.js";
 
 // ---------------------------------------------------------------------------
 // Sink implementation
@@ -70,7 +59,7 @@ function makeNewsletterSink(db: FirebaseFirestore.Firestore): PipelineSink {
 
 export const NewsletterSinkLive = Layer.effect(
   Context.GenericTag<PipelineSink>("@pokedojo/NewsletterSink"),
-  Effect.map(NewsletterFirestoreClient, (client) => makeNewsletterSink(client.db)),
+  Effect.map(SinkFirestoreClient, (client) => makeNewsletterSink(client.db)),
 );
 
 /** Construct the newsletter sink directly (for pipeline definition) */

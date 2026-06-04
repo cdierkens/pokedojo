@@ -10,18 +10,7 @@ import type { PipelineSink, SinkContext, SinkResult } from "../types.js";
 import type { NormalizedDoc } from "./pass-normalize.js";
 
 import { SinkWriteError } from "../errors.js";
-
-// ---------------------------------------------------------------------------
-// Firestore client dependency
-// ---------------------------------------------------------------------------
-
-export interface CardNormalizerFirestoreClient {
-  readonly db: FirebaseFirestore.Firestore;
-}
-
-export const CardNormalizerFirestoreClient = Context.GenericTag<CardNormalizerFirestoreClient>(
-  "@pokedojo/CardNormalizerFirestoreClient",
-);
+import { SinkFirestoreClient } from "../sink-client.js";
 
 // ---------------------------------------------------------------------------
 // Sink implementation
@@ -82,7 +71,7 @@ function makeCardNormalizerSink(db: FirebaseFirestore.Firestore): PipelineSink {
 
 export const CardNormalizerSinkLive = Layer.effect(
   Context.GenericTag<PipelineSink>("@pokedojo/CardNormalizerSink"),
-  Effect.map(CardNormalizerFirestoreClient, (client) => makeCardNormalizerSink(client.db)),
+  Effect.map(SinkFirestoreClient, (client) => makeCardNormalizerSink(client.db)),
 );
 
 /** Construct the card normalizer sink directly (for pipeline definition) */

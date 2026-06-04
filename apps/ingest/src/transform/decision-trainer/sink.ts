@@ -9,18 +9,7 @@ import { Context, Effect, Layer } from "effect";
 import type { PipelineSink, SinkContext, SinkResult } from "../types.js";
 
 import { SinkWriteError } from "../errors.js";
-
-// ---------------------------------------------------------------------------
-// Firestore client dependency
-// ---------------------------------------------------------------------------
-
-export interface DecisionTrainerFirestoreClient {
-  readonly db: FirebaseFirestore.Firestore;
-}
-
-export const DecisionTrainerFirestoreClient = Context.GenericTag<DecisionTrainerFirestoreClient>(
-  "@pokedojo/DecisionTrainerFirestoreClient",
-);
+import { SinkFirestoreClient } from "../sink-client.js";
 
 // ---------------------------------------------------------------------------
 // Sink implementation
@@ -72,7 +61,7 @@ function makeDecisionTrainerSink(db: FirebaseFirestore.Firestore): PipelineSink 
 
 export const DecisionTrainerSinkLive = Layer.effect(
   Context.GenericTag<PipelineSink>("@pokedojo/DecisionTrainerSink"),
-  Effect.map(DecisionTrainerFirestoreClient, (client) => makeDecisionTrainerSink(client.db)),
+  Effect.map(SinkFirestoreClient, (client) => makeDecisionTrainerSink(client.db)),
 );
 
 /** Construct the decision trainer sink directly (for pipeline definition) */
