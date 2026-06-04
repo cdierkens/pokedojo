@@ -5,7 +5,7 @@
 import { Context, Effect } from 'effect';
 
 import type { NewsletterEditionDoc } from '../newsletter-schema.js';
-import type { FirestoreConnectionError, FirestorePermissionError, FirestoreUnknownError } from './scenarios.js';
+import type { FirestoreConnectionError, FirestorePermissionError, FirestoreUnknownError } from './errors.js';
 
 // --- Errors ---
 

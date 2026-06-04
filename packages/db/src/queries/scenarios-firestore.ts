@@ -3,8 +3,8 @@ import { Effect, Layer } from 'effect';
 import { FirestoreClientLive } from '../firestore-client.js';
 import { decodeScenarioDoc, decodeUserProgressDoc } from '../schemas.js';
 import { ScopedDb, ScopedDbLive } from '../scoped-db.js';
+import { classifyFirestoreError } from './errors.js';
 import {
-  classifyFirestoreError,
   ScenarioNotFoundError,
   ScenarioQueries,
 } from './scenarios.js';

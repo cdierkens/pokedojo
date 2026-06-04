@@ -20,10 +20,11 @@ export { NewsletterQueriesLayer, NewsletterQueriesLive } from './queries/newslet
 export { EditionNotFoundError, NewsletterQueries } from './queries/newsletter.js';
 
 export type { NewsletterFirestoreError } from './queries/newsletter.js';
+export { classifyFirestoreError, FirestoreConnectionError, FirestorePermissionError, FirestoreUnknownError } from './queries/errors.js';
+export type { FirestoreInfraError } from './queries/errors.js';
 export { ScenarioQueriesLayer, ScenarioQueriesLive } from './queries/scenarios-firestore.js';
 
-export { classifyFirestoreError, FirestoreConnectionError, FirestorePermissionError, FirestoreUnknownError, ScenarioNotFoundError, ScenarioQueries } from './queries/scenarios.js';
-export type { FirestoreInfraError } from './queries/scenarios.js';
+export { ScenarioNotFoundError, ScenarioQueries } from './queries/scenarios.js';
 export {
   scenarioDocRef,
   SCENARIOS_COLLECTION,

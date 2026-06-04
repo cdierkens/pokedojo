@@ -11,7 +11,7 @@ import { EditionNotFoundError, NewsletterQueries } from './newsletter.js';
 import {
   classifyFirestoreError,
   type FirestoreInfraError,
-} from './scenarios.js';
+} from './errors.js';
 
 const COLLECTION = 'newsletter_editions';
 
