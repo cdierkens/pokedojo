@@ -1,6 +1,9 @@
 /**
  * llms.txt — Machine-readable site overview following llmstxt.org spec.
  * Helps AI systems understand PokeDojo's content structure and purpose.
+ *
+ * UPDATE THIS when adding/removing major content sections (nav-level changes).
+ * Individual pages are auto-discovered via sitemap.xml — this is the curated overview layer.
  */
 
 export function loader() {
