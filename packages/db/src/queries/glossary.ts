@@ -6,7 +6,7 @@ import {
   FirestoreConnectionError,
   FirestorePermissionError,
   FirestoreUnknownError,
-} from "./scenarios.js";
+} from "./errors.js";
 
 // --- Errors ---
 

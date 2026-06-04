@@ -13,17 +13,18 @@ export { addToWaitlist, listWaitlistEmails, ListWaitlistError } from './firestor
 export type { NewsletterEditionDoc } from './newsletter-schema.js';
 export { decodeEditionDoc, NewsletterEditionDocSchema } from './newsletter-schema.js';
 export { CardRepositoryLayer, CardRepositoryLive, makeCardRepository } from './queries/card-repository-firestore.js';
+export { classifyFirestoreError, FirestoreConnectionError, FirestorePermissionError, FirestoreUnknownError } from './queries/errors.js';
+export type { FirestoreInfraError } from './queries/errors.js';
 export { GlossaryQueriesLayer, GlossaryQueriesLive } from './queries/glossary-firestore.js';
 export { GlossaryNotFoundError, GlossaryQueries } from './queries/glossary.js';
 export type { GlossaryQueryError, GlossaryWriteError, ListOptions, SearchOptions } from './queries/glossary.js';
+
 export { NewsletterQueriesLayer, NewsletterQueriesLive } from './queries/newsletter-firestore.js';
 export { EditionNotFoundError, NewsletterQueries } from './queries/newsletter.js';
-
 export type { NewsletterFirestoreError } from './queries/newsletter.js';
 export { ScenarioQueriesLayer, ScenarioQueriesLive } from './queries/scenarios-firestore.js';
 
-export { classifyFirestoreError, FirestoreConnectionError, FirestorePermissionError, FirestoreUnknownError, ScenarioNotFoundError, ScenarioQueries } from './queries/scenarios.js';
-export type { FirestoreInfraError } from './queries/scenarios.js';
+export { ScenarioNotFoundError, ScenarioQueries } from './queries/scenarios.js';
 export {
   scenarioDocRef,
   SCENARIOS_COLLECTION,

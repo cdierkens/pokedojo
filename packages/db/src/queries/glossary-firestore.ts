@@ -6,11 +6,11 @@ import { Effect, Layer, Schema as S } from "effect";
 import type { GlossaryQueryError, ListOptions, SearchOptions } from "./glossary.js";
 
 import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
-import { GlossaryNotFoundError, GlossaryQueries } from "./glossary.js";
 import {
   classifyFirestoreError,
   FirestoreUnknownError,
-} from "./scenarios.js";
+} from "./errors.js";
+import { GlossaryNotFoundError, GlossaryQueries } from "./glossary.js";
 
 const COLLECTION = "glossary";
 

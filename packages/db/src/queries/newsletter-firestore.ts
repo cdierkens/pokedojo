@@ -7,11 +7,11 @@ import { Effect, Layer } from 'effect';
 
 import { FirestoreClient, FirestoreClientLive } from '../firestore-client.js';
 import { decodeEditionDoc } from '../newsletter-schema.js';
-import { EditionNotFoundError, NewsletterQueries } from './newsletter.js';
 import {
   classifyFirestoreError,
   type FirestoreInfraError,
-} from './scenarios.js';
+} from './errors.js';
+import { EditionNotFoundError, NewsletterQueries } from './newsletter.js';
 
 const COLLECTION = 'newsletter_editions';
 
