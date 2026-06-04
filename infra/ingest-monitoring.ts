@@ -36,7 +36,7 @@ export function createIngestMonitoring(args: {
         filter: [
             'resource.type = "cloud_run_revision"',
             'resource.labels.service_name = "pokedojo-ingest"',
-            'jsonPayload.severity = "ERROR" OR jsonPayload.severity = "CRITICAL"',
+            'severity >= "ERROR"',
         ].join("\n AND "),
         labelExtractors: {
             pipeline: 'EXTRACT(jsonPayload.pipeline)',
@@ -54,6 +54,9 @@ export function createIngestMonitoring(args: {
         },
     });
 
+    // NOTE: This only captures pipeline dispatches (which log "Dispatch complete").
+    // Source dispatches don't currently emit a structured completion log.
+    // TODO: Add source dispatch completion logging for full coverage.
     const ingestDispatchMetric = new gcp.logging.Metric("ingest-dispatches", {
         name: "pokedojo/ingest_dispatches",
         description: "Count of successful dispatch completions (indicates pipeline is running)",
@@ -100,7 +103,7 @@ export function createIngestMonitoring(args: {
             autoClose: "1800s", // Auto-close after 30min of silence
         },
         documentation: {
-            content: "The ingest pipeline produced more than 5 errors in a 5-minute window.\n\nCheck Cloud Logging with filter:\n```\nresource.labels.service_name = \"pokedojo-ingest\"\njsonPayload.severity = \"ERROR\"\n```\n\nCommon causes:\n- Firestore permission/quota issues\n- BigQuery read failures\n- LLM API rate limits",
+            content: "The ingest pipeline produced more than 5 errors in a 5-minute window.\n\nCheck Cloud Logging with filter:\n```\nresource.labels.service_name = \"pokedojo-ingest\"\nseverity >= ERROR\n```\n\nCommon causes:\n- Firestore permission/quota issues\n- BigQuery read failures\n- LLM API rate limits",
             mimeType: "text/markdown",
         },
     });
