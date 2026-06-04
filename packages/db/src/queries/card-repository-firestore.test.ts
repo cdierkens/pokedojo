@@ -1,0 +1,197 @@
+/* eslint-disable @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any -- Firestore SDK mocks require type assertions */
+import { Effect } from "effect";
+import { describe, expect, it, vi } from "vitest";
+
+import { makeCardRepository } from "./card-repository-firestore.js";
+
+// ---------------------------------------------------------------------------
+// Mock helpers
+// ---------------------------------------------------------------------------
+
+function buildMockDb(options: {
+  cardDocs?: Record<string, Record<string, unknown>>;
+  queryResults?: Record<string, unknown>[];
+  setDocs?: Record<string, Record<string, unknown>>;
+}) {
+  const { cardDocs = {}, queryResults, setDocs = {} } = options;
+
+  const mockCollection = (collectionName: string) => {
+    const docs = collectionName === "sets" ? setDocs : cardDocs;
+
+    return {
+      doc: (id: string) => ({
+        get: vi.fn().mockResolvedValue({
+          data: () => docs[id],
+          exists: id in docs,
+          id,
+        }),
+      }),
+      get: vi.fn().mockResolvedValue({
+        docs: Object.entries(docs).map(([id, data]) => ({
+          data: () => data,
+          exists: true,
+          id,
+        })),
+        empty: Object.keys(docs).length === 0,
+      }),
+      where: vi.fn().mockReturnValue({
+        get: vi.fn().mockResolvedValue({
+          docs: (queryResults ?? []).map((data, i) => ({
+            data: () => data,
+            exists: true,
+            id: (data as any).docId ?? `doc-${i}`,
+          })),
+          empty: (queryResults ?? []).length === 0,
+        }),
+      }),
+    };
+  };
+
+  return {
+    collection: vi.fn().mockImplementation(mockCollection),
+  } as unknown as FirebaseFirestore.Firestore;
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+describe("card-repository-firestore", () => {
+  describe("getCard", () => {
+    it("resolves a card with set padding", async () => {
+      const db = buildMockDb({
+        cardDocs: {
+          "SSP-076": {
+            category: "Pokemon",
+            name: "Latias ex",
+            regulationMark: "H",
+          },
+        },
+        setDocs: {
+          SSP: {
+            liveCode: "SSP",
+            name: "Surging Sparks",
+            paddingWidth: 3,
+            releaseDate: "2024-11-08",
+            tcgdexId: "sv08",
+          },
+        },
+      });
+
+      const repo = makeCardRepository(db);
+      const result = await Effect.runPromise(
+        repo.getCard({ collectorNumber: 76, setCode: "SSP" }),
+      );
+
+      expect(result.name).toBe("Latias ex");
+      expect(result.ref).toEqual({ collectorNumber: 76, setCode: "SSP" });
+      expect(result.legality.standard).toBe(true);
+      expect(result.regulationMark).toBe("H");
+      expect(result.set.name).toBe("Surging Sparks");
+      expect(result.supertype).toBe("Pokémon");
+    });
+
+    it("fails with CardNotFoundError when card doc missing", async () => {
+      const db = buildMockDb({
+        setDocs: {
+          SSP: { liveCode: "SSP", name: "Surging Sparks", paddingWidth: 3 },
+        },
+      });
+
+      const repo = makeCardRepository(db);
+      const result = await Effect.runPromiseExit(
+        repo.getCard({ collectorNumber: 999, setCode: "SSP" }),
+      );
+
+      expect(result._tag).toBe("Failure");
+    });
+
+    it("defaults padding to 3 when set has no paddingWidth", async () => {
+      const db = buildMockDb({
+        cardDocs: {
+          "MEW-001": { category: "Pokemon", name: "Mew", regulationMark: "G" },
+        },
+        setDocs: {
+          MEW: { liveCode: "MEW", name: "151" },
+        },
+      });
+
+      const repo = makeCardRepository(db);
+      const result = await Effect.runPromise(
+        repo.getCard({ collectorNumber: 1, setCode: "MEW" }),
+      );
+
+      expect(result.name).toBe("Mew");
+    });
+  });
+
+  describe("getCardsByName", () => {
+    it("returns all matching cards", async () => {
+      const db = buildMockDb({
+        queryResults: [
+          { category: "Pokemon", docId: "SSP-076", name: "Latias ex", regulationMark: "H", setId: "sv08", setName: "Surging Sparks" },
+          { category: "Pokemon", docId: "TEF-029", name: "Latias ex", regulationMark: "G", setId: "sv05", setName: "Temporal Forces" },
+        ],
+      });
+
+      const repo = makeCardRepository(db);
+      const result = await Effect.runPromise(repo.getCardsByName("Latias ex"));
+
+      expect(result).toHaveLength(2);
+      expect(result[0]?.ref.setCode).toBe("SSP");
+      expect(result[1]?.ref.setCode).toBe("TEF");
+    });
+
+    it("returns empty array when no matches", async () => {
+      const db = buildMockDb({ queryResults: [] });
+
+      const repo = makeCardRepository(db);
+      const result = await Effect.runPromise(repo.getCardsByName("Nonexistent"));
+
+      expect(result).toEqual([]);
+    });
+  });
+
+  describe("getAllSets", () => {
+    it("returns all sets from Firestore", async () => {
+      const db = buildMockDb({
+        setDocs: {
+          SSP: { liveCode: "SSP", name: "Surging Sparks", releaseDate: "2024-11-08", tcgdexId: "sv08" },
+          TEF: { liveCode: "TEF", name: "Temporal Forces", releaseDate: "2024-03-22", tcgdexId: "sv05" },
+        },
+      });
+
+      const repo = makeCardRepository(db);
+      const result = await Effect.runPromise(repo.getAllSets());
+
+      expect(result).toHaveLength(2);
+      expect(result[0]?.liveCode).toBe("SSP");
+      expect(result[1]?.liveCode).toBe("TEF");
+    });
+  });
+
+  describe("getSetByLiveCode", () => {
+    it("resolves a set", async () => {
+      const db = buildMockDb({
+        setDocs: {
+          SSP: { liveCode: "SSP", name: "Surging Sparks", releaseDate: "2024-11-08", tcgdexId: "sv08" },
+        },
+      });
+
+      const repo = makeCardRepository(db);
+      const result = await Effect.runPromise(repo.getSetByLiveCode("SSP"));
+
+      expect(result.name).toBe("Surging Sparks");
+      expect(result.tcgdexId).toBe("sv08");
+    });
+
+    it("fails with SetNotFoundError when set missing", async () => {
+      const db = buildMockDb({});
+
+      const repo = makeCardRepository(db);
+      const result = await Effect.runPromiseExit(repo.getSetByLiveCode("NOPE"));
+
+      expect(result._tag).toBe("Failure");
+    });
+  });
+});
