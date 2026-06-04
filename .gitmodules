@@ -1,0 +1,3 @@
+[submodule "vendor/effect-patterns"]
+	path = vendor/effect-patterns
+	url = https://github.com/PaulJPhilp/EffectPatterns.git
