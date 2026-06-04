@@ -7,6 +7,8 @@ import { AlertCircle, CheckCircle2, ClipboardPaste, ExternalLink, Loader2, XCirc
 import { type ActionFunctionArgs } from "react-router";
 import { Form, Link, useActionData, useNavigation } from "react-router";
 
+import { buildMeta, SITE_URL } from "~/lib/meta";
+
 interface CardLegality {
   collectorNumber: number;
   count: number;
@@ -16,6 +18,14 @@ interface CardLegality {
   name: string;
   regulationMark?: string;
   setCode: string;
+}
+
+export function meta() {
+  return buildMeta({
+    description: "Paste your TCG Live deck export to check Standard and Expanded legality for every card.",
+    title: "Deck Legality Check",
+    url: `${SITE_URL}/toolbelt/deck-check`,
+  });
 }
 
 // Basic energy card names — always legal regardless of set/print

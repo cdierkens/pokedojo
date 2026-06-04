@@ -10,6 +10,7 @@ import { RouteErrorBoundary } from '~/components/route-error-boundary';
 import { ScenarioPlayer } from '~/features/scenario-player/index.js';
 import { ProReplayPlayer } from '~/features/scenario-player/ProReplayPlayer.js';
 import { requireFlag } from '~/lib/feature-flags.server';
+import { buildMeta, SITE_URL } from '~/lib/meta';
 
 export async function action({ params, request }: ActionFunctionArgs) {
   const sessionId = getSessionId(request);
@@ -110,6 +111,16 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     `[loader] Failed to load scenario "${scenarioSlug}": ${Cause.pretty(cause)}`,
     new Response(`Failed to load scenario: ${Cause.pretty(cause)}`, { status: 500 }),
   );
+}
+
+export function meta({ params }: { params: { gymSlug?: string; scenarioSlug?: string } }) {
+  const scenario = params.scenarioSlug ?? "scenario";
+  const title = scenario.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  return buildMeta({
+    description: `Interactive training scenario: ${title}. Practice real Pokémon TCG game decisions.`,
+    title,
+    url: `${SITE_URL}/gyms/${params.gymSlug ?? ""}/${scenario}`,
+  });
 }
 
 export default function ScenarioRoute() {

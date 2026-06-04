@@ -5,9 +5,18 @@ import { Link, useLoaderData } from "react-router";
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { requireFlag } from "~/lib/feature-flags.server";
+import { buildMeta, SITE_URL } from "~/lib/meta";
 
 export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/", label: "Back to home" }} />;
+}
+
+export function meta() {
+  return buildMeta({
+    description: "Master the Pokémon TCG with comprehensive guides, archived and modernized from JustinBasil.com.",
+    title: "Academy",
+    url: `${SITE_URL}/academy`,
+  });
 }
 
 export const loader = async ({ request }: { request: Request }) => {

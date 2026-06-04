@@ -10,6 +10,7 @@ import { type LoaderFunctionArgs } from 'react-router';
 import { Link, useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
+import { buildMeta, SITE_URL } from '~/lib/meta';
 
 export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/newsletter", label: "Back to newsletter" }} />;
@@ -46,6 +47,15 @@ export async function loader({ params }: LoaderFunctionArgs) {
     return Promise.reject(new Response('Database access denied', { status: 500 }));
   }
   return Promise.reject(new Response('Unexpected error loading edition', { status: 500 }));
+}
+
+export function meta({ data }: { data: undefined | { edition: { id: string } } }) {
+  if (!data) return [{ title: "Newsletter | PokeDojo" }];
+  return buildMeta({
+    description: `PokeDojo weekly newsletter edition — competitive Pokémon TCG meta updates and strategy tips.`,
+    title: `Newsletter — ${formatDate(data.edition.id)}`,
+    url: `${SITE_URL}/newsletter/${data.edition.id}`,
+  });
 }
 
 export default function NewsletterDetail() {
