@@ -39,7 +39,7 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
           _id: doc.id,
         }));
       },
-    }),
+    }).pipe(Effect.withSpan("db.scenarios.loadByGym", { attributes: { "db.scenarios.gymSlug": gymSlug } })),
 
   loadBySlug: (slug: string) =>
     Effect.tryPromise({
@@ -61,6 +61,7 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
         }
         return Effect.succeed(decodeScenarioDoc({ ...result.doc.data(), _id: result.doc.id }));
       }),
+      Effect.withSpan("db.scenarios.loadBySlug", { attributes: { "db.scenarios.slug": slug } }),
     ),
 
   loadProgress: (sessionId: string, scenarioSlug: string) =>
@@ -71,7 +72,7 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
         if (!doc.exists) return null;
         return doc.data() ? decodeUserProgressDoc(doc.data()) : null;
       },
-    }),
+    }).pipe(Effect.withSpan("db.scenarios.loadProgress", { attributes: { "db.scenarios.slug": scenarioSlug } })),
 
   loadRawBySlug: (slug: string) =>
     Effect.tryPromise({
@@ -93,6 +94,7 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
         }
         return Effect.succeed(Object.fromEntries(Object.entries({ ...result.doc.data(), _id: result.doc.id })));
       }),
+      Effect.withSpan("db.scenarios.loadRawBySlug", { attributes: { "db.scenarios.slug": slug } }),
     ),
 
   saveProgress: (sessionId: string, scenarioSlug: string, snapshot: unknown) =>
@@ -112,7 +114,7 @@ export const makeScenarioQueries = (scopedDb: ScopedDb): ScenarioQueries => ({
           { merge: true },
         );
       },
-    }),
+    }).pipe(Effect.withSpan("db.scenarios.saveProgress", { attributes: { "db.scenarios.slug": scenarioSlug } })),
 });
 
 export const ScenarioQueriesLayer = Layer.effect(

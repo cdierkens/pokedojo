@@ -30,6 +30,7 @@ export const makeNewsletterQueries = (db: FirebaseFirestore.Firestore): Newslett
           ? Effect.succeed(decodeEditionDoc({ ...doc.data(), id: doc.id }))
           : Effect.fail(new EditionNotFoundError(id)),
       ),
+      Effect.withSpan("db.newsletter.getEdition", { attributes: { "db.newsletter.id": id } }),
     ),
 
   listEditions: () =>
@@ -42,7 +43,7 @@ export const makeNewsletterQueries = (db: FirebaseFirestore.Firestore): Newslett
           .get();
         return snapshot.docs.map((doc) => decodeEditionDoc({ ...doc.data(), id: doc.id }));
       },
-    }),
+    }).pipe(Effect.withSpan("db.newsletter.listEditions")),
 
   updateEditionStatus: (id: string, status: "approved" | "sending" | "sent", sentAt?: string) =>
     Effect.tryPromise({
@@ -52,7 +53,7 @@ export const makeNewsletterQueries = (db: FirebaseFirestore.Firestore): Newslett
         if (sentAt) update.sentAt = sentAt;
         await db.collection(COLLECTION).doc(id).update(update);
       },
-    }),
+    }).pipe(Effect.withSpan("db.newsletter.updateEditionStatus", { attributes: { "db.newsletter.id": id } })),
 });
 
 export const NewsletterQueriesLayer = Layer.effect(
