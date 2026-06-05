@@ -33,6 +33,7 @@ export async function loader({ params }: LoaderFunctionArgs) {
         EditionNotFoundError: 404,
         FirestoreConnectionError: 503,
       },
+      spanName: "loader.newsletter.edition",
     },
   );
 

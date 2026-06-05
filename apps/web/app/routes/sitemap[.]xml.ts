@@ -59,6 +59,7 @@ export async function loader(_args: LoaderFunctionArgs) {
       Effect.provide(NewsletterQueriesLive),
       Effect.catchAll(() => Effect.succeed([])),
     ),
+    { spanName: "loader.sitemap" },
   );
   for (const edition of newsletterEditions) {
     entries.push({ loc: `${SITE_URL}/newsletter/${edition.id}`, priority: 0.6 });

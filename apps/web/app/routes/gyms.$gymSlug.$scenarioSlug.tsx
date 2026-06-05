@@ -28,7 +28,7 @@ export async function action({ params, request }: ActionFunctionArgs) {
 
   return runAction(
     program.pipe(Effect.provide(ScenarioQueriesLive)),
-    { errorMap: { FirestoreConnectionError: 503 } },
+    { errorMap: { FirestoreConnectionError: 503 }, spanName: "action.gyms.scenario" },
   );
 }
 
@@ -68,6 +68,7 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
         FirestoreConnectionError: 503,
         ScenarioNotFoundError: 404,
       },
+      spanName: "loader.gyms.scenario",
     },
   );
 
@@ -77,6 +78,7 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
       Effect.tapError((error) => Effect.logWarning(`[gyms/progress] ${error._tag}: non-critical, degrading to null`)),
       Effect.catchAll(() => Effect.succeed(null)),
     ),
+    { spanName: "loader.gyms.progress" },
   );
 
   return {

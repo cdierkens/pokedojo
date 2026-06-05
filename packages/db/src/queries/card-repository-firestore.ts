@@ -50,10 +50,13 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
           }
           return sets;
         },
-      }).pipe(Effect.catchAll(() => {
-        const empty: readonly SetInfo[] = [];
-        return Effect.succeed(empty);
-      })),
+      }).pipe(
+        Effect.catchAll(() => {
+          const empty: readonly SetInfo[] = [];
+          return Effect.succeed(empty);
+        }),
+        Effect.withSpan("db.cards.getAllSets"),
+      ),
 
     getCard: (ref: CardReference) =>
       Effect.gen(function* () {
@@ -112,7 +115,7 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
         };
 
         return resolved;
-      }),
+      }).pipe(Effect.withSpan("db.cards.getCard", { attributes: { "db.cards.collectorNumber": ref.collectorNumber, "db.cards.setCode": ref.setCode } })),
 
     getCardsByName: (name: string) =>
       Effect.tryPromise({
@@ -152,10 +155,13 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
           }
           return cards;
         },
-      }).pipe(Effect.catchAll(() => {
-        const empty: readonly ResolvedCard[] = [];
-        return Effect.succeed(empty);
-      })),
+      }).pipe(
+        Effect.catchAll(() => {
+          const empty: readonly ResolvedCard[] = [];
+          return Effect.succeed(empty);
+        }),
+        Effect.withSpan("db.cards.getCardsByName", { attributes: { "db.cards.name": name } }),
+      ),
 
     getSetByLiveCode: (liveCode: string) =>
       Effect.gen(function* () {
@@ -183,7 +189,7 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
           releaseDate: typeof data.releaseDate === "string" ? data.releaseDate : "",
           tcgdexId: typeof data.tcgdexId === "string" ? data.tcgdexId : "",
         } satisfies SetInfo;
-      }),
+      }).pipe(Effect.withSpan("db.cards.getSetByLiveCode", { attributes: { "db.cards.liveCode": liveCode } })),
   };
 }
 

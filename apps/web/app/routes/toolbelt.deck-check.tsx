@@ -139,6 +139,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   const cardResults = await runAction(
     program.pipe(Effect.provide(CardRepositoryLive)),
+    { spanName: "action.deck-check" },
   );
 
   const standardLegal = cardResults.filter((c) => c.isStandardLegal === true).reduce((sum, c) => sum + c.count, 0);
