@@ -1,7 +1,8 @@
 ---
 title: "Pokémon TCG Promo Card Legality Status"
 sourceUrl: "https://www.pokemon.com/us/play-pokemon/about/pokemon-tcg-promo-card-legality-status"
-contentHash: "95ca1e03b4bc0116b528943e59ab73af43df47b5fcba61e8a469778a8a68eb7a"
+lastScraped: "2026-06-05T13:45:28.122Z"
+contentHash: "65ae4afdae8c5c6b5b3099c71858d5db50e050aeedbf1d642e58fa86cf37f475"
 category: "legality"
 ---
 

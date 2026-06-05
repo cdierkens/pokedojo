@@ -1,7 +1,8 @@
 ---
 title: "Pokémon TCG Banned Card List"
 sourceUrl: "https://www.pokemon.com/us/play-pokemon/about/pokemon-tcg-banned-card-list"
-contentHash: "6138ea1ccdd8cb6a8243ae3141e96ffa7a490f85b3620017db6c8ebe90204f98"
+lastScraped: "2026-06-05T13:44:55.595Z"
+contentHash: "bc123899e507b62400045b9fdde498ff4f8fd6f42e5863b04f0196b9b30ec2ba"
 category: "banned-list"
 ---
 

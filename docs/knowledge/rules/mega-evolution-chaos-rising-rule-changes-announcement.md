@@ -1,7 +1,8 @@
 ---
 title: "Mega Evolution—Chaos Rising Rule Changes Announcement"
 sourceUrl: "https://www.pokemon.com/us/play-pokemon/about/mega-evolution/mega-evolution-chaos-rising-rule-changes-announcement"
-contentHash: "df5f5040317bc1f35c8f90efd0c182827f8832f0989a96d0dbd5771c6579de78"
+lastScraped: "2026-06-05T13:45:11.846Z"
+contentHash: "a11f98f1e4d93fed8db53129a52e30be27637d9d8b4345db3eaf9cbdb23514d0"
 category: "rulebook"
 ---
 

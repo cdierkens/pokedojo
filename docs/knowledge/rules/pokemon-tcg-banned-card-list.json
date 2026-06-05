@@ -4,61 +4,61 @@
       "cardName": "Archeops",
       "collectorNumber": "67",
       "format": "Expanded",
-      "setCode": "Black & White\u2014Noble Victories"
+      "setCode": "Black & White—Noble Victories"
     },
     {
       "cardName": "Chip-Chip Ice Axe",
       "collectorNumber": "165",
       "format": "Expanded",
-      "setCode": "Sun & Moon\u2014Unbroken Bonds"
+      "setCode": "Sun & Moon—Unbroken Bonds"
     },
     {
       "cardName": "Delinquent",
       "collectorNumber": "98",
       "format": "Expanded",
-      "setCode": "XY\u2014BREAKpoint"
+      "setCode": "XY—BREAKpoint"
     },
     {
       "cardName": "Duskull",
       "collectorNumber": "83",
       "format": "Expanded",
-      "setCode": "Sun & Moon\u2014Cosmic Eclipse"
+      "setCode": "Sun & Moon—Cosmic Eclipse"
     },
     {
-      "cardName": "Flab\u00e9b\u00e9",
+      "cardName": "Flabébé",
       "collectorNumber": "83",
       "format": "Expanded",
-      "setCode": "Sun & Moon\u2014Forbidden Light"
+      "setCode": "Sun & Moon—Forbidden Light"
     },
     {
       "cardName": "Flapple",
       "collectorNumber": "022",
       "format": "Expanded",
-      "setCode": "Sword & Shield\u2014Rebel Clash"
+      "setCode": "Sword & Shield—Rebel Clash"
     },
     {
       "cardName": "Forest of Giant Plants",
       "collectorNumber": "74",
       "format": "Expanded",
-      "setCode": "XY\u2014Ancient Origins"
+      "setCode": "XY—Ancient Origins"
     },
     {
       "cardName": "Ghetsis",
       "collectorNumber": "101",
       "format": "Expanded",
-      "setCode": "Black & White\u2014Plasma Freeze"
+      "setCode": "Black & White—Plasma Freeze"
     },
     {
       "cardName": "Hex Maniac",
       "collectorNumber": "75",
       "format": "Expanded",
-      "setCode": "XY\u2014Ancient Origins"
+      "setCode": "XY—Ancient Origins"
     },
     {
       "cardName": "Island Challenge Amulet",
       "collectorNumber": "194",
       "format": "Expanded",
-      "setCode": "Sun & Moon\u2014Cosmic Eclipse"
+      "setCode": "Sun & Moon—Cosmic Eclipse"
     },
     {
       "cardName": "Marshadow",
@@ -70,31 +70,31 @@
       "cardName": "Medicham V",
       "collectorNumber": "083",
       "format": "Expanded",
-      "setCode": "Sword & Shield\u2014Evolving Skies"
+      "setCode": "Sword & Shield—Evolving Skies"
     },
     {
       "cardName": "Milotic",
       "collectorNumber": "23",
       "format": "Expanded",
-      "setCode": "XY\u2014Flashfire"
+      "setCode": "XY—Flashfire"
     },
     {
       "cardName": "Mismagius",
       "collectorNumber": "78",
       "format": "Expanded",
-      "setCode": "Sun & Moon\u2014Unbroken Bonds"
+      "setCode": "Sun & Moon—Unbroken Bonds"
     },
     {
       "cardName": "Oranguru",
       "collectorNumber": "114",
       "format": "Expanded",
-      "setCode": "Sun & Moon\u2014Ultra Prism"
+      "setCode": "Sun & Moon—Ultra Prism"
     },
     {
       "cardName": "Puzzle of Time",
       "collectorNumber": "109",
       "format": "Expanded",
-      "setCode": "XY\u2014BREAKpoint"
+      "setCode": "XY—BREAKpoint"
     },
     {
       "cardName": "Red Card",
@@ -106,31 +106,32 @@
       "cardName": "Reset Stamp",
       "collectorNumber": "206",
       "format": "Expanded",
-      "setCode": "Sun & Moon\u2014Unified Minds"
+      "setCode": "Sun & Moon—Unified Minds"
     },
     {
       "cardName": "Sableye",
       "collectorNumber": "62",
       "format": "Expanded",
-      "setCode": "Black & White\u2014Dark Explorers"
+      "setCode": "Black & White—Dark Explorers"
     },
     {
       "cardName": "Scoop Up Net",
       "collectorNumber": "165",
       "format": "Expanded",
-      "setCode": "Sword & Shield\u2014Rebel Clash"
+      "setCode": "Sword & Shield—Rebel Clash"
     },
     {
       "cardName": "Shaymin-EX",
       "collectorNumber": "77",
       "format": "Expanded",
-      "setCode": "XY\u2014Roaring Skies"
+      "setCode": "XY—Roaring Skies"
     },
     {
       "cardName": "Unown",
       "collectorNumber": "90",
       "format": "Expanded",
-      "setCode": "Sun & Moon\u2014Lost Thunder"
+      "setCode": "Sun & Moon—Lost Thunder"
     }
-  ]
+  ],
+  "lastUpdated": "2026-06-05T13:44:55.662Z"
 }
