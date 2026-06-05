@@ -88,6 +88,23 @@ async function main() {
       );
       console.log(`   Result:`, result);
     }
+
+    // --- Work all in dry-run (normalizer only, skip BQ) ---
+    if (dryRun && units.length > 0) {
+      console.log(`\n📥 Processing all ${units.length} documents (dry-run, BQ mocked)...\n`);
+      for (const unit of units) {
+        const meta = unit.metadata!;
+        console.log(`  ⏳ ${meta.title}...`);
+        try {
+          const result = await Effect.runPromise(
+            source.work(unit, { runId: `dryrun-${Date.now()}`, source: "pokemon-rules" }),
+          );
+          console.log(`     ✅ ${JSON.stringify(result)}`);
+        } catch (err) {
+          console.log(`     ❌ Failed: ${err}`);
+        }
+      }
+    }
   } catch (err) {
     console.error("❌ Error:", err);
     process.exit(1);

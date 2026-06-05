@@ -33,7 +33,7 @@ export class PdfFetchError {
 
 // --- Constants ---
 
-const CONTEXTS_DIR = path.resolve(import.meta.dirname, "..", "data", "contexts");
+const CONTEXTS_DIR = path.resolve(import.meta.dirname, "..", "..", "data", "contexts");
 const CDP_PORT = 9224; // Different port than BrowserScraper to avoid conflicts
 const CHROME_PATHS: Record<string, string> = {
   darwin: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",

@@ -8,6 +8,7 @@
  *
  * Output is written to docs/knowledge/rules/ and docs/knowledge/tournament/
  */
+import * as cheerio from "cheerio";
 import { Effect } from "effect";
 import { mkdir, writeFile } from "node:fs/promises";
 import * as path from "node:path";
@@ -65,7 +66,7 @@ const CATEGORY_TO_DIR: Record<RulesCategory, string> = {
 interface BannedCard {
   cardName: string;
   collectorNumber?: string;
-  format: "all" | "expanded" | "standard";
+  format: string;
   setCode: string;
 }
 
@@ -137,14 +138,6 @@ export function normalizeRulesDocument(
   });
 }
 
-function detectFormat(html: string, position: number): "all" | "expanded" | "standard" {
-  // Look backwards from position for format context
-  const before = html.slice(Math.max(0, position - 200), position).toLowerCase();
-  if (before.includes("standard")) return "standard";
-  if (before.includes("expanded")) return "expanded";
-  return "all";
-}
-
 function escapeFrontmatter(s: string): string {
   return s.replace(/"/g, '\\"');
 }
@@ -181,10 +174,87 @@ function htmlToMarkdown(input: NormalizeInput): string {
   lines.push("---");
   lines.push("");
 
-  // For HTML content, strip tags and format as markdown
-  // The HTML from BrowserScraper is full page HTML — extract meaningful content
-  const textContent = stripHtmlToText(input.content);
-  lines.push(textContent);
+  // Use cheerio to extract main content, stripping nav/footer/cookie banners
+  const $ = cheerio.load(input.content);
+
+  // DEBUG: log input size
+
+  // Remove noise elements — be specific to avoid removing content wrappers
+  $("script, style, nav, footer, header, iframe, noscript").remove();
+  $(".cookie-banner, #onetrust-consent-sdk").remove();
+  $("[class*=cookie-], [class*=consent-], [class*=privacy-policy], [id*=cookie], [id*=consent]").remove();
+
+  // Find the best content area — pokemon.com uses various wrappers
+  const contentSelectors = [
+    "main",
+    "article",
+    "[role=main]",
+    ".content-block",
+    ".page-content",
+    ".text-content",
+    "#content",
+    "[class*=content]",
+  ];
+
+  let rootSelector = "body";
+  for (const sel of contentSelectors) {
+    if ($(sel).length > 0 && $(sel).text().trim().length > 100) {
+      rootSelector = sel;
+      break;
+    }
+  }
+  const root = $(rootSelector);
+
+  // Walk the tree and convert to markdown
+  const mdLines: string[] = [];
+  const seenTexts = new Set<string>();
+
+  root.find("h1, h2, h3, h4, h5, h6, p, li, table, tr").each(function () {
+    const tag = this.tagName;
+    const text = $(this).text().trim();
+    if (!text) return;
+
+    // Skip duplicate text we've already captured (e.g. <p> wrapping <li> content)
+    if (seenTexts.has(text)) return;
+
+    if (tag.startsWith("h") && tag.length === 2) {
+      const level = Number(tag[1]);
+      mdLines.push("");
+      mdLines.push(`${"#".repeat(level)} ${text}`);
+      mdLines.push("");
+      seenTexts.add(text);
+    } else if (tag === "li") {
+      mdLines.push(`- ${text}`);
+      seenTexts.add(text);
+    } else if (tag === "p") {
+      // Skip if this p's text is a subset of an already-seen li or heading
+      const isDuplicate = [...seenTexts].some((seen) => seen.includes(text) || text.includes(seen));
+      if (!isDuplicate) {
+        mdLines.push(text);
+        mdLines.push("");
+        seenTexts.add(text);
+      }
+    } else if (tag === "tr") {
+      const cells = $(this).find("td, th").map(function () {
+        return $(this).text().trim();
+      }).get();
+      if (cells.length > 0) {
+        mdLines.push(`| ${cells.join(" | ")} |`);
+      }
+    }
+  });
+
+  // Fallback: if structured extraction found very little, use raw text
+  const structured = mdLines.join("\n").trim();
+  if (structured.length < 50) {
+    const fallback = root.text()
+      .replace(/\n{3,}/g, "\n\n")
+      .replace(/[ \t]+/g, " ")
+      .trim();
+    lines.push(fallback);
+  } else {
+    lines.push(structured);
+  }
 
   return lines.join("\n").trim() + "\n";
 }
@@ -194,22 +264,58 @@ function htmlToMarkdown(input: NormalizeInput): string {
  */
 function parseBannedList(html: string): { cards: BannedCard[]; lastUpdated: string } {
   const cards: BannedCard[] = [];
+  const $ = cheerio.load(html);
 
-  // Look for card name patterns: "Card Name (SET 123)"
-  const cardPattern = /([A-Z][A-Za-z\s'.-]+?)\s*\(([A-Z]{2,5})\s*(\d+)\)/g;
-  let match: null | RegExpExecArray = null;
+  // Remove scripts/styles
+  $("script, style").remove();
 
-  while ((match = cardPattern.exec(html)) !== null) {
-    cards.push({
-      cardName: match[1].trim(),
-      collectorNumber: match[3],
-      format: detectFormat(html, match.index),
-      setCode: match[2],
-    });
-  }
+  // Find content in article or body
+  const content = $("article").length > 0 ? $("article") : $("body");
+  let currentFormat = "Unknown";
+
+  content.find("h1, h2, h3, li, p").each(function () {
+    const text = $(this).text().trim();
+    if (!text) return;
+
+    const tag = this.tagName;
+
+    // Detect format headings
+    if (tag.startsWith("h")) {
+      if (/standard/i.test(text)) currentFormat = "Standard";
+      else if (/expanded/i.test(text)) currentFormat = "Expanded";
+      return;
+    }
+
+    // Match cards: "Card Name (Set Info, Number)" or "Card Name (SET Number)"
+    // Pokemon.com uses: "Archeops (Black & White—Noble Victories, 67/101; ...)"
+    const cardMatch = /^([A-Z][A-Za-zé\s'.-]+?)\s*\((.+)\)\s*$/.exec(text);
+    if (cardMatch) {
+      const cardName = cardMatch[1].trim();
+      // Extract first set reference
+      const setInfo = cardMatch[2].split(";")[0].trim();
+      const numMatch = /(\d+)\/(\d+)/.exec(setInfo);
+      const codeMatch = /([A-Z]{2,5})\s*(\d+)/.exec(setInfo);
+
+      cards.push({
+        cardName,
+        collectorNumber: numMatch ? numMatch[1] : (codeMatch ? codeMatch[2] : ""),
+        format: currentFormat,
+        setCode: codeMatch ? codeMatch[1] : setInfo.replace(/,.*/, "").trim(),
+      });
+    }
+  });
+
+  // Deduplicate by cardName + format
+  const seen = new Set<string>();
+  const uniqueCards = cards.filter((c) => {
+    const key = `${c.cardName}|${c.format}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 
   return {
-    cards,
+    cards: uniqueCards,
     lastUpdated: new Date().toISOString(),
   };
 }
@@ -246,17 +352,27 @@ function parseErrata(content: string): { entries: ErrataEntry[]; lastUpdated: st
  */
 function parsePromoLegality(html: string): { lastUpdated: string; promos: PromoEntry[] } {
   const promos: PromoEntry[] = [];
+  const $ = cheerio.load(html);
+  $("script, style").remove();
 
-  // Promo entries typically follow pattern: "SWSH001 Card Name - Legal Date"
-  const promoPattern = /([A-Z]{2,5}\d{3,4})\s+([A-Za-z\s'.-]+?)(?:\s*[-–]\s*(.+?))?(?:\n|$)/g;
-  let match: null | RegExpExecArray = null;
+  const content = $("article").length > 0 ? $("article") : $("body");
 
-  while ((match = promoPattern.exec(html)) !== null) {
-    promos.push({
-      cardName: match[2].trim(),
-      promoCode: match[1],
-    });
-  }
+  // Parse table rows — promo legality uses tables with Card | Card Number | Legal Date
+  content.find("tr").each(function () {
+    const cells = $(this).find("td").map(function () {
+      return $(this).text().trim();
+    }).get();
+
+    // Expect at least 2 columns: card name, promo code
+    if (cells.length >= 2 && cells[0] && cells[1]) {
+      // Skip header rows
+      if (/^card$/i.test(cells[0])) return;
+      promos.push({
+        cardName: cells[0],
+        promoCode: cells[1],
+      });
+    }
+  });
 
   return {
     lastUpdated: new Date().toISOString(),
@@ -284,78 +400,74 @@ function pdfToMarkdown(input: NormalizeInput): string {
   // Process raw text into structured markdown
   const rawText = input.content;
 
-  // Split by page markers from our extractor
-  const pages = rawText.split(/\n--- Page \d+ ---\n/);
+  // Replace page markers with segment breaks (triple newline ensures split)
+  const cleanText = rawText.replace(/---\s*Page\s+\d+\s*---/g, "\n\n\n");
 
-  for (const page of pages) {
-    if (!page.trim()) continue;
+  // Split by triple+ spaces (PDF text uses these between logical blocks)
+  const segments = cleanText
+    .split(/\s{3,}/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
 
-    // Split by sentence boundaries (rough heuristic for PDF text)
-    const segments = page
-      .split(/\s{3,}/) // PDF text often has multiple spaces between sections
-      .filter((s) => s.trim().length > 0);
+  // Detect repeating headers/footers (segments appearing 3+ times are noise)
+  const segmentCounts = new Map<string, number>();
+  for (const seg of segments) {
+    const normalized = seg.replace(/\d{4}/g, "YEAR").trim();
+    segmentCounts.set(normalized, (segmentCounts.get(normalized) ?? 0) + 1);
+  }
 
-    for (const segment of segments) {
-      const trimmed = segment.trim();
-      if (!trimmed) continue;
+  for (const segment of segments) {
+    // Skip repeating headers/footers
+    const normalized = segment.replace(/\d{4}/g, "YEAR").trim();
+    if ((segmentCounts.get(normalized) ?? 0) >= 3) continue;
 
-      // Detect section headings: "1.2 Section Title" or "1.2.3 Subsection"
-      const sectionMatch = /^(\d+)\.(\d+)(?:\.(\d+))?\s+(.+)/.exec(trimmed);
-      if (sectionMatch) {
-        const depth = sectionMatch[3] ? "###" : "##";
-        const number = sectionMatch[3]
-          ? `${sectionMatch[1]}.${sectionMatch[2]}.${sectionMatch[3]}`
-          : `${sectionMatch[1]}.${sectionMatch[2]}`;
-        lines.push("");
-        lines.push(`${depth} ${number} ${sectionMatch[4]}`);
-        lines.push("");
-        continue;
-      }
+    // Skip TOC entries (lines with dots like "Section .... 4")
+    if (/\.{4,}/.test(segment)) continue;
 
-      // Detect top-level sections: "1 Introduction" or "SECTION 1"
-      const topLevelMatch = /^(\d+)\s+([A-Z][A-Za-z\s]+)$/.exec(trimmed);
-      if (topLevelMatch && trimmed.length < 80) {
-        lines.push("");
-        lines.push(`# ${topLevelMatch[1]} ${topLevelMatch[2].trim()}`);
-        lines.push("");
-        continue;
-      }
+    // Skip page numbers (standalone numbers)
+    if (/^\d{1,3}$/.test(segment)) continue;
 
-      // Detect all-caps headings (common in PDFs)
-      if (trimmed === trimmed.toUpperCase() && trimmed.length < 60 && trimmed.length > 3) {
-        lines.push("");
-        lines.push(`## ${titleCase(trimmed)}`);
-        lines.push("");
-        continue;
-      }
+    // Skip TOC-style entries: "22 Appendix 1: ..." (page number + title)
+    if (/^\d{1,3}\s{2,}/.test(segment) && segment.length < 80) continue;
 
-      // Regular paragraph text
-      lines.push(trimmed);
+    // Skip header/footer noise (very short uppercase fragments)
+    if (segment.length < 4 && segment === segment.toUpperCase()) continue;
+
+    // Detect section headings: "1.2 Section Title" or "1.2.3 Subsection"
+    const sectionMatch = /^(\d+)\.(\d+)(?:\.(\d+))?\s+(.+)/.exec(segment);
+    if (sectionMatch) {
+      const depth = sectionMatch[3] ? "###" : "##";
+      const number = sectionMatch[3]
+        ? `${sectionMatch[1]}.${sectionMatch[2]}.${sectionMatch[3]}`
+        : `${sectionMatch[1]}.${sectionMatch[2]}`;
+      lines.push("");
+      lines.push(`${depth} ${number} ${sectionMatch[4]}`);
+      lines.push("");
+      continue;
     }
+
+    // Detect top-level sections: "1 Introduction"
+    const topLevelMatch = /^(\d+)\s+([A-Z][A-Za-z\s&]+)$/.exec(segment);
+    if (topLevelMatch && segment.length < 80) {
+      lines.push("");
+      lines.push(`# ${topLevelMatch[1]} ${topLevelMatch[2].trim()}`);
+      lines.push("");
+      continue;
+    }
+
+    // Detect all-caps headings (common in PDFs)
+    if (segment === segment.toUpperCase() && segment.length < 60 && segment.length > 3 && !/\d/.test(segment)) {
+      lines.push("");
+      lines.push(`## ${titleCase(segment)}`);
+      lines.push("");
+      continue;
+    }
+
+    // Regular paragraph text
+    lines.push(segment);
   }
 
   return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
-}
-
-function stripHtmlToText(html: string): string {
-  return html
-    .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, "")
-    .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, "")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/p>/gi, "\n\n")
-    .replace(/<\/h[1-6]>/gi, "\n\n")
-    .replace(/<h([1-6])[^>]*>/gi, (_, level) => "#".repeat(Number(level)) + " ")
-    .replace(/<li[^>]*>/gi, "- ")
-    .replace(/<\/li>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#039;/g, "'")
-    .replace(/&nbsp;/g, " ")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
 }
 
 function titleCase(s: string): string {
