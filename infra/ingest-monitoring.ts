@@ -109,13 +109,13 @@ export function createIngestMonitoring(args: {
     });
 
     const noDispatchAlert = new gcp.monitoring.AlertPolicy("ingest-no-dispatches", {
-        displayName: "Ingest Stalled — No dispatches in 24h",
+        displayName: "Ingest Stalled — No dispatches in 23h",
         combiner: "OR",
         conditions: [{
             displayName: "No dispatch completions in 24 hours",
             conditionAbsent: {
                 filter: `metric.type = "logging.googleapis.com/user/pokedojo/ingest_dispatches" AND resource.type = "cloud_run_revision"`,
-                duration: "86400s",
+                duration: "82800s",
                 aggregations: [{
                     alignmentPeriod: "3600s",
                     perSeriesAligner: "ALIGN_SUM",
