@@ -23,6 +23,7 @@ export interface NormalizedCardDoc {
   readonly category: null | string;
   readonly collection: "cards";
   readonly docId: string;
+  readonly effect: null | string;
   readonly hp: null | number;
   readonly image: null | string;
   readonly liveCode: string;
@@ -83,6 +84,7 @@ function normalizeCard(row: RawItemRow): NormalizedCardDoc | null {
     category: typeof meta.category === "string" ? meta.category : null,
     collection: "cards",
     docId,
+    effect: typeof meta.effect === "string" ? meta.effect : null,
     hp: typeof meta.hp === "number" ? meta.hp : null,
     image: typeof meta.image === "string" ? meta.image : null,
     liveCode,

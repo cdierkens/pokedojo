@@ -44,6 +44,7 @@ interface TcgdexCardFull {
   readonly abilities?: readonly TcgdexAbility[];
   readonly attacks?: readonly TcgdexAttack[];
   readonly category?: string;
+  readonly effect?: string;
   readonly hp?: number;
   readonly id: string;
   readonly image?: string;
@@ -367,6 +368,7 @@ export const makeTcgdexCardSource = (deps: {
         abilities: card.abilities ?? null,
         attacks: card.attacks ?? null,
         category: card.category ?? null,
+        effect: card.effect ?? null,
         hp: card.hp ?? null,
         image: card.image ?? null,
         legal: card.legal ?? null,
