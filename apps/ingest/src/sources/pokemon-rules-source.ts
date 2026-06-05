@@ -23,9 +23,11 @@ import { Effect } from "effect";
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 import type { BrowserScraper } from "../browser-scrape.js";
+import type { RulesCategory } from "../pokemon-com/rules-parser.js";
 
 import { stableContentHash } from "../bigquery/schema.js";
 import { fetchAndExtractPdf } from "../pokemon-com/pdf-fetcher.js";
+import { normalizeRulesDocument } from "../pokemon-com/rules-normalizer.js";
 import {
   parseRulesResourcePage,
   RULES_RESOURCE_URL,
@@ -125,8 +127,9 @@ export const makePokemonRulesSource = (deps: {
 
       const url = typeof meta.url === "string" ? meta.url : "";
       const title = typeof meta.title === "string" ? meta.title : unit.id;
-      const category =
+      const rawCategory =
         typeof meta.category === "string" ? meta.category : "general-policy";
+      const category: RulesCategory = isRulesCategory(rawCategory) ? rawCategory : "general-policy";
       const isPdf = meta.isPdf === true;
       const section =
         typeof meta.section === "string" ? meta.section : "Unknown";
@@ -221,11 +224,34 @@ export const makePokemonRulesSource = (deps: {
           ),
         );
 
+      // Write markdown/JSON output to docs/knowledge/
+      yield* normalizeRulesDocument({
+        category,
+        content,
+        contentHash: hash,
+        isPdf,
+        slug: unit.id,
+        sourceUrl: url,
+        title,
+      }).pipe(
+        Effect.catchAll((e) => {
+          return Effect.logWarning(`Normalize failed for ${unit.id}: ${e.reason}`);
+        }),
+      );
+
       return { rowsWritten: result.insertedCount + result.updatedCount };
     }),
 });
 
 // --- Helpers ---
+
+const VALID_CATEGORIES: readonly RulesCategory[] = [
+  "banned-list", "errata", "general-policy", "legality", "rulebook", "tournament-handbook",
+];
+
+function isRulesCategory(value: string): value is RulesCategory {
+  return VALID_CATEGORIES.includes(value as RulesCategory); // eslint-disable-line @typescript-eslint/consistent-type-assertions -- type guard
+}
 
 /** Map rules categories to valid BQ CategoryLiteral values */
 function normalizeCategory(cat: string): RawItemRow["category"] {
