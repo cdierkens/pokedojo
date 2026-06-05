@@ -25,6 +25,7 @@ import type { RawItemRow } from "../bigquery/schema.js";
 import type { BrowserScraper } from "../browser-scrape.js";
 
 import { stableContentHash } from "../bigquery/schema.js";
+import { fetchAndExtractPdf } from "../pokemon-com/pdf-fetcher.js";
 import {
   parseRulesResourcePage,
   RULES_RESOURCE_URL,
@@ -139,10 +140,20 @@ export const makePokemonRulesSource = (deps: {
       let content: string;
 
       if (isPdf) {
-        // For PDFs, store the URL for now — actual PDF extraction will be
-        // handled by the transformer (requires pdfjs-dist + Gemini)
-        content = `[PDF] ${url}`;
-        yield* Effect.logInfo(`PDF document: ${title} → ${url}`);
+        // Fetch PDF via browser context and extract text with pdfjs-dist
+        const extraction = yield* fetchAndExtractPdf(url).pipe(
+          Effect.mapError(
+            (cause) =>
+              new WorkError(
+                `PDF fetch failed for ${title}: ${cause.reason}`,
+                cause,
+              ),
+          ),
+        );
+        content = extraction.text;
+        yield* Effect.logInfo(
+          `PDF extracted: ${title} (${extraction.pageCount} pages, ${extraction.totalChars} chars)`,
+        );
       } else {
         // HTML documents — scrape with BrowserScraper
         const scrapeResult = yield* deps.browserScraper
