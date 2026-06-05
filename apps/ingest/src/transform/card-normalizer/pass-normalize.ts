@@ -32,6 +32,7 @@ export interface NormalizedCardDoc {
   readonly rarity: null | string;
   readonly regulationMark: null | string;
   readonly retreat: null | number;
+  readonly searchTokens: string[];
   readonly setId: string;
   readonly setName: string;
   readonly stage: null | string;
@@ -66,6 +67,60 @@ function extractMetadata(row: RawItemRow): Record<string, unknown> {
   return {};
 }
 
+// Words too common to be useful search tokens
+const STOP_WORDS = new Set([
+  "a", "an", "and", "are", "as", "at", "be", "by", "do", "for", "from",
+  "has", "have", "if", "in", "is", "it", "its", "not", "of", "on", "or",
+  "so", "that", "the", "this", "to", "was", "with", "you", "your",
+]);
+
+/** Build searchTokens array from all text fields on a card */
+function buildSearchTokens(meta: Record<string, unknown>): string[] {
+  const allTokens: string[] = [];
+
+  // Card name
+  if (typeof meta.name === "string") {
+    allTokens.push(...tokenize(meta.name));
+  }
+
+  // Top-level effect (Energy/Trainer cards)
+  if (typeof meta.effect === "string") {
+    allTokens.push(...tokenize(meta.effect));
+  }
+
+  // Abilities
+  if (Array.isArray(meta.abilities)) {
+    for (const ability of meta.abilities) {
+      for (const text of extractTextFields(ability)) {
+        allTokens.push(...tokenize(text));
+      }
+    }
+  }
+
+  // Attacks
+  if (Array.isArray(meta.attacks)) {
+    for (const attack of meta.attacks) {
+      for (const text of extractTextFields(attack)) {
+        allTokens.push(...tokenize(text));
+      }
+    }
+  }
+
+  // Dedupe and sort for stable output
+  return [...new Set(allTokens)].sort();
+}
+
+/** Extract text fields from an object for tokenization */
+function extractTextFields(obj: unknown): string[] {
+  const texts: string[] = [];
+  if (obj && typeof obj === "object") {
+    const record: Record<string, unknown> = Object.fromEntries(Object.entries(obj));
+    if (typeof record.name === "string") texts.push(record.name);
+    if (typeof record.effect === "string") texts.push(record.effect);
+  }
+  return texts;
+}
+
 function normalizeCard(row: RawItemRow): NormalizedCardDoc | null {
   const meta = extractMetadata(row);
   const name = typeof meta.name === "string" ? meta.name : null;
@@ -93,6 +148,7 @@ function normalizeCard(row: RawItemRow): NormalizedCardDoc | null {
     rarity: typeof meta.rarity === "string" ? meta.rarity : null,
     regulationMark: typeof meta.regulationMark === "string" ? meta.regulationMark : null,
     retreat: typeof meta.retreat === "number" ? meta.retreat : null,
+    searchTokens: buildSearchTokens(meta),
     setId,
     setName,
     stage: typeof meta.stage === "string" ? meta.stage : null,
@@ -120,6 +176,18 @@ function normalizeSet(row: RawItemRow): NormalizedSetDoc | null {
     releaseDate: typeof meta.releaseDate === "string" ? meta.releaseDate : null,
     tcgdexId,
   };
+}
+
+/**
+ * Tokenize text into lowercase search terms, removing stop words and short tokens.
+ * Keeps only alphanumeric tokens of length >= 3.
+ */
+function tokenize(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((t) => t.length >= 3 && !STOP_WORDS.has(t));
 }
 
 // ---------------------------------------------------------------------------
