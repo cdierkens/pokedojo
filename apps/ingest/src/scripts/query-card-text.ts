@@ -36,6 +36,7 @@ interface CardDoc {
   abilities?: CardAbility[] | null;
   attacks?: CardAttack[] | null;
   category?: null | string;
+  effect?: null | string;
   name?: string;
   regulationMark?: null | string;
   subtypes?: null | string[];
@@ -71,6 +72,7 @@ async function main(): Promise<void> {
     attacks: string[];
     category: string;
     docId: string;
+    effect: null | string;
     name: string;
     regulation: string;
   }[] = [];
@@ -84,6 +86,12 @@ async function main(): Promise<void> {
 
     const matchedAbilities: string[] = [];
     const matchedAttacks: string[] = [];
+    let matchedEffect: null | string = null;
+
+    // Search top-level effect (Energy/Trainer cards)
+    if (data.effect && pattern.test(data.effect)) {
+      matchedEffect = data.effect;
+    }
 
     // Search abilities
     if (Array.isArray(data.abilities)) {
@@ -105,12 +113,13 @@ async function main(): Promise<void> {
       }
     }
 
-    if (matchedAbilities.length > 0 || matchedAttacks.length > 0) {
+    if (matchedAbilities.length > 0 || matchedAttacks.length > 0 || matchedEffect) {
       matches.push({
         abilities: matchedAbilities,
         attacks: matchedAttacks,
         category: data.category ?? "Pokémon",
         docId: doc.id,
+        effect: matchedEffect,
         name: data.name ?? doc.id,
         regulation: reg,
       });
@@ -124,6 +133,7 @@ async function main(): Promise<void> {
 
   for (const match of matches) {
     console.log(`📄 ${match.name} (${match.docId}) [Reg ${match.regulation}] — ${match.category}`);
+    if (match.effect) console.log(`   [Effect] ${match.effect}`);
     for (const a of match.abilities) console.log(`   ${a}`);
     for (const a of match.attacks) console.log(`   ${a}`);
     console.log("");
