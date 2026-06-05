@@ -13,6 +13,7 @@ import { Effect } from "effect";
 import { mkdir, writeFile } from "node:fs/promises";
 import * as path from "node:path";
 
+import type { GeminiServiceApi } from "../summarize/gemini.js";
 import type { RulesCategory } from "./rules-parser.js";
 
 // --- Types ---
@@ -22,6 +23,7 @@ export interface NormalizeInput {
   readonly content: string;
   readonly contentHash: string;
   readonly isPdf: boolean;
+  readonly llm?: GeminiServiceApi;
   readonly slug: string;
   readonly sourceUrl: string;
   readonly title: string;
@@ -105,10 +107,15 @@ export function normalizeRulesDocument(
 
     const filesWritten: string[] = [];
 
-    // Generate markdown
-    const markdown = input.isPdf
-      ? pdfToMarkdown(input)
-      : htmlToMarkdown(input);
+    // Generate markdown — use Gemini structuring for PDFs when available
+    let markdown: string;
+    if (input.isPdf && input.llm) {
+      markdown = yield* geminiStructurePdf(input);
+    } else if (input.isPdf) {
+      markdown = pdfToMarkdownFallback(input);
+    } else {
+      markdown = htmlToMarkdown(input);
+    }
 
     const mdPath = path.join(dir, `${input.slug}.md`);
     yield* Effect.tryPromise({
@@ -380,11 +387,94 @@ function parsePromoLegality(html: string): { lastUpdated: string; promos: PromoE
   };
 }
 
+// --- Gemini PDF Structuring ---
+
+const PDF_STRUCTURE_SYSTEM_PROMPT = `You are a document formatting assistant. Your job is to convert raw PDF-extracted text into clean, well-structured markdown.
+
+Rules:
+- Preserve ALL content faithfully — do not summarize, paraphrase, or omit anything
+- Add markdown headings (#, ##, ###) matching the document's section hierarchy
+- Convert numbered sections (e.g., "2.1 Event Eligibility") into markdown headings
+- Convert bullet points (•) into markdown list items (- )
+- Convert sub-bullets (indented "o" items) into indented list items (  - )
+- Format any tables as markdown tables
+- Remove page headers, footers, page numbers, and repeated navigation text
+- Remove production/print marks (CMYK references, logo codes, document IDs like "P11219")
+- Remove diagram layout labels (e.g., "PILE DISCARD DECK BENCH SPOT ACTIVE PRIZE CARDS") that describe card game zone positions visually
+- Join lines that were split mid-sentence by PDF extraction (lines not ending in punctuation that continue on the next line)
+- Preserve rule/section cross-references (e.g., "see Section 7.3.2")
+- Use blank lines between paragraphs
+- Do NOT add any commentary, notes, or explanations of your own`;
+
+function buildPdfStructurePrompt(rawText: string, title: string): string {
+  return `Convert the following raw PDF-extracted text from "${title}" into clean, well-structured markdown.
+
+The text was extracted using pdfjs-dist which flattens all positional information into a single text stream per page. Page boundaries are marked with "--- Page N ---". Structure (headings, lists, paragraphs) must be inferred from textual patterns.
+
+<raw_text>
+${rawText}
+</raw_text>
+
+Output ONLY the structured markdown content. Do not include frontmatter or code fences.`;
+}
+
 /**
- * Convert raw PDF text to well-structured markdown.
- * Detects section numbers (1.1, 1.2, etc.) and promotes them to headings.
+ * Use Gemini to restructure raw PDF text into clean markdown.
+ * Falls back to regex-based approach on failure.
  */
-function pdfToMarkdown(input: NormalizeInput): string {
+function geminiStructurePdf(
+  input: NormalizeInput,
+): Effect.Effect<string, NormalizeError> {
+  return Effect.gen(function* () {
+    const llm = input.llm;
+    if (!llm) {
+      return pdfToMarkdownFallback(input);
+    }
+
+    yield* Effect.logInfo(
+      `Calling Gemini to structure PDF: ${input.slug} (${input.content.length} chars)`,
+    );
+
+    const structured = yield* llm.generateContent({
+      maxOutputTokens: 65536,
+      model: "gemini-2.5-flash",
+      prompt: buildPdfStructurePrompt(input.content, input.title),
+      systemPrompt: PDF_STRUCTURE_SYSTEM_PROMPT,
+    }).pipe(
+      Effect.mapError((e) =>
+        new NormalizeError(input.slug, `Gemini structuring failed: ${e._tag} - ${"message" in e ? e.message : "unknown"}`),
+      ),
+    );
+
+    // Validate we got meaningful output
+    if (structured.trim().length < 100) {
+      yield* Effect.logWarning(
+        `Gemini returned very short output for ${input.slug}, falling back to regex`,
+      );
+      return pdfToMarkdownFallback(input);
+    }
+
+    // Build final markdown with frontmatter
+    const lines: string[] = [];
+    lines.push("---");
+    lines.push(`title: "${escapeFrontmatter(input.title)}"`);
+    lines.push(`sourceUrl: "${input.sourceUrl}"`);
+    lines.push(`contentHash: "${input.contentHash}"`);
+    lines.push(`category: "${input.category}"`);
+    lines.push("---");
+    lines.push("");
+    lines.push(structured.trim());
+    lines.push("");
+
+    return lines.join("\n");
+  });
+}
+
+/**
+ * Convert raw PDF text to markdown using regex heuristics (fallback).
+ * Used when Gemini is unavailable or fails.
+ */
+function pdfToMarkdownFallback(input: NormalizeInput): string {
   const lines: string[] = [];
 
   // Frontmatter
