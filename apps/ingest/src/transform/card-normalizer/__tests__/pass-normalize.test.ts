@@ -112,6 +112,30 @@ describe("card-normalizer pass", () => {
       stage: "Stage 2",
       types: ["Fire"],
     });
+    // searchTokens should include name + attack name tokens
+    expect(result[0]).toHaveProperty("searchTokens", expect.arrayContaining(["charizard", "flamethrower"]));
+  });
+
+  it("builds searchTokens from effect text on Energy cards", async () => {
+    const items = [makeCardRow({
+      content_hash: "energy1",
+      metadata: {
+        category: "Energy",
+        effect: "As long as this card is attached to a Pokémon, it provides every type of Energy but provides only 1 Energy at a time. If the Pokémon this card is attached to is Knocked Out by damage from an attack from your opponent's Pokémon, that player takes 1 fewer Prize card.",
+        liveCode: "TWM",
+        localId: "167",
+        name: "Legacy Energy",
+        setId: "sv06",
+        setName: "Twilight Masquerade",
+      },
+      row_id: "tcgdex:sv06-167:run1",
+      source_item_id: "sv06-167",
+      title: "Legacy Energy",
+    })];
+
+    const result = await Effect.runPromise(normalizePass.execute(items, STUB_CTX));
+    expect(result).toHaveLength(1);
+    expect(result[0]).toHaveProperty("searchTokens", expect.arrayContaining(["legacy", "energy", "prize", "knocked", "fewer"]));
   });
 
   it("handles mixed card and set rows", async () => {
