@@ -1,0 +1,67 @@
+/**
+ * CardSearch — Effect service for full-text card search using Firestore
+ * `searchTokens` array-contains queries.
+ *
+ * Tokens are pre-computed during card normalization (card-normalizer pipeline).
+ * Single-token queries use a direct Firestore index. Multi-token queries use
+ * the rarest token for the indexed query and filter remaining tokens client-side.
+ */
+import { Context, Effect } from "effect";
+
+import type { FirestoreInfraError } from "./errors.js";
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+export interface CardAbilitySummary {
+  readonly effect?: string;
+  readonly name?: string;
+  readonly type?: string;
+}
+
+export interface CardAttackSummary {
+  readonly cost?: string[];
+  readonly damage?: string;
+  readonly effect?: string;
+  readonly name?: string;
+}
+
+export interface CardSearch {
+  /** Search cards by a single keyword token (indexed, fast) */
+  readonly searchByToken: (
+    token: string,
+    opts?: CardSearchOptions,
+  ) => Effect.Effect<CardSearchResult[], CardSearchQueryError>;
+
+  /** Search cards by multiple tokens (intersected client-side) */
+  readonly searchByTokens: (
+    tokens: string[],
+    opts?: CardSearchOptions,
+  ) => Effect.Effect<CardSearchResult[], CardSearchQueryError>;
+}
+
+export interface CardSearchOptions {
+  readonly limit?: number;
+  readonly minRegulation?: string;
+}
+
+export type CardSearchQueryError = FirestoreInfraError;
+
+export interface CardSearchResult {
+  readonly abilities: CardAbilitySummary[] | null;
+  readonly attacks: CardAttackSummary[] | null;
+  readonly category: null | string;
+  readonly docId: string;
+  readonly effect: null | string;
+  readonly name: string;
+  readonly regulationMark: null | string;
+  readonly setName: string;
+  readonly types: null | string[];
+}
+
+// ---------------------------------------------------------------------------
+// Tag
+// ---------------------------------------------------------------------------
+
+export const CardSearch = Context.GenericTag<CardSearch>("@pokedojo/CardSearch");

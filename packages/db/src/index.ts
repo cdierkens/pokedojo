@@ -13,6 +13,9 @@ export { addToWaitlist, listWaitlistEmails, ListWaitlistError } from './firestor
 export type { NewsletterEditionDoc } from './newsletter-schema.js';
 export { decodeEditionDoc, NewsletterEditionDocSchema } from './newsletter-schema.js';
 export { CardRepositoryLayer, CardRepositoryLive, makeCardRepository } from './queries/card-repository-firestore.js';
+export { CardSearchLayer, CardSearchLive, makeCardSearch } from './queries/card-search-firestore.js';
+export { CardSearch } from './queries/card-search.js';
+export type { CardAbilitySummary, CardAttackSummary, CardSearchOptions, CardSearchQueryError, CardSearchResult } from './queries/card-search.js';
 export { classifyFirestoreError, FirestoreConnectionError, FirestorePermissionError, FirestoreUnknownError } from './queries/errors.js';
 export type { FirestoreInfraError } from './queries/errors.js';
 export { GlossaryQueriesLayer, GlossaryQueriesLive } from './queries/glossary-firestore.js';

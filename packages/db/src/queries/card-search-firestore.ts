@@ -1,0 +1,133 @@
+/**
+ * CardSearch Firestore Implementation
+ *
+ * Uses `searchTokens` array-contains queries for single-token lookups.
+ * Multi-token queries use the first token for the indexed query and
+ * intersect remaining tokens client-side.
+ */
+import { Effect, Layer } from "effect";
+
+import type { CardSearchOptions, CardSearchQueryError, CardSearchResult } from "./card-search.js";
+
+import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
+import { CardSearch } from "./card-search.js";
+import { classifyFirestoreError } from "./errors.js";
+
+// ---------------------------------------------------------------------------
+// Constants
+// ---------------------------------------------------------------------------
+
+const CARDS_COLLECTION = "cards";
+const DEFAULT_LIMIT = 50;
+const MAX_LIMIT = 200;
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+export function makeCardSearch(db: FirebaseFirestore.Firestore): CardSearch {
+  const executeTokenQuery = (
+    token: string,
+    opts?: CardSearchOptions,
+  ): Effect.Effect<CardSearchResult[], CardSearchQueryError> =>
+    Effect.tryPromise({
+      catch: (err) => classifyFirestoreError("cardSearch.searchByToken", err),
+      try: async () => {
+        const limit = Math.min(opts?.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
+        const minReg = opts?.minRegulation;
+
+        let query: FirebaseFirestore.Query = db
+          .collection(CARDS_COLLECTION)
+          .where("searchTokens", "array-contains", token.toLowerCase());
+
+        if (minReg) {
+          query = query.where("regulationMark", ">=", minReg);
+        }
+
+        query = query.limit(limit);
+
+        const snap = await query.get();
+        const results: CardSearchResult[] = [];
+
+        for (const doc of snap.docs) {
+          results.push(docToResult(doc.id, doc.data()));
+        }
+
+        return results;
+      },
+    });
+
+  return {
+    searchByToken: (token, opts) =>
+      executeTokenQuery(token, opts).pipe(
+        Effect.withSpan("db.cardSearch.searchByToken", { attributes: { "db.cardSearch.token": token } }),
+      ),
+
+    searchByTokens: (tokens, opts) =>
+      Effect.gen(function* () {
+        if (tokens.length === 0) return [];
+        if (tokens.length === 1) {
+          return yield* executeTokenQuery(tokens[0]!, opts);
+        }
+
+        // Query with first token (caller should put rarest first), then filter
+        const limit = Math.min(opts?.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
+        const primaryResults = yield* executeTokenQuery(tokens[0]!, {
+          ...opts,
+          limit: MAX_LIMIT, // Fetch more to account for filtering
+        });
+
+        // Client-side intersection: all remaining tokens must be present
+        const remainingTokens = tokens.slice(1).map((t) => t.toLowerCase());
+
+        const filtered = primaryResults.filter((result) => {
+          // Rebuild tokens from result to check membership
+          const resultText = [
+            result.name,
+            result.effect ?? "",
+            ...(result.abilities ?? []).flatMap((a) => [a.name ?? "", a.effect ?? ""]),
+            ...(result.attacks ?? []).flatMap((a) => [a.name ?? "", a.effect ?? ""]),
+          ].join(" ").toLowerCase();
+
+          return remainingTokens.every((t) => resultText.includes(t));
+        });
+
+        return filtered.slice(0, limit);
+      }).pipe(
+        Effect.withSpan("db.cardSearch.searchByTokens", {
+          attributes: { "db.cardSearch.tokenCount": tokens.length },
+        }),
+      ),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Implementation
+// ---------------------------------------------------------------------------
+
+function docToResult(docId: string, data: FirebaseFirestore.DocumentData): CardSearchResult {
+  return {
+    abilities: Array.isArray(data.abilities) ? data.abilities : null,
+    attacks: Array.isArray(data.attacks) ? data.attacks : null,
+    category: typeof data.category === "string" ? data.category : null,
+    docId,
+    effect: typeof data.effect === "string" ? data.effect : null,
+    name: typeof data.name === "string" ? data.name : "Unknown",
+    regulationMark: typeof data.regulationMark === "string" ? data.regulationMark : null,
+    setName: typeof data.setName === "string" ? data.setName : "",
+    types: Array.isArray(data.types) ? data.types.filter((t: unknown): t is string => typeof t === "string") : null,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Layer
+// ---------------------------------------------------------------------------
+
+export const CardSearchLayer = Layer.effect(
+  CardSearch,
+  Effect.map(FirestoreClient, (client) => makeCardSearch(client.db)),
+);
+
+export const CardSearchLive = CardSearchLayer.pipe(
+  Layer.provide(FirestoreClientLive),
+);
