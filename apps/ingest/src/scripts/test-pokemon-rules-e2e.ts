@@ -20,9 +20,22 @@ import { Effect, Layer } from "effect";
 import { BigQueryClient } from "../bigquery/client.js";
 import { BigQueryIngest, BigQueryIngestLive } from "../bigquery/ingest.js";
 import { BrowserScraper, BrowserScraperLive } from "../browser-scrape.js";
+import { GeminiService, GeminiServiceLive } from "../summarize/gemini.js";
 import { makePokemonRulesSource } from "../sources/pokemon-rules-source.js";
 
+import type { GeminiServiceApi } from "../summarize/gemini.js";
+
 const dryRun = process.argv.includes("--dry-run");
+const useGemini = process.argv.includes("--with-gemini") || !dryRun;
+
+async function resolveGemini(): Promise<GeminiServiceApi> {
+  return Effect.runPromise(
+    Effect.provide(
+      Effect.map(GeminiService, (s) => s),
+      GeminiServiceLive,
+    ),
+  );
+}
 
 async function main() {
   console.log(`\n=== Pokemon Rules E2E Test ${dryRun ? "(DRY RUN)" : ""} ===\n`);
@@ -57,7 +70,19 @@ async function main() {
     );
   }
 
-  const source = makePokemonRulesSource({ bqIngest, browserScraper });
+  // Build Gemini service (for PDF structuring)
+  let geminiService: Awaited<ReturnType<typeof resolveGemini>> | undefined;
+  if (useGemini) {
+    console.log("🤖 Initializing Gemini service for PDF structuring...");
+    try {
+      geminiService = await resolveGemini();
+      console.log("   ✅ Gemini ready\n");
+    } catch (err) {
+      console.log(`   ⚠️  Gemini unavailable, falling back to regex: ${err}\n`);
+    }
+  }
+
+  const source = makePokemonRulesSource({ bqIngest, browserScraper, llm: geminiService });
 
   // --- Discover ---
   console.log("🔍 Running discover...\n");

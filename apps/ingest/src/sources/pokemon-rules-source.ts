@@ -24,6 +24,7 @@ import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 import type { BrowserScraper } from "../browser-scrape.js";
 import type { RulesCategory } from "../pokemon-com/rules-parser.js";
+import type { GeminiServiceApi } from "../summarize/gemini.js";
 
 import { stableContentHash } from "../bigquery/schema.js";
 import { fetchAndExtractPdf } from "../pokemon-com/pdf-fetcher.js";
@@ -52,6 +53,7 @@ let lastDiscoveredSlugs: string[] = [];
 export const makePokemonRulesSource = (deps: {
   bqIngest: BigQueryIngest;
   browserScraper: BrowserScraper;
+  llm?: GeminiServiceApi;
 }): Source => ({
   computeWatermark: (ctx: WatermarkContext) => {
     const prevWatermark = ctx.run.watermark as PokemonRulesWatermark | undefined; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- opaque watermark from previous run
@@ -230,6 +232,7 @@ export const makePokemonRulesSource = (deps: {
         content,
         contentHash: hash,
         isPdf,
+        llm: deps.llm,
         slug: unit.id,
         sourceUrl: url,
         title,
