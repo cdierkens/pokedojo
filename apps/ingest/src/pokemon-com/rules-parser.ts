@@ -50,6 +50,10 @@ const TCG_TITLE_PATTERNS: readonly { category: RulesCategory; pattern: RegExp }[
   { category: "tournament-handbook", pattern: /tcg alternative play/i },
   { category: "tournament-handbook", pattern: /tournament rules handbook/i },
   { category: "tournament-handbook", pattern: /penalty guidelines/i },
+  { category: "tournament-handbook", pattern: /league challenges.*cups.*prerelease/i },
+  { category: "tournament-handbook", pattern: /store handbook/i },
+  { category: "rulebook", pattern: /mega evolution.*rule changes/i },
+  { category: "general-policy", pattern: /standards of conduct/i },
 ];
 
 // --- Public API ---
