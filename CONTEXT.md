@@ -10,10 +10,28 @@ PokeDojo is an interactive Pokémon TCG training platform. The industry only pro
 
 | Surface | Status | Description |
 |---------|--------|-------------|
-| **Content Hub** | Live | Articles, Glossary, Guides (MDX + Firestore). SEO/traffic driver. |
-| **The Toolbelt** | Live | Deck Checker, Meta Dashboard. Free utility tools for competitive players. |
-| **The Lab** | In progress | Interactive training scenarios (XState). Future paid tier. |
+| **The Academy** | In progress | Free educational content. Three sequential guides (Build, Learn, Play) + Glossary. MDX in repo. SEO/traffic driver. |
+| **The Dispatch** | Live | Timely content: articles + Dojo Dispatch newsletter archive. Free audience building. |
+| **The Toolbelt** | Live | Deck Checker, Card Search, Meta Dashboard. Free utility tools for competitive players. |
+| **The Dojo** | Future | Premium interactive training: scenarios (XState), Gyms, progress tracking. Paid tier. |
 | **The Oracle** | Internal | Ingest pipeline (Source→BigQuery→Transform→Firestore). Never user-facing. |
+
+### Navigation Model (4 items by user intent)
+
+| Nav Item | Intent | Contains | Free/Paid |
+|----------|--------|----------|-----------|
+| Academy | "Teach me" | Guides (Build, Learn, Play) + Glossary | Free |
+| Dispatch | "What's new" | Articles + Newsletter archive | Free |
+| Toolbelt | "Help me do" | Deck Check, Card Search, etc. | Free |
+| Dojo | "Practice with me" | Interactive scenarios, Gyms | Paid (future) |
+
+### Academy Guides
+
+Three guides organized by evergreen *skill*, not volatile meta:
+
+- **Build** — How to construct a competitive deck (card roles, ratios, structure, testing)
+- **Learn** — How to read and adapt to the metagame (meta literacy, matchups, teching, playtesting)
+- **Play** — How to execute in matches (sequencing, prize mapping, resource management, timing)
 
 ## Data Flow & Ownership
 
