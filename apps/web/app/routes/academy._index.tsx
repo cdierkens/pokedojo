@@ -79,7 +79,6 @@ export default function AcademyIndex() {
             </Link>
           ))}
         </div>
-
         {/* Glossary Link */}
         <div className="mt-16 border-t border-border/30 pt-12">
           <Link
