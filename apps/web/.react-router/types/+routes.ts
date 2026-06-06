@@ -14,6 +14,17 @@ type Pages = {
   "/": {
     params: {};
   };
+  "/academy/:guide/:chapter": {
+    params: {
+      "guide": string;
+      "chapter": string;
+    };
+  };
+  "/academy/:guide": {
+    params: {
+      "guide": string;
+    };
+  };
   "/newsletter/:editionId": {
     params: {
       "editionId": string;
@@ -23,6 +34,9 @@ type Pages = {
     params: {};
   };
   "/articles": {
+    params: {};
+  };
+  "/academy": {
     params: {};
   };
   "/articles/:slug": {
@@ -41,10 +55,19 @@ type Pages = {
       "scenarioSlug": string;
     };
   };
+  "/sitemap.xml": {
+    params: {};
+  };
   "/robots.txt": {
     params: {};
   };
   "/gyms": {
+    params: {};
+  };
+  "/feed.xml": {
+    params: {};
+  };
+  "/llms.txt": {
     params: {};
   };
   "/glossary": {
@@ -56,20 +79,20 @@ type Pages = {
   "/toolbelt/deck-check": {
     params: {};
   };
-  "/academy": {
-    params: {};
-  };
-  "/academy/:slug": {
-    params: {
-      "slug": string;
-    };
-  };
 };
 
 type RouteFiles = {
   "root.tsx": {
     id: "root";
-    page: "/" | "/newsletter/:editionId" | "/newsletter" | "/articles" | "/articles/:slug" | "/gyms/:gymSlug" | "/gyms/:gymSlug/:scenarioSlug" | "/robots.txt" | "/gyms" | "/glossary" | "/toolbelt" | "/toolbelt/deck-check" | "/academy" | "/academy/:slug";
+    page: "/" | "/academy/:guide/:chapter" | "/academy/:guide" | "/newsletter/:editionId" | "/newsletter" | "/articles" | "/academy" | "/articles/:slug" | "/gyms/:gymSlug" | "/gyms/:gymSlug/:scenarioSlug" | "/sitemap.xml" | "/robots.txt" | "/gyms" | "/feed.xml" | "/llms.txt" | "/glossary" | "/toolbelt" | "/toolbelt/deck-check";
+  };
+  "routes/academy.$guide.$chapter.tsx": {
+    id: "routes/academy.$guide.$chapter";
+    page: "/academy/:guide/:chapter";
+  };
+  "routes/academy.$guide._index.tsx": {
+    id: "routes/academy.$guide._index";
+    page: "/academy/:guide";
   };
   "routes/newsletter.$editionId.tsx": {
     id: "routes/newsletter.$editionId";
@@ -83,6 +106,10 @@ type RouteFiles = {
     id: "routes/articles._index";
     page: "/articles";
   };
+  "routes/academy._index.tsx": {
+    id: "routes/academy._index";
+    page: "/academy";
+  };
   "routes/articles.$slug.tsx": {
     id: "routes/articles.$slug";
     page: "/articles/:slug";
@@ -95,6 +122,10 @@ type RouteFiles = {
     id: "routes/gyms.$gymSlug.$scenarioSlug";
     page: "/gyms/:gymSlug/:scenarioSlug";
   };
+  "routes/sitemap[.]xml.ts": {
+    id: "routes/sitemap[.]xml";
+    page: "/sitemap.xml";
+  };
   "routes/robots[.]txt.ts": {
     id: "routes/robots[.]txt";
     page: "/robots.txt";
@@ -102,6 +133,14 @@ type RouteFiles = {
   "routes/gyms._index.tsx": {
     id: "routes/gyms._index";
     page: "/gyms";
+  };
+  "routes/feed[.]xml.ts": {
+    id: "routes/feed[.]xml";
+    page: "/feed.xml";
+  };
+  "routes/llms[.]txt.ts": {
+    id: "routes/llms[.]txt";
+    page: "/llms.txt";
   };
   "routes/glossary.tsx": {
     id: "routes/glossary";
@@ -119,14 +158,6 @@ type RouteFiles = {
     id: "routes/toolbelt._index";
     page: "/toolbelt";
   };
-  "routes/academy.tsx": {
-    id: "routes/academy";
-    page: "/academy" | "/academy/:slug";
-  };
-  "routes/academy.$slug.tsx": {
-    id: "routes/academy.$slug";
-    page: "/academy/:slug";
-  };
   "routes/_index.tsx": {
     id: "routes/_index";
     page: "/";
@@ -135,19 +166,23 @@ type RouteFiles = {
 
 type RouteModules = {
   "root": typeof import("./app/root.tsx");
+  "routes/academy.$guide.$chapter": typeof import("./app/routes/academy.$guide.$chapter.tsx");
+  "routes/academy.$guide._index": typeof import("./app/routes/academy.$guide._index.tsx");
   "routes/newsletter.$editionId": typeof import("./app/routes/newsletter.$editionId.tsx");
   "routes/newsletter._index": typeof import("./app/routes/newsletter._index.tsx");
   "routes/articles._index": typeof import("./app/routes/articles._index.tsx");
+  "routes/academy._index": typeof import("./app/routes/academy._index.tsx");
   "routes/articles.$slug": typeof import("./app/routes/articles.$slug.tsx");
   "routes/gyms.$gymSlug": typeof import("./app/routes/gyms.$gymSlug.tsx");
   "routes/gyms.$gymSlug.$scenarioSlug": typeof import("./app/routes/gyms.$gymSlug.$scenarioSlug.tsx");
+  "routes/sitemap[.]xml": typeof import("./app/routes/sitemap[.]xml.ts");
   "routes/robots[.]txt": typeof import("./app/routes/robots[.]txt.ts");
   "routes/gyms._index": typeof import("./app/routes/gyms._index.tsx");
+  "routes/feed[.]xml": typeof import("./app/routes/feed[.]xml.ts");
+  "routes/llms[.]txt": typeof import("./app/routes/llms[.]txt.ts");
   "routes/glossary": typeof import("./app/routes/glossary.tsx");
   "routes/toolbelt": typeof import("./app/routes/toolbelt.tsx");
   "routes/toolbelt.deck-check": typeof import("./app/routes/toolbelt.deck-check.tsx");
   "routes/toolbelt._index": typeof import("./app/routes/toolbelt._index.tsx");
-  "routes/academy": typeof import("./app/routes/academy.tsx");
-  "routes/academy.$slug": typeof import("./app/routes/academy.$slug.tsx");
   "routes/_index": typeof import("./app/routes/_index.tsx");
 };

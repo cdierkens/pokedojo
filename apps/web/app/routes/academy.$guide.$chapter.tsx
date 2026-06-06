@@ -23,7 +23,9 @@ const MDXComponents = {
   h1: (props: Record<string, unknown>) => <H2 className="mt-8 mb-4" {...props} />,
   h2: (props: Record<string, unknown>) => <H3 className="mt-6 mb-2" {...props} />,
   h3: (props: Record<string, unknown>) => <H4 className="mt-4 mb-2" {...props} />,
-  p: P,
+  p: (props: Record<string, unknown>) => (
+    <div className="leading-7 [&:not(:first-child)]:mt-6 text-content-secondary" {...props} />
+  ),
 };
 
 interface ChapterData {
