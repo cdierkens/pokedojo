@@ -1,0 +1,101 @@
+# Strategy Content Sources
+
+Catalog of sources for grounding Learn & Play academy guides.
+Last updated: 2026-06-06
+
+## Already Collected (Local)
+
+| Source | Location | Count | Coverage |
+|--------|----------|-------|----------|
+| justinbasil | `apps/ingest/data/guide/` | 32 files | Deck building fundamentals |
+| tcgmasterguide | `docs/research/pro-guides/` | 14 files | Deck archetypes, matchups |
+| Reddit r/pkmntcg | `apps/ingest/data/strategy/` | 8 files | Meta reports, tier analysis, competitive mindset |
+| Pokemon.com | `apps/ingest/data/strategy/` | 2 files | Official deck walkthroughs |
+| PokéBeach | `apps/ingest/data/strategy/` | 2 files | Deck deep-dives |
+| justinbasil videos | `apps/ingest/data/videos/` | 398 files | Video descriptions/summaries |
+
+## In BigQuery (Pipeline-Ingested)
+
+| Source | Category | Count | Notes |
+|--------|----------|-------|-------|
+| Limitless | meta-analysis | 5,745 | Tournament meta/deck compositions |
+| Limitless | tournament-results | 37 | Event results |
+| YouTube | strategy | 10 | Video metadata |
+| Reddit | meta-analysis | 16 | Posts |
+| PokéBeach | news/strategy | 43 | Article metadata |
+| Pokemon.com | strategy | 10 | Official articles |
+| TCGDex | core | 38,332 | Card data |
+
+---
+
+## NEW Ingest Targets (Validated)
+
+### ✅ Confirmed Accessible — Native Fetch
+
+| Source | URL Pattern | Content Type | Value |
+|--------|-------------|-------------|-------|
+| Limitless Decks | `play.limitlesstcg.com/decks` | Meta share %, win rates, matchup data | HIGH — current meta composition |
+| Limitless Deck Detail | `play.limitlesstcg.com/decks/{archetype}?format=standard` | Deck lists, matchup tables | HIGH — archetype deep-dives |
+| Limitless Tournaments | `play.limitlesstcg.com/tournaments` | Event results, standings | MEDIUM — tournament data |
+| SixPrizes (archive) | `sixprizes.com/{year}/{month}/{day}/{slug}` | Strategy articles (pre-2020) | MEDIUM — evergreen competitive concepts |
+| SixPrizes RSS | `sixprizes.com/feed/` | Article discovery | Discovery feed |
+
+### ✅ Confirmed Accessible — Chrome + Cookies
+
+| Source | URL Pattern | Cookie Context | Content Type | Value |
+|--------|-------------|---------------|-------------|-------|
+| Reddit r/pkmntcg | `old.reddit.com/r/pkmntcg/comments/...` | reddit.json | Strategy posts, meta reports | HIGH |
+| PokéBeach articles | `pokebeach.com/YYYY/MM/slug` | pokebeach.json | Deck analysis, meta articles | HIGH |
+| Pokemon.com strategy | `pokemon.com/us/strategy/...` | pokemon.json | Official deck walkthroughs | MEDIUM |
+
+### ❌ Confirmed Blocked — Need Chrome Script Testing
+
+| Source | URL | Native Status | Chrome Tested? | Notes |
+|--------|-----|---------------|----------------|-------|
+| pokemoncard.io | pokemoncard.io/articles, /meta, /strategy | 403 | NO | Deck database + articles |
+| pokemon-zone.com | pokemon-zone.com/articles/* | 403 | NO | TCG Pocket focused but has strategy |
+| PokéGuardian | pokeguardian.com | 200 homepage, 404 on /category/* | NO | News site, may have strategy buried |
+
+### ❌ Confirmed Dead / Merged / Unreachable
+
+| Source | Status | Notes |
+|--------|--------|-------|
+| ChannelFireball | Merged into TCGPlayer | Redirects to tcgplayer.com |
+| pokegoldfish.com | DNS ENOTFOUND | Domain dead |
+| ptcgradio.com | DNS ENOTFOUND | Domain dead |
+| cardclasher.com | DNS ENOTFOUND | Domain dead |
+| pokescrubs.com | DNS ENOTFOUND | Domain dead |
+| stadiumprism.com | DNS ENOTFOUND | Domain dead |
+| pkmntcg.guru | DNS ENOTFOUND | Domain dead |
+| justinbasil.com | DNS ENOTFOUND | Domain dead (content already cached locally) |
+| VictoryRoad | DNS failure | Domain dead |
+| TCGPlayer articles | 403 WAF | Heavy Cloudflare, manual paste only |
+| Medium blogs | 403 paywall | Manual paste only |
+| Metafy.gg | Accessible but paid video only | $5-$30 guides, nothing to scrape |
+
+### 🔍 Not Yet Discovered — Worth Searching
+
+| Source Type | Where to Find | Notes |
+|------------|---------------|-------|
+| YouTube strategy channels | Azul GG, Tablemon, ZapdosTCG, Tricky Gym, OmniPoke | Video descriptions + timestamps via YouTube API |
+| Reddit weekly threads | r/pkmntcg "Meta Monday", "Deck Help" | Recurring community meta discussion |
+| Substack/blog strategy writers | Search needed | Individual content creators |
+| Discord server archives | Competitive discords | Would need manual collection |
+
+---
+
+## Recommended Ingest Priority
+
+1. **Limitless Decks meta page** — structured data, current meta, accessible natively
+2. **SixPrizes archive** — hundreds of strategy articles, accessible natively via RSS
+3. **PokéBeach strategy articles** — Chrome scrape on discovery from homepage
+4. **Reddit strategy posts** — Chrome scrape, need to find posts via subreddit browsing
+5. **pokemoncard.io** — needs Chrome test, potentially rich if accessible
+6. **YouTube descriptions** — YouTube API, structured metadata
+
+## Tools
+
+- **`pnpm fetch:url <url> [--out file] [--html]`** — Chrome + cookie injection
+- **`pnpm context:capture <site>`** — Save cookies for new sites
+- **BigQuery** — `bq query` against `pokedojo_ingest.raw_items`
+- **Cookie contexts:** `data/contexts/{reddit,pokebeach,pokemon,twitter}.json`
