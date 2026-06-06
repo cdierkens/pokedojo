@@ -79,6 +79,27 @@ export default function AcademyIndex() {
             </Link>
           ))}
         </div>
+
+        {/* Glossary Link */}
+        <div className="mt-16 border-t border-border/30 pt-12">
+          <Link
+            className="group flex items-center justify-between rounded-xl border border-border/50 bg-surface-raised p-8 transition-all hover:border-brand/50 hover:shadow-lg hover:shadow-brand/5"
+            to="/academy/glossary"
+          >
+            <div className="flex items-center gap-6">
+              <span className="text-4xl">📖</span>
+              <div>
+                <H2 className="border-none pb-0 text-2xl group-hover:text-brand transition-colors">
+                  Glossary
+                </H2>
+                <P className="mt-1 text-sm opacity-80">
+                  Every competitive term defined — searchable reference for the language of competitive TCG.
+                </P>
+              </div>
+            </div>
+            <ArrowRight className="h-5 w-5 text-brand transition-transform group-hover:translate-x-1" />
+          </Link>
+        </div>
       </main>
     </div>
   );

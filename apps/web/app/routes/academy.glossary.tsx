@@ -12,6 +12,7 @@ import { ArrowRight, BookOpen, Hash, Search } from "lucide-react";
 import { Link, useLoaderData, useSearchParams } from "react-router";
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
+import { requireFlag } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runLoader } from "~/lib/run-effect";
 
@@ -23,7 +24,7 @@ export function meta() {
   return buildMeta({
     description: "Complete glossary of Pokémon TCG terms, mechanics, and competitive strategy vocabulary.",
     title: "Glossary",
-    url: `${SITE_URL}/glossary`,
+    url: `${SITE_URL}/academy/glossary`,
   });
 }
 
@@ -56,6 +57,7 @@ function toConceptWithFrequency(doc: GlossaryDoc): GlossaryConceptWithFrequency 
 }
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
+  await requireFlag("academy", request);
   const url = new URL(request.url);
   const query = url.searchParams.get("q") || "";
 

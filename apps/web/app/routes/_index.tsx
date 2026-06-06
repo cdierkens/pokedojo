@@ -178,7 +178,7 @@ export default function Index() {
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </Button>
             </Link>
-            <Link className="group" to="/glossary">
+            <Link className="group" to="/academy/glossary">
               <Button className="gap-2" size="lg" variant="secondary">
                 <Search className="h-4 w-4" />
                 Explore Glossary
