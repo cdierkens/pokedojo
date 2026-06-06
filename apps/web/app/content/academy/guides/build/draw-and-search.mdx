@@ -1,0 +1,92 @@
+---
+title: "Draw and Search"
+guide: "build"
+chapter: 3
+description: "Building a draw engine that keeps cards flowing and a search package that finds the right pieces at the right time."
+---
+
+# Draw and Search
+
+You can have the best attack plan in the format, but if you can't find your pieces, you'll never execute it. Draw and search cards are the lifeblood of every competitive deck — they turn a shuffled pile of 60 cards into a functioning strategy.
+
+## The Draw Engine
+
+Your draw engine is the collection of cards that replenish your hand. Without it, you play one card per turn and pray. With a strong draw engine, you consistently see 6-10 new cards every turn, finding exactly what you need.
+
+### Draw Supporters
+
+Supporters are your primary draw source. You can only play one per turn, so each one needs to count. Draw supporters generally fall into tiers:
+
+- **High-volume draw** — Discard your hand and draw 7 (or similar). Maximum cards seen, but you lose everything you're holding. Best when your hand is already empty or full of cards you don't need.
+- **Shuffle-and-draw** — Shuffle your hand into your deck and draw a set number. Safer than discarding because nothing is lost permanently, but you see fewer total new cards.
+- **Disruptive draw** — Shuffle both players' hands away and draw based on prizes remaining. Doubles as hand disruption against your opponent while refilling yours.
+- **Conditional draw** — Draw more cards if a condition is met (opponent KO'd something, your hand is small, etc.). Powerful when the condition is met, dead when it isn't.
+
+Most decks run 8-12 draw Supporters in some combination. The exact mix depends on your strategy — aggressive decks prefer high-volume draw that doesn't mind discarding, while setup-heavy decks prefer shuffle-draw that preserves resources.
+
+### Pokémon-Based Draw
+
+Many competitive decks supplement their Supporters with Pokémon that have draw Abilities. These sit on your bench and provide extra cards every turn without using your Supporter for the turn.
+
+The tradeoff: bench space is limited, and these Pokémon usually don't attack. They're also vulnerable to gusting and ability-lock. But when they stay up, they compound your draw turn after turn.
+
+Common patterns:
+- Pokémon that draw 1-2 cards per turn via Ability (consistent, low-impact)
+- Pokémon that draw up to a hand size (draw until you have X cards — more powerful but gives opponents information about your hand size)
+- Pokémon that draw when a condition is met (e.g., when you play an Item, when something is KO'd)
+
+### Item-Based Draw
+
+Some Items let you draw or look at extra cards. These are generally weaker than Supporters or Abilities on a per-card basis, but they're free to play alongside your Supporter for the turn. Decks that can chain multiple Items in a turn get more value from these.
+
+## The Search Package
+
+Search cards find specific cards from your deck. Where draw gives you random cards, search gets you exactly what you need.
+
+### Ball Cards
+
+Ball cards (named after various Poké Balls) are the backbone of every search package. They find Pokémon and put them where you need them:
+
+- **Universal search** — Find any Pokémon, usually with a cost (discard cards from hand). The most flexible option and a staple in nearly every deck.
+- **Basic-only search** — Find a Basic Pokémon and put it on your bench. No cost, but can't find evolutions. Critical for early setup.
+- **Multi-search** — Find 2+ Pokémon at once, usually with restrictions (HP cap, Basic only, etc.). Explosive when the conditions match your deck.
+
+Most decks run 8-10 search Items. The mix depends on your Pokémon:
+- Decks with many Basics lean on Basic-only search
+- Evolution-heavy decks prioritize universal search that can find any stage
+- Decks with low-HP Basics can exploit multi-search cards with HP restrictions
+
+### Supporter-Based Search
+
+Some Supporters search for Pokémon or other specific cards. These are powerful but cost your Supporter for the turn — meaning you don't draw. Use these when finding one specific piece is more important than seeing many new cards.
+
+### The Cost-Flexibility Tradeoff
+
+Every search card sits somewhere on a spectrum:
+- **Free but narrow** — No cost to play, but can only find specific types of cards
+- **Costly but universal** — Requires discarding or other costs, but finds anything
+
+Don't fill your deck with only the cheapest search cards if they can't find your key pieces. Conversely, don't run only costly universal search if cheaper options cover 90% of your targets.
+
+## How Many is Enough?
+
+The combined total of draw + search cards typically lands between 18 and 26 cards — often close to a third of your entire deck. That might sound like a lot, but consider:
+
+- You need to find your attacker in the first 2 turns
+- You need energy every single turn
+- You need specific cards at specific moments (gust on turn 3, switch after a KO)
+
+If your draw/search package is too thin, you'll have turns where you draw dead — you play your one card for turn and pass. Those turns are almost always game-losing against a competent opponent.
+
+> If you're losing games where you "just couldn't find anything," the answer is almost always more draw and search — not more of the thing you were looking for.
+
+## Balancing Draw and Search
+
+Draw and search serve different purposes and you need both:
+
+- **Draw** keeps your hand full and finds unexpected options
+- **Search** finds exactly what you need right now
+
+A deck with all draw and no search will see many cards but might not find the specific piece it needs on time. A deck with all search and no draw will find its first target but then run out of gas.
+
+The sweet spot: enough search to reliably find your core setup pieces in the first 2 turns, enough draw to keep flowing through the mid and late game when you need answers to what your opponent is doing.
