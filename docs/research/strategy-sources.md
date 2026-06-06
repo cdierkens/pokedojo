@@ -48,19 +48,20 @@ Last updated: 2026-06-06
 | PokéBeach articles | `pokebeach.com/YYYY/MM/slug` | pokebeach.json | Deck analysis, meta articles | HIGH |
 | Pokemon.com strategy | `pokemon.com/us/strategy/...` | pokemon.json | Official deck walkthroughs | MEDIUM |
 
-### ❌ Confirmed Blocked — Need Chrome Script Testing
+### ❌ Blocked Natively (403) — Need Chrome Script or Manual Check
 
 | Source | URL | Native Status | Chrome Tested? | Notes |
 |--------|-----|---------------|----------------|-------|
 | pokemoncard.io | pokemoncard.io/articles, /meta, /strategy | 403 | NO | Deck database + articles |
 | pokemon-zone.com | pokemon-zone.com/articles/* | 403 | NO | TCG Pocket focused but has strategy |
+| TCGPlayer articles | tcgplayer.com/... | 403 WAF | NO | Major TCG marketplace with strategy content |
+| Medium blogs | medium.com/tag/pokemon-tcg | 403 | NO | Individual strategy writers |
 | PokéGuardian | pokeguardian.com | 200 homepage, 404 on /category/* | NO | News site, may have strategy buried |
 
-### ❌ Confirmed Dead / Merged / Unreachable
+### ❌ Confirmed Dead (DNS ENOTFOUND)
 
 | Source | Status | Notes |
 |--------|--------|-------|
-| ChannelFireball | Merged into TCGPlayer | Redirects to tcgplayer.com |
 | pokegoldfish.com | DNS ENOTFOUND | Domain dead |
 | ptcgradio.com | DNS ENOTFOUND | Domain dead |
 | cardclasher.com | DNS ENOTFOUND | Domain dead |
@@ -68,10 +69,14 @@ Last updated: 2026-06-06
 | stadiumprism.com | DNS ENOTFOUND | Domain dead |
 | pkmntcg.guru | DNS ENOTFOUND | Domain dead |
 | justinbasil.com | DNS ENOTFOUND | Domain dead (content already cached locally) |
-| VictoryRoad | DNS failure | Domain dead |
-| TCGPlayer articles | 403 WAF | Heavy Cloudflare, manual paste only |
-| Medium blogs | 403 paywall | Manual paste only |
-| Metafy.gg | Accessible but paid video only | $5-$30 guides, nothing to scrape |
+| VictoryRoad | DNS ENOTFOUND | Domain dead |
+
+### ❌ Accessible But Not Useful
+
+| Source | Status | Notes |
+|--------|--------|-------|
+| ChannelFireball | Merged into TCGPlayer | Redirects to tcgplayer.com (403) |
+| Metafy.gg | Loads fine | All strategy content is paid video ($5-$30) |
 
 ### 🔍 Not Yet Discovered — Worth Searching
 
