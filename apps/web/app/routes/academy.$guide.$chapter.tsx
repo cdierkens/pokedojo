@@ -26,11 +26,6 @@ const MDXComponents = {
   p: P,
 };
 
-interface ChapterNav {
-  slug: string;
-  title: string;
-}
-
 interface ChapterData {
   chapter: number;
   content: string;
@@ -39,6 +34,11 @@ interface ChapterData {
   guideTitle: string;
   next: ChapterNav | null;
   prev: ChapterNav | null;
+  slug: string;
+  title: string;
+}
+
+interface ChapterNav {
   slug: string;
   title: string;
 }
@@ -179,7 +179,7 @@ export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/academy", label: "Back to Academy" }} />;
 }
 
-export function meta({ data }: { data: undefined | ChapterData }) {
+export function meta({ data }: { data: ChapterData | undefined }) {
   if (!data) return [{ title: "Chapter Not Found | PokeDojo" }];
   return buildMeta({
     description: data.description,

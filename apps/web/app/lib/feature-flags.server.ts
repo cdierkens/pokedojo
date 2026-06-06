@@ -45,11 +45,9 @@ function isDevContext(request?: Request): boolean {
 
 const NAV_ITEMS: NavItem[] = [
   { flag: "academy", label: "Academy", to: "/academy" },
-  { flag: "gyms", label: "Dojo", to: "/gyms" },
-  { label: "Glossary", to: "/glossary" },
-  { label: "Articles", to: "/articles" },
-  { label: "Newsletter", to: "/newsletter" },
+  { label: "Dispatch", to: "/articles" },
   { label: "Toolbelt", to: "/toolbelt" },
+  { flag: "gyms", label: "Dojo", to: "/gyms" },
 ];
 
 export async function getVisibleNavItems(request?: Request): Promise<NavItem[]> {

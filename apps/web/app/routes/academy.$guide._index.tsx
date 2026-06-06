@@ -66,6 +66,10 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   return { chapters, guide: guideMeta, guideSlug: guide };
 };
 
+export function ErrorBoundary() {
+  return <RouteErrorBoundary backTo={{ href: "/academy", label: "Back to Academy" }} />;
+}
+
 export default function GuideIndex() {
   const { chapters, guide, guideSlug } = useLoaderData<typeof loader>();
 
@@ -123,10 +127,6 @@ export default function GuideIndex() {
       </main>
     </div>
   );
-}
-
-export function ErrorBoundary() {
-  return <RouteErrorBoundary backTo={{ href: "/academy", label: "Back to Academy" }} />;
 }
 
 export function meta({ data }: { data: undefined | { guide: { title: string } } }) {
