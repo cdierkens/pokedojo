@@ -48,15 +48,20 @@ Last updated: 2026-06-06
 | PokéBeach articles | `pokebeach.com/YYYY/MM/slug` | pokebeach.json | Deck analysis, meta articles | HIGH |
 | Pokemon.com strategy | `pokemon.com/us/strategy/...` | pokemon.json | Official deck walkthroughs | MEDIUM |
 
-### ❌ Blocked Natively (403) — Need Chrome Script or Manual Check
+### ✅ Confirmed Accessible — Chrome Only (403 on native fetch)
 
-| Source | URL | Native Status | Chrome Tested? | Notes |
-|--------|-----|---------------|----------------|-------|
-| pokemoncard.io | pokemoncard.io/articles, /meta, /strategy | 403 | NO | Deck database + articles |
-| pokemon-zone.com | pokemon-zone.com/articles/* | 403 | NO | TCG Pocket focused but has strategy |
-| TCGPlayer articles | tcgplayer.com/... | 403 WAF | NO | Major TCG marketplace with strategy content |
-| Medium blogs | medium.com/tag/pokemon-tcg | 403 | NO | Individual strategy writers |
-| PokéGuardian | pokeguardian.com | 200 homepage, 404 on /category/* | NO | News site, may have strategy buried |
+| Source | URL Pattern | Content Type | Value |
+|--------|-------------|-------------|-------|
+| pokemoncard.io | `pokemoncard.io/articles` | 1,498 articles (meta reports, deck guides, news) | HIGH — large article archive |
+| TCGPlayer Infinite | `tcgplayer.com/content/pokemon/` | Deck guides, strategy articles (Dragapult guide, etc.) | HIGH — pro strategy content |
+
+### ⚠️ Accessible via Chrome — Low Value for Physical TCG Strategy
+
+| Source | URL | Content | Why Low Value |
+|--------|-----|---------|---------------|
+| pokemon-zone.com | pokemon-zone.com/articles/ | TCG Pocket guides | Mobile game, not physical TCG |
+| PokéGuardian | pokeguardian.com | Card reveals, set news | News only, no strategy |
+| Medium /tag/pokemon-tcg | medium.com/tag/pokemon-tcg | 39 stories total | Too sparse |
 
 ### ❌ Confirmed Dead (DNS ENOTFOUND)
 
@@ -91,12 +96,13 @@ Last updated: 2026-06-06
 
 ## Recommended Ingest Priority
 
-1. **Limitless Decks meta page** — structured data, current meta, accessible natively
-2. **SixPrizes archive** — hundreds of strategy articles, accessible natively via RSS
-3. **PokéBeach strategy articles** — Chrome scrape on discovery from homepage
-4. **Reddit strategy posts** — Chrome scrape, need to find posts via subreddit browsing
-5. **pokemoncard.io** — needs Chrome test, potentially rich if accessible
-6. **YouTube descriptions** — YouTube API, structured metadata
+1. **pokemoncard.io articles** — 1,498 articles, meta reports + deck guides, Chrome required
+2. **TCGPlayer Infinite** — pro deck guides (Dragapult, etc.), Chrome required
+3. **Limitless Decks meta page** — structured data, current meta, accessible natively
+4. **SixPrizes archive** — hundreds of strategy articles, accessible natively via RSS
+5. **PokéBeach strategy articles** — Chrome scrape on discovery from homepage
+6. **Reddit strategy posts** — Chrome scrape, need to find posts via subreddit browsing
+7. **YouTube descriptions** — YouTube API, structured metadata
 
 ## Tools
 
