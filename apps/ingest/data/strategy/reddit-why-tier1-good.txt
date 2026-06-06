@@ -1,0 +1,580 @@
+jump to content
+MY SUBREDDITS
+POPULAR-ALL-USERS | ASKREDDIT-PICS-FUNNY-MOVIES-GAMING-WORLDNEWS-NEWS-TODAYILEARNED-NOTTHEONION-EXPLAINLIKEIMFIVE-MILDLYINTERESTING-DIY-VIDEOS-OLDSCHOOLCOOL-TWOXCHROMOSOMES-TIFU-MUSIC-BOOKS-LIFEPROTIPS-DATAISBEAUTIFUL-AWW-SCIENCE-SPACE-SHOWERTHOUGHTS-ASKSCIENCE-JOKES-ART-IAMA-FUTUROLOGY-SPORTS-UPLIFTINGNEWS-FOOD-NOSLEEP-CREEPY-HISTORY-GIFS-INTERNETISBEAUTIFUL-GETMOTIVATED-GADGETS-ANNOUNCEMENTS-WRITINGPROMPTS-PHILOSOPHY-DOCUMENTARIES-EARTHPORN-PHOTOSHOPBATTLES-LISTENTOTHIS-BLOG
+MORE »
+reddit.com pkmntcgcomments
+Want to join? Log in or sign up in seconds.
+this post was submitted on 08 Oct 2025
+114 points (91% upvoted)
+shortlink: 
+Submit a new text post
+pkmntcg
+join
+
+A subreddit for fans and players of the Pokémon Trading Card Game!
+
+For the online game, visit /r/PTCGL
+
+To trade/buy/sell cards, see /r/pkmntcgtrades
+
+To share pulls, collections, or get help identifying obscure cards, see /r/pkmntcgcollections or /r/PokemonTCG/
+
+Professor or League leader? learn how to apply for a Professor flair here
+
+World Championship competitor? Learn how to get your very own WCS flair here!
+
+Rules:
+
+Treat each other well.
+Read our FAQ before posting.
+Google is your friend!
+Do not post pulls or purchases here (try /r/pkmntcgcollections or /r/PokemonTCG/).
+Posts asking for decklists will be removed.
+Please review our guidelines on self-promotion and sharing links. (And, see #7 below)
+Threads must have some sort of substance to them. Please refrain from creating a new thread just to post a single link in it.
+Use informative thread titles.
+Ask any beginner/quick questions in the stickied questions thread.
+Please post in the appropriate subreddit within the Pokemon TCG Network.
+a community for 15 years
+MODERATORS
+MESSAGE THE MODS
+discussions in r/pkmntcg
+<>
+X
+143 · 7309 comments
+Rulings, Quick Questions, and New Player Resources Thread
+Welcome to Reddit.
+
+Where a community about your favorite things is waiting for you.
+
+BECOME A REDDITOR
+
+and subscribe to one of thousands of communities.
+
+×
+
+114
+
+Why are Tier 1 Decks so Good?Meta Discussion
+
+submitted 8 months ago * by teakoVA
+
+Hi, I’m a newer player to the TCG, but have been playing a lot of different card games throughout my life. My favorite part of any card game is playing with so many different kinds of decks and strategies, and with my love for Pokemon being so strong, I was thoroughly impressed by how many decks (atleast in the current meta) have a genuine shot at winning a Cup or Challenge…but to win that best of 3? To make it to Day 2? To win it all at a Regional, International, or Worlds??? That requires a deck that changes the way the standard game is played.
+
+Now again, I’m still newer to the game (started when Black Bolt and White Flare released), but I’d like to think I got a decent idea on what makes Tier 1 decks so good!
+
+You win by knocking out your opponent’s active Pokemon until you take all your prize cards. Easy enough to understand, but the best decks reach this goal in either unique or easy ways that dwarfs the rest of the meta. Let’s take a look at some of these decks (ranked from best to not as good):
+
+Accelerated Prize Trades via Bench Knockouts:
+Dragapult + Dusknoir
+Gardevoir + Munkidori
+Grimmsnarl + Frosslass + Munkidori
+Wellspring Ogerpon
+Hydregion
+
+Remember how I said you win by knocking out your active opponents active? Well with these decks, the bench is easy pickings. PultNoir is easily the best at demolishing your bench. It’s the whole reason players sought after 70hp basics at a minimum. 200dmg AND THEN being able to place 6 damage counters (there aren’t many bench blockers that can stop this at the moment) ANYWHERE is very powerful. It lets you set up multi-prize turns, slowly setting your opponent’s board up until you go for the 4-5 prize knockout turn. Combining Pult with other bench hitters like Dusknoir, Hawlucha, and (sometimes) Munkidori makes this deck a menace to your bench, and can turn your 3 prize lead into an inescapable loss. The rest of the decks mentioned also perform this damage manipulation and bench sniping via its attackers or damage counters, but PultNoir is easily the best at this playstyle!
+
+Easily Knockout ANYTHING in the Active Spot
+Raging Bolt
+Gholdengo
+Alakazam
+
+These decks do NOT care how much HP your active Pokemon has. Even in the Mega format, with beefy boys like 380hp Venasaur, you can bet that these decks can one shot your Pokemon no problem. Sure, they’re not doing anything unique with regards to just knocking out your active Pokemon, but the fact that it can be done easily and consistently is what makes these decks stand out. Raging Bolt and Gholdengo are pretty close with regards to this concept, Raging Bolt is only higher because its damage scales 20 points more than Gholdengo! Alakazam is the newest player to the scene and can take quick KOs too, so don’t doubt it! It performs another way of manipulating the game:
+
+Single-Prize Pokemon Focused
+Alakazam
+Gardevoir
+Ethan’s Typhlosion
+
+These decks thrive off of leaving a Pokemon that only costs 1 prize in the active spot. With 6 prize cards needed to win, you need to knockout anywhere between 4-6 Pokemon if you want to beat a single prize deck! Sure, single prize Pokemon have low HP, but they make the game very slow for you. These decks are capable of taking 2 prize cards a turn while you sit there only taking one prize card a turn. It’s simple math, if you take 1 prize a turn and they take 2, who is reaching 6 first? Alakazam is the best single prizer right now and can knock out anything in the active spot. Gardevoir decks utilize 2-prize Pokemon, but their main attackers (and what tends to be in the active) are 1-prizers like Scream Tail and Drifloon. Ethan’s Typhlosion was the best single-prize deck before Alakazam, but fell behind due to the need for some extra setup (still a fun deck though!)
+
+Consistency and Draw Engines
+Gholdengo
+N’s Zorark
+Joltik Box
+Alakazam
+Tera Box
+Dragapult
+
+The ability to do the exact same gameplan, every game, no matter the situation, is what makes a good deck great. Furthermore, being able to see more cards in your deck is also amazing. Gholdengo being its own draw engine and one hit wonder attacker is what makes it so amazing, and combining that with the Lunatone engine really has bumped its consistency this format. Joltik Box is one of the best early game set up decks, you can almost always start the game the exact same way, Miraidon into Joltik and iron hands, and then charge your Iron Hand for 2-prize knockouts on 1-prizers (also another manipulation of game rules) Alakazam draws through its entire deck. Tera Box with its Noctowl can grab whatever cards it needs. N’s Zorark is like Gholdengo in that it’s its own draw engine and attacker. Dragapult has Drakloaks so you’re always looking at cards in your deck. More cards seen means more possible plays.
+
+Energy Acceleration/Low Energy Requirements
+
+Left this out on my initial post but added this thanks to u/KarnSilverArchon!
+
+Energy Accelerators - Gardevoir - Charizard - Grimmsnarl - Tealmask Ogerpon
+
+Low Energy Requirments - Ceruledge - Alakazam - Ethan’s Typhlosion
+
+You can attach one energy a turn. This is to try to limit to stronger attacks in the game from being spammed early. It’s to give time to setup strong attacks? These decks ignore that rule and blitz through energy attachments with their Pokémon’s abilities OR only need one energy to hit for big damage. u/KarnSilverArchon notes, “A lot of decks could be really good IF they could reliably set up an attack in one turn, but they cannot. All of these decks can.” This reigns strongly throughout the game, because the fact is, you cannot attack unless you have energy. And energy takes time to setup. Well, not for these decks, they can very quickly go from 0 energy to 3-4 in one turn, blindsiding you and moving up in the prize trade. Or they only need one energy to start taking you down.
+
+Toolbox Decks
+Tera Box
+Gardevoir
+Joltik Box
+Armarouge Box
+Eevee Box
+
+These decks have all the tools needed to deal with almost any deck out there. Tera Box and its myriad of attackers alongside its Noctowl engine is what allows it to face off against any deck, and ATLEAST have a fighting chance. Gardevoir is mentioned here because it can adjust its gameplan according to each deck it faces, and still have an amazing chance at winning each one (it’s BDIF for a reason). Joltik, Armarouge, and Eevee box all revolve around this same concept, using the necessary pokemon to win a matchup.
+
+Best Decks (In my opinion) Right Now?
+Gardevoir
+Dragapult
+Gholdengo
+Terabox
+
+Noticed how these decks showed up multiple times? They accomplish multiple plans at once.
+
+Gardevoir? Consistent, toolbox deck, single prize attackers, energy acceleration. BDIF for a reason.
+
+Dragapult? Consistent, bench snipes and multiprize turns.
+
+Gholdengo? Most consistent, energy acceleration (in a sense), and OHKOs anything.
+
+Terabox? Can answer most decks.
+
+These decks can consistently get their gameplan rolling from start to finish.
+
+Summary
+
+So that’s what I gathered in terms of winning deck archetypes. I know there’s a few decks that I missed like mill decks (discarding your deck to 0 cards like Great Tusk or Wugtrio), wall decks (Cornerstone Mask Ogerpon, Crustle, and Iron Thorns) and many others. The reason being is these decks are meta calls, and can be amazing if timed correctly, but terrible if timed wrong. Japanese City Leagues are always fun to watch because there’s tons of decks used there that take it all (Grimmsnarl seems to be back on the rise with Lillies Determination in the meta)
+
+But what are your thoughts? Anything you agree/disagree on? Would love to hear from y’all!
+
+62 commentssharesavehidereport
+all 62 comments
+sorted by: best
+Want to add to the discussion?
+
+Post a comment!
+
+CREATE AN ACCOUNT
+
+[–]KarnSilverArchon 74 points 8 months ago 
+
+You forgot arguably one of the most important factors: Energy Acceleration/Requirement. Its probably the biggest reason Grimmsnarl, Gardevoir, and Charizard are all considered good, and to an extent Ghouldengo and Tera Box. A lot of decks could be really good IF they could reliably set up an attack in one turn, but they cannot. All of these decks can.
+
+permalinkembedsavereportreply
+
+[–]teakoVA[S] 15 points 8 months ago 
+
+Ooo that’s a good one to add in! I was wondering where to put Charizard but that’s an excellent section to put in. Any other thoughts here? I’ll tag you in the post here :)
+
+permalinkembedsaveparentreportreply
+
+[–]averageweebchan 8 points 8 months ago 
+
+Zard can be in accelerated prize cards due to dusknoir and briar
+
+permalinkembedsaveparentreportreply
+
+[–]ConfusedSpoink 3 points 8 months ago 
+
+Oh yeah, Dusknoir got mentioned with Dragapult, but Briar is a good call out.
+
+permalinkembedsaveparentreportreply
+
+[–]KarnSilverArchon 2 points 8 months ago 
+
+Nah, the rest looks good to me.
+
+permalinkembedsaveparentreportreply
+
+[–]ConfusedSpoink 2 points 8 months ago* 
+
+I'll add on that this applies to Alakazam and Ethan's Typhlosion too. In their case, they don't have energy acceleration, but a one-energy requirement. It's actually more essential in single-prize decks, because the downside of running single-prizers is that you have to set up more attackers over the course of the game.
+
+permalinkembedsaveparentreportreply
+
+[–]teakoVA[S] 3 points 8 months ago 
+
+Good point I’ll add that info! Mentioning ceruledge too as it’s picking up in the meta as of late due to Lunatone engine
+
+permalinkembedsaveparentreportreply
+
+[–]midnight_fisherman 1 point 8 months ago 
+
+Consider conkeldurr as well in this regard, and as a single prize deck. The deck only runs jet energy to break retreat lock, and enrichment energy only for the draw.
+
+permalinkembedsaveparentreportreply
+
+[–]RunicKrause 4 points 8 months ago 
+
+That said, it's bizzare to me they want to waste art and cardboard on so many pokemon with subpar stats and 3 or 4 energy requirements. I know they want to make the EX crowd look good by comparison but having 80% of the card pool invalid is not great design. It's a good business practice. But not great design.
+
+It's not like anyone is going to actually start stacking up 3 metal energy on a <200 hp pkmn manually and expect to be able to compete.
+
+Thankfully I only play online so no worries there (VTES and Netrunner irl for me).
+
+permalinkembedsaveparentreportreply
+
+[–]TVboy_ 7 points 8 months ago 
+
+Magic (mtg) tries to do this, and as a result they are constantly having to ban cards with every set because they make more strong cards than they have the resources to test and balance. Pokémon hasn't had to ban a card from Standard in like 8+ years, because they have decided it's better to be conservative with their designs and limit the number of strong cards, knowing that the majority of people that buy the cards don't actually care how strong the card is.
+
+permalinkembedsaveparentreportreply
+
+[–]RunicKrause 1 point 7 months ago 
+
+Yeah, I see that. Netrunner's one of the best 1v1 games I've every played but they've had this problem as well. Despite the designers' best efforts, some cards break the meta so that there's only a few decks available that are competitive, and the only way to adjust is bans.
+
+VTES is another game that has not needed more than a dozen bans in 30 years, and their Standard allows cards from '94. But there the multiplayer aspect works a lot in its favor, and 1v1 games don't have that luxury.
+
+I'm new to modern Pokemon, so I'm interested to see how they tackle the meta balance. Is there an escape from "essentially 5 decks in competitive" for duel games? Does Pokemon even need to balance around that? As you said, they don't really, since the sales aren't in the competitive scene. That said, I think there's a lot to be said about their latest additions to the Fighting package.
+
+permalinkembedsaveparentreportreply
+
+[–]Excidiar 1 point 7 months ago 
+
+... Ooh I hate that toad.
+
+permalinkembedsaveparentreportreply
+
+[–]nope6899 1 point 7 months ago 
+
+Its supporters and stadiums that break the game for pokemon.
+
+permalinkembedsaveparentreportreply
+
+[–][deleted] 2 points 8 months ago 
+
+I'm not sure it's actually possible to make cards that are mathematically equally good. The game wouldn't really work well if they were all equally strong either. All decks would just be effectiveness boxes, Iono wouldn't be too disruptive because you'd draw into cards equally strong as those already out. Iono works not just because the hand is small, but because you can draw into cards that won't help in a scenario.
+
+permalinkembedsaveparentreportreply
+
+[–]digitalghost-dev -2 points 8 months ago 
+
+You do realize not everyone plays the game and just likes to collect, right?
+
+permalinkembedsaveparentreportreply
+
+[–][deleted] 2 points 7 months ago* 
+
+Honestly, that's just an argument for their position. Why does it matter that all the cards are equally strong if most people collect? They won't care about the stats, so they shouldn't be part of the equation.
+
+permalinkembedsaveparentreportreply
+
+[–]RunicKrause 1 point 7 months ago 
+
+This. For collectors, they collect no matter the text. For players, waste of binder space is just waste. The collector argument doesn't really come into play here. If the question is about viable rules, and the party doesn't care about the rules, they're not relevant at that particular moment.
+
+permalinkembedsaveparentreportreply
+
+[–]ScarecrowTraveler 1 point 7 months ago 
+
+Having to balance 1,025 Pokemon + Trainers seems crazy. Magic has to ban cards constantly.
+
+permalinkembedsaveparentreportreply
+
+[–]RunicKrause 2 points 7 months ago 
+
+Yes, but those two are different things altogether. There's a lot to collect in PKMN and I'm sure those who love it, love it. For players having to generally toss 9/10 of cards in a booster is a waste.
+
+For the players' side, there are people who enjoy the aesthetics as well to an extent. Pokemon has always been a personal hobby where everyone has favorites. None of mine are anywhere near playable in the TCG at the moment. There's a missed potential for fantasy fulfilment, which is ultiamtely at a core of gaming. For mathematical conundrums, people are better off with chess or forming another master's thesis in sciences. There's a reason people play Pokemon, or any game for that matter, and mostly those reasons are not just getting the kicks for wining with the best thing.
+
+There's an art to maintaining a balance as well. Pokemon isn't doing a very good job at that. I don't know if they have to, or if it's a huge problem, really. But the fact is they aren't.
+
+permalinkembedsaveparentreportreply
+
+[–]digitalghost-dev 2 points 7 months ago 
+
+I see what you mean. I’d love if they made a viable Cacturne ex card. I also don’t like that they have 3 Crustle IRs and no Cacturne IR/SIR.
+
+I’m just thinking about it from TPCI’s side. More people are joining the competitive side and more people are collecting. What they’re doing is working. Why change? Less work for them.
+
+Not saying I agree with it but it helps to think from their perspective
+
+permalinkembedsaveparentreportreply
+
+[–]CoconutHeadFaceMan 2 points 8 months ago 
+
+Not everything needs to be meta, but the amount of bulk in Pokemon that’s just straight-up useless as anything other than a spot in a binder is wild. I started pivoting towards Magic this year with how rancid Pokemon has gotten with the scalping/investors, and I’m blown away by how that game tries to make most cards functional in at least one format. The existence of drafts/limited play alone makes the sets feel so much more cohesive and well-designed. Drafting would be a challenge in Pokemon due to the evolution mechanic, but I really wish there was support for formats other than Standard.
+
+permalinkembedsaveparentreportreply
+
+[–]RunicKrause 1 point 7 months ago 
+
+Try VTES. Really. If you play with people and have an IRL group, it's the best game for balance. It's wild. You need 4-5 people, yes, but if you can manage that, it's worth the try.
+
+As for duel games, I agree with the formats. Limited stuff on Live, like drafts, would go a long way to give those Steelixes and Toxicroaks any room to shine.
+
+permalinkembedsaveparentreportreply
+
+[–]SpecialHands 1 point 7 months ago 
+
+this wasn't always the case, in the RSE era there were plenty of good stage 1s/2s that weren't exs, plenty of bulk that wasn't completely useless.
+
+permalinkembedsaveparentreportreply
+
+[–]digitalghost-dev 1 point 8 months ago 
+
+I get that but like my original comment stated, not everyone feels that way. A random Diglett might seem useless in a binder to you but there are people that only collect Diglett. Same goes for every Pokemon.
+
+permalinkembedsaveparentreportreply
+
+[–]CoconutHeadFaceMan 2 points 8 months ago 
+
+There’s no reason it has to be useless for one side or the other, though. The quality standards for artwork in the Pokemon TCG are high enough that collectors who don’t play will enjoy a card regardless of whether or not it’s interesting to play, but players who don’t collect can’t get the same enjoyment out of an uninspired card that happens to have nice art. Yet 80% of a given set is just that.
+
+permalinkembedsaveparentreportreply
+
+[–]Tatsugiri_Enjoyer 2 points 8 months ago 
+
+The blind spot in this argument is that a huge number of kids play Pokemon, and a large percentage of those kids make up their decks based on what they have access to, whether that's opening a few packs or some random bulk. It's perfectly fine to make simple cards that work well in that space, and you can argue its basically a format on its own.
+
+That said, magic just has a much much broader design scope than pokemon when it comes to what an individual card can do. Keywords, the stack, and mana management open up a whole mess of interactions within a single card in the same way Pokemon's heavy search/draw heavy game design opens up lots of interactions within a single turn. They're just different philosophies, which makes sense as the games also have fundamentally different audiences.
+
+permalinkembedsaveparentreportreply
+
+[–]bduddy -1 points 7 months ago 
+
+Maybe the average Magic common is "closer" to being competitive than the average Pokemon common, but that doesn't mean it actually is competitive. The Pokemon metagame is way more diverse than the Magic Standard metagame at this point.
+
+permalinkembedsaveparentreportreply
+
+[–]Terminator_Puppy 1 point 7 months ago 
+
+It's limiting and wrong to just try to compare standard Magic as the way people play to pokémon. Commander, draft and standard are each played plenty and cards from all eras of magic are relevant in commander.
+
+permalinkembedsaveparentreportreply
+
+[–]CoconutHeadFaceMan 1 point 7 months ago 
+
+Did you miss the point where I mentioned Magic having multiple supported formats? Yeah, their Standard is totally cooked, but you can actually find other formats to play in. Commander and Limited are arguably more common than Standard over there, and Modern and Pauper have small scenes in most areas. With Pokemon, it’s basically Standard or bust. If you’re sick of Vivi, you can play a different format. If you’re sick of Gardevoir, you have to wait until it rotates out. Don’t get me wrong, they have plenty of problems over there, but they also have enough ways to play the game that you can actually try to curate your experience, which is not the case for Pokemon right now.
+
+permalinkembedsaveparentreportreply
+
+[–]krutton2 0 points 8 months ago 
+
+Lol I'm pretty sure we are all aware the vast majority only collects and doesn't play the game.
+
+permalinkembedsaveparentreportreply
+
+[–]TallRedBeard 13 points 8 months ago 
+
+This was pretty thorough. I appreciate it.
+
+permalinkembedsavereportreply
+
+[–]teakoVA[S] 10 points 8 months ago 
+
+Thank you! I used to teach K-12 and my whole concept is if I can’t explain something then I don’t really know it.
+
+This was sort of a test for me so I appreciate you reading through it :)
+
+permalinkembedsaveparentreportreply
+
+[–]Lyomak 8 points 8 months ago 
+
+*Cries in Raging Bolt.
+I noticed a worrying drop in the statistics of Bolt's usage in Japan in the last 3 weeks, I just started playing TCG with that deck and I hope it doesn't fall for some months at least.
+
+permalinkembedsavereportreply
+
+[–]teakoVA[S] 4 points 8 months ago 
+
+I think it’s just because Gholdengo got some better tools from the new set than Raging Bolt. I really like the deck though, I saw some Joltik Box + Raging Bolt variants running around too!
+
+Can Raging Bolt run solrock + Lunatone engine or nah?
+
+permalinkembedsaveparentreportreply
+
+[–]District-X 2 points 8 months ago 
+
+Problem with Solrock + Lunatone in Raging Bolt is that Raging Bolt needs energy on the board, not in the discard pile
+
+permalinkembedsaveparentreportreply
+
+[–][deleted] 3 points 8 months ago 
+
+You can still use Sada with it though, so you can effectively draw 6 cards off of one energy "discard". Which sounds really strong.
+
+permalinkembedsaveparentreportreply
+
+[–]District-X 3 points 8 months ago 
+
+I might give it a go, what's the harm?
+
+permalinkembedsaveparentreportreply
+
+[–]District-X 3 points 8 months ago 
+
+Yeah so I tested it and the issue is bench space. Lunatone and Solrock are taking up two valuable spots that another Teal Mask Ogerpon could be using. Without having multiple Teal Mask's in play you run the risk of missing key numbers from having the extra grass energy in hand. And to a lesser extent there's no room to put Fez down, maybe there's no need for Fez?
+
+Having the extra draw was great until you realise you've got two Teal Mask's in hand that you can't put down and ramp up Raging Bolt. Maybe if there's an emphasis on Area Zero coming out, potentially adding some Colress' Tenacity, that could work? Idk
+
+Maybe someone with more talent could make it work but it felt clunky in my limited play testing
+
+permalinkembedsaveparentreportreply
+
+[–][deleted] 1 point 7 months ago 
+
+I'm not a Bolt player, so I couldn't really say. But I've also heard that it doesn't work well, so I won't say I'm surprised! I suppose you'd have to reconsider the Teal Masks in the deck then, but that sounds awful since you can only use Lunatone once a turn as well. Even with multiple Lunatone out. It sounds good in theory, but I understand why it falls short.
+
+permalinkembedsaveparentreportreply
+
+[–]CowardPantato 1 point 7 months ago 
+
+I think ruling for Sada is you draw max 3 cards. It would be quite insane if able to draw 6.
+At least the Bolt players i've gone against always only drew 3 even if they attached 2 energies
+
+permalinkembedsaveparentreportreply
+
+[–][deleted] 1 point 7 months ago 
+
+You draw 3 when discarding with Lunatone, then 3 when playing Sada. I meant six in total!
+
+permalinkembedsaveparentreportreply
+
+[–]CowardPantato 1 point 7 months ago 
+
+ah i misunderstood your original comment.
+
+permalinkembedsaveparentreportreply
+
+[–]whocares4506 1 point 7 months ago 
+
+it can still be viable if you focus on it being a single prize deck in the early game and then closing with raging bolt ex or bloodmoon
+
+you might need to play 2 of the reg raging bolt as prizing 1 is just brutal
+
+permalinkembedsaveparentreportreply
+
+[–]topyoash 8 points 8 months ago 
+
+You said nothing can stop the 6 damage counters to the bench placed by Dragapult, but the effect can actually be prevented by Team Rocket's Articuno, Mist Energy, or Rabsca, and pokemon with the Unaware ability are immune to it. Though you're half right that these answers aren’t common to the meta. I think the usual responses would be to remove the damage with a munkidori, penny, turo's scenario, or discarding the damaged pokemon with a stadium change.
+
+permalinkembedsavereportreply
+
+[–]teakoVA[S] 8 points 8 months ago 
+
+Yup I’ll add that info in thank you! I forgot those exist simply because it’s not often they’re played. Mist energy seems to be seeing more play due to Alakazam though!
+
+permalinkembedsaveparentreportreply
+
+[–]55Wildman 1 point 8 months ago 
+
+Picnic basket is also teched into some decks because of how popular bench KOing and damage counter placement is. Sometimes one picnic basket can ruin a tm devo play to extend the game by a turn.
+
+There is also a stadium being printed (came out in inferno x set in Japan) that prevents the effects of attacks and abilities from placing damage counters on benched Pokemon.
+
+One final mention is the promo “Damp” Psyduck that prevents Pokemon (Dusclops/Dusknoir) from KOing themselves to place their damage counters. But this is probably even more niche than the picnic basket right now, and would only be included as a meta call if you expected a ton of pult/noir.
+
+permalinkembedsaveparentreportreply
+
+[–]cetama 4 points 7 months ago 
+
+Thanks for compiling this! Very clearly worded and organized for someone new to the game. I wish I had your insight and the ability to put it on paper a few months after I became interested in the game. I'm relatively new to the game as well.
+
+Personally I don't know how much of the top tier decks are top tier because they've been picked up by the best players in the game. Would Gardy still be the BDIF if it didn't win Atlanta and the top players who currently pilot it have focused on different decks? The format changes very quickly compared to the immense number of possible decks one can try to fully optimize each archetype. My impression is that decks picked up by the best players have a better chance of being close to optimal than the ones that don't.
+
+Also, the properties of top tier decks may depend a lot on the meta. With Munkidori so prevalent, leaving damage on the board is too risky, making decks that can single hit KO more likely to do better than decks that don't. Similarly, with Fez almost in every deck, decks that can build up to do multi-prize turns (often by delaying easier single prize KOs) have an advantage because the opponent gets less chance to use flip-the-script.
+
+permalinkembedsavereportreply
+
+[–]AlwaysStoryTime 2 points 7 months ago 
+
+A cool post to summarize things. Def keeping this one handy.
+
+I personally love Festival Lead. Single prize deck, great draw engine, rare mulligans, water & grass helps with some of the big boys… I can one shot a 380. Added Shaymin & recent Psyduck to handle bench damage or dusclops/noir.
+
+permalinkembedsavereportreply
+
+[–]teakoVA[S] 1 point 7 months ago 
+
+I’ve been eyeing those decks! I’ve been looking at the Hydrapples, Mega Vensaurs, Ogerpon + Meganiums, Festival Leads…
+
+What are your thoughts on grass decks rn?
+
+permalinkembedsaveparentreportreply
+
+[–]Trbochckn 2 points 7 months ago 
+
+Putting together an Alakazam deck right now. Played it on TCG live and it's so dang fun.
+
+permalinkembedsavereportreply
+
+[–]zweieinseins211 2 points 7 months ago 
+
+Consistency and a good overall matchup spread. Simple as that.
+
+permalinkembedsavereportreply
+
+[–]GREG88HGStage 1 Professor‎  1 point 8 months ago 
+
+Becaus The Pokémon Company wishes that
+
+permalinkembedsavereportreply
+
+[–]zellisgoatbond 1 point 8 months ago 
+
+There's another really important notion relating to consistency that you've not touched on yet. As the game progresses, the source of most of your actions tends to change. Early on, you have access to a lot of cards and most of your decision making focuses on playing those cards. But later on in the game you'll have fewer cards in your deck, and usually fewer cards in your hand because of hand disruption. So there's a lot of utility in decks which can function "on the board" so to speak. This is one of the big big reasons that Gardevoir is really strong imo - psychic embrace gets that energy on the board [which also means that you have a lot of mobility if the wrong Pokémon gets stuck in the active], Munkidori sends the damage over for some spread or some damage fixing, and Artazon gives you access to some more Munkidori or the likes of Scream Tail. Your hand can be disrupted in a few ways, but it's very hard to disrupt your opponent's Pokémon too much beyond just knocking them out.
+
+permalinkembedsavereportreply
+
+[–]yws_eclipse 1 point 8 months ago 
+
+Do want to point out that one of Eevee's normal gameplans is just set up Flareon asap to put Energy on your Bench, so I'd put it in the Energy acceleration category as well. This isn't a 100% consistent gameplan, of course (sometimes you just Angelite spam and that usually needs to happen really early to work, won a Zard game by abandoning Flareon to Angelite instead), but it happens often enough to warrant being in that group imo
+
+permalinkembedsavereportreply
+
+[–]ScathachWhen 1 point 8 months ago 
+
+Tera box is not bad but kind of a crime to not Spotlight pidgey zard over it. The rest of the meta is at the mercy Garde, Zard, Pult, Dengo and the tier after those contains meta call decks like Zoro, Grimm, and which are going to be better or worse depending on which of the aforementioned three are the most popular ( ex Grimm does well into Garde but not into zard or dengo)
+
+permalinkembedsavereportreply
+
+[–]National_Savings_351 1 point 7 months ago 
+
+honnetement, je n'aime pas les deck meta, je m'en inspire mais je prefere crée de nouvelles stratégies en illimités. c'est peut etre moins pratique pour le online mais c'est plus alisant
+
+permalinkembedsavereportreply
+
+[–]vincentz2 1 point 7 months ago 
+
+Why Steven metagross can’t make it to the meta ? I see a lot of value in it … just missing something to OHKO must of the things, but with the new Ace specs (that leaves you 10 HP if you were to be KOed) and with Genesect, I can see it to be a good match up … been trying to get it working …
+
+permalinkembedsavereportreply
+
+[–]Infinite_Change2431 1 point 7 months ago 
+
+Alakazam was mentioned several times but didn't crack your summary for best desks. What holds it back? Do you think this deck could move forward or backward next rotation?
+
+permalinkembedsavereportreply
+
+[–]RuxinRodney 1 point 7 months ago 
+
+Maybe if Hand disruption stops existing in rotation. If it becomes popular I can see everyone putting a mist energy
+
+permalinkembedsaveparentreportreply
+
+[–]tiziocaio6969 1 point 7 months ago 
+
+mainly because they can clap stage 2 decks before they evolve (most of the times), and also because most of them have a low energy cost
+
+for example, i play mega gardie and most of the games i have played against mega lucario all of my pokemon got ko'd before they got to evolve (at least on pokemon live) even if lucario has a psychic weakness and at first glance it would seem like mega gardie would win, if you aren't fast enought to evolve you most likely won't make it
+
+permalinkembedsavereportreply
+about
+blog
+about
+advertising
+careers
+help
+site rules
+Reddit help center
+reddiquette
+mod guidelines
+contact us
+apps & tools
+Reddit for iPhone
+Reddit for Android
+mobile website
+<3
+reddit premium
+
+Use of this site constitutes acceptance of our User Agreement and Privacy Policy. © 2026 reddit inc. All rights reserved.
+
+REDDIT and the ALIEN Logo are registered trademarks of reddit inc.
+
+π 

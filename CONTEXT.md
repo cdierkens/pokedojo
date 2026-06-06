@@ -10,10 +10,58 @@ PokeDojo is an interactive Pokémon TCG training platform. The industry only pro
 
 | Surface | Status | Description |
 |---------|--------|-------------|
-| **Content Hub** | Live | Articles, Glossary, Guides (MDX + Firestore). SEO/traffic driver. |
-| **The Toolbelt** | Live | Deck Checker, Meta Dashboard. Free utility tools for competitive players. |
-| **The Lab** | In progress | Interactive training scenarios (XState). Future paid tier. |
+| **The Academy** | In progress | Free educational content. Three sequential guides (Build, Learn, Play) + Glossary. MDX in repo. SEO/traffic driver. |
+| **The Dispatch** | Live | Timely content: articles + Dojo Dispatch newsletter archive. Free audience building. |
+| **The Toolbelt** | Live | Deck Checker, Card Search, Meta Dashboard. Free utility tools for competitive players. |
+| **The Dojo** | Future | Premium interactive training: scenarios (XState), Gyms, progress tracking. Paid tier. |
 | **The Oracle** | Internal | Ingest pipeline (Source→BigQuery→Transform→Firestore). Never user-facing. |
+
+### Navigation Model (4 items by user intent)
+
+| Nav Item | Intent | Contains | Free/Paid |
+|----------|--------|----------|-----------|
+| Academy | "Teach me" | Guides (Build, Learn, Play) + Glossary | Free |
+| Dispatch | "What's new" | Articles + Newsletter archive | Free |
+| Toolbelt | "Help me do" | Deck Check, Card Search, etc. | Free |
+| Dojo | "Practice with me" | Interactive scenarios, Gyms | Paid (future) |
+
+### Academy Guides
+
+Three guides organized by evergreen *skill*, not volatile meta. Target audience: players who know the game and want to compete. Beginners get hand-held in the Dojo (paid).
+
+#### Build — How to construct a competitive deck (11 chapters)
+
+1. What Makes a Deck Work — 60-card constraint, consistency vs power, why ratios matter
+2. Your Attack Plan — Main attacker, secondary attackers, prize trade math
+3. Draw and Search — Draw supporters, search cards, draw engine composition
+4. Energy and Acceleration — Energy counts, special energy, accel Pokémon/items
+5. Consistency and Setup — Ball counts, evolution lines, bench setup, setup Pokémon
+6. Gusting and Prize Targeting — Boss's Orders, gust items, choosing KO targets
+7. Switching and Mobility — Switch cards, pivot Pokémon, retreat cost, prize denial
+8. Disruption and Control — Hand disruption, ability lock, resource removal, mill
+9. Recovery and Tech — Recovery cards, tech cards, flex slots, meta choices
+10. The Deck Stencil — Template ratios, putting it all together, skeleton
+11. Testing and Iteration — How to test, what to track, when to cut, net-decking, getting live reps (online vs paper vs locals)
+
+#### Learn — How to read and adapt to the metagame (7 chapters)
+
+1. What Is a Metagame — Definition, formation, shifts
+2. Reading Tournament Results — Limitless, RK9, Day 2 data, sample sizes
+3. Tiers and Archetypes — Tier classification, why tiers shift
+4. Matchup Spreads — Matchup charts, favorable/unfavorable, interpreting data
+5. Making a Meta Call — Expected meta, prediction, risk/reward
+6. Teching Your Deck — Tech cards, how many, over-teching traps
+7. Playtesting with Purpose — Efficient testing, tracking results, types of practice (casual vs competitive reps)
+
+#### Play — How to execute in matches (7 chapters)
+
+1. Turn Structure and Timing — Turn phases, first turn rules, between-turns, opening hand evaluation
+2. Sequencing Your Turn — Optimal play order, thin-before-draw, ability ordering, common mistakes
+3. Prize Mapping — Planning KO path, prize trade math, 2-2-2 vs 3-2-1, disrupting theirs
+4. Resource Management — When to play supporters, hand conservation, deck awareness, knowing your outs
+5. Board Positioning — Bench management, active slot choices, when to retreat, when to sacrifice
+6. Reading Your Opponent — Identifying archetype, predicting plays, playing around threats
+7. Closing Games — Endgame sequencing, N to 1, final turns, time management in rounds
 
 ## Data Flow & Ownership
 

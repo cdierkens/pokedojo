@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("glossary page displays concepts and allows searching", async ({ page }) => {
-  await page.goto("/glossary");
+  await page.goto("/academy/glossary");
 
   // Verify title
   await expect(page.getByRole("heading", { name: "The Developer's Glossary." })).toBeVisible();
@@ -27,7 +27,7 @@ test("glossary page displays concepts and allows searching", async ({ page }) =>
 });
 
 test("glossary page displays concept details including categories and aliases", async ({ page }) => {
-  await page.goto("/glossary");
+  await page.goto("/academy/glossary");
 
   // Verify concept sections render with categories
   const sequencingSection = page.locator("section#sequencing");
@@ -43,7 +43,7 @@ test("glossary page displays concept details including categories and aliases", 
 });
 
 test("glossary search filters by category", async ({ page }) => {
-  await page.goto("/glossary");
+  await page.goto("/academy/glossary");
 
   const searchInput = page.getByPlaceholder("Search concepts, aliases, or strategic rules...");
 
@@ -55,7 +55,7 @@ test("glossary search filters by category", async ({ page }) => {
 });
 
 test("glossary shows empty state when no results match", async ({ page }) => {
-  await page.goto("/glossary");
+  await page.goto("/academy/glossary");
 
   const searchInput = page.getByPlaceholder("Search concepts, aliases, or strategic rules...");
   await searchInput.fill("xyznonexistent123");

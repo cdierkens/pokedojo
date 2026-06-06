@@ -1,0 +1,372 @@
+Home
+Pokédex
+Video Games & Apps
+Trading Card Game
+Animation
+Play! Pokémon Events
+News
+Log In
+
+May 11, 2026
+
+Pokémon TCG Deck List and Strategy: Building a Mega Lucario ex Deck
+Mega Lucario ex from the Mega Evolution expansion is ready to rock your opponent.
+
+By Natalie Millar, Contributing Writer
+
+O
+ne of the most interesting aspects of rotation in the Pokémon Trading Card Game is how decks that have previously struggled for various reasons can come to shine in the new format. I think Mega Lucario ex is a deck that fits that bill perfectly, as it was kept down by its Weakness to Psychic when Gardevoir ex was one of the strongest decks. Now that Gardevoir is out of the format, though, it’s Mega Lucario’s time to shine!
+
+Mega Lucario ex has a ton of great stats behind it. It has 340 HP, which is really difficult to take down in one attack without hitting for Weakness, and you have access to two solid attacks in Aura Jab and Mega Brave. Aura Jab does a decent amount of damage and powers up your Benched Pokémon, while Mega Brave does almost enough damage to take one-hit KOs on most Pokémon in the format; however, this can be solved by some other cards we can put into our deck.
+
+This deck can take advantage of a lot of the Fighting-type support released in the Mega Evolution expansion, with Premium Power Pro enabling you to do more damage and Fighting Gong giving you more access to your Fighting-type Pokémon and Energy throughout the game. You also get to include the Solrock and Lunatone combo, which gives you access to Lunatone’s Lunar Cycle Ability to draw extra cards and Solrock’s Cosmic Beam to weave in attacking with a single-Prize Pokémon throughout the game.
+
+The Solrock and Lunatone combo saw a ton of play in the previous format in Gholdengo ex, giving the deck a ton of power by being able to play with a primarily single-Prize board. Hariyama is another Pokémon that this deck can use well—its Heave-Ho Catcher Ability switches in an opposing Benched Pokémon when you evolve it, allowing you to target a Pokémon your opponent is in the middle of setting up or take some easy Prize cards on support Pokémon like Fezandipiti ex or Meowth ex. Most decks have to use Boss’s Orders for this effect, but Hariyama gives us the option to switch in a Benched Pokémon while also playing a different Supporter card to draw extra cards.
+
+Don’t sleep on Hariyama’s attack either; 210 damage on a single-Prize Pokémon is nothing to scoff at, and you can power up its    cost with one Aura Jab. This deck wins a lot of games against aggressive two-Prize decks by using Aura Jab to take an initial KO on a low-HP two-Prize Pokémon, then using Hariyama to take another two Prize cards before finishing off the game with a Mega Brave. With all the Fighting-type support available, there has to be a way to make a solid deck, and I think this list is pretty close!
+
+Mega Lucario ex
+Mega Lucario ex
+
+Pokémon (14)
+3
+Mega Lucario ex 113/217 
+3
+Riolu 112/217 
+2
+Lunatone 105/217 
+2
+Solrock 106/217 
+2
+Hariyama 73/132 
+2
+Makuhita 72/132 
+Energy Cards (13)
+10
+Basic Fighting Energy
+3
+Rocky {Fighting} Energy
+Trainer Cards (33)
+4
+Lillie’s Determination
+2
+Boss’s Orders (Ghetsis)
+2
+Brock’s Scouting
+2
+Judge
+1
+Black Belt’s Training
+1
+Gravity Mountain
+4
+Fighting Gong
+4
+Poké Pad
+4
+Premium Power Pro
+4
+Ultra Ball
+2
+Night Stretcher
+1
+Air Balloon
+1
+Secret Box
+1
+Switch
+More Info
+Copy Deck List
+
+
+Biding Your Time
+
+The idea of this deck is relatively simple. You attack with Lucario and Solrock in the early game, power up either a future Mega Lucario ex or Hariyama, and attack with that to finish taking all of your Prize cards! Your main goal in the early game is to assemble the combination of Solrock and Lunatone and to start using Lunatone to discard your  Energy and draw deeper into your deck. Whether you start attacking with Solrock or Mega Lucario ex will depend on the deck you are playing against, as typically you want to open with Solrock against single-Prize decks and with Mega Lucario ex against the decks where you need to set up for Mega Brave and attack with Hariyama. The main strength of playing a deck like this is that you can manipulate your opponents’ Prize trade really well, forcing them into using a high number of attacks in order to win. You can do this by attacking with single-Prize Pokémon throughout the game, preventing your opponent from just winning the game by Knocking Out two Mega Lucario ex.
+
+One interesting aspect of the new format is what your second Supporter card is. Almost every deck includes four copies of Lillie’s Determination, but your deck isn’t very functional when you only have four draw Supporters. This deck does have a huge supplemental draw engine with Lunatone, but I also decided to include two Judge and two Brock’s Scouting as extra Supporters. I already included four copies of Fighting Gong, Poké Pad, and Ultra Ball, but Brock’s Scouting is an additional way to assemble Solrock and Lunatone in the early game and start drawing with Lunar Cycle. Judge isn’t an amazing draw Supporter, but since all our attackers are relatively low maintenance, we can use it to disrupt our opponent and try to buy turns in the middle of the game. Combining Judge with Hariyama’s Heave-Ho Catcher Ability is a fantastic way to set your opponent behind, and many decks will struggle to come back from such early disruption.
+
+
+
+Choosing the Proper ACE SPEC
+
+The ACE SPEC card in this deck has not yet been fully figured out by the community. Many players choose to go with Maximum Belt to increase their damage output, since you can struggle to take one-hit KOs on multiple Stage 2 Pokémon. I’ve also seen a ton of players go with Hero’s Cape or Scoop Up Cyclone to synergize with Mega Lucario ex’s 340 HP, but it can be a struggle to find these ACE SPEC cards on the turn when you need them. Hero’s Cape and Scoop Up Cyclone can both be strong, but many decks that are able to take a two-hit KO on Mega Lucario ex with a Hero’s Cape cannot do 340 damage in one attack, making Hero’s Cape only useful to prevent one-hit KOs. Scoop Up Cyclone is more situational but has additional utility in letting you use Hariyama’s Heave-Ho Catcher multiple times.
+
+However, the ACE SPEC I chose to include is Secret Box. Secret Box gives you a ton of extra consistency, since using it is guaranteed to give you a perfect turn and you don’t need to rely on drawing into an unsearchable card. You also get to include several extra cards to help you reach big numbers, such as Black Belt’s Training and Gravity Mountain, and you can find both of these plus Premium Power Pro, essentially letting Secret Box fill that role of one card boosting attacks on multiple turns (the same way Maximum Belt does).
+
+We can even find multiple different switching cards from our Secret Box—either Switch itself or Air Balloon, making Secret Box a very flexible card in our deck both for early-game consistency and for reaching huge damage combos at the end of the game.
+
+
+
+Things Are Gonna Get Rocky
+
+Rocky  Energy doesn’t synergize with Lunatone’s Lunar Cycle or Mega Lucario’s Aura Jab; however, I believe it is still a worthwhile inclusion. The main deck that we are countering with Rocky  Energy is the Alakazam deck, whose Powerful Hand attack doesn’t do damage directly but places damage counters as an effect, which is blocked completely by Rocky  Energy. While the Alakazam deck does play multiple copies of Enhanced Hammer, you can put pressure on your opponent with Judge, and if you can take three Prize cards with Mega Lucario ex, you can finish off the game by attacking with Solrock and Hariyama, since they only give up a single Prize card.
+
+We can employ a similar strategy against other single-Prize decks; however, Festival Lead is notably difficult for us if we don’t stick them with a slow start off the Judge. I’m still playing 10 Basic  Energy and two Night Stretcher alongside the three copies of Rocky  Energy—which initially would look like too many Energy, but when you want to discard three  Energy quickly to take advantage of Aura Jab, and you need two Energy cards every turn (one to attach and one to discard with Lunar Cycle), then it makes sense to play a ton of them.
+
+Various trapping Pokémon such as Maractus and Yveltal are also very popular in the current format, and Rocky  Energy prevents these Retreat-lock attacks from trapping your Lunatone in the Active Spot. There is one copy of Switch in this deck, but having extra outs via Rocky  Energy gives us some extra assistance against these decks. Rocky  Energy also prevents the extra damage-counter spread from Dragapult ex’s Phantom Dive, potentially allowing us to attack with one Hariyama twice in that matchup.
+
+
+
+
+Mega Lucario ex is a very powerful deck that is reminiscent of Gholdengo ex in the previous format. You spend most of the game emulating a single-Prize deck, and you mainly use Mega Lucario ex to either power up Hariyama or to deal with other huge multi-Prize Pokémon. You have a ton of access to your opponent’s Bench with Hariyama’s Heave-Ho Catcher and Boss’s Orders, and you get to use two of the strongest Pokémon in the current format in Solrock and Lunatone. Mega Lucario ex has always been a solid deck—it just took the rotation of Gardevoir ex and the resulting power vacuum for it to really shine!
+
+Natalie Millar
+
+
+
+
+
+ 
+
+Natalie has been playing Pokémon casually since late 2013 but started attending more competitive tournaments in late 2017. She won the first Regional Championships after the pandemic in her home city of Brisbane, Australia, and has been attending most major tournaments since. Outside of Pokémon, she studied psychology, but it doesn’t help with reading opponents as much as you would think. You can find her at most major tournaments and can follow her on X at @nataliem9999.
+
+Back to News
+Trading Card Game
+
+Sign up for Pokémon emails!
+
+Afghanistan
+Albania
+Algeria
+Andorra
+Angola
+Anguilla
+Antigua and Barbuda
+Argentina
+Armenia
+Aruba
+Australia
+Austria
+Azerbaijan
+Bahamas
+Bahrain
+Barbados
+Belarus
+Belgium
+Belize
+Benin
+Bolivia
+Bosnia and Herzegovina
+Botswana
+Brazil
+Brunei
+Bulgaria
+Burkina Faso
+Burundi
+Cameroon
+Canada
+Cayman Islands
+Central African Republic
+Chad
+Chile
+China
+Colombia
+Comoros
+Congo
+Cook Islands
+Costa Rica
+Croatia
+Curaçao
+Cyprus
+Czech Republic
+Denmark
+Djibouti
+Dominica
+Dominican Republic
+Ecuador
+Egypt
+El Salvador
+Equatorial Guinea
+Eritrea
+Estonia
+Ethiopia
+Finland
+France
+French Guiana
+Gabon
+Gambia
+Georgia
+Germany
+Ghana
+Gibraltar
+Greece
+Grenada
+Guadeloupe
+Guam
+Guatemala
+Guernsey
+Guinea-Bissau
+Guyana
+Haiti
+Honduras
+Hong Kong
+Hungary
+Iceland
+India
+Indonesia
+Ireland
+Isle of Man
+Israel
+Italy
+Jamaica
+Japan
+Jersey
+Jordan
+Kazakhstan
+Kenya
+Kuwait
+Latvia
+Lebanon
+Lesotho
+Liechtenstein
+Lithuania
+Luxembourg
+Macao
+Macedonia (Republic of)
+Madagascar
+Malawi
+Malaysia
+Mali
+Malta
+Martinique
+Mauritania
+Mauritius
+Mexico
+Moldova, Republic of
+Monaco
+Montenegro
+Montserrat
+Morocco
+Mozambique
+Namibia
+Netherlands
+Netherlands Antilles
+New Zealand
+Nicaragua
+Niger
+Nigeria
+Norway
+Oman
+Pakistan
+Panama
+Paraguay
+Peru
+Philippines
+Poland
+Portugal
+Qatar
+Romania
+Russian Federation
+Rwanda
+Saint Kitts and Nevis
+Saint Lucia
+Saint Vincent and the Grenadines
+San Marino
+Sao Tome and Principe
+Saudi Arabia
+Senegal
+Serbia
+Serbia and Kosovo
+Seychelles
+Sierra Leone
+Singapore
+Sint Maarten
+Slovakia (Slovak Republic)
+Slovenia
+Somalia
+South Africa
+Spain
+Sudan
+Suriname
+Swaziland
+Sweden
+Switzerland
+Taiwan
+Tajikistan
+Tanzania, United Republic of
+Thailand
+Togo
+Trinidad and Tobago
+Tunisia
+Turkey
+Turkmenistan
+Turks and Caicos Islands
+Uganda
+Ukraine
+United Arab Emirates
+United Kingdom (Great Britain)
+United States
+Uruguay
+Uzbekistan
+Vatican City
+Venezuela
+Virgin Islands (British)
+Virgin Islands (U.S.)
+Yemen
+Zambia
+Zimbabwe
+
+I’d like to receive emails about:
+
+Pokémon video games, apps, and more
+Pokémon Center (our official online shop)
+I accept the Pokemon.com Terms of Use and Privacy Notice
+The Pokémon Company
+News
+Parents Guide
+Customer Service
+About Our Company
+Careers
+Select a Country/Region 
+Press Site
+Facebook
+ 
+Youtube
+ 
+Twitter
+ 
+Instagram
+ 
+Pinterest
+Terms of Use
+Privacy Notice
+Cookie Page
+Legal Info
+Security
+©2026 Pokémon. ©1995 - 2026 Nintendo/Creatures Inc./GAME FREAK inc. TM, ®Nintendo.
+Opt-Out Request Honored
+Privacy Preference Center
+When you visit any website, it may store or retrieve information from your browser, mostly in the form of cookies. This information might be about you, your preferences, or your device. It is mostly used to make the site work as you expect it to. Usually, this information does not identify you directly, but it can give you a more personalized web experience. Because we respect your right to privacy, you can choose not to allow some types of cookies. Click on the different category headings to find out more and change our default settings. However, blocking some types of cookies may impact your experience on the site and the services we are able to offer.
+More information
+Allow All
+Manage Consent Preferences
+Performance Cookies
+Performance Cookies
+
+These cookies allow us to count visits and traffic sources so we can measure and improve the performance of our site. They help us understand which pages are popular and see how visitors move around the site. All information these cookies collect is aggregated and therefore anonymous. If you do not allow these cookies, we will not know when you have visited our site, and we will not be able to monitor its performance.
+
+Strictly Necessary Cookies
+Always Active
+
+These cookies are necessary for the website to function and cannot be switched off in our systems. They are usually only set in response to actions made by you, which amount to a request for services, such as setting your privacy preferences, logging in, or filling in forms. You can set your browser to block or alert you about these cookies, but some parts of the site will not work. These cookies do not store any personally identifiable information.
+
+Targeting Cookies
+Targeting Cookies
+
+These cookies may be set through our site by our advertising partners. They may be used by those companies to build a profile of your interests and show you relevant advertisements on other sites. They do not store personal information directly, but they will uniquely identify your browser and internet-enabled device. If you do not allow these cookies, you will experience less targeted advertising.
+
+Functional Cookies
+Functional Cookies
+
+These cookies enable the website to provide enhanced functionality and personalization. They may be set by us or by third party providers whose services we have added to our pages. If you do not allow these cookies, then some or all of these services may not function properly.
+
+Cookie List
+
+Clear
+checkbox label label
+Apply Cancel
+Consent Leg.Interest
+checkbox label label
+checkbox label label
+checkbox label label
+Reject All Confirm My Choices

@@ -1,0 +1,748 @@
+jump to content
+MY SUBREDDITS
+POPULAR-ALL-USERS | ASKREDDIT-PICS-FUNNY-MOVIES-GAMING-WORLDNEWS-NEWS-TODAYILEARNED-NOTTHEONION-EXPLAINLIKEIMFIVE-MILDLYINTERESTING-DIY-VIDEOS-OLDSCHOOLCOOL-TWOXCHROMOSOMES-TIFU-MUSIC-BOOKS-LIFEPROTIPS-DATAISBEAUTIFUL-AWW-SCIENCE-SPACE-SHOWERTHOUGHTS-ASKSCIENCE-JOKES-ART-IAMA-FUTUROLOGY-SPORTS-UPLIFTINGNEWS-FOOD-NOSLEEP-CREEPY-HISTORY-GIFS-INTERNETISBEAUTIFUL-GETMOTIVATED-GADGETS-ANNOUNCEMENTS-WRITINGPROMPTS-PHILOSOPHY-DOCUMENTARIES-EARTHPORN-PHOTOSHOPBATTLES-LISTENTOTHIS-BLOG
+MORE »
+reddit.com pkmntcgcomments
+Want to join? Log in or sign up in seconds.
+this post was submitted on 27 Apr 2026
+58 points (91% upvoted)
+shortlink: 
+Submit a new text post
+pkmntcg
+join
+
+A subreddit for fans and players of the Pokémon Trading Card Game!
+
+For the online game, visit /r/PTCGL
+
+To trade/buy/sell cards, see /r/pkmntcgtrades
+
+To share pulls, collections, or get help identifying obscure cards, see /r/pkmntcgcollections or /r/PokemonTCG/
+
+Professor or League leader? learn how to apply for a Professor flair here
+
+World Championship competitor? Learn how to get your very own WCS flair here!
+
+Rules:
+
+Treat each other well.
+Read our FAQ before posting.
+Google is your friend!
+Do not post pulls or purchases here (try /r/pkmntcgcollections or /r/PokemonTCG/).
+Posts asking for decklists will be removed.
+Please review our guidelines on self-promotion and sharing links. (And, see #7 below)
+Threads must have some sort of substance to them. Please refrain from creating a new thread just to post a single link in it.
+Use informative thread titles.
+Ask any beginner/quick questions in the stickied questions thread.
+Please post in the appropriate subreddit within the Pokemon TCG Network.
+a community for 15 years
+MODERATORS
+MESSAGE THE MODS
+discussions in r/pkmntcg
+<>
+X
+141 · 7309 comments
+Rulings, Quick Questions, and New Player Resources Thread
+Welcome to Reddit.
+
+Where a community about your favorite things is waiting for you.
+
+BECOME A REDDITOR
+
+and subscribe to one of thousands of communities.
+
+×
+
+58
+
+Crustle Counter Guide (updated version with added context for newer players)Meta Discussion
+
+submitted 1 month ago by BicolourDonkey
+
+​
+
+After the first version of this post, I realized the list needed way more context. A raw list of card names is not very helpful, especially for newer players, because some of these cards are direct answers, some are engine-dependent, and some only matter in specific board states.
+
+So this version is meant to be a more new player friendly Crustle counter guide.
+
+Crustle is awkward to deal with because its Ability blocks damage from attacks by Pokémon ex. That means you usually want to beat it with one of these methods:
+
+non-ex attackers
+
+attacks that ignore effects
+
+damage-counter placement or movement
+
+Fire attackers, because Crustle is weak to Fire
+
+Tool / Energy / hand disruption
+
+specific deck engines that make certain attackers work
+
+Not every card here fits into every deck. Some are standalone techs, some need an energy acceleration engine, and some are only good in specific decks.
+
+Direct non-ex attackers
+
+These are Pokémon that can attack Crustle without being blocked by its Ability, because they are not Pokémon ex.
+
+Okidogi — Shrouded Fable
+
+A strong single-prize attacker that can pressure Crustle without being blocked by the anti-ex Ability.
+
+Bloodmoon Ursaluna — Shrouded Fable
+
+A single-prize attacker that can trade into Crustle without giving up two prizes.
+
+Zarude — Surging Sparks
+
+Single-prize attacker option.
+
+Passimian — Surging Sparks
+
+Single-prize attacker option that fits well in Tera decks, since those lists can use Area Zero Underdepths to expand the Bench and help boost Passimian’s damage.
+
+Zamazenta — Destined Rivals
+
+Single-prize attacker that can be considered in Metal-style decks.
+
+Dialga — Mega Evolution
+
+Strong in Steven’s Metagross-style engines. It can hit important numbers and is harder for Crustle to return-KO because of Grass resistance.
+
+Enamorus — Twilight Masquerade
+
+Single-prize attacker option that works well with Slop Box
+
+Tapu Bulu — Shrouded Fable
+
+Single-prize attacker option that fits best in Grass decks or decks that already support Grass Energy.
+
+Solrock — Mega Evolution
+
+Single-prize attacker option.
+
+Hariyama — Mega Evolution
+
+Single-prize Stage 1 attacker option.
+
+Duraludon — Prismatic Evolutions
+
+Single-prize attacker option.
+
+Attacks that ignore effects
+
+These are important because Crustle’s protection is an effect on itself. Attacks that say their damage is not affected by effects on the opponent’s Active Pokémon can get around that.
+
+Mega Lopunny ex — Phantasmal Flames
+
+Can attack through Crustle’s protection because its attack ignores effects on the opponent’s Active Pokémon.
+
+Mega Starmie ex — Perfect Order
+
+Included for the same kind of “attack through effects” role.
+
+Walking Wake ex — Scarlet & Violet Promos
+
+Can be considered because it has an attack that can ignore effects on the opponent’s Active Pokémon.
+
+Damage counter / Ability-based answers
+
+These cards help because they are not relying only on normal attack damage from Pokémon ex.
+
+Dusknoir — Shrouded Fable
+
+Strong because of its self-KO Ability placing damage counters. It can fix math, take key KOs, or set up Crustle for another attacker. It can also be used as an actual attacker in some lists, since its attack can hit 160, which is enough to KO an unmodified Crustle. Since Dusknoir is a Stage 2, it can also use Neo Upper Energy to help pay for the attack cost.
+
+Dusclops — Shrouded Fable
+
+Similar role to Dusknoir, but with smaller damage-counter placement.
+
+Munkidori — Twilight Masquerade
+
+Can move damage counters around, which can help finish Crustle or punish the opponent’s board. Its attack can also Confuse Crustle, which can force the Crustle player to spend resources or risk failing an attack. This is not foolproof, because the Crustle player can answer Confusion with switching, healing cards like Pokémon Center Lady, or by blocking certain effects with Mist Energy.
+
+Froslass — Twilight Masquerade
+
+Ability-based damage pressure that can matter over multiple turns.
+
+Fire attackers
+
+Crustle is weak to Fire, so some Fire attackers become more relevant than they would normally be.
+
+Reshiram — Phantasmal Flames
+
+Single-prize Fire attacker.
+
+Chi-Yu — Twilight Masquerade
+
+Single-prize Fire attacker.
+
+Paldean Tauros — Surging Sparks
+
+Single-prize Fire attacker that can be considered as a tech in decks that can support the Energy cost.
+
+Combusken — Destined Rivals
+
+Stage 1 Fire attacker.
+
+Blaziken — Destined Rivals
+
+Stage 2 Fire attacker.
+
+Ethan’s Typhlosion — Destined Rivals
+
+Stage 2 Fire attacker.
+
+Skeledirge — Surging Sparks
+
+Single-prize Fire Stage 2 option. This has also been suggested as a strong counter to Alakazam, and it may be worth testing in decks like Mega Charizard or other lists that can support Fire attackers. It is more of a deck-specific tech than a universal Crustle answer.
+
+Engine-dependent / package-based answers
+
+These are not always standalone counters. They become better when used inside the correct deck engine.
+
+Steven’s Metang — Destined Rivals
+
+Does 70 damage while being resist to Grass. Once evolved Helps power up Metal attackers like Dialga in Steven’s Metagross-style decks.
+
+Cynthia’s Gabite — Destined Rivals
+
+Not a universal Crustle counter by itself, but in Cynthia’s/Garchomp lists it can hit relevant numbers with the right support, such as Roserade and Premium Power Pro.
+
+Iono’s Voltorb — Journey Together
+
+Part of the Iono’s Bellibolt-style package.
+
+Dudunsparce ex — Journey Together
+
+More of a package/engine card than a clean standalone Crustle answer.
+
+Festival Lead package / Dipplin — Twilight Masquerade
+
+Package-based answer using single-prize attackers.
+
+Barbaracle package — Perfect Order
+
+Package-based answer.
+
+Team Rocket package — Destined Rivals
+
+Package-based answer, depending on the exact attackers being used.
+
+Alakazam package
+
+Alakazam can be a useful answer, but it probably needs to be paired with Dudunsparce ex or another strong draw/consistency engine. This is especially important because Crustle lists can run multiple defensive Energy cards, such as Mist Energy and Rocky Energy, which can make it harder to rely on simple damage-counter or effect-based plans.
+
+Tool, Energy, Stadium, and hand disruption
+
+These cards do not necessarily KO Crustle, but they can stop the Crustle player from finding healing cards, Hero’s Cape, or other pieces that make Crustle harder to remove.
+
+Megaton Blower — Surging Sparks
+
+Removes Tools, Special Energy, and Stadiums from the opponent’s board.
+
+Jamming Tower — Twilight Masquerade
+
+Turns off Pokémon Tools, which can matter against Hero’s Cape or other HP modifiers.
+
+Enhanced Hammer — Twilight Masquerade
+
+Removes Special Energy.
+
+Tool Scrapper
+
+Removes Tools.
+
+Premium Power Pro — Mega Evolution
+
+Can help certain attackers hit the numbers they need.
+
+Hero’s Cape — Temporal Forces
+
+Helps your own attacker survive or change prize trades.
+
+Binding Mochi — Shrouded Fable
+
+Damage modifier for decks that can use it properly.
+
+Unfair Stamp — Twilight Masquerade
+
+Strong hand disruption after one of your Pokémon is Knocked Out. Useful for stopping the Crustle player from finding healing cards, Hero’s Cape, or other defensive pieces.
+
+Judge
+
+General hand disruption that can slow the Crustle player down and make it harder for them to find healing cards or Tools.
+
+Unsure / very situational inclusion
+
+Cornerstone Mask Ogerpon — Twilight Masquerade
+
+This one is very situational. It has a shred-style attack, but Crustle can also hit through Cornerstone’s protection and hit it for Weakness, so I would not call this a clean counter. It might still have some use in certain board states or decks, but I would not put it in the same category as the stronger answers above.
+
+Closing
+
+The goal here is not to say every card on this list is an auto-win button into Crustle. The goal is to give newer players a better idea of the different ways you can approach the matchup.
+
+Crustle can be answered by:
+
+attacking with non-ex Pokémon
+
+using attacks that ignore effects
+
+placing or moving damage counters
+
+exploiting Fire Weakness
+
+removing Tools or Special Energy
+
+using hand disruption to stop healing cards or Hero’s Cape
+
+using the right engine to power up an attacker that normally would not fit
+
+Feel free to add more cards, correct anything I missed, or give matchup context from testing.
+
+54 commentssharesavehidereport
+all 54 comments
+sorted by: best
+Want to add to the discussion?
+
+Post a comment!
+
+CREATE AN ACCOUNT
+
+[–]Exquisite_Poupon 19 points 1 month ago 
+
+Would highly recommend formatting this using bullet points and such to make this more readable. Other than that good info
+
+permalinkembedsavereportreply
+
+[–]BicolourDonkey[S] 2 points 1 month ago 
+
+Thank you! Originally I had it in bullet points on my notes but it went all wierd when I copied it over
+
+permalinkembedsaveparentreportreply
+
+[–]DubiousMemory 12 points 1 month ago 
+
+Diancie SCR - Diffuse Reflection does 40 for every special energy the opponent has in play. Since Crustle lists like to pile those on, it can add up. Downside is Crustle one-shots it. It also works into Cornerstone as it lacks an ability. It's a basic that attacks for 1 colorless though, so it's not impossible to recycle it, and since Crustle decks set up slowly behind their defensive abilities for the most part I think you still come out ahead. (And it's fighting type, so it gets weakness on Mega Kangaskhan, allowing it to 2-shot even a caped one at 3 energy)
+
+permalinkembedsavereportreply
+
+[–]BicolourDonkey[S] 3 points 1 month ago 
+
+This actually an amazing tech o haven't come across yet. Thank you for your contribution!
+
+permalinkembedsaveparentreportreply
+
+[–]Arekousu 8 points 1 month ago 
+
+Reading this makes me wonder if Crustle decks should run Rabsca (temporal forces)
+
+permalinkembedsavereportreply
+
+[–]BicolourDonkey[S] 5 points 1 month ago 
+
+Mist energy does a lot of the heavy lifting already in the crustle list but it's not a super bad Idea if you were to run a forest of vitality list.
+
+permalinkembedsaveparentreportreply
+
+[–]moumpt305 4 points 1 month ago 
+
+As a Crustle player, I experimented with this. However, in practice it wasn't that good. It takes up room from items/supporters you can run by having to take up 4-6 places. You can also just run Shaymin to cover MOST of your bench and then play around placing a Crustle on bench until it is needed.
+
+permalinkembedsaveparentreportreply
+
+[–]BicolourDonkey[S] 2 points 1 month ago 
+
+Definitely agree 👍
+
+permalinkembedsaveparentreportreply
+
+[–]BicolourDonkey[S] 3 points 1 month ago 
+
+No fez gets blocked I'm afraid
+
+permalinkembedsavereportreply
+
+[–]Dowie1989 2 points 1 month ago 
+
+Really good guide!
+
+Having played as Crustle, Passimian is a really good counter for Slop Box to use. Can OHKO it even if you get up Area Zero.
+
+permalinkembedsavereportreply
+
+[–]BigKahunaBgr 2 points 1 month ago 
+
+I’m new and just started. What can I add to an alakhazam deck? To help. This 4 mist energy build has been ruining a lot of games for me.
+
+Do I go for 4 x enhanced hammers + blood moon bear?
+
+permalinkembedsavereportreply
+
+[–]BicolourDonkey[S] 1 point 1 month ago 
+
+Dudunsparce ex should be the answer
+
+permalinkembedsaveparentreportreply
+
+[–]BigKahunaBgr 2 points 1 month ago 
+
+I’ll look into that! I’m running 3 x dunsparce and dundunsparce already. Anything else I should consider?
+
+Is the blood moon and more than 2 enhanced hammers a bad idea. Both times I’ve run into this it’s been a single crustle with 4 energy in front of me. The opponents won’t put down anything else so I can’t bosses orders or anything to get prize cards.
+
+You input is very helpful!
+
+permalinkembedsaveparentreportreply
+
+[–]BicolourDonkey[S] 1 point 1 month ago 
+
+Im always happy to help! With Alkazam you want it very streamlined so the more tech you run the weaker it gets into other match ups. Drop the bloodmoon and keep 2-3 hammers and you should be golden :)
+
+permalinkembedsaveparentreportreply
+
+[–]BigKahunaBgr 1 point 1 month ago 
+
+And the game plan against 4 most crustle is to hope I can draw and use my hammers quicker than they can place them? While getting a hit in with a dundunsparce ex?
+
+permalinkembedsaveparentreportreply
+
+[–]BicolourDonkey[S] 1 point 1 month ago 
+
+Well they have 4 mist and 2 rocky. Dundunsparce ex hits for 150 regardless. If you can once you take out there main caped crustle/Cornerstone mask they probably won't have another resources to put more mist on the other crustles which you just KO with alkazam. Also there is another stage 2 alkazam I should have added to the list that does 50 damage for every energy attached to your opponent pokemon
+
+permalinkembedsaveparentreportreply
+
+[–]BicolourDonkey[S] 1 point 1 month ago 
+
+Heres my Alakazam List. Fell free to use. you could potenially put in a fan rotom as another attacker and a way to find more dunsparce but I find it takes up bench space and I alreday play 4 dawn, 4 poffin and 4 pads for search anyway Pokémon: 9
+
+4 Kadabra MEG 55
+
+3 Dudunsparce TEF 129
+
+1 Alakazam SVALT 143
+
+3 Dunsparce JTG 120
+
+1 Fezandipiti ex ASC 288
+
+1 Shaymin DRI 185
+
+3 Alakazam MEP 9
+
+4 Abra MEG 54
+
+1 Dudunsparce ex JTG 178
+
+Trainer: 14
+
+4 Battle Cage PFL 116
+
+1 Night Stretcher MEG 173
+
+3 Rare Candy MEG 175
+
+1 Lana's Aid TWM 219
+
+3 Boss's Orders PR-SW 251
+
+4 Dawn PFL 129
+
+4 Buddy-Buddy Poffin MEG 167
+
+1 Eri TEF 210
+
+3 Hilda WHT 171
+
+2 Poké Pad POR 81
+
+2 Enhanced Hammer TWM 224
+
+2 Poké Pad POR 113
+
+1 Wondrous Patch POR 117
+
+1 Sacred Ash POR 115
+
+Energy: 3
+
+2 Basic {P} Energy SUM 162
+
+1 Enriching Energy SSP 191
+
+4 Telepathic {P} Energy POR 88
+
+Total Cards: 60
+
+permalinkembedsaveparentreportreply
+
+[–]Chorby-Short 1 point 1 month ago 
+
+Can't baby dudunsparce counter crustle on its own?
+
+permalinkembedsaveparentreportreply
+
+[–]Kered13 1 point 1 month ago 
+
+I've seen some Zam lists running Mega Lopunny.
+
+permalinkembedsaveparentreportreply
+
+[–]OutrealmGate 2 points 1 month ago 
+
+For Meganium grass engine decks Mega Evelution Exeggutor is a good option.
+
+Meganium itself can also attack Crustle since it's a one prizer, but since it can't one shot the Crustle it is susceptible to being piled on by Munkidori in the backline.
+
+permalinkembedsavereportreply
+
+[–]Wrenchet 2 points 23 days ago 
+
+Hi, So I was discussing Chrustle with a friend about its ability and how physical and digital seem to play it out differently and I mentioned potentially the new card coming in chaos rising "Mega Dragalge ex's Pernicious Poison" gets around Chrustles ability provided it doesnt have a mist energy attached and found this post while trying to confirm if it did or not. Provided Chrustle doesnt have mist energy can it be poisoned through the ability to then take the attached 16 damage counters during check up?
+
+permalinkembedsavereportreply
+
+[–]BicolourDonkey[S] 1 point 23 days ago 
+
+Your exactly right :) Crustle only blocks damage from an attack not the effect. So Crustle will be poisened. However I mist energy will stop effects of attacks and I don't know what you mean by "physical and digital"
+
+permalinkembedsaveparentreportreply
+
+[–]Wrenchet 2 points 23 days ago 
+
+Supposedly on pokemon tcg live (digitally) the ability on crustle works differently vs how people interprete and play it as written while playing physically with actual cards. Im only going off what was said to me as i myself dont play tcg live. Thank you for the speedy reply.
+
+permalinkembedsaveparentreportreply
+
+[–]BigFloatingPlinth 3 points 1 month ago 
+
+Hop's Cram is a solid single prizer that can help decks with Munki beat the crust. The issue with a lot of techs, is spikey energy. You need to be able to take 20-40 damage, and then live through a crustle attack.
+
+permalinkembedsavereportreply
+
+[–]DubiousMemory 3 points 1 month ago 
+
+I'm not actually sure you do if your damage is fast enough. If you can Night Stretcher the attacker back up and pivot off e.g. Budew to swing a second time, and that KOs the crustle... the decks without energy acceleration have at least 1 dead turn because they can attack again (assuming you didn't make a first attack before Crustle was even ready to swing). Of course, Hero's Cape mucks with this a lot.
+
+permalinkembedsaveparentreportreply
+
+[–]BigFloatingPlinth 5 points 1 month ago 
+
+I'll just say a lot of tech cards people are suggesting would basically need 3-4 night stretchers to go the distance against a lot of Crustle lists. Currently Crustle isn't doing much to have backup attackers ready but, if people include a bunch of tech, Crustle will just pop in Crispin and be ready to keep pace.
+
+permalinkembedsaveparentreportreply
+
+[–]BicolourDonkey[S] 1 point 1 month ago 
+
+Depends on the tech I suppose
+
+permalinkembedsaveparentreportreply
+
+[–]BigFloatingPlinth 1 point 1 month ago 
+
+Definitely but it'll take all of 1 test game to see you'll need a real solid single prize attack line or a shredding ex to beat the crustle. They have infinite room for tech cards. So it'll be an arms race.
+
+permalinkembedsaveparentreportreply
+
+[–]Rocadinis 3 points 1 month ago 
+
+I'm building Mega Sharpedo IRL after a spree of very successful matches in Live (bar the teal mask matchups but that's to be expected) and the thought of Crustle has forced me to to include a 1-of of MEG Seviper. 3 Energy for 240 DOES oneshot Crustle, but allocating said energies in a deck which only runs 8 energy that must also be shared between Mega Sharpedo AND Munkidori is tough.
+
+Hopefully they include a better option as a single prize attacker for dark-types.
+
+permalinkembedsavereportreply
+
+[–]BicolourDonkey[S] 1 point 1 month ago 
+
+Yes I've had the same issue with my hydragon deck. Brute bonnet is another dark attacker that comes to mind actually. Do you run toxtricity? That might help with the energy aceleration and self damage to Sharpedo
+
+permalinkembedsaveparentreportreply
+
+[–]Rocadinis 2 points 1 month ago 
+
+Toxtricity IS the deck's entire engine for energy. It would not otherwise work
+
+permalinkembedsaveparentreportreply
+
+[–]BicolourDonkey[S] 1 point 1 month ago 
+
+Ya I thought just as much, just the way you spoke about committing energy had me confused since in that matchup the only target to put energy on is seviper so 8 should be more than enough energy. I didn't mean to offended you dude
+
+permalinkembedsaveparentreportreply
+
+[–]Rocadinis 2 points 1 month ago 
+
+huh? no offense at all, pardon me if I somehow sounded rude...
+
+i merely meant to state that budgeting 8 energy through attackers and having access to only 1 energy switch takes quite a toll on the deck's consistency. i would have to run MORE energy but that would mean I'd have to cut other valuable resources like boss's orders or general items n tools that help leverage my damage, like pecharunt ex and binding mochi.
+
+as for brute bonnet, I find it's simply not worth the investment...
+
+permalinkembedsaveparentreportreply
+
+[–]BicolourDonkey[S] 1 point 1 month ago 
+
+Also you need to be careful with heros cape crustle but Mochi + pech should do 280 for you then
+
+permalinkembedsaveparentreportreply
+
+[–]BigFloatingPlinth 1 point 1 month ago 
+
+Team rockets Grimer takes two energy and it will discard your opponents pokemon at the end of their next turn.
+
+permalinkembedsaveparentreportreply
+
+[–]BicolourDonkey[S] 1 point 1 month ago 
+
+Mist Energy*
+
+permalinkembedsaveparentreportreply
+
+[–]BigFloatingPlinth 1 point 1 month ago 
+
+Definitely but if you're gonna try a single card tech for the deck he is describing, it's as close as he'll get.
+
+permalinkembedsaveparentreportreply
+
+[–]champagnejoshi21 1 point 1 month ago 
+
+I’m in the exact same boat, but worried 1-of Seviper is not enough especially at that HP. Fez could work since it’s an effect not attack damage, right (although Mist Energy would negate I think)? Wouldn’t one shot but thinking through ways around from a dark-type perspective. Just doesn’t seem to be much in our corner to help with this to the point I’m debating efficacy of Sharpedo (was hoping to take it to Indianapolis regionals).
+
+permalinkembedsaveparentreportreply
+
+[–]keyree 2 points 1 month ago 
+
+Fez is still considered damage.
+
+permalinkembedsaveparentreportreply
+
+[–]Rocadinis 1 point 1 month ago* 
+
+Here's my list if you need some inspiration or ideas... Best of luck, regardless of what deck you take!
+
+Pokémon: 12
+
+1 Mega Absol ex MEG 180 2 Munkidori SFA 72 1 Fezandipiti ex ASC 288 1 Seviper PFL 62 1 Meowth ex POR 121 3 Carvanha PFL 60 2 Mega Sharpedo ex PFL 127 3 Toxtricity PFL 103 3 Toxel PFL 67 2 Pecharunt ex SFA 93 1 Budew ASC 221 1 Yveltal MEG 88
+
+Trainer: 13
+
+3 Buddy-Buddy Poffin TWM 223 2 Risky Ruins MEG 127 4 Lillie's Determination MEG 184 1 Secret Box TWM 163 2 Binding Mochi PRE 95 3 Pokégear 3.0 UNB 233 3 Boss's Orders PAL 265 1 Energy Switch SIT 212 2 Night Stretcher SSP 251 4 Ultra Ball BRS 186 3 Poké Pad POR 113 2 Team Rocket's Petrel DRI 226 1 Poké Pad POR 81
+
+Energy: 1
+
+8 Basic {D} Energy EVO 97
+
+Total Cards: 60
+
+permalinkembedsaveparentreportreply
+
+[–]brownboss 2 points 1 month ago 
+
+What's your recommendation for countering Crustle with a Dragapult deck? Combusken requires a coin flip, and Drakloak only hits for 70 and would get killed next turn. Are you adding a specific card in there for the chance of encountering Crustle or is it auto loss
+
+permalinkembedsavereportreply
+
+[–]BicolourDonkey[S] 2 points 1 month ago 
+
+So there's baby blaziken, chi yu, ho oh (I forget which set it's from) paldean Torus are all great cards
+
+permalinkembedsaveparentreportreply
+
+[–]SirMonsterDong 2 points 1 month ago 
+
+Anyone recommend anything to tech in Chomp? The gabites just aren't doing enough...
+
+permalinkembedsavereportreply
+
+[–]BicolourDonkey[S] 4 points 1 month ago 
+
+Diance SCR is your best bet: Basic fighting mon for energy does x40 for each special energy attached to enemy mon... or blood moon ursaloona
+
+permalinkembedsaveparentreportreply
+
+[–]travod 2 points 1 month ago 
+
+Am I being silly or does tank a hit with Garchomp and then KO with Spiritomb not work?
+
+permalinkembedsaveparentreportreply
+
+[–]BicolourDonkey[S] 3 points 1 month ago 
+
+Yes but an good Crustle player won't attack into a garchomp and let that happen. Instead they will pass the turn/mill with xerosic/ gust the bench
+
+permalinkembedsaveparentreportreply
+
+[–]SirMonsterDong 3 points 1 month ago 
+
+It does the first time (against an inexperience Crustle player).
+
+Then they quickly realise that's a bad idea and stop attacking it at all...
+
+permalinkembedsaveparentreportreply
+
+[–]BicolourDonkey[S] 1 point 1 month ago 
+
+Ya you just gotta hope it's there first ever time playing against Garchomp
+
+permalinkembedsaveparentreportreply
+
+[–]Renwa82 1 point 1 month ago 
+
+Crustler is super cheap
+
+permalinkembedsavereportreply
+
+[–]RandomSkratch 0 points 1 month ago 
+
+My son encountered Crustle yesterday in a tournament and couldn't get around it. Someone suggested Mega Clefable ex (which he has) but the wording is so confusing with these things (I never played it and am trying to help him but wow is it tough!). Mega Clefable ex has an ability that "Prevent all effects of your opponent's Pokemon Abilities done to this Pokemon". In my mind that means it will cancel Crustle's Ability but I have no idea.
+
+permalinkembedsavereportreply
+
+[–]BicolourDonkey[S] 5 points 1 month ago 
+
+Great question! So Mega Clefable only protects itself from Abilities. Since Crustles abilty doesnt actually effect Clefable and instead only protects itself, Clefables damage still gets blocked. Hope this helps!
+
+permalinkembedsaveparentreportreply
+
+[–]RandomSkratch 2 points 1 month ago 
+
+Now I'm only more confused! haha. It's the wording of Clefable that's the confusing one. I wish there was a D(efensive) and O(ffensive) tag on these attacks that indicated the direction they're applied. After reading your explanation and Clefable again I think I get it.
+
+permalinkembedsaveparentreportreply
+
+[–]BicolourDonkey[S] 1 point 1 month ago 
+
+That's actually a good way of thinking about it: Clefables abilty is a "defensive" one that protects it from "offensive" abilities like dusknoir explosions and munkidori damage. However it's Crustles abilty is a "defensive" abilty so Clefable does nothing
+
+permalinkembedsaveparentreportreply
+
+[–]RandomSkratch 2 points 1 month ago 
+
+Gotcha, so both are defense! Thank you.
+
+permalinkembedsaveparentreportreply
+about
+blog
+about
+advertising
+careers
+help
+site rules
+Reddit help center
+reddiquette
+mod guidelines
+contact us
+apps & tools
+Reddit for iPhone
+Reddit for Android
+mobile website
+<3
+reddit premium
+
+Use of this site constitutes acceptance of our User Agreement and Privacy Policy. © 2026 reddit inc. All rights reserved.
+
+REDDIT and the ALIEN Logo are registered trademarks of reddit inc.
+
+π 

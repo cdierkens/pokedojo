@@ -29,8 +29,21 @@ export const GlossaryFrontmatterSchema = S.Struct({
 
 export type GlossaryFrontmatter = S.Schema.Type<typeof GlossaryFrontmatterSchema>;
 
+/**
+ * Guide chapter frontmatter schema — source of truth for guide MDX metadata.
+ */
+export const GuideFrontmatterSchema = S.Struct({
+  chapter: S.Number,
+  description: S.optional(S.String).pipe(S.withDecodingDefault(() => "")),
+  guide: S.Literal("build", "learn", "play"),
+  title: S.String,
+});
+
+export type GuideFrontmatter = S.Schema.Type<typeof GuideFrontmatterSchema>;
+
 const decodeArticleFrontmatter = S.decodeUnknownSync(ArticleFrontmatterSchema);
 const decodeGlossaryFrontmatter = S.decodeUnknownSync(GlossaryFrontmatterSchema);
+const decodeGuideFrontmatter = S.decodeUnknownSync(GuideFrontmatterSchema);
 
 /**
  * Parse an article MDX file and return typed frontmatter + content.
@@ -51,4 +64,14 @@ export function parseGlossaryFile(filePath: string) {
   const frontmatter = decodeGlossaryFrontmatter(data);
   const definition = content.replace(/^#\s+.*$/m, "").trim();
   return { definition, frontmatter };
+}
+
+/**
+ * Parse a guide MDX file and return typed frontmatter + content.
+ */
+export function parseGuideFile(filePath: string) {
+  const fileContent = fs.readFileSync(filePath, "utf8");
+  const { content, data } = matter(fileContent);
+  const frontmatter = decodeGuideFrontmatter(data);
+  return { content, frontmatter };
 }
