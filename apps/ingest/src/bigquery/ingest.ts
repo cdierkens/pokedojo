@@ -91,7 +91,15 @@ export const BigQueryIngestLive = Layer.effect(
 
           return { insertedCount: unique.length, skippedCount: skipped };
         },
-      });
+      }).pipe(
+        Effect.tap((r) =>
+          Effect.all([
+            Effect.annotateCurrentSpan("bq.insertedCount", r.insertedCount),
+            Effect.annotateCurrentSpan("bq.skippedCount", r.skippedCount),
+          ])
+        ),
+        Effect.withSpan("bqWrite.load", { attributes: { itemCount: items.length } })
+      );
     },
 
     mergeItems: (
@@ -177,7 +185,18 @@ export const BigQueryIngestLive = Layer.effect(
             updatedCount: updated,
           };
         },
-      });
+      }).pipe(
+        Effect.tap((r) =>
+          Effect.all([
+            Effect.annotateCurrentSpan("bq.insertedCount", r.insertedCount),
+            Effect.annotateCurrentSpan("bq.updatedCount", r.updatedCount),
+            Effect.annotateCurrentSpan("bq.mergedCount", r.mergedCount),
+          ])
+        ),
+        Effect.withSpan("bqWrite.merge", {
+          attributes: { itemCount: items.length, mergeKeys: mergeKeys.join(",") },
+        })
+      );
     },
   })),
 );

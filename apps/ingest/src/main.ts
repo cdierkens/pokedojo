@@ -39,6 +39,7 @@ import { makeTcgdexCardSource } from "./sources/tcgdex-card-source.js";
 import { makeTwitterSource } from "./sources/twitter-source.js";
 import { makeYouTubeCommunitySource } from "./sources/youtube-community-source.js";
 import { makeYouTubeVodSource } from "./sources/youtube-vod-source.js";
+import { makeTracingLayer } from "./tracing.js";
 import { makeYouTubeApiClient } from "./youtube/index.js";
 import { makeTranscriptService } from "./youtube/index.js";
 
@@ -138,6 +139,7 @@ const program = Layer.launch(Layer.provide(HttpLive, AppLayer));
 Effect.runFork(
   program.pipe(
     Effect.provide(makeAppLogger()),
+    Effect.provide(makeTracingLayer()),
     Logger.withMinimumLogLevel(LogLevel.Debug),
     Effect.tapErrorCause(Effect.logError)
   )

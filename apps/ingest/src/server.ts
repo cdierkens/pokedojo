@@ -1,4 +1,4 @@
-import { HttpRouter, HttpServer, HttpServerResponse } from "@effect/platform";
+import { HttpMiddleware, HttpRouter, HttpServer, HttpServerResponse } from "@effect/platform";
 import { NodeHttpServer } from "@effect/platform-node";
 import { Effect, Layer } from "effect";
 import { createServer } from "node:http";
@@ -25,6 +25,7 @@ const port = parseInt(process.env.PORT ?? "8080", 10);
 const ServerLive = NodeHttpServer.layer(createServer, { port });
 
 const HttpLive = HttpServer.serve(router).pipe(
+  HttpMiddleware.withTracerDisabledForUrls(["/health"]),
   Layer.provide(ServerLive)
 );
 

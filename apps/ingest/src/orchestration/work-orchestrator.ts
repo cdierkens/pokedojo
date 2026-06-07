@@ -81,7 +81,10 @@ export const WorkOrchestratorLive = Layer.effect(
           const sourceImpl = yield* registry.get(source);
 
           // Claim unit atomically
-          const claimResult = yield* runTracker.claimUnit(runId, unitId);
+          const claimResult = yield* runTracker.claimUnit(runId, unitId).pipe(
+            Effect.tap((r) => Effect.annotateCurrentSpan("claim.outcome", r.outcome)),
+            Effect.withSpan("work.claim", { attributes: { runId, source, unitId } })
+          );
 
           // Already processed (terminal or processing by another worker)
           if (claimResult.outcome !== "claimed") {
@@ -95,12 +98,15 @@ export const WorkOrchestratorLive = Layer.effect(
           const unit: WorkUnit = { id: unitId, metadata };
           const workContext = { runId, source };
           const workResultOrError = yield* Effect.either(
-            sourceImpl.work(unit, workContext)
+            sourceImpl.work(unit, workContext).pipe(
+              Effect.tap((r) => Effect.annotateCurrentSpan("work.rowsWritten", r.rowsWritten ?? 0)),
+              Effect.withSpan("work.source", { attributes: { source, unitId } })
+            )
           );
 
           // Handle work result
           if (workResultOrError._tag === "Left") {
-            const error: WorkError = workResultOrError.left;
+            const error = workResultOrError.left;
 
             // Transient error → throw (handler returns 500, Cloud Tasks retries)
             if (error instanceof TransientWorkError) {
@@ -111,7 +117,10 @@ export const WorkOrchestratorLive = Layer.effect(
             const transition = yield* runTracker.transitionUnit(runId, unitId, {
               error: error.message,
               status: "failed",
-            });
+            }).pipe(
+              Effect.tap((t) => Effect.annotateCurrentSpan("transition.isComplete", t.isComplete)),
+              Effect.withSpan("work.transition", { attributes: { status: "failed" } })
+            );
 
             // If run complete, compute watermark and mark done
             if (transition.isComplete) {
@@ -128,10 +137,14 @@ export const WorkOrchestratorLive = Layer.effect(
 
           // Success → transition to succeeded
           const workResult: FrameworkWorkResult = workResultOrError.right;
+
           const transition = yield* runTracker.transitionUnit(runId, unitId, {
             rowsWritten: workResult.rowsWritten,
             status: "succeeded",
-          });
+          }).pipe(
+            Effect.tap((t) => Effect.annotateCurrentSpan("transition.isComplete", t.isComplete)),
+            Effect.withSpan("work.transition", { attributes: { status: "succeeded" } })
+          );
 
           // If run complete, compute watermark and mark done
           if (transition.isComplete) {
