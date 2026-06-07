@@ -532,7 +532,7 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
             await client.db
               .collection(INGEST_RUNS_COLLECTION)
               .doc(runId)
-              .update({ status: "dispatched", lastActivity: new Date() });
+              .update({ lastActivity: new Date(), status: "dispatched" });
           },
         }),
 

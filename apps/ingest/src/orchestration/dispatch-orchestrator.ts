@@ -1,3 +1,5 @@
+import type { Source } from "@pokedojo/ingest-framework/src/source.js";
+
 import {
   BatchLoader,
   type DiscoverError,
@@ -6,7 +8,6 @@ import {
   type TrackerError,
   type UnknownSourceError,
 } from "@pokedojo/ingest-framework";
-import type { Source } from "@pokedojo/ingest-framework/src/source.js";
 import { Context, Effect, Layer } from "effect";
 
 import { Dispatcher, type DispatchResult as DispatcherResult } from "../services/dispatcher.js";
