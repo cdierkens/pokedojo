@@ -1,26 +1,24 @@
 import { Storage } from "@google-cloud/storage";
 import { Context, Duration, Effect, Layer } from "effect";
 /**
- * Effect service for browser-based scraping using a real headed Chrome process.
+ * Effect service for browser-based scraping using playwright-extra + stealth.
  *
- * Imperva WAF (used by Pokemon.com) detects ALL automated browsers — headless
- * Chrome, Playwright Chromium, and even channel:"chrome" with CDP attached at
- * launch. The only proven bypass is:
+ * Imperva WAF (used by Pokemon.com) detects standard headless Chrome.
+ * The stealth plugin patches dozens of browser fingerprint leaks (webdriver,
+ * chrome.runtime, permissions, plugins, WebGL renderer, etc.) allowing
+ * headless Chrome to pass WAF challenges without a display server.
  *
- *   1. Spawn a real Chrome subprocess (headed, off-screen)
- *   2. Let Chrome navigate and pass the JS challenge on its own
- *   3. Connect CDP AFTER the page has loaded to extract content
- *   4. Save cookies at the end to keep the session fresh
- *
- * This service implements that pattern as an Effect service.
+ * This means the service runs on Cloud Run with zero infrastructure changes.
  *
  * Context files (cookies/storage state) are persisted to GCS when
  * BROWSER_CONTEXT_BUCKET is set, with local filesystem as fallback for dev.
  */
-import { type ChildProcess, spawn } from "node:child_process";
-import { access, mkdir, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import * as path from "node:path";
-import { chromium } from "playwright-core";
+import { chromium } from "playwright-extra";
+import StealthPlugin from "puppeteer-extra-plugin-stealth";
+
+chromium.use(StealthPlugin());
 
 // --- Errors ---
 
@@ -72,19 +70,11 @@ const CONTEXTS_DIR = path.resolve(
 
 const DELAY_BETWEEN_REQUESTS_MS = 2000;
 
-/** Time for Chrome to load the page and pass JS challenges */
+/** Time for page to fully render after navigation */
 const PAGE_LOAD_WAIT_MS = 12_000;
 
 /** Time for SPA content to hydrate after initial load */
 const HYDRATION_WAIT_MS = 3000;
-
-const CDP_PORT = 9223;
-
-const CHROME_PATHS: Record<string, string> = {
-  darwin: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  linux: "/usr/bin/google-chrome",
-  win32: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-};
 
 // --- Service Interface ---
 
@@ -166,41 +156,63 @@ function downloadContextFromGcs(
 }
 
 /**
- * Connect CDP to a running Chrome instance, wait for page hydration,
- * scroll to trigger lazy content, and extract the HTML.
+ * Launch stealth browser, inject cookies, navigate, extract content.
  */
 function extractPageContent(
   url: string,
   site: string,
+  contextPath: string,
 ): Effect.Effect<{ html: string; statusCode: number }, NavigationError | StaleContextError> {
   return Effect.tryPromise({
     catch: (err) => new NavigationError(url, err),
     try: async () => {
-      const browser = await chromium.connectOverCDP(`http://localhost:${CDP_PORT}`);
-      const ctx = browser.contexts()[0];
-      const page = ctx.pages()[0];
+      const browser = await chromium.launch({
+        args: [
+          "--disable-blink-features=AutomationControlled",
+          "--window-size=1280,800",
+        ],
+        channel: "chrome",
+        headless: true,
+      });
 
+      const context = await browser.newContext({
+        userAgent:
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36",
+        viewport: { height: 800, width: 1280 },
+      });
+
+      // Inject saved cookies (ignore errors — proceed without cookies if unavailable)
+      const cookieData = await readFile(contextPath, "utf-8").catch(() => null);
+      if (cookieData) {
+        const ctx = JSON.parse(cookieData);
+        if (ctx.cookies?.length) {
+          await context.addCookies(ctx.cookies);
+        }
+      }
+
+      const page = await context.newPage();
+      await page.goto(url, { timeout: 30000, waitUntil: "domcontentloaded" });
+
+      // Wait for page to render and pass any JS challenges
+      await page.waitForTimeout(PAGE_LOAD_WAIT_MS);
       await page.waitForLoadState("networkidle").catch(() => {});
 
       // Scroll to trigger lazy loading
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-      await Effect.runPromise(Effect.sleep(Duration.millis(HYDRATION_WAIT_MS)));
+      await page.waitForTimeout(HYDRATION_WAIT_MS);
 
       const html = await page.content();
 
-      // Save fresh cookies locally
-      const state = await ctx.storageState();
+      // Save fresh cookies
+      const state = await context.storageState();
       await writeFile(getContextPath(site), JSON.stringify(state, null, 2));
-
-      // Upload refreshed context to GCS for persistence across instances
-      await Effect.runPromise(uploadContextToGcs(site));
 
       await browser.close();
       return { html, statusCode: 200 };
     },
   }).pipe(
     Effect.flatMap(({ html, statusCode }) => {
-      // Detect Imperva block (small HTML with challenge script)
+      // Detect Imperva block (small HTML with challenge script only)
       if (html.length < 2000 && html.includes("_Incapsula_Resource")) {
         return Effect.fail(new StaleContextError(site, 403));
       }
@@ -211,10 +223,6 @@ function extractPageContent(
 
 // --- Helpers ---
 
-function getChromePath(): string {
-  return CHROME_PATHS[process.platform] ?? CHROME_PATHS.linux;
-}
-
 function getContextPath(site: string): string {
   return path.join(CONTEXTS_DIR, `${site}.json`);
 }
@@ -224,9 +232,7 @@ function getGcsStorage(): Storage {
 }
 
 /**
- * Full scrape cycle: spawn Chrome → wait → connect → extract → cleanup.
- * Uses the persistent Chrome profile created by context-capture so that
- * cookies from prior sessions are available to help pass WAF challenges.
+ * Full scrape cycle: assert context → launch stealth browser → extract → upload cookies.
  */
 function scrapeUrl(
   site: string,
@@ -237,74 +243,14 @@ function scrapeUrl(
 > {
   return Effect.gen(function* () {
     // Context file must exist (proves user has done initial capture)
-    yield* assertContextExists(site);
+    const contextPath = yield* assertContextExists(site);
 
-    const profileDir = path.join(CONTEXTS_DIR, `.chrome-profile-${site}`);
-    const { chrome } = yield* spawnChrome(url, profileDir);
+    const { html, statusCode } = yield* extractPageContent(url, site, contextPath);
 
-    // Wait for Chrome to navigate and pass the JS challenge
-    yield* Effect.sleep(Duration.millis(PAGE_LOAD_WAIT_MS));
-
-    const { html, statusCode } = yield* extractPageContent(url, site).pipe(
-      Effect.ensuring(Effect.sync(() => { chrome.kill("SIGTERM"); })),
-    );
+    // Upload refreshed context to GCS for persistence across instances
+    yield* uploadContextToGcs(site);
 
     return { html, statusCode, url };
-  });
-}
-
-/**
- * Spawn a headed Chrome process positioned off-screen and wait for CDP.
- * Uses the provided profile directory (persistent across runs) to retain cookies.
- */
-function spawnChrome(
-  url: string,
-  profileDir: string,
-): Effect.Effect<{ chrome: ChildProcess }, BrowserLaunchError> {
-  return Effect.tryPromise({
-    catch: (err) => new BrowserLaunchError(err),
-    try: async () => {
-      const chrome = spawn(getChromePath(), [
-        `--remote-debugging-port=${CDP_PORT}`,
-        `--user-data-dir=${profileDir}`,
-        "--no-first-run",
-        "--no-default-browser-check",
-        "--window-position=10000,10000",
-        "--window-size=1280,800",
-        url,
-      ], { stdio: "pipe" });
-
-      // Wait for CDP to be ready — kill Chrome if startup fails
-      await Effect.runPromise(
-        Effect.async<void, Error>((resume) => {
-          const cleanup = () => {
-            chrome.stderr?.off("data", onData);
-            chrome.off("error", onError);
-          };
-          const timeout = setTimeout(() => {
-            cleanup();
-            resume(Effect.void);
-          }, 5000);
-          const onData = (data: Buffer) => {
-            if (data.toString().includes("DevTools listening")) {
-              clearTimeout(timeout);
-              cleanup();
-              resume(Effect.void);
-            }
-          };
-          const onError = (error: Error) => {
-            clearTimeout(timeout);
-            cleanup();
-            chrome.kill("SIGTERM");
-            resume(Effect.fail(error));
-          };
-          chrome.stderr?.on("data", onData);
-          chrome.on("error", onError);
-        }),
-      );
-
-      return { chrome };
-    },
   });
 }
 

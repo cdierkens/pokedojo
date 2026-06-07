@@ -71,22 +71,24 @@ Partitioned by `ingested_at` (DAY), clustered on `source, category`.
 | `youtube-vods` | pokedojo-youtube-vods-daily | `youtube` | ENABLED | Tournament VOD videos from tracked channels |
 | `youtube-community` | pokedojo-youtube-community-daily | `youtube` | ENABLED | Community posts from tracked YouTube channels |
 | `decision-trainer` | pokedojo-decision-trainer-daily | N/A | ENABLED | Transform pipeline (BQ → Firestore scenarios) |
-| `twitter` | pokedojo-twitter-daily | `twitter` | PAUSED | Pokémon TCG Twitter/X posts (needs local Chrome) |
-| `pokemon-news` | pokedojo-pokemon-news-daily | `pokemon-com` | PAUSED | pokemon.com news articles (needs local Chrome) |
-| `reddit-posts` | pokedojo-reddit-posts-daily | `reddit` | PAUSED | r/PTCG subreddit posts |
-| `pokebeach-articles` | pokedojo-pokebeach-articles-daily | `pokebeach` | PAUSED | PokeBeach.com articles (needs local Chrome) |
+| `twitter` | pokedojo-twitter-daily | `twitter` | ENABLED | Pokémon TCG Twitter/X posts |
+| `pokemon-news` | pokedojo-pokemon-news-daily | `pokemon-com` | ENABLED | pokemon.com news articles |
+| `reddit-posts` | pokedojo-reddit-posts-daily | `reddit` | r/PTCG subreddit posts |
+| `pokebeach-articles` | pokedojo-pokebeach-articles-daily | `pokebeach` | ENABLED | PokeBeach.com articles |
 
-### Why Sources Are Paused
+### Browser-Based Sources
 
-Sources requiring a local Chrome browser (Playwright/Puppeteer) cannot run in
-Cloud Run. They must be triggered locally:
+Sources that scrape WAF-protected sites use `BrowserScraper` (playwright-extra + stealth
+plugin in headless mode). This runs on Cloud Run with no display server or Xvfb.
+
+Cookie context files are stored in GCS (`BROWSER_CONTEXT_BUCKET` env var) and
+downloaded at runtime. Initial cookie capture must be done locally once:
 
 ```bash
-pnpm --filter @pokedojo/ingest serve
-curl -X POST http://localhost:8080/dispatch -d '{"source":"twitter"}'
-curl -X POST http://localhost:8080/dispatch -d '{"source":"pokemon-news"}'
-curl -X POST http://localhost:8080/dispatch -d '{"source":"reddit-posts"}'
-curl -X POST http://localhost:8080/dispatch -d '{"source":"pokebeach-articles"}'
+pnpm --filter @pokedojo/ingest context:capture pokemon
+pnpm --filter @pokedojo/ingest context:capture reddit
+pnpm --filter @pokedojo/ingest context:capture pokebeach
+pnpm --filter @pokedojo/ingest context:capture twitter
 ```
 
 ---

@@ -290,7 +290,10 @@ Available root commands:
 
 ## Reference Files
 
+- `docs/agents/data-sources.md` — **READ FIRST** when you need data. Lists all BQ sources, adapters, and the golden rule (no ad-hoc scraping)
 - `docs/agents/version-baseline.md` — Exact dependency versions
+- `agent-patterns/ingest-architecture.md` — Ingest pipeline dispatch/work lifecycle
+- `agent-patterns/adding-ingest-source.md` — How to add a new source to the pipeline
 - `agent-patterns/effect-core.md` — Effect 3.21.2 core patterns
 - `agent-patterns/effect-schema.md` — Effect Schema patterns
 - `agent-patterns/effect-layers.md` — Layer/DI patterns

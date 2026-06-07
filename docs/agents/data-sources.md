@@ -3,44 +3,99 @@
 > **READ THIS FIRST** when you need content, strategy data, card data, or tournament info.
 > You have MORE data than you think. Check here before scraping anything new.
 
+## Golden Rule
+
+**BigQuery is the canonical data store.** All content lives in `pokedojo_ingest.raw_items`.
+
+- ❌ Do NOT scrape URLs and save to local `.txt`/`.html` files
+- ❌ Do NOT create new `data/` directories for scraped content
+- ❌ Do NOT store artifacts in the repo as a data store
+- ✅ DO query BigQuery for existing data before assuming you need to fetch anything
+- ✅ DO use an existing source pipeline (see Registered Sources below)
+- ✅ DO add a new source if one doesn't exist (see `agent-patterns/adding-ingest-source.md`)
+
+## Architecture: Sources → BQ → Adapters → Use Case
+
+```
+Sources (crawl external sites)
+    ↓ writes raw_items
+BigQuery (canonical store)
+    ↓ read by
+Adapters (shape data for a specific use case)
+    ↓ produces
+Newsletter / Grounding Context / Training Data / etc.
+```
+
+- **Sources** (`apps/ingest/src/sources/`) — Crawl external URLs, write structured rows to BQ
+- **Adapters** (`apps/ingest/src/adapters/`) — Read from BQ or raw sources, produce use-case-specific shapes (e.g. `NewsletterItem`, grounding context for LLM prompts)
+- **Transforms** (`apps/ingest/src/transform/`) — Multi-pass pipelines that process BQ data through LLM passes (e.g. decision-trainer)
+
 ## How to Access Data
 
 ### BigQuery (`pokedojo_ingest.raw_items`)
 ```bash
-bq query --use_legacy_sql=false "SELECT title, category, source, metadata FROM pokedojo_ingest.raw_items WHERE source = 'X' LIMIT 10"
+# See what sources and categories exist
+bq query --use_legacy_sql=false \
+  "SELECT source, category, COUNT(*) as cnt FROM pokedojo_ingest.raw_items GROUP BY 1,2 ORDER BY 1,2"
+
+# Query a specific source
+bq query --use_legacy_sql=false \
+  "SELECT title, url, category FROM pokedojo_ingest.raw_items WHERE source = 'pokemon-com' LIMIT 20"
 ```
-Contains: PokéBeach articles, Limitless meta/tournament data, YouTube video metadata, Reddit posts, Pokemon.com articles, TCGDex card data (38K+ cards).
 
 ### Firestore
-The web app reads from Firestore collections. Seeded from packages/db.
+The web app reads from Firestore collections (`cards`, `sets`, `scenarios`, `glossary`, etc.). Seeded from `packages/db`.
 
-### Local Files (already on disk)
+## Registered Sources (pipelines that write to BQ)
+
+| Source ID | BQ `source` value | What It Crawls | Status |
+|-----------|-------------------|----------------|--------|
+| `limitless-tournaments` | `limitless` | Official tournament metadata | ENABLED |
+| `limitless-decklists` | `limitless` | Decklists from official events | ENABLED |
+| `limitless-meta` | `limitless` | Meta game archetype stats | ENABLED |
+| `tcgdex` | `tcgdex` | Full card database (API) | ENABLED |
+| `youtube-vods` | `youtube` | Tournament VOD videos | ENABLED |
+| `youtube-community` | `youtube` | Community posts from channels | ENABLED |
+| `decision-trainer` | N/A | Transform pipeline (BQ→Firestore) | ENABLED |
+| `twitter` | `twitter` | Pokémon TCG Twitter/X posts | ENABLED |
+| `pokemon-news` | `pokemon-com` | pokemon.com news/strategy articles | ENABLED |
+| `reddit-posts` | `reddit` | r/PTCG subreddit posts | ENABLED |
+| `pokebeach-articles` | `pokebeach` | PokeBeach.com articles | ENABLED |
+
+Source implementations: `apps/ingest/src/sources/`
+
+## Adapters (use-case readers)
+
+| Adapter | Reads From | Produces | Used By |
+|---------|-----------|----------|---------|
+| `limitless` | limitlesstcg.com (direct) | `NewsletterItem[]` | Newsletter |
+| `pokebeach` | pokebeach.com (direct) | `NewsletterItem[]` | Newsletter |
+| `youtube` | YouTube Data API | `NewsletterItem[]` | Newsletter |
+| `collect` | All adapters | Deduplicated, sorted items | Newsletter CLI |
+
+Adapter implementations: `apps/ingest/src/adapters/`
+
+## Static Reference Files (NOT a data store)
+
+These are checked-in reference material for grounding LLM prompts.
+They are **static** — do not add new files here from scraping.
 
 | Path | What | Count |
 |------|------|-------|
 | `apps/ingest/data/guide/` | justinbasil deck-building guides | 32 files |
 | `apps/ingest/data/resources/` | justinbasil format/rotation posts | 113 files |
-| `apps/ingest/data/videos/` | Video descriptions (mostly PokéBeach podcast) | 398 files |
-| `apps/ingest/data/strategy/` | Scraped strategy content (Reddit, PokéBeach, Pokemon.com) | ~30 files |
+| `apps/ingest/data/videos/` | Video descriptions (PokéBeach podcast) | 398 files |
 | `docs/research/pro-guides/` | tcgmasterguide deck archetypes + matchups | 14 files |
 
-### Scraping Tools
+## Dev Tools (manual exploration only)
+
+These are for one-off URL inspection. **Never use for production data collection.**
 
 | Tool | Command | When to Use |
 |------|---------|-------------|
-| Chrome + cookies | `pnpm --filter @pokedojo/ingest fetch:url <url>` | Sites that 403 on native fetch |
-| Cookie contexts | `apps/ingest/data/contexts/{reddit,pokebeach,pokemon,twitter}.json` | Auto-loaded by fetch-url based on hostname |
-| Context capture | `pnpm --filter @pokedojo/ingest context:capture <site>` | Save cookies for a new site |
-| Native fetch | `web_fetch` tool | Limitless public pages, SixPrizes, RSS feeds |
+| fetch:url | `pnpm --filter @pokedojo/ingest fetch:url <url>` | Inspect a single URL's content |
+| context:capture | `pnpm --filter @pokedojo/ingest context:capture <site>` | Save browser cookies for a new site |
 
-## Source Status
+## Adding a New Source
 
-See `docs/research/strategy-sources.md` for the full validated catalog of what's accessible and what's blocked.
-
-## Pipeline Architecture
-
-```
-Discovery (homepage scrape / API) → Work (fetch full content) → BigQuery (raw_items table)
-```
-
-Source implementations live in `apps/ingest/src/sources/` and adapters in `apps/ingest/src/adapters/`.
+See `agent-patterns/adding-ingest-source.md` for the full pattern.
