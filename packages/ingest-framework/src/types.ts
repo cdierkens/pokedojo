@@ -33,7 +33,7 @@ export interface IngestRun {
   readonly params?: Record<string, unknown>;
   readonly source: string;
   readonly startedAt: Date;
-  readonly status: "completed" | "completed_with_errors" | "failed" | "running";
+  readonly status: "completed" | "completed_with_errors" | "dispatched" | "dispatching" | "failed" | "running";
   /** Total work units dispatched to Cloud Tasks */
   readonly totalDispatched?: number;
   /** Watermark data — source-specific, opaque to orchestration */

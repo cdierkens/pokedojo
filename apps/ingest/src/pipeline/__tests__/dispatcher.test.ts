@@ -34,6 +34,7 @@ const mockRunTracker = (overrides: Partial<Context.Tag.Service<typeof RunTracker
       getUnitStatus: () => Effect.succeed("pending"),
       markEnqueueFailures: () => Effect.succeed(undefined),
       markRunComplete: () => Effect.succeed(undefined),
+      markRunDispatched: () => Effect.succeed(undefined),
       setRunMetadata: () => Effect.succeed(undefined),
       setTotalDispatched: () => Effect.succeed(undefined),
       startRun: () => Effect.succeed(fakeIngestRun()),

@@ -60,6 +60,7 @@ function makeMockTracker() {
         getUnitStatus: () => Effect.succeed("pending" as const),
         markEnqueueFailures: () => Effect.void,
         markRunComplete: () => Effect.void,
+        markRunDispatched: () => Effect.void,
         setRunMetadata: () => Effect.void,
         setTotalDispatched: () => Effect.void,
         startRun: (source) =>

@@ -6,6 +6,7 @@ import {
   type TrackerError,
   type UnknownSourceError,
 } from "@pokedojo/ingest-framework";
+import type { Source } from "@pokedojo/ingest-framework/src/source.js";
 import { Context, Effect, Layer } from "effect";
 
 import { Dispatcher, type DispatchResult as DispatcherResult } from "../services/dispatcher.js";
@@ -67,118 +68,152 @@ export const DispatchOrchestratorLive = Layer.effect(
             Effect.withSpan("dispatch.startRun", { attributes: { source } })
           );
 
-          // Discover work units
-          const lastCompletedRun = yield* runTracker.getLastCompletedRun(source);
-
-          const discoverContext = {
-            lastRun: lastCompletedRun,
-            params,
-          };
-          const units = yield* sourceImpl.discover(discoverContext).pipe(
-            Effect.tap((u) =>
-              Effect.all([
-                Effect.annotateCurrentSpan("discover.count", u.length),
-                Effect.annotateCurrentSpan("discover.lastRunId", lastCompletedRun?.id ?? "none"),
-                Effect.annotateCurrentSpan("discover.hasWatermark", Boolean(lastCompletedRun?.watermark)),
-              ])
-            ),
-            Effect.withSpan("dispatch.discover", { attributes: { source } })
-          );
-
-          // Store discovery metadata on run (for computeWatermark at completion)
-          if (sourceImpl.getDiscoveryMetadata) {
-            yield* runTracker.setRunMetadata(run.id, sourceImpl.getDiscoveryMetadata());
-          }
-
-          // Zero units → immediate completion (preserve previous watermark)
-          if (units.length === 0) {
-            yield* runTracker.markRunComplete(run.id, lastCompletedRun?.watermark);
-            return {
-              discovered: 0,
-              dispatched: 0,
-              failed: 0,
-              runId: run.id,
-            };
-          }
-
-          // Create unit records in Firestore
-          yield* runTracker.createUnits(run.id, units);
-
-          // Set totalDispatched BEFORE dispatching so completion detection works
-          // in local mode (where units are processed inline/synchronously)
-          yield* runTracker.setTotalDispatched(run.id, units.length);
-
-          // Dispatch to Cloud Tasks (takes array) - requires BatchLoader
-          const dispatchResult = yield* Effect.either(
-            dispatcher.dispatch(source, run.id, units).pipe(
-              Effect.tap((r) =>
-                Effect.all([
-                  Effect.annotateCurrentSpan("enqueue.dispatched", r.dispatched),
-                  Effect.annotateCurrentSpan("enqueue.failed", r.failed),
-                ])
-              ),
-              Effect.withSpan("dispatch.enqueue", {
-                attributes: { count: units.length, runId: run.id, source },
-              })
+          // Crash-safe dispatch: if anything after run creation fails or the
+          // fiber is interrupted, mark the run as failed to prevent orphaned
+          // mutex locks. Uses Effect.onError so success path is unaffected.
+          const result = yield* executeDispatch(
+            run.id, source, params, sourceImpl, runTracker, dispatcher
+          ).pipe(
+            Effect.onError(() =>
+              runTracker.failRun(run.id, ["Dispatch fiber crashed before completion"]).pipe(
+                Effect.tap(() => Effect.logWarning(`Cleaned up orphaned run ${run.id}`)),
+                Effect.ignore
+              )
             )
           );
 
-          if (dispatchResult._tag === "Left") {
-            // Total dispatch failure
-            yield* runTracker.markEnqueueFailures(
-              run.id,
-              units.map((u) => u.id)
-            );
-            yield* runTracker.setTotalDispatched(run.id, 0);
-            yield* runTracker.markRunComplete(run.id);
-            return {
-              discovered: units.length,
-              dispatched: 0,
-              failed: units.length,
-              runId: run.id,
-            };
-          }
-
-          const result: DispatcherResult = dispatchResult.right;
-
-          // Mark failed units as terminal (partial failures)
-          if (result.failed > 0 && result.errors.length > 0) {
-            const failedUnitIds = units
-              .slice(result.dispatched, result.dispatched + result.failed)
-              .map((u) => u.id);
-            yield* runTracker.markEnqueueFailures(run.id, failedUnitIds);
-          }
-
-          // Correct totalDispatched if some failed to enqueue
-          if (result.dispatched !== units.length) {
-            yield* runTracker.setTotalDispatched(run.id, result.dispatched);
-          }
-
-          // Check if run is already complete:
-          // - All units failed to enqueue, OR
-          // - In local mode, units completed inline before we get here
-          if (result.dispatched === 0 && result.failed > 0) {
-            yield* runTracker.markRunComplete(run.id);
-          } else {
-            // Re-check completion: in local mode, all dispatched units may have
-            // already finished inline. Now that totalDispatched is correct, verify.
-            const currentRun = yield* runTracker.getActiveRun(source);
-            if (currentRun?.id === run.id) {
-              const total = result.dispatched;
-              const done = currentRun.itemsProcessed + currentRun.itemsFailed;
-              if (total > 0 && done >= total) {
-                yield* runTracker.markRunComplete(run.id);
-              }
-            }
-          }
-
-          return {
-            discovered: units.length,
-            dispatched: result.dispatched,
-            failed: result.failed,
-            runId: run.id,
-          };
+          return result;
         }),
     };
   })
 );
+
+/**
+ * Executes the dispatch body after a run has been created.
+ * Extracted so Effect.onError can wrap it for crash-safe cleanup.
+ */
+function executeDispatch(
+  runId: string,
+  source: string,
+  params: Record<string, unknown>,
+  sourceImpl: Source,
+  runTracker: Context.Tag.Service<typeof RunTracker>,
+  dispatcher: Context.Tag.Service<typeof Dispatcher>,
+): Effect.Effect<DispatchResult, DiscoverError | TrackerError, BatchLoader> {
+  return Effect.gen(function* () {
+    // Discover work units
+    const lastCompletedRun = yield* runTracker.getLastCompletedRun(source);
+
+    const discoverContext = {
+      lastRun: lastCompletedRun,
+      params,
+    };
+    const units = yield* sourceImpl.discover(discoverContext).pipe(
+      Effect.tap((u) =>
+        Effect.all([
+          Effect.annotateCurrentSpan("discover.count", u.length),
+          Effect.annotateCurrentSpan("discover.lastRunId", lastCompletedRun?.id ?? "none"),
+          Effect.annotateCurrentSpan("discover.hasWatermark", Boolean(lastCompletedRun?.watermark)),
+        ])
+      ),
+      Effect.withSpan("dispatch.discover", { attributes: { source } })
+    );
+
+    // Store discovery metadata on run (for computeWatermark at completion)
+    if (sourceImpl.getDiscoveryMetadata) {
+      yield* runTracker.setRunMetadata(runId, sourceImpl.getDiscoveryMetadata());
+    }
+
+    // Zero units → immediate completion (preserve previous watermark)
+    if (units.length === 0) {
+      yield* runTracker.markRunComplete(runId, lastCompletedRun?.watermark);
+      return {
+        discovered: 0,
+        dispatched: 0,
+        failed: 0,
+        runId,
+      };
+    }
+
+    // Create unit records in Firestore
+    yield* runTracker.createUnits(runId, units);
+
+    // Set totalDispatched BEFORE dispatching so completion detection works
+    // in local mode (where units are processed inline/synchronously)
+    yield* runTracker.setTotalDispatched(runId, units.length);
+
+    // Dispatch to Cloud Tasks (takes array) - requires BatchLoader
+    const dispatchResult = yield* Effect.either(
+      dispatcher.dispatch(source, runId, units).pipe(
+        Effect.tap((r) =>
+          Effect.all([
+            Effect.annotateCurrentSpan("enqueue.dispatched", r.dispatched),
+            Effect.annotateCurrentSpan("enqueue.failed", r.failed),
+          ])
+        ),
+        Effect.withSpan("dispatch.enqueue", {
+          attributes: { count: units.length, runId, source },
+        })
+      )
+    );
+
+    if (dispatchResult._tag === "Left") {
+      // Total dispatch failure
+      yield* runTracker.markEnqueueFailures(
+        runId,
+        units.map((u) => u.id)
+      );
+      yield* runTracker.setTotalDispatched(runId, 0);
+      yield* runTracker.markRunComplete(runId);
+      return {
+        discovered: units.length,
+        dispatched: 0,
+        failed: units.length,
+        runId,
+      };
+    }
+
+    const result: DispatcherResult = dispatchResult.right;
+
+    // Mark failed units as terminal (partial failures)
+    if (result.failed > 0 && result.errors.length > 0) {
+      const failedUnitIds = units
+        .slice(result.dispatched, result.dispatched + result.failed)
+        .map((u) => u.id);
+      yield* runTracker.markEnqueueFailures(runId, failedUnitIds);
+    }
+
+    // Correct totalDispatched if some failed to enqueue
+    if (result.dispatched !== units.length) {
+      yield* runTracker.setTotalDispatched(runId, result.dispatched);
+    }
+
+    // Transition from "dispatching" to "dispatched" — releases the dispatch mutex
+    yield* runTracker.markRunDispatched(runId);
+
+    // Check if run is already complete:
+    // - All units failed to enqueue, OR
+    // - In local mode, units completed inline before we get here
+    if (result.dispatched === 0 && result.failed > 0) {
+      yield* runTracker.markRunComplete(runId);
+    } else {
+      // Re-check completion: in local mode, all dispatched units may have
+      // already finished inline. Now that totalDispatched is correct, verify.
+      const currentRun = yield* runTracker.getActiveRun(source);
+      if (currentRun?.id === runId) {
+        const total = result.dispatched;
+        const done = currentRun.itemsProcessed + currentRun.itemsFailed;
+        if (total > 0 && done >= total) {
+          yield* runTracker.markRunComplete(runId);
+        }
+      }
+    }
+
+    return {
+      discovered: units.length,
+      dispatched: result.dispatched,
+      failed: result.failed,
+      runId,
+    };
+  });
+}
