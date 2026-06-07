@@ -54,6 +54,17 @@ export const workHandler = Effect.gen(function* () {
     Effect.annotateLogs({ mode: "work", runId: body.runId, source: body.source, unitId: body.unit.id }),
   );
 
+  // Diagnostic: force stdout so Cloud Run logs capture it
+  process.stdout.write(JSON.stringify({
+    _msg: "work_result",
+    runId: body.runId,
+    source: body.source,
+    status: result.status,
+    unitId: result.unitId,
+    ...(result.rowsWritten != null && { rowsWritten: result.rowsWritten }),
+    ...(result.error && { error: result.error }),
+  }) + "\n");
+
   return yield* HttpServerResponse.json(
     {
       error: result.error,
@@ -68,9 +79,11 @@ export const workHandler = Effect.gen(function* () {
     const message = error && typeof error === "object" && "message" in error 
       ? String(error.message)
       : "Unknown error";
-    
-    if (error && typeof error === "object" && "_tag" in error) {
-      const tag = String(error._tag);
+    const tag = error && typeof error === "object" && "_tag" in error ? String(error._tag) : "UnknownError";
+
+    // Diagnostic: force stdout so Cloud Run logs capture errors
+    process.stdout.write(JSON.stringify({ _msg: "work_error", message, tag }) + "\n");
+    if (tag !== "UnknownError") {
       switch (tag) {
         case "FirestoreIndexMissingError":
         case "FirestoreNotFoundError":
