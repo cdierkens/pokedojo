@@ -250,8 +250,13 @@ function scrapeUrl(
     // Upload refreshed context to GCS for persistence across instances
     yield* uploadContextToGcs(site);
 
+    yield* Effect.annotateCurrentSpan("scrape.contentLength", html.length);
+    yield* Effect.annotateCurrentSpan("scrape.statusCode", statusCode);
+
     return { html, statusCode, url };
-  });
+  }).pipe(
+    Effect.withSpan("browserScrape", { attributes: { site, url } })
+  );
 }
 
 /**

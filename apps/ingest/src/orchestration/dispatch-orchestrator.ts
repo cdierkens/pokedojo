@@ -62,15 +62,28 @@ export const DispatchOrchestratorLive = Layer.effect(
           const sourceImpl = yield* registry.get(source);
 
           // Create run atomically (throws SourceMutexError if active run exists)
-          const run = yield* runTracker.startRunAtomic(source, params);
+          const run = yield* runTracker.startRunAtomic(source, params).pipe(
+            Effect.tap((r) => Effect.annotateCurrentSpan("dispatch.runId", r.id)),
+            Effect.withSpan("dispatch.startRun", { attributes: { source } })
+          );
 
           // Discover work units
           const lastCompletedRun = yield* runTracker.getLastCompletedRun(source);
+
           const discoverContext = {
             lastRun: lastCompletedRun,
             params,
           };
-          const units = yield* sourceImpl.discover(discoverContext);
+          const units = yield* sourceImpl.discover(discoverContext).pipe(
+            Effect.tap((u) =>
+              Effect.all([
+                Effect.annotateCurrentSpan("discover.count", u.length),
+                Effect.annotateCurrentSpan("discover.lastRunId", lastCompletedRun?.id ?? "none"),
+                Effect.annotateCurrentSpan("discover.hasWatermark", Boolean(lastCompletedRun?.watermark)),
+              ])
+            ),
+            Effect.withSpan("dispatch.discover", { attributes: { source } })
+          );
 
           // Store discovery metadata on run (for computeWatermark at completion)
           if (sourceImpl.getDiscoveryMetadata) {
@@ -97,7 +110,17 @@ export const DispatchOrchestratorLive = Layer.effect(
 
           // Dispatch to Cloud Tasks (takes array) - requires BatchLoader
           const dispatchResult = yield* Effect.either(
-            dispatcher.dispatch(source, run.id, units)
+            dispatcher.dispatch(source, run.id, units).pipe(
+              Effect.tap((r) =>
+                Effect.all([
+                  Effect.annotateCurrentSpan("enqueue.dispatched", r.dispatched),
+                  Effect.annotateCurrentSpan("enqueue.failed", r.failed),
+                ])
+              ),
+              Effect.withSpan("dispatch.enqueue", {
+                attributes: { count: units.length, runId: run.id, source },
+              })
+            )
           );
 
           if (dispatchResult._tag === "Left") {
