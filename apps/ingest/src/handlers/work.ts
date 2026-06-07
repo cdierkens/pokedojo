@@ -54,16 +54,16 @@ export const workHandler = Effect.gen(function* () {
     Effect.annotateLogs({ mode: "work", runId: body.runId, source: body.source, unitId: body.unit.id }),
   );
 
-  // Diagnostic: force stdout so Cloud Run logs capture it
-  process.stdout.write(JSON.stringify({
-    _msg: "work_result",
-    runId: body.runId,
-    source: body.source,
-    status: result.status,
-    unitId: result.unitId,
-    ...(result.rowsWritten != null && { rowsWritten: result.rowsWritten }),
-    ...(result.error && { error: result.error }),
-  }) + "\n");
+  yield* Effect.logInfo("Work complete").pipe(
+    Effect.annotateLogs({
+      runId: body.runId,
+      source: body.source,
+      status: result.status,
+      unitId: result.unitId,
+      ...(result.rowsWritten != null && { rowsWritten: result.rowsWritten }),
+      ...(result.error && { error: result.error }),
+    }),
+  );
 
   return yield* HttpServerResponse.json(
     {
@@ -75,26 +75,27 @@ export const workHandler = Effect.gen(function* () {
     { status: 200 }
   );
 }).pipe(
-  Effect.catchAll((error) => {
+  Effect.catchAll((error) => Effect.gen(function* () {
     const message = error && typeof error === "object" && "message" in error 
       ? String(error.message)
       : "Unknown error";
     const tag = error && typeof error === "object" && "_tag" in error ? String(error._tag) : "UnknownError";
 
-    // Diagnostic: force stdout so Cloud Run logs capture errors
-    process.stdout.write(JSON.stringify({ _msg: "work_error", message, tag }) + "\n");
+    yield* Effect.logError("Work failed").pipe(
+      Effect.annotateLogs({ message, tag }),
+    );
     if (tag !== "UnknownError") {
       switch (tag) {
         case "FirestoreIndexMissingError":
         case "FirestoreNotFoundError":
         case "FirestorePermissionError":
         case "RunTrackerError":
-          return HttpServerResponse.json(
+          return yield* HttpServerResponse.json(
             { error: message, tag },
             { status: 500 }
           );
         case "ParseError":
-          return HttpServerResponse.json(
+          return yield* HttpServerResponse.json(
             { error: "Invalid request body" },
             { status: 400 }
           );
@@ -102,44 +103,41 @@ export const workHandler = Effect.gen(function* () {
         case "PipelineIntermediateReadError":
         case "PipelineOutputWriteError":
         case "PipelinePassError":
-          // Transient pipeline errors — Cloud Tasks will retry on 5xx
-          return HttpServerResponse.json(
+          return yield* HttpServerResponse.json(
             { error: message, tag },
             { status: 500 }
           );
         case "PipelineNotRegisteredError":
-          // Permanent error — don't retry
-          return HttpServerResponse.json(
+          return yield* HttpServerResponse.json(
             { error: message, tag },
             { status: 400 }
           );
         case "PipelineUnitAlreadyProcessedError":
-          // Idempotent — already done, 200
-          return HttpServerResponse.json(
+          return yield* HttpServerResponse.json(
             { message: "Already processed", tag },
             { status: 200 }
           );
         case "RequestError":
-          return HttpServerResponse.json(
+          return yield* HttpServerResponse.json(
             { error: "Failed to read request body" },
             { status: 400 }
           );
         case "UnknownSourceError":
-          return HttpServerResponse.json(
+          return yield* HttpServerResponse.json(
             { error: message, tag },
             { status: 400 }
           );
         case "WorkError":
-          return HttpServerResponse.json(
+          return yield* HttpServerResponse.json(
             { error: message, tag },
             { status: 500 }
           );
       }
     }
     // Unknown error
-    return HttpServerResponse.json(
+    return yield* HttpServerResponse.json(
       { error: "Internal server error", tag: "UnknownError" },
       { status: 500 }
     );
-  })
+  }))
 );
