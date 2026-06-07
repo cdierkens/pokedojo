@@ -256,6 +256,8 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
         Effect.tryPromise({
           catch: (cause) => classifyFirestoreError(cause, `claimUnit(${runId}/${unitId})`),
           try: async () => {
+            const UNIT_LEASE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+
             return await client.db.runTransaction(async (tx: FirestoreTransaction) => {
               const unitRef = client.db
                 .collection(INGEST_RUNS_COLLECTION)
@@ -268,7 +270,19 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
               const status = String(data.status ?? "pending");
 
               if (status === "processing") {
-                return { outcome: "already_claimed" } satisfies ClaimResult;
+                // Check lease expiry — if updatedAt is older than TTL, reclaim
+                const updatedAt = data.updatedAt?.toDate?.() ?? data.updatedAt;
+                const age = updatedAt instanceof Date
+                  ? Date.now() - updatedAt.getTime()
+                  : Infinity; // No timestamp → treat as expired
+
+                if (age <= UNIT_LEASE_TTL_MS) {
+                  return { outcome: "already_claimed" } satisfies ClaimResult;
+                }
+
+                // Lease expired — reclaim the unit
+                tx.update(unitRef, { status: "processing", updatedAt: new Date() });
+                return { outcome: "claimed" } satisfies ClaimResult;
               }
               if (status === "succeeded" || status === "failed") {
                 return { outcome: "already_terminal" } satisfies ClaimResult;

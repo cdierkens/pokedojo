@@ -92,7 +92,7 @@ export function createIngestInfra(args: {
                 ],
                 ports: { containerPort: 8080 },
                 resources: {
-                    limits: { cpu: "1", memory: "1Gi" },
+                    limits: { cpu: "1", memory: "2Gi" },
                 },
             }],
             scaling: {
@@ -101,6 +101,9 @@ export function createIngestInfra(args: {
             },
             timeout: "300s",
         },
+    }, {
+        // CI owns the container image via `gcloud run services update`
+        ignoreChanges: ["template.containers[0].image"],
     });
 
     // IAM: deploy SA can deploy to this service
