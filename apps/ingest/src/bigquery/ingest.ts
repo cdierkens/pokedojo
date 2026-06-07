@@ -12,6 +12,11 @@ import { sqlString } from "./sql-string.js";
 // --- Service interface ---
 
 export interface BigQueryIngest {
+  /**
+   * @deprecated Use mergeItems instead. Streaming inserts have never worked from
+   * Cloud Run — likely a permissions/auth scope issue with the service account.
+   * mergeItems uses BigQuery query jobs which work reliably from Cloud Run.
+   */
   readonly loadItems: (
     items: readonly RawItemRow[],
     runId: string,
