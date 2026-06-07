@@ -134,12 +134,12 @@ const AppLayer = Layer.mergeAll(OrchestratorLayers, BatchLoaderLayer, RunTracker
 
 // --- Boot ---
 
-const program = Layer.launch(Layer.provide(HttpLive, AppLayer));
+const program = Layer.launch(
+  Layer.provide(HttpLive, Layer.mergeAll(AppLayer, makeAppLogger(), makeTracingLayer()))
+);
 
 Effect.runFork(
   program.pipe(
-    Effect.provide(makeAppLogger()),
-    Effect.provide(makeTracingLayer()),
     Logger.withMinimumLogLevel(LogLevel.Debug),
     Effect.tapErrorCause(Effect.logError)
   )
