@@ -88,8 +88,7 @@ export const workPipelineUnit = (payload: PipelineTaskPayload) =>
       } satisfies PipelineWorkResult;
     }
     if (claim.outcome === "already_claimed") {
-      // Lease-based: for now, treat as idempotent no-op
-      // TODO: add lease expiry check for stuck workers
+      // Unit is being actively processed by another worker (within lease TTL)
       return yield* Effect.fail(
         new PipelineUnitAlreadyProcessedError({ runId, unitId }),
       );
