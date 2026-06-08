@@ -64,7 +64,7 @@ export function auditDeck(
     });
   }
 
-  // 3. Unusual cards — in user's deck but not in core or any cluster
+  // 3. Unusual cards — in user's deck but not in core, any cluster, or variable cards
   const knownCards = new Set<string>();
   for (const core of profile.coreCards) {
     knownCards.add(core.name);
@@ -73,6 +73,9 @@ export function auditDeck(
     for (const card of cluster.cards) {
       knownCards.add(card.name);
     }
+  }
+  for (const vc of profile.variableCards) {
+    knownCards.add(vc.name);
   }
 
   const unusualCards: UnusualCardItem[] = [];

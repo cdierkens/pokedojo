@@ -44,12 +44,19 @@ const CoreCardSchema = Schema.Struct({
   weightedInclusion: Schema.Number,
 });
 
+const VariableCardSchema = Schema.Struct({
+  avgCopies: Schema.Number,
+  inclusion: Schema.Number,
+  name: Schema.String,
+});
+
 const ArchetypeClusterResultSchema = Schema.Struct({
   archetype: Schema.String,
   clusters: Schema.Array(CardClusterSchema),
   coreCards: Schema.Array(CoreCardSchema),
   signatureCards: Schema.Array(Schema.String),
   totalWeightedLists: Schema.Number,
+  variableCards: Schema.Array(VariableCardSchema),
 });
 
 // ---------------------------------------------------------------------------
