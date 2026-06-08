@@ -23,9 +23,9 @@ import { makeLimitlessDecklistSource } from "./sources/limitless-decklist-source
 import { makeLimitlessMetaSource } from "./sources/limitless-meta-source.js";
 import { makeLimitlessTournamentSource } from "./sources/limitless-tournament-source.js";
 import { makePokeBeachArticleSource } from "./sources/pokebeach-article-source.js";
-import { makePokemonCardArticleSource } from "./sources/pokemoncard-article-source.js";
 import { makePokemonNewsSource } from "./sources/pokemon-news-source.js";
 import { makePokemonRulesSource } from "./sources/pokemon-rules-source.js";
+import { makePokemonCardArticleSource } from "./sources/pokemoncard-article-source.js";
 import { makeRedditPostsSource } from "./sources/reddit-posts-source.js";
 import { makeSourceRegistry } from "./sources/registry.js";
 import { makeTcgdexCardSource } from "./sources/tcgdex-card-source.js";
@@ -80,9 +80,9 @@ const SourceRegistryLayer = Layer.unwrapEffect(
       "limitless-meta": makeLimitlessMetaSource({ bqIngest }),
       "limitless-tournaments": makeLimitlessTournamentSource({ bqIngest }),
       "pokebeach-articles": makePokeBeachArticleSource({ bqIngest, browserScraper }),
-      "pokemoncard-articles": makePokemonCardArticleSource({ bqIngest, browserScraper }),
       "pokemon-news": makePokemonNewsSource({ bqIngest, browserScraper }),
       "pokemon-rules": makePokemonRulesSource({ bqIngest, browserScraper }),
+      "pokemoncard-articles": makePokemonCardArticleSource({ bqIngest, browserScraper }),
       "reddit-posts": makeRedditPostsSource({ bqIngest, browserScraper }),
       tcgdex: makeTcgdexCardSource({ bqIngest }),
       twitter: makeTwitterSource({ bqIngest, browserScraper }),

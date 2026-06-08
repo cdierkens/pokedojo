@@ -37,8 +37,8 @@ export interface ExtractedArticle {
 
 /** Categories to skip (not relevant to competitive Pokemon TCG) */
 const SKIP_CATEGORIES = new Set([
-  "site news",
   "product",
+  "site news",
   "tcg live",
   "tcg live - guide",
   "video game",
@@ -59,11 +59,49 @@ const CATEGORY_MAP: Record<string, ArticleCategory> = {
 // --- Public API ---
 
 /**
+ * Extract article body text from a pokemoncard.io article page HTML.
+ * Strips navigation, sidebar, footer — returns clean text content.
+ */
+export function extractArticleBody(html: string): ExtractedArticle {
+  const $ = cheerio.load(html);
+
+  // Remove non-content elements
+  $("nav, header, footer, aside, script, style, .sidebar, .comments, .ad, .social-share, .related-posts").remove();
+
+  // Extract author
+  const authorEl = $(".author, [class*=author]").first();
+  const author = authorEl.text().trim() || undefined;
+
+  // Get article body content
+  const contentEl = $("article, .article-body, .article-content, [class*=content]").first();
+  const rawText = contentEl.length > 0
+    ? contentEl.text()
+    : $("main, .main").first().text() || $("body").text();
+
+  // Clean up whitespace
+  const bodyText = rawText
+    .replace(/\s+/g, " ")
+    .trim();
+
+  const wordCount = bodyText.split(/\s+/).filter(Boolean).length;
+
+  return { author, bodyText, wordCount };
+}
+
+/**
+ * Map a site category string to a BQ CategoryLiteral.
+ */
+export function mapCategory(siteCategory: string): ArticleCategory {
+  const normalized = siteCategory.toLowerCase().trim();
+  return CATEGORY_MAP[normalized] ?? "news";
+}
+
+/**
  * Parse article listing HTML from pokemoncard.io/articles.
  * Extracts article cards with category, title, author, date, and URL.
  * Filters out non-TCG categories.
  */
-export function parseArticleListing(html: string, maxResults: number = 12): DiscoveredArticle[] {
+export function parseArticleListing(html: string, maxResults = 12): DiscoveredArticle[] {
   const $ = cheerio.load(html);
   const articles: DiscoveredArticle[] = [];
   const seen = new Set<string>();
@@ -106,44 +144,6 @@ export function parseArticleListing(html: string, maxResults: number = 12): Disc
   return articles;
 }
 
-/**
- * Extract article body text from a pokemoncard.io article page HTML.
- * Strips navigation, sidebar, footer — returns clean text content.
- */
-export function extractArticleBody(html: string): ExtractedArticle {
-  const $ = cheerio.load(html);
-
-  // Remove non-content elements
-  $("nav, header, footer, aside, script, style, .sidebar, .comments, .ad, .social-share, .related-posts").remove();
-
-  // Extract author
-  const authorEl = $(".author, [class*=author]").first();
-  const author = authorEl.text().trim() || undefined;
-
-  // Get article body content
-  const contentEl = $("article, .article-body, .article-content, [class*=content]").first();
-  const rawText = contentEl.length > 0
-    ? contentEl.text()
-    : $("main, .main").first().text() || $("body").text();
-
-  // Clean up whitespace
-  const bodyText = rawText
-    .replace(/\s+/g, " ")
-    .trim();
-
-  const wordCount = bodyText.split(/\s+/).filter(Boolean).length;
-
-  return { author, bodyText, wordCount };
-}
-
-/**
- * Map a site category string to a BQ CategoryLiteral.
- */
-export function mapCategory(siteCategory: string): ArticleCategory {
-  const normalized = siteCategory.toLowerCase().trim();
-  return CATEGORY_MAP[normalized] ?? "news";
-}
-
 // --- Internal ---
 
 /**
@@ -159,12 +159,12 @@ function extractSlug(url: string): string | undefined {
  * Parse the inner text of an article card element.
  * Format: "Category\nTitle\nSnippet\nAuthor\n·\nDate\nViewCount"
  */
-function parseCardText(text: string): {
+function parseCardText(text: string): undefined | {
   author: string | undefined;
   category: string;
   publishedAt: string;
   title: string;
-} | undefined {
+} {
   // Split by newlines, filter empty
   const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
 
