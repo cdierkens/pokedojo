@@ -8,6 +8,7 @@ import type { PassContext, Pipeline } from "../transform/types.js";
 import { BigQueryClientLive } from "../bigquery/client.js";
 import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
 import { GeminiService, GeminiServiceLive } from "../summarize/gemini.js";
+import { createArchetypeProfilerPipelineWithSink } from "../transform/archetype-profiler/pipeline.js";
 import { TransformerBQReaderLive } from "../transform/bq-reader-live.js";
 import { makeDecisionTrainerPipeline } from "../transform/decision-trainer/pipeline.js";
 import { createDecisionTrainerSink } from "../transform/decision-trainer/sink.js";
@@ -42,6 +43,7 @@ export const transformHandler = Effect.gen(function* () {
   // Build pipeline with sink when available
   const firestoreClient = yield* FirestoreClient;
   const pipelines: Record<string, Pipeline> = {
+    "archetype-profiler": createArchetypeProfilerPipelineWithSink(firestoreClient.db),
     "decision-trainer": makeDecisionTrainerPipeline(createDecisionTrainerSink(firestoreClient.db)),
   };
 
