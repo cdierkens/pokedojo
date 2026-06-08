@@ -190,6 +190,7 @@ describe("makePokemonNewsSource", () => {
             source: "pokemon-news",
             startedAt: new Date(),
             status: "completed",
+            succeededIds: ["new-expansion-announced", "worlds-2026-location"],
             watermark: { processedIds: ["old-slug"], syncedAt: "2026-01-01" },
           },
         }),

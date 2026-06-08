@@ -91,9 +91,10 @@ export function createWatermarkedSource<TParams = unknown>(
   return {
     computeWatermark: (ctx: WatermarkContext) => {
       const prevWatermark = readWatermark(ctx.run);
-      const discoveredIds = readDiscoveredIdsFromMetadata(ctx.run);
+      // Only watermark IDs that succeeded — failed IDs will be retried on next discover
+      const succeededIds = readSucceededIdsFromRun(ctx.run);
 
-      const merged = [...prevWatermark.processedIds, ...discoveredIds];
+      const merged = [...prevWatermark.processedIds, ...succeededIds];
       // Cap: keep only the most recent IDs
       const capped = merged.length > maxIds ? merged.slice(-maxIds) : merged;
 
@@ -131,15 +132,9 @@ export function createWatermarkedSource<TParams = unknown>(
 
 // --- Helpers ---
 
-function readDiscoveredIdsFromMetadata(run: IngestRun): readonly string[] {
-  const meta = run.metadata;
-  if (meta == null) return [];
-  // Support both legacy field names
-  const ids = meta.discoveredIds ?? meta.discoveredSlugs;
-  if (Array.isArray(ids)) {
-    return ids.filter((id): id is string => typeof id === "string");
-  }
-  return [];
+/** Read succeededIds stored on the run doc by transitionUnit */
+function readSucceededIdsFromRun(run: IngestRun): readonly string[] {
+  return run.succeededIds ?? [];
 }
 
 function readWatermark(run: IngestRun | null): StandardWatermark {

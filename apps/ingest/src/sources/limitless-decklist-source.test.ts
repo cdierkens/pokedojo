@@ -283,6 +283,7 @@ describe("limitless-decklists source", () => {
             source: "limitless-decklists",
             startedAt: new Date(),
             status: "completed",
+            succeededIds: ["27431", "27432"],
             watermark: { processedIds: ["27400", "27401"], syncedAt: "2026-05-20T00:00:00Z" },
           },
         })
