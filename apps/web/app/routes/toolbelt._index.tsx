@@ -1,4 +1,4 @@
-import { ClipboardCheck, Search, Wrench } from "lucide-react";
+import { Activity, ClipboardCheck, Search, Wrench } from "lucide-react";
 import { Link } from "react-router";
 
 import { buildMeta, SITE_URL } from "~/lib/meta";
@@ -40,6 +40,24 @@ export default function ToolbeltIndex() {
           <p className="text-content-subtle text-sm leading-relaxed">
             Paste your TCG Live deck export and instantly see which cards are 
             Standard-legal, which have rotated, and whether legal reprints exist.
+          </p>
+        </Link>
+
+        <Link
+          className="group rounded-xl border border-border/50 bg-surface p-6 hover:border-brand/50 hover:shadow-lg transition-all"
+          to="/toolbelt/deck-audit"
+        >
+          <div className="flex items-center gap-3 mb-3">
+            <div className="rounded-lg bg-brand/10 p-2.5">
+              <Activity className="h-6 w-6 text-brand" />
+            </div>
+            <h2 className="text-xl font-semibold group-hover:text-brand transition-colors">
+              Deck Health Audit
+            </h2>
+          </div>
+          <p className="text-content-subtle text-sm leading-relaxed">
+            Analyze your deck against archetype profiles from tournament data —
+            find missing staples, incomplete combos, and unusual tech choices.
           </p>
         </Link>
 
