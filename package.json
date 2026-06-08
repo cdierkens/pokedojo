@@ -44,6 +44,11 @@
     "typescript-eslint": "^8.59.4"
   },
   "packageManager": "pnpm@9.15.9",
+  "pnpm": {
+    "overrides": {
+      "playwright-core": "npm:patchright-core@^1.60.2"
+    }
+  },
   "engines": {
     "node": ">=24.0.0"
   }
