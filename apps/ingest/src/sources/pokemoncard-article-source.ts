@@ -40,7 +40,9 @@ export const makePokemonCardArticleSource = (deps: {
 }) =>
   createWatermarkedSource({
     discoverItems: (_ctx: WatermarkedDiscoverContext<unknown>) =>
-      deps.browserScraper.scrapeWithContext("pokemoncard", ARTICLES_URL).pipe(
+      deps.browserScraper.scrapeWithContext("pokemoncard", ARTICLES_URL, {
+        waitForSelector: "a[href*='/article/']",
+      }).pipe(
         Effect.map((result) => {
           const articles = parseArticleListing(result.html, 12);
           return articles.map((a): WorkUnit => ({
@@ -88,7 +90,9 @@ export const makePokemonCardArticleSource = (deps: {
 
         // Fetch full article page via BrowserScraper (handles Cloudflare)
         const scrapeResult = yield* deps.browserScraper
-          .scrapeWithContext("pokemoncard", url)
+          .scrapeWithContext("pokemoncard", url, {
+            waitForSelector: "article, .article-body, .article-content",
+          })
           .pipe(
             Effect.mapError((e) => new WorkError(
               `Browser scrape failed for ${unit.id}: ${e._tag}`,

@@ -83,6 +83,7 @@ export interface BrowserScraper {
   readonly scrapeMultiple: (
     site: string,
     urls: readonly string[],
+    options?: ScrapeOptions,
   ) => Effect.Effect<
     readonly ScrapeResult[],
     | BrowserLaunchError
@@ -95,6 +96,7 @@ export interface BrowserScraper {
   readonly scrapeWithContext: (
     site: string,
     url: string,
+    options?: ScrapeOptions,
   ) => Effect.Effect<
     ScrapeResult,
     | BrowserLaunchError
@@ -102,6 +104,11 @@ export interface BrowserScraper {
     | NavigationError
     | StaleContextError
   >;
+}
+
+export interface ScrapeOptions {
+  /** CSS selector to wait for after navigation (proves page content loaded past CF) */
+  readonly waitForSelector?: string;
 }
 
 export const BrowserScraper = Context.GenericTag<BrowserScraper>(
@@ -162,6 +169,7 @@ function extractPageContent(
   url: string,
   site: string,
   contextPath: string,
+  options?: ScrapeOptions,
 ): Effect.Effect<{ html: string; statusCode: number }, NavigationError | StaleContextError> {
   return Effect.tryPromise({
     catch: (err) => new NavigationError(url, err),
@@ -193,9 +201,16 @@ function extractPageContent(
       const page = await context.newPage();
       await page.goto(url, { timeout: 30000, waitUntil: "domcontentloaded" });
 
-      // Wait for page to render and pass any JS challenges
-      await page.waitForTimeout(PAGE_LOAD_WAIT_MS);
-      await page.waitForLoadState("networkidle").catch(() => {});
+      if (options?.waitForSelector) {
+        // Wait for expected content to appear (proves CF challenge resolved)
+        await page.waitForSelector(options.waitForSelector, { timeout: 30000 });
+        // Short settle after element appears
+        await page.waitForTimeout(HYDRATION_WAIT_MS);
+      } else {
+        // Default: fixed wait for page to render and pass any JS challenges
+        await page.waitForTimeout(PAGE_LOAD_WAIT_MS);
+        await page.waitForLoadState("networkidle").catch(() => {});
+      }
 
       // Scroll to trigger lazy loading
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -237,6 +252,7 @@ function getGcsStorage(): Storage {
 function scrapeUrl(
   site: string,
   url: string,
+  options?: ScrapeOptions,
 ): Effect.Effect<
   ScrapeResult,
   BrowserLaunchError | ContextNotFoundError | NavigationError | StaleContextError
@@ -245,7 +261,7 @@ function scrapeUrl(
     // Context file must exist (proves user has done initial capture)
     const contextPath = yield* assertContextExists(site);
 
-    const { html, statusCode } = yield* extractPageContent(url, site, contextPath);
+    const { html, statusCode } = yield* extractPageContent(url, site, contextPath, options);
 
     // Upload refreshed context to GCS for persistence across instances
     yield* uploadContextToGcs(site);
@@ -287,12 +303,12 @@ function uploadContextToGcs(site: string): Effect.Effect<void, never> {
 // --- Layer ---
 
 export const BrowserScraperLive = Layer.succeed(BrowserScraper, {
-  scrapeMultiple(site, urls) {
+  scrapeMultiple(site, urls, options) {
     return Effect.gen(function* () {
       const results: ScrapeResult[] = [];
 
       for (let i = 0; i < urls.length; i++) {
-        const result = yield* scrapeUrl(site, urls[i]);
+        const result = yield* scrapeUrl(site, urls[i], options);
         results.push(result);
 
         if (i < urls.length - 1) {
@@ -304,7 +320,7 @@ export const BrowserScraperLive = Layer.succeed(BrowserScraper, {
     });
   },
 
-  scrapeWithContext(site, url) {
-    return scrapeUrl(site, url);
+  scrapeWithContext(site, url, options) {
+    return scrapeUrl(site, url, options);
   },
 });
