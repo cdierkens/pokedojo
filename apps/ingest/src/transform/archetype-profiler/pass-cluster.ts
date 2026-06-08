@@ -60,6 +60,75 @@ const ArchetypeClusterResultSchema = Schema.Struct({
 });
 
 // ---------------------------------------------------------------------------
+// Signature detection — attacker-based identity
+// ---------------------------------------------------------------------------
+
+/** Words that are prefixes/modifiers, not standalone pokemon names */
+const PREFIX_WORDS = new Set([
+  "mega", "n's", "team", "rocket's", "cynthia's", "marnie's", "lillie's",
+  "teal", "wellspring", "cornerstone", "hearthflame", "mask",
+  "basic", "raging", "ancient", "future",
+]);
+
+/**
+ * Tokenize an archetype name into potential pokemon name fragments.
+ * Handles multi-word names like "Raging Bolt", "N's Zoroark", "Mega Absol".
+ * Strips the "Box" suffix which indicates a toolbox archetype, not a pokemon.
+ *
+ * Strategy: produce bigrams first (higher specificity), then single words
+ * that aren't common prefixes. Longer tokens are prioritized in matching.
+ */
+function tokenizeArchetypeName(archetype: string): string[] {
+  const cleaned = archetype.replace(/\bBox\b/gi, "").trim();
+  const words = cleaned.split(/\s+/).filter((w) => w.length > 0);
+  const tokens: string[] = [];
+
+  // Bigrams first — higher specificity (e.g., "Raging Bolt", "N's Zoroark", "Mega Absol")
+  for (let i = 0; i < words.length - 1; i++) {
+    tokens.push(`${words[i]} ${words[i + 1]}`);
+  }
+
+  // Single words — only if not a common prefix/modifier
+  for (const word of words) {
+    if (!PREFIX_WORDS.has(word.toLowerCase())) {
+      tokens.push(word);
+    }
+  }
+
+  return tokens;
+}
+
+/**
+ * Derive signature cards from archetype name + core card list.
+ *
+ * Signature = core Pokemon whose card name contains an archetype name token.
+ * This identifies the primary/secondary attackers that define the archetype.
+ * Support Pokemon (Munkidori, Fezandipiti, Budew, etc.) won't match because
+ * their names don't appear in the archetype label.
+ *
+ * Uses longest-match-first: a card matched by a bigram token won't also
+ * need to match a unigram, reducing false positives from prefix words.
+ */
+function deriveSignatureCards(
+  archetype: string,
+  coreCards: readonly { category: string; name: string }[],
+): string[] {
+  const tokens = tokenizeArchetypeName(archetype);
+  const corePokemon = coreCards.filter((c) => c.category === "pokemon");
+
+  const signatures: string[] = [];
+  for (const pokemon of corePokemon) {
+    const nameLower = pokemon.name.toLowerCase();
+    const isMatch = tokens.some((token) => nameLower.includes(token.toLowerCase()));
+    if (isMatch) {
+      signatures.push(pokemon.name);
+    }
+  }
+
+  return signatures;
+}
+
+// ---------------------------------------------------------------------------
 // Pass definition
 // ---------------------------------------------------------------------------
 
@@ -83,36 +152,17 @@ export const clusterPass: Pass<WeightedDecklistItem, ArchetypeClusterResult> = {
 
       const results: ArchetypeClusterResult[] = [];
 
-      // Collect all archetype core Pokemon for signature detection
-      const archetypeCorePokemon = new Map<string, Set<string>>();
-      for (const [archetype, items] of byArchetype) {
-        const core = identifyCoreCards(items, coreThreshold);
-        const pokemonNames = new Set(
-          core.filter((c) => c.category === "pokemon").map((c) => c.name),
-        );
-        archetypeCorePokemon.set(archetype, pokemonNames);
-      }
-
       for (const [archetype, items] of byArchetype) {
         const totalWeightedLists = items.reduce((sum, i) => sum + i.weight, 0);
 
         // 1. Core cards
         const coreCards = identifyCoreCards(items, coreThreshold);
 
-        // 2. Signature cards — core Pokemon unique to this archetype (not in 5+ others)
-        const corePokemon = archetypeCorePokemon.get(archetype) ?? new Set();
-        const signatureCards: string[] = [];
-        for (const pokemon of corePokemon) {
-          let otherArchetypeCount = 0;
-          for (const [other, otherPokemon] of archetypeCorePokemon) {
-            if (other !== archetype && otherPokemon.has(pokemon)) {
-              otherArchetypeCount += 1;
-            }
-          }
-          if (otherArchetypeCount < 5) {
-            signatureCards.push(pokemon);
-          }
-        }
+        // 2. Signature cards — high-evo Pokemon whose name matches the archetype label.
+        //    Archetype names are attacker-based (e.g. "Dragapult Dusknoir" = primary + secondary).
+        //    We tokenize the archetype name then find core Pokemon whose card name
+        //    contains any token as a substring (case-insensitive).
+        const signatureCards = deriveSignatureCards(archetype, coreCards);
 
         // 3. Variable cards (wider window to capture more tech choices)
         const variableCardNames = identifyVariableCards(items, coreThreshold, minInclusion, maxInclusion);
