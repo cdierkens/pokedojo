@@ -73,7 +73,7 @@ export function extractArticleBody(html: string): ExtractedArticle {
 
 /**
  * Parse article listing HTML from TCGPlayer Infinite /pokemon/articles.
- * Extracts article links, titles, authors, dates.
+ * Extracts article links, titles, authors, dates from `.martech-card` elements.
  * Filters out non-Pokemon and price/product content.
  *
  * Listing page links use `/content/article/{Slug}/{uuid}/`
@@ -84,11 +84,15 @@ export function parseArticleListing(html: string, maxResults = 15): DiscoveredAr
   const articles: DiscoveredArticle[] = [];
   const seen = new Set<string>();
 
-  $("a[href*='/content/article/']").each((_, el) => {
+  $(".martech-card").each((_, el) => {
     if (articles.length >= maxResults) return;
 
-    const $el = $(el);
-    const href = $el.attr("href") ?? "";
+    const $card = $(el);
+
+    // Find article link within the card
+    const href = $card.find("a.martech-base-link").attr("href")
+      ?? $card.find("a[href*='/content/article/']").attr("href")
+      ?? "";
 
     // Extract slug and UUID from href: /content/article/{Slug}/{uuid}/
     const match = /\/content\/article\/([^/]+)\/([^/]+)/.exec(href);
@@ -98,24 +102,18 @@ export function parseArticleListing(html: string, maxResults = 15): DiscoveredAr
     if (seen.has(uuid)) return;
     seen.add(uuid);
 
-    // Parse text content from the card
-    const text = $el.text().trim();
-    const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
-
-    // Need at least a title
-    if (lines.length < 1) return;
-
-    // Find the title — typically the most prominent text
-    const title = findTitle(lines);
+    // Extract structured data from card using data-testid selectors
+    const title = $card.find("[data-testid*=title], .martech-card__title, h3, h2").text().trim();
     if (!title || title.length < 5) return;
 
     // Skip price/product articles
     if (SKIP_TITLE_PATTERNS.some((p) => p.test(title))) return;
 
-    // Extract author and date from card text
-    const { author, publishedAt } = parseCardMeta(lines);
+    const author = $card.find("[data-testid*=author], [class*=author]").text().trim() || undefined;
+    const dateText = $card.find("[data-testid*=date], time, [class*=date]").text().trim();
+    const publishedAt = parseDateText(dateText);
 
-    // Determine category from title/content heuristics
+    // Determine category from title heuristics
     const category = categorize(title);
 
     // Transform URL: /content/article/... → /article/...
@@ -145,54 +143,15 @@ function categorize(title: string): "meta-analysis" | "news" | "strategy" {
   return "news";
 }
 
-/** Find the most likely title from card text lines */
-function findTitle(lines: string[]): string | undefined {
-  // Title is usually the longest line in the first few, or a line > 20 chars
-  for (const line of lines.slice(0, 5)) {
-    if (line.length >= 20 && !line.includes("·") && !/^\d/.test(line)) {
-      return line;
-    }
-  }
-  // Fallback: first line that's not super short
-  return lines.find((l) => l.length >= 10);
-}
-
-/** Extract author and publish date from card metadata lines */
-function parseCardMeta(lines: string[]): { author: string | undefined; publishedAt: string } {
-  let author: string | undefined;
-  let publishedAt = new Date().toISOString().slice(0, 10);
-
-  // Look for date patterns: "Jun 5, 2026" or "June 5, 2026"
+/** Parse a date string like "Jun 4, 2026" into YYYY-MM-DD */
+function parseDateText(text: string): string {
   const datePattern = /([A-Z][a-z]{2,8}\s+\d{1,2},?\s+\d{4})/;
-
-  for (let i = 0; i < lines.length; i++) {
-    const dateMatch = datePattern.exec(lines[i]);
-    if (dateMatch) {
-      const parsed = new Date(dateMatch[1]);
-      if (!isNaN(parsed.getTime())) {
-        publishedAt = parsed.toISOString().slice(0, 10);
-      }
-      // Author is often the line before the date or containing "by"
-      if (i > 0) {
-        const prev = lines[i - 1];
-        if (prev.length > 2 && prev.length < 40 && !datePattern.test(prev)) {
-          author = prev.replace(/^\s*by\s*/i, "").trim();
-        }
-      }
-      break;
+  const match = datePattern.exec(text);
+  if (match) {
+    const parsed = new Date(match[1]);
+    if (!isNaN(parsed.getTime())) {
+      return parsed.toISOString().slice(0, 10);
     }
   }
-
-  // Fallback: look for "by Author Name" pattern
-  if (!author) {
-    for (const line of lines) {
-      const byMatch = /^by\s+(.+)/i.exec(line);
-      if (byMatch) {
-        author = byMatch[1].trim();
-        break;
-      }
-    }
-  }
-
-  return { author, publishedAt };
+  return new Date().toISOString().slice(0, 10);
 }

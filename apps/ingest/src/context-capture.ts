@@ -33,6 +33,10 @@ const SITES: Record<string, { name: string; url: string }> = {
     name: "Reddit r/pkmntcg",
     url: "https://old.reddit.com/r/pkmntcg/top/?t=week",
   },
+  tcgplayer: {
+    name: "TCGPlayer Infinite",
+    url: "https://infinite.tcgplayer.com/pokemon/articles",
+  },
   twitter: {
     name: "Twitter/X",
     url: "https://x.com/home",
