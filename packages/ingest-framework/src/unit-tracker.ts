@@ -200,6 +200,10 @@ export const UnitTrackerLive = (client: IngestFirestoreClient) =>
                 itemsProcessed: newCompleted,
                 lastActivity: new Date(),
               };
+              if (result.status === "succeeded") {
+                const succeededIds = Array.isArray(runData.succeededIds) ? runData.succeededIds : [];
+                runUpdate.succeededIds = [...succeededIds, unitId];
+              }
               if (result.status === "failed" && result.error) {
                 const errors = Array.isArray(runData.errors) ? runData.errors : [];
                 runUpdate.errors = [...errors, result.error];

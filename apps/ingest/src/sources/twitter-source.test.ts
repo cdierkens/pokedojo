@@ -205,6 +205,7 @@ describe("makeTwitterSource", () => {
         source.computeWatermark!({ params: {},
           run: makeLastRun({
             metadata: { discoveredIds: ["new1", "new2"] },
+            succeededIds: ["new1", "new2"],
             watermark: { processedIds: ["old1"], syncedAt: "2025-01-01T00:00:00Z" },
           }),
         }),
@@ -225,6 +226,7 @@ describe("makeTwitterSource", () => {
         source.computeWatermark!({ params: {},
           run: makeLastRun({
             metadata: { discoveredIds: ["new1", "new2"] },
+            succeededIds: ["new1", "new2"],
             watermark: { processedIds: oldIds, syncedAt: "2025-01-01T00:00:00Z" },
           }),
         }),

@@ -34,6 +34,8 @@ export interface IngestRun {
   readonly source: string;
   readonly startedAt: Date;
   readonly status: "completed" | "completed_with_errors" | "dispatched" | "dispatching" | "failed" | "running";
+  /** IDs of work units that succeeded — used by watermark to avoid re-processing */
+  readonly succeededIds?: readonly string[];
   /** Total work units dispatched to Cloud Tasks */
   readonly totalDispatched?: number;
   /** Watermark data — source-specific, opaque to orchestration */

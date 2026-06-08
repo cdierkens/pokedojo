@@ -127,6 +127,9 @@ export const docToIngestRun = (doc: {
     source: String(data.source),
     startedAt,
     status,
+    succeededIds: Array.isArray(data.succeededIds)
+      ? data.succeededIds.filter((id): id is string => typeof id === "string")
+      : undefined,
     totalDispatched: data.totalDispatched != null ? Number(data.totalDispatched) : undefined,
     watermark: typeof data.watermark === "object" && data.watermark != null
       ? (data.watermark as Record<string, unknown>) // eslint-disable-line @typescript-eslint/consistent-type-assertions -- narrowed above

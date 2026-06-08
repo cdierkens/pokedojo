@@ -180,6 +180,7 @@ describe("makePokemonCardArticleSource", () => {
             source: "pokemoncard-articles",
             startedAt: new Date(),
             status: "completed",
+            succeededIds: ["pokemon-monthly-meta-report-may-2026", "tournament-results-euic-2026"],
             watermark: { processedIds: ["old-slug"], syncedAt: "2026-01-01" },
           },
         }),
