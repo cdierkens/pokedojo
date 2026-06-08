@@ -77,18 +77,27 @@ domain intent. Together you resolve the decision tree.
 
 ### Question Format
 
-Every major question must be anchored:
+Every question must carry its own reasoning. The user decides based on
+what you present — they should never need to ask "why?" after reading.
+
+**Required structure (all 4 parts, in order):**
 
 1. **Observation:** "I see X in `file.ts`…"
 2. **Tension:** "That conflicts with / leaves open Y…"
-3. **Trade-off:** "Option A gives us P but costs Q; Option B gives us R but costs S"
-4. **Recommendation:** "I'd go with A because…"
-5. **Multiple choice:** Present 2-3 options for the user to pick or react to
+3. **Trade-off:** For EACH option, explain what it does, what it costs,
+   and what failure mode it addresses. Not just labels — consequences.
+4. **Recommendation:** "I'd go with A because [specific reason grounded
+   in this codebase]." State what risk you accept by not choosing B.
+
+**Then** present choices via `ask_user`. Choices are short labels the
+user picks AFTER reading your reasoning — not a substitute for it.
+Never stuff reasoning into choice label strings.
+
+**Minimum bar:** If a colleague handed you just the choice labels with
+no context, could they make an informed decision? If no, your question
+body is too thin. Rewrite it.
 
 ONE question per message. Most important/blocking question first.
-Lead with your recommendation — give the user something to react to,
-not a blank canvas. Use the `ask_user` tool with choices when possible
-for faster iteration.
 
 ### When to Push Back
 
@@ -189,6 +198,9 @@ Ask: "Ready to move to planning?"
 | Writing spec without explicit consent | Summarize decisions, confirm, then write |
 | "User seems impatient" | 5 grounded questions save hours of rework |
 | Over-auditing a trivial change | Scale audit to task complexity |
+| Choices without reasoning | Every option needs trade-offs and a recommendation |
+| Reasoning crammed into choice labels | Question body carries the argument; labels are handles |
+| "The user can figure out the trade-offs" | YOU have the codebase context — surface it explicitly |
 
 ## Handoff
 
