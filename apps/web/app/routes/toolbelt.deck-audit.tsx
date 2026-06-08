@@ -1,12 +1,15 @@
-import type { ArchetypeProfile, BasilAuditResult, BasilCategory, ClusterAuditItem, CoreMissingItem, DeckAudit, UnusualCardItem } from "@pokedojo/logic/src/deck-audit";
+import type { BasilAuditResult, BasilCategory, ClusterAuditItem, CoreMissingItem, DeckAudit, UnusualCardItem } from "@pokedojo/logic/src/deck-audit";
 import type { ActionFunctionArgs } from "react-router";
 
+import { ArchetypeProfileQueries, ArchetypeProfileQueriesLayer } from "@pokedojo/db";
 import { auditDeck, basilAudit, matchArchetype } from "@pokedojo/logic/src/deck-audit";
 import { parseDecklist } from "@pokedojo/logic/src/decklist/parser";
+import { Effect } from "effect";
 import { AlertTriangle, CheckCircle2, ClipboardPaste, Loader2, XCircle } from "lucide-react";
 import { Form, Link, useActionData, useNavigation } from "react-router";
 
 import { buildMeta, SITE_URL } from "~/lib/meta";
+import { runAction } from "~/lib/run-effect";
 
 export function meta() {
   return buildMeta({
@@ -14,12 +17,6 @@ export function meta() {
     title: "Deck Health Audit",
     url: `${SITE_URL}/toolbelt/deck-audit`,
   });
-}
-
-// In production this would come from Firestore; for now stub with empty array
-// until the pipeline has run and produced profiles.
-function getArchetypeProfiles(): readonly ArchetypeProfile[] {
-  return [];
 }
 
 export const action = async ({ request }: ActionFunctionArgs) => {
@@ -36,7 +33,23 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return { error: "Could not parse any sections. Make sure you're using TCG Live export format." };
   }
 
-  const profiles = getArchetypeProfiles();
+  const program = Effect.gen(function* () {
+    const queries = yield* ArchetypeProfileQueries;
+    const docs = yield* queries.listAll();
+    // Map to mutable arrays expected by logic layer
+    return docs.map((doc) => ({
+      ...doc,
+      clusters: doc.clusters.map((c) => ({ ...c, cards: [...c.cards] })),
+      coreCards: [...doc.coreCards],
+      variableCards: [...doc.variableCards],
+    }));
+  });
+
+  const profiles = await runAction(
+    program.pipe(Effect.provide(ArchetypeProfileQueriesLayer)),
+    { spanName: "action.deck-audit" },
+  );
+
   const match = matchArchetype(parsed, profiles);
 
   if (match) {
