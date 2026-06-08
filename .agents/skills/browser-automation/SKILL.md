@@ -48,15 +48,17 @@ Run: `cd apps/ingest && npx tsx src/scripts/explore-something.ts`
 
 ## Context / Cookies
 
-Some sites (pokemon.com, pokebeach) need a browser context with pre-solved WAF challenges:
+Some sites need a browser context with pre-solved WAF challenges:
 
 ```bash
 cd apps/ingest && pnpm context:capture <site-name>
 ```
 
-This launches a visible Chrome for manual challenge-solving, then saves cookies to GCS.
+This launches a visible Chrome for manual challenge-solving, then saves cookies locally **and uploads to GCS automatically** (`gs://pokemon-496719-browser-contexts/contexts/{site}.json`). No manual upload step needed.
 
-The `BrowserScraper` service loads context automatically from `gs://pokedojo-browser-context/{site}.json`.
+Available sites: `pokebeach`, `pokemon`, `reddit`, `twitter`, `tcgplayer`
+
+The `BrowserScraper` service loads context from GCS in production, local file in dev.
 
 ## Cleanup
 

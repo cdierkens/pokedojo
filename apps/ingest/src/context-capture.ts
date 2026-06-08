@@ -160,13 +160,19 @@ async function main() {
   process.stdout.write(`\n✅ Context saved to: ${contextPath}\n`);
   process.stdout.write("   Cookies and localStorage captured.\n");
 
-  // Upload to GCS if bucket is configured
-  const bucket = process.env.BROWSER_CONTEXT_BUCKET;
-  if (bucket) {
-    const gcsKey = `contexts/${siteKey}.json`;
-    const storage = new Storage();
-    await storage.bucket(bucket).upload(contextPath, { destination: gcsKey });
-    process.stdout.write(`   Uploaded to gs://${bucket}/${gcsKey}\n`);
+  // Upload to GCS — always upload to production bucket so deployed service has it
+  const bucket = process.env.BROWSER_CONTEXT_BUCKET || "pokemon-496719-browser-contexts";
+  const gcsKey = `contexts/${siteKey}.json`;
+  const uploadResult = await Effect.runPromise(
+    Effect.tryPromise({
+      catch: (e) => e,
+      try: () => new Storage().bucket(bucket).upload(contextPath, { destination: gcsKey }),
+    }).pipe(Effect.either),
+  );
+  if (uploadResult._tag === "Right") {
+    process.stdout.write(`   ☁️  Uploaded to gs://${bucket}/${gcsKey}\n`);
+  } else {
+    process.stderr.write(`   ⚠️  GCS upload failed (context saved locally): ${String(uploadResult.left)}\n`);
   }
 
   process.stdout.write("   You can now run headless scrapers with this context.\n");
