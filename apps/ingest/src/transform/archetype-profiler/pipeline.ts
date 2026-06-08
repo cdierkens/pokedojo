@@ -18,6 +18,7 @@ export function makeArchetypeProfilerPipeline(sink?: PipelineSink): Pipeline {
     description: "Compute archetype-aware card cluster profiles from tournament decklists",
     inputQuery: (params) => ({
       contentType: "deck_list",
+      limit: typeof params.limit === "number" ? params.limit : 10000,
       since: typeof params.since === "string" ? params.since : undefined,
       source: "limitless",
     }),
