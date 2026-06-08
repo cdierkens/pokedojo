@@ -139,5 +139,22 @@ export const workHandler = Effect.gen(function* () {
       { error: "Internal server error", tag: "UnknownError" },
       { status: 500 }
     );
-  }))
+  })),
+  Effect.catchAllDefect((defect) => {
+    const message = defect instanceof Error
+      ? `${defect.name}: ${defect.message}`
+      : String(defect);
+    const stack = defect instanceof Error ? defect.stack : undefined;
+    return Effect.logError("Unhandled defect in work handler", {
+      defect: message,
+      stack,
+    }).pipe(
+      Effect.flatMap(() =>
+        HttpServerResponse.json(
+          { error: message, tag: "UnhandledDefect" },
+          { status: 500 }
+        )
+      ),
+    );
+  }),
 );
