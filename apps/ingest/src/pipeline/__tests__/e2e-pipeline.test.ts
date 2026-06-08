@@ -3,7 +3,10 @@ import {
   makePipelineUnitId,
   PipelineRunTracker,
   type PipelineTaskPayload,
-  RunTracker,
+  RunCompletion,
+  RunStore,
+  SourceMutex,
+  UnitTracker,
 } from "@pokedojo/ingest-framework";
 import { Effect, Layer, Schema } from "effect";
 import { describe, expect, it } from "vitest";
@@ -141,28 +144,45 @@ describe("Pipeline E2E: dispatch → work all passes → run complete", () => {
       PipelineRunTrackerLive(client),
     );
 
-    // RunTracker mock (used by worker for claimUnit)
-    const runTrackerLayer = Layer.succeed(
-      RunTracker,
-      RunTracker.of({
-        claimUnit: () => Effect.succeed({ outcome: "claimed" }),
+    const runCompletionLayer = Layer.succeed(
+      RunCompletion,
+      RunCompletion.of({
         completeRun: () => Effect.succeed(undefined),
+        markRunComplete: () => Effect.succeed(undefined),
+      }),
+    );
+
+    const runStoreLayer = Layer.succeed(
+      RunStore,
+      RunStore.of({
         createCompletedRun: () => Effect.succeed(fakeIngestRun()),
-        createUnits: () => Effect.succeed(undefined),
-        failRun: () => Effect.succeed(undefined),
-        getActiveRun: () => Effect.succeed(null),
         getLastCompletedRun: () => Effect.succeed(null),
         getLastRun: () => Effect.succeed(null),
         getRun: () => Effect.succeed(null),
-        getUnitStatus: () => Effect.succeed("pending"),
-        markEnqueueFailures: () => Effect.succeed(undefined),
-        markRunComplete: () => Effect.succeed(undefined),
         markRunDispatched: () => Effect.succeed(undefined),
         setRunMetadata: () => Effect.succeed(undefined),
         setTotalDispatched: () => Effect.succeed(undefined),
         startRun: () => Effect.succeed(fakeIngestRun()),
-        startRunAtomic: () => Effect.succeed(fakeIngestRun()),
         startRunWithParams: () => Effect.succeed(fakeIngestRun()),
+      }),
+    );
+
+    const sourceMutexLayer = Layer.succeed(
+      SourceMutex,
+      SourceMutex.of({
+        failRun: () => Effect.succeed(undefined),
+        getActiveRun: () => Effect.succeed(null),
+        startRunAtomic: () => Effect.succeed(fakeIngestRun()),
+      }),
+    );
+
+    const unitTrackerLayer = Layer.succeed(
+      UnitTracker,
+      UnitTracker.of({
+        claimUnit: () => Effect.succeed({ outcome: "claimed" }),
+        createUnits: () => Effect.succeed(undefined),
+        getUnitStatus: () => Effect.succeed("pending"),
+        markEnqueueFailures: () => Effect.succeed(undefined),
         transitionUnit: () => Effect.succeed({ isComplete: false }),
       }),
     );
@@ -234,7 +254,10 @@ describe("Pipeline E2E: dispatch → work all passes → run complete", () => {
 
     const allLayers = Layer.mergeAll(
       pipelineRunTrackerLayer,
-      runTrackerLayer,
+      runCompletionLayer,
+      runStoreLayer,
+      sourceMutexLayer,
+      unitTrackerLayer,
       bqReaderLayer,
       dispatcherLayer,
       llmLayer,

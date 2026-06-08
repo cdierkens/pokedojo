@@ -2,8 +2,8 @@ import type { WorkContext } from "@pokedojo/ingest-framework/src/source.js";
 
 import {
   createWatermarkedSource,
-  type WatermarkedDiscoverContext,
   DiscoverError,
+  type WatermarkedDiscoverContext,
   WorkError,
 } from "@pokedojo/ingest-framework";
 import * as cheerio from "cheerio";

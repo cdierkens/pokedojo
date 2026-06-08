@@ -1,6 +1,6 @@
 import { Context, Effect } from "effect";
 
-import type { TrackerError } from "./run-tracker.js";
+import type { TrackerError } from "./run-tracker-shared.js";
 
 import {
   PipelineChainError,
@@ -13,39 +13,27 @@ import {
 } from "./pipeline-errors.js";
 
 // ---------------------------------------------------------------------------
-// Pipeline Pass Configuration (for distributed execution)
-// ---------------------------------------------------------------------------
-
-/** A pipeline registered for distributed (Cloud Tasks) execution */
-export interface DistributedPipeline {
-  /** Human-readable description */
-  readonly description: string;
-  /** Query to find input items (pass-0 reads from BQ) */
-  readonly inputQuery: (params: PipelineDispatchParams) => PipelineInputQueryConfig;
-  /** Unique pipeline identifier */
-  readonly name: string;
-  /** Ordered pass configurations */
-  readonly passes: readonly PipelinePassConfig[];
-}
-
-// ---------------------------------------------------------------------------
 // Distributed Pipeline Definition
 // ---------------------------------------------------------------------------
 
-/** All errors that can occur during pipeline dispatch */
+export interface DistributedPipeline {
+  readonly description: string;
+  readonly inputQuery: (params: PipelineDispatchParams) => PipelineInputQueryConfig;
+  readonly name: string;
+  readonly passes: readonly PipelinePassConfig[];
+}
+
 export type PipelineDispatchError =
   | PipelineInputReadError
   | PipelineNotRegisteredError
   | TrackerError;
 
-/** Params provided when triggering a pipeline dispatch */
 export interface PipelineDispatchParams {
   readonly force?: boolean;
   readonly [key: string]: unknown;
   readonly since?: string;
 }
 
-/** Result of pipeline dispatch (creating pass-0 tasks) */
 export interface PipelineDispatchResult {
   readonly dispatched: number;
   readonly errors: readonly string[];
@@ -55,11 +43,6 @@ export interface PipelineDispatchResult {
   readonly runId: string;
 }
 
-// ---------------------------------------------------------------------------
-// Pipeline Orchestrator Service
-// ---------------------------------------------------------------------------
-
-/** Query configuration for reading pipeline input from BigQuery */
 export interface PipelineInputQueryConfig {
   readonly contentType?: string;
   readonly metadataFilters?: readonly {
@@ -72,29 +55,21 @@ export interface PipelineInputQueryConfig {
 }
 
 export interface PipelineOrchestrator {
-  /** Dispatch pass-0 tasks for all new items */
   readonly dispatch: (
     pipeline: string,
     params?: PipelineDispatchParams,
   ) => Effect.Effect<PipelineDispatchResult, PipelineDispatchError>;
-
-  /** Process a single pipeline work unit (one item × one pass) */
   readonly work: (
     payload: PipelineTaskPayload,
   ) => Effect.Effect<PipelineWorkResult, PipelineWorkError>;
 }
 
-/** Configuration for a single pass within a distributed pipeline */
 export interface PipelinePassConfig {
-  /** Whether this is the final pass (triggers sink write) */
   readonly isFinal: boolean;
-  /** Pass name (must match the Pass.name) */
   readonly name: string;
-  /** BQ table for audit writes */
   readonly outputTable: string;
 }
 
-/** Cloud Task payload for pipeline work */
 export interface PipelineTaskPayload {
   readonly itemId: string;
   readonly passIndex: number;
@@ -103,7 +78,6 @@ export interface PipelineTaskPayload {
   readonly type: "pipeline";
 }
 
-/** All errors that can occur during pipeline work */
 export type PipelineWorkError =
   | PipelineChainError
   | PipelineIntermediateReadError
@@ -113,7 +87,6 @@ export type PipelineWorkError =
   | PipelineUnitAlreadyProcessedError
   | TrackerError;
 
-/** Result of processing a single pipeline work unit */
 export interface PipelineWorkResult {
   readonly childUnitId: null | string;
   readonly isRunComplete: boolean;

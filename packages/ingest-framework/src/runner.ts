@@ -20,7 +20,8 @@ import {
   type RunTrackerError,
   type TransformError,
 } from "./errors.js";
-import { RunTracker } from "./run-tracker.js";
+import { RunCompletion } from "./run-completion.js";
+import { RunStore } from "./run-store.js";
 
 /** Result of a full ingest run */
 export interface IngestResult {
@@ -50,19 +51,20 @@ export const runIngest = <TConfig, TInput>(
 ): Effect.Effect<
   IngestResult,
   RunError,
-  BatchLoader | RunTracker
+  BatchLoader | RunCompletion | RunStore
 > =>
   Effect.gen(function* () {
-    const tracker = yield* RunTracker;
     const loader = yield* BatchLoader;
+    const runCompletion = yield* RunCompletion;
+    const runStore = yield* RunStore;
 
-    // 1. Get last run for cursor resumption (null on first run)
-    const lastRun = yield* tracker.getLastRun(source.name).pipe(
+    const lastRun = yield* runStore.getLastRun(source.name).pipe(
       Effect.catchTags({
         FirestoreIndexMissingError: (e) => {
-          // Log the index URL so the developer can create it
           if (e.indexUrl) {
-            Effect.logWarning(`Missing Firestore index. Create it: ${e.indexUrl}`);
+            return Effect.logWarning(`Missing Firestore index. Create it: ${e.indexUrl}`).pipe(
+              Effect.zipRight(Effect.succeed(null))
+            );
           }
           return Effect.succeed(null);
         },
@@ -70,8 +72,7 @@ export const runIngest = <TConfig, TInput>(
       })
     );
 
-    // 2. Start a new run
-    const run = yield* tracker.startRun(source.name);
+    const run = yield* runStore.startRun(source.name);
 
     const ctx: RunContext = {
       budget: {
@@ -82,7 +83,6 @@ export const runIngest = <TConfig, TInput>(
       lastRun,
     };
 
-    // 3. Discover work units
     const workUnits: WorkUnit[] = [];
     yield* Stream.runForEach(source.discover(ctx), (unit) =>
       Effect.sync(() => {
@@ -90,7 +90,6 @@ export const runIngest = <TConfig, TInput>(
       })
     );
 
-    // 4. Filter (shouldProcess) + apply maxWorkUnits cap
     const toProcess: WorkUnit[] = [];
     const limit = config.maxWorkUnits ?? Infinity;
     for (const unit of workUnits) {
@@ -103,7 +102,6 @@ export const runIngest = <TConfig, TInput>(
       }
     }
 
-    // 5. Fetch + Transform + Collect outputs (concurrency-limited)
     const allOutputs: OutputItem[] = [];
     const errors: string[] = [];
     let itemsProcessed = 0;
@@ -114,7 +112,6 @@ export const runIngest = <TConfig, TInput>(
 
     const processUnit = (unit: WorkUnit) =>
       Effect.gen(function* () {
-        // Rate limit: pause before each fetch (local mode only)
         if (delayMs > 0) {
           yield* Effect.sleep(`${delayMs} millis`);
         }
@@ -123,11 +120,9 @@ export const runIngest = <TConfig, TInput>(
         return outputs;
       });
 
-    // Process with concurrency limit, collecting results
     const results = yield* Effect.forEach(
       toProcess,
-      (unit) =>
-        Effect.either(processUnit(unit)),
+      (unit) => Effect.either(processUnit(unit)),
       { concurrency: config.concurrency }
     );
 
@@ -143,7 +138,6 @@ export const runIngest = <TConfig, TInput>(
       }
     }
 
-    // 6. Load all outputs in batch
     let loadResult: LoadResult = { errors: [], failed: 0, written: 0 };
     if (allOutputs.length > 0) {
       loadResult = yield* loader.loadItems(allOutputs);
@@ -152,18 +146,13 @@ export const runIngest = <TConfig, TInput>(
       }
     }
 
-    // 7. Complete the run
     const stats: RunStats = {
       errors,
       itemsFailed: itemsFailed + loadResult.failed,
       itemsProcessed,
     };
 
-    if (itemsFailed > 0 || loadResult.failed > 0) {
-      yield* tracker.completeRun(run.id, stats);
-    } else {
-      yield* tracker.completeRun(run.id, stats);
-    }
+    yield* runCompletion.completeRun(run.id, stats);
 
     return {
       errors,

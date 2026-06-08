@@ -1,9 +1,11 @@
 import {
   type WorkResult as FrameworkWorkResult,
-  RunTracker,
+  RunCompletion,
+  RunStore,
   type Source,
   type TrackerError,
   TransientWorkError,
+  UnitTracker,
   type UnknownSourceError,
   WorkError,
   type WorkUnit,
@@ -12,11 +14,6 @@ import { Context, Effect, Layer } from "effect";
 
 import { SourceRegistry } from "../sources/registry.js";
 
-// --- Helpers ---
-
-/**
- * Work orchestration result.
- */
 export interface WorkResult {
   error?: string;
   rowsWritten?: number;
@@ -24,15 +21,6 @@ export interface WorkResult {
   unitId: string;
 }
 
-/**
- * Orchestrates the work phase:
- * - Claim unit atomically (or return already-processed)
- * - Execute source.work()
- * - On success → transition to succeeded
- * - On permanent error → transition to failed, return 200
- * - On transient error → throw (handler returns 500)
- * - Check run completion after transition
- */
 export class WorkOrchestrator extends Context.Tag("WorkOrchestrator")<
   WorkOrchestrator,
   {
@@ -45,29 +33,27 @@ export class WorkOrchestrator extends Context.Tag("WorkOrchestrator")<
   }
 >() {}
 
-/** Compute watermark for a completed run by reading the run doc and calling source.computeWatermark */
 function computeWatermarkForRun(
   source: Source,
   runId: string,
-  runTracker: Context.Tag.Service<typeof RunTracker>
+  runStore: Context.Tag.Service<typeof RunStore>
 ): Effect.Effect<Record<string, unknown> | undefined, TrackerError> {
   if (!source.computeWatermark) return Effect.succeed(undefined);
 
   return Effect.gen(function* () {
-    const run = yield* runTracker.getRun(runId);
+    const run = yield* runStore.getRun(runId);
     if (!run) return undefined;
     return yield* source.computeWatermark!({ params: run.params ?? {}, run });
   });
 }
 
-/**
- * Effect Layer for WorkOrchestrator.
- */
 export const WorkOrchestratorLive = Layer.effect(
   WorkOrchestrator,
   Effect.gen(function* () {
-    const runTracker = yield* RunTracker;
     const registry = yield* SourceRegistry;
+    const runCompletion = yield* RunCompletion;
+    const runStore = yield* RunStore;
+    const unitTracker = yield* UnitTracker;
 
     return {
       work: (
@@ -77,16 +63,13 @@ export const WorkOrchestratorLive = Layer.effect(
         metadata: Record<string, unknown>
       ) =>
         Effect.gen(function* () {
-          // Get source implementation
           const sourceImpl = yield* registry.get(source);
 
-          // Claim unit atomically
-          const claimResult = yield* runTracker.claimUnit(runId, unitId).pipe(
+          const claimResult = yield* unitTracker.claimUnit(runId, unitId).pipe(
             Effect.tap((r) => Effect.annotateCurrentSpan("claim.outcome", r.outcome)),
             Effect.withSpan("work.claim", { attributes: { runId, source, unitId } })
           );
 
-          // Already processed (terminal or processing by another worker)
           if (claimResult.outcome !== "claimed") {
             return {
               status: "already_processed" as const,
@@ -94,7 +77,6 @@ export const WorkOrchestratorLive = Layer.effect(
             };
           }
 
-          // Execute work - Source.work takes (unit, ctx) as two args
           const unit: WorkUnit = { id: unitId, metadata };
           const workContext = { runId, source };
           const workResultOrError = yield* Effect.either(
@@ -104,17 +86,14 @@ export const WorkOrchestratorLive = Layer.effect(
             )
           );
 
-          // Handle work result
           if (workResultOrError._tag === "Left") {
             const error = workResultOrError.left;
 
-            // Transient error → throw (handler returns 500, Cloud Tasks retries)
             if (error instanceof TransientWorkError) {
               return yield* Effect.fail(error);
             }
 
-            // Permanent error → transition to failed, return 200
-            const transition = yield* runTracker.transitionUnit(runId, unitId, {
+            const transition = yield* unitTracker.transitionUnit(runId, unitId, {
               error: error.message,
               status: "failed",
             }).pipe(
@@ -122,10 +101,9 @@ export const WorkOrchestratorLive = Layer.effect(
               Effect.withSpan("work.transition", { attributes: { status: "failed" } })
             );
 
-            // If run complete, compute watermark and mark done
             if (transition.isComplete) {
-              const watermark = yield* computeWatermarkForRun(sourceImpl, runId, runTracker);
-              yield* runTracker.markRunComplete(runId, watermark);
+              const watermark = yield* computeWatermarkForRun(sourceImpl, runId, runStore);
+              yield* runCompletion.markRunComplete(runId, watermark);
             }
 
             return {
@@ -135,10 +113,9 @@ export const WorkOrchestratorLive = Layer.effect(
             };
           }
 
-          // Success → transition to succeeded
           const workResult: FrameworkWorkResult = workResultOrError.right;
 
-          const transition = yield* runTracker.transitionUnit(runId, unitId, {
+          const transition = yield* unitTracker.transitionUnit(runId, unitId, {
             rowsWritten: workResult.rowsWritten,
             status: "succeeded",
           }).pipe(
@@ -146,10 +123,9 @@ export const WorkOrchestratorLive = Layer.effect(
             Effect.withSpan("work.transition", { attributes: { status: "succeeded" } })
           );
 
-          // If run complete, compute watermark and mark done
           if (transition.isComplete) {
-            const watermark = yield* computeWatermarkForRun(sourceImpl, runId, runTracker);
-            yield* runTracker.markRunComplete(runId, watermark);
+            const watermark = yield* computeWatermarkForRun(sourceImpl, runId, runStore);
+            yield* runCompletion.markRunComplete(runId, watermark);
           }
 
           return {
