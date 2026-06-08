@@ -546,6 +546,29 @@ export function createIngestInfra(args: {
         },
     });
 
+    new gcp.cloudscheduler.Job("pokemoncard-articles-daily", {
+        name: "pokedojo-pokemoncard-articles-daily",
+        description: "Daily pokemoncard.io article sync — meta reports, tournament results, strategy",
+        schedule: "15 9 * * *", // 9:15am UTC daily
+        timeZone: "Etc/UTC",
+        region,
+        httpTarget: {
+            uri: pulumi.interpolate`${ingestService.uri}/dispatch`,
+            httpMethod: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: Buffer.from(JSON.stringify({ source: "pokemoncard-articles", params: {} })).toString("base64"),
+            oidcToken: {
+                serviceAccountEmail: ingestSa.email,
+            },
+        },
+        retryConfig: {
+            retryCount: 3,
+            minBackoffDuration: "60s",
+            maxBackoffDuration: "300s",
+            maxDoublings: 2,
+        },
+    });
+
     new gcp.cloudscheduler.Job("decision-trainer-daily", {
         name: "pokedojo-decision-trainer-daily",
         description: "Daily decision trainer transform — processes new VOD transcripts into scenarios",

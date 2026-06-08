@@ -26,6 +26,7 @@ const BigQueryTimestampString = S.transform(
 export const SourceLiteral = S.Literal(
   "limitless",
   "pokebeach",
+  "pokemoncard",
   "pokemon-com",
   "pokemon-rules",
   "reddit",
