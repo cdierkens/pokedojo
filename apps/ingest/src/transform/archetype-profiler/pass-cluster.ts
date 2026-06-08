@@ -65,38 +65,10 @@ const ArchetypeClusterResultSchema = Schema.Struct({
 
 /** Words that are prefixes/modifiers, not standalone pokemon names */
 const PREFIX_WORDS = new Set([
-  "mega", "n's", "team", "rocket's", "cynthia's", "marnie's", "lillie's",
-  "teal", "wellspring", "cornerstone", "hearthflame", "mask",
-  "basic", "raging", "ancient", "future",
+  "ancient", "basic", "cornerstone", "cynthia's", "future", "hearthflame", "lillie's",
+  "marnie's", "mask", "mega", "n's", "raging",
+  "rocket's", "teal", "team", "wellspring",
 ]);
-
-/**
- * Tokenize an archetype name into potential pokemon name fragments.
- * Handles multi-word names like "Raging Bolt", "N's Zoroark", "Mega Absol".
- * Strips the "Box" suffix which indicates a toolbox archetype, not a pokemon.
- *
- * Strategy: produce bigrams first (higher specificity), then single words
- * that aren't common prefixes. Longer tokens are prioritized in matching.
- */
-function tokenizeArchetypeName(archetype: string): string[] {
-  const cleaned = archetype.replace(/\bBox\b/gi, "").trim();
-  const words = cleaned.split(/\s+/).filter((w) => w.length > 0);
-  const tokens: string[] = [];
-
-  // Bigrams first — higher specificity (e.g., "Raging Bolt", "N's Zoroark", "Mega Absol")
-  for (let i = 0; i < words.length - 1; i++) {
-    tokens.push(`${words[i]} ${words[i + 1]}`);
-  }
-
-  // Single words — only if not a common prefix/modifier
-  for (const word of words) {
-    if (!PREFIX_WORDS.has(word.toLowerCase())) {
-      tokens.push(word);
-    }
-  }
-
-  return tokens;
-}
 
 /**
  * Derive signature cards from archetype name + core card list.
@@ -126,6 +98,34 @@ function deriveSignatureCards(
   }
 
   return signatures;
+}
+
+/**
+ * Tokenize an archetype name into potential pokemon name fragments.
+ * Handles multi-word names like "Raging Bolt", "N's Zoroark", "Mega Absol".
+ * Strips the "Box" suffix which indicates a toolbox archetype, not a pokemon.
+ *
+ * Strategy: produce bigrams first (higher specificity), then single words
+ * that aren't common prefixes. Longer tokens are prioritized in matching.
+ */
+function tokenizeArchetypeName(archetype: string): string[] {
+  const cleaned = archetype.replace(/\bBox\b/gi, "").trim();
+  const words = cleaned.split(/\s+/).filter((w) => w.length > 0);
+  const tokens: string[] = [];
+
+  // Bigrams first — higher specificity (e.g., "Raging Bolt", "N's Zoroark", "Mega Absol")
+  for (let i = 0; i < words.length - 1; i++) {
+    tokens.push(`${words[i]} ${words[i + 1]}`);
+  }
+
+  // Single words — only if not a common prefix/modifier
+  for (const word of words) {
+    if (!PREFIX_WORDS.has(word.toLowerCase())) {
+      tokens.push(word);
+    }
+  }
+
+  return tokens;
 }
 
 // ---------------------------------------------------------------------------
