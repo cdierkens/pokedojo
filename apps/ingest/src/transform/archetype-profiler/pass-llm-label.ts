@@ -1,8 +1,12 @@
 /**
  * Pass 3: LLM Label
  *
- * Takes ArchetypeClusterResult[], fetches card texts, asks Gemini for
- * strategic role labels per cluster, outputs ArchetypeProfile[].
+ * Takes ArchetypeClusterResult[], asks Gemini for strategic role labels
+ * per cluster based on card names and archetype context, outputs ArchetypeProfile[].
+ *
+ * NOTE: Future enhancement — fetch card texts from TCGdex/Firestore to provide
+ * richer context to the LLM. Currently relies on card names + archetype context
+ * which produces acceptable labels for well-known cards.
  */
 import { Effect, Schema } from "effect";
 

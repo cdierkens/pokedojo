@@ -1,4 +1,4 @@
-import type { ArchetypeProfile, BasilAuditResult, ClusterAuditItem, CoreMissingItem, DeckAudit, UnusualCardItem } from "@pokedojo/logic/src/deck-audit";
+import type { ArchetypeProfile, BasilAuditResult, BasilCategory, ClusterAuditItem, CoreMissingItem, DeckAudit, UnusualCardItem } from "@pokedojo/logic/src/deck-audit";
 import type { ActionFunctionArgs } from "react-router";
 
 import { auditDeck, basilAudit, matchArchetype } from "@pokedojo/logic/src/deck-audit";
@@ -230,7 +230,7 @@ function BasilAuditResults({ basil }: { basil: BasilAuditResult }) {
   );
 }
 
-function BasilCategoryRow({ category, title }: { category: { benchmark: string; count: number; found: readonly string[]; status: string }; title: string }) {
+function BasilCategoryRow({ category, title }: { category: BasilCategory; title: string }) {
   const icon = category.status === "good"
     ? <CheckCircle2 className="h-4 w-4 text-green-500" />
     : category.status === "low"

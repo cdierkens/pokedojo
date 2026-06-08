@@ -24,7 +24,7 @@ export interface BasilCategory {
 // Common draw supporters in current format
 const DRAW_SUPPORTERS = [
   "Professor's Research", "Iono", "Judge", "N's Determination",
-  "Boss's Orders", "Cynthia's Ambition", "Colress's Tenacity",
+  "Cynthia's Ambition", "Colress's Tenacity",
   "Irida", "Melony", "Arven",
 ];
 
@@ -58,10 +58,10 @@ export function basilAudit(decklist: ParsedDecklist): BasilAuditResult {
     }
   }
 
-  const drawSupporters = categorize(allCards, DRAW_SUPPORTERS, "8-12 draw supporters");
-  const searchItems = categorize(allCards, SEARCH_ITEMS, "4-8 search/consistency items");
-  const gustEffects = categorize(allCards, GUST_EFFECTS, "2-4 gust effects");
-  const recoveryCards = categorize(allCards, RECOVERY_CARDS, "1-3 recovery cards");
+  const drawSupporters = categorize(allCards, DRAW_SUPPORTERS, "8-12 draw supporters", 8);
+  const searchItems = categorize(allCards, SEARCH_ITEMS, "4-8 search/consistency items", 4);
+  const gustEffects = categorize(allCards, GUST_EFFECTS, "2-4 gust effects", 2);
+  const recoveryCards = categorize(allCards, RECOVERY_CARDS, "1-3 recovery cards", 1);
 
   const statuses = [drawSupporters.status, searchItems.status, gustEffects.status, recoveryCards.status];
   const noneCount = statuses.filter((s) => s === "none").length;
@@ -83,6 +83,7 @@ function categorize(
   cards: Map<string, number>,
   knownCards: readonly string[],
   benchmark: string,
+  minGood: number,
 ): BasilCategory {
   const found: string[] = [];
   let count = 0;
@@ -98,7 +99,7 @@ function categorize(
   let status: "good" | "low" | "none";
   if (count === 0) {
     status = "none";
-  } else if (count < 4) {
+  } else if (count < minGood) {
     status = "low";
   } else {
     status = "good";

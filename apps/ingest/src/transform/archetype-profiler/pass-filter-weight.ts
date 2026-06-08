@@ -70,7 +70,11 @@ export const filterWeightPass: Pass<RawItemRow, WeightedDecklistItem> = {
       let skipped = 0;
 
       for (const item of input) {
-        const raw = typeof item.metadata === "string" ? JSON.parse(item.metadata) : item.metadata;
+        const raw = safeParseJson(item.metadata);
+        if (raw === undefined) {
+          skipped += 1;
+          continue;
+        }
         const decoded = Schema.decodeUnknownEither(DecklistMetadataSchema, {
           onExcessProperty: "ignore",
         })(raw);
@@ -155,3 +159,10 @@ export const filterWeightPass: Pass<RawItemRow, WeightedDecklistItem> = {
   outputSchema: WeightedDecklistItemSchema,
   outputTable: "archetype_profiler_weighted",
 };
+
+/** Safely parse JSON metadata — returns undefined on parse failure */
+function safeParseJson(metadata: unknown): unknown {
+  if (typeof metadata !== "string") return metadata;
+  const result = Schema.decodeUnknownEither(Schema.parseJson(Schema.Unknown))(metadata);
+  return Either.isRight(result) ? result.right : undefined;
+}

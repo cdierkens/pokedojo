@@ -13,7 +13,8 @@ import type { ArchetypeMatch, ArchetypeProfile } from "./types.js";
  * 1. Extract all card names from user's decklist
  * 2. For each profile, check if ALL signatureCards are present
  * 3. If exactly one match → return with confidence "exact"
- * 4. If multiple matches → pick the one with highest signature overlap proportion
+ * 4. If multiple matches → pick the most specific (most signature cards);
+ *    ties broken by archetype name for determinism
  * 5. If no match → return null (falls back to generic audit)
  */
 export function matchArchetype(
@@ -62,7 +63,8 @@ export function matchArchetype(
   }
 
   // Multiple matches — pick highest total signature cards (more specific wins)
-  matches.sort((a, b) => b.total - a.total);
+  // Secondary sort by archetype name for deterministic tie-breaking
+  matches.sort((a, b) => b.total - a.total || a.profile.archetype.localeCompare(b.profile.archetype));
   return {
     archetype: matches[0].profile.archetype,
     confidence: "partial",

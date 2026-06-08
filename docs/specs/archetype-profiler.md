@@ -287,8 +287,10 @@ weight = placementWeight × recencyWeight
 | `formatStart` | string (ISO date) | `"2025-09-01"` | Start of current Standard format window |
 | `halfLife` | number (days) | `60` | Recency decay half-life |
 | `minWeightedLists` | number | `20` | Minimum weighted lists for archetype to qualify |
-| `liftThreshold` | number | `2.0` | Minimum lift for co-occurrence pair to form cluster edge |
-| `coreThreshold` | number | `0.9` | Minimum weighted inclusion for "core" classification |
+| `liftThreshold` | number | `1.5` | Minimum lift for co-occurrence pair to form cluster edge |
+| `coreThreshold` | number | `0.85` | Minimum weighted inclusion for "core" classification |
+| `minInclusion` | number | `0.10` | Minimum inclusion to be considered a "variable" card |
+| `maxInclusion` | number | `0.90` | Maximum inclusion to be considered a "variable" card |
 | `force` | boolean | `false` | Run even if watermark is recent |
 
 ## Out of Scope
