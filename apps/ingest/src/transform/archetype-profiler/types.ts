@@ -12,6 +12,7 @@ export interface ArchetypeClusterResult {
   readonly coreCards: CoreCard[];
   readonly signatureCards: readonly string[];
   readonly totalWeightedLists: number;
+  readonly variableCards: VariableCard[];
 }
 
 export interface ArchetypeMatch {
@@ -32,6 +33,7 @@ export interface ArchetypeProfile {
   readonly lastUpdated: string;
   readonly signatureCards: readonly string[];
   readonly totalWeightedLists: number;
+  readonly variableCards: VariableCard[];
 }
 
 export interface CardCluster {
@@ -54,10 +56,6 @@ export interface ClusterCard {
   readonly weightedInclusion: number;
 }
 
-// ---------------------------------------------------------------------------
-// Pass 3 output: Labeled profiles (final pipeline output)
-// ---------------------------------------------------------------------------
-
 export interface CoreCard {
   readonly avgCopies: number;
   readonly category: "energy" | "pokemon" | "trainer";
@@ -65,15 +63,15 @@ export interface CoreCard {
   readonly weightedInclusion: number;
 }
 
+// ---------------------------------------------------------------------------
+// Pass 3 output: Labeled profiles (final pipeline output)
+// ---------------------------------------------------------------------------
+
 export interface CoreMissingItem {
   readonly expectedCopies: number;
   readonly name: string;
   readonly reason: string;
 }
-
-// ---------------------------------------------------------------------------
-// Deck Audit types (consumed by packages/logic)
-// ---------------------------------------------------------------------------
 
 export interface DeckAudit {
   readonly archetype: string;
@@ -81,6 +79,10 @@ export interface DeckAudit {
   readonly coreMissing: CoreMissingItem[];
   readonly unusualCards: UnusualCardItem[];
 }
+
+// ---------------------------------------------------------------------------
+// Deck Audit types (consumed by packages/logic)
+// ---------------------------------------------------------------------------
 
 export interface DeckCard {
   readonly category: "energy" | "pokemon" | "trainer";
@@ -100,6 +102,12 @@ export interface LabeledCluster {
 export interface UnusualCardItem {
   readonly name: string;
   readonly note: string;
+}
+
+export interface VariableCard {
+  readonly avgCopies: number;
+  readonly inclusion: number;
+  readonly name: string;
 }
 
 /** A decklist item enriched with its computed weight (output of Pass 1) */

@@ -13,6 +13,7 @@ const makeProfile = (archetype: string, signatureCards: string[]): ArchetypeProf
   lastUpdated: "2026-06-10",
   signatureCards,
   totalWeightedLists: 100,
+  variableCards: [],
 });
 
 const makeDecklist = (cardNames: string[]): ParsedDecklist => ({

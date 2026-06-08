@@ -36,6 +36,12 @@ const CoreCardSchema = Schema.Struct({
   weightedInclusion: Schema.Number,
 });
 
+const VariableCardSchema = Schema.Struct({
+  avgCopies: Schema.Number,
+  inclusion: Schema.Number,
+  name: Schema.String,
+});
+
 const ArchetypeProfileSchema = Schema.Struct({
   archetype: Schema.String,
   clusters: Schema.Array(LabeledClusterSchema),
@@ -44,6 +50,7 @@ const ArchetypeProfileSchema = Schema.Struct({
   lastUpdated: Schema.String,
   signatureCards: Schema.Array(Schema.String),
   totalWeightedLists: Schema.Number,
+  variableCards: Schema.Array(VariableCardSchema),
 });
 
 // ---------------------------------------------------------------------------
@@ -130,6 +137,7 @@ export const llmLabelPass: Pass<ArchetypeClusterResult, ArchetypeProfile> = {
           lastUpdated: now,
           signatureCards: [...result.signatureCards],
           totalWeightedLists: result.totalWeightedLists,
+          variableCards: [...result.variableCards],
         });
 
         yield* Effect.logDebug(

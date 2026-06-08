@@ -26,6 +26,10 @@ const testProfile: ArchetypeProfile = {
   lastUpdated: "2026-06-10",
   signatureCards: ["Dragapult ex"],
   totalWeightedLists: 100,
+  variableCards: [
+    { avgCopies: 2, inclusion: 0.73, name: "Rare Candy" },
+    { avgCopies: 3, inclusion: 0.65, name: "Dusknoir" },
+  ],
 };
 
 const makeDecklist = (cards: { count: number; name: string }[]): ParsedDecklist => ({

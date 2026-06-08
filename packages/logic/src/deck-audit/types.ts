@@ -19,6 +19,7 @@ export interface ArchetypeProfile {
   readonly lastUpdated: string;
   readonly signatureCards: readonly string[];
   readonly totalWeightedLists: number;
+  readonly variableCards: VariableCard[];
 }
 
 export interface ClusterAuditItem {
@@ -65,4 +66,10 @@ export interface LabeledCluster {
 export interface UnusualCardItem {
   readonly name: string;
   readonly note: string;
+}
+
+export interface VariableCard {
+  readonly avgCopies: number;
+  readonly inclusion: number;
+  readonly name: string;
 }

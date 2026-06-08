@@ -13,6 +13,7 @@ import type { Pass, PassContext } from "../types.js";
 import type { WeightedDecklistItem } from "./types.js";
 
 import { PassExecutionError } from "../errors.js";
+import { DEFAULTS } from "./params.js";
 import { combinedWeight, daysBetween } from "./weighting.js";
 
 // ---------------------------------------------------------------------------
@@ -60,9 +61,9 @@ export const filterWeightPass: Pass<RawItemRow, WeightedDecklistItem> = {
   execute: (input: readonly RawItemRow[], ctx: PassContext) =>
     Effect.gen(function* () {
       const params = ctx.params;
-      const halfLife = typeof params.halfLife === "number" ? params.halfLife : 60;
-      const minWeightedLists = typeof params.minWeightedLists === "number" ? params.minWeightedLists : 20;
-      const formatStart = typeof params.formatStart === "string" ? params.formatStart : "2025-09-01";
+      const halfLife = typeof params.halfLife === "number" ? params.halfLife : DEFAULTS.halfLife;
+      const minWeightedLists = typeof params.minWeightedLists === "number" ? params.minWeightedLists : DEFAULTS.minWeightedLists;
+      const formatStart = typeof params.formatStart === "string" ? params.formatStart : DEFAULTS.formatStart;
       const now = new Date().toISOString();
 
       const weighted: WeightedDecklistItem[] = [];
