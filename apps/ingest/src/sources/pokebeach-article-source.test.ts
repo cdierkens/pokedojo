@@ -102,7 +102,7 @@ describe("makePokeBeachArticleSource", () => {
             source: "pokebeach-articles",
             startedAt: new Date(),
             status: "completed",
-            watermark: { processedSlugs: ["best-decks-for-format"], syncedAt: "" },
+            watermark: { processedIds: ["best-decks-for-format"], syncedAt: "" },
           },
           params: {},
         }),
@@ -169,13 +169,13 @@ describe("makePokeBeachArticleSource", () => {
             source: "pokebeach-articles",
             startedAt: new Date(),
             status: "completed",
-            watermark: { processedSlugs: ["old-slug"], syncedAt: "2026-01-01" },
+            watermark: { processedIds: ["old-slug"], syncedAt: "2026-01-01" },
           },
         }),
       );
 
       expect(watermark).toEqual(expect.objectContaining({
-        processedSlugs: expect.arrayContaining(["old-slug", "best-decks-for-format", "new-cards-revealed"]),
+        processedIds: expect.arrayContaining(["old-slug", "best-decks-for-format", "new-cards-revealed"]),
       }));
     });
   });

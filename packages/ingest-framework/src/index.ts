@@ -56,3 +56,5 @@ export type {
 } from "./status.js";
 export type { IngestRun, RunStats, WorkUnit } from "./types.js";
 export type { ClaimResult, UnitRecord, UnitStatus, UnitTransition } from "./unit-record.js";
+export { createWatermarkedSource } from "./watermarked-source.js";
+export type { WatermarkedDiscoverContext, WatermarkedSourceConfig } from "./watermarked-source.js";
