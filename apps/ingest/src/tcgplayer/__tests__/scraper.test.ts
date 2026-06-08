@@ -1,0 +1,126 @@
+import { describe, expect, it } from "vitest";
+
+import { extractArticleBody, parseArticleListing } from "../scraper.js";
+
+describe("tcgplayer/scraper", () => {
+  describe("parseArticleListing", () => {
+    it("extracts articles from listing HTML", () => {
+      const html = `
+        <html><body>
+          <a href="/content/article/Best-Decks-For-June/abc-123-uuid/">
+            Strategy\nBest Decks for June 2026 Standard Format\nA guide to the top meta decks.\nJohn Smith\nJun 5, 2026
+          </a>
+          <a href="/content/article/Price-Spikes-This-Week/def-456-uuid/">
+            Finance\nPrice Spikes This Week in Pokemon TCG\nCards going up.\nJane Doe\nJun 4, 2026
+          </a>
+          <a href="/content/article/Charizard-Deck-Guide/ghi-789-uuid/">
+            Strategy\nComplete Charizard ex Deck Guide for Beginners\nHow to build and play.\nBob Lee\nJun 3, 2026
+          </a>
+        </body></html>
+      `;
+
+      const result = parseArticleListing(html);
+
+      // Should skip the price article
+      expect(result.length).toBe(2);
+      expect(result[0].title).toContain("Best Decks");
+      expect(result[0].uuid).toBe("abc-123-uuid");
+      expect(result[0].url).toBe("https://infinite.tcgplayer.com/article/Best-Decks-For-June/abc-123-uuid/");
+      expect(result[1].title).toContain("Charizard");
+    });
+
+    it("transforms /content/article/ URLs to /article/ URLs", () => {
+      const html = `
+        <html><body>
+          <a href="/content/article/My-Deck-Guide/some-uuid-here/">
+            Strategy\nMy Amazing Deck Guide for Worlds 2026\nDetailed breakdown.\nAuthor\nJan 1, 2026
+          </a>
+        </body></html>
+      `;
+
+      const result = parseArticleListing(html);
+      expect(result[0].url).toBe("https://infinite.tcgplayer.com/article/My-Deck-Guide/some-uuid-here/");
+    });
+
+    it("deduplicates by UUID", () => {
+      const html = `
+        <html><body>
+          <a href="/content/article/Same-Article/uuid-1/">Strategy\nSame Article Title Repeated Here for Test\nSnippet\nAuthor\nJan 1, 2026</a>
+          <a href="/content/article/Same-Article/uuid-1/">Strategy\nSame Article Title Repeated Here for Test\nSnippet\nAuthor\nJan 1, 2026</a>
+        </body></html>
+      `;
+
+      const result = parseArticleListing(html);
+      expect(result.length).toBe(1);
+    });
+
+    it("respects maxResults", () => {
+      const links = Array.from({ length: 20 }, (_, i) =>
+        `<a href="/content/article/Article-${i}/uuid-${i}/">Strategy\nArticle Number ${i} About Pokemon Decks and Strategy\nSnippet\nAuthor\nJan 1, 2026</a>`,
+      ).join("");
+      const html = `<html><body>${links}</body></html>`;
+
+      const result = parseArticleListing(html, 5);
+      expect(result.length).toBe(5);
+    });
+
+    it("skips articles with short titles", () => {
+      const html = `
+        <html><body>
+          <a href="/content/article/Short/uuid-short/">Hi\nShort</a>
+        </body></html>
+      `;
+
+      const result = parseArticleListing(html);
+      expect(result.length).toBe(0);
+    });
+  });
+
+  describe("extractArticleBody", () => {
+    it("extracts body text from article HTML", () => {
+      const html = `
+        <html><body>
+          <nav>Nav content</nav>
+          <article>
+            <h1>My Great Article</h1>
+            <p>This is the article body with important content about Pokemon TCG strategy.</p>
+            <p>Second paragraph with more details about deck building.</p>
+          </article>
+          <footer>Footer stuff</footer>
+        </body></html>
+      `;
+
+      const result = extractArticleBody(html);
+      expect(result.bodyText).toContain("important content");
+      expect(result.bodyText).toContain("deck building");
+      expect(result.bodyText).not.toContain("Nav content");
+      expect(result.bodyText).not.toContain("Footer stuff");
+      expect(result.wordCount).toBeGreaterThan(10);
+    });
+
+    it("extracts author from byline", () => {
+      const html = `
+        <html><body>
+          <article>
+            <div class="author-byline">by John Smith</div>
+            <p>Article content here about competitive Pokemon TCG decks and strategy.</p>
+          </article>
+        </body></html>
+      `;
+
+      const result = extractArticleBody(html);
+      expect(result.author).toBe("John Smith");
+    });
+
+    it("returns undefined author when no byline found", () => {
+      const html = `
+        <html><body>
+          <article><p>Just content with no author attribution anywhere in the page.</p></article>
+        </body></html>
+      `;
+
+      const result = extractArticleBody(html);
+      expect(result.author).toBeUndefined();
+    });
+  });
+});

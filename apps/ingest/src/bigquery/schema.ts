@@ -31,6 +31,7 @@ export const SourceLiteral = S.Literal(
   "pokemon-rules",
   "reddit",
   "tcgdex",
+  "tcgplayer",
   "twitter",
   "youtube",
 );

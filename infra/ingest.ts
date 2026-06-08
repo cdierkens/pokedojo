@@ -577,6 +577,29 @@ export function createIngestInfra(args: {
         },
     });
 
+    new gcp.cloudscheduler.Job("tcgplayer-articles-daily", {
+        name: "pokedojo-tcgplayer-articles-daily",
+        description: "Daily TCGPlayer Infinite article sync — deck guides and strategy content",
+        schedule: "30 9 * * *", // 9:30am UTC daily
+        timeZone: "Etc/UTC",
+        region,
+        httpTarget: {
+            uri: pulumi.interpolate`${ingestService.uri}/dispatch`,
+            httpMethod: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: Buffer.from(JSON.stringify({ source: "tcgplayer-articles", params: {} })).toString("base64"),
+            oidcToken: {
+                serviceAccountEmail: ingestSa.email,
+            },
+        },
+        retryConfig: {
+            retryCount: 3,
+            minBackoffDuration: "60s",
+            maxBackoffDuration: "300s",
+            maxDoublings: 2,
+        },
+    });
+
     new gcp.cloudscheduler.Job("decision-trainer-daily", {
         name: "pokedojo-decision-trainer-daily",
         description: "Daily decision trainer transform — processes new VOD transcripts into scenarios",
