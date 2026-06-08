@@ -61,7 +61,7 @@ const { devService, prodService } = createWebServices({
 
 // --- Ingest ---
 
-const { ingestService, ingestQueue } = createIngestInfra({
+const { ingestService } = createIngestInfra({
     deploySaEmail: deploySa.email,
     project,
     region,
@@ -84,5 +84,4 @@ export const prodUrl = prodService.uri;
 export const wifProviderName = wifProvider.name;
 export const deployServiceAccount = deploySa.email;
 export const ingestServiceUrl = ingestService.uri;
-export const ingestQueueName = ingestQueue.name;
 export const analyticsDatasetId = analyticsDataset.datasetId;

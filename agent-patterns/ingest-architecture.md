@@ -127,29 +127,54 @@ All three write to BQ with `source='limitless'` but different `category` values:
 
 ```
 1. POST /dispatch {source}
-2. startRunAtomic(source) → creates ingest_runs doc (status: "running")
-   - If existing "running" doc found: check TTL (10 min)
-   - If expired: mark completed/failed, create new run
-   - If active: return 429 + Retry-After: 600
+2. startRunAtomic(source) → creates ingest_runs doc (status: "dispatching")
+   - If existing "dispatching" doc found: check TTL (2 min)
+   - If expired: mark failed, create new run
+   - If active: return 429 + Retry-After: 120
 3. source.discover() → returns DispatchUnit[]
 4. setTotalDispatched(runId, units.length)  ← SET BEFORE dispatching
-5. dispatcher.dispatch(units) → POST /work for each unit
-6. Each /work call: source.process(unit) → BigQuery write
-7. transitionUnit(runId, "completed"|"failed") → bumps lastActivity, checks completion
-8. When (processed + failed) >= totalDispatched → markRunComplete()
+5. dispatcher.dispatch(units) → POST /work for each unit (routed to per-website queue)
+6. markRunDispatched(runId) → transitions status to "dispatched" (releases mutex)
+7. Each /work call: source.process(unit) → BigQuery write
+8. transitionUnit(runId, "completed"|"failed") → bumps lastActivity, checks completion
+9. When (processed + failed) >= totalDispatched → markRunComplete()
 ```
+
+### Crash Recovery
+
+- **Effect.onError** wraps the dispatch body after `startRunAtomic`
+- If the fiber crashes or is interrupted after run creation, the run is automatically
+  marked as `failed` with error "Dispatch fiber crashed before completion"
+- Prevents orphaned mutex locks that previously required manual intervention
 
 ### Mutex / Run Lock
 
-- **One active run per source** — enforced by Firestore doc with `status: "running"`
-- **TTL: 10 minutes** — runs expire if `lastActivity` not refreshed
-- **lastActivity** bumped on every `transitionUnit` call (zero extra writes, same transaction)
-- **Expiry resolution**: checks if `(processed + failed) >= total` to mark as `completed` vs `failed`
-- **Conflict response**: 429 + `Retry-After: 600` (Cloud Scheduler will retry)
+- **One active dispatch per source** — enforced by Firestore doc with `status: "dispatching"`
+- **TTL: 2 minutes** — dispatch-phase only (not execution)
+- **Status lifecycle**: `dispatching` → `dispatched` → `completed`/`completed_with_errors`/`failed`
+- The mutex only blocks concurrent *dispatches* — once a run transitions to "dispatched",
+  work can execute freely without blocking the next dispatch cycle
+- **Conflict response**: 429 + `Retry-After: 120` (Cloud Scheduler retries with 60s-300s backoff)
+
+### Per-Website Queues
+
+Each upstream website gets its own Cloud Tasks queue to prevent cross-source starvation:
+
+| Queue | Sources | Rate |
+|---|---|---|
+| `pokedojo-ingest-tcgdex` | tcgdex-cards, tcgdex-sets | 2 concurrent, 1/sec |
+| `pokedojo-ingest-limitless` | limitless-tournaments, limitless-decklists, limitless-meta | 3 concurrent, 2/sec |
+| `pokedojo-ingest-youtube` | youtube-vods, youtube-community | 3 concurrent, 2/sec |
+| `pokedojo-ingest-pokebeach` | pokebeach-articles | 2 concurrent, 1/sec |
+| `pokedojo-ingest-reddit` | reddit-posts | 2 concurrent, 1/sec |
+| `pokedojo-ingest-browser` | twitter-pokemon, pokemon-com-news, pokemon-com-rules | 2 concurrent, 1/sec |
+
+Rate limits are per-website throttles to avoid triggering WAF/rate-limits on the target site.
+A slow source (e.g., tcgdex with 500 items) no longer blocks other sources from executing.
 
 ### Local vs Cloud Dispatch
 
-- **Cloud (production)**: Cloud Tasks dispatches units as separate HTTP requests to the same Cloud Run service
+- **Cloud (production)**: Cloud Tasks dispatches units to per-website queues as separate HTTP requests
 - **Local**: `makeLocalDispatcher` processes units synchronously via HTTP to localhost
 
 **Critical ordering**: `setTotalDispatched` MUST be called BEFORE dispatch begins.

@@ -157,6 +157,7 @@ describe("Pipeline E2E: dispatch → work all passes → run complete", () => {
         getUnitStatus: () => Effect.succeed("pending"),
         markEnqueueFailures: () => Effect.succeed(undefined),
         markRunComplete: () => Effect.succeed(undefined),
+        markRunDispatched: () => Effect.succeed(undefined),
         setRunMetadata: () => Effect.succeed(undefined),
         setTotalDispatched: () => Effect.succeed(undefined),
         startRun: () => Effect.succeed(fakeIngestRun()),

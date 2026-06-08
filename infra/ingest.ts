@@ -37,8 +37,87 @@ export function createIngestInfra(args: {
     });
 
     // Cloud Tasks queue — the rate limiter
-    const ingestQueue = new gcp.cloudtasks.Queue("pokedojo-ingest-cards", {
-        name: "pokedojo-ingest-cards",
+    // --- Per-upstream-website queues ---
+    // Each upstream website gets its own queue so rate limiting for one source
+    // doesn't starve others. Concurrency/rate tuned per website.
+
+    const queueTcgdex = new gcp.cloudtasks.Queue("pokedojo-ingest-tcgdex", {
+        name: "pokedojo-ingest-tcgdex",
+        location: region,
+        rateLimits: {
+            maxDispatchesPerSecond: 1,
+            maxConcurrentDispatches: 2,
+        },
+        retryConfig: {
+            maxAttempts: 3,
+            minBackoff: "10s",
+            maxBackoff: "300s",
+            maxDoublings: 4,
+        },
+    });
+
+    const queueLimitless = new gcp.cloudtasks.Queue("pokedojo-ingest-limitless", {
+        name: "pokedojo-ingest-limitless",
+        location: region,
+        rateLimits: {
+            maxDispatchesPerSecond: 2,
+            maxConcurrentDispatches: 3,
+        },
+        retryConfig: {
+            maxAttempts: 3,
+            minBackoff: "10s",
+            maxBackoff: "300s",
+            maxDoublings: 4,
+        },
+    });
+
+    const queueYoutube = new gcp.cloudtasks.Queue("pokedojo-ingest-youtube", {
+        name: "pokedojo-ingest-youtube",
+        location: region,
+        rateLimits: {
+            maxDispatchesPerSecond: 2,
+            maxConcurrentDispatches: 3,
+        },
+        retryConfig: {
+            maxAttempts: 3,
+            minBackoff: "10s",
+            maxBackoff: "300s",
+            maxDoublings: 4,
+        },
+    });
+
+    const queuePokebeach = new gcp.cloudtasks.Queue("pokedojo-ingest-pokebeach", {
+        name: "pokedojo-ingest-pokebeach",
+        location: region,
+        rateLimits: {
+            maxDispatchesPerSecond: 1,
+            maxConcurrentDispatches: 2,
+        },
+        retryConfig: {
+            maxAttempts: 3,
+            minBackoff: "10s",
+            maxBackoff: "300s",
+            maxDoublings: 4,
+        },
+    });
+
+    const queueReddit = new gcp.cloudtasks.Queue("pokedojo-ingest-reddit", {
+        name: "pokedojo-ingest-reddit",
+        location: region,
+        rateLimits: {
+            maxDispatchesPerSecond: 1,
+            maxConcurrentDispatches: 2,
+        },
+        retryConfig: {
+            maxAttempts: 3,
+            minBackoff: "10s",
+            maxBackoff: "300s",
+            maxDoublings: 4,
+        },
+    });
+
+    const queueBrowser = new gcp.cloudtasks.Queue("pokedojo-ingest-browser", {
+        name: "pokedojo-ingest-browser",
         location: region,
         rateLimits: {
             maxDispatchesPerSecond: 1,
@@ -84,7 +163,12 @@ export function createIngestInfra(args: {
                 envs: [
                     { name: "GOOGLE_CLOUD_PROJECT", value: project },
                     { name: "FIRESTORE_DATABASE_ID", value: "(default)" },
-                    { name: "CLOUD_TASKS_QUEUE", valueSource: undefined, value: pulumi.interpolate`projects/${project}/locations/${region}/queues/${ingestQueue.name}` },
+                    { name: "QUEUE_TCGDEX", valueSource: undefined, value: pulumi.interpolate`projects/${project}/locations/${region}/queues/${queueTcgdex.name}` },
+                    { name: "QUEUE_LIMITLESS", valueSource: undefined, value: pulumi.interpolate`projects/${project}/locations/${region}/queues/${queueLimitless.name}` },
+                    { name: "QUEUE_YOUTUBE", valueSource: undefined, value: pulumi.interpolate`projects/${project}/locations/${region}/queues/${queueYoutube.name}` },
+                    { name: "QUEUE_POKEBEACH", valueSource: undefined, value: pulumi.interpolate`projects/${project}/locations/${region}/queues/${queuePokebeach.name}` },
+                    { name: "QUEUE_REDDIT", valueSource: undefined, value: pulumi.interpolate`projects/${project}/locations/${region}/queues/${queueReddit.name}` },
+                    { name: "QUEUE_BROWSER", valueSource: undefined, value: pulumi.interpolate`projects/${project}/locations/${region}/queues/${queueBrowser.name}` },
                     { name: "INGEST_SERVICE_URL", valueSource: undefined, value: serviceUrl },
                     { name: "INGEST_SERVICE_ACCOUNT_EMAIL", valueSource: undefined, value: ingestSa.email },
                     { name: "YOUTUBE_API_KEY", value: config.requireSecret("youtubeApiKey") },
@@ -243,10 +327,10 @@ export function createIngestInfra(args: {
             },
         },
         retryConfig: {
-            retryCount: 3,
-            minBackoffDuration: "30s",
-            maxBackoffDuration: "120s",
-            maxDoublings: 2,
+            retryCount: 5,
+            minBackoffDuration: "60s",
+            maxBackoffDuration: "300s",
+            maxDoublings: 3,
         },
     });
 
@@ -268,10 +352,10 @@ export function createIngestInfra(args: {
             },
         },
         retryConfig: {
-            retryCount: 3,
-            minBackoffDuration: "30s",
-            maxBackoffDuration: "120s",
-            maxDoublings: 2,
+            retryCount: 5,
+            minBackoffDuration: "60s",
+            maxBackoffDuration: "300s",
+            maxDoublings: 3,
         },
     });
 
@@ -293,10 +377,10 @@ export function createIngestInfra(args: {
             },
         },
         retryConfig: {
-            retryCount: 3,
-            minBackoffDuration: "30s",
-            maxBackoffDuration: "120s",
-            maxDoublings: 2,
+            retryCount: 5,
+            minBackoffDuration: "60s",
+            maxBackoffDuration: "300s",
+            maxDoublings: 3,
         },
     });
 
@@ -316,10 +400,10 @@ export function createIngestInfra(args: {
             },
         },
         retryConfig: {
-            retryCount: 3,
-            minBackoffDuration: "30s",
-            maxBackoffDuration: "120s",
-            maxDoublings: 2,
+            retryCount: 5,
+            minBackoffDuration: "60s",
+            maxBackoffDuration: "300s",
+            maxDoublings: 3,
         },
     });
 
@@ -339,10 +423,10 @@ export function createIngestInfra(args: {
             },
         },
         retryConfig: {
-            retryCount: 3,
-            minBackoffDuration: "30s",
-            maxBackoffDuration: "120s",
-            maxDoublings: 2,
+            retryCount: 5,
+            minBackoffDuration: "60s",
+            maxBackoffDuration: "300s",
+            maxDoublings: 3,
         },
     });
 
@@ -362,10 +446,10 @@ export function createIngestInfra(args: {
             },
         },
         retryConfig: {
-            retryCount: 3,
-            minBackoffDuration: "30s",
-            maxBackoffDuration: "120s",
-            maxDoublings: 2,
+            retryCount: 5,
+            minBackoffDuration: "60s",
+            maxBackoffDuration: "300s",
+            maxDoublings: 3,
         },
     });
 
@@ -386,10 +470,10 @@ export function createIngestInfra(args: {
             },
         },
         retryConfig: {
-            retryCount: 3,
-            minBackoffDuration: "30s",
-            maxBackoffDuration: "120s",
-            maxDoublings: 2,
+            retryCount: 5,
+            minBackoffDuration: "60s",
+            maxBackoffDuration: "300s",
+            maxDoublings: 3,
         },
     });
 
@@ -409,10 +493,10 @@ export function createIngestInfra(args: {
             },
         },
         retryConfig: {
-            retryCount: 3,
-            minBackoffDuration: "30s",
-            maxBackoffDuration: "120s",
-            maxDoublings: 2,
+            retryCount: 5,
+            minBackoffDuration: "60s",
+            maxBackoffDuration: "300s",
+            maxDoublings: 3,
         },
     });
 
@@ -432,10 +516,10 @@ export function createIngestInfra(args: {
             },
         },
         retryConfig: {
-            retryCount: 3,
-            minBackoffDuration: "30s",
-            maxBackoffDuration: "120s",
-            maxDoublings: 2,
+            retryCount: 5,
+            minBackoffDuration: "60s",
+            maxBackoffDuration: "300s",
+            maxDoublings: 3,
         },
     });
 
@@ -455,10 +539,10 @@ export function createIngestInfra(args: {
             },
         },
         retryConfig: {
-            retryCount: 3,
-            minBackoffDuration: "30s",
-            maxBackoffDuration: "120s",
-            maxDoublings: 2,
+            retryCount: 5,
+            minBackoffDuration: "60s",
+            maxBackoffDuration: "300s",
+            maxDoublings: 3,
         },
     });
 
@@ -485,5 +569,5 @@ export function createIngestInfra(args: {
         },
     });
 
-    return { ingestDataset, ingestQueue, ingestSa, ingestService, rawItemsTable };
+    return { ingestDataset, ingestSa, ingestService, queueBrowser, queueLimitless, queuePokebeach, queueReddit, queueTcgdex, queueYoutube, rawItemsTable };
 }

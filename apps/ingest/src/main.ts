@@ -46,10 +46,16 @@ import { makeTranscriptService } from "./youtube/index.js";
 // --- Parse CLI flags ---
 
 const isDryRun = process.argv.includes("--dry-run");
-const queuePath = process.env.CLOUD_TASKS_QUEUE;
 const serviceUrl = process.env.INGEST_SERVICE_URL;
 const serviceAccountEmail = process.env.INGEST_SERVICE_ACCOUNT_EMAIL;
 const youtubeApiKey = process.env.YOUTUBE_API_KEY ?? "";
+
+// Per-upstream-website queue paths
+const queuePaths: Record<string, string> = {};
+for (const key of ["QUEUE_TCGDEX", "QUEUE_LIMITLESS", "QUEUE_YOUTUBE", "QUEUE_POKEBEACH", "QUEUE_REDDIT", "QUEUE_BROWSER"]) {
+  const val = process.env[key];
+  if (val) queuePaths[key] = val;
+}
 
 // --- Layers ---
 
@@ -59,8 +65,8 @@ const BatchLoaderLayer = isDryRun
   ? BatchLoaderDryRun
   : BatchLoaderLive({ db });
 
-const DispatcherLive = queuePath && serviceUrl && serviceAccountEmail
-  ? Layer.succeed(Dispatcher, makeCloudDispatcher({ queuePath, serviceAccountEmail, serviceUrl }))
+const DispatcherLive = Object.keys(queuePaths).length > 0 && serviceUrl && serviceAccountEmail
+  ? Layer.succeed(Dispatcher, makeCloudDispatcher({ queuePaths, serviceAccountEmail, serviceUrl }))
   : Layer.succeed(Dispatcher, makeLocalDispatcher);
 
 // Wrap Firestore client to match IngestFirestoreClient interface
@@ -145,7 +151,7 @@ Effect.runFork(
   )
 );
 
-const mode = isDryRun ? "dry-run" : queuePath ? "cloud" : "local";
+const mode = isDryRun ? "dry-run" : Object.keys(queuePaths).length > 0 ? "cloud" : "local";
 
 process.stdout.write(
   `🚀 Ingest server starting on :${process.env.PORT ?? "8080"} (${mode} mode)\n`,

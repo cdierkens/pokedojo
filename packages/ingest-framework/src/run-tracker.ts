@@ -78,6 +78,11 @@ export interface RunTracker {
     watermark?: Record<string, unknown>
   ) => Effect.Effect<void, TrackerError>;
 
+  /** Transition run from "dispatching" to "dispatched" — releases the dispatch mutex */
+  readonly markRunDispatched: (
+    runId: string
+  ) => Effect.Effect<void, TrackerError>;
+
   /** Store source-specific metadata on the run doc (e.g., discovery ETag, card counts) */
   readonly setRunMetadata: (
     runId: string,
@@ -222,7 +227,8 @@ const docToIngestRun = (doc: { data(): Record<string, unknown>; id: string; }): 
 
   const statusRaw = String(data.status ?? "completed");
   const status: IngestRun["status"] =
-    statusRaw === "running" || statusRaw === "failed" || statusRaw === "completed_with_errors"
+    statusRaw === "running" || statusRaw === "failed" || statusRaw === "completed_with_errors" ||
+    statusRaw === "dispatching" || statusRaw === "dispatched"
       ? statusRaw
       : "completed";
 
@@ -387,7 +393,7 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
             const snapshot = await client.db
               .collection(INGEST_RUNS_COLLECTION)
               .where("source", "==", source)
-              .where("status", "==", "running")
+              .where("status", "in", ["dispatching", "dispatched", "running"])
               .limit(1)
               .get();
 
@@ -501,8 +507,8 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
               const runDoc = await tx.get(runRef);
               const data = runDoc.data() ?? {};
 
-              // Double-complete guard
-              if (data.status !== "running") return;
+              // Double-complete guard — allow completion from dispatched or running
+              if (data.status !== "running" && data.status !== "dispatched") return;
 
               const failed = Number(data.itemsFailed ?? 0);
               const status = failed > 0 ? "completed_with_errors" : "completed";
@@ -516,6 +522,17 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
               }
               tx.update(runRef, update);
             });
+          },
+        }),
+
+      markRunDispatched: (runId) =>
+        Effect.tryPromise({
+          catch: (cause) => classifyFirestoreError(cause, `markRunDispatched(${runId})`),
+          try: async () => {
+            await client.db
+              .collection(INGEST_RUNS_COLLECTION)
+              .doc(runId)
+              .update({ lastActivity: new Date(), status: "dispatched" });
           },
         }),
 
@@ -566,16 +583,16 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
 
       startRunAtomic: (source, params) =>
         Effect.gen(function* () {
-          const MUTEX_TTL_MS = 10 * 60 * 1000; // 10 minutes
+          const MUTEX_TTL_MS = 2 * 60 * 1000; // 2 minutes (dispatch phase only)
 
           const result = yield* Effect.tryPromise({
             catch: (cause) => classifyFirestoreError(cause, `startRunAtomic(${source})`),
             try: async () => {
-              // Query for any running run (outside transaction — queries aren't transactional)
+              // Query for any run in "dispatching" state (the mutex phase)
               const snapshot = await client.db
                 .collection(INGEST_RUNS_COLLECTION)
                 .where("source", "==", source)
-                .where("status", "==", "running")
+                .where("status", "==", "dispatching")
                 .limit(1)
                 .get();
 
@@ -588,8 +605,8 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
                   const staleDoc = await tx.get(staleRef);
                   const staleData = staleDoc.data();
 
-                  // Re-verify it's still running (another process may have completed it)
-                  if (staleData?.status !== "running") {
+                  // Re-verify it's still dispatching (another process may have completed it)
+                  if (staleData?.status !== "dispatching") {
                     return { _tag: "cleared" as const };
                   }
 
@@ -638,7 +655,7 @@ export const RunTrackerLive = (client: IngestFirestoreClient) =>
                 params,
                 source,
                 startedAt: now,
-                status: "running",
+                status: "dispatching",
                 totalDispatched: 0,
               };
               await client.db
