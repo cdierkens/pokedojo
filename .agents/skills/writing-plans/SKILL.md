@@ -155,11 +155,26 @@ Before presenting the plan:
 
 ## Plan Storage
 
-Save the plan to the session's `plan.md` file. Update it as tasks complete:
+Save plans to the repo for historical reference:
+
+```
+.agents/plans/<branch-name>.md
+```
+
+Example: `.agents/plans/fix-watermark-race-condition.md`
+
+The plan file lives in the repo alongside the code it describes. This provides:
+- **History** — git log shows when plans were written and by whom
+- **Traceability** — PRs include the plan that guided the implementation
+- **Learning** — future agents and humans can read past plans to understand decisions
+
+Also track task status in the session database:
 
 ```sql
 UPDATE todos SET status = 'done' WHERE id = 'task-1';
 ```
+
+Update the plan file in the repo as tasks complete (mark tasks with ✅ or ❌).
 
 ## Handoff
 
