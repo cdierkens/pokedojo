@@ -19,10 +19,12 @@ export function createArchetypeProfilerSink(db: FirebaseFirestore.Firestore): Pi
       Effect.gen(function* () {
         // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Pipeline guarantees ArchetypeProfile[] output from llm-label pass
         const profiles = outputs as readonly ArchetypeProfile[];
+        const currentDocIds = new Set<string>();
         let written = 0;
 
         for (const profile of profiles) {
           const docId = slugify(profile.archetype);
+          currentDocIds.add(docId);
           yield* Effect.tryPromise({
             catch: (cause) =>
               new SinkWriteError({
@@ -37,6 +39,31 @@ export function createArchetypeProfilerSink(db: FirebaseFirestore.Firestore): Pi
             },
           });
           written += 1;
+        }
+
+        // Delete stale profiles not in current output
+        const staleDeleted = yield* Effect.tryPromise({
+          catch: (cause) =>
+            new SinkWriteError({
+              cause,
+              collection: COLLECTION,
+              message: "Failed to clean stale profiles",
+            }),
+          try: async () => {
+            const snapshot = await db.collection(COLLECTION).get();
+            let deleted = 0;
+            for (const doc of snapshot.docs) {
+              if (!currentDocIds.has(doc.id)) {
+                await doc.ref.delete();
+                deleted += 1;
+              }
+            }
+            return deleted;
+          },
+        });
+
+        if (staleDeleted > 0) {
+          yield* Effect.logInfo(`Deleted ${staleDeleted} stale archetype profiles`);
         }
 
         yield* Effect.logInfo(`Wrote ${written} archetype profiles to Firestore`);

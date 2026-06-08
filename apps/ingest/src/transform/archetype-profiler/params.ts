@@ -13,7 +13,7 @@ export const ArchetypeProfilerParamsSchema = S.Struct({
   liftThreshold: S.optionalWith(S.Number, { default: () => 1.5 }),
   maxInclusion: S.optionalWith(S.Number, { default: () => 0.90 }),
   minInclusion: S.optionalWith(S.Number, { default: () => 0.10 }),
-  minWeightedLists: S.optionalWith(S.Number, { default: () => 20 }),
+  minWeightedLists: S.optionalWith(S.Number, { default: () => 15 }),
   since: S.optional(S.String),
 });
 
@@ -27,5 +27,5 @@ export const DEFAULTS = {
   liftThreshold: 1.5,
   maxInclusion: 0.90,
   minInclusion: 0.10,
-  minWeightedLists: 20,
+  minWeightedLists: 15,
 } as const;
