@@ -33,7 +33,7 @@ export class WorkOrchestrator extends Context.Tag("WorkOrchestrator")<
   }
 >() {}
 
-function computeWatermarkForRun(
+export function computeWatermarkForRun(
   source: Source,
   runId: string,
   runStore: Context.Tag.Service<typeof RunStore>

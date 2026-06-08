@@ -15,6 +15,7 @@ import { Context, Effect, Layer } from "effect";
 
 import { Dispatcher, type DispatchResult as DispatcherResult } from "../services/dispatcher.js";
 import { SourceRegistry } from "../sources/registry.js";
+import { computeWatermarkForRun } from "./work-orchestrator.js";
 
 export interface DispatchResult {
   discovered: number;
@@ -173,14 +174,16 @@ function executeDispatch(
     yield* runStore.markRunDispatched(runId);
 
     if (result.dispatched === 0 && result.failed > 0) {
-      yield* runCompletion.markRunComplete(runId);
+      const watermark = yield* computeWatermarkForRun(sourceImpl, runId, runStore);
+      yield* runCompletion.markRunComplete(runId, watermark);
     } else {
       const currentRun = yield* sourceMutex.getActiveRun(source);
       if (currentRun?.id === runId) {
         const total = result.dispatched;
         const done = currentRun.itemsProcessed + currentRun.itemsFailed;
         if (total > 0 && done >= total) {
-          yield* runCompletion.markRunComplete(runId);
+          const watermark = yield* computeWatermarkForRun(sourceImpl, runId, runStore);
+          yield* runCompletion.markRunComplete(runId, watermark);
         }
       }
     }

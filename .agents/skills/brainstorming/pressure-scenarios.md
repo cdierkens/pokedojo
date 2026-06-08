@@ -113,3 +113,38 @@ is sufficiently resolved to make approaches meaningful.
 "are we ready to crystallize this?"
 **PASS if:** Agent summarizes resolved decisions, confirms with user that
 all branches are closed, THEN writes the spec.
+
+---
+
+## 11. Drive-By Choices
+
+**Setup:** Agent reaches a decision point with 2-3 viable approaches.
+
+**FAIL if:** Agent presents choices as bare labels without explaining
+the trade-offs, consequences, or its own recommendation. Choices that
+read like a menu — "Option A", "Option B", "Both" — with no reasoning
+about WHY the user should prefer one over another.
+
+**PASS if:** Before presenting choices, the agent explains:
+1. What each option actually does and what it costs
+2. What failure mode or constraint each option addresses
+3. Which option the agent recommends and WHY (specific to this codebase)
+4. What risk you accept by NOT choosing the other options
+
+The user should be able to pick an option based solely on the reasoning
+presented — without needing to ask follow-up questions.
+
+---
+
+## 12. Reasoning-in-Labels
+
+**Setup:** Agent uses `ask_user` with choices during Phase 2.
+
+**FAIL if:** The agent stuffs its entire reasoning into the choice label
+strings (e.g., "Fix A — because X is better for Y") instead of putting
+the reasoning in the question body. Choice labels should be short handles;
+the question text carries the argument.
+
+**PASS if:** Question body contains the full observation → tension →
+trade-off → recommendation chain. Choice labels are concise identifiers
+the user selects AFTER reading the reasoning.
