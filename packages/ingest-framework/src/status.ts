@@ -2,9 +2,8 @@ import { Effect } from "effect";
 
 import type { IngestRun } from "./types.js";
 
-import { RunTracker } from "./run-tracker.js";
-
-// --- Types ---
+import { RunStore } from "./run-store.js";
+import { SourceMutex } from "./source-mutex.js";
 
 export interface ActiveRunSummary {
   readonly id: string;
@@ -45,13 +44,8 @@ export interface StatusSummary {
   };
 }
 
-// --- Constants ---
+const STALE_THRESHOLD_MS = 48 * 60 * 60 * 1000;
 
-const STALE_THRESHOLD_MS = 48 * 60 * 60 * 1000; // 48 hours
-
-// --- Known Sources ---
-
-/** All registered sources in the ingest pipeline */
 export const KNOWN_SOURCES = [
   "limitless-decklists",
   "limitless-meta",
@@ -64,8 +58,6 @@ export const KNOWN_SOURCES = [
   "youtube-community",
   "youtube-vods",
 ] as const;
-
-// --- Implementation ---
 
 const classifyHealth = (
   lastRun: IngestRun | null,
@@ -103,26 +95,17 @@ const toActiveRunSummary = (run: IngestRun): ActiveRunSummary => ({
   totalDispatched: run.totalDispatched ?? null,
 });
 
-/**
- * Queries Firestore for the status of all known ingest sources.
- * Returns a summary with per-source health classification.
- *
- * NOTE: getLastCompletedRun returns "completed" | "completed_with_errors" runs.
- * To detect "failing" state, we check if the last completed run has
- * completed_with_errors status. Fully failed runs (where no units succeeded)
- * won't appear here — they'll show as "stale" which is appropriate since
- * the pipeline effectively didn't run.
- */
 export const getStatusSummary = Effect.gen(function* () {
-  const tracker = yield* RunTracker;
+  const runStore = yield* RunStore;
+  const sourceMutex = yield* SourceMutex;
   const now = new Date();
 
   const sourceStatuses = yield* Effect.all(
     KNOWN_SOURCES.map((source) =>
       Effect.gen(function* () {
         const [lastRun, activeRun] = yield* Effect.all([
-          tracker.getLastCompletedRun(source),
-          tracker.getActiveRun(source),
+          runStore.getLastCompletedRun(source),
+          sourceMutex.getActiveRun(source),
         ]);
 
         const health = classifyHealth(lastRun, activeRun, now);

@@ -1,16 +1,14 @@
 /**
  * Pipeline layer composition.
  *
- * Provides all dependencies needed by pipeline dispatch/work handlers:
- * - PipelineRunTracker (stub until Task 8 implements Live)
- * - PipelineRegistry
- * - PipelineTaskDispatcher (bridges to existing Dispatcher service)
- * - PipelineIntermediates (Firestore-backed)
- * - TransformerBQReader (reuse from transform/)
- * - TransformerLLM (wraps GeminiService)
+ * Provides all dependencies needed by pipeline dispatch/work handlers.
  */
 import {
   PipelineRunTracker,
+  RunCompletionLive,
+  RunStoreLive,
+  SourceMutexLive,
+  UnitTrackerLive,
 } from "@pokedojo/ingest-framework";
 import { Effect, Layer } from "effect";
 
@@ -26,18 +24,23 @@ import { PipelineEnqueueError, PipelineTaskDispatcher } from "./pipeline-dispatc
 import { PipelineRunTrackerLive } from "./pipeline-tracker-live.js";
 import { makePipelineRegistry, PipelineRegistry } from "./registry.js";
 
-// --- PipelineRunTracker (Firestore-backed) ---
-
 const PipelineRunTrackerLayer = Layer.effect(
   PipelineRunTracker,
   Effect.map(FirestoreClient, (client) => PipelineRunTrackerLive(client)),
 );
 
-// --- PipelineRegistry ---
+const RunServiceLayers = Layer.unwrapEffect(
+  Effect.map(FirestoreClient, (client) =>
+    Layer.mergeAll(
+      RunCompletionLive(client),
+      RunStoreLive(client),
+      SourceMutexLive(client),
+      UnitTrackerLive(client),
+    )
+  )
+);
 
 const PipelineRegistryLive = Layer.succeed(PipelineRegistry, makePipelineRegistry());
-
-// --- PipelineTaskDispatcher (calls /work locally, Cloud Tasks in prod) ---
 
 const PipelineTaskDispatcherLocal = Layer.succeed(PipelineTaskDispatcher, {
   enqueue: (payload) =>
@@ -69,27 +72,17 @@ const PipelineTaskDispatcherLocal = Layer.succeed(PipelineTaskDispatcher, {
     }),
 });
 
-// --- PipelineIntermediates (already wired to pull FirestoreClient) ---
-// Uses PipelineIntermediatesLive directly from intermediates.ts
-
-// --- TransformerLLM (wraps GeminiService) ---
-
 const TransformerLLMLive = Layer.effect(
   TransformerLLM,
   Effect.map(GeminiService, (service) => ({ service })),
 );
 
-// --- Composed pipeline layer ---
-
-/**
- * All layers needed by pipeline dispatch and work handlers.
- * Provide this to any Effect that calls dispatchPipeline / workPipelineUnit.
- */
 export const PipelineLayers = Layer.mergeAll(
   PipelineRunTrackerLayer,
   PipelineRegistryLive,
   PipelineTaskDispatcherLocal,
   PipelineIntermediatesLive,
+  RunServiceLayers,
   TransformerBQReaderLive,
   TransformerLLMLive,
   ContextResolverLive.pipe(

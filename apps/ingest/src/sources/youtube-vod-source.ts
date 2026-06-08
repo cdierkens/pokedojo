@@ -9,15 +9,17 @@
  * Work:        Fetches transcript + video details, links to tournament, writes to BQ.
  */
 import type {
-  DiscoverContext,
-  Source,
-  WatermarkContext,
   WorkContext,
   WorkResult,
 } from "@pokedojo/ingest-framework/src/source.js";
 import type { WorkUnit } from "@pokedojo/ingest-framework/src/types.js";
 
-import { DiscoverError, WorkError } from "@pokedojo/ingest-framework";
+import {
+  createWatermarkedSource,
+  DiscoverError,
+  type WatermarkedDiscoverContext,
+  WorkError,
+} from "@pokedojo/ingest-framework";
 import { Effect } from "effect";
 
 import type { BigQueryIngest } from "../bigquery/ingest.js";
@@ -36,13 +38,6 @@ export interface YouTubeVodConfig {
   readonly playlistIds: readonly string[];
   /** Known tournaments for matching (loaded from BQ before dispatch) */
   readonly tournaments: readonly TournamentRef[];
-}
-
-// --- Config ---
-
-interface VodWatermark {
-  readonly processedVideoIds: readonly string[];
-  readonly syncedAt: string;
 }
 
 // --- Constants ---
@@ -101,10 +96,6 @@ function slugify(s: string): string {
     .replace(/^-|-$/g, "");
 }
 
-// --- Module-level state for discovery metadata ---
-
-let lastDiscoveredIds: string[] = [];
-
 // --- Factory ---
 
 export const makeYouTubeVodSource = (deps: {
@@ -112,158 +103,136 @@ export const makeYouTubeVodSource = (deps: {
   config: YouTubeVodConfig;
   transcript: TranscriptService;
   youtube: YouTubeApiClient;
-}): Source => ({
-  computeWatermark: (ctx: WatermarkContext) => {
-    const prevWatermark = ctx.run.watermark as undefined | VodWatermark; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- opaque watermark
-    const discoveredIds = Array.isArray(ctx.run.metadata?.discoveredIds)
-      ? (ctx.run.metadata.discoveredIds as string[]) // eslint-disable-line @typescript-eslint/consistent-type-assertions -- array from getDiscoveryMetadata
-      : [];
+}) =>
+  createWatermarkedSource({
+    discoverItems: (_ctx: WatermarkedDiscoverContext<unknown>) =>
+      Effect.gen(function* () {
+        const allUnits: WorkUnit[] = [];
 
-    return Effect.succeed({
-      processedVideoIds: [
-        ...(prevWatermark?.processedVideoIds ?? []),
-        ...discoveredIds,
-      ],
-      syncedAt: new Date().toISOString(),
-    });
-  },
+        for (const playlistId of deps.config.playlistIds) {
+          let pageToken: string | undefined;
+          let pages = 0;
+          const maxPages = 5; // Safety cap
 
-  discover: (ctx: DiscoverContext<unknown>) =>
-    Effect.gen(function* () {
-      const watermark = ctx.lastRun?.watermark as undefined | VodWatermark; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- opaque watermark
-      const processedIds = new Set(watermark?.processedVideoIds ?? []);
+          do {
+            const page = yield* Effect.mapError(
+              deps.youtube.getPlaylistItems(playlistId, pageToken),
+              (e) =>
+                new DiscoverError({
+                  cause: e,
+                  message: `YouTube playlist fetch failed: ${e.message}`,
+                  source: "youtube-vods",
+                }),
+            );
 
-      const allUnits: WorkUnit[] = [];
+            for (const item of page.items) {
+              // Filter: only TCG match videos (must have "vs" for player matchups)
+              if (!TCG_TITLE_FILTER.test(item.title)) continue;
+              if (!VS_FILTER.test(item.title)) continue;
+              if (!isOnTopic(item.title).pass) continue;
 
-      for (const playlistId of deps.config.playlistIds) {
-        let pageToken: string | undefined;
-        let pages = 0;
-        const maxPages = 5; // Safety cap
+              allUnits.push({
+                id: item.videoId,
+                metadata: {
+                  channelId: item.channelId,
+                  channelTitle: item.channelTitle,
+                  publishedAt: item.publishedAt,
+                  title: item.title,
+                },
+              });
+            }
 
-        do {
-          const page = yield* Effect.mapError(
-            deps.youtube.getPlaylistItems(playlistId, pageToken),
-            (e) =>
-              new DiscoverError({
-                cause: e,
-                message: `YouTube playlist fetch failed: ${e.message}`,
-                source: "youtube-vods",
-              }),
-          );
+            pageToken = page.nextPageToken ?? undefined;
+            pages++;
+          } while (pageToken && pages < maxPages);
+        }
 
-          for (const item of page.items) {
-            // Filter: only TCG match videos (must have "vs" for player matchups)
-            if (!TCG_TITLE_FILTER.test(item.title)) continue;
-            if (!VS_FILTER.test(item.title)) continue;
-            if (!isOnTopic(item.title).pass) continue;
-            // Skip already processed
-            if (processedIds.has(item.videoId)) continue;
+        return allUnits;
+      }),
 
-            allUnits.push({
-              id: item.videoId,
-              metadata: {
-                channelId: item.channelId,
-                channelTitle: item.channelTitle,
-                publishedAt: item.publishedAt,
-                title: item.title,
-              },
-            });
-          }
+    name: "youtube-vods",
 
-          pageToken = page.nextPageToken ?? undefined;
-          pages++;
-        } while (pageToken && pages < maxPages);
-      }
+    work: (unit: WorkUnit, ctx: WorkContext): Effect.Effect<WorkResult, WorkError> =>
+      Effect.gen(function* () {
+        const meta =
+          unit.metadata != null && typeof unit.metadata === "object"
+            ? (unit.metadata as Record<string, unknown>) // eslint-disable-line @typescript-eslint/consistent-type-assertions -- narrowed via typeof
+            : {};
 
-      lastDiscoveredIds = allUnits.map((u) => u.id);
-      return allUnits;
-    }),
+        const videoId = unit.id;
+        const title = typeof meta.title === "string" ? meta.title : "";
 
-  getDiscoveryMetadata: () => ({ discoveredIds: [...lastDiscoveredIds] }),
+        // 1. Fetch video details
+        const details = yield* Effect.mapError(
+          deps.youtube.getVideoDetails([videoId]),
+          (e) => new WorkError(`Failed to get video details for ${videoId}: ${e.message}`, e),
+        );
+        const video = details[0];
+        if (!video) {
+          return yield* Effect.fail(new WorkError(`No video details returned for ${videoId}`));
+        }
 
-  name: "youtube-vods",
+        // 2. Fetch transcript (null if unavailable)
+        const transcript = yield* Effect.mapError(
+          deps.transcript.getTranscript(videoId),
+          (e) => new WorkError(`Transcript fetch failed for ${videoId}: ${e.message}`, e),
+        );
 
-  work: (unit: WorkUnit, ctx: WorkContext): Effect.Effect<WorkResult, WorkError> =>
-    Effect.gen(function* () {
-      const meta =
-        unit.metadata != null && typeof unit.metadata === "object"
-          ? (unit.metadata as Record<string, unknown>) // eslint-disable-line @typescript-eslint/consistent-type-assertions -- narrowed via typeof
-          : {};
+        // 3. Parse title for players/stage
+        const parsed = parsePlayers(title || video.title);
 
-      const videoId = unit.id;
-      const title = typeof meta.title === "string" ? meta.title : "";
+        // 4. Match to tournament
+        const match = matchVideoToTournament(
+          title || video.title,
+          deps.config.tournaments,
+        );
 
-      // 1. Fetch video details
-      const details = yield* Effect.mapError(
-        deps.youtube.getVideoDetails([videoId]),
-        (e) => new WorkError(`Failed to get video details for ${videoId}: ${e.message}`, e),
-      );
-      const video = details[0];
-      if (!video) {
-        return yield* Effect.fail(new WorkError(`No video details returned for ${videoId}`));
-      }
+        // 5. Build BQ row
+        const durationSeconds = parseDuration(video.durationIso);
+        const tags: string[] = [];
+        if (parsed.stage) tags.push(slugify(parsed.stage));
+        if (parsed.player1) tags.push(slugify(parsed.player1));
+        if (parsed.player2) tags.push(slugify(parsed.player2));
 
-      // 2. Fetch transcript (null if unavailable)
-      const transcript = yield* Effect.mapError(
-        deps.transcript.getTranscript(videoId),
-        (e) => new WorkError(`Transcript fetch failed for ${videoId}: ${e.message}`, e),
-      );
+        const vodMetadata = {
+          channel_id: video.channelId,
+          channel_name: video.channelTitle,
+          duration_seconds: durationSeconds,
+          like_count: video.likeCount,
+          player1: parsed.player1,
+          player2: parsed.player2,
+          stage: parsed.stage,
+          thumbnail_url: video.thumbnailUrl,
+          tournament_id: match?.tournamentId ?? null,
+          tournament_name: match?.tournamentName ?? null,
+          transcript_text: transcript,
+          video_id: videoId,
+          view_count: video.viewCount,
+        };
 
-      // 3. Parse title for players/stage
-      const parsed = parsePlayers(title || video.title);
+        const hash = stableContentHash(vodMetadata);
 
-      // 4. Match to tournament
-      const match = matchVideoToTournament(
-        title || video.title,
-        deps.config.tournaments,
-      );
+        const row: RawItemRow = {
+          category: "video",
+          content_hash: hash,
+          content_type: "vod_transcript",
+          ingested_at: new Date().toISOString(),
+          metadata: vodMetadata,
+          published_at: video.publishedAt,
+          row_id: `youtube:vod:${videoId}:${ctx.runId}`,
+          run_id: ctx.runId,
+          source: "youtube",
+          source_item_id: videoId,
+          tags,
+          title: video.title,
+        };
 
-      // 5. Build BQ row
-      const durationSeconds = parseDuration(video.durationIso);
-      const tags: string[] = [];
-      if (parsed.stage) tags.push(slugify(parsed.stage));
-      if (parsed.player1) tags.push(slugify(parsed.player1));
-      if (parsed.player2) tags.push(slugify(parsed.player2));
+        // 6. Write to BQ
+        const result = yield* Effect.mapError(
+          deps.bqIngest.mergeItems([row], ["source_item_id", "source", "content_type"]),
+          (e) => new WorkError(`BQ write failed for VOD ${videoId}: ${String(e)}`, e),
+        );
 
-      const vodMetadata = {
-        channel_id: video.channelId,
-        channel_name: video.channelTitle,
-        duration_seconds: durationSeconds,
-        like_count: video.likeCount,
-        player1: parsed.player1,
-        player2: parsed.player2,
-        stage: parsed.stage,
-        thumbnail_url: video.thumbnailUrl,
-        tournament_id: match?.tournamentId ?? null,
-        tournament_name: match?.tournamentName ?? null,
-        transcript_text: transcript,
-        video_id: videoId,
-        view_count: video.viewCount,
-      };
-
-      const hash = stableContentHash(vodMetadata);
-
-      const row: RawItemRow = {
-        category: "video",
-        content_hash: hash,
-        content_type: "vod_transcript",
-        ingested_at: new Date().toISOString(),
-        metadata: vodMetadata,
-        published_at: video.publishedAt,
-        row_id: `youtube:vod:${videoId}:${ctx.runId}`,
-        run_id: ctx.runId,
-        source: "youtube",
-        source_item_id: videoId,
-        tags,
-        title: video.title,
-      };
-
-      // 6. Write to BQ
-      const result = yield* Effect.mapError(
-        deps.bqIngest.mergeItems([row], ["source_item_id", "source", "content_type"]),
-        (e) => new WorkError(`BQ write failed for VOD ${videoId}: ${String(e)}`, e),
-      );
-
-      return { rowsWritten: result.insertedCount + result.updatedCount };
-    }),
-});
+        return { rowsWritten: result.insertedCount + result.updatedCount };
+      }),
+  });

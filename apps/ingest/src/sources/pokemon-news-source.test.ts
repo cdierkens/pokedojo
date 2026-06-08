@@ -105,7 +105,7 @@ describe("makePokemonNewsSource", () => {
             source: "pokemon-news",
             startedAt: new Date(),
             status: "completed",
-            watermark: { processedSlugs: ["new-expansion-announced"], syncedAt: "" },
+            watermark: { processedIds: ["new-expansion-announced"], syncedAt: "" },
           },
           params: {},
         }),
@@ -190,13 +190,13 @@ describe("makePokemonNewsSource", () => {
             source: "pokemon-news",
             startedAt: new Date(),
             status: "completed",
-            watermark: { processedSlugs: ["old-slug"], syncedAt: "2026-01-01" },
+            watermark: { processedIds: ["old-slug"], syncedAt: "2026-01-01" },
           },
         }),
       );
 
       expect(watermark).toEqual(expect.objectContaining({
-        processedSlugs: expect.arrayContaining([
+        processedIds: expect.arrayContaining([
           "old-slug",
           "new-expansion-announced",
           "worlds-2026-location",

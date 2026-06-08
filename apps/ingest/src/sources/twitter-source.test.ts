@@ -214,12 +214,12 @@ describe("makeTwitterSource", () => {
       expect(watermark.syncedAt).toBeDefined();
     });
 
-    it("caps processedIds at 500", async () => {
+    it("caps processedIds at 1000", async () => {
       const bqIngest = makeMockBqIngest();
       const browserScraper = makeMockBrowserScraper();
 
       const source = makeTwitterSource({ bqIngest, browserScraper });
-      const oldIds = Array.from({ length: 499 }, (_, i) => `old-${i}`);
+      const oldIds = Array.from({ length: 999 }, (_, i) => `old-${i}`);
 
       const watermark = await Effect.runPromise(
         source.computeWatermark!({ params: {},
@@ -230,7 +230,7 @@ describe("makeTwitterSource", () => {
         }),
       );
 
-      expect(watermark.processedIds).toHaveLength(500);
+      expect(watermark.processedIds).toHaveLength(1000);
       expect(watermark.processedIds).toContain("new1");
       expect(watermark.processedIds).toContain("new2");
     });

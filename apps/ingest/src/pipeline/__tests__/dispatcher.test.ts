@@ -2,7 +2,9 @@ import type { Context } from "effect";
 
 import {
   PipelineRunTracker,
-  RunTracker,
+  RunCompletion,
+  RunStore,
+  SourceMutex,
 } from "@pokedojo/ingest-framework";
 import { Effect, Layer } from "effect";
 import { describe, expect, it, vi } from "vitest";
@@ -14,33 +16,40 @@ import { dispatchPipeline, PipelineEnqueueError, PipelineTaskDispatcher } from "
 import { makePipelineRegistry, PipelineRegistry } from "../registry.js";
 import { fakeIngestRun, fakeRawItemRow } from "./_helpers.js";
 
-// ---------------------------------------------------------------------------
-// Minimal mock factories
-// ---------------------------------------------------------------------------
-
-const mockRunTracker = (overrides: Partial<Context.Tag.Service<typeof RunTracker>> = {}) =>
+const mockSourceMutex = (overrides: Partial<Context.Tag.Service<typeof SourceMutex>> = {}) =>
   Layer.succeed(
-    RunTracker,
-    RunTracker.of({
-      claimUnit: () => Effect.succeed({ outcome: "claimed" }),
-      completeRun: () => Effect.succeed(undefined),
-      createCompletedRun: () => Effect.succeed(fakeIngestRun()),
-      createUnits: () => Effect.succeed(undefined),
+    SourceMutex,
+    SourceMutex.of({
       failRun: () => Effect.succeed(undefined),
       getActiveRun: () => Effect.succeed(null),
+      startRunAtomic: () => Effect.succeed(fakeIngestRun()),
+      ...overrides,
+    }),
+  );
+
+const mockRunStore = (overrides: Partial<Context.Tag.Service<typeof RunStore>> = {}) =>
+  Layer.succeed(
+    RunStore,
+    RunStore.of({
+      createCompletedRun: () => Effect.succeed(fakeIngestRun()),
       getLastCompletedRun: () => Effect.succeed(null),
       getLastRun: () => Effect.succeed(null),
       getRun: () => Effect.succeed(null),
-      getUnitStatus: () => Effect.succeed("pending"),
-      markEnqueueFailures: () => Effect.succeed(undefined),
-      markRunComplete: () => Effect.succeed(undefined),
       markRunDispatched: () => Effect.succeed(undefined),
       setRunMetadata: () => Effect.succeed(undefined),
       setTotalDispatched: () => Effect.succeed(undefined),
       startRun: () => Effect.succeed(fakeIngestRun()),
-      startRunAtomic: () => Effect.succeed(fakeIngestRun()),
       startRunWithParams: () => Effect.succeed(fakeIngestRun()),
-      transitionUnit: () => Effect.succeed({ isComplete: false }),
+      ...overrides,
+    }),
+  );
+
+const mockRunCompletion = (overrides: Partial<Context.Tag.Service<typeof RunCompletion>> = {}) =>
+  Layer.succeed(
+    RunCompletion,
+    RunCompletion.of({
+      completeRun: () => Effect.succeed(undefined),
+      markRunComplete: () => Effect.succeed(undefined),
       ...overrides,
     }),
   );
@@ -81,14 +90,12 @@ const mockRegistryLayer = Layer.succeed(
   makePipelineRegistry(),
 );
 
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
-
 describe("dispatchPipeline", () => {
   it("returns zero dispatched when BQ returns no items", async () => {
     const layers = Layer.mergeAll(
-      mockRunTracker(),
+      mockSourceMutex(),
+      mockRunStore(),
+      mockRunCompletion(),
       mockPipelineRunTracker(),
       mockBQReader([]),
       mockTaskDispatcher(),
@@ -113,7 +120,9 @@ describe("dispatchPipeline", () => {
 
     const createPipelineRun = vi.fn(() => Effect.succeed(undefined));
     const layers = Layer.mergeAll(
-      mockRunTracker(),
+      mockSourceMutex(),
+      mockRunStore(),
+      mockRunCompletion(),
       mockPipelineRunTracker({ createPipelineRun }),
       mockBQReader(fakeItems),
       mockTaskDispatcher(enqueued),
@@ -162,7 +171,9 @@ describe("dispatchPipeline", () => {
     );
 
     const layers = Layer.mergeAll(
-      mockRunTracker(),
+      mockSourceMutex(),
+      mockRunStore(),
+      mockRunCompletion(),
       mockPipelineRunTracker(),
       mockBQReader(fakeItems),
       taskDispatcherLayer,
@@ -180,7 +191,9 @@ describe("dispatchPipeline", () => {
 
   it("fails when pipeline is not registered", async () => {
     const layers = Layer.mergeAll(
-      mockRunTracker(),
+      mockSourceMutex(),
+      mockRunStore(),
+      mockRunCompletion(),
       mockPipelineRunTracker(),
       mockBQReader([]),
       mockTaskDispatcher(),

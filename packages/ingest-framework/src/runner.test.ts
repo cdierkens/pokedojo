@@ -5,7 +5,8 @@ import type { IngestRun, IngestSource, OutputItem, WorkUnit } from "./types.js";
 
 import { BatchLoader } from "./batch-loader.js";
 import { FetchError, TransformError } from "./errors.js";
-import { RunTracker } from "./run-tracker.js";
+import { RunCompletion } from "./run-completion.js";
+import { RunStore } from "./run-store.js";
 import { runIngest } from "./runner.js";
 
 // --- Test Helpers ---
@@ -28,38 +29,31 @@ function makeMockLoader() {
   };
 }
 
-function makeMockTracker() {
+function makeMockRunStore() {
   const calls: string[] = [];
   return {
     calls,
-    layer: Layer.succeed(
-      RunTracker,
-      RunTracker.of({
-        // Atomic extensions (not used in runner tests)
-        claimUnit: () => Effect.succeed({ outcome: "claimed" }),
+    completionLayer: Layer.succeed(
+      RunCompletion,
+      RunCompletion.of({
         completeRun: (runId, _stats) =>
           Effect.sync(() => {
             calls.push(`complete:${runId}`);
           }),
+        markRunComplete: () => Effect.void,
+      })
+    ),
+    storeLayer: Layer.succeed(
+      RunStore,
+      RunStore.of({
         createCompletedRun: (source) =>
           Effect.succeed({
             completedAt: new Date(), errors: [], id: `${source}-done`, itemsFailed: 0,
             itemsProcessed: 0, source, startedAt: new Date(), status: "completed",
           } satisfies IngestRun),
-        createUnits: () => Effect.void,
-        failRun: (runId, _errors) =>
-          Effect.sync(() => {
-            calls.push(`fail:${runId}`);
-          }),
-        // Distributed extensions (not used in runner tests)
-        getActiveRun: () => Effect.succeed(null),
         getLastCompletedRun: () => Effect.succeed(null),
         getLastRun: (_source) => Effect.succeed(null),
-        // Metadata extensions (not used in runner tests)
         getRun: () => Effect.succeed(null),
-        getUnitStatus: () => Effect.succeed("pending" as const),
-        markEnqueueFailures: () => Effect.void,
-        markRunComplete: () => Effect.void,
         markRunDispatched: () => Effect.void,
         setRunMetadata: () => Effect.void,
         setTotalDispatched: () => Effect.void,
@@ -74,17 +68,11 @@ function makeMockTracker() {
             startedAt: new Date(),
             status: "running",
           } satisfies IngestRun),
-        startRunAtomic: (source) =>
-          Effect.succeed({
-            completedAt: null, errors: [], id: `${source}-atomic`, itemsFailed: 0,
-            itemsProcessed: 0, source, startedAt: new Date(), status: "running",
-          } satisfies IngestRun),
         startRunWithParams: (source) =>
           Effect.succeed({
             completedAt: null, errors: [], id: `${source}-test`, itemsFailed: 0,
             itemsProcessed: 0, source, startedAt: new Date(), status: "running",
           } satisfies IngestRun),
-        transitionUnit: () => Effect.succeed({ isComplete: false }),
       })
     ),
   };
@@ -110,10 +98,10 @@ function makeSource(
 function run(
   source: IngestSource<Record<string, never>, unknown>,
   config: Parameters<typeof runIngest>[1],
-  tracker = makeMockTracker(),
+  tracker = makeMockRunStore(),
   loader = makeMockLoader()
 ) {
-  const layers = Layer.merge(tracker.layer, loader.layer);
+  const layers = Layer.mergeAll(tracker.completionLayer, tracker.storeLayer, loader.layer);
   return Effect.runPromise(
     runIngest(source, config).pipe(Effect.provide(layers))
   ).then((result) => ({ loader, result, tracker }));
@@ -240,7 +228,7 @@ describe("runIngest", () => {
   it("calls tracker.startRun and tracker.completeRun", async () => {
     const units: WorkUnit[] = [{ id: "a", metadata: {} }];
     const source = makeSource(units);
-    const tracker = makeMockTracker();
+    const tracker = makeMockRunStore();
 
     await run(source, { concurrency: 1, maxErrors: 10 }, tracker);
 

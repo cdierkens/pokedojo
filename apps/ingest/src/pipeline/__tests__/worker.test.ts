@@ -5,7 +5,8 @@ import {
   PipelineNotRegisteredError,
   PipelineRunTracker,
   type PipelineTaskPayload,
-  RunTracker,
+  RunCompletion,
+  UnitTracker,
 } from "@pokedojo/ingest-framework";
 import { Effect, Layer, Schema } from "effect";
 import { describe, expect, it, vi } from "vitest";
@@ -20,34 +21,20 @@ import { makePipelineIntermediatesTest } from "../intermediates.js";
 import { PipelineTaskDispatcher } from "../pipeline-dispatcher.js";
 import { workPipelineUnit } from "../pipeline-worker.js";
 import { PipelineRegistry } from "../registry.js";
-import { fakeIngestRun, fakeRawItemRow } from "./_helpers.js";
+import { fakeRawItemRow } from "./_helpers.js";
 
 // ---------------------------------------------------------------------------
 // Mock factories
 // ---------------------------------------------------------------------------
 
-const mockRunTracker = (overrides: Partial<Context.Tag.Service<typeof RunTracker>> = {}) =>
+const mockUnitTracker = (overrides: Partial<Context.Tag.Service<typeof UnitTracker>> = {}) =>
   Layer.succeed(
-    RunTracker,
-    RunTracker.of({
+    UnitTracker,
+    UnitTracker.of({
       claimUnit: () => Effect.succeed({ outcome: "claimed" }),
-      completeRun: () => Effect.succeed(undefined),
-      createCompletedRun: () => Effect.succeed(fakeIngestRun()),
       createUnits: () => Effect.succeed(undefined),
-      failRun: () => Effect.succeed(undefined),
-      getActiveRun: () => Effect.succeed(null),
-      getLastCompletedRun: () => Effect.succeed(null),
-      getLastRun: () => Effect.succeed(null),
-      getRun: () => Effect.succeed(null),
       getUnitStatus: () => Effect.succeed("pending"),
       markEnqueueFailures: () => Effect.succeed(undefined),
-      markRunComplete: () => Effect.succeed(undefined),
-      markRunDispatched: () => Effect.succeed(undefined),
-      setRunMetadata: () => Effect.succeed(undefined),
-      setTotalDispatched: () => Effect.succeed(undefined),
-      startRun: () => Effect.succeed(fakeIngestRun()),
-      startRunAtomic: () => Effect.succeed(fakeIngestRun()),
-      startRunWithParams: () => Effect.succeed(fakeIngestRun()),
       transitionUnit: () => Effect.succeed({ isComplete: false }),
       ...overrides,
     }),
@@ -62,6 +49,15 @@ const mockPipelineRunTracker = (overrides: Partial<Context.Tag.Service<typeof Pi
       failUnit: () => Effect.succeed({ hasFailures: true, isRunComplete: false }),
       findOrphanedUnits: () => Effect.succeed([]),
       ...overrides,
+    }),
+  );
+
+const mockRunCompletion = () =>
+  Layer.succeed(
+    RunCompletion,
+    RunCompletion.of({
+      completeRun: () => Effect.succeed(undefined),
+      markRunComplete: () => Effect.succeed(undefined),
     }),
   );
 
@@ -153,7 +149,8 @@ describe("workPipelineUnit", () => {
 
     const layers = Layer.mergeAll(
       mockContextResolver(),
-      mockRunTracker(),
+      mockRunCompletion(),
+      mockUnitTracker(),
       mockPipelineRunTracker(),
       mockBQReader(fakeItems),
       mockTaskDispatcher(enqueued),
@@ -190,7 +187,8 @@ describe("workPipelineUnit", () => {
 
     const layers = Layer.mergeAll(
       mockContextResolver(),
-      mockRunTracker(),
+      mockRunCompletion(),
+      mockUnitTracker(),
       mockPipelineRunTracker(),
       mockBQReader([]),
       mockTaskDispatcher(enqueued),
@@ -228,7 +226,8 @@ describe("workPipelineUnit", () => {
 
     const layers = Layer.mergeAll(
       mockContextResolver(),
-      mockRunTracker(),
+      mockRunCompletion(),
+      mockUnitTracker(),
       mockPipelineRunTracker({ completeUnitAndChain }),
       mockBQReader([]),
       mockTaskDispatcher(enqueued),
@@ -302,7 +301,8 @@ describe("workPipelineUnit", () => {
 
     const layers = Layer.mergeAll(
       mockContextResolver(),
-      mockRunTracker(),
+      mockRunCompletion(),
+      mockUnitTracker(),
       mockPipelineRunTracker({ completeUnitAndChain }),
       mockBQReader([]),
       mockTaskDispatcher(enqueued),
@@ -332,7 +332,8 @@ describe("workPipelineUnit", () => {
 
     const layers = Layer.mergeAll(
       mockContextResolver(),
-      mockRunTracker({ claimUnit: () => Effect.succeed({ outcome: "already_terminal" }) }),
+      mockRunCompletion(),
+      mockUnitTracker({ claimUnit: () => Effect.succeed({ outcome: "already_terminal" }) }),
       mockPipelineRunTracker(),
       mockBQReader([]),
       mockTaskDispatcher(),
@@ -404,7 +405,8 @@ describe("workPipelineUnit", () => {
 
     const layers = Layer.mergeAll(
       mockContextResolver(),
-      mockRunTracker(),
+      mockRunCompletion(),
+      mockUnitTracker(),
       mockPipelineRunTracker({ completeUnitAndChain }),
       mockBQReader([]),
       mockTaskDispatcher(enqueued),
@@ -479,7 +481,8 @@ describe("workPipelineUnit", () => {
 
     const layers = Layer.mergeAll(
       mockContextResolver(),
-      mockRunTracker(),
+      mockRunCompletion(),
+      mockUnitTracker(),
       mockPipelineRunTracker({ completeUnitAndChain: () => Effect.succeed({ hasFailures: false, isRunComplete: true }) }),
       mockBQReader(fakeItems),
       mockTaskDispatcher(enqueued),
@@ -549,7 +552,8 @@ describe("workPipelineUnit", () => {
 
     const layers = Layer.mergeAll(
       mockContextResolver(),
-      mockRunTracker(),
+      mockRunCompletion(),
+      mockUnitTracker(),
       mockPipelineRunTracker({ completeUnitAndChain: () => Effect.succeed({ hasFailures: false, isRunComplete: true }) }),
       mockBQReader([]),
       mockTaskDispatcher(),
@@ -608,7 +612,8 @@ describe("workPipelineUnit", () => {
 
     const layers = Layer.mergeAll(
       mockContextResolver(),
-      mockRunTracker(),
+      mockRunCompletion(),
+      mockUnitTracker(),
       mockPipelineRunTracker({ completeUnitAndChain: () => Effect.succeed({ hasFailures: false, isRunComplete: true }) }),
       mockBQReader([]),
       mockTaskDispatcher(),
@@ -662,7 +667,8 @@ describe("workPipelineUnit", () => {
 
     const layers = Layer.mergeAll(
       mockContextResolver(),
-      mockRunTracker(),
+      mockRunCompletion(),
+      mockUnitTracker(),
       mockPipelineRunTracker(),
       mockBQReader(fakeItems),
       mockTaskDispatcher(),
@@ -693,7 +699,8 @@ describe("workPipelineUnit", () => {
 
     const layers = Layer.mergeAll(
       mockContextResolver(),
-      mockRunTracker(),
+      mockRunCompletion(),
+      mockUnitTracker(),
       mockPipelineRunTracker({ failUnit }),
       mockBQReader([]),
       mockTaskDispatcher(),

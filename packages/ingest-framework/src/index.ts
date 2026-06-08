@@ -35,9 +35,24 @@ export type {
   PipelineWorkError,
   PipelineWorkResult,
 } from "./pipeline.js";
-export { RunTracker } from "./run-tracker.js";
-export type { IngestFirestoreClient, TrackerError } from "./run-tracker.js";
+export { RunCompletion, RunCompletionLive } from "./run-completion.js";
+export { RunStore, RunStoreLive } from "./run-store.js";
+export {
+  classifyFirestoreError,
+  docToIngestRun,
+  extractGrpcCode,
+  extractIndexUrl,
+  INGEST_RUNS_COLLECTION,
+  toDate,
+  UNITS_SUBCOLLECTION,
+} from "./run-tracker-shared.js";
+export type {
+  FirestoreTransaction,
+  IngestFirestoreClient,
+  TrackerError,
+} from "./run-tracker-shared.js";
 export { generateSearchTokens } from "./search-tokens.js";
+export { SourceMutex, SourceMutexLive } from "./source-mutex.js";
 export type {
   DiscoverContext,
   Source,
@@ -56,3 +71,6 @@ export type {
 } from "./status.js";
 export type { IngestRun, RunStats, WorkUnit } from "./types.js";
 export type { ClaimResult, UnitRecord, UnitStatus, UnitTransition } from "./unit-record.js";
+export { UnitTracker, UnitTrackerLive } from "./unit-tracker.js";
+export { createWatermarkedSource } from "./watermarked-source.js";
+export type { WatermarkedDiscoverContext, WatermarkedSourceConfig } from "./watermarked-source.js";
