@@ -53,7 +53,14 @@ export const RunCompletionLive = (client: IngestFirestoreClient) =>
               const runDoc = await tx.get(runRef);
               const data = runDoc.data() ?? {};
 
-              if (data.status !== "running" && data.status !== "dispatched") return;
+              const completableStatuses = new Set(["dispatched", "dispatching", "running"]);
+              if (!completableStatuses.has(data.status)) {
+                // eslint-disable-next-line no-console -- inside Firestore transaction callback, Effect logging unavailable
+                console.warn(
+                  `[markRunComplete] Skipped run ${runId}: status="${data.status}" is not completable`
+                );
+                return;
+              }
 
               const failed = Number(data.itemsFailed ?? 0);
               const status = failed > 0 ? "completed_with_errors" : "completed";
