@@ -176,7 +176,7 @@ export function createIngestInfra(args: {
                 ],
                 ports: { containerPort: 8080 },
                 resources: {
-                    limits: { cpu: "1", memory: "2Gi" },
+                    limits: { cpu: "2", memory: "4Gi" },
                 },
             }],
             scaling: {
@@ -204,6 +204,14 @@ export function createIngestInfra(args: {
         name: ingestService.name,
         role: "roles/run.invoker",
         member: pulumi.interpolate`serviceAccount:${deploySaEmail}`,
+    });
+
+    // IAM: ingest-worker SA can invoke itself (for Cloud Tasks OIDC dispatch)
+    new gcp.cloudrunv2.ServiceIamMember("ingest-worker-invoker", {
+        location: ingestService.location,
+        name: ingestService.name,
+        role: "roles/run.invoker",
+        member: pulumi.interpolate`serviceAccount:${ingestSa.email}`,
     });
 
     // IAM: ingest SA can create Cloud Tasks
