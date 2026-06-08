@@ -4,6 +4,7 @@ export { makeLimitlessTournamentSource } from "./limitless-tournament-source.js"
 export { makePokeBeachArticleSource } from "./pokebeach-article-source.js";
 export { makePokemonNewsSource } from "./pokemon-news-source.js";
 export { makePokemonRulesSource } from "./pokemon-rules-source.js";
+export { makePokemonCardArticleSource } from "./pokemoncard-article-source.js";
 export { makeRedditPostsSource } from "./reddit-posts-source.js";
 export { makeSourceRegistry, SourceRegistry } from "./registry.js";
 export { makeTcgdexCardSource } from "./tcgdex-card-source.js";

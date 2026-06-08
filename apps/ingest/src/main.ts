@@ -25,6 +25,7 @@ import { makeLimitlessTournamentSource } from "./sources/limitless-tournament-so
 import { makePokeBeachArticleSource } from "./sources/pokebeach-article-source.js";
 import { makePokemonNewsSource } from "./sources/pokemon-news-source.js";
 import { makePokemonRulesSource } from "./sources/pokemon-rules-source.js";
+import { makePokemonCardArticleSource } from "./sources/pokemoncard-article-source.js";
 import { makeRedditPostsSource } from "./sources/reddit-posts-source.js";
 import { makeSourceRegistry } from "./sources/registry.js";
 import { makeTcgdexCardSource } from "./sources/tcgdex-card-source.js";
@@ -81,6 +82,7 @@ const SourceRegistryLayer = Layer.unwrapEffect(
       "pokebeach-articles": makePokeBeachArticleSource({ bqIngest, browserScraper }),
       "pokemon-news": makePokemonNewsSource({ bqIngest, browserScraper }),
       "pokemon-rules": makePokemonRulesSource({ bqIngest, browserScraper }),
+      "pokemoncard-articles": makePokemonCardArticleSource({ bqIngest, browserScraper }),
       "reddit-posts": makeRedditPostsSource({ bqIngest, browserScraper }),
       tcgdex: makeTcgdexCardSource({ bqIngest }),
       twitter: makeTwitterSource({ bqIngest, browserScraper }),
