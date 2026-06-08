@@ -1,0 +1,157 @@
+import { Context, Effect, Layer } from "effect";
+
+import type { IngestRun } from "./types.js";
+
+import { SourceMutexError } from "./errors.js";
+import {
+  classifyFirestoreError,
+  docToIngestRun,
+  type FirestoreTransaction,
+  INGEST_RUNS_COLLECTION,
+  type IngestFirestoreClient,
+  type TrackerError,
+} from "./run-tracker-shared.js";
+
+export interface SourceMutex {
+  readonly failRun: (
+    runId: string,
+    errors: readonly string[]
+  ) => Effect.Effect<void, TrackerError>;
+  readonly getActiveRun: (
+    source: string
+  ) => Effect.Effect<IngestRun | null, TrackerError>;
+  readonly startRunAtomic: (
+    source: string,
+    params?: Record<string, unknown>
+  ) => Effect.Effect<IngestRun, SourceMutexError | TrackerError>;
+}
+
+export const SourceMutex =
+  Context.GenericTag<SourceMutex>("@pokedojo/SourceMutex");
+
+export const SourceMutexLive = (client: IngestFirestoreClient) =>
+  Layer.succeed(
+    SourceMutex,
+    SourceMutex.of({
+      failRun: (runId, errors) =>
+        Effect.tryPromise({
+          catch: (cause) => classifyFirestoreError(cause, `failRun(${runId})`),
+          try: async () => {
+            await client.db
+              .collection(INGEST_RUNS_COLLECTION)
+              .doc(runId)
+              .update({
+                completedAt: new Date(),
+                errors: [...errors],
+                status: "failed",
+              });
+          },
+        }),
+      getActiveRun: (source) =>
+        Effect.tryPromise({
+          catch: (cause) => classifyFirestoreError(cause, `getActiveRun(${source})`),
+          try: async () => {
+            const snapshot = await client.db
+              .collection(INGEST_RUNS_COLLECTION)
+              .where("source", "==", source)
+              .where("status", "in", ["dispatching", "dispatched", "running"])
+              .limit(1)
+              .get();
+
+            if (snapshot.empty) return null;
+            return docToIngestRun(snapshot.docs[0]);
+          },
+        }),
+      startRunAtomic: (source, params) =>
+        Effect.gen(function* () {
+          const MUTEX_TTL_MS = 2 * 60 * 1000;
+
+          const result = yield* Effect.tryPromise({
+            catch: (cause) => classifyFirestoreError(cause, `startRunAtomic(${source})`),
+            try: async () => {
+              const snapshot = await client.db
+                .collection(INGEST_RUNS_COLLECTION)
+                .where("source", "==", source)
+                .where("status", "==", "dispatching")
+                .limit(1)
+                .get();
+
+              if (!snapshot.empty) {
+                const staleDocId = snapshot.docs[0].id;
+
+                const expireResult = await client.db.runTransaction(async (tx: FirestoreTransaction) => {
+                  const staleRef = client.db.collection(INGEST_RUNS_COLLECTION).doc(staleDocId);
+                  const staleDoc = await tx.get(staleRef);
+                  const staleData = staleDoc.data();
+
+                  if (staleData?.status !== "dispatching") {
+                    return { _tag: "cleared" as const };
+                  }
+
+                  const lastActivity = staleData.lastActivity?.toDate?.() ?? staleData.startedAt?.toDate?.() ?? new Date(0);
+                  const age = Date.now() - lastActivity.getTime();
+
+                  if (age <= MUTEX_TTL_MS) {
+                    return { _tag: "conflict" as const, activeRunId: staleDocId };
+                  }
+
+                  const processed = Number(staleData.itemsProcessed ?? 0);
+                  const failed = Number(staleData.itemsFailed ?? 0);
+                  const total = Number(staleData.totalDispatched ?? 0);
+                  const isActuallyComplete = total > 0 && (processed + failed) >= total;
+
+                  if (isActuallyComplete) {
+                    const status = failed > 0 ? "completed_with_errors" : "completed";
+                    tx.update(staleRef, { completedAt: new Date(), status });
+                  } else {
+                    tx.update(staleRef, {
+                      completedAt: new Date(),
+                      errors: [...(Array.isArray(staleData.errors) ? staleData.errors : []), "Run expired: no activity for 10 minutes"],
+                      status: "failed",
+                    });
+                  }
+
+                  return { _tag: "cleared" as const };
+                });
+
+                if (expireResult._tag === "conflict") {
+                  return expireResult;
+                }
+              }
+
+              const now = new Date();
+              const id = `${source}-${Date.now()}`;
+              const run: IngestRun = {
+                completedAt: null,
+                errors: [],
+                id,
+                itemsFailed: 0,
+                itemsProcessed: 0,
+                lastActivity: now,
+                params,
+                source,
+                startedAt: now,
+                status: "dispatching",
+                totalDispatched: 0,
+              };
+              await client.db
+                .collection(INGEST_RUNS_COLLECTION)
+                .doc(id)
+                .set({ ...run });
+              return { _tag: "created" as const, run };
+            },
+          });
+
+          if (result._tag === "conflict") {
+            return yield* Effect.fail(
+              new SourceMutexError({
+                activeRunId: result.activeRunId,
+                message: `Source "${source}" already has an active run: ${result.activeRunId}`,
+                source,
+              })
+            );
+          }
+          return result.run;
+        }),
+    })
+  );

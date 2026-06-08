@@ -16,8 +16,8 @@ import type { WorkUnit } from "@pokedojo/ingest-framework/src/types.js";
 
 import {
   createWatermarkedSource,
-  type WatermarkedDiscoverContext,
   DiscoverError,
+  type WatermarkedDiscoverContext,
   WorkError,
 } from "@pokedojo/ingest-framework";
 import { Effect } from "effect";

@@ -1,15 +1,13 @@
 /**
  * CLI script to run the decision-trainer pipeline end-to-end (single process).
- *
- * Usage:
- *   npx tsx src/scripts/run-decision-trainer.ts [--item <videoId>] [--since <ISO>]
- *
- * Dispatches the pipeline, collects enqueued tasks, and processes them inline.
  */
 import {
   PipelineRunTracker,
   type PipelineTaskPayload,
-  RunTracker,
+  RunCompletion,
+  RunStore,
+  SourceMutex,
+  UnitTracker,
 } from "@pokedojo/ingest-framework";
 import { Effect, Layer, Logger, LogLevel } from "effect";
 
@@ -18,8 +16,7 @@ import { ContextResolverLive } from "../context/context-resolver.js";
 import { DecklistFirestoreClientLive, DecklistSourceLive } from "../context/decklist-source-firestore.js";
 import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
 import { PipelineIntermediatesLive } from "../pipeline/intermediates.js";
-import { PipelineTaskDispatcher } from "../pipeline/pipeline-dispatcher.js";
-import { dispatchPipeline } from "../pipeline/pipeline-dispatcher.js";
+import { dispatchPipeline, PipelineTaskDispatcher } from "../pipeline/pipeline-dispatcher.js";
 import { PipelineRunTrackerLive } from "../pipeline/pipeline-tracker-live.js";
 import { workPipelineUnit } from "../pipeline/pipeline-worker.js";
 import { makePipelineRegistry, PipelineRegistry } from "../pipeline/registry.js";
@@ -27,7 +24,6 @@ import { GeminiService, GeminiServiceLive } from "../summarize/gemini.js";
 import { TransformerBQReaderLive } from "../transform/bq-reader-live.js";
 import { TransformerLLM } from "../transform/transformer-runner.js";
 
-// --- Parse CLI args ---
 const args = process.argv.slice(2);
 const itemFlag = args.indexOf("--item");
 const singleItemId = itemFlag >= 0 ? args[itemFlag + 1] : undefined;
@@ -35,8 +31,6 @@ const sinceFlag = args.indexOf("--since");
 const since = sinceFlag >= 0 ? args[sinceFlag + 1] : undefined;
 
 const PIPELINE = "decision-trainer";
-
-// --- Collect-and-process dispatcher ---
 const collectedTasks: PipelineTaskPayload[] = [];
 
 const CollectingDispatcher = Layer.succeed(PipelineTaskDispatcher, {
@@ -46,35 +40,51 @@ const CollectingDispatcher = Layer.succeed(PipelineTaskDispatcher, {
     }),
 });
 
-// --- Build layers ---
 const PipelineRunTrackerLayer = Layer.effect(
   PipelineRunTracker,
   Effect.map(FirestoreClient, (client) => PipelineRunTrackerLive(client)),
 );
 
-const RunTrackerLayer = Layer.succeed(
-  RunTracker,
-  RunTracker.of({
-    claimUnit: () => Effect.succeed({ outcome: "claimed" }),
-    completeRun: () => Effect.succeed(undefined),
-    createCompletedRun: () => Effect.succeed({ completedAt: new Date(), errors: [], id: `run-${Date.now()}`, itemsFailed: 0, itemsProcessed: 0, source: PIPELINE, startedAt: new Date(), status: "completed" }),
-    createUnits: () => Effect.succeed(undefined),
-    failRun: () => Effect.succeed(undefined),
-    getActiveRun: () => Effect.succeed(null),
-    getLastCompletedRun: () => Effect.succeed(null),
-    getLastRun: () => Effect.succeed(null),
-    getRun: () => Effect.succeed(null),
-    getUnitStatus: () => Effect.succeed("pending"),
-    markEnqueueFailures: () => Effect.succeed(undefined),
-    markRunComplete: () => Effect.succeed(undefined),
-    markRunDispatched: () => Effect.succeed(undefined),
-    setRunMetadata: () => Effect.succeed(undefined),
-    setTotalDispatched: () => Effect.succeed(undefined),
-    startRun: () => Effect.succeed({ completedAt: null, errors: [], id: `run-${Date.now()}`, itemsFailed: 0, itemsProcessed: 0, source: PIPELINE, startedAt: new Date(), status: "running" }),
-    startRunAtomic: () => Effect.succeed({ completedAt: null, errors: [], id: `run-${Date.now()}`, itemsFailed: 0, itemsProcessed: 0, source: PIPELINE, startedAt: new Date(), status: "running" }),
-    startRunWithParams: () => Effect.succeed({ completedAt: null, errors: [], id: `run-${Date.now()}`, itemsFailed: 0, itemsProcessed: 0, source: PIPELINE, startedAt: new Date(), status: "running" }),
-    transitionUnit: () => Effect.succeed({ isComplete: false }),
-  }),
+const RunServicesLayer = Layer.mergeAll(
+  Layer.succeed(
+    RunCompletion,
+    RunCompletion.of({
+      completeRun: () => Effect.succeed(undefined),
+      markRunComplete: () => Effect.succeed(undefined),
+    }),
+  ),
+  Layer.succeed(
+    RunStore,
+    RunStore.of({
+      createCompletedRun: () => Effect.succeed({ completedAt: new Date(), errors: [], id: `run-${Date.now()}`, itemsFailed: 0, itemsProcessed: 0, source: PIPELINE, startedAt: new Date(), status: "completed" }),
+      getLastCompletedRun: () => Effect.succeed(null),
+      getLastRun: () => Effect.succeed(null),
+      getRun: () => Effect.succeed(null),
+      markRunDispatched: () => Effect.succeed(undefined),
+      setRunMetadata: () => Effect.succeed(undefined),
+      setTotalDispatched: () => Effect.succeed(undefined),
+      startRun: () => Effect.succeed({ completedAt: null, errors: [], id: `run-${Date.now()}`, itemsFailed: 0, itemsProcessed: 0, source: PIPELINE, startedAt: new Date(), status: "running" }),
+      startRunWithParams: () => Effect.succeed({ completedAt: null, errors: [], id: `run-${Date.now()}`, itemsFailed: 0, itemsProcessed: 0, source: PIPELINE, startedAt: new Date(), status: "running" }),
+    }),
+  ),
+  Layer.succeed(
+    SourceMutex,
+    SourceMutex.of({
+      failRun: () => Effect.succeed(undefined),
+      getActiveRun: () => Effect.succeed(null),
+      startRunAtomic: () => Effect.succeed({ completedAt: null, errors: [], id: `run-${Date.now()}`, itemsFailed: 0, itemsProcessed: 0, source: PIPELINE, startedAt: new Date(), status: "running" }),
+    }),
+  ),
+  Layer.succeed(
+    UnitTracker,
+    UnitTracker.of({
+      claimUnit: () => Effect.succeed({ outcome: "claimed" }),
+      createUnits: () => Effect.succeed(undefined),
+      getUnitStatus: () => Effect.succeed("pending"),
+      markEnqueueFailures: () => Effect.succeed(undefined),
+      transitionUnit: () => Effect.succeed({ isComplete: false }),
+    }),
+  ),
 );
 
 const PipelineRegistryLive = Layer.succeed(PipelineRegistry, makePipelineRegistry());
@@ -86,7 +96,7 @@ const TransformerLLMLive = Layer.effect(
 
 const Layers = Layer.mergeAll(
   PipelineRunTrackerLayer,
-  RunTrackerLayer,
+  RunServicesLayer,
   PipelineRegistryLive,
   CollectingDispatcher,
   PipelineIntermediatesLive,
@@ -103,11 +113,9 @@ const Layers = Layer.mergeAll(
   Layer.provide(GeminiServiceLive),
 );
 
-// --- Main ---
 const program = Effect.gen(function* () {
   yield* Effect.logInfo(`🚀 Running pipeline "${PIPELINE}"${singleItemId ? ` for item ${singleItemId}` : ""}`);
 
-  // 1. Dispatch — reads items from BQ and creates work units
   const dispatchResult = yield* dispatchPipeline(PIPELINE, {
     ...(since ? { since } : {}),
     ...(singleItemId ? { limit: 200 } : { limit: 1 }),
@@ -122,7 +130,6 @@ const program = Effect.gen(function* () {
     return;
   }
 
-  // 2. Filter to the requested item if specified
   if (singleItemId) {
     const before = collectedTasks.length;
     const filtered = collectedTasks.filter((t) => t.itemId === singleItemId);
@@ -135,12 +142,12 @@ const program = Effect.gen(function* () {
     }
   }
 
-  // 3. Process collected tasks sequentially
   let round = 0;
   while (collectedTasks.length > 0) {
     round++;
     const batch = collectedTasks.splice(0, collectedTasks.length);
-    yield* Effect.logInfo(`\n⚙️  Round ${round}: processing ${batch.length} tasks (pass ${batch[0]?.passIndex})`);
+    yield* Effect.logInfo(`
+⚙️  Round ${round}: processing ${batch.length} tasks (pass ${batch[0]?.passIndex})`);
 
     for (const task of batch) {
       yield* Effect.logInfo(`  → Working: ${task.itemId} pass=${task.passIndex}`);
@@ -156,10 +163,10 @@ const program = Effect.gen(function* () {
     }
   }
 
-  yield* Effect.logInfo(`\n✅ Pipeline complete after ${round} rounds`);
+  yield* Effect.logInfo(`
+✅ Pipeline complete after ${round} rounds`);
 });
 
-// --- Run ---
 Effect.runPromise(
   program.pipe(
     Effect.provide(Layers),
@@ -167,14 +174,19 @@ Effect.runPromise(
     Logger.withMinimumLogLevel(LogLevel.Debug),
     Effect.tapErrorCause((cause) =>
       Effect.sync(() => {
-        process.stderr.write(`\n❌ Pipeline failed:\n${cause}\n`);
+        process.stderr.write(`
+❌ Pipeline failed:
+${cause}
+`);
       }),
     ),
   ),
 ).then(
   () => process.exit(0),
   (err) => {
-    process.stderr.write(`\n❌ Unhandled: ${String(err)}\n`);
+    process.stderr.write(`
+❌ Unhandled: ${String(err)}
+`);
     process.exit(1);
   },
 );

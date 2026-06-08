@@ -6,7 +6,8 @@ import {
   type PipelineTaskPayload,
   PipelineUnitAlreadyProcessedError,
   type PipelineWorkResult,
-  RunTracker,
+  RunCompletion,
+  UnitTracker,
 } from "@pokedojo/ingest-framework";
 /**
  * PipelineWorker — processes a single pipeline work unit (one item × one pass):
@@ -40,12 +41,13 @@ export const workPipelineUnit = (payload: PipelineTaskPayload) =>
     const { itemId, passIndex, pipeline, runId } = payload;
     const unitId = makePipelineUnitId(runId, passIndex, itemId);
 
-    const runTracker = yield* RunTracker;
+    const unitTracker = yield* UnitTracker;
     const pipelineTracker = yield* PipelineRunTracker;
     const registry = yield* PipelineRegistry;
     const intermediates = yield* PipelineIntermediates;
     const taskDispatcher = yield* PipelineTaskDispatcher;
     const llm = yield* TransformerLLM;
+    const runCompletion = yield* RunCompletion;
 
     // 1. Resolve pipeline + pass
     let resolved = yield* registry.resolve(pipeline);
@@ -75,7 +77,7 @@ export const workPipelineUnit = (payload: PipelineTaskPayload) =>
     }
 
     // 2. Claim unit (idempotent gate)
-    const claim = yield* runTracker.claimUnit(runId, unitId);
+    const claim = yield* unitTracker.claimUnit(runId, unitId);
     if (claim.outcome === "already_terminal") {
       return {
         childUnitId: null,
@@ -347,9 +349,9 @@ export const workPipelineUnit = (payload: PipelineTaskPayload) =>
         );
       }
       if (!chainResult.hasFailures) {
-        yield* runTracker.markRunComplete(runId);
+        yield* runCompletion.markRunComplete(runId);
       } else {
-        yield* runTracker.markRunComplete(runId);
+        yield* runCompletion.markRunComplete(runId);
       }
     }
 

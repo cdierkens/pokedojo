@@ -4,7 +4,9 @@ import {
   PipelineInputReadError,
   PipelineRunTracker,
   type PipelineTaskPayload,
-  RunTracker,
+  RunCompletion,
+  RunStore,
+  SourceMutex,
 } from "@pokedojo/ingest-framework";
 /**
  * PipelineDispatcher — handles the dispatch phase of a distributed pipeline:
@@ -23,10 +25,6 @@ import type { RawItemRow } from "../bigquery/schema.js";
 import { TransformerBQReader } from "../transform/transformer-runner.js";
 import { PipelineRegistry } from "./registry.js";
 
-// ---------------------------------------------------------------------------
-// Pipeline-specific Cloud Tasks enqueue
-// ---------------------------------------------------------------------------
-
 export interface PipelineTaskDispatcher {
   readonly enqueue: (
     payload: PipelineTaskPayload,
@@ -42,30 +40,26 @@ export class PipelineEnqueueError extends Data.TaggedError("PipelineEnqueueError
 export const PipelineTaskDispatcher =
   Context.GenericTag<PipelineTaskDispatcher>("@pokedojo/PipelineTaskDispatcher");
 
-// ---------------------------------------------------------------------------
-// Dispatch Logic
-// ---------------------------------------------------------------------------
-
 export const dispatchPipeline = (
   pipeline: string,
   params: PipelineDispatchParams = {},
 ) =>
   Effect.gen(function* () {
+    const pipelineRunTracker = yield* PipelineRunTracker;
+    const pipelineSource = `pipeline:${pipeline}`;
     const registry = yield* PipelineRegistry;
-    const runTracker = yield* RunTracker;
-    const pipelineTracker = yield* PipelineRunTracker;
     const bqReader = yield* TransformerBQReader;
+    const runCompletion = yield* RunCompletion;
+    const runStore = yield* RunStore;
+    const sourceMutex = yield* SourceMutex;
     const taskDispatcher = yield* PipelineTaskDispatcher;
 
-    // 1. Resolve pipeline config
     const resolved = yield* registry.resolve(pipeline);
 
-    // 2. Acquire source mutex
-    const run = yield* runTracker.startRunAtomic(`pipeline:${pipeline}`, params);
+    const run = yield* sourceMutex.startRunAtomic(pipelineSource, params);
     const runId = run.id;
 
-    // 3. Read watermark
-    const lastCompleted = yield* runTracker.getLastCompletedRun(`pipeline:${pipeline}`);
+    const lastCompleted = yield* runStore.getLastCompletedRun(pipelineSource);
     const since = params.since ?? (lastCompleted?.watermark
       ? String(lastCompleted.watermark)
       : null);
@@ -75,7 +69,6 @@ export const dispatchPipeline = (
       (since ? ` (since: ${since})` : " (full backfill)"),
     );
 
-    // 4. Query BQ for new items
     const rawItems: readonly RawItemRow[] = yield* Effect.mapError(
       bqReader.queryForPipeline(
         {
@@ -95,9 +88,8 @@ export const dispatchPipeline = (
         }),
     );
 
-    // 5. Zero items → immediate completion
     if (rawItems.length === 0) {
-      yield* runTracker.markRunComplete(runId, lastCompleted?.watermark);
+      yield* runCompletion.markRunComplete(runId, lastCompleted?.watermark);
       yield* Effect.logInfo(`[pipeline:${pipeline}] No new items — run complete`);
       const emptyErrors: readonly string[] = [];
       return {
@@ -114,11 +106,9 @@ export const dispatchPipeline = (
       `[pipeline:${pipeline}] Found ${rawItems.length} items — creating pass-0 units`,
     );
 
-    // 6. Create run + pass-0 units
     const itemIds = rawItems.map((item) => item.source_item_id);
-    yield* pipelineTracker.createPipelineRun({ itemIds, pipeline, runId });
+    yield* pipelineRunTracker.createPipelineRun({ itemIds, pipeline, runId });
 
-    // 7. Enqueue Cloud Tasks for pass-0
     let dispatched = 0;
     let failed = 0;
     const errors: string[] = [];
@@ -141,11 +131,10 @@ export const dispatchPipeline = (
       }
     }
 
-    // 8. Update run with dispatch counts
-    yield* runTracker.setTotalDispatched(runId, dispatched);
+    yield* runStore.setTotalDispatched(runId, dispatched);
 
     if (dispatched === 0 && failed > 0) {
-      yield* runTracker.markRunComplete(runId);
+      yield* runCompletion.markRunComplete(runId);
     }
 
     yield* Effect.logInfo(
