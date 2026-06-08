@@ -1,0 +1,156 @@
+/**
+ * Pass 1: Filter & Weight
+ *
+ * Reads raw deck_list items from BQ, parses metadata, computes combined
+ * placement×recency weight, and outputs WeightedDecklistItem[].
+ *
+ * Drops archetypes with fewer than `minWeightedLists` total weight.
+ */
+import { Effect, Either, Schema } from "effect";
+
+import type { RawItemRow } from "../../bigquery/schema.js";
+import type { Pass, PassContext } from "../types.js";
+import type { WeightedDecklistItem } from "./types.js";
+
+import { PassExecutionError } from "../errors.js";
+import { combinedWeight, daysBetween } from "./weighting.js";
+
+// ---------------------------------------------------------------------------
+// Metadata shape (from Limitless decklist items)
+// ---------------------------------------------------------------------------
+
+const DeckCardSchema = Schema.Struct({
+  category: Schema.Literal("energy", "pokemon", "trainer"),
+  count: Schema.Number,
+  name: Schema.String,
+  number: Schema.String,
+  set: Schema.String,
+});
+
+const DecklistMetadataSchema = Schema.Struct({
+  archetype: Schema.String,
+  cards: Schema.Array(DeckCardSchema),
+  country: Schema.optional(Schema.String),
+  placement: Schema.Number,
+  player: Schema.optionalWith(Schema.String, { default: () => "Unknown" }),
+  tournament_date: Schema.String,
+  tournament_name: Schema.optionalWith(Schema.String, { default: () => "Unknown" }),
+});
+
+// ---------------------------------------------------------------------------
+// Output schema (for BQ intermediate persistence)
+// ---------------------------------------------------------------------------
+
+const WeightedDecklistItemSchema = Schema.Struct({
+  archetype: Schema.String,
+  cards: Schema.Array(DeckCardSchema),
+  placement: Schema.Number,
+  player: Schema.String,
+  sourceItemId: Schema.String,
+  tournamentDate: Schema.String,
+  tournamentName: Schema.String,
+  weight: Schema.Number,
+});
+
+// ---------------------------------------------------------------------------
+// Pass definition
+// ---------------------------------------------------------------------------
+
+export const filterWeightPass: Pass<RawItemRow, WeightedDecklistItem> = {
+  execute: (input: readonly RawItemRow[], ctx: PassContext) =>
+    Effect.gen(function* () {
+      const params = ctx.params;
+      const halfLife = typeof params.halfLife === "number" ? params.halfLife : 60;
+      const minWeightedLists = typeof params.minWeightedLists === "number" ? params.minWeightedLists : 20;
+      const formatStart = typeof params.formatStart === "string" ? params.formatStart : "2025-09-01";
+      const now = new Date().toISOString();
+
+      const weighted: WeightedDecklistItem[] = [];
+      let skipped = 0;
+
+      for (const item of input) {
+        const raw = typeof item.metadata === "string" ? JSON.parse(item.metadata) : item.metadata;
+        const decoded = Schema.decodeUnknownEither(DecklistMetadataSchema, {
+          onExcessProperty: "ignore",
+        })(raw);
+
+        if (Either.isLeft(decoded)) {
+          skipped += 1;
+          continue;
+        }
+
+        const meta = decoded.right;
+
+        // Filter by format boundary
+        if (meta.tournament_date < formatStart) {
+          skipped += 1;
+          continue;
+        }
+
+        // Compute weight
+        const days = daysBetween(meta.tournament_date, now);
+        const weight = combinedWeight(meta.placement, days, halfLife);
+
+        weighted.push({
+          archetype: meta.archetype,
+          cards: meta.cards.map((c) => ({
+            category: c.category,
+            count: c.count,
+            name: c.name,
+            number: c.number,
+            set: c.set,
+          })),
+          placement: meta.placement,
+          player: meta.player,
+          sourceItemId: item.source_item_id,
+          tournamentDate: meta.tournament_date,
+          tournamentName: meta.tournament_name,
+          weight,
+        });
+      }
+
+      yield* Effect.logInfo(
+        `Filter-weight: ${weighted.length} items weighted, ${skipped} skipped`,
+      );
+
+      // Group by archetype and discard underpopulated ones
+      const byArchetype = new Map<string, WeightedDecklistItem[]>();
+      for (const item of weighted) {
+        const existing = byArchetype.get(item.archetype) ?? [];
+        existing.push(item);
+        byArchetype.set(item.archetype, existing);
+      }
+
+      const qualified: WeightedDecklistItem[] = [];
+      const qualifiedArchetypes = new Set<string>();
+      for (const [archetype, items] of byArchetype) {
+        const totalWeight = items.reduce((sum, i) => sum + i.weight, 0);
+        if (totalWeight >= minWeightedLists) {
+          qualified.push(...items);
+          qualifiedArchetypes.add(archetype);
+        } else {
+          yield* Effect.logDebug(
+            `Dropping archetype "${archetype}": totalWeight=${totalWeight.toFixed(1)} < ${minWeightedLists}`,
+          );
+        }
+      }
+
+      const droppedCount = byArchetype.size - qualifiedArchetypes.size;
+      yield* Effect.logInfo(
+        `Filter-weight complete: ${qualified.length} items in ${qualifiedArchetypes.size} archetypes (${droppedCount} dropped)`,
+      );
+
+      return qualified;
+    }).pipe(
+      Effect.mapError((cause) =>
+        new PassExecutionError({
+          cause,
+          message: `Filter-weight pass failed: ${String(cause)}`,
+          pass: "filter-weight",
+        }),
+      ),
+    ),
+  name: "filter-weight",
+  outputSchema: WeightedDecklistItemSchema,
+  outputTable: "archetype_profiler_weighted",
+};
