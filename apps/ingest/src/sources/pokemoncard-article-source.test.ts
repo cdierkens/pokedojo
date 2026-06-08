@@ -95,6 +95,7 @@ describe("makePokemonCardArticleSource", () => {
       expect(mockBrowserScraper.scrapeWithContext).toHaveBeenCalledWith(
         "pokemoncard",
         "https://pokemoncard.io/articles",
+        { waitForSelector: "a[href*='/article/']" },
       );
     });
 
@@ -142,6 +143,7 @@ describe("makePokemonCardArticleSource", () => {
       expect(mockBrowserScraper.scrapeWithContext).toHaveBeenCalledWith(
         "pokemoncard",
         "https://pokemoncard.io/article/pokemon-monthly-meta-report-may-2026",
+        { waitForSelector: "article, .article-body, .article-content" },
       );
       expect(mockBqIngest.mergeItems).toHaveBeenCalledWith(
         expect.arrayContaining([
