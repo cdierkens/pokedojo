@@ -73,7 +73,7 @@ export function extractArticleBody(html: string): ExtractedArticle {
 
 /**
  * Parse article listing HTML from TCGPlayer Infinite /pokemon/articles.
- * Extracts article links, titles, authors, dates from `.martech-card` elements.
+ * Extracts article links, titles, authors, dates using data-testid selectors.
  * Filters out non-Pokemon and price/product content.
  *
  * Listing page links use `/content/article/{Slug}/{uuid}/`
@@ -84,15 +84,12 @@ export function parseArticleListing(html: string, maxResults = 15): DiscoveredAr
   const articles: DiscoveredArticle[] = [];
   const seen = new Set<string>();
 
-  $(".martech-card").each((_, el) => {
+  // Each card has a base-link with data-testid; walk up to parent card container
+  $("[data-testid='on-enter-navigate-card__base-link']").each((_, el) => {
     if (articles.length >= maxResults) return;
 
-    const $card = $(el);
-
-    // Find article link within the card
-    const href = $card.find("a.martech-base-link").attr("href")
-      ?? $card.find("a[href*='/content/article/']").attr("href")
-      ?? "";
+    const $link = $(el);
+    const href = $link.attr("href") ?? "";
 
     // Extract slug and UUID from href: /content/article/{Slug}/{uuid}/
     const match = /\/content\/article\/([^/]+)\/([^/]+)/.exec(href);
@@ -102,15 +99,20 @@ export function parseArticleListing(html: string, maxResults = 15): DiscoveredAr
     if (seen.has(uuid)) return;
     seen.add(uuid);
 
-    // Extract structured data from card using data-testid selectors
-    const title = $card.find("[data-testid*=title], .martech-card__title, h3, h2").text().trim();
+    // Walk up to the card container for metadata
+    const $card = $link.parent();
+
+    // Extract structured data using data-testid selectors
+    const title = $card.find("[data-testid*=title]").text().trim()
+      || $card.find("h3, h2").text().trim();
     if (!title || title.length < 5) return;
 
     // Skip price/product articles
     if (SKIP_TITLE_PATTERNS.some((p) => p.test(title))) return;
 
-    const author = $card.find("[data-testid*=author], [class*=author]").text().trim() || undefined;
-    const dateText = $card.find("[data-testid*=date], time, [class*=date]").text().trim();
+    const author = $card.find("[data-testid*=author]").text().trim() || undefined;
+    const dateText = $card.find("[data-testid*=date]").text().trim()
+      || $card.find("time").text().trim();
     const publishedAt = parseDateText(dateText);
 
     // Determine category from title heuristics

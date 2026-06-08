@@ -7,20 +7,20 @@ describe("tcgplayer/scraper", () => {
     it("extracts articles from listing HTML", () => {
       const html = `
         <html><body>
-          <div class="martech-card">
-            <a class="martech-base-link" href="/content/article/Best-Decks-For-June/abc-123-uuid/"></a>
+          <div>
+            <a data-testid="on-enter-navigate-card__base-link" href="/content/article/Best-Decks-For-June/abc-123-uuid/"></a>
             <h3 data-testid="title">Best Decks for June 2026 Standard Format</h3>
             <span data-testid="author">John Smith</span>
             <time data-testid="date">Jun 5, 2026</time>
           </div>
-          <div class="martech-card">
-            <a class="martech-base-link" href="/content/article/Price-Spikes-This-Week/def-456-uuid/"></a>
+          <div>
+            <a data-testid="on-enter-navigate-card__base-link" href="/content/article/Price-Spikes-This-Week/def-456-uuid/"></a>
             <h3 data-testid="title">Price Spikes This Week in Pokemon TCG</h3>
             <span data-testid="author">Jane Doe</span>
             <time data-testid="date">Jun 4, 2026</time>
           </div>
-          <div class="martech-card">
-            <a class="martech-base-link" href="/content/article/Charizard-Deck-Guide/ghi-789-uuid/"></a>
+          <div>
+            <a data-testid="on-enter-navigate-card__base-link" href="/content/article/Charizard-Deck-Guide/ghi-789-uuid/"></a>
             <h3 data-testid="title">Complete Charizard ex Deck Guide for Beginners</h3>
             <span data-testid="author">Bob Lee</span>
             <time data-testid="date">Jun 3, 2026</time>
@@ -42,11 +42,9 @@ describe("tcgplayer/scraper", () => {
     it("transforms /content/article/ URLs to /article/ URLs", () => {
       const html = `
         <html><body>
-          <div class="martech-card">
-            <a class="martech-base-link" href="/content/article/My-Deck-Guide/some-uuid-here/"></a>
+          <div>
+            <a data-testid="on-enter-navigate-card__base-link" href="/content/article/My-Deck-Guide/some-uuid-here/"></a>
             <h3 data-testid="title">My Amazing Deck Guide for Worlds 2026</h3>
-            <span data-testid="author">Author</span>
-            <time data-testid="date">Jan 1, 2026</time>
           </div>
         </body></html>
       `;
@@ -58,12 +56,12 @@ describe("tcgplayer/scraper", () => {
     it("deduplicates by UUID", () => {
       const html = `
         <html><body>
-          <div class="martech-card">
-            <a class="martech-base-link" href="/content/article/Same-Article/uuid-1/"></a>
+          <div>
+            <a data-testid="on-enter-navigate-card__base-link" href="/content/article/Same-Article/uuid-1/"></a>
             <h3 data-testid="title">Same Article Title Repeated Here for Test</h3>
           </div>
-          <div class="martech-card">
-            <a class="martech-base-link" href="/content/article/Same-Article/uuid-1/"></a>
+          <div>
+            <a data-testid="on-enter-navigate-card__base-link" href="/content/article/Same-Article/uuid-1/"></a>
             <h3 data-testid="title">Same Article Title Repeated Here for Test</h3>
           </div>
         </body></html>
@@ -75,8 +73,8 @@ describe("tcgplayer/scraper", () => {
 
     it("respects maxResults", () => {
       const cards = Array.from({ length: 20 }, (_, i) =>
-        `<div class="martech-card">
-          <a class="martech-base-link" href="/content/article/Article-${i}/uuid-${i}/"></a>
+        `<div>
+          <a data-testid="on-enter-navigate-card__base-link" href="/content/article/Article-${i}/uuid-${i}/"></a>
           <h3 data-testid="title">Article Number ${i} About Pokemon Decks and Strategy</h3>
         </div>`,
       ).join("");
@@ -89,8 +87,8 @@ describe("tcgplayer/scraper", () => {
     it("skips articles with short titles", () => {
       const html = `
         <html><body>
-          <div class="martech-card">
-            <a class="martech-base-link" href="/content/article/Short/uuid-short/"></a>
+          <div>
+            <a data-testid="on-enter-navigate-card__base-link" href="/content/article/Short/uuid-short/"></a>
             <h3 data-testid="title">Hi</h3>
           </div>
         </body></html>

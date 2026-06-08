@@ -41,7 +41,7 @@ export const makeTcgplayerArticleSource = (deps: {
   createWatermarkedSource({
     discoverItems: (_ctx: WatermarkedDiscoverContext<unknown>) =>
       deps.browserScraper.scrapeWithContext("tcgplayer", LISTING_URL, {
-        waitForSelector: ".martech-card",
+        waitForSelector: "[data-testid='on-enter-navigate-card__base-link']",
       }).pipe(
         Effect.map((result) => {
           const articles = parseArticleListing(result.html, 15);
