@@ -31,6 +31,8 @@ export function createWebServices(args: {
                     ports: { containerPort: 8080 },
                 }],
             },
+        }, {
+            ignoreChanges: ["template.containers[0].image"],
         });
 
         new gcp.cloudrunv2.ServiceIamMember(`${name}-noauth`, {
