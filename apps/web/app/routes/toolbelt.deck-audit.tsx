@@ -4,6 +4,7 @@ import type { ActionFunctionArgs } from "react-router";
 import { ArchetypeProfileQueries, ArchetypeProfileQueriesLayer, CardClassifier, CardClassifierLive } from "@pokedojo/db";
 import { computeOverlay, detectOrphans, generateCoaching, matchArchetype, scoreDeck } from "@pokedojo/logic/src/deck-audit";
 import { parseDecklist } from "@pokedojo/logic/src/decklist/parser";
+import { RadarChart } from "@pokedojo/ui";
 import { Effect } from "effect";
 import { ClipboardPaste, Loader2 } from "lucide-react";
 import { Form, Link, useActionData, useNavigation } from "react-router";
@@ -207,29 +208,24 @@ function RadarResults({ result }: { result: DeckIdentityResult }) {
         </div>
       )}
 
-      {/* Radar scores (placeholder — SVG radar comes in Task 9) */}
+      {/* Radar chart */}
       <div className="rounded-lg border border-border/30 bg-surface-sunken/30 p-4">
         <h4 className="text-sm font-semibold text-content-subtle uppercase tracking-wide mb-3">
           Strategic Identity
         </h4>
-        <div className="space-y-2">
-          {result.radar.map((score: RadarScore) => (
-            <div className="flex items-center gap-3" key={score.axis}>
-              <span className="text-xs w-36 text-content-subtle capitalize">
-                {score.axis.replace(/-/g, " ")}
-              </span>
-              <div className="flex-1 h-2 bg-surface-sunken rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-brand rounded-full transition-all"
-                  style={{ width: `${score.score * 10}%` }}
-                />
-              </div>
-              <span className="text-xs w-8 text-right font-mono">
-                {score.score}
-              </span>
-            </div>
-          ))}
-        </div>
+        <RadarChart
+          axes={result.radar.map((s: RadarScore) => ({
+            axis: s.axis,
+            label: s.label,
+            score: s.score,
+          }))}
+          className="w-full max-w-[300px] mx-auto text-content"
+          overlay={result.archetypeOverlay?.radar.map((s: RadarScore) => ({
+            axis: s.axis,
+            label: s.label,
+            score: s.score,
+          }))}
+        />
       </div>
 
       {/* Unclassified cards warning */}
