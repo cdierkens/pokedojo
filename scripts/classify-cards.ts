@@ -2,11 +2,17 @@
 /**
  * Classify card roles using Gemini and write to Firestore cache.
  *
- * Usage:
- *   CLOUDSDK_CONFIG=~/.config/gcloud-pokemon npx tsx scripts/classify-cards.ts "Ultra Ball" "Boss's Orders" "Night Stretcher"
+ * Accepts card IDs (setCode-collectorNumber) and looks up card text
+ * from the Firestore `cards` collection before classifying.
  *
- * Or pipe card names (one per line):
- *   echo "Ultra Ball\nBoss's Orders" | npx tsx scripts/classify-cards.ts --stdin
+ * Usage:
+ *   CLOUDSDK_CONFIG=~/.config/gcloud-pokemon npx tsx scripts/classify-cards.ts "TWM-130" "ASC-264" "MEG-131"
+ *
+ * Or pipe card IDs (one per line):
+ *   echo "TWM-130\nASC-264" | npx tsx scripts/classify-cards.ts --stdin
+ *
+ * Or pass a decklist file and it will parse card IDs automatically:
+ *   npx tsx scripts/classify-cards.ts --decklist deck.txt
  */
 import { Firestore } from "@google-cloud/firestore";
 import { GoogleAuth } from "google-auth-library";
@@ -21,7 +27,8 @@ const AXES = [
   "switching-mobility",
 ] as const;
 
-const COLLECTION = "card_roles";
+const CARD_ROLES_COLLECTION = "card_roles";
+const CARDS_COLLECTION = "cards";
 const PROJECT = "pokemon-496719";
 const MODEL = "gemini-2.5-flash";
 const REGION = "us-central1";
@@ -29,6 +36,17 @@ const REGION = "us-central1";
 interface RoleEntry {
   axis: (typeof AXES)[number];
   strength: number;
+}
+
+interface CardData {
+  abilities?: { name: string; text: string }[];
+  attacks?: { cost: string[]; damage: string; effect: string; name: string }[];
+  category?: string;
+  hp?: number;
+  id: string;
+  name: string;
+  stage?: string;
+  types?: string[];
 }
 
 async function getAccessToken(): Promise<string> {
@@ -39,8 +57,58 @@ async function getAccessToken(): Promise<string> {
   return token.token;
 }
 
-async function classifyCards(cardNames: string[]): Promise<Map<string, RoleEntry[]>> {
+async function lookupCardData(db: Firestore, cardIds: string[]): Promise<Map<string, CardData>> {
+  const result = new Map<string, CardData>();
+
+  for (const id of cardIds) {
+    // Skip energy — no classification needed
+    if (id.startsWith("energy-")) continue;
+
+    const snap = await db.collection(CARDS_COLLECTION).doc(id).get();
+    if (snap.exists) {
+      const data = snap.data()!;
+      result.set(id, {
+        abilities: data.abilities ?? [],
+        attacks: data.attacks ?? [],
+        category: data.category,
+        hp: data.hp,
+        id,
+        name: data.name ?? id,
+        stage: data.stage,
+        types: data.types ?? [],
+      });
+    } else {
+      console.warn(`  ⚠ Card ${id} not found in ${CARDS_COLLECTION} collection`);
+    }
+  }
+
+  return result;
+}
+
+function formatCardForPrompt(card: CardData): string {
+  const lines: string[] = [`[${card.id}] ${card.name}`];
+  if (card.category) lines.push(`  Category: ${card.category}`);
+  if (card.stage) lines.push(`  Stage: ${card.stage}`);
+  if (card.hp) lines.push(`  HP: ${card.hp}`);
+  if (card.types?.length) lines.push(`  Types: ${card.types.join(", ")}`);
+  if (card.abilities?.length) {
+    for (const a of card.abilities) {
+      lines.push(`  Ability "${a.name}": ${a.text}`);
+    }
+  }
+  if (card.attacks?.length) {
+    for (const a of card.attacks) {
+      lines.push(`  Attack "${a.name}" [${a.cost.join("")}] ${a.damage}: ${a.effect}`);
+    }
+  }
+  return lines.join("\n");
+}
+
+async function classifyCards(cards: Map<string, CardData>): Promise<Map<string, RoleEntry[]>> {
+  if (cards.size === 0) return new Map();
+
   const token = await getAccessToken();
+  const cardTexts = [...cards.values()].map(formatCardForPrompt);
 
   const prompt = `You are a Pokémon TCG expert. For each card below, classify which strategic axes it contributes to and how strongly (1-10).
 
@@ -55,15 +123,15 @@ The 7 axes are:
 
 A card can contribute to multiple axes. Only include axes where the card meaningfully contributes (strength >= 3).
 Basic Energy cards should return empty roles (they don't strategically contribute to any axis).
-Pokémon that are primarily attackers (their main purpose is dealing damage) should also return empty roles.
+Pokémon that are primarily attackers (their main purpose is dealing damage) should also return empty roles UNLESS they have abilities/effects that match an axis.
 
-Cards to classify:
-${cardNames.map((n, i) => `${i + 1}. ${n}`).join("\n")}
+Cards to classify (with full card text):
+${cardTexts.map((t, i) => `${i + 1}.\n${t}`).join("\n\n")}
 
 Respond in JSON format:
 {
   "classifications": [
-    { "name": "Card Name", "roles": [{"axis": "draw-search", "strength": 8}] }
+    { "id": "SET-123", "roles": [{"axis": "draw-search", "strength": 8}] }
   ]
 }`;
 
@@ -101,28 +169,26 @@ Respond in JSON format:
       (r: { axis: string; strength: number }) =>
         AXES.includes(r.axis) && r.strength >= 1 && r.strength <= 10,
     );
-    result.set(item.name, validRoles);
+    result.set(item.id, validRoles);
   }
 
   return result;
 }
 
-async function writeToFirestore(classifications: Map<string, RoleEntry[]>): Promise<void> {
-  const db = new Firestore({ projectId: PROJECT });
-
-  for (const [name, roles] of classifications) {
-    const ref = db.collection(COLLECTION).doc(name);
+async function writeToFirestore(db: Firestore, classifications: Map<string, RoleEntry[]>): Promise<void> {
+  for (const [id, roles] of classifications) {
+    const ref = db.collection(CARD_ROLES_COLLECTION).doc(id);
     await ref.set({
       classifiedAt: new Date().toISOString(),
       classifiedBy: "gemini-2.5-flash",
       roles: roles.map((r) => ({ axis: r.axis, strength: r.strength })),
     });
-    console.log(`  ✓ ${name}: ${roles.length} role(s)`);
+    console.log(`  ✓ ${id}: ${roles.length} role(s)`);
   }
 }
 
 async function main() {
-  let cardNames: string[];
+  let cardIds: string[];
 
   if (process.argv.includes("--stdin")) {
     const input = await new Promise<string>((resolve) => {
@@ -130,22 +196,53 @@ async function main() {
       process.stdin.on("data", (chunk) => { data += chunk; });
       process.stdin.on("end", () => resolve(data));
     });
-    cardNames = input.split("\n").map((l) => l.trim()).filter(Boolean);
+    cardIds = input.split("\n").map((l) => l.trim()).filter(Boolean);
   } else {
-    cardNames = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+    cardIds = process.argv.slice(2).filter((a) => !a.startsWith("--"));
   }
 
-  if (cardNames.length === 0) {
-    console.error("Usage: npx tsx scripts/classify-cards.ts <card1> <card2> ...");
-    console.error("   or: echo 'card names' | npx tsx scripts/classify-cards.ts --stdin");
+  if (cardIds.length === 0) {
+    console.error("Usage: npx tsx scripts/classify-cards.ts <cardId1> <cardId2> ...");
+    console.error("   or: echo 'TWM-130\\nASC-264' | npx tsx scripts/classify-cards.ts --stdin");
+    console.error("\nCard IDs are in format: {setCode}-{collectorNumber} (e.g. TWM-130, ASC-264)");
     process.exit(1);
   }
 
-  console.log(`\nClassifying ${cardNames.length} cards with Gemini...\n`);
-  const classifications = await classifyCards(cardNames);
+  const db = new Firestore({ projectId: PROJECT });
 
-  console.log(`\nWriting to Firestore (${COLLECTION})...\n`);
-  await writeToFirestore(classifications);
+  // Check which cards are already classified
+  const uncached: string[] = [];
+  for (const id of cardIds) {
+    if (id.startsWith("energy-")) {
+      console.log(`  ⏭ ${id} (energy, skip)`);
+      continue;
+    }
+    const snap = await db.collection(CARD_ROLES_COLLECTION).doc(id).get();
+    if (snap.exists) {
+      console.log(`  ⏭ ${id} (already classified)`);
+    } else {
+      uncached.push(id);
+    }
+  }
+
+  if (uncached.length === 0) {
+    console.log("\n✅ All cards already classified!\n");
+    return;
+  }
+
+  console.log(`\nLooking up card text for ${uncached.length} cards...\n`);
+  const cardData = await lookupCardData(db, uncached);
+
+  if (cardData.size === 0) {
+    console.error("No card data found. Make sure the cards collection has been populated.");
+    process.exit(1);
+  }
+
+  console.log(`\nClassifying ${cardData.size} cards with Gemini...\n`);
+  const classifications = await classifyCards(cardData);
+
+  console.log(`\nWriting to Firestore (${CARD_ROLES_COLLECTION})...\n`);
+  await writeToFirestore(db, classifications);
 
   console.log(`\n✅ Done! ${classifications.size} cards classified and cached.\n`);
 }
