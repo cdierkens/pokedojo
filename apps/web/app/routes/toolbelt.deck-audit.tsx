@@ -1,5 +1,5 @@
 import type { CoachingNote, DeckIdentityResult, OrphanWarning, RadarScore } from "@pokedojo/logic/src/deck-audit";
-import type { ActionFunctionArgs } from "react-router";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
 import { ArchetypeProfileQueries, ArchetypeProfileQueriesLayer, CardClassifier, CardClassifierLive } from "@pokedojo/db";
 import { buildCardIdMap, computeOverlay, detectOrphans, generateCoaching, matchArchetype, scoreDeck } from "@pokedojo/logic/src/deck-audit";
@@ -9,8 +9,14 @@ import { Effect } from "effect";
 import { ClipboardPaste, Loader2 } from "lucide-react";
 import { Form, Link, useActionData, useNavigation } from "react-router";
 
+import { requireFlag } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runAction } from "~/lib/run-effect";
+
+export async function loader({ request }: LoaderFunctionArgs) {
+  await requireFlag("deck-radar", request);
+  return null;
+}
 
 export function meta() {
   return buildMeta({
