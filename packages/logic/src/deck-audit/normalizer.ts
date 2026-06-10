@@ -1,9 +1,12 @@
 /**
- * Energy Name Normalizer — maps TCG Live export format to canonical names.
+ * Card ID & Energy Normalizer
  *
- * TCG Live exports energy as "Basic {P} Energy", "Basic {R} Energy", etc.
- * The ingest pipeline (Limitless) stores them as "Psychic Energy", "Fire Energy", etc.
- * This module normalizes both directions to canonical form.
+ * Provides two key abstractions:
+ * 1. cardId() — unique key for a card: "{setCode}-{number}" for regular cards,
+ *    "energy-{type}" for basic energy (since energy is identical across printings).
+ * 2. buildCardIdMap() — builds card count & name maps keyed by card ID from a parsed decklist.
+ *
+ * Also retains the legacy buildNormalizedCardMap (name-based) for backward compat during migration.
  */
 
 const ENERGY_TYPE_MAP: ReadonlyMap<string, string> = new Map([
@@ -23,7 +26,56 @@ const TCGLIVE_PATTERN = /^Basic \{([A-Z])\} Energy$/;
 const CANONICAL_PATTERN = /^(Colorless|Darkness|Fighting|Grass|Lightning|Metal|Dragon|Psychic|Fire|Water) Energy$/;
 
 /**
+ * Produce a stable card ID. Energy cards get synthetic "energy-{type}" keys
+ * (since all printings are functionally identical). All others get "{setCode}-{number}".
+ */
+export function cardId(name: string, setCode: string, collectorNumber: number): string {
+  const normalized = normalizeEnergyName(name);
+  if (CANONICAL_PATTERN.test(normalized)) {
+    const typeName = normalized.replace(" Energy", "").toLowerCase();
+    return `energy-${typeName}`;
+  }
+  return `${setCode}-${collectorNumber}`;
+}
+
+interface DecklistSection {
+  readonly entries: readonly {
+    readonly count: number;
+    readonly name: string;
+    readonly ref: { readonly setCode: string; readonly collectorNumber: number };
+  }[];
+}
+
+interface CardIdMapResult {
+  /** Card ID → copy count */
+  readonly cardCounts: Map<string, number>;
+  /** Card ID → display name (normalized for energy) */
+  readonly cardNames: Map<string, string>;
+}
+
+/**
+ * Build card count and name maps keyed by card ID from a parsed decklist.
+ */
+export function buildCardIdMap(sections: readonly DecklistSection[]): CardIdMapResult {
+  const cardCounts = new Map<string, number>();
+  const cardNames = new Map<string, string>();
+
+  for (const section of sections) {
+    for (const entry of section.entries) {
+      const id = cardId(entry.name, entry.ref.setCode, entry.ref.collectorNumber);
+      cardCounts.set(id, (cardCounts.get(id) ?? 0) + entry.count);
+      if (!cardNames.has(id)) {
+        cardNames.set(id, normalizeEnergyName(entry.name));
+      }
+    }
+  }
+
+  return { cardCounts, cardNames };
+}
+
+/**
  * Build a card count map from a decklist with normalized energy names.
+ * @deprecated Use buildCardIdMap for card-ID-based keying.
  */
 export function buildNormalizedCardMap(
   sections: readonly { entries: readonly { count: number; name: string }[] }[],
@@ -43,12 +95,10 @@ export function buildNormalizedCardMap(
  * Returns the original name unchanged if it's not an energy card.
  */
 export function normalizeEnergyName(name: string): string {
-  // Already canonical?
   if (CANONICAL_PATTERN.test(name)) {
     return name;
   }
 
-  // TCG Live format: "Basic {P} Energy" → "Psychic Energy"
   const match = TCGLIVE_PATTERN.exec(name);
   if (match) {
     const code = `{${match[1]}}`;
@@ -58,7 +108,6 @@ export function normalizeEnergyName(name: string): string {
     }
   }
 
-  // Also handle "Basic Fire Energy" or "Fire Energy - Basic" variants
   for (const [, typeName] of ENERGY_TYPE_MAP) {
     if (name.includes(typeName) && name.toLowerCase().includes("energy")) {
       return `${typeName} Energy`;

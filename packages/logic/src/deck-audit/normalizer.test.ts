@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildNormalizedCardMap, normalizeEnergyName } from "./normalizer.js";
+import { buildCardIdMap, buildNormalizedCardMap, cardId, normalizeEnergyName } from "./normalizer.js";
 
 describe("normalizeEnergyName", () => {
   it("converts TCG Live format to canonical", () => {
@@ -29,6 +29,103 @@ describe("normalizeEnergyName", () => {
   it("returns non-energy names unchanged", () => {
     expect(normalizeEnergyName("Ultra Ball")).toBe("Ultra Ball");
     expect(normalizeEnergyName("Dragapult ex")).toBe("Dragapult ex");
+  });
+});
+
+describe("cardId", () => {
+  it("returns set-number for non-energy cards", () => {
+    expect(cardId("Ultra Ball", "ASC", 264)).toBe("ASC-264");
+    expect(cardId("Dragapult ex", "TWM", 130)).toBe("TWM-130");
+    expect(cardId("Dipplin", "SCR", 13)).toBe("SCR-13");
+    expect(cardId("Dipplin", "TWM", 18)).toBe("TWM-18");
+  });
+
+  it("returns synthetic energy ID for TCG Live energy format", () => {
+    expect(cardId("Basic {P} Energy", "MEE", 5)).toBe("energy-psychic");
+    expect(cardId("Basic {R} Energy", "MEE", 2)).toBe("energy-fire");
+    expect(cardId("Basic {D} Energy", "MEE", 7)).toBe("energy-darkness");
+  });
+
+  it("returns synthetic energy ID for canonical energy names", () => {
+    expect(cardId("Psychic Energy", "SVE", 5)).toBe("energy-psychic");
+    expect(cardId("Grass Energy", "MEE", 1)).toBe("energy-grass");
+  });
+
+  it("differentiates same-name cards from different sets", () => {
+    const dipplinSCR = cardId("Dipplin", "SCR", 13);
+    const dipplinTWM = cardId("Dipplin", "TWM", 18);
+    expect(dipplinSCR).not.toBe(dipplinTWM);
+  });
+});
+
+describe("buildCardIdMap", () => {
+  it("builds card counts keyed by card ID", () => {
+    const sections = [
+      {
+        declaredCount: 4,
+        entries: [
+          { count: 2, name: "Dipplin", ref: { collectorNumber: 13, setCode: "SCR" } },
+          { count: 1, name: "Dipplin", ref: { collectorNumber: 18, setCode: "TWM" } },
+        ],
+        type: "Pokémon" as const,
+      },
+      {
+        declaredCount: 4,
+        entries: [
+          { count: 4, name: "Ultra Ball", ref: { collectorNumber: 264, setCode: "ASC" } },
+        ],
+        type: "Trainer" as const,
+      },
+    ];
+
+    const { cardCounts, cardNames } = buildCardIdMap(sections);
+    expect(cardCounts.get("SCR-13")).toBe(2);
+    expect(cardCounts.get("TWM-18")).toBe(1);
+    expect(cardCounts.get("ASC-264")).toBe(4);
+    expect(cardNames.get("SCR-13")).toBe("Dipplin");
+    expect(cardNames.get("TWM-18")).toBe("Dipplin");
+    expect(cardNames.get("ASC-264")).toBe("Ultra Ball");
+  });
+
+  it("uses synthetic IDs for energy and normalizes display names", () => {
+    const sections = [
+      {
+        declaredCount: 7,
+        entries: [
+          { count: 4, name: "Basic {P} Energy", ref: { collectorNumber: 5, setCode: "MEE" } },
+          { count: 3, name: "Basic {R} Energy", ref: { collectorNumber: 2, setCode: "MEE" } },
+        ],
+        type: "Energy" as const,
+      },
+    ];
+
+    const { cardCounts, cardNames } = buildCardIdMap(sections);
+    expect(cardCounts.get("energy-psychic")).toBe(4);
+    expect(cardCounts.get("energy-fire")).toBe(3);
+    expect(cardNames.get("energy-psychic")).toBe("Psychic Energy");
+    expect(cardNames.get("energy-fire")).toBe("Fire Energy");
+    // Should NOT have set-based keys for energy
+    expect(cardCounts.has("MEE-5")).toBe(false);
+  });
+
+  it("sums copies of same card across duplicate entries", () => {
+    const sections = [
+      {
+        declaredCount: 3,
+        entries: [
+          { count: 1, name: "Crispin", ref: { collectorNumber: 105, setCode: "PRE" } },
+          { count: 1, name: "Crispin", ref: { collectorNumber: 105, setCode: "PRE" } },
+          { count: 1, name: "Crispin", ref: { collectorNumber: 133, setCode: "SCR" } },
+        ],
+        type: "Trainer" as const,
+      },
+    ];
+
+    const { cardCounts } = buildCardIdMap(sections);
+    // Same set+number = same card, summed
+    expect(cardCounts.get("PRE-105")).toBe(2);
+    // Different printing = different card ID
+    expect(cardCounts.get("SCR-133")).toBe(1);
   });
 });
 
