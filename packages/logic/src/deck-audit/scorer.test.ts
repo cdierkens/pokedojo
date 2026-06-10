@@ -39,13 +39,14 @@ const mockDecklist: ParsedDecklist = {
   ],
 };
 
+// Card-ID-keyed role map (the new correct way)
 const mockRoleMap: CardRoleMap = new Map([
-  ["Boss's Orders", [{ axis: "gust-targeting", strength: 10 }]],
-  ["Buddy-Buddy Poffin", [{ axis: "consistency-setup", strength: 9 }, { axis: "draw-search", strength: 3 }]],
-  ["Crushing Hammer", [{ axis: "disruption-control", strength: 7 }]],
-  ["Judge", [{ axis: "draw-search", strength: 6 }, { axis: "disruption-control", strength: 7 }]],
-  ["Night Stretcher", [{ axis: "recovery-tech", strength: 8 }]],
-  ["Ultra Ball", [{ axis: "draw-search", strength: 5 }, { axis: "consistency-setup", strength: 8 }]],
+  ["ASC-256", [{ axis: "gust-targeting", strength: 10 }]],        // Boss's Orders
+  ["TWM-223", [{ axis: "consistency-setup", strength: 9 }, { axis: "draw-search", strength: 3 }]], // Buddy-Buddy Poffin
+  ["POR-71", [{ axis: "disruption-control", strength: 7 }]],      // Crushing Hammer
+  ["DRI-222", [{ axis: "draw-search", strength: 6 }, { axis: "disruption-control", strength: 7 }]], // Judge
+  ["SSP-251", [{ axis: "recovery-tech", strength: 8 }]],          // Night Stretcher
+  ["ASC-264", [{ axis: "draw-search", strength: 5 }, { axis: "consistency-setup", strength: 8 }]], // Ultra Ball
 ]);
 
 describe("scoreDeck", () => {
@@ -102,16 +103,16 @@ describe("scoreDeck", () => {
   });
 
   it("caps score at 10", () => {
-    // Give a card extremely high strength to exceed benchmark
+    // Give cards extremely high strength to exceed benchmark (keyed by card ID)
     const overpoweredRoleMap: CardRoleMap = new Map([
-      ["Boss's Orders", [{ axis: "recovery-tech", strength: 10 }]],
-      ["Buddy-Buddy Poffin", [{ axis: "recovery-tech", strength: 10 }]],
-      ["Crushing Hammer", [{ axis: "recovery-tech", strength: 10 }]],
-      ["Ultra Ball", [{ axis: "recovery-tech", strength: 10 }]],
+      ["ASC-256", [{ axis: "recovery-tech", strength: 10 }]],  // Boss's Orders
+      ["TWM-223", [{ axis: "recovery-tech", strength: 10 }]],  // Buddy-Buddy Poffin
+      ["POR-71", [{ axis: "recovery-tech", strength: 10 }]],   // Crushing Hammer
+      ["ASC-264", [{ axis: "recovery-tech", strength: 10 }]],  // Ultra Ball
     ]);
     const scores = scoreDeck(mockDecklist, overpoweredRoleMap);
     const recovery = scores.find((s) => s.axis === "recovery-tech");
-    // 4×10 + 4×10 + 3×10 + 4×10 = 150, benchmark 30, would be 50 but capped at 10
+    // 3×10 + 4×10 + 4×10 + 4×10 = 150, benchmark 30, would be 50 but capped at 10
     expect(recovery!.score).toBe(10);
   });
 

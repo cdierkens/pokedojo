@@ -1,12 +1,12 @@
 /**
  * Axis Scorer — computes 7-axis radar scores from a decklist and card role map.
  *
- * Pure function, no side effects.
+ * Pure function, no side effects. Keyed by card ID (set-number).
  */
 import type { ParsedDecklist } from "../decklist/types.js";
 import type { AxisId, CardRoleEntry, RadarScore } from "./types.js";
 
-import { buildNormalizedCardMap } from "./normalizer.js";
+import { buildCardIdMap } from "./normalizer.js";
 
 /** Axis metadata: display labels, benchmarks, and academy links */
 export const AXIS_CONFIG: ReadonlyMap<
@@ -22,24 +22,26 @@ export const AXIS_CONFIG: ReadonlyMap<
   ["switching-mobility", { benchmark: 30, label: "Switching & Mobility", link: "/academy/build/switching-and-mobility" }],
 ]);
 
-/** Map of card name → role entries, provided by the classifier */
+/** Map of card ID → role entries, provided by the classifier */
 export type CardRoleMap = ReadonlyMap<string, readonly CardRoleEntry[]>;
 
 interface ScoringContext {
   readonly cardCounts: ReadonlyMap<string, number>;
+  readonly cardNames: ReadonlyMap<string, string>;
   readonly decklist: ParsedDecklist;
   readonly roleMap: CardRoleMap;
 }
 
 /**
  * Score a decklist across 7 strategic axes.
+ * roleMap must be keyed by card ID (set-number or energy-type).
  */
 export function scoreDeck(
   decklist: ParsedDecklist,
   roleMap: CardRoleMap,
 ): readonly RadarScore[] {
-  const cardCounts = buildNormalizedCardMap(decklist.sections);
-  const ctx: ScoringContext = { cardCounts, decklist, roleMap };
+  const { cardCounts, cardNames } = buildCardIdMap(decklist.sections);
+  const ctx: ScoringContext = { cardCounts, cardNames, decklist, roleMap };
 
   const scores: RadarScore[] = [];
 
@@ -69,15 +71,13 @@ export function scoreDeck(
 
 /**
  * Compute contextual modifiers for the consistency-setup axis.
- *
- * Uses role classification data only — no hardcoded card names.
  * Rewards high density of strong setup cards.
  */
 function computeConsistencyModifier(ctx: ScoringContext): number {
   let setupCardCount = 0;
 
-  for (const [cardName, copies] of ctx.cardCounts) {
-    const roles = ctx.roleMap.get(cardName);
+  for (const [cardIdKey, copies] of ctx.cardCounts) {
+    const roles = ctx.roleMap.get(cardIdKey);
     if (!roles) continue;
     const setupRole = roles.find((r) => r.axis === "consistency-setup" && r.strength >= 7);
     if (setupRole) {
@@ -91,6 +91,7 @@ function computeConsistencyModifier(ctx: ScoringContext): number {
 
 /**
  * Compute raw score for a single axis by summing (copies × strength) for all cards.
+ * Returns display names (not IDs) as top contributors.
  */
 function computeRawScore(
   ctx: ScoringContext,
@@ -98,15 +99,16 @@ function computeRawScore(
 ): { rawScore: number; topContributors: string[] } {
   const contributions: { name: string; value: number }[] = [];
 
-  for (const [cardName, copies] of ctx.cardCounts) {
-    const roles = ctx.roleMap.get(cardName);
+  for (const [cardIdKey, copies] of ctx.cardCounts) {
+    const roles = ctx.roleMap.get(cardIdKey);
     if (!roles) continue;
 
     const roleForAxis = roles.find((r) => r.axis === axis);
     if (!roleForAxis) continue;
 
+    const displayName = ctx.cardNames.get(cardIdKey) ?? cardIdKey;
     contributions.push({
-      name: cardName,
+      name: displayName,
       value: copies * roleForAxis.strength,
     });
   }

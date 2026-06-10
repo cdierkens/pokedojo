@@ -1,3 +1,4 @@
+import type { CardRoleMap } from "./scorer.js";
 /**
  * Archetype Overlay — computes reference radar scores from an archetype's core cards.
  *
@@ -6,14 +7,14 @@
  */
 import type { RadarScore } from "./types.js";
 
-import type { CardRoleMap } from "./scorer.js";
-
 import { scoreDeck } from "./scorer.js";
 
 /** Minimal core card shape (subset of ArchetypeProfileDoc.coreCards) */
 export interface OverlayCoreCard {
   readonly avgCopies: number;
   readonly category: "energy" | "pokemon" | "trainer";
+  /** Card ID used as the key for role lookups (e.g. "ASC-264" or "energy-psychic") */
+  readonly id: string;
   readonly name: string;
   readonly weightedInclusion: number;
 }
@@ -21,12 +22,13 @@ export interface OverlayCoreCard {
 /**
  * Compute radar scores for an archetype's "typical winning deck"
  * by building a synthetic decklist from core cards.
+ *
+ * roleMap must be keyed by card ID matching coreCards[].id.
  */
 export function computeOverlay(
   coreCards: readonly OverlayCoreCard[],
   roleMap: CardRoleMap,
 ): readonly RadarScore[] {
-  // Build synthetic decklist from core cards
   const sectionMap = { energy: "Energy", pokemon: "Pokémon", trainer: "Trainer" } as const;
   const sections: Record<string, { count: number; name: string; ref: { collectorNumber: number; setCode: string } }[]> = {
     Energy: [],
@@ -39,10 +41,13 @@ export function computeOverlay(
     if (copies <= 0) continue;
 
     const sectionType = sectionMap[card.category];
+    // Parse card ID back to setCode-number for buildCardIdMap compatibility
+    const [setCode, numStr] = card.id.split("-");
+    const collectorNumber = Number(numStr) || 0;
     sections[sectionType].push({
       count: copies,
       name: card.name,
-      ref: { collectorNumber: 0, setCode: "SYN" }, // synthetic reference
+      ref: { collectorNumber, setCode },
     });
   }
 
