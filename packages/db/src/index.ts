@@ -15,6 +15,9 @@ export { ArchetypeProfileQueriesLayer, ArchetypeProfileQueriesLive } from './que
 
 export { ArchetypeProfileQueries } from './queries/archetype-profiles.js';
 export type { ArchetypeProfileDoc, ArchetypeProfileQueryError } from './queries/archetype-profiles.js';
+export { CardClassifierLayer, CardClassifierLive, makeCardClassifier } from './queries/card-classifier-firestore.js';
+export { CardClassifier } from './queries/card-classifier.js';
+export type { CardClassifierError, CardRoleMap, ClassifierError } from './queries/card-classifier.js';
 export { CardRepositoryLayer, CardRepositoryLive, makeCardRepository } from './queries/card-repository-firestore.js';
 export { CardSearchLayer, CardSearchLive, makeCardSearch } from './queries/card-search-firestore.js';
 export { CardSearch } from './queries/card-search.js';
