@@ -1,3 +1,5 @@
+import type { CardRoleEntry } from "@pokedojo/logic";
+
 /**
  * CardClassifier — Effect service for retrieving card role classifications.
  *
@@ -14,49 +16,47 @@
  */
 import { Context, Effect } from "effect";
 
-import type { CardRoleEntry } from "@pokedojo/logic";
-
 import type { FirestoreInfraError } from "./errors.js";
 
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
 
-/** Map of card name → role entries */
+export interface CardClassifier {
+  /**
+   * Get classifications from cache only (no LLM calls).
+   * Returns what's available + list of unclassified card IDs.
+   */
+  readonly getCachedClassifications: (
+    cardIds: readonly string[],
+  ) => Effect.Effect<
+    { readonly classified: CardRoleMap; readonly unclassified: readonly string[] },
+    FirestoreInfraError
+  >;
+
+  /**
+   * Get role classifications for a list of card IDs.
+   * Returns cached results where available, classifies on miss.
+   */
+  readonly getClassifications: (
+    cardIds: readonly string[],
+  ) => Effect.Effect<CardRoleMap, CardClassifierError>;
+}
+
+export type CardClassifierError = ClassifierError | FirestoreInfraError;
+
+/** Map of card ID → role entries */
 export type CardRoleMap = ReadonlyMap<string, readonly CardRoleEntry[]>;
+
+// ---------------------------------------------------------------------------
+// Service Interface
+// ---------------------------------------------------------------------------
 
 /** Error from classification operations */
 export interface ClassifierError {
   readonly _tag: "ClassifierError";
   readonly cause: unknown;
   readonly message: string;
-}
-
-export type CardClassifierError = ClassifierError | FirestoreInfraError;
-
-// ---------------------------------------------------------------------------
-// Service Interface
-// ---------------------------------------------------------------------------
-
-export interface CardClassifier {
-  /**
-   * Get role classifications for a list of card names.
-   * Returns cached results where available, classifies on miss.
-   */
-  readonly getClassifications: (
-    cardNames: readonly string[],
-  ) => Effect.Effect<CardRoleMap, CardClassifierError>;
-
-  /**
-   * Get classifications from cache only (no LLM calls).
-   * Returns what's available + list of unclassified card names.
-   */
-  readonly getCachedClassifications: (
-    cardNames: readonly string[],
-  ) => Effect.Effect<
-    { readonly classified: CardRoleMap; readonly unclassified: readonly string[] },
-    FirestoreInfraError
-  >;
 }
 
 // ---------------------------------------------------------------------------

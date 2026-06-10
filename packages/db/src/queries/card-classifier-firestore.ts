@@ -5,10 +5,11 @@
  * On cache miss, delegates to an LLM classifier interface, then caches results.
  */
 import type { AxisId, CardRoleEntry } from "@pokedojo/logic";
+
 import { Effect, Layer } from "effect";
 
-import type { FirestoreInfraError } from "./errors.js";
 import type { CardClassifier, CardClassifierError, CardRoleMap } from "./card-classifier.js";
+import type { FirestoreInfraError } from "./errors.js";
 
 import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
 import { CardClassifier as CardClassifierTag } from "./card-classifier.js";
@@ -24,16 +25,6 @@ const CARD_ROLES_COLLECTION = "card_roles";
 // LLM Classifier Interface (injected dependency)
 // ---------------------------------------------------------------------------
 
-export interface LlmClassifier {
-  readonly classifyCards: (
-    cardNames: readonly string[],
-  ) => Effect.Effect<Map<string, readonly CardRoleEntry[]>, CardClassifierError>;
-}
-
-// ---------------------------------------------------------------------------
-// Minimal DB interface (for testability without type assertions)
-// ---------------------------------------------------------------------------
-
 export interface ClassifierDb {
   collection(name: string): {
     doc(id: string): {
@@ -41,6 +32,16 @@ export interface ClassifierDb {
       set(data: Record<string, unknown>): Promise<unknown>;
     };
   };
+}
+
+// ---------------------------------------------------------------------------
+// Minimal DB interface (for testability without type assertions)
+// ---------------------------------------------------------------------------
+
+export interface LlmClassifier {
+  readonly classifyCards: (
+    cardIds: readonly string[],
+  ) => Effect.Effect<Map<string, readonly CardRoleEntry[]>, CardClassifierError>;
 }
 
 // ---------------------------------------------------------------------------
@@ -52,7 +53,7 @@ export function makeCardClassifier(
   llm: LlmClassifier,
 ): CardClassifier {
   const readFromCache = (
-    cardNames: readonly string[],
+    cardIds: readonly string[],
   ): Effect.Effect<
     { classified: Map<string, readonly CardRoleEntry[]>; unclassified: string[] },
     FirestoreInfraError
@@ -63,19 +64,18 @@ export function makeCardClassifier(
         const classified = new Map<string, readonly CardRoleEntry[]>();
         const unclassified: string[] = [];
 
-        if (cardNames.length === 0) {
+        if (cardIds.length === 0) {
           return { classified, unclassified };
         }
 
-        // Read each doc individually (Firestore getAll not always available in mocks)
-        for (const name of cardNames) {
-          const snap = await db.collection(CARD_ROLES_COLLECTION).doc(name).get();
+        for (const id of cardIds) {
+          const snap = await db.collection(CARD_ROLES_COLLECTION).doc(id).get();
           if (snap.exists) {
             const data = snap.data();
             const roles = Array.isArray(data?.roles) ? parseRoles(data.roles) : [];
-            classified.set(name, roles);
+            classified.set(id, roles);
           } else {
-            unclassified.push(name);
+            unclassified.push(id);
           }
         }
 
@@ -89,8 +89,8 @@ export function makeCardClassifier(
     Effect.tryPromise({
       catch: (err) => classifyFirestoreError("cardClassifier.writeCache", err),
       try: async () => {
-        for (const [name, roles] of classifications) {
-          const ref = db.collection(CARD_ROLES_COLLECTION).doc(name);
+        for (const [id, roles] of classifications) {
+          const ref = db.collection(CARD_ROLES_COLLECTION).doc(id);
           await ref.set({
             classifiedAt: new Date().toISOString(),
             classifiedBy: "llm",
@@ -101,14 +101,14 @@ export function makeCardClassifier(
     });
 
   return {
-    getCachedClassifications: (cardNames) => {
-      const unique = [...new Set(cardNames)];
+    getCachedClassifications: (cardIds) => {
+      const unique = [...new Set(cardIds)];
       return readFromCache(unique);
     },
 
-    getClassifications: (cardNames) =>
+    getClassifications: (cardIds) =>
       Effect.gen(function* () {
-        const unique = [...new Set(cardNames)];
+        const unique = [...new Set(cardIds)];
         if (unique.length === 0) return new Map() satisfies CardRoleMap;
 
         // Read cache
@@ -120,12 +120,12 @@ export function makeCardClassifier(
         // Classify unknowns via LLM
         const newClassifications = yield* llm.classifyCards(unclassified);
 
-        // Write to cache (fire-and-forget is fine, but we'll await for test determinism)
+        // Write to cache
         yield* writeToCache(newClassifications);
 
         // Merge
-        for (const [name, roles] of newClassifications) {
-          classified.set(name, roles);
+        for (const [id, roles] of newClassifications) {
+          classified.set(id, roles);
         }
 
         return classified satisfies CardRoleMap;
@@ -179,8 +179,8 @@ export const CardClassifierLayer = Layer.effect(
     // LLM classifier must be provided separately — not available here
     // This layer is for cache-only usage; full pipeline needs LLM layer too
     const noopLlm: LlmClassifier = {
-      classifyCards: (names) =>
-        Effect.succeed(new Map(names.map((n) => [n, []]))),
+      classifyCards: (ids) =>
+        Effect.succeed(new Map(ids.map((id) => [id, []]))),
     };
     return makeCardClassifier(db, noopLlm);
   }),

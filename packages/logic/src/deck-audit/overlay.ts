@@ -13,8 +13,8 @@ import { scoreDeck } from "./scorer.js";
 export interface OverlayCoreCard {
   readonly avgCopies: number;
   readonly category: "energy" | "pokemon" | "trainer";
-  /** Card ID used as the key for role lookups (e.g. "ASC-264" or "energy-psychic") */
-  readonly id: string;
+  /** Card ID for role lookups (e.g. "ASC-264"). Falls back to "SYN-{index}" if absent. */
+  readonly id?: string;
   readonly name: string;
   readonly weightedInclusion: number;
 }
@@ -36,13 +36,15 @@ export function computeOverlay(
     Trainer: [],
   };
 
+  let synIndex = 0;
   for (const card of coreCards) {
     const copies = Math.round(card.avgCopies);
     if (copies <= 0) continue;
 
     const sectionType = sectionMap[card.category];
-    // Parse card ID back to setCode-number for buildCardIdMap compatibility
-    const [setCode, numStr] = card.id.split("-");
+    // Use card.id if available, otherwise synthesize from name
+    const cardIdStr = card.id ?? `SYN-${synIndex++}`;
+    const [setCode, numStr] = cardIdStr.split("-");
     const collectorNumber = Number(numStr) || 0;
     sections[sectionType].push({
       count: copies,
