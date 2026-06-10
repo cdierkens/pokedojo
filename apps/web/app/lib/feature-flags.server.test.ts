@@ -42,9 +42,17 @@ describe("feature-flags.server", () => {
       process.env.NODE_ENV = "production";
       const { isEnabled } = await import("./feature-flags.server");
       const request = new Request("https://pokedojo.com/");
-      expect(await isEnabled("academy", request)).toBe(false);
       expect(await isEnabled("gyms", request)).toBe(false);
       expect(await isEnabled("card-search", request)).toBe(false);
+      expect(await isEnabled("deck-radar", request)).toBe(false);
+    });
+
+    it("returns true for enabled flags in production", async () => {
+      process.env.POKEDOJO_ENV = "production";
+      process.env.NODE_ENV = "production";
+      const { isEnabled } = await import("./feature-flags.server");
+      const request = new Request("https://pokedojo.com/");
+      expect(await isEnabled("academy", request)).toBe(true);
     });
   });
 
@@ -76,6 +84,7 @@ describe("feature-flags.server", () => {
       const labels = items.map((i) => i.label);
       expect(labels).toContain("Academy");
       expect(labels).toContain("Dispatch");
+      expect(labels).toContain("Newsletter");
       expect(labels).toContain("Toolbelt");
       expect(labels).toContain("Dojo");
     });
@@ -87,9 +96,10 @@ describe("feature-flags.server", () => {
       const request = new Request("https://pokedojo.com/");
       const items = await getVisibleNavItems(request);
       const labels = items.map((i) => i.label);
-      expect(labels).not.toContain("Academy");
       expect(labels).not.toContain("Dojo");
+      expect(labels).toContain("Academy");
       expect(labels).toContain("Dispatch");
+      expect(labels).toContain("Newsletter");
       expect(labels).toContain("Toolbelt");
     });
   });
