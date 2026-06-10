@@ -3,7 +3,7 @@ import { InMemoryProvider, OpenFeature } from "@openfeature/server-sdk";
 export type FeatureFlag = "academy" | "card-search" | "deck-radar" | "gyms";
 
 const FLAG_DEFINITIONS: Record<string, { defaultVariant: string; disabled: boolean; variants: Record<string, boolean>; }> = {
-  "academy": { defaultVariant: "off", disabled: false, variants: { off: false, on: true } },
+  "academy": { defaultVariant: "on", disabled: false, variants: { off: false, on: true } },
   "card-search": { defaultVariant: "off", disabled: false, variants: { off: false, on: true } },
   "deck-radar": { defaultVariant: "off", disabled: false, variants: { off: false, on: true } },
   "gyms": { defaultVariant: "off", disabled: false, variants: { off: false, on: true } },
@@ -47,6 +47,7 @@ function isDevContext(request?: Request): boolean {
 const NAV_ITEMS: NavItem[] = [
   { flag: "academy", label: "Academy", to: "/academy" },
   { label: "Dispatch", to: "/articles" },
+  { label: "Newsletter", to: "/newsletter" },
   { label: "Toolbelt", to: "/toolbelt" },
   { flag: "gyms", label: "Dojo", to: "/gyms" },
 ];
