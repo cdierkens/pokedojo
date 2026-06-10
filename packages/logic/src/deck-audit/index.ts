@@ -1,9 +1,6 @@
 /**
  * Deck Audit module — archetype matching and deck health analysis.
  */
-export { auditDeck } from "./auditor.js";
-export { basilAudit } from "./basil-roles.js";
-export type { BasilAuditResult, BasilCategory } from "./basil-roles.js";
 export { generateCoaching } from "./coaching.js";
 export { matchArchetype } from "./matcher.js";
 export { buildNormalizedCardMap, normalizeEnergyName } from "./normalizer.js";
@@ -18,15 +15,11 @@ export type {
   AxisId,
   CardRoleEntry,
   CardRoles,
-  ClusterAuditItem,
   ClusterCard,
   CoachingNote,
   CoreCard,
-  CoreMissingItem,
-  DeckAudit,
   DeckIdentityResult,
   LabeledCluster,
   OrphanWarning,
   RadarScore,
-  UnusualCardItem,
 } from "./types.js";
