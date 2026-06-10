@@ -2,7 +2,7 @@ import type { CoachingNote, DeckIdentityResult, OrphanWarning, RadarScore } from
 import type { ActionFunctionArgs } from "react-router";
 
 import { ArchetypeProfileQueries, ArchetypeProfileQueriesLayer, CardClassifier, CardClassifierLive } from "@pokedojo/db";
-import { computeOverlay, detectOrphans, generateCoaching, matchArchetype, normalizeEnergyName, scoreDeck } from "@pokedojo/logic/src/deck-audit";
+import { buildCardIdMap, computeOverlay, detectOrphans, generateCoaching, matchArchetype, scoreDeck } from "@pokedojo/logic/src/deck-audit";
 import { parseDecklist } from "@pokedojo/logic/src/decklist/parser";
 import { RadarChart } from "@pokedojo/ui";
 import { Effect } from "effect";
@@ -35,14 +35,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   const program = Effect.gen(function* () {
-    // 1. Gather all unique card names from deck (normalize energy names)
-    const cardNames = parsed.sections.flatMap((s) =>
-      s.entries.map((e) => normalizeEnergyName(e.name)),
-    );
+    // 1. Build card ID map from parsed decklist
+    const { cardCounts, cardNames } = buildCardIdMap(parsed.sections);
+    const cardIds = [...cardCounts.keys()];
 
-    // 2. Get cached role classifications
+    // 2. Get cached role classifications (keyed by card ID)
     const classifier = yield* CardClassifier;
-    const { classified, unclassified } = yield* classifier.getCachedClassifications(cardNames);
+    const { classified, unclassified } = yield* classifier.getCachedClassifications(cardIds);
 
     // 3. Score the deck on 7 axes
     const radar = scoreDeck(parsed, classified);
@@ -66,7 +65,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     let orphans: readonly OrphanWarning[] = [];
 
     if (match) {
-      // Build card count map for orphan detection
+      // Build card count map for orphan detection (still name-based for cluster matching)
       const deckCards = new Map<string, number>();
       for (const section of parsed.sections) {
         for (const entry of section.entries) {
@@ -92,12 +91,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       };
     }
 
+    // Map unclassified IDs back to display names for UI
+    const unclassifiedNames = unclassified.map((id) => cardNames.get(id) ?? id);
+
     const result: DeckIdentityResult = {
       archetypeOverlay,
       coaching,
       orphans,
       radar,
-      unclassifiedCards: unclassified,
+      unclassifiedCards: unclassifiedNames,
     };
 
     return result;
