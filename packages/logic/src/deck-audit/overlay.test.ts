@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+
+import type { CardRoleMap } from "./scorer.js";
+
+import { computeOverlay } from "./overlay.js";
+
+describe("computeOverlay", () => {
+  it("scores a synthetic deck from archetype core cards", () => {
+    const coreCards = [
+      { avgCopies: 4, category: "trainer" as const, name: "Ultra Ball", weightedInclusion: 0.99 },
+      { avgCopies: 3, category: "trainer" as const, name: "Boss's Orders", weightedInclusion: 0.95 },
+      { avgCopies: 4, category: "trainer" as const, name: "Crushing Hammer", weightedInclusion: 0.8 },
+    ];
+
+    const roleMap: CardRoleMap = new Map([
+      ["Ultra Ball", [{ axis: "draw-search", strength: 8 }, { axis: "consistency-setup", strength: 6 }]],
+      ["Boss's Orders", [{ axis: "gust-targeting", strength: 10 }]],
+      ["Crushing Hammer", [{ axis: "disruption-control", strength: 7 }]],
+    ]);
+
+    const result = computeOverlay(coreCards, roleMap);
+
+    expect(result).toHaveLength(7);
+
+    const drawSearch = result.find((s) => s.axis === "draw-search");
+    expect(drawSearch).toBeDefined();
+    expect(drawSearch!.rawScore).toBeGreaterThan(0);
+
+    const gust = result.find((s) => s.axis === "gust-targeting");
+    expect(gust).toBeDefined();
+    expect(gust!.rawScore).toBeGreaterThan(0);
+
+    const disruption = result.find((s) => s.axis === "disruption-control");
+    expect(disruption).toBeDefined();
+    expect(disruption!.rawScore).toBeGreaterThan(0);
+  });
+
+  it("returns all zeros when no core cards have roles", () => {
+    const coreCards = [
+      { avgCopies: 4, category: "pokemon" as const, name: "Unknown Mon", weightedInclusion: 0.99 },
+    ];
+    const roleMap: CardRoleMap = new Map(); // empty — no classifications
+
+    const result = computeOverlay(coreCards, roleMap);
+
+    expect(result).toHaveLength(7);
+    expect(result.every((s) => s.rawScore === 0)).toBe(true);
+  });
+
+  it("rounds avgCopies to whole numbers for the synthetic deck", () => {
+    const coreCards = [
+      { avgCopies: 3.7, category: "trainer" as const, name: "Ultra Ball", weightedInclusion: 0.99 },
+    ];
+    const roleMap: CardRoleMap = new Map([
+      ["Ultra Ball", [{ axis: "draw-search", strength: 8 }]],
+    ]);
+
+    const result = computeOverlay(coreCards, roleMap);
+
+    // 3.7 rounds to 4, so rawScore = 4 * 8 = 32
+    const drawSearch = result.find((s) => s.axis === "draw-search");
+    expect(drawSearch!.rawScore).toBe(32);
+  });
+});
