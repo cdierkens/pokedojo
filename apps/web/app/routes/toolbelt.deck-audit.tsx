@@ -1,20 +1,27 @@
-import type { BasilAuditResult, BasilCategory, ClusterAuditItem, CoreMissingItem, DeckAudit, UnusualCardItem } from "@pokedojo/logic/src/deck-audit";
-import type { ActionFunctionArgs } from "react-router";
+import type { CoachingNote, DeckIdentityResult, OrphanWarning, RadarScore } from "@pokedojo/logic/src/deck-audit";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
-import { ArchetypeProfileQueries, ArchetypeProfileQueriesLayer } from "@pokedojo/db";
-import { auditDeck, basilAudit, matchArchetype } from "@pokedojo/logic/src/deck-audit";
+import { ArchetypeProfileQueries, ArchetypeProfileQueriesLayer, CardClassifier, CardClassifierLive } from "@pokedojo/db";
+import { buildCardIdMap, computeOverlay, detectOrphans, generateCoaching, matchArchetype, scoreDeck } from "@pokedojo/logic/src/deck-audit";
 import { parseDecklist } from "@pokedojo/logic/src/decklist/parser";
+import { RadarChart } from "@pokedojo/ui";
 import { Effect } from "effect";
-import { AlertTriangle, CheckCircle2, ClipboardPaste, Loader2, XCircle } from "lucide-react";
+import { ClipboardPaste, Loader2 } from "lucide-react";
 import { Form, Link, useActionData, useNavigation } from "react-router";
 
+import { requireFlag } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runAction } from "~/lib/run-effect";
 
+export async function loader({ request }: LoaderFunctionArgs) {
+  await requireFlag("deck-radar", request);
+  return null;
+}
+
 export function meta() {
   return buildMeta({
-    description: "Paste your decklist and get archetype-aware health analysis — missing core cards, incomplete combos, and tech suggestions.",
-    title: "Deck Health Audit",
+    description: "Paste your decklist and get a 7-axis strategic identity radar — draw power, consistency, disruption, and more.",
+    title: "Deck Identity Radar",
     url: `${SITE_URL}/toolbelt/deck-audit`,
   });
 }
@@ -34,32 +41,85 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   const program = Effect.gen(function* () {
-    const queries = yield* ArchetypeProfileQueries;
-    const docs = yield* queries.listAll();
-    // Map to mutable arrays expected by logic layer
-    return docs.map((doc) => ({
+    // 1. Build card ID map from parsed decklist
+    const { cardCounts, cardNames } = buildCardIdMap(parsed.sections);
+    const cardIds = [...cardCounts.keys()];
+
+    // 2. Get cached role classifications (keyed by card ID)
+    const classifier = yield* CardClassifier;
+    const { classified, unclassified } = yield* classifier.getCachedClassifications(cardIds);
+
+    // 3. Score the deck on 7 axes
+    const radar = scoreDeck(parsed, classified);
+
+    // 4. Generate coaching from axis shape
+    const coaching = generateCoaching(radar);
+
+    // 5. Check for archetype match → orphans + overlay
+    const profileQueries = yield* ArchetypeProfileQueries;
+    const docs = yield* profileQueries.listAll();
+    const profiles = docs.map((doc) => ({
       ...doc,
       clusters: doc.clusters.map((c) => ({ ...c, cards: [...c.cards] })),
       coreCards: [...doc.coreCards],
       variableCards: [...doc.variableCards],
     }));
+
+    const match = matchArchetype(parsed, profiles);
+
+    let archetypeOverlay: DeckIdentityResult["archetypeOverlay"];
+    let orphans: readonly OrphanWarning[] = [];
+
+    if (match) {
+      // Build card count map for orphan detection (still name-based for cluster matching)
+      const deckCards = new Map<string, number>();
+      for (const section of parsed.sections) {
+        for (const entry of section.entries) {
+          deckCards.set(entry.name, (deckCards.get(entry.name) ?? 0) + entry.count);
+        }
+      }
+
+      orphans = detectOrphans(deckCards, match.profile.clusters);
+
+      // Compute overlay from core cards
+      const overlayCoreCards = match.profile.coreCards.map((c) => ({
+        avgCopies: c.avgCopies,
+        category: c.category,
+        name: c.name,
+        weightedInclusion: c.weightedInclusion,
+      }));
+      const overlayRadar = computeOverlay(overlayCoreCards, classified);
+
+      archetypeOverlay = {
+        archetype: match.archetype,
+        confidence: match.confidence,
+        radar: overlayRadar,
+      };
+    }
+
+    // Map unclassified IDs back to display names for UI
+    const unclassifiedNames = unclassified.map((id) => cardNames.get(id) ?? id);
+
+    const result: DeckIdentityResult = {
+      archetypeOverlay,
+      coaching,
+      orphans,
+      radar,
+      unclassifiedCards: unclassifiedNames,
+    };
+
+    return result;
   });
 
-  const profiles = await runAction(
-    program.pipe(Effect.provide(ArchetypeProfileQueriesLayer)),
-    { spanName: "action.deck-audit" },
+  const result = await runAction(
+    program.pipe(
+      Effect.provide(CardClassifierLive),
+      Effect.provide(ArchetypeProfileQueriesLayer),
+    ),
+    { spanName: "action.deck-identity-radar" },
   );
 
-  const match = matchArchetype(parsed, profiles);
-
-  if (match) {
-    const audit = auditDeck(parsed, match.profile);
-    return { audit, match: { archetype: match.archetype, confidence: match.confidence }, type: "archetype" };
-  }
-
-  // Fallback to generic Basil role audit
-  const basil = basilAudit(parsed);
-  return { basil, type: "basil" };
+  return { result };
 };
 
 type ActionData = ReturnType<typeof action> extends Promise<infer T> ? T : never;
@@ -70,18 +130,7 @@ export default function DeckAuditRoute() {
   const isSubmitting = navigation.state === "submitting";
 
   const error = actionData && "error" in actionData ? actionData.error : null;
-
-  // Narrow the discriminated union
-  let auditData: null | { audit: DeckAudit; match: { archetype: string; confidence: string } } = null;
-  let basilData: null | { basil: BasilAuditResult } = null;
-
-  if (actionData && "type" in actionData) {
-    if (actionData.type === "archetype" && "audit" in actionData && "match" in actionData && actionData.audit && actionData.match) {
-      auditData = { audit: actionData.audit, match: actionData.match };
-    } else if (actionData.type === "basil" && "basil" in actionData && actionData.basil) {
-      basilData = { basil: actionData.basil };
-    }
-  }
+  const result = actionData && "result" in actionData ? actionData.result : null;
 
   return (
     <div className="container mx-auto px-6 py-12 max-w-4xl">
@@ -91,10 +140,10 @@ export default function DeckAuditRoute() {
         </Link>
         <h1 className="text-3xl font-bold tracking-tight mt-2">
           <ClipboardPaste className="inline-block mr-2 h-7 w-7 text-brand" />
-          Deck Health Audit
+          Deck Identity Radar
         </h1>
         <p className="mt-2 text-content-subtle">
-          Paste your TCG Live deck export to get archetype-aware health analysis.
+          Paste your TCG Live deck export to see your deck&apos;s strategic identity on 7 axes.
         </p>
       </div>
 
@@ -124,7 +173,7 @@ export default function DeckAuditRoute() {
                   Analyzing...
                 </>
               ) : (
-                "Audit Deck"
+                "Analyze Deck"
               )}
             </button>
           </Form>
@@ -138,13 +187,12 @@ export default function DeckAuditRoute() {
             </div>
           )}
 
-          {auditData && <ArchetypeAuditResults audit={auditData.audit} match={auditData.match} />}
-          {basilData && <BasilAuditResults basil={basilData.basil} />}
+          {result && <RadarResults result={result} />}
 
-          {!auditData && !basilData && !error && (
+          {!result && !error && (
             <div className="rounded-lg border border-border/30 bg-surface-sunken/30 p-8 text-center text-content-subtle text-sm">
               <ClipboardPaste className="h-10 w-10 mx-auto mb-3 opacity-30" />
-              <p>Paste a deck export and hit audit to see health analysis.</p>
+              <p>Paste a deck export and hit analyze to see your deck&apos;s strategic identity.</p>
             </div>
           )}
         </div>
@@ -153,146 +201,86 @@ export default function DeckAuditRoute() {
   );
 }
 
-function ArchetypeAuditResults({ audit, match }: { audit: DeckAudit; match: { archetype: string; confidence: string } }) {
+function RadarResults({ result }: { result: DeckIdentityResult }) {
   return (
-    <div className="space-y-6" data-testid="audit-results">
-      {/* Header */}
-      <div className="rounded-lg border border-brand/30 bg-brand/5 p-4">
-        <h3 className="font-semibold text-brand">
-          Matched: {match.archetype}
-        </h3>
-        <p className="text-xs text-content-subtle mt-1">
-          Confidence: {match.confidence}
-        </p>
-      </div>
-
-      {/* Core Missing */}
-      {audit.coreMissing.length > 0 && (
-        <Section title={`Missing Core Cards (${audit.coreMissing.length})`}>
-          {audit.coreMissing.map((item: CoreMissingItem) => (
-            <div className="flex items-start gap-2 py-1.5" key={item.name}>
-              <XCircle className="h-4 w-4 text-red-400 mt-0.5 shrink-0" />
-              <div>
-                <span className="font-medium">{item.name}</span>
-                <span className="text-xs text-content-subtle ml-2">×{item.expectedCopies}</span>
-                <p className="text-xs text-content-subtle">{item.reason}</p>
-              </div>
-            </div>
-          ))}
-        </Section>
-      )}
-
-      {/* Cluster Analysis */}
-      {audit.clusterAnalysis.length > 0 && (
-        <Section title="Functional Clusters">
-          {audit.clusterAnalysis.map((item: ClusterAuditItem) => (
-            <ClusterRow item={item} key={item.cluster.id} />
-          ))}
-        </Section>
-      )}
-
-      {/* Unusual Cards */}
-      {audit.unusualCards.length > 0 && (
-        <Section title={`Unusual Cards (${audit.unusualCards.length})`}>
-          {audit.unusualCards.map((item: UnusualCardItem) => (
-            <div className="flex items-start gap-2 py-1.5" key={item.name}>
-              <AlertTriangle className="h-4 w-4 text-yellow-500 mt-0.5 shrink-0" />
-              <div>
-                <span className="font-medium">{item.name}</span>
-                <p className="text-xs text-content-subtle">{item.note}</p>
-              </div>
-            </div>
-          ))}
-        </Section>
-      )}
-
-      {audit.coreMissing.length === 0 && audit.clusterAnalysis.every((c) => c.status === "complete") && (
-        <div className="rounded-lg border border-green-500/30 bg-green-500/10 p-4 text-sm text-green-300">
-          <CheckCircle2 className="inline h-4 w-4 mr-1" />
-          This deck looks well-optimized for {match.archetype}!
+    <div className="space-y-6" data-testid="radar-results">
+      {/* Archetype match header */}
+      {result.archetypeOverlay && (
+        <div className="rounded-lg border border-brand/30 bg-brand/5 p-4">
+          <h3 className="font-semibold text-brand">
+            Matched: {result.archetypeOverlay.archetype}
+          </h3>
+          <p className="text-xs text-content-subtle mt-1">
+            Confidence: {result.archetypeOverlay.confidence}
+          </p>
         </div>
       )}
-    </div>
-  );
-}
 
-function BasilAuditResults({ basil }: { basil: BasilAuditResult }) {
-  const statusColor = {
-    "good": "text-green-400",
-    "needs-work": "text-yellow-400",
-    "warning": "text-red-400",
-  };
-
-  return (
-    <div className="space-y-6" data-testid="basil-results">
-      <div className="rounded-lg border border-border/50 bg-surface p-4">
-        <h3 className="font-semibold">Generic Deck Health</h3>
-        <p className="text-xs text-content-subtle mt-1">
-          No archetype profile matched — showing generic composition analysis.
-        </p>
-        <p className={`text-sm font-medium mt-2 ${statusColor[basil.overall]}`}>
-          Overall: {basil.overall}
-        </p>
+      {/* Radar chart */}
+      <div className="rounded-lg border border-border/30 bg-surface-sunken/30 p-4">
+        <h4 className="text-sm font-semibold text-content-subtle uppercase tracking-wide mb-3">
+          Strategic Identity
+        </h4>
+        <RadarChart
+          axes={result.radar.map((s: RadarScore) => ({
+            axis: s.axis,
+            label: s.label,
+            score: s.score,
+          }))}
+          className="w-full max-w-[300px] mx-auto text-content"
+          overlay={result.archetypeOverlay?.radar.map((s: RadarScore) => ({
+            axis: s.axis,
+            label: s.label,
+            score: s.score,
+          }))}
+        />
       </div>
 
-      <BasilCategoryRow category={basil.drawSupporters} title="Draw Supporters" />
-      <BasilCategoryRow category={basil.searchItems} title="Search / Consistency" />
-      <BasilCategoryRow category={basil.gustEffects} title="Gust Effects" />
-      <BasilCategoryRow category={basil.recoveryCards} title="Recovery" />
-    </div>
-  );
-}
-
-function BasilCategoryRow({ category, title }: { category: BasilCategory; title: string }) {
-  const icon = category.status === "good"
-    ? <CheckCircle2 className="h-4 w-4 text-green-500" />
-    : category.status === "low"
-      ? <AlertTriangle className="h-4 w-4 text-yellow-500" />
-      : <XCircle className="h-4 w-4 text-red-400" />;
-
-  return (
-    <div className="rounded-lg border border-border/30 bg-surface-sunken/30 p-3">
-      <div className="flex items-center gap-2">
-        {icon}
-        <span className="font-medium text-sm">{title}</span>
-        <span className="ml-auto text-xs text-content-subtle">{category.count} copies</span>
-      </div>
-      <p className="text-xs text-content-subtle mt-1">Benchmark: {category.benchmark}</p>
-      {category.found.length > 0 && (
-        <p className="text-xs mt-1">Found: {category.found.join(", ")}</p>
-      )}
-    </div>
-  );
-}
-
-function ClusterRow({ item }: { item: ClusterAuditItem }) {
-  const statusIcon = item.status === "complete"
-    ? <CheckCircle2 className="h-4 w-4 text-green-500" />
-    : item.status === "partial"
-      ? <AlertTriangle className="h-4 w-4 text-yellow-500" />
-      : <XCircle className="h-4 w-4 text-red-400" />;
-
-  return (
-    <div className="rounded-lg border border-border/30 bg-surface-sunken/30 p-3">
-      <div className="flex items-center gap-2">
-        {statusIcon}
-        <span className="font-medium text-sm">{item.cluster.role ?? `Cluster ${item.cluster.id}`}</span>
-        <span className="ml-auto text-xs text-content-subtle capitalize">{item.status}</span>
-      </div>
-      {item.missingCards.length > 0 && (
-        <div className="mt-2 pl-6 text-xs text-content-subtle">
-          Missing: {item.missingCards.map((c) => `${c.name} ×${c.recommendedCopies}`).join(", ")}
+      {/* Unclassified cards warning */}
+      {result.unclassifiedCards.length > 0 && (
+        <div className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 p-3 text-xs text-yellow-300">
+          <span className="font-medium">{result.unclassifiedCards.length} card(s)</span> not yet classified — their contributions aren&apos;t reflected in scores.
         </div>
       )}
-    </div>
-  );
-}
 
-function Section({ children, title }: { children: React.ReactNode; title: string }) {
-  return (
-    <div>
-      <h4 className="text-sm font-semibold text-content-subtle uppercase tracking-wide mb-2">{title}</h4>
-      <div className="space-y-1">{children}</div>
+      {/* Coaching notes */}
+      {result.coaching.length > 0 && (
+        <div>
+          <h4 className="text-sm font-semibold text-content-subtle uppercase tracking-wide mb-2">
+            Coaching
+          </h4>
+          <div className="space-y-2">
+            {result.coaching.map((note: CoachingNote, i: number) => (
+              <div className="rounded-lg border border-border/30 bg-surface-sunken/30 p-3" key={`${note.type}-${String(i)}`}>
+                <p className="text-sm">{note.text}</p>
+                <p className="text-xs text-content-subtle mt-1 capitalize">
+                  {note.relatedAxes.map((a) => a.replace(/-/g, " ")).join(", ")} · {note.type}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Orphan warnings */}
+      {result.orphans.length > 0 && (
+        <div>
+          <h4 className="text-sm font-semibold text-content-subtle uppercase tracking-wide mb-2">
+            Orphaned Cards
+          </h4>
+          <div className="space-y-2">
+            {result.orphans.map((orphan: OrphanWarning) => (
+              <div className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 p-3" key={orphan.card}>
+                <span className="text-sm font-medium">{orphan.card}</span>
+                <p className="text-xs text-content-subtle mt-1">{orphan.issue}</p>
+                {orphan.suggestion && (
+                  <p className="text-xs text-yellow-300/80 mt-1">💡 {orphan.suggestion}</p>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

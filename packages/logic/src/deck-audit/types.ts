@@ -5,6 +5,8 @@
  * must remain free of side-effect dependencies.
  */
 
+// ─── Deck Identity Radar Types ───────────────────────────────────────────────
+
 export interface ArchetypeMatch {
   readonly archetype: string;
   readonly confidence: "exact" | "partial";
@@ -22,6 +24,29 @@ export interface ArchetypeProfile {
   readonly variableCards: VariableCard[];
 }
 
+/** The 7 strategic axes of a deck's identity */
+export type AxisId =
+  | "consistency-setup"
+  | "disruption-control"
+  | "draw-search"
+  | "energy-accel"
+  | "gust-targeting"
+  | "recovery-tech"
+  | "switching-mobility";
+
+/** A card's contribution to a strategic axis */
+export interface CardRoleEntry {
+  readonly axis: AxisId;
+  readonly strength: number; // 1-10
+}
+
+/** Role classification stored in the `card_roles` Firestore collection, keyed by card ID */
+export interface CardRoles {
+  readonly classifiedAt: string;
+  readonly classifiedBy: "llm" | "manual";
+  readonly roles: readonly CardRoleEntry[];
+}
+
 export interface ClusterAuditItem {
   readonly cluster: LabeledCluster;
   readonly missingCards: readonly { name: string; recommendedCopies: number }[];
@@ -34,6 +59,15 @@ export interface ClusterCard {
   readonly category: "energy" | "pokemon" | "trainer";
   readonly name: string;
   readonly weightedInclusion: number;
+}
+
+// ─── Legacy Types (to be removed after migration) ───────────────────────────
+
+/** A coaching insight about the deck's strategic shape */
+export interface CoachingNote {
+  readonly relatedAxes: readonly AxisId[];
+  readonly text: string;
+  readonly type: "strength" | "suggestion" | "trade-off";
 }
 
 export interface CoreCard {
@@ -56,11 +90,41 @@ export interface DeckAudit {
   readonly unusualCards: UnusualCardItem[];
 }
 
+/** Complete result of the Deck Identity Radar analysis */
+export interface DeckIdentityResult {
+  readonly archetypeOverlay?: {
+    readonly archetype: string;
+    readonly confidence: "exact" | "partial";
+    readonly radar: readonly RadarScore[];
+  };
+  readonly coaching: readonly CoachingNote[];
+  readonly orphans: readonly OrphanWarning[];
+  readonly radar: readonly RadarScore[];
+  readonly unclassifiedCards: readonly string[];
+}
+
 export interface LabeledCluster {
   readonly avgInclusion: number;
   readonly cards: ClusterCard[];
   readonly id: string;
   readonly role: null | string;
+}
+
+/** A detected card contradiction / orphan */
+export interface OrphanWarning {
+  readonly card: string;
+  readonly issue: string;
+  readonly suggestion: string;
+}
+
+/** A single axis score in the radar chart */
+export interface RadarScore {
+  readonly academyLink: string;
+  readonly axis: AxisId;
+  readonly label: string;
+  readonly rawScore: number;
+  readonly score: number; // 0-10 normalized
+  readonly topContributors: readonly string[];
 }
 
 export interface UnusualCardItem {

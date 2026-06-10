@@ -76,6 +76,9 @@ type Pages = {
   "/toolbelt": {
     params: {};
   };
+  "/toolbelt/deck-audit": {
+    params: {};
+  };
   "/toolbelt/deck-check": {
     params: {};
   };
@@ -84,7 +87,7 @@ type Pages = {
 type RouteFiles = {
   "root.tsx": {
     id: "root";
-    page: "/" | "/academy/:guide/:chapter" | "/academy/:guide" | "/newsletter/:editionId" | "/newsletter" | "/academy/glossary" | "/articles" | "/academy" | "/articles/:slug" | "/gyms/:gymSlug" | "/gyms/:gymSlug/:scenarioSlug" | "/sitemap.xml" | "/robots.txt" | "/gyms" | "/feed.xml" | "/llms.txt" | "/toolbelt" | "/toolbelt/deck-check";
+    page: "/" | "/academy/:guide/:chapter" | "/academy/:guide" | "/newsletter/:editionId" | "/newsletter" | "/academy/glossary" | "/articles" | "/academy" | "/articles/:slug" | "/gyms/:gymSlug" | "/gyms/:gymSlug/:scenarioSlug" | "/sitemap.xml" | "/robots.txt" | "/gyms" | "/feed.xml" | "/llms.txt" | "/toolbelt" | "/toolbelt/deck-audit" | "/toolbelt/deck-check";
   };
   "routes/academy.$guide.$chapter.tsx": {
     id: "routes/academy.$guide.$chapter";
@@ -148,7 +151,11 @@ type RouteFiles = {
   };
   "routes/toolbelt.tsx": {
     id: "routes/toolbelt";
-    page: "/toolbelt" | "/toolbelt/deck-check";
+    page: "/toolbelt" | "/toolbelt/deck-audit" | "/toolbelt/deck-check";
+  };
+  "routes/toolbelt.deck-audit.tsx": {
+    id: "routes/toolbelt.deck-audit";
+    page: "/toolbelt/deck-audit";
   };
   "routes/toolbelt.deck-check.tsx": {
     id: "routes/toolbelt.deck-check";
@@ -182,6 +189,7 @@ type RouteModules = {
   "routes/feed[.]xml": typeof import("./app/routes/feed[.]xml.ts");
   "routes/llms[.]txt": typeof import("./app/routes/llms[.]txt.ts");
   "routes/toolbelt": typeof import("./app/routes/toolbelt.tsx");
+  "routes/toolbelt.deck-audit": typeof import("./app/routes/toolbelt.deck-audit.tsx");
   "routes/toolbelt.deck-check": typeof import("./app/routes/toolbelt.deck-check.tsx");
   "routes/toolbelt._index": typeof import("./app/routes/toolbelt._index.tsx");
   "routes/_index": typeof import("./app/routes/_index.tsx");
