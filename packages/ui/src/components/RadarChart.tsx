@@ -122,7 +122,7 @@ export function RadarChart({
       {/* Overlay polygon */}
       {overlay?.length === n && (
         <polygon
-          className="fill-current opacity-10 stroke-current opacity-30"
+          className="fill-current stroke-current [fill-opacity:0.1] [stroke-opacity:0.3]"
           points={buildPolygonPoints(overlay, cx, cy, maxRadius, MAX_SCORE)}
           strokeDasharray="4 2"
           strokeWidth="1.5"

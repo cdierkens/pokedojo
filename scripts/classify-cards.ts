@@ -1,4 +1,3 @@
-#!/usr/bin/env npx tsx
 /**
  * Classify card roles using Gemini and write to Firestore cache.
  *
@@ -10,9 +9,6 @@
  *
  * Or pipe card IDs (one per line):
  *   echo "TWM-130\nASC-264" | npx tsx scripts/classify-cards.ts --stdin
- *
- * Or pass a decklist file and it will parse card IDs automatically:
- *   npx tsx scripts/classify-cards.ts --decklist deck.txt
  */
 import { Firestore } from "@google-cloud/firestore";
 import { GoogleAuth } from "google-auth-library";
@@ -180,7 +176,7 @@ async function writeToFirestore(db: Firestore, classifications: Map<string, Role
     const ref = db.collection(CARD_ROLES_COLLECTION).doc(id);
     await ref.set({
       classifiedAt: new Date().toISOString(),
-      classifiedBy: "gemini-2.5-flash",
+      classifiedBy: "llm",
       roles: roles.map((r) => ({ axis: r.axis, strength: r.strength })),
     });
     console.log(`  ✓ ${id}: ${roles.length} role(s)`);

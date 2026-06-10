@@ -40,7 +40,7 @@ export interface CardRoleEntry {
   readonly strength: number; // 1-10
 }
 
-/** Role classification stored on a card document */
+/** Role classification stored in the `card_roles` Firestore collection, keyed by card ID */
 export interface CardRoles {
   readonly classifiedAt: string;
   readonly classifiedBy: "llm" | "manual";

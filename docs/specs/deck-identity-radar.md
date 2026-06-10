@@ -48,7 +48,7 @@ Derived from Academy Build guide chapters (`/academy/build/`):
 
 ### Schema
 
-Each card in Firestore gains a `roles` field:
+Each card's roles are stored in a dedicated `card_roles` collection, keyed by card ID:
 
 ```typescript
 interface CardRoles {

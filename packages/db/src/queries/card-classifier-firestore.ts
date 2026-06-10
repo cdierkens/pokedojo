@@ -169,7 +169,9 @@ function parseRoles(raw: unknown[]): readonly CardRoleEntry[] {
     const record = toRecord(entry);
     if (typeof record.axis !== "string" || typeof record.strength !== "number") continue;
     if (!isAxisId(record.axis)) continue;
-    roles.push({ axis: record.axis, strength: record.strength });
+    const strength = Math.max(0, Math.min(10, record.strength));
+    if (!Number.isFinite(strength)) continue;
+    roles.push({ axis: record.axis, strength });
   }
   return roles;
 }
