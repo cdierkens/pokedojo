@@ -2,7 +2,7 @@ import type { CoachingNote, DeckIdentityResult, OrphanWarning, RadarScore } from
 import type { ActionFunctionArgs } from "react-router";
 
 import { ArchetypeProfileQueries, ArchetypeProfileQueriesLayer, CardClassifier, CardClassifierLive } from "@pokedojo/db";
-import { computeOverlay, detectOrphans, generateCoaching, matchArchetype, scoreDeck } from "@pokedojo/logic/src/deck-audit";
+import { computeOverlay, detectOrphans, generateCoaching, matchArchetype, normalizeEnergyName, scoreDeck } from "@pokedojo/logic/src/deck-audit";
 import { parseDecklist } from "@pokedojo/logic/src/decklist/parser";
 import { RadarChart } from "@pokedojo/ui";
 import { Effect } from "effect";
@@ -35,9 +35,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   const program = Effect.gen(function* () {
-    // 1. Gather all unique card names from deck
+    // 1. Gather all unique card names from deck (normalize energy names)
     const cardNames = parsed.sections.flatMap((s) =>
-      s.entries.map((e) => e.name),
+      s.entries.map((e) => normalizeEnergyName(e.name)),
     );
 
     // 2. Get cached role classifications
