@@ -52,35 +52,46 @@ export function makeCardClassifier(
   db: ClassifierDb,
   llm: LlmClassifier,
 ): CardClassifier {
+  const readOneDoc = (id: string) =>
+    Effect.tryPromise({
+      catch: (err) => classifyFirestoreError("cardClassifier.readCache", err),
+      try: async () => {
+        const snap = await db.collection(CARD_ROLES_COLLECTION).doc(id).get();
+        return { id, snap };
+      },
+    });
+
   const readFromCache = (
     cardIds: readonly string[],
   ): Effect.Effect<
     { classified: Map<string, readonly CardRoleEntry[]>; unclassified: string[] },
     FirestoreInfraError
   > =>
-    Effect.tryPromise({
-      catch: (err) => classifyFirestoreError("cardClassifier.readCache", err),
-      try: async () => {
-        const classified = new Map<string, readonly CardRoleEntry[]>();
-        const unclassified: string[] = [];
+    Effect.gen(function* () {
+      const classified = new Map<string, readonly CardRoleEntry[]>();
+      const unclassified: string[] = [];
 
-        if (cardIds.length === 0) {
-          return { classified, unclassified };
-        }
-
-        for (const id of cardIds) {
-          const snap = await db.collection(CARD_ROLES_COLLECTION).doc(id).get();
-          if (snap.exists) {
-            const data = snap.data();
-            const roles = Array.isArray(data?.roles) ? parseRoles(data.roles) : [];
-            classified.set(id, roles);
-          } else {
-            unclassified.push(id);
-          }
-        }
-
+      if (cardIds.length === 0) {
         return { classified, unclassified };
-      },
+      }
+
+      // Batch read all docs in parallel to avoid N+1 sequential round-trips
+      const snapshots = yield* Effect.all(
+        cardIds.map((id) => readOneDoc(id)),
+        { concurrency: "unbounded" },
+      );
+
+      for (const { id, snap } of snapshots) {
+        if (snap.exists) {
+          const data = snap.data();
+          const roles = Array.isArray(data?.roles) ? parseRoles(data.roles) : [];
+          classified.set(id, roles);
+        } else {
+          unclassified.push(id);
+        }
+      }
+
+      return { classified, unclassified };
     });
 
   const writeToCache = (
@@ -176,11 +187,15 @@ export const CardClassifierLayer = Layer.effect(
   CardClassifierTag,
   Effect.gen(function* () {
     const { db } = yield* FirestoreClient;
-    // LLM classifier must be provided separately — not available here
-    // This layer is for cache-only usage; full pipeline needs LLM layer too
+    // This layer is for cache-only usage. The LLM errors if called, preventing
+    // accidental cache poisoning with empty classifications.
     const noopLlm: LlmClassifier = {
-      classifyCards: (ids) =>
-        Effect.succeed(new Map(ids.map((id) => [id, []]))),
+      classifyCards: () =>
+        Effect.fail({
+          _tag: "ClassifierError",
+          cause: undefined,
+          message: "LLM classifier not configured — this layer supports cache-only reads. Provide a real LlmClassifier for full classification.",
+        }),
     };
     return makeCardClassifier(db, noopLlm);
   }),

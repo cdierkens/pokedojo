@@ -14,8 +14,8 @@ describe("computeOverlay", () => {
 
     const roleMap: CardRoleMap = new Map([
       ["ASC-256", [{ axis: "gust-targeting", strength: 10 }]],
-      ["POR-71", [{ axis: "disruption-control", strength: 7 }]],
       ["ASC-264", [{ axis: "draw-search", strength: 8 }, { axis: "consistency-setup", strength: 6 }]],
+      ["POR-71", [{ axis: "disruption-control", strength: 7 }]],
     ]);
 
     const result = computeOverlay(coreCards, roleMap);

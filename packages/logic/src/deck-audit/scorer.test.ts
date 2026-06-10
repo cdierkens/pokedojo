@@ -42,11 +42,11 @@ const mockDecklist: ParsedDecklist = {
 // Card-ID-keyed role map (the new correct way)
 const mockRoleMap: CardRoleMap = new Map([
   ["ASC-256", [{ axis: "gust-targeting", strength: 10 }]],        // Boss's Orders
-  ["TWM-223", [{ axis: "consistency-setup", strength: 9 }, { axis: "draw-search", strength: 3 }]], // Buddy-Buddy Poffin
-  ["POR-71", [{ axis: "disruption-control", strength: 7 }]],      // Crushing Hammer
-  ["DRI-222", [{ axis: "draw-search", strength: 6 }, { axis: "disruption-control", strength: 7 }]], // Judge
-  ["SSP-251", [{ axis: "recovery-tech", strength: 8 }]],          // Night Stretcher
   ["ASC-264", [{ axis: "draw-search", strength: 5 }, { axis: "consistency-setup", strength: 8 }]], // Ultra Ball
+  ["DRI-222", [{ axis: "draw-search", strength: 6 }, { axis: "disruption-control", strength: 7 }]], // Judge
+  ["POR-71", [{ axis: "disruption-control", strength: 7 }]],      // Crushing Hammer
+  ["SSP-251", [{ axis: "recovery-tech", strength: 8 }]],          // Night Stretcher
+  ["TWM-223", [{ axis: "consistency-setup", strength: 9 }, { axis: "draw-search", strength: 3 }]], // Buddy-Buddy Poffin
 ]);
 
 describe("scoreDeck", () => {
@@ -106,9 +106,9 @@ describe("scoreDeck", () => {
     // Give cards extremely high strength to exceed benchmark (keyed by card ID)
     const overpoweredRoleMap: CardRoleMap = new Map([
       ["ASC-256", [{ axis: "recovery-tech", strength: 10 }]],  // Boss's Orders
-      ["TWM-223", [{ axis: "recovery-tech", strength: 10 }]],  // Buddy-Buddy Poffin
-      ["POR-71", [{ axis: "recovery-tech", strength: 10 }]],   // Crushing Hammer
       ["ASC-264", [{ axis: "recovery-tech", strength: 10 }]],  // Ultra Ball
+      ["POR-71", [{ axis: "recovery-tech", strength: 10 }]],   // Crushing Hammer
+      ["TWM-223", [{ axis: "recovery-tech", strength: 10 }]],  // Buddy-Buddy Poffin
     ]);
     const scores = scoreDeck(mockDecklist, overpoweredRoleMap);
     const recovery = scores.find((s) => s.axis === "recovery-tech");

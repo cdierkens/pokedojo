@@ -42,9 +42,12 @@ export function computeOverlay(
     if (copies <= 0) continue;
 
     const sectionType = sectionMap[card.category];
-    // Use card.id if available, otherwise synthesize from name
+    // Use card.id if available, otherwise synthesize a unique placeholder
     const cardIdStr = card.id ?? `SYN-${synIndex++}`;
-    const [setCode, numStr] = cardIdStr.split("-");
+    // Split on first hyphen only to handle multi-hyphen IDs (e.g. "PR-SV-165", "energy-psychic")
+    const hyphenIdx = cardIdStr.indexOf("-");
+    const setCode = hyphenIdx >= 0 ? cardIdStr.slice(0, hyphenIdx) : cardIdStr;
+    const numStr = hyphenIdx >= 0 ? cardIdStr.slice(hyphenIdx + 1) : "0";
     const collectorNumber = Number(numStr) || 0;
     sections[sectionType].push({
       count: copies,

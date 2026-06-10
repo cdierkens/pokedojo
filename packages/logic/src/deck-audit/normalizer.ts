@@ -25,32 +25,19 @@ const ENERGY_TYPE_MAP: ReadonlyMap<string, string> = new Map([
 const TCGLIVE_PATTERN = /^Basic \{([A-Z])\} Energy$/;
 const CANONICAL_PATTERN = /^(Colorless|Darkness|Fighting|Grass|Lightning|Metal|Dragon|Psychic|Fire|Water) Energy$/;
 
-/**
- * Produce a stable card ID. Energy cards get synthetic "energy-{type}" keys
- * (since all printings are functionally identical). All others get "{setCode}-{number}".
- */
-export function cardId(name: string, setCode: string, collectorNumber: number): string {
-  const normalized = normalizeEnergyName(name);
-  if (CANONICAL_PATTERN.test(normalized)) {
-    const typeName = normalized.replace(" Energy", "").toLowerCase();
-    return `energy-${typeName}`;
-  }
-  return `${setCode}-${collectorNumber}`;
+interface CardIdMapResult {
+  /** Card ID → copy count */
+  readonly cardCounts: Map<string, number>;
+  /** Card ID → display name (normalized for energy) */
+  readonly cardNames: Map<string, string>;
 }
 
 interface DecklistSection {
   readonly entries: readonly {
     readonly count: number;
     readonly name: string;
-    readonly ref: { readonly setCode: string; readonly collectorNumber: number };
+    readonly ref: { readonly collectorNumber: number; readonly setCode: string; };
   }[];
-}
-
-interface CardIdMapResult {
-  /** Card ID → copy count */
-  readonly cardCounts: Map<string, number>;
-  /** Card ID → display name (normalized for energy) */
-  readonly cardNames: Map<string, string>;
 }
 
 /**
@@ -88,6 +75,19 @@ export function buildNormalizedCardMap(
     }
   }
   return cards;
+}
+
+/**
+ * Produce a stable card ID. Energy cards get synthetic "energy-{type}" keys
+ * (since all printings are functionally identical). All others get "{setCode}-{number}".
+ */
+export function cardId(name: string, setCode: string, collectorNumber: number): string {
+  const normalized = normalizeEnergyName(name);
+  if (CANONICAL_PATTERN.test(normalized)) {
+    const typeName = normalized.replace(" Energy", "").toLowerCase();
+    return `energy-${typeName}`;
+  }
+  return `${setCode}-${collectorNumber}`;
 }
 
 /**
