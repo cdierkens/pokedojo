@@ -3,9 +3,10 @@ import {
   NewsletterQueriesLive,
 } from '@pokedojo/db';
 import { Effect } from 'effect';
-import { Link, useLoaderData } from 'react-router';
+import { type LoaderFunctionArgs, Link, useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
+import { isDevContext } from '~/lib/feature-flags.server';
 import { buildMeta, SITE_URL } from '~/lib/meta';
 import { runLoader } from '~/lib/run-effect';
 
@@ -13,7 +14,7 @@ export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/", label: "Back to home" }} />;
 }
 
-export async function loader() {
+export async function loader({ request }: LoaderFunctionArgs) {
   const program = Effect.gen(function* () {
     const queries = yield* NewsletterQueries;
     return yield* queries.listEditions();
@@ -24,7 +25,10 @@ export async function loader() {
     { errorMap: { FirestoreConnectionError: 503 }, spanName: "loader.newsletter.index" },
   );
 
-  return { editions };
+  const showDrafts = isDevContext(request);
+  const visible = showDrafts ? editions : editions.filter((e) => e.status !== 'draft');
+
+  return { editions: visible };
 }
 
 export function meta() {
