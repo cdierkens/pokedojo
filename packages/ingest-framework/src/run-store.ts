@@ -85,14 +85,20 @@ export const RunStoreLive = (client: IngestFirestoreClient) =>
         Effect.tryPromise({
           catch: (cause) => classifyFirestoreError(cause, `failRun(${runId})`),
           try: async () => {
-            await client.db
-              .collection(INGEST_RUNS_COLLECTION)
-              .doc(runId)
-              .update({
+            await client.db.runTransaction(async (tx) => {
+              const ref = client.db.collection(INGEST_RUNS_COLLECTION).doc(runId);
+              const doc = await tx.get(ref);
+              const data = doc.data();
+              // Guard: only fail if still in a non-terminal status
+              if (!data || !["dispatching", "dispatched", "running"].includes(data.status)) {
+                return;
+              }
+              tx.update(ref, {
                 completedAt: new Date(),
-                errors: [...errors],
+                errors: [...(Array.isArray(data.errors) ? data.errors : []), ...errors],
                 status: "failed",
               });
+            });
           },
         }),
       findStaleRuns: (ttlMs) =>
@@ -104,13 +110,17 @@ export const RunStoreLive = (client: IngestFirestoreClient) =>
               .where("status", "in", ["dispatching", "dispatched", "running"])
               .get();
 
-            const cutoff = Date.now() - ttlMs;
+            const now = Date.now();
+            // Match SourceMutex TTL behavior: 2 min for dispatching, provided ttlMs for active runs
+            const DISPATCH_TTL_MS = 2 * 60 * 1000;
             const runs = snapshot.docs.map(docToIngestRun);
             return runs.filter((run: IngestRun) => {
               const activity = run.lastActivity
                 ? new Date(run.lastActivity).getTime()
                 : new Date(run.startedAt).getTime();
-              return activity < cutoff;
+              const age = now - activity;
+              const threshold = run.status === "dispatching" ? DISPATCH_TTL_MS : ttlMs;
+              return age > threshold;
             });
           },
         }),
