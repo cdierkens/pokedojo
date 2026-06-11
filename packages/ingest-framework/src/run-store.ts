@@ -15,6 +15,13 @@ export interface RunStore {
     source: string,
     meta: { readonly params?: Record<string, unknown>; readonly totalDispatched: 0 }
   ) => Effect.Effect<IngestRun, TrackerError>;
+  readonly failRun: (
+    runId: string,
+    errors: readonly string[]
+  ) => Effect.Effect<void, TrackerError>;
+  readonly findStaleRuns: (
+    ttlMs: number
+  ) => Effect.Effect<readonly IngestRun[], TrackerError>;
   readonly getLastCompletedRun: (
     source: string
   ) => Effect.Effect<IngestRun | null, TrackerError>;
@@ -72,6 +79,49 @@ export const RunStoreLive = (client: IngestFirestoreClient) =>
               .doc(id)
               .set({ ...run });
             return run;
+          },
+        }),
+      failRun: (runId, errors) =>
+        Effect.tryPromise({
+          catch: (cause) => classifyFirestoreError(cause, `failRun(${runId})`),
+          try: async () => {
+            await client.db.runTransaction(async (tx) => {
+              const ref = client.db.collection(INGEST_RUNS_COLLECTION).doc(runId);
+              const doc = await tx.get(ref);
+              const data = doc.data();
+              // Guard: only fail if still in a non-terminal status
+              if (!data || !["dispatched", "dispatching", "running"].includes(data.status)) {
+                return;
+              }
+              tx.update(ref, {
+                completedAt: new Date(),
+                errors: [...(Array.isArray(data.errors) ? data.errors : []), ...errors],
+                status: "failed",
+              });
+            });
+          },
+        }),
+      findStaleRuns: (ttlMs) =>
+        Effect.tryPromise({
+          catch: (cause) => classifyFirestoreError(cause, "findStaleRuns"),
+          try: async () => {
+            const snapshot = await client.db
+              .collection(INGEST_RUNS_COLLECTION)
+              .where("status", "in", ["dispatched", "dispatching", "running"])
+              .get();
+
+            const now = Date.now();
+            // Match SourceMutex TTL behavior: 2 min for dispatching, provided ttlMs for active runs
+            const DISPATCH_TTL_MS = 2 * 60 * 1000;
+            const runs = snapshot.docs.map(docToIngestRun);
+            return runs.filter((run: IngestRun) => {
+              const activity = run.lastActivity
+                ? new Date(run.lastActivity).getTime()
+                : new Date(run.startedAt).getTime();
+              const age = now - activity;
+              const threshold = run.status === "dispatching" ? DISPATCH_TTL_MS : ttlMs;
+              return age > threshold;
+            });
           },
         }),
       getLastCompletedRun: (source) =>

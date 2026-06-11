@@ -51,6 +51,8 @@ function makeMockRunStore() {
             completedAt: new Date(), errors: [], id: `${source}-done`, itemsFailed: 0,
             itemsProcessed: 0, source, startedAt: new Date(), status: "completed",
           } satisfies IngestRun),
+        failRun: () => Effect.void,
+        findStaleRuns: () => Effect.succeed([]),
         getLastCompletedRun: () => Effect.succeed(null),
         getLastRun: (_source) => Effect.succeed(null),
         getRun: () => Effect.succeed(null),

@@ -57,6 +57,8 @@ const RunServicesLayer = Layer.mergeAll(
     RunStore,
     RunStore.of({
       createCompletedRun: () => Effect.succeed({ completedAt: new Date(), errors: [], id: `run-${Date.now()}`, itemsFailed: 0, itemsProcessed: 0, source: PIPELINE, startedAt: new Date(), status: "completed" }),
+      failRun: () => Effect.succeed(undefined),
+      findStaleRuns: () => Effect.succeed([]),
       getLastCompletedRun: () => Effect.succeed(null),
       getLastRun: () => Effect.succeed(null),
       getRun: () => Effect.succeed(null),
