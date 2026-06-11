@@ -54,7 +54,7 @@ export const SourceMutexLive = (client: IngestFirestoreClient) =>
             const snapshot = await client.db
               .collection(INGEST_RUNS_COLLECTION)
               .where("source", "==", source)
-              .where("status", "in", ["dispatching", "dispatched", "running"])
+              .where("status", "in", ["dispatched", "dispatching", "running"])
               .limit(1)
               .get();
 
@@ -76,7 +76,7 @@ export const SourceMutexLive = (client: IngestFirestoreClient) =>
               const snapshot = await client.db
                 .collection(INGEST_RUNS_COLLECTION)
                 .where("source", "==", source)
-                .where("status", "in", ["dispatching", "dispatched", "running"])
+                .where("status", "in", ["dispatched", "dispatching", "running"])
                 .limit(1)
                 .get();
 
@@ -88,7 +88,7 @@ export const SourceMutexLive = (client: IngestFirestoreClient) =>
                   const staleDoc = await tx.get(staleRef);
                   const staleData = staleDoc.data();
 
-                  if (!staleData || !["dispatching", "dispatched", "running"].includes(staleData.status)) {
+                  if (!staleData || !["dispatched", "dispatching", "running"].includes(staleData.status)) {
                     return { _tag: "cleared" as const };
                   }
 

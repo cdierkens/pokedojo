@@ -90,7 +90,7 @@ export const RunStoreLive = (client: IngestFirestoreClient) =>
               const doc = await tx.get(ref);
               const data = doc.data();
               // Guard: only fail if still in a non-terminal status
-              if (!data || !["dispatching", "dispatched", "running"].includes(data.status)) {
+              if (!data || !["dispatched", "dispatching", "running"].includes(data.status)) {
                 return;
               }
               tx.update(ref, {
@@ -107,7 +107,7 @@ export const RunStoreLive = (client: IngestFirestoreClient) =>
           try: async () => {
             const snapshot = await client.db
               .collection(INGEST_RUNS_COLLECTION)
-              .where("status", "in", ["dispatching", "dispatched", "running"])
+              .where("status", "in", ["dispatched", "dispatching", "running"])
               .get();
 
             const now = Date.now();
