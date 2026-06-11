@@ -15,10 +15,11 @@ import { Effect, Layer } from "effect";
 
 import { clearStaleCommand } from "./commands/clear-stale.js";
 import { statusCommand } from "./commands/status.js";
+import { triggerCommand } from "./commands/trigger.js";
 
 const rootCommand = Command.make("ops").pipe(
   Command.withDescription("PokeDojo operations CLI"),
-  Command.withSubcommands([clearStaleCommand, statusCommand]),
+  Command.withSubcommands([clearStaleCommand, statusCommand, triggerCommand]),
 );
 
 const cli = Command.run(rootCommand, {
