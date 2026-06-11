@@ -1,6 +1,6 @@
 ---
 name: triggering-ingest-runs
-description: Use when you need to manually trigger a source run via the Cloud Run dispatch endpoint.
+description: Use when you need to manually trigger a source run via the Cloud Run dispatch endpoint. Also use for backfilling, replaying, or re-running a source for a specific date range.
 ---
 
 # Triggering Ingest Runs
@@ -9,8 +9,19 @@ description: Use when you need to manually trigger a source run via the Cloud Ru
 
 ```
 POST /dispatch
-Body: { "source": "<source-name>" }
+Body: { "source": "<source-name>", "params": {} }
 ```
+
+## Params (optional overrides)
+
+Pass `params` to customize behavior per-source:
+
+| Source | Supported params |
+|--------|-----------------|
+| `tcgdex` | `{ "force": true }` — ignore watermark, re-ingest all; `{ "setLimit": 5 }` — limit sets processed |
+| All sources | `params` is passed through to discover/work phases. Most sources don't use it yet. |
+
+**Note:** There is no generic `since` or date-range param. To "backfill" a source, you typically need to clear its watermark (set last completed run's watermark to an earlier state) and re-trigger. For `tcgdex`, use `force: true`.
 
 ## Trigger Remotely (production)
 

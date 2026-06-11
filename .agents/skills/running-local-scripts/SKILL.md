@@ -1,6 +1,6 @@
 ---
 name: running-local-scripts
-description: Use when you need to run a TypeScript script locally in this monorepo. Covers module resolution, working directory, and the correct run command.
+description: Use when you need to write, run, or debug a TypeScript script locally in this monorepo. Also load before creating any new .ts script file. Covers module resolution, working directory, and the correct run command.
 ---
 
 # Running Local Scripts

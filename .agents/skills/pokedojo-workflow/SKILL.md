@@ -132,6 +132,40 @@ you observed. "I started the dev server, navigated to /route, confirmed X render
 
 ---
 
+## Operational Tasks (non-development)
+
+Not every task is a feature. For operations and triage:
+
+| Intent | Action |
+|--------|--------|
+| Check pipeline health | `pnpm ops status` (load `ingest-operations` skill) |
+| Diagnose failures | `pnpm ops status --json` then load `reading-cloud-logs` |
+| Clear stuck runs | Load `clearing-stuck-runs` skill |
+| Query Firestore | Load `reading-firestore-data` skill |
+| Query BigQuery | Load `querying-bigquery` skill |
+| Run a local script | Load `running-local-scripts` skill FIRST |
+| Write any `.ts` file | Load `effect-preflight` skill FIRST |
+
+**Key rule:** Prefer existing package commands over writing scripts. Search `package.json` scripts and `scripts/commands/` before creating anything new.
+
+---
+
+## Self-Improvement Trigger
+
+If you fail 2+ times on the same objective:
+
+1. **STOP** attempting workarounds
+2. **Search** for existing scripts/commands that do what you need (`grep`, package.json scripts, `scripts/commands/`)
+3. **Read** a nearby existing file that does something similar — copy its patterns
+4. If nothing exists, **propose ONE durable fix** to the owner:
+   - A new ops CLI command? (best — removes all invention)
+   - A package.json script alias? (good — discoverable)
+   - A skill update? (good — better routing)
+   - A new agent-pattern doc? (last resort — passive)
+5. **Get approval** before creating throwaway scripts
+
+---
+
 ## Monorepo Structure
 
 | Package | Purpose | Side Effects? |
