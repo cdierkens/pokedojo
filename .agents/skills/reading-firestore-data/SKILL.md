@@ -1,6 +1,6 @@
 ---
 name: reading-firestore-data
-description: Use when checking run status, watermarks, active runs, or any Firestore state for the ingest pipeline.
+description: Use when checking whether a specific source ran today, last run time, watermarks, active runs, or reading Firestore ingest state directly. For broad health overview use ingest-operations first.
 ---
 
 # Reading Firestore Data

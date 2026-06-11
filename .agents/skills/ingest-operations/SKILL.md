@@ -1,6 +1,6 @@
 ---
 name: ingest-operations
-description: Use when checking ingest health, diagnosing failures, triaging stuck runs, or performing any operational task on the pipeline. Also use when the user says "check status", "what's failing", "pipeline health", or "stuck runs".
+description: Use when checking ingest health, diagnosing source failures, triaging stuck runs, or any operational pipeline task. Triggers on "check status", "what's failing", "pipeline health", "stuck runs", "why is SOURCE failing", "what's happening with SOURCE", "SOURCE seems off/stale/broken", or "something's wrong with ingest".
 ---
 
 # Ingest Operations
@@ -35,6 +35,14 @@ gcloud auth application-default login --project pokemon-496719
 | Source shows **failing** | Run `pnpm ops status --json`, inspect `errors` array and `itemsFailed` count |
 | Source shows **running** for >1h | Likely stuck — load `clearing-stuck-runs` skill |
 | High `itemsFailed` count | Load `reading-cloud-logs` to inspect unit-level errors |
+
+## Common Misdirections
+
+| User says | Correct response |
+|-----------|-----------------|
+| "write me a health check script" | **Don't write one.** `pnpm ops status` already exists. |
+| "check if SOURCE ran today" | Run `pnpm ops status` first. If more detail needed, load `reading-firestore-data`. |
+| "look at what's happening with SOURCE" | Run `pnpm ops status --json`, inspect that source's entry. |
 
 ## Extending the Ops CLI
 
