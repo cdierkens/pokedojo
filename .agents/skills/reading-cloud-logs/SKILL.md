@@ -1,6 +1,6 @@
 ---
 name: reading-cloud-logs
-description: Use when checking why a Cloud Run job failed, what errors occurred, or tracing a specific run through logs.
+description: Use when checking why a Cloud Run job failed, what errors occurred, or tracing a specific run through logs. Also use when checking if a Cloud Scheduler cron fired or diagnosing dispatch failures.
 ---
 
 # Reading Cloud Logs
@@ -47,6 +47,20 @@ gcloud logging read \
   --project=pokemon-496719 --limit=50 --format=json --freshness=1h
 ```
 
+**Cloud Scheduler dispatch logs (did the cron fire?):**
+```bash
+gcloud logging read \
+  'resource.labels.service_name="pokedojo-ingest" jsonPayload.mode="dispatch"' \
+  --project=pokemon-496719 --limit=10 --format="table(timestamp,jsonPayload.source,jsonPayload.message)" --freshness=1d
+```
+
+**Check scheduler job execution history:**
+```bash
+gcloud scheduler jobs describe pokedojo-<job-name>-daily \
+  --project=pokemon-496719 --location=us-east4
+# Look at lastAttemptTime and status fields
+```
+
 ## Rules
 
 - Always include `--freshness` to bound the query (default `1d`)
@@ -54,3 +68,4 @@ gcloud logging read \
 - Use `--format=json` when you need structured data, `table(...)` for quick scans
 - For dispatch issues, look at `jsonPayload.mode="dispatch"`
 - For work unit issues, look at `jsonPayload.mode="work"`
+- For scheduler issues, check the job's lastAttemptTime first, then dispatch logs
