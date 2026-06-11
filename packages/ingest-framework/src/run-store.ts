@@ -15,6 +15,13 @@ export interface RunStore {
     source: string,
     meta: { readonly params?: Record<string, unknown>; readonly totalDispatched: 0 }
   ) => Effect.Effect<IngestRun, TrackerError>;
+  readonly failRun: (
+    runId: string,
+    errors: readonly string[]
+  ) => Effect.Effect<void, TrackerError>;
+  readonly findStaleRuns: (
+    ttlMs: number
+  ) => Effect.Effect<readonly IngestRun[], TrackerError>;
   readonly getLastCompletedRun: (
     source: string
   ) => Effect.Effect<IngestRun | null, TrackerError>;
@@ -72,6 +79,39 @@ export const RunStoreLive = (client: IngestFirestoreClient) =>
               .doc(id)
               .set({ ...run });
             return run;
+          },
+        }),
+      failRun: (runId, errors) =>
+        Effect.tryPromise({
+          catch: (cause) => classifyFirestoreError(cause, `failRun(${runId})`),
+          try: async () => {
+            await client.db
+              .collection(INGEST_RUNS_COLLECTION)
+              .doc(runId)
+              .update({
+                completedAt: new Date(),
+                errors: [...errors],
+                status: "failed",
+              });
+          },
+        }),
+      findStaleRuns: (ttlMs) =>
+        Effect.tryPromise({
+          catch: (cause) => classifyFirestoreError(cause, "findStaleRuns"),
+          try: async () => {
+            const snapshot = await client.db
+              .collection(INGEST_RUNS_COLLECTION)
+              .where("status", "in", ["dispatching", "dispatched", "running"])
+              .get();
+
+            const cutoff = Date.now() - ttlMs;
+            const runs = snapshot.docs.map(docToIngestRun);
+            return runs.filter((run: IngestRun) => {
+              const activity = run.lastActivity
+                ? new Date(run.lastActivity).getTime()
+                : new Date(run.startedAt).getTime();
+              return activity < cutoff;
+            });
           },
         }),
       getLastCompletedRun: (source) =>
