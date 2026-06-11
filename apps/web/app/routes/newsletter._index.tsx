@@ -3,7 +3,7 @@ import {
   NewsletterQueriesLive,
 } from '@pokedojo/db';
 import { Effect } from 'effect';
-import { type LoaderFunctionArgs, Link, useLoaderData } from 'react-router';
+import { Link, type LoaderFunctionArgs, useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
 import { isDevContext } from '~/lib/feature-flags.server';
