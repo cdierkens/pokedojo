@@ -1,13 +1,23 @@
 /**
  * BigQueryIngest — writes enriched items to the raw_items table via load jobs.
  */
-import { Context, Effect, Layer } from "effect";
+import { Context, Effect, Layer, Schedule } from "effect";
 
 import type { RawItemRow } from "./schema.js";
 
 import { BigQueryClient } from "./client.js";
 import { BigQueryAuthError, BigQueryWriteError } from "./errors.js";
 import { sqlString } from "./sql-string.js";
+
+// --- Retry policy for BQ concurrency errors ---
+
+const isConcurrencyError = (err: BigQueryWriteError): boolean =>
+  err.message.includes("Could not serialize access");
+
+const BQ_RETRY_SCHEDULE = Schedule.intersect(
+  Schedule.recurs(3),
+  Schedule.exponential("2 seconds"),
+);
 
 // --- Service interface ---
 
@@ -198,6 +208,10 @@ export const BigQueryIngestLive = Layer.effect(
             Effect.annotateCurrentSpan("bq.mergedCount", r.mergedCount),
           ])
         ),
+        Effect.retry({
+          schedule: BQ_RETRY_SCHEDULE,
+          while: isConcurrencyError,
+        }),
         Effect.withSpan("bqWrite.merge", {
           attributes: { itemCount: items.length, mergeKeys: mergeKeys.join(",") },
         })
