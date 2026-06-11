@@ -208,16 +208,10 @@ const makeGeminiService = Effect.gen(function* () {
   const generateJson: GeminiServiceApi["generateJson"] = (options) =>
     Effect.gen(function* () {
       const text = yield* generateContent({ ...options, jsonMode: true });
-      const cleaned = stripMarkdownFences(text);
-      return yield* Effect.try({
-        catch: (e) =>
-          new GeminiParseError({
-            message: `Failed to parse Gemini JSON response: ${e instanceof Error ? e.message : String(e)}`,
-            raw: cleaned.slice(0, 500),
-          }),
-        try: () => JSON.parse(cleaned),
-      });
-    });
+      return yield* parseGeminiJson(text);
+    }).pipe(
+      Effect.retry({ times: 2, while: (e) => e._tag === "GeminiParseError" }),
+    );
 
   // -------------------------------------------------------------------------
   // Context Cache methods
@@ -392,6 +386,22 @@ export const GeminiServiceLive: Layer.Layer<GeminiService, GeminiAuthError> = La
 // ---------------------------------------------------------------------------
 // Vertex AI response extraction (safe runtime traversal, no type assertions)
 // ---------------------------------------------------------------------------
+
+/**
+ * Parse a raw Gemini text response as JSON, stripping markdown fences.
+ * Returns Effect that fails with GeminiParseError on invalid JSON.
+ */
+export function parseGeminiJson(text: string): Effect.Effect<unknown, GeminiParseError> {
+  const cleaned = stripMarkdownFences(text);
+  return Effect.try({
+    catch: (e) =>
+      new GeminiParseError({
+        message: `Failed to parse Gemini JSON response: ${e instanceof Error ? e.message : String(e)}`,
+        raw: cleaned.slice(0, 500),
+      }),
+    try: () => JSON.parse(cleaned),
+  });
+}
 
 function extractVertexText(json: unknown): string | undefined {
   if (typeof json !== "object" || json === null) return undefined;
