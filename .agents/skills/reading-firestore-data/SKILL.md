@@ -5,33 +5,63 @@ description: Use when checking run status, watermarks, active runs, or any Fires
 
 # Reading Firestore Data
 
+## Before You Start
+
+For pipeline health overview, run `pnpm ops status` first (load `ingest-operations` skill).
+Only use raw Firestore queries for investigations the ops CLI doesn't cover.
+
+## Script Conventions
+
+All scripts live in `apps/ingest/src/scripts/` and run with:
+
+```bash
+cd apps/ingest && npx tsx src/scripts/<script-name>.ts
+```
+
+Scripts MUST use `Effect.gen` + `FirestoreClientLive` layer (NOT raw `getDb()`).
+Pattern: `async function main()` with `.then(() => process.exit(0))` is the legacy pattern.
+New scripts use `Effect.runPromise(program.pipe(Effect.provide(...))).then(...)`.
+
+## Pre-built Health Check
+
+**Check all ingest run health (active, recent, watermarks):**
+```bash
+cd apps/ingest && npx tsx src/scripts/check-run-health.ts
+```
+
+This is the FIRST thing to run when diagnosing pipeline issues.
+
 ## Collection Structure
 
 - `ingest_runs/{runId}` — Run documents (status, source, watermark, timestamps)
 - `ingest_runs/{runId}/units/{unitId}` — Work unit results (status, error, output)
 
-## Quick Query Script
-
-Write to `apps/ingest/src/scripts/read-firestore.ts`:
+## Effect Pattern for Firestore Scripts
 
 ```typescript
-/* eslint-disable no-console */
-import { getDb } from "@pokedojo/db";
+import { Effect, Layer, Logger, LogLevel } from "effect";
+import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
 
-const db = getDb();
+const program = Effect.gen(function* () {
+  const { db } = yield* FirestoreClient;
+  const snap = yield* Effect.tryPromise({
+    try: () => db.collection("ingest_runs").where("status", "==", "running").get(),
+    catch: (e) => new Error(`Firestore query failed: ${String(e)}`),
+  });
+  // ... process results
+});
 
-// Active/stuck runs
-const runs = await db.collection("ingest_runs")
-  .where("status", "in", ["dispatching", "dispatched", "running"])
-  .get();
-
-for (const doc of runs.docs) {
-  const d = doc.data();
-  console.log(`${doc.id} | ${d.source} | ${d.status} | started: ${d.startedAt?.toDate?.()}`);
-}
+Effect.runPromise(
+  program.pipe(
+    Effect.provide(FirestoreClientLive),
+    Effect.provide(Logger.pretty),
+    Logger.withMinimumLogLevel(LogLevel.Info),
+  ),
+).then(
+  () => process.exit(0),
+  (err) => { process.stderr.write(`❌ ${String(err)}\n`); process.exit(1); },
+);
 ```
-
-Run: `cd apps/ingest && npx tsx src/scripts/read-firestore.ts`
 
 ## Common Queries
 
@@ -63,5 +93,5 @@ db.collection("ingest_runs")
 
 ## Prerequisites
 
-- `GOOGLE_APPLICATION_CREDENTIALS` or default GCP credentials
+- `GOOGLE_APPLICATION_CREDENTIALS` or default GCP credentials (re-auth with `gcloud auth application-default login --project pokemon-496719`)
 - `@pokedojo/db` package (workspace dependency)

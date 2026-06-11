@@ -5,6 +5,10 @@ description: Use when an ingest run is stuck in dispatching/dispatched/running a
 
 # Clearing Stuck Runs
 
+## Before You Start
+
+Run `pnpm ops status` first to confirm which sources are stuck (shows "running" with old timestamps or "stale").
+
 ## When to Use
 
 A run is "stuck" when:
