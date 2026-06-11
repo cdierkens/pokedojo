@@ -64,15 +64,19 @@ export const SourceMutexLive = (client: IngestFirestoreClient) =>
         }),
       startRunAtomic: (source, params) =>
         Effect.gen(function* () {
-          const MUTEX_TTL_MS = 2 * 60 * 1000;
+          // Dispatch phase: 2 min TTL (short — just discovering units)
+          const DISPATCH_TTL_MS = 2 * 60 * 1000;
+          // Active run phase: 10 min TTL (no unit has completed in this window)
+          const ACTIVE_RUN_TTL_MS = 10 * 60 * 1000;
 
           const result = yield* Effect.tryPromise({
             catch: (cause) => classifyFirestoreError(cause, `startRunAtomic(${source})`),
             try: async () => {
+              // Check for ANY active run (dispatching, dispatched, or running)
               const snapshot = await client.db
                 .collection(INGEST_RUNS_COLLECTION)
                 .where("source", "==", source)
-                .where("status", "==", "dispatching")
+                .where("status", "in", ["dispatching", "dispatched", "running"])
                 .limit(1)
                 .get();
 
@@ -84,14 +88,16 @@ export const SourceMutexLive = (client: IngestFirestoreClient) =>
                   const staleDoc = await tx.get(staleRef);
                   const staleData = staleDoc.data();
 
-                  if (staleData?.status !== "dispatching") {
+                  if (!staleData || !["dispatching", "dispatched", "running"].includes(staleData.status)) {
                     return { _tag: "cleared" as const };
                   }
 
                   const lastActivity = staleData.lastActivity?.toDate?.() ?? staleData.startedAt?.toDate?.() ?? new Date(0);
                   const age = Date.now() - lastActivity.getTime();
 
-                  if (age <= MUTEX_TTL_MS) {
+                  // Use shorter TTL for dispatch phase, longer for active runs
+                  const ttl = staleData.status === "dispatching" ? DISPATCH_TTL_MS : ACTIVE_RUN_TTL_MS;
+                  if (age <= ttl) {
                     return { _tag: "conflict" as const, activeRunId: staleDocId };
                   }
 
@@ -106,7 +112,7 @@ export const SourceMutexLive = (client: IngestFirestoreClient) =>
                   } else {
                     tx.update(staleRef, {
                       completedAt: new Date(),
-                      errors: [...(Array.isArray(staleData.errors) ? staleData.errors : []), "Run expired: no activity for 10 minutes"],
+                      errors: [...(Array.isArray(staleData.errors) ? staleData.errors : []), `Run expired: no activity for ${ttl / 60000} minutes`],
                       status: "failed",
                     });
                   }

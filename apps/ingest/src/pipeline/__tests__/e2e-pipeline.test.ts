@@ -156,6 +156,8 @@ describe("Pipeline E2E: dispatch → work all passes → run complete", () => {
       RunStore,
       RunStore.of({
         createCompletedRun: () => Effect.succeed(fakeIngestRun()),
+        failRun: () => Effect.succeed(undefined),
+        findStaleRuns: () => Effect.succeed([]),
         getLastCompletedRun: () => Effect.succeed(null),
         getLastRun: () => Effect.succeed(null),
         getRun: () => Effect.succeed(null),
