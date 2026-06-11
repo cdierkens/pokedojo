@@ -19,6 +19,18 @@ export interface NavItem {
   to: string;
 }
 
+export function isDevContext(request?: Request): boolean {
+  if (process.env.POKEDOJO_ENV === "dev") return true;
+  if (process.env.NODE_ENV === "development") return true;
+  if (request) {
+    const url = new URL(request.url);
+    if (url.hostname === "localhost" || url.hostname.startsWith("dev.")) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export async function isEnabled(flag: FeatureFlag, request?: Request): Promise<boolean> {
   if (isDevContext(request)) return true;
   return client.getBooleanValue(flag, false);
@@ -30,18 +42,6 @@ export async function requireFlag(flag: FeatureFlag, request: Request): Promise<
     // eslint-disable-next-line no-restricted-syntax -- React Router requires throwing Response for route-level 404s
     throw new Response("Not Found", { status: 404 });
   }
-}
-
-function isDevContext(request?: Request): boolean {
-  if (process.env.POKEDOJO_ENV === "dev") return true;
-  if (process.env.NODE_ENV === "development") return true;
-  if (request) {
-    const url = new URL(request.url);
-    if (url.hostname === "localhost" || url.hostname.startsWith("dev.")) {
-      return true;
-    }
-  }
-  return false;
 }
 
 const NAV_ITEMS: NavItem[] = [
