@@ -32,7 +32,7 @@ export async function requireFlag(flag: FeatureFlag, request: Request): Promise<
   }
 }
 
-function isDevContext(request?: Request): boolean {
+export function isDevContext(request?: Request): boolean {
   if (process.env.POKEDOJO_ENV === "dev") return true;
   if (process.env.NODE_ENV === "development") return true;
   if (request) {

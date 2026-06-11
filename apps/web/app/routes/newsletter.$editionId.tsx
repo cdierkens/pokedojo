@@ -8,6 +8,7 @@ import { Effect } from 'effect';
 import { Link, useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
+import { isDevContext } from '~/lib/feature-flags.server';
 import { buildMeta, SITE_URL } from '~/lib/meta';
 import { runLoader } from '~/lib/run-effect';
 
@@ -15,7 +16,7 @@ export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/newsletter", label: "Back to newsletter" }} />;
 }
 
-export async function loader({ params }: LoaderFunctionArgs) {
+export async function loader({ params, request }: LoaderFunctionArgs) {
   const editionId = params.editionId;
   if (!editionId) {
     return Promise.reject(new Response('Edition ID required', { status: 400 }));
@@ -36,6 +37,12 @@ export async function loader({ params }: LoaderFunctionArgs) {
       spanName: "loader.newsletter.edition",
     },
   );
+
+  // Hide draft editions in production
+  if (edition.status === 'draft' && !isDevContext(request)) {
+    // eslint-disable-next-line no-restricted-syntax -- React Router requires throwing Response for route-level 404s
+    throw new Response("Not Found", { status: 404 });
+  }
 
   return { edition };
 }
