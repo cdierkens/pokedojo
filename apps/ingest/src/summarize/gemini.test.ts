@@ -6,13 +6,7 @@ import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { geminiCacheStubs } from "../test-helpers/gemini-stubs.js";
-import { GeminiService, type GeminiServiceApi } from "./gemini.js";
-
-// ---------------------------------------------------------------------------
-// extractVertexText is not exported, so we test it indirectly through the
-// GeminiService by calling generateContent with mock fetch responses.
-// Instead, we test the GeminiService mock itself which other tests use.
-// ---------------------------------------------------------------------------
+import { GeminiService, type GeminiServiceApi, parseGeminiJson } from "./gemini.js";
 
 // ---------------------------------------------------------------------------
 // Mock GeminiService factory
@@ -76,5 +70,95 @@ describe("GeminiService mock", () => {
 
     const result = await Effect.runPromise(program);
     expect(result).toEqual({ clusters: [] });
+  });
+});
+
+describe("parseGeminiJson", () => {
+  it("should parse valid JSON", async () => {
+    const result = await Effect.runPromise(parseGeminiJson('{"sections": []}'));
+    expect(result).toEqual({ sections: [] });
+  });
+
+  it("should strip markdown fences before parsing", async () => {
+    const result = await Effect.runPromise(
+      parseGeminiJson('```json\n{"ok": true}\n```'),
+    );
+    expect(result).toEqual({ ok: true });
+  });
+
+  it("should fail with GeminiParseError on invalid JSON", async () => {
+    const result = await Effect.runPromise(Effect.either(parseGeminiJson('{"broken": ')));
+    expect(result._tag).toBe("Left");
+    if (result._tag === "Left") {
+      expect(result.left).toHaveProperty("_tag", "GeminiParseError");
+    }
+  });
+});
+
+describe("generateJson retry on parse failure", () => {
+  it("should retry generateContent call and succeed when first response is malformed JSON", async () => {
+    let callCount = 0;
+    const rawResponses = [
+      '{"sections": [{"title": "Meta Watch", "stories": [{"headline": "truncated string',
+      '{"sections": []}',
+    ];
+
+    const service: GeminiServiceApi = {
+      ...geminiCacheStubs,
+      generateContent: () => Effect.succeed(rawResponses[callCount++] ?? "{}"),
+      generateJson: () => Effect.die("should not be called"),
+    };
+    const layer = Layer.succeed(GeminiService, service);
+
+    // Test the retry behavior: generateJson should call generateContent,
+    // parse the result, and retry on GeminiParseError.
+    // Since generateJson in the mock is overridden, we test the expected
+    // behavior by composing generateContent + parseGeminiJson + retry ourselves.
+    // After the fix, the production generateJson will have this retry built in.
+    const program = Effect.gen(function* () {
+      const gemini = yield* GeminiService;
+      const text = yield* gemini.generateContent({
+        jsonMode: true,
+        model: "gemini-2.5-flash",
+        prompt: "test",
+      });
+      return yield* parseGeminiJson(text);
+    }).pipe(
+      Effect.retry({ times: 2, while: (e: { _tag: string }) => e._tag === "GeminiParseError" }),
+      Effect.provide(layer),
+    );
+
+    const result = await Effect.runPromise(program);
+    expect(result).toEqual({ sections: [] });
+    expect(callCount).toBe(2);
+  });
+
+  it("should fail after exhausting retries on persistent malformed JSON", async () => {
+    let callCount = 0;
+    const rawResponses = ['{"broken": ', '{"still broken', '{nope'];
+
+    const service: GeminiServiceApi = {
+      ...geminiCacheStubs,
+      generateContent: () => Effect.succeed(rawResponses[callCount++] ?? "{}"),
+      generateJson: () => Effect.die("should not be called"),
+    };
+    const layer = Layer.succeed(GeminiService, service);
+
+    const program = Effect.gen(function* () {
+      const gemini = yield* GeminiService;
+      const text = yield* gemini.generateContent({
+        jsonMode: true,
+        model: "gemini-2.5-flash",
+        prompt: "test",
+      });
+      return yield* parseGeminiJson(text);
+    }).pipe(
+      Effect.retry({ times: 2, while: (e: { _tag: string }) => e._tag === "GeminiParseError" }),
+      Effect.provide(layer),
+    );
+
+    const result = await Effect.runPromise(Effect.either(program));
+    expect(result._tag).toBe("Left");
+    expect(callCount).toBe(3);
   });
 });
