@@ -1,0 +1,92 @@
+import { createActor } from 'xstate';
+import { describe, expect, it } from 'vitest';
+
+import { gymLeaderMachine } from './gym-leader-machine.js';
+
+describe('gymLeaderMachine', () => {
+  const makeGymLeader = () => ({
+    title: 'The Foundation Test',
+    passingScore: 0.6, // 3 of 5
+    parts: [
+      { format: 'true-false' as const, content: { statement: 'True thing', isTrue: true, explanation: 'Yes' } },
+      { format: 'quiz' as const, content: { question: 'Q?', choices: [{ id: 'a', text: 'A', isCorrect: true }], explanation: 'A.' } },
+      { format: 'true-false' as const, content: { statement: 'False thing', isTrue: false, explanation: 'No' } },
+      { format: 'sequencing' as const, content: { actions: ['a', 'b'], correctOrder: ['a', 'b'] } },
+      { format: 'true-false' as const, content: { statement: 'True', isTrue: true, explanation: 'Yes' } },
+    ],
+  });
+
+  it('starts in idle state', () => {
+    const actor = createActor(gymLeaderMachine);
+    actor.start();
+    expect(actor.getSnapshot().value).toBe('idle');
+    actor.stop();
+  });
+
+  it('transitions to presenting on START', () => {
+    const actor = createActor(gymLeaderMachine);
+    actor.start();
+    actor.send({ type: 'START', gymLeader: makeGymLeader() });
+    const snap = actor.getSnapshot();
+    expect(snap.value).toBe('presenting');
+    expect(snap.context.currentPartIndex).toBe(0);
+    expect(snap.context.parts).toHaveLength(5);
+    actor.stop();
+  });
+
+  it('advances to next part on ANSWER_PART without showing feedback', () => {
+    const actor = createActor(gymLeaderMachine);
+    actor.start();
+    actor.send({ type: 'START', gymLeader: makeGymLeader() });
+    actor.send({ type: 'ANSWER_PART', correct: true });
+    const snap = actor.getSnapshot();
+    expect(snap.value).toBe('presenting');
+    expect(snap.context.currentPartIndex).toBe(1);
+    expect(snap.context.partResults).toEqual([true]);
+    actor.stop();
+  });
+
+  it('reaches results after answering all 5 parts', () => {
+    const actor = createActor(gymLeaderMachine);
+    actor.start();
+    actor.send({ type: 'START', gymLeader: makeGymLeader() });
+    actor.send({ type: 'ANSWER_PART', correct: true });
+    actor.send({ type: 'ANSWER_PART', correct: true });
+    actor.send({ type: 'ANSWER_PART', correct: false });
+    actor.send({ type: 'ANSWER_PART', correct: true });
+    actor.send({ type: 'ANSWER_PART', correct: false });
+
+    const snap = actor.getSnapshot();
+    expect(snap.value).toBe('results');
+    expect(snap.context.partResults).toEqual([true, true, false, true, false]);
+    expect(snap.context.correctCount).toBe(3);
+    expect(snap.context.passed).toBe(true); // 3/5 = 0.6 >= 0.6
+    actor.stop();
+  });
+
+  it('fails when below passing score', () => {
+    const actor = createActor(gymLeaderMachine);
+    actor.start();
+    actor.send({ type: 'START', gymLeader: makeGymLeader() });
+    actor.send({ type: 'ANSWER_PART', correct: true });
+    actor.send({ type: 'ANSWER_PART', correct: false });
+    actor.send({ type: 'ANSWER_PART', correct: false });
+    actor.send({ type: 'ANSWER_PART', correct: false });
+    actor.send({ type: 'ANSWER_PART', correct: true });
+
+    const snap = actor.getSnapshot();
+    expect(snap.value).toBe('results');
+    expect(snap.context.passed).toBe(false); // 2/5 = 0.4 < 0.6
+    actor.stop();
+  });
+
+  it('does not give per-part feedback (no feedback state)', () => {
+    const actor = createActor(gymLeaderMachine);
+    actor.start();
+    actor.send({ type: 'START', gymLeader: makeGymLeader() });
+    actor.send({ type: 'ANSWER_PART', correct: true });
+    // Should go straight to presenting part 2, never hit 'feedback'
+    expect(actor.getSnapshot().value).toBe('presenting');
+    actor.stop();
+  });
+});
