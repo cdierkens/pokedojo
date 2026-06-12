@@ -1,7 +1,6 @@
+import { BeltSchema, KataSchema, UserBeltProgressSchema } from '@pokedojo/types';
 import { Schema as S } from 'effect';
 import { Effect, Layer } from 'effect';
-
-import { BeltSchema, KataSchema, UserBeltProgressSchema } from '@pokedojo/types';
 
 import { FirestoreClientLive } from '../firestore-client.js';
 import { ScopedDb, ScopedDbLive } from '../scoped-db.js';

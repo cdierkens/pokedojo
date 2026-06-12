@@ -1,20 +1,20 @@
 import type { QuizQuestion } from '@pokedojo/types';
 
-import { createActor } from 'xstate';
 import { describe, expect, it } from 'vitest';
+import { createActor } from 'xstate';
 
 import { quizMachine } from './quiz-machine.js';
 
 const makePool = (count: number): QuizQuestion[] =>
   Array.from({ length: count }, (_, i) => ({
-    id: `q${i + 1}`,
-    question: `Question ${i + 1}?`,
     choices: [
-      { id: 'a', text: 'Wrong', isCorrect: false },
-      { id: 'b', text: 'Right', isCorrect: true },
-      { id: 'c', text: 'Also wrong', isCorrect: false },
+      { id: 'a', isCorrect: false, text: 'Wrong' },
+      { id: 'b', isCorrect: true, text: 'Right' },
+      { id: 'c', isCorrect: false, text: 'Also wrong' },
     ],
     explanation: `Explanation for question ${i + 1}.`,
+    id: `q${i + 1}`,
+    question: `Question ${i + 1}?`,
   }));
 
 describe('quizMachine', () => {
@@ -29,10 +29,10 @@ describe('quizMachine', () => {
     const actor = createActor(quizMachine);
     actor.start();
     actor.send({
-      type: 'START',
+      passingScore: 0.8,
       questionPool: makePool(10),
       questionsPerAttempt: 3,
-      passingScore: 0.8,
+      type: 'START',
     });
     const snap = actor.getSnapshot();
     expect(snap.value).toBe('presenting');
@@ -45,13 +45,13 @@ describe('quizMachine', () => {
     const actor = createActor(quizMachine);
     actor.start();
     actor.send({
-      type: 'START',
+      passingScore: 0.5,
       questionPool: makePool(5),
       questionsPerAttempt: 2,
-      passingScore: 0.5,
+      type: 'START',
     });
     // Answer the first question
-    actor.send({ type: 'ANSWER', choiceId: 'b' });
+    actor.send({ choiceId: 'b', type: 'ANSWER' });
     const snap = actor.getSnapshot();
     expect(snap.value).toBe('feedback');
     expect(snap.context.lastAnswerCorrect).toBe(true);
@@ -62,12 +62,12 @@ describe('quizMachine', () => {
     const actor = createActor(quizMachine);
     actor.start();
     actor.send({
-      type: 'START',
+      passingScore: 0.5,
       questionPool: makePool(5),
       questionsPerAttempt: 2,
-      passingScore: 0.5,
+      type: 'START',
     });
-    actor.send({ type: 'ANSWER', choiceId: 'b' });
+    actor.send({ choiceId: 'b', type: 'ANSWER' });
     actor.send({ type: 'CONTINUE' });
     const snap = actor.getSnapshot();
     expect(snap.value).toBe('presenting');
@@ -79,16 +79,16 @@ describe('quizMachine', () => {
     const actor = createActor(quizMachine);
     actor.start();
     actor.send({
-      type: 'START',
+      passingScore: 0.5,
       questionPool: makePool(5),
       questionsPerAttempt: 2,
-      passingScore: 0.5,
+      type: 'START',
     });
     // Q1 correct
-    actor.send({ type: 'ANSWER', choiceId: 'b' });
+    actor.send({ choiceId: 'b', type: 'ANSWER' });
     actor.send({ type: 'CONTINUE' });
     // Q2 wrong
-    actor.send({ type: 'ANSWER', choiceId: 'a' });
+    actor.send({ choiceId: 'a', type: 'ANSWER' });
     actor.send({ type: 'CONTINUE' });
 
     const snap = actor.getSnapshot();
@@ -103,15 +103,15 @@ describe('quizMachine', () => {
     const actor = createActor(quizMachine);
     actor.start();
     actor.send({
-      type: 'START',
+      passingScore: 0.5,
       questionPool: makePool(5),
       questionsPerAttempt: 2,
-      passingScore: 0.5,
+      type: 'START',
     });
     // Both correct → 100%
-    actor.send({ type: 'ANSWER', choiceId: 'b' });
+    actor.send({ choiceId: 'b', type: 'ANSWER' });
     actor.send({ type: 'CONTINUE' });
-    actor.send({ type: 'ANSWER', choiceId: 'b' });
+    actor.send({ choiceId: 'b', type: 'ANSWER' });
     actor.send({ type: 'CONTINUE' });
 
     const snap = actor.getSnapshot();
@@ -122,15 +122,15 @@ describe('quizMachine', () => {
     const actor = createActor(quizMachine);
     actor.start();
     actor.send({
-      type: 'START',
+      passingScore: 0.8,
       questionPool: makePool(5),
       questionsPerAttempt: 2,
-      passingScore: 0.8,
+      type: 'START',
     });
     // 1 correct, 1 wrong → 50%
-    actor.send({ type: 'ANSWER', choiceId: 'b' });
+    actor.send({ choiceId: 'b', type: 'ANSWER' });
     actor.send({ type: 'CONTINUE' });
-    actor.send({ type: 'ANSWER', choiceId: 'a' });
+    actor.send({ choiceId: 'a', type: 'ANSWER' });
     actor.send({ type: 'CONTINUE' });
 
     const snap = actor.getSnapshot();
@@ -141,10 +141,10 @@ describe('quizMachine', () => {
     const actor = createActor(quizMachine);
     actor.start();
     actor.send({
-      type: 'START',
+      passingScore: 0.8,
       questionPool: makePool(20),
       questionsPerAttempt: 5,
-      passingScore: 0.8,
+      type: 'START',
     });
     const snap = actor.getSnapshot();
     const ids = snap.context.questions.map((q) => q.id);
@@ -157,12 +157,12 @@ describe('quizMachine', () => {
     const actor = createActor(quizMachine);
     actor.start();
     actor.send({
-      type: 'START',
+      passingScore: 0.8,
       questionPool: makePool(5),
       questionsPerAttempt: 1,
-      passingScore: 0.8,
+      type: 'START',
     });
-    actor.send({ type: 'ANSWER', choiceId: 'a' }); // wrong
+    actor.send({ choiceId: 'a', type: 'ANSWER' }); // wrong
     const snap = actor.getSnapshot();
     expect(snap.context.lastAnswerCorrect).toBe(false);
     actor.stop();

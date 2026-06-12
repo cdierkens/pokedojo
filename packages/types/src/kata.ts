@@ -1,6 +1,6 @@
 import { Schema as S } from "effect";
 
-import { BoardStateSchema, DecisionScenarioSchema } from "./index.js";
+import { BoardStateSchema, DecisionScenarioSchema } from "./board.js";
 
 // ─── Literals ───────────────────────────────────────────────────────────────
 

@@ -16,14 +16,14 @@ describe("Kata schemas", () => {
       const raw = {
         questionPool: [
           {
-            id: "q1",
-            question: "What type is Charizard ex weak to?",
             cardRefs: ["sv3pt5-6"],
             choices: [
-              { id: "a", text: "Lightning", isCorrect: false },
-              { id: "b", text: "Water", isCorrect: true },
+              { id: "a", isCorrect: false, text: "Lightning" },
+              { id: "b", isCorrect: true, text: "Water" },
             ],
             explanation: "Fire-types are weak to Water.",
+            id: "q1",
+            question: "What type is Charizard ex weak to?",
           },
         ],
       };
@@ -36,13 +36,13 @@ describe("Kata schemas", () => {
       const raw = {
         questionPool: [
           {
-            id: "q1",
-            question: "How many prize cards do you start with?",
             choices: [
-              { id: "a", text: "4", isCorrect: false },
-              { id: "b", text: "6", isCorrect: true },
+              { id: "a", isCorrect: false, text: "4" },
+              { id: "b", isCorrect: true, text: "6" },
             ],
             explanation: "Each player starts with 6 prize cards.",
+            id: "q1",
+            question: "How many prize cards do you start with?",
           },
         ],
       };
@@ -56,10 +56,10 @@ describe("Kata schemas", () => {
       const raw = {
         questionPool: [
           {
-            id: "tf1",
-            statement: "You can play a Supporter on your first turn going first.",
-            isTrue: false,
             explanation: "The player going first cannot play a Supporter.",
+            id: "tf1",
+            isTrue: false,
+            statement: "You can play a Supporter on your first turn going first.",
           },
         ],
       };
@@ -73,8 +73,10 @@ describe("Kata schemas", () => {
       const raw = {
         questionPool: [
           {
-            id: "seq1",
-            setup: "You have Ultra Ball and Professor's Research in hand.",
+            actions: [
+              { correctPosition: 1, id: "a1", text: "Play Ultra Ball" },
+              { correctPosition: 2, id: "a2", text: "Play Professor's Research" },
+            ],
             boardState: {
               active: "sv3pt5-6",
               bench: [],
@@ -83,11 +85,9 @@ describe("Kata schemas", () => {
               hand: ["ultra-ball", "professors-research"],
               prizes: 6,
             },
-            actions: [
-              { id: "a1", text: "Play Ultra Ball", correctPosition: 1 },
-              { id: "a2", text: "Play Professor's Research", correctPosition: 2 },
-            ],
             explanation: "Thin before draw.",
+            id: "seq1",
+            setup: "You have Ultra Ball and Professor's Research in hand.",
           },
         ],
       };
@@ -99,15 +99,15 @@ describe("Kata schemas", () => {
   describe("KataSchema", () => {
     it("decodes a kata definition", () => {
       const raw = {
-        slug: "first-turn-rules",
-        title: "First Turn Rules",
         beltSlug: "white",
+        content: { questionPool: [] },
         format: "true-false",
         order: 1,
-        technique: "rules",
-        questionsPerAttempt: 5,
         passingScore: 0.8,
-        content: { questionPool: [] },
+        questionsPerAttempt: 5,
+        slug: "first-turn-rules",
+        technique: "rules",
+        title: "First Turn Rules",
       };
       const result = S.decodeUnknownSync(KataSchema)(raw);
       expect(result.format).toBe("true-false");
@@ -116,15 +116,15 @@ describe("Kata schemas", () => {
 
     it("rejects invalid format", () => {
       const raw = {
-        slug: "test",
-        title: "Test",
         beltSlug: "white",
+        content: {},
         format: "invalid",
         order: 1,
-        technique: "rules",
-        questionsPerAttempt: 5,
         passingScore: 0.8,
-        content: {},
+        questionsPerAttempt: 5,
+        slug: "test",
+        technique: "rules",
+        title: "Test",
       };
       expect(() => S.decodeUnknownSync(KataSchema)(raw)).toThrow();
     });
@@ -133,12 +133,12 @@ describe("Kata schemas", () => {
   describe("BeltSchema", () => {
     it("decodes a belt definition", () => {
       const raw = {
-        slug: "white",
+        description: "Foundations",
+        kataRefs: ["first-turn-rules", "know-your-types"],
         name: "White Belt",
         order: 1,
-        description: "Foundations",
         requiredGraduations: 8,
-        kataRefs: ["first-turn-rules", "know-your-types"],
+        slug: "white",
       };
       const result = S.decodeUnknownSync(BeltSchema)(raw);
       expect(result.kataRefs).toHaveLength(2);
@@ -149,11 +149,11 @@ describe("Kata schemas", () => {
   describe("UserBeltProgressSchema", () => {
     it("decodes progress data", () => {
       const raw = {
-        graduatedKatas: ["first-turn-rules"],
-        highestUnlocked: 2,
-        gymLeaderPassed: false,
-        gymLeaderAttempts: 0,
         beltEarned: false,
+        graduatedKatas: ["first-turn-rules"],
+        gymLeaderAttempts: 0,
+        gymLeaderPassed: false,
+        highestUnlocked: 2,
       };
       const result = S.decodeUnknownSync(UserBeltProgressSchema)(raw);
       expect(result.graduatedKatas).toEqual(["first-turn-rules"]);

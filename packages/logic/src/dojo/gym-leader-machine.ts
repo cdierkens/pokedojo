@@ -49,13 +49,13 @@ export const gymLeaderMachine = createMachine({
       on: {
         ANSWER_PART: [
           {
-            guard: ({ context }) =>
-              context.currentPartIndex < context.parts.length - 1,
             actions: assign(({ context, event }) => ({
               correctCount: event.correct ? context.correctCount + 1 : context.correctCount,
               currentPartIndex: context.currentPartIndex + 1,
               partResults: [...context.partResults, event.correct],
             })),
+            guard: ({ context }) =>
+              context.currentPartIndex < context.parts.length - 1,
             target: 'presenting',
           },
           {

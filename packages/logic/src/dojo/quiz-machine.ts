@@ -2,11 +2,6 @@ import type { QuizQuestion } from '@pokedojo/types';
 
 import { assign, createMachine } from 'xstate';
 
-function drawQuestions(pool: QuizQuestion[], count: number): QuizQuestion[] {
-  const shuffled = [...pool].sort(() => Math.random() - 0.5);
-  return shuffled.slice(0, Math.min(count, pool.length));
-}
-
 export interface QuizContext {
   correctCount: number;
   currentQuestionIndex: number;
@@ -22,6 +17,11 @@ export type QuizEvent =
   | { choiceId: string; type: 'ANSWER' }
   | { passingScore: number; questionPool: QuizQuestion[]; questionsPerAttempt: number; type: 'START' }
   | { type: 'CONTINUE' };
+
+function drawQuestions(pool: QuizQuestion[], count: number): QuizQuestion[] {
+  const shuffled = [...pool].sort(() => Math.random() - 0.5);
+  return shuffled.slice(0, Math.min(count, pool.length));
+}
 
 export const quizMachine = createMachine({
   context: {
@@ -44,11 +44,11 @@ export const quizMachine = createMachine({
       on: {
         CONTINUE: [
           {
-            guard: ({ context }) =>
-              context.currentQuestionIndex < context.questions.length - 1,
             actions: assign({
               currentQuestionIndex: ({ context }) => context.currentQuestionIndex + 1,
             }),
+            guard: ({ context }) =>
+              context.currentQuestionIndex < context.questions.length - 1,
             target: 'presenting',
           },
           {

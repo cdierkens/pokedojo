@@ -2,11 +2,6 @@ import type { TrueFalseQuestion } from '@pokedojo/types';
 
 import { assign, createMachine } from 'xstate';
 
-function drawQuestions(pool: TrueFalseQuestion[], count: number): TrueFalseQuestion[] {
-  const shuffled = [...pool].sort(() => Math.random() - 0.5);
-  return shuffled.slice(0, Math.min(count, pool.length));
-}
-
 export interface TrueFalseContext {
   correctCount: number;
   currentQuestionIndex: number;
@@ -22,6 +17,11 @@ export type TrueFalseEvent =
   | { answer: boolean; type: 'ANSWER' }
   | { passingScore: number; questionPool: TrueFalseQuestion[]; questionsPerAttempt: number; type: 'START' }
   | { type: 'CONTINUE' };
+
+function drawQuestions(pool: TrueFalseQuestion[], count: number): TrueFalseQuestion[] {
+  const shuffled = [...pool].sort(() => Math.random() - 0.5);
+  return shuffled.slice(0, Math.min(count, pool.length));
+}
 
 export const trueFalseMachine = createMachine({
   context: {
@@ -44,11 +44,11 @@ export const trueFalseMachine = createMachine({
       on: {
         CONTINUE: [
           {
-            guard: ({ context }) =>
-              context.currentQuestionIndex < context.questions.length - 1,
             actions: assign({
               currentQuestionIndex: ({ context }) => context.currentQuestionIndex + 1,
             }),
+            guard: ({ context }) =>
+              context.currentQuestionIndex < context.questions.length - 1,
             target: 'presenting',
           },
           {

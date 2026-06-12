@@ -1,16 +1,16 @@
 import type { TrueFalseQuestion } from '@pokedojo/types';
 
-import { createActor } from 'xstate';
 import { describe, expect, it } from 'vitest';
+import { createActor } from 'xstate';
 
 import { trueFalseMachine } from './true-false-machine.js';
 
 const makePool = (count: number): TrueFalseQuestion[] =>
   Array.from({ length: count }, (_, i) => ({
-    id: `tf${i + 1}`,
-    statement: `Statement ${i + 1} is true.`,
-    isTrue: i % 2 === 0,
     explanation: `Explanation for statement ${i + 1}.`,
+    id: `tf${i + 1}`,
+    isTrue: i % 2 === 0,
+    statement: `Statement ${i + 1} is true.`,
   }));
 
 describe('trueFalseMachine', () => {
@@ -25,10 +25,10 @@ describe('trueFalseMachine', () => {
     const actor = createActor(trueFalseMachine);
     actor.start();
     actor.send({
-      type: 'START',
+      passingScore: 0.8,
       questionPool: makePool(10),
       questionsPerAttempt: 3,
-      passingScore: 0.8,
+      type: 'START',
     });
     const snap = actor.getSnapshot();
     expect(snap.value).toBe('presenting');
@@ -38,40 +38,40 @@ describe('trueFalseMachine', () => {
 
   it('marks correct answer for true statement answered true', () => {
     const pool: TrueFalseQuestion[] = [
-      { id: 'tf1', statement: 'True thing', isTrue: true, explanation: 'Yes.' },
+      { explanation: 'Yes.', id: 'tf1', isTrue: true, statement: 'True thing' },
     ];
     const actor = createActor(trueFalseMachine);
     actor.start();
-    actor.send({ type: 'START', questionPool: pool, questionsPerAttempt: 1, passingScore: 0.5 });
-    actor.send({ type: 'ANSWER', answer: true });
+    actor.send({ passingScore: 0.5, questionPool: pool, questionsPerAttempt: 1, type: 'START' });
+    actor.send({ answer: true, type: 'ANSWER' });
     expect(actor.getSnapshot().context.lastAnswerCorrect).toBe(true);
     actor.stop();
   });
 
   it('marks incorrect answer for true statement answered false', () => {
     const pool: TrueFalseQuestion[] = [
-      { id: 'tf1', statement: 'True thing', isTrue: true, explanation: 'Yes.' },
+      { explanation: 'Yes.', id: 'tf1', isTrue: true, statement: 'True thing' },
     ];
     const actor = createActor(trueFalseMachine);
     actor.start();
-    actor.send({ type: 'START', questionPool: pool, questionsPerAttempt: 1, passingScore: 0.5 });
-    actor.send({ type: 'ANSWER', answer: false });
+    actor.send({ passingScore: 0.5, questionPool: pool, questionsPerAttempt: 1, type: 'START' });
+    actor.send({ answer: false, type: 'ANSWER' });
     expect(actor.getSnapshot().context.lastAnswerCorrect).toBe(false);
     actor.stop();
   });
 
   it('completes and graduates at 100%', () => {
     const pool: TrueFalseQuestion[] = [
-      { id: 'tf1', statement: 'True', isTrue: true, explanation: 'Yes.' },
-      { id: 'tf2', statement: 'Also true', isTrue: true, explanation: 'Yes.' },
+      { explanation: 'Yes.', id: 'tf1', isTrue: true, statement: 'True' },
+      { explanation: 'Yes.', id: 'tf2', isTrue: true, statement: 'Also true' },
     ];
     const actor = createActor(trueFalseMachine);
     actor.start();
-    actor.send({ type: 'START', questionPool: pool, questionsPerAttempt: 2, passingScore: 0.5 });
+    actor.send({ passingScore: 0.5, questionPool: pool, questionsPerAttempt: 2, type: 'START' });
     // Both are isTrue:true, so answer true for both
-    actor.send({ type: 'ANSWER', answer: true });
+    actor.send({ answer: true, type: 'ANSWER' });
     actor.send({ type: 'CONTINUE' });
-    actor.send({ type: 'ANSWER', answer: true });
+    actor.send({ answer: true, type: 'ANSWER' });
     actor.send({ type: 'CONTINUE' });
 
     const snap = actor.getSnapshot();
@@ -83,16 +83,16 @@ describe('trueFalseMachine', () => {
 
   it('does not graduate below threshold', () => {
     const pool: TrueFalseQuestion[] = [
-      { id: 'tf1', statement: 'True', isTrue: true, explanation: 'Yes.' },
-      { id: 'tf2', statement: 'Also true', isTrue: true, explanation: 'Yes.' },
+      { explanation: 'Yes.', id: 'tf1', isTrue: true, statement: 'True' },
+      { explanation: 'Yes.', id: 'tf2', isTrue: true, statement: 'Also true' },
     ];
     const actor = createActor(trueFalseMachine);
     actor.start();
-    actor.send({ type: 'START', questionPool: pool, questionsPerAttempt: 2, passingScore: 0.8 });
+    actor.send({ passingScore: 0.8, questionPool: pool, questionsPerAttempt: 2, type: 'START' });
     // Get first right, second wrong
-    actor.send({ type: 'ANSWER', answer: true });
+    actor.send({ answer: true, type: 'ANSWER' });
     actor.send({ type: 'CONTINUE' });
-    actor.send({ type: 'ANSWER', answer: false }); // wrong — isTrue is true
+    actor.send({ answer: false, type: 'ANSWER' }); // wrong — isTrue is true
     actor.send({ type: 'CONTINUE' });
 
     const snap = actor.getSnapshot();

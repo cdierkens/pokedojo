@@ -1,14 +1,17 @@
 import type { SequencingQuestion } from '@pokedojo/types';
 
-import { createActor } from 'xstate';
 import { describe, expect, it } from 'vitest';
+import { createActor } from 'xstate';
 
 import { sequencingMachine } from './sequencing-machine.js';
 
 const makePool = (count: number): SequencingQuestion[] =>
   Array.from({ length: count }, (_, i) => ({
-    id: `seq${i + 1}`,
-    setup: `Scenario ${i + 1}`,
+    actions: [
+      { correctPosition: 1, id: 'a1', text: 'Play Ultra Ball' },
+      { correctPosition: 2, id: 'a2', text: 'Play Rare Candy' },
+      { correctPosition: 3, id: 'a3', text: "Play Professor's Research" },
+    ],
     boardState: {
       active: 'charizard-ex',
       bench: ['pidgey'],
@@ -17,12 +20,9 @@ const makePool = (count: number): SequencingQuestion[] =>
       hand: ['ultra-ball', 'professors-research', 'rare-candy'],
       prizes: 6,
     },
-    actions: [
-      { id: 'a1', text: 'Play Ultra Ball', correctPosition: 1 },
-      { id: 'a2', text: 'Play Rare Candy', correctPosition: 2 },
-      { id: 'a3', text: "Play Professor's Research", correctPosition: 3 },
-    ],
     explanation: 'Thin before draw.',
+    id: `seq${i + 1}`,
+    setup: `Scenario ${i + 1}`,
   }));
 
 describe('sequencingMachine', () => {
@@ -37,10 +37,10 @@ describe('sequencingMachine', () => {
     const actor = createActor(sequencingMachine);
     actor.start();
     actor.send({
-      type: 'START',
+      passingScore: 0.5,
       questionPool: makePool(5),
       questionsPerAttempt: 2,
-      passingScore: 0.5,
+      type: 'START',
     });
     const snap = actor.getSnapshot();
     expect(snap.value).toBe('presenting');
@@ -53,15 +53,15 @@ describe('sequencingMachine', () => {
     const actor = createActor(sequencingMachine);
     actor.start();
     actor.send({
-      type: 'START',
+      passingScore: 0.5,
       questionPool: makePool(5),
       questionsPerAttempt: 1,
-      passingScore: 0.5,
+      type: 'START',
     });
-    actor.send({ type: 'PLACE_ACTION', actionId: 'a1' });
+    actor.send({ actionId: 'a1', type: 'PLACE_ACTION' });
     expect(actor.getSnapshot().context.selectedOrder).toEqual(['a1']);
 
-    actor.send({ type: 'PLACE_ACTION', actionId: 'a3' });
+    actor.send({ actionId: 'a3', type: 'PLACE_ACTION' });
     expect(actor.getSnapshot().context.selectedOrder).toEqual(['a1', 'a3']);
     actor.stop();
   });
@@ -70,14 +70,14 @@ describe('sequencingMachine', () => {
     const actor = createActor(sequencingMachine);
     actor.start();
     actor.send({
-      type: 'START',
+      passingScore: 0.5,
       questionPool: makePool(5),
       questionsPerAttempt: 1,
-      passingScore: 0.5,
+      type: 'START',
     });
-    actor.send({ type: 'PLACE_ACTION', actionId: 'a1' });
-    actor.send({ type: 'PLACE_ACTION', actionId: 'a2' });
-    actor.send({ type: 'REMOVE_ACTION', actionId: 'a1' });
+    actor.send({ actionId: 'a1', type: 'PLACE_ACTION' });
+    actor.send({ actionId: 'a2', type: 'PLACE_ACTION' });
+    actor.send({ actionId: 'a1', type: 'REMOVE_ACTION' });
     expect(actor.getSnapshot().context.selectedOrder).toEqual(['a2']);
     actor.stop();
   });
@@ -86,14 +86,14 @@ describe('sequencingMachine', () => {
     const actor = createActor(sequencingMachine);
     actor.start();
     actor.send({
-      type: 'START',
+      passingScore: 0.5,
       questionPool: makePool(5),
       questionsPerAttempt: 1,
-      passingScore: 0.5,
+      type: 'START',
     });
-    actor.send({ type: 'PLACE_ACTION', actionId: 'a1' });
-    actor.send({ type: 'PLACE_ACTION', actionId: 'a2' });
-    actor.send({ type: 'PLACE_ACTION', actionId: 'a3' });
+    actor.send({ actionId: 'a1', type: 'PLACE_ACTION' });
+    actor.send({ actionId: 'a2', type: 'PLACE_ACTION' });
+    actor.send({ actionId: 'a3', type: 'PLACE_ACTION' });
     actor.send({ type: 'SUBMIT' });
 
     const snap = actor.getSnapshot();
@@ -106,14 +106,14 @@ describe('sequencingMachine', () => {
     const actor = createActor(sequencingMachine);
     actor.start();
     actor.send({
-      type: 'START',
+      passingScore: 0.5,
       questionPool: makePool(5),
       questionsPerAttempt: 1,
-      passingScore: 0.5,
+      type: 'START',
     });
-    actor.send({ type: 'PLACE_ACTION', actionId: 'a3' });
-    actor.send({ type: 'PLACE_ACTION', actionId: 'a1' });
-    actor.send({ type: 'PLACE_ACTION', actionId: 'a2' });
+    actor.send({ actionId: 'a3', type: 'PLACE_ACTION' });
+    actor.send({ actionId: 'a1', type: 'PLACE_ACTION' });
+    actor.send({ actionId: 'a2', type: 'PLACE_ACTION' });
     actor.send({ type: 'SUBMIT' });
 
     const snap = actor.getSnapshot();
@@ -125,33 +125,33 @@ describe('sequencingMachine', () => {
   it('completes and computes score after all questions', () => {
     // Use identical action IDs across both questions so shuffle order doesn't matter
     const makeQ = (id: string): SequencingQuestion => ({
+      actions: [
+        { correctPosition: 1, id: 'first', text: 'First' },
+        { correctPosition: 2, id: 'second', text: 'Second' },
+      ],
+      boardState: { active: 'a', bench: [], deckCount: 50, discard: [], hand: [], prizes: 6 },
+      explanation: 'First then second.',
       id,
       setup: id,
-      boardState: { active: 'a', bench: [], deckCount: 50, discard: [], hand: [], prizes: 6 },
-      actions: [
-        { id: 'first', text: 'First', correctPosition: 1 },
-        { id: 'second', text: 'Second', correctPosition: 2 },
-      ],
-      explanation: 'First then second.',
     });
     const actor = createActor(sequencingMachine);
     actor.start();
     actor.send({
-      type: 'START',
+      passingScore: 0.5,
       questionPool: [makeQ('seq1'), makeQ('seq2')],
       questionsPerAttempt: 2,
-      passingScore: 0.5,
+      type: 'START',
     });
 
     // Q1 correct order
-    actor.send({ type: 'PLACE_ACTION', actionId: 'first' });
-    actor.send({ type: 'PLACE_ACTION', actionId: 'second' });
+    actor.send({ actionId: 'first', type: 'PLACE_ACTION' });
+    actor.send({ actionId: 'second', type: 'PLACE_ACTION' });
     actor.send({ type: 'SUBMIT' });
     actor.send({ type: 'CONTINUE' });
 
     // Q2 wrong order
-    actor.send({ type: 'PLACE_ACTION', actionId: 'second' });
-    actor.send({ type: 'PLACE_ACTION', actionId: 'first' });
+    actor.send({ actionId: 'second', type: 'PLACE_ACTION' });
+    actor.send({ actionId: 'first', type: 'PLACE_ACTION' });
     actor.send({ type: 'SUBMIT' });
     actor.send({ type: 'CONTINUE' });
 
