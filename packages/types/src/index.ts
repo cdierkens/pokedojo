@@ -34,6 +34,43 @@ export { GlossaryTermSchema, SourceRefSchema } from "./glossary.js";
 export type { GlossaryTerm, SourceRef } from "./glossary.js";
 
 export {
+  BeltSchema,
+  DecisionKataContentSchema,
+  GymLeaderContentSchema,
+  GymLeaderPartSchema,
+  KataFormatLiteral,
+  KataSchema,
+  KataTechniqueLiteral,
+  QuizChoiceSchema,
+  QuizKataContentSchema,
+  QuizQuestionSchema,
+  SequencingActionSchema,
+  SequencingKataContentSchema,
+  SequencingQuestionSchema,
+  TrueFalseKataContentSchema,
+  TrueFalseQuestionSchema,
+  UserBeltProgressSchema,
+} from "./kata.js";
+export type {
+  Belt,
+  DecisionKataContent,
+  GymLeaderContent,
+  GymLeaderPart,
+  Kata,
+  KataFormat,
+  KataTechnique,
+  QuizChoice,
+  QuizKataContent,
+  QuizQuestion,
+  SequencingAction,
+  SequencingKataContent,
+  SequencingQuestion,
+  TrueFalseKataContent,
+  TrueFalseQuestion,
+  UserBeltProgress,
+} from "./kata.js";
+
+export {
   ActionAlternativeSchema,
   ActionEventSchema,
   ActionEventTypeSchema,
