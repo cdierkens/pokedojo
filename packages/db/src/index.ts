@@ -33,6 +33,10 @@ export { EditionNotFoundError, NewsletterQueries } from './queries/newsletter.js
 export type { NewsletterFirestoreError } from './queries/newsletter.js';
 export { ScenarioQueriesLayer, ScenarioQueriesLive } from './queries/scenarios-firestore.js';
 
+export { DojoQueriesLayer, DojoQueriesLive } from './queries/dojo-firestore.js';
+export { BeltNotFoundError, DojoQueries, KataNotFoundError } from './queries/dojo.js';
+export type { DojoQueryError } from './queries/dojo.js';
+
 export { ScenarioNotFoundError, ScenarioQueries } from './queries/scenarios.js';
 export {
   scenarioDocRef,
