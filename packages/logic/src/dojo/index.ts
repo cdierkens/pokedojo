@@ -1,6 +1,8 @@
 export { gymLeaderMachine } from './gym-leader-machine.js';
 export type { GymLeaderContext, GymLeaderEvent } from './gym-leader-machine.js';
 
+export { computeGymLeaderProgressUpdate, computeProgressUpdate } from './progress.js';
+
 export { quizMachine } from './quiz-machine.js';
 export type { QuizContext, QuizEvent } from './quiz-machine.js';
 
