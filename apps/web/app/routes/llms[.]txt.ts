@@ -14,18 +14,25 @@ export function loader() {
 ## Content Sections
 
 - [Articles](https://pokedojo.pro/articles): Strategy guides, meta analysis, and competitive Pokémon TCG content
-- [Glossary](https://pokedojo.pro/glossary): Comprehensive Pokémon TCG terminology reference
+- [Academy](https://pokedojo.pro/academy): Structured guides for learning competitive play, deckbuilding, and meta analysis
+- [Glossary](https://pokedojo.pro/academy/glossary): Comprehensive Pokémon TCG terminology reference
 - [Newsletter](https://pokedojo.pro/newsletter): Weekly competitive meta updates and strategy tips
 
 ## Training (The Lab)
 
-- [Jump Start](https://pokedojo.pro/jump-start): Interactive onboarding scenarios for new competitive players
-- [Scenarios](https://pokedojo.pro/scenarios): Decision-point training exercises from real tournament situations
+- [Dojo](https://pokedojo.pro/dojo): Belt-based progression system with katas for structured training
+- [Gyms](https://pokedojo.pro/gyms): Interactive decision-point scenarios from real tournament situations
+
+## Tools
+
+- [Toolbelt](https://pokedojo.pro/toolbelt): Deck analysis and validation tools
+- [Deck Check](https://pokedojo.pro/toolbelt/deck-check): Validate deck legality and format compliance
+- [Deck Audit](https://pokedojo.pro/toolbelt/deck-audit): Analyze deck composition and strategy
 
 ## Resources
 
 - [Sitemap](https://pokedojo.pro/sitemap.xml): Full URL listing
-- [RSS Feed](https://pokedojo.pro/rss.xml): Latest articles feed
+- [RSS Feed](https://pokedojo.pro/feed.xml): Latest articles feed
 
 ## About
 

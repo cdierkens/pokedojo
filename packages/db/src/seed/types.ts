@@ -7,7 +7,9 @@ export interface SeedEntry<T> {
 }
 
 export const PREFIX_MAP: Record<string, string> = {
+  belts: 'blt_',
   gyms: 'gym_',
+  katas: 'kat_',
   scenarios: 'scn_',
   waitlist: 'usr_',
 };

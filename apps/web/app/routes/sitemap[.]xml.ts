@@ -21,10 +21,14 @@ export async function loader(_args: LoaderFunctionArgs) {
   entries.push(
     { loc: `${SITE_URL}/`, priority: 1.0 },
     { loc: `${SITE_URL}/articles`, priority: 0.8 },
-    { loc: `${SITE_URL}/glossary`, priority: 0.8 },
+    { loc: `${SITE_URL}/academy`, priority: 0.8 },
+    { loc: `${SITE_URL}/academy/glossary`, priority: 0.8 },
+    { loc: `${SITE_URL}/dojo`, priority: 0.8 },
+    { loc: `${SITE_URL}/gyms`, priority: 0.8 },
     { loc: `${SITE_URL}/newsletter`, priority: 0.7 },
     { loc: `${SITE_URL}/toolbelt`, priority: 0.6 },
     { loc: `${SITE_URL}/toolbelt/deck-check`, priority: 0.6 },
+    { loc: `${SITE_URL}/toolbelt/deck-audit`, priority: 0.6 },
   );
 
   // Articles from filesystem
@@ -38,14 +42,20 @@ export async function loader(_args: LoaderFunctionArgs) {
     }
   }
 
-  // Academy from filesystem
-  const academyDir = path.join(process.cwd(), "app/content/academy");
-  if (fs.existsSync(academyDir)) {
-    const academyFiles = fs.readdirSync(academyDir)
-      .filter((file) => file.endsWith(".md") || file.endsWith(".mdx"));
-    for (const file of academyFiles) {
-      const slug = file.replace(/\.(mdx|md)$/, "");
-      entries.push({ loc: `${SITE_URL}/academy/${slug}`, priority: 0.6 });
+  // Academy guides from filesystem (nested: guides/{category}/{chapter}.mdx)
+  const guidesDir = path.join(process.cwd(), "app/content/academy/guides");
+  if (fs.existsSync(guidesDir)) {
+    const categories = fs.readdirSync(guidesDir).filter((d) =>
+      fs.statSync(path.join(guidesDir, d)).isDirectory(),
+    );
+    for (const category of categories) {
+      entries.push({ loc: `${SITE_URL}/academy/${category}`, priority: 0.7 });
+      const chapters = fs.readdirSync(path.join(guidesDir, category))
+        .filter((file) => file.endsWith(".mdx") || file.endsWith(".md"));
+      for (const file of chapters) {
+        const slug = file.replace(/\.(mdx|md)$/, "");
+        entries.push({ loc: `${SITE_URL}/academy/${category}/${slug}`, priority: 0.6 });
+      }
     }
   }
 

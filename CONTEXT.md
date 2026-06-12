@@ -13,7 +13,7 @@ PokeDojo is an interactive Pokémon TCG training platform. The industry only pro
 | **The Academy** | In progress | Free educational content. Three sequential guides (Build, Learn, Play) + Glossary. MDX in repo. SEO/traffic driver. |
 | **The Dispatch** | Live | Timely content: articles + Dojo Dispatch newsletter archive. Free audience building. |
 | **The Toolbelt** | Live | Deck Checker, Deck Auditor, Card Search, Meta Dashboard. Free utility tools for competitive players. |
-| **The Dojo** | Future | Premium interactive training: scenarios (XState), Gyms, progress tracking. Paid tier. |
+| **The Dojo** | Future | Premium interactive training: Techniques (competitive competencies) practiced through Katas (bite-sized exercises), with Belt progression tracking. Paid tier. |
 | **The Oracle** | Internal | Ingest pipeline (Source→BigQuery→Transform→Firestore). Never user-facing. |
 
 ### Navigation Model (4 items by user intent)
@@ -112,6 +112,13 @@ External APIs ──→ Source ──→ BigQuery (raw_items) ──→ Transfor
 - **Content type**: BQ `content_type` field classifying the row shape: `card`, `set`, `article`, `deck_list`, `tournament_result`, `vod_transcript`, etc.
 - **Category**: BQ `category` field for product/semantic classification: `core`, `meta-analysis`, `tournament-results`, `strategy`, `video`, etc.
 
+### Dojo content terms
+
+- **Technique**: A competitive competency taught in the Dojo (e.g., Sequencing, Prize Mapping, Damage Math). Groups related Katas under one trainable skill. _Avoid:_ "skill" (ambiguous with skill level), "module" (too generic), "discipline" (already used for glossary headings).
+- **Kata**: A single bite-sized interactive exercise within a Technique. ~2 minutes. Multiple modalities: multiple-choice, timed drill, drag-and-drop, flashcard, scenario. _Avoid:_ "lesson" (implies passive), "quiz" (implies memorization only).
+- **Belt**: A player's progression level within a Technique. Represents mastery through practice volume + accuracy. _Avoid:_ "rank" (too generic), "level" (too gamey), "grade" (too academic).
+- **Gym**: A curated collection of Katas, typically spanning one Technique. The user-facing container in the Dojo UI. _Avoid:_ "course" (too academic), "module" (internal only).
+
 ### Pokémon TCG terms (code-relevant)
 
 - **Standard rotation**: Only cards with certain regulation marks are legal in Standard format. Drives deck checker legality.
@@ -147,6 +154,8 @@ Engineering metaphors MUST NOT appear in user-facing content.
 | Game algorithms | Training sequences | Copy |
 | Board state object | Board position | Scenario UI |
 | Deck array | Deck | All user content |
+| Competitive competency / skill category | Technique | Dojo UI, progress tracking |
+| Player progression level | Belt | Dojo UI, progress tracking |
 
 **Rule:** If a term would confuse a 14-year-old TCG player, it doesn't belong in the UI.
 

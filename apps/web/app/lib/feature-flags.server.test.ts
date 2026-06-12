@@ -17,7 +17,7 @@ describe("feature-flags.server", () => {
       process.env.POKEDOJO_ENV = "dev";
       const { isEnabled } = await import("./feature-flags.server");
       expect(await isEnabled("academy")).toBe(true);
-      expect(await isEnabled("gyms")).toBe(true);
+      expect(await isEnabled("dojo")).toBe(true);
       expect(await isEnabled("card-search")).toBe(true);
     });
 
@@ -25,8 +25,8 @@ describe("feature-flags.server", () => {
       process.env.POKEDOJO_ENV = "production";
       process.env.NODE_ENV = "production";
       const { isEnabled } = await import("./feature-flags.server");
-      const request = new Request("http://localhost:3000/gyms");
-      expect(await isEnabled("gyms", request)).toBe(true);
+      const request = new Request("http://localhost:3000/dojo");
+      expect(await isEnabled("dojo", request)).toBe(true);
     });
 
     it("returns true when request hostname starts with dev.", async () => {
@@ -42,7 +42,7 @@ describe("feature-flags.server", () => {
       process.env.NODE_ENV = "production";
       const { isEnabled } = await import("./feature-flags.server");
       const request = new Request("https://pokedojo.com/");
-      expect(await isEnabled("gyms", request)).toBe(false);
+      expect(await isEnabled("dojo", request)).toBe(false);
       expect(await isEnabled("card-search", request)).toBe(false);
       expect(await isEnabled("deck-radar", request)).toBe(false);
     });
@@ -60,16 +60,16 @@ describe("feature-flags.server", () => {
     it("does not throw when flag is enabled", async () => {
       process.env.POKEDOJO_ENV = "dev";
       const { requireFlag } = await import("./feature-flags.server");
-      const request = new Request("http://localhost:3000/gyms");
-      await expect(requireFlag("gyms", request)).resolves.toBeUndefined();
+      const request = new Request("http://localhost:3000/dojo");
+      await expect(requireFlag("dojo", request)).resolves.toBeUndefined();
     });
 
     it("throws a 404 Response when flag is disabled", async () => {
       process.env.POKEDOJO_ENV = "production";
       process.env.NODE_ENV = "production";
       const { requireFlag } = await import("./feature-flags.server");
-      const request = new Request("https://pokedojo.com/gyms");
-      const result = requireFlag("gyms", request).catch((e: unknown) => e);
+      const request = new Request("https://pokedojo.com/dojo");
+      const result = requireFlag("dojo", request).catch((e: unknown) => e);
       const thrown = await result;
       expect(thrown).toBeInstanceOf(Response);
       expect((thrown instanceof Response) && thrown.status).toBe(404);

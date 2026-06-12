@@ -22,13 +22,17 @@ export { CardRepositoryLayer, CardRepositoryLive, makeCardRepository } from './q
 export { CardSearchLayer, CardSearchLive, makeCardSearch } from './queries/card-search-firestore.js';
 export { CardSearch } from './queries/card-search.js';
 export type { CardAbilitySummary, CardAttackSummary, CardSearchOptions, CardSearchQueryError, CardSearchResult } from './queries/card-search.js';
+export { DojoQueriesLayer, DojoQueriesLive } from './queries/dojo-firestore.js';
+export { BeltNotFoundError, DojoQueries, KataNotFoundError } from './queries/dojo.js';
+export type { DojoQueryError } from './queries/dojo.js';
 export { classifyFirestoreError, FirestoreConnectionError, FirestorePermissionError, FirestoreUnknownError } from './queries/errors.js';
 export type { FirestoreInfraError } from './queries/errors.js';
+
 export { GlossaryQueriesLayer, GlossaryQueriesLive } from './queries/glossary-firestore.js';
 export { GlossaryNotFoundError, GlossaryQueries } from './queries/glossary.js';
 export type { GlossaryQueryError, GlossaryWriteError, ListOptions, SearchOptions } from './queries/glossary.js';
-
 export { NewsletterQueriesLayer, NewsletterQueriesLive } from './queries/newsletter-firestore.js';
+
 export { EditionNotFoundError, NewsletterQueries } from './queries/newsletter.js';
 export type { NewsletterFirestoreError } from './queries/newsletter.js';
 export { ScenarioQueriesLayer, ScenarioQueriesLive } from './queries/scenarios-firestore.js';
