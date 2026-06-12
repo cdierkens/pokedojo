@@ -37,7 +37,7 @@ export function ErrorBoundary() {
 }
 
 export async function loader({ params, request }: LoaderFunctionArgs) {
-  await requireFlag("gyms", request);
+  await requireFlag("dojo", request);
   const scenarioSlug = params.scenarioSlug!;
   const gymSlug = params.gymSlug!;
   const sessionId = getSessionId(request);

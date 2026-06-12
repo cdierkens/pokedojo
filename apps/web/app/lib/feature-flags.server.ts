@@ -1,12 +1,12 @@
 import { InMemoryProvider, OpenFeature } from "@openfeature/server-sdk";
 
-export type FeatureFlag = "academy" | "card-search" | "deck-radar" | "gyms";
+export type FeatureFlag = "academy" | "card-search" | "deck-radar" | "dojo";
 
 const FLAG_DEFINITIONS: Record<string, { defaultVariant: string; disabled: boolean; variants: Record<string, boolean>; }> = {
   "academy": { defaultVariant: "on", disabled: false, variants: { off: false, on: true } },
   "card-search": { defaultVariant: "off", disabled: false, variants: { off: false, on: true } },
   "deck-radar": { defaultVariant: "off", disabled: false, variants: { off: false, on: true } },
-  "gyms": { defaultVariant: "off", disabled: false, variants: { off: false, on: true } },
+  "dojo": { defaultVariant: "off", disabled: false, variants: { off: false, on: true } },
 };
 
 const provider = new InMemoryProvider(FLAG_DEFINITIONS);
@@ -49,7 +49,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Dispatch", to: "/articles" },
   { label: "Newsletter", to: "/newsletter" },
   { label: "Toolbelt", to: "/toolbelt" },
-  { flag: "gyms", label: "Dojo", to: "/gyms" },
+  { flag: "dojo", label: "Dojo", to: "/dojo" },
 ];
 
 export async function getVisibleNavItems(request?: Request): Promise<NavItem[]> {

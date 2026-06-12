@@ -51,7 +51,7 @@ export default function GymsIndex() {
 }
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  await requireFlag("gyms", request);
+  await requireFlag("dojo", request);
   return {
     gyms: [
       {
