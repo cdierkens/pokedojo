@@ -15,10 +15,10 @@ interface GymLeaderPartProps {
 interface GymLeaderPlayerProps {
   beltSlug: string;
   content: GymLeaderContent;
-  onPass: () => void;
+  onComplete: (passed: boolean) => void;
 }
 
-export function GymLeaderPlayer({ beltSlug, content, onPass }: GymLeaderPlayerProps) {
+export function GymLeaderPlayer({ beltSlug, content, onComplete }: GymLeaderPlayerProps) {
   const [state, send] = useActor(gymLeaderMachine);
   const ctx: GymLeaderContext = state.context;
 
@@ -27,10 +27,10 @@ export function GymLeaderPlayer({ beltSlug, content, onPass }: GymLeaderPlayerPr
   }, [send, content]);
 
   useEffect(() => {
-    if (state.matches('results') && ctx.passed) {
-      onPass();
+    if (state.matches('results')) {
+      onComplete(ctx.passed);
     }
-  }, [state.value, ctx.passed, onPass]);
+  }, [state.value, ctx.passed, onComplete]);
 
   if (state.matches('idle')) return null;
 
