@@ -1,9 +1,18 @@
 import { HttpServerRequest, HttpServerResponse } from "@effect/platform";
-import { Effect, Schema } from "effect";
+import * as PlatformHeaders from "@effect/platform/Headers";
+import { Effect, Option, Schema } from "effect";
 
 import { WorkOrchestrator } from "../orchestration/index.js";
 import { PipelineLayers } from "../pipeline/layers.js";
 import { workPipelineUnit } from "../pipeline/pipeline-worker.js";
+
+// --- Constants ---
+
+/**
+ * Cloud Tasks max attempts across all queues (configured in infra/ingest.ts).
+ * Used to detect the final retry attempt via X-CloudTasks-TaskRetryCount header.
+ */
+const CLOUD_TASKS_MAX_ATTEMPTS = 3;
 
 // --- Request Schemas ---
 
@@ -27,6 +36,13 @@ const PipelineWorkBody = Schema.Struct({
 // --- Handler ---
 
 export const workHandler = Effect.gen(function* () {
+  // Read Cloud Tasks retry metadata
+  const request = yield* HttpServerRequest.HttpServerRequest;
+  const headers = request.headers;
+  const retryCountOption = PlatformHeaders.get(headers, "x-cloudtasks-taskretrycount");
+  const retryCount = Option.isSome(retryCountOption) ? parseInt(retryCountOption.value, 10) : 0;
+  const isLastAttempt = retryCount >= CLOUD_TASKS_MAX_ATTEMPTS - 1;
+
   // Read raw body to discriminate
   const raw = yield* HttpServerRequest.schemaBodyJson(
     Schema.Record({ key: Schema.String, value: Schema.Unknown }),
@@ -49,7 +65,8 @@ export const workHandler = Effect.gen(function* () {
     body.source,
     body.runId,
     body.unit.id,
-    body.unit.metadata ?? {}
+    body.unit.metadata ?? {},
+    { isLastAttempt }
   ).pipe(
     Effect.annotateLogs({ mode: "work", runId: body.runId, source: body.source, unitId: body.unit.id }),
   );

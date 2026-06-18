@@ -6,6 +6,7 @@ import { BatchLoaderLive } from "@pokedojo/ingest-framework/src/batch-loader.js"
 import { RunCompletionLive } from "@pokedojo/ingest-framework/src/run-completion.js";
 import { RunStoreLive } from "@pokedojo/ingest-framework/src/run-store.js";
 import { SourceMutexLive } from "@pokedojo/ingest-framework/src/source-mutex.js";
+import { StaleUnitSweeperLive } from "@pokedojo/ingest-framework/src/stale-unit-sweeper.js";
 import { UnitTrackerLive } from "@pokedojo/ingest-framework/src/unit-tracker.js";
 import { Effect, Layer, Logger, LogLevel } from "effect";
 
@@ -59,12 +60,18 @@ const DispatcherLive = Object.keys(queuePaths).length > 0 && serviceUrl && servi
 
 const firestoreClient = { db };
 
-const RunServiceLayer = Layer.mergeAll(
+const BaseRunServices = Layer.mergeAll(
   RunCompletionLive(firestoreClient),
   RunStoreLive(firestoreClient),
   SourceMutexLive(firestoreClient),
   UnitTrackerLive(firestoreClient),
 );
+
+const SweeperLayer = StaleUnitSweeperLive(firestoreClient).pipe(
+  Layer.provide(BaseRunServices),
+);
+
+const RunServiceLayer = Layer.mergeAll(BaseRunServices, SweeperLayer);
 
 const BigQueryStack = BigQueryIngestLive.pipe(Layer.provide(BigQueryClientLive));
 

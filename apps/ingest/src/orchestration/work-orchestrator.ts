@@ -28,7 +28,8 @@ export class WorkOrchestrator extends Context.Tag("WorkOrchestrator")<
       source: string,
       runId: string,
       unitId: string,
-      metadata: Record<string, unknown>
+      metadata: Record<string, unknown>,
+      options?: { readonly isLastAttempt?: boolean }
     ) => Effect.Effect<WorkResult, TrackerError | UnknownSourceError | WorkError>;
   }
 >() {}
@@ -60,7 +61,8 @@ export const WorkOrchestratorLive = Layer.effect(
         source: string,
         runId: string,
         unitId: string,
-        metadata: Record<string, unknown>
+        metadata: Record<string, unknown>,
+        options?: { readonly isLastAttempt?: boolean }
       ) =>
         Effect.gen(function* () {
           const sourceImpl = yield* registry.get(source);
@@ -88,13 +90,21 @@ export const WorkOrchestratorLive = Layer.effect(
 
           if (workResultOrError._tag === "Left") {
             const error = workResultOrError.left;
+            const errorMsg = error.message;
 
-            if (error instanceof TransientWorkError) {
+            // On the last Cloud Tasks attempt, treat transient errors as permanent
+            // so the unit is properly transitioned to "failed" instead of being
+            // silently dropped when retries are exhausted.
+            if (error instanceof TransientWorkError && !options?.isLastAttempt) {
               return yield* Effect.fail(error);
             }
 
+            const errorMessage = error instanceof TransientWorkError
+              ? `${errorMsg} (retries exhausted)`
+              : errorMsg;
+
             const transition = yield* unitTracker.transitionUnit(runId, unitId, {
-              error: error.message,
+              error: errorMessage,
               status: "failed",
             }).pipe(
               Effect.tap((t) => Effect.annotateCurrentSpan("transition.isComplete", t.isComplete)),
@@ -107,7 +117,7 @@ export const WorkOrchestratorLive = Layer.effect(
             }
 
             return {
-              error: error.message,
+              error: errorMessage,
               status: "failed" as const,
               unitId,
             };
