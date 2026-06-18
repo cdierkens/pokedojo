@@ -623,5 +623,30 @@ export function createIngestInfra(args: {
         },
     });
 
+    // --- Cloud Scheduler: stale unit sweeper ---
+
+    new gcp.cloudscheduler.Job("stale-unit-sweep", {
+        name: "pokedojo-stale-unit-sweep",
+        description: "Sweeps stale processing units (exhausted Cloud Tasks retries) and completes stuck runs",
+        schedule: "*/15 * * * *", // Every 15 minutes
+        timeZone: "Etc/UTC",
+        region,
+        httpTarget: {
+            uri: pulumi.interpolate`${ingestService.uri}/sweep`,
+            httpMethod: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: Buffer.from(JSON.stringify({})).toString("base64"),
+            oidcToken: {
+                serviceAccountEmail: ingestSa.email,
+            },
+        },
+        retryConfig: {
+            retryCount: 2,
+            minBackoffDuration: "30s",
+            maxBackoffDuration: "120s",
+            maxDoublings: 1,
+        },
+    });
+
     return { ingestDataset, ingestSa, ingestService, queueBrowser, queueLimitless, queuePokebeach, queueReddit, queueTcgdex, queueYoutube, rawItemsTable };
 }

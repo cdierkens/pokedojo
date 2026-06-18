@@ -61,6 +61,8 @@ export type {
   WorkResult,
 } from "./source.js";
 export { isTransientError, TransientWorkError, WorkError } from "./source.js";
+export { StaleUnitSweeper, StaleUnitSweeperLive } from "./stale-unit-sweeper.js";
+export type { SweepResult, SweepRunResult } from "./stale-unit-sweeper.js";
 export { getStatusSummary, KNOWN_SOURCES } from "./status.js";
 export type {
   ActiveRunSummary,

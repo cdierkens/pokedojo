@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 
 import { dispatchHandler } from "./handlers/dispatch.js";
 import { statusHandler } from "./handlers/status.js";
+import { sweepHandler } from "./handlers/sweep.js";
 import { transformHandler } from "./handlers/transform.js";
 import { workHandler } from "./handlers/work.js";
 
@@ -14,6 +15,7 @@ const router = HttpRouter.empty.pipe(
   HttpRouter.get("/health", Effect.succeed(HttpServerResponse.text("ok"))),
   HttpRouter.get("/status", statusHandler),
   HttpRouter.post("/dispatch", dispatchHandler),
+  HttpRouter.post("/sweep", sweepHandler),
   HttpRouter.post("/work", workHandler),
   HttpRouter.post("/transform/:pipeline", transformHandler),
 );
