@@ -126,11 +126,16 @@ function executeDispatch(
       };
     }
 
-    yield* unitTracker.createUnits(runId, units);
-    yield* runStore.setTotalDispatched(runId, units.length);
+    // Deduplicate units by ID — discovery can find the same deck/item across
+    // multiple tournaments. Firestore docs are keyed by unit.id so duplicates
+    // silently overwrite, but totalDispatched must reflect unique count.
+    const uniqueUnits = [...new Map(units.map((u) => [u.id, u])).values()];
+
+    yield* unitTracker.createUnits(runId, uniqueUnits);
+    yield* runStore.setTotalDispatched(runId, uniqueUnits.length);
 
     const dispatchResult = yield* Effect.either(
-      dispatcher.dispatch(source, runId, units).pipe(
+      dispatcher.dispatch(source, runId, uniqueUnits).pipe(
         Effect.tap((r) =>
           Effect.all([
             Effect.annotateCurrentSpan("enqueue.dispatched", r.dispatched),
@@ -138,7 +143,7 @@ function executeDispatch(
           ])
         ),
         Effect.withSpan("dispatch.enqueue", {
-          attributes: { count: units.length, runId, source },
+          attributes: { count: uniqueUnits.length, runId, source },
         })
       )
     );
@@ -146,14 +151,14 @@ function executeDispatch(
     if (dispatchResult._tag === "Left") {
       yield* unitTracker.markEnqueueFailures(
         runId,
-        units.map((u) => u.id)
+        uniqueUnits.map((u) => u.id)
       );
       yield* runStore.setTotalDispatched(runId, 0);
       yield* runCompletion.markRunComplete(runId);
       return {
         discovered: units.length,
         dispatched: 0,
-        failed: units.length,
+        failed: uniqueUnits.length,
         runId,
       };
     }
@@ -161,13 +166,13 @@ function executeDispatch(
     const result: DispatcherResult = dispatchResult.right;
 
     if (result.failed > 0 && result.errors.length > 0) {
-      const failedUnitIds = units
+      const failedUnitIds = uniqueUnits
         .slice(result.dispatched, result.dispatched + result.failed)
         .map((u) => u.id);
       yield* unitTracker.markEnqueueFailures(runId, failedUnitIds);
     }
 
-    if (result.dispatched !== units.length) {
+    if (result.dispatched !== uniqueUnits.length) {
       yield* runStore.setTotalDispatched(runId, result.dispatched);
     }
 
