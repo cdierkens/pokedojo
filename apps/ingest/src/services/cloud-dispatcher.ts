@@ -60,40 +60,50 @@ export const makeCloudDispatcher = (args: {
         let dispatched = 0;
         let failed = 0;
 
-        // Enqueue each unit as a separate Cloud Task
-        for (const unit of units) {
-          const result = yield* Effect.tryPromise({
-            catch: (cause) =>
-              new EnqueueError({
-                cause,
-                message: `Failed to enqueue ${unit.id}: ${cause instanceof Error ? cause.message : String(cause)}`,
-                taskId: unit.id,
-              }),
-            try: () =>
-              client.createTask({
-                parent: queuePath,
-                task: {
-                  httpRequest: {
-                    body: Buffer.from(
-                      JSON.stringify({ runId, source, unit })
-                    ).toString("base64"),
-                    headers: { "Content-Type": "application/json" },
-                    httpMethod: "POST",
-                    oidcToken: {
-                      audience: args.serviceUrl,
-                      serviceAccountEmail: args.serviceAccountEmail,
+        // Enqueue units in parallel batches to stay within Cloud Run timeout.
+        // Sequential dispatch of 20k tasks takes >5min; batches of 50 finish in ~60s.
+        const DISPATCH_BATCH_SIZE = 50;
+        for (let i = 0; i < units.length; i += DISPATCH_BATCH_SIZE) {
+          const batch = units.slice(i, i + DISPATCH_BATCH_SIZE);
+          const results = yield* Effect.all(
+            batch.map((unit) =>
+              Effect.tryPromise({
+                catch: (cause) =>
+                  new EnqueueError({
+                    cause,
+                    message: `Failed to enqueue ${unit.id}: ${cause instanceof Error ? cause.message : String(cause)}`,
+                    taskId: unit.id,
+                  }),
+                try: () =>
+                  client.createTask({
+                    parent: queuePath,
+                    task: {
+                      httpRequest: {
+                        body: Buffer.from(
+                          JSON.stringify({ runId, source, unit })
+                        ).toString("base64"),
+                        headers: { "Content-Type": "application/json" },
+                        httpMethod: "POST",
+                        oidcToken: {
+                          audience: args.serviceUrl,
+                          serviceAccountEmail: args.serviceAccountEmail,
+                        },
+                        url: `${args.serviceUrl}/work`,
+                      },
                     },
-                    url: `${args.serviceUrl}/work`,
-                  },
-                },
-              }),
-          }).pipe(Effect.either);
+                  }),
+              }).pipe(Effect.either)
+            ),
+            { concurrency: "unbounded" },
+          );
 
-          if (result._tag === "Right") {
-            dispatched++;
-          } else {
-            failed++;
-            errors.push(result.left.message);
+          for (const result of results) {
+            if (result._tag === "Right") {
+              dispatched++;
+            } else {
+              failed++;
+              errors.push(result.left.message);
+            }
           }
         }
 
