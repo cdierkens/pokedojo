@@ -212,59 +212,72 @@ export const makeTcgdexCardSource = (deps: {
           setMappings[s.id] = cachedMappings[s.id];
         }
 
-        for (const set of setsNeedingDetails) {
-          const setRes = await fetch(`${TCGDEX_BASE_URL}/sets/${set.id}`);
-          if (!setRes.ok) {
-            return Promise.reject(
-              new Error(`TCGdex set ${set.id} returned ${setRes.status}`)
-            );
-          }
-          const setData: TcgdexSetDetails = await setRes.json();
-
-          // Extract Live code from abbreviation.official
-          const liveCode = setData.abbreviation?.official;
-          if (!liveCode) {
-            // No Live code — skip this set (not Live-legal)
-            cardCounts[set.id] = set.cardCount?.total ?? 0;
-            continue;
-          }
-
-          // Valid Live set — include in mappings and emit work units
-          cardCounts[set.id] = set.cardCount?.total ?? 0;
-          setMappings[set.id] = liveCode;
-
-          // Derive padding width from first card's localId format
-          const firstCard = setData.cards[0];
-          const paddingWidth = firstCard && /^\d+$/.test(firstCard.localId)
-            ? firstCard.localId.length
-            : 3; // default to 3 for non-numeric IDs
-
-          // Emit set work unit (content_type='set')
-          workUnits.push({
-            id: `set:${set.id}`,
-            metadata: {
-              cardCount: setData.cardCount?.official ?? setData.cards.length,
-              contentType: "set",
-              era: setData.serie?.id ?? "unknown",
-              liveCode,
-              name: setData.name,
-              paddingWidth,
-              releaseDate: setData.releaseDate ?? null,
-              tcgdexId: set.id,
-            },
+        // Fetch set details in parallel batches to stay within Cloud Run timeout.
+        // tcgdex API is public and tolerates moderate concurrency.
+        const DISCOVERY_BATCH_SIZE = 10;
+        for (let i = 0; i < setsNeedingDetails.length; i += DISCOVERY_BATCH_SIZE) {
+          const batch = setsNeedingDetails.slice(i, i + DISCOVERY_BATCH_SIZE);
+          const fetchPromises = batch.map(async (set) => {
+            const setRes = await fetch(`${TCGDEX_BASE_URL}/sets/${set.id}`);
+            if (!setRes.ok) {
+              return Promise.reject(
+                new Error(`TCGdex set ${set.id} returned ${setRes.status}`)
+              );
+            }
+            const setData: TcgdexSetDetails = await setRes.json();
+            return { set, setData };
           });
+          const results: { set: TcgdexSetSummary; setData: TcgdexSetDetails }[] = [];
+          for (const p of fetchPromises) {
+            results.push(await p);
+          }
 
-          for (const card of setData.cards) {
+          for (const { set, setData } of results) {
+            // Extract Live code from abbreviation.official
+            const liveCode = setData.abbreviation?.official;
+            if (!liveCode) {
+              // No Live code — skip this set (not Live-legal)
+              cardCounts[set.id] = set.cardCount?.total ?? 0;
+              continue;
+            }
+
+            // Valid Live set — include in mappings and emit work units
+            cardCounts[set.id] = set.cardCount?.total ?? 0;
+            setMappings[set.id] = liveCode;
+
+            // Derive padding width from first card's localId format
+            const firstCard = setData.cards[0];
+            const paddingWidth = firstCard && /^\d+$/.test(firstCard.localId)
+              ? firstCard.localId.length
+              : 3; // default to 3 for non-numeric IDs
+
+            // Emit set work unit (content_type='set')
             workUnits.push({
-              id: card.id,
+              id: `set:${set.id}`,
               metadata: {
+                cardCount: setData.cardCount?.official ?? setData.cards.length,
+                contentType: "set",
+                era: setData.serie?.id ?? "unknown",
                 liveCode,
-                localId: card.localId,
-                name: card.name,
-                setId: set.id,
-                setName: set.name,
+                name: setData.name,
+                paddingWidth,
+                releaseDate: setData.releaseDate ?? null,
+                tcgdexId: set.id,
               },
             });
+
+            for (const card of setData.cards) {
+              workUnits.push({
+                id: card.id,
+                metadata: {
+                  liveCode,
+                  localId: card.localId,
+                  name: card.name,
+                  setId: set.id,
+                  setName: set.name,
+                },
+              });
+            }
           }
         }
 
