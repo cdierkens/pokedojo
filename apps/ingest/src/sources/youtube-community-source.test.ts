@@ -140,8 +140,8 @@ describe("youtube-community-source", () => {
         Effect.succeed("Today we're looking at Charizard ex"),
       );
 
-      vi.mocked(mockBq.mergeItems).mockReturnValue(
-        Effect.succeed({ insertedCount: 1, mergedCount: 1, updatedCount: 0 }),
+      vi.mocked(mockBq.loadItems).mockReturnValue(
+        Effect.succeed({ insertedCount: 1, skippedCount: 0 }),
       );
 
       const source = makeYouTubeCommunitySource({
@@ -169,11 +169,11 @@ describe("youtube-community-source", () => {
 
       expect(result.rowsWritten).toBe(1);
 
-      const mergeCall = vi.mocked(mockBq.mergeItems).mock.calls[0];
+      const mergeCall = vi.mocked(mockBq.loadItems).mock.calls[0];
       const row = mergeCall[0][0];
       expect(row.content_type).toBe("community_video");
       expect(row.source).toBe("youtube");
-      expect(row.row_id).toBe("youtube:community:comm1");
+      expect(row.row_id).toBe("youtube:community:comm1:run-789");
 
       const meta = row.metadata as Record<string, unknown>; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- test access
       expect(meta.transcript_text).toBe("Today we're looking at Charizard ex");
@@ -181,7 +181,7 @@ describe("youtube-community-source", () => {
       expect(meta.duration_seconds).toBe(765);
 
       // Verify merge keys
-      expect(mergeCall[1]).toEqual(["source_item_id", "source", "content_type"]);
+      expect(mergeCall[1]).toEqual(expect.any(String));
     });
 
     it("skips transcript for refresh-only videos", async () => {
@@ -204,8 +204,8 @@ describe("youtube-community-source", () => {
         ]),
       );
 
-      vi.mocked(mockBq.mergeItems).mockReturnValue(
-        Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 }),
+      vi.mocked(mockBq.loadItems).mockReturnValue(
+        Effect.succeed({ insertedCount: 1, skippedCount: 0 }),
       );
 
       const source = makeYouTubeCommunitySource({
@@ -226,7 +226,7 @@ describe("youtube-community-source", () => {
       // Transcript should NOT have been called for refresh
       expect(vi.mocked(mockTranscript.getTranscript)).not.toHaveBeenCalled();
 
-      const row = vi.mocked(mockBq.mergeItems).mock.calls[0][0][0];
+      const row = vi.mocked(mockBq.loadItems).mock.calls[0][0][0];
       const meta = row.metadata as Record<string, unknown>; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- test access
       expect(meta.transcript_text).toBeNull();
     });

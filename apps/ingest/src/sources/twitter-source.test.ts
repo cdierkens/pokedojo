@@ -157,9 +157,9 @@ describe("makeTwitterSource", () => {
       );
 
       expect(result).toEqual({ rowsWritten: 1 });
-      expect(bqIngest.mergeItems).toHaveBeenCalledTimes(1);
+      expect(bqIngest.loadItems).toHaveBeenCalledTimes(1);
 
-      const rows = bqIngest.mergeItems.mock.calls[0][0];
+      const rows = bqIngest.loadItems.mock.calls[0][0];
       expect(rows).toHaveLength(1);
       expect(rows[0].source).toBe("twitter");
       expect(rows[0].content_type).toBe("tweet");
@@ -189,7 +189,7 @@ describe("makeTwitterSource", () => {
         ),
       );
 
-      const rows = bqIngest.mergeItems.mock.calls[0][0];
+      const rows = bqIngest.loadItems.mock.calls[0][0];
       expect(rows[0].title).toContain("…");
       expect(rows[0].title.length).toBeLessThan(120);
     });

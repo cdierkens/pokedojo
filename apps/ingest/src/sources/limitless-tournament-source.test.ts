@@ -5,9 +5,9 @@ import { makeLimitlessTournamentSource } from "./limitless-tournament-source.js"
 
 // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- test mock partial
 const mockBqIngest = {
-  mergeItems: vi.fn(() => Effect.succeed({ insertedCount: 1, mergedCount: 1, updatedCount: 0 })),
+  loadItems: vi.fn(() => Effect.succeed({ insertedCount: 1, skippedCount: 0 })),
 } as unknown as Parameters<typeof makeLimitlessTournamentSource>[0]["bqIngest"] & {
-  mergeItems: ReturnType<typeof vi.fn>;
+  loadItems: ReturnType<typeof vi.fn>;
 };
 
 describe("limitless-tournaments source", () => {
@@ -133,7 +133,7 @@ describe("limitless-tournaments source", () => {
   describe("work", () => {
     beforeEach(() => {
       vi.stubGlobal("fetch", vi.fn());
-      mockBqIngest.mergeItems.mockClear();
+      mockBqIngest.loadItems.mockClear();
     });
     afterEach(() => {
       vi.unstubAllGlobals();
@@ -173,7 +173,7 @@ describe("limitless-tournaments source", () => {
       );
 
       expect(result.rowsWritten).toBe(1);
-      expect(mockBqIngest.mergeItems).toHaveBeenCalledWith(
+      expect(mockBqIngest.loadItems).toHaveBeenCalledWith(
         expect.arrayContaining([
           expect.objectContaining({
             content_type: "tournament_result",
@@ -181,11 +181,11 @@ describe("limitless-tournaments source", () => {
             title: "Toronto Regional",
           }),
         ]),
-        ["source_item_id", "source", "content_type"],
+        expect.any(String),
       );
 
       // Verify top cut was parsed
-      const calls = mockBqIngest.mergeItems.mock.calls;
+      const calls = mockBqIngest.loadItems.mock.calls;
       expect(calls.length).toBeGreaterThan(0);
       const writtenRow = calls[calls.length - 1]![0]![0]!;
       // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- accessing opaque metadata from mock
@@ -220,7 +220,7 @@ describe("limitless-tournaments source", () => {
         )
       );
 
-      const calls = mockBqIngest.mergeItems.mock.calls;
+      const calls = mockBqIngest.loadItems.mock.calls;
       expect(calls.length).toBeGreaterThan(0);
       const writtenRow = calls[calls.length - 1]![0]![0]!;
       // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- accessing opaque metadata from mock

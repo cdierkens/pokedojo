@@ -229,10 +229,10 @@ export const makeYouTubeVodSource = (deps: {
 
         // 6. Write to BQ
         const result = yield* Effect.mapError(
-          deps.bqIngest.mergeItems([row], ["source_item_id", "source", "content_type"]),
+          deps.bqIngest.loadItems([row], ctx.runId),
           (e) => new WorkError(`BQ write failed for VOD ${videoId}: ${String(e)}`, e),
         );
 
-        return { rowsWritten: result.insertedCount + result.updatedCount };
+        return { rowsWritten: result.insertedCount };
       }),
   });

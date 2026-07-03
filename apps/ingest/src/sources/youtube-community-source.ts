@@ -247,7 +247,7 @@ export const makeYouTubeCommunitySource = (deps: {
         ingested_at: now,
         metadata: communityMetadata,
         published_at: video.publishedAt,
-        row_id: `youtube:community:${videoId}`,
+        row_id: `youtube:community:${videoId}:${ctx.runId}`,
         run_id: ctx.runId,
         source: "youtube",
         source_item_id: videoId,
@@ -257,10 +257,10 @@ export const makeYouTubeCommunitySource = (deps: {
 
       // 4. Upsert via MERGE
       const result = yield* Effect.mapError(
-        deps.bqIngest.mergeItems([row], ["source_item_id", "source", "content_type"]),
+        deps.bqIngest.loadItems([row], ctx.runId),
         (e) => new WorkError(`BQ merge failed for community video ${videoId}: ${String(e)}`, e),
       );
 
-      return { rowsWritten: result.insertedCount + result.updatedCount };
+      return { rowsWritten: result.insertedCount };
     }),
 });

@@ -6,7 +6,7 @@ import { makeTcgdexCardSource } from "./tcgdex-card-source.js";
 // --- Mocks ---
 
 const mockBqIngest = {
-  mergeItems: vi.fn(() => Effect.succeed({ insertedCount: 1, mergedCount: 1, updatedCount: 0 })),
+  loadItems: vi.fn(() => Effect.succeed({ insertedCount: 1, skippedCount: 0 })),
 };
 
 // Mock fetch globally
