@@ -164,75 +164,97 @@ function downloadContextFromGcs(
 
 /**
  * Launch stealth browser, inject cookies, navigate, extract content.
+ * Uses Effect.acquireRelease to guarantee browser cleanup on all exit paths.
  */
 function extractPageContent(
   url: string,
   site: string,
   contextPath: string,
   options?: ScrapeOptions,
-): Effect.Effect<{ html: string; statusCode: number }, NavigationError | StaleContextError> {
-  return Effect.tryPromise({
-    catch: (err) => new NavigationError(url, err),
-    try: async () => {
-      const browser = await chromium.launch({
+): Effect.Effect<{ html: string; statusCode: number }, BrowserLaunchError | NavigationError | StaleContextError> {
+  const acquire = Effect.tryPromise({
+    catch: (err) => new BrowserLaunchError(err),
+    try: () =>
+      chromium.launch({
         args: [
           "--disable-blink-features=AutomationControlled",
           "--window-size=1280,800",
         ],
         channel: "chrome",
         headless: true,
-      });
+      }),
+  });
 
-      const context = await browser.newContext({
-        userAgent:
-          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36",
-        viewport: { height: 800, width: 1280 },
-      });
+  const release = (browser: Awaited<ReturnType<typeof chromium.launch>>) =>
+    Effect.promise(() => browser.close().catch(() => {}));
 
-      // Inject saved cookies (ignore errors — proceed without cookies if unavailable)
-      const cookieData = await readFile(contextPath, "utf-8").catch(() => null);
-      if (cookieData) {
-        const ctx = JSON.parse(cookieData);
-        if (ctx.cookies?.length) {
-          await context.addCookies(ctx.cookies);
+  return Effect.acquireUseRelease(
+    acquire,
+    (browser) =>
+      Effect.gen(function* () {
+        const { context, page } = yield* Effect.tryPromise({
+          catch: (err) => new NavigationError(url, err),
+          try: async () => {
+            const ctx = await browser.newContext({
+              userAgent:
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36",
+              viewport: { height: 800, width: 1280 },
+            });
+
+            // Inject saved cookies (ignore errors — proceed without cookies if unavailable)
+            const cookieData = await readFile(contextPath, "utf-8").catch(() => null);
+            if (cookieData) {
+              const parsed = JSON.parse(cookieData);
+              if (parsed.cookies?.length) {
+                await ctx.addCookies(parsed.cookies);
+              }
+            }
+
+            const p = await ctx.newPage();
+            return { context: ctx, page: p };
+          },
+        });
+
+        yield* Effect.tryPromise({
+          catch: (err) => new NavigationError(url, err),
+          try: async () => {
+            await page.goto(url, { timeout: 30000, waitUntil: "domcontentloaded" });
+
+            if (options?.waitForSelector) {
+              await page.waitForSelector(options.waitForSelector, { timeout: 30000 });
+              await page.waitForTimeout(HYDRATION_WAIT_MS);
+            } else {
+              await page.waitForTimeout(PAGE_LOAD_WAIT_MS);
+              await page.waitForLoadState("networkidle").catch(() => {});
+            }
+
+            // Scroll to trigger lazy loading
+            await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+            await page.waitForTimeout(HYDRATION_WAIT_MS);
+          },
+        });
+
+        const html = yield* Effect.tryPromise({
+          catch: (err) => new NavigationError(url, err),
+          try: async () => {
+            const content = await page.content();
+
+            // Save fresh cookies
+            const state = await context.storageState();
+            await writeFile(getContextPath(site), JSON.stringify(state, null, 2));
+
+            return content;
+          },
+        });
+
+        // Detect Imperva block (small HTML with challenge script only)
+        if (html.length < 2000 && html.includes("_Incapsula_Resource")) {
+          return yield* Effect.fail(new StaleContextError(site, 403));
         }
-      }
 
-      const page = await context.newPage();
-      await page.goto(url, { timeout: 30000, waitUntil: "domcontentloaded" });
-
-      if (options?.waitForSelector) {
-        // Wait for expected content to appear (proves CF challenge resolved)
-        await page.waitForSelector(options.waitForSelector, { timeout: 30000 });
-        // Short settle after element appears
-        await page.waitForTimeout(HYDRATION_WAIT_MS);
-      } else {
-        // Default: fixed wait for page to render and pass any JS challenges
-        await page.waitForTimeout(PAGE_LOAD_WAIT_MS);
-        await page.waitForLoadState("networkidle").catch(() => {});
-      }
-
-      // Scroll to trigger lazy loading
-      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-      await page.waitForTimeout(HYDRATION_WAIT_MS);
-
-      const html = await page.content();
-
-      // Save fresh cookies
-      const state = await context.storageState();
-      await writeFile(getContextPath(site), JSON.stringify(state, null, 2));
-
-      await browser.close();
-      return { html, statusCode: 200 };
-    },
-  }).pipe(
-    Effect.flatMap(({ html, statusCode }) => {
-      // Detect Imperva block (small HTML with challenge script only)
-      if (html.length < 2000 && html.includes("_Incapsula_Resource")) {
-        return Effect.fail(new StaleContextError(site, 403));
-      }
-      return Effect.succeed({ html, statusCode });
-    }),
+        return { html, statusCode: 200 };
+      }),
+    release,
   );
 }
 

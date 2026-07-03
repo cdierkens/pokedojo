@@ -97,7 +97,16 @@ export const StaleUnitSweeperLive = (client: IngestFirestoreClient) =>
                     .where("status", "==", "processing")
                     .get();
 
-                  if (staleUnits.empty) {
+                  // Filter to units that are genuinely stale (past threshold)
+                  const genuinelyStale = staleUnits.docs.filter((unitDoc: { data(): Record<string, unknown>; ref: unknown }) => {
+                    const unitData = unitDoc.data();
+                    const updatedAt = unitData.updatedAt
+                      ? toDate(unitData.updatedAt)
+                      : new Date(0);
+                    return now - updatedAt.getTime() >= STALE_UNIT_THRESHOLD_MS;
+                  });
+
+                  if (genuinelyStale.length === 0) {
                     // No stale units — check if run is actually complete already
                     const processed = Number(runData.itemsProcessed ?? 0);
                     const failed = Number(runData.itemsFailed ?? 0);
@@ -109,17 +118,6 @@ export const StaleUnitSweeperLive = (client: IngestFirestoreClient) =>
                     }
                     continue;
                   }
-
-                  // Filter to units that are genuinely stale (past threshold)
-                  const genuinelyStale = staleUnits.docs.filter((unitDoc: { data(): Record<string, unknown>; ref: unknown }) => {
-                    const unitData = unitDoc.data();
-                    const updatedAt = unitData.updatedAt
-                      ? toDate(unitData.updatedAt)
-                      : new Date(0);
-                    return now - updatedAt.getTime() >= STALE_UNIT_THRESHOLD_MS;
-                  });
-
-                  if (genuinelyStale.length === 0) continue;
 
                   // 3. Batch update stale units to "failed"
                   const BATCH_LIMIT = 500;

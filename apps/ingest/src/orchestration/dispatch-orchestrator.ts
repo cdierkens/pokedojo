@@ -165,11 +165,8 @@ function executeDispatch(
 
     const result: DispatcherResult = dispatchResult.right;
 
-    if (result.failed > 0 && result.errors.length > 0) {
-      const failedUnitIds = uniqueUnits
-        .slice(result.dispatched, result.dispatched + result.failed)
-        .map((u) => u.id);
-      yield* unitTracker.markEnqueueFailures(runId, failedUnitIds);
+    if (result.failed > 0 && result.failedUnitIds.length > 0) {
+      yield* unitTracker.markEnqueueFailures(runId, result.failedUnitIds);
     }
 
     if (result.dispatched !== uniqueUnits.length) {
