@@ -144,7 +144,7 @@ export function parseNewsPage(html: string): PokemonComArticle[] {
 
     // Date: extract from article text
     const articleText = $article.text();
-    const dateMatch = articleText.match(DATE_PATTERN);
+    const dateMatch = DATE_PATTERN.exec(articleText);
     const dateStr = dateMatch ? dateMatch[0] : "";
 
     // Image
