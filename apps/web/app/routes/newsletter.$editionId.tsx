@@ -117,16 +117,16 @@ export default function NewsletterDetail() {
                     {story.blurb}
                   </p>
                   {story.sources.length > 0 && (
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-col gap-1.5 mt-2">
                       {story.sources.map((src) => (
                         <a
-                          className="text-xs text-brand hover:underline"
+                          className="text-sm text-brand hover:underline"
                           href={src.url}
                           key={src.url}
                           rel="noopener noreferrer"
                           target="_blank"
                         >
-                          {src.label} ↗
+                          {src.title} — {src.label} ↗
                         </a>
                       ))}
                     </div>

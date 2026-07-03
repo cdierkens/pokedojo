@@ -88,7 +88,7 @@ export const makePokemonNewsSource = (deps: {
           ? unit.metadata as Record<string, unknown> // eslint-disable-line @typescript-eslint/consistent-type-assertions -- narrowed via typeof
           : {};
 
-        const url = typeof meta.url === "string" ? meta.url : `https://www.pokemon.com/us/pokemon-news/${unit.id}`;
+        const url = typeof meta.url === "string" ? meta.url : `https://www.pokemon.com/us/news/${unit.id}`;
         const title = typeof meta.title === "string" ? meta.title : unit.id;
 
         // Topic filter — skip off-topic content

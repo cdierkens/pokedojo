@@ -1,8 +1,12 @@
 /**
- * Pokemon.com news scraper — parses the /us/pokemon-news/ listing page.
+ * Pokemon.com news scraper — parses the redesigned /us/news and /us/features pages.
  *
  * This module handles HTML parsing only (no network calls).
  * The BrowserScraper service handles fetching the page with WAF bypass.
+ *
+ * Site redesign (2026-06): Pokemon.com moved to a React SPA with CSS modules.
+ * Old URLs (/us/pokemon-news/, /us/strategy/) redirect to /us/news and /us/features.
+ * Article DOM changed from .news-list to article.tile_Tile elements.
  */
 import * as cheerio from "cheerio";
 
@@ -20,16 +24,19 @@ export interface PokemonComArticle {
 
 // --- Constants ---
 
-export const POKEMON_NEWS_URL = "https://www.pokemon.com/us/pokemon-news/";
-export const POKEMON_TCG_NEWS_URL =
-  "https://www.pokemon.com/us/pokemon-news?articleTopic=trading-card-game";
-export const POKEMON_STRATEGY_URL =
-  "https://www.pokemon.com/us/strategy?articleType=strategy&articleTopic=trading-card-game";
+/** News listing page — general Pokemon news, includes TCG announcements */
+export const POKEMON_NEWS_URL = "https://www.pokemon.com/us/news";
+/** Features/strategy page — deck lists, strategy guides, art spotlights */
+export const POKEMON_FEATURES_URL = "https://www.pokemon.com/us/features";
+
+// Legacy exports (kept for compatibility with existing references)
+export const POKEMON_TCG_NEWS_URL = POKEMON_NEWS_URL;
+export const POKEMON_STRATEGY_URL = POKEMON_FEATURES_URL;
 
 /** All discovery URLs for the pokemon-news source */
 export const POKEMON_DISCOVERY_URLS = [
   POKEMON_NEWS_URL,
-  POKEMON_STRATEGY_URL,
+  POKEMON_FEATURES_URL,
 ] as const;
 
 // --- Public API ---
@@ -44,12 +51,15 @@ export function extractSlug(url: string): string {
 
 // --- Helpers ---
 
-/** Categorize based on tags and title keywords */
-export function inferCategory(title: string, tags: string, url?: string): string {
-  const lower = `${title} ${tags}`.toLowerCase();
+/** Categorize based on pillar label, title keywords, and URL path */
+export function inferCategory(title: string, pillar: string, url?: string): string {
+  const lower = `${title} ${pillar}`.toLowerCase();
 
-  // Strategy articles from /us/strategy/ path
-  if (url?.includes("/strategy/")) return "strategy";
+  // Strategy/features articles from /us/features/ path
+  if (url?.includes("/features/")) return "strategy";
+
+  // Play Pokemon articles (rules, bans, events)
+  if (url?.includes("/play-pokemon/")) return "rules-update";
 
   if (lower.includes("rule") || lower.includes("ban") || lower.includes("regulation")) {
     return "rules-update";
@@ -66,58 +76,83 @@ export function inferCategory(title: string, tags: string, url?: string): string
   if (lower.includes("revealed") || lower.includes("expansion") || lower.includes("new set")) {
     return "set-reveal";
   }
+  if (lower.includes("trading card game") || lower.includes("tcg") || lower.includes("deck")) {
+    return "tcg-news";
+  }
   return "news";
 }
 
 /**
- * Parse the Pokemon.com /us/pokemon-news/ listing page HTML into articles.
+ * Parse the Pokemon.com /us/news or /us/features listing page HTML into articles.
  *
- * Page structure (as of 2026-05):
- *   div.news-list > div.clear > ul > li > a[href] > div.content-block > div.news-article
- *     img[alt]
- *     div.news-wrapper > div.date-and-tags > p.date + p.tags
- *                       > h3 (title)
- *                       > p.hidden-mobile (description)
+ * Page structure (as of 2026-07, React SPA with CSS modules):
+ *   article.tile_Tile__* or article.promo-row_PromoRow__*
+ *     div.tile_TileMedia__* > img[alt, src]
+ *     div.tile_TileBody__*
+ *       li.pillar-label_PillarLabel__* > span (category e.g. "Trading Card Game")
+ *       a[href] (article link with title text)
+ *       p (description)
+ *       (date is embedded in text as "Month DD, YYYY")
  */
 export function parseNewsPage(html: string): PokemonComArticle[] {
   const $ = cheerio.load(html);
   const items: PokemonComArticle[] = [];
   const seen = new Set<string>();
 
-  // Both .news-list and .news-list-featured use the same article structure
-  $(".news-list li > a, .news-list-featured li > a").each((_, el) => {
-    const $a = $(el);
-    const href = $a.attr("href");
-    // Accept /pokemon-news/ and /strategy/ article links
-    if (!href?.includes("/pokemon-news/") && !href?.includes("/strategy/")) return;
-    // Skip filter/category links (they have query params but no slug path)
-    if (href.includes("articleType=") || href.includes("articleTopic=")) return;
+  $("article").each((_, el) => {
+    const $article = $(el);
+
+    // Find the primary link
+    const $link = $article.find("a[href]").first();
+    const href = $link.attr("href");
+    if (!href) return;
+
+    // Accept article links (news, features, play-pokemon)
+    if (
+      !href.includes("/us/news/") &&
+      !href.includes("/us/features/") &&
+      !href.includes("/us/play-pokemon/")
+    ) return;
 
     const url = href.startsWith("http")
       ? href
       : `https://www.pokemon.com${href}`;
 
-    // Deduplicate (page may render same article in featured + list)
+    // Deduplicate (same article can appear in hero + list)
     if (seen.has(url)) return;
     seen.add(url);
 
-    const $article = $a.find(".news-article");
-    const title = $article.find("h3").text().trim();
-    const dateStr = $article.find("p.date").first().text().trim();
-    const tags = $article.find("p.tags").text().trim();
-    const summary = $article.find("p.hidden-mobile").text().trim();
-    const imgSrc = $article.find("img").attr("src");
-
+    // Title: link text or img alt
+    const $img = $article.find("img").first();
+    const linkText = $link.text().trim();
+    const imgAlt = $img.attr("alt")?.trim() ?? "";
+    const title = linkText || imgAlt;
     if (!title) return;
 
-    const imageUrl = imgSrc?.startsWith("http")
-      ? imgSrc
-      : imgSrc
-        ? `https://www.pokemon.com${imgSrc}`
-        : undefined;
+    // Pillar/category label
+    const pillar = $article.find("[class*='pillar-label'] span").first().text().trim();
+
+    // Description: first <p> that isn't just the date
+    let summary = "";
+    $article.find("p").each((_, pEl) => {
+      const pText = $(pEl).text().trim();
+      if (pText && !DATE_PATTERN.test(pText) && pText !== title) {
+        summary = pText;
+        return false; // break
+      }
+    });
+
+    // Date: extract from article text
+    const articleText = $article.text();
+    const dateMatch = DATE_PATTERN.exec(articleText);
+    const dateStr = dateMatch ? dateMatch[0] : "";
+
+    // Image
+    const imgSrc = $img.attr("src");
+    const imageUrl = imgSrc?.startsWith("http") ? imgSrc : undefined;
 
     const slug = extractSlug(url);
-    const category = inferCategory(title, tags, url);
+    const category = inferCategory(title, pillar, url);
 
     items.push({
       category,
@@ -132,6 +167,8 @@ export function parseNewsPage(html: string): PokemonComArticle[] {
 
   return items;
 }
+
+const DATE_PATTERN = /(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s+\d{4}/;
 
 /** Convert date strings like "May 22, 2026" to ISO 8601 (YYYY-MM-DD) */
 function normalizeDate(dateStr: string): string {

@@ -10,27 +10,27 @@ import { makePokemonNewsSource } from "./pokemon-news-source.js";
 
 const LISTING_HTML = `
 <html><body>
-<div class="news-list"><ul>
-  <li><a href="/us/pokemon-news/new-expansion-announced">
-    <div class="content-block"><div class="news-article">
-      <img src="https://assets.pokemon.com/img1.jpg" alt="Expansion" />
-      <div class="news-wrapper">
-        <div class="date-and-tags"><p class="date">May 20, 2026</p><p class="tags">Trading Card Game</p></div>
-        <h3>New Expansion Announced for Pokémon TCG</h3>
-        <p class="hidden-mobile">A new expansion is coming this summer.</p>
-      </div>
-    </div></div>
-  </a></li>
-  <li><a href="/us/pokemon-news/worlds-2026-location">
-    <div class="content-block"><div class="news-article">
-      <div class="news-wrapper">
-        <div class="date-and-tags"><p class="date">May 18, 2026</p><p class="tags">Play! Pokémon</p></div>
-        <h3>2026 World Championships Location Revealed</h3>
-        <p class="hidden-mobile">The biggest event of the year heads to Tokyo.</p>
-      </div>
-    </div></div>
-  </a></li>
-</ul></div>
+<main>
+  <article class="tile_Tile__BeLcQ">
+    <div class="tile_TileMedia__10bUH">
+      <img src="https://mcdn.pokemon.com/image/upload/img1.png" alt="Expansion" />
+    </div>
+    <div class="tile_TileBody__bt4Bq">
+      <li class="pillar-label_PillarLabel__2SGkb"><span>Trading Card Game</span></li>
+      <a href="/us/news/new-expansion-announced">New Expansion Announced for Pokémon TCG</a>
+      <p>A new expansion is coming this summer.</p>
+      <p>May 20, 2026</p>
+    </div>
+  </article>
+  <article class="tile_Tile__BeLcQ">
+    <div class="tile_TileBody__bt4Bq">
+      <li class="pillar-label_PillarLabel__2SGkb"><span>Play! Pokémon</span></li>
+      <a href="/us/news/worlds-2026-location">2026 World Championships Location Revealed</a>
+      <p>The biggest event of the year heads to Tokyo.</p>
+      <p>May 18, 2026</p>
+    </div>
+  </article>
+</main>
 </body></html>
 `;
 
@@ -74,11 +74,11 @@ describe("makePokemonNewsSource", () => {
       expect(units[0].id).toBe("new-expansion-announced");
       expect(units[0].metadata).toEqual({
         category: "set-reveal",
-        imageUrl: "https://assets.pokemon.com/img1.jpg",
+        imageUrl: "https://mcdn.pokemon.com/image/upload/img1.png",
         publishedAt: "2026-05-20",
         summary: "A new expansion is coming this summer.",
         title: "New Expansion Announced for Pokémon TCG",
-        url: "https://www.pokemon.com/us/pokemon-news/new-expansion-announced",
+        url: "https://www.pokemon.com/us/news/new-expansion-announced",
       });
     });
 
@@ -89,7 +89,7 @@ describe("makePokemonNewsSource", () => {
 
       expect(mockBrowserScraper.scrapeWithContext).toHaveBeenCalledWith(
         "pokemon",
-        "https://www.pokemon.com/us/pokemon-news/",
+        "https://www.pokemon.com/us/news",
       );
     });
 
