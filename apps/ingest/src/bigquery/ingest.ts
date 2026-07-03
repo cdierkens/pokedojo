@@ -1,7 +1,8 @@
 /**
- * BigQueryIngest — writes enriched items to the raw_items table via load jobs.
+ * BigQueryIngest — writes enriched items to the raw_items table via streaming inserts.
  */
 import { Context, Effect, Layer, Schedule } from "effect";
+import { createHash } from "node:crypto";
 
 import type { RawItemRow } from "./schema.js";
 
@@ -22,11 +23,7 @@ const BQ_RETRY_SCHEDULE = Schedule.intersect(
 // --- Service interface ---
 
 export interface BigQueryIngest {
-  /**
-   * @deprecated Use mergeItems instead. Streaming inserts have never worked from
-   * Cloud Run — likely a permissions/auth scope issue with the service account.
-   * mergeItems uses BigQuery query jobs which work reliably from Cloud Run.
-   */
+  /** Streaming insert with insertId-based dedup. Sub-second writes. */
   readonly loadItems: (
     items: readonly RawItemRow[],
     runId: string,
@@ -99,10 +96,13 @@ export const BigQueryIngestLive = Layer.effect(
                 : null,
           }));
 
-          await table.insert(rows, {
-            ignoreUnknownValues: false,
-            skipInvalidRows: true,
-          });
+          await table.insert(
+            rows.map((row) => ({
+              insertId: createHash("sha256").update(row.row_id).digest("hex").slice(0, 64),
+              json: row,
+            })),
+            { ignoreUnknownValues: false, raw: true, skipInvalidRows: false },
+          );
 
           return { insertedCount: unique.length, skippedCount: skipped };
         },

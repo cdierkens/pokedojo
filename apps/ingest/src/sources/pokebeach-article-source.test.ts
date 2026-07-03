@@ -134,7 +134,7 @@ describe("makePokeBeachArticleSource", () => {
         "pokebeach",
         "https://www.pokebeach.com/2026/05/test-article",
       );
-      expect(mockBqIngest.mergeItems).toHaveBeenCalledWith(
+      expect(mockBqIngest.loadItems).toHaveBeenCalledWith(
         expect.arrayContaining([
           expect.objectContaining({
             category: "strategy",
@@ -144,7 +144,7 @@ describe("makePokeBeachArticleSource", () => {
             title: "Test Article Title",
           }),
         ]),
-        ["source_item_id", "source", "content_type"],
+        expect.any(String),
       );
     });
   });

@@ -127,7 +127,7 @@ export const makeTwitterSource = (deps: {
         };
 
         const result = yield* deps.bqIngest
-          .mergeItems([row], ["source_item_id", "source", "content_type"])
+          .loadItems([row], ctx.runId)
           .pipe(
             Effect.mapError((e) => new WorkError(`BigQuery write failed: ${e.message}`, e)),
           );
