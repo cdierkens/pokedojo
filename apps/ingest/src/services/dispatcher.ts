@@ -11,6 +11,7 @@ export interface DispatchResult {
   readonly dispatched: number;
   readonly errors: readonly string[];
   readonly failed: number;
+  readonly failedUnitIds: readonly string[];
 }
 
 // --- Service Tag ---
@@ -37,6 +38,7 @@ export const makeLocalDispatcher = Dispatcher.of({
       let dispatched = 0;
       let failed = 0;
       const errors: string[] = [];
+      const failedUnitIds: string[] = [];
 
       yield* Effect.logInfo(
         `[${source}] Local dispatch: processing ${units.length} units inline`
@@ -62,6 +64,7 @@ export const makeLocalDispatcher = Dispatcher.of({
           dispatched++;
         } else {
           failed++;
+          failedUnitIds.push(unit.id);
           const errMsg = typeof result.body.error === "string" ? result.body.error : `HTTP ${result.status}`;
           errors.push(`${unit.id}: ${errMsg}`);
           yield* Effect.logWarning(`[${source}] Unit ${unit.id} failed: ${errMsg}`);
@@ -72,6 +75,6 @@ export const makeLocalDispatcher = Dispatcher.of({
         `[${source}] Local dispatch complete: ${dispatched} succeeded, ${failed} failed`
       );
 
-      return { dispatched, errors, failed } satisfies DispatchResult;
+      return { dispatched, errors, failed, failedUnitIds } satisfies DispatchResult;
     }),
 });
