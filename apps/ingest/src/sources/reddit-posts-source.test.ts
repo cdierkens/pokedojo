@@ -157,10 +157,10 @@ describe("reddit-posts-source", () => {
       );
 
       expect(result).toEqual({ rowsWritten: 1 });
-      expect(bqIngest.mergeItems).toHaveBeenCalledOnce();
+      expect(bqIngest.loadItems).toHaveBeenCalledOnce();
 
-      const [rows, mergeKeys] = bqIngest.mergeItems.mock.calls[0];
-      expect(mergeKeys).toEqual(["source_item_id", "source", "content_type"]);
+      const [rows, runId] = bqIngest.loadItems.mock.calls[0];
+      expect(runId).toBe("run-001");
       expect(rows[0].source).toBe("reddit");
       expect(rows[0].content_type).toBe("post");
       expect(rows[0].title).toBe("My Deck Guide");
@@ -198,7 +198,7 @@ describe("reddit-posts-source", () => {
 
       await Effect.runPromise(source.work(unit, { runId: "run-002", source: "reddit-posts" }));
 
-      const [rows] = bqIngest.mergeItems.mock.calls[0];
+      const [rows] = bqIngest.loadItems.mock.calls[0];
       expect(rows[0].metadata.selftext).toBe("Link Post Title");
       expect(rows[0].tags).toEqual([]);
     });

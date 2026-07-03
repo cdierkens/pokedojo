@@ -9,8 +9,8 @@ import { makeLimitlessDecklistSource } from "./limitless-decklist-source.js";
 
 // Minimal mock for BigQueryIngest
 const mockBqIngest = { // eslint-disable-line @typescript-eslint/consistent-type-assertions -- partial mock
-  mergeItems: vi.fn(() => Effect.succeed({ insertedCount: 1, mergedCount: 1, updatedCount: 0 })),
-} as unknown as BigQueryIngest & { mergeItems: ReturnType<typeof vi.fn> };
+  loadItems: vi.fn(() => Effect.succeed({ insertedCount: 1, skippedCount: 0 })),
+} as unknown as BigQueryIngest & { loadItems: ReturnType<typeof vi.fn> };
 
 // HTML fixture: tournament standings page with deck list links
 const STANDINGS_HTML = `
@@ -176,7 +176,7 @@ describe("limitless-decklists source", () => {
         ok: true,
         text: () => Promise.resolve(DECKLIST_HTML),
       }));
-      mockBqIngest.mergeItems.mockClear();
+      mockBqIngest.loadItems.mockClear();
 
       const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
       const result = await Effect.runPromise(
@@ -198,7 +198,7 @@ describe("limitless-decklists source", () => {
       );
 
       expect(result.rowsWritten).toBe(1);
-      const loadCall = mockBqIngest.mergeItems.mock.calls[0];
+      const loadCall = mockBqIngest.loadItems.mock.calls[0];
       const row = loadCall[0][0];
       expect(row.content_type).toBe("deck_list");
       expect(row.source).toBe("limitless");
@@ -238,7 +238,7 @@ describe("limitless-decklists source", () => {
         ok: true,
         text: () => Promise.resolve(DECKLIST_HTML),
       }));
-      mockBqIngest.mergeItems.mockClear();
+      mockBqIngest.loadItems.mockClear();
 
       const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
       await Effect.runPromise(
@@ -259,7 +259,7 @@ describe("limitless-decklists source", () => {
         )
       );
 
-      const loadCall = mockBqIngest.mergeItems.mock.calls[0];
+      const loadCall = mockBqIngest.loadItems.mock.calls[0];
       const row = loadCall[0][0];
       expect(row.title).toBe("Charizard by John Smith (2nd - Regional Charlotte)");
 

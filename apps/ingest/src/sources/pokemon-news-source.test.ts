@@ -155,7 +155,7 @@ describe("makePokemonNewsSource", () => {
       );
 
       expect(result).toEqual({ rowsWritten: 1 });
-      expect(mockBqIngest.mergeItems).toHaveBeenCalledWith(
+      expect(mockBqIngest.loadItems).toHaveBeenCalledWith(
         expect.arrayContaining([
           expect.objectContaining({
             category: "set-reveal",
@@ -165,7 +165,7 @@ describe("makePokemonNewsSource", () => {
             title: "New Expansion Announced for Pokémon TCG",
           }),
         ]),
-        ["source_item_id", "source", "content_type"],
+        expect.any(String),
       );
     });
   });

@@ -149,8 +149,8 @@ describe("youtube-vod-source", () => {
         Effect.succeed("Hello and welcome to the finals"),
       );
 
-      vi.mocked(mockBq.mergeItems).mockReturnValue(
-        Effect.succeed({ insertedCount: 1, mergedCount: 1, updatedCount: 0 }),
+      vi.mocked(mockBq.loadItems).mockReturnValue(
+        Effect.succeed({ insertedCount: 1, skippedCount: 0 }),
       );
 
       const source = makeYouTubeVodSource({
@@ -178,7 +178,7 @@ describe("youtube-vod-source", () => {
       expect(result.rowsWritten).toBe(1);
 
       // Verify BQ was called with correct shape
-      const loadCall = vi.mocked(mockBq.mergeItems).mock.calls[0];
+      const loadCall = vi.mocked(mockBq.loadItems).mock.calls[0];
       const row = loadCall[0][0];
       expect(row.content_type).toBe("vod_transcript");
       expect(row.source).toBe("youtube");
@@ -215,8 +215,8 @@ describe("youtube-vod-source", () => {
       );
 
       vi.mocked(mockTranscript.getTranscript).mockReturnValue(Effect.succeed(null));
-      vi.mocked(mockBq.mergeItems).mockReturnValue(
-        Effect.succeed({ insertedCount: 1, mergedCount: 1, updatedCount: 0 }),
+      vi.mocked(mockBq.loadItems).mockReturnValue(
+        Effect.succeed({ insertedCount: 1, skippedCount: 0 }),
       );
 
       const source = makeYouTubeVodSource({
@@ -234,7 +234,7 @@ describe("youtube-vod-source", () => {
       );
 
       expect(result.rowsWritten).toBe(1);
-      const row = vi.mocked(mockBq.mergeItems).mock.calls[0][0][0];
+      const row = vi.mocked(mockBq.loadItems).mock.calls[0][0][0];
       const meta = row.metadata as Record<string, unknown>; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- test access
       expect(meta.transcript_text).toBeNull();
     });

@@ -145,7 +145,7 @@ describe("makePokemonCardArticleSource", () => {
         "https://pokemoncard.io/article/pokemon-monthly-meta-report-may-2026",
         { waitForSelector: "article, .article-body, .article-content" },
       );
-      expect(mockBqIngest.mergeItems).toHaveBeenCalledWith(
+      expect(mockBqIngest.loadItems).toHaveBeenCalledWith(
         expect.arrayContaining([
           expect.objectContaining({
             category: "meta-analysis",
@@ -155,7 +155,7 @@ describe("makePokemonCardArticleSource", () => {
             title: "Pokémon Monthly Meta Report - May 2026",
           }),
         ]),
-        ["source_item_id", "source", "content_type"],
+        expect.any(String),
       );
     });
   });
