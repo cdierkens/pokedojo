@@ -126,7 +126,7 @@ export default function NewsletterDetail() {
                           rel="noopener noreferrer"
                           target="_blank"
                         >
-                          {src.title} ({src.label}) ↗
+                          {src.title} — {src.label} ↗
                         </a>
                       ))}
                     </div>
