@@ -133,7 +133,7 @@ export function sourceLabel(source: string): string {
 // Source selection — picks top 3 from LLM ranking or falls back
 // ---------------------------------------------------------------------------
 
-const MAX_SOURCES = 3;
+const MAX_SOURCES = 5;
 
 export interface WriteEditionOptions {
   readonly creatorHistory?: readonly CreatorAppearance[];
@@ -226,23 +226,26 @@ export function selectTopSources(
 
 const SOURCE_SELECT_SYSTEM = `You are a link curator for Dojo Dispatch, a weekly Pokémon TCG newsletter.
 
-Your job: pick the 3 best source links for each story in the newsletter. You see the FULL newsletter and ALL available items per story, so you can ensure diversity across the entire edition.
+Your job: pick the best 5 source links for each story in the newsletter. You see the FULL newsletter and ALL available items per story, so you can ensure diversity across the entire edition.
 
 HARD RULES (violations = failure):
-1. PER-STORY PLATFORM MIX IS MANDATORY: If a story's available items include multiple platforms (YouTube, Reddit, Limitless, PokéBeach, etc.), you MUST pick from different platforms. Three YouTube links for the same story is NEVER acceptable when other platforms are available.
-2. Pick exactly 3 sources per story (or fewer only if the cluster has < 3 items with valid URLs)
+1. PER-STORY PLATFORM MIX IS MANDATORY: If a story's available items include multiple platforms (YouTube, Reddit, Limitless, PokéBeach, TCGPlayer, PokemonCard.io, etc.), you MUST pick from different platforms. Three YouTube links for the same story is NEVER acceptable when other platforms are available.
+2. Pick the best 5 sources per story (or fewer only if the cluster has < 5 items with valid URLs)
 3. GLOBAL CREATOR DIVERSITY: Don't feature the same creator more than twice in the entire newsletter.
-4. GLOBAL PLATFORM BALANCE: Count your picks. If YouTube exceeds 60% of total picks, you MUST pick non-YouTube for remaining stories where alternatives exist.
+4. GLOBAL PLATFORM BALANCE: Count your picks. If YouTube exceeds 40% of total picks, you MUST pick non-YouTube for remaining stories where alternatives exist.
 5. URLs must EXACTLY match the provided item URLs (copy-paste, don't modify)
 6. NEVER pick items with empty URLs
+7. UNDERREPRESENTED SOURCE BOOST: Slightly prefer links from TCGPlayer, PokemonCard.io, pokemon.com, and Limitless when they are available and relevant. These sources are often overlooked in favor of YouTube/Reddit but provide high-quality written analysis.
 
 PLATFORM VALUE GUIDE — all platforms add unique value:
 - YouTube: video walkthroughs, deck profiles, tournament coverage
 - Reddit: community discussion, meta debate, player experiences, theory posts
 - Limitless TCG: tournament data, standings, decklists
 - PokéBeach/pokemon.com: official news, set reveals, articles
+- TCGPlayer: in-depth strategy articles, buyer's guides, market analysis
+- PokemonCard.io: meta reports, deck analysis, card reveals
 
-A good story has: one VIDEO (YouTube) + one DISCUSSION (Reddit) + one REFERENCE (article/data). This gives readers three ways to engage with the topic.
+A good story has: one VIDEO (YouTube) + one DISCUSSION (Reddit) + one REFERENCE (article/data) + extras from underrepresented sources. This gives readers multiple ways to engage with the topic.
 
 Output format — respond with valid JSON:
 {
@@ -281,7 +284,7 @@ function buildSourceSelectPrompt(
     })),
   );
 
-  return `Here is the full newsletter with available source items per story. Pick the best 3 links for each, maximizing BOTH platform diversity and creator diversity across the entire newsletter.
+  return `Here is the full newsletter with available source items per story. Pick up to 5 links for each, maximizing BOTH platform diversity and creator diversity across the entire newsletter.
 
 IMPORTANT: For each story, I've listed the platform breakdown. If multiple platforms are available, you MUST pick from different platforms.
 
