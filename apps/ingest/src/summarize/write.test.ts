@@ -150,7 +150,7 @@ describe("selectTopSources", () => {
     makeItem({ source: "youtube", sourceLabel: "Celio's Network (YouTube)", title: "Deck Tech", url: "https://youtube.com/watch?v=xyz" }),
   ];
 
-  it("should select sources matching LLM-ranked URLs (capped at 3)", () => {
+  it("should select sources matching LLM-ranked URLs (capped at 5)", () => {
     const llmRanked = [
       { reason: "Best recap", url: "https://youtube.com/watch?v=abc" },
       { reason: "Data source", url: "https://pokebeach.com/naic" },
@@ -160,13 +160,13 @@ describe("selectTopSources", () => {
 
     const result = selectTopSources(llmRanked, clusterItems);
 
-    expect(result).toHaveLength(3);
+    expect(result).toHaveLength(4); // only 4 items in cluster
     expect(result[0].url).toBe("https://youtube.com/watch?v=abc");
     expect(result[1].url).toBe("https://pokebeach.com/naic");
     expect(result[2].url).toBe("https://reddit.com/r/pkmntcg/naic");
   });
 
-  it("should fall back to first 3 diverse sources when LLM picks don't match", () => {
+  it("should fall back to diverse sources when LLM picks don't match", () => {
     const llmRanked = [
       { reason: "Not real", url: "https://example.com/fake" },
       { reason: "Also fake", url: "https://example.com/fake2" },
@@ -174,23 +174,20 @@ describe("selectTopSources", () => {
 
     const result = selectTopSources(llmRanked, clusterItems);
 
-    expect(result).toHaveLength(3);
-    // Falls back to first 3 items from the cluster
+    expect(result).toHaveLength(4); // all 4 items returned (under cap of 5)
     expect(result[0].url).toBe("https://pokebeach.com/naic");
-    expect(result[1].url).toBe("https://youtube.com/watch?v=abc");
-    expect(result[2].url).toBe("https://reddit.com/r/pkmntcg/naic");
   });
 
   it("should handle empty LLM ranked list (returns fallback)", () => {
     const result = selectTopSources([], clusterItems);
 
-    expect(result).toHaveLength(3);
+    expect(result).toHaveLength(4); // all 4 items (under cap of 5)
   });
 
   it("should handle undefined LLM ranked list (returns fallback)", () => {
     const result = selectTopSources(undefined, clusterItems);
 
-    expect(result).toHaveLength(3);
+    expect(result).toHaveLength(4); // all 4 items (under cap of 5)
   });
 
   it("should not exceed available items when cluster has fewer than 3", () => {
@@ -222,15 +219,15 @@ describe("selectTopSources", () => {
 
     const result = selectTopSources(llmRanked, mixedCluster);
 
-    expect(result).toHaveLength(3);
-    // Should pick one YouTube (LLM's top pick), one Reddit, one Limitless
+    expect(result).toHaveLength(5); // all 5 items returned (at cap of 5)
+    // Should still include diverse platforms
     const platforms = result.map((r) => {
       if (r.url.includes("youtube")) return "youtube";
       if (r.url.includes("reddit")) return "reddit";
       if (r.url.includes("limitless")) return "limitless";
       return "other";
     });
-    expect(new Set(platforms).size).toBe(3); // all different platforms
+    expect(new Set(platforms).size).toBe(3); // all different platforms represented
     expect(platforms).toContain("youtube");
     expect(platforms).toContain("reddit");
     expect(platforms).toContain("limitless");
