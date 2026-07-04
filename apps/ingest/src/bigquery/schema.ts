@@ -130,9 +130,11 @@ export function toNewsletterItem(row: RawItemRow): NewsletterItem {
   const canonicalUrl = resolveItemUrl(row, meta);
   const creatorName = typeof meta.channel_name === "string"
     ? meta.channel_name
-    : typeof meta.author_name === "string"
-      ? meta.author_name
-      : undefined;
+    : typeof meta.author_handle === "string"
+      ? `@${meta.author_handle}`
+      : typeof meta.author_name === "string"
+        ? meta.author_name
+        : undefined;
 
   return {
     category: narrowCategory(row.category),
@@ -183,10 +185,19 @@ export function toRawItemRow(
 
 /** Map BQ source literal back to adapter source literal */
 function fromBqSource(source: RawItemRow["source"]): NewsletterItem["source"] {
-  if (source === "pokemon-com") return "pokemon.com";
-  const newsletterSources = ["reddit", "youtube", "limitless", "pokebeach", "pokemoncard", "tcgplayer", "twitter"] as const;
-  const found = newsletterSources.find((s) => s === source);
-  return found ?? "reddit";
+  const mapping: Record<RawItemRow["source"], NewsletterItem["source"]> = {
+    "limitless": "limitless",
+    "pokebeach": "pokebeach",
+    "pokemon-com": "pokemon.com",
+    "pokemon-rules": "pokemon.com",
+    "pokemoncard": "pokemoncard",
+    "reddit": "reddit",
+    "tcgdex": "reddit", // tcgdex items (cards/sets) are excluded from newsletter via inputQuery
+    "tcgplayer": "tcgplayer",
+    "twitter": "twitter",
+    "youtube": "youtube",
+  };
+  return mapping[source];
 }
 
 /** Narrow BQ category to newsletter category (drops "core" which is card-only) */
@@ -238,7 +249,7 @@ function resolveSourceLabel(row: RawItemRow, meta: Record<string, unknown>): str
 }
 
 /** Fallback labels for BQ rows ingested before sources wrote displayName to metadata */
-const LEGACY_SOURCE_LABELS: Record<string, string> = {
+const LEGACY_SOURCE_LABELS: Record<RawItemRow["source"], string> = {
   "limitless": "Limitless TCG",
   "pokebeach": "PokéBeach",
   "pokemon-com": "Pokémon.com",
