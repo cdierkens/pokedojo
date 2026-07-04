@@ -279,6 +279,27 @@ export function createIngestInfra(args: {
         ],
     });
 
+    // Exempt bloated array fields from single-field auto-indexing.
+    // These fields grow to thousands of entries per run (succeededIds can hit
+    // 19k+, errors hundreds) and blow past Firestore's 40k index-entries-per-
+    // document limit, blocking composite index builds. They are only ever
+    // read/written — never queried by array-contains.
+    new gcp.firestore.Field("ingest-runs-succeededIds-noindex", {
+        project,
+        database: "(default)",
+        collection: "ingest_runs",
+        field: "succeededIds",
+        indexConfig: { indexes: [] },
+    });
+
+    new gcp.firestore.Field("ingest-runs-errors-noindex", {
+        project,
+        database: "(default)",
+        collection: "ingest_runs",
+        field: "errors",
+        indexConfig: { indexes: [] },
+    });
+
     // --- BigQuery: raw ingest data store ---
 
     const ingestDataset = new gcp.bigquery.Dataset("pokedojo-ingest", {
