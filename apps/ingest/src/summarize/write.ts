@@ -323,6 +323,7 @@ export const writeEdition = (
     // --- Pass 3a: Write editorial blurbs ---
     const prompt = buildPrompt(ranked, clusters, items, options?.creatorHistory);
     const raw = yield* gemini.generateJson({
+      maxOutputTokens: 32768,
       model: "gemini-2.5-pro",
       prompt,
       systemPrompt: SYSTEM_PROMPT,
@@ -356,6 +357,7 @@ export const writeEdition = (
 
     const sourcePrompt = buildSourceSelectPrompt(geminiResponse.sections, clusterItemsMap);
     const sourceRaw = yield* gemini.generateJson({
+      maxOutputTokens: 16384,
       model: "gemini-2.5-flash",
       prompt: sourcePrompt,
       systemPrompt: SOURCE_SELECT_SYSTEM,
