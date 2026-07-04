@@ -71,6 +71,7 @@ export const makeTwitterSource = (deps: {
           ),
         ),
 
+    displayName: "Twitter",
     name: "twitter",
 
     work: (unit, ctx: WorkContext) =>

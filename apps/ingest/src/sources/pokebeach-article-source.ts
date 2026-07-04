@@ -63,6 +63,7 @@ export const makePokeBeachArticleSource = (deps: {
         },
       }),
 
+    displayName: "PokéBeach",
     name: "pokebeach-articles",
 
     work: (unit, ctx: WorkContext) =>

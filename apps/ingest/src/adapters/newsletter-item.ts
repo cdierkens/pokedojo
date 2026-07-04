@@ -16,6 +16,8 @@ export const NewsletterItemSchema = S.Struct({
     "strategy",
     "tournament-results",
   ),
+  /** Creator/channel name for attribution and filtering (e.g., "TrickyGym", "spragels Pocket") */
+  creatorName: S.optional(S.String),
   /** Optional image URL for rich previews */
   imageUrl: S.optional(S.String),
   /** Publication or discovery date (ISO 8601) */
@@ -26,8 +28,11 @@ export const NewsletterItemSchema = S.Struct({
   source: S.Literal(
     "limitless",
     "pokebeach",
+    "pokemoncard",
     "pokemon.com",
     "reddit",
+    "tcgplayer",
+    "twitter",
     "youtube",
   ),
   /** Override display label (e.g., "TrickyGym (YouTube)") */

@@ -128,9 +128,15 @@ export function toNewsletterItem(row: RawItemRow): NewsletterItem {
           : undefined;
   const summary = typeof meta.summary === "string" ? meta.summary : row.title;
   const canonicalUrl = resolveItemUrl(row, meta);
+  const creatorName = typeof meta.channel_name === "string"
+    ? meta.channel_name
+    : typeof meta.author_name === "string"
+      ? meta.author_name
+      : undefined;
 
   return {
     category: narrowCategory(row.category),
+    creatorName,
     imageUrl,
     publishedAt: row.published_at ? String(row.published_at).slice(0, 10) : "",
     source: fromBqSource(row.source),
@@ -178,7 +184,7 @@ export function toRawItemRow(
 /** Map BQ source literal back to adapter source literal */
 function fromBqSource(source: RawItemRow["source"]): NewsletterItem["source"] {
   if (source === "pokemon-com") return "pokemon.com";
-  const newsletterSources = ["reddit", "youtube", "limitless", "pokebeach"] as const;
+  const newsletterSources = ["reddit", "youtube", "limitless", "pokebeach", "pokemoncard", "tcgplayer", "twitter"] as const;
   const found = newsletterSources.find((s) => s === source);
   return found ?? "reddit";
 }
@@ -210,14 +216,40 @@ function resolveItemUrl(row: RawItemRow, meta: Record<string, unknown>): string 
 
 /** Build a human-readable source label from metadata (e.g., "TrickyGym (YouTube)") */
 function resolveSourceLabel(row: RawItemRow, meta: Record<string, unknown>): string | undefined {
+  // Prefer display name written at ingest time by the source
+  if (typeof meta.sourceDisplayName === "string") {
+    // For YouTube/Twitter, include creator name for specificity
+    if (row.source === "youtube" && typeof meta.channel_name === "string") {
+      return `${meta.channel_name} (${meta.sourceDisplayName})`;
+    }
+    if (row.source === "twitter" && typeof meta.author_handle === "string") {
+      return `@${meta.author_handle} (${meta.sourceDisplayName})`;
+    }
+    return meta.sourceDisplayName;
+  }
+  // Legacy fallback for rows ingested before displayName was written
   if (row.source === "youtube" && typeof meta.channel_name === "string") {
     return `${meta.channel_name} (YouTube)`;
   }
   if (row.source === "twitter" && typeof meta.author_handle === "string") {
     return `@${meta.author_handle} (Twitter)`;
   }
-  return undefined;
+  return LEGACY_SOURCE_LABELS[row.source];
 }
+
+/** Fallback labels for BQ rows ingested before sources wrote displayName to metadata */
+const LEGACY_SOURCE_LABELS: Record<string, string> = {
+  "limitless": "Limitless TCG",
+  "pokebeach": "PokéBeach",
+  "pokemon-com": "Pokémon.com",
+  "pokemon-rules": "Pokémon Rules",
+  "pokemoncard": "PokémonCard.io",
+  "reddit": "r/pkmntcg",
+  "tcgdex": "TCGdex",
+  "tcgplayer": "TCGPlayer",
+  "twitter": "Twitter",
+  "youtube": "YouTube",
+};
 
 /** Parse JSON string, returning undefined on invalid input */
 function safeJsonParse(json: string): unknown {

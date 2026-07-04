@@ -150,6 +150,7 @@ export const makeYouTubeVodSource = (deps: {
         return allUnits;
       }),
 
+    displayName: "YouTube",
     name: "youtube-vods",
 
     work: (unit: WorkUnit, ctx: WorkContext): Effect.Effect<WorkResult, WorkError> =>

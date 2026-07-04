@@ -121,7 +121,10 @@ const SOURCE_LABELS: Record<string, string> = {
   "limitless": "Limitless TCG",
   "pokebeach": "PokéBeach",
   "pokemon.com": "Pokémon.com",
+  "pokemoncard": "PokémonCard.io",
   "reddit": "r/pkmntcg",
+  "tcgplayer": "TCGPlayer",
+  "twitter": "Twitter",
   "youtube": "YouTube",
 };
 

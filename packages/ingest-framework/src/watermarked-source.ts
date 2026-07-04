@@ -37,6 +37,9 @@ export interface WatermarkedSourceConfig<TParams = unknown> {
     ctx: WatermarkedDiscoverContext<TParams>
   ) => Effect.Effect<readonly WorkUnit[], DiscoverError>;
 
+  /** Human-readable display name for attribution (e.g., "PokéBeach", "TCGPlayer") */
+  readonly displayName: string;
+
   /**
    * Maximum number of IDs to retain in the watermark.
    * Oldest IDs are dropped when the cap is exceeded.
@@ -121,6 +124,8 @@ export function createWatermarkedSource<TParams = unknown>(
         })
       );
     },
+
+    displayName: config.displayName,
 
     getDiscoveryMetadata: () => ({ discoveredIds: [...lastDiscoveredIds] }),
 

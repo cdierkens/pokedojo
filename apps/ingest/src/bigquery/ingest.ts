@@ -50,6 +50,29 @@ export const BigQueryIngest = Context.GenericTag<BigQueryIngest>(
   "@pokedojo/BigQueryIngest",
 );
 
+/**
+ * Wrap a BigQueryIngest to automatically inject `sourceDisplayName` into
+ * every row's metadata. Makes BQ rows self-describing for downstream consumers.
+ */
+export function withDisplayName(
+  ingest: BigQueryIngest,
+  displayName: string,
+): BigQueryIngest {
+  const injectMetadata = (items: readonly RawItemRow[]): readonly RawItemRow[] =>
+    items.map((item) => ({
+      ...item,
+      metadata: {
+        ...(typeof item.metadata === "object" && item.metadata !== null ? item.metadata : {}),
+        sourceDisplayName: displayName,
+      },
+    }));
+
+  return {
+    loadItems: (items, runId) => ingest.loadItems(injectMetadata(items), runId),
+    mergeItems: (items, mergeKeys) => ingest.mergeItems(injectMetadata(items), mergeKeys),
+  };
+}
+
 // --- Live implementation ---
 
 export const BigQueryIngestLive = Layer.effect(

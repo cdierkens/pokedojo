@@ -116,8 +116,9 @@ export const makePokemonRulesSource = (deps: {
       return units;
     }),
 
-  getDiscoveryMetadata: () => ({ discoveredSlugs: [...lastDiscoveredSlugs] }),
+  displayName: "Pokémon Rules",
 
+  getDiscoveryMetadata: () => ({ discoveredSlugs: [...lastDiscoveredSlugs] }),
   name: "pokemon-rules",
 
   work: (unit, ctx: WorkContext) =>

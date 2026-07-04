@@ -66,6 +66,7 @@ export const makeTcgplayerArticleSource = (deps: {
         ),
       ),
 
+    displayName: "TCGPlayer",
     name: "tcgplayer-articles",
 
     work: (unit, ctx: WorkContext) =>

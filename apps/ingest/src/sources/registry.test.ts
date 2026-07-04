@@ -9,6 +9,7 @@ import { makeSourceRegistry, SourceRegistry } from "./registry.js";
 describe("SourceRegistry", () => {
   const mockSource: Source = {
     discover: () => Effect.succeed([]),
+    displayName: "Test Source",
     name: "test-source",
     work: () => Effect.succeed({ rowsWritten: 0 }),
   };
