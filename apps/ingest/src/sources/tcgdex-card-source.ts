@@ -319,7 +319,9 @@ export const makeTcgdexCardSource = (deps: {
           content_type: "set" as const,
           ingested_at: new Date().toISOString(),
           metadata: setFields,
-          published_at: typeof rawMeta.releaseDate === "string" ? rawMeta.releaseDate : new Date().toISOString(),
+          published_at: typeof rawMeta.releaseDate === "string"
+            ? (rawMeta.releaseDate.includes("T") ? rawMeta.releaseDate : `${rawMeta.releaseDate}T00:00:00Z`)
+            : null,
           row_id: `tcgdex:${unit.id}:${ctx.runId}`,
           run_id: ctx.runId,
           source: "tcgdex" as const,
@@ -408,7 +410,7 @@ export const makeTcgdexCardSource = (deps: {
           setId: meta.setId,
           setName: meta.setName,
         },
-        published_at: new Date().toISOString(),
+        published_at: null,
         row_id: `tcgdex:${unit.id}:${ctx.runId}`,
         run_id: ctx.runId,
         source: "tcgdex" as const,

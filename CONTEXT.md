@@ -85,6 +85,12 @@ External APIs ──→ Source ──→ BigQuery (raw_items) ──→ Transfor
 - **Normalized read model**: Firestore `cards`, `sets`, `standings` (derived from BQ)
 - **Generated training**: Firestore `scenarios` (generated from pipeline, has approval lifecycle)
 
+### Data integrity rules
+
+- **No silent defaults for missing data.** If a value is unknown, it MUST be `null`/`undefined` — never a fabricated placeholder (e.g., "today's date" for an unknown publish date, empty string for a missing title). Defaults hide data quality problems and make bugs invisible.
+- **Nullable over fake.** If a field can legitimately be absent, make the schema nullable. Don't paper over it with sentinel values (`""`, `"unknown"`, `1970-01-01`).
+- **Fail loud at ingest, degrade gracefully at display.** The pipeline should surface missing data as warnings/nulls. The web app can choose to hide or filter null entries — but the raw data must reflect reality.
+
 ## Package Boundaries
 
 | Package | Responsibility | Hard rule |
