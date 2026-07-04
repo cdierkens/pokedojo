@@ -63,8 +63,9 @@ export const makeLimitlessMetaSource = (deps: {
       ),
     ),
 
-  getDiscoveryMetadata: () => ({ format: FORMAT }),
+  displayName: "Limitless TCG",
 
+  getDiscoveryMetadata: () => ({ format: FORMAT }),
   name: "limitless-meta",
 
   work: (unit, ctx: WorkContext) =>

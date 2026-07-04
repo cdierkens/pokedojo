@@ -287,8 +287,9 @@ export const makeTcgdexCardSource = (deps: {
       },
     }),
 
-  getDiscoveryMetadata: () => ({ ...lastDiscoveryMetadata }),
+  displayName: "TCGdex",
 
+  getDiscoveryMetadata: () => ({ ...lastDiscoveryMetadata }),
   name: "tcgdex",
 
   work: (unit, ctx: WorkContext) =>

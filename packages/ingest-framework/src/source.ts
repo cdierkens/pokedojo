@@ -39,6 +39,9 @@ export interface Source<TParams = unknown> {
     ctx: DiscoverContext<TParams>
   ) => Effect.Effect<readonly WorkUnit[], DiscoverError>;
 
+  /** Human-readable display name for attribution (e.g., "PokéBeach", "TCGPlayer") */
+  readonly displayName: string;
+
   /**
    * Return metadata collected during discover() to be stored on the run document.
    * Called by the dispatch orchestrator immediately after discover().

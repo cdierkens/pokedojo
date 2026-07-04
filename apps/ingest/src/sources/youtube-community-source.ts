@@ -180,8 +180,9 @@ export const makeYouTubeCommunitySource = (deps: {
       return allUnits;
     }),
 
-  getDiscoveryMetadata: () => ({ discoveredIds: [...lastDiscoveredIds] }),
+  displayName: "YouTube",
 
+  getDiscoveryMetadata: () => ({ discoveredIds: [...lastDiscoveredIds] }),
   name: "youtube-community",
 
   work: (unit: WorkUnit, ctx: WorkContext): Effect.Effect<WorkResult, WorkError> =>

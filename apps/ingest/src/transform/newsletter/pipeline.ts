@@ -8,7 +8,7 @@ import type { Pipeline } from "../types.js";
 
 import { clusterPass } from "./pass-cluster.js";
 import { rankPass } from "./pass-rank.js";
-import { writePass } from "./pass-write.js";
+import { createWritePass, writePass } from "./pass-write.js";
 import { createNewsletterSink } from "./sink.js";
 
 /** Pipeline definition without sink (for testing / registry) */
@@ -23,10 +23,11 @@ export const newsletterPipeline: Pipeline = {
   schedule: "0 8 * * 5", // Friday 8am
 };
 
-/** Create newsletter pipeline with Firestore sink wired in */
+/** Create newsletter pipeline with Firestore sink and creator history wired in */
 export function createNewsletterPipeline(db: FirebaseFirestore.Firestore): Pipeline {
   return {
     ...newsletterPipeline,
+    passes: [clusterPass, rankPass, createWritePass(db)],
     sink: createNewsletterSink(db),
   };
 }

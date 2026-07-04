@@ -11,7 +11,7 @@ import { UnitTrackerLive } from "@pokedojo/ingest-framework/src/unit-tracker.js"
 import { Effect, Layer, Logger, LogLevel } from "effect";
 
 import { BigQueryClientLive } from "./bigquery/client.js";
-import { BigQueryIngest, BigQueryIngestLive } from "./bigquery/ingest.js";
+import { BigQueryIngest, BigQueryIngestLive, withDisplayName } from "./bigquery/ingest.js";
 import { BrowserScraper, BrowserScraperLive } from "./browser-scrape.js";
 import { BatchLoaderDryRun } from "./layers/batch-loader-dry-run.js";
 import { makeAppLogger } from "./logger.js";
@@ -84,19 +84,19 @@ const SourceRegistryLayer = Layer.unwrapEffect(
     const transcript = makeTranscriptService();
 
     return makeSourceRegistry({
-      "limitless-decklists": makeLimitlessDecklistSource({ bqIngest }),
-      "limitless-meta": makeLimitlessMetaSource({ bqIngest }),
-      "limitless-tournaments": makeLimitlessTournamentSource({ bqIngest }),
-      "pokebeach-articles": makePokeBeachArticleSource({ bqIngest, browserScraper }),
-      "pokemon-news": makePokemonNewsSource({ bqIngest, browserScraper }),
-      "pokemon-rules": makePokemonRulesSource({ bqIngest, browserScraper }),
-      "pokemoncard-articles": makePokemonCardArticleSource({ bqIngest, browserScraper }),
-      "reddit-posts": makeRedditPostsSource({ bqIngest, browserScraper }),
-      tcgdex: makeTcgdexCardSource({ bqIngest }),
-      "tcgplayer-articles": makeTcgplayerArticleSource({ bqIngest, browserScraper }),
-      twitter: makeTwitterSource({ bqIngest, browserScraper }),
+      "limitless-decklists": makeLimitlessDecklistSource({ bqIngest: withDisplayName(bqIngest, "Limitless TCG") }),
+      "limitless-meta": makeLimitlessMetaSource({ bqIngest: withDisplayName(bqIngest, "Limitless TCG") }),
+      "limitless-tournaments": makeLimitlessTournamentSource({ bqIngest: withDisplayName(bqIngest, "Limitless TCG") }),
+      "pokebeach-articles": makePokeBeachArticleSource({ bqIngest: withDisplayName(bqIngest, "PokéBeach"), browserScraper }),
+      "pokemon-news": makePokemonNewsSource({ bqIngest: withDisplayName(bqIngest, "Pokémon.com"), browserScraper }),
+      "pokemon-rules": makePokemonRulesSource({ bqIngest: withDisplayName(bqIngest, "Pokémon Rules"), browserScraper }),
+      "pokemoncard-articles": makePokemonCardArticleSource({ bqIngest: withDisplayName(bqIngest, "PokémonCard.io"), browserScraper }),
+      "reddit-posts": makeRedditPostsSource({ bqIngest: withDisplayName(bqIngest, "r/pkmntcg"), browserScraper }),
+      tcgdex: makeTcgdexCardSource({ bqIngest: withDisplayName(bqIngest, "TCGdex") }),
+      "tcgplayer-articles": makeTcgplayerArticleSource({ bqIngest: withDisplayName(bqIngest, "TCGPlayer"), browserScraper }),
+      twitter: makeTwitterSource({ bqIngest: withDisplayName(bqIngest, "Twitter"), browserScraper }),
       "youtube-community": makeYouTubeCommunitySource({
-        bqIngest,
+        bqIngest: withDisplayName(bqIngest, "YouTube"),
         config: {
           queries: [
             "pokemon tcg competitive",
@@ -108,7 +108,7 @@ const SourceRegistryLayer = Layer.unwrapEffect(
         youtube,
       }),
       "youtube-vods": makeYouTubeVodSource({
-        bqIngest,
+        bqIngest: withDisplayName(bqIngest, "YouTube"),
         config: {
           playlistIds: [
             "PL1ZXmduPrAdk4aMFw0JTOtry_ahbq8ZUR",

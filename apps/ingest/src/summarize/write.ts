@@ -121,7 +121,10 @@ const SOURCE_LABELS: Record<string, string> = {
   "limitless": "Limitless TCG",
   "pokebeach": "PokéBeach",
   "pokemon.com": "Pokémon.com",
+  "pokemoncard": "PokémonCard.io",
   "reddit": "r/pkmntcg",
+  "tcgplayer": "TCGPlayer",
+  "twitter": "Twitter",
   "youtube": "YouTube",
 };
 
@@ -320,6 +323,7 @@ export const writeEdition = (
     // --- Pass 3a: Write editorial blurbs ---
     const prompt = buildPrompt(ranked, clusters, items, options?.creatorHistory);
     const raw = yield* gemini.generateJson({
+      maxOutputTokens: 32768,
       model: "gemini-2.5-pro",
       prompt,
       systemPrompt: SYSTEM_PROMPT,
@@ -353,6 +357,7 @@ export const writeEdition = (
 
     const sourcePrompt = buildSourceSelectPrompt(geminiResponse.sections, clusterItemsMap);
     const sourceRaw = yield* gemini.generateJson({
+      maxOutputTokens: 16384,
       model: "gemini-2.5-flash",
       prompt: sourcePrompt,
       systemPrompt: SOURCE_SELECT_SYSTEM,

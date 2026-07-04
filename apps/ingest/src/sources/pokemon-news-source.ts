@@ -80,6 +80,7 @@ export const makePokemonNewsSource = (deps: {
         }));
       }),
 
+    displayName: "Pokémon.com",
     name: "pokemon-news",
 
     work: (unit, ctx: WorkContext) =>

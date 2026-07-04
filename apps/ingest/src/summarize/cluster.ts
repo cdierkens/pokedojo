@@ -34,10 +34,15 @@ Rules:
 - Assign one category per cluster from: community, event-announcement, meta-analysis, news, rules-update, set-reveal, strategy, tournament-results
 - Use the most specific category that fits (prefer tournament-results over news for tournament coverage)
 
+CREATOR CONTEXT:
+Items may include a "creator" field (YouTube channel name or Twitter handle). Use this for:
+- POCKET DETECTION: If creator name contains "Pocket" (e.g., "spragels Pocket", "PocketTCG"), that creator makes TCG Pocket content. Mark their items as off-topic UNLESS the title clearly references the physical card game (mentions real set names like "Pitch Black", "Surging Sparks", real tournament names, or physical card mechanics).
+- ATTRIBUTION: Group items from the same creator about the same topic together.
+
 TOPIC REJECTION:
 This newsletter covers the physical Pokémon Trading Card Game ONLY.
 Mark a cluster with "rejected": true if it is primarily about any of these OFF-TOPIC games:
-- Pokémon TCG Pocket (mobile game — different rules, different card pool)
+- Pokémon TCG Pocket (mobile game — different rules, different card pool). HINT: creators with "Pocket" in their name, gameplay of 3-card bench format, or references to Pocket-exclusive mechanics are strong signals.
 - Digimon Card Game
 - Yu-Gi-Oh!
 - Magic: The Gathering / MTG
@@ -48,6 +53,15 @@ Mark a cluster with "rejected": true if it is primarily about any of these OFF-T
 - Hearthstone
 Do NOT reject clusters about Pokémon TCG Live or PTCGO (these are digital versions of the same physical game).
 If a cluster mixes on-topic and off-topic items, keep it (do not reject) but exclude off-topic item indices.
+
+TWITTER CONTENT FILTERING:
+Twitter items must be about COMPETITIVE Pokémon TCG to be included. Reject Twitter content that is:
+- Fan art, memes, food/baking themed around Pokémon
+- Personal life updates from Pokémon personalities
+- Scalper/reseller drama or confrontation videos
+- Collection showcases with no competitive relevance
+- Pokémon franchise content not specific to the TCG (anime, games, merchandise)
+Only keep Twitter items that discuss: tournament results, meta analysis, deck builds, rule changes, set reveals, competitive strategy, or community discussion about competitive play.
 
 Respond with valid JSON matching this shape:
 {
@@ -63,6 +77,7 @@ Every input item must appear in exactly one cluster.`;
 function buildPrompt(items: NewsletterItem[]): string {
   const compact = items.map((item, i) => ({
     category: item.category,
+    ...(item.creatorName ? { creator: item.creatorName } : {}),
     idx: i,
     source: item.source,
     summary: item.summary.slice(0, 150),

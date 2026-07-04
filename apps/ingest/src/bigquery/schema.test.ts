@@ -145,3 +145,79 @@ describe("toNewsletterItem — URL resolution", () => {
     expect(toNewsletterItem(row).url).toBe("");
   });
 });
+
+describe("toNewsletterItem — creatorName extraction", () => {
+  it("extracts channel_name for YouTube rows", () => {
+    const row = makeRow({
+      metadata: { channel_name: "TrickyGym" },
+      source: "youtube",
+      source_item_id: "vid1",
+    });
+    expect(toNewsletterItem(row).creatorName).toBe("TrickyGym");
+  });
+
+  it("extracts @author_handle for Twitter rows", () => {
+    const row = makeRow({
+      metadata: { author_handle: "pokeprofessor", author_name: "Poké Professor" },
+      source: "twitter",
+      source_item_id: "tweet1",
+    });
+    expect(toNewsletterItem(row).creatorName).toBe("@pokeprofessor");
+  });
+
+  it("falls back to author_name when author_handle missing", () => {
+    const row = makeRow({
+      metadata: { author_name: "Some Author" },
+      source: "pokebeach",
+      source_item_id: "art1",
+    });
+    expect(toNewsletterItem(row).creatorName).toBe("Some Author");
+  });
+
+  it("returns undefined when no creator metadata", () => {
+    const row = makeRow({ metadata: null });
+    expect(toNewsletterItem(row).creatorName).toBeUndefined();
+  });
+});
+
+describe("toNewsletterItem — source attribution", () => {
+  it("maps pokemoncard source correctly (not reddit)", () => {
+    const row = makeRow({
+      metadata: { canonicalUrl: "https://pokemoncard.io/article/meta-report" },
+      source: "pokemoncard",
+      source_item_id: "art1",
+    });
+    const item = toNewsletterItem(row);
+    expect(item.source).toBe("pokemoncard");
+    expect(item.sourceLabel).toBe("PokémonCard.io");
+  });
+
+  it("maps tcgplayer source correctly (not reddit)", () => {
+    const row = makeRow({
+      metadata: { canonicalUrl: "https://infinite.tcgplayer.com/article/test" },
+      source: "tcgplayer",
+      source_item_id: "art1",
+    });
+    const item = toNewsletterItem(row);
+    expect(item.source).toBe("tcgplayer");
+    expect(item.sourceLabel).toBe("TCGPlayer");
+  });
+
+  it("prefers sourceDisplayName from metadata over legacy fallback", () => {
+    const row = makeRow({
+      metadata: { sourceDisplayName: "My Custom Label" },
+      source: "limitless",
+      source_item_id: "t1",
+    });
+    expect(toNewsletterItem(row).sourceLabel).toBe("My Custom Label");
+  });
+
+  it("includes channel name with sourceDisplayName for YouTube", () => {
+    const row = makeRow({
+      metadata: { channel_name: "OmniPoke", sourceDisplayName: "YouTube" },
+      source: "youtube",
+      source_item_id: "v1",
+    });
+    expect(toNewsletterItem(row).sourceLabel).toBe("OmniPoke (YouTube)");
+  });
+});

@@ -107,6 +107,7 @@ export const makeLimitlessDecklistSource = (deps: {
         },
       }),
 
+    displayName: "Limitless TCG",
     name: "limitless-decklists",
 
     work: (unit, ctx: WorkContext) =>

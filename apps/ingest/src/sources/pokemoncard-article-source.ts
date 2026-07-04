@@ -66,6 +66,7 @@ export const makePokemonCardArticleSource = (deps: {
         ),
       ),
 
+    displayName: "PokémonCard.io",
     name: "pokemoncard-articles",
 
     work: (unit, ctx: WorkContext) =>

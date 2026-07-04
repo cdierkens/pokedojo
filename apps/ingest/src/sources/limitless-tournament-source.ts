@@ -110,8 +110,9 @@ export const makeLimitlessTournamentSource = (deps: {
       },
     }),
 
-  getDiscoveryMetadata: () => ({ discoveredIds: [...lastDiscoveredIds] }),
+  displayName: "Limitless TCG",
 
+  getDiscoveryMetadata: () => ({ discoveredIds: [...lastDiscoveredIds] }),
   name: "limitless-tournaments",
 
   work: (unit, ctx: WorkContext) =>

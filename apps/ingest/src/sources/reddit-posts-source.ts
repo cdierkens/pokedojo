@@ -63,6 +63,7 @@ export const makeRedditPostsSource = (deps: {
         ),
       ),
 
+    displayName: "r/pkmntcg",
     name: "reddit-posts",
 
     work: (unit, ctx: WorkContext) =>
