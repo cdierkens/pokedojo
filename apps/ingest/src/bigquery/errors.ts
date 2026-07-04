@@ -3,6 +3,13 @@
  */
 import { Data } from "effect";
 
+/** Per-row error detail extracted from PartialFailureError */
+export interface BqRowError {
+  readonly message: string;
+  readonly reason: string;
+  readonly row_id?: string;
+}
+
 export class BigQueryAuthError extends Data.TaggedError("BigQueryAuthError")<{
   readonly message: string;
 }> {}
@@ -26,6 +33,8 @@ export class BigQuerySchemaError extends Data.TaggedError(
 }> {}
 
 export class BigQueryWriteError extends Data.TaggedError("BigQueryWriteError")<{
+  readonly details?: readonly BqRowError[];
   readonly failedRows?: number;
   readonly message: string;
+  readonly totalFailedRows?: number;
 }> {}

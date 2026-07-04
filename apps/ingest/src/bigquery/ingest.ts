@@ -77,11 +77,38 @@ export const BigQueryIngestLive = Layer.effect(
       }
 
       return Effect.tryPromise({
-        catch: (e) =>
-          new BigQueryWriteError({
-            failedRows: unique.length,
-            message: `BigQuery insert failed: ${String(e)}`,
-          }),
+        catch: (e) => {
+          // Extract per-row details from PartialFailureError
+          const MAX_DETAIL_SAMPLES = 10;
+          let details: undefined | { message: string; reason: string; row_id?: string }[];
+          let totalFailedRows: number | undefined;
+
+          if (
+            e != null &&
+            typeof e === "object" &&
+            "errors" in e &&
+            Array.isArray(e.errors)
+          ) {
+            const rawErrors: { errors?: { message?: string; reason?: string }[]; row?: { row_id?: string } }[] = e.errors;
+            totalFailedRows = rawErrors.length;
+            details = rawErrors.slice(0, MAX_DETAIL_SAMPLES).map((rowErr) => ({
+              message: rowErr.errors?.[0]?.message ?? "unknown",
+              reason: rowErr.errors?.[0]?.reason ?? "unknown",
+              row_id: rowErr.row?.row_id,
+            }));
+          }
+
+          const message = e instanceof Error
+            ? `BigQuery insert failed: ${e.message}`
+            : `BigQuery insert failed: ${String(e)}`;
+
+          return new BigQueryWriteError({
+            details,
+            failedRows: totalFailedRows ?? unique.length,
+            message,
+            totalFailedRows,
+          });
+        },
         try: async () => {
           const table = client.instance
             .dataset(client.dataset)

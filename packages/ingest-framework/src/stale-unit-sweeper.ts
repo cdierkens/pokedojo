@@ -62,16 +62,15 @@ export const StaleUnitSweeperLive = (client: IngestFirestoreClient) =>
                   .where("status", "in", ["dispatched", "dispatching", "running"])
                   .get();
 
-                if (activeSnapshot.empty) {
-                  const emptyRuns: SweepRunResult[] = [];
-                  const emptyIds: string[] = [];
-                  return { completedRunIds: emptyIds, runs: emptyRuns, totalSwept: 0 };
-                }
-
                 const now = Date.now();
                 const runs: SweepRunResult[] = [];
                 const completedRunIds: string[] = [];
                 let totalSwept = 0;
+                const BATCH_LIMIT = 500;
+
+                if (activeSnapshot.empty) {
+                  // No active runs — skip to failed-run cleanup below
+                } else {
 
                 for (const runDoc of activeSnapshot.docs) {
                   const runData = runDoc.data();
@@ -120,7 +119,6 @@ export const StaleUnitSweeperLive = (client: IngestFirestoreClient) =>
                   }
 
                   // 3. Batch update stale units to "failed"
-                  const BATCH_LIMIT = 500;
                   for (let i = 0; i < genuinelyStale.length; i += BATCH_LIMIT) {
                     const chunk = genuinelyStale.slice(i, i + BATCH_LIMIT);
                     const batch = client.db.batch();
@@ -175,6 +173,64 @@ export const StaleUnitSweeperLive = (client: IngestFirestoreClient) =>
                     runId: runDoc.id,
                     source,
                     staleUnitsSwept: staleCount,
+                  });
+                }
+                } // end if (!activeSnapshot.empty)
+
+                // 5. Sweep orphaned units in recently-failed runs
+                const ONE_HOUR_MS = 60 * 60 * 1000;
+                const failedCutoff = new Date(now - ONE_HOUR_MS);
+                const failedSnapshot = await client.db
+                  .collection(INGEST_RUNS_COLLECTION)
+                  .where("status", "==", "failed")
+                  .where("completedAt", ">=", failedCutoff)
+                  .get();
+
+                for (const runDoc of failedSnapshot.docs) {
+                  const runData = runDoc.data();
+                  const source = String(runData.source ?? "unknown");
+
+                  const unitsCol = client.db
+                    .collection(INGEST_RUNS_COLLECTION)
+                    .doc(runDoc.id)
+                    .collection(UNITS_SUBCOLLECTION);
+
+                  const orphanedUnits = await unitsCol
+                    .where("status", "==", "processing")
+                    .get();
+
+                  if (orphanedUnits.empty) continue;
+
+                  // Batch update orphaned units to "failed"
+                  for (let i = 0; i < orphanedUnits.docs.length; i += BATCH_LIMIT) {
+                    const chunk = orphanedUnits.docs.slice(i, i + BATCH_LIMIT);
+                    const batch = client.db.batch();
+                    for (const unitDoc of chunk) {
+                      batch.update(unitDoc.ref, {
+                        error: "Run failed — orphaned unit cleaned up by sweep",
+                        status: "failed",
+                        updatedAt: new Date(),
+                      });
+                    }
+                    await batch.commit();
+                  }
+
+                  // Update run counters
+                  const orphanCount = orphanedUnits.docs.length;
+                  await client.db.runTransaction(async (tx: FirestoreTransaction) => {
+                    const runRef = client.db.collection(INGEST_RUNS_COLLECTION).doc(runDoc.id);
+                    const freshRunDoc = await tx.get(runRef);
+                    const freshData = freshRunDoc.data() ?? {};
+                    const currentFailed = Number(freshData.itemsFailed ?? 0);
+                    tx.update(runRef, { itemsFailed: currentFailed + orphanCount });
+                  });
+
+                  totalSwept += orphanCount;
+                  runs.push({
+                    completed: false,
+                    runId: runDoc.id,
+                    source,
+                    staleUnitsSwept: orphanCount,
                   });
                 }
 

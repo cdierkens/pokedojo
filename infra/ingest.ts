@@ -295,7 +295,7 @@ export function createIngestInfra(args: {
             { name: "source", type: "STRING", mode: "REQUIRED", description: "Adapter name (reddit, youtube, tcgdex, etc.)" },
             { name: "category", type: "STRING", mode: "REQUIRED", description: "Content category (community, core, news, etc.)" },
             { name: "title", type: "STRING", mode: "REQUIRED", description: "Human-readable title" },
-            { name: "published_at", type: "TIMESTAMP", mode: "REQUIRED", description: "Publication date" },
+            { name: "published_at", type: "TIMESTAMP", mode: "NULLABLE", description: "Publication date (null if unknown)" },
             { name: "ingested_at", type: "TIMESTAMP", mode: "REQUIRED", description: "When this row was written" },
             { name: "tags", type: "STRING", mode: "REPEATED", description: "Content tags" },
             { name: "content_type", type: "STRING", mode: "NULLABLE", description: "Semantic type: card, deck_list, tournament_result, article, transcript" },

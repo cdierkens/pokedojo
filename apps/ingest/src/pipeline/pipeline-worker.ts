@@ -78,7 +78,7 @@ export const workPipelineUnit = (payload: PipelineTaskPayload) =>
 
     // 2. Claim unit (idempotent gate)
     const claim = yield* unitTracker.claimUnit(runId, unitId);
-    if (claim.outcome === "already_terminal") {
+    if (claim.outcome === "already_terminal" || claim.outcome === "run_terminal") {
       return {
         childUnitId: null,
         isRunComplete: false,
