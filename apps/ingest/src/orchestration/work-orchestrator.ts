@@ -72,6 +72,14 @@ export const WorkOrchestratorLive = Layer.effect(
             Effect.withSpan("work.claim", { attributes: { runId, source, unitId } })
           );
 
+          if (claimResult.outcome === "run_terminal") {
+            yield* Effect.logInfo("Skipping unit — parent run is terminal");
+            return {
+              status: "already_processed" as const,
+              unitId,
+            };
+          }
+
           if (claimResult.outcome !== "claimed") {
             return {
               status: "already_processed" as const,

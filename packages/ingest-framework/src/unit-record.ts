@@ -4,7 +4,8 @@
 export type ClaimResult =
   | { readonly outcome: "already_claimed" }
   | { readonly outcome: "already_terminal" }
-  | { readonly outcome: "claimed" };
+  | { readonly outcome: "claimed" }
+  | { readonly outcome: "run_terminal" };
 
 /** Persisted state for a single work unit */
 export interface UnitRecord {

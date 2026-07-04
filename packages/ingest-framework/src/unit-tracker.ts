@@ -48,8 +48,17 @@ export const UnitTrackerLive = (client: IngestFirestoreClient) =>
           catch: (cause) => classifyFirestoreError(cause, `claimUnit(${runId}/${unitId})`),
           try: async () => {
             const UNIT_LEASE_TTL_MS = 5 * 60 * 1000;
+            const TERMINAL_STATUSES = new Set(["completed", "completed_with_errors", "failed"]);
 
             return await client.db.runTransaction(async (tx: FirestoreTransaction) => {
+              // Check parent run status — reject claims on terminal runs
+              const runRef = client.db.collection(INGEST_RUNS_COLLECTION).doc(runId);
+              const runDoc = await tx.get(runRef);
+              const runData = runDoc.data();
+              if (!runData || TERMINAL_STATUSES.has(String(runData.status))) {
+                return { outcome: "run_terminal" } satisfies ClaimResult;
+              }
+
               const unitRef = client.db
                 .collection(INGEST_RUNS_COLLECTION)
                 .doc(runId)
@@ -156,6 +165,8 @@ export const UnitTrackerLive = (client: IngestFirestoreClient) =>
         Effect.tryPromise({
           catch: (cause) => classifyFirestoreError(cause, `transitionUnit(${runId}/${unitId})`),
           try: async () => {
+            const TERMINAL_STATUSES = new Set(["completed", "completed_with_errors", "failed"]);
+
             return await client.db.runTransaction(async (tx: FirestoreTransaction) => {
               const unitRef = client.db
                 .collection(INGEST_RUNS_COLLECTION)
@@ -173,6 +184,11 @@ export const UnitTrackerLive = (client: IngestFirestoreClient) =>
               ]);
               const unitData = unitDoc.data() ?? {};
               const runData = runDoc.data() ?? {};
+
+              // Guard: if run is already terminal, skip counter updates
+              if (TERMINAL_STATUSES.has(String(runData.status))) {
+                return { isComplete: true };
+              }
 
               if (unitData.status !== "pending" && unitData.status !== "processing") {
                 const completed = Number(runData.itemsProcessed ?? 0);
