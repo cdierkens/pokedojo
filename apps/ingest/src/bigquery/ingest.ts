@@ -80,8 +80,8 @@ export const BigQueryIngestLive = Layer.effect(
         catch: (e) => {
           // Extract per-row details from PartialFailureError
           const MAX_DETAIL_SAMPLES = 10;
-          let details: { message: string; reason: string; row_id?: string }[] = [];
-          let totalFailedRows = unique.length;
+          let details: { message: string; reason: string; row_id?: string }[] | undefined;
+          let totalFailedRows: number | undefined;
 
           if (
             e != null &&
@@ -98,10 +98,14 @@ export const BigQueryIngestLive = Layer.effect(
             }));
           }
 
+          const message = e instanceof Error
+            ? `BigQuery insert failed: ${e.message}`
+            : `BigQuery insert failed: ${String(e)}`;
+
           return new BigQueryWriteError({
             details,
-            failedRows: totalFailedRows,
-            message: `BigQuery insert failed: ${String(e)}`,
+            failedRows: totalFailedRows ?? unique.length,
+            message,
             totalFailedRows,
           });
         },

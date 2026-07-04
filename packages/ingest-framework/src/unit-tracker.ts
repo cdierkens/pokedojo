@@ -185,8 +185,15 @@ export const UnitTrackerLive = (client: IngestFirestoreClient) =>
               const unitData = unitDoc.data() ?? {};
               const runData = runDoc.data() ?? {};
 
-              // Guard: if run is already terminal, skip counter updates
+              // Guard: if run is already terminal, mark unit failed and skip counter updates
               if (TERMINAL_STATUSES.has(String(runData.status))) {
+                if (unitData.status === "pending" || unitData.status === "processing") {
+                  tx.update(unitRef, {
+                    error: "Run already terminal — unit abandoned",
+                    status: "failed",
+                    updatedAt: new Date(),
+                  });
+                }
                 return { isComplete: true };
               }
 

@@ -62,17 +62,15 @@ export const StaleUnitSweeperLive = (client: IngestFirestoreClient) =>
                   .where("status", "in", ["dispatched", "dispatching", "running"])
                   .get();
 
-                if (activeSnapshot.empty) {
-                  const emptyRuns: SweepRunResult[] = [];
-                  const emptyIds: string[] = [];
-                  return { completedRunIds: emptyIds, runs: emptyRuns, totalSwept: 0 };
-                }
-
                 const now = Date.now();
                 const runs: SweepRunResult[] = [];
                 const completedRunIds: string[] = [];
                 let totalSwept = 0;
                 const BATCH_LIMIT = 500;
+
+                if (activeSnapshot.empty) {
+                  // No active runs — skip to failed-run cleanup below
+                } else {
 
                 for (const runDoc of activeSnapshot.docs) {
                   const runData = runDoc.data();
@@ -177,6 +175,7 @@ export const StaleUnitSweeperLive = (client: IngestFirestoreClient) =>
                     staleUnitsSwept: staleCount,
                   });
                 }
+                } // end if (!activeSnapshot.empty)
 
                 // 5. Sweep orphaned units in recently-failed runs
                 const ONE_HOUR_MS = 60 * 60 * 1000;
