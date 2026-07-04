@@ -268,6 +268,17 @@ export function createIngestInfra(args: {
         ],
     });
 
+    // Used by stale-unit-sweeper: status == "failed" AND completedAt >= cutoff
+    new gcp.firestore.Index("ingest-runs-status-completed", {
+        project,
+        database: "(default)",
+        collection: "ingest_runs",
+        fields: [
+            { fieldPath: "status", order: "ASCENDING" },
+            { fieldPath: "completedAt", order: "ASCENDING" },
+        ],
+    });
+
     // --- BigQuery: raw ingest data store ---
 
     const ingestDataset = new gcp.bigquery.Dataset("pokedojo-ingest", {
