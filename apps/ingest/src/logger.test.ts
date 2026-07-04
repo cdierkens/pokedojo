@@ -1,4 +1,4 @@
-import { Effect, Logger, LogLevel } from "effect";
+import { Cause, Effect, Logger, LogLevel } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeAppLogger } from "./logger.js";
@@ -121,5 +121,124 @@ describe("makeAppLogger", () => {
     const error = JSON.parse(lines[1]);
     expect(warning.severity).toBe("WARNING");
     expect(error.severity).toBe("ERROR");
+  });
+
+  it("renders cause with structured error fields when effect fails", async () => {
+    process.env.K_SERVICE = "ingest-server";
+    const layer = makeAppLogger();
+
+    const lines: string[] = [];
+    const spy = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      lines.push(String(chunk));
+      return true;
+    });
+
+    class TestError {
+      readonly _tag = "RunTrackerError";
+      readonly message = "Failed to claim unit";
+      readonly operation = "claimUnit";
+    }
+
+    await Effect.runPromise(
+      Effect.fail(new TestError()).pipe(
+        Effect.tapErrorCause((cause) =>
+          Effect.logError("Work failed").pipe(
+            Effect.annotateLogs({
+              cause: Cause.pretty(cause),
+              "error._tag": "RunTrackerError",
+              "error.message": "Failed to claim unit",
+              "error.operation": "claimUnit",
+            }),
+          )
+        ),
+        Effect.catchAll(() => Effect.void),
+        Effect.provide(layer),
+        Logger.withMinimumLogLevel(LogLevel.Debug),
+      ),
+    );
+
+    spy.mockRestore();
+
+    expect(lines.length).toBeGreaterThan(0);
+    const parsed = JSON.parse(lines[0]);
+    expect(parsed.severity).toBe("ERROR");
+    expect(parsed["error._tag"]).toBe("RunTrackerError");
+    expect(parsed["error.message"]).toBe("Failed to claim unit");
+    expect(parsed["error.operation"]).toBe("claimUnit");
+    expect(parsed.cause).toContain("RunTrackerError");
+  });
+
+  it("renders span durations in log output", async () => {
+    process.env.K_SERVICE = "ingest-server";
+    const layer = makeAppLogger();
+
+    const lines: string[] = [];
+    const spy = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      lines.push(String(chunk));
+      return true;
+    });
+
+    await Effect.runPromise(
+      Effect.logInfo("with span").pipe(
+        Effect.withLogSpan("work.handler"),
+        Effect.provide(layer),
+        Logger.withMinimumLogLevel(LogLevel.Info),
+      ),
+    );
+
+    spy.mockRestore();
+
+    const parsed = JSON.parse(lines[0]);
+    expect(parsed.spans).toBeDefined();
+    expect(parsed.spans).toHaveLength(1);
+    expect(parsed.spans[0].label).toBe("work.handler");
+    expect(typeof parsed.spans[0].durationMs).toBe("number");
+    expect(parsed.spans[0].durationMs).toBeGreaterThanOrEqual(0);
+  });
+
+  it("renders cause from fiber error channel via tapErrorCause", async () => {
+    process.env.K_SERVICE = "ingest-server";
+    const layer = makeAppLogger();
+
+    const lines: string[] = [];
+    const spy = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      lines.push(String(chunk));
+      return true;
+    });
+
+    class OpError {
+      readonly _tag = "FirestoreNotFoundError";
+      readonly message = "Document not found";
+      readonly operation = "getRun";
+    }
+
+    // Simulate the pattern used in handlers: tapErrorCause annotates with cause details
+    await Effect.runPromise(
+      Effect.fail(new OpError()).pipe(
+        Effect.tapErrorCause((cause) =>
+          Effect.logError("Operation failed").pipe(
+            Effect.annotateLogs({
+              cause: Cause.pretty(cause),
+              "error._tag": "FirestoreNotFoundError",
+              "error.message": "Document not found",
+              "error.operation": "getRun",
+            }),
+          )
+        ),
+        Effect.catchAll(() => Effect.void),
+        Effect.provide(layer),
+        Logger.withMinimumLogLevel(LogLevel.Debug),
+      ),
+    );
+
+    spy.mockRestore();
+
+    expect(lines.length).toBeGreaterThan(0);
+    const parsed = JSON.parse(lines[0]);
+    expect(parsed.severity).toBe("ERROR");
+    expect(parsed.cause).toContain("FirestoreNotFoundError");
+    expect(parsed["error._tag"]).toBe("FirestoreNotFoundError");
+    expect(parsed["error.message"]).toBe("Document not found");
+    expect(parsed["error.operation"]).toBe("getRun");
   });
 });

@@ -6,7 +6,7 @@
  *
  * Detection: Cloud Run sets `K_SERVICE` env var automatically.
  */
-import { HashMap, Layer, List, Logger } from "effect";
+import { Cause, Chunk, HashMap, Layer, List, Logger, Option } from "effect";
 
 const LOG_LEVEL_TO_SEVERITY: Record<string, string> = {
   ALL: "DEFAULT",
@@ -24,13 +24,37 @@ const LOG_LEVEL_TO_SEVERITY: Record<string, string> = {
  * Format: one JSON object per line with `severity`, `message`, and flat annotation fields.
  * Cloud Logging automatically parses `severity` from JSON payloads on stdout.
  */
-const cloudLogger = Logger.make(({ annotations, date, logLevel, message }) => {
+const cloudLogger = Logger.make(({ annotations, cause, date, logLevel, message, spans }) => {
   const severity = LOG_LEVEL_TO_SEVERITY[logLevel.label] ?? "DEFAULT";
 
   // Flatten annotations into top-level fields for easy Cloud Logging filtering
   const flatAnnotations: Record<string, unknown> = {};
   for (const [key, value] of HashMap.toEntries(annotations)) {
     flatAnnotations[key] = value;
+  }
+
+  // Render Effect Cause chain when non-empty
+  if (!Cause.isEmpty(cause)) {
+    flatAnnotations.cause = Cause.pretty(cause);
+    const failures = Cause.failures(cause);
+    const first = Chunk.head(failures);
+    if (Option.isSome(first)) {
+      const err: unknown = first.value;
+      if (err != null && typeof err === "object") {
+        if ("_tag" in err) flatAnnotations["error._tag"] = err._tag;
+        if ("message" in err) flatAnnotations["error.message"] = err.message;
+        if ("operation" in err) flatAnnotations["error.operation"] = err.operation;
+        if ("source" in err) flatAnnotations["error.source"] = err.source;
+      }
+    }
+  }
+
+  // Render log span durations for timing visibility
+  if (List.isCons(spans)) {
+    flatAnnotations.spans = List.toArray(spans).map((s) => ({
+      durationMs: date.getTime() - s.startTime,
+      label: s.label,
+    }));
   }
 
   const messageStr = List.isList(message)
