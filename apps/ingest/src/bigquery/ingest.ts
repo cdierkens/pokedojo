@@ -80,7 +80,7 @@ export const BigQueryIngestLive = Layer.effect(
         catch: (e) => {
           // Extract per-row details from PartialFailureError
           const MAX_DETAIL_SAMPLES = 10;
-          let details: { message: string; reason: string; row_id?: string }[] | undefined;
+          let details: undefined | { message: string; reason: string; row_id?: string }[];
           let totalFailedRows: number | undefined;
 
           if (
