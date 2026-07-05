@@ -68,6 +68,7 @@ export default function KataPlayerRoute() {
       <KataPlayer
         beltSlug={beltSlug}
         kata={kata}
+        key={kata.slug}
         nextKataSlug={nextKataSlug}
         onGraduate={handleGraduate}
       />
