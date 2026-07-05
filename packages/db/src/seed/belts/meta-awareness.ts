@@ -17,7 +17,7 @@ export const metaAwarenessBelt: SeedEntry<Belt> = {
       'Rules fundamentals and current-format literacy: which cards define the top decks, which tech pieces threaten them, and which interactions decide games.',
     kataRefs: [], // populated in task C8 after all katas exist
     name: 'Meta Awareness',
-    order: 100,
+    order: 1,
     requiredGraduations: 40,
     slug: 'meta-awareness',
     // gymLeaderSlug omitted intentionally — no gym leader in the first slice
