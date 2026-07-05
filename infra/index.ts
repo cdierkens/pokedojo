@@ -47,6 +47,52 @@ new gcp.firestore.Index("standings-tournament-placing-index", {
     ],
 });
 
+// Dojo: list Katas belonging to a Belt, ordered for progression.
+// Query in packages/db/src/queries/dojo-firestore.ts::loadKatasByBelt:
+//   collection('katas').where('environment','==',env).where('beltSlug','==',slug).orderBy('order')
+new gcp.firestore.Index("katas-belt-order-index", {
+    database: firestoreDb.name,
+    collection: "katas",
+    fields: [
+        { fieldPath: "environment", order: "ASCENDING" },
+        { fieldPath: "beltSlug", order: "ASCENDING" },
+        { fieldPath: "order", order: "ASCENDING" },
+    ],
+});
+
+// Dojo: list all Belts ordered by their sequence number.
+// Query: loadBelts — collection('belts').where('environment','==',env).where('order','>',0).orderBy('order')
+new gcp.firestore.Index("belts-order-index", {
+    database: firestoreDb.name,
+    collection: "belts",
+    fields: [
+        { fieldPath: "environment", order: "ASCENDING" },
+        { fieldPath: "order", order: "ASCENDING" },
+    ],
+});
+
+// Dojo: look up a single Belt by slug.
+// Query: loadBelt(slug) — collection('belts').where('environment','==',env).where('slug','==',slug)
+new gcp.firestore.Index("belts-slug-index", {
+    database: firestoreDb.name,
+    collection: "belts",
+    fields: [
+        { fieldPath: "environment", order: "ASCENDING" },
+        { fieldPath: "slug", order: "ASCENDING" },
+    ],
+});
+
+// Dojo: look up a single Kata by slug.
+// Query: loadKata(slug) — collection('katas').where('environment','==',env).where('slug','==',slug)
+new gcp.firestore.Index("katas-slug-index", {
+    database: firestoreDb.name,
+    collection: "katas",
+    fields: [
+        { fieldPath: "environment", order: "ASCENDING" },
+        { fieldPath: "slug", order: "ASCENDING" },
+    ],
+});
+
 // --- CI/CD ---
 
 const { deploySa, repository, wifProvider } = createCiCd({ githubRepo, project, region });
