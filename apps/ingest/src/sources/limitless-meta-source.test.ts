@@ -131,6 +131,7 @@ describe("limitless-meta source", () => {
           status: "running",
           watermark: undefined,
         },
+        succeededIds: [],
       }),
     );
 

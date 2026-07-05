@@ -44,7 +44,12 @@ export function computeWatermarkForRun(
   return Effect.gen(function* () {
     const run = yield* runStore.getRun(runId);
     if (!run) return undefined;
-    return yield* source.computeWatermark!({ params: run.params ?? {}, run });
+    const succeededIds = yield* runStore.listSucceededUnitIds(runId);
+    return yield* source.computeWatermark!({
+      params: run.params ?? {},
+      run,
+      succeededIds,
+    });
   });
 }
 

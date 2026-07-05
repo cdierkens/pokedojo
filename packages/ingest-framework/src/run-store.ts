@@ -8,6 +8,7 @@ import {
   INGEST_RUNS_COLLECTION,
   type IngestFirestoreClient,
   type TrackerError,
+  UNITS_SUBCOLLECTION,
 } from "./run-tracker-shared.js";
 
 export interface RunStore {
@@ -31,6 +32,15 @@ export interface RunStore {
   readonly getRun: (
     runId: string
   ) => Effect.Effect<IngestRun | null, TrackerError>;
+  /**
+   * List the IDs of units in this run whose status is "succeeded".
+   * Used by watermark computation. Reads from the units subcollection
+   * rather than a growing array on the run doc to avoid quadratic write
+   * amplification and per-doc index-entry blowup.
+   */
+  readonly listSucceededUnitIds: (
+    runId: string
+  ) => Effect.Effect<readonly string[], TrackerError>;
   readonly markRunDispatched: (
     runId: string
   ) => Effect.Effect<void, TrackerError>;
@@ -167,6 +177,22 @@ export const RunStoreLive = (client: IngestFirestoreClient) =>
 
             if (!doc.exists) return null;
             return docToIngestRun(doc);
+          },
+        }),
+      listSucceededUnitIds: (runId) =>
+        Effect.tryPromise({
+          catch: (cause) =>
+            classifyFirestoreError(cause, `listSucceededUnitIds(${runId})`),
+          try: async () => {
+            const snapshot = await client.db
+              .collection(INGEST_RUNS_COLLECTION)
+              .doc(runId)
+              .collection(UNITS_SUBCOLLECTION)
+              .where("status", "==", "succeeded")
+              .select()
+              .get();
+
+            return snapshot.docs.map((doc: { id: string }) => doc.id);
           },
         }),
       markRunDispatched: (runId) =>

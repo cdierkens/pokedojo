@@ -62,6 +62,7 @@ const RunServicesLayer = Layer.mergeAll(
       getLastCompletedRun: () => Effect.succeed(null),
       getLastRun: () => Effect.succeed(null),
       getRun: () => Effect.succeed(null),
+      listSucceededUnitIds: () => Effect.succeed([]),
       markRunDispatched: () => Effect.succeed(undefined),
       setRunMetadata: () => Effect.succeed(undefined),
       setTotalDispatched: () => Effect.succeed(undefined),

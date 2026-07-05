@@ -34,7 +34,11 @@ export interface IngestRun {
   readonly source: string;
   readonly startedAt: Date;
   readonly status: "completed" | "completed_with_errors" | "dispatched" | "dispatching" | "failed" | "running";
-  /** IDs of work units that succeeded — used by watermark to avoid re-processing */
+  /**
+   * @deprecated Legacy field. New runs do not write this — succeeded unit IDs
+   * live on the units subcollection. Watermark computation queries there via
+   * `RunStore.listSucceededUnitIds`. Kept optional-readable for historic docs.
+   */
   readonly succeededIds?: readonly string[];
   /** Total work units dispatched to Cloud Tasks */
   readonly totalDispatched?: number;
