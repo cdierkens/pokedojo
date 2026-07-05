@@ -1,0 +1,273 @@
+/**
+ * Pure functions for meta analysis. Consumed by
+ * `analyze-meta-for-katas.ts` (which handles BQ/Firestore I/O) and unit-tested
+ * in `meta-analysis.test.ts`.
+ *
+ * Vocabulary:
+ * - Decklist: one tournament entry (archetype + 60 card entries)
+ * - Tier-1: top-N archetypes by count of decklists
+ * - Universal staple: card appearing in >= threshold fraction of tier-1 decklists
+ * - Tech piece: 1-2 copy card, non-signature for its archetype, appearing in
+ *   >= threshold fraction of that archetype's lists. Cross-archetype relevance
+ *   = number of archetypes in which the card is a tech piece.
+ */
+
+export interface ArchetypeProfile {
+  archetype: string;
+  signatureCards: { name: string }[];
+}
+
+export interface ArchetypeSummary {
+  archetype: string;
+  count: number;
+  topPlacements: number[];
+}
+
+export interface DeckCard {
+  category: "energy" | "pokemon" | "trainer";
+  count: number;
+  name: string;
+}
+
+export interface Decklist {
+  archetype: string;
+  cards: DeckCard[];
+  placement?: null | number;
+  tournamentName?: string;
+}
+
+export interface ReportInput {
+  archetypes: ArchetypeSummary[];
+  generatedAt: string;
+  latestIngest: string;
+  profiles: ArchetypeProfile[];
+  since: number;
+  staples: StapleEntry[];
+  techPieces: TechEntry[];
+  totalDecklists: number;
+  tournamentCount: number;
+}
+
+export interface StapleEntry {
+  cardName: string;
+  category: DeckCard["category"];
+  presenceRate: number;
+  tier1Count: number;
+}
+
+// ---------------------------------------------------------------------------
+// Archetype ranking
+// ---------------------------------------------------------------------------
+
+export interface StaplesOpts {
+  threshold: number;
+  tier1Size: number;
+}
+
+// ---------------------------------------------------------------------------
+// Universal staples
+// ---------------------------------------------------------------------------
+
+export interface TechEntry {
+  cardName: string;
+  crossArchetypeCount: number;
+  perArchetype: { archetype: string; inclusion: number }[];
+}
+
+export interface TechOpts {
+  maxCopies: number;
+  minCopies: number;
+  minInclusion: number;
+}
+
+// ---------------------------------------------------------------------------
+// Tech pieces
+// ---------------------------------------------------------------------------
+
+export function computeTechPieces(
+  decklists: Decklist[],
+  profiles: ArchetypeProfile[],
+  opts: TechOpts,
+): TechEntry[] {
+  const signatureByArchetype = new Map<string, Set<string>>();
+  for (const p of profiles) {
+    signatureByArchetype.set(p.archetype, new Set(p.signatureCards.map((c) => c.name)));
+  }
+
+  const byArch = new Map<string, Decklist[]>();
+  for (const d of decklists) {
+    const list = byArch.get(d.archetype) ?? [];
+    list.push(d);
+    byArch.set(d.archetype, list);
+  }
+
+  const techByCard = new Map<string, { archetype: string; inclusion: number }[]>();
+  for (const [archetype, lists] of byArch) {
+    const signatures = signatureByArchetype.get(archetype) ?? new Set<string>();
+    const cardCounts = new Map<string, number>();
+    for (const deck of lists) {
+      const seen = new Set<string>();
+      for (const card of deck.cards) {
+        if (card.count < opts.minCopies || card.count > opts.maxCopies) continue;
+        if (signatures.has(card.name)) continue;
+        if (seen.has(card.name)) continue;
+        seen.add(card.name);
+        cardCounts.set(card.name, (cardCounts.get(card.name) ?? 0) + 1);
+      }
+    }
+    for (const [name, count] of cardCounts) {
+      const inclusion = count / lists.length;
+      if (inclusion >= opts.minInclusion) {
+        const arr = techByCard.get(name) ?? [];
+        arr.push({ archetype, inclusion });
+        techByCard.set(name, arr);
+      }
+    }
+  }
+
+  const entries: TechEntry[] = [];
+  for (const [cardName, perArchetype] of techByCard) {
+    perArchetype.sort((a, b) => b.inclusion - a.inclusion);
+    entries.push({
+      cardName,
+      crossArchetypeCount: perArchetype.length,
+      perArchetype,
+    });
+  }
+  entries.sort((a, b) => {
+    if (b.crossArchetypeCount !== a.crossArchetypeCount) {
+      return b.crossArchetypeCount - a.crossArchetypeCount;
+    }
+    const aAvg = a.perArchetype.reduce((s, p) => s + p.inclusion, 0) / a.perArchetype.length;
+    const bAvg = b.perArchetype.reduce((s, p) => s + p.inclusion, 0) / b.perArchetype.length;
+    return bAvg - aAvg;
+  });
+  return entries;
+}
+
+export function computeUniversalStaples(
+  decklists: Decklist[],
+  opts: StaplesOpts,
+): StapleEntry[] {
+  const ranked = rankArchetypes(decklists);
+  const tier1Archetypes = new Set(ranked.slice(0, opts.tier1Size).map((r) => r.archetype));
+  const tier1Decks = decklists.filter((d) => tier1Archetypes.has(d.archetype));
+  if (tier1Decks.length === 0) return [];
+
+  const presence = new Map<string, { category: DeckCard["category"]; count: number }>();
+  for (const deck of tier1Decks) {
+    const seen = new Set<string>();
+    for (const card of deck.cards) {
+      if (seen.has(card.name)) continue;
+      seen.add(card.name);
+      const prev = presence.get(card.name);
+      presence.set(card.name, {
+        category: prev?.category ?? card.category,
+        count: (prev?.count ?? 0) + 1,
+      });
+    }
+  }
+
+  const entries: StapleEntry[] = [];
+  for (const [cardName, { category, count }] of presence) {
+    const presenceRate = count / tier1Decks.length;
+    if (presenceRate >= opts.threshold) {
+      entries.push({ cardName, category, presenceRate, tier1Count: count });
+    }
+  }
+  entries.sort((a, b) => b.presenceRate - a.presenceRate);
+  return entries;
+}
+
+// ---------------------------------------------------------------------------
+// Markdown rendering
+// ---------------------------------------------------------------------------
+
+export function rankArchetypes(decklists: Decklist[]): ArchetypeSummary[] {
+  const byArch = new Map<string, Decklist[]>();
+  for (const d of decklists) {
+    const list = byArch.get(d.archetype) ?? [];
+    list.push(d);
+    byArch.set(d.archetype, list);
+  }
+  const summaries: ArchetypeSummary[] = [];
+  for (const [archetype, lists] of byArch) {
+    const placements = lists
+      .map((l) => l.placement)
+      .filter((p): p is number => typeof p === "number")
+      .sort((a, b) => a - b)
+      .slice(0, 3);
+    summaries.push({ archetype, count: lists.length, topPlacements: placements });
+  }
+  summaries.sort((a, b) => b.count - a.count);
+  return summaries;
+}
+
+export function renderReport(input: ReportInput): string {
+  const lines: string[] = [];
+  lines.push(`# Meta Katas — Analysis Report`);
+  lines.push("");
+  lines.push(`Generated: ${input.generatedAt}`);
+  lines.push(`Window: last ${input.since} days`);
+  lines.push(`Latest ingest: ${input.latestIngest}`);
+  lines.push("");
+  lines.push(`## Coverage`);
+  lines.push("");
+  lines.push(`- **${input.totalDecklists.toLocaleString()}** decklists`);
+  lines.push(`- **${input.tournamentCount}** tournaments`);
+  lines.push(`- **${input.archetypes.length}** distinct archetypes`);
+  lines.push(`- **${input.profiles.length}** archetype profiles in Firestore`);
+  lines.push("");
+
+  lines.push(`## Top Archetypes (tier-1)`);
+  lines.push("");
+  lines.push(`| Rank | Archetype | Decklists | Top 3 placements |`);
+  lines.push(`| ---: | :--- | ---: | :--- |`);
+  input.archetypes.slice(0, 15).forEach((a, i) => {
+    const places = a.topPlacements.length === 0 ? "—" : a.topPlacements.join(", ");
+    lines.push(`| ${i + 1} | ${a.archetype} | ${a.count} | ${places} |`);
+  });
+  lines.push("");
+
+  lines.push(`## Universal Staples`);
+  lines.push("");
+  lines.push(`Cards appearing in ≥ threshold of tier-1 decklists.`);
+  lines.push("");
+  lines.push(`| Card | Category | Presence | Tier-1 count |`);
+  lines.push(`| :--- | :--- | ---: | ---: |`);
+  for (const s of input.staples) {
+    lines.push(
+      `| ${s.cardName} | ${s.category} | ${(s.presenceRate * 100).toFixed(1)}% | ${s.tier1Count} |`,
+    );
+  }
+  lines.push("");
+
+  lines.push(`## Tech Pieces (cross-archetype)`);
+  lines.push("");
+  lines.push(`1–2 copy, non-signature cards appearing across multiple archetypes.`);
+  lines.push("");
+  lines.push(`| Card | # archetypes | Where it shows up |`);
+  lines.push(`| :--- | ---: | :--- |`);
+  for (const t of input.techPieces.slice(0, 40)) {
+    const where = t.perArchetype
+      .slice(0, 5)
+      .map((p) => `${p.archetype} (${(p.inclusion * 100).toFixed(0)}%)`)
+      .join("; ");
+    lines.push(`| ${t.cardName} | ${t.crossArchetypeCount} | ${where} |`);
+  }
+  lines.push("");
+
+  lines.push(`## Suggested Authoring Priority`);
+  lines.push("");
+  lines.push(`1. **Rules Katas (C3–C4):** author 10 total — not derived from this report.`);
+  lines.push(`2. **Staple Katas (C5):** author 10 katas from the top of the Universal Staples table above.`);
+  lines.push(
+    `3. **Tech Katas (C6):** author 10 katas from the top of the Tech Pieces table — prioritize the ones spanning the most tier-1 archetypes.`,
+  );
+  lines.push(
+    `4. **Archetype Signature Katas (C7):** author 20 katas — 2 per top-10 archetype using each profile's \`signatureCards\`.`,
+  );
+  lines.push("");
+
+  return lines.join("\n");
+}
