@@ -89,8 +89,8 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
       Effect.catchAll(() => Effect.succeed(null)),
     );
 
-    // Check if kata is unlocked
-    const highestUnlocked = progress?.highestUnlocked ?? 0;
+    // First kata is always unlocked (progress default matches KataList's ?? 1).
+    const highestUnlocked = progress?.highestUnlocked ?? 1;
     if (kata.order > highestUnlocked) {
       // eslint-disable-next-line no-restricted-syntax -- React Router requires throwing Response for locked katas
       throw new Response("Kata is locked", { status: 403 });
