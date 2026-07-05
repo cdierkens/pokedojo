@@ -22,5 +22,5 @@ export const metaAwarenessBelt: SeedEntry<Belt> = {
     slug: 'meta-awareness',
     // gymLeaderSlug omitted intentionally — no gym leader in the first slice
   },
-  id: '', // filled by `pnpm --filter @pokedojo/db seed:apply-ids`
+  id: 'blt_27H1yQOH9L0Z_6IC86r5U', // filled by `pnpm --filter @pokedojo/db seed:apply-ids`
 };
