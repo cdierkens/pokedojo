@@ -19,9 +19,9 @@ export const rulesDamageVsEffects09: SeedEntry<Kata> = {
         {
           cardRefs: [],
           explanation:
-            'Attacks that spread damage as actual damage (e.g., "does 30 damage to each of your opponent\'s Benched Pokémon") ARE damage — Weakness and Resistance apply to each Bench Pokémon individually.',
+            'Weakness and Resistance apply only to damage dealt to the Active Pokémon. Damage to Benched Pokémon from spread attacks comes through as the raw number — no Weakness multiplier.',
           id: "q2",
-          isTrue: true,
+          isTrue: false,
           statement: 'An attack that "does 30 damage to each of your opponent\'s Benched Pokémon" checks Weakness for each Bench Pokémon separately.',
         },
         {
@@ -35,9 +35,9 @@ export const rulesDamageVsEffects09: SeedEntry<Kata> = {
         {
           cardRefs: [],
           explanation:
-            "Spread damage from attacks like Miraidon's Photon Blaster is DAMAGE that hits multiple Pokémon. Each Pokémon calculates Weakness/Resistance independently.",
+            'Weakness and Resistance only apply to the Active Pokémon. Spread damage to Bench Pokémon (e.g., Miraidon-style attacks) does not check Weakness or Resistance on the Benched targets.',
           id: "q4",
-          isTrue: true,
+          isTrue: false,
           statement: "Spread damage attacks calculate Weakness independently for the Active and each Bench Pokémon.",
         },
         {

@@ -19,9 +19,9 @@ export const rulesDamageVsEffects02: SeedEntry<Kata> = {
         {
           cardRefs: [],
           explanation:
-            "Weakness and Resistance apply to attack damage regardless of whether the target is Active or Benched. An attack that snipes a Benched Grass-type will still double against Fire Weakness.",
+            "Weakness and Resistance apply ONLY when an attack damages the Active Pokémon. Damage dealt to Benched Pokémon by attacks is not modified by Weakness or Resistance — it comes through as the raw number.",
           id: "q2",
-          isTrue: true,
+          isTrue: false,
           statement: "When an attack does damage to a Benched Pokémon, that Pokémon's Weakness still applies.",
         },
         {
