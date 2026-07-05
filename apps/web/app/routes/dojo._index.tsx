@@ -2,10 +2,11 @@ import type { LoaderFunctionArgs } from 'react-router';
 
 import { DojoQueries, DojoQueriesLive } from '@pokedojo/db';
 import { Effect } from 'effect';
-import { useLoaderData } from 'react-router';
+import { data, useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
 import { BeltOverview } from '~/features/dojo/BeltOverview.js';
+import { getOrCreateDojoSession } from '~/lib/dojo-session.server';
 import { requireFlag } from '~/lib/feature-flags.server';
 import { buildMeta, SITE_URL } from '~/lib/meta';
 import { runLoader } from '~/lib/run-effect';
@@ -32,7 +33,7 @@ export function ErrorBoundary() {
 
 export async function loader({ request }: LoaderFunctionArgs) {
   await requireFlag("dojo", request);
-  const sessionId = getSessionId(request);
+  const { cookieHeader, sessionId } = getOrCreateDojoSession(request);
 
   const program = Effect.gen(function* () {
     const queries = yield* DojoQueries;
@@ -57,7 +58,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     { spanName: "loader.dojo.index" },
   );
 
-  return { beltData };
+  return data({ beltData }, { headers: { 'Set-Cookie': cookieHeader } });
 }
 
 export function meta() {
@@ -66,11 +67,4 @@ export function meta() {
     title: "The Dojo",
     url: `${SITE_URL}/dojo`,
   });
-}
-
-function getSessionId(request: Request): string {
-  const cookie = request.headers.get('cookie') || '';
-  const match = /pokedojo-session=([^;]+)/.exec(cookie);
-  if (match) return match[1];
-  return crypto.randomUUID();
 }

@@ -4,16 +4,17 @@ import { DojoQueries, DojoQueriesLive } from '@pokedojo/db';
 import { computeGymLeaderProgressUpdate } from '@pokedojo/logic';
 import { GymLeaderContentSchema } from '@pokedojo/types';
 import { Effect, Schema } from 'effect';
-import { useFetcher, useLoaderData } from 'react-router';
+import { data, useFetcher, useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
 import { GymLeaderPlayer } from '~/features/dojo/GymLeaderPlayer.js';
+import { getOrCreateDojoSession } from '~/lib/dojo-session.server';
 import { requireFlag } from '~/lib/feature-flags.server';
 import { buildMeta, SITE_URL } from '~/lib/meta';
 import { runAction, runLoader } from '~/lib/run-effect';
 
 export async function action({ params, request }: ActionFunctionArgs) {
-  const sessionId = getSessionId(request);
+  const { sessionId } = getOrCreateDojoSession(request);
   const beltSlug = params.beltSlug!;
   const formData = await request.formData();
   const passed = formData.get('passed') === 'true';
@@ -65,7 +66,7 @@ export default function GymLeaderRoute() {
 export async function loader({ params, request }: LoaderFunctionArgs) {
   await requireFlag("dojo", request);
   const beltSlug = params.beltSlug!;
-  const sessionId = getSessionId(request);
+  const { cookieHeader, sessionId } = getOrCreateDojoSession(request);
 
   const program = Effect.gen(function* () {
     const queries = yield* DojoQueries;
@@ -92,13 +93,15 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     return { beltSlug, content };
   });
 
-  return runLoader(
+  const result = await runLoader(
     program.pipe(Effect.provide(DojoQueriesLive)),
     {
       errorMap: { BeltNotFoundError: 404, KataNotFoundError: 404 },
       spanName: "loader.dojo.gym-leader",
     },
   );
+
+  return data(result, { headers: { 'Set-Cookie': cookieHeader } });
 }
 
 export function meta({ params }: { params: { beltSlug?: string } }) {
@@ -109,11 +112,4 @@ export function meta({ params }: { params: { beltSlug?: string } }) {
     title: `Gym Leader — ${title} Belt`,
     url: `${SITE_URL}/dojo/${belt}/gym-leader`,
   });
-}
-
-function getSessionId(request: Request): string {
-  const cookie = request.headers.get('cookie') || '';
-  const match = /pokedojo-session=([^;]+)/.exec(cookie);
-  if (match) return match[1];
-  return crypto.randomUUID();
 }

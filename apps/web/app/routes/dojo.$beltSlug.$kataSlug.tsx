@@ -4,18 +4,19 @@ import { DojoQueries, DojoQueriesLive } from '@pokedojo/db';
 import { computeProgressUpdate } from '@pokedojo/logic';
 import { QuizKataContentSchema, SequencingKataContentSchema, TrueFalseKataContentSchema } from '@pokedojo/types';
 import { Effect, Schema } from 'effect';
-import { useFetcher, useLoaderData } from 'react-router';
+import { data, useFetcher, useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
 import { QuizPlayer } from '~/features/dojo/QuizPlayer.js';
 import { SequencingPlayer } from '~/features/dojo/SequencingPlayer.js';
 import { TrueFalsePlayer } from '~/features/dojo/TrueFalsePlayer.js';
+import { getOrCreateDojoSession } from '~/lib/dojo-session.server';
 import { requireFlag } from '~/lib/feature-flags.server';
 import { buildMeta, SITE_URL } from '~/lib/meta';
 import { runAction, runLoader } from '~/lib/run-effect';
 
 export async function action({ params, request }: ActionFunctionArgs) {
-  const sessionId = getSessionId(request);
+  const { sessionId } = getOrCreateDojoSession(request);
   const beltSlug = params.beltSlug!;
   const kataSlug = params.kataSlug!;
   const formData = await request.formData();
@@ -78,7 +79,7 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
   await requireFlag("dojo", request);
   const beltSlug = params.beltSlug!;
   const kataSlug = params.kataSlug!;
-  const sessionId = getSessionId(request);
+  const { cookieHeader, sessionId } = getOrCreateDojoSession(request);
 
   const program = Effect.gen(function* () {
     const queries = yield* DojoQueries;
@@ -104,13 +105,15 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     };
   });
 
-  return runLoader(
+  const result = await runLoader(
     program.pipe(Effect.provide(DojoQueriesLive)),
     {
       errorMap: { KataNotFoundError: 404 },
       spanName: "loader.dojo.kata",
     },
   );
+
+  return data(result, { headers: { 'Set-Cookie': cookieHeader } });
 }
 
 export function meta({ params }: { params: { beltSlug?: string; kataSlug?: string } }) {
@@ -121,13 +124,6 @@ export function meta({ params }: { params: { beltSlug?: string; kataSlug?: strin
     title: `${title} — The Dojo`,
     url: `${SITE_URL}/dojo/${params.beltSlug ?? ""}/${kata}`,
   });
-}
-
-function getSessionId(request: Request): string {
-  const cookie = request.headers.get('cookie') || '';
-  const match = /pokedojo-session=([^;]+)/.exec(cookie);
-  if (match) return match[1];
-  return crypto.randomUUID();
 }
 
 function KataPlayer({
