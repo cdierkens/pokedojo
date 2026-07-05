@@ -52,7 +52,7 @@ export const rulesDamageVsEffects02: SeedEntry<Kata> = {
     },
     format: "true-false",
     order: 2,
-    passingScore: 4,
+    passingScore: 0.8,
     questionsPerAttempt: 5,
     slug: "rules-damage-vs-effects-02",
     technique: "rules",
