@@ -3,7 +3,7 @@ import type { QuizKataContent } from '@pokedojo/types';
 
 import { quizMachine } from '@pokedojo/logic';
 import { useActor } from '@xstate/react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { Card } from '../scenario-player/Card.js';
 import { KataComplete } from './KataComplete.js';
@@ -27,21 +27,25 @@ export function QuizPlayer({
 }: QuizPlayerProps) {
   const [state, send] = useActor(quizMachine);
   const ctx: QuizContext = state.context;
+  const graduationSentRef = useRef(false);
 
   useEffect(() => {
-    send({
-      passingScore,
-      questionPool: [...content.questionPool],
-      questionsPerAttempt,
-      type: 'START',
-    });
-  }, [send, content, questionsPerAttempt, passingScore]);
+    if (state.matches('idle')) {
+      send({
+        passingScore,
+        questionPool: [...content.questionPool],
+        questionsPerAttempt,
+        type: 'START',
+      });
+    }
+  }, [state, send, content, questionsPerAttempt, passingScore]);
 
   useEffect(() => {
-    if (state.matches('complete') && ctx.graduated) {
+    if (state.matches('complete') && ctx.graduated && !graduationSentRef.current) {
+      graduationSentRef.current = true;
       onGraduate();
     }
-  }, [state.value, ctx.graduated, onGraduate]);
+  }, [state, ctx.graduated, onGraduate]);
 
   if (state.matches('idle')) return null;
 
