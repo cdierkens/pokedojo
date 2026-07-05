@@ -76,6 +76,13 @@ export interface WatermarkContext {
   readonly params: Record<string, unknown>;
   /** The run that just completed */
   readonly run: IngestRun;
+  /**
+   * IDs of work units that succeeded in this run, sourced from the units
+   * subcollection. Populated by the orchestrator before invoking
+   * computeWatermark(). Prefer this over `run.succeededIds`, which is a
+   * legacy field kept only for reading historic docs.
+   */
+  readonly succeededIds: readonly string[];
 }
 
 export interface WorkContext {

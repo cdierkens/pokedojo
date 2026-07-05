@@ -169,9 +169,9 @@ describe("makePokeBeachArticleSource", () => {
             source: "pokebeach-articles",
             startedAt: new Date(),
             status: "completed",
-            succeededIds: ["best-decks-for-format", "new-cards-revealed"],
             watermark: { processedIds: ["old-slug"], syncedAt: "2026-01-01" },
           },
+          succeededIds: ["best-decks-for-format", "new-cards-revealed"],
         }),
       );
 

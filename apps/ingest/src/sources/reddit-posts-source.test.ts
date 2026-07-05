@@ -225,9 +225,9 @@ describe("reddit-posts-source", () => {
             source: "reddit-posts",
             startedAt: new Date(),
             status: "completed",
-            succeededIds: ["abc123", "def456"],
             watermark: { processedIds: ["old1"], syncedAt: "2024-01-01" },
           },
+          succeededIds: ["abc123", "def456"],
         }),
       );
 

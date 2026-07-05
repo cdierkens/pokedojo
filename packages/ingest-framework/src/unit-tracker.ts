@@ -223,14 +223,12 @@ export const UnitTrackerLive = (client: IngestFirestoreClient) =>
                 itemsProcessed: newCompleted,
                 lastActivity: new Date(),
               };
-              if (result.status === "succeeded") {
-                const succeededIds = Array.isArray(runData.succeededIds) ? runData.succeededIds : [];
-                runUpdate.succeededIds = [...succeededIds, unitId];
-              }
-              if (result.status === "failed" && result.error) {
-                const errors = Array.isArray(runData.errors) ? runData.errors : [];
-                runUpdate.errors = [...errors, result.error];
-              }
+              // NOTE: We deliberately do NOT write succeededIds/errors arrays
+              // on the run doc. Appending to an array in a transaction (read →
+              // append → write) is O(n²) in bytes per run and blows past
+              // Firestore's per-doc size and index-entry limits for large runs.
+              // Success/failure state lives on the unit doc; watermark
+              // computation reads from the units subcollection.
               tx.update(runRef, runUpdate);
 
               const isComplete = (newCompleted + newFailed) >= total && total > 0;
