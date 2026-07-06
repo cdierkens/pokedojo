@@ -26,6 +26,7 @@ const BigQueryTimestampString = S.transform(
 export const SourceLiteral = S.Literal(
   "limitless",
   "pokebeach",
+  "pokegym",
   "pokemoncard",
   "pokemon-com",
   "pokemon-rules",
@@ -188,6 +189,7 @@ function fromBqSource(source: RawItemRow["source"]): NewsletterItem["source"] {
   const mapping: Record<RawItemRow["source"], NewsletterItem["source"]> = {
     "limitless": "limitless",
     "pokebeach": "pokebeach",
+    "pokegym": "pokegym",
     "pokemon-com": "pokemon.com",
     "pokemon-rules": "pokemon.com",
     "pokemoncard": "pokemoncard",
@@ -252,6 +254,7 @@ function resolveSourceLabel(row: RawItemRow, meta: Record<string, unknown>): str
 const LEGACY_SOURCE_LABELS: Record<RawItemRow["source"], string> = {
   "limitless": "Limitless TCG",
   "pokebeach": "PokéBeach",
+  "pokegym": "PokéGym",
   "pokemon-com": "Pokémon.com",
   "pokemon-rules": "Pokémon Rules",
   "pokemoncard": "PokémonCard.io",

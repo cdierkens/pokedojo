@@ -28,6 +28,7 @@ export const NewsletterItemSchema = S.Struct({
   source: S.Literal(
     "limitless",
     "pokebeach",
+    "pokegym",
     "pokemoncard",
     "pokemon.com",
     "reddit",

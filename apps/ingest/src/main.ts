@@ -24,6 +24,7 @@ import { makeLimitlessDecklistSource } from "./sources/limitless-decklist-source
 import { makeLimitlessMetaSource } from "./sources/limitless-meta-source.js";
 import { makeLimitlessTournamentSource } from "./sources/limitless-tournament-source.js";
 import { makePokeBeachArticleSource } from "./sources/pokebeach-article-source.js";
+import { makePokeGymArticleSource } from "./sources/pokegym-article-source.js";
 import { makePokemonNewsSource } from "./sources/pokemon-news-source.js";
 import { makePokemonRulesSource } from "./sources/pokemon-rules-source.js";
 import { makePokemonCardArticleSource } from "./sources/pokemoncard-article-source.js";
@@ -43,7 +44,7 @@ const serviceAccountEmail = process.env.INGEST_SERVICE_ACCOUNT_EMAIL;
 const youtubeApiKey = process.env.YOUTUBE_API_KEY ?? "";
 
 const queuePaths: Record<string, string> = {};
-for (const key of ["QUEUE_TCGDEX", "QUEUE_LIMITLESS", "QUEUE_YOUTUBE", "QUEUE_POKEBEACH", "QUEUE_REDDIT", "QUEUE_BROWSER"]) {
+for (const key of ["QUEUE_TCGDEX", "QUEUE_LIMITLESS", "QUEUE_YOUTUBE", "QUEUE_POKEBEACH", "QUEUE_POKEGYM", "QUEUE_REDDIT", "QUEUE_BROWSER"]) {
   const val = process.env[key];
   if (val) queuePaths[key] = val;
 }
@@ -88,6 +89,7 @@ const SourceRegistryLayer = Layer.unwrapEffect(
       "limitless-meta": makeLimitlessMetaSource({ bqIngest: withDisplayName(bqIngest, "Limitless TCG") }),
       "limitless-tournaments": makeLimitlessTournamentSource({ bqIngest: withDisplayName(bqIngest, "Limitless TCG") }),
       "pokebeach-articles": makePokeBeachArticleSource({ bqIngest: withDisplayName(bqIngest, "PokéBeach"), browserScraper }),
+      "pokegym-articles": makePokeGymArticleSource({ bqIngest: withDisplayName(bqIngest, "PokéGym") }),
       "pokemon-news": makePokemonNewsSource({ bqIngest: withDisplayName(bqIngest, "Pokémon.com"), browserScraper }),
       "pokemon-rules": makePokemonRulesSource({ bqIngest: withDisplayName(bqIngest, "Pokémon Rules"), browserScraper }),
       "pokemoncard-articles": makePokemonCardArticleSource({ bqIngest: withDisplayName(bqIngest, "PokémonCard.io"), browserScraper }),
