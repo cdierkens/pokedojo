@@ -32,6 +32,12 @@ External APIs ──→ Source ──→ BigQuery (raw_items) ──→ Transfor
 - **Articles/glossary/guides**: MDX files in repo → build-time static routes
 - **`apps/web` MUST NOT call external Pokémon APIs directly** — all external data flows through ingest
 
+### Consuming the Read Model
+
+All app code (web loaders, CLI commands, downstream transformers, agent tools) reads from Firestore via typed Effect services defined in `@pokedojo/logic` and implemented in `@pokedojo/db`. **Never** import `@google-cloud/bigquery` outside `apps/ingest/**` for a repeated read path.
+
+See `agent-patterns/reading-data.md` for the full service inventory, usage patterns, and the (short) list of legitimate exceptions.
+
 ### Generated vs Authored
 
 - **Authored**: MDX articles, glossary entries, guides (committed to repo)
@@ -43,10 +49,10 @@ External APIs ──→ Source ──→ BigQuery (raw_items) ──→ Transfor
 
 | Package | Responsibility | Hard Rule |
 |---------|---------------|-----------|
-| `apps/web` | React Router v7 SSR. Reads Firestore via loaders. | No external API calls. No side effects in components. |
-| `apps/ingest` | Sources, transformers, CLI. All external fetching. | Owns all data pipeline code. |
-| `packages/logic` | Pure business logic (legality, reprints, scoring). | **Zero side effects.** No Firestore, HTTP, env vars, FS. |
-| `packages/db` | Firestore query services (Effect Layers). | Only DB operations. No business logic. |
+| `apps/web` | React Router v7 SSR. Reads Firestore via loaders. | No external API calls. **No `@google-cloud/bigquery` imports.** No side effects in components. |
+| `apps/ingest` | Sources, transformers, CLI. All external fetching. | Owns all data pipeline code. Only place `@google-cloud/bigquery` is used for writes/transformer reads. |
+| `packages/logic` | Pure business logic + domain interfaces (repositories, resolvers). | **Zero side effects.** No Firestore, HTTP, env vars, FS. Defines `CardRepository`, etc. |
+| `packages/db` | Firestore-backed implementations of the domain repositories (Effect Layers). | Only DB operations. No business logic. This is what CLI, web, and downstream transformers import for reads. |
 | `packages/types` | Effect Schemas and shared type contracts. | No runtime code beyond schemas. |
 | `packages/ui` | Shared React + Tailwind components. | No data fetching. |
 | `infra` | Pulumi IaC for GCP. | No app logic. |

@@ -1,11 +1,16 @@
 # Data Sources Index
 
-> **READ THIS FIRST** when you need content, strategy data, card data, or tournament info.
-> You have MORE data than you think. Check here before scraping anything new.
+> **READ THIS FIRST** when you need to INGEST content, or run one-off analytical queries over raw data.
+> If you need to **READ** card/tournament/scenario/glossary data in a CLI, web loader, transformer, or agent tool → **see `agent-patterns/reading-data.md` instead.**
 
-## Golden Rule
+## Golden Rules
 
-**BigQuery is the canonical data store.** All content lives in `pokedojo_ingest.raw_items`.
+There are **two** rules, not one, because BigQuery and Firestore have different jobs:
+
+1. **BigQuery is the canonical store for raw ingested data.** All source content lives in `pokedojo_ingest.raw_items`. Don't scrape URLs to local files; don't create parallel data directories.
+2. **Firestore is the read model that apps consume.** BQ raw rows are projected into typed Firestore collections by transformers in `apps/ingest/src/transform/`. **Application code (web, CLI, agent tools) reads from Firestore via Effect services — not from BigQuery directly.** See `agent-patterns/reading-data.md`.
+
+## Do / Don't (write side)
 
 - ❌ Do NOT scrape URLs and save to local `.txt`/`.html` files
 - ❌ Do NOT create new `data/` directories for scraped content
@@ -13,6 +18,14 @@
 - ✅ DO query BigQuery for existing data before assuming you need to fetch anything
 - ✅ DO use an existing source pipeline (see Registered Sources below)
 - ✅ DO add a new source if one doesn't exist (see `agent-patterns/adding-ingest-source.md`)
+
+## Do / Don't (read side)
+
+- ❌ Do NOT `new BigQuery()` outside `apps/ingest/**` for repeated reads
+- ❌ Do NOT reimplement JSON row decoders (`asString`, `asNumber`) — the repos return typed values
+- ✅ DO use `CardRepository`, `CardSearch`, `GlossaryQueries`, `DojoQueries`, etc. from `@pokedojo/db`
+- ✅ DO add a new transformer + repo when a use case needs data that isn't projected yet
+- ✅ One-off analytical scripts in `scripts/` may hit BQ directly (documented exception; see `reading-data.md`)
 
 ## Architecture: Sources → BQ → Adapters → Use Case
 
