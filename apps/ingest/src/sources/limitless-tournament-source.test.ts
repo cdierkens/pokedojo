@@ -226,7 +226,7 @@ describe("limitless-tournaments source", () => {
       // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- accessing opaque metadata from mock
       const metadata = writtenRow.metadata as Record<string, unknown>;
       expect(metadata.winner).toBe("John Smith");
-      expect(metadata.event_type).toBe("International Championship");
+      expect(metadata.event_type).toBe("international");
     });
 
     it("fails with WorkError on HTTP error", async () => {
