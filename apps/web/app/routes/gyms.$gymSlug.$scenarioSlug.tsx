@@ -73,11 +73,7 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
   );
 
   const progress = await runLoader(
-    loadProgressEffect.pipe(
-      Effect.provide(ScenarioQueriesLive),
-      Effect.tapError((error) => Effect.logWarning(`[gyms/progress] ${error._tag}: non-critical, degrading to null`)),
-      Effect.catchAll(() => Effect.succeed(null)),
-    ),
+    loadProgressEffect.pipe(Effect.provide(ScenarioQueriesLive)),
     { spanName: "loader.gyms.progress" },
   );
 

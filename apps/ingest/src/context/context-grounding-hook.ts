@@ -40,10 +40,7 @@ export function makeContextGroundingHookFrom(
       // Look up tournamentId from Firestore videos collection
       let tournamentId = "";
       if (firestoreClient && opts.itemId) {
-        const videoMeta = yield* Effect.catchAll(
-          firestoreClient.getVideoMetadata(opts.itemId),
-          () => Effect.succeed(null),
-        );
+        const videoMeta = yield* firestoreClient.getVideoMetadata(opts.itemId);
         if (videoMeta?.tournamentId) {
           tournamentId = videoMeta.tournamentId;
           yield* Effect.logInfo(

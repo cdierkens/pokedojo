@@ -65,10 +65,7 @@ export async function loader(_args: LoaderFunctionArgs) {
     return yield* queries.listEditions();
   });
   const newsletterEditions = await runLoader(
-    newsletterProgram.pipe(
-      Effect.provide(NewsletterQueriesLive),
-      Effect.catchAll(() => Effect.succeed([])),
-    ),
+    newsletterProgram.pipe(Effect.provide(NewsletterQueriesLive)),
     { spanName: "loader.sitemap" },
   );
   for (const edition of newsletterEditions) {

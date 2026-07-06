@@ -11,7 +11,7 @@ import { Effect } from "effect";
 import type { ResolvedCard } from "../card-registry/types.js";
 import type { AuditedCard, AuditFormat, AuditReport, ReprintInfo } from "./types.js";
 
-import { CardRepository } from "../card-registry/repository.js";
+import { CardRepository, type RepositoryError } from "../card-registry/repository.js";
 import { checkLegality } from "./checker.js";
 import { findReprints } from "./reprint-finder.js";
 
@@ -27,7 +27,7 @@ import { findReprints } from "./reprint-finder.js";
 export function auditCards(
   cards: readonly ResolvedCard[],
   format: AuditFormat,
-): Effect.Effect<AuditReport, never, CardRepository> {
+): Effect.Effect<AuditReport, RepositoryError, CardRepository> {
   return Effect.gen(function* () {
     const auditedCards: AuditedCard[] = [];
 

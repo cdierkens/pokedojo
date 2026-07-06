@@ -21,9 +21,7 @@ export async function action({ params, request }: ActionFunctionArgs) {
 
   const program = Effect.gen(function* () {
     const queries = yield* DojoQueries;
-    const existing = yield* queries.loadProgress(sessionId, beltSlug).pipe(
-      Effect.catchAll(() => Effect.succeed(null)),
-    );
+    const existing = yield* queries.loadProgress(sessionId, beltSlug);
 
     const progress = computeGymLeaderProgressUpdate({ existing, passed });
     yield* queries.saveProgress(sessionId, beltSlug, progress);
@@ -71,9 +69,7 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
   const program = Effect.gen(function* () {
     const queries = yield* DojoQueries;
     const belt = yield* queries.loadBelt(beltSlug);
-    const progress = yield* queries.loadProgress(sessionId, beltSlug).pipe(
-      Effect.catchAll(() => Effect.succeed(null)),
-    );
+    const progress = yield* queries.loadProgress(sessionId, beltSlug);
 
     // Require enough graduated katas
     const graduatedCount = progress?.graduatedKatas.length ?? 0;

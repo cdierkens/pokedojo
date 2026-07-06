@@ -24,9 +24,7 @@ export async function action({ params, request }: ActionFunctionArgs) {
 
   const program = Effect.gen(function* () {
     const queries = yield* DojoQueries;
-    const existing = yield* queries.loadProgress(sessionId, beltSlug).pipe(
-      Effect.catchAll(() => Effect.succeed(null)),
-    );
+    const existing = yield* queries.loadProgress(sessionId, beltSlug);
 
     const kata = yield* queries.loadKata(kataSlug);
     const katas = yield* queries.loadKatasByBelt(beltSlug);
@@ -86,9 +84,7 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     const queries = yield* DojoQueries;
     const kata = yield* queries.loadKata(kataSlug);
     const katas = yield* queries.loadKatasByBelt(beltSlug);
-    const progress = yield* queries.loadProgress(sessionId, beltSlug).pipe(
-      Effect.catchAll(() => Effect.succeed(null)),
-    );
+    const progress = yield* queries.loadProgress(sessionId, beltSlug);
 
     // First kata is always unlocked (progress default matches KataList's ?? 1).
     const highestUnlocked = progress?.highestUnlocked ?? 1;

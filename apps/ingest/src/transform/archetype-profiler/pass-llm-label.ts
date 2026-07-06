@@ -118,7 +118,16 @@ export const llmLabelPass: Pass<ArchetypeClusterResult, ArchetypeProfile> = {
             systemPrompt: SYSTEM_PROMPT,
           }).pipe(
             Effect.map((text) => text.trim()),
-            Effect.catchAll(() => Effect.succeed("UNCERTAIN")),
+            Effect.matchEffect({
+              onFailure: (error) =>
+                Effect.zipRight(
+                  Effect.logWarning(
+                    `[archetype-profiler] cluster label LLM failed (${error._tag}); degrading to "UNCERTAIN"`,
+                  ),
+                  Effect.succeed("UNCERTAIN"),
+                ),
+              onSuccess: (text) => Effect.succeed(text),
+            }),
           );
 
           if (response !== "UNCERTAIN" && response.length > 10 && response.length < 200) {

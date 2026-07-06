@@ -2,7 +2,7 @@ import type { DecklistEntry, DecklistSection } from "@pokedojo/logic/src/decklis
 import type { ActionFunctionArgs } from "react-router";
 
 import { CardRepositoryLive } from "@pokedojo/db";
-import { CardRepository } from "@pokedojo/logic";
+import { CardRepository, type RepositoryError } from "@pokedojo/logic";
 import { parseDecklist } from "@pokedojo/logic/src/decklist/parser";
 import { Effect } from "effect";
 import { AlertCircle, CheckCircle2, ClipboardPaste, ExternalLink, Loader2, XCircle } from "lucide-react";
@@ -64,7 +64,7 @@ function resolveCardLegality(
   cardName: string,
 ): Effect.Effect<
   null | { expanded: boolean; regulationMark?: string; standard: boolean },
-  never,
+  RepositoryError,
   CardRepository
 > {
   // Basic energies are always legal in every format
@@ -75,7 +75,7 @@ function resolveCardLegality(
   return Effect.gen(function* () {
     const repo = yield* CardRepository;
     const card = yield* repo.getCard({ collectorNumber, setCode }).pipe(
-      Effect.catchAll(() => Effect.succeed(null)),
+      Effect.catchTag("CardNotFoundError", () => Effect.succeed(null)),
     );
 
     if (card === null) {

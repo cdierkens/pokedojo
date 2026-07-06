@@ -20,12 +20,22 @@ import { FirestoreClient } from "../firestore-client.js";
 // ---------------------------------------------------------------------------
 
 export interface PipelineIntermediates {
-  /** Read intermediate output from a previous pass */
+  /** Read intermediate output from a previous pass (fails if missing). */
   readonly read: (args: {
     readonly itemId: string;
     readonly passName: string;
     readonly runId: string;
   }) => Effect.Effect<unknown, PipelineIntermediateReadError>;
+
+  /**
+   * Read intermediate output, returning `null` when missing.
+   * Only fails on infrastructure errors — a missing intermediate is not an error.
+   */
+  readonly readOptional: (args: {
+    readonly itemId: string;
+    readonly passName: string;
+    readonly runId: string;
+  }) => Effect.Effect<null | unknown, PipelineIntermediateReadError>;
 
   /** Write intermediate output after a pass succeeds */
   readonly write: (args: {
@@ -83,6 +93,29 @@ export const PipelineIntermediatesLive = Layer.effect(
           return data?.output;
         }),
 
+      readOptional: ({ itemId, passName, runId }) =>
+        Effect.gen(function* () {
+          const snap = yield* Effect.tryPromise({
+            catch: (cause) =>
+              new PipelineIntermediateReadError({
+                itemId,
+                message: `Failed to read intermediate: ${cause instanceof Error ? cause.message : String(cause)}`,
+                passName,
+              }),
+            try: () =>
+              db
+                .collection(COLLECTION)
+                .doc(runId)
+                .collection(passName)
+                .doc(itemId)
+                .get(),
+          });
+
+          if (!snap.exists) return null;
+          const data = snap.data();
+          return data?.output ?? null;
+        }),
+
       write: ({ itemId, output, passName, runId }) =>
         Effect.tryPromise({
           catch: (cause) =>
@@ -133,6 +166,12 @@ export const makePipelineIntermediatesTest = (): {
             );
           }
           return value;
+        }),
+
+      readOptional: ({ itemId, passName, runId }) =>
+        Effect.sync(() => {
+          const value = store.get(key(runId, passName, itemId));
+          return value ?? null;
         }),
 
       write: ({ itemId, output, passName, runId }) =>

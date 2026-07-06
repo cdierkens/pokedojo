@@ -104,4 +104,46 @@ describe("PipelineIntermediates (in-memory)", () => {
     const result = await Effect.runPromise(testProgram);
     expect(result).toEqual({ a: "A", b: "B", c: "C", d: "D" });
   });
+
+  describe("readOptional (distinguishes not-found from infra failure)", () => {
+    it("returns null when intermediate does not exist", async () => {
+      const { PipelineIntermediates } = await import("../intermediates.js");
+      const { layer } = makePipelineIntermediatesTest();
+
+      const testProgram = Effect.gen(function* () {
+        const svc = yield* PipelineIntermediates;
+        return yield* svc.readOptional({
+          itemId: "missing",
+          passName: "pass-x",
+          runId: "run-1",
+        });
+      }).pipe(Effect.provide(layer));
+
+      const result = await Effect.runPromise(testProgram);
+      expect(result).toBeNull();
+    });
+
+    it("returns the value when intermediate exists", async () => {
+      const { PipelineIntermediates } = await import("../intermediates.js");
+      const { layer } = makePipelineIntermediatesTest();
+
+      const testProgram = Effect.gen(function* () {
+        const svc = yield* PipelineIntermediates;
+        yield* svc.write({
+          itemId: "item-1",
+          output: { hello: "world" },
+          passName: "pass-x",
+          runId: "run-1",
+        });
+        return yield* svc.readOptional({
+          itemId: "item-1",
+          passName: "pass-x",
+          runId: "run-1",
+        });
+      }).pipe(Effect.provide(layer));
+
+      const result = await Effect.runPromise(testProgram);
+      expect(result).toEqual({ hello: "world" });
+    });
+  });
 });

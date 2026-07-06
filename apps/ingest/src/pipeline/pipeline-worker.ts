@@ -183,10 +183,11 @@ export const workPipelineUnit = (payload: PipelineTaskPayload) =>
       for (let i = 0; i < passIndex - 1; i++) {
         const priorPassName = resolved.config.passes[i]?.name;
         if (!priorPassName) continue;
-        const priorOutput = yield* Effect.catchAll(
-          intermediates.read({ itemId, passName: priorPassName, runId }),
-          () => Effect.succeed(null),
-        );
+        const priorOutput = yield* intermediates.readOptional({
+          itemId,
+          passName: priorPassName,
+          runId,
+        });
         if (priorOutput !== null) {
           passOutputs[priorPassName] = Array.isArray(priorOutput) ? priorOutput : [priorOutput];
         }
@@ -198,10 +199,11 @@ export const workPipelineUnit = (payload: PipelineTaskPayload) =>
     let cacheName: string | undefined;
     if (resolved.contextGrounding) {
       // Check if context was already resolved for this run
-      const cachedContext = yield* Effect.catchAll(
-        intermediates.read({ itemId, passName: "_context", runId }),
-        () => Effect.succeed(null),
-      );
+      const cachedContext = yield* intermediates.readOptional({
+        itemId,
+        passName: "_context",
+        runId,
+      });
       // Intermediates write stores as array — extract cacheName from first element
       cacheName = extractCacheName(cachedContext);
       if (!cacheName) {

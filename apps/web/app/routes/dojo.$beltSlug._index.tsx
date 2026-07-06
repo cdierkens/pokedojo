@@ -33,9 +33,7 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     const queries = yield* DojoQueries;
     const belt = yield* queries.loadBelt(beltSlug);
     const katas = yield* queries.loadKatasByBelt(beltSlug);
-    const progress = yield* queries.loadProgress(sessionId, beltSlug).pipe(
-      Effect.catchAll(() => Effect.succeed(null)),
-    );
+    const progress = yield* queries.loadProgress(sessionId, beltSlug);
     return { belt, katas, progress };
   });
 

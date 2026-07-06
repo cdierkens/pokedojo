@@ -229,4 +229,88 @@ describe("card-repository-firestore", () => {
       expect(result._tag).toBe("Failure");
     });
   });
+
+  describe("failure surfacing (strict: no silent recovery)", () => {
+    function buildFailingDb(operation: "collection.get" | "doc.get" | "where.get"): FirebaseFirestore.Firestore {
+      const boom = new Error("Firestore infra failure");
+      const where = () => ({
+        get: vi.fn().mockRejectedValue(boom),
+      });
+      const doc = () => ({
+        get: operation === "doc.get"
+          ? vi.fn().mockRejectedValue(boom)
+          : vi.fn().mockResolvedValue({ data: () => undefined, exists: false, id: "x" }),
+      });
+      return {
+        collection: vi.fn().mockImplementation(() => ({
+          doc,
+          get: operation === "collection.get"
+            ? vi.fn().mockRejectedValue(boom)
+            : vi.fn().mockResolvedValue({ docs: [], empty: true }),
+          where: operation === "where.get" ? where : vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ docs: [], empty: true }) }),
+        })),
+      } as unknown as FirebaseFirestore.Firestore;
+    }
+
+    it("getAllSets fails with RepositoryError on infra failure (no silent empty)", async () => {
+      const repo = makeCardRepository(buildFailingDb("collection.get"));
+      const exit = await Effect.runPromiseExit(repo.getAllSets());
+
+      expect(exit._tag).toBe("Failure");
+      if (exit._tag === "Failure") {
+        const err = (exit.cause as any)?.error ?? (exit.cause as any)?.failure;
+        expect(err?._tag).toBe("RepositoryError");
+        expect(err?.operation).toBe("getAllSets");
+      }
+    });
+
+    it("getAllStandardCardNames fails with RepositoryError on infra failure", async () => {
+      const repo = makeCardRepository(buildFailingDb("where.get"));
+      const exit = await Effect.runPromiseExit(repo.getAllStandardCardNames());
+
+      expect(exit._tag).toBe("Failure");
+      if (exit._tag === "Failure") {
+        const err = (exit.cause as any)?.error ?? (exit.cause as any)?.failure;
+        expect(err?._tag).toBe("RepositoryError");
+        expect(err?.operation).toBe("getAllStandardCardNames");
+      }
+    });
+
+    it("getCardsByName fails with RepositoryError on infra failure", async () => {
+      const repo = makeCardRepository(buildFailingDb("where.get"));
+      const exit = await Effect.runPromiseExit(repo.getCardsByName("Latias ex"));
+
+      expect(exit._tag).toBe("Failure");
+      if (exit._tag === "Failure") {
+        const err = (exit.cause as any)?.error ?? (exit.cause as any)?.failure;
+        expect(err?._tag).toBe("RepositoryError");
+        expect(err?.operation).toBe("getCardsByName");
+      }
+    });
+
+    it("getCard fails with RepositoryError (not CardNotFoundError) on infra failure", async () => {
+      const repo = makeCardRepository(buildFailingDb("doc.get"));
+      const exit = await Effect.runPromiseExit(
+        repo.getCard({ collectorNumber: 76, setCode: "SSP" }),
+      );
+
+      expect(exit._tag).toBe("Failure");
+      if (exit._tag === "Failure") {
+        const err = (exit.cause as any)?.error ?? (exit.cause as any)?.failure;
+        expect(err?._tag).toBe("RepositoryError");
+      }
+    });
+
+    it("getSetByLiveCode fails with RepositoryError on infra failure", async () => {
+      const repo = makeCardRepository(buildFailingDb("doc.get"));
+      const exit = await Effect.runPromiseExit(repo.getSetByLiveCode("SSP"));
+
+      expect(exit._tag).toBe("Failure");
+      if (exit._tag === "Failure") {
+        const err = (exit.cause as any)?.error ?? (exit.cause as any)?.failure;
+        expect(err?._tag).toBe("RepositoryError");
+        expect(err?.operation).toBe("getSetByLiveCode");
+      }
+    });
+  });
 });

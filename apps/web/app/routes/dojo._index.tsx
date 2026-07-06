@@ -40,11 +40,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     const belts = yield* queries.loadBelts();
 
     const progressList = yield* Effect.all(
-      belts.map((belt) =>
-        queries.loadProgress(sessionId, belt.slug).pipe(
-          Effect.catchAll(() => Effect.succeed(null)),
-        ),
-      ),
+      belts.map((belt) => queries.loadProgress(sessionId, belt.slug)),
     );
 
     return belts.map((belt, i) => ({

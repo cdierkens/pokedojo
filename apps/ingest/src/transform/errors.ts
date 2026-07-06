@@ -1,5 +1,16 @@
 import { Data } from "effect";
 
+export class IncompleteMetadataError extends Data.TaggedError("IncompleteMetadataError")<{
+  readonly missingFields: readonly string[];
+  readonly rowId: string;
+}> {}
+
+export class MalformedMetadataError extends Data.TaggedError("MalformedMetadataError")<{
+  readonly cause?: unknown;
+  readonly message: string;
+  readonly rowId: string;
+}> {}
+
 export class PassExecutionError extends Data.TaggedError("PassExecutionError")<{
   readonly cause?: unknown;
   readonly message: string;
