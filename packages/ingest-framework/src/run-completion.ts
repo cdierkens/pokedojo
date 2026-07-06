@@ -69,8 +69,15 @@ export const RunCompletionLive = (client: IngestFirestoreClient) =>
                 completedAt: new Date(),
                 status,
               };
+              // Persist watermark. When callers don't provide one (e.g. the
+              // stale-unit sweeper), fall back to the discovery metadata that
+              // sources populate during discover() — this prevents the "next
+              // run rediscovers everything" trap for large sources like
+              // tcgdex where re-emitting 20k units is expensive.
               if (watermark) {
                 update.watermark = watermark;
+              } else if (data.metadata != null && typeof data.metadata === "object") {
+                update.watermark = data.metadata;
               }
               tx.update(runRef, update);
             });
