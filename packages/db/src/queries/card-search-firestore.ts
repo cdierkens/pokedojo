@@ -58,6 +58,18 @@ export function makeCardSearch(db: FirebaseFirestore.Firestore): CardSearch {
     });
 
   return {
+    getByDocId: (docId) =>
+      Effect.tryPromise({
+        catch: (err) => classifyFirestoreError("cardSearch.getByDocId", err),
+        try: async () => {
+          const snap = await db.collection(CARDS_COLLECTION).doc(docId).get();
+          if (!snap.exists) return null;
+          return docToResult(snap.id, snap.data() ?? {});
+        },
+      }).pipe(
+        Effect.withSpan("db.cardSearch.getByDocId", { attributes: { "db.cardSearch.docId": docId } }),
+      ),
+
     searchByToken: (token, opts) =>
       executeTokenQuery(token, opts).pipe(
         Effect.withSpan("db.cardSearch.searchByToken", { attributes: { "db.cardSearch.token": token } }),
