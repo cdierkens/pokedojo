@@ -19,7 +19,7 @@ export const rulesDamageVsEffects06: SeedEntry<Kata> = {
         {
           cardRefs: [],
           explanation:
-            "Prize cards are taken immediately when a Pokémon is Knocked Out — not at the end of the turn. This can matter for prize-count-based effects like Radiant Alakazam or Boss's Orders.",
+            "Prize cards are taken immediately when a Pokémon is Knocked Out — not at the end of the turn. This matters for prize-count-based effects like Bloodmoon Ursaluna ex's Blood Moon, whose damage output shifts the instant a prize is taken.",
           id: "q2",
           isTrue: true,
           statement: "You take your prize card(s) immediately when you Knock Out an opponent's Pokémon, not at end of turn.",

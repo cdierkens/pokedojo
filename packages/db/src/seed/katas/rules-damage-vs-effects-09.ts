@@ -35,7 +35,7 @@ export const rulesDamageVsEffects09: SeedEntry<Kata> = {
         {
           cardRefs: [],
           explanation:
-            'Weakness and Resistance only apply to the Active Pokémon. Spread damage to Bench Pokémon (e.g., Miraidon-style attacks) does not check Weakness or Resistance on the Benched targets.',
+            'Weakness and Resistance only apply to the Active Pokémon. Spread damage to Bench Pokémon (e.g., Ting-Lu\'s Ground Crasher, which does 30 extra damage to each of your opponent\'s Benched Pokémon when a Stadium is in play) does not check Weakness or Resistance on the Benched targets.',
           id: "q4",
           isTrue: false,
           statement: "Spread damage attacks calculate Weakness independently for the Active and each Bench Pokémon.",
