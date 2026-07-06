@@ -11,23 +11,32 @@
  *   pnpm ops cards "Boss's Orders"
  *   pnpm ops cards Dragapult --all              # include all printings (not just latest)
  *   pnpm ops cards Munkidori --json             # machine-readable
+ *   pnpm ops cards --id SSP-076                 # unambiguous lookup by set + number
+ *   pnpm ops cards --id TEF:114                 # colon or dash both work
  */
 /* eslint-disable no-console */
 import { Args, Command, Options } from "@effect/cli";
 import {
-  CardRepositoryLive,
   CardSearch,
   CardSearchLive,
   type CardSearchResult,
 } from "@pokedojo/db";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Option } from "effect";
 
 // ---------------------------------------------------------------------------
 // CLI shape
 // ---------------------------------------------------------------------------
 
 const needleArg = Args.text({ name: "name" }).pipe(
-  Args.withDescription("Card name (fuzzy token match, case-insensitive)"),
+  Args.withDescription("Card name (fuzzy token match, case-insensitive). Omit when using --id."),
+  Args.optional,
+);
+
+const idOption = Options.text("id").pipe(
+  Options.optional,
+  Options.withDescription(
+    "Look up a specific printing by set + collector number (e.g. SSP-076, TEF:114). Bypasses fuzzy search.",
+  ),
 );
 
 const allOption = Options.boolean("all").pipe(
@@ -126,20 +135,81 @@ function formatCard(card: CardSearchResult): string {
 // Handler
 // ---------------------------------------------------------------------------
 
-const CardsLayer = Layer.mergeAll(CardSearchLive, CardRepositoryLive);
+const CardsLayer = Layer.mergeAll(CardSearchLive);
+
+/**
+ * Parse `--id` values like "SSP-076", "SSP:76", or "ssp-076" into candidate
+ * Firestore doc IDs. Try a few padding widths since the collector-number
+ * padding is per-set (usually 3, sometimes 2 for older sets).
+ */
+function candidateDocIds(raw: string): string[] {
+  const trimmed = raw.trim().toUpperCase();
+  const match = /^([A-Z0-9]+)[-:](\d+[A-Z]?)$/.exec(trimmed);
+  if (match === null) return [trimmed];
+  const [, setCode, localRaw] = match;
+  const numericPart = /^(\d+)([A-Z]?)$/.exec(localRaw!);
+  if (numericPart === null) return [`${setCode}-${localRaw}`];
+  const [, digits, suffix] = numericPart;
+  const asIs = `${setCode}-${digits}${suffix ?? ""}`;
+  const seen = new Set<string>([asIs]);
+  const out = [asIs];
+  for (const width of [3, 2, 4]) {
+    const padded = `${setCode}-${digits!.padStart(width, "0")}${suffix ?? ""}`;
+    if (!seen.has(padded)) {
+      seen.add(padded);
+      out.push(padded);
+    }
+  }
+  return out;
+}
 
 export const cardsCommand = Command.make(
   "cards",
-  { all: allOption, exact: exactOption, json: jsonOption, name: needleArg },
+  { all: allOption, exact: exactOption, id: idOption, json: jsonOption, name: needleArg },
 ).pipe(
   Command.withDescription("Look up printed card text from the Firestore card registry"),
-  Command.withHandler(({ all, exact, json, name }) =>
+  Command.withHandler(({ all, exact, id, json, name }) =>
     Effect.gen(function* () {
       const search = yield* CardSearch;
 
-      const tokens = tokenize(name);
+      // --- ID-based lookup: unambiguous, resolves a single printing --------
+      if (Option.isSome(id)) {
+        const candidates = candidateDocIds(id.value);
+        let found: CardSearchResult | null = null;
+        for (const docId of candidates) {
+          const hit = yield* search.getByDocId(docId);
+          if (hit !== null) {
+            found = hit;
+            break;
+          }
+        }
+
+        if (found === null) {
+          console.error(`No card matched --id "${id.value}" (tried: ${candidates.join(", ")}).`);
+          process.exitCode = 1;
+          return;
+        }
+
+        if (json) {
+          console.log(JSON.stringify({ id: id.value, result: found }, null, 2));
+          return;
+        }
+
+        console.log(formatCard(found));
+        return;
+      }
+
+      // --- Name-based fuzzy search -----------------------------------------
+      if (Option.isNone(name)) {
+        console.error("Usage: pnpm ops cards <name> | pnpm ops cards --id <set>-<number>");
+        process.exitCode = 1;
+        return;
+      }
+      const query = name.value;
+
+      const tokens = tokenize(query);
       if (tokens.length === 0) {
-        console.error(`No searchable tokens in "${name}".`);
+        console.error(`No searchable tokens in "${query}".`);
         process.exitCode = 1;
         return;
       }
@@ -147,25 +217,25 @@ export const cardsCommand = Command.make(
       const raw = yield* search.searchByTokens(tokens, { limit: 200 });
 
       const filtered = exact
-        ? raw.filter((c) => c.name.toLowerCase() === name.toLowerCase())
+        ? raw.filter((c) => c.name.toLowerCase() === query.toLowerCase())
         : raw;
 
       const shown = all ? [...filtered].sort((a, b) => a.name.localeCompare(b.name)) : keepLatestPerName(filtered);
 
       if (json) {
-        console.log(JSON.stringify({ query: name, results: shown }, null, 2));
+        console.log(JSON.stringify({ query, results: shown }, null, 2));
         return;
       }
 
       if (shown.length === 0) {
-        console.error(`No card matched "${name}".`);
+        console.error(`No card matched "${query}".`);
         process.exitCode = 1;
         return;
       }
 
       for (const c of shown) console.log(formatCard(c) + "\n");
       if (shown.length > 1 && !all) {
-        console.log(`— ${shown.length} match(es). Use --all to see every printing, --exact to filter by exact name.`);
+        console.log(`— ${shown.length} match(es). Use --all to see every printing, --exact to filter by exact name, or --id <set>-<number> for unambiguous lookup.`);
       }
     }).pipe(
       Effect.provide(CardsLayer),

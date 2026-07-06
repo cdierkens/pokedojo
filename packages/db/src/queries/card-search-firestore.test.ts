@@ -8,7 +8,7 @@ import { makeCardSearch } from "./card-search-firestore.js";
 // Mock helpers
 // ---------------------------------------------------------------------------
 
-function buildMockDb(queryResults: Record<string, unknown>[]) {
+function buildMockDb(queryResults: Record<string, unknown>[], docLookup?: Record<string, null | Record<string, unknown>>) {
   const mockLimit = vi.fn().mockReturnThis();
   const mockGet = vi.fn().mockResolvedValue({
     docs: queryResults.map((data, i) => ({
@@ -17,7 +17,19 @@ function buildMockDb(queryResults: Record<string, unknown>[]) {
     })),
   });
 
+  const mockDoc = vi.fn().mockImplementation((docId: string) => {
+    const data = docLookup?.[docId] ?? null;
+    return {
+      get: vi.fn().mockResolvedValue({
+        data: () => data ?? undefined,
+        exists: data !== null,
+        id: docId,
+      }),
+    };
+  });
+
   const mockCollection = vi.fn().mockReturnValue({
+    doc: mockDoc,
     get: mockGet,
     limit: mockLimit,
     where: vi.fn().mockReturnValue({
@@ -152,6 +164,31 @@ describe("card-search-firestore", () => {
 
       expect(results).toHaveLength(1);
       expect(results[0]?.name).toBe("Legacy Energy");
+    });
+  });
+
+  describe("getByDocId", () => {
+    it("returns the card when the document exists", async () => {
+      const db = buildMockDb([], { "SSP-076": CHARIZARD_EX });
+      const search = makeCardSearch(db);
+
+      const result = await Effect.runPromise(search.getByDocId("SSP-076"));
+
+      expect(result).not.toBeNull();
+      expect(result).toMatchObject({
+        category: "Pokemon",
+        docId: "SSP-076",
+        name: "Charizard ex",
+      });
+    });
+
+    it("returns null when the document does not exist", async () => {
+      const db = buildMockDb([], {});
+      const search = makeCardSearch(db);
+
+      const result = await Effect.runPromise(search.getByDocId("XYZ-999"));
+
+      expect(result).toBeNull();
     });
   });
 });

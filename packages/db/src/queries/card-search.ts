@@ -28,6 +28,17 @@ export interface CardAttackSummary {
 }
 
 export interface CardSearch {
+  /**
+   * Look up a single card by its Firestore document ID (`<setCode>-<paddedLocalId>`,
+   * e.g. "SSP-076"). Returns null when no card matches.
+   *
+   * This is the unambiguous, ID-based lookup — prefer it over name-based search
+   * when analyzing decklists, since decklists carry set+number per card.
+   */
+  readonly getByDocId: (
+    docId: string,
+  ) => Effect.Effect<CardSearchResult | null, CardSearchQueryError>;
+
   /** Search cards by a single keyword token (indexed, fast) */
   readonly searchByToken: (
     token: string,
