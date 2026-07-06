@@ -53,6 +53,7 @@ const mockRepo = CardRepository.of({
     return Effect.succeed(CARDS.filter((c) => c.name === name));
   },
   getSetByLiveCode: () => Effect.succeed(SSP_SET),
+  getStandardPrintsByName: () => Effect.succeed([]),
 });
 
 const TestLayer = Layer.succeed(CardRepository, mockRepo);

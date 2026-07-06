@@ -46,6 +46,15 @@ export interface CardRepository {
   readonly getSetByLiveCode: (
     liveCode: string,
   ) => Effect.Effect<SetInfo, RepositoryError | SetNotFoundError>;
+
+  /**
+   * Find only Standard-legal (regulationMark >= "H") prints of a card.
+   * Used by disambiguation tools that need to score current-format prints
+   * against kata explanation text.
+   */
+  readonly getStandardPrintsByName: (
+    name: string,
+  ) => Effect.Effect<readonly ResolvedCard[], RepositoryError>;
 }
 
 /** Infrastructure-level failure when talking to the backing store. */

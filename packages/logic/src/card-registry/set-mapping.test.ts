@@ -28,6 +28,7 @@ const mockRepo = CardRepository.of({
     }
     return Effect.succeed(found);
   },
+  getStandardPrintsByName: () => Effect.succeed([]),
 });
 
 const TestLayer = Layer.succeed(CardRepository, mockRepo);

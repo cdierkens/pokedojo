@@ -11,6 +11,8 @@
  * at their outermost boundary.
  */
 import type {
+  CardAbility,
+  CardAttack,
   CardNotFoundError,
   CardReference,
   CardRepository,
@@ -114,6 +116,9 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
         const setData = setDataRaw ?? {};
 
         const resolved: ResolvedCard = {
+          abilities: projectAbilities(data.abilities),
+          attacks: projectAttacks(data.attacks),
+          effect: typeof data.effect === "string" ? data.effect : undefined,
           legality: {
             expanded: true,
             standard: typeof data.regulationMark === "string"
@@ -153,6 +158,9 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
             const collectorNumber = parseInt(localId, 10) || 0;
 
             cards.push({
+              abilities: projectAbilities(data.abilities),
+              attacks: projectAttacks(data.attacks),
+              effect: typeof data.effect === "string" ? data.effect : undefined,
               legality: {
                 expanded: true,
                 standard: typeof data.regulationMark === "string"
@@ -198,6 +206,46 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
           tcgdexId: typeof data.tcgdexId === "string" ? data.tcgdexId : "",
         } satisfies SetInfo;
       }).pipe(Effect.withSpan("db.cards.getSetByLiveCode", { attributes: { "db.cards.liveCode": liveCode } })),
+
+    getStandardPrintsByName: (name: string) =>
+      Effect.tryPromise({
+        catch: repoError("getStandardPrintsByName"),
+        try: async (): Promise<readonly ResolvedCard[]> => {
+          const snap = await db
+            .collection(CARDS_COLLECTION)
+            .where("name", "==", name)
+            .get();
+
+          const cards: ResolvedCard[] = [];
+          for (const doc of snap.docs) {
+            const data = doc.data();
+            const reg = typeof data.regulationMark === "string" ? data.regulationMark : "";
+            if (reg < "H") continue;
+            const parts = doc.id.split("-");
+            const setCode = parts[0] ?? "";
+            const localId = parts.slice(1).join("-");
+            const collectorNumber = parseInt(localId, 10) || 0;
+
+            cards.push({
+              abilities: projectAbilities(data.abilities),
+              attacks: projectAttacks(data.attacks),
+              effect: typeof data.effect === "string" ? data.effect : undefined,
+              legality: { expanded: true, standard: true },
+              name: typeof data.name === "string" ? data.name : name,
+              ref: { collectorNumber, setCode },
+              regulationMark: reg,
+              set: {
+                liveCode: setCode,
+                name: typeof data.setName === "string" ? data.setName : setCode,
+                releaseDate: "",
+                tcgdexId: typeof data.setId === "string" ? data.setId : "",
+              },
+              supertype: mapSupertype(typeof data.category === "string" ? data.category : null),
+            });
+          }
+          return cards;
+        },
+      }).pipe(Effect.withSpan("db.cards.getStandardPrintsByName", { attributes: { "db.cards.name": name } })),
   };
 }
 
@@ -215,6 +263,34 @@ function mapSupertype(category: null | string | undefined): "Energy" | "Pokémon
 
 function padCollectorNumber(num: number, paddingWidth: number): string {
   return String(num).padStart(paddingWidth, "0");
+}
+
+function projectAbilities(raw: unknown): readonly CardAbility[] {
+  if (!Array.isArray(raw)) return [];
+  const out: CardAbility[] = [];
+  for (const item of raw) {
+    if (item === null || typeof item !== "object") continue;
+    const record: Record<string, unknown> = { ...item };
+    const name = typeof record.name === "string" ? record.name : "";
+    if (name.length === 0) continue;
+    const effect = typeof record.effect === "string" ? record.effect : "";
+    out.push({ effect, name });
+  }
+  return out;
+}
+
+function projectAttacks(raw: unknown): readonly CardAttack[] {
+  if (!Array.isArray(raw)) return [];
+  const out: CardAttack[] = [];
+  for (const item of raw) {
+    if (item === null || typeof item !== "object") continue;
+    const record: Record<string, unknown> = { ...item };
+    const name = typeof record.name === "string" ? record.name : "";
+    if (name.length === 0) continue;
+    const effect = typeof record.effect === "string" ? record.effect : "";
+    out.push({ effect, name });
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------

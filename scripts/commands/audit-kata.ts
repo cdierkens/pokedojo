@@ -22,7 +22,7 @@ import { relative } from "node:path";
 
 import { Args, Command, Options } from "@effect/cli";
 import { CardRepositoryLive } from "@pokedojo/db";
-import { CardRepository, extractCardMentions } from "@pokedojo/logic";
+import { CardRepository, extractCardMentions, pickBestPrint } from "@pokedojo/logic";
 import { Effect } from "effect";
 
 import { fetchDecklists } from "../lib/meta-bq.js";
@@ -52,9 +52,14 @@ const jsonOption = Options.boolean("json").pipe(
 // ---------------------------------------------------------------------------
 
 interface KataFinding {
+  matchedPrintRef: null | string;
+  matchedSignals: readonly string[];
   metaInclusionPct: number;
   metaTier: "high" | "low" | "medium" | "none";
   name: string;
+  printCount: number;
+  stale: boolean;
+  tie: boolean;
   tournamentAppearances: number;
 }
 
@@ -133,16 +138,32 @@ export const auditKataCommand = Command.make(
           );
         }
 
-        const findings: KataFinding[] = mentions.map((name) => {
-          const count = inclusionCount.get(name) ?? 0;
-          const pct = totalDecks === 0 ? 0 : (count / totalDecks) * 100;
-          return {
-            metaInclusionPct: Number(pct.toFixed(2)),
-            metaTier: tierFor(pct),
-            name,
-            tournamentAppearances: count,
-          };
-        });
+        const findings: KataFinding[] = yield* Effect.forEach(
+          mentions,
+          (name) =>
+            Effect.gen(function* () {
+              const count = inclusionCount.get(name) ?? 0;
+              const pct = totalDecks === 0 ? 0 : (count / totalDecks) * 100;
+              const prints = yield* repo.getStandardPrintsByName(name);
+              const pick = pickBestPrint(text, prints);
+              const stale = prints.length > 0 && pick === null;
+              const matchedPrintRef = pick
+                ? `${pick.print.ref.setCode}-${String(pick.print.ref.collectorNumber).padStart(3, "0")}`
+                : null;
+              return {
+                matchedPrintRef,
+                matchedSignals: pick?.matchedSignals ?? [],
+                metaInclusionPct: Number(pct.toFixed(2)),
+                metaTier: tierFor(pct),
+                name,
+                printCount: prints.length,
+                stale,
+                tie: pick?.tie ?? false,
+                tournamentAppearances: count,
+              } satisfies KataFinding;
+            }),
+          { concurrency: 5 },
+        );
 
         reports.push({ file: relative(process.cwd(), file), findings, warnings });
       }
@@ -172,10 +193,18 @@ export const auditKataCommand = Command.make(
           console.log("  (no card mentions extracted)");
         } else {
           for (const f of r.findings) {
+            const printBadge = f.stale
+              ? " ⚠ STALE (no current print matches this mechanic)"
+              : f.tie
+                ? ` ⚠ ambiguous (${f.printCount} prints tied${f.matchedSignals.length > 0 ? ` on: ${f.matchedSignals.join(",")}` : ""})`
+                : f.matchedPrintRef
+                  ? ` → ${f.matchedPrintRef}${f.matchedSignals.length > 0 ? ` [${f.matchedSignals.join(",")}]` : ""}`
+                  : "";
             console.log(
               `  ${symbolFor(f.metaTier)} ${f.name.padEnd(30)}` +
                 ` ${f.metaInclusionPct.toString().padStart(5)}%` +
-                ` (${f.tournamentAppearances}/${totalDecks} decks)`,
+                ` (${f.tournamentAppearances}/${totalDecks} decks)` +
+                printBadge,
             );
           }
         }
@@ -187,8 +216,10 @@ export const auditKataCommand = Command.make(
       const totalNone = reports
         .flatMap((r) => r.findings)
         .filter((f) => f.metaTier === "none").length;
+      const totalStale = reports.flatMap((r) => r.findings).filter((f) => f.stale).length;
+      const totalTied = reports.flatMap((r) => r.findings).filter((f) => f.tie).length;
       console.log(
-        `Summary: ${reports.length} katas, ${totalNone} zero-meta mentions, ${totalWarnings} warnings`,
+        `Summary: ${reports.length} katas, ${totalNone} zero-meta, ${totalStale} stale-print, ${totalTied} ambiguous, ${totalWarnings} warnings`,
       );
     }).pipe(
       Effect.provide(CardRepositoryLive),

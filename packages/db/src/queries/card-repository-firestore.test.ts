@@ -34,15 +34,19 @@ function buildMockDb(options: {
         })),
         empty: Object.keys(docs).length === 0,
       }),
-      where: vi.fn().mockReturnValue({
-        get: vi.fn().mockResolvedValue({
-          docs: (queryResults ?? []).map((data, i) => ({
-            data: () => data,
-            exists: true,
-            id: (data as any).docId ?? `doc-${i}`,
-          })),
-          empty: (queryResults ?? []).length === 0,
-        }),
+      where: vi.fn().mockImplementation(function makeQuery(): unknown {
+        const query = {
+          get: vi.fn().mockResolvedValue({
+            docs: (queryResults ?? []).map((data, i) => ({
+              data: () => data,
+              exists: true,
+              id: (data as any).docId ?? `doc-${i}`,
+            })),
+            empty: (queryResults ?? []).length === 0,
+          }),
+          where: vi.fn().mockImplementation(() => query),
+        };
+        return query;
       }),
     };
   };
@@ -89,6 +93,45 @@ describe("card-repository-firestore", () => {
       expect(result.regulationMark).toBe("H");
       expect(result.set.name).toBe("Surging Sparks");
       expect(result.supertype).toBe("Pokémon");
+    });
+
+    it("projects attacks and abilities from the card doc", async () => {
+      const db = buildMockDb({
+        cardDocs: {
+          "TEF-121": {
+            abilities: [
+              { effect: "Draw a card.", name: "Handy Ability" },
+              // Missing `effect` — should default to empty string, not crash.
+              { name: "Silent Ability" },
+            ],
+            attacks: [
+              { effect: "Does 30 damage to a Benched Pokémon.", name: "Spread" },
+              // Missing `effect` — vanilla attack.
+              { name: "Tackle" },
+            ],
+            category: "Pokemon",
+            name: "Miraidon",
+            regulationMark: "H",
+          },
+        },
+        setDocs: {
+          TEF: { liveCode: "TEF", name: "Temporal Forces", paddingWidth: 3 },
+        },
+      });
+
+      const repo = makeCardRepository(db);
+      const result = await Effect.runPromise(
+        repo.getCard({ collectorNumber: 121, setCode: "TEF" }),
+      );
+
+      expect(result.attacks).toEqual([
+        { effect: "Does 30 damage to a Benched Pokémon.", name: "Spread" },
+        { effect: "", name: "Tackle" },
+      ]);
+      expect(result.abilities).toEqual([
+        { effect: "Draw a card.", name: "Handy Ability" },
+        { effect: "", name: "Silent Ability" },
+      ]);
     });
 
     it("fails with CardNotFoundError when card doc missing", async () => {
@@ -184,6 +227,76 @@ describe("card-repository-firestore", () => {
       const result = await Effect.runPromise(repo.getCardsByName("Nonexistent"));
 
       expect(result).toEqual([]);
+    });
+
+    it("projects attacks and abilities on getCardsByName results", async () => {
+      const db = buildMockDb({
+        queryResults: [
+          {
+            abilities: [{ effect: "Do a thing.", name: "AbilityX" }],
+            attacks: [{ effect: "Effect text.", name: "Boom" }],
+            category: "Pokemon",
+            docId: "TEF-121",
+            name: "Miraidon",
+            regulationMark: "H",
+          },
+        ],
+      });
+
+      const repo = makeCardRepository(db);
+      const [card] = await Effect.runPromise(repo.getCardsByName("Miraidon"));
+
+      expect(card?.attacks).toEqual([{ effect: "Effect text.", name: "Boom" }]);
+      expect(card?.abilities).toEqual([{ effect: "Do a thing.", name: "AbilityX" }]);
+    });
+  });
+
+  describe("getStandardPrintsByName", () => {
+    it("returns only Standard-legal prints (reg H+) of the named card", async () => {
+      const db = buildMockDb({
+        queryResults: [
+          {
+            attacks: [{ effect: "spread damage", name: "Bench Blast" }],
+            category: "Pokemon",
+            docId: "TEF-121",
+            name: "Miraidon",
+            regulationMark: "H",
+          },
+        ],
+      });
+
+      const repo = makeCardRepository(db);
+      const prints = await Effect.runPromise(repo.getStandardPrintsByName("Miraidon"));
+
+      expect(prints).toHaveLength(1);
+      expect(prints[0]?.regulationMark).toBe("H");
+      expect(prints[0]?.legality.standard).toBe(true);
+      expect(prints[0]?.attacks).toEqual([{ effect: "spread damage", name: "Bench Blast" }]);
+    });
+
+    it("filters rotated regs client-side (client-side reg >= H)", async () => {
+      const db = buildMockDb({
+        queryResults: [
+          {
+            attacks: [{ effect: "old", name: "OldAtk" }],
+            category: "Pokemon",
+            docId: "TWM-082",
+            name: "Alakazam",
+            regulationMark: "H",
+          },
+          {
+            attacks: [{ effect: "rotated", name: "RotAtk" }],
+            category: "Pokemon",
+            docId: "CRZ-064",
+            name: "Alakazam",
+            regulationMark: "F",
+          },
+        ],
+      });
+      const repo = makeCardRepository(db);
+      const prints = await Effect.runPromise(repo.getStandardPrintsByName("Alakazam"));
+      expect(prints).toHaveLength(1);
+      expect(prints[0]?.regulationMark).toBe("H");
     });
   });
 
