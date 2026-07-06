@@ -5,7 +5,9 @@ import type { ArchetypeProfile, Decklist } from "./meta-analysis.js";
 import {
   computeTechPieces,
   computeUniversalStaples,
+  DEFAULT_EVENT_WEIGHTS,
   rankArchetypes,
+  rankArchetypesWeighted,
   renderReport,
 } from "./meta-analysis.js";
 
@@ -46,6 +48,75 @@ describe("rankArchetypes", () => {
     ];
     const ranked = rankArchetypes(decks);
     expect(ranked[0].topPlacements).toEqual([1, 3, 5]);
+  });
+});
+
+describe("rankArchetypesWeighted", () => {
+  function wdeck(
+    archetype: string,
+    opts: { daysAgo?: number; eventType?: string; placement?: number } = {},
+  ): Decklist {
+    return {
+      archetype,
+      cards: [{ category: "trainer", count: 1, name: "Ultra Ball" }],
+      daysAgo: opts.daysAgo,
+      eventType: opts.eventType,
+      placement: opts.placement ?? null,
+    };
+  }
+
+  it("worlds decklist outweighs a regional decklist by the event-weight ratio", () => {
+    const decks = [
+      wdeck("Worlds Archetype", { eventType: "worlds", placement: 32 }),
+      wdeck("Regional Archetype", { eventType: "regional", placement: 32 }),
+    ];
+    const ranked = rankArchetypesWeighted(decks);
+    expect(ranked[0].archetype).toBe("Worlds Archetype");
+    const worldsScore = ranked[0].score;
+    const regionalScore = ranked[1].score;
+    const ratio = DEFAULT_EVENT_WEIGHTS.worlds / DEFAULT_EVENT_WEIGHTS.regional;
+    expect(worldsScore / regionalScore).toBeCloseTo(ratio);
+  });
+
+  it("first place beats a top-32 finish for the same event", () => {
+    const decks = [
+      wdeck("Winner", { eventType: "regional", placement: 1 }),
+      wdeck("Also Ran", { eventType: "regional", placement: 32 }),
+    ];
+    const ranked = rankArchetypesWeighted(decks);
+    expect(ranked[0].archetype).toBe("Winner");
+    expect(ranked[0].score).toBeGreaterThan(ranked[1].score);
+  });
+
+  it("applies recency decay so older results score lower", () => {
+    const decks = [
+      wdeck("Fresh", { daysAgo: 0, eventType: "regional", placement: 1 }),
+      wdeck("Stale", { daysAgo: 120, eventType: "regional", placement: 1 }),
+    ];
+    const ranked = rankArchetypesWeighted(decks);
+    expect(ranked[0].archetype).toBe("Fresh");
+    expect(ranked[0].score).toBeGreaterThan(ranked[1].score * 2);
+  });
+
+  it("treats unknown/missing event types as low-weight (special) fallback", () => {
+    const decks = [
+      wdeck("Known", { eventType: "regional", placement: 32 }),
+      wdeck("Missing", { placement: 32 }),
+    ];
+    const ranked = rankArchetypesWeighted(decks);
+    expect(ranked[0].archetype).toBe("Known");
+  });
+
+  it("aggregates score across decklists per archetype", () => {
+    const decks = [
+      wdeck("Big", { eventType: "regional", placement: 1 }),
+      wdeck("Big", { eventType: "regional", placement: 1 }),
+      wdeck("Small", { eventType: "worlds", placement: 32 }),
+    ];
+    const ranked = rankArchetypesWeighted(decks);
+    const big = ranked.find((r) => r.archetype === "Big");
+    expect(big).toBeDefined();
+    expect(big?.count).toBe(2);
   });
 });
 

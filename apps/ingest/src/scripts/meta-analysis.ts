@@ -32,6 +32,8 @@ export interface DeckCard {
 export interface Decklist {
   archetype: string;
   cards: DeckCard[];
+  daysAgo?: number;
+  eventType?: string;
   placement?: null | number;
   tournamentName?: string;
 }
@@ -203,6 +205,73 @@ export function rankArchetypes(decklists: Decklist[]): ArchetypeSummary[] {
   return summaries;
 }
 
+// ---------------------------------------------------------------------------
+// Prestige-weighted ranking
+// ---------------------------------------------------------------------------
+
+export const DEFAULT_EVENT_WEIGHTS: Record<string, number> = {
+  international: 5,
+  regional: 1,
+  special: 0.5,
+  worlds: 10,
+};
+
+export const DEFAULT_UNKNOWN_EVENT_WEIGHT = 0.5;
+
+export const DEFAULT_PLACEMENT_BUCKETS: readonly { limit: number; weight: number }[] = [
+  { limit: 1, weight: 1 },
+  { limit: 4, weight: 0.8 },
+  { limit: 8, weight: 0.6 },
+  { limit: 32, weight: 0.4 },
+];
+export const DEFAULT_PLACEMENT_FALLBACK_WEIGHT = 0.2;
+
+export const DEFAULT_RECENCY_HALFLIFE_DAYS = 30;
+
+export interface WeightedArchetypeSummary extends ArchetypeSummary {
+  score: number;
+}
+
+export interface WeightingOpts {
+  eventWeights?: Record<string, number>;
+  placementBuckets?: readonly { limit: number; weight: number }[];
+  placementFallbackWeight?: number;
+  recencyHalflifeDays?: number;
+  unknownEventWeight?: number;
+}
+
+export function rankArchetypesWeighted(
+  decklists: Decklist[],
+  opts: WeightingOpts = {},
+): WeightedArchetypeSummary[] {
+  const eventWeights = opts.eventWeights ?? DEFAULT_EVENT_WEIGHTS;
+  const unknownEventWeight = opts.unknownEventWeight ?? DEFAULT_UNKNOWN_EVENT_WEIGHT;
+  const buckets = opts.placementBuckets ?? DEFAULT_PLACEMENT_BUCKETS;
+  const fallback = opts.placementFallbackWeight ?? DEFAULT_PLACEMENT_FALLBACK_WEIGHT;
+  const halflife = opts.recencyHalflifeDays ?? DEFAULT_RECENCY_HALFLIFE_DAYS;
+
+  const scores = new Map<string, number>();
+  const base = rankArchetypes(decklists);
+
+  for (const d of decklists) {
+    const eventW =
+      typeof d.eventType === "string" && d.eventType in eventWeights
+        ? eventWeights[d.eventType]
+        : unknownEventWeight;
+    const placeW = placementWeight(d.placement, buckets, fallback);
+    const recW = recencyWeight(d.daysAgo, halflife);
+    const contrib = eventW * placeW * recW;
+    scores.set(d.archetype, (scores.get(d.archetype) ?? 0) + contrib);
+  }
+
+  const summaries: WeightedArchetypeSummary[] = base.map((s) => ({
+    ...s,
+    score: scores.get(s.archetype) ?? 0,
+  }));
+  summaries.sort((a, b) => b.score - a.score);
+  return summaries;
+}
+
 export function renderReport(input: ReportInput): string {
   const lines: string[] = [];
   lines.push(`# Meta Katas — Analysis Report`);
@@ -270,4 +339,21 @@ export function renderReport(input: ReportInput): string {
   lines.push("");
 
   return lines.join("\n");
+}
+
+function placementWeight(
+  placement: null | number | undefined,
+  buckets: readonly { limit: number; weight: number }[],
+  fallback: number,
+): number {
+  if (typeof placement !== "number") return fallback;
+  for (const bucket of buckets) {
+    if (placement <= bucket.limit) return bucket.weight;
+  }
+  return fallback;
+}
+
+function recencyWeight(daysAgo: number | undefined, halflifeDays: number): number {
+  if (typeof daysAgo !== "number" || daysAgo <= 0) return 1;
+  return Math.pow(0.5, daysAgo / halflifeDays);
 }
