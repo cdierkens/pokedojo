@@ -59,13 +59,29 @@ export async function loader(_args: LoaderFunctionArgs) {
     }
   }
 
-  // Newsletter editions from Firestore
+  // Newsletter editions from Firestore — non-critical for sitemap coverage.
+  // A transient Firestore failure here should return a partial sitemap (better
+  // for SEO than a 500 to search crawlers) rather than crash the endpoint.
+  // Documented exception to the silent-recovery ban.
   const newsletterProgram = Effect.gen(function* () {
     const queries = yield* NewsletterQueries;
     return yield* queries.listEditions();
   });
   const newsletterEditions = await runLoader(
-    newsletterProgram.pipe(Effect.provide(NewsletterQueriesLive)),
+    newsletterProgram.pipe(
+      Effect.tapError((err) =>
+        Effect.sync(() => {
+          // eslint-disable-next-line no-console
+          console.warn(`[sitemap] newsletter editions degraded to []: ${JSON.stringify(err)}`);
+        }),
+      ),
+      // eslint-disable-next-line no-restricted-syntax
+      Effect.catchAll(() => {
+        const empty: readonly { id: string }[] = [];
+        return Effect.succeed(empty);
+      }),
+      Effect.provide(NewsletterQueriesLive),
+    ),
     { spanName: "loader.sitemap" },
   );
   for (const edition of newsletterEditions) {

@@ -199,7 +199,7 @@ describe("card-repository-firestore", () => {
       await Effect.runPromise(repo.getAllStandardCardNames());
       expect(collection).toHaveBeenCalledWith("cards");
       const call = collection.mock.results[0]?.value as { where: ReturnType<typeof vi.fn> };
-      expect(call.where).toHaveBeenCalledWith("regulationMark", ">=", "G");
+      expect(call.where).toHaveBeenCalledWith("regulationMark", ">=", "H");
     });
   });
 

@@ -72,8 +72,25 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     },
   );
 
+  // Progress is non-critical UX metadata: a fresh session or a transient
+  // Firestore blip should not take down a fully-playable scenario page. We
+  // deliberately swallow errors here (typed-caught, logged) and degrade to
+  // savedSnapshot=null. This is a documented exception to the silent-recovery
+  // ban — the scenario is idempotent to progress being absent.
   const progress = await runLoader(
-    loadProgressEffect.pipe(Effect.provide(ScenarioQueriesLive)),
+    loadProgressEffect.pipe(
+      Effect.tapError((err) =>
+        Effect.sync(() => {
+          // eslint-disable-next-line no-console
+          console.warn(
+            `[gyms.$gymSlug.$scenarioSlug] loadProgress degraded to null: ${JSON.stringify(err)}`,
+          );
+        }),
+      ),
+      // eslint-disable-next-line no-restricted-syntax
+      Effect.catchAll(() => Effect.succeed(null)),
+      Effect.provide(ScenarioQueriesLive),
+    ),
     { spanName: "loader.gyms.progress" },
   );
 

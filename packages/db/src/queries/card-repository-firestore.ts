@@ -69,9 +69,11 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
       Effect.tryPromise({
         catch: repoError("getAllStandardCardNames"),
         try: async (): Promise<readonly string[]> => {
+          // Standard rotation as of April 2026 dropped reg F+G. Keep in sync
+          // with getStandardPrintsByName's client-side filter below.
           const snap = await db
             .collection(CARDS_COLLECTION)
-            .where("regulationMark", ">=", "G")
+            .where("regulationMark", ">=", "H")
             .get();
 
           const names = new Set<string>();
@@ -122,7 +124,7 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
           legality: {
             expanded: true,
             standard: typeof data.regulationMark === "string"
-              ? data.regulationMark >= "G"
+              ? data.regulationMark >= "H"
               : false,
           },
           name: typeof data.name === "string" ? data.name : "",
@@ -164,7 +166,7 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
               legality: {
                 expanded: true,
                 standard: typeof data.regulationMark === "string"
-                  ? data.regulationMark >= "G"
+                  ? data.regulationMark >= "H"
                   : false,
               },
               name: typeof data.name === "string" ? data.name : "",
