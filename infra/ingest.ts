@@ -45,8 +45,12 @@ export function createIngestInfra(args: {
         name: "pokedojo-ingest-tcgdex",
         location: region,
         rateLimits: {
-            maxDispatchesPerSecond: 1,
-            maxConcurrentDispatches: 2,
+            // tcgdex is a free community API — 3/sec is a polite backfill rate
+            // that finishes a 20k-card full sync in ~2h, and is well under any
+            // implicit fair-use threshold. Daily incrementals only touch new
+            // sets (~250 cards) so this ceiling is rarely relevant.
+            maxDispatchesPerSecond: 3,
+            maxConcurrentDispatches: 6,
         },
         retryConfig: {
             maxAttempts: 3,

@@ -14,6 +14,7 @@ const TEST_SETS: readonly SetInfo[] = [
 
 const mockRepo = CardRepository.of({
   getAllSets: () => Effect.succeed(TEST_SETS),
+  getAllStandardCardNames: () => Effect.succeed([]),
   getCard: () => Effect.die("not used in set-mapping tests"),
   getCardsByName: () => Effect.succeed([]),
   getSetByLiveCode: (liveCode: string) => {
@@ -27,6 +28,7 @@ const mockRepo = CardRepository.of({
     }
     return Effect.succeed(found);
   },
+  getStandardPrintsByName: () => Effect.succeed([]),
 });
 
 const TestLayer = Layer.succeed(CardRepository, mockRepo);

@@ -7,6 +7,7 @@
 
 import { Effect } from "effect";
 
+import type { RepositoryError } from "./repository.js";
 import type { SetInfo, SetNotFoundError } from "./types.js";
 
 import { CardRepository } from "./repository.js";
@@ -22,7 +23,7 @@ import { CardRepository } from "./repository.js";
  */
 export function fromLiveCode(
   liveCode: string,
-): Effect.Effect<SetInfo, SetNotFoundError, CardRepository> {
+): Effect.Effect<SetInfo, RepositoryError | SetNotFoundError, CardRepository> {
   return Effect.gen(function* () {
     const repo = yield* CardRepository;
     return yield* repo.getSetByLiveCode(liveCode);
@@ -40,7 +41,7 @@ export function fromLiveCode(
  */
 export function fromTcgdexId(
   tcgdexId: string,
-): Effect.Effect<SetInfo, SetNotFoundError, CardRepository> {
+): Effect.Effect<SetInfo, RepositoryError | SetNotFoundError, CardRepository> {
   return Effect.gen(function* () {
     const repo = yield* CardRepository;
     const allSets = yield* repo.getAllSets();

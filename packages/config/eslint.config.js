@@ -62,6 +62,18 @@ export default tseslint.config(
           selector:
             "CallExpression[callee.object.name='Promise'][callee.property.name=/^(all|race|any|allSettled)$/]",
         },
+        {
+          message:
+            "Silent recovery is banned. Do not swallow errors with `.catchAll(() => Effect.succeed(fallback))`. Surface a typed error and let the caller decide.",
+          selector:
+            "CallExpression[callee.property.name=/^(catchAll|catchAllCause|catchAllDefect)$/]:has(ArrowFunctionExpression > CallExpression[callee.object.name='Effect'][callee.property.name=/^(succeed|succeedNone|void)$/])",
+        },
+        {
+          message:
+            "Silent recovery is banned. Do not use `Effect.orElseSucceed` — surface a typed error and let the caller decide.",
+          selector:
+            "CallExpression[callee.object.name='Effect'][callee.property.name='orElseSucceed']",
+        },
       ],
     },
   },

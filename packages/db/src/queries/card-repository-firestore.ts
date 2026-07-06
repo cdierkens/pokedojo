@@ -5,8 +5,14 @@
  * Doc IDs:
  * - cards: {LIVE_CODE}-{localId} (e.g., "SSP-076")
  * - sets: {liveCode} (e.g., "SSP")
+ *
+ * Failure policy (STRICT): infrastructure errors surface as `RepositoryError`.
+ * We never `catchAll` to an empty result — callers must handle real failures
+ * at their outermost boundary.
  */
 import type {
+  CardAbility,
+  CardAttack,
   CardNotFoundError,
   CardReference,
   CardRepository,
@@ -15,7 +21,7 @@ import type {
   SetNotFoundError,
 } from "@pokedojo/logic";
 
-import { CardRepository as CardRepositoryTag } from "@pokedojo/logic";
+import { CardRepository as CardRepositoryTag, RepositoryError } from "@pokedojo/logic";
 import { Effect, Layer } from "effect";
 
 import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
@@ -31,11 +37,18 @@ const SETS_COLLECTION = "sets";
 // Helpers
 // ---------------------------------------------------------------------------
 
+const repoError = (operation: string) => (cause: unknown): RepositoryError =>
+  new RepositoryError({
+    cause,
+    message: `Firestore ${operation} failed: ${cause instanceof Error ? cause.message : String(cause)}`,
+    operation,
+  });
+
 export function makeCardRepository(db: FirebaseFirestore.Firestore): CardRepository {
   return {
     getAllSets: () =>
       Effect.tryPromise({
-        catch: (err) => ({ _tag: "FirestoreError", cause: err }),
+        catch: repoError("getAllSets"),
         try: async (): Promise<readonly SetInfo[]> => {
           const snap = await db.collection(SETS_COLLECTION).get();
           const sets: SetInfo[] = [];
@@ -50,37 +63,46 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
           }
           return sets;
         },
-      }).pipe(
-        Effect.catchAll(() => {
-          const empty: readonly SetInfo[] = [];
-          return Effect.succeed(empty);
-        }),
-        Effect.withSpan("db.cards.getAllSets"),
-      ),
+      }).pipe(Effect.withSpan("db.cards.getAllSets")),
+
+    getAllStandardCardNames: () =>
+      Effect.tryPromise({
+        catch: repoError("getAllStandardCardNames"),
+        try: async (): Promise<readonly string[]> => {
+          // Standard rotation as of April 2026 dropped reg F+G. Keep in sync
+          // with getStandardPrintsByName's client-side filter below.
+          const snap = await db
+            .collection(CARDS_COLLECTION)
+            .where("regulationMark", ">=", "H")
+            .get();
+
+          const names = new Set<string>();
+          for (const doc of snap.docs) {
+            const data = doc.data();
+            if (typeof data.name === "string" && data.name.length > 0) {
+              names.add(data.name);
+            }
+          }
+          return Array.from(names).sort();
+        },
+      }).pipe(Effect.withSpan("db.cards.getAllStandardCardNames")),
 
     getCard: (ref: CardReference) =>
       Effect.gen(function* () {
-        // First get the set to know padding width
         const setDoc = yield* Effect.tryPromise({
-          catch: (): CardNotFoundError => ({
-            _tag: "CardNotFoundError",
-            message: `Set ${ref.setCode} not found`,
-            ref,
-          }),
+          catch: repoError("getCard.setLookup"),
           try: () => db.collection(SETS_COLLECTION).doc(ref.setCode).get(),
         });
 
-        const paddingWidth = setDoc.exists
-          ? (typeof setDoc.data()?.paddingWidth === "number" ? setDoc.data()?.paddingWidth ?? 3 : 3)
-          : 3;
+        const setDataRaw = setDoc.exists ? setDoc.data() : undefined;
+        const paddingWidth =
+          setDataRaw !== undefined && typeof setDataRaw.paddingWidth === "number"
+            ? setDataRaw.paddingWidth
+            : 3;
 
         const docId = cardDocId(ref.setCode, ref.collectorNumber, paddingWidth);
         const cardSnap = yield* Effect.tryPromise({
-          catch: (): CardNotFoundError => ({
-            _tag: "CardNotFoundError",
-            message: `Card ${docId} not found in Firestore`,
-            ref,
-          }),
+          catch: repoError("getCard.cardLookup"),
           try: () => db.collection(CARDS_COLLECTION).doc(docId).get(),
         });
 
@@ -89,17 +111,20 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
             _tag: "CardNotFoundError" as const,
             message: `Card ${docId} not found`,
             ref,
-          });
+          } satisfies CardNotFoundError);
         }
 
         const data = cardSnap.data() ?? {};
-        const setData = setDoc.exists ? setDoc.data() ?? {} : {};
+        const setData = setDataRaw ?? {};
 
         const resolved: ResolvedCard = {
+          abilities: projectAbilities(data.abilities),
+          attacks: projectAttacks(data.attacks),
+          effect: typeof data.effect === "string" ? data.effect : undefined,
           legality: {
-            expanded: true, // Default — actual legality from regulationMark
+            expanded: true,
             standard: typeof data.regulationMark === "string"
-              ? data.regulationMark >= "G"
+              ? data.regulationMark >= "H"
               : false,
           },
           name: typeof data.name === "string" ? data.name : "",
@@ -119,7 +144,7 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
 
     getCardsByName: (name: string) =>
       Effect.tryPromise({
-        catch: (err) => ({ _tag: "FirestoreError", cause: err }),
+        catch: repoError("getCardsByName"),
         try: async (): Promise<readonly ResolvedCard[]> => {
           const snap = await db
             .collection(CARDS_COLLECTION)
@@ -135,10 +160,13 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
             const collectorNumber = parseInt(localId, 10) || 0;
 
             cards.push({
+              abilities: projectAbilities(data.abilities),
+              attacks: projectAttacks(data.attacks),
+              effect: typeof data.effect === "string" ? data.effect : undefined,
               legality: {
                 expanded: true,
                 standard: typeof data.regulationMark === "string"
-                  ? data.regulationMark >= "G"
+                  ? data.regulationMark >= "H"
                   : false,
               },
               name: typeof data.name === "string" ? data.name : "",
@@ -155,22 +183,12 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
           }
           return cards;
         },
-      }).pipe(
-        Effect.catchAll(() => {
-          const empty: readonly ResolvedCard[] = [];
-          return Effect.succeed(empty);
-        }),
-        Effect.withSpan("db.cards.getCardsByName", { attributes: { "db.cards.name": name } }),
-      ),
+      }).pipe(Effect.withSpan("db.cards.getCardsByName", { attributes: { "db.cards.name": name } })),
 
     getSetByLiveCode: (liveCode: string) =>
       Effect.gen(function* () {
         const snap = yield* Effect.tryPromise({
-          catch: (): SetNotFoundError => ({
-            _tag: "SetNotFoundError",
-            message: `Set ${liveCode} not found`,
-            setCode: liveCode,
-          }),
+          catch: repoError("getSetByLiveCode"),
           try: () => db.collection(SETS_COLLECTION).doc(liveCode).get(),
         });
 
@@ -179,7 +197,7 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
             _tag: "SetNotFoundError" as const,
             message: `Set ${liveCode} not found`,
             setCode: liveCode,
-          });
+          } satisfies SetNotFoundError);
         }
 
         const data = snap.data() ?? {};
@@ -190,6 +208,46 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
           tcgdexId: typeof data.tcgdexId === "string" ? data.tcgdexId : "",
         } satisfies SetInfo;
       }).pipe(Effect.withSpan("db.cards.getSetByLiveCode", { attributes: { "db.cards.liveCode": liveCode } })),
+
+    getStandardPrintsByName: (name: string) =>
+      Effect.tryPromise({
+        catch: repoError("getStandardPrintsByName"),
+        try: async (): Promise<readonly ResolvedCard[]> => {
+          const snap = await db
+            .collection(CARDS_COLLECTION)
+            .where("name", "==", name)
+            .get();
+
+          const cards: ResolvedCard[] = [];
+          for (const doc of snap.docs) {
+            const data = doc.data();
+            const reg = typeof data.regulationMark === "string" ? data.regulationMark : "";
+            if (reg < "H") continue;
+            const parts = doc.id.split("-");
+            const setCode = parts[0] ?? "";
+            const localId = parts.slice(1).join("-");
+            const collectorNumber = parseInt(localId, 10) || 0;
+
+            cards.push({
+              abilities: projectAbilities(data.abilities),
+              attacks: projectAttacks(data.attacks),
+              effect: typeof data.effect === "string" ? data.effect : undefined,
+              legality: { expanded: true, standard: true },
+              name: typeof data.name === "string" ? data.name : name,
+              ref: { collectorNumber, setCode },
+              regulationMark: reg,
+              set: {
+                liveCode: setCode,
+                name: typeof data.setName === "string" ? data.setName : setCode,
+                releaseDate: "",
+                tcgdexId: typeof data.setId === "string" ? data.setId : "",
+              },
+              supertype: mapSupertype(typeof data.category === "string" ? data.category : null),
+            });
+          }
+          return cards;
+        },
+      }).pipe(Effect.withSpan("db.cards.getStandardPrintsByName", { attributes: { "db.cards.name": name } })),
   };
 }
 
@@ -205,12 +263,36 @@ function mapSupertype(category: null | string | undefined): "Energy" | "Pokémon
   return "Pokémon";
 }
 
-// ---------------------------------------------------------------------------
-// Implementation
-// ---------------------------------------------------------------------------
-
 function padCollectorNumber(num: number, paddingWidth: number): string {
   return String(num).padStart(paddingWidth, "0");
+}
+
+function projectAbilities(raw: unknown): readonly CardAbility[] {
+  if (!Array.isArray(raw)) return [];
+  const out: CardAbility[] = [];
+  for (const item of raw) {
+    if (item === null || typeof item !== "object") continue;
+    const record: Record<string, unknown> = { ...item };
+    const name = typeof record.name === "string" ? record.name : "";
+    if (name.length === 0) continue;
+    const effect = typeof record.effect === "string" ? record.effect : "";
+    out.push({ effect, name });
+  }
+  return out;
+}
+
+function projectAttacks(raw: unknown): readonly CardAttack[] {
+  if (!Array.isArray(raw)) return [];
+  const out: CardAttack[] = [];
+  for (const item of raw) {
+    if (item === null || typeof item !== "object") continue;
+    const record: Record<string, unknown> = { ...item };
+    const name = typeof record.name === "string" ? record.name : "";
+    if (name.length === 0) continue;
+    const effect = typeof record.effect === "string" ? record.effect : "";
+    out.push({ effect, name });
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -228,3 +310,4 @@ export const CardRepositoryLayer = Layer.effect(
 export const CardRepositoryLive = CardRepositoryLayer.pipe(
   Layer.provide(FirestoreClientLive),
 );
+

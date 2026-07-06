@@ -167,8 +167,54 @@ describe("card-normalizer pass", () => {
     const items = [
       makeCardRow({ metadata: { name: "Incomplete" } }), // missing localId, liveCode, etc.
     ];
+    const exit = await Effect.runPromiseExit(normalizePass.execute(items, STUB_CTX));
+    expect(exit._tag).toBe("Failure");
+  });
+
+  it("fails loudly with IncompleteMetadataError including missing field names", async () => {
+    const items = [makeCardRow({ metadata: { name: "Incomplete" }, row_id: "tcgdex:bad:1" })];
+    const exit = await Effect.runPromiseExit(normalizePass.execute(items, STUB_CTX));
+    expect(exit._tag).toBe("Failure");
+    if (exit._tag !== "Failure") return;
+    const err = exit.cause;
+    const s = JSON.stringify(err);
+    expect(s).toContain("IncompleteMetadataError");
+    expect(s).toContain("tcgdex:bad:1");
+    // Should list at least one specific missing field
+    expect(s).toMatch(/localId|liveCode|setId|setName/);
+  });
+
+  it("fails loudly on malformed metadata JSON (not silent skip)", async () => {
+    const items = [makeCardRow({ metadata: "{not valid json", row_id: "tcgdex:bad:2" })];
+    const exit = await Effect.runPromiseExit(normalizePass.execute(items, STUB_CTX));
+    expect(exit._tag).toBe("Failure");
+    if (exit._tag !== "Failure") return;
+    const s = JSON.stringify(exit.cause);
+    expect(s).toContain("MalformedMetadataError");
+    expect(s).toContain("tcgdex:bad:2");
+  });
+
+  it("parses metadata JSON strings (BigQuery returns JSON columns as strings)", async () => {
+    const meta = {
+      category: "Pokemon",
+      hp: 110,
+      liveCode: "SFA",
+      localId: "057",
+      name: "Munkidori",
+      regulationMark: "H",
+      setId: "sv06.5",
+      setName: "Shrouded Fable",
+    };
+    const items = [makeCardRow({ metadata: JSON.stringify(meta) })];
     const result = await Effect.runPromise(normalizePass.execute(items, STUB_CTX));
-    expect(result).toHaveLength(0);
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({
+      collection: "cards",
+      docId: "SFA-057",
+      liveCode: "SFA",
+      name: "Munkidori",
+      regulationMark: "H",
+    });
   });
 
   it("skips rows with non-card/set content_type", async () => {

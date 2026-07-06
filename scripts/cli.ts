@@ -13,13 +13,16 @@ import { Command } from "@effect/cli";
 import { NodeContext, NodeRuntime } from "@effect/platform-node";
 import { Effect, Layer } from "effect";
 
+import { auditKataCommand } from "./commands/audit-kata.js";
+import { cardsCommand } from "./commands/cards.js";
 import { clearStaleCommand } from "./commands/clear-stale.js";
+import { metaCommand } from "./commands/meta.js";
 import { statusCommand } from "./commands/status.js";
 import { triggerCommand } from "./commands/trigger.js";
 
 const rootCommand = Command.make("ops").pipe(
   Command.withDescription("PokeDojo operations CLI"),
-  Command.withSubcommands([clearStaleCommand, statusCommand, triggerCommand]),
+  Command.withSubcommands([auditKataCommand, cardsCommand, clearStaleCommand, metaCommand, statusCommand, triggerCommand]),
 );
 
 const cli = Command.run(rootCommand, {

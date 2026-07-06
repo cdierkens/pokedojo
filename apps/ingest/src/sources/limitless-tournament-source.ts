@@ -198,7 +198,7 @@ export const makeLimitlessTournamentSource = (deps: {
         run_id: ctx.runId,
         source: "limitless",
         source_item_id: unit.id,
-        tags: [eventType.toLowerCase().replace(/\s+/g, "-")],
+        tags: [eventType],
         title: name,
       };
 
@@ -214,14 +214,21 @@ export const makeLimitlessTournamentSource = (deps: {
 
 // --- Helpers ---
 
+/**
+ * Infer canonical event-type slug from a tournament name.
+ *
+ * Slugs match the Limitless URL filter (`?type=regional,international,worlds,special`)
+ * so downstream consumers can key off them directly (e.g., prestige weighting in
+ * `pnpm ops meta`).
+ */
 function inferEventType(name: string): string {
   const lower = name.toLowerCase();
   if (lower.includes("international") || lower.includes("euic") || lower.includes("naic")) {
-    return "International Championship";
+    return "international";
   }
-  if (lower.includes("regional")) return "Regional Championship";
-  if (lower.includes("special")) return "Special Event";
-  if (lower.includes("worlds") || lower.includes("world")) return "World Championship";
-  if (lower.includes("champions league")) return "Champions League";
-  return "Championship Event";
+  if (lower.includes("regional")) return "regional";
+  if (lower.includes("special")) return "special";
+  if (lower.includes("worlds") || lower.includes("world")) return "worlds";
+  if (lower.includes("champions league")) return "champions-league";
+  return "other";
 }

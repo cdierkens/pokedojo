@@ -34,15 +34,19 @@ function buildMockDb(options: {
         })),
         empty: Object.keys(docs).length === 0,
       }),
-      where: vi.fn().mockReturnValue({
-        get: vi.fn().mockResolvedValue({
-          docs: (queryResults ?? []).map((data, i) => ({
-            data: () => data,
-            exists: true,
-            id: (data as any).docId ?? `doc-${i}`,
-          })),
-          empty: (queryResults ?? []).length === 0,
-        }),
+      where: vi.fn().mockImplementation(function makeQuery(): unknown {
+        const query = {
+          get: vi.fn().mockResolvedValue({
+            docs: (queryResults ?? []).map((data, i) => ({
+              data: () => data,
+              exists: true,
+              id: (data as any).docId ?? `doc-${i}`,
+            })),
+            empty: (queryResults ?? []).length === 0,
+          }),
+          where: vi.fn().mockImplementation(() => query),
+        };
+        return query;
       }),
     };
   };
@@ -91,6 +95,45 @@ describe("card-repository-firestore", () => {
       expect(result.supertype).toBe("Pokémon");
     });
 
+    it("projects attacks and abilities from the card doc", async () => {
+      const db = buildMockDb({
+        cardDocs: {
+          "TEF-121": {
+            abilities: [
+              { effect: "Draw a card.", name: "Handy Ability" },
+              // Missing `effect` — should default to empty string, not crash.
+              { name: "Silent Ability" },
+            ],
+            attacks: [
+              { effect: "Does 30 damage to a Benched Pokémon.", name: "Spread" },
+              // Missing `effect` — vanilla attack.
+              { name: "Tackle" },
+            ],
+            category: "Pokemon",
+            name: "Miraidon",
+            regulationMark: "H",
+          },
+        },
+        setDocs: {
+          TEF: { liveCode: "TEF", name: "Temporal Forces", paddingWidth: 3 },
+        },
+      });
+
+      const repo = makeCardRepository(db);
+      const result = await Effect.runPromise(
+        repo.getCard({ collectorNumber: 121, setCode: "TEF" }),
+      );
+
+      expect(result.attacks).toEqual([
+        { effect: "Does 30 damage to a Benched Pokémon.", name: "Spread" },
+        { effect: "", name: "Tackle" },
+      ]);
+      expect(result.abilities).toEqual([
+        { effect: "Draw a card.", name: "Handy Ability" },
+        { effect: "", name: "Silent Ability" },
+      ]);
+    });
+
     it("fails with CardNotFoundError when card doc missing", async () => {
       const db = buildMockDb({
         setDocs: {
@@ -125,6 +168,41 @@ describe("card-repository-firestore", () => {
     });
   });
 
+  describe("getAllStandardCardNames", () => {
+    it("returns distinct standard-legal card names, sorted", async () => {
+      const db = buildMockDb({
+        queryResults: [
+          { docId: "SSP-076", name: "Latias ex", regulationMark: "H" },
+          { docId: "TEF-029", name: "Latias ex", regulationMark: "G" }, // reprint — deduped
+          { docId: "SFA-057", name: "Munkidori", regulationMark: "H" },
+          { docId: "TWM-121", name: "Fezandipiti ex", regulationMark: "H" },
+        ],
+      });
+
+      const repo = makeCardRepository(db);
+      const result = await Effect.runPromise(repo.getAllStandardCardNames());
+
+      expect([...result]).toEqual(["Fezandipiti ex", "Latias ex", "Munkidori"]);
+    });
+
+    it("returns empty array when no matches", async () => {
+      const db = buildMockDb({ queryResults: [] });
+      const repo = makeCardRepository(db);
+      const result = await Effect.runPromise(repo.getAllStandardCardNames());
+      expect(result).toEqual([]);
+    });
+
+    it("filters via regulationMark >= G on the Firestore query", async () => {
+      const db = buildMockDb({ queryResults: [] });
+      const collection = vi.spyOn(db, "collection");
+      const repo = makeCardRepository(db);
+      await Effect.runPromise(repo.getAllStandardCardNames());
+      expect(collection).toHaveBeenCalledWith("cards");
+      const call = collection.mock.results[0]?.value as { where: ReturnType<typeof vi.fn> };
+      expect(call.where).toHaveBeenCalledWith("regulationMark", ">=", "H");
+    });
+  });
+
   describe("getCardsByName", () => {
     it("returns all matching cards", async () => {
       const db = buildMockDb({
@@ -149,6 +227,76 @@ describe("card-repository-firestore", () => {
       const result = await Effect.runPromise(repo.getCardsByName("Nonexistent"));
 
       expect(result).toEqual([]);
+    });
+
+    it("projects attacks and abilities on getCardsByName results", async () => {
+      const db = buildMockDb({
+        queryResults: [
+          {
+            abilities: [{ effect: "Do a thing.", name: "AbilityX" }],
+            attacks: [{ effect: "Effect text.", name: "Boom" }],
+            category: "Pokemon",
+            docId: "TEF-121",
+            name: "Miraidon",
+            regulationMark: "H",
+          },
+        ],
+      });
+
+      const repo = makeCardRepository(db);
+      const [card] = await Effect.runPromise(repo.getCardsByName("Miraidon"));
+
+      expect(card?.attacks).toEqual([{ effect: "Effect text.", name: "Boom" }]);
+      expect(card?.abilities).toEqual([{ effect: "Do a thing.", name: "AbilityX" }]);
+    });
+  });
+
+  describe("getStandardPrintsByName", () => {
+    it("returns only Standard-legal prints (reg H+) of the named card", async () => {
+      const db = buildMockDb({
+        queryResults: [
+          {
+            attacks: [{ effect: "spread damage", name: "Bench Blast" }],
+            category: "Pokemon",
+            docId: "TEF-121",
+            name: "Miraidon",
+            regulationMark: "H",
+          },
+        ],
+      });
+
+      const repo = makeCardRepository(db);
+      const prints = await Effect.runPromise(repo.getStandardPrintsByName("Miraidon"));
+
+      expect(prints).toHaveLength(1);
+      expect(prints[0]?.regulationMark).toBe("H");
+      expect(prints[0]?.legality.standard).toBe(true);
+      expect(prints[0]?.attacks).toEqual([{ effect: "spread damage", name: "Bench Blast" }]);
+    });
+
+    it("filters rotated regs client-side (client-side reg >= H)", async () => {
+      const db = buildMockDb({
+        queryResults: [
+          {
+            attacks: [{ effect: "old", name: "OldAtk" }],
+            category: "Pokemon",
+            docId: "TWM-082",
+            name: "Alakazam",
+            regulationMark: "H",
+          },
+          {
+            attacks: [{ effect: "rotated", name: "RotAtk" }],
+            category: "Pokemon",
+            docId: "CRZ-064",
+            name: "Alakazam",
+            regulationMark: "F",
+          },
+        ],
+      });
+      const repo = makeCardRepository(db);
+      const prints = await Effect.runPromise(repo.getStandardPrintsByName("Alakazam"));
+      expect(prints).toHaveLength(1);
+      expect(prints[0]?.regulationMark).toBe("H");
     });
   });
 
@@ -192,6 +340,90 @@ describe("card-repository-firestore", () => {
       const result = await Effect.runPromiseExit(repo.getSetByLiveCode("NOPE"));
 
       expect(result._tag).toBe("Failure");
+    });
+  });
+
+  describe("failure surfacing (strict: no silent recovery)", () => {
+    function buildFailingDb(operation: "collection.get" | "doc.get" | "where.get"): FirebaseFirestore.Firestore {
+      const boom = new Error("Firestore infra failure");
+      const where = () => ({
+        get: vi.fn().mockRejectedValue(boom),
+      });
+      const doc = () => ({
+        get: operation === "doc.get"
+          ? vi.fn().mockRejectedValue(boom)
+          : vi.fn().mockResolvedValue({ data: () => undefined, exists: false, id: "x" }),
+      });
+      return {
+        collection: vi.fn().mockImplementation(() => ({
+          doc,
+          get: operation === "collection.get"
+            ? vi.fn().mockRejectedValue(boom)
+            : vi.fn().mockResolvedValue({ docs: [], empty: true }),
+          where: operation === "where.get" ? where : vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ docs: [], empty: true }) }),
+        })),
+      } as unknown as FirebaseFirestore.Firestore;
+    }
+
+    it("getAllSets fails with RepositoryError on infra failure (no silent empty)", async () => {
+      const repo = makeCardRepository(buildFailingDb("collection.get"));
+      const exit = await Effect.runPromiseExit(repo.getAllSets());
+
+      expect(exit._tag).toBe("Failure");
+      if (exit._tag === "Failure") {
+        const err = (exit.cause as any)?.error ?? (exit.cause as any)?.failure;
+        expect(err?._tag).toBe("RepositoryError");
+        expect(err?.operation).toBe("getAllSets");
+      }
+    });
+
+    it("getAllStandardCardNames fails with RepositoryError on infra failure", async () => {
+      const repo = makeCardRepository(buildFailingDb("where.get"));
+      const exit = await Effect.runPromiseExit(repo.getAllStandardCardNames());
+
+      expect(exit._tag).toBe("Failure");
+      if (exit._tag === "Failure") {
+        const err = (exit.cause as any)?.error ?? (exit.cause as any)?.failure;
+        expect(err?._tag).toBe("RepositoryError");
+        expect(err?.operation).toBe("getAllStandardCardNames");
+      }
+    });
+
+    it("getCardsByName fails with RepositoryError on infra failure", async () => {
+      const repo = makeCardRepository(buildFailingDb("where.get"));
+      const exit = await Effect.runPromiseExit(repo.getCardsByName("Latias ex"));
+
+      expect(exit._tag).toBe("Failure");
+      if (exit._tag === "Failure") {
+        const err = (exit.cause as any)?.error ?? (exit.cause as any)?.failure;
+        expect(err?._tag).toBe("RepositoryError");
+        expect(err?.operation).toBe("getCardsByName");
+      }
+    });
+
+    it("getCard fails with RepositoryError (not CardNotFoundError) on infra failure", async () => {
+      const repo = makeCardRepository(buildFailingDb("doc.get"));
+      const exit = await Effect.runPromiseExit(
+        repo.getCard({ collectorNumber: 76, setCode: "SSP" }),
+      );
+
+      expect(exit._tag).toBe("Failure");
+      if (exit._tag === "Failure") {
+        const err = (exit.cause as any)?.error ?? (exit.cause as any)?.failure;
+        expect(err?._tag).toBe("RepositoryError");
+      }
+    });
+
+    it("getSetByLiveCode fails with RepositoryError on infra failure", async () => {
+      const repo = makeCardRepository(buildFailingDb("doc.get"));
+      const exit = await Effect.runPromiseExit(repo.getSetByLiveCode("SSP"));
+
+      expect(exit._tag).toBe("Failure");
+      if (exit._tag === "Failure") {
+        const err = (exit.cause as any)?.error ?? (exit.cause as any)?.failure;
+        expect(err?._tag).toBe("RepositoryError");
+        expect(err?.operation).toBe("getSetByLiveCode");
+      }
     });
   });
 });

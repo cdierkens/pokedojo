@@ -193,14 +193,20 @@ See `agent-patterns/effect-remix-integration.md` for detailed patterns.
 
 ## Monorepo Structure
 
-- `apps/web` — React Router v7 application (SSR, Google Cloud Run)
-- `apps/ingest` — Data pipeline (Effect + Node.js)
-- `packages/logic` — Pure business logic (NO side effects)
-- `packages/db` — Firestore queries and seed data (Effect services)
+- `apps/web` — React Router v7 application (SSR, Google Cloud Run). Reads Firestore via Effect services from `@pokedojo/db`. **Must not call BigQuery or external APIs directly.**
+- `apps/ingest` — Data pipeline (Effect + Node.js). The only place that writes to BigQuery and Firestore. Sources → BQ; transformers → Firestore.
+- `packages/logic` — Pure business logic and domain interfaces (NO side effects). Defines repository interfaces (e.g. `CardRepository`).
+- `packages/db` — Firestore-backed implementations of the domain repositories (Effect services). This is what CLI, web, and transformers import for reads.
 - `packages/types` — Effect Schemas and shared type definitions
 - `packages/ui` — Shared UI components (React + Tailwind)
 - `packages/config` — Shared configuration (ESLint, Tailwind, TypeScript)
 - `infra` — Pulumi infrastructure (GCP)
+
+## Data Architecture (write vs read)
+
+- **Write side (raw):** sources in `apps/ingest/src/sources/` land raw rows in BigQuery `pokedojo_ingest.raw_items`.
+- **Projection:** transformers in `apps/ingest/src/transform/` read BQ and write normalized docs to Firestore collections (`cards`, `sets`, `card_roles`, `archetype_profiles`, `glossary`, `scenarios`, `belts`, `katas`, …).
+- **Read side:** everything else — CLI (`scripts/`), web loaders, downstream transformers, agent tools — consumes Firestore via Effect services from `@pokedojo/db`. **Never `new BigQuery()` in an app path.** See `agent-patterns/reading-data.md`.
 
 ## Workflow
 
@@ -290,7 +296,8 @@ Available root commands:
 
 ## Reference Files
 
-- `docs/agents/data-sources.md` — **READ FIRST** when you need data. Lists all BQ sources, adapters, and the golden rule (no ad-hoc scraping)
+- `docs/agents/data-sources.md` — **READ FIRST** when INGESTING data (sources, BQ writes, ad-hoc analytical queries)
+- `agent-patterns/reading-data.md` — **READ FIRST** when READING data from an app path (CLI, web loader, transformer, agent tool). Enumerates every Effect service, when to use each, and the anti-patterns.
 - `docs/agents/version-baseline.md` — Exact dependency versions
 - `agent-patterns/ingest-architecture.md` — Ingest pipeline dispatch/work lifecycle
 - `agent-patterns/adding-ingest-source.md` — How to add a new source to the pipeline

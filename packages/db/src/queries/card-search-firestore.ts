@@ -112,10 +112,14 @@ function docToResult(docId: string, data: FirebaseFirestore.DocumentData): CardS
     category: typeof data.category === "string" ? data.category : null,
     docId,
     effect: typeof data.effect === "string" ? data.effect : null,
+    hp: typeof data.hp === "number" ? data.hp : null,
     name: typeof data.name === "string" ? data.name : "Unknown",
     regulationMark: typeof data.regulationMark === "string" ? data.regulationMark : null,
+    retreat: typeof data.retreat === "number" ? data.retreat : null,
     setName: typeof data.setName === "string" ? data.setName : "",
+    stage: typeof data.stage === "string" ? data.stage : null,
     types: Array.isArray(data.types) ? data.types.filter((t: unknown): t is string => typeof t === "string") : null,
+    weaknesses: Array.isArray(data.weaknesses) ? data.weaknesses : null,
   };
 }
 

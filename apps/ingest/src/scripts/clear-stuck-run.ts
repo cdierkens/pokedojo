@@ -19,9 +19,18 @@ if (!doc.exists) {
 const data = doc.data()!;
 console.log(`Current: ${data.source} | ${data.status} | started: ${data.startedAt?.toDate?.()}`);
 
-await ref.update({
+const update: Record<string, unknown> = {
   completedAt: new Date(),
   error: "Manually cleared — stuck run (work units exhausted retries without completion)",
   status: "failed",
-});
+};
+// Promote discovery metadata → watermark so the next run doesn't re-discover
+// everything. Sources that populate ctx.run.metadata during discover() (e.g.
+// tcgdex-card-source) will have watermark-shaped data here.
+if (data.metadata != null && typeof data.metadata === "object") {
+  update.watermark = data.metadata;
+  console.log(`Promoting metadata → watermark (${Object.keys(data.metadata).join(", ")})`);
+}
+
+await ref.update(update);
 console.log(`✅ Marked ${runId} as failed`);

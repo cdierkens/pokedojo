@@ -34,5 +34,10 @@ export function getSeedDataId(data: unknown): string | undefined {
   }
 
   const id = Object.getOwnPropertyDescriptor(data, 'id')?.value;
-  return typeof id === 'string' ? id : undefined;
+  if (typeof id === 'string') return id;
+
+  // Katas and Belts use `slug` as their business identifier — fall back to it
+  // so apply-ids can locate the source file when `data.id` is absent.
+  const slug = Object.getOwnPropertyDescriptor(data, 'slug')?.value;
+  return typeof slug === 'string' ? slug : undefined;
 }

@@ -9,7 +9,7 @@ import { Effect } from "effect";
 
 import type { ReprintInfo } from "./types.js";
 
-import { CardRepository } from "../card-registry/repository.js";
+import { CardRepository, type RepositoryError } from "../card-registry/repository.js";
 
 /**
  * Find all prints of a card by name and report their Standard legality.
@@ -18,7 +18,7 @@ import { CardRepository } from "../card-registry/repository.js";
  */
 export function findReprints(
   cardName: string,
-): Effect.Effect<readonly ReprintInfo[], never, CardRepository> {
+): Effect.Effect<readonly ReprintInfo[], RepositoryError, CardRepository> {
   return Effect.gen(function* () {
     const repo = yield* CardRepository;
     const allPrints = yield* repo.getCardsByName(cardName);

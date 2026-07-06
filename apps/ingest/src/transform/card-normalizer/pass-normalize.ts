@@ -4,6 +4,10 @@
  *
  * Input: RawItemRow[] (mixed content_type='card' and 'set')
  * Output: NormalizedDoc[] (with collection + docId for the sink)
+ *
+ * Failure policy (STRICT): any malformed or incomplete row aborts the pass
+ * with a typed error. No silent skips — a single bad row surfaces immediately
+ * rather than being buried in an aggregate skip counter.
  */
 import { Schema as S } from "effect";
 import { Effect } from "effect";
@@ -11,7 +15,7 @@ import { Effect } from "effect";
 import type { RawItemRow } from "../../bigquery/schema.js";
 import type { Pass, PassContext } from "../types.js";
 
-import { PassExecutionError } from "../errors.js";
+import { IncompleteMetadataError, MalformedMetadataError, PassExecutionError } from "../errors.js";
 
 // ---------------------------------------------------------------------------
 // Output schema
@@ -57,15 +61,63 @@ export interface NormalizedSetDoc {
 const NormalizedDocSchema = S.Unknown;
 
 // ---------------------------------------------------------------------------
-// Helpers
+// Metadata extraction (Effect-based, no try/catch, no silent returns)
 // ---------------------------------------------------------------------------
 
-function extractMetadata(row: RawItemRow): Record<string, unknown> {
-  if (row.metadata != null && typeof row.metadata === "object") {
-    return Object.fromEntries(Object.entries(row.metadata));
+/**
+ * Extract the metadata object from a row. Fails loudly with
+ * `MalformedMetadataError` if the metadata is null, is a string that cannot
+ * be JSON-parsed, or does not decode to a plain object.
+ */
+function extractMetadata(
+  row: RawItemRow,
+): Effect.Effect<Record<string, unknown>, MalformedMetadataError> {
+  const raw: unknown = row.metadata;
+
+  if (raw === null || raw === undefined) {
+    return Effect.fail(
+      new MalformedMetadataError({ message: "metadata is null", rowId: row.row_id }),
+    );
   }
-  return {};
+
+  if (typeof raw === "string") {
+    return Effect.gen(function* () {
+      const parsed = yield* Effect.try({
+        catch: (cause) =>
+          new MalformedMetadataError({
+            cause,
+            message: `JSON.parse failed for metadata: ${cause instanceof Error ? cause.message : String(cause)}`,
+            rowId: row.row_id,
+          }),
+        try: (): unknown => JSON.parse(raw),
+      });
+      if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return yield* Effect.fail(
+          new MalformedMetadataError({
+            message: "metadata JSON did not decode to an object",
+            rowId: row.row_id,
+          }),
+        );
+      }
+      return toRecord(parsed);
+    });
+  }
+
+  if (typeof raw === "object" && !Array.isArray(raw)) {
+    return Effect.succeed(toRecord(raw));
+  }
+
+  return Effect.fail(
+    new MalformedMetadataError({
+      message: `metadata has unexpected type: ${typeof raw}`,
+      rowId: row.row_id,
+    }),
+  );
 }
+
+// ---------------------------------------------------------------------------
+// Search-token construction
+// ---------------------------------------------------------------------------
 
 // Words too common to be useful search tokens
 const STOP_WORDS = new Set([
@@ -78,42 +130,27 @@ const STOP_WORDS = new Set([
 function buildSearchTokens(meta: Record<string, unknown>): string[] {
   const allTokens: string[] = [];
 
-  // Card name
-  if (typeof meta.name === "string") {
-    allTokens.push(...tokenize(meta.name));
-  }
+  if (typeof meta.name === "string") allTokens.push(...tokenize(meta.name));
+  if (typeof meta.effect === "string") allTokens.push(...tokenize(meta.effect));
 
-  // Top-level effect (Energy/Trainer cards)
-  if (typeof meta.effect === "string") {
-    allTokens.push(...tokenize(meta.effect));
-  }
-
-  // Abilities
   if (Array.isArray(meta.abilities)) {
     for (const ability of meta.abilities) {
-      for (const text of extractTextFields(ability)) {
-        allTokens.push(...tokenize(text));
-      }
+      for (const text of extractTextFields(ability)) allTokens.push(...tokenize(text));
     }
   }
-
-  // Attacks
   if (Array.isArray(meta.attacks)) {
     for (const attack of meta.attacks) {
-      for (const text of extractTextFields(attack)) {
-        allTokens.push(...tokenize(text));
-      }
+      for (const text of extractTextFields(attack)) allTokens.push(...tokenize(text));
     }
   }
 
-  // Dedupe and sort for stable output
   return [...new Set(allTokens)].sort();
 }
 
 /** Extract text fields from an object for tokenization */
 function extractTextFields(obj: unknown): string[] {
   const texts: string[] = [];
-  if (obj && typeof obj === "object") {
+  if (obj !== null && typeof obj === "object") {
     const record: Record<string, unknown> = Object.fromEntries(Object.entries(obj));
     if (typeof record.name === "string") texts.push(record.name);
     if (typeof record.effect === "string") texts.push(record.effect);
@@ -121,61 +158,98 @@ function extractTextFields(obj: unknown): string[] {
   return texts;
 }
 
-function normalizeCard(row: RawItemRow): NormalizedCardDoc | null {
-  const meta = extractMetadata(row);
-  const name = typeof meta.name === "string" ? meta.name : null;
-  const localId = typeof meta.localId === "string" ? meta.localId : null;
-  const liveCode = typeof meta.liveCode === "string" ? meta.liveCode : null;
-  const setId = typeof meta.setId === "string" ? meta.setId : null;
-  const setName = typeof meta.setName === "string" ? meta.setName : null;
-
-  if (!name || !localId || !liveCode || !setId || !setName) return null;
-
-  const docId = `${liveCode}-${localId}`;
-
-  return {
-    abilities: Array.isArray(meta.abilities) ? meta.abilities : null,
-    attacks: Array.isArray(meta.attacks) ? meta.attacks : null,
-    category: typeof meta.category === "string" ? meta.category : null,
-    collection: "cards",
-    docId,
-    effect: typeof meta.effect === "string" ? meta.effect : null,
-    hp: typeof meta.hp === "number" ? meta.hp : null,
-    image: typeof meta.image === "string" ? meta.image : null,
-    liveCode,
-    localId,
-    name,
-    rarity: typeof meta.rarity === "string" ? meta.rarity : null,
-    regulationMark: typeof meta.regulationMark === "string" ? meta.regulationMark : null,
-    retreat: typeof meta.retreat === "number" ? meta.retreat : null,
-    searchTokens: buildSearchTokens(meta),
-    setId,
-    setName,
-    stage: typeof meta.stage === "string" ? meta.stage : null,
-    subtypes: Array.isArray(meta.subtypes) ? meta.subtypes.filter((s): s is string => typeof s === "string") : null,
-    types: Array.isArray(meta.types) ? meta.types.filter((t): t is string => typeof t === "string") : null,
-  };
+function getString(meta: Record<string, unknown>, key: string): string | undefined {
+  const v = meta[key];
+  return typeof v === "string" ? v : undefined;
 }
 
-function normalizeSet(row: RawItemRow): NormalizedSetDoc | null {
-  const meta = extractMetadata(row);
-  const liveCode = typeof meta.liveCode === "string" ? meta.liveCode : null;
-  const tcgdexId = typeof meta.tcgdexId === "string" ? meta.tcgdexId : null;
-  const name = typeof meta.name === "string" ? meta.name : null;
+// ---------------------------------------------------------------------------
+// Row-level normalization (Effect-based, typed failures)
+// ---------------------------------------------------------------------------
 
-  if (!liveCode || !tcgdexId || !name) return null;
+function normalizeCard(
+  row: RawItemRow,
+): Effect.Effect<NormalizedCardDoc, IncompleteMetadataError | MalformedMetadataError> {
+  return Effect.gen(function* () {
+    const meta = yield* extractMetadata(row);
 
-  return {
-    cardCount: typeof meta.cardCount === "number" ? meta.cardCount : 0,
-    collection: "sets",
-    docId: liveCode,
-    era: typeof meta.era === "string" ? meta.era : "unknown",
-    liveCode,
-    name,
-    paddingWidth: typeof meta.paddingWidth === "number" ? meta.paddingWidth : 3,
-    releaseDate: typeof meta.releaseDate === "string" ? meta.releaseDate : null,
-    tcgdexId,
-  };
+    const name = getString(meta, "name");
+    const localId = getString(meta, "localId");
+    const liveCode = getString(meta, "liveCode");
+    const setId = getString(meta, "setId");
+    const setName = getString(meta, "setName");
+
+    const missing: string[] = [];
+    if (name === undefined) missing.push("name");
+    if (localId === undefined) missing.push("localId");
+    if (liveCode === undefined) missing.push("liveCode");
+    if (setId === undefined) missing.push("setId");
+    if (setName === undefined) missing.push("setName");
+
+    if (name === undefined || localId === undefined || liveCode === undefined || setId === undefined || setName === undefined) {
+      return yield* Effect.fail(
+        new IncompleteMetadataError({ missingFields: missing, rowId: row.row_id }),
+      );
+    }
+
+    return {
+      abilities: Array.isArray(meta.abilities) ? meta.abilities : null,
+      attacks: Array.isArray(meta.attacks) ? meta.attacks : null,
+      category: getString(meta, "category") ?? null,
+      collection: "cards" as const,
+      docId: `${liveCode}-${localId}`,
+      effect: getString(meta, "effect") ?? null,
+      hp: typeof meta.hp === "number" ? meta.hp : null,
+      image: getString(meta, "image") ?? null,
+      liveCode,
+      localId,
+      name,
+      rarity: getString(meta, "rarity") ?? null,
+      regulationMark: getString(meta, "regulationMark") ?? null,
+      retreat: typeof meta.retreat === "number" ? meta.retreat : null,
+      searchTokens: buildSearchTokens(meta),
+      setId,
+      setName,
+      stage: getString(meta, "stage") ?? null,
+      subtypes: Array.isArray(meta.subtypes) ? meta.subtypes.filter((s): s is string => typeof s === "string") : null,
+      types: Array.isArray(meta.types) ? meta.types.filter((t): t is string => typeof t === "string") : null,
+    };
+  });
+}
+
+function normalizeSet(
+  row: RawItemRow,
+): Effect.Effect<NormalizedSetDoc, IncompleteMetadataError | MalformedMetadataError> {
+  return Effect.gen(function* () {
+    const meta = yield* extractMetadata(row);
+
+    const liveCode = getString(meta, "liveCode");
+    const tcgdexId = getString(meta, "tcgdexId");
+    const name = getString(meta, "name");
+
+    const missing: string[] = [];
+    if (liveCode === undefined) missing.push("liveCode");
+    if (tcgdexId === undefined) missing.push("tcgdexId");
+    if (name === undefined) missing.push("name");
+
+    if (liveCode === undefined || tcgdexId === undefined || name === undefined) {
+      return yield* Effect.fail(
+        new IncompleteMetadataError({ missingFields: missing, rowId: row.row_id }),
+      );
+    }
+
+    return {
+      cardCount: typeof meta.cardCount === "number" ? meta.cardCount : 0,
+      collection: "sets" as const,
+      docId: liveCode,
+      era: getString(meta, "era") ?? "unknown",
+      liveCode,
+      name,
+      paddingWidth: typeof meta.paddingWidth === "number" ? meta.paddingWidth : 3,
+      releaseDate: getString(meta, "releaseDate") ?? null,
+      tcgdexId,
+    };
+  });
 }
 
 /**
@@ -190,6 +264,14 @@ function tokenize(text: string): string[] {
     .filter((t) => t.length >= 3 && !STOP_WORDS.has(t));
 }
 
+function toRecord(value: object): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value)) {
+    out[k] = v;
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // Pass
 // ---------------------------------------------------------------------------
@@ -198,22 +280,15 @@ export const normalizePass: Pass<RawItemRow, NormalizedDoc> = {
   execute: (items, _ctx: PassContext) =>
     Effect.gen(function* () {
       const results: NormalizedDoc[] = [];
-      let skipped = 0;
 
       for (const row of items) {
         if (row.content_type === "set") {
-          const doc = normalizeSet(row);
-          if (doc) results.push(doc);
-          else skipped++;
+          results.push(yield* normalizeSet(row));
         } else if (row.content_type === "card") {
-          const doc = normalizeCard(row);
-          if (doc) results.push(doc);
-          else skipped++;
+          results.push(yield* normalizeCard(row));
         }
-      }
-
-      if (skipped > 0) {
-        yield* Effect.logWarning(`[card-normalizer] Skipped ${skipped} rows with incomplete metadata`);
+        // Rows of other content_types are ignored by design — the input
+        // query is expected to constrain to card/set at the BQ boundary.
       }
 
       yield* Effect.logInfo(
@@ -226,7 +301,7 @@ export const normalizePass: Pass<RawItemRow, NormalizedDoc> = {
       Effect.mapError((cause) =>
         new PassExecutionError({
           cause,
-          message: `Card normalizer pass failed: ${String(cause)}`,
+          message: `Card normalizer pass failed: ${cause instanceof Error ? cause.message : JSON.stringify(cause)}`,
           pass: "normalize",
         }),
       ),
@@ -234,3 +309,4 @@ export const normalizePass: Pass<RawItemRow, NormalizedDoc> = {
   name: "normalize",
   outputSchema: NormalizedDocSchema,
 };
+

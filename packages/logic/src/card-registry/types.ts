@@ -5,6 +5,19 @@
  * and resolved card data used across the legality system.
  */
 
+/** A single ability on a Pokémon card */
+export interface CardAbility {
+  readonly effect: string;
+  readonly name: string;
+}
+
+/** A single attack on a Pokémon card */
+export interface CardAttack {
+  /** Effect text ("does 30 damage to each Benched Pokémon…"). Empty for vanilla attacks. */
+  readonly effect: string;
+  readonly name: string;
+}
+
 /** Error when a card reference cannot be found in the registry */
 export interface CardNotFoundError {
   readonly _tag: "CardNotFoundError";
@@ -31,6 +44,12 @@ export interface LegalityStatus {
 
 /** A fully resolved card with all metadata needed for legality checks */
 export interface ResolvedCard {
+  /** Abilities (may be empty). */
+  readonly abilities?: readonly CardAbility[];
+  /** Attacks (may be empty for Trainers/Energy). */
+  readonly attacks?: readonly CardAttack[];
+  /** Rules/effect text (Trainer cards, Energy cards). */
+  readonly effect?: string;
   /** Legality in each format */
   readonly legality: LegalityStatus;
   /** Card name as printed */
