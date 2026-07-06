@@ -48,6 +48,7 @@
   "packageManager": "pnpm@9.15.9",
   "pnpm": {
     "overrides": {
+      "effect": "3.21.2",
       "playwright-core": "npm:patchright-core@^1.60.2"
     }
   },

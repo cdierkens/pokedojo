@@ -63,7 +63,7 @@ function decodeCards(raw: unknown): DeckCard[] {
 
 function decodeDecklist(row: Record<string, unknown>): Decklist | null {
   const raw = row.metadata;
-  const meta: unknown = typeof raw === "string" ? JSON.parse(raw) : raw;
+  const meta: unknown = typeof raw === "string" ? safeJsonParse(raw) : raw;
   if (typeof meta !== "object" || meta === null) return null;
   const rec: Record<string, unknown> = { ...meta };
   const archetype = typeof rec.archetype === "string" ? rec.archetype : null;
@@ -165,6 +165,16 @@ function parseArgs(): Args {
   const outArg = args.find((a) => a.startsWith("--out="))?.slice(6);
   const out = outArg === undefined ? defaultOut : resolve(process.cwd(), outArg);
   return { out, since };
+}
+
+function safeJsonParse(raw: string): null | unknown {
+  // eslint-disable-next-line no-restricted-syntax -- Intentional: guarded parse; failure is expected data-quality noise.
+  try {
+    return JSON.parse(raw);
+     
+  } catch {
+    return null;
+  }
 }
 
 function toIsoString(v: unknown): string {

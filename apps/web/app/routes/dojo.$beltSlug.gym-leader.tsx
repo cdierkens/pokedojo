@@ -14,7 +14,7 @@ import { buildMeta, SITE_URL } from '~/lib/meta';
 import { runAction, runLoader } from '~/lib/run-effect';
 
 export async function action({ params, request }: ActionFunctionArgs) {
-  const { sessionId } = getOrCreateDojoSession(request);
+  const { cookieHeader, sessionId } = getOrCreateDojoSession(request);
   const beltSlug = params.beltSlug!;
   const formData = await request.formData();
   const passed = formData.get('passed') === 'true';
@@ -29,10 +29,11 @@ export async function action({ params, request }: ActionFunctionArgs) {
     return { beltEarned: progress.beltEarned, ok: true };
   });
 
-  return runAction(
+  const result = await runAction(
     program.pipe(Effect.provide(DojoQueriesLive)),
     { spanName: "action.dojo.gym-leader" },
   );
+  return data(result, { headers: { 'Set-Cookie': cookieHeader } });
 }
 
 export function ErrorBoundary() {

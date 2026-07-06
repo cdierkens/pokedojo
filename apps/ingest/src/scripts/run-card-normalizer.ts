@@ -80,8 +80,11 @@ const program = Effect.gen(function* () {
 
   yield* Effect.logInfo(`[run-card-normalizer] Fetched ${rawRows.length} rows from BQ`);
 
-  const items = rawRows.map((r) =>
-    Schema.decodeUnknownSync(RawItemRowSchema, { onExcessProperty: "ignore" })(normalize(r)),
+  const items = yield* Effect.forEach(
+    rawRows,
+    (r) =>
+      Schema.decodeUnknown(RawItemRowSchema, { onExcessProperty: "ignore" })(normalize(r)),
+    { concurrency: "unbounded" },
   );
 
   // Diagnostic: metadata may come back from BQ as a JSON string, not an object.

@@ -28,6 +28,20 @@ function decodeCards(raw: unknown): Decklist["cards"] {
   return out;
 }
 
+/**
+ * Safe JSON parse — returns null on malformed input rather than throwing.
+ * One bad row from BigQuery shouldn't take down the whole meta fetch.
+ */
+function safeJsonParse(raw: string): null | unknown {
+  // eslint-disable-next-line no-restricted-syntax -- Intentional: guarded parse; failure is expected data-quality noise.
+  try {
+    return JSON.parse(raw);
+    // eslint-disable-next-line no-restricted-syntax
+  } catch {
+    return null;
+  }
+}
+
 function toIsoUnknown(v: unknown): null | string {
   if (v === null || v === undefined) return null;
   if (typeof v === "string") return v;
@@ -135,7 +149,7 @@ export async function fetchDecklists(
     if (archetype === null) continue;
     const cardsJsonRaw = row.cards_json;
     const cardsParsed: unknown =
-      typeof cardsJsonRaw === "string" ? JSON.parse(cardsJsonRaw) : null;
+      typeof cardsJsonRaw === "string" ? safeJsonParse(cardsJsonRaw) : null;
     const cards = decodeCards(cardsParsed);
     if (cards.length === 0) continue;
     const tournamentId =

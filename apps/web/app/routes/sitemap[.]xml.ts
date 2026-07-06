@@ -75,7 +75,7 @@ export async function loader(_args: LoaderFunctionArgs) {
           console.warn(`[sitemap] newsletter editions degraded to []: ${JSON.stringify(err)}`);
         }),
       ),
-      // eslint-disable-next-line no-restricted-syntax
+       
       Effect.catchAll(() => {
         const empty: readonly { id: string }[] = [];
         return Effect.succeed(empty);
