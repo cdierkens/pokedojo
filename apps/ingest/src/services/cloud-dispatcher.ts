@@ -20,6 +20,7 @@ const SOURCE_TO_QUEUE_KEY: Record<string, string> = {
   "limitless-meta": "QUEUE_LIMITLESS",
   "limitless-tournaments": "QUEUE_LIMITLESS",
   "pokebeach-articles": "QUEUE_POKEBEACH",
+  "pokegym-articles": "QUEUE_POKEGYM",
   "pokemon-news": "QUEUE_BROWSER",
   "pokemon-rules": "QUEUE_BROWSER",
   "pokemoncard-articles": "QUEUE_BROWSER",

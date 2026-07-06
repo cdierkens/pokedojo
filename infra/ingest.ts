@@ -105,6 +105,21 @@ export function createIngestInfra(args: {
         },
     });
 
+    const queuePokegym = new gcp.cloudtasks.Queue("pokedojo-ingest-pokegym", {
+        name: "pokedojo-ingest-pokegym",
+        location: region,
+        rateLimits: {
+            maxDispatchesPerSecond: 1,
+            maxConcurrentDispatches: 2,
+        },
+        retryConfig: {
+            maxAttempts: 3,
+            minBackoff: "10s",
+            maxBackoff: "300s",
+            maxDoublings: 4,
+        },
+    });
+
     const queueReddit = new gcp.cloudtasks.Queue("pokedojo-ingest-reddit", {
         name: "pokedojo-ingest-reddit",
         location: region,
@@ -171,6 +186,7 @@ export function createIngestInfra(args: {
                     { name: "QUEUE_LIMITLESS", valueSource: undefined, value: pulumi.interpolate`projects/${project}/locations/${region}/queues/${queueLimitless.name}` },
                     { name: "QUEUE_YOUTUBE", valueSource: undefined, value: pulumi.interpolate`projects/${project}/locations/${region}/queues/${queueYoutube.name}` },
                     { name: "QUEUE_POKEBEACH", valueSource: undefined, value: pulumi.interpolate`projects/${project}/locations/${region}/queues/${queuePokebeach.name}` },
+                    { name: "QUEUE_POKEGYM", valueSource: undefined, value: pulumi.interpolate`projects/${project}/locations/${region}/queues/${queuePokegym.name}` },
                     { name: "QUEUE_REDDIT", valueSource: undefined, value: pulumi.interpolate`projects/${project}/locations/${region}/queues/${queueReddit.name}` },
                     { name: "QUEUE_BROWSER", valueSource: undefined, value: pulumi.interpolate`projects/${project}/locations/${region}/queues/${queueBrowser.name}` },
                     { name: "INGEST_SERVICE_URL", valueSource: undefined, value: serviceUrl },
@@ -485,6 +501,29 @@ export function createIngestInfra(args: {
             httpMethod: "POST",
             headers: { "Content-Type": "application/json" },
             body: Buffer.from(JSON.stringify({ source: "pokebeach-articles", params: {} })).toString("base64"),
+            oidcToken: {
+                serviceAccountEmail: ingestSa.email,
+            },
+        },
+        retryConfig: {
+            retryCount: 5,
+            minBackoffDuration: "60s",
+            maxBackoffDuration: "300s",
+            maxDoublings: 3,
+        },
+    });
+
+    new gcp.cloudscheduler.Job("pokegym-articles-daily", {
+        name: "pokedojo-pokegym-articles-daily",
+        description: "Daily PokeGym RSS sync — pulls rulings/FAQs/news from /feed/ (HTTP-only, no browser)",
+        schedule: "30 9 * * *", // 9:30am UTC daily
+        timeZone: "Etc/UTC",
+        region,
+        httpTarget: {
+            uri: pulumi.interpolate`${ingestService.uri}/dispatch`,
+            httpMethod: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: Buffer.from(JSON.stringify({ source: "pokegym-articles", params: {} })).toString("base64"),
             oidcToken: {
                 serviceAccountEmail: ingestSa.email,
             },

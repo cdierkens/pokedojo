@@ -74,6 +74,7 @@ The web app reads from Firestore collections (`cards`, `sets`, `scenarios`, `glo
 | `pokemon-news` | `pokemon-com` | pokemon.com news/strategy articles | ENABLED |
 | `reddit-posts` | `reddit` | r/PTCG subreddit posts | ENABLED |
 | `pokebeach-articles` | `pokebeach` | PokeBeach.com articles | ENABLED |
+| `pokegym-articles` | `pokegym` | PokeGym.net rulings, FAQs, news (RSS) | ENABLED |
 | `tcgplayer-articles` | `tcgplayer` | TCGPlayer Infinite deck guides & strategy | ENABLED |
 
 Source implementations: `apps/ingest/src/sources/`
