@@ -125,6 +125,41 @@ describe("card-repository-firestore", () => {
     });
   });
 
+  describe("getAllStandardCardNames", () => {
+    it("returns distinct standard-legal card names, sorted", async () => {
+      const db = buildMockDb({
+        queryResults: [
+          { docId: "SSP-076", name: "Latias ex", regulationMark: "H" },
+          { docId: "TEF-029", name: "Latias ex", regulationMark: "G" }, // reprint — deduped
+          { docId: "SFA-057", name: "Munkidori", regulationMark: "H" },
+          { docId: "TWM-121", name: "Fezandipiti ex", regulationMark: "H" },
+        ],
+      });
+
+      const repo = makeCardRepository(db);
+      const result = await Effect.runPromise(repo.getAllStandardCardNames());
+
+      expect([...result]).toEqual(["Fezandipiti ex", "Latias ex", "Munkidori"]);
+    });
+
+    it("returns empty array when no matches", async () => {
+      const db = buildMockDb({ queryResults: [] });
+      const repo = makeCardRepository(db);
+      const result = await Effect.runPromise(repo.getAllStandardCardNames());
+      expect(result).toEqual([]);
+    });
+
+    it("filters via regulationMark >= G on the Firestore query", async () => {
+      const db = buildMockDb({ queryResults: [] });
+      const collection = vi.spyOn(db, "collection");
+      const repo = makeCardRepository(db);
+      await Effect.runPromise(repo.getAllStandardCardNames());
+      expect(collection).toHaveBeenCalledWith("cards");
+      const call = collection.mock.results[0]?.value as { where: ReturnType<typeof vi.fn> };
+      expect(call.where).toHaveBeenCalledWith("regulationMark", ">=", "G");
+    });
+  });
+
   describe("getCardsByName", () => {
     it("returns all matching cards", async () => {
       const db = buildMockDb({

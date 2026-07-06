@@ -35,6 +35,7 @@ const CARDS: readonly ResolvedCard[] = [LATIAS, CHIEN_PAO];
 
 const mockRepo = CardRepository.of({
   getAllSets: () => Effect.succeed([SSP_SET]),
+  getAllStandardCardNames: () => Effect.succeed(CARDS.map((c) => c.name).sort()),
   getCard: (ref: CardReference) => {
     const found = CARDS.find(
       (c) => c.ref.setCode === ref.setCode && c.ref.collectorNumber === ref.collectorNumber,

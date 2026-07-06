@@ -21,7 +21,7 @@ export type { CardClassifierError, CardRoleMap, ClassifierError } from './querie
 export { CardRepositoryLayer, CardRepositoryLive, makeCardRepository } from './queries/card-repository-firestore.js';
 export { CardSearchLayer, CardSearchLive, makeCardSearch } from './queries/card-search-firestore.js';
 export { CardSearch } from './queries/card-search.js';
-export type { CardAbilitySummary, CardAttackSummary, CardSearchOptions, CardSearchQueryError, CardSearchResult } from './queries/card-search.js';
+export type { CardAbilitySummary, CardAttackSummary, CardSearchOptions, CardSearchQueryError, CardSearchResult, CardWeaknessSummary } from './queries/card-search.js';
 export { DojoQueriesLayer, DojoQueriesLive } from './queries/dojo-firestore.js';
 export { BeltNotFoundError, DojoQueries, KataNotFoundError } from './queries/dojo.js';
 export type { DojoQueryError } from './queries/dojo.js';

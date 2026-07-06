@@ -58,6 +58,32 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
         Effect.withSpan("db.cards.getAllSets"),
       ),
 
+    getAllStandardCardNames: () =>
+      Effect.tryPromise({
+        catch: (err) => ({ _tag: "FirestoreError", cause: err }),
+        try: async (): Promise<readonly string[]> => {
+          const snap = await db
+            .collection(CARDS_COLLECTION)
+            .where("regulationMark", ">=", "G")
+            .get();
+
+          const names = new Set<string>();
+          for (const doc of snap.docs) {
+            const data = doc.data();
+            if (typeof data.name === "string" && data.name.length > 0) {
+              names.add(data.name);
+            }
+          }
+          return Array.from(names).sort();
+        },
+      }).pipe(
+        Effect.catchAll(() => {
+          const empty: readonly string[] = [];
+          return Effect.succeed(empty);
+        }),
+        Effect.withSpan("db.cards.getAllStandardCardNames"),
+      ),
+
     getCard: (ref: CardReference) =>
       Effect.gen(function* () {
         // First get the set to know padding width

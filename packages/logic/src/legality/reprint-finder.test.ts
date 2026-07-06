@@ -86,6 +86,7 @@ const ALL_CARDS: readonly ResolvedCard[] = [
 
 const mockRepo = CardRepository.of({
   getAllSets: () => Effect.succeed([SSP_SET, CPA_SET, BRS_SET, SVI_SET]),
+  getAllStandardCardNames: () => Effect.succeed(ALL_CARDS.map((c) => c.name).sort()),
   getCard: (ref: CardReference) => {
     const found = ALL_CARDS.find(
       (c) => c.ref.setCode === ref.setCode && c.ref.collectorNumber === ref.collectorNumber,

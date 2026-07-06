@@ -54,10 +54,19 @@ export interface CardSearchResult {
   readonly category: null | string;
   readonly docId: string;
   readonly effect: null | string;
+  readonly hp: null | number;
   readonly name: string;
   readonly regulationMark: null | string;
+  readonly retreat: null | number;
   readonly setName: string;
+  readonly stage: null | string;
   readonly types: null | string[];
+  readonly weaknesses: CardWeaknessSummary[] | null;
+}
+
+export interface CardWeaknessSummary {
+  readonly type?: string;
+  readonly value?: string;
 }
 
 // ---------------------------------------------------------------------------

@@ -20,6 +20,13 @@ export interface CardRepository {
   /** Get all known sets */
   readonly getAllSets: () => Effect.Effect<readonly SetInfo[], never>;
 
+  /**
+   * Return every distinct card name in the standard-legal pool
+   * (regulationMark >= "G"), sorted alphabetically. Used by tools that
+   * enumerate the card corpus — e.g. the kata auditor.
+   */
+  readonly getAllStandardCardNames: () => Effect.Effect<readonly string[], never>;
+
   /** Look up a single card by its canonical reference */
   readonly getCard: (
     ref: CardReference,
