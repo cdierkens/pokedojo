@@ -18,9 +18,9 @@
 | 8 | Parsing draws | ✅ Done |
 | 9 | Parsing combat | ✅ Done |
 | 10 | Parsing prize + hand-add | ✅ Done |
-| 11 | Parsing deck manipulation | Pending |
-| 12 | Parsing discards + effect activations | Pending |
-| 13 | Parsing menu choices + game end + UNPARSED fallback | Pending |
+| 11 | Parsing deck manipulation | ✅ Done |
+| 12 | Parsing discards + effect activations | ✅ Done |
+| 13 | Parsing menu choices + game end + UNPARSED fallback | ✅ Done |
 | 14 | Wiring parsers into dispatch + integration assertion | Pending |
 | 15 | Adding summary derivation | Pending |
 | 16 | Installing idb-keyval | Pending |
