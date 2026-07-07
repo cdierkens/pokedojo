@@ -5,15 +5,9 @@
  * count, prize/KO totals) without walking every entry at render time.
  */
 
-import type { ParsedGameLog } from "./types.js";
+import type { GameSummary } from "@pokedojo/types";
 
-export interface GameSummary {
-  readonly knockoutsByPlayer: { opponent: number; self: number };
-  readonly prizesByPlayer: { opponent: number; self: number };
-  readonly totalEntries: number;
-  readonly turnCount: number;
-  readonly winner: "opponent" | "self" | null;
-}
+import type { ParsedGameLog } from "./types.js";
 
 export function deriveGameSummary(log: ParsedGameLog): GameSummary {
   const prizes = { opponent: 0, self: 0 };

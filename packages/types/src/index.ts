@@ -17,6 +17,9 @@ export type {
   DecisionStep,
 } from "./board.js";
 
+export { DeckSchema } from "./deck.js";
+export type { Deck } from "./deck.js";
+
 export {
   GAME_ACTION_KINDS,
   GAME_EVENT_KINDS,
@@ -40,6 +43,12 @@ export type {
   GameLogEntry,
   GameLogEntryKind,
 } from "./game-log.js";
+
+export { GameSummarySchema } from "./game-summary.js";
+export type { GameSummary } from "./game-summary.js";
+
+export { GameSchema } from "./game.js";
+export type { Game } from "./game.js";
 
 export {
   GlossaryCategoryLiteral,
