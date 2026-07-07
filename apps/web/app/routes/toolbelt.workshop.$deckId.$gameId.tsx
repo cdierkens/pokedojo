@@ -10,16 +10,16 @@ import { Link, useParams } from "react-router";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runWorkshop } from "~/lib/run-workshop";
 
-interface UnparsedLineInfo {
-  readonly lineNumber: number;
-  readonly raw: string;
-}
-
 interface LoadResult {
   readonly deck: Deck;
   readonly entries: readonly GameLogEntry[];
   readonly game: Game;
   readonly unparsedLines: readonly UnparsedLineInfo[];
+}
+
+interface UnparsedLineInfo {
+  readonly lineNumber: number;
+  readonly raw: string;
 }
 
 export default function GameReview() {

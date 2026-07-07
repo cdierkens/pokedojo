@@ -31,8 +31,8 @@
 | 21 | Adding /toolbelt/workshop/$deckId route | ✅ Done |
 | 22 | Adding /toolbelt/workshop/$deckId/$gameId route | ✅ Done |
 | 23 | Adding Workshop card to Toolbelt index | ✅ Done |
-| 24 | Adding export/import buttons | Pending |
-| 25 | Adding Playwright E2E smoke test | Pending |
+| 24 | Adding export/import buttons | ✅ Done |
+| 25 | Adding Playwright E2E smoke test | ✅ Done |
 
 ---
 
