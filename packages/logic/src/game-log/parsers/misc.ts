@@ -6,7 +6,7 @@ const MENU_CHOICE_RE = /^(?<actor>\S+) chose (?<choice>.+?)\.?$/;
 
 const TURN_END_RE = /^(?<actor>\S+) ended their turn\.$/;
 
-const WIN_RE = /^All Prize cards taken\. (?<winner>\S+) wins\.$/;
+const WIN_RE = /^(?:All Prize cards taken|Opponent took all of their Prize cards)\. (?<winner>\S+) wins\.$/;
 
 const menuChoice: LineMatcher = ({ line }, ctx) => {
   if (line.kind !== "sub") return null;
