@@ -8,8 +8,8 @@
 
 | # | Task | Status |
 |---|------|--------|
-| 1 | Writing decode tests for GameLogEntry schema (RED) | Pending |
-| 2 | Adding GameLogEntry schema (GREEN) | Pending |
+| 1 | Writing decode tests for GameLogEntry schema (RED) | ✅ Done |
+| 2 | Adding GameLogEntry schema (GREEN) | ✅ Done |
 | 3 | Adding parseGameLog module skeleton + sample fixture test (RED) | Pending |
 | 4 | Implementing line tokenizer + turn-boundary detector | Pending |
 | 5 | Parsing setup section | Pending |
