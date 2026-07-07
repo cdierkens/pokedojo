@@ -12,9 +12,9 @@
 | 2 | Adding GameLogEntry schema (GREEN) | ✅ Done |
 | 3 | Adding parseGameLog module skeleton + sample fixture test (RED) | ✅ Done |
 | 4 | Implementing line tokenizer + turn-boundary detector | ✅ Done |
-| 5 | Parsing setup section | Pending |
-| 6 | Parsing basic plays | Pending |
-| 7 | Parsing state transitions | Pending |
+| 5 | Parsing setup section | ✅ Done |
+| 6 | Parsing basic plays | ✅ Done |
+| 7 | Parsing state transitions | ✅ Done |
 | 8 | Parsing draws | Pending |
 | 9 | Parsing combat | Pending |
 | 10 | Parsing prize + hand-add | Pending |
