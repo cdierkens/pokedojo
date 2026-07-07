@@ -1,108 +1,89 @@
 import type { Deck, Game } from "@pokedojo/types";
-import type { ClientActionFunctionArgs, ClientLoaderFunctionArgs } from "react-router";
 
 import { WorkspaceStore } from "@pokedojo/logic";
 import { parseGameLog } from "@pokedojo/logic/src/game-log/parser";
 import { deriveGameSummary } from "@pokedojo/logic/src/game-log/summary";
 import { Effect, Option } from "effect";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
-import { Form, Link, redirect, useLoaderData } from "react-router";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
 
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runWorkshop } from "~/lib/run-workshop";
 
-export async function clientAction({ params, request }: ClientActionFunctionArgs) {
-  const deckId = params.deckId ?? "";
-  const form = await request.formData();
-  const intent = form.get("intent");
-
-  if (intent === "save-deck") {
-    const name = String(form.get("name") ?? "").trim() || "Untitled deck";
-    const decklistText = String(form.get("decklistText") ?? "");
-    const notes = String(form.get("notes") ?? "");
-    await runWorkshop(
-      Effect.gen(function* () {
-        const store = yield* WorkspaceStore;
-        const existing = yield* store.getDeck(deckId);
-        if (Option.isNone(existing)) return;
-        const current = Option.getOrThrow(existing);
-        const updated: Deck = {
-          ...current,
-          decklistText,
-          name,
-          notes,
-          updatedAt: Date.now(),
-        };
-        yield* store.saveDeck(updated);
-      }),
-    );
-    return null;
-  }
-
-  if (intent === "add-game") {
-    const opponentName = String(form.get("opponentName") ?? "").trim() || "Unknown opponent";
-    const rawLog = String(form.get("rawLog") ?? "");
-    const selfHandle = String(form.get("selfHandle") ?? "").trim() || "cdierkens";
-    if (rawLog.trim().length === 0) return null;
-
-    const parsed = await Effect.runPromise(parseGameLog(rawLog, selfHandle));
-    const summary = deriveGameSummary(parsed);
-    const now = Date.now();
-    const gameId = `game-${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    const game: Game = {
-      createdAt: now,
-      deckId,
-      id: gameId,
-      opponentName,
-      rawLog,
-      summary,
-    };
-    await runWorkshop(
-      Effect.gen(function* () {
-        const store = yield* WorkspaceStore;
-        yield* store.saveGame(game);
-      }),
-    );
-    return redirect(`/toolbelt/workshop/${deckId}/${gameId}`);
-  }
-
-  if (intent === "delete-game") {
-    const gameId = String(form.get("gameId") ?? "");
-    if (gameId.length > 0) {
-      await runWorkshop(
-        Effect.gen(function* () {
-          const store = yield* WorkspaceStore;
-          yield* store.deleteGame(gameId);
-        }),
-      );
-    }
-    return null;
-  }
-
-  return null;
-}
-
-export async function clientLoader({ params }: ClientLoaderFunctionArgs) {
-  const deckId = params.deckId ?? "";
-  const { deckOpt, games } = await runWorkshop(
-    Effect.gen(function* () {
-      const store = yield* WorkspaceStore;
-      const deckOpt = yield* store.getDeck(deckId);
-      const games = yield* store.listGamesForDeck(deckId);
-      return { deckOpt, games };
-    }),
-  );
-  if (Option.isNone(deckOpt)) {
-    // eslint-disable-next-line no-restricted-syntax -- Intentional: React Router requires thrown Response for error boundaries
-    throw new Response("Deck not found", { status: 404 });
-  }
-  return { deck: Option.getOrThrow(deckOpt), games };
+interface LoadResult {
+  readonly deck: Deck;
+  readonly games: readonly Game[];
 }
 
 export default function DeckDetail() {
-  const { deck, games } = useLoaderData<typeof clientLoader>();
+  const params = useParams();
+  const deckId = params.deckId ?? "";
+  const navigate = useNavigate();
+  const [data, setData] = useState<"loading" | "not-found" | LoadResult>("loading");
   const [showAddGame, setShowAddGame] = useState(false);
+  const [formName, setFormName] = useState("");
+  const [formDecklist, setFormDecklist] = useState("");
+  const [formNotes, setFormNotes] = useState("");
+
+  const refresh = useCallback(async () => {
+    const next = await load(deckId);
+    if (next === null) {
+      setData("not-found");
+      return;
+    }
+    setData(next);
+    setFormName(next.deck.name);
+    setFormDecklist(next.deck.decklistText);
+    setFormNotes(next.deck.notes);
+  }, [deckId]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  if (data === "loading") {
+    return <p className="container mx-auto px-6 py-12 text-content-subtle">Loading…</p>;
+  }
+  if (data === "not-found") {
+    return (
+      <div className="container mx-auto px-6 py-12">
+        <p>Deck not found.</p>
+        <Link className="text-brand" to="/toolbelt/workshop">← Back to workshop</Link>
+      </div>
+    );
+  }
+
+  const { deck, games } = data;
+
+  const handleSaveDeck = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await saveDeck({
+      ...deck,
+      decklistText: formDecklist,
+      name: formName.trim() || "Untitled deck",
+      notes: formNotes,
+      updatedAt: Date.now(),
+    });
+    await refresh();
+  };
+
+  const handleAddGame = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const opponentName = String(form.get("opponentName") ?? "").trim() || "Unknown opponent";
+    const rawLog = String(form.get("rawLog") ?? "");
+    const selfHandle = String(form.get("selfHandle") ?? "").trim() || "cdierkens";
+    if (rawLog.trim().length === 0) return;
+    const game = await addGame(deckId, opponentName, rawLog, selfHandle);
+    void navigate(`/toolbelt/workshop/${deckId}/${game.id}`);
+  };
+
+  const handleDeleteGame = async (id: string) => {
+    if (!confirm("Delete this game?")) return;
+    await deleteGame(id);
+    await refresh();
+  };
 
   return (
     <div className="container mx-auto px-6 py-12 max-w-4xl">
@@ -114,32 +95,34 @@ export default function DeckDetail() {
         Back to workshop
       </Link>
 
-      <Form className="space-y-4 mb-10" method="post">
-        <input name="intent" type="hidden" value="save-deck" />
+      <form className="space-y-4 mb-10" onSubmit={handleSaveDeck}>
         <div>
-          <label className="block text-sm font-medium mb-1">Deck name</label>
+          <label className="block text-sm font-medium mb-1" htmlFor="deck-name">Deck name</label>
           <input
             className="w-full rounded-lg border border-border/50 bg-surface px-4 py-2 focus:border-brand focus:outline-none"
-            defaultValue={deck.name}
-            name="name"
+            id="deck-name"
+            onChange={(e) => setFormName(e.target.value)}
+            value={formName}
           />
         </div>
         <div>
-          <label className="block text-sm font-medium mb-1">Decklist (paste TCG Live export)</label>
+          <label className="block text-sm font-medium mb-1" htmlFor="deck-list">Decklist (paste TCG Live export)</label>
           <textarea
             className="w-full rounded-lg border border-border/50 bg-surface px-4 py-2 font-mono text-sm focus:border-brand focus:outline-none"
-            defaultValue={deck.decklistText}
-            name="decklistText"
+            id="deck-list"
+            onChange={(e) => setFormDecklist(e.target.value)}
             rows={12}
+            value={formDecklist}
           />
         </div>
         <div>
-          <label className="block text-sm font-medium mb-1">Notes</label>
+          <label className="block text-sm font-medium mb-1" htmlFor="deck-notes">Notes</label>
           <textarea
             className="w-full rounded-lg border border-border/50 bg-surface px-4 py-2 focus:border-brand focus:outline-none"
-            defaultValue={deck.notes}
-            name="notes"
+            id="deck-notes"
+            onChange={(e) => setFormNotes(e.target.value)}
             rows={4}
+            value={formNotes}
           />
         </div>
         <button
@@ -148,7 +131,7 @@ export default function DeckDetail() {
         >
           Save deck
         </button>
-      </Form>
+      </form>
 
       <div className="border-t border-border/30 pt-8">
         <div className="flex items-center justify-between mb-4">
@@ -164,30 +147,32 @@ export default function DeckDetail() {
         </div>
 
         {showAddGame && (
-          <Form className="space-y-4 mb-6 rounded-xl border border-border/50 bg-surface p-6" method="post">
-            <input name="intent" type="hidden" value="add-game" />
+          <form className="space-y-4 mb-6 rounded-xl border border-border/50 bg-surface p-6" onSubmit={handleAddGame}>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium mb-1">Your handle</label>
+                <label className="block text-sm font-medium mb-1" htmlFor="self-handle">Your handle</label>
                 <input
                   className="w-full rounded-lg border border-border/50 bg-surface-sunken px-3 py-2"
                   defaultValue="cdierkens"
+                  id="self-handle"
                   name="selfHandle"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">Opponent name</label>
+                <label className="block text-sm font-medium mb-1" htmlFor="opponent-name">Opponent name</label>
                 <input
                   className="w-full rounded-lg border border-border/50 bg-surface-sunken px-3 py-2"
+                  id="opponent-name"
                   name="opponentName"
                   placeholder="Unknown opponent"
                 />
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Paste game log</label>
+              <label className="block text-sm font-medium mb-1" htmlFor="raw-log">Paste game log</label>
               <textarea
                 className="w-full rounded-lg border border-border/50 bg-surface-sunken px-3 py-2 font-mono text-xs"
+                id="raw-log"
                 name="rawLog"
                 placeholder="Setup&#10;X chose tails for the opening coin flip.&#10;..."
                 required
@@ -200,7 +185,7 @@ export default function DeckDetail() {
             >
               Parse & save
             </button>
-          </Form>
+          </form>
         )}
 
         {games.length === 0 ? (
@@ -226,17 +211,14 @@ export default function DeckDetail() {
                     {new Date(game.createdAt).toLocaleString()}
                   </p>
                 </Link>
-                <Form method="post" onSubmit={(e) => { if (!confirm("Delete this game?")) e.preventDefault(); }}>
-                  <input name="intent" type="hidden" value="delete-game" />
-                  <input name="gameId" type="hidden" value={game.id} />
-                  <button
-                    aria-label="Delete game"
-                    className="ml-4 rounded p-2 text-content-subtle hover:text-red-500 hover:bg-red-500/10"
-                    type="submit"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </Form>
+                <button
+                  aria-label="Delete game"
+                  className="ml-4 rounded p-2 text-content-subtle hover:text-red-500 hover:bg-red-500/10"
+                  onClick={() => void handleDeleteGame(game.id)}
+                  type="button"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
               </li>
             ))}
           </ul>
@@ -254,6 +236,54 @@ export function meta() {
   });
 }
 
+async function addGame(
+  deckId: string,
+  opponentName: string,
+  rawLog: string,
+  selfHandle: string,
+): Promise<Game> {
+  const parsed = await Effect.runPromise(parseGameLog(rawLog, selfHandle));
+  const summary = deriveGameSummary(parsed);
+  const now = Date.now();
+  const gameId = `game-${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  const game: Game = {
+    createdAt: now,
+    deckId,
+    id: gameId,
+    opponentName,
+    rawLog,
+    summary,
+  };
+  await runWorkshop(
+    Effect.gen(function* () {
+      const store = yield* WorkspaceStore;
+      yield* store.saveGame(game);
+    }),
+  );
+  return game;
+}
+
+async function deleteGame(id: string): Promise<void> {
+  await runWorkshop(
+    Effect.gen(function* () {
+      const store = yield* WorkspaceStore;
+      yield* store.deleteGame(id);
+    }),
+  );
+}
+
+async function load(deckId: string): Promise<LoadResult | null> {
+  return runWorkshop(
+    Effect.gen(function* () {
+      const store = yield* WorkspaceStore;
+      const deckOpt = yield* store.getDeck(deckId);
+      if (Option.isNone(deckOpt)) return null;
+      const games = yield* store.listGamesForDeck(deckId);
+      return { deck: Option.getOrThrow(deckOpt), games };
+    }),
+  );
+}
+
 function ResultBadge({ winner }: { winner: "opponent" | "self" | null }) {
   if (winner === "self") {
     return <span className="inline-block px-2 py-0.5 rounded text-xs font-medium bg-green-500/10 text-green-600">WIN</span>;
@@ -262,4 +292,13 @@ function ResultBadge({ winner }: { winner: "opponent" | "self" | null }) {
     return <span className="inline-block px-2 py-0.5 rounded text-xs font-medium bg-red-500/10 text-red-600">LOSS</span>;
   }
   return <span className="inline-block px-2 py-0.5 rounded text-xs font-medium bg-surface-sunken text-content-subtle">TIE/INCOMPLETE</span>;
+}
+
+async function saveDeck(deck: Deck): Promise<void> {
+  return runWorkshop(
+    Effect.gen(function* () {
+      const store = yield* WorkspaceStore;
+      yield* store.saveDeck(deck);
+    }),
+  );
 }

@@ -1,38 +1,56 @@
-import type { ClientLoaderFunctionArgs } from "react-router";
+import type { Deck, Game, GameLogEntry } from "@pokedojo/types";
 
 import { WorkspaceStore } from "@pokedojo/logic";
 import { parseGameLog } from "@pokedojo/logic/src/game-log/parser";
 import { Effect, Option } from "effect";
 import { ArrowLeft } from "lucide-react";
-import { Link, useLoaderData } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router";
 
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runWorkshop } from "~/lib/run-workshop";
 
-export async function clientLoader({ params }: ClientLoaderFunctionArgs) {
-  const deckId = params.deckId ?? "";
-  const gameId = params.gameId ?? "";
-  const { deckOpt, gameOpt } = await runWorkshop(
-    Effect.gen(function* () {
-      const store = yield* WorkspaceStore;
-      const gameOpt = yield* store.getGame(gameId);
-      const deckOpt = yield* store.getDeck(deckId);
-      return { deckOpt, gameOpt };
-    }),
-  );
-  if (Option.isNone(gameOpt) || Option.isNone(deckOpt)) {
-    // eslint-disable-next-line no-restricted-syntax -- Intentional: React Router requires thrown Response for error boundaries
-    throw new Response("Game not found", { status: 404 });
-  }
-  const game = Option.getOrThrow(gameOpt);
-  const deck = Option.getOrThrow(deckOpt);
-  const parsed = await Effect.runPromise(parseGameLog(game.rawLog, "cdierkens"));
-  return { deck, entries: parsed.entries, game, unparsedLines: parsed.unparsedLines };
+interface UnparsedLineInfo {
+  readonly lineNumber: number;
+  readonly raw: string;
+}
+
+interface LoadResult {
+  readonly deck: Deck;
+  readonly entries: readonly GameLogEntry[];
+  readonly game: Game;
+  readonly unparsedLines: readonly UnparsedLineInfo[];
 }
 
 export default function GameReview() {
-  const { deck, entries, game, unparsedLines } = useLoaderData<typeof clientLoader>();
+  const params = useParams();
+  const deckId = params.deckId ?? "";
+  const gameId = params.gameId ?? "";
+  const [data, setData] = useState<"loading" | "not-found" | LoadResult>("loading");
 
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const next = await load(deckId, gameId);
+      if (cancelled) return;
+      setData(next ?? "not-found");
+    })();
+    return () => { cancelled = true; };
+  }, [deckId, gameId]);
+
+  if (data === "loading") {
+    return <p className="container mx-auto px-6 py-12 text-content-subtle">Loading…</p>;
+  }
+  if (data === "not-found") {
+    return (
+      <div className="container mx-auto px-6 py-12">
+        <p>Game not found.</p>
+        <Link className="text-brand" to="/toolbelt/workshop">← Back to workshop</Link>
+      </div>
+    );
+  }
+
+  const { deck, entries, game, unparsedLines } = data;
   const entriesByTurn = groupByTurn(entries);
 
   return (
@@ -71,7 +89,7 @@ export default function GameReview() {
             {unparsedLines.length} unparsed line(s)
           </summary>
           <pre className="mt-2 text-xs font-mono whitespace-pre-wrap">
-            {unparsedLines.join("\n")}
+            {unparsedLines.map((u) => `${String(u.lineNumber)}: ${u.raw}`).join("\n")}
           </pre>
         </details>
       )}
@@ -88,7 +106,7 @@ export default function GameReview() {
                   className={`text-sm flex items-baseline gap-2 ${
                     entry.player === "self" ? "text-blue-600 dark:text-blue-400" : "text-purple-600 dark:text-purple-400"
                   }`}
-                  key={`${turn}-${i}`}
+                  key={`${String(turn)}-${String(i)}`}
                 >
                   <span className="text-xs font-mono text-content-subtle w-8">
                     {entry.player === "self" ? "you" : "opp"}
@@ -140,6 +158,21 @@ function groupByTurn<T extends { turnNumber: number }>(
     else map.set(entry.turnNumber, [entry]);
   }
   return map;
+}
+
+async function load(deckId: string, gameId: string): Promise<LoadResult | null> {
+  const raw = await runWorkshop(
+    Effect.gen(function* () {
+      const store = yield* WorkspaceStore;
+      const gameOpt = yield* store.getGame(gameId);
+      const deckOpt = yield* store.getDeck(deckId);
+      if (Option.isNone(gameOpt) || Option.isNone(deckOpt)) return null;
+      return { deck: Option.getOrThrow(deckOpt), game: Option.getOrThrow(gameOpt) };
+    }),
+  );
+  if (raw === null) return null;
+  const parsed = await Effect.runPromise(parseGameLog(raw.game.rawLog, "cdierkens"));
+  return { deck: raw.deck, entries: parsed.entries, game: raw.game, unparsedLines: parsed.unparsedLines };
 }
 
 function resultLabel(winner: "opponent" | "self" | null): string {
