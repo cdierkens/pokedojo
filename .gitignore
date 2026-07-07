@@ -9,6 +9,8 @@ dist
 .DS_Store
 *.log
 pnpm-debug.log*
+# Game log fixtures for the deck workshop parser are legitimate test data.
+!packages/logic/src/game-log/__tests__/fixtures/*.log
 .pnpm-store
 infra/node_modules
 infra/Pulumi.*.yaml
