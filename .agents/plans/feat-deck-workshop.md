@@ -10,8 +10,8 @@
 |---|------|--------|
 | 1 | Writing decode tests for GameLogEntry schema (RED) | ✅ Done |
 | 2 | Adding GameLogEntry schema (GREEN) | ✅ Done |
-| 3 | Adding parseGameLog module skeleton + sample fixture test (RED) | Pending |
-| 4 | Implementing line tokenizer + turn-boundary detector | Pending |
+| 3 | Adding parseGameLog module skeleton + sample fixture test (RED) | ✅ Done |
+| 4 | Implementing line tokenizer + turn-boundary detector | ✅ Done |
 | 5 | Parsing setup section | Pending |
 | 6 | Parsing basic plays | Pending |
 | 7 | Parsing state transitions | Pending |
