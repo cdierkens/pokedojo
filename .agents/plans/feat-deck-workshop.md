@@ -21,8 +21,8 @@
 | 11 | Parsing deck manipulation | ✅ Done |
 | 12 | Parsing discards + effect activations | ✅ Done |
 | 13 | Parsing menu choices + game end + UNPARSED fallback | ✅ Done |
-| 14 | Wiring parsers into dispatch + integration assertion | Pending |
-| 15 | Adding summary derivation | Pending |
+| 14 | Wiring parsers into dispatch + integration assertion | ✅ Done |
+| 15 | Adding summary derivation | ✅ Done |
 | 16 | Installing idb-keyval | Pending |
 | 17 | Adding Deck + Game domain types | Pending |
 | 18 | Adding WorkspaceStore service interface | Pending |

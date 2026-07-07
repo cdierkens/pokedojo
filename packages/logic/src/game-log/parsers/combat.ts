@@ -22,6 +22,14 @@ const DAMAGE_RE =
 const KNOCK_OUT_RE =
   /^(?<actor>\S+?)['’]s (?<target>.+?) was Knocked Out!$/;
 
+// "TSLAUJ put 2 damage counters on TSLAUJ's Slowpoke." (count variant)
+// "TSLAUJ put a damage counter on TSLAUJ's Meowth ex." (single)
+// Each counter = 10 HP damage.
+const DAMAGE_COUNTER_MULTI_RE =
+  /^\S+ put (?<count>\d+) damage counters on (?<owner>\S+?)['’]s (?<target>.+)\.$/;
+const DAMAGE_COUNTER_SINGLE_RE =
+  /^\S+ put a damage counter on (?<owner>\S+?)['’]s (?<target>.+)\.$/;
+
 const attack: LineMatcher = ({ line }, ctx) => {
   const match = ATTACK_RE.exec(line.text);
   if (!match?.groups) return null;
@@ -81,10 +89,37 @@ const knockOut: LineMatcher = ({ line }, ctx) => {
   };
 };
 
+// Damage counter placements (Freezing Shroud, Painful Memories, etc.)
+// are surfaced as DAMAGE entries so summary metrics stay meaningful.
+const damageCounter: LineMatcher = ({ line }, ctx) => {
+  const multi = DAMAGE_COUNTER_MULTI_RE.exec(line.text);
+  if (multi?.groups) {
+    const { count, owner, target } = multi.groups;
+    return {
+      kind: "DAMAGE",
+      meta: { amount: Number.parseInt(count, 10) * 10, targetName: target },
+      player: playerFor(owner, ctx.selfHandle),
+      turnNumber: ctx.turnNumber,
+    };
+  }
+  const single = DAMAGE_COUNTER_SINGLE_RE.exec(line.text);
+  if (single?.groups) {
+    const { owner, target } = single.groups;
+    return {
+      kind: "DAMAGE",
+      meta: { amount: 10, targetName: target },
+      player: playerFor(owner, ctx.selfHandle),
+      turnNumber: ctx.turnNumber,
+    };
+  }
+  return null;
+};
+
 // ATTACK must come before ABILITY (more specific pattern).
 export const combatMatchers: readonly LineMatcher[] = [
   attack,
   ability,
   damageEvent,
+  damageCounter,
   knockOut,
 ];

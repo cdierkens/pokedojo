@@ -28,9 +28,24 @@ describe("parseGameLog — skeleton", () => {
     expect(result.source).toBe(SAMPLE_LOG);
   });
 
-  it("populates unparsedLines with every non-blank line until parsers are wired in", () => {
+  it("parses the sample log with high coverage (<5% unparsed)", () => {
     const result = Effect.runSync(parseGameLog(SAMPLE_LOG, "cdierkens"));
     const nonBlank = SAMPLE_LOG.split("\n").filter((l) => l.trim().length > 0);
-    expect(result.unparsedLines.length).toBe(nonBlank.length);
+    const ratio = result.unparsedLines.length / nonBlank.length;
+    expect(ratio).toBeLessThan(0.05);
+    expect(result.entries.length).toBeGreaterThan(100);
+  });
+
+  it("emits key entry kinds from the sample log", () => {
+    const result = Effect.runSync(parseGameLog(SAMPLE_LOG, "cdierkens"));
+    const kinds = new Set(result.entries.map((e) => e.kind));
+    expect(kinds.has("COIN_FLIP")).toBe(true);
+    expect(kinds.has("TURN_ORDER_CHOICE")).toBe(true);
+    expect(kinds.has("OPENING_HAND_DRAW")).toBe(true);
+    expect(kinds.has("TURN_START")).toBe(true);
+    expect(kinds.has("ATTACK")).toBe(true);
+    expect(kinds.has("KNOCK_OUT")).toBe(true);
+    expect(kinds.has("TAKE_PRIZE")).toBe(true);
+    expect(kinds.has("WIN")).toBe(true);
   });
 });
