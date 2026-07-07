@@ -23,14 +23,14 @@
 | 13 | Parsing menu choices + game end + UNPARSED fallback | ✅ Done |
 | 14 | Wiring parsers into dispatch + integration assertion | ✅ Done |
 | 15 | Adding summary derivation | ✅ Done |
-| 16 | Installing idb-keyval | Pending |
+| 16 | Installing idb-keyval | ✅ Done |
 | 17 | Adding Deck + Game domain types | ✅ Done |
 | 18 | Adding WorkspaceStore service interface | ✅ Done |
-| 19 | Adding IndexedDB WorkspaceStore Layer | Pending |
-| 20 | Adding /toolbelt/workshop index route | Pending |
-| 21 | Adding /toolbelt/workshop/$deckId route | Pending |
-| 22 | Adding /toolbelt/workshop/$deckId/$gameId route | Pending |
-| 23 | Adding Workshop card to Toolbelt index | Pending |
+| 19 | Adding IndexedDB WorkspaceStore Layer | ✅ Done |
+| 20 | Adding /toolbelt/workshop index route | ✅ Done |
+| 21 | Adding /toolbelt/workshop/$deckId route | ✅ Done |
+| 22 | Adding /toolbelt/workshop/$deckId/$gameId route | ✅ Done |
+| 23 | Adding Workshop card to Toolbelt index | ✅ Done |
 | 24 | Adding export/import buttons | Pending |
 | 25 | Adding Playwright E2E smoke test | Pending |
 
