@@ -24,8 +24,8 @@
 | 14 | Wiring parsers into dispatch + integration assertion | ✅ Done |
 | 15 | Adding summary derivation | ✅ Done |
 | 16 | Installing idb-keyval | Pending |
-| 17 | Adding Deck + Game domain types | Pending |
-| 18 | Adding WorkspaceStore service interface | Pending |
+| 17 | Adding Deck + Game domain types | ✅ Done |
+| 18 | Adding WorkspaceStore service interface | ✅ Done |
 | 19 | Adding IndexedDB WorkspaceStore Layer | Pending |
 | 20 | Adding /toolbelt/workshop index route | Pending |
 | 21 | Adding /toolbelt/workshop/$deckId route | Pending |
