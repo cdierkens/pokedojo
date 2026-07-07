@@ -21,6 +21,9 @@ export interface LineContext {
   /** Chunk actor (null for Setup). Individual line matchers usually
    *  derive the acting player from the line's subject, not this. */
   readonly chunkActor: null | string;
+  /** Text of the most recent primary line in the same chunk. Sub-line
+   *  matchers use this to fill "source" fields (e.g. DRAW_EFFECT). */
+  readonly currentPrimary: null | string;
   readonly selfHandle: string;
   readonly turnNumber: number;
 }

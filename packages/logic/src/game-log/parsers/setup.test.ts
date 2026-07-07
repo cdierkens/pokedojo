@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { setupMatchers } from "./setup.js";
 
-const ctx = { chunkActor: null, selfHandle: "cdierkens", turnNumber: 0 };
+const ctx = { chunkActor: null, currentPrimary: null, selfHandle: "cdierkens", turnNumber: 0 };
 
 function run(text: string, bullets: string[] = []) {
   const line = { indent: 0, kind: "primary" as const, lineNumber: 1, text };

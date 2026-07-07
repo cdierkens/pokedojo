@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { transitionMatchers } from "./transitions.js";
 
-const ctx = { chunkActor: "cdierkens", selfHandle: "cdierkens", turnNumber: 1 };
+const ctx = { chunkActor: "cdierkens", currentPrimary: null, selfHandle: "cdierkens", turnNumber: 1 };
 
 function run(text: string) {
   const line = { indent: 0, kind: "primary" as const, lineNumber: 1, text };

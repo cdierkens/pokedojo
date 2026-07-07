@@ -15,9 +15,9 @@
 | 5 | Parsing setup section | ✅ Done |
 | 6 | Parsing basic plays | ✅ Done |
 | 7 | Parsing state transitions | ✅ Done |
-| 8 | Parsing draws | Pending |
-| 9 | Parsing combat | Pending |
-| 10 | Parsing prize + hand-add | Pending |
+| 8 | Parsing draws | ✅ Done |
+| 9 | Parsing combat | ✅ Done |
+| 10 | Parsing prize + hand-add | ✅ Done |
 | 11 | Parsing deck manipulation | Pending |
 | 12 | Parsing discards + effect activations | Pending |
 | 13 | Parsing menu choices + game end + UNPARSED fallback | Pending |
