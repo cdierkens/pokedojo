@@ -9,3 +9,4 @@ export * from "./kata-audit/index.js";
 export * from "./scenario-player/index.js";
 export * from "./terms/extractor.js";
 export * from "./terms/frequency.js";
+export * from "./workshop/index.js";
