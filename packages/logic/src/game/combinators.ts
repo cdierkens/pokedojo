@@ -1,10 +1,8 @@
-import { Data, Effect } from "effect";
-
 import type { GameIR } from "@pokedojo/types";
 
-import type { Token, TokenKind } from "./tokens.js";
+import { Data, Effect } from "effect";
 
-type Span = GameIR.Span;
+import type { Token, TokenKind } from "./tokens.js";
 
 /**
  * Immutable cursor over a token stream. Parsers advance the cursor
@@ -15,11 +13,13 @@ export interface Cursor {
   readonly tokens: readonly Token[];
 }
 
+export type Parser<A> = (cursor: Cursor) => ParseResult<A>;
+
 export type ParseResult<A> =
   | { readonly cursor: Cursor; readonly error: ParseError; readonly ok: false }
   | { readonly cursor: Cursor; readonly ok: true; readonly value: A };
 
-export type Parser<A> = (cursor: Cursor) => ParseResult<A>;
+type Span = GameIR.Span;
 
 /**
  * Structural parse failure. Grammar gaps are NOT ParseErrors — they
@@ -36,28 +36,28 @@ export class ParseError extends Data.TaggedError("ParseError")<{
 // Cursor helpers
 // ---------------------------------------------------------------------------
 
-export function makeCursor(tokens: readonly Token[]): Cursor {
-  return { index: 0, tokens };
-}
-
-export function isAtEnd(cursor: Cursor): boolean {
-  return cursor.index >= cursor.tokens.length;
+export function advance(cursor: Cursor, n = 1): Cursor {
+  return { index: cursor.index + n, tokens: cursor.tokens };
 }
 
 export function currentToken(cursor: Cursor): null | Token {
   return cursor.tokens[cursor.index] ?? null;
 }
 
-export function advance(cursor: Cursor, n = 1): Cursor {
-  return { index: cursor.index + n, tokens: cursor.tokens };
+export function isAtEnd(cursor: Cursor): boolean {
+  return cursor.index >= cursor.tokens.length;
 }
 
-function ok<A>(value: A, cursor: Cursor): ParseResult<A> {
-  return { cursor, ok: true, value };
+export function makeCursor(tokens: readonly Token[]): Cursor {
+  return { index: 0, tokens };
 }
 
 function fail<A>(cursor: Cursor, reason: string, at?: Span): ParseResult<A> {
   return { cursor, error: new ParseError({ at, reason }), ok: false };
+}
+
+function ok<A>(value: A, cursor: Cursor): ParseResult<A> {
+  return { cursor, ok: true, value };
 }
 
 // ---------------------------------------------------------------------------
@@ -74,47 +74,6 @@ export const skipBlanks: Parser<null> = (cursor) => {
   while (!isAtEnd(c) && currentToken(c)?.kind === "blank") c = advance(c);
   return ok(null, c);
 };
-
-/** Consume one token if `pred` matches; otherwise fail without advancing. */
-export function satisfy(
-  pred: (t: Token) => boolean,
-  label: string,
-): Parser<Token> {
-  return (cursor) => {
-    const t = currentToken(cursor);
-    if (t === null) return fail(cursor, `expected ${label}, got end of input`);
-    if (!pred(t)) {
-      return fail(cursor, `expected ${label}, got ${t.kind} "${t.text}"`, {
-        endLine: t.lineNumber,
-        startLine: t.lineNumber,
-      });
-    }
-    return ok(t, advance(cursor));
-  };
-}
-
-/** Consume one token of a specific kind. */
-export function kind(k: TokenKind): Parser<Token> {
-  return satisfy((t) => t.kind === k, k);
-}
-
-/**
- * Run parsers in sequence; return an array of their values.
- * Fails at the first parser that fails.
- */
-export function seq<A>(...parsers: readonly Parser<A>[]): Parser<readonly A[]> {
-  return (cursor) => {
-    const values: A[] = [];
-    let c = cursor;
-    for (const p of parsers) {
-      const r = p(c);
-      if (!r.ok) return r;
-      values.push(r.value);
-      c = r.cursor;
-    }
-    return ok(values, c);
-  };
-}
 
 /**
  * Try each parser in order; first success wins. If all fail, returns
@@ -134,16 +93,18 @@ export function choice<A>(...parsers: readonly Parser<A>[]): Parser<A> {
   };
 }
 
-/**
- * Never fails; returns `null` (and doesn't advance) if the parser
- * doesn't match at the current position.
- */
-export function optional<A>(p: Parser<A>): Parser<null | A> {
+/** Fail with a better error message when a structural landmark is expected. */
+export function expect<A>(p: Parser<A>, reason: string): Parser<A> {
   return (cursor) => {
     const r = p(cursor);
     if (r.ok) return r;
-    return ok(null, cursor);
+    return fail(cursor, reason, r.error.at);
   };
+}
+
+/** Consume one token of a specific kind. */
+export function kind(k: TokenKind): Parser<Token> {
+  return satisfy((t) => t.kind === k, k);
 }
 
 /**
@@ -165,12 +126,76 @@ export function many<A>(p: Parser<A>): Parser<readonly A[]> {
   };
 }
 
-/** Fail with a better error message when a structural landmark is expected. */
-export function expect<A>(p: Parser<A>, reason: string): Parser<A> {
+/** Escape hatch: map the parsed value. */
+export function map<A, B>(p: Parser<A>, f: (a: A) => B): Parser<B> {
+  return (cursor) => {
+    const r = p(cursor);
+    if (!r.ok) return r;
+    return ok(f(r.value), r.cursor);
+  };
+}
+
+/**
+ * Never fails; returns `null` (and doesn't advance) if the parser
+ * doesn't match at the current position.
+ */
+export function optional<A>(p: Parser<A>): Parser<A | null> {
   return (cursor) => {
     const r = p(cursor);
     if (r.ok) return r;
-    return fail(cursor, reason, r.error.at);
+    return ok(null, cursor);
+  };
+}
+
+/**
+ * Bridge into Effect. `runParser` runs a top-level parser and
+ * converts a ParseResult into an Effect that either succeeds with
+ * the value or fails with a ParseError.
+ */
+export function runParser<A>(
+  p: Parser<A>,
+  tokens: readonly Token[],
+): Effect.Effect<A, ParseError> {
+  return Effect.gen(function* () {
+    const r = p(makeCursor(tokens));
+    if (!r.ok) return yield* Effect.fail(r.error);
+    return r.value;
+  });
+}
+
+/** Consume one token if `pred` matches; otherwise fail without advancing. */
+export function satisfy(
+  pred: (t: Token) => boolean,
+  label: string,
+): Parser<Token> {
+  return (cursor) => {
+    const t = currentToken(cursor);
+    if (t === null) return fail(cursor, `expected ${label}, got end of input`);
+    if (!pred(t)) {
+      return fail(cursor, `expected ${label}, got ${t.kind} "${t.text}"`, {
+        endLine: t.lineNumber,
+        startLine: t.lineNumber,
+      });
+    }
+    return ok(t, advance(cursor));
+  };
+}
+
+/**
+ * Run parsers in sequence; return an array of their values.
+ * Fails at the first parser that fails.
+ */
+export function seq<A>(...parsers: readonly Parser<A>[]): Parser<readonly A[]> {
+  return (cursor) => {
+    const values: A[] = [];
+    let c = cursor;
+    for (const p of parsers) {
+      const r = p(c);
+      if (!r.ok) return r;
+      values.push(r.value);
+      c = r.cursor;
+    }
+    return ok(values, c);
   };
 }
 
@@ -194,29 +219,4 @@ export function withSpan<A>(
     const span: Span = { endLine: end.lineNumber, startLine: start.lineNumber };
     return ok(build(r.value, span), r.cursor);
   };
-}
-
-/** Escape hatch: map the parsed value. */
-export function map<A, B>(p: Parser<A>, f: (a: A) => B): Parser<B> {
-  return (cursor) => {
-    const r = p(cursor);
-    if (!r.ok) return r;
-    return ok(f(r.value), r.cursor);
-  };
-}
-
-/**
- * Bridge into Effect. `runParser` runs a top-level parser and
- * converts a ParseResult into an Effect that either succeeds with
- * the value or fails with a ParseError.
- */
-export function runParser<A>(
-  p: Parser<A>,
-  tokens: readonly Token[],
-): Effect.Effect<A, ParseError> {
-  return Effect.gen(function* () {
-    const r = p(makeCursor(tokens));
-    if (!r.ok) return yield* Effect.fail(r.error);
-    return r.value;
-  });
 }

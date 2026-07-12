@@ -1,8 +1,8 @@
 import type { Deck, SavedGame } from "@pokedojo/types";
 
 import { WorkspaceStore } from "@pokedojo/logic";
-import { parseGameLog } from "@pokedojo/logic/src/game-log/parser";
-import { deriveGameSummary } from "@pokedojo/logic/src/game-log/summary";
+import { parseGame } from "@pokedojo/logic/src/game/parser";
+import { deriveGameSummary } from "@pokedojo/logic/src/game/summary";
 import { Effect, Option } from "effect";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -240,9 +240,9 @@ async function addSavedGame(
   deckId: string,
   opponentName: string,
   rawLog: string,
-  selfHandle: string,
+  _selfHandle: string,
 ): Promise<SavedGame> {
-  const parsed = await Effect.runPromise(parseGameLog(rawLog, selfHandle));
+  const parsed = await Effect.runPromise(parseGame(rawLog));
   const summary = deriveGameSummary(parsed);
   const now = Date.now();
   const gameId = `game-${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -286,9 +286,7 @@ async function load(deckId: string): Promise<LoadResult | null> {
       const refreshed = yield* Effect.all(
         stored.map((game) =>
           Effect.gen(function* () {
-            const parseOpt = yield* Effect.option(
-              parseGameLog(game.rawLog, "cdierkens"),
-            );
+            const parseOpt = yield* Effect.option(parseGame(game.rawLog));
             if (Option.isNone(parseOpt)) return game;
             const nextSummary = deriveGameSummary(parseOpt.value);
             if (summariesEqual(game.summary, nextSummary)) return game;
@@ -331,6 +329,7 @@ function summariesEqual(
     a.winner === b.winner &&
     a.turnCount === b.turnCount &&
     a.totalEntries === b.totalEntries &&
+    a.coverage === b.coverage &&
     a.prizesByPlayer.self === b.prizesByPlayer.self &&
     a.prizesByPlayer.opponent === b.prizesByPlayer.opponent &&
     a.knockoutsByPlayer.self === b.knockoutsByPlayer.self &&
