@@ -20,6 +20,7 @@ describe("Workshop schemas — decode roundtrip", () => {
 
   it("GameSummarySchema decodes with null winner", () => {
     const summary = {
+      coverage: 1,
       knockoutsByPlayer: { opponent: 0, self: 0 },
       prizesByPlayer: { opponent: 0, self: 0 },
       totalEntries: 12,
@@ -37,7 +38,8 @@ describe("Workshop schemas — decode roundtrip", () => {
       opponentName: "Wonder_Squid",
       rawLog: "Setup\n...\n",
       summary: {
-        knockoutsByPlayer: { opponent: 3, self: 5 },
+        coverage: 1,
+      knockoutsByPlayer: { opponent: 3, self: 5 },
         prizesByPlayer: { opponent: 3, self: 6 },
         totalEntries: 243,
         turnCount: 9,

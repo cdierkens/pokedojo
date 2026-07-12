@@ -25,7 +25,8 @@ const sampleSavedGame: SavedGame = {
   opponentName: "Opponent",
   rawLog: "Setup\n",
   summary: {
-    knockoutsByPlayer: { opponent: 0, self: 0 },
+    coverage: 1,
+      knockoutsByPlayer: { opponent: 0, self: 0 },
     prizesByPlayer: { opponent: 0, self: 0 },
     totalEntries: 0,
     turnCount: 0,

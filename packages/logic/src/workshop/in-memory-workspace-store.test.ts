@@ -31,7 +31,8 @@ const sampleSavedGame: SavedGame = {
   opponentName: "Wonder_Squid",
   rawLog: "Setup\n...\n",
   summary: {
-    knockoutsByPlayer: { opponent: 3, self: 5 },
+    coverage: 1,
+      knockoutsByPlayer: { opponent: 3, self: 5 },
     prizesByPlayer: { opponent: 3, self: 6 },
     totalEntries: 243,
     turnCount: 9,
