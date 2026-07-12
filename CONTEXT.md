@@ -140,6 +140,11 @@ External APIs ──→ Source ──→ BigQuery (raw_items) ──→ Transfor
 - **Standing**: Tournament result for a specific player/placement. Distinct from decklist and tournament metadata.
 - **Board state**: Serialized game state for a scenario step. Must be deterministic and serializable — not React component state.
 - **Game action vs game event**: `GameAction` is a player choice (play card, attack, retreat). `GameEvent` is a consequence/state change (damage dealt, prize taken). Defined in `packages/types`.
+- **Game (parsed IR)**: Structured, replay-shaped result of parsing a raw PTCG Live log. Owns `players`, `coinFlip`, `turnOrder`, `setup`, `turns[]`, `outcome`, `coverage`, verbatim `source`, and optional `boardTimeline` (F2). Every node carries a source `span`. Produced by `packages/logic/src/game/parser`. _Avoid:_ "game log" (that's the raw text), "replay" (reserved for `ProReplayScenario`).
+- **SavedGame**: Stored workshop record wrapping a raw log — `{ id, deckId, opponentName, rawLog, summary, createdAt }`. Persisted in IndexedDB. Parsing yields a `Game`; `SavedGame` is the container. _Avoid:_ using bare "Game" for the stored record.
+- **Move**: A single unit inside a `Turn`. Either an `Action` (player decision — `PLAY_ITEM`, `ATTACK`, `RETREAT`) or an `Event` (consequence — `KNOCK_OUT`, `DAMAGE`, `TAKE_PRIZE`). Actions own their sub-`Effect`s (draws, reveals, shuffles triggered by that action).
+- **Coverage (parser)**: Ratio of `recognizedLines / totalLines` on a parsed `Game`. First-class field, surfaced in workshop UI so grammar gaps are visible and actionable. Trends upward as fixtures accrete.
+- **Parser fixture**: A committed `.log` file in `packages/logic/src/game/__tests__/fixtures/` paired with a snapshot JSON of the expected `Game`. Regression net for parser evolution. Workshop UI has a "Save as parser fixture" action for candidate games.
 
 ### Naming conventions
 
