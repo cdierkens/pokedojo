@@ -99,7 +99,7 @@ export default function DeckDetail() {
         <div>
           <label className="block text-sm font-medium mb-1" htmlFor="deck-name">Deck name</label>
           <input
-            className="w-full rounded-lg border border-border/50 bg-surface px-4 py-2 focus:border-brand focus:outline-none"
+            className="w-full rounded-lg border border-border/50 bg-surface-raised px-4 py-2 focus:border-brand focus:outline-none"
             id="deck-name"
             onChange={(e) => setFormName(e.target.value)}
             value={formName}
@@ -108,7 +108,7 @@ export default function DeckDetail() {
         <div>
           <label className="block text-sm font-medium mb-1" htmlFor="deck-list">Decklist (paste TCG Live export)</label>
           <textarea
-            className="w-full rounded-lg border border-border/50 bg-surface px-4 py-2 font-mono text-sm focus:border-brand focus:outline-none"
+            className="w-full rounded-lg border border-border/50 bg-surface-raised px-4 py-2 font-mono text-sm focus:border-brand focus:outline-none"
             id="deck-list"
             onChange={(e) => setFormDecklist(e.target.value)}
             rows={12}
@@ -118,7 +118,7 @@ export default function DeckDetail() {
         <div>
           <label className="block text-sm font-medium mb-1" htmlFor="deck-notes">Notes</label>
           <textarea
-            className="w-full rounded-lg border border-border/50 bg-surface px-4 py-2 focus:border-brand focus:outline-none"
+            className="w-full rounded-lg border border-border/50 bg-surface-raised px-4 py-2 focus:border-brand focus:outline-none"
             id="deck-notes"
             onChange={(e) => setFormNotes(e.target.value)}
             rows={4}
@@ -147,7 +147,7 @@ export default function DeckDetail() {
         </div>
 
         {showAddGame && (
-          <form className="space-y-4 mb-6 rounded-xl border border-border/50 bg-surface p-6" onSubmit={handleAddGame}>
+          <form className="space-y-4 mb-6 rounded-xl border border-border/50 bg-surface-raised p-6" onSubmit={handleAddGame}>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium mb-1" htmlFor="self-handle">Your handle</label>
@@ -189,14 +189,14 @@ export default function DeckDetail() {
         )}
 
         {games.length === 0 ? (
-          <div className="rounded-xl border border-border/30 bg-surface/50 p-8 text-center text-content-subtle">
+          <div className="rounded-xl border border-border/30 bg-surface-raised/50 p-8 text-center text-content-subtle">
             No games saved yet.
           </div>
         ) : (
           <ul className="space-y-3">
             {games.map((game) => (
               <li
-                className="group flex items-center justify-between rounded-xl border border-border/50 bg-surface p-4 hover:border-brand/50 transition-colors"
+                className="group flex items-center justify-between rounded-xl border border-border/50 bg-surface-raised p-4 hover:border-brand/50 transition-colors"
                 key={game.id}
               >
                 <Link className="flex-1 min-w-0" to={`/toolbelt/workshop/${deck.id}/${game.id}`}>

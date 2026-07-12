@@ -96,7 +96,7 @@ export default function GameReview() {
 
       <div className="space-y-4">
         {[...entriesByTurn.entries()].map(([turn, group]) => (
-          <div className="rounded-xl border border-border/50 bg-surface p-4" key={turn}>
+          <div className="rounded-xl border border-border/50 bg-surface-raised p-4" key={turn}>
             <h2 className="text-lg font-bold mb-2">
               Turn {turn === 0 ? "0 (setup)" : turn}
             </h2>
@@ -183,7 +183,7 @@ function resultLabel(winner: "opponent" | "self" | null): string {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-border/50 bg-surface p-4">
+    <div className="rounded-xl border border-border/50 bg-surface-raised p-4">
       <div className="text-xs text-content-subtle uppercase tracking-wide">{label}</div>
       <div className="text-xl font-bold mt-1">{value}</div>
     </div>
