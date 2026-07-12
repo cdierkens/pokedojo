@@ -197,6 +197,7 @@ export function createIngestInfra(args: {
                 ports: { containerPort: 8080 },
                 resources: {
                     limits: { cpu: "2", memory: "4Gi" },
+                    cpuIdle: true,
                 },
             }],
             scaling: {
