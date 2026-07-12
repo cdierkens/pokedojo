@@ -278,8 +278,28 @@ async function load(deckId: string): Promise<LoadResult | null> {
       const store = yield* WorkspaceStore;
       const deckOpt = yield* store.getDeck(deckId);
       if (Option.isNone(deckOpt)) return null;
-      const games = yield* store.listGamesForDeck(deckId);
-      return { deck: Option.getOrThrow(deckOpt), games };
+      const stored = yield* store.listGamesForDeck(deckId);
+
+      // Re-derive summaries from rawLog so parser improvements (e.g. new
+      // WIN/LOSE cases like concessions) apply to previously-saved games
+      // without asking the user to re-import.
+      const refreshed = yield* Effect.all(
+        stored.map((game) =>
+          Effect.gen(function* () {
+            const parseOpt = yield* Effect.option(
+              parseGameLog(game.rawLog, "cdierkens"),
+            );
+            if (Option.isNone(parseOpt)) return game;
+            const nextSummary = deriveGameSummary(parseOpt.value);
+            if (summariesEqual(game.summary, nextSummary)) return game;
+            const next: Game = { ...game, summary: nextSummary };
+            yield* store.saveGame(next).pipe(Effect.ignoreLogged);
+            return next;
+          }),
+        ),
+      );
+
+      return { deck: Option.getOrThrow(deckOpt), games: refreshed };
     }),
   );
 }
@@ -300,5 +320,20 @@ async function saveDeck(deck: Deck): Promise<void> {
       const store = yield* WorkspaceStore;
       yield* store.saveDeck(deck);
     }),
+  );
+}
+
+function summariesEqual(
+  a: Game["summary"],
+  b: Game["summary"],
+): boolean {
+  return (
+    a.winner === b.winner &&
+    a.turnCount === b.turnCount &&
+    a.totalEntries === b.totalEntries &&
+    a.prizesByPlayer.self === b.prizesByPlayer.self &&
+    a.prizesByPlayer.opponent === b.prizesByPlayer.opponent &&
+    a.knockoutsByPlayer.self === b.knockoutsByPlayer.self &&
+    a.knockoutsByPlayer.opponent === b.knockoutsByPlayer.opponent
   );
 }
