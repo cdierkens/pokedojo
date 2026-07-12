@@ -3,7 +3,7 @@ import type { Deck, Game, GameLogEntry } from "@pokedojo/types";
 import { WorkspaceStore } from "@pokedojo/logic";
 import { parseGameLog } from "@pokedojo/logic/src/game-log/parser";
 import { Effect, Option } from "effect";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 
@@ -11,6 +11,7 @@ import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runWorkshop } from "~/lib/run-workshop";
 
 interface LoadResult {
+  readonly annotatedLog: string;
   readonly deck: Deck;
   readonly entries: readonly GameLogEntry[];
   readonly game: Game;
@@ -50,7 +51,7 @@ export default function GameReview() {
     );
   }
 
-  const { deck, entries, game, unparsedLines } = data;
+  const { annotatedLog, deck, entries, game, unparsedLines } = data;
   const entriesByTurn = groupByTurn(entries);
 
   return (
@@ -63,11 +64,14 @@ export default function GameReview() {
         Back to {deck.name}
       </Link>
 
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold">Game vs {game.opponentName}</h1>
-        <p className="text-sm text-content-subtle mt-1">
-          {new Date(game.createdAt).toLocaleString()}
-        </p>
+      <div className="mb-6 flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold">Game vs {game.opponentName}</h1>
+          <p className="text-sm text-content-subtle mt-1">
+            {new Date(game.createdAt).toLocaleString()}
+          </p>
+        </div>
+        <CopyButton label="Copy annotated log" text={annotatedLog} />
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
@@ -133,6 +137,33 @@ export function meta() {
   });
 }
 
+function CopyButton({ label, text }: { label: string; text: string }) {
+  const [copied, setCopied] = useState(false);
+  const handleCopy = () => {
+    // Clipboard API can reject (e.g. non-secure context). Swallow via .catch
+    // — this is a UX affordance, not a data operation.
+    navigator.clipboard
+      .writeText(text)
+      .then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      })
+      .catch(() => {
+        // no-op
+      });
+  };
+  return (
+    <button
+      className="inline-flex items-center gap-2 rounded-lg border border-border/50 bg-surface-raised px-3 py-1.5 text-sm hover:border-brand/50"
+      onClick={handleCopy}
+      type="button"
+    >
+      <Copy className="h-3.5 w-3.5" />
+      {copied ? "Copied!" : label}
+    </button>
+  );
+}
+
 function describeEntry(entry: { kind: string; meta: Record<string, unknown> }): string {
   const parts = Object.entries(entry.meta)
     .filter(([, v]) => v !== undefined && v !== null && v !== "")
@@ -172,7 +203,13 @@ async function load(deckId: string, gameId: string): Promise<LoadResult | null> 
   );
   if (raw === null) return null;
   const parsed = await Effect.runPromise(parseGameLog(raw.game.rawLog, "cdierkens"));
-  return { deck: raw.deck, entries: parsed.entries, game: raw.game, unparsedLines: parsed.unparsedLines };
+  return {
+    annotatedLog: parsed.annotatedLog,
+    deck: raw.deck,
+    entries: parsed.entries,
+    game: raw.game,
+    unparsedLines: parsed.unparsedLines,
+  };
 }
 
 function resultLabel(winner: "opponent" | "self" | null): string {

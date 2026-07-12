@@ -36,14 +36,22 @@ const ALL_MATCHERS: readonly LineMatcher[] = [
 /**
  * Dispatches every block in a chunk through the matcher table. Emits
  * `UNPARSED` entries for blocks no matcher claimed. Tracks
- * `currentPrimary` so sub-line matchers can attribute effects.
+ * `currentPrimary` so sub-line matchers can attribute effects. Also
+ * returns a per-block `trace` mapping the source line number to the
+ * matched entry (or null when unparsed), used by the parser to build
+ * the annotated debug log.
  */
 export function dispatchChunk(
   chunk: TurnChunk,
   selfHandle: string,
-): { entries: GameLogEntry[]; unparsedBlocks: LineBlock[] } {
+): {
+  entries: GameLogEntry[];
+  trace: { entry: GameLogEntry | null; lineNumber: number }[];
+  unparsedBlocks: LineBlock[];
+} {
   const entries: GameLogEntry[] = [];
   const unparsedBlocks: LineBlock[] = [];
+  const trace: { entry: GameLogEntry | null; lineNumber: number }[] = [];
   let currentPrimary: null | string = null;
 
   for (const block of groupIntoBlocks(chunk)) {
@@ -66,7 +74,8 @@ export function dispatchChunk(
     } else {
       unparsedBlocks.push(block);
     }
+    trace.push({ entry: matched, lineNumber: block.line.lineNumber });
   }
 
-  return { entries, unparsedBlocks };
+  return { entries, trace, unparsedBlocks };
 }

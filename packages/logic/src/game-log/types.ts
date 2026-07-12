@@ -10,6 +10,7 @@ import type { GameLogEntry } from "@pokedojo/types";
  * "we couldn't parse these" diagnostics.
  */
 export interface ParsedGameLog {
+  readonly annotatedLog: string;
   readonly entries: readonly GameLogEntry[];
   readonly selfHandle: string;
   readonly source: string;
