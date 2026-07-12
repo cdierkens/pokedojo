@@ -9,10 +9,11 @@ describe("parseGame skeleton", () => {
     expect(Exit.isFailure(exit)).toBe(true);
   });
 
-  it("returns a stub Game for non-empty input", async () => {
+  it("returns a Game with turns for non-empty input", async () => {
     const game = await Effect.runPromise(parseGame("Setup\ncdierkens's Turn\n"));
     expect(game.source).toBe("Setup\ncdierkens's Turn\n");
-    expect(game.turns).toEqual([]);
+    expect(game.turns).toHaveLength(1);
+    expect(game.turns[0].actor).toBe("self");
     expect(game.coverage.totalLines).toBeGreaterThan(0);
   });
 });
