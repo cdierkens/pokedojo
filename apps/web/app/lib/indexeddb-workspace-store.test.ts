@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 
-import type { Deck, Game } from "@pokedojo/types";
+import type { Deck, SavedGame } from "@pokedojo/types";
 
 import { InMemoryWorkspaceStoreLayer, WorkspaceStore } from "@pokedojo/logic";
 import { Effect, Layer, Option } from "effect";
@@ -18,7 +18,7 @@ const sampleDeck: Deck = {
   updatedAt: 1_700_000_100_000,
 };
 
-const sampleGame: Game = {
+const sampleSavedGame: SavedGame = {
   createdAt: 1_700_000_200_000,
   deckId: "deck-1",
   id: "game-1",
@@ -90,8 +90,8 @@ describe("IndexedDbWorkspaceStoreLayer", () => {
     await run(
       Effect.gen(function* () {
         const store = yield* WorkspaceStore;
-        yield* store.saveGame(sampleGame);
-        yield* store.saveGame({ ...sampleGame, deckId: "deck-2", id: "game-2" });
+        yield* store.saveSavedGame(sampleSavedGame);
+        yield* store.saveSavedGame({ ...sampleSavedGame, deckId: "deck-2", id: "game-2" });
       }),
     );
     const games = await run(

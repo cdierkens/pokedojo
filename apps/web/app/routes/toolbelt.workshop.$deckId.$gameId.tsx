@@ -1,4 +1,4 @@
-import type { Deck, Game, GameLogEntry } from "@pokedojo/types";
+import type { Deck, SavedGame, GameLogEntry } from "@pokedojo/types";
 
 import { WorkspaceStore } from "@pokedojo/logic";
 import { parseGameLog } from "@pokedojo/logic/src/game-log/parser";
@@ -14,7 +14,7 @@ interface LoadResult {
   readonly annotatedLog: string;
   readonly deck: Deck;
   readonly entries: readonly GameLogEntry[];
-  readonly game: Game;
+  readonly game: SavedGame;
   readonly unparsedLines: readonly UnparsedLineInfo[];
 }
 
@@ -45,7 +45,7 @@ export default function GameReview() {
   if (data === "not-found") {
     return (
       <div className="container mx-auto px-6 py-12">
-        <p>Game not found.</p>
+        <p>SavedGame not found.</p>
         <Link className="text-brand" to="/toolbelt/workshop">← Back to workshop</Link>
       </div>
     );
@@ -66,7 +66,7 @@ export default function GameReview() {
 
       <div className="mb-6 flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold">Game vs {game.opponentName}</h1>
+          <h1 className="text-2xl font-bold">SavedGame vs {game.opponentName}</h1>
           <p className="text-sm text-content-subtle mt-1">
             {new Date(game.createdAt).toLocaleString()}
           </p>
@@ -131,8 +131,8 @@ export default function GameReview() {
 
 export function meta() {
   return buildMeta({
-    description: "Game review — Deck Workshop",
-    title: "Game review",
+    description: "SavedGame review — Deck Workshop",
+    title: "SavedGame review",
     url: `${SITE_URL}/toolbelt/workshop`,
   });
 }
@@ -195,7 +195,7 @@ async function load(deckId: string, gameId: string): Promise<LoadResult | null> 
   const raw = await runWorkshop(
     Effect.gen(function* () {
       const store = yield* WorkspaceStore;
-      const gameOpt = yield* store.getGame(gameId);
+      const gameOpt = yield* store.getSavedGame(gameId);
       const deckOpt = yield* store.getDeck(deckId);
       if (Option.isNone(gameOpt) || Option.isNone(deckOpt)) return null;
       return { deck: Option.getOrThrow(deckOpt), game: Option.getOrThrow(gameOpt) };

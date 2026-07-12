@@ -1,4 +1,4 @@
-import type { Deck, Game } from "@pokedojo/types";
+import type { Deck, SavedGame } from "@pokedojo/types";
 
 import { Context, Data, type Effect, type Option } from "effect";
 
@@ -16,19 +16,19 @@ import { Context, Data, type Effect, type Option } from "effect";
 
 export interface WorkspaceStoreService {
   readonly deleteDeck: (id: string) => Effect.Effect<void, WorkspaceStoreError>;
-  readonly deleteGame: (id: string) => Effect.Effect<void, WorkspaceStoreError>;
+  readonly deleteSavedGame: (id: string) => Effect.Effect<void, WorkspaceStoreError>;
   readonly getDeck: (
     id: string,
   ) => Effect.Effect<Option.Option<Deck>, WorkspaceStoreError>;
-  readonly getGame: (
+  readonly getSavedGame: (
     id: string,
-  ) => Effect.Effect<Option.Option<Game>, WorkspaceStoreError>;
+  ) => Effect.Effect<Option.Option<SavedGame>, WorkspaceStoreError>;
   readonly listDecks: Effect.Effect<readonly Deck[], WorkspaceStoreError>;
   readonly listGamesForDeck: (
     deckId: string,
-  ) => Effect.Effect<readonly Game[], WorkspaceStoreError>;
+  ) => Effect.Effect<readonly SavedGame[], WorkspaceStoreError>;
   readonly saveDeck: (deck: Deck) => Effect.Effect<void, WorkspaceStoreError>;
-  readonly saveGame: (game: Game) => Effect.Effect<void, WorkspaceStoreError>;
+  readonly saveSavedGame: (game: SavedGame) => Effect.Effect<void, WorkspaceStoreError>;
 }
 
 export class WorkspaceStore extends Context.Tag("WorkspaceStore")<

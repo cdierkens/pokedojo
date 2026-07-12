@@ -7,9 +7,12 @@ import { GameSummarySchema } from "./game-summary.js";
  * Live text so we can re-parse deterministically if the parser
  * improves. `summary` is derived at save time as a fast rendering
  * shortcut.
+ *
+ * NOTE: this is the *stored* record. The parsed in-memory IR is
+ * `Game` from `./game/game.js` — different shape, different concern.
  */
 
-export const GameSchema = S.Struct({
+export const SavedGameSchema = S.Struct({
   createdAt: S.Number,
   deckId: S.String,
   id: S.String,
@@ -18,4 +21,4 @@ export const GameSchema = S.Struct({
   summary: GameSummarySchema,
 });
 
-export type Game = S.Schema.Type<typeof GameSchema>;
+export type SavedGame = S.Schema.Type<typeof SavedGameSchema>;

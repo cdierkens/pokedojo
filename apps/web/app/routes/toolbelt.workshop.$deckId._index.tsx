@@ -1,4 +1,4 @@
-import type { Deck, Game } from "@pokedojo/types";
+import type { Deck, SavedGame } from "@pokedojo/types";
 
 import { WorkspaceStore } from "@pokedojo/logic";
 import { parseGameLog } from "@pokedojo/logic/src/game-log/parser";
@@ -13,7 +13,7 @@ import { runWorkshop } from "~/lib/run-workshop";
 
 interface LoadResult {
   readonly deck: Deck;
-  readonly games: readonly Game[];
+  readonly games: readonly SavedGame[];
 }
 
 export default function DeckDetail() {
@@ -21,7 +21,7 @@ export default function DeckDetail() {
   const deckId = params.deckId ?? "";
   const navigate = useNavigate();
   const [data, setData] = useState<"loading" | "not-found" | LoadResult>("loading");
-  const [showAddGame, setShowAddGame] = useState(false);
+  const [showAddSavedGame, setShowAddSavedGame] = useState(false);
   const [formName, setFormName] = useState("");
   const [formDecklist, setFormDecklist] = useState("");
   const [formNotes, setFormNotes] = useState("");
@@ -68,20 +68,20 @@ export default function DeckDetail() {
     await refresh();
   };
 
-  const handleAddGame = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleAddSavedGame = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     const opponentName = String(form.get("opponentName") ?? "").trim() || "Unknown opponent";
     const rawLog = String(form.get("rawLog") ?? "");
     const selfHandle = String(form.get("selfHandle") ?? "").trim() || "cdierkens";
     if (rawLog.trim().length === 0) return;
-    const game = await addGame(deckId, opponentName, rawLog, selfHandle);
+    const game = await addSavedGame(deckId, opponentName, rawLog, selfHandle);
     void navigate(`/toolbelt/workshop/${deckId}/${game.id}`);
   };
 
-  const handleDeleteGame = async (id: string) => {
+  const handleDeleteSavedGame = async (id: string) => {
     if (!confirm("Delete this game?")) return;
-    await deleteGame(id);
+    await deleteSavedGame(id);
     await refresh();
   };
 
@@ -138,7 +138,7 @@ export default function DeckDetail() {
           <h2 className="text-2xl font-bold">Games ({games.length})</h2>
           <button
             className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-white font-medium hover:bg-brand/90"
-            onClick={() => setShowAddGame((v) => !v)}
+            onClick={() => setShowAddSavedGame((v) => !v)}
             type="button"
           >
             <Plus className="h-4 w-4" />
@@ -146,8 +146,8 @@ export default function DeckDetail() {
           </button>
         </div>
 
-        {showAddGame && (
-          <form className="space-y-4 mb-6 rounded-xl border border-border/50 bg-surface-raised p-6" onSubmit={handleAddGame}>
+        {showAddSavedGame && (
+          <form className="space-y-4 mb-6 rounded-xl border border-border/50 bg-surface-raised p-6" onSubmit={handleAddSavedGame}>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium mb-1" htmlFor="self-handle">Your handle</label>
@@ -214,7 +214,7 @@ export default function DeckDetail() {
                 <button
                   aria-label="Delete game"
                   className="ml-4 rounded p-2 text-content-subtle hover:text-red-500 hover:bg-red-500/10"
-                  onClick={() => void handleDeleteGame(game.id)}
+                  onClick={() => void handleDeleteSavedGame(game.id)}
                   type="button"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -236,17 +236,17 @@ export function meta() {
   });
 }
 
-async function addGame(
+async function addSavedGame(
   deckId: string,
   opponentName: string,
   rawLog: string,
   selfHandle: string,
-): Promise<Game> {
+): Promise<SavedGame> {
   const parsed = await Effect.runPromise(parseGameLog(rawLog, selfHandle));
   const summary = deriveGameSummary(parsed);
   const now = Date.now();
   const gameId = `game-${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  const game: Game = {
+  const game: SavedGame = {
     createdAt: now,
     deckId,
     id: gameId,
@@ -257,17 +257,17 @@ async function addGame(
   await runWorkshop(
     Effect.gen(function* () {
       const store = yield* WorkspaceStore;
-      yield* store.saveGame(game);
+      yield* store.saveSavedGame(game);
     }),
   );
   return game;
 }
 
-async function deleteGame(id: string): Promise<void> {
+async function deleteSavedGame(id: string): Promise<void> {
   await runWorkshop(
     Effect.gen(function* () {
       const store = yield* WorkspaceStore;
-      yield* store.deleteGame(id);
+      yield* store.deleteSavedGame(id);
     }),
   );
 }
@@ -292,8 +292,8 @@ async function load(deckId: string): Promise<LoadResult | null> {
             if (Option.isNone(parseOpt)) return game;
             const nextSummary = deriveGameSummary(parseOpt.value);
             if (summariesEqual(game.summary, nextSummary)) return game;
-            const next: Game = { ...game, summary: nextSummary };
-            yield* store.saveGame(next).pipe(Effect.ignoreLogged);
+            const next: SavedGame = { ...game, summary: nextSummary };
+            yield* store.saveSavedGame(next).pipe(Effect.ignoreLogged);
             return next;
           }),
         ),
@@ -324,8 +324,8 @@ async function saveDeck(deck: Deck): Promise<void> {
 }
 
 function summariesEqual(
-  a: Game["summary"],
-  b: Game["summary"],
+  a: SavedGame["summary"],
+  b: SavedGame["summary"],
 ): boolean {
   return (
     a.winner === b.winner &&

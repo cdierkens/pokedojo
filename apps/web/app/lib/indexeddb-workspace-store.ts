@@ -1,8 +1,8 @@
 import type { WorkspaceStoreService } from "@pokedojo/logic";
-import type { Deck, Game } from "@pokedojo/types";
+import type { Deck, SavedGame } from "@pokedojo/types";
 
 import { WorkspaceStore, WorkspaceStoreError } from "@pokedojo/logic";
-import { DeckSchema, GameSchema } from "@pokedojo/types";
+import { DeckSchema, SavedGameSchema } from "@pokedojo/types";
 import { Effect, Layer, Option, Schema } from "effect";
 import { createStore, del, get, keys, set } from "idb-keyval";
 
@@ -11,7 +11,7 @@ const GAME_DB = "pokedojo-workshop-games";
 const STORE = "kv";
 
 const decodeDeck = Schema.decodeUnknown(DeckSchema);
-const decodeGame = Schema.decodeUnknown(GameSchema);
+const decodeSavedGame = Schema.decodeUnknown(SavedGameSchema);
 
 function fail(message: string, cause?: unknown) {
   return new WorkspaceStoreError({ cause, message });
@@ -41,7 +41,7 @@ export const IndexedDbWorkspaceStoreLayer = Layer.effect(
     const service: WorkspaceStoreService = {
       deleteDeck: (id) => wrap(() => del(id, decks), "deleteDeck failed"),
 
-      deleteGame: (id) => wrap(() => del(id, games), "deleteGame failed"),
+      deleteSavedGame: (id) => wrap(() => del(id, games), "deleteSavedGame failed"),
 
       getDeck: (id) =>
         Effect.gen(function* () {
@@ -56,15 +56,15 @@ export const IndexedDbWorkspaceStoreLayer = Layer.effect(
           return Option.some(decoded);
         }),
 
-      getGame: (id) =>
+      getSavedGame: (id) =>
         Effect.gen(function* () {
           const raw = yield* wrap(
             () => get<unknown>(id, games),
-            "getGame failed",
+            "getSavedGame failed",
           );
-          if (raw === undefined) return Option.none<Game>();
-          const decoded = yield* decodeGame(raw).pipe(
-            Effect.mapError((cause) => fail("getGame: decode failed", cause)),
+          if (raw === undefined) return Option.none<SavedGame>();
+          const decoded = yield* decodeSavedGame(raw).pipe(
+            Effect.mapError((cause) => fail("getSavedGame: decode failed", cause)),
           );
           return Option.some(decoded);
         }),
@@ -105,7 +105,7 @@ export const IndexedDbWorkspaceStoreLayer = Layer.effect(
             raws
               .filter((r): r is object => r !== undefined && r !== null)
               .map((r) =>
-                decodeGame(r).pipe(
+                decodeSavedGame(r).pipe(
                   Effect.mapError((cause) =>
                     fail("listGamesForDeck: decode failed", cause),
                   ),
@@ -120,8 +120,8 @@ export const IndexedDbWorkspaceStoreLayer = Layer.effect(
       saveDeck: (deck) =>
         wrap(() => set(deck.id, deck, decks), "saveDeck failed"),
 
-      saveGame: (game) =>
-        wrap(() => set(game.id, game, games), "saveGame failed"),
+      saveSavedGame: (game) =>
+        wrap(() => set(game.id, game, games), "saveSavedGame failed"),
     };
 
     return service;

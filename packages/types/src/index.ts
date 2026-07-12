@@ -47,8 +47,8 @@ export type {
 export { GameSummarySchema } from "./game-summary.js";
 export type { GameSummary } from "./game-summary.js";
 
-export { GameSchema } from "./game.js";
-export type { Game } from "./game.js";
+export { SavedGameSchema } from "./saved-game.js";
+export type { SavedGame } from "./saved-game.js";
 
 export {
   GlossaryCategoryLiteral,

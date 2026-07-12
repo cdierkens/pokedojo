@@ -1,7 +1,7 @@
-import type { Deck, Game } from "@pokedojo/types";
+import type { Deck, SavedGame } from "@pokedojo/types";
 
 import { WorkspaceStore } from "@pokedojo/logic";
-import { DeckSchema, GameSchema } from "@pokedojo/types";
+import { DeckSchema, SavedGameSchema } from "@pokedojo/types";
 import { Effect, Either, Schema } from "effect";
 import { Download, Upload } from "lucide-react";
 import { useRef, useState } from "react";
@@ -11,7 +11,7 @@ import { runWorkshop } from "~/lib/run-workshop";
 const ExportBundle = Schema.Struct({
   decks: Schema.Array(DeckSchema),
   exportedAt: Schema.Number,
-  games: Schema.Array(GameSchema),
+  games: Schema.Array(SavedGameSchema),
   version: Schema.Literal(1),
 });
 
@@ -22,7 +22,7 @@ async function exportBundle(): Promise<ExportBundleT> {
     Effect.gen(function* () {
       const store = yield* WorkspaceStore;
       const decks = yield* store.listDecks;
-      const allGames: Game[] = [];
+      const allGames: SavedGame[] = [];
       for (const deck of decks) {
         const games = yield* store.listGamesForDeck(deck.id);
         for (const g of games) allGames.push(g);
@@ -48,7 +48,7 @@ function importBundleEffect(raw: unknown) {
         yield* store.saveDeck(d);
       }
       for (const game of bundle.games) {
-        yield* store.saveGame(game);
+        yield* store.saveSavedGame(game);
       }
     });
     return { decks: bundle.decks.length, games: bundle.games.length };
