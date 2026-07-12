@@ -47,9 +47,6 @@ export type {
 export { GameSummarySchema } from "./game-summary.js";
 export type { GameSummary } from "./game-summary.js";
 
-export { SavedGameSchema } from "./saved-game.js";
-export type { SavedGame } from "./saved-game.js";
-
 export {
   GlossaryCategoryLiteral,
   GlossaryConfidenceLiteral,
@@ -103,21 +100,6 @@ export type {
   UserBeltProgress,
 } from "./kata.js";
 
-/**
- * Core TCG Card Definition
- */
-export const CardSchema = S.Struct({
-  hp: S.optional(S.String),
-  id: S.String.pipe(S.annotations({ description: "Unique ID from TCGdex or internal DB" })),
-  name: S.String,
-  rules: S.optional(S.Array(S.String)).pipe(S.withDecodingDefault(() => [])),
-  subtypes: S.optional(S.Array(S.String)).pipe(S.withDecodingDefault(() => [])),
-  supertype: S.Literal("Pokémon", "Trainer", "Energy"),
-  types: S.optional(S.Array(S.String)).pipe(S.withDecodingDefault(() => [])),
-});
-
-export type Card = S.Schema.Type<typeof CardSchema>;
-
 export {
   ActionAlternativeSchema,
   ActionEventSchema,
@@ -140,6 +122,26 @@ export type {
   ReplayBoardState,
   SourceMatch,
 } from "./pro-replay.js";
+
+/**
+ * Core TCG Card Definition
+ */
+export const CardSchema = S.Struct({
+  hp: S.optional(S.String),
+  id: S.String.pipe(S.annotations({ description: "Unique ID from TCGdex or internal DB" })),
+  name: S.String,
+  rules: S.optional(S.Array(S.String)).pipe(S.withDecodingDefault(() => [])),
+  subtypes: S.optional(S.Array(S.String)).pipe(S.withDecodingDefault(() => [])),
+  supertype: S.Literal("Pokémon", "Trainer", "Energy"),
+  types: S.optional(S.Array(S.String)).pipe(S.withDecodingDefault(() => [])),
+});
+
+export type Card = S.Schema.Type<typeof CardSchema>;
+
+export { SavedGameSchema } from "./saved-game.js";
+export type { SavedGame } from "./saved-game.js";
+
+export * as GameIR from "./game/index.js";
 
 /**
  * Interactive Lesson Scenario (Jump Start)

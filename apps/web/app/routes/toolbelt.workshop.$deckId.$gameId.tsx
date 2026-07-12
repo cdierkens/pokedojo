@@ -1,4 +1,4 @@
-import type { Deck, SavedGame, GameLogEntry } from "@pokedojo/types";
+import type { Deck, GameLogEntry, SavedGame } from "@pokedojo/types";
 
 import { WorkspaceStore } from "@pokedojo/logic";
 import { parseGameLog } from "@pokedojo/logic/src/game-log/parser";
