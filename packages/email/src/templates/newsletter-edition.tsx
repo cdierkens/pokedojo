@@ -1,5 +1,6 @@
 import type { NewsletterEditionDoc } from "@pokedojo/db";
 
+import { highlightVerb } from "@pokedojo/db";
 import {
   Body,
   Container,
@@ -47,26 +48,52 @@ export function NewsletterEditionEmail({ edition }: NewsletterEditionEmailProps)
               <Heading as="h2" style={sectionHeadingStyle}>
                 {section.emoji} {section.category.replace(/-/g, " ")}
               </Heading>
-              {section.stories.map((story, i) => (
-                <Section key={`${section.category}-${String(i)}`} style={storyStyle}>
-                  <Heading as="h3" style={storyHeadlineStyle}>
-                    {story.headline}
-                  </Heading>
-                  <Text style={storyBlurbStyle}>{story.blurb}</Text>
-                  {story.sources.length > 0 && (
-                    <Text style={sourcesStyle}>
-                      {story.sources.map((src, j) => (
-                        <React.Fragment key={src.url}>
-                          {j > 0 && " · "}
-                          <Link href={src.url} style={sourceLinkStyle}>
-                            {src.label} ↗
-                          </Link>
-                        </React.Fragment>
-                      ))}
-                    </Text>
-                  )}
-                </Section>
-              ))}
+              {section.stories.map((story, i) => {
+                const highlightUrlSet = new Set(
+                  (story.highlights ?? []).map((h) => h.url.toLowerCase()),
+                );
+                const highlightSources = story.sources.filter((s) =>
+                  highlightUrlSet.has(s.url.toLowerCase()),
+                );
+                const supportingSources = story.sources.filter(
+                  (s) => !highlightUrlSet.has(s.url.toLowerCase()),
+                );
+
+                return (
+                  <Section key={`${section.category}-${String(i)}`} style={storyStyle}>
+                    <Heading as="h3" style={storyHeadlineStyle}>
+                      {story.headline}
+                    </Heading>
+                    <Text style={storyBlurbStyle}>{story.blurb}</Text>
+
+                    {highlightSources.map((src) => (
+                      <Text key={src.url} style={highlightLineStyle}>
+                        <span style={highlightVerbStyle}>{highlightVerb(src.label)} → </span>
+                        <Link href={src.url} style={highlightLinkStyle}>
+                          {src.title ?? src.label}
+                        </Link>
+                        <span style={highlightMetaStyle}> · {src.label} ↗</span>
+                      </Text>
+                    ))}
+
+                    {supportingSources.length > 0 && (
+                      <Text style={sourcesStyle}>
+                        {highlightSources.length > 0 && (
+                          <span style={supportingLabelStyle}>More coverage: </span>
+                        )}
+                        {supportingSources.map((src, j) => (
+                          <React.Fragment key={src.url}>
+                            {j > 0 && " · "}
+                            <Link href={src.url} style={sourceLinkStyle} title={src.title ?? src.label}>
+                              {src.label} ↗
+                            </Link>
+                          </React.Fragment>
+                        ))}
+                      </Text>
+                    )}
+                  </Section>
+                );
+              })}
             </Section>
           ))}
 
@@ -183,6 +210,37 @@ const sourcesStyle: React.CSSProperties = {
 const sourceLinkStyle: React.CSSProperties = {
   color: "#60a5fa",
   textDecoration: "none",
+};
+
+const highlightLineStyle: React.CSSProperties = {
+  color: "#e2e8f0",
+  fontSize: "14px",
+  fontWeight: 600,
+  lineHeight: "1.5",
+  margin: "6px 0 0",
+};
+
+const highlightVerbStyle: React.CSSProperties = {
+  color: "#fbbf24",
+  fontWeight: 700,
+};
+
+const highlightLinkStyle: React.CSSProperties = {
+  color: "#e2e8f0",
+  fontWeight: 600,
+  textDecoration: "underline",
+};
+
+const highlightMetaStyle: React.CSSProperties = {
+  color: "#94a3b8",
+  fontSize: "12px",
+  fontWeight: 400,
+};
+
+const supportingLabelStyle: React.CSSProperties = {
+  color: "#64748b",
+  fontSize: "11px",
+  textTransform: "uppercase",
 };
 
 const ctaSectionStyle: React.CSSProperties = {

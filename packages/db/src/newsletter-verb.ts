@@ -3,7 +3,7 @@
  * a call-to-action verb used in highlight rendering.
  */
 
-const DISCUSS_LABELS = new Set(["r/pkmntcg", "Twitter", "Reddit"]);
+const DISCUSS_LABELS = new Set(["r/pkmntcg", "Reddit", "Twitter"]);
 const WATCH_LABELS = new Set(["YouTube"]);
 
 export type HighlightVerb = "Discuss" | "Read" | "Watch";
