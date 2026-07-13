@@ -11,6 +11,8 @@ export type { UserDoc } from './firestore.js';
 export { addToWaitlist, listWaitlistEmails, ListWaitlistError } from './firestore.js';
 export type { NewsletterEditionDoc } from './newsletter-schema.js';
 export { decodeEditionDoc, NewsletterEditionDocSchema } from './newsletter-schema.js';
+export type { HighlightVerb } from './newsletter-verb.js';
+export { highlightVerb } from './newsletter-verb.js';
 export { ArchetypeProfileQueriesLayer, ArchetypeProfileQueriesLive } from './queries/archetype-profiles-firestore.js';
 
 export { ArchetypeProfileQueries } from './queries/archetype-profiles.js';
