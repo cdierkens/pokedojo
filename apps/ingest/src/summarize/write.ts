@@ -29,9 +29,13 @@ Style rules:
 - Use present tense for current events ("Charizard ex dominates..." not "dominated")
 - Include specific details when available (player names, deck archetypes, tournament names)
 
-Source ranking rules:
-- Do NOT pick sources in this pass. Leave topSources empty or omit it.
-- Source selection happens in a dedicated follow-up pass with full newsletter context.
+Highlight rules — YOUR job in this pass:
+- For each story, you MAY name up to 3 URLs as "highlights" — the links a reader should click if they only click one.
+- Prefer 1-2 highlights when the story has a clear anchor (one video or article that IS the story — e.g., a single tournament recap, a single card reveal).
+- Use 0 highlights for aggregate stories where many sources contribute roughly equally (e.g., a broad meta shift synthesized from multiple takes).
+- Never more than 3 highlights per story. Never invent URLs — copy exactly from the input storyItems.
+- Include a short "reason" per highlight explaining why it's the anchor (not shown to readers; used for debugging).
+- Do NOT fill in the remaining supporting sources — a follow-up pass handles that with global platform-diversity constraints.
 
 Output format — respond with valid JSON:
 {
@@ -47,14 +51,17 @@ Output format — respond with valid JSON:
           "clusterId": "the-cluster-id-from-input",
           "headline": "Short Punchy Headline",
           "blurb": "2-3 sentence editorial summary.",
-          "imageUrl": "optional-best-image-url"
+          "imageUrl": "optional-best-image-url",
+          "highlights": [
+            { "url": "https://exact-url-from-input", "reason": "why this is the anchor" }
+          ]
         }
       ]
     }
   ]
 }
 
-Each story MUST include the clusterId from the input data so sources can be matched correctly.
+Each story MUST include the clusterId from the input data so sources can be matched correctly. The "highlights" array is optional — omit it or use [] for aggregate stories.
 
 Group stories by section. Order sections by importance (tournament results first, community last).`;
 
@@ -108,7 +115,7 @@ Write the Dojo Dispatch newsletter for these ${stories.length} stories:
 
 ${JSON.stringify(stories, null, 2)}
 
-Always include the "clusterId" field from each story's input data in your output. Do NOT include topSources — source selection is handled separately.${historyBlock}
+Always include the "clusterId" field from each story's input data in your output. For each story, decide whether it has a clear anchor (1-2 highlights) or is an aggregate (0 highlights). Never more than 3.${historyBlock}
 
 Remember: group by section, pick the best image from each story's items (prefer PokéBeach/Pokemon.com images over YouTube thumbnails).`;
 }
@@ -147,9 +154,10 @@ export interface WriteEditionOptions {
 // ---------------------------------------------------------------------------
 
 /**
- * Pick up to MAX_SOURCES items, enforcing platform diversity:
- * 1. Best item from each unique platform (one per platform)
- * 2. Fill remaining slots with next-best from any platform
+ * Pick up to MAX_SOURCES items, enforcing pinned-first ordering and platform diversity:
+ * 0. Pinned URLs (editor highlights) go first, in the order given.
+ * 1. Best item from each unique platform (one per platform) fills remaining slots.
+ * 2. Fill remaining slots with next-best from any platform.
  *
  * Uses LLM picks as the priority ordering when available,
  * falls back to cluster item order.
@@ -157,46 +165,19 @@ export interface WriteEditionOptions {
 export function selectTopSources(
   llmRanked: readonly GeminiRankedSource[] | undefined,
   clusterItems: readonly NewsletterItem[],
+  pinnedUrls: readonly string[] = [],
 ): { label: string; title: string; url: string }[] {
   // Only consider items with actual URLs
   const validItems = clusterItems.filter((item) => item.url.length > 0);
-
-  // Build priority-ordered candidate list: LLM picks first, then remaining cluster items
   const itemsByUrl = new Map(
     validItems.map((item) => [item.url.toLowerCase(), item]),
   );
-  const candidates: NewsletterItem[] = [];
-  const usedUrls = new Set<string>();
 
-  // LLM picks get priority ordering
-  if (llmRanked && llmRanked.length > 0) {
-    for (const ranked of llmRanked) {
-      if (!ranked.url) continue;
-      const item = itemsByUrl.get(ranked.url.toLowerCase());
-      if (item && !usedUrls.has(item.url.toLowerCase())) {
-        candidates.push(item);
-        usedUrls.add(item.url.toLowerCase());
-      }
-    }
-  }
-
-  // Append remaining valid items not already in candidates
-  for (const item of validItems) {
-    if (!usedUrls.has(item.url.toLowerCase())) {
-      candidates.push(item);
-      usedUrls.add(item.url.toLowerCase());
-    }
-  }
-
-  // --- Platform-diverse selection ---
-  // Pass 1: Pick the best (first) item from each unique platform
   const result: { label: string; title: string; url: string }[] = [];
   const pickedPlatforms = new Set<string>();
   const pickedUrls = new Set<string>();
 
-  for (const item of candidates) {
-    if (result.length >= MAX_SOURCES) break;
-    if (pickedPlatforms.has(item.source)) continue;
+  const push = (item: NewsletterItem): void => {
     pickedPlatforms.add(item.source);
     pickedUrls.add(item.url.toLowerCase());
     result.push({
@@ -204,19 +185,54 @@ export function selectTopSources(
       title: item.title,
       url: item.url,
     });
+  };
+
+  // Pass 0: Pinned highlights first, in given order
+  for (const url of pinnedUrls) {
+    if (result.length >= MAX_SOURCES) break;
+    const item = itemsByUrl.get(url.toLowerCase());
+    if (item && !pickedUrls.has(item.url.toLowerCase())) {
+      push(item);
+    }
   }
 
-  // Pass 2: Fill remaining slots from any platform (allow duplicates)
+  // Build priority-ordered candidate list for supporting picks:
+  // LLM picks first, then remaining cluster items
+  const candidates: NewsletterItem[] = [];
+  const seenInCandidates = new Set<string>();
+
+  if (llmRanked && llmRanked.length > 0) {
+    for (const ranked of llmRanked) {
+      if (!ranked.url) continue;
+      const item = itemsByUrl.get(ranked.url.toLowerCase());
+      if (item && !seenInCandidates.has(item.url.toLowerCase()) && !pickedUrls.has(item.url.toLowerCase())) {
+        candidates.push(item);
+        seenInCandidates.add(item.url.toLowerCase());
+      }
+    }
+  }
+
+  for (const item of validItems) {
+    if (!seenInCandidates.has(item.url.toLowerCase()) && !pickedUrls.has(item.url.toLowerCase())) {
+      candidates.push(item);
+      seenInCandidates.add(item.url.toLowerCase());
+    }
+  }
+
+  // Pass 1: fill from unique platforms
+  for (const item of candidates) {
+    if (result.length >= MAX_SOURCES) break;
+    if (pickedPlatforms.has(item.source)) continue;
+    if (pickedUrls.has(item.url.toLowerCase())) continue;
+    push(item);
+  }
+
+  // Pass 2: fill remaining slots from any platform
   if (result.length < MAX_SOURCES) {
     for (const item of candidates) {
       if (result.length >= MAX_SOURCES) break;
       if (pickedUrls.has(item.url.toLowerCase())) continue;
-      pickedUrls.add(item.url.toLowerCase());
-      result.push({
-        label: item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source,
-        title: item.title,
-        url: item.url,
-      });
+      push(item);
     }
   }
 
@@ -232,13 +248,14 @@ const SOURCE_SELECT_SYSTEM = `You are a link curator for Dojo Dispatch, a weekly
 Your job: pick the best 5 source links for each story in the newsletter. You see the FULL newsletter and ALL available items per story, so you can ensure diversity across the entire edition.
 
 HARD RULES (violations = failure):
-1. PER-STORY PLATFORM MIX IS MANDATORY: If a story's available items include multiple platforms (YouTube, Reddit, Limitless, PokéBeach, TCGPlayer, PokemonCard.io, etc.), you MUST pick from different platforms. Three YouTube links for the same story is NEVER acceptable when other platforms are available.
-2. Pick the best 5 sources per story (or fewer only if the cluster has < 5 items with valid URLs)
-3. GLOBAL CREATOR DIVERSITY: Don't feature the same creator more than twice in the entire newsletter.
-4. GLOBAL PLATFORM BALANCE: Count your picks. If YouTube exceeds 40% of total picks, you MUST pick non-YouTube for remaining stories where alternatives exist.
-5. URLs must EXACTLY match the provided item URLs (copy-paste, don't modify)
-6. NEVER pick items with empty URLs
-7. UNDERREPRESENTED SOURCE BOOST: Slightly prefer links from TCGPlayer, PokemonCard.io, pokemon.com, and Limitless when they are available and relevant. These sources are often overlooked in favor of YouTube/Reddit but provide high-quality written analysis.
+1. PINNED HIGHLIGHTS COME FIRST: Every URL in the story's "pinnedHighlightUrls" MUST appear in your picks for that story, in the same order, before any supporting sources. Never drop, reorder, or replace a pinned highlight — the editor already chose them.
+2. PER-STORY PLATFORM MIX IS MANDATORY (for supporting picks): After the pinned highlights, if a story's remaining available items include multiple platforms, you MUST pick supporting sources from different platforms. Three YouTube links for the same story is NEVER acceptable when other platforms are available.
+3. Pick up to 5 sources per story (pinned + supporting combined). Fewer only if the cluster has < 5 items with valid URLs.
+4. GLOBAL CREATOR DIVERSITY: Don't feature the same creator more than twice in the entire newsletter. Pinned highlights count toward this total.
+5. GLOBAL PLATFORM BALANCE: Count all your picks (pinned + supporting). If YouTube exceeds 40% of total picks, you MUST pick non-YouTube supporting sources for remaining stories where alternatives exist.
+6. URLs must EXACTLY match the provided item URLs (copy-paste, don't modify)
+7. NEVER pick items with empty URLs
+8. UNDERREPRESENTED SOURCE BOOST: For supporting picks, slightly prefer links from TCGPlayer, PokemonCard.io, pokemon.com, and Limitless when they are available and relevant. These sources are often overlooked in favor of YouTube/Reddit but provide high-quality written analysis.
 
 PLATFORM VALUE GUIDE — all platforms add unique value:
 - YouTube: video walkthroughs, deck profiles, tournament coverage
@@ -277,6 +294,7 @@ const SourceSelectResponseSchema = Schema.Struct({
 function buildSourceSelectPrompt(
   sections: readonly { category: string; stories: readonly { clusterId?: string; headline: string }[] }[],
   clusterItemsMap: ReadonlyMap<string, readonly { source: string; sourceLabel: string; title: string; url: string }[]>,
+  pinnedHighlights: ReadonlyMap<string, readonly string[]>,
 ): string {
   const storiesWithItems = sections.flatMap((section) =>
     section.stories.map((story) => ({
@@ -284,12 +302,15 @@ function buildSourceSelectPrompt(
       category: section.category,
       clusterId: story.clusterId ?? "unknown",
       headline: story.headline,
+      pinnedHighlightUrls: pinnedHighlights.get(story.clusterId ?? "") ?? [],
     })),
   );
 
   return `Here is the full newsletter with available source items per story. Pick up to 5 links for each, maximizing BOTH platform diversity and creator diversity across the entire newsletter.
 
 IMPORTANT: For each story, I've listed the platform breakdown. If multiple platforms are available, you MUST pick from different platforms.
+
+PINNED HIGHLIGHTS: Any URL in "pinnedHighlightUrls" was chosen by the editor as an anchor. You MUST include every pinned URL in your picks for that story, and they MUST appear first (in the order listed). Fill the remaining slots (up to 5 total per story) with supporting sources, applying diversity rules to the supporting picks.
 
 ${JSON.stringify(storiesWithItems.map((s) => {
     const platformCounts: Record<string, number> = {};
@@ -299,7 +320,7 @@ ${JSON.stringify(storiesWithItems.map((s) => {
     return { ...s, platformSummary: platformCounts };
   }), null, 2)}
 
-Remember: track your picks globally. If you've already linked 3 YouTube videos, prefer Reddit/PokéBeach/Limitless for the next story where those are available.`;
+Remember: track your picks globally. If you've already linked 3 YouTube videos, prefer Reddit/PokéBeach/Limitless for the next story where those are available. Pinned highlights count toward the 5-source cap and toward global platform totals.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -355,7 +376,16 @@ export const writeEdition = (
       }
     }
 
-    const sourcePrompt = buildSourceSelectPrompt(geminiResponse.sections, clusterItemsMap);
+    const pinnedHighlights = new Map<string, readonly string[]>();
+    for (const section of geminiResponse.sections) {
+      for (const story of section.stories) {
+        if (!story.clusterId) continue;
+        const urls = (story.highlights ?? []).slice(0, 3).map((h) => h.url);
+        if (urls.length > 0) pinnedHighlights.set(story.clusterId, urls);
+      }
+    }
+
+    const sourcePrompt = buildSourceSelectPrompt(geminiResponse.sections, clusterItemsMap, pinnedHighlights);
     const sourceRaw = yield* gemini.generateJson({
       maxOutputTokens: 16384,
       model: "gemini-2.5-flash",
@@ -373,7 +403,7 @@ export const writeEdition = (
       sourceResponse.picks.map((p) => [p.clusterId, p.sources]),
     );
 
-    // --- Merge: attach sources to stories ---
+    // --- Merge: attach sources to stories, preserving editor highlights ---
     const sections = geminiResponse.sections.map((section) => {
       const stories = section.stories.map((story) => {
         const clusterRealItems: NewsletterItem[] = story.clusterId
@@ -383,14 +413,23 @@ export const writeEdition = (
           ? pickedByCluster.get(story.clusterId)
           : undefined;
 
+        const editorHighlights = (story.highlights ?? []).slice(0, 3);
+        const pinnedUrls = editorHighlights.map((h) => h.url);
+
         const sources = selectTopSources(
           picked?.map((p) => ({ reason: p.reason, url: p.url })),
           clusterRealItems,
+          pinnedUrls,
         );
+
+        // Keep only highlights whose URL survived into the final sources list
+        const finalHighlightUrls = new Set(sources.map((s) => s.url.toLowerCase()));
+        const highlights = editorHighlights.filter((h) => finalHighlightUrls.has(h.url.toLowerCase()));
 
         return {
           blurb: story.blurb,
           headline: story.headline,
+          ...(highlights.length > 0 ? { highlights } : {}),
           ...(story.imageUrl ? { imageUrl: story.imageUrl } : {}),
           sources,
         };

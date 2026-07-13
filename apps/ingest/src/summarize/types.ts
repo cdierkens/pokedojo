@@ -105,12 +105,24 @@ export const StorySourceSchema = S.Struct({
 
 export type StorySource = S.Schema.Type<typeof StorySourceSchema>;
 
+/** Editor-picked anchor link for a story (max 3 per story) */
+export const StoryHighlightSchema = S.Struct({
+  /** Non-rendered chain-of-thought debug field */
+  reason: S.String,
+  /** Must match a URL in the story's sources array */
+  url: S.String,
+});
+
+export type StoryHighlight = S.Schema.Type<typeof StoryHighlightSchema>;
+
 /** A single editorial story in the newsletter */
 export const EditorialStorySchema = S.Struct({
   /** 2-3 sentence editorial blurb */
   blurb: S.String,
   /** Punchy 5-10 word headline */
   headline: S.String,
+  /** Editor-picked anchor links (0..3). Absent = aggregate story. */
+  highlights: S.optional(S.Array(StoryHighlightSchema)),
   /** Optional image URL (best from the cluster) */
   imageUrl: S.optional(S.NullOr(S.String)),
   /** Source links */
@@ -162,7 +174,7 @@ export const GeminiRankedSourceSchema = S.Struct({
 
 export type GeminiRankedSource = S.Schema.Type<typeof GeminiRankedSourceSchema>;
 
-/** Raw story from Gemini — headline + blurb + optional top sources */
+/** Raw story from Gemini — headline + blurb + optional highlights */
 export const GeminiWriteStorySchema = S.Struct({
   /** 2-3 sentence editorial blurb */
   blurb: S.String,
@@ -170,9 +182,11 @@ export const GeminiWriteStorySchema = S.Struct({
   clusterId: S.optional(S.String),
   /** Punchy 5-10 word headline */
   headline: S.String,
+  /** Writer-chosen anchor URLs (0..3) — must match real cluster item URLs */
+  highlights: S.optional(S.Array(GeminiRankedSourceSchema)),
   /** Optional image URL (best from the cluster) */
   imageUrl: S.optional(S.NullOr(S.String)),
-  /** LLM-ranked top sources (max 3) — matched against real cluster items */
+  /** DEPRECATED: no longer produced by Pass 3a. Kept for backward compat with old responses. */
   topSources: S.optional(S.Array(GeminiRankedSourceSchema)),
 });
 

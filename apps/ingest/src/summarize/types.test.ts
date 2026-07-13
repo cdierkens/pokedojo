@@ -274,6 +274,34 @@ describe("GeminiRankedSourceSchema", () => {
 // GeminiWriteResponseSchema (with topSources)
 // ---------------------------------------------------------------------------
 
+describe("GeminiWriteResponseSchema with highlights", () => {
+  it("should decode a write response that includes highlights", async () => {
+    const raw = {
+      generatedAt: "2026-07-13T12:00:00Z",
+      id: "2026-07-13",
+      intro: "A big week.",
+      sections: [
+        {
+          category: "strategy",
+          emoji: "🎯",
+          stories: [
+            {
+              blurb: "Gardevoir adapts.",
+              headline: "Gardevoir Keeps Winning",
+              highlights: [
+                { reason: "editor anchor", url: "https://youtube.com/watch?v=1" },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const result = await Effect.runPromise(Schema.decodeUnknown(GeminiWriteResponseSchema)(raw));
+    expect(result.sections[0].stories[0].highlights).toHaveLength(1);
+    expect(result.sections[0].stories[0].highlights?.[0].url).toBe("https://youtube.com/watch?v=1");
+  });
+});
+
 describe("GeminiWriteResponseSchema with topSources", () => {
   it("should decode a write response that includes topSources", async () => {
     const raw = {

@@ -233,6 +233,50 @@ describe("selectTopSources", () => {
     expect(platforms).toContain("limitless");
   });
 
+  it("should place pinned URLs first, in the order given", () => {
+    const mixedCluster: NewsletterItem[] = [
+      makeItem({ source: "youtube", sourceLabel: "YouTube", title: "Video A", url: "https://youtube.com/watch?v=aaa" }),
+      makeItem({ source: "reddit", sourceLabel: "r/pkmntcg", title: "Discussion", url: "https://reddit.com/r/pkmntcg/xyz" }),
+      makeItem({ source: "pokebeach", sourceLabel: "PokéBeach", title: "Article", url: "https://pokebeach.com/x" }),
+      makeItem({ source: "limitless", sourceLabel: "Limitless", title: "Standings", url: "https://limitlesstcg.com/x" }),
+    ];
+
+    // Pin the reddit URL — it should come first even though youtube is first in the cluster
+    const result = selectTopSources(undefined, mixedCluster, ["https://reddit.com/r/pkmntcg/xyz"]);
+
+    expect(result[0].url).toBe("https://reddit.com/r/pkmntcg/xyz");
+    expect(result).toHaveLength(4);
+  });
+
+  it("should preserve pinned URL ordering across multiple highlights", () => {
+    const mixedCluster: NewsletterItem[] = [
+      makeItem({ source: "youtube", title: "A", url: "https://youtube.com/a" }),
+      makeItem({ source: "reddit", title: "B", url: "https://reddit.com/b" }),
+      makeItem({ source: "pokebeach", title: "C", url: "https://pokebeach.com/c" }),
+    ];
+
+    const result = selectTopSources(
+      undefined,
+      mixedCluster,
+      ["https://pokebeach.com/c", "https://reddit.com/b"],
+    );
+
+    expect(result[0].url).toBe("https://pokebeach.com/c");
+    expect(result[1].url).toBe("https://reddit.com/b");
+  });
+
+  it("should silently drop pinned URLs that don't match cluster items", () => {
+    const mixedCluster: NewsletterItem[] = [
+      makeItem({ source: "youtube", title: "A", url: "https://youtube.com/a" }),
+      makeItem({ source: "reddit", title: "B", url: "https://reddit.com/b" }),
+    ];
+
+    const result = selectTopSources(undefined, mixedCluster, ["https://example.com/ghost"]);
+
+    expect(result).toHaveLength(2);
+    expect(result[0].url).toBe("https://youtube.com/a");
+  });
+
   it("should allow duplicate platforms when no alternatives exist", () => {
     const youtubeOnly: NewsletterItem[] = [
       makeItem({ source: "youtube", sourceLabel: "Creator A (YouTube)", title: "Vid 1", url: "https://youtube.com/watch?v=111" }),

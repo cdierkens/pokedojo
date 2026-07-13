@@ -1,6 +1,7 @@
 import type { LoaderFunctionArgs } from 'react-router';
 
 import {
+  highlightVerb,
   NewsletterQueries,
   NewsletterQueriesLive,
 } from '@pokedojo/db';
@@ -105,34 +106,76 @@ export default function NewsletterDetail() {
               <span className="capitalize">{section.category.replace(/-/g, ' ')}</span>
             </h2>
             <div className="space-y-4">
-              {section.stories.map((story, i) => (
-                <div
-                  className="rounded-lg border border-border/50 bg-surface-100 p-5"
-                  key={`${section.category}-${String(i)}`}
-                >
-                  <h3 className="font-semibold text-content-primary mb-2">
-                    {story.headline}
-                  </h3>
-                  <p className="text-content-secondary text-sm mb-3">
-                    {story.blurb}
-                  </p>
-                  {story.sources.length > 0 && (
-                    <div className="flex flex-col gap-1.5 mt-2">
-                      {story.sources.map((src) => (
-                        <a
-                          className="text-sm text-brand hover:underline"
-                          href={src.url}
-                          key={src.url}
-                          rel="noopener noreferrer"
-                          target="_blank"
-                        >
-                          {src.title} — {src.label} ↗
-                        </a>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
+              {section.stories.map((story, i) => {
+                const highlightUrlSet = new Set(
+                  (story.highlights ?? []).map((h) => h.url.toLowerCase()),
+                );
+                const highlightSources = story.sources.filter((s) =>
+                  highlightUrlSet.has(s.url.toLowerCase()),
+                );
+                const supportingSources = story.sources.filter(
+                  (s) => !highlightUrlSet.has(s.url.toLowerCase()),
+                );
+
+                return (
+                  <div
+                    className="rounded-lg border border-border/50 bg-surface-100 p-5"
+                    key={`${section.category}-${String(i)}`}
+                  >
+                    <h3 className="font-semibold text-content-primary mb-2">
+                      {story.headline}
+                    </h3>
+                    <p className="text-content-secondary text-sm mb-3">
+                      {story.blurb}
+                    </p>
+
+                    {highlightSources.length > 0 && (
+                      <div className="flex flex-col gap-2 mt-3">
+                        {highlightSources.map((src) => (
+                          <a
+                            className="text-sm text-brand font-medium hover:underline"
+                            href={src.url}
+                            key={src.url}
+                            rel="noopener noreferrer"
+                            target="_blank"
+                          >
+                            <span className="text-content-muted mr-1.5">
+                              {highlightVerb(src.label)} →
+                            </span>
+                            {src.title ?? src.label}
+                            <span className="text-content-muted ml-1.5">
+                              · {src.label} ↗
+                            </span>
+                          </a>
+                        ))}
+                      </div>
+                    )}
+
+                    {supportingSources.length > 0 && (
+                      <div className="mt-3">
+                        {highlightSources.length > 0 && (
+                          <p className="text-xs uppercase tracking-wide text-content-muted mb-1.5">
+                            More coverage
+                          </p>
+                        )}
+                        <div className="flex flex-col gap-1">
+                          {supportingSources.map((src) => (
+                            <a
+                              className="text-sm text-content-tertiary hover:text-brand hover:underline"
+                              href={src.url}
+                              key={src.url}
+                              rel="noopener noreferrer"
+                              target="_blank"
+                            >
+                              {src.title ?? src.label} — {src.label} ↗
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </section>
         ))}
