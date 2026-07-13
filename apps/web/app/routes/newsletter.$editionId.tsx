@@ -142,7 +142,7 @@ export default function NewsletterDetail() {
                             rel="noopener noreferrer"
                             target="_blank"
                           >
-                            <h4 className="font-semibold text-content-primary mb-1.5 leading-snug">
+                            <h4 className="font-semibold text-brand mb-1.5 leading-snug hover:underline">
                               {src.title ?? src.label}
                             </h4>
                             <p className="text-xs uppercase tracking-wide text-content-muted">
@@ -169,7 +169,7 @@ export default function NewsletterDetail() {
                               rel="noopener noreferrer"
                               target="_blank"
                             >
-                              <p className="text-sm text-content-secondary mb-0.5 leading-snug">
+                              <p className="text-sm text-brand mb-0.5 leading-snug hover:underline">
                                 {src.title ?? src.label}
                               </p>
                               <p className="text-[10px] uppercase tracking-wide text-content-muted">
