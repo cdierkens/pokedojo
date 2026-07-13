@@ -107,11 +107,18 @@ export default function NewsletterDetail() {
             </h2>
             <div className="space-y-4">
               {section.stories.map((story, i) => {
-                const highlightUrlSet = new Set(
-                  (story.highlights ?? []).map((h) => h.url.toLowerCase()),
+                const sourceByUrl = new Map(
+                  story.sources.map((s) => [s.url.toLowerCase(), s]),
                 );
-                const highlightSources = story.sources.filter((s) =>
-                  highlightUrlSet.has(s.url.toLowerCase()),
+                const highlights = (story.highlights ?? [])
+                  .map((h) => {
+                    const src = sourceByUrl.get(h.url.toLowerCase());
+                    if (!src) return null;
+                    return { reason: h.reason, src };
+                  })
+                  .filter((h): h is { reason: string; src: typeof story.sources[number] } => h !== null);
+                const highlightUrlSet = new Set(
+                  highlights.map((h) => h.src.url.toLowerCase()),
                 );
                 const supportingSources = story.sources.filter(
                   (s) => !highlightUrlSet.has(s.url.toLowerCase()),
@@ -125,35 +132,37 @@ export default function NewsletterDetail() {
                     <h3 className="font-semibold text-content-primary mb-2">
                       {story.headline}
                     </h3>
-                    <p className="text-content-secondary text-sm mb-3">
+                    <p className="text-content-secondary text-sm mb-4">
                       {story.blurb}
                     </p>
 
-                    {highlightSources.length > 0 && (
-                      <div className="flex flex-col gap-2 mt-3">
-                        {highlightSources.map((src) => (
+                    {highlights.length > 0 && (
+                      <div className="flex flex-col gap-3">
+                        {highlights.map(({ reason, src }) => (
                           <a
-                            className="text-sm text-brand font-medium hover:underline"
+                            className="block rounded-md border border-border/40 bg-surface-50 p-4 transition hover:border-brand hover:bg-surface-100"
                             href={src.url}
                             key={src.url}
                             rel="noopener noreferrer"
                             target="_blank"
                           >
-                            <span className="text-content-muted mr-1.5">
-                              {highlightVerb(src.label)} →
-                            </span>
-                            {src.title ?? src.label}
-                            <span className="text-content-muted ml-1.5">
-                              · {src.label} ↗
-                            </span>
+                            <h4 className="font-semibold text-content-primary mb-1 leading-snug">
+                              {src.title ?? src.label}
+                            </h4>
+                            <p className="text-sm text-content-secondary mb-2">
+                              {reason}
+                            </p>
+                            <p className="text-xs uppercase tracking-wide text-content-muted">
+                              {highlightVerb(src.label)} on {src.label} ↗
+                            </p>
                           </a>
                         ))}
                       </div>
                     )}
 
                     {supportingSources.length > 0 && (
-                      <div className="mt-3">
-                        {highlightSources.length > 0 && (
+                      <div className="mt-4">
+                        {highlights.length > 0 && (
                           <p className="text-xs uppercase tracking-wide text-content-muted mb-1.5">
                             More coverage
                           </p>
