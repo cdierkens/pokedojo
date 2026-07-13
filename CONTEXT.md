@@ -141,6 +141,13 @@ External APIs ──→ Source ──→ BigQuery (raw_items) ──→ Transfor
 - **Board state**: Serialized game state for a scenario step. Must be deterministic and serializable — not React component state.
 - **Game action vs game event**: `GameAction` is a player choice (play card, attack, retreat). `GameEvent` is a consequence/state change (damage dealt, prize taken). Defined in `packages/types`.
 
+### Newsletter terms
+
+- **Story**: One editorial unit in a newsletter edition. Has headline, blurb, and 0..5 source links. Grouped into sections by category.
+- **Highlight**: A source link the writer flagged as the editorial anchor for a story — the link a reader should click if they only click one. Optional, 0..3 per story, counts against the 5-source cap. When absent, the story renders as aggregate (all sources equal weight). _Avoid:_ "primary" (implies exactly one), "featured" (overloaded with meta content).
+- **Supporting source**: A source link that fills out the story after highlights are picked. Selected by the source-selection pass (Pass 3b) with platform-diversity constraints. Renders below/after highlights.
+- **Aggregate story**: A story with zero highlights — all sources rendered equally. Used when no single link is the clear anchor (e.g., a broad meta-shift story synthesized from many sources).
+
 ### Naming conventions
 
 - **Card doc ID**: `{LIVE_CODE}-{localId}` (e.g., `SSP-076`, `SVI-001`). Padding is era-dependent.
