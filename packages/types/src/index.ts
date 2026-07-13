@@ -36,36 +36,29 @@ export type {
 } from "./game-action.js";
 
 export {
-  GAME_LOG_ENTRY_KINDS,
-  GameLogEntrySchema,
-} from "./game-log.js";
+  GameSummarySchema,
+} from "./game-summary.js";
 export type {
-  GameLogEntry,
-  GameLogEntryKind,
-} from "./game-log.js";
+  GameSummary,
+} from "./game-summary.js";
 
-export { GameSummarySchema } from "./game-summary.js";
-export type { GameSummary } from "./game-summary.js";
-
-export { GameSchema } from "./game.js";
-export type { Game } from "./game.js";
-
+export * as GameIR from "./game/index.js";
 export {
   GlossaryCategoryLiteral,
   GlossaryConfidenceLiteral,
   GlossaryDocSchema,
   GlossarySourceRefSchema,
 } from "./glossary-doc.js";
+
 export type {
   GlossaryCategory,
   GlossaryConfidence,
   GlossaryDoc,
   GlossarySourceRef,
 } from "./glossary-doc.js";
-
 export { GlossaryTermSchema, SourceRefSchema } from "./glossary.js";
-export type { GlossaryTerm, SourceRef } from "./glossary.js";
 
+export type { GlossaryTerm, SourceRef } from "./glossary.js";
 export {
   BeltSchema,
   DecisionKataContentSchema,
@@ -84,6 +77,7 @@ export {
   TrueFalseQuestionSchema,
   UserBeltProgressSchema,
 } from "./kata.js";
+
 export type {
   Belt,
   DecisionKataContent,
@@ -102,6 +96,17 @@ export type {
   TrueFalseQuestion,
   UserBeltProgress,
 } from "./kata.js";
+export {
+  ActionAlternativeSchema,
+  ActionEventSchema,
+  ActionEventTypeSchema,
+  ActionStepSchema,
+  CardRefSchema,
+  EnergyAttachmentSchema,
+  ProReplayScenarioSchema,
+  ReplayBoardStateSchema,
+  SourceMatchSchema,
+} from "./pro-replay.js";
 
 /**
  * Core TCG Card Definition
@@ -118,17 +123,6 @@ export const CardSchema = S.Struct({
 
 export type Card = S.Schema.Type<typeof CardSchema>;
 
-export {
-  ActionAlternativeSchema,
-  ActionEventSchema,
-  ActionEventTypeSchema,
-  ActionStepSchema,
-  CardRefSchema,
-  EnergyAttachmentSchema,
-  ProReplayScenarioSchema,
-  ReplayBoardStateSchema,
-  SourceMatchSchema,
-} from "./pro-replay.js";
 export type {
   ActionAlternative,
   ActionEvent,
@@ -140,6 +134,9 @@ export type {
   ReplayBoardState,
   SourceMatch,
 } from "./pro-replay.js";
+export { SavedGameSchema } from "./saved-game.js";
+
+export type { SavedGame } from "./saved-game.js";
 
 /**
  * Interactive Lesson Scenario (Jump Start)

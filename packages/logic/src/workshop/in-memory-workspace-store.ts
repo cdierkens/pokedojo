@@ -1,4 +1,4 @@
-import type { Deck, Game } from "@pokedojo/types";
+import type { Deck, SavedGame } from "@pokedojo/types";
 
 import { Effect, Layer, Option, Ref } from "effect";
 
@@ -15,7 +15,7 @@ export const InMemoryWorkspaceStoreLayer = Layer.effect(
   WorkspaceStore,
   Effect.gen(function* () {
     const decksRef = yield* Ref.make(new Map<string, Deck>());
-    const gamesRef = yield* Ref.make(new Map<string, Game>());
+    const gamesRef = yield* Ref.make(new Map<string, SavedGame>());
 
     const service: WorkspaceStoreService = {
       deleteDeck: (id) =>
@@ -25,7 +25,7 @@ export const InMemoryWorkspaceStoreLayer = Layer.effect(
           return next;
         }),
 
-      deleteGame: (id) =>
+      deleteSavedGame: (id) =>
         Ref.update(gamesRef, (m) => {
           const next = new Map(m);
           next.delete(id);
@@ -37,7 +37,7 @@ export const InMemoryWorkspaceStoreLayer = Layer.effect(
           Effect.map((m) => Option.fromNullable(m.get(id))),
         ),
 
-      getGame: (id) =>
+      getSavedGame: (id) =>
         Ref.get(gamesRef).pipe(
           Effect.map((m) => Option.fromNullable(m.get(id))),
         ),
@@ -64,7 +64,7 @@ export const InMemoryWorkspaceStoreLayer = Layer.effect(
           return next;
         }),
 
-      saveGame: (game) =>
+      saveSavedGame: (game) =>
         Ref.update(gamesRef, (m) => {
           const next = new Map(m);
           next.set(game.id, game);

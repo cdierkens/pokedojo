@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { DeckSchema } from "./deck.js";
 import { GameSummarySchema } from "./game-summary.js";
-import { GameSchema } from "./game.js";
+import { SavedGameSchema } from "./saved-game.js";
 
 describe("Workshop schemas — decode roundtrip", () => {
   it("DeckSchema decodes a well-formed deck", () => {
@@ -20,6 +20,7 @@ describe("Workshop schemas — decode roundtrip", () => {
 
   it("GameSummarySchema decodes with null winner", () => {
     const summary = {
+      coverage: 1,
       knockoutsByPlayer: { opponent: 0, self: 0 },
       prizesByPlayer: { opponent: 0, self: 0 },
       totalEntries: 12,
@@ -29,7 +30,7 @@ describe("Workshop schemas — decode roundtrip", () => {
     expect(S.decodeUnknownSync(GameSummarySchema)(summary)).toEqual(summary);
   });
 
-  it("GameSchema decodes with an embedded summary", () => {
+  it("SavedGameSchema decodes with an embedded summary", () => {
     const game = {
       createdAt: 1_700_000_000_000,
       deckId: "deck-1",
@@ -37,14 +38,15 @@ describe("Workshop schemas — decode roundtrip", () => {
       opponentName: "Wonder_Squid",
       rawLog: "Setup\n...\n",
       summary: {
-        knockoutsByPlayer: { opponent: 3, self: 5 },
+        coverage: 1,
+      knockoutsByPlayer: { opponent: 3, self: 5 },
         prizesByPlayer: { opponent: 3, self: 6 },
         totalEntries: 243,
         turnCount: 9,
         winner: "self" as const,
       },
     };
-    expect(S.decodeUnknownSync(GameSchema)(game)).toEqual(game);
+    expect(S.decodeUnknownSync(SavedGameSchema)(game)).toEqual(game);
   });
 
   it("DeckSchema rejects missing required fields", () => {

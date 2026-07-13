@@ -1,4 +1,4 @@
-import type { Deck, Game } from "@pokedojo/types";
+import type { Deck, SavedGame } from "@pokedojo/types";
 
 import { Effect, Option } from "effect";
 import { describe, expect, it } from "vitest";
@@ -24,14 +24,15 @@ const olderDeck: Deck = {
   updatedAt: 1_600_000_000_000,
 };
 
-const sampleGame: Game = {
+const sampleSavedGame: SavedGame = {
   createdAt: 1_700_000_200_000,
   deckId: "deck-1",
   id: "game-1",
   opponentName: "Wonder_Squid",
   rawLog: "Setup\n...\n",
   summary: {
-    knockoutsByPlayer: { opponent: 3, self: 5 },
+    coverage: 1,
+      knockoutsByPlayer: { opponent: 3, self: 5 },
     prizesByPlayer: { opponent: 3, self: 6 },
     totalEntries: 243,
     turnCount: 9,
@@ -92,8 +93,8 @@ describe("InMemoryWorkspaceStore", () => {
   it("filters games by deckId", async () => {
     const games = await runWithStore((store) =>
       Effect.gen(function* () {
-        yield* store.saveGame(sampleGame);
-        yield* store.saveGame({ ...sampleGame, deckId: "deck-2", id: "game-2" });
+        yield* store.saveSavedGame(sampleSavedGame);
+        yield* store.saveSavedGame({ ...sampleSavedGame, deckId: "deck-2", id: "game-2" });
         return yield* store.listGamesForDeck("deck-1");
       }),
     );
@@ -104,9 +105,9 @@ describe("InMemoryWorkspaceStore", () => {
   it("orders games by createdAt descending", async () => {
     const games = await runWithStore((store) =>
       Effect.gen(function* () {
-        yield* store.saveGame(sampleGame);
-        yield* store.saveGame({
-          ...sampleGame,
+        yield* store.saveSavedGame(sampleSavedGame);
+        yield* store.saveSavedGame({
+          ...sampleSavedGame,
           createdAt: 1_700_000_300_000,
           id: "game-2",
         });

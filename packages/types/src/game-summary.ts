@@ -14,6 +14,7 @@ const PlayerCounts = S.Struct({
 });
 
 export const GameSummarySchema = S.Struct({
+  coverage: S.Number,
   knockoutsByPlayer: PlayerCounts,
   prizesByPlayer: PlayerCounts,
   totalEntries: S.Number,

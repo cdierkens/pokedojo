@@ -1,7 +1,8 @@
-import type { Deck, Game, GameLogEntry } from "@pokedojo/types";
+import type { Deck, GameIR, SavedGame } from "@pokedojo/types";
 
 import { WorkspaceStore } from "@pokedojo/logic";
-import { parseGameLog } from "@pokedojo/logic/src/game-log/parser";
+import { annotateGame, unparsedMoves } from "@pokedojo/logic/src/game/annotate";
+import { parseGame } from "@pokedojo/logic/src/game/parser";
 import { Effect, Option } from "effect";
 import { ArrowLeft, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -13,8 +14,8 @@ import { runWorkshop } from "~/lib/run-workshop";
 interface LoadResult {
   readonly annotatedLog: string;
   readonly deck: Deck;
-  readonly entries: readonly GameLogEntry[];
-  readonly game: Game;
+  readonly game: SavedGame;
+  readonly parsed: GameIR.Game;
   readonly unparsedLines: readonly UnparsedLineInfo[];
 }
 
@@ -27,7 +28,9 @@ export default function GameReview() {
   const params = useParams();
   const deckId = params.deckId ?? "";
   const gameId = params.gameId ?? "";
-  const [data, setData] = useState<"loading" | "not-found" | LoadResult>("loading");
+  const [data, setData] = useState<"loading" | "not-found" | LoadResult>(
+    "loading",
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -36,23 +39,30 @@ export default function GameReview() {
       if (cancelled) return;
       setData(next ?? "not-found");
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [deckId, gameId]);
 
   if (data === "loading") {
-    return <p className="container mx-auto px-6 py-12 text-content-subtle">Loading…</p>;
+    return (
+      <p className="container mx-auto px-6 py-12 text-content-subtle">
+        Loading…
+      </p>
+    );
   }
   if (data === "not-found") {
     return (
       <div className="container mx-auto px-6 py-12">
         <p>Game not found.</p>
-        <Link className="text-brand" to="/toolbelt/workshop">← Back to workshop</Link>
+        <Link className="text-brand" to="/toolbelt/workshop">
+          ← Back to workshop
+        </Link>
       </div>
     );
   }
 
-  const { annotatedLog, deck, entries, game, unparsedLines } = data;
-  const entriesByTurn = groupByTurn(entries);
+  const { annotatedLog, deck, game, parsed, unparsedLines } = data;
 
   return (
     <div className="container mx-auto px-6 py-12 max-w-4xl">
@@ -74,16 +84,20 @@ export default function GameReview() {
         <CopyButton label="Copy annotated log" text={annotatedLog} />
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
         <Stat label="Result" value={resultLabel(game.summary.winner)} />
         <Stat label="Turns" value={String(game.summary.turnCount)} />
         <Stat
           label="Prizes (you / opp)"
-          value={`${game.summary.prizesByPlayer.self} / ${game.summary.prizesByPlayer.opponent}`}
+          value={`${String(game.summary.prizesByPlayer.self)} / ${String(game.summary.prizesByPlayer.opponent)}`}
         />
         <Stat
           label="KOs (you / opp)"
-          value={`${game.summary.knockoutsByPlayer.self} / ${game.summary.knockoutsByPlayer.opponent}`}
+          value={`${String(game.summary.knockoutsByPlayer.self)} / ${String(game.summary.knockoutsByPlayer.opponent)}`}
+        />
+        <Stat
+          label="Coverage"
+          value={`${(parsed.coverage.ratio * 100).toFixed(0)}%`}
         />
       </div>
 
@@ -93,32 +107,40 @@ export default function GameReview() {
             {unparsedLines.length} unparsed line(s)
           </summary>
           <pre className="mt-2 text-xs font-mono whitespace-pre-wrap">
-            {unparsedLines.map((u) => `${String(u.lineNumber)}: ${u.raw}`).join("\n")}
+            {unparsedLines
+              .map((u) => `${String(u.lineNumber)}: ${u.raw}`)
+              .join("\n")}
           </pre>
         </details>
       )}
 
       <div className="space-y-4">
-        {[...entriesByTurn.entries()].map(([turn, group]) => (
-          <div className="rounded-xl border border-border/50 bg-surface-raised p-4" key={turn}>
+        {parsed.turns.map((turn) => (
+          <div
+            className="rounded-xl border border-border/50 bg-surface-raised p-4"
+            key={turn.turnNumber}
+          >
             <h2 className="text-lg font-bold mb-2">
-              Turn {turn === 0 ? "0 (setup)" : turn}
+              Turn {String(turn.turnNumber)} · {turn.actor}
             </h2>
             <ol className="space-y-1">
-              {group.map((entry, i) => (
+              {turn.moves.map((move, i) => (
                 <li
                   className={`text-sm flex items-baseline gap-2 ${
-                    entry.player === "self" ? "text-blue-600 dark:text-blue-400" : "text-purple-600 dark:text-purple-400"
+                    move.actor === "self"
+                      ? "text-blue-600 dark:text-blue-400"
+                      : "text-purple-600 dark:text-purple-400"
                   }`}
-                  key={`${String(turn)}-${String(i)}`}
+                  key={`${String(turn.turnNumber)}-${String(i)}`}
                 >
                   <span className="text-xs font-mono text-content-subtle w-8">
-                    {entry.player === "self" ? "you" : "opp"}
+                    {move.actor === "self" ? "you" : "opp"}
                   </span>
-                  <span className="text-xs font-mono text-content-subtle w-32 truncate">
-                    {entry.kind}
+                  <span className="text-xs font-mono text-content-subtle w-40 truncate">
+                    {move.type === "action" ? "A " : "E "}
+                    {move.kind}
                   </span>
-                  <span className="flex-1">{describeEntry(entry)}</span>
+                  <span className="flex-1">{describeMove(move)}</span>
                 </li>
               ))}
             </ol>
@@ -140,8 +162,6 @@ export function meta() {
 function CopyButton({ label, text }: { label: string; text: string }) {
   const [copied, setCopied] = useState(false);
   const handleCopy = () => {
-    // Clipboard API can reject (e.g. non-secure context). Swallow via .catch
-    // — this is a UX affordance, not a data operation.
     navigator.clipboard
       .writeText(text)
       .then(() => {
@@ -164,51 +184,45 @@ function CopyButton({ label, text }: { label: string; text: string }) {
   );
 }
 
-function describeEntry(entry: { kind: string; meta: Record<string, unknown> }): string {
-  const parts = Object.entries(entry.meta)
-    .filter(([, v]) => v !== undefined && v !== null && v !== "")
-    .map(([k, v]) => `${k}=${formatValue(v)}`);
-  return parts.join(" · ") || "—";
-}
-
-function formatValue(v: unknown): string {
-  if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") {
-    return String(v);
+function describeMove(move: GameIR.Move): string {
+  const parts: string[] = [];
+  if (move.card !== undefined) parts.push(move.card.name);
+  if (move.type === "event" && move.amount !== undefined) {
+    parts.push(`(${String(move.amount)})`);
   }
-  if (Array.isArray(v)) return `[${v.map(formatValue).join(", ")}]`;
-  return JSON.stringify(v);
-}
-
-function groupByTurn<T extends { turnNumber: number }>(
-  entries: readonly T[],
-): Map<number, T[]> {
-  const map = new Map<number, T[]>();
-  for (const entry of entries) {
-    const bucket = map.get(entry.turnNumber);
-    if (bucket) bucket.push(entry);
-    else map.set(entry.turnNumber, [entry]);
+  if (move.type === "action" && move.effects.length > 0) {
+    const effectSummary = move.effects
+      .map((e) => e.kind.toLowerCase())
+      .join(", ");
+    parts.push(`→ ${effectSummary}`);
   }
-  return map;
+  return parts.join(" ") || move.raw;
 }
 
-async function load(deckId: string, gameId: string): Promise<LoadResult | null> {
+async function load(
+  deckId: string,
+  gameId: string,
+): Promise<LoadResult | null> {
   const raw = await runWorkshop(
     Effect.gen(function* () {
       const store = yield* WorkspaceStore;
-      const gameOpt = yield* store.getGame(gameId);
+      const gameOpt = yield* store.getSavedGame(gameId);
       const deckOpt = yield* store.getDeck(deckId);
       if (Option.isNone(gameOpt) || Option.isNone(deckOpt)) return null;
-      return { deck: Option.getOrThrow(deckOpt), game: Option.getOrThrow(gameOpt) };
+      return {
+        deck: Option.getOrThrow(deckOpt),
+        game: Option.getOrThrow(gameOpt),
+      };
     }),
   );
   if (raw === null) return null;
-  const parsed = await Effect.runPromise(parseGameLog(raw.game.rawLog, "cdierkens"));
+  const parsed = await Effect.runPromise(parseGame(raw.game.rawLog));
   return {
-    annotatedLog: parsed.annotatedLog,
+    annotatedLog: annotateGame(parsed),
     deck: raw.deck,
-    entries: parsed.entries,
     game: raw.game,
-    unparsedLines: parsed.unparsedLines,
+    parsed,
+    unparsedLines: unparsedMoves(parsed),
   };
 }
 
@@ -221,7 +235,9 @@ function resultLabel(winner: "opponent" | "self" | null): string {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl border border-border/50 bg-surface-raised p-4">
-      <div className="text-xs text-content-subtle uppercase tracking-wide">{label}</div>
+      <div className="text-xs text-content-subtle uppercase tracking-wide">
+        {label}
+      </div>
       <div className="text-xl font-bold mt-1">{value}</div>
     </div>
   );
