@@ -1,6 +1,6 @@
 import type { NewsletterEditionDoc } from "@pokedojo/db";
 
-import { highlightVerb } from "@pokedojo/db";
+import { highlightVerb } from "@pokedojo/db/newsletter-verb";
 import {
   Body,
   Container,
