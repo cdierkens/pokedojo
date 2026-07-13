@@ -154,9 +154,10 @@ export interface WriteEditionOptions {
 // ---------------------------------------------------------------------------
 
 /**
- * Pick up to MAX_SOURCES items, enforcing platform diversity:
- * 1. Best item from each unique platform (one per platform)
- * 2. Fill remaining slots with next-best from any platform
+ * Pick up to MAX_SOURCES items, enforcing pinned-first ordering and platform diversity:
+ * 0. Pinned URLs (editor highlights) go first, in the order given.
+ * 1. Best item from each unique platform (one per platform) fills remaining slots.
+ * 2. Fill remaining slots with next-best from any platform.
  *
  * Uses LLM picks as the priority ordering when available,
  * falls back to cluster item order.
@@ -164,46 +165,19 @@ export interface WriteEditionOptions {
 export function selectTopSources(
   llmRanked: readonly GeminiRankedSource[] | undefined,
   clusterItems: readonly NewsletterItem[],
+  pinnedUrls: readonly string[] = [],
 ): { label: string; title: string; url: string }[] {
   // Only consider items with actual URLs
   const validItems = clusterItems.filter((item) => item.url.length > 0);
-
-  // Build priority-ordered candidate list: LLM picks first, then remaining cluster items
   const itemsByUrl = new Map(
     validItems.map((item) => [item.url.toLowerCase(), item]),
   );
-  const candidates: NewsletterItem[] = [];
-  const usedUrls = new Set<string>();
 
-  // LLM picks get priority ordering
-  if (llmRanked && llmRanked.length > 0) {
-    for (const ranked of llmRanked) {
-      if (!ranked.url) continue;
-      const item = itemsByUrl.get(ranked.url.toLowerCase());
-      if (item && !usedUrls.has(item.url.toLowerCase())) {
-        candidates.push(item);
-        usedUrls.add(item.url.toLowerCase());
-      }
-    }
-  }
-
-  // Append remaining valid items not already in candidates
-  for (const item of validItems) {
-    if (!usedUrls.has(item.url.toLowerCase())) {
-      candidates.push(item);
-      usedUrls.add(item.url.toLowerCase());
-    }
-  }
-
-  // --- Platform-diverse selection ---
-  // Pass 1: Pick the best (first) item from each unique platform
   const result: { label: string; title: string; url: string }[] = [];
   const pickedPlatforms = new Set<string>();
   const pickedUrls = new Set<string>();
 
-  for (const item of candidates) {
-    if (result.length >= MAX_SOURCES) break;
-    if (pickedPlatforms.has(item.source)) continue;
+  const push = (item: NewsletterItem): void => {
     pickedPlatforms.add(item.source);
     pickedUrls.add(item.url.toLowerCase());
     result.push({
@@ -211,19 +185,54 @@ export function selectTopSources(
       title: item.title,
       url: item.url,
     });
+  };
+
+  // Pass 0: Pinned highlights first, in given order
+  for (const url of pinnedUrls) {
+    if (result.length >= MAX_SOURCES) break;
+    const item = itemsByUrl.get(url.toLowerCase());
+    if (item && !pickedUrls.has(item.url.toLowerCase())) {
+      push(item);
+    }
   }
 
-  // Pass 2: Fill remaining slots from any platform (allow duplicates)
+  // Build priority-ordered candidate list for supporting picks:
+  // LLM picks first, then remaining cluster items
+  const candidates: NewsletterItem[] = [];
+  const seenInCandidates = new Set<string>();
+
+  if (llmRanked && llmRanked.length > 0) {
+    for (const ranked of llmRanked) {
+      if (!ranked.url) continue;
+      const item = itemsByUrl.get(ranked.url.toLowerCase());
+      if (item && !seenInCandidates.has(item.url.toLowerCase()) && !pickedUrls.has(item.url.toLowerCase())) {
+        candidates.push(item);
+        seenInCandidates.add(item.url.toLowerCase());
+      }
+    }
+  }
+
+  for (const item of validItems) {
+    if (!seenInCandidates.has(item.url.toLowerCase()) && !pickedUrls.has(item.url.toLowerCase())) {
+      candidates.push(item);
+      seenInCandidates.add(item.url.toLowerCase());
+    }
+  }
+
+  // Pass 1: fill from unique platforms
+  for (const item of candidates) {
+    if (result.length >= MAX_SOURCES) break;
+    if (pickedPlatforms.has(item.source)) continue;
+    if (pickedUrls.has(item.url.toLowerCase())) continue;
+    push(item);
+  }
+
+  // Pass 2: fill remaining slots from any platform
   if (result.length < MAX_SOURCES) {
     for (const item of candidates) {
       if (result.length >= MAX_SOURCES) break;
       if (pickedUrls.has(item.url.toLowerCase())) continue;
-      pickedUrls.add(item.url.toLowerCase());
-      result.push({
-        label: item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source,
-        title: item.title,
-        url: item.url,
-      });
+      push(item);
     }
   }
 
@@ -394,7 +403,7 @@ export const writeEdition = (
       sourceResponse.picks.map((p) => [p.clusterId, p.sources]),
     );
 
-    // --- Merge: attach sources to stories ---
+    // --- Merge: attach sources to stories, preserving editor highlights ---
     const sections = geminiResponse.sections.map((section) => {
       const stories = section.stories.map((story) => {
         const clusterRealItems: NewsletterItem[] = story.clusterId
@@ -404,14 +413,23 @@ export const writeEdition = (
           ? pickedByCluster.get(story.clusterId)
           : undefined;
 
+        const editorHighlights = (story.highlights ?? []).slice(0, 3);
+        const pinnedUrls = editorHighlights.map((h) => h.url);
+
         const sources = selectTopSources(
           picked?.map((p) => ({ reason: p.reason, url: p.url })),
           clusterRealItems,
+          pinnedUrls,
         );
+
+        // Keep only highlights whose URL survived into the final sources list
+        const finalHighlightUrls = new Set(sources.map((s) => s.url.toLowerCase()));
+        const highlights = editorHighlights.filter((h) => finalHighlightUrls.has(h.url.toLowerCase()));
 
         return {
           blurb: story.blurb,
           headline: story.headline,
+          ...(highlights.length > 0 ? { highlights } : {}),
           ...(story.imageUrl ? { imageUrl: story.imageUrl } : {}),
           sources,
         };
