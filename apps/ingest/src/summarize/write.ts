@@ -29,9 +29,13 @@ Style rules:
 - Use present tense for current events ("Charizard ex dominates..." not "dominated")
 - Include specific details when available (player names, deck archetypes, tournament names)
 
-Source ranking rules:
-- Do NOT pick sources in this pass. Leave topSources empty or omit it.
-- Source selection happens in a dedicated follow-up pass with full newsletter context.
+Highlight rules — YOUR job in this pass:
+- For each story, you MAY name up to 3 URLs as "highlights" — the links a reader should click if they only click one.
+- Prefer 1-2 highlights when the story has a clear anchor (one video or article that IS the story — e.g., a single tournament recap, a single card reveal).
+- Use 0 highlights for aggregate stories where many sources contribute roughly equally (e.g., a broad meta shift synthesized from multiple takes).
+- Never more than 3 highlights per story. Never invent URLs — copy exactly from the input storyItems.
+- Include a short "reason" per highlight explaining why it's the anchor (not shown to readers; used for debugging).
+- Do NOT fill in the remaining supporting sources — a follow-up pass handles that with global platform-diversity constraints.
 
 Output format — respond with valid JSON:
 {
@@ -47,14 +51,17 @@ Output format — respond with valid JSON:
           "clusterId": "the-cluster-id-from-input",
           "headline": "Short Punchy Headline",
           "blurb": "2-3 sentence editorial summary.",
-          "imageUrl": "optional-best-image-url"
+          "imageUrl": "optional-best-image-url",
+          "highlights": [
+            { "url": "https://exact-url-from-input", "reason": "why this is the anchor" }
+          ]
         }
       ]
     }
   ]
 }
 
-Each story MUST include the clusterId from the input data so sources can be matched correctly.
+Each story MUST include the clusterId from the input data so sources can be matched correctly. The "highlights" array is optional — omit it or use [] for aggregate stories.
 
 Group stories by section. Order sections by importance (tournament results first, community last).`;
 
@@ -108,7 +115,7 @@ Write the Dojo Dispatch newsletter for these ${stories.length} stories:
 
 ${JSON.stringify(stories, null, 2)}
 
-Always include the "clusterId" field from each story's input data in your output. Do NOT include topSources — source selection is handled separately.${historyBlock}
+Always include the "clusterId" field from each story's input data in your output. For each story, decide whether it has a clear anchor (1-2 highlights) or is an aggregate (0 highlights). Never more than 3.${historyBlock}
 
 Remember: group by section, pick the best image from each story's items (prefer PokéBeach/Pokemon.com images over YouTube thumbnails).`;
 }
