@@ -107,7 +107,7 @@ export function ImportExportButtons({ onImport }: { onImport?: () => void }) {
     <div className="flex flex-col gap-2">
       <div className="flex gap-2">
         <button
-          className="inline-flex items-center gap-2 rounded-lg border border-border/50 bg-surface px-3 py-1.5 text-sm hover:border-brand/50"
+          className="inline-flex items-center gap-2 rounded-lg border border-border/50 bg-surface-raised px-3 py-1.5 text-sm hover:border-brand/50"
           onClick={handleExport}
           type="button"
         >
@@ -115,7 +115,7 @@ export function ImportExportButtons({ onImport }: { onImport?: () => void }) {
           Export
         </button>
         <button
-          className="inline-flex items-center gap-2 rounded-lg border border-border/50 bg-surface px-3 py-1.5 text-sm hover:border-brand/50"
+          className="inline-flex items-center gap-2 rounded-lg border border-border/50 bg-surface-raised px-3 py-1.5 text-sm hover:border-brand/50"
           onClick={() => fileRef.current?.click()}
           type="button"
         >

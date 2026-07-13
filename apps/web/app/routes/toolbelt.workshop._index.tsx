@@ -64,7 +64,7 @@ export default function WorkshopIndex() {
 
       <form className="mb-8 flex gap-2" onSubmit={handleCreate}>
         <input
-          className="flex-1 rounded-lg border border-border/50 bg-surface px-4 py-2 focus:border-brand focus:outline-none"
+          className="flex-1 rounded-lg border border-border/50 bg-surface-raised px-4 py-2 focus:border-brand focus:outline-none"
           onChange={(e) => setName(e.target.value)}
           placeholder="New deck name (optional)"
           type="text"
@@ -82,14 +82,14 @@ export default function WorkshopIndex() {
       {decks === null ? (
         <p className="text-content-subtle">Loading…</p>
       ) : decks.length === 0 ? (
-        <div className="rounded-xl border border-border/30 bg-surface/50 p-8 text-center text-content-subtle">
+        <div className="rounded-xl border border-border/30 bg-surface-raised/50 p-8 text-center text-content-subtle">
           No decks yet. Create one above to get started.
         </div>
       ) : (
         <ul className="space-y-3">
           {decks.map((deck) => (
             <li
-              className="group flex items-center justify-between rounded-xl border border-border/50 bg-surface p-4 hover:border-brand/50 transition-colors"
+              className="group flex items-center justify-between rounded-xl border border-border/50 bg-surface-raised p-4 hover:border-brand/50 transition-colors"
               key={deck.id}
             >
               <Link className="flex-1 min-w-0" to={`/toolbelt/workshop/${deck.id}`}>

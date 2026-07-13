@@ -34,6 +34,10 @@ export function parseGameLog(
 
     const entries: GameLogEntry[] = [];
     const unparsedLines: UnparsedLine[] = [];
+    // Map raw source line number -> parsed entry (or null when unparsed).
+    // Decoration lines / blanks / turn headers are absent from this map
+    // and rendered as SKIP in the annotated log.
+    const lineDisposition = new Map<number, GameLogEntry | null>();
 
     for (const chunk of chunks) {
       if (chunk.turnNumber > 0 && chunk.actor !== null) {
@@ -44,13 +48,21 @@ export function parseGameLog(
           turnNumber: chunk.turnNumber,
         });
       }
-      const { entries: chunkEntries, unparsedBlocks } = dispatchChunk(
+      const { entries: chunkEntries, trace, unparsedBlocks } = dispatchChunk(
         chunk,
         selfHandle,
       );
       entries.push(...chunkEntries);
+      for (const step of trace) {
+        lineDisposition.set(step.lineNumber, step.entry);
+      }
       for (const block of unparsedBlocks) {
-        if (isDecoration(block.line.text)) continue;
+        if (isDecoration(block.line.text)) {
+          // Overwrite the null from the trace so annotated log labels
+          // it as decoration rather than UNPARSED.
+          lineDisposition.delete(block.line.lineNumber);
+          continue;
+        }
         unparsedLines.push({
           lineNumber: block.line.lineNumber,
           raw: block.line.text,
@@ -64,8 +76,53 @@ export function parseGameLog(
       }
     }
 
-    return { entries, selfHandle, source, unparsedLines };
+    const annotatedLog = buildAnnotatedLog(source, lineDisposition);
+
+    return { annotatedLog, entries, selfHandle, source, unparsedLines };
   });
+}
+
+/**
+ * Build a per-line trace of the raw log annotated with what each line
+ * parsed to. Format per line:
+ *   `NNNN | <raw>    << KIND meta_summary`  (parsed)
+ *   `NNNN | <raw>    << UNPARSED`           (matcher gap)
+ *   `NNNN | <raw>`                          (decoration / blank / header)
+ *
+ * Designed for pasting into a fixture / chat when iterating on the
+ * parser — the entire log is present so you can see what led up to
+ * an unparsed line.
+ */
+function buildAnnotatedLog(
+  source: string,
+  disposition: ReadonlyMap<number, GameLogEntry | null>,
+): string {
+  const lines = source.split("\n");
+  const width = String(lines.length).length;
+  const rendered = lines.map((raw, i) => {
+    const lineNumber = i + 1;
+    const prefix = `${String(lineNumber).padStart(width, " ")} | ${raw}`;
+    if (!disposition.has(lineNumber)) return prefix;
+    const entry = disposition.get(lineNumber);
+    if (entry === null || entry === undefined) return `${prefix}    << UNPARSED`;
+    const metaSummary = summarizeMeta(entry.meta);
+    const suffix = metaSummary.length > 0
+      ? `${entry.kind} ${metaSummary}`
+      : entry.kind;
+    return `${prefix}    << ${suffix}`;
+  });
+  return rendered.join("\n");
+}
+
+function formatMetaValue(v: unknown): string {
+  if (typeof v === "string") return v.length > 40 ? `${v.slice(0, 37)}…` : v;
+  if (typeof v === "number" || typeof v === "boolean") return String(v);
+  if (Array.isArray(v)) {
+    if (v.length === 0) return "[]";
+    if (v.length <= 3) return `[${v.map(formatMetaValue).join(",")}]`;
+    return `[${String(v.length)} items]`;
+  }
+  return JSON.stringify(v);
 }
 
 /**
@@ -87,4 +144,13 @@ function isDecoration(text: string): boolean {
   // PROMOTE, so the switch line itself carries no unique signal.
   if (text.endsWith(" to become the Active Pokémon.")) return true;
   return false;
+}
+
+function summarizeMeta(meta: Record<string, unknown>): string {
+  const parts: string[] = [];
+  for (const [k, v] of Object.entries(meta)) {
+    if (v === undefined || v === null || v === "") continue;
+    parts.push(`${k}=${formatMetaValue(v)}`);
+  }
+  return parts.join(" ");
 }

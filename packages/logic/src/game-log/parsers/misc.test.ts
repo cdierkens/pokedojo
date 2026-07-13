@@ -58,4 +58,22 @@ describe("misc matchers — menu, game end", () => {
   it("returns null for unrelated lines", () => {
     expect(run("cdierkens played Ultra Ball.")).toBeNull();
   });
+
+  it("parses CONCEDE (self wins after opponent concedes)", () => {
+    expect(run("Wonder_Squid conceded. cdierkens wins.")).toEqual({
+      kind: "WIN",
+      meta: { conceded: true },
+      player: "self",
+      turnNumber: 5,
+    });
+  });
+
+  it("parses CONCEDE (self concedes -> LOSE)", () => {
+    expect(run("cdierkens conceded. Wonder_Squid wins.")).toEqual({
+      kind: "LOSE",
+      meta: { conceded: true },
+      player: "self",
+      turnNumber: 5,
+    });
+  });
 });
