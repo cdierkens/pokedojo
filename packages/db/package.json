@@ -7,6 +7,7 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./newsletter-verb": "./src/newsletter-verb.ts",
     "./seed/scenarios": "./src/seed/scenarios/index.ts",
     "./seed": "./src/seed/index.ts",
     "./seed/types": "./src/seed/types.ts",

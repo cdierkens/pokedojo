@@ -1,10 +1,10 @@
 import type { LoaderFunctionArgs } from 'react-router';
 
 import {
-  highlightVerb,
   NewsletterQueries,
   NewsletterQueriesLive,
 } from '@pokedojo/db';
+import { highlightVerb } from '@pokedojo/db/newsletter-verb';
 import { Effect } from 'effect';
 import { Link, useLoaderData } from 'react-router';
 
