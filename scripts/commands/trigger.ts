@@ -77,7 +77,7 @@ export const triggerCommand = Command.make("trigger", { dryRun: dryRunOption, so
     }
 
     yield* Effect.log("Authenticating with gcloud...");
-    const token = yield* getIdentityToken;
+    const token = yield* getIdentityToken();
 
     for (const s of sources) {
       const result = yield* dispatchSource(s, token);
