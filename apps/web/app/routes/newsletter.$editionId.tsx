@@ -110,15 +110,11 @@ export default function NewsletterDetail() {
                 const sourceByUrl = new Map(
                   story.sources.map((s) => [s.url.toLowerCase(), s]),
                 );
-                const highlights = (story.highlights ?? [])
-                  .map((h) => {
-                    const src = sourceByUrl.get(h.url.toLowerCase());
-                    if (!src) return null;
-                    return { reason: h.reason, src };
-                  })
-                  .filter((h): h is { reason: string; src: typeof story.sources[number] } => h !== null);
+                const highlightSources = (story.highlights ?? [])
+                  .map((h) => sourceByUrl.get(h.url.toLowerCase()))
+                  .filter((s): s is typeof story.sources[number] => s !== undefined);
                 const highlightUrlSet = new Set(
-                  highlights.map((h) => h.src.url.toLowerCase()),
+                  highlightSources.map((s) => s.url.toLowerCase()),
                 );
                 const supportingSources = story.sources.filter(
                   (s) => !highlightUrlSet.has(s.url.toLowerCase()),
@@ -136,9 +132,9 @@ export default function NewsletterDetail() {
                       {story.blurb}
                     </p>
 
-                    {highlights.length > 0 && (
+                    {highlightSources.length > 0 && (
                       <div className="flex flex-col gap-3">
-                        {highlights.map(({ reason, src }) => (
+                        {highlightSources.map((src) => (
                           <a
                             className="block rounded-md border border-border/40 bg-surface-50 p-4 transition hover:border-brand hover:bg-surface-100"
                             href={src.url}
@@ -146,12 +142,9 @@ export default function NewsletterDetail() {
                             rel="noopener noreferrer"
                             target="_blank"
                           >
-                            <h4 className="font-semibold text-content-primary mb-1 leading-snug">
+                            <h4 className="font-semibold text-content-primary mb-1.5 leading-snug">
                               {src.title ?? src.label}
                             </h4>
-                            <p className="text-sm text-content-secondary mb-2">
-                              {reason}
-                            </p>
                             <p className="text-xs uppercase tracking-wide text-content-muted">
                               {highlightVerb(src.label)} on {src.label} ↗
                             </p>
@@ -162,21 +155,26 @@ export default function NewsletterDetail() {
 
                     {supportingSources.length > 0 && (
                       <div className="mt-4">
-                        {highlights.length > 0 && (
-                          <p className="text-xs uppercase tracking-wide text-content-muted mb-1.5">
+                        {highlightSources.length > 0 && (
+                          <p className="text-xs uppercase tracking-wide text-content-muted mb-2">
                             More coverage
                           </p>
                         )}
-                        <div className="flex flex-col gap-1">
+                        <div className="flex flex-col gap-2">
                           {supportingSources.map((src) => (
                             <a
-                              className="text-sm text-content-tertiary hover:text-brand hover:underline"
+                              className="block rounded-md border border-border/30 bg-surface-50/50 px-3 py-2 transition hover:border-brand/60 hover:bg-surface-100"
                               href={src.url}
                               key={src.url}
                               rel="noopener noreferrer"
                               target="_blank"
                             >
-                              {src.title ?? src.label} — {src.label} ↗
+                              <p className="text-sm text-content-secondary mb-0.5 leading-snug">
+                                {src.title ?? src.label}
+                              </p>
+                              <p className="text-[10px] uppercase tracking-wide text-content-muted">
+                                {highlightVerb(src.label)} on {src.label} ↗
+                              </p>
                             </a>
                           ))}
                         </div>
