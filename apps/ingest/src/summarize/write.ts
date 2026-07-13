@@ -239,13 +239,14 @@ const SOURCE_SELECT_SYSTEM = `You are a link curator for Dojo Dispatch, a weekly
 Your job: pick the best 5 source links for each story in the newsletter. You see the FULL newsletter and ALL available items per story, so you can ensure diversity across the entire edition.
 
 HARD RULES (violations = failure):
-1. PER-STORY PLATFORM MIX IS MANDATORY: If a story's available items include multiple platforms (YouTube, Reddit, Limitless, PokéBeach, TCGPlayer, PokemonCard.io, etc.), you MUST pick from different platforms. Three YouTube links for the same story is NEVER acceptable when other platforms are available.
-2. Pick the best 5 sources per story (or fewer only if the cluster has < 5 items with valid URLs)
-3. GLOBAL CREATOR DIVERSITY: Don't feature the same creator more than twice in the entire newsletter.
-4. GLOBAL PLATFORM BALANCE: Count your picks. If YouTube exceeds 40% of total picks, you MUST pick non-YouTube for remaining stories where alternatives exist.
-5. URLs must EXACTLY match the provided item URLs (copy-paste, don't modify)
-6. NEVER pick items with empty URLs
-7. UNDERREPRESENTED SOURCE BOOST: Slightly prefer links from TCGPlayer, PokemonCard.io, pokemon.com, and Limitless when they are available and relevant. These sources are often overlooked in favor of YouTube/Reddit but provide high-quality written analysis.
+1. PINNED HIGHLIGHTS COME FIRST: Every URL in the story's "pinnedHighlightUrls" MUST appear in your picks for that story, in the same order, before any supporting sources. Never drop, reorder, or replace a pinned highlight — the editor already chose them.
+2. PER-STORY PLATFORM MIX IS MANDATORY (for supporting picks): After the pinned highlights, if a story's remaining available items include multiple platforms, you MUST pick supporting sources from different platforms. Three YouTube links for the same story is NEVER acceptable when other platforms are available.
+3. Pick up to 5 sources per story (pinned + supporting combined). Fewer only if the cluster has < 5 items with valid URLs.
+4. GLOBAL CREATOR DIVERSITY: Don't feature the same creator more than twice in the entire newsletter. Pinned highlights count toward this total.
+5. GLOBAL PLATFORM BALANCE: Count all your picks (pinned + supporting). If YouTube exceeds 40% of total picks, you MUST pick non-YouTube supporting sources for remaining stories where alternatives exist.
+6. URLs must EXACTLY match the provided item URLs (copy-paste, don't modify)
+7. NEVER pick items with empty URLs
+8. UNDERREPRESENTED SOURCE BOOST: For supporting picks, slightly prefer links from TCGPlayer, PokemonCard.io, pokemon.com, and Limitless when they are available and relevant. These sources are often overlooked in favor of YouTube/Reddit but provide high-quality written analysis.
 
 PLATFORM VALUE GUIDE — all platforms add unique value:
 - YouTube: video walkthroughs, deck profiles, tournament coverage
@@ -284,6 +285,7 @@ const SourceSelectResponseSchema = Schema.Struct({
 function buildSourceSelectPrompt(
   sections: readonly { category: string; stories: readonly { clusterId?: string; headline: string }[] }[],
   clusterItemsMap: ReadonlyMap<string, readonly { source: string; sourceLabel: string; title: string; url: string }[]>,
+  pinnedHighlights: ReadonlyMap<string, readonly string[]>,
 ): string {
   const storiesWithItems = sections.flatMap((section) =>
     section.stories.map((story) => ({
@@ -291,12 +293,15 @@ function buildSourceSelectPrompt(
       category: section.category,
       clusterId: story.clusterId ?? "unknown",
       headline: story.headline,
+      pinnedHighlightUrls: pinnedHighlights.get(story.clusterId ?? "") ?? [],
     })),
   );
 
   return `Here is the full newsletter with available source items per story. Pick up to 5 links for each, maximizing BOTH platform diversity and creator diversity across the entire newsletter.
 
 IMPORTANT: For each story, I've listed the platform breakdown. If multiple platforms are available, you MUST pick from different platforms.
+
+PINNED HIGHLIGHTS: Any URL in "pinnedHighlightUrls" was chosen by the editor as an anchor. You MUST include every pinned URL in your picks for that story, and they MUST appear first (in the order listed). Fill the remaining slots (up to 5 total per story) with supporting sources, applying diversity rules to the supporting picks.
 
 ${JSON.stringify(storiesWithItems.map((s) => {
     const platformCounts: Record<string, number> = {};
@@ -306,7 +311,7 @@ ${JSON.stringify(storiesWithItems.map((s) => {
     return { ...s, platformSummary: platformCounts };
   }), null, 2)}
 
-Remember: track your picks globally. If you've already linked 3 YouTube videos, prefer Reddit/PokéBeach/Limitless for the next story where those are available.`;
+Remember: track your picks globally. If you've already linked 3 YouTube videos, prefer Reddit/PokéBeach/Limitless for the next story where those are available. Pinned highlights count toward the 5-source cap and toward global platform totals.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -362,7 +367,16 @@ export const writeEdition = (
       }
     }
 
-    const sourcePrompt = buildSourceSelectPrompt(geminiResponse.sections, clusterItemsMap);
+    const pinnedHighlights = new Map<string, readonly string[]>();
+    for (const section of geminiResponse.sections) {
+      for (const story of section.stories) {
+        if (!story.clusterId) continue;
+        const urls = (story.highlights ?? []).slice(0, 3).map((h) => h.url);
+        if (urls.length > 0) pinnedHighlights.set(story.clusterId, urls);
+      }
+    }
+
+    const sourcePrompt = buildSourceSelectPrompt(geminiResponse.sections, clusterItemsMap, pinnedHighlights);
     const sourceRaw = yield* gemini.generateJson({
       maxOutputTokens: 16384,
       model: "gemini-2.5-flash",
