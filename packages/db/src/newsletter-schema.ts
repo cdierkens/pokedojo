@@ -12,9 +12,15 @@ const SourceSchema = S.Struct({
   url: S.String,
 });
 
+const HighlightSchema = S.Struct({
+  reason: S.String,
+  url: S.String,
+});
+
 const StorySchema = S.Struct({
   blurb: S.String,
   headline: S.String,
+  highlights: S.optional(S.Array(HighlightSchema)),
   sources: S.Array(SourceSchema),
 });
 

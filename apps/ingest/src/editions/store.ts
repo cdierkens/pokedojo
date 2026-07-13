@@ -24,6 +24,10 @@ export interface EditionDocument {
     readonly stories: readonly {
       readonly blurb: string;
       readonly headline: string;
+      readonly highlights?: readonly {
+        readonly reason: string;
+        readonly url: string;
+      }[];
       readonly imageUrl?: null | string;
       readonly sources: readonly {
         readonly label: string;
@@ -48,6 +52,10 @@ const EditionDocumentSchema = Schema.Struct({
     stories: Schema.Array(Schema.Struct({
       blurb: Schema.String,
       headline: Schema.String,
+      highlights: Schema.optional(Schema.Array(Schema.Struct({
+        reason: Schema.String,
+        url: Schema.String,
+      }))),
       imageUrl: Schema.optional(Schema.String),
       sources: Schema.Array(Schema.Struct({
         label: Schema.String,
