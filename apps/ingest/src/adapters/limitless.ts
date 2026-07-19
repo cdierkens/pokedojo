@@ -185,7 +185,7 @@ export const scrapeCommunityMegaEvents = (options?: {
           sourceItemId: String(t.id),
           summary: `${t.players} players • Community event • ${t.format ?? "Standard"} format`,
           title: t.name,
-          url: `${COMMUNITY_BASE}/tournaments/${t.id}`,
+          url: `${COMMUNITY_BASE}/tournament/${t.id}`,
         })),
     ),
   );
