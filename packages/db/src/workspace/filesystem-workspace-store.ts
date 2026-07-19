@@ -4,7 +4,7 @@ import type { WorkspaceStoreService } from "@pokedojo/logic";
 import { FileSystem } from "@effect/platform";
 import { WorkspaceStore, WorkspaceStoreError } from "@pokedojo/logic";
 import { DeckSchema, DeckVersionSchema, GameSchema } from "@pokedojo/types";
-import { Effect, Layer, Option, Schema } from "effect";
+import { Effect, Either, Layer, Option, Schema } from "effect";
 
 const decodeDeck = Schema.decodeUnknown(DeckSchema);
 const decodeDeckVersion = Schema.decodeUnknown(DeckVersionSchema);
@@ -60,7 +60,7 @@ export function workspaceStoreFileSystemLayer(root = defaultWorkspaceRoot()) {
           yield* ensureDirs;
           const names = yield* wrap(fs.readDirectory(dir), `${message}: read directory failed`);
           const jsonNames = names.filter((name) => name.endsWith(".json"));
-          return yield* Effect.all(
+          const decoded = yield* Effect.all(
             jsonNames.map((name) =>
               Effect.gen(function* () {
                 const text = yield* wrap(
@@ -71,9 +71,15 @@ export function workspaceStoreFileSystemLayer(root = defaultWorkspaceRoot()) {
                 return yield* decode(raw).pipe(
                   Effect.mapError((cause) => fail(`${message}: decode failed`, cause)),
                 );
-              }),
+              }).pipe(Effect.either),
             ),
           );
+          const values: A[] = [];
+          for (const item of decoded) {
+            if (Either.isRight(item)) values.push(item.right);
+            else yield* Effect.logWarning(`${message}: skipped corrupt record`);
+          }
+          return values;
         });
 
       const removeIfExists = (path: string, message: string) =>
@@ -81,6 +87,14 @@ export function workspaceStoreFileSystemLayer(root = defaultWorkspaceRoot()) {
           yield* ensureDirs;
           const exists = yield* wrap(fs.exists(path), message);
           if (exists) yield* wrap(fs.remove(path), message);
+        });
+
+      const writeJsonAtomic = (path: string, value: unknown, message: string) =>
+        Effect.gen(function* () {
+          yield* ensureDirs;
+          const tmpPath = `${path}.tmp`;
+          yield* wrap(fs.writeFileString(tmpPath, encodeJson(value)), message);
+          yield* wrap(fs.rename(tmpPath, path), message);
         });
 
       const service: WorkspaceStoreService = {
@@ -138,31 +152,13 @@ export function workspaceStoreFileSystemLayer(root = defaultWorkspaceRoot()) {
           ),
 
         saveDeck: (deck) =>
-          Effect.gen(function* () {
-            yield* ensureDirs;
-            yield* wrap(
-              fs.writeFileString(deckPath(deck.id), encodeJson(deck)),
-              "saveDeck failed",
-            );
-          }),
+          writeJsonAtomic(deckPath(deck.id), deck, "saveDeck failed"),
 
         saveDeckVersion: (version) =>
-          Effect.gen(function* () {
-            yield* ensureDirs;
-            yield* wrap(
-              fs.writeFileString(versionPath(version.id), encodeJson(version)),
-              "saveDeckVersion failed",
-            );
-          }),
+          writeJsonAtomic(versionPath(version.id), version, "saveDeckVersion failed"),
 
         saveGame: (game) =>
-          Effect.gen(function* () {
-            yield* ensureDirs;
-            yield* wrap(
-              fs.writeFileString(gamePath(game.id), encodeJson(game)),
-              "saveGame failed",
-            );
-          }),
+          writeJsonAtomic(gamePath(game.id), game, "saveGame failed"),
       };
 
       return service;

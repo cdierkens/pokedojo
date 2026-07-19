@@ -108,6 +108,28 @@ describe("FileSystemWorkspaceStore", () => {
     expect(result.versions.map((version) => version.id)).toEqual(["version-2", "version-1"]);
   });
 
+
+  it("skips corrupt JSON records while listing decks", async () => {
+    const decksDir = `${root}/decks`;
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        yield* fs.makeDirectory(decksDir, { recursive: true });
+        yield* fs.writeFileString(`${decksDir}/corrupt.json`, "{not-json");
+      }).pipe(Effect.provide(NodeFileSystem.layer)),
+    );
+
+    const decks = await run(
+      Effect.gen(function* () {
+        const store = yield* WorkspaceStore;
+        yield* store.saveDeck(sampleDeck);
+        return yield* store.listDecks;
+      }),
+    );
+
+    expect(decks).toEqual([sampleDeck]);
+  });
+
   it("deletes records and returns None for missing ids", async () => {
     const result = await run(
       Effect.gen(function* () {
