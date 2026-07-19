@@ -98,6 +98,8 @@ export async function fetchDecklists(
         JSON_VALUE(d.metadata, "$.tournament_name") AS tournament_name,
         JSON_VALUE(d.metadata, "$.tournament_date") AS tournament_date,
         JSON_VALUE(d.metadata, "$.archetype") AS archetype,
+        JSON_VALUE(d.metadata, "$.variant_name") AS variant_name,
+        SAFE_CAST(JSON_VALUE(d.metadata, "$.variant_id") AS INT64) AS variant_id,
         SAFE_CAST(JSON_VALUE(d.metadata, "$.placement") AS INT64) AS placement,
         JSON_QUERY(d.metadata, "$.cards") AS cards_json,
         ROW_NUMBER() OVER (
@@ -123,6 +125,8 @@ export async function fetchDecklists(
     SELECT
       d.source_item_id,
       d.archetype,
+      d.variant_name,
+      d.variant_id,
       d.placement,
       d.tournament_id,
       d.tournament_name,
@@ -165,6 +169,14 @@ export async function fetchDecklists(
     const placement = typeof row.placement === "number" ? row.placement : null;
     const tournamentName =
       typeof row.tournament_name === "string" ? row.tournament_name : undefined;
+    // Fine-grained variant (e.g. "Dragapult Dusknoir"). Older rows written before
+    // the variant capture PR won't have these fields — fall back to archetype so
+    // consumers can always filter on variantName without null-checking.
+    const variantId = typeof row.variant_id === "number" ? row.variant_id : null;
+    const variantName =
+      typeof row.variant_name === "string" && row.variant_name !== ""
+        ? row.variant_name
+        : archetype;
     decklists.push({
       archetype,
       cards,
@@ -172,6 +184,8 @@ export async function fetchDecklists(
       eventType,
       placement,
       tournamentName,
+      variantId,
+      variantName,
     });
   }
 

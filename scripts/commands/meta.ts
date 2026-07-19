@@ -19,9 +19,13 @@ import { Effect } from "effect";
 import {
   computeTechPieces,
   computeUniversalStaples,
+  computeCardInclusion,
   DEFAULT_EVENT_WEIGHTS,
+  filterByRequiredPokemon,
+  filterByVariant,
   rankArchetypes,
   rankArchetypesWeighted,
+  summarizeVariants,
   type ArchetypeSummary,
   type Decklist,
   type WeightedArchetypeSummary,
@@ -291,30 +295,105 @@ function summarizeArchetype(decks: Decklist[]): {
 
 const archetypeCommand = Command.make(
   "archetype",
-  { json: jsonOption, name: archetypeArg, window: windowOption },
+  {
+    card: Options.text("card").pipe(
+      Options.optional,
+      Options.withDescription(
+        "If set, report card-inclusion stats for this exact card name (case-insensitive) against the filtered cohort instead of the default archetype summary",
+      ),
+    ),
+    json: jsonOption,
+    name: archetypeArg,
+    requires: Options.text("requires").pipe(
+      Options.repeated,
+      Options.withDescription(
+        "Escape hatch: AND-filter to lists containing ALL named Pokémon (substring match). Use for unclassified cohorts Limitless has not sub-tagged (e.g. --requires 'Iron Hands' for Miraidon Box).",
+      ),
+    ),
+    variant: Options.text("variant").pipe(
+      Options.optional,
+      Options.withDescription(
+        "Filter to an exact Limitless variant name (e.g. 'Dragapult Dusknoir'). Overrides the archetype substring — use `pnpm ops meta variants <archetype>` first to see valid names.",
+      ),
+    ),
+    window: windowOption,
+  },
 ).pipe(
-  Command.withDescription("Deep-dive on a single archetype"),
-  Command.withHandler(({ json, name, window }) =>
+  Command.withDescription("Deep-dive on a single archetype (with optional variant + card-inclusion filters)"),
+  Command.withHandler(({ card, json, name, requires, variant, window }) =>
     Effect.tryPromise({
       catch: (err) => new Error(`Failed to fetch meta: ${String(err)}`),
       try: async () => {
         const result = await fetchDecklists({ windowDays: window });
         const needle = name.toLowerCase();
-        const matched = result.decklists.filter((d) =>
+        let matched = result.decklists.filter((d) =>
           d.archetype.toLowerCase().includes(needle),
         );
+        // Variant filter narrows the cohort further using Limitless's fine label.
+        if (variant._tag === "Some") {
+          matched = filterByVariant(matched, variant.value);
+        }
+        // Required-Pokemon filter is the escape hatch for unclassified rows.
+        if (requires.length > 0) {
+          matched = filterByRequiredPokemon(matched, requires);
+        }
         if (matched.length === 0) {
-          console.error(`No archetype matched "${name}" in the last ${window}d.`);
-          console.error(`Try: pnpm ops meta top --window ${window}`);
+          console.error(`No decks matched archetype="${name}"${variant._tag === "Some" ? ` variant="${variant.value}"` : ""}${requires.length > 0 ? ` requires=${JSON.stringify(requires)}` : ""} in the last ${window}d.`);
+          console.error(`Try: pnpm ops meta variants ${name} --window ${window}`);
           process.exitCode = 1;
           return;
         }
+
+        // Card-inclusion path: report which lists run a specific card and how many copies.
+        if (card._tag === "Some") {
+          const inclusion = computeCardInclusion(matched, card.value);
+          if (json) {
+            console.log(
+              JSON.stringify(
+                {
+                  filter: { archetype: name, requires, variant: variant._tag === "Some" ? variant.value : null },
+                  inclusion,
+                  latestIngest: result.latestIngest,
+                  windowDays: window,
+                },
+                null,
+                2,
+              ),
+            );
+          } else {
+            const variantLabel = variant._tag === "Some" ? ` variant="${variant.value}"` : "";
+            const requiresLabel = requires.length > 0 ? ` requires=${requires.join("+")}` : "";
+            console.log(`\nCohort: archetype~${name}${variantLabel}${requiresLabel} — ${inclusion.totalLists} decklists`);
+            const pct = inclusion.totalLists === 0 ? 0 : (inclusion.listsIncluding / inclusion.totalLists) * 100;
+            console.log(
+              `\n"${inclusion.cardName}" inclusion:` +
+                `\n  Lists running ≥1:   ${inclusion.listsIncluding} / ${inclusion.totalLists}  (${pct.toFixed(1)}%)` +
+                `\n  Avg copies (all):   ${inclusion.avgCopiesAll.toFixed(2)}` +
+                `\n  Avg copies (users): ${inclusion.avgCopiesUsers.toFixed(2)}`,
+            );
+            if (inclusion.includers.length > 0) {
+              console.log(`\nLists that DO run it (best placements first):`);
+              for (const inc of inclusion.includers.slice(0, 30)) {
+                const t = inc.tournamentName ?? "(unknown tournament)";
+                console.log(`  ${inc.copies}x  pl=${rpad(String(inc.placement ?? "?"), 4)}  ${t}`);
+              }
+              if (inclusion.includers.length > 30) {
+                console.log(`  … +${inclusion.includers.length - 30} more`);
+              }
+            }
+            console.log(formatFooter(result, window));
+          }
+          return;
+        }
+
+        // Default: archetype summary (unchanged behaviour).
         const distinctArchetypes = Array.from(new Set(matched.map((d) => d.archetype)));
         const summary = summarizeArchetype(matched);
         if (json) {
           console.log(
             JSON.stringify(
               {
+                filter: { requires, variant: variant._tag === "Some" ? variant.value : null },
                 latestIngest: result.latestIngest,
                 matchedArchetypes: distinctArchetypes,
                 query: name,
@@ -364,9 +443,70 @@ const archetypeCommand = Command.make(
   ),
 );
 
+// --- Subcommand: variants ---
+
+const variantsCommand = Command.make(
+  "variants",
+  { json: jsonOption, name: archetypeArg, window: windowOption },
+).pipe(
+  Command.withDescription(
+    "Enumerate Limitless variants for an archetype in the window — sanity-check the cohort before running card-inclusion queries",
+  ),
+  Command.withHandler(({ json, name, window }) =>
+    Effect.tryPromise({
+      catch: (err) => new Error(`Failed to fetch meta: ${String(err)}`),
+      try: async () => {
+        const result = await fetchDecklists({ windowDays: window });
+        const needle = name.toLowerCase();
+        const matched = result.decklists.filter((d) =>
+          d.archetype.toLowerCase().includes(needle),
+        );
+        if (matched.length === 0) {
+          console.error(`No archetype matched "${name}" in the last ${window}d.`);
+          process.exitCode = 1;
+          return;
+        }
+        const variants = summarizeVariants(matched);
+        if (json) {
+          console.log(
+            JSON.stringify(
+              {
+                latestIngest: result.latestIngest,
+                query: name,
+                totalMatched: matched.length,
+                variants,
+                windowDays: window,
+              },
+              null,
+              2,
+            ),
+          );
+        } else {
+          console.log(`\n${matched.length} decklists matching archetype~${name}\n`);
+          console.log(`${pad("Variant", 40)} ${rpad("Count", 7)}  Best placement`);
+          console.log("─".repeat(70));
+          for (const v of variants) {
+            console.log(
+              `${pad(v.variantName, 40)} ${rpad(String(v.count), 7)}  ${v.bestPlacement === null ? "—" : String(v.bestPlacement)}`,
+            );
+          }
+          console.log(formatFooter(result, window));
+        }
+      },
+    }).pipe(
+      Effect.catchAll((err) =>
+        Effect.sync(() => {
+          console.error(String(err));
+          process.exitCode = 1;
+        }),
+      ),
+    ),
+  ),
+);
+
 // --- Root ---
 
 export const metaCommand = Command.make("meta").pipe(
   Command.withDescription("Prestige-weighted meta lookups from Limitless data"),
-  Command.withSubcommands([topCommand, staplesCommand, archetypeCommand]),
+  Command.withSubcommands([topCommand, staplesCommand, archetypeCommand, variantsCommand]),
 );
