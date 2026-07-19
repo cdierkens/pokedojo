@@ -12,6 +12,7 @@ import { GameSummarySchema } from "./game-summary.js";
 export const GameSchema = S.Struct({
   createdAt: S.Number,
   deckId: S.String,
+  deckVersionId: S.String,
   id: S.String,
   opponentName: S.String,
   rawLog: S.String,

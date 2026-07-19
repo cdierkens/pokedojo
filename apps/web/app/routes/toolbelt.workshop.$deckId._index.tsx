@@ -1,4 +1,4 @@
-import type { Deck, Game } from "@pokedojo/types";
+import type { Deck, DeckVersion, Game } from "@pokedojo/types";
 
 import { WorkspaceStore } from "@pokedojo/logic";
 import { parseGameLog } from "@pokedojo/logic/src/game-log/parser";
@@ -12,6 +12,7 @@ import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runWorkshop } from "~/lib/run-workshop";
 
 interface LoadResult {
+  readonly currentVersion: DeckVersion | null;
   readonly deck: Deck;
   readonly games: readonly Game[];
 }
@@ -34,7 +35,7 @@ export default function DeckDetail() {
     }
     setData(next);
     setFormName(next.deck.name);
-    setFormDecklist(next.deck.decklistText);
+    setFormDecklist(next.currentVersion?.decklistText ?? "");
     setFormNotes(next.deck.notes);
   }, [deckId]);
 
@@ -58,13 +59,7 @@ export default function DeckDetail() {
 
   const handleSaveDeck = async (e: React.FormEvent) => {
     e.preventDefault();
-    await saveDeck({
-      ...deck,
-      decklistText: formDecklist,
-      name: formName.trim() || "Untitled deck",
-      notes: formNotes,
-      updatedAt: Date.now(),
-    });
+    await saveDeck(deck, formName, formNotes, formDecklist);
     await refresh();
   };
 
@@ -75,7 +70,7 @@ export default function DeckDetail() {
     const rawLog = String(form.get("rawLog") ?? "");
     const selfHandle = String(form.get("selfHandle") ?? "").trim() || "cdierkens";
     if (rawLog.trim().length === 0) return;
-    const game = await addGame(deckId, opponentName, rawLog, selfHandle);
+    const game = await addGame(deck.id, deck.currentVersionId, opponentName, rawLog, selfHandle);
     void navigate(`/toolbelt/workshop/${deckId}/${game.id}`);
   };
 
@@ -238,6 +233,7 @@ export function meta() {
 
 async function addGame(
   deckId: string,
+  deckVersionId: string,
   opponentName: string,
   rawLog: string,
   selfHandle: string,
@@ -249,6 +245,7 @@ async function addGame(
   const game: Game = {
     createdAt: now,
     deckId,
+    deckVersionId,
     id: gameId,
     opponentName,
     rawLog,
@@ -278,6 +275,10 @@ async function load(deckId: string): Promise<LoadResult | null> {
       const store = yield* WorkspaceStore;
       const deckOpt = yield* store.getDeck(deckId);
       if (Option.isNone(deckOpt)) return null;
+      const currentVersionOpt = yield* store.getDeckVersion(deckOpt.value.currentVersionId);
+      const currentVersion = Option.isSome(currentVersionOpt)
+        ? currentVersionOpt.value
+        : null;
       const stored = yield* store.listGamesForDeck(deckId);
 
       // Re-derive summaries from rawLog so parser improvements (e.g. new
@@ -299,7 +300,11 @@ async function load(deckId: string): Promise<LoadResult | null> {
         ),
       );
 
-      return { deck: Option.getOrThrow(deckOpt), games: refreshed };
+      return {
+        currentVersion,
+        deck: Option.getOrThrow(deckOpt),
+        games: refreshed,
+      };
     }),
   );
 }
@@ -314,11 +319,32 @@ function ResultBadge({ winner }: { winner: "opponent" | "self" | null }) {
   return <span className="inline-block px-2 py-0.5 rounded text-xs font-medium bg-surface-sunken text-content-subtle">TIE/INCOMPLETE</span>;
 }
 
-async function saveDeck(deck: Deck): Promise<void> {
+async function saveDeck(
+  deck: Deck,
+  name: string,
+  notes: string,
+  decklistText: string,
+): Promise<void> {
+  const now = Date.now();
+  const versionId = `version-${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  const nextDeck: Deck = {
+    ...deck,
+    currentVersionId: versionId,
+    name: name.trim() || "Untitled deck",
+    notes,
+    updatedAt: now,
+  };
   return runWorkshop(
     Effect.gen(function* () {
       const store = yield* WorkspaceStore;
-      yield* store.saveDeck(deck);
+      yield* store.saveDeckVersion({
+        changeNote: "browser workshop save",
+        createdAt: now,
+        deckId: deck.id,
+        decklistText,
+        id: versionId,
+      });
+      yield* store.saveDeck(nextDeck);
     }),
   );
 }

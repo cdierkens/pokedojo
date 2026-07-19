@@ -1,4 +1,4 @@
-import type { Deck, Game } from "@pokedojo/types";
+import type { Deck, DeckVersion, Game } from "@pokedojo/types";
 
 import { Effect, Layer, Option, Ref } from "effect";
 
@@ -16,10 +16,18 @@ export const InMemoryWorkspaceStoreLayer = Layer.effect(
   Effect.gen(function* () {
     const decksRef = yield* Ref.make(new Map<string, Deck>());
     const gamesRef = yield* Ref.make(new Map<string, Game>());
+    const versionsRef = yield* Ref.make(new Map<string, DeckVersion>());
 
     const service: WorkspaceStoreService = {
       deleteDeck: (id) =>
         Ref.update(decksRef, (m) => {
+          const next = new Map(m);
+          next.delete(id);
+          return next;
+        }),
+
+      deleteDeckVersion: (id) =>
+        Ref.update(versionsRef, (m) => {
           const next = new Map(m);
           next.delete(id);
           return next;
@@ -34,6 +42,11 @@ export const InMemoryWorkspaceStoreLayer = Layer.effect(
 
       getDeck: (id) =>
         Ref.get(decksRef).pipe(
+          Effect.map((m) => Option.fromNullable(m.get(id))),
+        ),
+
+      getDeckVersion: (id) =>
+        Ref.get(versionsRef).pipe(
           Effect.map((m) => Option.fromNullable(m.get(id))),
         ),
 
@@ -57,10 +70,26 @@ export const InMemoryWorkspaceStoreLayer = Layer.effect(
           ),
         ),
 
+      listVersionsForDeck: (deckId) =>
+        Ref.get(versionsRef).pipe(
+          Effect.map((m) =>
+            [...m.values()]
+              .filter((v) => v.deckId === deckId)
+              .sort((a, b) => a.createdAt - b.createdAt),
+          ),
+        ),
+
       saveDeck: (deck) =>
         Ref.update(decksRef, (m) => {
           const next = new Map(m);
           next.set(deck.id, deck);
+          return next;
+        }),
+
+      saveDeckVersion: (version) =>
+        Ref.update(versionsRef, (m) => {
+          const next = new Map(m);
+          next.set(version.id, version);
           return next;
         }),
 

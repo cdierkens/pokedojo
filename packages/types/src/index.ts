@@ -17,8 +17,10 @@ export type {
   DecisionStep,
 } from "./board.js";
 
-export { DeckSchema } from "./deck.js";
-export type { Deck } from "./deck.js";
+export { DeckVersionSchema } from "./deck-version.js";
+export type { DeckVersion } from "./deck-version.js";
+export { DeckFormatSchema, DeckSchema } from "./deck.js";
+export type { Deck, DeckFormat } from "./deck.js";
 
 export {
   GAME_ACTION_KINDS,
