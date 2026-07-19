@@ -45,6 +45,7 @@ describe("feature-flags.server", () => {
       expect(await isEnabled("dojo", request)).toBe(false);
       expect(await isEnabled("card-search", request)).toBe(false);
       expect(await isEnabled("deck-radar", request)).toBe(false);
+      expect(await isEnabled("workshop", request)).toBe(false);
     });
 
     it("returns true for enabled flags in production", async () => {
