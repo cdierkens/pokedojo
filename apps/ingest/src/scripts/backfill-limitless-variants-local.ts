@@ -43,8 +43,13 @@ const program = Effect.gen(function* () {
   yield* Effect.log(`Rate limit:   1 req / ${REQ_DELAY_MS}ms`);
 
   yield* Effect.log("Discovering units (empty watermark — 3-month window)…");
-  const units = yield* source.discover({ lastRun: null, params: {} });
-  yield* Effect.log(`Discovered ${units.length} deck-list units.`);
+  const allUnits = yield* source.discover({ lastRun: null, params: {} });
+  yield* Effect.log(`Discovered ${allUnits.length} deck-list units.`);
+  const limit = process.env.LIMIT === undefined ? allUnits.length : Number.parseInt(process.env.LIMIT, 10);
+  const units = allUnits.slice(0, limit);
+  if (limit < allUnits.length) {
+    yield* Effect.log(`LIMIT=${limit} — processing first ${units.length} only.`);
+  }
 
   const failures: { id: string; reason: string }[] = [];
   let ok = 0;
