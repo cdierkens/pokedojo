@@ -7,12 +7,13 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./collections": "./src/collections.ts",
     "./newsletter-verb": "./src/newsletter-verb.ts",
-    "./seed/scenarios": "./src/seed/scenarios/index.ts",
-    "./seed": "./src/seed/index.ts",
-    "./seed/types": "./src/seed/types.ts",
     "./scoped-db": "./src/scoped-db.ts",
-    "./collections": "./src/collections.ts"
+    "./seed": "./src/seed/index.ts",
+    "./seed/scenarios": "./src/seed/scenarios/index.ts",
+    "./seed/types": "./src/seed/types.ts",
+    "./workspace/filesystem": "./src/workspace/filesystem-workspace-store.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -23,6 +24,7 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "@effect/platform": "^0.96.1",
     "@google-cloud/firestore": "^8.6.0",
     "@pokedojo/logic": "workspace:^",
     "@pokedojo/types": "workspace:*",
@@ -30,6 +32,7 @@
     "nanoid": "^5.1.11"
   },
   "devDependencies": {
+    "@effect/platform-node": "^0.106.0",
     "@pokedojo/config": "workspace:*",
     "tsx": "^4.22.3",
     "typescript": "catalog:",
