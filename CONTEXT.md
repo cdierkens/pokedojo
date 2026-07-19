@@ -12,7 +12,7 @@ PokeDojo is an interactive Pokémon TCG training platform. The industry only pro
 |---------|--------|-------------|
 | **The Academy** | In progress | Free educational content. Three sequential guides (Build, Learn, Play) + Glossary. MDX in repo. SEO/traffic driver. |
 | **The Dispatch** | Live | Timely content: articles + Dojo Dispatch newsletter archive. Free audience building. |
-| **The Toolbelt** | Live | Deck Checker, Deck Auditor, Card Search, Meta Dashboard. Free utility tools for competitive players. |
+| **The Toolbelt** | Live | Deck Check, Deck Audit, Card Search, Meta Dashboard, and **The Workshop** (deck registry, versioning, play history, study drills). Free utility tools and — increasingly — deeper interactive prep tools for competitive players. |
 | **The Dojo** | Future | Premium interactive training: Techniques (competitive competencies) practiced through Katas (bite-sized exercises), with Belt progression tracking. Paid tier. |
 | **The Oracle** | Internal | Ingest pipeline (Source→BigQuery→Transform→Firestore). Never user-facing. |
 
@@ -117,6 +117,13 @@ External APIs ──→ Source ──→ BigQuery (raw_items) ──→ Transfor
 - **Ingest run**: Firestore-tracked lifecycle for one source execution. Has status, counts, metadata, mutex, TTL.
 - **Content type**: BQ `content_type` field classifying the row shape: `card`, `set`, `article`, `deck_list`, `tournament_result`, `vod_transcript`, etc.
 - **Category**: BQ `category` field for product/semantic classification: `core`, `meta-analysis`, `tournament-results`, `strategy`, `video`, etc.
+
+### Toolbelt content terms
+
+- **Workshop**: The deck-oriented interactive area within The Toolbelt. A player's home for saving decks, versioning them as they iterate, tracking match history, comparing lists against archetype profiles, and (future) drilling recall of the deck's cards and lines. Available via web (`/toolbelt/workshop`) and CLI (`pnpm ops deck|game *`) with a shared `WorkspaceStore` service. _Avoid:_ "deck manager" (too generic), "vault", "lab", "pit" (candidate names that lost — Workshop is the chosen term).
+- **Deck**: A named, tracked identity in the Workshop (e.g., "My Festival Lead"). Long-lived; aggregate stats attach here. Distinct from a raw decklist — a Deck has metadata (name, archetype hint, format), a fork lineage pointer, and N `DeckVersion` records. _Avoid:_ "list" (that's the decklist text inside a `DeckVersion`).
+- **DeckVersion**: An immutable snapshot of a `Deck`'s decklist at a point in time. Every `deck save` creates a new `DeckVersion` — no overwrites. Enables per-version stats and rollback. Diffs between versions are computed at read time from full snapshots (not stored as diffs). _Avoid:_ "revision", "edit".
+- **Fork**: A separate `Deck` with `parentDeckId` set to another. Semantically means "this is a distinct line I want to track separately" — fresh stats, new identity. Use when the variation is fundamental enough that shared stats would mislead. _Avoid:_ "copy", "clone" (imply mechanical duplication; fork implies intentional divergence).
 
 ### Dojo content terms
 
