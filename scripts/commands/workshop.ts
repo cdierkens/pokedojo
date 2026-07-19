@@ -3,7 +3,7 @@ import { Args, Command, Options } from "@effect/cli";
 import { WorkspaceStore } from "@pokedojo/logic";
 import { parseGameLog } from "@pokedojo/logic/src/game-log/parser";
 import { deriveGameSummary } from "@pokedojo/logic/src/game-log/summary";
-import type { Deck, DeckFormat, DeckVersion } from "@pokedojo/types";
+import type { Deck, DeckVersion } from "@pokedojo/types";
 import { WorkspaceStoreFileSystemLayer } from "@pokedojo/db/workspace/filesystem";
 import { Effect, Layer, Option } from "effect";
 
@@ -31,12 +31,16 @@ const changeNoteOption = Options.text("change-note").pipe(
   Options.withDescription("Version change note"),
 );
 const formatOption = Options.choice("format", ["standard", "expanded", "unlimited"]).pipe(
-  Options.withDefault("standard"),
+  Options.optional,
   Options.withDescription("Deck format"),
 );
 const versionOption = Options.text("version").pipe(
   Options.optional,
   Options.withDescription("Filter games by deck version id"),
+);
+const opponentOption = Options.text("opponent").pipe(
+  Options.optional,
+  Options.withDescription("Opponent handle for saved game metadata"),
 );
 const selfHandleOption = Options.text("self-handle").pipe(
   Options.withDefault("cdierkens"),
@@ -130,6 +134,39 @@ function lineDiff(a: string, b: string): string {
   return out.join("\n");
 }
 
+function extractOpponentHandle(source: string, selfHandle: string): string | null {
+  const actors = new Set<string>();
+  const addActor = (actor: string | undefined) => {
+    if (actor === undefined) return;
+    const trimmed = actor.trim();
+    if (trimmed.length > 0 && trimmed !== selfHandle) actors.add(trimmed);
+  };
+
+  for (const rawLine of source.split("\n")) {
+    const line = rawLine.trim();
+    const turn = /^(.+?)['’]s Turn # \d+$/u.exec(line);
+    addActor(turn?.[1]);
+    const leading = /^(\S+) (?:attached|chose|decided|discarded|drew|ended|evolved|moved|played|put|retreated|shuffled|took)\b/u.exec(line);
+    addActor(leading?.[1]);
+    const possessive = /^(\S+?)['’]s .+? (?:is|used|was)\b/u.exec(line);
+    addActor(possessive?.[1]);
+  }
+
+  if (actors.size !== 1) return null;
+  for (const actor of actors) return actor;
+  return null;
+}
+
+function opponentNameForGame(
+  explicitOpponent: Option.Option<string>,
+  source: string,
+  selfHandle: string,
+): string {
+  const explicit = optionValue(explicitOpponent)?.trim();
+  if (explicit !== undefined && explicit.length > 0) return explicit;
+  return extractOpponentHandle(source, selfHandle) ?? "Unknown opponent";
+}
+
 const deckSaveCommand = Command.make(
   "save",
   {
@@ -157,7 +194,7 @@ const deckSaveCommand = Command.make(
         archetype: optionValue(archetype) ?? existing?.archetype ?? null,
         createdAt: existing?.createdAt ?? now,
         currentVersionId: versionId,
-        format: existing?.format ?? format,
+        format: optionValue(format) ?? existing?.format ?? "standard",
         id: deckId,
         name: deckName,
         notes: existing?.notes ?? "",
@@ -380,10 +417,10 @@ export const deckCommand = Command.make("deck").pipe(
 
 const gameSaveCommand = Command.make(
   "save",
-  { deck: Options.text("deck"), paste: pasteOption, selfHandle: selfHandleOption },
+  { deck: Options.text("deck"), opponent: opponentOption, paste: pasteOption, selfHandle: selfHandleOption },
 ).pipe(
   Command.withDescription("Save a pasted TCG Live game log"),
-  Command.withHandler(({ deck, paste, selfHandle }) =>
+  Command.withHandler(({ deck, opponent, paste, selfHandle }) =>
     Effect.gen(function* () {
       yield* requirePaste(paste);
       const targetDeck = yield* resolveDeck(deck);
@@ -399,7 +436,7 @@ const gameSaveCommand = Command.make(
         deckId: targetDeck.id,
         deckVersionId: targetDeck.currentVersionId,
         id: gameId,
-        opponentName: "Unknown opponent",
+        opponentName: opponentNameForGame(opponent, rawLog, selfHandle),
         rawLog,
         summary,
       });

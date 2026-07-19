@@ -76,4 +76,56 @@ describe("Workshop CLI flow", () => {
     expect(forked).toContain("parentDeckId:");
     expect(forked).toContain(deckV2.trim());
   }, 60_000);
+
+  it("handles deck save format defaults and overrides", () => {
+    const standardSave = runOps(
+      ["deck", "save", "--paste", "--name", "Format Default Deck"],
+      deckV1,
+    );
+    const standardDeckId = outputId(standardSave, "deckId");
+    expect(runOps(["deck", "show", standardDeckId])).toContain("format: standard");
+
+    const expandedSave = runOps(
+      ["deck", "save", "--paste", "--name", "Format Override Deck", "--format", "expanded"],
+      deckV1,
+    );
+    const expandedDeckId = outputId(expandedSave, "deckId");
+    expect(runOps(["deck", "show", expandedDeckId])).toContain("format: expanded");
+
+    runOps(
+      ["deck", "save", "--paste", "--name", "Format Default Deck", "--format", "expanded"],
+      deckV2,
+    );
+    expect(runOps(["deck", "show", standardDeckId])).toContain("format: expanded");
+
+    runOps(["deck", "save", "--paste", "--name", "Format Default Deck"], deckV1);
+    expect(runOps(["deck", "show", standardDeckId])).toContain("format: expanded");
+  }, 60_000);
+
+  it("uses explicit, parsed, then fallback opponent names when saving games", () => {
+    const save = runOps(
+      ["deck", "save", "--paste", "--name", "Opponent Deck"],
+      deckV1,
+    );
+    const deckId = outputId(save, "deckId");
+
+    runOps(
+      ["game", "save", "--deck", deckId, "--paste", "--opponent", "ManualOpp"],
+      "Setup\ncdierkens's Turn # 1\n",
+    );
+    runOps(
+      ["game", "save", "--deck", deckId, "--paste"],
+      "Setup\nRival chose heads for the opening coin flip.\nRival decided to go first.\n",
+    );
+    runOps(
+      ["game", "save", "--deck", deckId, "--paste"],
+      "Setup\ncdierkens's Turn # 1\n",
+    );
+
+    const games = runOps(["game", "list", "--deck", deckId]);
+    expect(games).toContain("ManualOpp");
+    expect(games).toContain("Rival");
+    expect(games).toContain("Unknown opponent");
+  }, 60_000);
+
 });
