@@ -1,4 +1,4 @@
-import type { Deck, Game } from "@pokedojo/types";
+import type { Deck, DeckVersion, Game } from "@pokedojo/types";
 
 import { Effect, Option } from "effect";
 import { describe, expect, it } from "vitest";
@@ -9,24 +9,37 @@ import { InMemoryWorkspaceStoreLayer } from "./in-memory-workspace-store.js";
 import { WorkspaceStore } from "./workspace-store.js";
 
 const sampleDeck: Deck = {
+  archetype: "Slowking Control",
   createdAt: 1_700_000_000_000,
-  decklistText: "Pokémon: 1\n1 Slowking SCR 58\n",
+  currentVersionId: "version-1",
+  format: "standard",
   id: "deck-1",
   name: "Slowking Control",
   notes: "",
+  parentDeckId: null,
   updatedAt: 1_700_000_100_000,
 };
 
 const olderDeck: Deck = {
   ...sampleDeck,
+  currentVersionId: "version-2",
   id: "deck-2",
   name: "Older Deck",
   updatedAt: 1_600_000_000_000,
 };
 
+const sampleVersion: DeckVersion = {
+  changeNote: "initial import",
+  createdAt: 1_700_000_000_000,
+  deckId: "deck-1",
+  decklistText: "Pokémon: 1\n1 Slowking SCR 58\n",
+  id: "version-1",
+};
+
 const sampleGame: Game = {
   createdAt: 1_700_000_200_000,
   deckId: "deck-1",
+  deckVersionId: "version-1",
   id: "game-1",
   opponentName: "Wonder_Squid",
   rawLog: "Setup\n...\n",
@@ -89,6 +102,28 @@ describe("InMemoryWorkspaceStore", () => {
     expect(Option.isNone(after)).toBe(true);
   });
 
+  it("saves, lists, retrieves, and deletes deck versions", async () => {
+    const result = await runWithStore((store) =>
+      Effect.gen(function* () {
+        yield* store.saveDeckVersion(sampleVersion);
+        yield* store.saveDeckVersion({
+          ...sampleVersion,
+          changeNote: "v2",
+          createdAt: 1_700_000_300_000,
+          id: "version-2",
+        });
+        const listed = yield* store.listVersionsForDeck("deck-1");
+        const fetched = yield* store.getDeckVersion("version-1");
+        yield* store.deleteDeckVersion("version-1");
+        const deleted = yield* store.getDeckVersion("version-1");
+        return { deleted, fetched, listed };
+      }),
+    );
+    expect(result.listed.map((v) => v.id)).toEqual(["version-1", "version-2"]);
+    expect(Option.getOrThrow(result.fetched)).toEqual(sampleVersion);
+    expect(Option.isNone(result.deleted)).toBe(true);
+  });
+
   it("filters games by deckId", async () => {
     const games = await runWithStore((store) =>
       Effect.gen(function* () {
@@ -98,7 +133,7 @@ describe("InMemoryWorkspaceStore", () => {
       }),
     );
     expect(games).toHaveLength(1);
-    expect(games[0].id).toBe("game-1");
+    expect(games[0]?.id).toBe("game-1");
   });
 
   it("orders games by createdAt descending", async () => {

@@ -1,18 +1,22 @@
 import { Schema as S } from "effect";
 
 /**
- * A saved deck in the workshop. Local-first (IndexedDB); no server
- * roundtrip. `decklistText` is the raw pasted PTCG Live export used
- * as the source of truth for parsing and audit.
+ * A saved Workshop deck identity. Decklist text lives on immutable
+ * `DeckVersion` snapshots; this record tracks metadata and the active version.
  */
+export const DeckFormatSchema = S.Literal("standard", "expanded", "unlimited");
 
 export const DeckSchema = S.Struct({
+  archetype: S.NullOr(S.String),
   createdAt: S.Number,
-  decklistText: S.String,
+  currentVersionId: S.String,
+  format: DeckFormatSchema,
   id: S.String,
   name: S.String,
   notes: S.String,
+  parentDeckId: S.NullOr(S.String),
   updatedAt: S.Number,
 });
 
 export type Deck = S.Schema.Type<typeof DeckSchema>;
+export type DeckFormat = S.Schema.Type<typeof DeckFormatSchema>;

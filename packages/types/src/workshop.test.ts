@@ -1,21 +1,36 @@
 import { Schema as S } from "effect";
 import { describe, expect, it } from "vitest";
 
+import { DeckVersionSchema } from "./deck-version.js";
 import { DeckSchema } from "./deck.js";
 import { GameSummarySchema } from "./game-summary.js";
 import { GameSchema } from "./game.js";
 
 describe("Workshop schemas — decode roundtrip", () => {
-  it("DeckSchema decodes a well-formed deck", () => {
+  it("DeckSchema decodes registry metadata without decklist text", () => {
     const deck = {
+      archetype: "Slowking Control",
       createdAt: 1_700_000_000_000,
-      decklistText: "Pokémon: 1\n1 Slowking SCR 58\n",
+      currentVersionId: "version-1",
+      format: "standard",
       id: "deck-1",
       name: "Slowking Control",
       notes: "Testing Boomerang Energy line",
+      parentDeckId: null,
       updatedAt: 1_700_000_100_000,
     };
     expect(S.decodeUnknownSync(DeckSchema)(deck)).toEqual(deck);
+  });
+
+  it("DeckVersionSchema decodes immutable decklist snapshots", () => {
+    const version = {
+      changeNote: "initial import",
+      createdAt: 1_700_000_000_000,
+      deckId: "deck-1",
+      decklistText: "Pokémon: 1\n1 Slowking SCR 58\n",
+      id: "version-1",
+    };
+    expect(S.decodeUnknownSync(DeckVersionSchema)(version)).toEqual(version);
   });
 
   it("GameSummarySchema decodes with null winner", () => {
@@ -29,10 +44,11 @@ describe("Workshop schemas — decode roundtrip", () => {
     expect(S.decodeUnknownSync(GameSummarySchema)(summary)).toEqual(summary);
   });
 
-  it("GameSchema decodes with an embedded summary", () => {
+  it("GameSchema decodes with an embedded summary and deck version", () => {
     const game = {
       createdAt: 1_700_000_000_000,
       deckId: "deck-1",
+      deckVersionId: "version-1",
       id: "game-1",
       opponentName: "Wonder_Squid",
       rawLog: "Setup\n...\n",
@@ -47,9 +63,16 @@ describe("Workshop schemas — decode roundtrip", () => {
     expect(S.decodeUnknownSync(GameSchema)(game)).toEqual(game);
   });
 
-  it("DeckSchema rejects missing required fields", () => {
+  it("DeckSchema rejects legacy decklistText and missing version pointer", () => {
     expect(() =>
-      S.decodeUnknownSync(DeckSchema)({ id: "deck-1", name: "x" }),
+      S.decodeUnknownSync(DeckSchema)({
+        createdAt: 1,
+        decklistText: "legacy",
+        id: "deck-1",
+        name: "x",
+        notes: "",
+        updatedAt: 1,
+      }),
     ).toThrow();
   });
 });

@@ -1,7 +1,7 @@
-import type { Deck, Game } from "@pokedojo/types";
+import type { Deck, DeckVersion, Game } from "@pokedojo/types";
 
 import { WorkspaceStore } from "@pokedojo/logic";
-import { DeckSchema, GameSchema } from "@pokedojo/types";
+import { DeckSchema, DeckVersionSchema, GameSchema } from "@pokedojo/types";
 import { Effect, Either, Schema } from "effect";
 import { Download, Upload } from "lucide-react";
 import { useRef, useState } from "react";
@@ -12,7 +12,8 @@ const ExportBundle = Schema.Struct({
   decks: Schema.Array(DeckSchema),
   exportedAt: Schema.Number,
   games: Schema.Array(GameSchema),
-  version: Schema.Literal(1),
+  version: Schema.Literal(2),
+  versions: Schema.Array(DeckVersionSchema),
 });
 
 type ExportBundleT = Schema.Schema.Type<typeof ExportBundle>;
@@ -23,15 +24,19 @@ async function exportBundle(): Promise<ExportBundleT> {
       const store = yield* WorkspaceStore;
       const decks = yield* store.listDecks;
       const allGames: Game[] = [];
+      const allVersions: DeckVersion[] = [];
       for (const deck of decks) {
+        const versions = yield* store.listVersionsForDeck(deck.id);
         const games = yield* store.listGamesForDeck(deck.id);
+        for (const v of versions) allVersions.push(v);
         for (const g of games) allGames.push(g);
       }
       const bundle: ExportBundleT = {
         decks,
         exportedAt: Date.now(),
         games: allGames,
-        version: 1,
+        version: 2,
+        versions: allVersions,
       };
       return bundle;
     }),
@@ -47,11 +52,18 @@ function importBundleEffect(raw: unknown) {
         const d: Deck = deck;
         yield* store.saveDeck(d);
       }
+      for (const version of bundle.versions) {
+        yield* store.saveDeckVersion(version);
+      }
       for (const game of bundle.games) {
         yield* store.saveGame(game);
       }
     });
-    return { decks: bundle.decks.length, games: bundle.games.length };
+    return {
+      decks: bundle.decks.length,
+      games: bundle.games.length,
+      versions: bundle.versions.length,
+    };
   });
 }
 
@@ -92,7 +104,7 @@ export function ImportExportButtons({ onImport }: { onImport?: () => void }) {
     const outcome = await runWorkshop(Effect.either(program));
     if (Either.isRight(outcome)) {
       setStatus(
-        `Imported ${outcome.right.decks} deck(s), ${outcome.right.games} game(s).`,
+        `Imported ${outcome.right.decks} deck(s), ${outcome.right.versions} version(s), ${outcome.right.games} game(s).`,
       );
       onImport?.();
     } else {

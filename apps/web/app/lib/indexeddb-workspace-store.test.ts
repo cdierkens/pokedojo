@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 
-import type { Deck, Game } from "@pokedojo/types";
+import type { Deck, DeckVersion, Game } from "@pokedojo/types";
 
 import { InMemoryWorkspaceStoreLayer, WorkspaceStore } from "@pokedojo/logic";
 import { Effect, Layer, Option } from "effect";
@@ -10,17 +10,29 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { IndexedDbWorkspaceStoreLayer } from "./indexeddb-workspace-store";
 
 const sampleDeck: Deck = {
+  archetype: null,
   createdAt: 1_700_000_000_000,
-  decklistText: "Pokémon: 1\n1 Pikachu SVI 1\n",
+  currentVersionId: "version-1",
+  format: "standard",
   id: "deck-1",
   name: "My Deck",
   notes: "",
+  parentDeckId: null,
   updatedAt: 1_700_000_100_000,
+};
+
+const sampleVersion: DeckVersion = {
+  changeNote: "initial import",
+  createdAt: 1_700_000_000_000,
+  deckId: "deck-1",
+  decklistText: "Pokémon: 1\n1 Pikachu SVI 1\n",
+  id: "version-1",
 };
 
 const sampleGame: Game = {
   createdAt: 1_700_000_200_000,
   deckId: "deck-1",
+  deckVersionId: "version-1",
   id: "game-1",
   opponentName: "Opponent",
   rawLog: "Setup\n",
@@ -36,6 +48,7 @@ const sampleGame: Game = {
 async function reset() {
   await clear(createStore("pokedojo-workshop-decks", "kv"));
   await clear(createStore("pokedojo-workshop-games", "kv"));
+  await clear(createStore("pokedojo-workshop-versions", "kv"));
 }
 
 function run<A>(program: Effect.Effect<A, unknown, WorkspaceStore>) {
@@ -84,6 +97,41 @@ describe("IndexedDbWorkspaceStoreLayer", () => {
       }),
     );
     expect(decks.map((d) => d.id)).toEqual(["deck-2", "deck-1"]);
+  });
+
+
+
+  it("persists deck versions across store instances", async () => {
+    await run(
+      Effect.gen(function* () {
+        const store = yield* WorkspaceStore;
+        yield* store.saveDeckVersion(sampleVersion);
+      }),
+    );
+    const fetched = await run(
+      Effect.gen(function* () {
+        const store = yield* WorkspaceStore;
+        return yield* store.getDeckVersion("version-1");
+      }),
+    );
+    expect(Option.getOrThrow(fetched)).toEqual(sampleVersion);
+  });
+
+  it("lists versions for a deck in chronological order", async () => {
+    await run(
+      Effect.gen(function* () {
+        const store = yield* WorkspaceStore;
+        yield* store.saveDeckVersion({ ...sampleVersion, createdAt: 1_700_000_100_000, id: "version-2" });
+        yield* store.saveDeckVersion(sampleVersion);
+      }),
+    );
+    const versions = await run(
+      Effect.gen(function* () {
+        const store = yield* WorkspaceStore;
+        return yield* store.listVersionsForDeck("deck-1");
+      }),
+    );
+    expect(versions.map((v) => v.id)).toEqual(["version-1", "version-2"]);
   });
 
   it("filters games by deck id", async () => {
