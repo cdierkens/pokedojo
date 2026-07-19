@@ -248,3 +248,114 @@ describe("renderReport", () => {
     expect(md).toContain("## Suggested Authoring Priority");
   });
 });
+
+// ---------------------------------------------------------------------------
+// Cohort filters + card-inclusion
+// ---------------------------------------------------------------------------
+
+import {
+  computeCardInclusion,
+  filterByRequiredPokemon,
+  filterByVariant,
+  summarizeVariants,
+} from "./meta-analysis.js";
+
+function pokemonDeck(
+  archetype: string,
+  pokemon: string[],
+  trainers: { count?: number; name: string }[] = [],
+  opts: { placement?: number; tournamentName?: string; variantName?: string } = {},
+): Decklist {
+  return {
+    archetype,
+    cards: [
+      ...pokemon.map((name) => ({ category: "pokemon" as const, count: 1, name })),
+      ...trainers.map((t) => ({ category: "trainer" as const, count: t.count ?? 1, name: t.name })),
+    ],
+    placement: opts.placement ?? null,
+    tournamentName: opts.tournamentName,
+    variantName: opts.variantName ?? archetype,
+  };
+}
+
+describe("filterByRequiredPokemon", () => {
+  it("returns all decks when required list is empty", () => {
+    const decks = [pokemonDeck("Dragapult", ["Dragapult ex", "Dusknoir"])];
+    expect(filterByRequiredPokemon(decks, [])).toEqual(decks);
+  });
+
+  it("AND-filters: all named Pokémon must be present (case-insensitive)", () => {
+    const decks = [
+      pokemonDeck("Dragapult", ["Dragapult ex", "Dusknoir", "Duskull"]),
+      pokemonDeck("Dragapult", ["Dragapult ex", "Fezandipiti ex"]),
+      pokemonDeck("Dragapult", ["Dragapult ex", "Dusknoir"]),
+    ];
+    const filtered = filterByRequiredPokemon(decks, ["Dragapult", "dusknoir"]);
+    expect(filtered).toHaveLength(2);
+    expect(filtered.every((d) => d.cards.some((c) => c.name === "Dusknoir"))).toBe(true);
+  });
+
+  it("uses substring match — 'Ogerpon' matches 'Wellspring Mask Ogerpon ex'", () => {
+    const decks = [
+      pokemonDeck("Box", ["Wellspring Mask Ogerpon ex", "Fezandipiti ex"]),
+      pokemonDeck("Box", ["Latias ex", "Fezandipiti ex"]),
+    ];
+    expect(filterByRequiredPokemon(decks, ["Ogerpon"])).toHaveLength(1);
+  });
+});
+
+describe("filterByVariant", () => {
+  it("matches exact variantName case-insensitively; falls back to archetype", () => {
+    const decks = [
+      pokemonDeck("Dragapult", [], [], { variantName: "Dragapult Dusknoir" }),
+      pokemonDeck("Dragapult", [], [], { variantName: "Dragapult" }),
+      pokemonDeck("Dragapult", [], [], { variantName: "Dragapult Blaziken" }),
+    ];
+    expect(filterByVariant(decks, "dragapult dusknoir")).toHaveLength(1);
+    expect(filterByVariant(decks, "Dragapult")).toHaveLength(1);
+  });
+});
+
+describe("computeCardInclusion", () => {
+  it("counts includers, computes both averages, sorts by best placement", () => {
+    const decks = [
+      pokemonDeck("Dragapult", ["Dragapult ex"], [{ count: 2, name: "Rare Candy" }], { placement: 3, tournamentName: "Regional A" }),
+      pokemonDeck("Dragapult", ["Dragapult ex"], [{ count: 1, name: "Rare Candy" }], { placement: 15, tournamentName: "Regional B" }),
+      pokemonDeck("Dragapult", ["Dragapult ex"], [{ count: 4, name: "Buddy-Buddy Poffin" }], { placement: 8, tournamentName: "Regional C" }),
+    ];
+    const result = computeCardInclusion(decks, "Rare Candy");
+    expect(result.totalLists).toBe(3);
+    expect(result.listsIncluding).toBe(2);
+    expect(result.avgCopiesAll).toBeCloseTo(3 / 3, 5);
+    expect(result.avgCopiesUsers).toBeCloseTo(1.5, 5);
+    // Sorted best placement first
+    expect(result.includers[0]).toMatchObject({ copies: 2, placement: 3, tournamentName: "Regional A" });
+    expect(result.includers[1]).toMatchObject({ copies: 1, placement: 15 });
+  });
+
+  it("does not match substrings — 'Rare Candy' won't match 'Rare Candy Machine'", () => {
+    const decks = [
+      pokemonDeck("Dragapult", ["Dragapult ex"], [{ count: 4, name: "Rare Candy Machine" }]),
+    ];
+    const result = computeCardInclusion(decks, "Rare Candy");
+    expect(result.listsIncluding).toBe(0);
+  });
+
+  it("handles empty cohort without dividing by zero", () => {
+    const result = computeCardInclusion([], "Rare Candy");
+    expect(result).toMatchObject({ avgCopiesAll: 0, avgCopiesUsers: 0, listsIncluding: 0, totalLists: 0 });
+  });
+});
+
+describe("summarizeVariants", () => {
+  it("enumerates variants with counts and best placements, sorted by count desc", () => {
+    const decks = [
+      pokemonDeck("Dragapult", [], [], { placement: 5, variantName: "Dragapult Dusknoir" }),
+      pokemonDeck("Dragapult", [], [], { placement: 3, variantName: "Dragapult Dusknoir" }),
+      pokemonDeck("Dragapult", [], [], { placement: 10, variantName: "Dragapult" }),
+    ];
+    const summary = summarizeVariants(decks);
+    expect(summary[0]).toMatchObject({ bestPlacement: 3, count: 2, variantName: "Dragapult Dusknoir" });
+    expect(summary[1]).toMatchObject({ bestPlacement: 10, count: 1, variantName: "Dragapult" });
+  });
+});

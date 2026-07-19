@@ -88,6 +88,21 @@ export const makeLimitlessDecklistSource = (deps: {
               const archetype = $row.attr("data-deck") ?? "";
               const country = $row.attr("data-country") ?? "";
 
+              // Limitless embeds fine-grained variant classification in the deck-icon
+              // cell as: <a href="/decks/<archId>?variant=<n>"><span data-tooltip="Full Variant Name">
+              // When Limitless has not sub-classified the list, the href lacks ?variant
+              // and the tooltip equals the coarse archetype. We capture both so downstream
+              // cohort queries can filter on the fine label without re-scraping.
+              const variantAnchor = $row.find('a[href^="/decks/"]').filter((_i, el) => {
+                const href = $(el).attr("href") ?? "";
+                return /^\/decks\/\d+(\?|$)/.test(href);
+              }).first();
+              const variantHref = variantAnchor.attr("href") ?? "";
+              const variantIdMatch = /[?&]variant=(\d+)/.exec(variantHref);
+              const variantId = variantIdMatch === null ? null : parseInt(variantIdMatch[1], 10);
+              const tooltipName = variantAnchor.find("span[data-tooltip]").attr("data-tooltip") ?? "";
+              const variantName = tooltipName === "" ? archetype : tooltipName;
+
               units.push({
                 id: deckId,
                 metadata: {
@@ -98,6 +113,8 @@ export const makeLimitlessDecklistSource = (deps: {
                   tournament_date: tournament.date,
                   tournament_id: tournament.id,
                   tournament_name: tournament.name,
+                  variant_id: variantId,
+                  variant_name: variantName,
                 },
               });
             });
@@ -180,6 +197,11 @@ export const makeLimitlessDecklistSource = (deps: {
         const tournamentName = typeof meta.tournament_name === "string" ? meta.tournament_name : "";
         const tournamentDate = typeof meta.tournament_date === "string" ? meta.tournament_date : new Date().toISOString().slice(0, 10);
         const country = typeof meta.country === "string" ? meta.country : "";
+        // Variant fields propagated from discover(). Older ingested rows / manual
+        // dispatches without variant metadata fall back to null + archetype so
+        // downstream consumers can treat variant_name as always-present.
+        const variantId = typeof meta.variant_id === "number" ? meta.variant_id : null;
+        const variantName = typeof meta.variant_name === "string" ? meta.variant_name : archetype;
 
         const deckData = {
           archetype,
@@ -193,6 +215,8 @@ export const makeLimitlessDecklistSource = (deps: {
           tournament_date: tournamentDate,
           tournament_id: tournamentId,
           tournament_name: tournamentName,
+          variant_id: variantId,
+          variant_name: variantName,
         };
 
         const hash = stableContentHash(deckData);

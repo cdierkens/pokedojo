@@ -12,17 +12,24 @@ const mockBqIngest = { // eslint-disable-line @typescript-eslint/consistent-type
   loadItems: vi.fn(() => Effect.succeed({ insertedCount: 1, skippedCount: 0 })),
 } as unknown as BigQueryIngest & { loadItems: ReturnType<typeof vi.fn> };
 
-// HTML fixture: tournament standings page with deck list links
+// HTML fixture: tournament standings page with deck list links.
+// Mirrors real Limitless markup: each row carries a coarse data-deck attribute
+// AND a nested <a href="/decks/<archId>?variant=<n>"><span data-tooltip="<name>">
+// deck-cell that carries the fine-grained variant classification (when Limitless
+// has classified the list into a subvariant).
 const STANDINGS_HTML = `
 <html><body>
 <table>
-  <tr data-rank="1" data-name="Hiromu Sasaki" data-country="JP" data-deck="Dragapult">
+  <tr data-rank="1" data-name="Hiromu Sasaki" data-country="JP" data-deck="Dragapult Dusknoir">
+    <td><a href="/decks/284?variant=3"><span data-tooltip="Dragapult Dusknoir"><img class="pokemon" src="dragapult.png" alt="dragapult"></span></a></td>
     <td><a href="/decks/list/27431">List</a></td>
   </tr>
   <tr data-rank="2" data-name="John Smith" data-country="US" data-deck="Charizard">
+    <td><a href="/decks/295?variant=2"><span data-tooltip="Charizard Pidgeot"><img class="pokemon" src="charizard.png" alt="charizard"></span></a></td>
     <td><a href="/decks/list/27432">List</a></td>
   </tr>
   <tr data-rank="3" data-name="Jane Doe" data-country="GB" data-deck="Lugia">
+    <td><a href="/decks/300"><span data-tooltip="Lugia"><img class="pokemon" src="lugia.png" alt="lugia"></span></a></td>
     <td>No list</td>
   </tr>
 </table>
@@ -94,14 +101,62 @@ describe("limitless-decklists source", () => {
         source.discover({ lastRun: null, params: {} })
       );
 
-      // 2 tournaments × 2 deck links each (row 3 has no link) = 4 units
+      // 2 tournaments × 2 deck links each (row 3 has no list link) = 4 units
       expect(units.length).toBe(4);
       expect(units[0].id).toBe("27431");
       expect(units[0].metadata).toMatchObject({
-        archetype: "Dragapult",
+        archetype: "Dragapult Dusknoir",
         placement: 1,
         player: "Hiromu Sasaki",
         tournament_id: "550",
+        variant_id: 3,
+        variant_name: "Dragapult Dusknoir",
+      });
+
+      // Second unit — same tournament, different player/variant
+      expect(units[1].metadata).toMatchObject({
+        archetype: "Charizard",
+        variant_id: 2,
+        variant_name: "Charizard Pidgeot",
+      });
+
+      vi.unstubAllGlobals();
+    });
+
+    it("captures variant_name from tooltip even when the deck link has no ?variant param", async () => {
+      // Real Limitless behaviour: multi-variant archetypes (e.g. Dragapult) leave
+      // rows Limitless has not sub-classified with a bare /decks/<id> link and a
+      // data-tooltip that equals the coarse archetype. We still want variant_name
+      // populated (mirrors archetype) so downstream cohort filters can be uniform.
+      const singleRow = `
+        <html><body><table>
+          <tr data-rank="10" data-name="Untagged Player" data-country="US" data-deck="Dragapult">
+            <td><a href="/decks/284"><span data-tooltip="Dragapult"><img class="pokemon" src="dragapult.png" alt="dragapult"></span></a></td>
+            <td><a href="/decks/list/28250">List</a></td>
+          </tr>
+        </table></body></html>`;
+      const singleTourney = `
+        <html><body><table>
+          <tr data-date="2026-05-23" data-name="Regional Melbourne">
+            <td><a href="/tournaments/550">Regional Melbourne</a></td>
+          </tr>
+        </table></body></html>`;
+
+      const fetchMock = vi.fn()
+        .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(singleTourney) })
+        .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(singleRow) });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
+      const units = await Effect.runPromise(
+        source.discover({ lastRun: null, params: {} })
+      );
+
+      expect(units.length).toBe(1);
+      expect(units[0].metadata).toMatchObject({
+        archetype: "Dragapult",
+        variant_id: null,
+        variant_name: "Dragapult",
       });
 
       vi.unstubAllGlobals();
@@ -215,6 +270,72 @@ describe("limitless-decklists source", () => {
       vi.unstubAllGlobals();
     });
 
+    it("persists variant_id and variant_name onto the BQ row from unit metadata", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+        ok: true,
+        text: () => Promise.resolve(DECKLIST_HTML),
+      }));
+      mockBqIngest.loadItems.mockClear();
+
+      const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
+      await Effect.runPromise(
+        source.work(
+          {
+            id: "27431",
+            metadata: {
+              archetype: "Dragapult Dusknoir",
+              country: "JP",
+              placement: 1,
+              player: "Hiromu Sasaki",
+              tournament_date: "2026-05-23",
+              tournament_id: "550",
+              tournament_name: "Regional Melbourne",
+              variant_id: 3,
+              variant_name: "Dragapult Dusknoir",
+            },
+          },
+          { runId: "test-run", source: "limitless-decklists" }
+        )
+      );
+
+      const row = mockBqIngest.loadItems.mock.calls[0][0][0];
+      expect(row.metadata.variant_id).toBe(3);
+      expect(row.metadata.variant_name).toBe("Dragapult Dusknoir");
+
+      vi.unstubAllGlobals();
+    });
+
+    it("falls back variant_name to archetype when unit metadata lacks it (backward compat)", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+        ok: true,
+        text: () => Promise.resolve(DECKLIST_HTML),
+      }));
+      mockBqIngest.loadItems.mockClear();
+
+      const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
+      await Effect.runPromise(
+        source.work(
+          {
+            id: "99998",
+            metadata: {
+              archetype: "Lugia",
+              placement: 5,
+              player: "Old Row",
+              tournament_date: "2026-05-23",
+              tournament_id: "550",
+              tournament_name: "Regional Melbourne",
+            },
+          },
+          { runId: "test-run", source: "limitless-decklists" }
+        )
+      );
+
+      const row = mockBqIngest.loadItems.mock.calls[0][0][0];
+      expect(row.metadata.variant_id).toBeNull();
+      expect(row.metadata.variant_name).toBe("Lugia");
+
+      vi.unstubAllGlobals();
+    });
     it("handles HTTP errors in work with WorkError", async () => {
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
         ok: false,

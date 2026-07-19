@@ -36,6 +36,14 @@ export interface Decklist {
   eventType?: string;
   placement?: null | number;
   tournamentName?: string;
+  /** Numeric variant id assigned by Limitless. Null when the list was not sub-classified. */
+  variantId?: null | number;
+  /**
+   * Fine-grained variant label from Limitless (e.g. "Dragapult Dusknoir").
+   * Falls back to `archetype` when Limitless has not sub-classified the list,
+   * so consumers can filter on this field uniformly.
+   */
+  variantName?: string;
 }
 
 export interface ReportInput {
@@ -228,6 +236,32 @@ export const DEFAULT_PLACEMENT_FALLBACK_WEIGHT = 0.2;
 
 export const DEFAULT_RECENCY_HALFLIFE_DAYS = 30;
 
+export interface CardIncluder {
+  copies: number;
+  placement: null | number;
+  tournamentName?: string;
+}
+
+export interface CardInclusionSummary {
+  avgCopiesAll: number;
+  avgCopiesUsers: number;
+  cardName: string;
+  includers: CardIncluder[];
+  listsIncluding: number;
+  totalLists: number;
+}
+
+/**
+ * Enumerate distinct variantName values in a cohort of decklists with counts
+ * and placement-distribution summaries. Used by `pnpm ops meta variants` to
+ * sanity-check a cohort before running card-inclusion queries.
+ */
+export interface VariantSummary {
+  bestPlacement: null | number;
+  count: number;
+  variantName: string;
+}
+
 export interface WeightedArchetypeSummary extends ArchetypeSummary {
   score: number;
 }
@@ -238,6 +272,79 @@ export interface WeightingOpts {
   placementFallbackWeight?: number;
   recencyHalflifeDays?: number;
   unknownEventWeight?: number;
+}
+
+/**
+ * Compute inclusion statistics for a single card name across a cohort of
+ * decklists. Card name match is exact (case-insensitive) — no fuzzy matching
+ * so that "Rare Candy" doesn't accidentally match "Rare Candy Machine".
+ */
+export function computeCardInclusion(
+  decks: readonly Decklist[],
+  cardName: string,
+): CardInclusionSummary {
+  const needle = cardName.toLowerCase();
+  const includers: CardIncluder[] = [];
+  let totalCopiesAll = 0;
+  let totalCopiesUsers = 0;
+  for (const d of decks) {
+    const hit = d.cards.find((c) => c.name.toLowerCase() === needle);
+    const copies = hit?.count ?? 0;
+    totalCopiesAll += copies;
+    if (copies > 0) {
+      totalCopiesUsers += copies;
+      includers.push({
+        copies,
+        placement: d.placement ?? null,
+        tournamentName: d.tournamentName,
+      });
+    }
+  }
+  includers.sort((a, b) => (a.placement ?? Infinity) - (b.placement ?? Infinity));
+  return {
+    avgCopiesAll: decks.length === 0 ? 0 : totalCopiesAll / decks.length,
+    avgCopiesUsers: includers.length === 0 ? 0 : totalCopiesUsers / includers.length,
+    cardName,
+    includers,
+    listsIncluding: includers.length,
+    totalLists: decks.length,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Cohort filters + card-inclusion analysis
+// ---------------------------------------------------------------------------
+
+/**
+ * Filter decklists to those whose Pokémon lineup contains ALL of the required
+ * card names (AND-semantics, case-insensitive substring match on card name).
+ * Used as the escape hatch for cohorts Limitless has not sub-classified.
+ */
+export function filterByRequiredPokemon(
+  decks: readonly Decklist[],
+  required: readonly string[],
+): Decklist[] {
+  if (required.length === 0) return [...decks];
+  const needles = required.map((r) => r.toLowerCase());
+  return decks.filter((d) => {
+    const pokemonNames = d.cards
+      .filter((c) => c.category === "pokemon")
+      .map((c) => c.name.toLowerCase());
+    return needles.every((n) => pokemonNames.some((name) => name.includes(n)));
+  });
+}
+
+/**
+ * Filter decklists to those whose fine-grained Limitless variant matches
+ * `variantName` exactly (case-insensitive). Prefer this over archetype
+ * substring matching when Limitless has sub-classified the cohort.
+ */
+export function filterByVariant(
+  decks: readonly Decklist[],
+  variantName: string,
+): Decklist[] {
+  const needle = variantName.toLowerCase();
+  return decks.filter((d) => (d.variantName ?? d.archetype).toLowerCase() === needle);
 }
 
 export function rankArchetypesWeighted(
@@ -339,6 +446,22 @@ export function renderReport(input: ReportInput): string {
   lines.push("");
 
   return lines.join("\n");
+}
+
+export function summarizeVariants(decks: readonly Decklist[]): VariantSummary[] {
+  const buckets = new Map<string, { best: null | number; count: number }>();
+  for (const d of decks) {
+    const key = d.variantName ?? d.archetype;
+    const b = buckets.get(key) ?? { best: null, count: 0 };
+    b.count += 1;
+    if (typeof d.placement === "number") {
+      if (b.best === null || d.placement < b.best) b.best = d.placement;
+    }
+    buckets.set(key, b);
+  }
+  return [...buckets.entries()]
+    .map(([variantName, { best, count }]) => ({ bestPlacement: best, count, variantName }))
+    .sort((a, b) => b.count - a.count);
 }
 
 function placementWeight(
