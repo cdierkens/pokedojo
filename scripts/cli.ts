@@ -19,10 +19,11 @@ import { clearStaleCommand } from "./commands/clear-stale.js";
 import { metaCommand } from "./commands/meta.js";
 import { statusCommand } from "./commands/status.js";
 import { triggerCommand } from "./commands/trigger.js";
+import { deckCommand, gameCommand } from "./commands/workshop.js";
 
 const rootCommand = Command.make("ops").pipe(
   Command.withDescription("PokeDojo operations CLI"),
-  Command.withSubcommands([auditKataCommand, cardsCommand, clearStaleCommand, metaCommand, statusCommand, triggerCommand]),
+  Command.withSubcommands([auditKataCommand, cardsCommand, clearStaleCommand, deckCommand, gameCommand, metaCommand, statusCommand, triggerCommand]),
 );
 
 const cli = Command.run(rootCommand, {
