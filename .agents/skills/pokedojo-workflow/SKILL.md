@@ -23,28 +23,37 @@ repeat their content.
 
 ---
 
+## Entry Point: How Big Is the Work?
+
+Before creating the todo list, size the work honestly:
+
+- **Small / single-session** (1-3 tickets, 1-2 days): start with `wf-grill` below.
+- **Large / multi-session** (5+ tickets, weeks of scope, unresolved decision branches): invoke `wayfinder` first. It produces a map of decision tickets on GitHub. Return here once the map is complete and the tickets are ready to grab.
+
 ## On Invocation: Create Persistent Todos
 
 ```sql
 INSERT INTO todos (id, title, description, status) VALUES
-  ('wf-brainstorm', 'Brainstorming scope and design', 'Invoke brainstorming skill. Reference CONTEXT.md + docs/adr/. Skip ONLY if trivial fix or user says "skip brainstorm".', 'pending'),
-  ('wf-spec', 'Writing technical spec', 'Define @effect/schema shapes, Data.TaggedError classes, Context.Tag interfaces, Layer plan. Reference agent-patterns/. Output: types BEFORE implementation.', 'pending'),
+  ('wf-grill', 'Grilling scope and design', 'Invoke grill-with-docs skill. Reference CONTEXT.md + docs/adr/. Produces CONTEXT/ADR updates as first-class outputs. Skip ONLY if trivial fix or user says "skip grill".', 'pending'),
+  ('wf-spike', 'Optional prototype spike', 'If a decision hinges on a state model or UI direction, invoke prototype skill. Throwaway code that answers a specific question. Capture the answer, keep only the validated decision. Set status=done and skip if no open question warrants it.', 'pending'),
+  ('wf-spec', 'Publishing technical spec', 'Invoke to-spec skill. Synthesizes the current conversation into a spec, publishes as a GitHub Issue with ready-for-agent label. Effect additions: include @effect/schema shapes, Data.TaggedError classes, Context.Tag interfaces, Layer plan in the Implementation Decisions section.', 'pending'),
   ('wf-branch', 'Creating feature branch', 'Invoke using-worktrees skill. Branch from main: feat/<desc> or fix/<desc>. Run pnpm install.', 'pending'),
   ('wf-baseline', 'Verifying baseline passes', 'Run pnpm lint && pnpm typecheck && pnpm test on clean branch. Pre-existing failure? Note it, proceed.', 'pending'),
-  ('wf-plan', 'Writing implementation plan', 'Invoke writing-plans skill. Break spec into 2-5 min tasks with exact file paths, full code, verification steps.', 'pending'),
+  ('wf-tickets', 'Breaking spec into tracer-bullet tickets', 'Invoke to-tickets skill. Each ticket = vertical slice cutting through every layer, sized for one context window, with native GitHub blocking edges. Apply ready-for-agent label. Work the frontier one at a time.', 'pending'),
   ('wf-preflight', 'Loading Effect preflight', 'Load effect-preflight skill. Walk through 9 steps. Confirm which patterns apply.', 'pending'),
-  ('wf-implement', 'TDD implementation', 'Invoke test-driven-development skill. RED → GREEN → REFACTOR per task. Commit after each green.', 'pending'),
+  ('wf-implement', 'Implementing tickets (frontier-first)', 'Invoke implement skill per ticket. It orchestrates test-driven-development (local, Effect-flavored) and code-review (local). Commit after each GREEN. Clear context between tickets.', 'pending'),
   ('wf-verify', 'Full verification', 'pnpm lint && pnpm typecheck && pnpm test — ALL must pass.', 'pending'),
   ('wf-qa', 'QA verification gate', 'Run domain-appropriate verification and capture output. Pipeline: pnpm ingest-newsletter:dry or similar --dry-run. UI: run Playwright or describe manual QA. Infra: show plan output. Save evidence for PR body.', 'pending'),
-  ('wf-review', 'Code review', 'Invoke code-review skill. Then invoke finishing-branch.', 'pending'),
+  ('wf-review', 'Final code review pass', 'Invoke code-review skill (local, Effect-tuned) against the full diff. Then invoke finishing-branch.', 'pending'),
   ('wf-finish', 'Opening PR and finishing', 'Push, open PR with verification evidence in ## Verification section. CI will block merge if section is empty.', 'pending');
 
 INSERT INTO todo_deps (todo_id, depends_on) VALUES
-  ('wf-spec', 'wf-brainstorm'),
+  ('wf-spike', 'wf-grill'),
+  ('wf-spec', 'wf-spike'),
   ('wf-branch', 'wf-spec'),
   ('wf-baseline', 'wf-branch'),
-  ('wf-plan', 'wf-baseline'),
-  ('wf-preflight', 'wf-plan'),
+  ('wf-tickets', 'wf-baseline'),
+  ('wf-preflight', 'wf-tickets'),
   ('wf-implement', 'wf-preflight'),
   ('wf-verify', 'wf-implement'),
   ('wf-qa', 'wf-verify'),
@@ -52,9 +61,14 @@ INSERT INTO todo_deps (todo_id, depends_on) VALUES
   ('wf-finish', 'wf-review');
 ```
 
-**Skip brainstorm + spec (trivial fix / user opt-out):**
+**Skip grill + spike + spec (trivial fix / user opt-out):**
 ```sql
-UPDATE todos SET status = 'done' WHERE id IN ('wf-brainstorm', 'wf-spec');
+UPDATE todos SET status = 'done' WHERE id IN ('wf-grill', 'wf-spike', 'wf-spec');
+```
+
+**Skip spike only (no open design question):**
+```sql
+UPDATE todos SET status = 'done' WHERE id = 'wf-spike';
 ```
 
 **Query what's next:**
@@ -70,24 +84,35 @@ AND NOT EXISTS (
 
 ## Phase → Skill Routing
 
+The canonical mapping lives in [`agent-patterns/skill-routing.md`](../../agent-patterns/skill-routing.md).
+Load it when in doubt about which orchestrator or discipline to invoke.
+
 | Phase | Skill to invoke | PokeDojo additions |
 |-------|----------------|-------------------|
-| Brainstorm | `brainstorming` | Reference `CONTEXT.md`, `docs/adr/` |
-| Spec | *(inline — see below)* | Effect types/interfaces before code |
-| Branch | `using-worktrees` | Branch from `main` |
-| Plan | `writing-plans` | — |
-| Preflight | `effect-preflight` | — |
-| Implement | `test-driven-development` | Commit after each GREEN |
-| Review | `code-review` → `finishing-branch` | Effect self-check (see below) |
+| Entry (large scope) | `wayfinder` | Produces GitHub map of decision tickets |
+| Grill | `grill-with-docs` | Reference `CONTEXT.md`, `docs/adr/`. Deprecates local `brainstorming`. |
+| Spike | `prototype` (optional) | Throwaway; capture decision, discard code |
+| Spec | `to-spec` | Effect types/interfaces required in Implementation Decisions (see below) |
+| Branch | `using-worktrees` (local) | Branch from `main` |
+| Tickets | `to-tickets` | Native GitHub blocking edges. Deprecates local `writing-plans`. |
+| Preflight | `effect-preflight` (local) | Non-negotiable before any `.ts` write |
+| Implement | `implement` | Orchestrates `test-driven-development` (local) + `code-review` (local) |
+| Review | `code-review` (local) → `finishing-branch` (local) | Effect Self-Check (see below) |
+
+Model-invoked helpers reachable from any phase:
+`diagnosing-bugs`, `research`, `domain-modeling`, `codebase-design`,
+`handoff`, `teach`, `resolving-merge-conflicts`.
 
 ### Technical Spec (PokeDojo-specific gate)
 
-Must produce before implementation:
+`to-spec` produces a generic template; PokeDojo requires that the
+"Implementation Decisions" section include, before implementation begins:
+
 - `@effect/schema` definitions for new data shapes
 - `Data.TaggedError` classes for every failure mode
 - Service interfaces (`Context.Tag` + `Layer` providers)
 - Layer composition plan (test vs live)
-- File locations for each new module
+- File locations for each new module (packages/logic vs apps/*)
 
 ### Effect Self-Check (at review time)
 
