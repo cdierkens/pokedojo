@@ -1,7 +1,7 @@
 import type { Deck, DeckVersion, Game } from "@pokedojo/types";
 
 import { WorkspaceStore } from "@pokedojo/logic";
-import { parseGameLog } from "@pokedojo/logic/src/game-log/parser";
+import { parseBattleLog } from "@pokedojo/logic/src/game-log/parse-battle-log";
 import { deriveGameSummary } from "@pokedojo/logic/src/game-log/summary";
 import { Effect, Option } from "effect";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
@@ -244,8 +244,8 @@ async function addGame(
   rawLog: string,
   selfHandle: string,
 ): Promise<Game> {
-  const parsed = await Effect.runPromise(parseGameLog(rawLog, selfHandle));
-  const summary = deriveGameSummary(parsed);
+  const parsed = await Effect.runPromise(parseBattleLog(rawLog, { localPlayerName: selfHandle }));
+  const summary = deriveGameSummary(parsed, { localPlayerName: selfHandle });
   const now = Date.now();
   const gameId = `game-${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const game: Game = {
@@ -294,10 +294,10 @@ async function load(deckId: string): Promise<LoadResult | null> {
         stored.map((game) =>
           Effect.gen(function* () {
             const parseOpt = yield* Effect.option(
-              parseGameLog(game.rawLog, "cdierkens"),
+              parseBattleLog(game.rawLog, { localPlayerName: "cdierkens" }),
             );
             if (Option.isNone(parseOpt)) return game;
-            const nextSummary = deriveGameSummary(parseOpt.value);
+            const nextSummary = deriveGameSummary(parseOpt.value, { localPlayerName: "cdierkens" });
             if (summariesEqual(game.summary, nextSummary)) return game;
             const next: Game = { ...game, summary: nextSummary };
             yield* store.saveGame(next).pipe(Effect.ignoreLogged);

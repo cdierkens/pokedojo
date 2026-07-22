@@ -1,7 +1,7 @@
 /* eslint-disable no-console */
 import { Args, Command, Options } from "@effect/cli";
 import { WorkspaceStore } from "@pokedojo/logic";
-import { parseGameLog } from "@pokedojo/logic/src/game-log/parser";
+import { parseBattleLog } from "@pokedojo/logic/src/game-log/parse-battle-log";
 import { deriveGameSummary } from "@pokedojo/logic/src/game-log/summary";
 import type { Deck, DeckVersion } from "@pokedojo/types";
 import { WorkspaceStoreFileSystemLayer } from "@pokedojo/db/workspace/filesystem";
@@ -425,10 +425,10 @@ const gameSaveCommand = Command.make(
       yield* requirePaste(paste);
       const targetDeck = yield* resolveDeck(deck);
       const rawLog = yield* readStdin();
-      const parsed = yield* parseGameLog(rawLog, selfHandle).pipe(
+      const parsed = yield* parseBattleLog(rawLog, { localPlayerName: selfHandle }).pipe(
         Effect.mapError((err) => new Error(err.message)),
       );
-      const summary = deriveGameSummary(parsed);
+      const summary = deriveGameSummary(parsed, { localPlayerName: selfHandle });
       const now = Date.now();
       const gameId = nowId("game", now);
       yield* (yield* WorkspaceStore).saveGame({
