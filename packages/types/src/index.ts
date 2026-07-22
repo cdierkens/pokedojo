@@ -5,6 +5,23 @@ import { BoardStateSchema } from "./board.js";
 export const PLATFORM_NAME = "PokeDojo";
 
 export {
+  BattleLogSchema,
+  MainEntrySchema,
+  PhaseSchema,
+  PhaseTypeSchema,
+  SubEntrySchema,
+  TemplateEventSchema,
+} from "./battle-log.js";
+export type {
+  BattleLog,
+  MainEntry,
+  Phase,
+  PhaseType,
+  SubEntry,
+  TemplateEvent,
+} from "./battle-log.js";
+
+export {
   BoardStateSchema,
   DecisionChoiceSchema,
   DecisionScenarioSchema,
