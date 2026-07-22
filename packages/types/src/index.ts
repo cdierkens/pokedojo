@@ -5,6 +5,23 @@ import { BoardStateSchema } from "./board.js";
 export const PLATFORM_NAME = "PokeDojo";
 
 export {
+  BattleLogSchema,
+  MainEntrySchema,
+  PhaseSchema,
+  PhaseTypeSchema,
+  SubEntrySchema,
+  TemplateEventSchema,
+} from "./battle-log.js";
+export type {
+  BattleLog,
+  MainEntry,
+  Phase,
+  PhaseType,
+  SubEntry,
+  TemplateEvent,
+} from "./battle-log.js";
+
+export {
   BoardStateSchema,
   DecisionChoiceSchema,
   DecisionScenarioSchema,
@@ -36,15 +53,6 @@ export type {
   GameEvent,
   UnclassifiedEntry,
 } from "./game-action.js";
-
-export {
-  GAME_LOG_ENTRY_KINDS,
-  GameLogEntrySchema,
-} from "./game-log.js";
-export type {
-  GameLogEntry,
-  GameLogEntryKind,
-} from "./game-log.js";
 
 export { GameSummarySchema } from "./game-summary.js";
 export type { GameSummary } from "./game-summary.js";

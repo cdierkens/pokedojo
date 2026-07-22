@@ -8,7 +8,7 @@ const repoRoot = `${process.cwd()}/../..`;
 const workspaceRoot = `${repoRoot}/.agent-scratch/workshop-cli-flow`;
 const deckV1 = "Pokémon: 1\n1 Slowking SCR 58\n";
 const deckV2 = "Pokémon: 1\n2 Slowking SCR 58\n";
-const gameLog = "Setup\ncdierkens's Turn # 1\n";
+const gameLog = "Setup\ncdierkens's Turn\n";
 
 async function cleanWorkspace(): Promise<void> {
   await Effect.runPromise(
@@ -111,7 +111,7 @@ describe("Workshop CLI flow", () => {
 
     runOps(
       ["game", "save", "--deck", deckId, "--paste", "--opponent", "ManualOpp"],
-      "Setup\ncdierkens's Turn # 1\n",
+      "Setup\ncdierkens's Turn\n",
     );
     runOps(
       ["game", "save", "--deck", deckId, "--paste"],
@@ -119,7 +119,7 @@ describe("Workshop CLI flow", () => {
     );
     runOps(
       ["game", "save", "--deck", deckId, "--paste"],
-      "Setup\ncdierkens's Turn # 1\n",
+      "Setup\ncdierkens's Turn\n",
     );
 
     const games = runOps(["game", "list", "--deck", deckId]);

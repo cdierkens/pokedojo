@@ -1,7 +1,7 @@
-import type { Deck, Game, GameLogEntry } from "@pokedojo/types";
+import type { BattleLog, Deck, Game, Phase } from "@pokedojo/types";
 
 import { WorkspaceStore } from "@pokedojo/logic";
-import { parseGameLog } from "@pokedojo/logic/src/game-log/parser";
+import { parseBattleLog } from "@pokedojo/logic/src/game-log/parse-battle-log";
 import { Effect, Option } from "effect";
 import { ArrowLeft, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -12,16 +12,10 @@ import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runWorkshop } from "~/lib/run-workshop";
 
 interface LoadResult {
-  readonly annotatedLog: string;
+  readonly battleLog: BattleLog;
   readonly deck: Deck;
-  readonly entries: readonly GameLogEntry[];
   readonly game: Game;
-  readonly unparsedLines: readonly UnparsedLineInfo[];
-}
-
-interface UnparsedLineInfo {
-  readonly lineNumber: number;
-  readonly raw: string;
+  readonly rawLog: string;
 }
 
 export default function GameReview() {
@@ -52,8 +46,7 @@ export default function GameReview() {
     );
   }
 
-  const { annotatedLog, deck, entries, game, unparsedLines } = data;
-  const entriesByTurn = groupByTurn(entries);
+  const { battleLog, deck, game, rawLog } = data;
 
   return (
     <div className="container mx-auto px-6 py-12 max-w-4xl">
@@ -72,7 +65,7 @@ export default function GameReview() {
             {new Date(game.createdAt).toLocaleString()}
           </p>
         </div>
-        <CopyButton label="Copy annotated log" text={annotatedLog} />
+        <CopyButton label="Copy raw log" text={rawLog} />
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
@@ -88,38 +81,28 @@ export default function GameReview() {
         />
       </div>
 
-      {unparsedLines.length > 0 && (
-        <details className="mb-6 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
-          <summary className="cursor-pointer text-sm font-medium text-amber-600">
-            {unparsedLines.length} unparsed line(s)
-          </summary>
-          <pre className="mt-2 text-xs font-mono whitespace-pre-wrap">
-            {unparsedLines.map((u) => `${String(u.lineNumber)}: ${u.raw}`).join("\n")}
-          </pre>
-        </details>
-      )}
-
       <div className="space-y-4">
-        {[...entriesByTurn.entries()].map(([turn, group]) => (
-          <div className="rounded-xl border border-border/50 bg-surface-raised p-4" key={turn}>
-            <h2 className="text-lg font-bold mb-2">
-              Turn {turn === 0 ? "0 (setup)" : turn}
-            </h2>
+        {battleLog.phases.map((phase, phaseIdx) => (
+          <div className="rounded-xl border border-border/50 bg-surface-raised p-4" key={phaseIdx}>
+            <h2 className="text-lg font-bold mb-2">{phaseTitle(phase)}</h2>
             <ol className="space-y-1">
-              {group.map((entry, i) => (
-                <li
-                  className={`text-sm flex items-baseline gap-2 ${
-                    entry.player === "self" ? "text-blue-600 dark:text-blue-400" : "text-purple-600 dark:text-purple-400"
-                  }`}
-                  key={`${String(turn)}-${String(i)}`}
-                >
-                  <span className="text-xs font-mono text-content-subtle w-8">
-                    {entry.player === "self" ? "you" : "opp"}
-                  </span>
-                  <span className="text-xs font-mono text-content-subtle w-32 truncate">
-                    {entry.kind}
-                  </span>
-                  <span className="flex-1">{describeEntry(entry)}</span>
+              {phase.mainEntries.map((main, mainIdx) => (
+                <li key={`${String(phaseIdx)}-${String(mainIdx)}`}>
+                  <EntryRow raw={main.event.raw} templateKey={main.event.templateKey} />
+                  {main.subEntries.length > 0 && (
+                    <ul className="ml-6 mt-1 space-y-0.5 border-l border-border/40 pl-3">
+                      {main.subEntries.map((sub, subIdx) => (
+                        <li key={subIdx}>
+                          <EntryRow raw={sub.event.raw} templateKey={sub.event.templateKey} />
+                          {sub.subString !== null && (
+                            <div className="ml-6 text-xs text-content-subtle whitespace-pre-wrap">
+                              {sub.subString}
+                            </div>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </li>
               ))}
             </ol>
@@ -170,31 +153,15 @@ function CopyButton({ label, text }: { label: string; text: string }) {
   );
 }
 
-function describeEntry(entry: { kind: string; meta: Record<string, unknown> }): string {
-  const parts = Object.entries(entry.meta)
-    .filter(([, v]) => v !== undefined && v !== null && v !== "")
-    .map(([k, v]) => `${k}=${formatValue(v)}`);
-  return parts.join(" · ") || "—";
-}
-
-function formatValue(v: unknown): string {
-  if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") {
-    return String(v);
-  }
-  if (Array.isArray(v)) return `[${v.map(formatValue).join(", ")}]`;
-  return JSON.stringify(v);
-}
-
-function groupByTurn<T extends { turnNumber: number }>(
-  entries: readonly T[],
-): Map<number, T[]> {
-  const map = new Map<number, T[]>();
-  for (const entry of entries) {
-    const bucket = map.get(entry.turnNumber);
-    if (bucket) bucket.push(entry);
-    else map.set(entry.turnNumber, [entry]);
-  }
-  return map;
+function EntryRow({ raw, templateKey }: { raw: string; templateKey: string }) {
+  return (
+    <div className="text-sm flex items-baseline gap-2">
+      <span className="text-xs font-mono text-content-subtle w-56 truncate" title={templateKey}>
+        {templateKey}
+      </span>
+      <span className="flex-1">{raw}</span>
+    </div>
+  );
 }
 
 async function load(deckId: string, gameId: string): Promise<LoadResult | null> {
@@ -208,14 +175,21 @@ async function load(deckId: string, gameId: string): Promise<LoadResult | null> 
     }),
   );
   if (raw === null) return null;
-  const parsed = await Effect.runPromise(parseGameLog(raw.game.rawLog, "cdierkens"));
+  const battleLog = await Effect.runPromise(
+    parseBattleLog(raw.game.rawLog, { localPlayerName: "cdierkens" }),
+  );
   return {
-    annotatedLog: parsed.annotatedLog,
+    battleLog,
     deck: raw.deck,
-    entries: parsed.entries,
     game: raw.game,
-    unparsedLines: parsed.unparsedLines,
+    rawLog: raw.game.rawLog,
   };
+}
+
+function phaseTitle(phase: Phase): string {
+  if (phase.battlePhase === "Setup") return "Setup";
+  if (phase.battlePhase === "Checkup") return "Pokémon Checkup";
+  return `${phase.battlePhase} — Turn ${String(phase.displayTurnNumber ?? "?")}`;
 }
 
 function resultLabel(winner: "opponent" | "self" | null): string {
