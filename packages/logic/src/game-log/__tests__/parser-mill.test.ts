@@ -44,3 +44,74 @@ describe("parseGameLog — mill matchup fixture (Freezing Shroud / Cursed Roots)
     expect(result.entries.some((e) => e.kind === "WIN")).toBe(true);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Regression baseline — see .scratch/decomp/README.md
+// ---------------------------------------------------------------------------
+
+describe("parseGameLog — mill fixture regression baseline", () => {
+  it("emits the exact expected kind counts", () => {
+    const result = Effect.runSync(parseGameLog(MILL_LOG, "cdierkens"));
+    const counts = new Map<string, number>();
+    for (const e of result.entries)
+      counts.set(e.kind, (counts.get(e.kind) ?? 0) + 1);
+    const expected: Record<string, number> = {
+      ADD_TO_HAND: 7,
+      ATTACH_ENERGY: 12,
+      ATTACK: 5,
+      COIN_FLIP: 1,
+      DAMAGE: 46,
+      DISCARD_FROM_HAND: 7,
+      DISCARD_FROM_POKEMON: 11,
+      DRAW_EFFECT: 24,
+      DRAW_FOR_TURN: 12,
+      EVOLVE: 7,
+      ITEM_ACTIVATED: 3,
+      KNOCK_OUT: 7,
+      MENU_CHOICE: 2,
+      OPENING_HAND_DRAW: 2,
+      PLAY_ITEM: 26,
+      PLAY_POKEMON: 11,
+      PLAY_STADIUM: 3,
+      PLAY_TOOL: 1,
+      PROMOTE: 8,
+      PUT_ON_TOP: 2,
+      RECOVER_TO_HAND: 1,
+      RETREAT: 4,
+      SHUFFLE: 21,
+      TAKE_PRIZE: 3,
+      TURN_END: 4,
+      TURN_ORDER_CHOICE: 1,
+      TURN_START: 12,
+      UNPARSED: 1,
+      USE_ABILITY: 18,
+      WIN: 1,
+    };
+    for (const [kind, n] of Object.entries(expected)) {
+      expect(counts.get(kind) ?? 0, `kind ${kind}`).toBe(n);
+    }
+    expect(result.entries.length).toBe(263);
+  });
+
+  it("has 1 unparsed line today (target: 0 after template-parser cutover)", () => {
+    const result = Effect.runSync(parseGameLog(MILL_LOG, "cdierkens"));
+    expect(result.unparsedLines.length).toBe(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Known parser gaps — documented by template diff against ground truth.
+// ---------------------------------------------------------------------------
+
+describe("parseGameLog — mill known gaps (it.fails)", () => {
+  it.fails(
+    "handles damage-counter movement (template: blog_loc_player_moved_dc)",
+    () => {
+      const result = Effect.runSync(parseGameLog(MILL_LOG, "cdierkens"));
+      const line =
+        "TSLAUJ moved 2 damage counters from TSLAUJ's Trevenant to TSLAUJ's Latias ex.";
+      const isUnparsed = result.unparsedLines.some((u) => u.raw === line);
+      expect(isUnparsed).toBe(false);
+    },
+  );
+});
