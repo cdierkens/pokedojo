@@ -39,6 +39,11 @@ const CASES: readonly { fixture: string; golden: string; localPlayerName: string
     golden: "slowking-vs-greninja.json",
     localPlayerName: "cdierkens",
   },
+  {
+    fixture: "dipplin-vs-mega-excadrill.log",
+    golden: "dipplin-vs-mega-excadrill.json",
+    localPlayerName: "cdierkens",
+  },
 ];
 
 describe("parseBattleLog — golden regression", () => {
