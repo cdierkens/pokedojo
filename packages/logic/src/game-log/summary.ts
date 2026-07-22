@@ -11,6 +11,10 @@
 
 import type { BattleLog, GameSummary, MainEntry, SubEntry } from "@pokedojo/types";
 
+export interface DeriveGameSummaryOptions {
+  readonly localPlayerName: string;
+}
+
 /**
  * Which player took the credit for an in-log event. `self` means the
  * viewer (the `localPlayerName` passed to `parseBattleLog`); `opponent`
@@ -18,10 +22,6 @@ import type { BattleLog, GameSummary, MainEntry, SubEntry } from "@pokedojo/type
  * `.knockoutsByPlayer` where the keys are the same shape.
  */
 type Credit = "opponent" | "self";
-
-export interface DeriveGameSummaryOptions {
-  readonly localPlayerName: string;
-}
 
 export function deriveGameSummary(
   log: BattleLog,

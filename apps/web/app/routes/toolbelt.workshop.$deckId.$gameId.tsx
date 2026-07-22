@@ -113,23 +113,6 @@ export default function GameReview() {
   );
 }
 
-function EntryRow({ raw, templateKey }: { raw: string; templateKey: string }) {
-  return (
-    <div className="text-sm flex items-baseline gap-2">
-      <span className="text-xs font-mono text-content-subtle w-56 truncate" title={templateKey}>
-        {templateKey}
-      </span>
-      <span className="flex-1">{raw}</span>
-    </div>
-  );
-}
-
-function phaseTitle(phase: Phase): string {
-  if (phase.battlePhase === "Setup") return "Setup";
-  if (phase.battlePhase === "Checkup") return "Pokémon Checkup";
-  return `${phase.battlePhase} — Turn ${String(phase.displayTurnNumber ?? "?")}`;
-}
-
 export async function loader({ request }: { request: Request }) {
   await requireFlag("workshop", request);
   return null;
@@ -170,6 +153,17 @@ function CopyButton({ label, text }: { label: string; text: string }) {
   );
 }
 
+function EntryRow({ raw, templateKey }: { raw: string; templateKey: string }) {
+  return (
+    <div className="text-sm flex items-baseline gap-2">
+      <span className="text-xs font-mono text-content-subtle w-56 truncate" title={templateKey}>
+        {templateKey}
+      </span>
+      <span className="flex-1">{raw}</span>
+    </div>
+  );
+}
+
 async function load(deckId: string, gameId: string): Promise<LoadResult | null> {
   const raw = await runWorkshop(
     Effect.gen(function* () {
@@ -190,6 +184,12 @@ async function load(deckId: string, gameId: string): Promise<LoadResult | null> 
     game: raw.game,
     rawLog: raw.game.rawLog,
   };
+}
+
+function phaseTitle(phase: Phase): string {
+  if (phase.battlePhase === "Setup") return "Setup";
+  if (phase.battlePhase === "Checkup") return "Pokémon Checkup";
+  return `${phase.battlePhase} — Turn ${String(phase.displayTurnNumber ?? "?")}`;
 }
 
 function resultLabel(winner: "opponent" | "self" | null): string {

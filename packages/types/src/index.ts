@@ -54,15 +54,6 @@ export type {
   UnclassifiedEntry,
 } from "./game-action.js";
 
-export {
-  GAME_LOG_ENTRY_KINDS,
-  GameLogEntrySchema,
-} from "./game-log.js";
-export type {
-  GameLogEntry,
-  GameLogEntryKind,
-} from "./game-log.js";
-
 export { GameSummarySchema } from "./game-summary.js";
 export type { GameSummary } from "./game-summary.js";
 
