@@ -1,7 +1,7 @@
 /**
- * PokeBeach article scraper — pure functions for discovery and content extraction.
+ * PokeBeach article scraper — pure functions for discovery parsing and content extraction.
  *
- * Discovery: Fetch homepage HTML with User-Agent header, parse article links via cheerio.
+ * Discovery: Parse homepage HTML (fetched via BrowserScraper — WAF blocks plain fetch).
  * Extraction: Parse article page HTML to extract body text (post-browser fetch).
  */
 import * as cheerio from "cheerio";
@@ -34,35 +34,12 @@ export interface ExtractedArticle {
 
 // --- Constants ---
 
-const POKEBEACH_HOME = "https://www.pokebeach.com/";
-const USER_AGENT = "Mozilla/5.0 (compatible; PokeDojo/1.0; +https://pokemon.dierkens.dev)";
+export const POKEBEACH_HOME = "https://www.pokebeach.com/";
 
 // Article URL pattern: pokebeach.com/YYYY/MM/slug
 const ARTICLE_URL_RE = /pokebeach\.com\/(\d{4})\/(\d{2})\/([\w-]+)/;
 
 // --- Public API ---
-
-/**
- * Discover articles from the PokeBeach homepage.
- * Fetches HTML directly (homepage is not behind Cloudflare challenge).
- * Returns empty array on non-200 response (caller should log).
- */
-export async function discoverArticles(
-  options?: { maxResults?: number },
-): Promise<{ articles: DiscoveredArticle[]; statusCode: number }> {
-  const maxResults = options?.maxResults ?? 20;
-
-  const res = await fetch(POKEBEACH_HOME, {
-    headers: { "User-Agent": USER_AGENT },
-  });
-
-  if (!res.ok) {
-    return { articles: [], statusCode: res.status };
-  }
-
-  const html = await res.text();
-  return { articles: parseArticleListing(html, maxResults), statusCode: 200 };
-}
 
 /**
  * Extract article body text from a PokeBeach article page HTML.

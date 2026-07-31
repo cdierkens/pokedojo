@@ -1,3 +1,4 @@
+import { DiscoverError } from "@pokedojo/ingest-framework";
 import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
 
@@ -13,54 +14,34 @@ const mockBqIngest: BigQueryIngest = {
   mergeItems: vi.fn(() => Effect.succeed({ insertedCount: 1, mergedCount: 1, updatedCount: 0 })),
 };
 
+const HOMEPAGE_HTML = `
+  <html><body>
+    <a href="https://www.pokebeach.com/2026/05/best-decks-for-format">Best Decks for the Current Format — Strategy Guide</a>
+    <a href="https://www.pokebeach.com/2026/05/new-cards-revealed">New Cards Revealed from Upcoming Set</a>
+  </body></html>
+`;
+
+const ARTICLE_HTML = `
+  <html><body>
+    <article>
+      <div class="author">WaterPokemonMaster</div>
+      <p>This is a full article about the competitive Pokemon TCG meta game.
+      It covers multiple deck archetypes and their matchups in the current format.
+      Strategy analysis and tournament preparation tips included.</p>
+    </article>
+  </body></html>
+`;
+
 const mockBrowserScraper: BrowserScraper = {
   scrapeMultiple: vi.fn(() => Effect.succeed([])),
-  scrapeWithContext: vi.fn(() =>
+  scrapeWithContext: vi.fn((_site: string, url: string) =>
     Effect.succeed({
-      html: `
-        <html><body>
-          <article>
-            <div class="author">WaterPokemonMaster</div>
-            <p>This is a full article about the competitive Pokemon TCG meta game.
-            It covers multiple deck archetypes and their matchups in the current format.
-            Strategy analysis and tournament preparation tips included.</p>
-          </article>
-        </body></html>
-      `,
+      html: url === "https://www.pokebeach.com/" ? HOMEPAGE_HTML : ARTICLE_HTML,
       statusCode: 200,
-      url: "https://www.pokebeach.com/2026/05/test-article",
+      url,
     }),
   ),
 };
-
-// Mock the discoverArticles fetch
-vi.mock("../pokebeach/scraper.js", async (importOriginal) => {
-  const original = await importOriginal<typeof import("../pokebeach/scraper.js")>();
-  return {
-    ...original,
-    discoverArticles: vi.fn(() =>
-      Promise.resolve({
-        articles: [
-          {
-            category: "strategy",
-            publishedAt: "2026-05-01",
-            slug: "best-decks-for-format",
-            title: "Best Decks for the Current Format — Strategy Guide",
-            url: "https://www.pokebeach.com/2026/05/best-decks-for-format",
-          },
-          {
-            category: "set-reveal",
-            publishedAt: "2026-05-01",
-            slug: "new-cards-revealed",
-            title: "New Cards Revealed from Upcoming Set",
-            url: "https://www.pokebeach.com/2026/05/new-cards-revealed",
-          },
-        ],
-        statusCode: 200,
-      }),
-    ),
-  };
-});
 
 // --- Tests ---
 
@@ -88,6 +69,41 @@ describe("makePokeBeachArticleSource", () => {
         title: "Best Decks for the Current Format — Strategy Guide",
         url: "https://www.pokebeach.com/2026/05/best-decks-for-format",
       });
+    });
+
+    it("discovers via the browser scraper (WAF blocks plain fetch)", async () => {
+      const units = await Effect.runPromise(
+        source.discover({ lastRun: null, params: {} }),
+      );
+
+      expect(mockBrowserScraper.scrapeWithContext).toHaveBeenCalledWith(
+        "pokebeach",
+        "https://www.pokebeach.com/",
+      );
+      expect(units).toHaveLength(2);
+    });
+
+    it("fails with DiscoverError on non-200 homepage response", async () => {
+      const blockedScraper: BrowserScraper = {
+        scrapeMultiple: vi.fn(() => Effect.succeed([])),
+        scrapeWithContext: vi.fn(() =>
+          Effect.succeed({ html: "", statusCode: 403, url: "https://www.pokebeach.com/" }),
+        ),
+      };
+      const blockedSource = makePokeBeachArticleSource({
+        bqIngest: mockBqIngest,
+        browserScraper: blockedScraper,
+      });
+
+      const result = await Effect.runPromise(
+        Effect.either(blockedSource.discover({ lastRun: null, params: {} })),
+      );
+
+      expect(result._tag).toBe("Left");
+      if (result._tag === "Left") {
+        expect(result.left).toBeInstanceOf(DiscoverError);
+        expect(result.left.message).toContain("403");
+      }
     });
 
     it("skips already-processed slugs from watermark", async () => {
