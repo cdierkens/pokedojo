@@ -4,7 +4,8 @@
  *
  * Destination: BQ (source='pokebeach', category=inferred, content_type='article')
  * Scheduler:   pokedojo-pokebeach-articles-daily (PAUSED — requires local Chrome)
- * Discovery:   Plain HTTP fetch of homepage → cheerio parse article links
+ * Discovery:   BrowserScraper.scrapeWithContext("pokebeach", homepage) → cheerio parse article links
+ *              (PokeBeach's WAF blocks plain HTTP fetch — discovery must go through the browser)
  * Work:        BrowserScraper.scrapeWithContext("pokebeach", url) → extract body text
  */
 import type { WorkContext } from "@pokedojo/ingest-framework/src/source.js";
@@ -24,7 +25,7 @@ import type { BrowserScraper } from "../browser-scrape.js";
 
 import { stableContentHash } from "../bigquery/schema.js";
 import { isOnTopic } from "../content-filter.js";
-import { discoverArticles, extractArticleBody, inferCategory } from "../pokebeach/scraper.js";
+import { extractArticleBody, inferCategory, parseArticleListing, POKEBEACH_HOME } from "../pokebeach/scraper.js";
 
 // --- Factory ---
 
@@ -37,30 +38,41 @@ export const makePokeBeachArticleSource = (deps: {
 }) =>
   createWatermarkedSource({
     discoverItems: (_ctx: WatermarkedDiscoverContext<unknown>) =>
-      Effect.tryPromise({
-        catch: (cause) =>
-          new DiscoverError({
-            cause,
-            message: `Failed to discover PokeBeach articles: ${cause instanceof Error ? cause.message : String(cause)}`,
-            source: "pokebeach-articles",
-          }),
-        try: async () => {
-          const { articles, statusCode } = await discoverArticles({ maxResults: 20 });
+      Effect.gen(function* () {
+        // Discover via BrowserScraper — PokeBeach's WAF blocks plain HTTP fetch
+        const result = yield* deps.browserScraper
+          .scrapeWithContext("pokebeach", POKEBEACH_HOME)
+          .pipe(
+            Effect.mapError((cause) =>
+              new DiscoverError({
+                cause,
+                message: `Failed to load PokeBeach homepage: ${cause._tag}`,
+                source: "pokebeach-articles",
+              }),
+            ),
+          );
 
-          if (statusCode !== 200) {
-            return [];
-          }
+        if (result.statusCode !== 200) {
+          return yield* Effect.fail(
+            new DiscoverError({
+              cause: result,
+              message: `PokeBeach homepage returned HTTP ${result.statusCode}`,
+              source: "pokebeach-articles",
+            }),
+          );
+        }
 
-          return articles.map((a): WorkUnit => ({
-            id: a.slug,
-            metadata: {
-              category: a.category,
-              publishedAt: a.publishedAt,
-              title: a.title,
-              url: a.url,
-            },
-          }));
-        },
+        const articles = parseArticleListing(result.html, 20);
+
+        return articles.map((a): WorkUnit => ({
+          id: a.slug,
+          metadata: {
+            category: a.category,
+            publishedAt: a.publishedAt,
+            title: a.title,
+            url: a.url,
+          },
+        }));
       }),
 
     displayName: "PokéBeach",
