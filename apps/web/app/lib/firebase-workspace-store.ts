@@ -1,5 +1,5 @@
 import type { WorkspaceStoreService } from "@pokedojo/logic";
-import type { Deck } from "@pokedojo/types";
+import type { Deck, DeckVersion, Game } from "@pokedojo/types";
 import type { Firestore } from "firebase/firestore";
 
 import { WorkspaceStoreError } from "@pokedojo/logic";
@@ -32,9 +32,6 @@ export function makeFirebaseWorkspaceStore(
   db: Firestore,
   uid: Effect.Effect<string, WorkspaceStoreError>,
 ): WorkspaceStoreService {
-  const notImplemented = (name: string) =>
-    Effect.fail(fail(`${name}: not implemented`));
-
   return {
     deleteDeck: (id) =>
       Effect.gen(function* () {
@@ -45,8 +42,23 @@ export function makeFirebaseWorkspaceStore(
         );
       }),
 
-    deleteDeckVersion: () => notImplemented("deleteDeckVersion"),
-    deleteGame: () => notImplemented("deleteGame"),
+    deleteDeckVersion: (id) =>
+      Effect.gen(function* () {
+        const owner = yield* uid;
+        yield* wrap(
+          () => deleteDoc(doc(db, "workspaces", owner, "versions", id)),
+          "deleteDeckVersion failed",
+        );
+      }),
+
+    deleteGame: (id) =>
+      Effect.gen(function* () {
+        const owner = yield* uid;
+        yield* wrap(
+          () => deleteDoc(doc(db, "workspaces", owner, "games", id)),
+          "deleteGame failed",
+        );
+      }),
 
     getDeck: (id) =>
       Effect.gen(function* () {
@@ -62,8 +74,33 @@ export function makeFirebaseWorkspaceStore(
         return Option.some(decoded);
       }),
 
-    getDeckVersion: () => notImplemented("getDeckVersion"),
-    getGame: () => notImplemented("getGame"),
+    getDeckVersion: (id) =>
+      Effect.gen(function* () {
+        const owner = yield* uid;
+        const snap = yield* wrap(
+          () => getDoc(doc(db, "workspaces", owner, "versions", id)),
+          "getDeckVersion failed",
+        );
+        if (!snap.exists()) return Option.none<DeckVersion>();
+        const decoded = yield* decodeDeckVersion(snap.data()).pipe(
+          Effect.mapError((cause) => fail("getDeckVersion: decode failed", cause)),
+        );
+        return Option.some(decoded);
+      }),
+
+    getGame: (id) =>
+      Effect.gen(function* () {
+        const owner = yield* uid;
+        const snap = yield* wrap(
+          () => getDoc(doc(db, "workspaces", owner, "games", id)),
+          "getGame failed",
+        );
+        if (!snap.exists()) return Option.none<Game>();
+        const decoded = yield* decodeGame(snap.data()).pipe(
+          Effect.mapError((cause) => fail("getGame: decode failed", cause)),
+        );
+        return Option.some(decoded);
+      }),
 
     listDecks: Effect.gen(function* () {
       const owner = yield* uid;
@@ -81,8 +118,55 @@ export function makeFirebaseWorkspaceStore(
       return [...decoded].sort((a, b) => b.updatedAt - a.updatedAt);
     }),
 
-    listGamesForDeck: () => notImplemented("listGamesForDeck"),
-    listVersionsForDeck: () => notImplemented("listVersionsForDeck"),
+    listGamesForDeck: (deckId) =>
+      Effect.gen(function* () {
+        const owner = yield* uid;
+        const snaps = yield* wrap(
+          () =>
+            getDocs(
+              query(
+                collection(db, "workspaces", owner, "games"),
+                where("deckId", "==", deckId),
+              ),
+            ),
+          "listGamesForDeck failed",
+        );
+        const decoded = yield* Effect.all(
+          snaps.docs.map((d) =>
+            decodeGame(d.data()).pipe(
+              Effect.mapError((cause) =>
+                fail("listGamesForDeck: decode failed", cause),
+              ),
+            ),
+          ),
+        );
+        return [...decoded].sort((a, b) => b.createdAt - a.createdAt);
+      }),
+
+    listVersionsForDeck: (deckId) =>
+      Effect.gen(function* () {
+        const owner = yield* uid;
+        const snaps = yield* wrap(
+          () =>
+            getDocs(
+              query(
+                collection(db, "workspaces", owner, "versions"),
+                where("deckId", "==", deckId),
+              ),
+            ),
+          "listVersionsForDeck failed",
+        );
+        const decoded = yield* Effect.all(
+          snaps.docs.map((d) =>
+            decodeDeckVersion(d.data()).pipe(
+              Effect.mapError((cause) =>
+                fail("listVersionsForDeck: decode failed", cause),
+              ),
+            ),
+          ),
+        );
+        return [...decoded].sort((a, b) => a.createdAt - b.createdAt);
+      }),
 
     saveDeck: (deck) =>
       Effect.gen(function* () {
@@ -93,8 +177,24 @@ export function makeFirebaseWorkspaceStore(
         );
       }),
 
-    saveDeckVersion: () => notImplemented("saveDeckVersion"),
-    saveGame: () => notImplemented("saveGame"),
+    saveDeckVersion: (version) =>
+      Effect.gen(function* () {
+        const owner = yield* uid;
+        yield* wrap(
+          () =>
+            setDoc(doc(db, "workspaces", owner, "versions", version.id), version),
+          "saveDeckVersion failed",
+        );
+      }),
+
+    saveGame: (game) =>
+      Effect.gen(function* () {
+        const owner = yield* uid;
+        yield* wrap(
+          () => setDoc(doc(db, "workspaces", owner, "games", game.id), game),
+          "saveGame failed",
+        );
+      }),
   };
 }
 
@@ -108,7 +208,3 @@ function wrap<A>(run: () => Promise<A>, message: string) {
     try: run,
   });
 }
-
-// Referenced by Task 5 list/get implementations; exported here so Task 4
-// compiles without unused-import errors.
-export const workspaceDecoders = { decodeDeckVersion, decodeGame, query, where };

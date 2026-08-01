@@ -77,6 +77,67 @@ describe("firebase workspace store — decks", () => {
     expect(Option.isNone(loaded)).toBe(true);
   });
 
+  it("round-trips versions and games for a deck", async () => {
+    const store = makeStore();
+    await Effect.runPromise(store.saveDeck(sampleDeck("d2", 100)));
+    await Effect.runPromise(
+      store.saveDeckVersion({
+        changeNote: "first",
+        createdAt: 100,
+        deckId: "d2",
+        decklistText: "4 Slowpoke SSP 1",
+        id: "d2-v1",
+      }),
+    );
+    await Effect.runPromise(
+      store.saveDeckVersion({
+        changeNote: "second",
+        createdAt: 200,
+        deckId: "d2",
+        decklistText: "4 Slowpoke SSP 1\n1 Slowking SSP 2",
+        id: "d2-v2",
+      }),
+    );
+    await Effect.runPromise(
+      store.saveGame({
+        createdAt: 300,
+        deckId: "d2",
+        deckVersionId: "d2-v2",
+        id: "d2-g1",
+        opponentName: "TestOpponent",
+        rawLog: "Setup",
+        summary: {
+          knockoutsByPlayer: { opponent: 0, self: 0 },
+          prizesByPlayer: { opponent: 0, self: 0 },
+          totalEntries: 1,
+          turnCount: 1,
+          winner: "self",
+        },
+      }),
+    );
+
+    const versions = await Effect.runPromise(store.listVersionsForDeck("d2"));
+    expect(versions.map((v) => v.id)).toEqual(["d2-v1", "d2-v2"]);
+
+    const version = await Effect.runPromise(store.getDeckVersion("d2-v1"));
+    expect(Option.isSome(version)).toBe(true);
+
+    const games = await Effect.runPromise(store.listGamesForDeck("d2"));
+    expect(games.map((g) => g.id)).toEqual(["d2-g1"]);
+
+    const game = await Effect.runPromise(store.getGame("d2-g1"));
+    expect(Option.isSome(game)).toBe(true);
+
+    await Effect.runPromise(store.deleteGame("d2-g1"));
+    await Effect.runPromise(store.deleteDeckVersion("d2-v1"));
+    expect(
+      Option.isNone(await Effect.runPromise(store.getGame("d2-g1"))),
+    ).toBe(true);
+    expect(
+      Option.isNone(await Effect.runPromise(store.getDeckVersion("d2-v1"))),
+    ).toBe(true);
+  });
+
   it("fails with WorkspaceStoreError when the uid effect fails", async () => {
     const store = makeFirebaseWorkspaceStore(
       db,
