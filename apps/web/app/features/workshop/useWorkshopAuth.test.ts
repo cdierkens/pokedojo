@@ -1,0 +1,75 @@
+import type { User } from "firebase/auth";
+
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { onAuthStateChanged, signInAnonymously } from "firebase/auth";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { useWorkshopAuth } from "./useWorkshopAuth";
+
+vi.mock("~/lib/firebase.client", () => ({
+  workshopAuth: { currentUser: null },
+}));
+
+vi.mock("firebase/auth", () => ({
+  EmailAuthProvider: { credentialWithLink: vi.fn() },
+  GoogleAuthProvider: class MockGoogleAuthProvider {
+    static credentialFromError = vi.fn(() => null);
+  },
+  isSignInWithEmailLink: vi.fn(() => false),
+  linkWithCredential: vi.fn(),
+  linkWithPopup: vi.fn(),
+  onAuthStateChanged: vi.fn(() => () => undefined),
+  sendSignInLinkToEmail: vi.fn(() => Promise.resolve()),
+  signInAnonymously: vi.fn(() => Promise.resolve({})),
+  signInWithCredential: vi.fn(),
+  signInWithEmailLink: vi.fn(),
+  signInWithPopup: vi.fn(),
+  signOut: vi.fn(() => Promise.resolve()),
+}));
+
+function makeUser(isAnonymous: boolean): User {
+  // Object.create(null) is `any`, letting us build a structural stand-in
+  // without a type assertion (repo bans `as`).
+  return Object.assign(Object.create(null), { isAnonymous, uid: "u1" });
+}
+
+describe("useWorkshopAuth", () => {
+  beforeEach(() => {
+    vi.mocked(onAuthStateChanged).mockClear();
+    vi.mocked(signInAnonymously).mockClear();
+  });
+
+  it("starts in loading status", () => {
+    const { result } = renderHook(() => useWorkshopAuth());
+    expect(result.current.status).toBe("loading");
+  });
+
+  it("bootstraps an anonymous session when auth state is null", async () => {
+    renderHook(() => useWorkshopAuth());
+    const subscriber = vi.mocked(onAuthStateChanged).mock.calls[0][1];
+    await act(async () => {
+      if (typeof subscriber === "function") subscriber(null);
+    });
+    await waitFor(() => {
+      expect(vi.mocked(signInAnonymously)).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("reports anonymous status for an anonymous user", async () => {
+    const { result } = renderHook(() => useWorkshopAuth());
+    const subscriber = vi.mocked(onAuthStateChanged).mock.calls[0][1];
+    await act(async () => {
+      if (typeof subscriber === "function") subscriber(makeUser(true));
+    });
+    expect(result.current.status).toBe("anonymous");
+  });
+
+  it("reports signed-in status for a linked user", async () => {
+    const { result } = renderHook(() => useWorkshopAuth());
+    const subscriber = vi.mocked(onAuthStateChanged).mock.calls[0][1];
+    await act(async () => {
+      if (typeof subscriber === "function") subscriber(makeUser(false));
+    });
+    expect(result.current.status).toBe("signed-in");
+  });
+});

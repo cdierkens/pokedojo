@@ -2,8 +2,8 @@ import { WorkspaceStore, WorkspaceStoreError } from "@pokedojo/logic";
 import { Effect, Layer } from "effect";
 import { signInAnonymously } from "firebase/auth";
 
-import { workshopAuth, workshopDb } from "./firebase.client";
 import { makeFirebaseWorkspaceStore } from "./firebase-workspace-store";
+import { workshopAuth, workshopDb } from "./firebase.client";
 
 /**
  * Resolves the current uid, waiting for auth restoration and creating an
