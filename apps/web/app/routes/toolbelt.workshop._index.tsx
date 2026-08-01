@@ -11,13 +11,7 @@ import {
 } from "~/features/workshop/actions";
 import { ImportExportButtons } from "~/features/workshop/ImportExportButtons";
 import { WorkshopAuthBadge } from "~/features/workshop/WorkshopAuthBadge";
-import { requireFlag } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
-
-export async function loader({ request }: { request: Request }) {
-  await requireFlag("workshop", request);
-  return null;
-}
 
 export function meta() {
   return buildMeta({

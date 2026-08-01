@@ -8,7 +8,6 @@ import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
-import { requireFlag } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runWorkshop } from "~/lib/run-workshop";
 
@@ -222,11 +221,6 @@ export default function DeckDetail() {
       </div>
     </div>
   );
-}
-
-export async function loader({ request }: { request: Request }) {
-  await requireFlag("workshop", request);
-  return null;
 }
 
 export function meta() {
