@@ -29,11 +29,13 @@ test("article cards display metadata", async ({ page }) => {
 test("clicking an article navigates to detail page", async ({ page }) => {
   await page.goto("/articles");
 
-  // Click on the Sequencing Guide article card
-  await page.getByRole("link", { name: /Sequencing Guide/ }).first().click();
+  // Click on the Sequencing Guide article card. Clicks that land before
+  // hydration don't navigate, so retry until the URL changes.
+  await expect(async () => {
+    await page.getByRole("link", { name: /Sequencing Guide/ }).first().click();
+    await page.waitForURL(/\/articles\/sequencing-guide$/, { timeout: 3000 });
+  }).toPass({ timeout: 20_000 });
 
-  // Wait for navigation (CI can be slow with single worker)
-  await page.waitForURL(/\/articles\/sequencing-guide$/, { timeout: 15000 });
   await expect(page).toHaveURL(/\/articles\/sequencing-guide$/);
 
   // Verify article title (h1, not the h2 from markdown content)

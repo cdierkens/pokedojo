@@ -2,6 +2,7 @@ import * as pulumi from "@pulumi/pulumi";
 import * as gcp from "@pulumi/gcp";
 
 import { createAnalytics } from "./analytics";
+import { createAuth } from "./auth";
 import { createCiCd } from "./cicd";
 import { createIngestInfra } from "./ingest";
 import { createIngestMonitoring } from "./ingest-monitoring";
@@ -121,6 +122,10 @@ const { dataset: analyticsDataset } = createAnalytics({ project, region });
 
 createIngestMonitoring({ project });
 
+// --- Auth (Firebase / Identity Platform) ---
+
+const { webApp, webAppConfig } = createAuth({ project });
+
 // --- Outputs ---
 
 export const firestoreDbName = firestoreDb.name;
@@ -131,3 +136,7 @@ export const wifProviderName = wifProvider.name;
 export const deployServiceAccount = deploySa.email;
 export const ingestServiceUrl = ingestService.uri;
 export const analyticsDatasetId = analyticsDataset.datasetId;
+export const firebaseApiKey = webAppConfig.apply((c) => c.apiKey);
+export const firebaseAppId = webApp.appId;
+export const firebaseAuthDomain = webAppConfig.apply((c) => c.authDomain);
+export const firebaseProjectId = project;

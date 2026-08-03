@@ -10,6 +10,7 @@
     "start": "react-router-serve ./build/server/index.js",
     "typecheck": "tsc",
     "test": "vitest run",
+    "test:emulator": "vitest run --config vitest.emulator.config.ts",
     "test:e2e": "playwright test",
     "storybook": "storybook dev -p 6007",
     "build-storybook": "storybook build"
@@ -34,10 +35,10 @@
     "@react-router/serve": "^7.0.0",
     "@xstate/react": "^6.1.0",
     "effect": "catalog:",
+    "firebase": "^12.9.0",
     "framer-motion": "^12.39.0",
     "google-gax": "^5.0.6",
     "gray-matter": "^4.0.3",
-    "idb-keyval": "^6.2.6",
     "isbot": "^5.1.40",
     "lucide-react": "catalog:",
     "markdown-to-jsx": "^9.8.0",
@@ -53,6 +54,7 @@
     "zodix": "^0.4.4"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.0",
     "@playwright/test": "^1.60.0",
     "@pokedojo/config": "workspace:*",
     "@react-router/dev": "^7.0.0",
@@ -71,7 +73,6 @@
     "@types/react-dom": "catalog:",
     "autoprefixer": "^10.5.0",
     "esbuild": "0.28.0",
-    "fake-indexeddb": "^6.2.5",
     "jsdom": "^29.1.1",
     "postcss": "^8.5.15",
     "storybook": "^8.6.18",

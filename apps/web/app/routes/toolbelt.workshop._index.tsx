@@ -10,13 +10,8 @@ import {
   listDecksAction,
 } from "~/features/workshop/actions";
 import { ImportExportButtons } from "~/features/workshop/ImportExportButtons";
-import { requireFlag } from "~/lib/feature-flags.server";
+import { WorkshopAuthBadge } from "~/features/workshop/WorkshopAuthBadge";
 import { buildMeta, SITE_URL } from "~/lib/meta";
-
-export async function loader({ request }: { request: Request }) {
-  await requireFlag("workshop", request);
-  return null;
-}
 
 export function meta() {
   return buildMeta({
@@ -61,8 +56,11 @@ export default function WorkshopIndex() {
           Deck Workshop
         </h1>
         <p className="mt-2 text-content-subtle text-lg">
-          Save decks and review pasted PTCG Live game logs. Everything stays in this browser.
+          Save decks and review pasted PTCG Live game logs. Works offline, syncs when you're online.
         </p>
+        <div className="mt-4">
+          <WorkshopAuthBadge />
+        </div>
         <div className="mt-4">
           <ImportExportButtons onImport={() => void refresh()} />
         </div>
