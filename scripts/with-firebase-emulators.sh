@@ -33,12 +33,14 @@ pnpm exec firebase emulators:start --only auth,firestore --project demo-pokedojo
 EMULATOR_PID=$!
 
 wait_for() {
-  local url=$1 label=$2 tries=60
+  local url=$1 label=$2 tries=180
   echo "Waiting for $label..."
   until curl -sf "$url" > /dev/null; do
     tries=$((tries - 1))
     if [ "$tries" -le 0 ]; then
       echo "Timed out waiting for $label" >&2
+      echo "--- /tmp/firebase-emulators.log ---" >&2
+      cat /tmp/firebase-emulators.log >&2 || true
       exit 1
     fi
     sleep 1
