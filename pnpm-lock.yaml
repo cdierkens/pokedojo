@@ -76,6 +76,9 @@ importers:
       '@pokedojo/email':
         specifier: workspace:^
         version: link:packages/email
+      '@pokedojo/types':
+        specifier: workspace:^
+        version: link:packages/types
       '@storybook/addon-essentials':
         specifier: ^8.6.14
         version: 8.6.14(@types/react@19.2.15)(storybook@8.6.18(prettier@3.8.3))
