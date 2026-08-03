@@ -30,6 +30,12 @@ export class WorkshopAuthError extends Data.TaggedError("WorkshopAuthError")<{
 
 const EMAIL_FOR_LINK_KEY = "pokedojo-workshop-email-for-link";
 
+/** Firebase codes meaning "this identity already belongs to another user". */
+const LINK_REJECTED_CODES = new Set([
+  "auth/credential-already-in-use",
+  "auth/email-already-in-use",
+]);
+
 export interface WorkshopAuth {
   readonly emailLinkSent: boolean;
   readonly error: null | WorkshopAuthError;
@@ -105,11 +111,13 @@ export function useWorkshopAuth(): WorkshopAuth {
         Effect.catchAll((failure) => {
           // The anonymous bootstrap runs on page load, so every sign-in from
           // a fresh browser attempts a link first. When the email already
-          // owns an account Firebase rejects that; sign into it instead of
-          // leaving the visitor stranded as a guest.
+          // owns an account the link is rejected — sign into it instead of
+          // leaving the visitor stranded as a guest. Firebase reports this
+          // as email-already-in-use (server EMAIL_EXISTS) for an email-link
+          // credential, and credential-already-in-use for OAuth ones.
           if (
             failure.cause instanceof FirebaseError &&
-            failure.cause.code === "auth/credential-already-in-use"
+            LINK_REJECTED_CODES.has(failure.cause.code)
           ) {
             return authAction(
               () => signInWithEmailLink(workshopAuth, email, window.location.href),

@@ -10,6 +10,7 @@ import {
   listDecksAction,
 } from "~/features/workshop/actions";
 import { ImportExportButtons } from "~/features/workshop/ImportExportButtons";
+import { useWorkshopUid } from "~/features/workshop/useWorkshopUid";
 import { WorkshopAuthBadge } from "~/features/workshop/WorkshopAuthBadge";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 
@@ -25,6 +26,8 @@ export default function WorkshopIndex() {
   const [decks, setDecks] = useState<null | readonly Deck[]>(null);
   const [name, setName] = useState("");
   const navigate = useNavigate();
+  // Re-read the workspace when the signed-in user changes.
+  const uid = useWorkshopUid();
 
   const refresh = useCallback(async () => {
     const next = await listDecksAction();
@@ -33,7 +36,7 @@ export default function WorkshopIndex() {
 
   useEffect(() => {
     void refresh();
-  }, [refresh]);
+  }, [refresh, uid]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
