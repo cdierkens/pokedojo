@@ -2,8 +2,19 @@
 # Starts the Firebase auth + firestore emulators (with firestore.rules
 # loaded), exports emulator env, runs the given command, stops emulators.
 #
-# Usage: bash scripts/with-firebase-emulators.sh <command> [args...]
+# Usage: bash scripts/with-firebase-emulators.sh [--client-only] <command> [args...]
+#
+# --client-only points only the browser (VITE_*) at the emulators, leaving
+# server-side admin SDK reads on whatever Firestore the ambient credentials
+# select. CI needs this: the workshop needs emulated auth/firestore, but
+# glossary/articles content only exists in real dev Firestore.
 set -euo pipefail
+
+CLIENT_ONLY=0
+if [ "${1:-}" = "--client-only" ]; then
+  CLIENT_ONLY=1
+  shift
+fi
 
 EMULATOR_PID=""
 
@@ -38,10 +49,13 @@ wait_for http://127.0.0.1:8080 "firestore emulator on 8080"
 wait_for http://127.0.0.1:9099 "auth emulator on 9099"
 echo "Emulators ready."
 
-export FIRESTORE_EMULATOR_HOST=127.0.0.1:8080
-export FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
-export GOOGLE_CLOUD_PROJECT=demo-pokedojo
-export GCLOUD_PROJECT=demo-pokedojo
+if [ "$CLIENT_ONLY" -eq 0 ]; then
+  export FIRESTORE_EMULATOR_HOST=127.0.0.1:8080
+  export FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
+  export GOOGLE_CLOUD_PROJECT=demo-pokedojo
+  export GCLOUD_PROJECT=demo-pokedojo
+fi
+
 export VITE_FIREBASE_EMULATOR=1
 export VITE_FIREBASE_API_KEY=demo-api-key
 export VITE_FIREBASE_AUTH_DOMAIN=demo-pokedojo.firebaseapp.com

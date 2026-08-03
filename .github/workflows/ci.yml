@@ -89,7 +89,7 @@ jobs:
       - name: Install Playwright browsers
         run: pnpm --filter web exec playwright install chromium --with-deps
       - name: Run Playwright E2E tests
-        run: pnpm --filter web test:e2e
+        run: bash scripts/with-firebase-emulators.sh --client-only pnpm --filter web test:e2e
         env:
           GOOGLE_APPLICATION_CREDENTIALS: /tmp/firestore-key.json
           GOOGLE_CLOUD_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}
