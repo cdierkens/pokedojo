@@ -1,6 +1,7 @@
 import type { User } from "firebase/auth";
 
 import { act, renderHook, waitFor } from "@testing-library/react";
+import { FirebaseError } from "firebase/app";
 import {
   isSignInWithEmailLink,
   linkWithCredential,
@@ -90,8 +91,11 @@ describe("useWorkshopAuth", () => {
 
 describe("useWorkshopAuth email link completion", () => {
   beforeEach(() => {
-    vi.mocked(linkWithCredential).mockClear();
-    vi.mocked(signInWithEmailLink).mockClear();
+    vi.mocked(linkWithCredential).mockReset();
+    vi.mocked(signInWithEmailLink).mockReset();
+    // Reset drops the implementation; these must return promises.
+    vi.mocked(linkWithCredential).mockResolvedValue(Object.create(null));
+    vi.mocked(signInWithEmailLink).mockResolvedValue(Object.create(null));
     vi.mocked(isSignInWithEmailLink).mockReturnValue(true);
     window.localStorage.setItem("pokedojo-workshop-email-for-link", "me@example.com");
   });
@@ -114,5 +118,24 @@ describe("useWorkshopAuth email link completion", () => {
       expect(vi.mocked(signInWithEmailLink)).toHaveBeenCalledTimes(1);
     });
     expect(vi.mocked(linkWithCredential)).not.toHaveBeenCalled();
+  });
+
+  it("falls back to signing in when the email already owns an account", async () => {
+    // Regression: anonymous bootstrap happens on page load, so every
+    // sign-in from a fresh browser tries to link first. When that email
+    // already has an account Firebase rejects the link, and without a
+    // fallback the visitor is left stranded as a guest.
+    vi.mocked(ensureWorkshopUser).mockResolvedValue(makeUser(true));
+    vi.mocked(linkWithCredential).mockRejectedValue(
+      new FirebaseError("auth/credential-already-in-use", "already in use"),
+    );
+    const { result } = renderHook(() => useWorkshopAuth());
+    await waitFor(() => {
+      expect(vi.mocked(signInWithEmailLink)).toHaveBeenCalledTimes(1);
+    });
+    expect(result.current.error).toBeNull();
+    expect(
+      window.localStorage.getItem("pokedojo-workshop-email-for-link"),
+    ).toBeNull();
   });
 });
