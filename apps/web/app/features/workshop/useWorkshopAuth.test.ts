@@ -1,8 +1,13 @@
 import type { User } from "firebase/auth";
 
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { onAuthStateChanged } from "firebase/auth";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  isSignInWithEmailLink,
+  linkWithCredential,
+  onAuthStateChanged,
+  signInWithEmailLink,
+} from "firebase/auth";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ensureWorkshopUser } from "~/lib/firebase.client";
 
@@ -43,6 +48,11 @@ describe("useWorkshopAuth", () => {
     vi.mocked(ensureWorkshopUser).mockClear();
   });
 
+  afterEach(() => {
+    vi.mocked(isSignInWithEmailLink).mockReturnValue(false);
+    window.localStorage.clear();
+  });
+
   it("starts in loading status", () => {
     const { result } = renderHook(() => useWorkshopAuth());
     expect(result.current.status).toBe("loading");
@@ -75,5 +85,34 @@ describe("useWorkshopAuth", () => {
       if (typeof subscriber === "function") subscriber(makeUser(false));
     });
     expect(result.current.status).toBe("signed-in");
+  });
+});
+
+describe("useWorkshopAuth email link completion", () => {
+  beforeEach(() => {
+    vi.mocked(linkWithCredential).mockClear();
+    vi.mocked(signInWithEmailLink).mockClear();
+    vi.mocked(isSignInWithEmailLink).mockReturnValue(true);
+    window.localStorage.setItem("pokedojo-workshop-email-for-link", "me@example.com");
+  });
+
+  it("upgrades the guest workspace in place instead of creating a new account", async () => {
+    // Regression: `currentUser` is still null on a cold load, so the hook
+    // must await the bootstrap before choosing link-vs-signin.
+    vi.mocked(ensureWorkshopUser).mockResolvedValue(makeUser(true));
+    renderHook(() => useWorkshopAuth());
+    await waitFor(() => {
+      expect(vi.mocked(linkWithCredential)).toHaveBeenCalledTimes(1);
+    });
+    expect(vi.mocked(signInWithEmailLink)).not.toHaveBeenCalled();
+  });
+
+  it("signs in normally when the visitor is already a linked user", async () => {
+    vi.mocked(ensureWorkshopUser).mockResolvedValue(makeUser(false));
+    renderHook(() => useWorkshopAuth());
+    await waitFor(() => {
+      expect(vi.mocked(signInWithEmailLink)).toHaveBeenCalledTimes(1);
+    });
+    expect(vi.mocked(linkWithCredential)).not.toHaveBeenCalled();
   });
 });

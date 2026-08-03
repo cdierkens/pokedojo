@@ -87,20 +87,19 @@ export function useWorkshopAuth(): WorkshopAuth {
     if (!isSignInWithEmailLink(workshopAuth, window.location.href)) return;
     const email = window.localStorage.getItem(EMAIL_FOR_LINK_KEY);
     if (email === null) return;
-    const current = workshopAuth.currentUser;
-    const complete = current?.isAnonymous
-      ? authAction(
-          () =>
-            linkWithCredential(
-              current,
-              EmailAuthProvider.credentialWithLink(email, window.location.href),
-            ),
-          "completing email sign-in failed",
-        )
-      : authAction(
-          () => signInWithEmailLink(workshopAuth, email, window.location.href),
-          "completing email sign-in failed",
+    // Resolve the bootstrap first: on a cold load `currentUser` is still
+    // null here, and skipping the wait would sign the visitor into a brand
+    // new account instead of upgrading their guest workspace in place.
+    const complete = authAction(async () => {
+      const current = await ensureWorkshopUser();
+      if (current.isAnonymous) {
+        return await linkWithCredential(
+          current,
+          EmailAuthProvider.credentialWithLink(email, window.location.href),
         );
+      }
+      return await signInWithEmailLink(workshopAuth, email, window.location.href);
+    }, "completing email sign-in failed");
     run(
       complete.pipe(
         Effect.tap(() =>
