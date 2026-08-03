@@ -1,0 +1,21 @@
+# Host node_modules carry platform-specific native binaries (e.g. rollup).
+# Copying them in makes `pnpm install` skip the correct Linux builds.
+node_modules
+**/node_modules
+
+.git
+.worktrees
+
+# Build outputs — the image builds these itself.
+**/build
+**/dist
+**/.turbo
+**/.react-router
+
+# Local environment and tooling state.
+**/.env
+**/.env.*
+!**/.env.example
+**/test-results
+**/playwright-report
+coverage
