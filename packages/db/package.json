@@ -12,8 +12,7 @@
     "./scoped-db": "./src/scoped-db.ts",
     "./seed": "./src/seed/index.ts",
     "./seed/scenarios": "./src/seed/scenarios/index.ts",
-    "./seed/types": "./src/seed/types.ts",
-    "./workspace/filesystem": "./src/workspace/filesystem-workspace-store.ts"
+    "./seed/types": "./src/seed/types.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
