@@ -1,5 +1,7 @@
+import type { User } from "firebase/auth";
+
 import { getApps, initializeApp } from "firebase/app";
-import { connectAuthEmulator, getAuth } from "firebase/auth";
+import { connectAuthEmulator, getAuth, signInAnonymously } from "firebase/auth";
 import {
   connectFirestoreEmulator,
   initializeFirestore,
@@ -38,4 +40,30 @@ if (import.meta.env.VITE_FIREBASE_EMULATOR === "1") {
     disableWarnings: true,
   });
   connectFirestoreEmulator(workshopDb, "127.0.0.1", 8080);
+}
+
+let bootstrap: null | Promise<User> = null;
+
+/**
+ * Idempotent anonymous bootstrap.
+ *
+ * Both the auth hook and the workspace store layer need a uid on first
+ * paint. Each calling `signInAnonymously` independently races and mints
+ * two anonymous users — the store would then write into a workspace the
+ * badge never links. Sharing one promise makes the bootstrap single-flight.
+ */
+export function ensureWorkshopUser(): Promise<User> {
+  bootstrap ??= workshopAuth
+    .authStateReady()
+    .then(
+      () =>
+        workshopAuth.currentUser ??
+        signInAnonymously(workshopAuth).then((credential) => credential.user),
+    );
+  return bootstrap;
+}
+
+/** Clears the memoized bootstrap so the next call re-resolves (used on sign-out). */
+export function resetWorkshopUserBootstrap(): void {
+  bootstrap = null;
 }

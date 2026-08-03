@@ -10,7 +10,6 @@ import {
   linkWithPopup,
   onAuthStateChanged,
   sendSignInLinkToEmail,
-  signInAnonymously,
   signInWithCredential,
   signInWithEmailLink,
   signInWithPopup,
@@ -18,7 +17,11 @@ import {
 } from "firebase/auth";
 import { useCallback, useEffect, useState } from "react";
 
-import { workshopAuth } from "~/lib/firebase.client";
+import {
+  ensureWorkshopUser,
+  resetWorkshopUserBootstrap,
+  workshopAuth,
+} from "~/lib/firebase.client";
 
 export class WorkshopAuthError extends Data.TaggedError("WorkshopAuthError")<{
   readonly cause?: unknown;
@@ -71,7 +74,7 @@ export function useWorkshopAuth(): WorkshopAuth {
       if (next === null) {
         run(
           authAction(
-            () => signInAnonymously(workshopAuth),
+            () => ensureWorkshopUser(),
             "anonymous sign-in failed",
           ),
         );
@@ -170,6 +173,7 @@ export function useWorkshopAuth(): WorkshopAuth {
 
   const signOutUser = useCallback(() => {
     setError(null);
+    resetWorkshopUserBootstrap();
     run(authAction(() => signOut(workshopAuth), "sign-out failed"));
   }, [run]);
 

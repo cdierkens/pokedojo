@@ -1,12 +1,16 @@
 import type { User } from "firebase/auth";
 
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { onAuthStateChanged, signInAnonymously } from "firebase/auth";
+import { onAuthStateChanged } from "firebase/auth";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ensureWorkshopUser } from "~/lib/firebase.client";
 
 import { useWorkshopAuth } from "./useWorkshopAuth";
 
 vi.mock("~/lib/firebase.client", () => ({
+  ensureWorkshopUser: vi.fn(() => Promise.resolve({ isAnonymous: true, uid: "u1" })),
+  resetWorkshopUserBootstrap: vi.fn(),
   workshopAuth: { currentUser: null },
 }));
 
@@ -36,7 +40,7 @@ function makeUser(isAnonymous: boolean): User {
 describe("useWorkshopAuth", () => {
   beforeEach(() => {
     vi.mocked(onAuthStateChanged).mockClear();
-    vi.mocked(signInAnonymously).mockClear();
+    vi.mocked(ensureWorkshopUser).mockClear();
   });
 
   it("starts in loading status", () => {
@@ -44,14 +48,14 @@ describe("useWorkshopAuth", () => {
     expect(result.current.status).toBe("loading");
   });
 
-  it("bootstraps an anonymous session when auth state is null", async () => {
+  it("bootstraps an anonymous session once when auth state is null", async () => {
     renderHook(() => useWorkshopAuth());
     const subscriber = vi.mocked(onAuthStateChanged).mock.calls[0][1];
     await act(async () => {
       if (typeof subscriber === "function") subscriber(null);
     });
     await waitFor(() => {
-      expect(vi.mocked(signInAnonymously)).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(ensureWorkshopUser)).toHaveBeenCalledTimes(1);
     });
   });
 
