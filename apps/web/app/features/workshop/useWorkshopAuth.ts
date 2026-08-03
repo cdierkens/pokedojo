@@ -102,6 +102,22 @@ export function useWorkshopAuth(): WorkshopAuth {
     }, "completing email sign-in failed");
     run(
       complete.pipe(
+        Effect.catchAll((failure) => {
+          // The anonymous bootstrap runs on page load, so every sign-in from
+          // a fresh browser attempts a link first. When the email already
+          // owns an account Firebase rejects that; sign into it instead of
+          // leaving the visitor stranded as a guest.
+          if (
+            failure.cause instanceof FirebaseError &&
+            failure.cause.code === "auth/credential-already-in-use"
+          ) {
+            return authAction(
+              () => signInWithEmailLink(workshopAuth, email, window.location.href),
+              "completing email sign-in failed",
+            );
+          }
+          return Effect.fail(failure);
+        }),
         Effect.tap(() =>
           Effect.sync(() => {
             window.localStorage.removeItem(EMAIL_FOR_LINK_KEY);
