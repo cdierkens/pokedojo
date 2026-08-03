@@ -29,6 +29,9 @@ export function createAuth({ project }: AuthArgs) {
         project,
     }, { dependsOn: [firebaseApi] });
 
+    // Creating the Firebase project auto-enables Identity Platform, so this
+    // config already exists server-side and must be adopted rather than
+    // created. `import` is idempotent once the resource is in state.
     const authConfig = new gcp.identityplatform.Config("pokedojo-auth", {
         project,
         authorizedDomains: [
@@ -40,8 +43,14 @@ export function createAuth({ project }: AuthArgs) {
             allowDuplicateEmails: false,
             anonymous: { enabled: true },
             email: { enabled: true, passwordRequired: false },
+            // Declared (disabled) because the API always returns this block;
+            // omitting it leaves a perpetual diff in `pulumi preview`.
+            phoneNumber: { enabled: false, testPhoneNumbers: {} },
         },
-    }, { dependsOn: [identityToolkitApi, firebaseProject] });
+    }, {
+        dependsOn: [identityToolkitApi, firebaseProject],
+        import: `projects/${project}/config`,
+    });
 
     // Google sign-in requires an OAuth client (GCP console → Credentials).
     // Optional so the stack deploys before that client exists; anonymous +
