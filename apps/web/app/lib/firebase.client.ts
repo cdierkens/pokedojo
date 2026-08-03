@@ -45,14 +45,20 @@ if (import.meta.env.VITE_FIREBASE_EMULATOR === "1") {
 let bootstrap: null | Promise<User> = null;
 
 /**
- * Idempotent anonymous bootstrap.
+ * Resolves the workspace user.
  *
  * Both the auth hook and the workspace store layer need a uid on first
  * paint. Each calling `signInAnonymously` independently races and mints
  * two anonymous users — the store would then write into a workspace the
  * badge never links. Sharing one promise makes the bootstrap single-flight.
+ *
+ * Once auth has a user, always return that one: after an anonymous guest
+ * signs in, a memoized guest would keep the store pointed at the abandoned
+ * guest workspace and the visitor's real decks would look missing.
  */
 export function ensureWorkshopUser(): Promise<User> {
+  const current = workshopAuth.currentUser;
+  if (current !== null) return Promise.resolve(current);
   bootstrap ??= workshopAuth
     .authStateReady()
     .then(

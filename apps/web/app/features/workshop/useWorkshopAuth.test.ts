@@ -120,14 +120,19 @@ describe("useWorkshopAuth email link completion", () => {
     expect(vi.mocked(linkWithCredential)).not.toHaveBeenCalled();
   });
 
-  it("falls back to signing in when the email already owns an account", async () => {
+  it.each([
+    // What production actually returns for an email-link credential: the
+    // server says EMAIL_EXISTS, which the SDK maps to email-already-in-use.
+    "auth/email-already-in-use",
+    "auth/credential-already-in-use",
+  ])("falls back to signing in when the link is rejected with %s", async (code) => {
     // Regression: anonymous bootstrap happens on page load, so every
     // sign-in from a fresh browser tries to link first. When that email
-    // already has an account Firebase rejects the link, and without a
-    // fallback the visitor is left stranded as a guest.
+    // already has an account the link is rejected, and without a fallback
+    // the visitor is left stranded as a guest.
     vi.mocked(ensureWorkshopUser).mockResolvedValue(makeUser(true));
     vi.mocked(linkWithCredential).mockRejectedValue(
-      new FirebaseError("auth/credential-already-in-use", "already in use"),
+      new FirebaseError(code, "already in use"),
     );
     const { result } = renderHook(() => useWorkshopAuth());
     await waitFor(() => {
@@ -137,5 +142,17 @@ describe("useWorkshopAuth email link completion", () => {
     expect(
       window.localStorage.getItem("pokedojo-workshop-email-for-link"),
     ).toBeNull();
+  });
+
+  it("still surfaces unrelated sign-in failures", async () => {
+    vi.mocked(ensureWorkshopUser).mockResolvedValue(makeUser(true));
+    vi.mocked(linkWithCredential).mockRejectedValue(
+      new FirebaseError("auth/invalid-action-code", "expired link"),
+    );
+    const { result } = renderHook(() => useWorkshopAuth());
+    await waitFor(() => {
+      expect(result.current.error).not.toBeNull();
+    });
+    expect(vi.mocked(signInWithEmailLink)).not.toHaveBeenCalled();
   });
 });
