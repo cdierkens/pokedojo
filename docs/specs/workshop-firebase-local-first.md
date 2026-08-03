@@ -1,6 +1,6 @@
 # Workshop: Local-First Storage on Firebase (Auth + Firestore Client Sync)
 
-> **Status:** Approved (brainstorm 2026-07-31)
+> **Status:** Implemented (see .agents/plans/feat-workshop-firebase.md)
 > **ADR:** `docs/adr/0007-firebase-client-writes-for-workspaces.md`
 
 ## Problem
