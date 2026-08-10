@@ -4,6 +4,7 @@
 export * from "./card-registry/index.js";
 export * from "./deck-audit/index.js";
 export * from "./dojo/index.js";
+export * from "./game-log/detect-archetype.js";
 export * from "./game-log/detect-players.js";
 export * from "./glossary.js";
 export * from "./kata-audit/index.js";
