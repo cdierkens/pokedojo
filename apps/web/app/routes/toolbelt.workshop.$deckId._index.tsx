@@ -300,6 +300,20 @@ async function addGame(args: {
   return game;
 }
 
+function collectPlayerNamesForPicker(parsed: BattleLog): readonly string[] {
+  const names = new Set<string>();
+  for (const phase of parsed.phases) {
+    const turn = /^(.+?)['’]s Turn$/u.exec(phase.plainTextPhaseTitle);
+    const turnName = turn?.[1];
+    if (turnName !== undefined) names.add(turnName);
+    for (const main of phase.mainEntries) {
+      const playerName = main.event.groups.playerName;
+      if (playerName !== undefined) names.add(playerName);
+    }
+  }
+  return [...names].sort((a, b) => a.localeCompare(b));
+}
+
 async function deleteGame(id: string): Promise<void> {
   await runWorkshop(
     Effect.gen(function* () {
@@ -327,13 +341,26 @@ async function load(deckId: string): Promise<LoadResult | null> {
       const refreshed = yield* Effect.all(
         stored.map((game) =>
           Effect.gen(function* () {
+            const preparseOpt = yield* Effect.option(parseBattleLog(game.rawLog));
+            if (Option.isNone(preparseOpt)) return game;
+            const detected = detectPlayers(preparseOpt.value);
+            if (Either.isLeft(detected)) return game;
             const parseOpt = yield* Effect.option(
-              parseBattleLog(game.rawLog, { localPlayerName: "cdierkens" }),
+              parseBattleLog(game.rawLog, { localPlayerName: detected.right.localPlayerName }),
             );
             if (Option.isNone(parseOpt)) return game;
-            const nextSummary = deriveGameSummary(parseOpt.value, { localPlayerName: "cdierkens" });
-            if (summariesEqual(game.summary, nextSummary)) return game;
-            const next: Game = { ...game, summary: nextSummary };
+            const nextSummary = deriveGameSummary(parseOpt.value, { localPlayerName: detected.right.localPlayerName });
+            if (
+              summariesEqual(game.summary, nextSummary) &&
+              game.localPlayerName === detected.right.localPlayerName &&
+              game.opponentName === detected.right.opponentName
+            ) return game;
+            const next: Game = {
+              ...game,
+              localPlayerName: detected.right.localPlayerName,
+              opponentName: detected.right.opponentName,
+              summary: nextSummary,
+            };
             yield* store.saveGame(next).pipe(Effect.ignoreLogged);
             return next;
           }),
@@ -389,26 +416,13 @@ async function saveDeck(
   );
 }
 
-function collectPlayerNamesForPicker(parsed: BattleLog): readonly string[] {
-  const names = new Set<string>();
-  for (const phase of parsed.phases) {
-    const turn = /^(.+?)['’]s Turn$/u.exec(phase.plainTextPhaseTitle);
-    const turnName = turn?.[1];
-    if (turnName !== undefined) names.add(turnName);
-    for (const main of phase.mainEntries) {
-      const playerName = main.event.groups.playerName;
-      if (playerName !== undefined) names.add(playerName);
-    }
-  }
-  return [...names].sort((a, b) => a.localeCompare(b));
-}
-
 function summariesEqual(
   a: Game["summary"],
   b: Game["summary"],
 ): boolean {
   return (
     a.winner === b.winner &&
+    a.firstKnockoutBy === b.firstKnockoutBy &&
     a.turnCount === b.turnCount &&
     a.totalEntries === b.totalEntries &&
     a.prizesByPlayer.self === b.prizesByPlayer.self &&

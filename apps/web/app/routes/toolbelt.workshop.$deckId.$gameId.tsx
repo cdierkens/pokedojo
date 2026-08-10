@@ -1,6 +1,7 @@
 import type { BattleLog, Deck, Game, Phase } from "@pokedojo/types";
 
 import { WorkspaceStore } from "@pokedojo/logic";
+import { detectPlayers } from "@pokedojo/logic/src/game-log/detect-players";
 import { parseBattleLog } from "@pokedojo/logic/src/game-log/parse-battle-log";
 import { Effect, Option } from "effect";
 import { ArrowLeft, Copy } from "lucide-react";
@@ -175,8 +176,9 @@ async function load(deckId: string, gameId: string): Promise<LoadResult | null> 
     }),
   );
   if (raw === null) return null;
+  const localPlayerName = raw.game.localPlayerName ?? await detectLocalPlayerName(raw.game.rawLog);
   const battleLog = await Effect.runPromise(
-    parseBattleLog(raw.game.rawLog, { localPlayerName: "cdierkens" }),
+    parseBattleLog(raw.game.rawLog, { localPlayerName }),
   );
   return {
     battleLog,
@@ -184,6 +186,13 @@ async function load(deckId: string, gameId: string): Promise<LoadResult | null> 
     game: raw.game,
     rawLog: raw.game.rawLog,
   };
+}
+
+async function detectLocalPlayerName(rawLog: string): Promise<string> {
+  const parsed = await Effect.runPromise(parseBattleLog(rawLog));
+  const detected = detectPlayers(parsed);
+  if (detected._tag === "Right") return detected.right.localPlayerName;
+  return "";
 }
 
 function phaseTitle(phase: Phase): string {
