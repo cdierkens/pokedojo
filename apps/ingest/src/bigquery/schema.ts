@@ -55,6 +55,7 @@ export const ContentTypeLiteral = S.Literal(
   "card",
   "community_video",
   "deck_list",
+  "matchup_baseline",
   "meta_snapshot",
   "post",
   "rules_document",
