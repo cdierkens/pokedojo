@@ -121,6 +121,7 @@ External APIs ──→ Source ──→ BigQuery (raw_items) ──→ Transfor
 ### Toolbelt content terms
 
 - **Workshop**: The deck-oriented interactive area within The Toolbelt. A player's home for saving decks, versioning them as they iterate, tracking match history, comparing lists against archetype profiles, and (future) drilling recall of the deck's cards and lines. Available via web (`/toolbelt/workshop`) and CLI (`pnpm ops deck|game *`) with a shared `WorkspaceStore` service. _Avoid:_ "deck manager" (too generic), "vault", "lab", "pit" (candidate names that lost — Workshop is the chosen term).
+- **Workspace**: A single user's private collection of Workshop data (Decks, DeckVersions, Games), keyed by their auth uid. Local-first: usable offline, synced to Firestore in the background. Every visitor gets one (anonymous auth); signing in makes it portable across devices. _Avoid:_ "account data", "profile" (a Workspace is Workshop content, not identity).
 - **Deck**: A named, tracked identity in the Workshop (e.g., "My Festival Lead"). Long-lived; aggregate stats attach here. Distinct from a raw decklist — a Deck has metadata (name, archetype hint, format), a fork lineage pointer, and N `DeckVersion` records. _Avoid:_ "list" (that's the decklist text inside a `DeckVersion`).
 - **DeckVersion**: An immutable snapshot of a `Deck`'s decklist at a point in time. Every `deck save` creates a new `DeckVersion` — no overwrites. Enables per-version stats and rollback. Diffs between versions are computed at read time from full snapshots (not stored as diffs). _Avoid:_ "revision", "edit".
 - **Fork**: A separate `Deck` with `parentDeckId` set to another. Semantically means "this is a distinct line I want to track separately" — fresh stats, new identity. Use when the variation is fundamental enough that shared stats would mislead. _Avoid:_ "copy", "clone" (imply mechanical duplication; fork implies intentional divergence).
@@ -147,6 +148,11 @@ External APIs ──→ Source ──→ BigQuery (raw_items) ──→ Transfor
 - **Standing**: Tournament result for a specific player/placement. Distinct from decklist and tournament metadata.
 - **Board state**: Serialized game state for a scenario step. Must be deterministic and serializable — not React component state.
 - **Game action vs game event**: `GameAction` is a player choice (play card, attack, retreat). `GameEvent` is a consequence/state change (damage dealt, prize taken). Defined in `packages/types`.
+- **Matchup**: A pairing of the deck's archetype against a confirmed opponent archetype, tagged per saved game. Games without a confirmed opponent archetype are "unknown", not a matchup. _Avoid:_ "pairing", "versus record".
+- **Matchup baseline**: Community expected win % for a matchup, scraped from Limitless matchups pages into the `matchup_baselines` Firestore collection. The reference point a player's own record is compared against. _Avoid:_ "meta winrate".
+- **Matchup dossier**: Per-deck aggregation of saved games grouped by matchup — record, baseline comparison, tempo stats. Personal evidence, not community data. _Avoid:_ "matchup dashboard", "deck guide" (guides are prose; the dossier is derived from your own logs).
+- **Deck lineage**: A workshop deck plus all its `parentDeckId` ancestors and descendants (e.g. Frosslass v1 → v2 → v3, which are separate decks). The unit of the deck dashboard — stats aggregate across the lineage by default. _Avoid:_ grouping by archetype slug (merges unrelated experiments); "deck family".
+- **Deck iteration vs fork**: Iteration is any list change on the same deck (edit or pasted replacement) — a new `DeckVersion`. A fork is a deliberate parallel line — a new `Deck` with `parentDeckId`. "Variant" is a synonym for fork, not a third concept. _Avoid:_ "variant" as a distinct mechanism; creating a new deck for a small tweak.
 
 ### Newsletter terms
 
