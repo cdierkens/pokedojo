@@ -1,9 +1,10 @@
-import type { Deck, DeckVersion, Game } from "@pokedojo/types";
+import type { BattleLog, Deck, DeckVersion, Game } from "@pokedojo/types";
 
 import { WorkspaceStore } from "@pokedojo/logic";
+import { detectPlayers } from "@pokedojo/logic/src/game-log/detect-players";
 import { parseBattleLog } from "@pokedojo/logic/src/game-log/parse-battle-log";
 import { deriveGameSummary } from "@pokedojo/logic/src/game-log/summary";
-import { Effect, Option } from "effect";
+import { Effect, Either, Option } from "effect";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -27,6 +28,10 @@ export default function DeckDetail() {
   const [formName, setFormName] = useState("");
   const [formDecklist, setFormDecklist] = useState("");
   const [formNotes, setFormNotes] = useState("");
+  const [ambiguousPlayers, setAmbiguousPlayers] = useState<null | {
+    readonly names: readonly string[];
+    readonly rawLog: string;
+  }>(null);
 
   const refresh = useCallback(async () => {
     const next = await load(deckId);
@@ -67,11 +72,40 @@ export default function DeckDetail() {
   const handleAddGame = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
-    const opponentName = String(form.get("opponentName") ?? "").trim() || "Unknown opponent";
     const rawLog = String(form.get("rawLog") ?? "");
-    const selfHandle = String(form.get("selfHandle") ?? "").trim() || "cdierkens";
     if (rawLog.trim().length === 0) return;
-    const game = await addGame(deck.id, deck.currentVersionId, opponentName, rawLog, selfHandle);
+
+    const parsed = await Effect.runPromise(parseBattleLog(rawLog));
+    const detected = detectPlayers(parsed);
+    if (Either.isLeft(detected)) {
+      if (detected.left.reason === "ambiguous") {
+        setAmbiguousPlayers({ names: collectPlayerNamesForPicker(parsed), rawLog });
+      }
+      return;
+    }
+
+    const game = await addGame({
+      deckId: deck.id,
+      deckVersionId: deck.currentVersionId,
+      localPlayerName: detected.right.localPlayerName,
+      opponentName: detected.right.opponentName,
+      rawLog,
+    });
+    setAmbiguousPlayers(null);
+    void navigate(`/toolbelt/workshop/${deckId}/${game.id}`);
+  };
+
+  const handleResolveAmbiguous = async (localPlayerName: string) => {
+    if (ambiguousPlayers === null) return;
+    const opponentName = ambiguousPlayers.names.find((name) => name !== localPlayerName) ?? "Unknown opponent";
+    const game = await addGame({
+      deckId: deck.id,
+      deckVersionId: deck.currentVersionId,
+      localPlayerName,
+      opponentName,
+      rawLog: ambiguousPlayers.rawLog,
+    });
+    setAmbiguousPlayers(null);
     void navigate(`/toolbelt/workshop/${deckId}/${game.id}`);
   };
 
@@ -144,37 +178,34 @@ export default function DeckDetail() {
 
         {showAddGame && (
           <form className="space-y-4 mb-6 rounded-xl border border-border/50 bg-surface-raised p-6" onSubmit={handleAddGame}>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium mb-1" htmlFor="self-handle">Your handle</label>
-                <input
-                  className="w-full rounded-lg border border-border/50 bg-surface-sunken px-3 py-2"
-                  defaultValue="cdierkens"
-                  id="self-handle"
-                  name="selfHandle"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1" htmlFor="opponent-name">Opponent name</label>
-                <input
-                  className="w-full rounded-lg border border-border/50 bg-surface-sunken px-3 py-2"
-                  id="opponent-name"
-                  name="opponentName"
-                  placeholder="Unknown opponent"
-                />
-              </div>
-            </div>
             <div>
               <label className="block text-sm font-medium mb-1" htmlFor="raw-log">Paste game log</label>
               <textarea
                 className="w-full rounded-lg border border-border/50 bg-surface-sunken px-3 py-2 font-mono text-xs"
                 id="raw-log"
                 name="rawLog"
-                placeholder="Setup&#10;X chose tails for the opening coin flip.&#10;..."
+                placeholder="Setup&#10;X chose tails for the opening coin flip."
                 required
                 rows={10}
               />
             </div>
+            {ambiguousPlayers !== null && (
+              <div className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 p-4 text-sm">
+                <p className="font-medium text-yellow-700 dark:text-yellow-300">Which player are you?</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {ambiguousPlayers.names.map((name) => (
+                    <button
+                      className="rounded-lg border border-border/50 bg-surface-raised px-3 py-1.5 hover:border-brand/50"
+                      key={name}
+                      onClick={() => void handleResolveAmbiguous(name)}
+                      type="button"
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <button
               className="rounded-lg bg-brand px-4 py-2 text-white font-medium hover:bg-brand/90"
               type="submit"
@@ -237,27 +268,27 @@ export function meta() {
   });
 }
 
-async function addGame(
-  deckId: string,
-  deckVersionId: string,
-  opponentName: string,
-  rawLog: string,
-  selfHandle: string,
-): Promise<Game> {
-  const parsed = await Effect.runPromise(parseBattleLog(rawLog, { localPlayerName: selfHandle }));
-  const summary = deriveGameSummary(parsed, { localPlayerName: selfHandle });
+async function addGame(args: {
+  readonly deckId: string;
+  readonly deckVersionId: string;
+  readonly localPlayerName: string;
+  readonly opponentName: string;
+  readonly rawLog: string;
+}): Promise<Game> {
+  const parsed = await Effect.runPromise(parseBattleLog(args.rawLog, { localPlayerName: args.localPlayerName }));
+  const summary = deriveGameSummary(parsed, { localPlayerName: args.localPlayerName });
   const now = Date.now();
   const gameId = `game-${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const game: Game = {
     createdAt: now,
-    deckId,
-    deckVersionId,
+    deckId: args.deckId,
+    deckVersionId: args.deckVersionId,
     id: gameId,
-    localPlayerName: selfHandle,
+    localPlayerName: args.localPlayerName,
     opponentArchetype: null,
     opponentArchetypeDetected: null,
-    opponentName,
-    rawLog,
+    opponentName: args.opponentName,
+    rawLog: args.rawLog,
     summary,
   };
   await runWorkshop(
@@ -356,6 +387,20 @@ async function saveDeck(
       yield* store.saveDeck(nextDeck);
     }),
   );
+}
+
+function collectPlayerNamesForPicker(parsed: BattleLog): readonly string[] {
+  const names = new Set<string>();
+  for (const phase of parsed.phases) {
+    const turn = /^(.+?)['’]s Turn$/u.exec(phase.plainTextPhaseTitle);
+    const turnName = turn?.[1];
+    if (turnName !== undefined) names.add(turnName);
+    for (const main of phase.mainEntries) {
+      const playerName = main.event.groups.playerName;
+      if (playerName !== undefined) names.add(playerName);
+    }
+  }
+  return [...names].sort((a, b) => a.localeCompare(b));
 }
 
 function summariesEqual(
