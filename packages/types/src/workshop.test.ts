@@ -45,6 +45,21 @@ describe("Workshop schemas — decode roundtrip", () => {
     expect(S.decodeUnknownSync(GameSummarySchema)(summary)).toEqual(summary);
   });
 
+  it("GameSummarySchema decodes legacy summary missing first KO as null", () => {
+    const legacy = {
+      knockoutsByPlayer: { opponent: 0, self: 0 },
+      prizesByPlayer: { opponent: 0, self: 0 },
+      totalEntries: 12,
+      turnCount: 1,
+      winner: null,
+    };
+
+    expect(S.decodeUnknownSync(GameSummarySchema)(legacy)).toEqual({
+      ...legacy,
+      firstKnockoutBy: null,
+    });
+  });
+
   it("GameSchema decodes with an embedded summary and deck version", () => {
     const game = {
       createdAt: 1_700_000_000_000,

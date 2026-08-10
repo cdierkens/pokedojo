@@ -96,15 +96,19 @@ export function parseMatchupRows(html: string): readonly {
   $("tr").each((_, row) => {
     const cells = $(row).find("td");
     if (cells.length < 3) return;
-    const opponentName = $(cells[0]).text().trim();
-    const winPctText = $(cells[1]).text().trim();
-    const matchCountText = $(cells[2]).text().trim();
+    const rowElement = $(row);
+    const opponentName = rowElement.attr("data-name")?.trim() ?? $(cells[1]).text().trim() ?? $(cells[0]).text().trim();
+    const winPctText = rowElement.attr("data-winrate")?.trim() ?? $(cells[4]).text().trim() ?? $(cells[1]).text().trim();
+    const matchCountText = rowElement.attr("data-matches")?.trim() ?? $(cells[2]).text().trim();
     const winPct = Number.parseFloat(winPctText.replace("%", ""));
     const matchCount = Number.parseInt(matchCountText.replace(/,/gu, ""), 10);
     if (opponentName.length === 0 || !Number.isFinite(winPct) || !Number.isFinite(matchCount)) return;
+    const href = rowElement.find("a[href^='/decks/']").first().attr("href") ?? "";
+    const hrefMatch = /^\/decks\/([^/]+)/u.exec(href);
+    const opponentArchetype = hrefMatch?.[1] ?? slugify(opponentName);
     rows.push({
       match_count: matchCount,
-      opponent_archetype: slugify(opponentName),
+      opponent_archetype: opponentArchetype,
       opponent_name: opponentName,
       win_pct: winPct,
     });

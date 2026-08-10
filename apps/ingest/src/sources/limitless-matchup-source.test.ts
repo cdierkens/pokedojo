@@ -14,17 +14,21 @@ const MATCHUPS_HTML = `
 <html><body>
   <h1>Dragapult Dusknoir Matchups</h1>
   <table>
-    <thead><tr><th>Deck</th><th>Win Rate</th><th>Matches</th></tr></thead>
+    <thead><tr><th></th><th>Deck</th><th>Matches</th><th>Score</th><th>Win Rate</th></tr></thead>
     <tbody>
-      <tr>
-        <td><a href="/decks/296">Gholdengo</a></td>
-        <td>45.2%</td>
-        <td>312</td>
+      <tr data-name="Mega Excadrill" data-matches="99" data-winrate="49.49">
+        <td><img alt="Mega Excadrill" /></td>
+        <td><a href="/decks/mega-excadrill-ex/matchups">Mega Excadrill</a></td>
+        <td>99</td>
+        <td class="nowrap">49 - 50 - 0</td>
+        <td>49.49%</td>
       </tr>
-      <tr>
-        <td><a href="/decks/280">Raging Bolt</a></td>
-        <td>52%</td>
+      <tr data-name="Raging Bolt" data-matches="1,204" data-winrate="52">
+        <td><img alt="Raging Bolt" /></td>
+        <td><a href="/decks/raging-bolt-ex/matchups">Raging Bolt</a></td>
         <td>1,204</td>
+        <td class="nowrap">626 - 578 - 0</td>
+        <td>52%</td>
       </tr>
     </tbody>
   </table>
@@ -74,8 +78,8 @@ describe("limitless-matchups source", () => {
       archetype: "dragapult-dusknoir",
       format_window: "TEF-POR",
       matchups: [
-        { match_count: 312, opponent_archetype: "gholdengo", opponent_name: "Gholdengo", win_pct: 45.2 },
-        { match_count: 1204, opponent_archetype: "raging-bolt", opponent_name: "Raging Bolt", win_pct: 52 },
+        { match_count: 99, opponent_archetype: "mega-excadrill-ex", opponent_name: "Mega Excadrill", win_pct: 49.49 },
+        { match_count: 1204, opponent_archetype: "raging-bolt-ex", opponent_name: "Raging Bolt", win_pct: 52 },
       ],
       source_url: "https://play.limitlesstcg.com/decks/dragapult-dusknoir/matchups",
     });

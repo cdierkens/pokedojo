@@ -41,6 +41,7 @@ export default function DeckDetail() {
     readonly names: readonly string[];
     readonly rawLog: string;
   }>(null);
+  const [addGameError, setAddGameError] = useState<null | string>(null);
 
   const refresh = useCallback(async () => {
     const next = await load(deckId);
@@ -87,6 +88,7 @@ export default function DeckDetail() {
 
   const handleAddGame = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setAddGameError(null);
     const form = new FormData(e.currentTarget);
     const rawLog = String(form.get("rawLog") ?? "");
     if (rawLog.trim().length === 0) return;
@@ -96,6 +98,9 @@ export default function DeckDetail() {
     if (Either.isLeft(detected)) {
       if (detected.left.reason === "ambiguous") {
         setAmbiguousPlayers({ names: collectPlayerNamesForPicker(parsed), rawLog });
+      } else {
+        setAmbiguousPlayers(null);
+        setAddGameError("That game log couldn't be parsed for player names. Check that it includes both player names, then try again.");
       }
       return;
     }
@@ -108,6 +113,7 @@ export default function DeckDetail() {
       profiles,
       rawLog,
     });
+    setAddGameError(null);
     setAmbiguousPlayers(null);
     void navigate(`/toolbelt/workshop/${deckId}/${game.id}`);
   };
@@ -123,6 +129,7 @@ export default function DeckDetail() {
       profiles,
       rawLog: ambiguousPlayers.rawLog,
     });
+    setAddGameError(null);
     setAmbiguousPlayers(null);
     void navigate(`/toolbelt/workshop/${deckId}/${game.id}`);
   };
@@ -230,6 +237,11 @@ export default function DeckDetail() {
                     </button>
                   ))}
                 </div>
+              </div>
+            )}
+            {addGameError !== null && (
+              <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
+                {addGameError}
               </div>
             )}
             <button

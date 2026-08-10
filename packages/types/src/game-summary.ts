@@ -14,7 +14,7 @@ const PlayerCounts = S.Struct({
 });
 
 export const GameSummarySchema = S.Struct({
-  firstKnockoutBy: S.NullOr(S.Literal("opponent", "self")),
+  firstKnockoutBy: S.optionalWith(S.NullOr(S.Literal("opponent", "self")), { default: () => null }),
   knockoutsByPlayer: PlayerCounts,
   prizesByPlayer: PlayerCounts,
   totalEntries: S.Number,

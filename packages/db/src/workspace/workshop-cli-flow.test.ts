@@ -73,6 +73,7 @@ describe("Workshop CLI flow", () => {
     expect(versions).toContain(version2Id);
     expect(games).toContain(gameId);
     expect(games).toContain(version2Id);
+    expect(games).toContain("Unknown opponent");
     expect(forked).toContain("parentDeckId:");
     expect(forked).toContain(deckV2.trim());
   }, 60_000);

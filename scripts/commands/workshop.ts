@@ -152,6 +152,12 @@ function opponentNameFromOverride(
   return detectedOpponent;
 }
 
+function singlePlayerNameFromLog(rawLog: string): null | string {
+  const coinFlip = /^(.+?) chose (?:heads|tails) for the opening coin flip\.$/imu.exec(rawLog);
+  const coinFlipName = coinFlip?.[1]?.trim();
+  return coinFlipName !== undefined && coinFlipName.length > 0 ? coinFlipName : null;
+}
+
 const deckSaveCommand = Command.make(
   "save",
   {
@@ -437,20 +443,20 @@ const gameSaveCommand = Command.make(
       );
       const detected = detectPlayers(preparse);
       const overrideSelf = optionValue(selfHandle);
-      if (detected._tag === "Left" && overrideSelf === null) {
+      if (detected._tag === "Left" && detected.left.reason === "ambiguous" && overrideSelf === null) {
         return yield* Effect.fail(new Error(`Player detection failed: ${detected.left.reason}. Re-run with --self-handle and optional --opponent.`));
       }
       const localPlayerName = detected._tag === "Right" ? detected.right.localPlayerName : overrideSelf ?? "";
       const detectedOpponent = detected._tag === "Right"
         ? detected.right.opponentName
-        : optionValue(opponent) ?? "Unknown opponent";
+        : singlePlayerNameFromLog(rawLog) ?? "Unknown opponent";
       const opponentName = opponentNameFromOverride(opponent, detectedOpponent);
       const parsed = yield* parseBattleLog(rawLog, { localPlayerName }).pipe(
         Effect.mapError((err) => new Error(err.message)),
       );
       const summary = deriveGameSummary(parsed, { localPlayerName });
       const profileQueries = yield* ArchetypeProfileQueries;
-      const profiles = yield* profileQueries.listAll();
+      const profiles = yield* profileQueries.listAll().pipe(Effect.catchAll(() => Effect.succeed([])));
       const opponentCardNames = collectOpponentCardNames(parsed, opponentName);
       const opponentArchetypeDetected = detectOpponentArchetype({ opponentCardNames, profiles })[0]?.archetype ?? null;
       const now = Date.now();
