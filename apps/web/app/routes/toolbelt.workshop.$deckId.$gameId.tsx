@@ -65,6 +65,9 @@ export default function GameReview() {
           <p className="text-sm text-content-subtle mt-1">
             {new Date(game.createdAt).toLocaleString()}
           </p>
+          <p className="text-sm text-content-subtle mt-1">
+            Archetype: {game.opponentArchetype ?? game.opponentArchetypeDetected ?? "Unknown"}
+          </p>
         </div>
         <CopyButton label="Copy raw log" text={rawLog} />
       </div>
@@ -154,6 +157,13 @@ function CopyButton({ label, text }: { label: string; text: string }) {
   );
 }
 
+async function detectLocalPlayerName(rawLog: string): Promise<string> {
+  const parsed = await Effect.runPromise(parseBattleLog(rawLog));
+  const detected = detectPlayers(parsed);
+  if (detected._tag === "Right") return detected.right.localPlayerName;
+  return "";
+}
+
 function EntryRow({ raw, templateKey }: { raw: string; templateKey: string }) {
   return (
     <div className="text-sm flex items-baseline gap-2">
@@ -186,13 +196,6 @@ async function load(deckId: string, gameId: string): Promise<LoadResult | null> 
     game: raw.game,
     rawLog: raw.game.rawLog,
   };
-}
-
-async function detectLocalPlayerName(rawLog: string): Promise<string> {
-  const parsed = await Effect.runPromise(parseBattleLog(rawLog));
-  const detected = detectPlayers(parsed);
-  if (detected._tag === "Right") return detected.right.localPlayerName;
-  return "";
 }
 
 function phaseTitle(phase: Phase): string {

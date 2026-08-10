@@ -1,13 +1,17 @@
+import type { ArchetypeProfileDoc } from "@pokedojo/db";
 import type { BattleLog, Deck, DeckVersion, Game } from "@pokedojo/types";
+import type { LoaderFunctionArgs } from "react-router";
 
+import { ArchetypeProfileQueries, ArchetypeProfileQueriesLayer } from "@pokedojo/db";
 import { WorkspaceStore } from "@pokedojo/logic";
+import { collectOpponentCardNames, detectOpponentArchetype } from "@pokedojo/logic/src/game-log/detect-archetype";
 import { detectPlayers } from "@pokedojo/logic/src/game-log/detect-players";
 import { parseBattleLog } from "@pokedojo/logic/src/game-log/parse-battle-log";
 import { deriveGameSummary } from "@pokedojo/logic/src/game-log/summary";
 import { Effect, Either, Option } from "effect";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useLoaderData, useNavigate, useParams } from "react-router";
 
 import { requireFlag } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
@@ -20,6 +24,7 @@ interface LoadResult {
 }
 
 export default function DeckDetail() {
+  const { profiles } = useLoaderData<typeof loader>();
   const params = useParams();
   const deckId = params.deckId ?? "";
   const navigate = useNavigate();
@@ -89,6 +94,7 @@ export default function DeckDetail() {
       deckVersionId: deck.currentVersionId,
       localPlayerName: detected.right.localPlayerName,
       opponentName: detected.right.opponentName,
+      profiles,
       rawLog,
     });
     setAmbiguousPlayers(null);
@@ -103,6 +109,7 @@ export default function DeckDetail() {
       deckVersionId: deck.currentVersionId,
       localPlayerName,
       opponentName,
+      profiles,
       rawLog: ambiguousPlayers.rawLog,
     });
     setAmbiguousPlayers(null);
@@ -238,6 +245,20 @@ export default function DeckDetail() {
                     {new Date(game.createdAt).toLocaleString()}
                   </p>
                 </Link>
+                <select
+                  aria-label="Opponent archetype"
+                  className="ml-4 rounded-lg border border-border/50 bg-surface-sunken px-2 py-1 text-sm"
+                  onChange={(event) => void confirmOpponentArchetype(game.id, event.target.value, refresh)}
+                  value={game.opponentArchetype ?? "unknown"}
+                >
+                  <option value="unknown">Unknown</option>
+                  {game.opponentArchetypeDetected !== null && (
+                    <option value={game.opponentArchetypeDetected}>{game.opponentArchetypeDetected} (detected)</option>
+                  )}
+                  {profiles.map((profile) => (
+                    <option key={profile.archetype} value={profile.archetype}>{profile.archetype}</option>
+                  ))}
+                </select>
                 <button
                   aria-label="Delete game"
                   className="ml-4 rounded p-2 text-content-subtle hover:text-red-500 hover:bg-red-500/10"
@@ -255,9 +276,15 @@ export default function DeckDetail() {
   );
 }
 
-export async function loader({ request }: { request: Request }) {
+export async function loader({ request }: LoaderFunctionArgs) {
   await requireFlag("workshop", request);
-  return null;
+  const profiles = await Effect.runPromise(
+    Effect.gen(function* () {
+      const queries = yield* ArchetypeProfileQueries;
+      return yield* queries.listAll();
+    }).pipe(Effect.provide(ArchetypeProfileQueriesLayer)),
+  );
+  return { profiles };
 }
 
 export function meta() {
@@ -273,10 +300,13 @@ async function addGame(args: {
   readonly deckVersionId: string;
   readonly localPlayerName: string;
   readonly opponentName: string;
+  readonly profiles: readonly ArchetypeProfileDoc[];
   readonly rawLog: string;
 }): Promise<Game> {
   const parsed = await Effect.runPromise(parseBattleLog(args.rawLog, { localPlayerName: args.localPlayerName }));
   const summary = deriveGameSummary(parsed, { localPlayerName: args.localPlayerName });
+  const opponentCardNames = collectOpponentCardNames(parsed, args.opponentName);
+  const detectedArchetype = detectOpponentArchetype({ opponentCardNames, profiles: args.profiles })[0]?.archetype ?? null;
   const now = Date.now();
   const gameId = `game-${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const game: Game = {
@@ -286,7 +316,7 @@ async function addGame(args: {
     id: gameId,
     localPlayerName: args.localPlayerName,
     opponentArchetype: null,
-    opponentArchetypeDetected: null,
+    opponentArchetypeDetected: detectedArchetype,
     opponentName: args.opponentName,
     rawLog: args.rawLog,
     summary,
@@ -312,6 +342,25 @@ function collectPlayerNamesForPicker(parsed: BattleLog): readonly string[] {
     }
   }
   return [...names].sort((a, b) => a.localeCompare(b));
+}
+
+async function confirmOpponentArchetype(
+  gameId: string,
+  value: string,
+  refresh: () => Promise<void>,
+): Promise<void> {
+  await runWorkshop(
+    Effect.gen(function* () {
+      const store = yield* WorkspaceStore;
+      const gameOpt = yield* store.getGame(gameId);
+      if (Option.isNone(gameOpt)) return;
+      yield* store.saveGame({
+        ...gameOpt.value,
+        opponentArchetype: value === "unknown" ? null : value,
+      });
+    }),
+  );
+  await refresh();
 }
 
 async function deleteGame(id: string): Promise<void> {
