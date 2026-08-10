@@ -2,29 +2,33 @@ import type { ArchetypeProfileDoc } from "@pokedojo/db";
 import type { BattleLog, Deck, DeckVersion, Game } from "@pokedojo/types";
 import type { LoaderFunctionArgs } from "react-router";
 
-import { ArchetypeProfileQueries, ArchetypeProfileQueriesLayer } from "@pokedojo/db";
+import { ArchetypeProfileQueries, ArchetypeProfileQueriesLayer, MatchupBaselineQueries, MatchupBaselineQueriesLayer } from "@pokedojo/db";
 import { WorkspaceStore } from "@pokedojo/logic";
 import { collectOpponentCardNames, detectOpponentArchetype } from "@pokedojo/logic/src/game-log/detect-archetype";
 import { detectPlayers } from "@pokedojo/logic/src/game-log/detect-players";
 import { parseBattleLog } from "@pokedojo/logic/src/game-log/parse-battle-log";
 import { deriveGameSummary } from "@pokedojo/logic/src/game-log/summary";
+import { resolveLineage } from "@pokedojo/logic/src/workshop/lineage";
+import { buildMatchupDossier } from "@pokedojo/logic/src/workshop/matchup-dossier";
 import { Effect, Either, Option } from "effect";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLoaderData, useNavigate, useParams } from "react-router";
 
+import { MatchupDossierTable } from "~/features/workshop/MatchupDossierTable";
 import { requireFlag } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runWorkshop } from "~/lib/run-workshop";
 
 interface LoadResult {
+  readonly allDecks: readonly Deck[];
   readonly currentVersion: DeckVersion | null;
   readonly deck: Deck;
   readonly games: readonly Game[];
 }
 
 export default function DeckDetail() {
-  const { profiles } = useLoaderData<typeof loader>();
+  const { baselines, profiles } = useLoaderData<typeof loader>();
   const params = useParams();
   const deckId = params.deckId ?? "";
   const navigate = useNavigate();
@@ -66,7 +70,14 @@ export default function DeckDetail() {
     );
   }
 
-  const { deck, games } = data;
+  const { allDecks, deck, games } = data;
+  const lineage = resolveLineage(deck.id, allDecks);
+  const lineageDeckIds = new Set(lineage.decks.map((lineageDeck) => lineageDeck.id));
+  const dossierRows = buildMatchupDossier({
+    baselines,
+    deckArchetype: deck.archetype,
+    games: games.filter((game) => lineageDeckIds.has(game.deckId)),
+  });
 
   const handleSaveDeck = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -169,6 +180,14 @@ export default function DeckDetail() {
           Save deck
         </button>
       </form>
+
+      <section className="border-t border-border/30 pt-8 mb-8">
+        <div className="mb-4">
+          <h2 className="text-2xl font-bold">Matchup dossier</h2>
+          <p className="text-sm text-content-subtle mt-1">Aggregated across this deck lineage. Records under 10 games are shown as raw wins and losses.</p>
+        </div>
+        <MatchupDossierTable deckId={deck.id} rows={dossierRows} />
+      </section>
 
       <div className="border-t border-border/30 pt-8">
         <div className="flex items-center justify-between mb-4">
@@ -278,13 +297,22 @@ export default function DeckDetail() {
 
 export async function loader({ request }: LoaderFunctionArgs) {
   await requireFlag("workshop", request);
-  const profiles = await Effect.runPromise(
+  const data = await Effect.runPromise(
     Effect.gen(function* () {
-      const queries = yield* ArchetypeProfileQueries;
-      return yield* queries.listAll();
-    }).pipe(Effect.provide(ArchetypeProfileQueriesLayer)),
+      const profileQueries = yield* ArchetypeProfileQueries;
+      const profiles = yield* profileQueries.listAll();
+      const baselineQueries = yield* MatchupBaselineQueries;
+      const baselineLists = yield* Effect.all(
+        profiles.map((profile) => baselineQueries.listForArchetype(profile.archetype)),
+        { concurrency: 4 },
+      );
+      return { baselines: baselineLists.flat(), profiles };
+    }).pipe(
+      Effect.provide(ArchetypeProfileQueriesLayer),
+      Effect.provide(MatchupBaselineQueriesLayer),
+    ),
   );
-  return { profiles };
+  return data;
 }
 
 export function meta() {
@@ -382,7 +410,10 @@ async function load(deckId: string): Promise<LoadResult | null> {
       const currentVersion = Option.isSome(currentVersionOpt)
         ? currentVersionOpt.value
         : null;
-      const stored = yield* store.listGamesForDeck(deckId);
+      const allDecks = yield* store.listDecks;
+      const lineage = resolveLineage(deckId, allDecks);
+      const lineageDecks = lineage.decks.length === 0 ? [Option.getOrThrow(deckOpt)] : lineage.decks;
+      const stored = (yield* Effect.all(lineageDecks.map((lineageDeck) => store.listGamesForDeck(lineageDeck.id)))).flat();
 
       // Re-derive summaries from rawLog so parser improvements (e.g. new
       // WIN/LOSE cases like concessions) apply to previously-saved games
@@ -417,6 +448,7 @@ async function load(deckId: string): Promise<LoadResult | null> {
       );
 
       return {
+        allDecks,
         currentVersion,
         deck: Option.getOrThrow(deckOpt),
         games: refreshed,
