@@ -39,12 +39,13 @@ export const buildMatchupDossier = (args: {
   const groups = new Map<string, MutableGroup>();
 
   for (const game of args.games) {
-    const key = groupKey(game.opponentArchetype);
+    const effectiveArchetype = game.opponentArchetype ?? game.opponentArchetypeDetected;
+    const key = groupKey(effectiveArchetype);
     const group = groups.get(key) ?? {
       firstKoBySelf: 0,
       gameIds: [],
       losses: 0,
-      opponentArchetype: game.opponentArchetype,
+      opponentArchetype: effectiveArchetype,
       totalTurns: 0,
       unfinished: 0,
       wins: 0,

@@ -107,3 +107,31 @@ describe("buildMatchupDossier", () => {
     ]);
   });
 });
+
+describe("buildMatchupDossier detected fallback", () => {
+  it("groups unconfirmed games by detected archetype", () => {
+    const rows = buildMatchupDossier({
+      baselines: [],
+      deckArchetype: "grimmsnarl-froslass",
+      games: [
+        game({ id: "g1", opponentArchetype: null, opponentArchetypeDetected: "dragapult" }),
+        game({ id: "g2", opponentArchetype: "dragapult", opponentArchetypeDetected: null }),
+      ],
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.opponentArchetype).toBe("dragapult");
+    expect(rows[0]?.gameIds).toEqual(["g1", "g2"]);
+  });
+
+  it("prefers confirmed archetype over detected", () => {
+    const rows = buildMatchupDossier({
+      baselines: [],
+      deckArchetype: "grimmsnarl-froslass",
+      games: [
+        game({ id: "g1", opponentArchetype: "gholdengo", opponentArchetypeDetected: "dragapult" }),
+      ],
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.opponentArchetype).toBe("gholdengo");
+  });
+});

@@ -44,7 +44,7 @@ export default function DeckDetail() {
   const [addGameError, setAddGameError] = useState<null | string>(null);
 
   const refresh = useCallback(async () => {
-    const next = await load(deckId);
+    const next = await load(deckId, profiles);
     if (next === null) {
       setData("not-found");
       return;
@@ -53,7 +53,7 @@ export default function DeckDetail() {
     setFormName(next.deck.name);
     setFormDecklist(next.currentVersion?.decklistText ?? "");
     setFormNotes(next.deck.notes);
-  }, [deckId]);
+  }, [deckId, profiles]);
 
   useEffect(() => {
     void refresh();
@@ -412,7 +412,10 @@ async function deleteGame(id: string): Promise<void> {
   );
 }
 
-async function load(deckId: string): Promise<LoadResult | null> {
+async function load(
+  deckId: string,
+  profiles: readonly ArchetypeProfileDoc[],
+): Promise<LoadResult | null> {
   return runWorkshop(
     Effect.gen(function* () {
       const store = yield* WorkspaceStore;
@@ -442,14 +445,23 @@ async function load(deckId: string): Promise<LoadResult | null> {
             );
             if (Option.isNone(parseOpt)) return game;
             const nextSummary = deriveGameSummary(parseOpt.value, { localPlayerName: detected.right.localPlayerName });
+            const nextDetectedArchetype =
+              game.opponentArchetypeDetected ??
+              detectOpponentArchetype({
+                opponentCardNames: collectOpponentCardNames(parseOpt.value, detected.right.opponentName),
+                profiles,
+              })[0]?.archetype ??
+              null;
             if (
               summariesEqual(game.summary, nextSummary) &&
               game.localPlayerName === detected.right.localPlayerName &&
-              game.opponentName === detected.right.opponentName
+              game.opponentName === detected.right.opponentName &&
+              game.opponentArchetypeDetected === nextDetectedArchetype
             ) return game;
             const next: Game = {
               ...game,
               localPlayerName: detected.right.localPlayerName,
+              opponentArchetypeDetected: nextDetectedArchetype,
               opponentName: detected.right.opponentName,
               summary: nextSummary,
             };
