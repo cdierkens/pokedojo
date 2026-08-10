@@ -1,13 +1,22 @@
 /* eslint-disable no-console */
 import { Args, Command, Options } from "@effect/cli";
+import { ArchetypeProfileQueries, ArchetypeProfileQueriesLayer, MatchupBaselineQueries, MatchupBaselineQueriesLayer } from "@pokedojo/db";
 import { WorkspaceStore } from "@pokedojo/logic";
+import { collectOpponentCardNames, detectOpponentArchetype } from "@pokedojo/logic/src/game-log/detect-archetype";
+import { detectPlayers } from "@pokedojo/logic/src/game-log/detect-players";
 import { parseBattleLog } from "@pokedojo/logic/src/game-log/parse-battle-log";
 import { deriveGameSummary } from "@pokedojo/logic/src/game-log/summary";
-import type { Deck, DeckVersion } from "@pokedojo/types";
+import { buildMatchupDossier } from "@pokedojo/logic/src/workshop/matchup-dossier";
+import { resolveLineage } from "@pokedojo/logic/src/workshop/lineage";
+import type { Deck, DeckVersion, Game } from "@pokedojo/types";
 import { WorkspaceStoreFileSystemLayer } from "@pokedojo/db/workspace/filesystem";
 import { Effect, Layer, Option } from "effect";
 
-const WorkshopLayer = Layer.mergeAll(WorkspaceStoreFileSystemLayer);
+const WorkshopLayer = Layer.mergeAll(
+  WorkspaceStoreFileSystemLayer,
+  ArchetypeProfileQueriesLayer,
+  MatchupBaselineQueriesLayer,
+);
 
 const pasteOption = Options.boolean("paste").pipe(
   Options.withDefault(false),
@@ -43,8 +52,8 @@ const opponentOption = Options.text("opponent").pipe(
   Options.withDescription("Opponent handle for saved game metadata"),
 );
 const selfHandleOption = Options.text("self-handle").pipe(
-  Options.withDefault("cdierkens"),
-  Options.withDescription("Your TCG Live handle for parsing game logs"),
+  Options.optional,
+  Options.withDescription("Your TCG Live handle override for ambiguous game logs"),
 );
 
 const deckRefArg = Args.text({ name: "deck" });
@@ -134,37 +143,13 @@ function lineDiff(a: string, b: string): string {
   return out.join("\n");
 }
 
-function extractOpponentHandle(source: string, selfHandle: string): string | null {
-  const actors = new Set<string>();
-  const addActor = (actor: string | undefined) => {
-    if (actor === undefined) return;
-    const trimmed = actor.trim();
-    if (trimmed.length > 0 && trimmed !== selfHandle) actors.add(trimmed);
-  };
-
-  for (const rawLine of source.split("\n")) {
-    const line = rawLine.trim();
-    const turn = /^(.+?)['’]s Turn # \d+$/u.exec(line);
-    addActor(turn?.[1]);
-    const leading = /^(\S+) (?:attached|chose|decided|discarded|drew|ended|evolved|moved|played|put|retreated|shuffled|took)\b/u.exec(line);
-    addActor(leading?.[1]);
-    const possessive = /^(\S+?)['’]s .+? (?:is|used|was)\b/u.exec(line);
-    addActor(possessive?.[1]);
-  }
-
-  if (actors.size !== 1) return null;
-  for (const actor of actors) return actor;
-  return null;
-}
-
-function opponentNameForGame(
+function opponentNameFromOverride(
   explicitOpponent: Option.Option<string>,
-  source: string,
-  selfHandle: string,
+  detectedOpponent: string,
 ): string {
   const explicit = optionValue(explicitOpponent)?.trim();
   if (explicit !== undefined && explicit.length > 0) return explicit;
-  return extractOpponentHandle(source, selfHandle) ?? "Unknown opponent";
+  return detectedOpponent;
 }
 
 const deckSaveCommand = Command.make(
@@ -403,12 +388,34 @@ const deckVersionCommand = Command.make("version").pipe(
   ]),
 );
 
+const deckMatchupsCommand = Command.make("matchups", { ref: deckRefArg }).pipe(
+  Command.withDescription("Print matchup dossier rows for a deck lineage"),
+  Command.withHandler(({ ref }) =>
+    Effect.gen(function* () {
+      const store = yield* WorkspaceStore;
+      const deck = yield* resolveDeck(ref);
+      const allDecks = yield* store.listDecks;
+      const lineage = resolveLineage(deck.id, allDecks);
+      const lineageDecks = lineage.decks.length === 0 ? [deck] : lineage.decks;
+      const games = (yield* Effect.all(lineageDecks.map((lineageDeck) => store.listGamesForDeck(lineageDeck.id)))).flat();
+      const baselineQueries = yield* MatchupBaselineQueries;
+      const baselines = deck.archetype === null ? [] : yield* baselineQueries.listForArchetype(deck.archetype);
+      const rows = buildMatchupDossier({ baselines, deckArchetype: deck.archetype, games });
+      printMatchupRows(rows);
+    }).pipe(Effect.provide(WorkshopLayer), Effect.catchAll((err) => Effect.sync(() => {
+      console.error(err.message);
+      process.exitCode = 1;
+    }))),
+  ),
+);
+
 export const deckCommand = Command.make("deck").pipe(
   Command.withDescription("Manage Workshop decks"),
   Command.withSubcommands([
     deckDeleteCommand,
     deckForkCommand,
     deckListCommand,
+    deckMatchupsCommand,
     deckSaveCommand,
     deckShowCommand,
     deckVersionCommand,
@@ -425,10 +432,27 @@ const gameSaveCommand = Command.make(
       yield* requirePaste(paste);
       const targetDeck = yield* resolveDeck(deck);
       const rawLog = yield* readStdin();
-      const parsed = yield* parseBattleLog(rawLog, { localPlayerName: selfHandle }).pipe(
+      const preparse = yield* parseBattleLog(rawLog).pipe(
         Effect.mapError((err) => new Error(err.message)),
       );
-      const summary = deriveGameSummary(parsed, { localPlayerName: selfHandle });
+      const detected = detectPlayers(preparse);
+      const overrideSelf = optionValue(selfHandle);
+      if (detected._tag === "Left" && overrideSelf === null) {
+        return yield* Effect.fail(new Error(`Player detection failed: ${detected.left.reason}. Re-run with --self-handle and optional --opponent.`));
+      }
+      const localPlayerName = detected._tag === "Right" ? detected.right.localPlayerName : overrideSelf ?? "";
+      const detectedOpponent = detected._tag === "Right"
+        ? detected.right.opponentName
+        : optionValue(opponent) ?? "Unknown opponent";
+      const opponentName = opponentNameFromOverride(opponent, detectedOpponent);
+      const parsed = yield* parseBattleLog(rawLog, { localPlayerName }).pipe(
+        Effect.mapError((err) => new Error(err.message)),
+      );
+      const summary = deriveGameSummary(parsed, { localPlayerName });
+      const profileQueries = yield* ArchetypeProfileQueries;
+      const profiles = yield* profileQueries.listAll();
+      const opponentCardNames = collectOpponentCardNames(parsed, opponentName);
+      const opponentArchetypeDetected = detectOpponentArchetype({ opponentCardNames, profiles })[0]?.archetype ?? null;
       const now = Date.now();
       const gameId = nowId("game", now);
       yield* (yield* WorkspaceStore).saveGame({
@@ -436,7 +460,10 @@ const gameSaveCommand = Command.make(
         deckId: targetDeck.id,
         deckVersionId: targetDeck.currentVersionId,
         id: gameId,
-        opponentName: opponentNameForGame(opponent, rawLog, selfHandle),
+        localPlayerName,
+        opponentArchetype: null,
+        opponentArchetypeDetected,
+        opponentName,
         rawLog,
         summary,
       });
@@ -467,6 +494,7 @@ const gameListCommand = Command.make(
           game.deckVersionId,
           game.summary.winner ?? "—",
           game.opponentName,
+          game.opponentArchetype ?? game.opponentArchetypeDetected ?? "—",
           `${game.summary.prizesByPlayer.self}-${game.summary.prizesByPlayer.opponent}`,
           new Date(game.createdAt).toISOString(),
         ].join("\t"));
@@ -477,6 +505,24 @@ const gameListCommand = Command.make(
     }))),
   ),
 );
+
+function printMatchupRows(rows: readonly ReturnType<typeof buildMatchupDossier>[number][]): void {
+  console.log(["matchup", "record", "expected", "avg_turns", "first_ko_you", "games"].join("\t"));
+  for (const row of rows) {
+    const record = `${String(row.wins)}-${String(row.losses)}${row.unfinished > 0 ? `-${String(row.unfinished)}` : ""}`;
+    const expected = row.expectedWinPct === null || row.baselineMatchCount === null
+      ? "—"
+      : `${String(row.expectedWinPct)}% (n=${String(row.baselineMatchCount)})`;
+    console.log([
+      row.opponentArchetype ?? "Unknown",
+      record,
+      expected,
+      String(row.avgTurnCount),
+      `${String(row.firstKoBySelf)}/${String(row.gameIds.length)}`,
+      row.gameIds.join(","),
+    ].join("\t"));
+  }
+}
 
 export const gameCommand = Command.make("game").pipe(
   Command.withDescription("Manage Workshop games"),
