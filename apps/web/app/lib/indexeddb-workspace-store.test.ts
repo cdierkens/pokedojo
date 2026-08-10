@@ -34,9 +34,13 @@ const sampleGame: Game = {
   deckId: "deck-1",
   deckVersionId: "version-1",
   id: "game-1",
+  localPlayerName: "cdierkens",
+  opponentArchetype: null,
+  opponentArchetypeDetected: null,
   opponentName: "Opponent",
   rawLog: "Setup\n",
   summary: {
+    firstKnockoutBy: null,
     knockoutsByPlayer: { opponent: 0, self: 0 },
     prizesByPlayer: { opponent: 0, self: 0 },
     totalEntries: 0,

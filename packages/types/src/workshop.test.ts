@@ -51,6 +51,9 @@ describe("Workshop schemas — decode roundtrip", () => {
       deckId: "deck-1",
       deckVersionId: "version-1",
       id: "game-1",
+      localPlayerName: "cdierkens",
+      opponentArchetype: "beedrill",
+      opponentArchetypeDetected: "beedrill",
       opponentName: "Wonder_Squid",
       rawLog: "Setup\n...\n",
       summary: {
@@ -63,6 +66,32 @@ describe("Workshop schemas — decode roundtrip", () => {
       },
     };
     expect(S.decodeUnknownSync(GameSchema)(game)).toEqual(game);
+  });
+
+  it("GameSchema decodes legacy games missing M1 matchup fields", () => {
+    const legacy = {
+      createdAt: 1_700_000_000_000,
+      deckId: "deck-1",
+      deckVersionId: "version-1",
+      id: "game-legacy",
+      opponentName: "Wonder_Squid",
+      rawLog: "Setup\n",
+      summary: {
+        firstKnockoutBy: null,
+        knockoutsByPlayer: { opponent: 0, self: 0 },
+        prizesByPlayer: { opponent: 0, self: 0 },
+        totalEntries: 0,
+        turnCount: 0,
+        winner: null,
+      },
+    };
+
+    expect(S.decodeUnknownSync(GameSchema)(legacy)).toEqual({
+      ...legacy,
+      localPlayerName: null,
+      opponentArchetype: null,
+      opponentArchetypeDetected: null,
+    });
   });
 
   it("DeckSchema rejects legacy decklistText and missing version pointer", () => {
