@@ -88,8 +88,15 @@ jobs:
           POKEDOJO_ENV: dev
       - name: Install Playwright browsers
         run: pnpm --filter web exec playwright install chromium --with-deps
+      - name: Set up Java (required by Firebase emulators)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Pre-download Firebase emulators
+        run: pnpm exec firebase setup:emulators:firestore
       - name: Run Playwright E2E tests
-        run: pnpm --filter web test:e2e
+        run: bash scripts/with-firebase-emulators.sh --client-only pnpm --filter web test:e2e
         env:
           GOOGLE_APPLICATION_CREDENTIALS: /tmp/firestore-key.json
           GOOGLE_CLOUD_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}
@@ -184,7 +191,12 @@ jobs:
       - name: Build and push Docker image
         run: |
           IMAGE="${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GOOGLE_CLOUD_PROJECT }}/pokedojo/web:${{ github.sha }}"
-          docker build -t "$IMAGE" .
+          docker build \
+            --build-arg VITE_FIREBASE_API_KEY="${{ vars.VITE_FIREBASE_API_KEY }}" \
+            --build-arg VITE_FIREBASE_APP_ID="${{ vars.VITE_FIREBASE_APP_ID }}" \
+            --build-arg VITE_FIREBASE_AUTH_DOMAIN="${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}" \
+            --build-arg VITE_FIREBASE_PROJECT_ID="${{ vars.VITE_FIREBASE_PROJECT_ID }}" \
+            -t "$IMAGE" .
           docker push "$IMAGE"
       - name: Update Cloud Run service image
         run: |

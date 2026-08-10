@@ -8,7 +8,6 @@ import { ArrowLeft, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 
-import { requireFlag } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runWorkshop } from "~/lib/run-workshop";
 
@@ -115,11 +114,6 @@ export default function GameReview() {
       </div>
     </div>
   );
-}
-
-export async function loader({ request }: { request: Request }) {
-  await requireFlag("workshop", request);
-  return null;
 }
 
 export function meta() {

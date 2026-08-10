@@ -1,13 +1,12 @@
 import { InMemoryProvider, OpenFeature } from "@openfeature/server-sdk";
 
-export type FeatureFlag = "academy" | "card-search" | "deck-radar" | "dojo" | "workshop";
+export type FeatureFlag = "academy" | "card-search" | "deck-radar" | "dojo";
 
 const FLAG_DEFINITIONS: Record<string, { defaultVariant: string; disabled: boolean; variants: Record<string, boolean>; }> = {
   "academy": { defaultVariant: "on", disabled: false, variants: { off: false, on: true } },
   "card-search": { defaultVariant: "off", disabled: false, variants: { off: false, on: true } },
   "deck-radar": { defaultVariant: "off", disabled: false, variants: { off: false, on: true } },
   "dojo": { defaultVariant: "off", disabled: false, variants: { off: false, on: true } },
-  "workshop": { defaultVariant: "off", disabled: false, variants: { off: false, on: true } },
 };
 
 const provider = new InMemoryProvider(FLAG_DEFINITIONS);

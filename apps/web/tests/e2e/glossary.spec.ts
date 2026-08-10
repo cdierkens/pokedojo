@@ -1,4 +1,21 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
+
+const SEARCH_PLACEHOLDER = "Search concepts, aliases, or strategic rules...";
+
+/**
+ * Typing before hydration silently drops the change event, so the loader
+ * navigation never fires. Retry the fill until the URL actually reflects it.
+ */
+async function search(page: Page, query: string, expectedUrl: RegExp) {
+  const input = page.getByPlaceholder(SEARCH_PLACEHOLDER);
+  await expect(async () => {
+    // Clear first: refilling the same value fires no change event, so a
+    // retry after a dropped (pre-hydration) fill would be a no-op.
+    await input.fill("");
+    await input.fill(query);
+    await page.waitForURL(expectedUrl, { timeout: 2000 });
+  }).toPass({ timeout: 20_000 });
+}
 
 test("glossary page displays concepts and allows searching", async ({ page }) => {
   await page.goto("/academy/glossary");
@@ -11,17 +28,14 @@ test("glossary page displays concepts and allows searching", async ({ page }) =>
   await expect(page.getByRole("heading", { name: "Prize Mapping" })).toBeVisible();
 
   // Search for "Sequencing"
-  const searchInput = page.getByPlaceholder("Search concepts, aliases, or strategic rules...");
-  await searchInput.fill("Sequencing");
-  await page.waitForURL(/q=Sequencing/);
+  await search(page, "Sequencing", /q=Sequencing/);
 
   // Check results
   await expect(page.getByRole("heading", { name: "Sequencing" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Prize Mapping" })).not.toBeVisible();
 
   // Search for slang "The Map"
-  await searchInput.fill("The Map");
-  await page.waitForURL(/q=The/);
+  await search(page, "The Map", /q=The/);
   await expect(page.getByRole("heading", { name: "Prize Mapping" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Sequencing" })).not.toBeVisible();
 });
@@ -45,10 +59,8 @@ test("glossary page displays concept details including categories and aliases", 
 test("glossary search filters by category", async ({ page }) => {
   await page.goto("/academy/glossary");
 
-  const searchInput = page.getByPlaceholder("Search concepts, aliases, or strategic rules...");
-
   // Search by category name
-  await searchInput.fill("Game State");
+  await search(page, "Game State", /q=Game/);
 
   // Should show concepts in that category
   await expect(page.getByRole("heading", { name: "Sequencing" })).toBeVisible();
@@ -57,11 +69,8 @@ test("glossary search filters by category", async ({ page }) => {
 test("glossary shows empty state when no results match", async ({ page }) => {
   await page.goto("/academy/glossary");
 
-  const searchInput = page.getByPlaceholder("Search concepts, aliases, or strategic rules...");
-  await searchInput.fill("xyznonexistent123");
+  await search(page, "xyznonexistent123", /[?&]q=xyznonexistent123/);
 
-  // Search triggers loader navigation via setSearchParams — wait for it to settle
-  await page.waitForURL(/[?&]q=xyznonexistent123/);
   await expect(page.getByText("No concepts found")).toBeVisible({ timeout: 10000 });
   await expect(page.getByRole("button", { name: "Clear Search" })).toBeVisible();
 });

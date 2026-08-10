@@ -35,7 +35,8 @@ All Prize cards taken. me wins.
 
 test.describe("Deck Workshop", () => {
   test.beforeEach(async ({ context }) => {
-    // Fresh browser context so IndexedDB starts empty.
+    // Each Playwright context is a fresh browser profile, so the Firebase
+    // auth emulator mints a new anonymous user (empty workspace) per test.
     await context.clearCookies();
   });
 
@@ -44,6 +45,9 @@ test.describe("Deck Workshop", () => {
 
     // Empty state visible.
     await expect(page.getByRole("heading", { name: "Deck Workshop" })).toBeVisible();
+
+    // Wait for hydration + anonymous auth before interacting.
+    await expect(page.getByText(/guest workspace/i)).toBeVisible({ timeout: 15_000 });
 
     // Create a new deck.
     await page.getByPlaceholder("New deck name (optional)").fill("Slowking Test");
@@ -74,6 +78,8 @@ test.describe("Deck Workshop", () => {
 
   test("export and import round-trips a deck", async ({ page }) => {
     await page.goto("/toolbelt/workshop");
+    // Wait for hydration + anonymous auth before interacting.
+    await expect(page.getByText(/guest workspace/i)).toBeVisible({ timeout: 15_000 });
     await page.getByPlaceholder("New deck name (optional)").fill("Export Test");
     await page.getByRole("button", { name: /new deck/i }).click();
     await page.getByRole("link", { name: /back to workshop/i }).click();

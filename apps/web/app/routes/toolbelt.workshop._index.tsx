@@ -10,13 +10,9 @@ import {
   listDecksAction,
 } from "~/features/workshop/actions";
 import { ImportExportButtons } from "~/features/workshop/ImportExportButtons";
-import { requireFlag } from "~/lib/feature-flags.server";
+import { useWorkshopUid } from "~/features/workshop/useWorkshopUid";
+import { WorkshopAuthBadge } from "~/features/workshop/WorkshopAuthBadge";
 import { buildMeta, SITE_URL } from "~/lib/meta";
-
-export async function loader({ request }: { request: Request }) {
-  await requireFlag("workshop", request);
-  return null;
-}
 
 export function meta() {
   return buildMeta({
@@ -30,6 +26,8 @@ export default function WorkshopIndex() {
   const [decks, setDecks] = useState<null | readonly Deck[]>(null);
   const [name, setName] = useState("");
   const navigate = useNavigate();
+  // Re-read the workspace when the signed-in user changes.
+  const uid = useWorkshopUid();
 
   const refresh = useCallback(async () => {
     const next = await listDecksAction();
@@ -38,7 +36,7 @@ export default function WorkshopIndex() {
 
   useEffect(() => {
     void refresh();
-  }, [refresh]);
+  }, [refresh, uid]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,8 +59,11 @@ export default function WorkshopIndex() {
           Deck Workshop
         </h1>
         <p className="mt-2 text-content-subtle text-lg">
-          Save decks and review pasted PTCG Live game logs. Everything stays in this browser.
+          Save decks and review pasted PTCG Live game logs. Works offline, syncs when you're online.
         </p>
+        <div className="mt-4">
+          <WorkshopAuthBadge />
+        </div>
         <div className="mt-4">
           <ImportExportButtons onImport={() => void refresh()} />
         </div>

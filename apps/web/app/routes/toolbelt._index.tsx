@@ -1,13 +1,7 @@
 import { Activity, ClipboardCheck, Hammer, Search, Wrench } from "lucide-react";
-import { Link, useLoaderData } from "react-router";
+import { Link } from "react-router";
 
-import { isEnabled } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
-
-export async function loader({ request }: { request: Request }) {
-  const workshopEnabled = await isEnabled("workshop", request);
-  return { workshopEnabled };
-}
 
 export function meta() {
   return buildMeta({
@@ -18,7 +12,6 @@ export function meta() {
 }
 
 export default function ToolbeltIndex() {
-  const { workshopEnabled } = useLoaderData<typeof loader>();
   return (
     <div className="container mx-auto px-6 py-12 max-w-4xl">
       <div className="mb-10">
@@ -68,25 +61,23 @@ export default function ToolbeltIndex() {
           </p>
         </Link>
 
-        {workshopEnabled ? (
-          <Link
-            className="group rounded-xl border border-border/50 bg-surface p-6 hover:border-brand/50 hover:shadow-lg transition-all"
-            to="/toolbelt/workshop"
-          >
-            <div className="flex items-center gap-3 mb-3">
-              <div className="rounded-lg bg-brand/10 p-2.5">
-                <Hammer className="h-6 w-6 text-brand" />
-              </div>
-              <h2 className="text-xl font-semibold group-hover:text-brand transition-colors">
-                Deck Workshop
-              </h2>
+        <Link
+          className="group rounded-xl border border-border/50 bg-surface p-6 hover:border-brand/50 hover:shadow-lg transition-all"
+          to="/toolbelt/workshop"
+        >
+          <div className="flex items-center gap-3 mb-3">
+            <div className="rounded-lg bg-brand/10 p-2.5">
+              <Hammer className="h-6 w-6 text-brand" />
             </div>
-            <p className="text-content-subtle text-sm leading-relaxed">
-              Save your decks and review pasted PTCG Live game logs turn-by-turn.
-              Local-first — everything stays in your browser.
-            </p>
-          </Link>
-        ) : null}
+            <h2 className="text-xl font-semibold group-hover:text-brand transition-colors">
+              Deck Workshop
+            </h2>
+          </div>
+          <p className="text-content-subtle text-sm leading-relaxed">
+            Save your decks and review pasted PTCG Live game logs turn-by-turn.
+            Works offline, syncs when you're online.
+          </p>
+        </Link>
 
         <div className="rounded-xl border border-border/30 bg-surface/50 p-6 opacity-60">
           <div className="flex items-center gap-3 mb-3">

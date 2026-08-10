@@ -129,3 +129,12 @@ import { CardSearch, CardSearchLive } from "@pokedojo/db";
 **❌ Re-implementing JSON row decoders (`asString`, `asNumber`) in every script.** The domain repositories already return typed values.
 
 **❌ Making a script "just call Firestore directly" instead of adding it to `@pokedojo/db`.** Every consumer should be behind a service so tests can inject a fake and future backend swaps (e.g., a search service upgrade to Typesense) don't require touching every call site.
+
+## Exception: user Workspaces (client-written)
+
+`workspaces/{uid}/…` (Workshop Decks, DeckVersions, Games) is the one
+collection subtree NOT owned by the ingest pipeline. The web client writes
+it directly via the Firebase client SDK behind the `WorkspaceStore` Effect
+service (`apps/web/app/lib/firebase-workspace-store.client.ts`), isolated
+per-uid by `firestore.rules`. Server code and the admin SDK must not write
+user workspaces. See `docs/adr/0007-firebase-client-writes-for-workspaces.md`.

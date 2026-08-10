@@ -1,6 +1,5 @@
 import type { ArchetypeProfileDoc } from "@pokedojo/db";
 import type { BattleLog, Deck, DeckVersion, Game } from "@pokedojo/types";
-import type { LoaderFunctionArgs } from "react-router";
 
 import { ArchetypeProfileQueries, ArchetypeProfileQueriesLayer, MatchupBaselineQueries, MatchupBaselineQueriesLayer } from "@pokedojo/db";
 import { WorkspaceStore } from "@pokedojo/logic";
@@ -16,7 +15,6 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useLoaderData, useNavigate, useParams } from "react-router";
 
 import { MatchupDossierTable } from "~/features/workshop/MatchupDossierTable";
-import { requireFlag } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runWorkshop } from "~/lib/run-workshop";
 
@@ -307,8 +305,7 @@ export default function DeckDetail() {
   );
 }
 
-export async function loader({ request }: LoaderFunctionArgs) {
-  await requireFlag("workshop", request);
+export async function loader() {
   const data = await Effect.runPromise(
     Effect.gen(function* () {
       const profileQueries = yield* ArchetypeProfileQueries;
