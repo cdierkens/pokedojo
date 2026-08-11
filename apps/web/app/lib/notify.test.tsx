@@ -9,15 +9,6 @@ import {
   useNotify,
 } from "./notify";
 
-function TestHarness({ onMount }: { onMount?: (notify: ReturnType<typeof useNotify>) => void }) {
-  return (
-    <NotificationProvider>
-      <NotificationArea />
-      <Inner onMount={onMount} />
-    </NotificationProvider>
-  );
-}
-
 function Inner({ onMount }: { onMount?: (notify: ReturnType<typeof useNotify>) => void }) {
   const notify = useNotify();
   React.useEffect(() => {
@@ -27,6 +18,15 @@ function Inner({ onMount }: { onMount?: (notify: ReturnType<typeof useNotify>) =
     <button onClick={() => notify("Test notification", { type: "info" })}>
       Trigger
     </button>
+  );
+}
+
+function TestHarness({ onMount }: { onMount?: (notify: ReturnType<typeof useNotify>) => void }) {
+  return (
+    <NotificationProvider>
+      <NotificationArea />
+      <Inner onMount={onMount} />
+    </NotificationProvider>
   );
 }
 
@@ -44,7 +44,7 @@ describe("NotificationProvider + useNotify", () => {
   });
 
   it("renders success notifications with the message", async () => {
-    let notifier: ReturnType<typeof useNotify> | null = null;
+    let notifier: null | ReturnType<typeof useNotify> = null;
 
     render(
       <TestHarness
@@ -62,7 +62,7 @@ describe("NotificationProvider + useNotify", () => {
   });
 
   it("renders error notifications with the message", async () => {
-    let notifier: ReturnType<typeof useNotify> | null = null;
+    let notifier: null | ReturnType<typeof useNotify> = null;
 
     render(
       <TestHarness
@@ -82,7 +82,7 @@ describe("NotificationProvider + useNotify", () => {
   it("auto-dismisses notifications after the default duration", async () => {
     vi.useFakeTimers();
 
-    let notifier: ReturnType<typeof useNotify> | null = null;
+    let notifier: null | ReturnType<typeof useNotify> = null;
 
     render(
       <TestHarness
@@ -108,7 +108,7 @@ describe("NotificationProvider + useNotify", () => {
   it("allows manual dismissal via close button", async () => {
     const user = userEvent.setup();
 
-    let notifier: ReturnType<typeof useNotify> | null = null;
+    let notifier: null | ReturnType<typeof useNotify> = null;
 
     render(
       <TestHarness
@@ -131,7 +131,7 @@ describe("NotificationProvider + useNotify", () => {
   });
 
   it("stacks multiple notifications", async () => {
-    let notifier: ReturnType<typeof useNotify> | null = null;
+    let notifier: null | ReturnType<typeof useNotify> = null;
 
     render(
       <TestHarness
@@ -153,7 +153,7 @@ describe("NotificationProvider + useNotify", () => {
   });
 
   it("has role=alert on each notification and aria-live on the container", async () => {
-    let notifier: ReturnType<typeof useNotify> | null = null;
+    let notifier: null | ReturnType<typeof useNotify> = null;
 
     render(
       <TestHarness

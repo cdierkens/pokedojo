@@ -123,7 +123,7 @@ export default function ScenarioRoute() {
 
   useEffect(() => {
     if (fetcher.state === 'idle' && fetcher.data) {
-      const result = fetcher.data as { ok?: boolean };
+      const result = toResultRecord(fetcher.data);
       if (!result.ok) {
         notify('Failed to save progress', { type: 'error' });
       }
@@ -178,4 +178,10 @@ function getSessionId(request: Request): string {
   const match = /pokedojo-session=([^;]+)/.exec(cookie);
   if (match) return match[1];
   return crypto.randomUUID();
+}
+
+function toResultRecord(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+    ? Object.fromEntries(Object.entries(value))
+    : {};
 }

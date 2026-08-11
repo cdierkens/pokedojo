@@ -59,9 +59,9 @@ export default function KataPlayerRoute() {
 
   useEffect(() => {
     if (fetcher.state === 'idle' && fetcher.data) {
-      const result = fetcher.data as { ok?: boolean; error?: { message: string } };
-      if ('error' in result && result.error) {
-        notify(result.error.message, { type: 'error' });
+      const result = toResultRecord(fetcher.data);
+      if (typeof result.error === 'object' && result.error !== null && 'message' in result.error) {
+        notify(String(result.error.message), { type: 'error' });
       } else if (result.ok) {
         notify('Kata progress saved', { type: 'success' });
       }
@@ -193,4 +193,10 @@ function KataPlayer({
     default:
       return <p className="text-content-muted">Unsupported kata format: {kata.format}</p>;
   }
+}
+
+function toResultRecord(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+    ? Object.fromEntries(Object.entries(value))
+    : {};
 }

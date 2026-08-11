@@ -49,11 +49,11 @@ export default function GymLeaderRoute() {
 
   useEffect(() => {
     if (fetcher.state === 'idle' && fetcher.data) {
-      const result = fetcher.data as { ok?: boolean; beltEarned?: string; error?: { message: string } };
-      if ('error' in result && result.error) {
-        notify(result.error.message, { type: 'error' });
+      const result = toResultRecord(fetcher.data);
+      if (typeof result.error === 'object' && result.error !== null && 'message' in result.error) {
+        notify(String(result.error.message), { type: 'error' });
       } else if (result.ok) {
-        notify(result.beltEarned
+        notify(typeof result.beltEarned === 'string'
           ? `Belt earned: ${result.beltEarned}`
           : 'Gym Leader challenge saved', { type: 'success' });
       }
@@ -132,4 +132,10 @@ export function meta({ params }: { params: { beltSlug?: string } }) {
     title: `Gym Leader — ${title} Belt`,
     url: `${SITE_URL}/dojo/${belt}/gym-leader`,
   });
+}
+
+function toResultRecord(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+    ? Object.fromEntries(Object.entries(value))
+    : {};
 }

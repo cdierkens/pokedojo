@@ -3,7 +3,7 @@ import type { GymLeaderContent } from '@pokedojo/types';
 
 import { gymLeaderMachine } from '@pokedojo/logic';
 import { useActor } from '@xstate/react';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
 interface GymLeaderPartProps {

@@ -1,7 +1,7 @@
 import type { BoardState } from "@pokedojo/types";
 import type { ProReplayScenario, ReplayBoardState } from "@pokedojo/types";
 
-import { Button as UiButton, PageSpinner } from "@pokedojo/ui";
+import { PageSpinner, Button as UiButton } from "@pokedojo/ui";
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { Button, Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";

@@ -3,13 +3,13 @@ import type { BattleLog, Deck, DeckVersion, Game } from "@pokedojo/types";
 
 import { ArchetypeProfileQueries, ArchetypeProfileQueriesLayer, MatchupBaselineQueries, MatchupBaselineQueriesLayer } from "@pokedojo/db";
 import { WorkspaceStore } from "@pokedojo/logic";
-import { PageSpinner } from "@pokedojo/ui";
 import { collectOpponentCardNames, detectOpponentArchetype } from "@pokedojo/logic/src/game-log/detect-archetype";
 import { detectPlayers } from "@pokedojo/logic/src/game-log/detect-players";
 import { parseBattleLog } from "@pokedojo/logic/src/game-log/parse-battle-log";
 import { deriveGameSummary } from "@pokedojo/logic/src/game-log/summary";
 import { resolveLineage } from "@pokedojo/logic/src/workshop/lineage";
 import { buildMatchupDossier } from "@pokedojo/logic/src/workshop/matchup-dossier";
+import { PageSpinner } from "@pokedojo/ui";
 import { Effect, Either, Option } from "effect";
 import { ArrowLeft, Loader2, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -43,7 +43,7 @@ export default function DeckDetail() {
   }>(null);
   const [addGameError, setAddGameError] = useState<null | string>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [isDeleting, setIsDeleting] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState<null | string>(null);
   const [isAddingGame, setIsAddingGame] = useState(false);
 
   const refresh = useCallback(async () => {

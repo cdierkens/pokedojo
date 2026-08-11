@@ -14,7 +14,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
  * Uses semantic variants mapped to TCG strategic roles.
  */
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, isLoading = false, size = "md", variant = "brand", disabled, children, ...props }, ref) => {
+  ({ children, className, disabled, isLoading = false, size = "md", variant = "brand", ...props }, ref) => {
     const baseStyles = "inline-flex items-center justify-center rounded-md font-bold text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50";
     
     const variants = {

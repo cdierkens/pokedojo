@@ -3,7 +3,7 @@ import type { TrueFalseKataContent } from '@pokedojo/types';
 
 import { trueFalseMachine } from '@pokedojo/logic';
 import { useActor } from '@xstate/react';
-import { useCallback, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { Card } from '../scenario-player/Card.js';
 import { KataComplete } from './KataComplete.js';

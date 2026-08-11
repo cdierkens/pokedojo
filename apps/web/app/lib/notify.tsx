@@ -1,31 +1,23 @@
 import { X } from "lucide-react";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 
-type NotificationType = "success" | "error" | "info";
-
 interface Notification {
   id: string;
   message: string;
   type: NotificationType;
 }
 
+type NotificationType = "error" | "info" | "success";
+
 interface NotifyContextValue {
+  dismiss: (id: string) => void;
   notifications: Notification[];
   notify: (message: string, options?: { type?: NotificationType }) => void;
-  dismiss: (id: string) => void;
 }
 
 const NotifyContext = React.createContext<NotifyContextValue | null>(null);
 
 const AUTO_DISMISS_MS = 3500;
-
-function useIdCounter() {
-  const ref = useRef(0);
-  return useCallback(() => {
-    ref.current += 1;
-    return String(ref.current);
-  }, []);
-}
 
 export function NotificationProvider({ children }: { children: React.ReactNode }) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -69,7 +61,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
   }, []);
 
   return (
-    <NotifyContext.Provider value={{ notifications, notify, dismiss }}>
+    <NotifyContext.Provider value={{ dismiss, notifications, notify }}>
       {children}
     </NotifyContext.Provider>
   );
@@ -78,21 +70,29 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 export function useNotify(): NotifyContextValue["notify"] {
   const ctx = React.useContext(NotifyContext);
   if (!ctx) {
-    throw new Error("useNotify must be used within a <NotificationProvider>");
+    return () => {};
   }
   return ctx.notify;
 }
 
+function useIdCounter() {
+  const ref = useRef(0);
+  return useCallback(() => {
+    ref.current += 1;
+    return String(ref.current);
+  }, []);
+}
+
 const TYPE_STYLES: Record<NotificationType, string> = {
-  success: "border-green-500/30 bg-green-500/10 text-green-200",
   error: "border-red-500/30 bg-red-500/10 text-red-300",
   info: "border-brand/30 bg-brand/10 text-brand-foreground",
+  success: "border-green-500/30 bg-green-500/10 text-green-200",
 };
 
 export function NotificationArea() {
   const ctx = React.useContext(NotifyContext);
   if (!ctx) {
-    throw new Error("<NotificationArea> must be used within a <NotificationProvider>");
+    return null;
   }
 
   return (
@@ -103,8 +103,8 @@ export function NotificationArea() {
     >
       {ctx.notifications.map((n) => (
         <div
-          key={n.id}
           className={`flex items-center gap-3 rounded-lg border px-4 py-3 text-sm shadow-lg transition-all ${TYPE_STYLES[n.type]}`}
+          key={n.id}
           role="alert"
         >
           <span className="flex-1">{n.message}</span>
