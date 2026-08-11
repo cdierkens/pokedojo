@@ -3,7 +3,7 @@ import type { TrueFalseKataContent } from '@pokedojo/types';
 
 import { trueFalseMachine } from '@pokedojo/logic';
 import { useActor } from '@xstate/react';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 import { Card } from '../scenario-player/Card.js';
 import { KataComplete } from './KataComplete.js';
@@ -28,6 +28,7 @@ export function TrueFalsePlayer({
   const [state, send] = useActor(trueFalseMachine);
   const ctx: TrueFalseContext = state.context;
   const graduationSentRef = useRef(false);
+  const answeredRef = useRef(false);
 
   useEffect(() => {
     if (state.matches('idle')) {
@@ -39,6 +40,12 @@ export function TrueFalsePlayer({
       });
     }
   }, [state, send, content, questionsPerAttempt, passingScore]);
+
+  useEffect(() => {
+    if (state.matches('presenting')) {
+      answeredRef.current = false;
+    }
+  }, [state]);
 
   useEffect(() => {
     if (state.matches('complete') && ctx.graduated && !graduationSentRef.current) {
@@ -85,14 +92,16 @@ export function TrueFalsePlayer({
       {state.matches('presenting') && (
         <div className="flex gap-4 justify-center">
           <button
-            className="px-8 py-4 border border-green-500/50 rounded-lg text-lg font-medium hover:bg-green-500/10 transition-all"
-            onClick={() => send({ answer: true, type: 'ANSWER' })}
+            className="px-8 py-4 border border-green-500/50 rounded-lg text-lg font-medium hover:bg-green-500/10 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            disabled={answeredRef.current}
+            onClick={() => { answeredRef.current = true; send({ answer: true, type: 'ANSWER' }); }}
           >
             ✅ True
           </button>
           <button
-            className="px-8 py-4 border border-red-500/50 rounded-lg text-lg font-medium hover:bg-red-500/10 transition-all"
-            onClick={() => send({ answer: false, type: 'ANSWER' })}
+            className="px-8 py-4 border border-red-500/50 rounded-lg text-lg font-medium hover:bg-red-500/10 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            disabled={answeredRef.current}
+            onClick={() => { answeredRef.current = true; send({ answer: false, type: 'ANSWER' }); }}
           >
             ❌ False
           </button>
