@@ -9,8 +9,9 @@ import { parseBattleLog } from "@pokedojo/logic/src/game-log/parse-battle-log";
 import { deriveGameSummary } from "@pokedojo/logic/src/game-log/summary";
 import { resolveLineage } from "@pokedojo/logic/src/workshop/lineage";
 import { buildMatchupDossier } from "@pokedojo/logic/src/workshop/matchup-dossier";
+import { PageSpinner } from "@pokedojo/ui";
 import { Effect, Either, Option } from "effect";
-import { ArrowLeft, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Loader2, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLoaderData, useNavigate, useParams } from "react-router";
 
@@ -41,6 +42,9 @@ export default function DeckDetail() {
     readonly rawLog: string;
   }>(null);
   const [addGameError, setAddGameError] = useState<null | string>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState<null | string>(null);
+  const [isAddingGame, setIsAddingGame] = useState(false);
 
   const refresh = useCallback(async () => {
     const next = await load(deckId, profiles);
@@ -60,7 +64,7 @@ export default function DeckDetail() {
   }, [refresh]);
 
   if (data === "loading") {
-    return <p className="container mx-auto px-6 py-12 text-content-subtle">Loading…</p>;
+    return <PageSpinner />;
   }
   if (data === "not-found") {
     return (
@@ -82,16 +86,19 @@ export default function DeckDetail() {
 
   const handleSaveDeck = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIsSaving(true);
     await saveDeck(deck, formName, formNotes, formDecklist, formArchetype);
     await refresh();
+    setIsSaving(false);
   };
 
   const handleAddGame = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setIsAddingGame(true);
     setAddGameError(null);
     const form = new FormData(e.currentTarget);
     const rawLog = String(form.get("rawLog") ?? "");
-    if (rawLog.trim().length === 0) return;
+    if (rawLog.trim().length === 0) { setIsAddingGame(false); return; }
 
     const parsed = await Effect.runPromise(parseBattleLog(rawLog));
     const detected = detectPlayers(parsed);
@@ -102,6 +109,7 @@ export default function DeckDetail() {
         setAmbiguousPlayers(null);
         setAddGameError("That game log couldn't be parsed for player names. Check that it includes both player names, then try again.");
       }
+      setIsAddingGame(false);
       return;
     }
 
@@ -136,7 +144,9 @@ export default function DeckDetail() {
 
   const handleDeleteGame = async (id: string) => {
     if (!confirm("Delete this game?")) return;
+    setIsDeleting(id);
     await deleteGame(id);
+    setIsDeleting(null);
     await refresh();
   };
 
@@ -195,10 +205,12 @@ export default function DeckDetail() {
           </select>
         </div>
         <button
-          className="rounded-lg bg-brand px-4 py-2 text-white font-medium hover:bg-brand/90"
+          className="rounded-lg bg-brand px-4 py-2 text-white font-medium hover:bg-brand/90 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2"
+          disabled={isSaving}
           type="submit"
         >
-          Save deck
+          {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+          {isSaving ? "Saving…" : "Save deck"}
         </button>
       </form>
 
@@ -259,10 +271,12 @@ export default function DeckDetail() {
               </div>
             )}
             <button
-              className="rounded-lg bg-brand px-4 py-2 text-white font-medium hover:bg-brand/90"
+              className="rounded-lg bg-brand px-4 py-2 text-white font-medium hover:bg-brand/90 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2"
+              disabled={isAddingGame}
               type="submit"
             >
-              Parse & save
+              {isAddingGame && <Loader2 className="h-4 w-4 animate-spin" />}
+              {isAddingGame ? "Parsing…" : "Parse & save"}
             </button>
           </form>
         )}
@@ -303,11 +317,16 @@ export default function DeckDetail() {
                 </select>
                 <button
                   aria-label="Delete game"
-                  className="ml-4 rounded p-2 text-content-subtle hover:text-red-500 hover:bg-red-500/10"
+                  className="ml-4 rounded p-2 text-content-subtle hover:text-red-500 hover:bg-red-500/10 disabled:opacity-50 disabled:cursor-not-allowed"
+                  disabled={isDeleting === game.id}
                   onClick={() => void handleDeleteGame(game.id)}
                   type="button"
                 >
-                  <Trash2 className="h-4 w-4" />
+                  {isDeleting === game.id ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Trash2 className="h-4 w-4" />
+                  )}
                 </button>
               </li>
             ))}

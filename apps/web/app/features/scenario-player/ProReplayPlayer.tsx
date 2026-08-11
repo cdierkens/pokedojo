@@ -1,7 +1,7 @@
 import type { BoardState } from "@pokedojo/types";
 import type { ProReplayScenario, ReplayBoardState } from "@pokedojo/types";
 
-import { Button as UiButton } from "@pokedojo/ui";
+import { PageSpinner, Button as UiButton } from "@pokedojo/ui";
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { Button, Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
@@ -39,7 +39,7 @@ export function ProReplayPlayer({ scenario }: ProReplayPlayerProps) {
   if (state === "idle" || !scenario) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-content-secondary">Loading scenario...</div>
+        <PageSpinner label="Loading scenario…" />
       </div>
     );
   }

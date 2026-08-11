@@ -1,7 +1,11 @@
 import { Button } from "@pokedojo/ui";
 import { Form } from "react-router";
 
-export function WaitlistForm() {
+interface WaitlistFormProps {
+  isLoading?: boolean;
+}
+
+export function WaitlistForm({ isLoading = false }: WaitlistFormProps) {
   return (
     <Form className="flex w-full items-center gap-3" method="post">
       <div className="relative flex-1">
@@ -19,11 +23,12 @@ export function WaitlistForm() {
       </div>
       <Button 
         className="px-6 uppercase tracking-widest font-extrabold italic" 
+        isLoading={isLoading}
         size="lg" 
         type="submit"
         variant="brand"
       >
-        Join
+        {isLoading ? "Joining…" : "Join"}
       </Button>
     </Form>
   );

@@ -3,6 +3,7 @@ import type { BattleLog, Deck, Game, Phase } from "@pokedojo/types";
 import { WorkspaceStore } from "@pokedojo/logic";
 import { detectPlayers } from "@pokedojo/logic/src/game-log/detect-players";
 import { parseBattleLog } from "@pokedojo/logic/src/game-log/parse-battle-log";
+import { PageSpinner } from "@pokedojo/ui";
 import { Effect, Option } from "effect";
 import { ArrowLeft, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -35,7 +36,7 @@ export default function GameReview() {
   }, [deckId, gameId]);
 
   if (data === "loading") {
-    return <p className="container mx-auto px-6 py-12 text-content-subtle">Loading…</p>;
+    return <PageSpinner />;
   }
   if (data === "not-found") {
     return (

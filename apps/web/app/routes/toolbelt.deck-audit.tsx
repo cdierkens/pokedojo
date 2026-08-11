@@ -4,9 +4,9 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { ArchetypeProfileQueries, ArchetypeProfileQueriesLayer, CardClassifier, CardClassifierLive } from "@pokedojo/db";
 import { buildCardIdMap, computeOverlay, detectOrphans, generateCoaching, matchArchetype, scoreDeck } from "@pokedojo/logic/src/deck-audit";
 import { parseDecklist } from "@pokedojo/logic/src/decklist/parser";
-import { RadarChart } from "@pokedojo/ui";
+import { Button, RadarChart } from "@pokedojo/ui";
 import { Effect } from "effect";
-import { ClipboardPaste, Loader2 } from "lucide-react";
+import { ClipboardPaste } from "lucide-react";
 import { Form, Link, useActionData, useNavigation } from "react-router";
 
 import { requireFlag } from "~/lib/feature-flags.server";
@@ -161,21 +161,14 @@ export default function DeckAuditRoute() {
               name="decklist"
               placeholder={`Pokémon: 12\n2 Dragapult ex SFA 130\n4 Drakloak SFA 129\n...\n\nTrainer: 38\n4 Ultra Ball ASC 264\n...\n\nEnergy: 10\n4 Psychic Energy SVE 5\n...\n\nTotal Cards: 60`}
             />
-            <button
-              className="mt-4 w-full rounded-lg bg-brand px-4 py-2.5 font-medium text-white hover:bg-brand/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
+            <Button
+              className="mt-4 w-full justify-center"
               data-testid="deck-audit-submit"
-              disabled={isSubmitting}
+              isLoading={isSubmitting}
               type="submit"
             >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Analyzing...
-                </>
-              ) : (
-                "Analyze Deck"
-              )}
-            </button>
+              {isSubmitting ? "Analyzing…" : "Analyze Deck"}
+            </Button>
           </Form>
         </div>
 

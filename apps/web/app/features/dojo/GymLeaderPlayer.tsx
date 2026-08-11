@@ -3,7 +3,7 @@ import type { GymLeaderContent } from '@pokedojo/types';
 
 import { gymLeaderMachine } from '@pokedojo/logic';
 import { useActor } from '@xstate/react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
 interface GymLeaderPartProps {
@@ -61,6 +61,11 @@ export function GymLeaderPlayer({ beltSlug, content, onComplete }: GymLeaderPlay
 
 function GymLeaderPart({ content, format, onAnswer }: GymLeaderPartProps) {
   const data = toRecord(content);
+  const [answered, setAnswered] = useState(false);
+
+  useEffect(() => {
+    setAnswered(false);
+  }, [format, content]);
 
   if (format === 'true-false') {
     return (
@@ -70,14 +75,16 @@ function GymLeaderPart({ content, format, onAnswer }: GymLeaderPartProps) {
         </h2>
         <div className="flex gap-4 justify-center">
           <button
-            className="px-8 py-4 border border-green-500/50 rounded-lg text-lg font-medium hover:bg-green-500/10 transition-all"
-            onClick={() => onAnswer(Boolean(data.isTrue) === true)}
+            className="px-8 py-4 border border-green-500/50 rounded-lg text-lg font-medium hover:bg-green-500/10 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            disabled={answered}
+            onClick={() => { setAnswered(true); onAnswer(Boolean(data.isTrue) === true); }}
           >
             ✅ True
           </button>
           <button
-            className="px-8 py-4 border border-red-500/50 rounded-lg text-lg font-medium hover:bg-red-500/10 transition-all"
-            onClick={() => onAnswer(Boolean(data.isTrue) === false)}
+            className="px-8 py-4 border border-red-500/50 rounded-lg text-lg font-medium hover:bg-red-500/10 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            disabled={answered}
+            onClick={() => { setAnswered(true); onAnswer(Boolean(data.isTrue) === false); }}
           >
             ❌ False
           </button>
@@ -96,9 +103,10 @@ function GymLeaderPart({ content, format, onAnswer }: GymLeaderPartProps) {
         <div className="space-y-3">
           {choices.map((choice: Record<string, unknown>, i: number) => (
             <button
-              className="w-full text-left p-4 border border-border rounded-lg hover:border-brand/50 hover:bg-brand/5 transition-all"
+              className="w-full text-left p-4 border border-border rounded-lg hover:border-brand/50 hover:bg-brand/5 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              disabled={answered}
               key={i}
-              onClick={() => onAnswer(Boolean(choice.isCorrect))}
+              onClick={() => { setAnswered(true); onAnswer(Boolean(choice.isCorrect)); }}
             >
               {String(choice.text ?? '')}
             </button>
@@ -119,9 +127,10 @@ function GymLeaderPart({ content, format, onAnswer }: GymLeaderPartProps) {
         <div className="space-y-3">
           {actions.map((action: Record<string, unknown>, i: number) => (
             <button
-              className="w-full text-left p-4 border border-border rounded-lg hover:border-brand/50 hover:bg-brand/5 transition-all"
+              className="w-full text-left p-4 border border-border rounded-lg hover:border-brand/50 hover:bg-brand/5 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              disabled={answered}
               key={i}
-              onClick={() => onAnswer(Number(action.correctPosition) === 1)}
+              onClick={() => { setAnswered(true); onAnswer(Number(action.correctPosition) === 1); }}
             >
               {String(action.text ?? '')}
             </button>
@@ -142,9 +151,10 @@ function GymLeaderPart({ content, format, onAnswer }: GymLeaderPartProps) {
         <div className="space-y-3">
           {choices.map((choice: Record<string, unknown>, i: number) => (
             <button
-              className="w-full text-left p-4 border border-border rounded-lg hover:border-brand/50 hover:bg-brand/5 transition-all"
+              className="w-full text-left p-4 border border-border rounded-lg hover:border-brand/50 hover:bg-brand/5 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              disabled={answered}
               key={i}
-              onClick={() => onAnswer(Boolean(choice.isCorrect))}
+              onClick={() => { setAnswered(true); onAnswer(Boolean(choice.isCorrect)); }}
             >
               {String(choice.text ?? '')}
             </button>

@@ -28,6 +28,7 @@ export function QuizPlayer({
   const [state, send] = useActor(quizMachine);
   const ctx: QuizContext = state.context;
   const graduationSentRef = useRef(false);
+  const answeredRef = useRef(false);
 
   useEffect(() => {
     if (state.matches('idle')) {
@@ -39,6 +40,12 @@ export function QuizPlayer({
       });
     }
   }, [state, send, content, questionsPerAttempt, passingScore]);
+
+  useEffect(() => {
+    if (state.matches('presenting')) {
+      answeredRef.current = false;
+    }
+  }, [state]);
 
   useEffect(() => {
     if (state.matches('complete') && ctx.graduated && !graduationSentRef.current) {
@@ -86,9 +93,10 @@ export function QuizPlayer({
         <div className="space-y-3">
           {question.choices.map((choice) => (
             <button
-              className="w-full text-left p-4 border border-border rounded-lg hover:border-brand/50 hover:bg-brand/5 transition-all"
+              className="w-full text-left p-4 border border-border rounded-lg hover:border-brand/50 hover:bg-brand/5 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              disabled={answeredRef.current}
               key={choice.id}
-              onClick={() => send({ choiceId: choice.id, type: 'ANSWER' })}
+              onClick={() => { answeredRef.current = true; send({ choiceId: choice.id, type: 'ANSWER' }); }}
             >
               {choice.text}
             </button>

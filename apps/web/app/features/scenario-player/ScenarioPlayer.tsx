@@ -1,5 +1,6 @@
 import type { BoardState, DecisionStep } from '@pokedojo/types';
 
+import { PageSpinner } from "@pokedojo/ui";
 import { useState } from 'react';
 
 import { Board } from './Board.js';
@@ -121,9 +122,5 @@ function ErrorView() {
 }
 
 function LoadingView() {
-  return (
-    <div className="flex items-center justify-center min-h-[400px]">
-      <div className="text-content-secondary">Loading scenario...</div>
-    </div>
-  );
+  return <PageSpinner label="Loading scenario…" />;
 }

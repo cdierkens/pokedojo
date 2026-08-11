@@ -28,6 +28,7 @@ export function SequencingPlayer({
   const [state, send] = useActor(sequencingMachine);
   const ctx: SequencingContext = state.context;
   const graduationSentRef = useRef(false);
+  const submittedRef = useRef(false);
 
   useEffect(() => {
     if (state.matches('idle')) {
@@ -39,6 +40,12 @@ export function SequencingPlayer({
       });
     }
   }, [state, send, content, questionsPerAttempt, passingScore]);
+
+  useEffect(() => {
+    if (state.matches('presenting')) {
+      submittedRef.current = false;
+    }
+  }, [state]);
 
   useEffect(() => {
     if (state.matches('complete') && ctx.graduated && !graduationSentRef.current) {
@@ -93,7 +100,8 @@ export function SequencingPlayer({
                 const action = question.actions.find((a) => a.id === actionId);
                 return (
                   <button
-                    className="px-3 py-2 bg-brand/20 border border-brand rounded-lg text-sm flex items-center gap-2"
+                    className="px-3 py-2 bg-brand/20 border border-brand rounded-lg text-sm flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                    disabled={submittedRef.current}
                     key={actionId}
                     onClick={() => send({ actionId, type: 'REMOVE_ACTION' })}
                   >
@@ -112,7 +120,8 @@ export function SequencingPlayer({
               .filter((a) => !ctx.selectedOrder.includes(a.id))
               .map((action) => (
                 <button
-                  className="w-full text-left p-3 border border-border rounded-lg hover:border-brand/50 hover:bg-brand/5 transition-all"
+                  className="w-full text-left p-3 border border-border rounded-lg hover:border-brand/50 hover:bg-brand/5 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                  disabled={submittedRef.current}
                   key={action.id}
                   onClick={() => send({ actionId: action.id, type: 'PLACE_ACTION' })}
                 >
@@ -123,8 +132,9 @@ export function SequencingPlayer({
 
           {ctx.selectedOrder.length === question.actions.length && (
             <button
-              className="mt-4 px-6 py-3 bg-brand text-white rounded-lg font-medium hover:bg-brand/90 transition-colors"
-              onClick={() => send({ type: 'SUBMIT' })}
+              className="mt-4 px-6 py-3 bg-brand text-white rounded-lg font-medium hover:bg-brand/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              disabled={submittedRef.current}
+              onClick={() => { submittedRef.current = true; send({ type: 'SUBMIT' }); }}
             >
               Submit Order
             </button>

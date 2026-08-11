@@ -1,8 +1,10 @@
+import { Loader2 } from "lucide-react";
 import React from "react";
 
 import { cn } from "../lib/utils";
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  isLoading?: boolean;
   size?: "lg" | "md" | "sm";
   variant?: "brand" | "caution" | "critical" | "ghost" | "info" | "positive" | "secondary";
 }
@@ -12,7 +14,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
  * Uses semantic variants mapped to TCG strategic roles.
  */
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, size = "md", variant = "brand", ...props }, ref) => {
+  ({ children, className, disabled, isLoading = false, size = "md", variant = "brand", ...props }, ref) => {
     const baseStyles = "inline-flex items-center justify-center rounded-md font-bold text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50";
     
     const variants = {
@@ -34,9 +36,13 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     return (
       <button
         className={cn(baseStyles, variants[variant], sizes[size], className)}
+        disabled={disabled || isLoading}
         ref={ref}
         {...props}
-      />
+      >
+        {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+        {children}
+      </button>
     );
   }
 );

@@ -1,6 +1,7 @@
 import type { Deck } from "@pokedojo/types";
 
-import { Hammer, Plus, Trash2 } from "lucide-react";
+import { PageSpinner } from "@pokedojo/ui";
+import { Hammer, Loader2, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
@@ -25,6 +26,7 @@ export function meta() {
 export default function WorkshopIndex() {
   const [decks, setDecks] = useState<null | readonly Deck[]>(null);
   const [name, setName] = useState("");
+  const [isCreating, setIsCreating] = useState(false);
   const navigate = useNavigate();
   // Re-read the workspace when the signed-in user changes.
   const uid = useWorkshopUid();
@@ -40,6 +42,7 @@ export default function WorkshopIndex() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIsCreating(true);
     const deck = await createDeckAction(name);
     setName("");
     void navigate(`/toolbelt/workshop/${deck.id}`);
@@ -78,16 +81,21 @@ export default function WorkshopIndex() {
           value={name}
         />
         <button
-          className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-white font-medium hover:bg-brand/90"
+          className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-white font-medium hover:bg-brand/90 disabled:opacity-50 disabled:cursor-not-allowed"
+          disabled={isCreating}
           type="submit"
         >
-          <Plus className="h-4 w-4" />
-          New deck
+          {isCreating ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Plus className="h-4 w-4" />
+          )}
+          {isCreating ? "Creating…" : "New deck"}
         </button>
       </form>
 
       {decks === null ? (
-        <p className="text-content-subtle">Loading…</p>
+        <PageSpinner />
       ) : decks.length === 0 ? (
         <div className="rounded-xl border border-border/30 bg-surface-raised/50 p-8 text-center text-content-subtle">
           No decks yet. Create one above to get started.

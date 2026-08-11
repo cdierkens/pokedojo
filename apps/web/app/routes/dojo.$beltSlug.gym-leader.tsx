@@ -4,6 +4,7 @@ import { DojoQueries, DojoQueriesLive } from '@pokedojo/db';
 import { computeGymLeaderProgressUpdate } from '@pokedojo/logic';
 import { GymLeaderContentSchema } from '@pokedojo/types';
 import { Effect, Schema } from 'effect';
+import { useEffect } from 'react';
 import { data, useFetcher, useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
@@ -11,6 +12,7 @@ import { GymLeaderPlayer } from '~/features/dojo/GymLeaderPlayer.js';
 import { getOrCreateDojoSession } from '~/lib/dojo-session.server';
 import { requireFlag } from '~/lib/feature-flags.server';
 import { buildMeta, SITE_URL } from '~/lib/meta';
+import { useNotify } from '~/lib/notify';
 import { runAction, runLoader } from '~/lib/run-effect';
 
 export async function action({ params, request }: ActionFunctionArgs) {
@@ -43,6 +45,22 @@ export function ErrorBoundary() {
 export default function GymLeaderRoute() {
   const { beltSlug, content } = useLoaderData<typeof loader>();
   const fetcher = useFetcher();
+  const notify = useNotify();
+
+  useEffect(() => {
+    if (fetcher.state === 'idle' && fetcher.data) {
+      const result = toResultRecord(fetcher.data);
+      if (typeof result.error === 'object' && result.error !== null && 'message' in result.error) {
+        notify(String(result.error.message), { type: 'error' });
+      } else if (result.ok) {
+        notify(typeof result.beltEarned === 'string'
+          ? `Belt earned: ${result.beltEarned}`
+          : 'Gym Leader challenge saved', { type: 'success' });
+      }
+    }
+  }, [fetcher.state, fetcher.data, notify]);
+
+  const isSaving = fetcher.state !== 'idle';
 
   const handleComplete = (passed: boolean) => {
     fetcher.submit(
@@ -53,6 +71,11 @@ export default function GymLeaderRoute() {
 
   return (
     <div className="max-w-4xl mx-auto py-8 px-4">
+      {isSaving && (
+        <div className="mb-4 text-center text-sm text-content-subtle animate-pulse">
+          Saving progress…
+        </div>
+      )}
       <GymLeaderPlayer
         beltSlug={beltSlug}
         content={content}
@@ -109,4 +132,10 @@ export function meta({ params }: { params: { beltSlug?: string } }) {
     title: `Gym Leader — ${title} Belt`,
     url: `${SITE_URL}/dojo/${belt}/gym-leader`,
   });
+}
+
+function toResultRecord(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+    ? Object.fromEntries(Object.entries(value))
+    : {};
 }

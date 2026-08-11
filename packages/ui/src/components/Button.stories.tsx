@@ -65,3 +65,19 @@ export const Secondary: Story = {
     variant: "secondary",
   },
 };
+
+export const Loading: Story = {
+  args: {
+    children: "Saving…",
+    isLoading: true,
+    variant: "brand",
+  },
+};
+
+export const LoadingSecondary: Story = {
+  args: {
+    children: "Please wait",
+    isLoading: true,
+    variant: "secondary",
+  },
+};
