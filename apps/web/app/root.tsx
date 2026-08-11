@@ -7,6 +7,7 @@ import { isRouteErrorResponse, Links, Meta, NavLink, Outlet, Scripts, ScrollRest
 import type { NavItem } from "~/lib/feature-flags.server";
 
 import { getVisibleNavItems } from "~/lib/feature-flags.server";
+import { NotificationArea, NotificationProvider } from "~/lib/notify";
 
 import "./tailwind.css";
 
@@ -61,24 +62,27 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body className="bg-background text-foreground antialiased min-h-screen flex flex-col">
-        <header className="border-b border-border/50 bg-background/50 backdrop-blur-md sticky top-0 z-50">
-          <nav className="container mx-auto px-6 h-16 flex items-center justify-between">
-            <NavLink className="text-xl tracking-tighter" to="/">
-              <BrandLogo />
-            </NavLink>
-            <div className="flex gap-8 items-center text-sm font-medium">
-              <NavItems />
+        <NotificationProvider>
+          <header className="border-b border-border/50 bg-background/50 backdrop-blur-md sticky top-0 z-50">
+            <nav className="container mx-auto px-6 h-16 flex items-center justify-between">
+              <NavLink className="text-xl tracking-tighter" to="/">
+                <BrandLogo />
+              </NavLink>
+              <div className="flex gap-8 items-center text-sm font-medium">
+                <NavItems />
+              </div>
+            </nav>
+          </header>
+          <main className="flex-grow">
+            {children}
+          </main>
+          <footer className="border-t border-border/30 py-12 bg-surface-sunken/50">
+            <div className="container mx-auto px-6 text-center text-content-subtle text-sm">
+              <p>© {new Date().getFullYear()} PokeDojo. Master every matchup.</p>
             </div>
-          </nav>
-        </header>
-        <main className="flex-grow">
-          {children}
-        </main>
-        <footer className="border-t border-border/30 py-12 bg-surface-sunken/50">
-          <div className="container mx-auto px-6 text-center text-content-subtle text-sm">
-            <p>© {new Date().getFullYear()} PokeDojo. Master every matchup.</p>
-          </div>
-        </footer>
+          </footer>
+          <NotificationArea />
+        </NotificationProvider>
         <ScrollRestoration />
         <Scripts />
       </body>
