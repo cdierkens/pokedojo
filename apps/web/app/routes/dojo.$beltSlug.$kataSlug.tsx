@@ -4,6 +4,7 @@ import { DojoQueries, DojoQueriesLive } from '@pokedojo/db';
 import { computeProgressUpdate } from '@pokedojo/logic';
 import { QuizKataContentSchema, SequencingKataContentSchema, TrueFalseKataContentSchema } from '@pokedojo/types';
 import { Effect, Schema } from 'effect';
+import { useEffect } from 'react';
 import { data, useFetcher, useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
@@ -13,6 +14,7 @@ import { TrueFalsePlayer } from '~/features/dojo/TrueFalsePlayer.js';
 import { getOrCreateDojoSession } from '~/lib/dojo-session.server';
 import { requireFlag } from '~/lib/feature-flags.server';
 import { buildMeta, SITE_URL } from '~/lib/meta';
+import { useNotify } from '~/lib/notify';
 import { runAction, runLoader } from '~/lib/run-effect';
 
 export async function action({ params, request }: ActionFunctionArgs) {
@@ -53,6 +55,20 @@ export function ErrorBoundary() {
 export default function KataPlayerRoute() {
   const { beltSlug, kata, nextKataSlug } = useLoaderData<typeof loader>();
   const fetcher = useFetcher();
+  const notify = useNotify();
+
+  useEffect(() => {
+    if (fetcher.state === 'idle' && fetcher.data) {
+      const result = fetcher.data as { ok?: boolean; error?: { message: string } };
+      if ('error' in result && result.error) {
+        notify(result.error.message, { type: 'error' });
+      } else if (result.ok) {
+        notify('Kata progress saved', { type: 'success' });
+      }
+    }
+  }, [fetcher.state, fetcher.data, notify]);
+
+  const isSaving = fetcher.state !== 'idle';
 
   const handleGraduate = () => {
     fetcher.submit(
@@ -63,6 +79,11 @@ export default function KataPlayerRoute() {
 
   return (
     <div className="max-w-4xl mx-auto py-8 px-4">
+      {isSaving && (
+        <div className="mb-4 text-center text-sm text-content-subtle animate-pulse">
+          Saving progress…
+        </div>
+      )}
       <h1 className="text-2xl font-bold text-content-primary mb-6">{kata.title}</h1>
       <KataPlayer
         beltSlug={beltSlug}
