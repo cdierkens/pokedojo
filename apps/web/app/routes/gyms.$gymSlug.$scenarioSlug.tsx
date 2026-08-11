@@ -4,13 +4,15 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 import { ScenarioQueries, ScenarioQueriesLive } from '@pokedojo/db';
 import { DecisionScenarioSchema, ProReplayScenarioSchema } from '@pokedojo/types';
 import { Effect, Schema } from 'effect';
-import { useLoaderData } from 'react-router';
+import { useEffect } from 'react';
+import { useFetcher, useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
 import { ScenarioPlayer } from '~/features/scenario-player/index.js';
 import { ProReplayPlayer } from '~/features/scenario-player/ProReplayPlayer.js';
 import { requireFlag } from '~/lib/feature-flags.server';
 import { buildMeta, SITE_URL } from '~/lib/meta';
+import { useNotify } from '~/lib/notify';
 import { runAction, runLoader } from '~/lib/run-effect';
 
 export async function action({ params, request }: ActionFunctionArgs) {
@@ -116,6 +118,17 @@ export function meta({ params }: { params: { gymSlug?: string; scenarioSlug?: st
 
 export default function ScenarioRoute() {
   const { gymSlug, proReplayScenario, savedSnapshot, scenario, scenarioSlug, sessionId } = useLoaderData<typeof loader>();
+  const fetcher = useFetcher();
+  const notify = useNotify();
+
+  useEffect(() => {
+    if (fetcher.state === 'idle' && fetcher.data) {
+      const result = fetcher.data as { ok?: boolean };
+      if (!result.ok) {
+        notify('Failed to save progress', { type: 'error' });
+      }
+    }
+  }, [fetcher.state, fetcher.data, notify]);
 
   // Pro Replay mode
   if (gymSlug === "play-like-a-pro") {
@@ -144,10 +157,7 @@ export default function ScenarioRoute() {
   const handleSaveProgress = async (snapshot: unknown) => {
     const formData = new FormData();
     formData.append('snapshot', JSON.stringify(snapshot));
-    return fetch(`/gyms/${gymSlug}/${scenarioSlug}`, {
-      body: formData,
-      method: 'POST',
-    }).then(() => undefined, () => undefined);
+    fetcher.submit(formData, { method: 'post' });
   };
 
   return (
