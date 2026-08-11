@@ -86,8 +86,12 @@ function findBaseline(
   deckArchetype: string,
   opponentArchetype: string,
 ): MatchupBaselineDoc | null {
+  const normalizedDeck = normalizeKey(deckArchetype);
+  const normalizedOpponent = normalizeKey(opponentArchetype);
   return baselines.find(
-    (baseline) => baseline.archetype === deckArchetype && baseline.opponentArchetype === opponentArchetype,
+    (baseline) =>
+      normalizeKey(baseline.archetype) === normalizedDeck &&
+      normalizeKey(baseline.opponentArchetype) === normalizedOpponent,
   ) ?? null;
 }
 
@@ -97,6 +101,10 @@ function groupKey(opponentArchetype: null | string): string {
 
 function matchupLabel(row: MatchupRow): string {
   return row.opponentArchetype ?? "Unknown";
+}
+
+function normalizeKey(value: string): string {
+  return value.toLowerCase().replace(/\s+/gu, "-");
 }
 
 function roundOne(value: number): number {

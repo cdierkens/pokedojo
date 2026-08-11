@@ -36,14 +36,15 @@ export const normalizeMatchupBaselinesPass: Pass<RawItemRow, MatchupBaselineDoc>
         const decoded = Schema.decodeUnknownEither(MatchupMetadataSchema, { onExcessProperty: "ignore" })(item.metadata);
         if (Either.isLeft(decoded)) continue;
         for (const matchup of decoded.right.matchups) {
-          docs.push({
-            archetype: decoded.right.archetype,
-            formatWindow: decoded.right.format_window,
-            lastUpdated: item.ingested_at,
-            matchCount: matchup.match_count,
-            opponentArchetype: matchup.opponent_archetype,
-            winPct: matchup.win_pct,
-          });
+            const normalizedPct = matchup.win_pct <= 1 ? matchup.win_pct * 100 : matchup.win_pct;
+            docs.push({
+              archetype: decoded.right.archetype,
+              formatWindow: decoded.right.format_window,
+              lastUpdated: item.ingested_at,
+              matchCount: matchup.match_count,
+              opponentArchetype: matchup.opponent_archetype,
+              winPct: normalizedPct,
+            });
         }
       }
       return docs;

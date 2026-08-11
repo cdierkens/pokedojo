@@ -100,7 +100,8 @@ export function parseMatchupRows(html: string): readonly {
     const opponentName = rowElement.attr("data-name")?.trim() ?? $(cells[1]).text().trim() ?? $(cells[0]).text().trim();
     const winPctText = rowElement.attr("data-winrate")?.trim() ?? $(cells[4]).text().trim() ?? $(cells[1]).text().trim();
     const matchCountText = rowElement.attr("data-matches")?.trim() ?? $(cells[2]).text().trim();
-    const winPct = Number.parseFloat(winPctText.replace("%", ""));
+    const rawPct = Number.parseFloat(winPctText.replace("%", ""));
+    const winPct = rawPct <= 1 ? rawPct * 100 : rawPct;
     const matchCount = Number.parseInt(matchCountText.replace(/,/gu, ""), 10);
     if (opponentName.length === 0 || !Number.isFinite(winPct) || !Number.isFinite(matchCount)) return;
     const href = rowElement.find("a[href^='/decks/']").first().attr("href") ?? "";

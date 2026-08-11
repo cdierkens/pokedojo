@@ -14,7 +14,7 @@ import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLoaderData, useNavigate, useParams } from "react-router";
 
-import { MatchupDossierTable } from "~/features/workshop/MatchupDossierTable";
+import { MatchupTable } from "~/features/workshop/MatchupTable";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runWorkshop } from "~/lib/run-workshop";
 
@@ -35,6 +35,7 @@ export default function DeckDetail() {
   const [formName, setFormName] = useState("");
   const [formDecklist, setFormDecklist] = useState("");
   const [formNotes, setFormNotes] = useState("");
+  const [formArchetype, setFormArchetype] = useState("");
   const [ambiguousPlayers, setAmbiguousPlayers] = useState<null | {
     readonly names: readonly string[];
     readonly rawLog: string;
@@ -51,6 +52,7 @@ export default function DeckDetail() {
     setFormName(next.deck.name);
     setFormDecklist(next.currentVersion?.decklistText ?? "");
     setFormNotes(next.deck.notes);
+    setFormArchetype(next.deck.archetype ?? "");
   }, [deckId, profiles]);
 
   useEffect(() => {
@@ -72,7 +74,7 @@ export default function DeckDetail() {
   const { allDecks, deck, games } = data;
   const lineage = resolveLineage(deck.id, allDecks);
   const lineageDeckIds = new Set(lineage.decks.map((lineageDeck) => lineageDeck.id));
-  const dossierRows = buildMatchupDossier({
+  const matchupRows = buildMatchupDossier({
     baselines,
     deckArchetype: deck.archetype,
     games: games.filter((game) => lineageDeckIds.has(game.deckId)),
@@ -80,7 +82,7 @@ export default function DeckDetail() {
 
   const handleSaveDeck = async (e: React.FormEvent) => {
     e.preventDefault();
-    await saveDeck(deck, formName, formNotes, formDecklist);
+    await saveDeck(deck, formName, formNotes, formDecklist, formArchetype);
     await refresh();
   };
 
@@ -178,6 +180,20 @@ export default function DeckDetail() {
             value={formNotes}
           />
         </div>
+        <div>
+          <label className="block text-sm font-medium mb-1" htmlFor="deck-archetype">Archetype</label>
+          <select
+            className="w-full rounded-lg border border-border/50 bg-surface-raised px-4 py-2 focus:border-brand focus:outline-none"
+            id="deck-archetype"
+            onChange={(e) => setFormArchetype(e.target.value)}
+            value={formArchetype}
+          >
+            <option value="">Unknown</option>
+            {profiles.map((profile) => (
+              <option key={profile.archetype} value={profile.archetype}>{profile.archetype}</option>
+            ))}
+          </select>
+        </div>
         <button
           className="rounded-lg bg-brand px-4 py-2 text-white font-medium hover:bg-brand/90"
           type="submit"
@@ -188,10 +204,10 @@ export default function DeckDetail() {
 
       <section className="border-t border-border/30 pt-8 mb-8">
         <div className="mb-4">
-          <h2 className="text-2xl font-bold">Matchup dossier</h2>
-          <p className="text-sm text-content-subtle mt-1">Aggregated across this deck lineage. Records under 10 games are shown as raw wins and losses.</p>
+          <h2 className="text-2xl font-bold">Matchups</h2>
+          <p className="text-sm text-content-subtle mt-1">Aggregated across this deck lineage.</p>
         </div>
-        <MatchupDossierTable deckId={deck.id} rows={dossierRows} />
+        <MatchupTable deckId={deck.id} games={games} rows={matchupRows} />
       </section>
 
       <div className="border-t border-border/30 pt-8">
@@ -276,14 +292,11 @@ export default function DeckDetail() {
                 </Link>
                 <select
                   aria-label="Opponent archetype"
-                  className="ml-4 rounded-lg border border-border/50 bg-surface-sunken px-2 py-1 text-sm"
+                  className="ml-4 w-56 rounded-lg border border-border/50 bg-surface-sunken px-2 py-1 text-sm"
                   onChange={(event) => void confirmOpponentArchetype(game.id, event.target.value, refresh)}
-                  value={game.opponentArchetype ?? "unknown"}
+                  value={game.opponentArchetype ?? game.opponentArchetypeDetected ?? "unknown"}
                 >
                   <option value="unknown">Unknown</option>
-                  {game.opponentArchetypeDetected !== null && (
-                    <option value={game.opponentArchetypeDetected}>{game.opponentArchetypeDetected} (detected)</option>
-                  )}
                   {profiles.map((profile) => (
                     <option key={profile.archetype} value={profile.archetype}>{profile.archetype}</option>
                   ))}
@@ -493,11 +506,13 @@ async function saveDeck(
   name: string,
   notes: string,
   decklistText: string,
+  archetype: string,
 ): Promise<void> {
   const now = Date.now();
   const versionId = `version-${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const nextDeck: Deck = {
     ...deck,
+    archetype: archetype.trim() || null,
     currentVersionId: versionId,
     name: name.trim() || "Untitled deck",
     notes,
