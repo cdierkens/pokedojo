@@ -3,6 +3,7 @@ import type { BattleLog, Deck, DeckVersion, Game } from "@pokedojo/types";
 
 import { ArchetypeProfileQueries, ArchetypeProfileQueriesLayer, MatchupBaselineQueries, MatchupBaselineQueriesLayer } from "@pokedojo/db";
 import { WorkspaceStore } from "@pokedojo/logic";
+import { PageSpinner } from "@pokedojo/ui";
 import { collectOpponentCardNames, detectOpponentArchetype } from "@pokedojo/logic/src/game-log/detect-archetype";
 import { detectPlayers } from "@pokedojo/logic/src/game-log/detect-players";
 import { parseBattleLog } from "@pokedojo/logic/src/game-log/parse-battle-log";
@@ -60,7 +61,7 @@ export default function DeckDetail() {
   }, [refresh]);
 
   if (data === "loading") {
-    return <p className="container mx-auto px-6 py-12 text-content-subtle">Loading…</p>;
+    return <PageSpinner />;
   }
   if (data === "not-found") {
     return (

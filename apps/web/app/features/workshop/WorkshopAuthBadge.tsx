@@ -1,3 +1,4 @@
+import { PageSpinner } from "@pokedojo/ui";
 import { LogIn, LogOut, Mail } from "lucide-react";
 import { useState } from "react";
 
@@ -10,7 +11,7 @@ export function WorkshopAuthBadge() {
   const [showEmailForm, setShowEmailForm] = useState(false);
 
   if (status === "loading") {
-    return <p className="text-sm text-content-subtle">Connecting…</p>;
+    return <PageSpinner label="Connecting…" />;
   }
 
   if (status === "signed-in") {

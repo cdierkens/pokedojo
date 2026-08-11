@@ -1,5 +1,6 @@
 import type { Deck } from "@pokedojo/types";
 
+import { PageSpinner } from "@pokedojo/ui";
 import { Hammer, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
@@ -87,7 +88,7 @@ export default function WorkshopIndex() {
       </form>
 
       {decks === null ? (
-        <p className="text-content-subtle">Loading…</p>
+        <PageSpinner />
       ) : decks.length === 0 ? (
         <div className="rounded-xl border border-border/30 bg-surface-raised/50 p-8 text-center text-content-subtle">
           No decks yet. Create one above to get started.
