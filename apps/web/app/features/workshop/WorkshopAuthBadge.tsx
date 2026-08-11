@@ -1,4 +1,4 @@
-import { PageSpinner } from "@pokedojo/ui";
+import { Button, PageSpinner } from "@pokedojo/ui";
 import { LogIn, LogOut, Mail } from "lucide-react";
 import { useState } from "react";
 
@@ -18,14 +18,15 @@ export function WorkshopAuthBadge() {
     return (
       <div className="flex items-center gap-3 text-sm">
         <span className="text-content-subtle">{user?.email ?? "Signed in"}</span>
-        <button
-          className="inline-flex items-center gap-1 rounded-lg border border-border/50 px-3 py-1.5 hover:border-brand"
+        <Button
           onClick={signOutUser}
+          size="sm"
           type="button"
+          variant="secondary"
         >
           <LogOut className="h-4 w-4" />
           Sign out
-        </button>
+        </Button>
       </div>
     );
   }
@@ -36,22 +37,24 @@ export function WorkshopAuthBadge() {
         Guest workspace — sign in to keep your decks and games on every device.
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <button
-          className="inline-flex items-center gap-2 rounded-lg bg-brand px-3 py-1.5 text-white font-medium hover:bg-brand/90"
+        <Button
           onClick={linkGoogle}
+          size="sm"
           type="button"
+          variant="brand"
         >
           <LogIn className="h-4 w-4" />
           Sign in with Google
-        </button>
-        <button
-          className="inline-flex items-center gap-2 rounded-lg border border-border/50 px-3 py-1.5 hover:border-brand"
+        </Button>
+        <Button
           onClick={() => setShowEmailForm((v) => !v)}
+          size="sm"
           type="button"
+          variant="secondary"
         >
           <Mail className="h-4 w-4" />
           Email me a sign-in link
-        </button>
+        </Button>
       </div>
       {showEmailForm ? (
         emailLinkSent ? (
@@ -72,12 +75,13 @@ export function WorkshopAuthBadge() {
               type="email"
               value={email}
             />
-            <button
-              className="rounded-lg bg-brand px-3 py-1.5 text-white font-medium hover:bg-brand/90"
+            <Button
+              size="sm"
               type="submit"
+              variant="brand"
             >
               Send
-            </button>
+            </Button>
           </form>
         )
       ) : null}

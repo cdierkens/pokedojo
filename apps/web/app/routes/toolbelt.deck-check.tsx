@@ -5,8 +5,10 @@ import { CardRepositoryLive } from "@pokedojo/db";
 import { CardRepository, type RepositoryError } from "@pokedojo/logic";
 import { parseDecklist } from "@pokedojo/logic/src/decklist/parser";
 import { Effect } from "effect";
-import { AlertCircle, CheckCircle2, ClipboardPaste, ExternalLink, Loader2, XCircle } from "lucide-react";
+import { AlertCircle, CheckCircle2, ClipboardPaste, ExternalLink, XCircle } from "lucide-react";
 import { Form, Link, useActionData, useNavigation } from "react-router";
+
+import { Button } from "@pokedojo/ui";
 
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runAction } from "~/lib/run-effect";
@@ -210,20 +212,13 @@ Energy: 9
 
 Total Cards: 60`}
             />
-            <button
-              className="mt-4 w-full rounded-lg bg-brand px-4 py-2.5 font-medium text-white hover:bg-brand/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
-              disabled={isSubmitting}
+            <Button
+              className="mt-4 w-full justify-center"
+              isLoading={isSubmitting}
               type="submit"
             >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Checking...
-                </>
-              ) : (
-                "Check Legality"
-              )}
-            </button>
+              {isSubmitting ? "Checking…" : "Check Legality"}
+            </Button>
           </Form>
 
           <div className="mt-4 text-xs text-content-subtle">

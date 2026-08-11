@@ -110,7 +110,7 @@ export default function Index() {
             </div>
           ) : (
             <>
-              <WaitlistForm />
+              <WaitlistForm isLoading={isSubmitting} />
               {actionData && 'error' in actionData && typeof actionData.error === 'string' && actionData.error && (
                 <p className="text-sm text-status-critical font-bold uppercase tracking-tight">{actionData.error}</p>
               )}

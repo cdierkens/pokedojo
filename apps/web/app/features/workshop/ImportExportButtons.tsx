@@ -2,6 +2,7 @@ import type { Deck, DeckVersion, Game } from "@pokedojo/types";
 
 import { WorkspaceStore } from "@pokedojo/logic";
 import { DeckSchema, DeckVersionSchema, GameSchema } from "@pokedojo/types";
+import { Button } from "@pokedojo/ui";
 import { Effect, Either, Schema } from "effect";
 import { Download, Upload } from "lucide-react";
 import { useRef, useState } from "react";
@@ -118,22 +119,24 @@ export function ImportExportButtons({ onImport }: { onImport?: () => void }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex gap-2">
-        <button
-          className="inline-flex items-center gap-2 rounded-lg border border-border/50 bg-surface-raised px-3 py-1.5 text-sm hover:border-brand/50"
+        <Button
           onClick={handleExport}
+          size="sm"
           type="button"
+          variant="secondary"
         >
           <Download className="h-4 w-4" />
           Export
-        </button>
-        <button
-          className="inline-flex items-center gap-2 rounded-lg border border-border/50 bg-surface-raised px-3 py-1.5 text-sm hover:border-brand/50"
+        </Button>
+        <Button
           onClick={() => fileRef.current?.click()}
+          size="sm"
           type="button"
+          variant="secondary"
         >
           <Upload className="h-4 w-4" />
           Import
-        </button>
+        </Button>
         <input
           accept="application/json,.json"
           className="hidden"
