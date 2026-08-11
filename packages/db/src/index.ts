@@ -14,8 +14,8 @@ export { decodeEditionDoc, NewsletterEditionDocSchema } from './newsletter-schem
 export type { HighlightVerb } from './newsletter-verb.js';
 export { highlightVerb } from './newsletter-verb.js';
 export { ArchetypeProfileQueriesLayer, ArchetypeProfileQueriesLive } from './queries/archetype-profiles-firestore.js';
-
 export { ArchetypeProfileQueries } from './queries/archetype-profiles.js';
+
 export type { ArchetypeProfileDoc, ArchetypeProfileQueryError } from './queries/archetype-profiles.js';
 export { CardClassifierLayer, CardClassifierLive, makeCardClassifier } from './queries/card-classifier-firestore.js';
 export { CardClassifier } from './queries/card-classifier.js';
@@ -29,10 +29,13 @@ export { BeltNotFoundError, DojoQueries, KataNotFoundError } from './queries/doj
 export type { DojoQueryError } from './queries/dojo.js';
 export { classifyFirestoreError, FirestoreConnectionError, FirestorePermissionError, FirestoreUnknownError } from './queries/errors.js';
 export type { FirestoreInfraError } from './queries/errors.js';
-
 export { GlossaryQueriesLayer, GlossaryQueriesLive } from './queries/glossary-firestore.js';
 export { GlossaryNotFoundError, GlossaryQueries } from './queries/glossary.js';
 export type { GlossaryQueryError, GlossaryWriteError, ListOptions, SearchOptions } from './queries/glossary.js';
+
+export { makeMatchupBaselineQueries, MatchupBaselineQueriesLayer, MatchupBaselineQueriesLive } from './queries/matchup-baselines-firestore.js';
+export { MatchupBaselineQueries } from './queries/matchup-baselines.js';
+export type { MatchupBaselineDoc, MatchupBaselineQueryError } from './queries/matchup-baselines.js';
 export { NewsletterQueriesLayer, NewsletterQueriesLive } from './queries/newsletter-firestore.js';
 
 export { EditionNotFoundError, NewsletterQueries } from './queries/newsletter.js';

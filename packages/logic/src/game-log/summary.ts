@@ -30,6 +30,7 @@ export function deriveGameSummary(
   const { localPlayerName } = options;
   const prizes: Record<Credit, number> = { opponent: 0, self: 0 };
   const knockouts: Record<Credit, number> = { opponent: 0, self: 0 };
+  let firstKnockoutBy: Credit | null = null;
   let turnCount = 0;
   let totalEntries = 0;
   let winner: Credit | null = null;
@@ -48,6 +49,7 @@ export function deriveGameSummary(
   }
 
   return {
+    firstKnockoutBy,
     knockoutsByPlayer: knockouts,
     prizesByPlayer: prizes,
     totalEntries,
@@ -67,7 +69,9 @@ export function deriveGameSummary(
         // "[playerName]'s [cardName] was Knocked Out!" — playerName is the
         // OWNER of the KO'd Pokémon; credit goes to the opposite side.
         const owner = creditOf(groups.playerName);
-        knockouts[otherOf(owner)] += 1;
+        const credited = otherOf(owner);
+        knockouts[credited] += 1;
+        if (firstKnockoutBy === null) firstKnockoutBy = credited;
         return;
       }
       case "blog_loc_took_prize_cards": {

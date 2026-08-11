@@ -1,6 +1,7 @@
 import type { BattleLog, Deck, Game, Phase } from "@pokedojo/types";
 
 import { WorkspaceStore } from "@pokedojo/logic";
+import { detectPlayers } from "@pokedojo/logic/src/game-log/detect-players";
 import { parseBattleLog } from "@pokedojo/logic/src/game-log/parse-battle-log";
 import { Effect, Option } from "effect";
 import { ArrowLeft, Copy } from "lucide-react";
@@ -62,6 +63,9 @@ export default function GameReview() {
           <h1 className="text-2xl font-bold">Game vs {game.opponentName}</h1>
           <p className="text-sm text-content-subtle mt-1">
             {new Date(game.createdAt).toLocaleString()}
+          </p>
+          <p className="text-sm text-content-subtle mt-1">
+            Archetype: {game.opponentArchetype ?? game.opponentArchetypeDetected ?? "Unknown"}
           </p>
         </div>
         <CopyButton label="Copy raw log" text={rawLog} />
@@ -147,6 +151,13 @@ function CopyButton({ label, text }: { label: string; text: string }) {
   );
 }
 
+async function detectLocalPlayerName(rawLog: string): Promise<string> {
+  const parsed = await Effect.runPromise(parseBattleLog(rawLog));
+  const detected = detectPlayers(parsed);
+  if (detected._tag === "Right") return detected.right.localPlayerName;
+  return "";
+}
+
 function EntryRow({ raw, templateKey }: { raw: string; templateKey: string }) {
   return (
     <div className="text-sm flex items-baseline gap-2">
@@ -169,8 +180,9 @@ async function load(deckId: string, gameId: string): Promise<LoadResult | null> 
     }),
   );
   if (raw === null) return null;
+  const localPlayerName = raw.game.localPlayerName ?? await detectLocalPlayerName(raw.game.rawLog);
   const battleLog = await Effect.runPromise(
-    parseBattleLog(raw.game.rawLog, { localPlayerName: "cdierkens" }),
+    parseBattleLog(raw.game.rawLog, { localPlayerName }),
   );
   return {
     battleLog,

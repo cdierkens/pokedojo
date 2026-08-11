@@ -21,6 +21,7 @@ import { HttpLive } from "./server.js";
 import { makeCloudDispatcher } from "./services/cloud-dispatcher.js";
 import { Dispatcher, makeLocalDispatcher } from "./services/dispatcher.js";
 import { makeLimitlessDecklistSource } from "./sources/limitless-decklist-source.js";
+import { makeLimitlessMatchupSource } from "./sources/limitless-matchup-source.js";
 import { makeLimitlessMetaSource } from "./sources/limitless-meta-source.js";
 import { makeLimitlessTournamentSource } from "./sources/limitless-tournament-source.js";
 import { makePokeBeachArticleSource } from "./sources/pokebeach-article-source.js";
@@ -86,6 +87,7 @@ const SourceRegistryLayer = Layer.unwrapEffect(
 
     return makeSourceRegistry({
       "limitless-decklists": makeLimitlessDecklistSource({ bqIngest: withDisplayName(bqIngest, "Limitless TCG") }),
+      "limitless-matchups": makeLimitlessMatchupSource({ bqIngest: withDisplayName(bqIngest, "Limitless TCG") }),
       "limitless-meta": makeLimitlessMetaSource({ bqIngest: withDisplayName(bqIngest, "Limitless TCG") }),
       "limitless-tournaments": makeLimitlessTournamentSource({ bqIngest: withDisplayName(bqIngest, "Limitless TCG") }),
       "pokebeach-articles": makePokeBeachArticleSource({ bqIngest: withDisplayName(bqIngest, "PokéBeach"), browserScraper }),

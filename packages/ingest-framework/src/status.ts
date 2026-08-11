@@ -48,6 +48,7 @@ const STALE_THRESHOLD_MS = 48 * 60 * 60 * 1000;
 
 export const KNOWN_SOURCES = [
   "limitless-decklists",
+  "limitless-matchups",
   "limitless-meta",
   "limitless-tournaments",
   "pokebeach-articles",

@@ -56,20 +56,20 @@ test.describe("Deck Workshop", () => {
     // Now on the deck detail page.
     await expect(page.getByLabel("Deck name")).toHaveValue("Slowking Test");
 
-    // Add a game.
+    // Add a game — player names are auto-detected from the log.
     await page.getByRole("button", { name: /add game/i }).click();
-    await page.getByLabel("Your handle").fill("me");
-    await page.getByLabel("Opponent name").fill("TestOpponent");
     await page.getByLabel("Paste game log").fill(SAMPLE_LOG);
     await page.getByRole("button", { name: /parse & save/i }).click();
 
-    // Landed on game review — check summary displays.
-    await expect(page.getByRole("heading", { name: /Game vs TestOpponent/i })).toBeVisible();
+    // Landed on game review — check summary displays. The opponent name is
+    // detected from the log ("me" owns the revealed hand, so "Opponent" is
+    // the opposing player).
+    await expect(page.getByRole("heading", { name: /Game vs Opponent/i })).toBeVisible();
     await expect(page.getByText("WIN", { exact: true })).toBeVisible();
 
     // Back to deck page — game listed.
     await page.getByRole("link", { name: /back to slowking test/i }).click();
-    await expect(page.getByText("vs TestOpponent")).toBeVisible();
+    await expect(page.getByText("vs Opponent")).toBeVisible();
 
     // Back to workshop index — deck listed.
     await page.getByRole("link", { name: /back to workshop/i }).click();

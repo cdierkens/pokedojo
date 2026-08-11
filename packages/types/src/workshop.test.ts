@@ -35,6 +35,7 @@ describe("Workshop schemas — decode roundtrip", () => {
 
   it("GameSummarySchema decodes with null winner", () => {
     const summary = {
+      firstKnockoutBy: null,
       knockoutsByPlayer: { opponent: 0, self: 0 },
       prizesByPlayer: { opponent: 0, self: 0 },
       totalEntries: 12,
@@ -44,15 +45,34 @@ describe("Workshop schemas — decode roundtrip", () => {
     expect(S.decodeUnknownSync(GameSummarySchema)(summary)).toEqual(summary);
   });
 
+  it("GameSummarySchema decodes legacy summary missing first KO as null", () => {
+    const legacy = {
+      knockoutsByPlayer: { opponent: 0, self: 0 },
+      prizesByPlayer: { opponent: 0, self: 0 },
+      totalEntries: 12,
+      turnCount: 1,
+      winner: null,
+    };
+
+    expect(S.decodeUnknownSync(GameSummarySchema)(legacy)).toEqual({
+      ...legacy,
+      firstKnockoutBy: null,
+    });
+  });
+
   it("GameSchema decodes with an embedded summary and deck version", () => {
     const game = {
       createdAt: 1_700_000_000_000,
       deckId: "deck-1",
       deckVersionId: "version-1",
       id: "game-1",
+      localPlayerName: "cdierkens",
+      opponentArchetype: "beedrill",
+      opponentArchetypeDetected: "beedrill",
       opponentName: "Wonder_Squid",
       rawLog: "Setup\n...\n",
       summary: {
+        firstKnockoutBy: "self" as const,
         knockoutsByPlayer: { opponent: 3, self: 5 },
         prizesByPlayer: { opponent: 3, self: 6 },
         totalEntries: 243,
@@ -61,6 +81,32 @@ describe("Workshop schemas — decode roundtrip", () => {
       },
     };
     expect(S.decodeUnknownSync(GameSchema)(game)).toEqual(game);
+  });
+
+  it("GameSchema decodes legacy games missing M1 matchup fields", () => {
+    const legacy = {
+      createdAt: 1_700_000_000_000,
+      deckId: "deck-1",
+      deckVersionId: "version-1",
+      id: "game-legacy",
+      opponentName: "Wonder_Squid",
+      rawLog: "Setup\n",
+      summary: {
+        firstKnockoutBy: null,
+        knockoutsByPlayer: { opponent: 0, self: 0 },
+        prizesByPlayer: { opponent: 0, self: 0 },
+        totalEntries: 0,
+        turnCount: 0,
+        winner: null,
+      },
+    };
+
+    expect(S.decodeUnknownSync(GameSchema)(legacy)).toEqual({
+      ...legacy,
+      localPlayerName: null,
+      opponentArchetype: null,
+      opponentArchetypeDetected: null,
+    });
   });
 
   it("DeckSchema rejects legacy decklistText and missing version pointer", () => {

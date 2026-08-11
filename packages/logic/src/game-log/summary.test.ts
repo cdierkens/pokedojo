@@ -16,6 +16,7 @@ describe("deriveGameSummary", () => {
     const log = Effect.runSync(parseBattleLog(SAMPLE_LOG, { localPlayerName: "cdierkens" }));
     const summary = deriveGameSummary(log, { localPlayerName: "cdierkens" });
     expect(summary).toEqual({
+      firstKnockoutBy: "self",
       knockoutsByPlayer: { opponent: 3, self: 5 },
       prizesByPlayer: { opponent: 3, self: 6 },
       totalEntries: summary.totalEntries,
@@ -33,6 +34,7 @@ describe("deriveGameSummary", () => {
     );
     const summary = deriveGameSummary(log, { localPlayerName: "cdierkens" });
     expect(summary.winner).toBeNull();
+    expect(summary.firstKnockoutBy).toBeNull();
     expect(summary.turnCount).toBe(0);
     expect(summary.knockoutsByPlayer).toEqual({ opponent: 0, self: 0 });
   });

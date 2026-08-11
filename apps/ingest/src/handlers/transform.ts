@@ -12,6 +12,7 @@ import { createArchetypeProfilerPipelineWithSink } from "../transform/archetype-
 import { TransformerBQReaderLive } from "../transform/bq-reader-live.js";
 import { makeDecisionTrainerPipeline } from "../transform/decision-trainer/pipeline.js";
 import { createDecisionTrainerSink } from "../transform/decision-trainer/sink.js";
+import { createMatchupBaselinePipelineWithSink } from "../transform/matchup-baseline/pipeline.js";
 import { runPipeline } from "../transform/runner.js";
 import { TransformerLLM, TransformerRunner, TransformerRunnerLive } from "../transform/transformer-runner.js";
 import { WatermarkFirestoreClient, WatermarkServiceLive } from "../transform/watermark.js";
@@ -45,6 +46,7 @@ export const transformHandler = Effect.gen(function* () {
   const pipelines: Record<string, Pipeline> = {
     "archetype-profiler": createArchetypeProfilerPipelineWithSink(firestoreClient.db),
     "decision-trainer": makeDecisionTrainerPipeline(createDecisionTrainerSink(firestoreClient.db)),
+    "matchup-baseline": createMatchupBaselinePipelineWithSink(firestoreClient.db),
   };
 
   const pipeline = pipelines[pipelineName];

@@ -104,9 +104,13 @@ describe("firebase workspace store — decks", () => {
         deckId: "d2",
         deckVersionId: "d2-v2",
         id: "d2-g1",
+        localPlayerName: null,
+        opponentArchetype: null,
+        opponentArchetypeDetected: null,
         opponentName: "TestOpponent",
         rawLog: "Setup",
         summary: {
+          firstKnockoutBy: null,
           knockoutsByPlayer: { opponent: 0, self: 0 },
           prizesByPlayer: { opponent: 0, self: 0 },
           totalEntries: 1,

@@ -11,6 +11,7 @@ import { archetypeProfilerPipeline } from "./archetype-profiler/pipeline.js";
 import { decisionTrainerPipeline } from "./decision-trainer/pipeline.js";
 import { PipelineNotFoundError } from "./errors.js";
 import { glossaryRefinerPipeline } from "./glossary-refiner/pipeline.js";
+import { matchupBaselinePipeline } from "./matchup-baseline/pipeline.js";
 import { newsletterPipeline } from "./newsletter/pipeline.js";
 
 // ---------------------------------------------------------------------------
@@ -21,6 +22,7 @@ const pipelines = new Map<string, Pipeline>([
   [archetypeProfilerPipeline.name, archetypeProfilerPipeline],
   [decisionTrainerPipeline.name, decisionTrainerPipeline],
   [glossaryRefinerPipeline.name, glossaryRefinerPipeline],
+  [matchupBaselinePipeline.name, matchupBaselinePipeline],
   [newsletterPipeline.name, newsletterPipeline],
 ]);
 
