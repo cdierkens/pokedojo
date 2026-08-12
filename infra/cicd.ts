@@ -78,6 +78,13 @@ export function createCiCd(args: {
         member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
     });
 
+    // IAM: deploy SA can enable required services (needed for Cloud Scheduler API)
+    new gcp.projects.IAMMember("deploy-sa-service-usage", {
+        project,
+        role: "roles/serviceusage.serviceUsageConsumer",
+        member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
+    });
+
     // IAM: deploy SA can manage Cloud Tasks queues
     new gcp.projects.IAMMember("deploy-sa-tasks-admin", {
         project,
