@@ -32,13 +32,17 @@ export function ArchetypeSelect({ "aria-label": ariaLabel, id, onChange, profile
     [profiles, value],
   );
 
-  const displayLabel = value === ""
-    ? "Select archetype..."
-    : selectedProfile
-    ? selectedProfile.variantName !== selectedProfile.parentArchetype
-      ? `${selectedProfile.variantName} (${selectedProfile.parentArchetype})`
-      : selectedProfile.variantName
-    : "Unknown";
+function profileLabel(profile: ArchetypeProfileDoc): string {
+  const name = profile.variantName || profile.archetype;
+  const parent = profile.parentArchetype || profile.archetype;
+  return name !== parent ? `${name} (${parent})` : name;
+}
+
+function displayLabel(profile: ArchetypeProfileDoc | undefined, value: string): string {
+  if (value === "") return "Select archetype...";
+  if (!profile) return "Unknown";
+  return profileLabel(profile);
+}
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -103,7 +107,7 @@ export function ArchetypeSelect({ "aria-label": ariaLabel, id, onChange, profile
         onClick={() => setIsOpen(!isOpen)}
         type="button"
       >
-        {displayLabel}
+        {displayLabel(selectedProfile, value)}
       </button>
       {isOpen && (
         <div className="absolute z-10 mt-1 w-full rounded-lg border border-border/50 bg-surface-raised shadow-lg">
@@ -136,10 +140,7 @@ export function ArchetypeSelect({ "aria-label": ariaLabel, id, onChange, profile
                   onMouseEnter={() => setHighlightedIndex(idx)}
                   role="option"
                 >
-                  <span>{profile.variantName}</span>
-                  {profile.variantName !== profile.parentArchetype && (
-                    <span className="ml-1.5 text-content-subtle">{profile.parentArchetype}</span>
-                  )}
+                  <span>{profileLabel(profile)}</span>
                 </li>
               ))
             )}

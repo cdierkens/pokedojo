@@ -26,11 +26,11 @@ const ArchetypeProfileDocSchema = Schema.Struct({
   coreCards: Schema.Array(CoreCardSchema),
   formatWindow: Schema.String,
   lastUpdated: Schema.String,
-  parentArchetype: Schema.String,
+  parentArchetype: Schema.optionalWith(Schema.String, { default: () => "" }),
   signatureCards: Schema.Array(Schema.String),
   totalWeightedLists: Schema.Number,
   variableCards: Schema.Array(VariableCardSchema),
-  variantName: Schema.String,
+  variantName: Schema.optionalWith(Schema.String, { default: () => "" }),
 });
 
 const decodeProfile = Schema.decodeUnknownEither(ArchetypeProfileDocSchema, { onExcessProperty: "ignore" });
