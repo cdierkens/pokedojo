@@ -8,21 +8,6 @@ import { classifyFirestoreError } from "./errors.js";
 
 const COLLECTION = "archetype_profiles";
 
-// Schema for validating Firestore docs
-const ClusterCardSchema = Schema.Struct({
-  avgCopies: Schema.Number,
-  category: Schema.Literal("energy", "pokemon", "trainer"),
-  name: Schema.String,
-  weightedInclusion: Schema.Number,
-});
-
-const LabeledClusterSchema = Schema.Struct({
-  avgInclusion: Schema.Number,
-  cards: Schema.Array(ClusterCardSchema),
-  id: Schema.String,
-  role: Schema.NullOr(Schema.String),
-});
-
 const CoreCardSchema = Schema.Struct({
   avgCopies: Schema.Number,
   category: Schema.Literal("energy", "pokemon", "trainer"),
@@ -38,13 +23,14 @@ const VariableCardSchema = Schema.Struct({
 
 const ArchetypeProfileDocSchema = Schema.Struct({
   archetype: Schema.String,
-  clusters: Schema.Array(LabeledClusterSchema),
   coreCards: Schema.Array(CoreCardSchema),
   formatWindow: Schema.String,
   lastUpdated: Schema.String,
+  parentArchetype: Schema.String,
   signatureCards: Schema.Array(Schema.String),
   totalWeightedLists: Schema.Number,
   variableCards: Schema.Array(VariableCardSchema),
+  variantName: Schema.String,
 });
 
 const decodeProfile = Schema.decodeUnknownEither(ArchetypeProfileDocSchema, { onExcessProperty: "ignore" });

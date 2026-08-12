@@ -6,32 +6,27 @@ import type { FirestoreInfraError } from "./errors.js";
 
 export interface ArchetypeProfileDoc {
   readonly archetype: string;
-  readonly clusters: readonly {
-    readonly avgInclusion: number;
-    readonly cards: readonly {
-      readonly avgCopies: number;
-      readonly category: "energy" | "pokemon" | "trainer";
-      readonly name: string;
-      readonly weightedInclusion: number;
-    }[];
-    readonly id: string;
-    readonly role: null | string;
-  }[];
-  readonly coreCards: readonly {
-    readonly avgCopies: number;
-    readonly category: "energy" | "pokemon" | "trainer";
-    readonly name: string;
-    readonly weightedInclusion: number;
-  }[];
+  readonly variantName: string;
+  readonly parentArchetype: string;
+  readonly coreCards: readonly CoreCard[];
+  readonly signatureCards: readonly string[];
+  readonly variableCards: readonly VariableCard[];
   readonly formatWindow: string;
   readonly lastUpdated: string;
-  readonly signatureCards: readonly string[];
   readonly totalWeightedLists: number;
-  readonly variableCards: readonly {
-    readonly avgCopies: number;
-    readonly inclusion: number;
-    readonly name: string;
-  }[];
+}
+
+export interface CoreCard {
+  readonly name: string;
+  readonly category: "energy" | "pokemon" | "trainer";
+  readonly avgCopies: number;
+  readonly weightedInclusion: number;
+}
+
+export interface VariableCard {
+  readonly name: string;
+  readonly inclusion: number;
+  readonly avgCopies: number;
 }
 
 export interface ArchetypeProfileQueries {
