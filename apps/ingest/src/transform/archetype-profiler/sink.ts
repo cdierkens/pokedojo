@@ -17,7 +17,7 @@ export function createArchetypeProfilerSink(db: FirebaseFirestore.Firestore): Pi
   return {
     write: (outputs: readonly unknown[], _ctx: SinkContext) =>
       Effect.gen(function* () {
-        // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Pipeline guarantees ArchetypeProfile[] output from llm-label pass
+        // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Pipeline guarantees ArchetypeProfile[] output from group-variant pass
         const profiles = outputs as readonly ArchetypeProfile[];
         const currentDocIds = new Set<string>();
         let written = 0;
