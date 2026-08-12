@@ -39,5 +39,6 @@ export interface WeightedDecklistItem {
   readonly sourceItemId: string;
   readonly tournamentDate: string;
   readonly tournamentName: string;
+  readonly variantName: string;
   readonly weight: number;
 }

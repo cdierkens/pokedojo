@@ -80,7 +80,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       }));
       const overlayRadar = computeOverlay(overlayCoreCards, classified);
 
-      const confidence = match.matchScore >= 1 ? "exact" as const : "partial" as const;
+      const CORE_OVERLAP_EXACT_THRESHOLD = 1;
+      const confidence = match.matchScore >= CORE_OVERLAP_EXACT_THRESHOLD ? "exact" as const : "partial" as const;
 
       archetypeOverlay = {
         archetype: match.profile.variantName,

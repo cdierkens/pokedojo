@@ -36,6 +36,7 @@ const DecklistMetadataSchema = Schema.Struct({
   player: Schema.optionalWith(Schema.String, { default: () => "Unknown" }),
   tournament_date: Schema.String,
   tournament_name: Schema.optionalWith(Schema.String, { default: () => "Unknown" }),
+  variant_name: Schema.optionalWith(Schema.String, { default: () => "" }),
 });
 
 // ---------------------------------------------------------------------------
@@ -50,6 +51,7 @@ const WeightedDecklistItemSchema = Schema.Struct({
   sourceItemId: Schema.String,
   tournamentDate: Schema.String,
   tournamentName: Schema.String,
+  variantName: Schema.String,
   weight: Schema.Number,
 });
 
@@ -113,6 +115,7 @@ export const filterWeightPass: Pass<RawItemRow, WeightedDecklistItem> = {
           sourceItemId: item.source_item_id,
           tournamentDate: meta.tournament_date,
           tournamentName: meta.tournament_name,
+          variantName: meta.variant_name,
           weight,
         });
       }

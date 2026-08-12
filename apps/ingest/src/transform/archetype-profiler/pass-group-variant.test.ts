@@ -7,7 +7,7 @@ import type { WeightedDecklistItem } from "./types.js";
 import { groupVariantPass } from "./pass-group-variant.js";
 
 const makeItem = (overrides: Partial<WeightedDecklistItem> = {}): WeightedDecklistItem => ({
-  archetype: "Dragapult Dusknoir",
+  archetype: "Dragapult ex",
   cards: [
     { category: "pokemon", count: 4, name: "Dragapult", number: "1", set: "TEF" },
     { category: "pokemon", count: 2, name: "Dusknoir", number: "2", set: "TEF" },
@@ -19,6 +19,7 @@ const makeItem = (overrides: Partial<WeightedDecklistItem> = {}): WeightedDeckli
   sourceItemId: "1",
   tournamentDate: "2025-10-01",
   tournamentName: "Test Regional",
+  variantName: "Dragapult Dusknoir",
   weight: 1.0,
   ...overrides,
 });
@@ -41,7 +42,7 @@ describe("groupVariantPass", () => {
     expect(result).toHaveLength(1);
     expect(result[0].archetype).toBe("Dragapult Dusknoir");
     expect(result[0].variantName).toBe("Dragapult Dusknoir");
-    expect(result[0].parentArchetype).toBe("Dragapult Dusknoir");
+    expect(result[0].parentArchetype).toBe("Dragapult ex");
     expect(result[0].totalWeightedLists).toBe(2);
   });
 
@@ -67,10 +68,37 @@ describe("groupVariantPass", () => {
     expect(result).toHaveLength(0);
   });
 
+  it("groups variants of the same coarse archetype separately", async () => {
+    const items = [
+      makeItem(),
+      makeItem({ sourceItemId: "3", variantName: "Dragapult Blaziken" }),
+    ];
+    const result = await Effect.runPromise(
+      groupVariantPass.execute(items, { ...mockCtx, params: { minWeightedLists: 1 } }),
+    );
+
+    expect(result).toHaveLength(2);
+    expect(result.map((p) => p.variantName)).toContain("Dragapult Dusknoir");
+    expect(result.map((p) => p.variantName)).toContain("Dragapult Blaziken");
+    expect(result.every((p) => p.parentArchetype === "Dragapult ex")).toBe(true);
+  });
+
+  it("falls back to archetype when variantName is empty", async () => {
+    const items = [makeItem({ archetype: "Raging Bolt Ogerpon", variantName: "" })];
+    const result = await Effect.runPromise(
+      groupVariantPass.execute(items, { ...mockCtx, params: { minWeightedLists: 1 } }),
+    );
+
+    expect(result).toHaveLength(1);
+    expect(result[0].archetype).toBe("Raging Bolt Ogerpon");
+    expect(result[0].variantName).toBe("Raging Bolt Ogerpon");
+    expect(result[0].parentArchetype).toBe("Raging Bolt Ogerpon");
+  });
+
   it("handles multiple archetypes", async () => {
     const items = [
       makeItem(),
-      makeItem({ archetype: "Raging Bolt Ogerpon", sourceItemId: "3" }),
+      makeItem({ archetype: "Raging Bolt Ogerpon", sourceItemId: "3", variantName: "Raging Bolt Ogerpon" }),
     ];
     const result = await Effect.runPromise(
       groupVariantPass.execute(items, { ...mockCtx, params: { minWeightedLists: 1 } }),

@@ -50,13 +50,14 @@ const ArchetypeProfileSchema = Schema.Struct({
   variantName: Schema.String,
 });
 
-function deriveParentArchetype(variantName: string, archetype: string): string {
+function deriveParentArchetype(variantName: string, coarseArchetype: string): string {
+  if (variantName === coarseArchetype) return coarseArchetype;
   const words = variantName.split(/\s+/);
   for (let i = words.length; i > 0; i--) {
     const candidate = words.slice(0, i).join(" ");
-    if (archetype.toLowerCase().includes(candidate.toLowerCase())) return candidate;
+    if (coarseArchetype.toLowerCase().includes(candidate.toLowerCase())) return coarseArchetype;
   }
-  return archetype;
+  return coarseArchetype;
 }
 
 function deriveSignatureCards(archetype: string, coreCards: readonly { category: string; name: string }[]): string[] {
@@ -91,21 +92,22 @@ export const groupVariantPass: Pass<WeightedDecklistItem, ArchetypeProfile> = {
       const minWeightedLists = typeof ctx.params.minWeightedLists === "number" ? ctx.params.minWeightedLists : DEFAULTS.minWeightedLists;
       const now = new Date().toISOString();
 
-      const groups = new Map<string, { archetype: string; items: WeightedDecklistItem[]; }>();
+      const groups = new Map<string, { archetype: string; coarseArchetype: string; items: WeightedDecklistItem[]; }>();
       for (const item of input) {
-        const key = item.archetype.toLowerCase().replace(/\s+/g, "-");
+        const label = item.variantName || item.archetype;
+        const key = label.toLowerCase().replace(/\s+/g, "-");
         const existing = groups.get(key);
         if (existing) {
           existing.items.push(item);
         } else {
-          groups.set(key, { archetype: item.archetype, items: [item] });
+          groups.set(key, { archetype: label, coarseArchetype: item.archetype, items: [item] });
         }
       }
 
       yield* Effect.logInfo(`Group-variant: processing ${groups.size} archetypes`);
 
       const profiles: ArchetypeProfile[] = [];
-      for (const [, { archetype, items }] of groups) {
+      for (const [, { archetype, coarseArchetype, items }] of groups) {
         const totalWeightedLists = items.reduce((sum, i) => sum + i.weight, 0);
         if (totalWeightedLists < minWeightedLists) {
           yield* Effect.logDebug(
@@ -156,7 +158,7 @@ export const groupVariantPass: Pass<WeightedDecklistItem, ArchetypeProfile> = {
           .sort((a, b) => b.inclusion - a.inclusion);
 
         const signatureCards = deriveSignatureCards(archetype, coreCards);
-        const parentArchetype = deriveParentArchetype(archetype, archetype);
+        const parentArchetype = deriveParentArchetype(archetype, coarseArchetype);
         const formatWindow =
           items.length > 0
             ? `${items.reduce((min, i) => (i.tournamentDate < min ? i.tournamentDate : min), items[0].tournamentDate)}/${now.slice(0, 10)}`

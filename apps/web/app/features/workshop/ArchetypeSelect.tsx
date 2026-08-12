@@ -32,7 +32,9 @@ export function ArchetypeSelect({ "aria-label": ariaLabel, id, onChange, profile
     [profiles, value],
   );
 
-  const displayLabel = selectedProfile
+  const displayLabel = value === ""
+    ? "Select archetype..."
+    : selectedProfile
     ? selectedProfile.variantName !== selectedProfile.parentArchetype
       ? `${selectedProfile.variantName} (${selectedProfile.parentArchetype})`
       : selectedProfile.variantName
