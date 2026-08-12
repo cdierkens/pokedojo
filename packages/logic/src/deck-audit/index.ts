@@ -15,11 +15,9 @@ export type {
   AxisId,
   CardRoleEntry,
   CardRoles,
-  ClusterCard,
   CoachingNote,
   CoreCard,
   DeckIdentityResult,
-  LabeledCluster,
   OrphanWarning,
   RadarScore,
 } from "./types.js";

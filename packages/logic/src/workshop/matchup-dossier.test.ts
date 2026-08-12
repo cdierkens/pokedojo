@@ -33,7 +33,7 @@ describe("buildMatchupDossier", () => {
       baselines: [
         {
           archetype: "grimmsnarl-froslass",
-          formatWindow: "TEF-POR",
+          formatWindow: "",
           lastUpdated: "2026-08-10T00:00:00.000Z",
           matchCount: 312,
           opponentArchetype: "gholdengo",

@@ -13,7 +13,7 @@ import type { Pass, PassContext } from "../types.js";
 import type { WeightedDecklistItem } from "./types.js";
 
 import { PassExecutionError } from "../errors.js";
-import { DEFAULTS } from "./params.js";
+import { DEFAULTS, deriveFormatStart } from "./params.js";
 import { combinedWeight, daysBetween } from "./weighting.js";
 
 // ---------------------------------------------------------------------------
@@ -36,6 +36,7 @@ const DecklistMetadataSchema = Schema.Struct({
   player: Schema.optionalWith(Schema.String, { default: () => "Unknown" }),
   tournament_date: Schema.String,
   tournament_name: Schema.optionalWith(Schema.String, { default: () => "Unknown" }),
+  variant_name: Schema.optionalWith(Schema.String, { default: () => "" }),
 });
 
 // ---------------------------------------------------------------------------
@@ -50,6 +51,7 @@ const WeightedDecklistItemSchema = Schema.Struct({
   sourceItemId: Schema.String,
   tournamentDate: Schema.String,
   tournamentName: Schema.String,
+  variantName: Schema.String,
   weight: Schema.Number,
 });
 
@@ -63,7 +65,10 @@ export const filterWeightPass: Pass<RawItemRow, WeightedDecklistItem> = {
       const params = ctx.params;
       const halfLife = typeof params.halfLife === "number" ? params.halfLife : DEFAULTS.halfLife;
       const minWeightedLists = typeof params.minWeightedLists === "number" ? params.minWeightedLists : DEFAULTS.minWeightedLists;
-      const formatStart = typeof params.formatStart === "string" ? params.formatStart : DEFAULTS.formatStart;
+      const rawFormatStart = typeof params.formatStart === "string" ? params.formatStart : DEFAULTS.formatStart;
+      const formatStart = rawFormatStart === DEFAULTS.formatStart && typeof params.format === "string"
+        ? deriveFormatStart(params.format)
+        : rawFormatStart;
       const now = new Date().toISOString();
 
       const weighted: WeightedDecklistItem[] = [];
@@ -110,6 +115,7 @@ export const filterWeightPass: Pass<RawItemRow, WeightedDecklistItem> = {
           sourceItemId: item.source_item_id,
           tournamentDate: meta.tournament_date,
           tournamentName: meta.tournament_name,
+          variantName: meta.variant_name,
           weight,
         });
       }

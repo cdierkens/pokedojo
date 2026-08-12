@@ -38,7 +38,7 @@ Izunzun played Buddy-Buddy Poffin.
 - Izunzun shuffled their deck.
 Izunzun played Spikemuth Gym to the Stadium spot.
 Izunzun played Marnie's Impidimp to the Bench.
-Izunzun's Budew used Itchy Pollen on cdierkens’s Applin for 10 damage.
+Izunzun's Budew used Itchy Pollen on cdierkens's Applin for 10 damage.
 `;
 
 describe("detectOpponentArchetype", () => {
@@ -68,7 +68,7 @@ describe("detectOpponentArchetype", () => {
       ],
     });
 
-    expect(CONFIDENCE_THRESHOLD).toBe(0.5);
+    expect(CONFIDENCE_THRESHOLD).toBe(0.3);
     expect(detections.map((detection) => detection.archetype)).toEqual([
       "grimmsnarl-froslass",
       "munkidori-box",
@@ -88,11 +88,12 @@ describe("detectOpponentArchetype", () => {
         {
           archetype: "too-low",
           coreCards: [{ name: "Munkidori", weightedInclusion: 1 }],
-          signatureCards: ["Munkidori", "Snorunt", "Froslass"],
+          signatureCards: ["Munkidori", "Snorunt", "Froslass", "Rare Candy"],
         },
       ],
     });
 
+    expect(CONFIDENCE_THRESHOLD).toBe(0.3);
     expect(detections).toEqual([]);
   });
 

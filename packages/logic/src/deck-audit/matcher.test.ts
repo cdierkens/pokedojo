@@ -5,15 +5,16 @@ import type { ArchetypeProfile } from "./types.js";
 
 import { matchArchetype } from "./matcher.js";
 
-const makeProfile = (archetype: string, signatureCards: string[]): ArchetypeProfile => ({
-  archetype,
-  clusters: [],
-  coreCards: [],
+const makeProfile = (variantName: string, signatureCards: string[], coreCards: ArchetypeProfile["coreCards"] = []): ArchetypeProfile => ({
+  archetype: variantName.split("/")[0]?.trim() ?? variantName,
+  coreCards,
   formatWindow: "2025-04-01/2026-06-01",
   lastUpdated: "2026-06-10",
+  parentArchetype: variantName.split("/")[0]?.trim() ?? variantName,
   signatureCards,
   totalWeightedLists: 100,
   variableCards: [],
+  variantName,
 });
 
 const makeDecklist = (cardNames: string[]): ParsedDecklist => ({
@@ -51,19 +52,24 @@ describe("matchArchetype", () => {
     ];
     const result = matchArchetype(deck, profiles);
     expect(result).not.toBeNull();
-    expect(result?.archetype).toBe("Dragapult ex / Dusknoir");
-    expect(result?.confidence).toBe("exact");
+    expect(result?.profile.variantName).toBe("Dragapult ex / Dusknoir");
+    expect(result?.matchScore).toBe(1);
   });
 
-  it("picks more specific profile when multiple match", () => {
-    const deck = makeDecklist(["Dragapult ex", "Dusknoir", "Rare Candy"]);
+  it("picks profile with best core overlap when multiple match signatures", () => {
+    const deck = makeDecklist(["Dragapult ex", "Dusknoir", "Rare Candy", "Ultra Ball"]);
     const profiles = [
-      makeProfile("Dragapult ex", ["Dragapult ex"]),
-      makeProfile("Dragapult ex / Dusknoir", ["Dragapult ex", "Dusknoir"]),
+      makeProfile("Dragapult ex", ["Dragapult ex"], [
+        { avgCopies: 4, category: "pokemon", name: "Dragapult ex", weightedInclusion: 0.95 },
+      ]),
+      makeProfile("Dragapult ex / Dusknoir", ["Dragapult ex", "Dusknoir"], [
+        { avgCopies: 4, category: "pokemon", name: "Dragapult ex", weightedInclusion: 0.95 },
+        { avgCopies: 3, category: "pokemon", name: "Dusknoir", weightedInclusion: 0.85 },
+      ]),
     ];
     const result = matchArchetype(deck, profiles);
-    expect(result?.archetype).toBe("Dragapult ex / Dusknoir");
-    expect(result?.confidence).toBe("partial");
+    expect(result?.profile.variantName).toBe("Dragapult ex / Dusknoir");
+    expect(result?.matchScore).toBeGreaterThan(0);
   });
 
   it("returns null for empty decklist", () => {

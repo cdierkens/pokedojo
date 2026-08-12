@@ -60,7 +60,6 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const docs = yield* profileQueries.listAll();
     const profiles = docs.map((doc) => ({
       ...doc,
-      clusters: doc.clusters.map((c) => ({ ...c, cards: [...c.cards] })),
       coreCards: [...doc.coreCards],
       variableCards: [...doc.variableCards],
     }));
@@ -71,17 +70,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     let orphans: readonly OrphanWarning[] = [];
 
     if (match) {
-      // Build card count map for orphan detection (still name-based for cluster matching)
-      const deckCards = new Map<string, number>();
-      for (const section of parsed.sections) {
-        for (const entry of section.entries) {
-          deckCards.set(entry.name, (deckCards.get(entry.name) ?? 0) + entry.count);
-        }
-      }
+      orphans = detectOrphans(parsed, match.profile);
 
-      orphans = detectOrphans(deckCards, match.profile.clusters);
-
-      // Compute overlay from core cards
       const overlayCoreCards = match.profile.coreCards.map((c) => ({
         avgCopies: c.avgCopies,
         category: c.category,
@@ -90,9 +80,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       }));
       const overlayRadar = computeOverlay(overlayCoreCards, classified);
 
+      const CORE_OVERLAP_EXACT_THRESHOLD = 1;
+      const confidence = match.matchScore >= CORE_OVERLAP_EXACT_THRESHOLD ? "exact" as const : "partial" as const;
+
       archetypeOverlay = {
-        archetype: match.archetype,
-        confidence: match.confidence,
+        archetype: match.profile.variantName,
+        confidence,
         radar: overlayRadar,
       };
     }

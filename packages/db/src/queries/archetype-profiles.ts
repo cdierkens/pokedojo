@@ -6,36 +6,31 @@ import type { FirestoreInfraError } from "./errors.js";
 
 export interface ArchetypeProfileDoc {
   readonly archetype: string;
-  readonly clusters: readonly {
-    readonly avgInclusion: number;
-    readonly cards: readonly {
-      readonly avgCopies: number;
-      readonly category: "energy" | "pokemon" | "trainer";
-      readonly name: string;
-      readonly weightedInclusion: number;
-    }[];
-    readonly id: string;
-    readonly role: null | string;
-  }[];
-  readonly coreCards: readonly {
-    readonly avgCopies: number;
-    readonly category: "energy" | "pokemon" | "trainer";
-    readonly name: string;
-    readonly weightedInclusion: number;
-  }[];
+  readonly coreCards: readonly CoreCard[];
   readonly formatWindow: string;
   readonly lastUpdated: string;
+  readonly parentArchetype: string;
   readonly signatureCards: readonly string[];
   readonly totalWeightedLists: number;
-  readonly variableCards: readonly {
-    readonly avgCopies: number;
-    readonly inclusion: number;
-    readonly name: string;
-  }[];
+  readonly variableCards: readonly VariableCard[];
+  readonly variantName: string;
 }
 
 export interface ArchetypeProfileQueries {
   readonly listAll: () => Effect.Effect<readonly ArchetypeProfileDoc[], FirestoreInfraError>;
+}
+
+export interface CoreCard {
+  readonly avgCopies: number;
+  readonly category: "energy" | "pokemon" | "trainer";
+  readonly name: string;
+  readonly weightedInclusion: number;
+}
+
+export interface VariableCard {
+  readonly avgCopies: number;
+  readonly inclusion: number;
+  readonly name: string;
 }
 
 export const ArchetypeProfileQueries = Context.GenericTag<ArchetypeProfileQueries>(

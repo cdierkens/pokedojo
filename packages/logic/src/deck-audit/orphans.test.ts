@@ -1,131 +1,132 @@
 import { describe, expect, it } from "vitest";
 
-import type { LabeledCluster } from "./types.js";
+import type { ParsedDecklist } from "../decklist/types.js";
+import type { ArchetypeProfile } from "./types.js";
 
 import { detectOrphans } from "./orphans.js";
 
-function makeCluster(
-  id: string,
-  role: null | string,
-  cards: { name: string; weightedInclusion: number }[],
-): LabeledCluster {
+type SectionType = "Energy" | "Pokémon" | "Trainer";
+
+interface TestEntry {
+  count: number;
+  name: string;
+  type: SectionType;
+}
+
+function makeDecklist(entries: TestEntry[]): ParsedDecklist {
+  const sections = new Map<SectionType, { count: number; name: string; ref: { collectorNumber: number; setCode: string } }[]>();
+  for (const e of entries) {
+    const sec = sections.get(e.type) ?? [];
+    sec.push({ count: e.count, name: e.name, ref: { collectorNumber: 1, setCode: "SVI" } });
+    sections.set(e.type, sec);
+  }
+  const sectionList = [...sections.entries()].map(([type, secEntries]) => ({
+    declaredCount: secEntries.reduce((s, e) => s + e.count, 0),
+    entries: secEntries,
+    type,
+  }));
   return {
-    avgInclusion: 0.8,
-    cards: cards.map((c) => ({
-      avgCopies: 2,
-      category: "trainer" as const,
-      name: c.name,
-      weightedInclusion: c.weightedInclusion,
-    })),
-    id,
-    role,
+    computedTotal: sectionList.reduce((s, sc) => s + sc.declaredCount, 0),
+    sections: sectionList,
   };
 }
 
 describe("detectOrphans", () => {
-  it("returns empty when all key cluster cards are present", () => {
-    const deckCards = new Map([
-      ["Pidgeot ex", 2],
-      ["Pidgey", 2],
-      ["Rare Candy", 4],
+  it("returns empty when all pokemon are in core", () => {
+    const decklist = makeDecklist([
+      { count: 4, name: "Dragapult ex", type: "Pokémon" },
+      { count: 4, name: "Drakloak", type: "Pokémon" },
     ]);
-    const clusters = [
-      makeCluster("evo-engine", "evolution search engine", [
-        { name: "Rare Candy", weightedInclusion: 0.95 },
-        { name: "Pidgeot ex", weightedInclusion: 0.9 },
-        { name: "Pidgey", weightedInclusion: 0.9 },
-      ]),
-    ];
+    const profile: ArchetypeProfile = {
+      archetype: "Dragapult",
+      coreCards: [
+        { avgCopies: 4, category: "pokemon", name: "Dragapult ex", weightedInclusion: 0.95 },
+        { avgCopies: 4, category: "pokemon", name: "Drakloak", weightedInclusion: 0.92 },
+      ],
+      formatWindow: "",
+      lastUpdated: "",
+      parentArchetype: "Dragapult",
+      signatureCards: [],
+      totalWeightedLists: 100,
+      variableCards: [],
+      variantName: "Dragapult ex",
+    };
 
-    const result = detectOrphans(deckCards, clusters);
+    const result = detectOrphans(decklist, profile);
     expect(result).toHaveLength(0);
   });
 
-  it("detects orphan when key cluster partners are missing", () => {
-    const deckCards = new Map([
-      ["Rare Candy", 4],
-      // Pidgeot ex and Pidgey missing
+  it("detects orphan pokemon not in core", () => {
+    const decklist = makeDecklist([
+      { count: 4, name: "Dragapult ex", type: "Pokémon" },
+      { count: 1, name: "Mew ex", type: "Pokémon" },
     ]);
-    const clusters = [
-      makeCluster("evo-engine", "evolution search engine", [
-        { name: "Rare Candy", weightedInclusion: 0.95 },
-        { name: "Pidgeot ex", weightedInclusion: 0.9 },
-        { name: "Pidgey", weightedInclusion: 0.9 },
-      ]),
-    ];
+    const profile: ArchetypeProfile = {
+      archetype: "Dragapult",
+      coreCards: [
+        { avgCopies: 4, category: "pokemon", name: "Dragapult ex", weightedInclusion: 0.95 },
+      ],
+      formatWindow: "",
+      lastUpdated: "",
+      parentArchetype: "Dragapult",
+      signatureCards: [],
+      totalWeightedLists: 100,
+      variableCards: [],
+      variantName: "Dragapult ex",
+    };
 
-    const result = detectOrphans(deckCards, clusters);
+    const result = detectOrphans(decklist, profile);
     expect(result).toHaveLength(1);
-    expect(result[0].card).toBe("Rare Candy");
-    expect(result[0].issue).toContain("Pidgeot ex");
-    expect(result[0].issue).toContain("Pidgey");
+    expect(result[0].card).toBe("Mew ex");
+    expect(result[0].issue).toContain("Dragapult ex");
   });
 
-  it("ignores low-inclusion cluster cards as missing partners", () => {
-    const deckCards = new Map([
-      ["Boss's Orders", 3],
-      ["Counter Catcher", 2],
-      // "Prime Catcher" at 0.4 inclusion — not a key partner
+  it("flags low-inclusion pokemon as orphans (not core)", () => {
+    const decklist = makeDecklist([
+      { count: 4, name: "Dragapult ex", type: "Pokémon" },
+      { count: 1, name: "Lumineon V", type: "Pokémon" },
     ]);
-    const clusters = [
-      makeCluster("gust-package", "gusting effects", [
-        { name: "Boss's Orders", weightedInclusion: 0.95 },
-        { name: "Counter Catcher", weightedInclusion: 0.8 },
-        { name: "Prime Catcher", weightedInclusion: 0.4 }, // below threshold
-      ]),
-    ];
+    const profile: ArchetypeProfile = {
+      archetype: "Dragapult",
+      coreCards: [
+        { avgCopies: 4, category: "pokemon", name: "Dragapult ex", weightedInclusion: 0.95 },
+        { avgCopies: 1, category: "pokemon", name: "Lumineon V", weightedInclusion: 0.4 },
+      ],
+      formatWindow: "",
+      lastUpdated: "",
+      parentArchetype: "Dragapult",
+      signatureCards: [],
+      totalWeightedLists: 100,
+      variableCards: [],
+      variantName: "Dragapult ex",
+    };
 
-    const result = detectOrphans(deckCards, clusters);
-    expect(result).toHaveLength(0); // Prime Catcher isn't a key partner
-  });
-
-  it("returns empty when no cluster cards are present (no partial match)", () => {
-    const deckCards = new Map([
-      ["Professor's Research", 4],
-      ["Ultra Ball", 4],
-    ]);
-    const clusters = [
-      makeCluster("disruption", "hand disruption", [
-        { name: "Judge", weightedInclusion: 0.9 },
-        { name: "Iono", weightedInclusion: 0.85 },
-      ]),
-    ];
-
-    const result = detectOrphans(deckCards, clusters);
-    expect(result).toHaveLength(0); // none present = not running this package, that's fine
-  });
-
-  it("flags each present card in a partial cluster", () => {
-    const deckCards = new Map([
-      ["Pidgey", 2],
-      ["Rare Candy", 4],
-      // Pidgeot ex missing
-    ]);
-    const clusters = [
-      makeCluster("evo-engine", "evolution search engine", [
-        { name: "Rare Candy", weightedInclusion: 0.95 },
-        { name: "Pidgeot ex", weightedInclusion: 0.9 },
-        { name: "Pidgey", weightedInclusion: 0.9 },
-      ]),
-    ];
-
-    const result = detectOrphans(deckCards, clusters);
-    expect(result).toHaveLength(2); // Both Rare Candy and Pidgey flagged
-    expect(result.map((w) => w.card).sort()).toEqual(["Pidgey", "Rare Candy"]);
-    expect(result[0].issue).toContain("Pidgeot ex");
-  });
-
-  it("uses cluster role in the warning message", () => {
-    const deckCards = new Map([["Night Stretcher", 2]]);
-    const clusters = [
-      makeCluster("recovery", "resource recovery", [
-        { name: "Night Stretcher", weightedInclusion: 0.9 },
-        { name: "Pal Pad", weightedInclusion: 0.75 },
-      ]),
-    ];
-
-    const result = detectOrphans(deckCards, clusters);
+    const result = detectOrphans(decklist, profile);
     expect(result).toHaveLength(1);
-    expect(result[0].issue).toContain("resource recovery");
+    expect(result[0].card).toBe("Lumineon V");
+  });
+
+  it("ignores trainer and energy cards", () => {
+    const decklist = makeDecklist([
+      { count: 4, name: "Dragapult ex", type: "Pokémon" },
+      { count: 4, name: "Ultra Ball", type: "Trainer" },
+      { count: 4, name: "Basic {P} Energy", type: "Energy" },
+    ]);
+    const profile: ArchetypeProfile = {
+      archetype: "Dragapult",
+      coreCards: [
+        { avgCopies: 4, category: "pokemon", name: "Dragapult ex", weightedInclusion: 0.95 },
+      ],
+      formatWindow: "",
+      lastUpdated: "",
+      parentArchetype: "Dragapult",
+      signatureCards: [],
+      totalWeightedLists: 100,
+      variableCards: [],
+      variantName: "Dragapult ex",
+    };
+
+    const result = detectOrphans(decklist, profile);
+    expect(result).toHaveLength(0);
   });
 });

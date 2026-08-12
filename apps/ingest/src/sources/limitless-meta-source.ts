@@ -24,10 +24,6 @@ import type { RawItemRow } from "../bigquery/schema.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { fetchMetaSnapshot } from "../limitless/meta-scraper.js";
 
-// --- Constants ---
-
-const FORMAT = "TEF-POR";
-
 // --- Factory ---
 
 /**
@@ -39,12 +35,13 @@ export const makeLimitlessMetaSource = (deps: {
   computeWatermark: (_ctx: WatermarkContext) => Effect.succeed({} as Record<string, unknown>), // eslint-disable-line @typescript-eslint/consistent-type-assertions -- empty watermark (no dedup)
 
   discover: (_ctx: DiscoverContext<unknown>) =>
-    fetchMetaSnapshot({ format: FORMAT }).pipe(
-      Effect.map((decks) =>
+    fetchMetaSnapshot().pipe(
+      Effect.map(({ decks, detectedFormat }) =>
         decks.map((deck) => ({
           id: deck.deckId,
           metadata: {
             deckId: deck.deckId,
+            format: detectedFormat,
             name: deck.name,
             points: deck.points,
             pokemonIcons: deck.pokemonIcons,
@@ -65,7 +62,7 @@ export const makeLimitlessMetaSource = (deps: {
 
   displayName: "Limitless TCG",
 
-  getDiscoveryMetadata: () => ({ format: FORMAT }),
+  getDiscoveryMetadata: () => ({}),
   name: "limitless-meta",
 
   work: (unit, ctx: WorkContext) =>
@@ -81,10 +78,11 @@ export const makeLimitlessMetaSource = (deps: {
       const points = typeof meta.points === "number" ? meta.points : 0;
       const sharePct = typeof meta.sharePct === "number" ? meta.sharePct : 0;
       const pokemonIcons = Array.isArray(meta.pokemonIcons) ? meta.pokemonIcons : [];
+      const format = typeof meta.format === "string" ? meta.format : "";
 
       const rowMetadata = {
         deck_id: deckId,
-        format: FORMAT,
+        format,
         points,
         pokemon_icons: pokemonIcons,
         rank,

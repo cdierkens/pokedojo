@@ -8,20 +8,20 @@
 // ─── Deck Identity Radar Types ───────────────────────────────────────────────
 
 export interface ArchetypeMatch {
-  readonly archetype: string;
-  readonly confidence: "exact" | "partial";
+  readonly matchScore: number;
   readonly profile: ArchetypeProfile;
 }
 
 export interface ArchetypeProfile {
   readonly archetype: string;
-  readonly clusters: LabeledCluster[];
   readonly coreCards: CoreCard[];
   readonly formatWindow: string;
   readonly lastUpdated: string;
+  readonly parentArchetype: string;
   readonly signatureCards: readonly string[];
   readonly totalWeightedLists: number;
   readonly variableCards: VariableCard[];
+  readonly variantName: string;
 }
 
 /** The 7 strategic axes of a deck's identity */
@@ -47,20 +47,6 @@ export interface CardRoles {
   readonly roles: readonly CardRoleEntry[];
 }
 
-export interface ClusterAuditItem {
-  readonly cluster: LabeledCluster;
-  readonly missingCards: readonly { name: string; recommendedCopies: number }[];
-  readonly present: boolean;
-  readonly status: "complete" | "missing" | "partial";
-}
-
-export interface ClusterCard {
-  readonly avgCopies: number;
-  readonly category: "energy" | "pokemon" | "trainer";
-  readonly name: string;
-  readonly weightedInclusion: number;
-}
-
 // ─── Legacy Types (to be removed after migration) ───────────────────────────
 
 /** A coaching insight about the deck's strategic shape */
@@ -83,10 +69,11 @@ export interface CoreMissingItem {
   readonly reason: string;
 }
 
-export interface DeckAudit {
-  readonly archetype: string;
-  readonly clusterAnalysis: ClusterAuditItem[];
-  readonly coreMissing: CoreMissingItem[];
+export interface DeckAuditResult {
+  readonly archetypeName: string;
+  readonly matchScore: number;
+  readonly missingCore: readonly string[];
+  readonly orphans: readonly OrphanWarning[];
   readonly unusualCards: UnusualCardItem[];
 }
 
@@ -101,13 +88,6 @@ export interface DeckIdentityResult {
   readonly orphans: readonly OrphanWarning[];
   readonly radar: readonly RadarScore[];
   readonly unclassifiedCards: readonly string[];
-}
-
-export interface LabeledCluster {
-  readonly avgInclusion: number;
-  readonly cards: ClusterCard[];
-  readonly id: string;
-  readonly role: null | string;
 }
 
 /** A detected card contradiction / orphan */

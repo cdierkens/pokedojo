@@ -10,6 +10,7 @@ import { Effect, Schema } from "effect";
 
 export interface MetaDeck {
   readonly deckId: string;
+  readonly format: string;
   readonly name: string;
   readonly points: number;
   readonly pokemonIcons: string[];
@@ -31,14 +32,12 @@ export class LimitlessMetaParseError extends Schema.TaggedError<LimitlessMetaPar
 
 // --- Constants ---
 
-const BASE_URL = "https://limitlesstcg.com/decks";
+const BASE_URL = "https://limitlesstcg.com/decks?variants=true&show=100";
 const USER_AGENT = "PokeDojo/1.0 (ingest; github.com/cdierkens/pokedojo)";
-const DEFAULT_FORMAT = "TEF-POR";
 
 // --- Public API ---
 
 export interface FetchMetaOptions {
-  readonly format?: string;
   readonly timeoutMs?: number;
 }
 
@@ -47,20 +46,18 @@ export interface FetchMetaOptions {
  */
 export const fetchMetaSnapshot = (
   options?: FetchMetaOptions,
-): Effect.Effect<readonly MetaDeck[], LimitlessMetaFetchError | LimitlessMetaParseError> => {
-  const format = options?.format ?? DEFAULT_FORMAT;
+): Effect.Effect<{ readonly decks: readonly MetaDeck[]; readonly detectedFormat: string }, LimitlessMetaFetchError | LimitlessMetaParseError> => {
   const timeoutMs = options?.timeoutMs ?? 15_000;
-  const url = `${BASE_URL}?format=${encodeURIComponent(format)}`;
 
   return Effect.gen(function* () {
     const response = yield* Effect.tryPromise({
       catch: (err) =>
         new LimitlessMetaFetchError({
-          message: `Failed to fetch ${url}: ${err instanceof Error ? err.message : String(err)}`,
+          message: `Failed to fetch ${BASE_URL}: ${err instanceof Error ? err.message : String(err)}`,
           statusCode: 0,
         }),
       try: () =>
-        fetch(url, {
+        fetch(BASE_URL, {
           headers: { "User-Agent": USER_AGENT },
           signal: AbortSignal.timeout(timeoutMs),
         }),
@@ -69,7 +66,7 @@ export const fetchMetaSnapshot = (
     if (!response.ok) {
       return yield* Effect.fail(
         new LimitlessMetaFetchError({
-          message: `HTTP ${response.status} from ${url}`,
+          message: `HTTP ${response.status} from ${BASE_URL}`,
           statusCode: response.status,
         }),
       );
@@ -84,7 +81,9 @@ export const fetchMetaSnapshot = (
       try: () => response.text(),
     });
 
-    return parseMetaTable(html);
+    const detectedFormat = parseFormatFromPage(html);
+    const decks = parseMetaTable(html, detectedFormat);
+    return { decks, detectedFormat };
   });
 };
 
@@ -92,7 +91,12 @@ export const fetchMetaSnapshot = (
  * Parse the HTML meta table into structured MetaDeck objects.
  * Pure function — no side effects.
  */
-export function parseMetaTable(html: string): readonly MetaDeck[] {
+export function parseFormatFromPage(html: string): string {
+  const match = /Format:\s*([A-Z]{3}-[A-Z0-9]+)/.exec(html);
+  return match ? match[1] : "";
+}
+
+export function parseMetaTable(html: string, format: string): readonly MetaDeck[] {
   // Find the data table
   const tableMatch = /<table[^>]*class="[^"]*data-table[^"]*"[^>]*>([\s\S]*?)<\/table>/.exec(html);
   if (!tableMatch) return [];
@@ -143,7 +147,7 @@ export function parseMetaTable(html: string): readonly MetaDeck[] {
     const sharePct = shareMatch ? parseFloat(shareMatch[1]) : 0;
 
     if (deckId && name) {
-      decks.push({ deckId, name, points, pokemonIcons, rank, sharePct });
+      decks.push({ deckId, format, name, points, pokemonIcons, rank, sharePct });
     }
   }
 

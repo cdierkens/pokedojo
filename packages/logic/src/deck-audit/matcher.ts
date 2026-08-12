@@ -12,9 +12,9 @@ import type { ArchetypeMatch, ArchetypeProfile } from "./types.js";
  * Logic:
  * 1. Extract all card names from user's decklist
  * 2. For each profile, check if ALL signatureCards are present
- * 3. If exactly one match → return with confidence "exact"
- * 4. If multiple matches → pick the most specific (most signature cards);
- *    ties broken by archetype name for determinism
+ * 3. If exactly one match → return it
+ * 4. If multiple matches → pick the one with highest weighted core card overlap;
+ *    ties broken by totalWeightedLists, then variantName for determinism
  * 5. If no match → return null (falls back to generic audit)
  */
 export function matchArchetype(
@@ -23,7 +23,6 @@ export function matchArchetype(
 ): ArchetypeMatch | null {
   if (profiles.length === 0) return null;
 
-  // Extract all card names from the user's decklist
   const deckCardNames = new Set<string>();
   for (const section of decklist.sections) {
     for (const entry of section.entries) {
@@ -33,8 +32,7 @@ export function matchArchetype(
 
   if (deckCardNames.size === 0) return null;
 
-  // Score each profile by signature card overlap
-  const matches: { matchCount: number; profile: ArchetypeProfile; total: number }[] = [];
+  const matches: ArchetypeProfile[] = [];
 
   for (const profile of profiles) {
     if (profile.signatureCards.length === 0) continue;
@@ -46,28 +44,32 @@ export function matchArchetype(
       }
     }
 
-    // All signature cards must be present for a valid match
     if (matchCount === profile.signatureCards.length) {
-      matches.push({ matchCount, profile, total: profile.signatureCards.length });
+      matches.push(profile);
     }
   }
 
   if (matches.length === 0) return null;
 
   if (matches.length === 1) {
-    return {
-      archetype: matches[0].profile.archetype,
-      confidence: "exact",
-      profile: matches[0].profile,
-    };
+    return { matchScore: 1, profile: matches[0] };
   }
 
-  // Multiple matches — pick highest total signature cards (more specific wins)
-  // Secondary sort by archetype name for deterministic tie-breaking
-  matches.sort((a, b) => b.total - a.total || a.profile.archetype.localeCompare(b.profile.archetype));
-  return {
-    archetype: matches[0].profile.archetype,
-    confidence: "partial",
-    profile: matches[0].profile,
-  };
+  matches.sort((a, b) => {
+    const overlapA = coreOverlap(a, deckCardNames);
+    const overlapB = coreOverlap(b, deckCardNames);
+    return overlapB - overlapA || b.totalWeightedLists - a.totalWeightedLists || a.variantName.localeCompare(b.variantName);
+  });
+
+  return { matchScore: coreOverlap(matches[0], deckCardNames), profile: matches[0] };
+}
+
+function coreOverlap(profile: ArchetypeProfile, deckCardNames: ReadonlySet<string>): number {
+  let sum = 0;
+  for (const core of profile.coreCards) {
+    if (deckCardNames.has(core.name)) {
+      sum += core.weightedInclusion;
+    }
+  }
+  return sum;
 }
