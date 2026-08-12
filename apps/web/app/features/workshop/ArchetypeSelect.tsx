@@ -23,7 +23,8 @@ export function ArchetypeSelect({ "aria-label": ariaLabel, id, onChange, profile
     return profiles.filter(
       (p) =>
         p.variantName.toLowerCase().includes(lower) ||
-        p.parentArchetype.toLowerCase().includes(lower),
+        p.parentArchetype.toLowerCase().includes(lower) ||
+        p.archetype.toLowerCase().includes(lower),
     );
   }, [profiles, filter]);
 
