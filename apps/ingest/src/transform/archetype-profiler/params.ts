@@ -1,16 +1,16 @@
 import * as S from "effect/Schema";
 
 export const FORMAT_SET_STARTS: Record<string, string> = {
-  TEF: "2024-03-22",
-  TWM: "2024-06-21",
-  SFA: "2024-08-02",
-  SCR: "2024-09-13",
-  SSP: "2024-11-08",
-  PRE: "2025-01-17",
-  SV5: "2025-03-28",
   CRI: "2025-06-20",
   JTG: "2025-09-12",
+  PRE: "2025-01-17",
   RIV: "2025-12-05",
+  SCR: "2024-09-13",
+  SFA: "2024-08-02",
+  SSP: "2024-11-08",
+  SV5: "2025-03-28",
+  TEF: "2024-03-22",
+  TWM: "2024-06-21",
 };
 
 export const ArchetypeProfilerParamsSchema = S.Struct({
