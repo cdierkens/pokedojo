@@ -76,7 +76,7 @@ describe("limitless-matchups source", () => {
     });
     expect(row.metadata).toEqual({
       archetype: "dragapult-dusknoir",
-      format_window: "TEF-POR",
+      format_window: "",
       matchups: [
         { match_count: 99, opponent_archetype: "mega-excadrill-ex", opponent_name: "Mega Excadrill", win_pct: 49.49 },
         { match_count: 1204, opponent_archetype: "raging-bolt-ex", opponent_name: "Raging Bolt", win_pct: 52 },

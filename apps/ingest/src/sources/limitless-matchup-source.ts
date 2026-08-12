@@ -10,8 +10,6 @@ import type { RawItemRow } from "../bigquery/schema.js";
 import { stableContentHash } from "../bigquery/schema.js";
 
 const PLAY_BASE = "https://play.limitlesstcg.com";
-const FORMAT_WINDOW = "TEF-POR";
-
 export const makeLimitlessMatchupSource = (deps: { bqIngest: BigQueryIngest }): Source => ({
   computeWatermark: (_ctx: WatermarkContext) => Effect.succeed({}),
 
@@ -28,7 +26,7 @@ export const makeLimitlessMatchupSource = (deps: { bqIngest: BigQueryIngest }): 
     }),
 
   displayName: "Limitless TCG",
-  getDiscoveryMetadata: () => ({ format: FORMAT_WINDOW }),
+  getDiscoveryMetadata: () => ({}),
   name: "limitless-matchups",
 
   work: (unit, ctx: WorkContext) =>
@@ -52,7 +50,7 @@ export const makeLimitlessMatchupSource = (deps: { bqIngest: BigQueryIngest }): 
       const matchups = parseMatchupRows(html);
       const metadata = {
         archetype,
-        format_window: FORMAT_WINDOW,
+        format_window: "",
         matchups,
         source_url: url,
       };

@@ -25,7 +25,7 @@ const raw: RawItemRow = {
   ingested_at: "2026-08-10T00:00:00.000Z",
   metadata: {
     archetype: "dragapult-dusknoir",
-    format_window: "TEF-POR",
+    format_window: "",
     matchups: [
       { match_count: 312, opponent_archetype: "gholdengo", opponent_name: "Gholdengo", win_pct: 45.2 },
       { match_count: 1204, opponent_archetype: "raging-bolt", opponent_name: "Raging Bolt", win_pct: 52 },
@@ -46,7 +46,7 @@ describe("normalizeMatchupBaselinesPass", () => {
     expect(docs).toEqual([
       {
         archetype: "dragapult-dusknoir",
-        formatWindow: "TEF-POR",
+        formatWindow: "",
         lastUpdated: "2026-08-10T00:00:00.000Z",
         matchCount: 312,
         opponentArchetype: "gholdengo",
@@ -54,7 +54,7 @@ describe("normalizeMatchupBaselinesPass", () => {
       },
       {
         archetype: "dragapult-dusknoir",
-        formatWindow: "TEF-POR",
+        formatWindow: "",
         lastUpdated: "2026-08-10T00:00:00.000Z",
         matchCount: 1204,
         opponentArchetype: "raging-bolt",
