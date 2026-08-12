@@ -607,6 +607,29 @@ export function createIngestInfra(args: {
         },
     });
 
+    new gcp.cloudscheduler.Job("archetype-profiler-weekly", {
+        name: "pokedojo-archetype-profiler-weekly",
+        description: "Weekly archetype profile computation — groups decklists by variant, writes to Firestore archetype_profiles",
+        schedule: "0 6 * * 0", // 06:00 UTC every Sunday
+        timeZone: "Etc/UTC",
+        region,
+        httpTarget: {
+            uri: pulumi.interpolate`${ingestService.uri}/dispatch`,
+            httpMethod: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: Buffer.from(JSON.stringify({ pipeline: "archetype-profiler", params: { force: true } })).toString("base64"),
+            oidcToken: {
+                serviceAccountEmail: ingestSa.email,
+            },
+        },
+        retryConfig: {
+            retryCount: 3,
+            minBackoffDuration: "60s",
+            maxBackoffDuration: "300s",
+            maxDoublings: 2,
+        },
+    });
+
     new gcp.cloudscheduler.Job("twitter-daily", {
         name: "pokedojo-twitter-daily",
         description: "Daily Twitter/X home feed — scrapes tweets via browser context",
