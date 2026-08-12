@@ -17,6 +17,7 @@ function makeMockBqIngest() {
 const mockDecks = [
   {
     deckId: "284",
+    format: "TEF-POR",
     name: "Dragapult ex",
     points: 3249,
     pokemonIcons: ["dragapult"],
@@ -25,6 +26,7 @@ const mockDecks = [
   },
   {
     deckId: "280",
+    format: "TEF-POR",
     name: "Raging Bolt ex",
     points: 555,
     pokemonIcons: ["raging-bolt"],
@@ -34,7 +36,7 @@ const mockDecks = [
 ];
 
 vi.mock("../limitless/meta-scraper.js", () => ({
-  fetchMetaSnapshot: () => Effect.succeed(mockDecks),
+  fetchMetaSnapshot: () => Effect.succeed({ decks: mockDecks, detectedFormat: "TEF-POR" }),
 }));
 
 // --- Tests ---
@@ -63,6 +65,7 @@ describe("limitless-meta source", () => {
 
     expect(units[0].metadata).toEqual({
       deckId: "284",
+      format: "TEF-POR",
       name: "Dragapult ex",
       points: 3249,
       pokemonIcons: ["dragapult"],
@@ -79,6 +82,7 @@ describe("limitless-meta source", () => {
       id: "284",
       metadata: {
         deckId: "284",
+        format: "TEF-POR",
         name: "Dragapult ex",
         points: 3249,
         pokemonIcons: ["dragapult"],
@@ -138,11 +142,11 @@ describe("limitless-meta source", () => {
     expect(watermark).toEqual({});
   });
 
-  it("getDiscoveryMetadata returns format info", () => {
+  it("getDiscoveryMetadata returns empty object (format auto-detected)", () => {
     const bqIngest = makeMockBqIngest();
     const source = makeLimitlessMetaSource({ bqIngest });
 
     const meta = source.getDiscoveryMetadata!();
-    expect(meta).toEqual({ format: "TEF-POR" });
+    expect(meta).toEqual({});
   });
 });

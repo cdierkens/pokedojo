@@ -59,11 +59,12 @@ const NO_TABLE_HTML = `<html><body><p>No data available</p></body></html>`;
 
 describe("parseMetaTable", () => {
   it("parses valid table into MetaDeck array", () => {
-    const result = parseMetaTable(SAMPLE_TABLE_HTML);
+    const result = parseMetaTable(SAMPLE_TABLE_HTML, "TEF-POR");
 
     expect(result).toHaveLength(3);
     expect(result[0]).toEqual({
       deckId: "284",
+      format: "TEF-POR",
       name: "Dragapult ex",
       points: 3249,
       pokemonIcons: ["dragapult"],
@@ -73,7 +74,7 @@ describe("parseMetaTable", () => {
   });
 
   it("extracts deck IDs from hrefs", () => {
-    const result = parseMetaTable(SAMPLE_TABLE_HTML);
+    const result = parseMetaTable(SAMPLE_TABLE_HTML, "TEF-POR");
 
     expect(result[0].deckId).toBe("284");
     expect(result[1].deckId).toBe("280");
@@ -81,7 +82,7 @@ describe("parseMetaTable", () => {
   });
 
   it("parses share percentages as floats", () => {
-    const result = parseMetaTable(SAMPLE_TABLE_HTML);
+    const result = parseMetaTable(SAMPLE_TABLE_HTML, "TEF-POR");
 
     expect(result[0].sharePct).toBe(42.74);
     expect(result[1].sharePct).toBe(7.3);
@@ -89,14 +90,14 @@ describe("parseMetaTable", () => {
   });
 
   it("handles multiple pokemon icons per deck", () => {
-    const result = parseMetaTable(SAMPLE_TABLE_HTML);
+    const result = parseMetaTable(SAMPLE_TABLE_HTML, "TEF-POR");
 
     // Deck 3 has two icons: dipplin + thwackey
     expect(result[2].pokemonIcons).toEqual(["dipplin", "thwackey"]);
   });
 
   it("handles annotation spans in deck names", () => {
-    const result = parseMetaTable(SAMPLE_TABLE_HTML);
+    const result = parseMetaTable(SAMPLE_TABLE_HTML, "TEF-POR");
 
     // "Dragapult <span class="annotation">ex</span>" → "Dragapult ex"
     expect(result[0].name).toBe("Dragapult ex");
@@ -105,12 +106,12 @@ describe("parseMetaTable", () => {
   });
 
   it("returns empty array for empty table", () => {
-    const result = parseMetaTable(EMPTY_TABLE_HTML);
+    const result = parseMetaTable(EMPTY_TABLE_HTML, "TEF-POR");
     expect(result).toEqual([]);
   });
 
   it("returns empty array when no table found", () => {
-    const result = parseMetaTable(NO_TABLE_HTML);
+    const result = parseMetaTable(NO_TABLE_HTML, "TEF-POR");
     expect(result).toEqual([]);
   });
 });
