@@ -8,8 +8,8 @@
 // ─── Deck Identity Radar Types ───────────────────────────────────────────────
 
 export interface ArchetypeMatch {
-  readonly profile: ArchetypeProfile;
   readonly matchScore: number;
+  readonly profile: ArchetypeProfile;
 }
 
 export interface ArchetypeProfile {
@@ -70,9 +70,10 @@ export interface CoreMissingItem {
 }
 
 export interface DeckAuditResult {
-  readonly archetype: string;
-  readonly coreMissing: CoreMissingItem[];
+  readonly archetypeName: string;
+  readonly matchScore: number;
   readonly missingCore: readonly string[];
+  readonly orphans: readonly OrphanWarning[];
   readonly unusualCards: UnusualCardItem[];
 }
 

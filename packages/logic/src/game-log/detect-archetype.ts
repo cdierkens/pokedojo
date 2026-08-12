@@ -1,6 +1,6 @@
 import type { BattleLog, MainEntry, SubEntry } from "@pokedojo/types";
 
-export const CONFIDENCE_THRESHOLD = 0.5;
+export const CONFIDENCE_THRESHOLD = 0.3;
 
 export interface ArchetypeDetection {
   readonly archetype: string;
