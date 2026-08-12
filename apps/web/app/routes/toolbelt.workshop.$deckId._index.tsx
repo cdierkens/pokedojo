@@ -15,6 +15,7 @@ import { ArrowLeft, Loader2, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLoaderData, useNavigate, useParams } from "react-router";
 
+import { ArchetypeSelect } from "~/features/workshop/ArchetypeSelect";
 import { MatchupTable } from "~/features/workshop/MatchupTable";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runWorkshop } from "~/lib/run-workshop";
@@ -192,17 +193,12 @@ export default function DeckDetail() {
         </div>
         <div>
           <label className="block text-sm font-medium mb-1" htmlFor="deck-archetype">Archetype</label>
-          <select
-            className="w-full rounded-lg border border-border/50 bg-surface-raised px-4 py-2 focus:border-brand focus:outline-none"
+          <ArchetypeSelect
             id="deck-archetype"
-            onChange={(e) => setFormArchetype(e.target.value)}
+            onChange={setFormArchetype}
+            profiles={profiles}
             value={formArchetype}
-          >
-            <option value="">Unknown</option>
-            {profiles.map((profile) => (
-              <option key={profile.archetype} value={profile.archetype}>{profile.archetype}</option>
-            ))}
-          </select>
+          />
         </div>
         <button
           className="rounded-lg bg-brand px-4 py-2 text-white font-medium hover:bg-brand/90 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2"
@@ -304,17 +300,14 @@ export default function DeckDetail() {
                     {new Date(game.createdAt).toLocaleString()}
                   </p>
                 </Link>
-                <select
-                  aria-label="Opponent archetype"
-                  className="ml-4 w-56 rounded-lg border border-border/50 bg-surface-sunken px-2 py-1 text-sm"
-                  onChange={(event) => void confirmOpponentArchetype(game.id, event.target.value, refresh)}
-                  value={game.opponentArchetype ?? game.opponentArchetypeDetected ?? "unknown"}
-                >
-                  <option value="unknown">Unknown</option>
-                  {profiles.map((profile) => (
-                    <option key={profile.archetype} value={profile.archetype}>{profile.archetype}</option>
-                  ))}
-                </select>
+                <div className="ml-4 w-56">
+                  <ArchetypeSelect
+                    aria-label="Opponent archetype"
+                    onChange={(val) => void confirmOpponentArchetype(game.id, val, refresh)}
+                    profiles={profiles}
+                    value={game.opponentArchetype ?? game.opponentArchetypeDetected ?? "unknown"}
+                  />
+                </div>
                 <button
                   aria-label="Delete game"
                   className="ml-4 rounded p-2 text-content-subtle hover:text-red-500 hover:bg-red-500/10 disabled:opacity-50 disabled:cursor-not-allowed"
