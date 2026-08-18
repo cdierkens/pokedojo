@@ -109,6 +109,9 @@ function formatCard(card: CardSearchResult): string {
   lines.push(`${card.name}${hp} — ${kind}${types}${reg}${set}`);
 
   if (card.effect !== null) lines.push(`  Effect: ${card.effect}`);
+  if (card.evolveFrom !== null) lines.push(`  Evolves from: ${card.evolveFrom}`);
+  if (card.trainerType !== null) lines.push(`  Trainer: ${card.trainerType}`);
+  if (card.energyType !== null) lines.push(`  Energy: ${card.energyType}`);
 
   for (const a of card.abilities ?? []) {
     const kindLabel = a.type ?? "Ability";

@@ -191,4 +191,72 @@ describe("card-search-firestore", () => {
       expect(result).toBeNull();
     });
   });
+
+  describe("extended fields", () => {
+    it("projects evolveFrom, suffix, weaknesses, and dexId", async () => {
+      const db = buildMockDb([], {
+        "ASC-274": {
+          category: "Pokemon",
+          dexId: [160],
+          evolveFrom: "Croconaw",
+          name: "Mega Feraligatr ex",
+          regulationMark: "J",
+          setName: "Ascended Heroes",
+          suffix: "ex",
+          types: ["Water"],
+          weaknesses: [{ type: "Lightning", value: "×2" }],
+        },
+      });
+      const search = makeCardSearch(db);
+
+      const result = await Effect.runPromise(search.getByDocId("ASC-274"));
+
+      expect(result?.evolveFrom).toBe("Croconaw");
+      expect(result?.suffix).toBe("ex");
+      expect(result?.dexId).toEqual([160]);
+      expect(result?.weaknesses).toEqual([{ type: "Lightning", value: "×2" }]);
+    });
+
+    it("projects trainerType and energyType", async () => {
+      const db = buildMockDb([], {
+        "SV9-146": {
+          category: "Trainer",
+          effect: "Search your deck.",
+          name: "Brock's Scouting",
+          regulationMark: "I",
+          setName: "Journey Together",
+          trainerType: "Supporter",
+        },
+        "TEF-162": {
+          category: "Energy",
+          energyType: "Special",
+          name: "Neo Upper Energy",
+          setName: "Temporal Forces",
+        },
+      });
+      const search = makeCardSearch(db);
+
+      const trainer = await Effect.runPromise(search.getByDocId("SV9-146"));
+      const energy = await Effect.runPromise(search.getByDocId("TEF-162"));
+
+      expect(trainer?.trainerType).toBe("Supporter");
+      expect(energy?.energyType).toBe("Special");
+    });
+
+    it("returns null for extended fields when absent", async () => {
+      const db = buildMockDb([], {
+        "SSP-076": { category: "Pokemon", name: "Charizard ex", regulationMark: "H", setName: "Surging Sparks" },
+      });
+      const search = makeCardSearch(db);
+
+      const result = await Effect.runPromise(search.getByDocId("SSP-076"));
+
+      expect(result?.evolveFrom).toBeNull();
+      expect(result?.suffix).toBeNull();
+      expect(result?.dexId).toBeNull();
+      expect(result?.weaknesses).toBeNull();
+      expect(result?.trainerType).toBeNull();
+      expect(result?.energyType).toBeNull();
+    });
+  });
 });

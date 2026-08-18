@@ -26,8 +26,11 @@ export interface NormalizedCardDoc {
   readonly attacks: null | unknown[];
   readonly category: null | string;
   readonly collection: "cards";
+  readonly dexId: null | number[];
   readonly docId: string;
   readonly effect: null | string;
+  readonly energyType: null | string;
+  readonly evolveFrom: null | string;
   readonly hp: null | number;
   readonly image: null | string;
   readonly liveCode: string;
@@ -41,7 +44,10 @@ export interface NormalizedCardDoc {
   readonly setName: string;
   readonly stage: null | string;
   readonly subtypes: null | string[];
+  readonly suffix: null | string;
+  readonly trainerType: null | string;
   readonly types: null | string[];
+  readonly weaknesses: null | unknown[];
 }
 
 export type NormalizedDoc = NormalizedCardDoc | NormalizedSetDoc;
@@ -197,8 +203,11 @@ function normalizeCard(
       attacks: Array.isArray(meta.attacks) ? meta.attacks : null,
       category: getString(meta, "category") ?? null,
       collection: "cards" as const,
+      dexId: Array.isArray(meta.dexId) ? meta.dexId.filter((n): n is number => typeof n === "number") : null,
       docId: `${liveCode}-${localId}`,
       effect: getString(meta, "effect") ?? null,
+      energyType: getString(meta, "energyType") ?? null,
+      evolveFrom: getString(meta, "evolveFrom") ?? null,
       hp: typeof meta.hp === "number" ? meta.hp : null,
       image: getString(meta, "image") ?? null,
       liveCode,
@@ -212,7 +221,10 @@ function normalizeCard(
       setName,
       stage: getString(meta, "stage") ?? null,
       subtypes: Array.isArray(meta.subtypes) ? meta.subtypes.filter((s): s is string => typeof s === "string") : null,
+      suffix: getString(meta, "suffix") ?? null,
+      trainerType: getString(meta, "trainerType") ?? null,
       types: Array.isArray(meta.types) ? meta.types.filter((t): t is string => typeof t === "string") : null,
+      weaknesses: Array.isArray(meta.weaknesses) ? meta.weaknesses : null,
     };
   });
 }

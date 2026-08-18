@@ -166,6 +166,63 @@ describe("card-repository-firestore", () => {
 
       expect(result.name).toBe("Mew");
     });
+
+    it("projects extended fields (evolveFrom, weaknesses, suffix, dexId)", async () => {
+      const db = buildMockDb({
+        cardDocs: {
+          "ASC-274": {
+            category: "Pokemon",
+            dexId: [160],
+            evolveFrom: "Croconaw",
+            name: "Mega Feraligatr ex",
+            regulationMark: "J",
+            suffix: "ex",
+            weaknesses: [{ type: "Lightning", value: "×2" }],
+          },
+        },
+        setDocs: {
+          ASC: { liveCode: "ASC", name: "Ascended Heroes", paddingWidth: 3 },
+        },
+      });
+
+      const repo = makeCardRepository(db);
+      const result = await Effect.runPromise(
+        repo.getCard({ collectorNumber: 274, setCode: "ASC" }),
+      );
+
+      expect(result.evolveFrom).toBe("Croconaw");
+      expect(result.suffix).toBe("ex");
+      expect(result.dexId).toEqual([160]);
+      expect(result.weaknesses).toEqual([{ type: "Lightning", value: "×2" }]);
+    });
+
+    it("projects trainerType and energyType and leaves extended fields undefined when absent", async () => {
+      const db = buildMockDb({
+        cardDocs: {
+          "SSP-076": { category: "Pokemon", name: "Charizard ex" },
+          "SV9-146": { category: "Trainer", name: "Brock's Scouting", trainerType: "Supporter" },
+          "TEF-162": { category: "Energy", energyType: "Special", name: "Neo Upper Energy" },
+        },
+        setDocs: {
+          SSP: { liveCode: "SSP", name: "Surging Sparks", paddingWidth: 3 },
+          SV9: { liveCode: "SV9", name: "Journey Together", paddingWidth: 3 },
+          TEF: { liveCode: "TEF", name: "Temporal Forces", paddingWidth: 3 },
+        },
+      });
+
+      const repo = makeCardRepository(db);
+
+      const trainer = await Effect.runPromise(repo.getCard({ collectorNumber: 146, setCode: "SV9" }));
+      expect(trainer.trainerType).toBe("Supporter");
+
+      const energy = await Effect.runPromise(repo.getCard({ collectorNumber: 162, setCode: "TEF" }));
+      expect(energy.energyType).toBe("Special");
+
+      const pokemon = await Effect.runPromise(repo.getCard({ collectorNumber: 76, setCode: "SSP" }));
+      expect(pokemon.evolveFrom).toBeUndefined();
+      expect(pokemon.suffix).toBeUndefined();
+      expect(pokemon.weaknesses).toEqual([]);
+    });
   });
 
   describe("getAllStandardCardNames", () => {

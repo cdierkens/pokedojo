@@ -1,6 +1,8 @@
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { BigQueryIngest } from "../bigquery/ingest.js";
+
 import { makeTcgdexCardSource } from "./tcgdex-card-source.js";
 
 // --- Mocks ---
@@ -305,6 +307,62 @@ describe("tcgdex-card-source discover", () => {
 
       // /sets + /sets/sv08 only (not me04)
       expect(mockFetch).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe("work", () => {
+    it("writes extended card fields (evolveFrom, weaknesses, suffix, dexId) into the BQ row", async () => {
+      let writtenMetadata: unknown;
+
+      const bqIngest: BigQueryIngest = {
+        loadItems: (items) => {
+          writtenMetadata = items[0]?.metadata ?? null;
+          return Effect.succeed({ insertedCount: 1, skippedCount: 0 });
+        },
+        mergeItems: () =>
+          Effect.succeed({ insertedCount: 0, mergedCount: 0, updatedCount: 0 }),
+      };
+      const capturingSource = makeTcgdexCardSource({ bqIngest });
+
+      mockFetch.mockResolvedValueOnce({
+        json: () =>
+          Promise.resolve({
+            attacks: [{ cost: ["Water", "Water", "Colorless"], damage: "200+", effect: "If your opponent's Active Pokémon already has any damage counters on it, this attack does 200 more damage.", name: "Mortal Crunch" }],
+            category: "Pokemon",
+            dexId: [160],
+            evolveFrom: "Croconaw",
+            hp: 370,
+            id: "me02.5-274",
+            localId: "274",
+            name: "Mega Feraligatr ex",
+            regulationMark: "J",
+            retreat: 3,
+            stage: "Stage2",
+            suffix: "ex",
+            types: ["Water"],
+            weaknesses: [{ type: "Lightning", value: "×2" }],
+          }),
+        ok: true,
+        status: 200,
+      });
+
+      const result = await Effect.runPromise(
+        capturingSource.work(
+          {
+            id: "me02.5-274",
+            metadata: { contentType: "card", liveCode: "ASC", setId: "me02.5", setName: "Ascended Heroes" },
+          },
+          { runId: "run-test", source: "tcgdex" },
+        ),
+      );
+
+      expect(result.rowsWritten).toBe(1);
+      expect(writtenMetadata).toMatchObject({
+        dexId: [160],
+        evolveFrom: "Croconaw",
+        suffix: "ex",
+        weaknesses: [{ type: "Lightning", value: "×2" }],
+      });
     });
   });
 });

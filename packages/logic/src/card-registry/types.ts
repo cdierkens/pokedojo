@@ -36,6 +36,14 @@ export interface CardReference {
 /** Union of all card registry errors */
 export type CardRegistryError = CardNotFoundError | SetNotFoundError;
 
+/** A single weakness on a Pokémon card */
+export interface CardWeakness {
+  /** The type this card is weak to (e.g., "Lightning"). */
+  readonly type: string;
+  /** The damage multiplier (e.g., "×2"). */
+  readonly value?: string;
+}
+
 /** Legality status for a single card */
 export interface LegalityStatus {
   readonly expanded: boolean;
@@ -48,8 +56,14 @@ export interface ResolvedCard {
   readonly abilities?: readonly CardAbility[];
   /** Attacks (may be empty for Trainers/Energy). */
   readonly attacks?: readonly CardAttack[];
+  /** National Pokédex number(s) for grouping evolution lines/forms. */
+  readonly dexId?: readonly number[];
   /** Rules/effect text (Trainer cards, Energy cards). */
   readonly effect?: string;
+  /** "Normal" (basic) vs "Special" energy. Absent for non-energy cards. */
+  readonly energyType?: string;
+  /** The card this Pokémon evolves from (absent for Basic/Trainer/Energy). */
+  readonly evolveFrom?: string;
   /** Legality in each format */
   readonly legality: LegalityStatus;
   /** Card name as printed */
@@ -60,8 +74,14 @@ export interface ResolvedCard {
   readonly regulationMark?: string;
   /** Set info */
   readonly set: SetInfo;
+  /** Rule-box marker: "ex", "V", "VSTAR", etc. */
+  readonly suffix?: string;
   /** Card supertype */
   readonly supertype: "Energy" | "Pokémon" | "Trainer";
+  /** Trainer subclass: "Supporter" | "Item" | "Stadium" | "Tool". */
+  readonly trainerType?: string;
+  /** Weakness entries (may be empty). */
+  readonly weaknesses?: readonly CardWeakness[];
 }
 
 /** Set information from the TCGdex registry */
