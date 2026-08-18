@@ -116,6 +116,90 @@ describe("card-normalizer pass", () => {
     expect(result[0]).toHaveProperty("searchTokens", expect.arrayContaining(["charizard", "flamethrower"]));
   });
 
+  it("passes through extended Pokémon fields (evolveFrom, weaknesses, suffix, dexId)", async () => {
+    const items = [makeCardRow({
+      metadata: {
+        category: "Pokemon",
+        dexId: [160],
+        evolveFrom: "Croconaw",
+        hp: 370,
+        liveCode: "ASC",
+        localId: "274",
+        name: "Mega Feraligatr ex",
+        setId: "me02.5",
+        setName: "Ascended Heroes",
+        suffix: "ex",
+        types: ["Water"],
+        weaknesses: [{ type: "Lightning", value: "×2" }],
+      },
+      row_id: "tcgdex:me02.5-274:run1",
+      source_item_id: "me02.5-274",
+      title: "Mega Feraligatr ex",
+    })];
+
+    const result = await Effect.runPromise(normalizePass.execute(items, STUB_CTX));
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({
+      dexId: [160],
+      evolveFrom: "Croconaw",
+      suffix: "ex",
+      weaknesses: [{ type: "Lightning", value: "×2" }],
+    });
+  });
+
+  it("passes through trainerType and energyType", async () => {
+    const items = [
+      makeCardRow({
+        metadata: {
+          category: "Trainer",
+          effect: "Search your deck for up to 2 Basic Pokémon or 1 Evolution Pokémon, reveal them, and put them into your hand. Then, shuffle your deck.",
+          liveCode: "SV9",
+          localId: "146",
+          name: "Brock's Scouting",
+          setId: "sv09",
+          setName: "Journey Together",
+          trainerType: "Supporter",
+        },
+        row_id: "tcgdex:sv09-146:run1",
+        source_item_id: "sv09-146",
+        title: "Brock's Scouting",
+      }),
+      makeCardRow({
+        metadata: {
+          category: "Energy",
+          energyType: "Special",
+          liveCode: "TEF",
+          localId: "162",
+          name: "Neo Upper Energy",
+          setId: "sv05",
+          setName: "Temporal Forces",
+        },
+        row_id: "tcgdex:sv05-162:run1",
+        source_item_id: "sv05-162",
+        title: "Neo Upper Energy",
+      }),
+    ];
+
+    const result = await Effect.runPromise(normalizePass.execute(items, STUB_CTX));
+    expect(result).toHaveLength(2);
+    expect(result[0]).toMatchObject({ trainerType: "Supporter" });
+    expect(result[1]).toMatchObject({ energyType: "Special" });
+  });
+
+  it("omits extended fields as null when absent", async () => {
+    const items = [makeCardRow()];
+    const result = await Effect.runPromise(normalizePass.execute(items, STUB_CTX));
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({
+      dexId: null,
+      energyType: null,
+      evolveFrom: null,
+      suffix: null,
+      trainerType: null,
+      weaknesses: null,
+    });
+  });
+
   it("builds searchTokens from effect text on Energy cards", async () => {
     const items = [makeCardRow({
       content_hash: "energy1",

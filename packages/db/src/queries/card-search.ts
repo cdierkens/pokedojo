@@ -63,14 +63,19 @@ export interface CardSearchResult {
   readonly abilities: CardAbilitySummary[] | null;
   readonly attacks: CardAttackSummary[] | null;
   readonly category: null | string;
+  readonly dexId: null | number[];
   readonly docId: string;
   readonly effect: null | string;
+  readonly energyType: null | string;
+  readonly evolveFrom: null | string;
   readonly hp: null | number;
   readonly name: string;
   readonly regulationMark: null | string;
   readonly retreat: null | number;
   readonly setName: string;
   readonly stage: null | string;
+  readonly suffix: null | string;
+  readonly trainerType: null | string;
   readonly types: null | string[];
   readonly weaknesses: CardWeaknessSummary[] | null;
 }

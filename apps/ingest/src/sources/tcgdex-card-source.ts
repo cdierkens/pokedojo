@@ -44,7 +44,10 @@ interface TcgdexCardFull {
   readonly abilities?: readonly TcgdexAbility[];
   readonly attacks?: readonly TcgdexAttack[];
   readonly category?: string;
+  readonly dexId?: readonly number[];
   readonly effect?: string;
+  readonly energyType?: string;
+  readonly evolveFrom?: string;
   readonly hp?: number;
   readonly id: string;
   readonly image?: string;
@@ -56,6 +59,8 @@ interface TcgdexCardFull {
   readonly retreat?: number;
   readonly stage?: string;
   readonly subtypes?: readonly string[];
+  readonly suffix?: string;
+  readonly trainerType?: string;
   readonly types?: readonly string[];
   readonly weaknesses?: readonly { readonly type: string; readonly value?: string }[];
 }
@@ -384,7 +389,10 @@ export const makeTcgdexCardSource = (deps: {
         abilities: card.abilities ?? null,
         attacks: card.attacks ?? null,
         category: card.category ?? null,
+        dexId: card.dexId ?? null,
         effect: card.effect ?? null,
+        energyType: card.energyType ?? null,
+        evolveFrom: card.evolveFrom ?? null,
         hp: card.hp ?? null,
         image: card.image ?? null,
         legal: card.legal ?? null,
@@ -396,6 +404,8 @@ export const makeTcgdexCardSource = (deps: {
         retreat: card.retreat ?? null,
         stage: card.stage ?? null,
         subtypes: card.subtypes ?? null,
+        suffix: card.suffix ?? null,
+        trainerType: card.trainerType ?? null,
         types: card.types ?? null,
         weaknesses: card.weaknesses ?? null,
       };

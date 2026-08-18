@@ -16,6 +16,7 @@ import type {
   CardNotFoundError,
   CardReference,
   CardRepository,
+  CardWeakness,
   ResolvedCard,
   SetInfo,
   SetNotFoundError,
@@ -137,6 +138,8 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
             tcgdexId: typeof setData.tcgdexId === "string" ? setData.tcgdexId : "",
           },
           supertype: mapSupertype(typeof data.category === "string" ? data.category : null),
+          ...projectScalarFields(data),
+          weaknesses: projectWeaknesses(data.weaknesses),
         };
 
         return resolved;
@@ -179,6 +182,8 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
                 tcgdexId: typeof data.setId === "string" ? data.setId : "",
               },
               supertype: mapSupertype(typeof data.category === "string" ? data.category : null),
+              ...projectScalarFields(data),
+              weaknesses: projectWeaknesses(data.weaknesses),
             });
           }
           return cards;
@@ -243,6 +248,8 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
                 tcgdexId: typeof data.setId === "string" ? data.setId : "",
               },
               supertype: mapSupertype(typeof data.category === "string" ? data.category : null),
+              ...projectScalarFields(data),
+              weaknesses: projectWeaknesses(data.weaknesses),
             });
           }
           return cards;
@@ -291,6 +298,38 @@ function projectAttacks(raw: unknown): readonly CardAttack[] {
     if (name.length === 0) continue;
     const effect = typeof record.effect === "string" ? record.effect : "";
     out.push({ effect, name });
+  }
+  return out;
+}
+
+function projectScalarFields(data: FirebaseFirestore.DocumentData): {
+  readonly dexId?: readonly number[];
+  readonly energyType?: string;
+  readonly evolveFrom?: string;
+  readonly suffix?: string;
+  readonly trainerType?: string;
+} {
+  return {
+    dexId: Array.isArray(data.dexId)
+      ? data.dexId.filter((n: unknown): n is number => typeof n === "number")
+      : undefined,
+    energyType: typeof data.energyType === "string" ? data.energyType : undefined,
+    evolveFrom: typeof data.evolveFrom === "string" ? data.evolveFrom : undefined,
+    suffix: typeof data.suffix === "string" ? data.suffix : undefined,
+    trainerType: typeof data.trainerType === "string" ? data.trainerType : undefined,
+  };
+}
+
+function projectWeaknesses(raw: unknown): readonly CardWeakness[] {
+  if (!Array.isArray(raw)) return [];
+  const out: CardWeakness[] = [];
+  for (const item of raw) {
+    if (item === null || typeof item !== "object") continue;
+    const record: Record<string, unknown> = { ...item };
+    const type = typeof record.type === "string" ? record.type : "";
+    if (type.length === 0) continue;
+    const value = typeof record.value === "string" ? record.value : undefined;
+    out.push(value === undefined ? { type } : { type, value });
   }
   return out;
 }

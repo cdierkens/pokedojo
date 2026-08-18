@@ -7,6 +7,7 @@ export type {
   CardNotFoundError,
   CardReference,
   CardRegistryError,
+  CardWeakness,
   LegalityStatus,
   ResolvedCard,
   SetInfo,
