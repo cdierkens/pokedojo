@@ -33,6 +33,12 @@ export interface VertexAiService {
     prompt: string;
     systemPrompt?: string;
   }) => Effect.Effect<unknown, VertexAiError | VertexParseError>;
+
+  /** Embed a single text into a dense vector. */
+  readonly embedText: (text: string) => Effect.Effect<readonly number[], VertexAiError>;
+
+  /** Embed many texts in one predict request. Returns vectors in input order. */
+  readonly embedBatch: (texts: readonly string[]) => Effect.Effect<readonly (readonly number[])[], VertexAiError>;
 }
 
 export type VertexModel = "gemini-2.5-flash" | "gemini-2.5-pro";
@@ -64,6 +70,13 @@ const GCP_PROJECT = process.env.GCP_PROJECT ?? "pokemon-496719";
 const GCP_REGION = process.env.GCP_REGION ?? "us-central1";
 const VERTEX_SCOPES = ["https://www.googleapis.com/auth/cloud-platform"];
 const TIMEOUT = Duration.seconds(300);
+
+export const EMBEDDING_MODEL = "text-embedding-005";
+export const EMBEDDING_DIMENSIONS = 768;
+
+function buildEmbedEndpoint(): string {
+  return `https://${GCP_REGION}-aiplatform.googleapis.com/v1/projects/${GCP_PROJECT}/locations/${GCP_REGION}/publishers/google/models/${EMBEDDING_MODEL}:predict`;
+}
 
 export function extractVertexText(json: unknown): string | undefined {
   if (typeof json !== "object" || json === null) return undefined;
@@ -107,6 +120,30 @@ export function parseEmbeddingValues(json: unknown): readonly number[] | undefin
     if (typeof v === "number") nums.push(v);
   }
   return nums.length > 0 ? nums : undefined;
+}
+
+export function parseEmbeddingsBatch(json: unknown): readonly (readonly number[])[] | undefined {
+  if (typeof json !== "object" || json === null) return undefined;
+  if (!hasKey(json, "predictions")) return undefined;
+  const predictions = json.predictions;
+  if (!Array.isArray(predictions)) return undefined;
+  const out: number[][] = [];
+  for (const prediction of predictions) {
+    if (typeof prediction !== "object" || prediction === null) return undefined;
+    if (!hasKey(prediction, "embeddings")) return undefined;
+    const embeddings = prediction.embeddings;
+    if (typeof embeddings !== "object" || embeddings === null) return undefined;
+    if (!hasKey(embeddings, "values")) return undefined;
+    const values = embeddings.values;
+    if (!Array.isArray(values)) return undefined;
+    const nums: number[] = [];
+    for (const v of values) {
+      if (typeof v === "number") nums.push(v);
+    }
+    if (nums.length === 0) return undefined;
+    out.push(nums);
+  }
+  return out;
 }
 
 export function parseJsonFenced(text: string): unknown {
@@ -235,7 +272,62 @@ const makeVertexAiService = Effect.gen(function* () {
       });
     }).pipe(Effect.retry({ times: 2, while: (e) => e._tag === "VertexParseError" }));
 
-  return { generateContent, generateJson } satisfies VertexAiService;
+  const embedBatch = (texts: readonly string[]): Effect.Effect<readonly (readonly number[])[], VertexAiError> =>
+    Effect.gen(function* () {
+      if (texts.length === 0) return [] as const;
+      const token = yield* getToken();
+      const endpoint = buildEmbedEndpoint();
+
+      const body = { instances: texts.map((t) => ({ content: t })) };
+
+      const response = yield* Effect.tryPromise({
+        catch: (e) =>
+          new VertexAiError({
+            message: `Vertex embedding request failed: ${e instanceof Error ? e.message : String(e)}`,
+          }),
+        try: () =>
+          fetch(endpoint, {
+            body: JSON.stringify(body),
+            headers: {
+              "Authorization": `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            method: "POST",
+          }),
+      });
+
+      if (!response.ok) {
+        const errorText = yield* Effect.tryPromise({
+          catch: () => new VertexAiError({ message: `HTTP ${response.status}`, status: response.status }),
+          try: () => response.text(),
+        });
+        return yield* Effect.fail(new VertexAiError({ message: errorText, status: response.status }));
+      }
+
+      const json: unknown = yield* Effect.tryPromise({
+        catch: () => new VertexAiError({ message: "Failed to parse embedding response" }),
+        try: () => response.json(),
+      });
+
+      const values = parseEmbeddingsBatch(json);
+      if (!values || values.length !== texts.length) {
+        return yield* Effect.fail(new VertexAiError({ message: "Embedding response count mismatch" }));
+      }
+      return values;
+    }).pipe(
+      Effect.timeoutFail({
+        duration: TIMEOUT,
+        onTimeout: () => new VertexAiError({ message: "Vertex embedding request timed out (300s)" }),
+      }),
+    );
+
+  const embedText = (text: string): Effect.Effect<readonly number[], VertexAiError> =>
+    Effect.gen(function* () {
+      const batch = yield* embedBatch([text]);
+      return batch[0] ?? [];
+    });
+
+  return { embedBatch, embedText, generateContent, generateJson } satisfies VertexAiService;
 });
 
 export const VertexAiLive: Layer.Layer<VertexAiService, VertexAiError> = Layer.effect(

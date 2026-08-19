@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { extractVertexText, parseEmbeddingValues, parseJsonFenced } from "./vertex.js";
+import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL, extractVertexText, parseEmbeddingValues, parseEmbeddingsBatch, parseJsonFenced } from "./vertex.js";
 
 describe("extractVertexText", () => {
   it("extracts text from a generateContent response", () => {
@@ -30,5 +30,26 @@ describe("parseEmbeddingValues", () => {
 describe("parseJsonFenced", () => {
   it("strips markdown fences", () => {
     expect(parseJsonFenced('```json\n{"a":1}\n```')).toEqual({ a: 1 });
+  });
+});
+
+describe("embeddings", () => {
+  it("exposes the embedding model config", () => {
+    expect(EMBEDDING_MODEL).toBe("text-embedding-005");
+    expect(EMBEDDING_DIMENSIONS).toBe(768);
+  });
+
+  it("parses a batch predict response", () => {
+    const json = {
+      predictions: [
+        { embeddings: { values: [0.1, 0.2] } },
+        { embeddings: { values: [0.3, 0.4] } },
+      ],
+    };
+    expect(parseEmbeddingsBatch(json)).toEqual([[0.1, 0.2], [0.3, 0.4]]);
+  });
+
+  it("returns undefined for a malformed batch response", () => {
+    expect(parseEmbeddingsBatch({ predictions: "nope" })).toBeUndefined();
   });
 });

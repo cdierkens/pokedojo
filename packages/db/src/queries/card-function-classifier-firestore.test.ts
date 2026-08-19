@@ -53,6 +53,8 @@ const CARD_SEARCH_FAKE: CardSearch = {
 };
 
 const VERTEX_FAKE: VertexAiService = {
+  embedBatch: () => Effect.succeed([]),
+  embedText: () => Effect.succeed([]),
   generateContent: () => Effect.succeed(""),
   generateJson: () =>
     Effect.succeed({
@@ -75,6 +77,8 @@ describe("CardFunctionClassifier", () => {
     });
     let llmCalled = false;
     const vertex: VertexAiService = {
+      embedBatch: () => Effect.succeed([]),
+      embedText: () => Effect.succeed([]),
       generateContent: () => Effect.succeed(""),
       generateJson: () => {
         llmCalled = true;
@@ -106,6 +110,8 @@ describe("CardFunctionClassifier", () => {
 
   it("clamps strength and confidence to [0,1]", async () => {
     const vertex: VertexAiService = {
+      embedBatch: () => Effect.succeed([]),
+      embedText: () => Effect.succeed([]),
       generateContent: () => Effect.succeed(""),
       generateJson: () =>
         Effect.succeed({
@@ -138,6 +144,8 @@ describe("CardFunctionClassifier", () => {
 
   it("drops entries with an unknown verb from the LLM response", async () => {
     const vertex: VertexAiService = {
+      embedBatch: () => Effect.succeed([]),
+      embedText: () => Effect.succeed([]),
       generateContent: () => Effect.succeed(""),
       generateJson: () =>
         Effect.succeed({
