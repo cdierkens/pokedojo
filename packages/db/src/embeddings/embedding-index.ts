@@ -6,7 +6,7 @@
  */
 import { Storage } from "@google-cloud/storage";
 import { cosineSimilarity } from "@pokedojo/logic";
-import { Context, Data, Effect, Layer, Schema } from "effect";
+import { Context, Data, Effect, Layer, Schema, SynchronizedRef } from "effect";
 
 export interface EmbeddingIndex {
   readonly getVector: (
@@ -52,11 +52,8 @@ const EmbeddingsBlobSchema = Schema.Struct({
 export function makeEmbeddingIndex(
   loadBlob: () => Effect.Effect<string, EmbeddingIndexError>,
 ): EmbeddingIndex {
-  let cache: null | ReadonlyMap<string, readonly number[]> = null;
-
-  const load = (): Effect.Effect<ReadonlyMap<string, readonly number[]>, EmbeddingIndexError> =>
+  const loadMap = (): Effect.Effect<ReadonlyMap<string, readonly number[]>, EmbeddingIndexError> =>
     Effect.gen(function* () {
-      if (cache !== null) return cache;
       const raw = yield* loadBlob();
       const parsed = yield* Effect.try({
         catch: (e) =>
@@ -68,9 +65,19 @@ export function makeEmbeddingIndex(
       const decoded = yield* Schema.decodeUnknown(EmbeddingsBlobSchema)(parsed).pipe(
         Effect.mapError((e) => new EmbeddingIndexError({ message: `Invalid embedding blob: ${String(e)}` })),
       );
-      cache = new Map(Object.entries(decoded.vectors));
-      return cache;
+      return new Map(Object.entries(decoded.vectors));
     });
+
+  const runner = SynchronizedRef.unsafeMake<
+    Effect.Effect<ReadonlyMap<string, readonly number[]>, EmbeddingIndexError> | null
+  >(null);
+
+  const load = (): Effect.Effect<ReadonlyMap<string, readonly number[]>, EmbeddingIndexError> =>
+    SynchronizedRef.modifyEffect(runner, (existing) =>
+      existing === null
+        ? Effect.map(Effect.cached(loadMap()), (cached) => [cached, cached])
+        : Effect.succeed([existing, existing]),
+    ).pipe(Effect.flatMap((cached) => cached));
 
   return {
     getVector: (cardId) =>

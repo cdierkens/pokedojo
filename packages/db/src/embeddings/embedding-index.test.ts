@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Duration, Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { makeEmbeddingIndex } from "./embedding-index.js";
@@ -40,5 +40,20 @@ describe("EmbeddingIndex", () => {
     const index = makeEmbeddingIndex(loadBlob);
     const result = await Effect.runPromise(index.size());
     expect(result).toBe(3);
+  });
+
+  it("loads the blob only once across concurrent first access", async () => {
+    let calls = 0;
+    const index = makeEmbeddingIndex(() =>
+      Effect.gen(function* () {
+        calls += 1;
+        yield* Effect.sleep(Duration.millis(10));
+        return BLOB;
+      }),
+    );
+    await Effect.runPromise(
+      Effect.all([index.search([1, 0, 0], 2), index.search([1, 0, 0], 2)]),
+    );
+    expect(calls).toBe(1);
   });
 });
