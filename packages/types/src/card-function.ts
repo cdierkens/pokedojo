@@ -44,10 +44,10 @@ export type FunctionSource = (typeof FUNCTION_SOURCES)[number];
 /** A single function relation on a card. */
 export const CardFunctionEntrySchema = S.Struct({
   confidence: S.Number,
-  function: S.Literal("draw", "tutor", "accel", "recover", "heal", "gust", "pivot", "lock", "hand-disrupt", "energy-deny", "mill", "spread", "boost", "condition", "protect", "ramp"),
+  function: S.Literal(...CARD_FUNCTION_VERBS),
   primary: S.Boolean,
   scope: S.NullOr(S.String),
-  source: S.Literal("ability", "attack", "item", "supporter", "stadium", "tool", "pokemon", "energy"),
+  source: S.Literal(...FUNCTION_SOURCES),
   strength: S.Number,
   target: S.NullOr(S.String),
 });

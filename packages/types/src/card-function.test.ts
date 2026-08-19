@@ -1,7 +1,7 @@
 import { Schema as S } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { CARD_FUNCTION_VERBS, CardFunctionsSchema, FUNCTION_SOURCES } from "./card-function.js";
+import { CARD_FUNCTION_VERBS, CardFunctionEntrySchema, CardFunctionsSchema, FUNCTION_SOURCES } from "./card-function.js";
 
 describe("card-function taxonomy", () => {
   it("defines 16 seed verbs", () => {
@@ -49,5 +49,20 @@ describe("CardFunctionsSchema", () => {
       }],
     });
     expect(result._tag).toBe("Left");
+  });
+
+  it("accepts every seed verb through the entry schema", () => {
+    for (const verb of CARD_FUNCTION_VERBS) {
+      const result = S.decodeUnknownEither(CardFunctionEntrySchema)({
+        function: verb,
+        target: null,
+        source: "supporter",
+        scope: null,
+        primary: true,
+        strength: 0.9,
+        confidence: 0.9,
+      });
+      expect(result._tag).toBe("Right");
+    }
   });
 });
