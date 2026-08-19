@@ -201,3 +201,17 @@ export const GlossaryConceptSchema = S.Struct({
 });
 
 export type GlossaryConcept = S.Schema.Type<typeof GlossaryConceptSchema>;
+
+export {
+  CARD_FUNCTION_VERBS,
+  CardFunctionEntrySchema,
+  CardFunctionsSchema,
+  FUNCTION_SOURCES,
+  LOW_CONFIDENCE_THRESHOLD,
+} from "./card-function.js";
+export type {
+  CardFunctionEntry,
+  CardFunctionVerb,
+  CardFunctions,
+  FunctionSource,
+} from "./card-function.js";
