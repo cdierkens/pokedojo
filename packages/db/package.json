@@ -25,6 +25,7 @@
   "dependencies": {
     "@effect/platform": "^0.96.1",
     "@google-cloud/firestore": "^8.6.0",
+    "@google-cloud/storage": "^7.19.0",
     "@pokedojo/logic": "workspace:^",
     "@pokedojo/types": "workspace:*",
     "effect": "^3.21.2",

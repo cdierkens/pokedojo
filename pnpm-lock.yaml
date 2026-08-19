@@ -466,6 +466,9 @@ importers:
       '@google-cloud/firestore':
         specifier: ^8.6.0
         version: 8.6.0
+      '@google-cloud/storage':
+        specifier: ^7.19.0
+        version: 7.19.0
       '@pokedojo/logic':
         specifier: workspace:^
         version: link:../logic
