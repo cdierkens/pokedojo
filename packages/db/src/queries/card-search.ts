@@ -72,6 +72,7 @@ export interface CardSearchResult {
   readonly name: string;
   readonly regulationMark: null | string;
   readonly retreat: null | number;
+  readonly searchTokens: readonly string[];
   readonly setName: string;
   readonly stage: null | string;
   readonly suffix: null | string;
