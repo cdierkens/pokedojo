@@ -28,9 +28,11 @@ describe("CardFunctionsSchema", () => {
         strength: 0.9,
         target: "energy",
       }],
+      functions: ["accel"],
     });
     expect(result.entries[0].function).toBe("accel");
     expect(result.entries[0].primary).toBe(true);
+    expect(result.functions).toEqual(["accel"]);
   });
 
   it("rejects an unknown function verb", () => {
@@ -47,6 +49,7 @@ describe("CardFunctionsSchema", () => {
         strength: 0.9,
         target: null,
       }],
+      functions: [],
     });
     expect(result._tag).toBe("Left");
   });

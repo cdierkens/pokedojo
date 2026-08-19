@@ -68,6 +68,18 @@ export function makeCardFunctionQueries(
           return out;
         },
       }),
+
+    findByFunction: (fn, limit) =>
+      Effect.tryPromise({
+        catch: (err) => classifyFirestoreError("cardFunctions.findByFunction", err),
+        try: async () => {
+          const snapshot = await db.collection(COLLECTION)
+            .where("functions", "array-contains", fn)
+            .get();
+          const ids = snapshot.docs.map((d) => d.id);
+          return limit === undefined ? ids : ids.slice(0, limit);
+        },
+      }),
   };
 }
 

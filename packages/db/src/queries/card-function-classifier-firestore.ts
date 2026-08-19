@@ -87,6 +87,7 @@ export function makeCardFunctionClassifier(
             strength: e.strength,
             target: e.target,
           })),
+          functions: [...new Set(entries.map((e) => e.function))],
         });
       },
     });

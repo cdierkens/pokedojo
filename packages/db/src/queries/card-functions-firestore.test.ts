@@ -17,6 +17,17 @@ function buildMockDb(docs: Record<string, Record<string, unknown>>) {
         .filter(([k]) => k.startsWith(`${collectionName}/`))
         .map(([k, data]) => ({ data: () => data, id: k.slice(collectionName.length + 1) })),
     }),
+    where: (_field: string, _op: string, value: string) => ({
+      get: async () => ({
+        docs: Object.entries(docs)
+          .filter(([k]) => k.startsWith(`${collectionName}/`))
+          .filter(([, data]) => {
+            const arr = data.functions;
+            return Array.isArray(arr) && arr.includes(value);
+          })
+          .map(([k, data]) => ({ id: k.slice(collectionName.length + 1), data: () => data })),
+      }),
+    }),
   });
   return { collection: vi.fn().mockImplementation(mockCollection) } as unknown as FirebaseFirestore.Firestore;
 }
@@ -39,6 +50,7 @@ describe("CardFunctionQueries (Firestore)", () => {
         classifiedAt: "2026-08-18T00:00:00Z",
         classifiedBy: "llm",
         entries: [ENTRY],
+        functions: ["accel"],
       },
     }));
 
@@ -59,6 +71,7 @@ describe("CardFunctionQueries (Firestore)", () => {
         classifiedAt: "2026-08-18T00:00:00Z",
         classifiedBy: "llm",
         entries: [ENTRY],
+        functions: ["accel"],
       },
     }));
 
@@ -74,16 +87,40 @@ describe("CardFunctionQueries (Firestore)", () => {
         classifiedAt: "2026-08-18T00:00:00Z",
         classifiedBy: "llm",
         entries: [{ ...ENTRY, confidence: 0.4 }],
+        functions: ["accel"],
       },
       "card_functions/SSP-077": {
         cardId: "SSP-077",
         classifiedAt: "2026-08-18T00:00:00Z",
         classifiedBy: "llm",
         entries: [{ ...ENTRY, confidence: 0.9 }],
+        functions: ["accel"],
       },
     }));
 
     const result = await Effect.runPromise(queries.listLowConfidence(0.7));
     expect(result.map((d) => d.cardId)).toEqual(["SSP-076"]);
+  });
+
+  it("reverse-looks-up cardIds by function", async () => {
+    const queries = makeCardFunctionQueries(buildMockDb({
+      "card_functions/SSP-076": {
+        cardId: "SSP-076",
+        functions: ["accel"],
+        classifiedAt: "2026-08-18T00:00:00Z",
+        classifiedBy: "llm",
+        entries: [ENTRY],
+      },
+      "card_functions/SSP-077": {
+        cardId: "SSP-077",
+        functions: ["heal"],
+        classifiedAt: "2026-08-18T00:00:00Z",
+        classifiedBy: "llm",
+        entries: [{ ...ENTRY, function: "heal" }],
+      },
+    }));
+
+    const result = await Effect.runPromise(queries.findByFunction("accel"));
+    expect(result).toEqual(["SSP-076"]);
   });
 });

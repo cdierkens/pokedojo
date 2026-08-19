@@ -20,6 +20,7 @@ function makeCard(cardId: string): CardSearchResult {
     name: "Dark Patch",
     regulationMark: "G",
     retreat: null,
+    searchTokens: [],
     setName: "Scarlet & Violet",
     stage: null,
     suffix: null,
@@ -73,6 +74,7 @@ describe("CardFunctionClassifier", () => {
         classifiedAt: "2026-08-18T00:00:00Z",
         classifiedBy: "llm",
         entries: [{ confidence: 0.85, function: "accel", primary: true, scope: "generic", source: "supporter", strength: 0.9, target: "energy" }],
+        functions: ["accel"],
       },
     });
     let llmCalled = false;

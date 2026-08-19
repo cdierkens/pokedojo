@@ -23,6 +23,12 @@ export interface CardFunctionQueries {
     threshold: number,
     limit?: number,
   ) => Effect.Effect<readonly CardFunctions[], FirestoreInfraError>;
+
+  /** Reverse lookup: cardIds whose classification includes `fn`. */
+  readonly findByFunction: (
+    fn: string,
+    limit?: number,
+  ) => Effect.Effect<readonly string[], FirestoreInfraError>;
 }
 
 export const CardFunctionQueries = Context.GenericTag<CardFunctionQueries>(

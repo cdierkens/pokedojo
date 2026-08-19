@@ -60,6 +60,7 @@ export const CardFunctionsSchema = S.Struct({
   classifiedAt: S.String,
   classifiedBy: S.Literal("llm", "manual", "seed"),
   entries: S.Array(CardFunctionEntrySchema),
+  functions: S.Array(S.String),
 });
 
 export type CardFunctions = S.Schema.Type<typeof CardFunctionsSchema>;
