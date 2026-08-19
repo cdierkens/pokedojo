@@ -98,10 +98,19 @@ new gcp.firestore.Index("katas-slug-index", {
 
 const { deploySa, repository, wifProvider } = createCiCd({ githubRepo, project, region });
 
+// --- GCS: card embeddings blob (dense search modality) ---
+
+const embeddingsBucket = new gcp.storage.Bucket("card-embeddings", {
+    name: `${project}-card-embeddings`,
+    location: "US",
+    uniformBucketLevelAccess: true,
+});
+
 // --- Web ---
 
 const { devService, prodService } = createWebServices({
     deploySaEmail: deploySa.email,
+    embeddingsBucketName: embeddingsBucket.name,
     project,
     region,
 });
@@ -110,6 +119,7 @@ const { devService, prodService } = createWebServices({
 
 const { ingestService } = createIngestInfra({
     deploySaEmail: deploySa.email,
+    embeddingsBucketName: embeddingsBucket.name,
     project,
     region,
 });
