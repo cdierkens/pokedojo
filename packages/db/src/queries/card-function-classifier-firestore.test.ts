@@ -118,4 +118,39 @@ describe("CardFunctionClassifier", () => {
     expect(result[0]?.strength).toBe(1);
     expect(result[0]?.confidence).toBe(1);
   });
+
+  it("fails with CardFunctionClassifyError when the card is not found", async () => {
+    const noCard: CardSearch = {
+      getByDocId: () => Effect.succeed(null),
+      searchByToken: () => Effect.succeed([]),
+      searchByTokens: () => Effect.succeed([]),
+    };
+    const classifier = makeCardFunctionClassifier(makeMockDb({}), noCard, VERTEX_FAKE);
+
+    const result = await Effect.runPromise(
+      classifier.classify("NOPE-001").pipe(Effect.either),
+    );
+    expect(result._tag).toBe("Left");
+    if (result._tag === "Left") {
+      expect(result.left._tag).toBe("CardFunctionClassifyError");
+    }
+  });
+
+  it("drops entries with an unknown verb from the LLM response", async () => {
+    const vertex: VertexAiService = {
+      generateContent: () => Effect.succeed(""),
+      generateJson: () =>
+        Effect.succeed({
+          entries: [
+            { function: "accel", target: null, source: "supporter", scope: null, strength: 0.9, confidence: 0.9 },
+            { function: "not-a-verb", target: null, source: "supporter", scope: null, strength: 0.9, confidence: 0.9 },
+          ],
+        }),
+    };
+    const classifier = makeCardFunctionClassifier(makeMockDb({}), CARD_SEARCH_FAKE, vertex);
+
+    const result = await Effect.runPromise(classifier.classify("SSP-076"));
+    expect(result).toHaveLength(1);
+    expect(result[0]?.function).toBe("accel");
+  });
 });

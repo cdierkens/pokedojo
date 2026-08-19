@@ -15,11 +15,6 @@ export interface CardFunctionClassifier {
   readonly classify: (
     cardId: string,
   ) => Effect.Effect<readonly CardFunctionEntry[], CardFunctionClassifierError>;
-
-  /** Classify many cards; returns a map of cardId → entries. */
-  readonly classifyMany: (
-    cardIds: readonly string[],
-  ) => Effect.Effect<ReadonlyMap<string, readonly CardFunctionEntry[]>, CardFunctionClassifierError>;
 }
 
 export type CardFunctionClassifierError = CardFunctionClassifyError | FirestoreInfraError;

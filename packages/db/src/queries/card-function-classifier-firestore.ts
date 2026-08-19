@@ -131,23 +131,6 @@ export function makeCardFunctionClassifier(
 
   return {
     classify: (cardId) => classifyCard(cardId),
-
-    classifyMany: (cardIds) =>
-      Effect.gen(function* () {
-        const unique = [...new Set(cardIds)];
-        if (unique.length === 0) return new Map<string, readonly CardFunctionEntry[]>();
-        const results = yield* Effect.all(
-          unique.map((id) => classifyCard(id).pipe(Effect.either)),
-          { concurrency: "unbounded" },
-        );
-        const map = new Map<string, readonly CardFunctionEntry[]>();
-        for (let i = 0; i < unique.length; i++) {
-          const res = results[i];
-          const id = unique[i];
-          if (res._tag === "Right" && id !== undefined) map.set(id, res.right);
-        }
-        return map;
-      }),
   };
 }
 
@@ -162,6 +145,8 @@ function applyPrimary(entries: readonly CardFunctionEntry[]): readonly CardFunct
 
 function buildCardPrompt(card: CardSearchResult): string {
   const lines: string[] = [`Name: ${card.name}`, `Category: ${card.category ?? ""}`];
+  if (card.trainerType !== null) lines.push(`Trainer type: ${card.trainerType}`);
+  if (card.energyType !== null) lines.push(`Energy type: ${card.energyType}`);
   if (card.stage !== null) lines.push(`Stage: ${card.stage}`);
   if (card.effect !== null) lines.push(`Effect: ${card.effect}`);
   for (const a of card.abilities ?? []) lines.push(`Ability ${a.name ?? ""}: ${a.effect ?? ""}`);
