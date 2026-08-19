@@ -54,13 +54,13 @@ describe("CardFunctionsSchema", () => {
   it("accepts every seed verb through the entry schema", () => {
     for (const verb of CARD_FUNCTION_VERBS) {
       const result = S.decodeUnknownEither(CardFunctionEntrySchema)({
-        function: verb,
-        target: null,
-        source: "supporter",
-        scope: null,
-        primary: true,
-        strength: 0.9,
         confidence: 0.9,
+        function: verb,
+        primary: true,
+        scope: null,
+        source: "supporter",
+        strength: 0.9,
+        target: null,
       });
       expect(result._tag).toBe("Right");
     }
