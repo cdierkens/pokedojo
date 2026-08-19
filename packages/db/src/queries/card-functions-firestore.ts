@@ -46,7 +46,8 @@ export function makeCardFunctionQueries(
         const map = new Map<string, readonly CardFunctionEntry[]>();
         for (let i = 0; i < unique.length; i++) {
           const doc = docs[i];
-          if (doc !== null) map.set(unique[i]!, doc.entries);
+          const id = unique[i];
+          if (doc !== null && id !== undefined) map.set(id, doc.entries);
         }
         return map;
       }),
