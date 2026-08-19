@@ -43,13 +43,13 @@ export type FunctionSource = (typeof FUNCTION_SOURCES)[number];
 
 /** A single function relation on a card. */
 export const CardFunctionEntrySchema = S.Struct({
-  function: S.Literal("draw", "tutor", "accel", "recover", "heal", "gust", "pivot", "lock", "hand-disrupt", "energy-deny", "mill", "spread", "boost", "condition", "protect", "ramp"),
-  target: S.NullOr(S.String),
-  source: S.Literal("ability", "attack", "item", "supporter", "stadium", "tool", "pokemon", "energy"),
-  scope: S.NullOr(S.String),
-  primary: S.Boolean,
-  strength: S.Number,
   confidence: S.Number,
+  function: S.Literal("draw", "tutor", "accel", "recover", "heal", "gust", "pivot", "lock", "hand-disrupt", "energy-deny", "mill", "spread", "boost", "condition", "protect", "ramp"),
+  primary: S.Boolean,
+  scope: S.NullOr(S.String),
+  source: S.Literal("ability", "attack", "item", "supporter", "stadium", "tool", "pokemon", "energy"),
+  strength: S.Number,
+  target: S.NullOr(S.String),
 });
 
 export type CardFunctionEntry = S.Schema.Type<typeof CardFunctionEntrySchema>;
@@ -57,9 +57,9 @@ export type CardFunctionEntry = S.Schema.Type<typeof CardFunctionEntrySchema>;
 /** A card's function classification, stored in the `card_functions` collection. */
 export const CardFunctionsSchema = S.Struct({
   cardId: S.String,
-  entries: S.Array(CardFunctionEntrySchema),
   classifiedAt: S.String,
   classifiedBy: S.Literal("llm", "manual", "seed"),
+  entries: S.Array(CardFunctionEntrySchema),
 });
 
 export type CardFunctions = S.Schema.Type<typeof CardFunctionsSchema>;

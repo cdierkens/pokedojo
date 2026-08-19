@@ -20,13 +20,13 @@ describe("CardFunctionsSchema", () => {
       classifiedAt: "2026-08-18T00:00:00Z",
       classifiedBy: "llm",
       entries: [{
-        function: "accel",
-        target: "energy",
-        source: "supporter",
-        scope: "generic",
-        primary: true,
-        strength: 0.9,
         confidence: 0.85,
+        function: "accel",
+        primary: true,
+        scope: "generic",
+        source: "supporter",
+        strength: 0.9,
+        target: "energy",
       }],
     });
     expect(result.entries[0].function).toBe("accel");
@@ -39,13 +39,13 @@ describe("CardFunctionsSchema", () => {
       classifiedAt: "2026-08-18T00:00:00Z",
       classifiedBy: "llm",
       entries: [{
-        function: "not-a-function",
-        target: null,
-        source: "supporter",
-        scope: null,
-        primary: true,
-        strength: 0.9,
         confidence: 0.85,
+        function: "not-a-function",
+        primary: true,
+        scope: null,
+        source: "supporter",
+        strength: 0.9,
+        target: null,
       }],
     });
     expect(result._tag).toBe("Left");
