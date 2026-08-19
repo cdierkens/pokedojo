@@ -1,0 +1,112 @@
+import type { CardFunctionEntry } from "@pokedojo/types";
+
+import { Effect } from "effect";
+import { describe, expect, it } from "vitest";
+
+import type { EmbeddingIndex } from "../embeddings/embedding-index.js";
+import type { VertexAiService } from "../llm/vertex.js";
+import type { ArchetypeProfileQueries } from "./archetype-profiles.js";
+import type { CardFunctionQueryParser } from "./card-function-parser.js";
+import type { CardFunctionQueries } from "./card-functions.js";
+import type { CardSearch } from "./card-search.js";
+
+import { makeCardFunctionSearch } from "./card-function-search-live.js";
+
+const HEAL_ENTRY: CardFunctionEntry = {
+  confidence: 0.85,
+  function: "heal",
+  primary: true,
+  scope: null,
+  source: "supporter",
+  strength: 0.9,
+  target: "damage",
+};
+
+const HEAL_CARD = {
+  abilities: null, attacks: null, category: "trainer", dexId: null, docId: "SSP-076",
+  effect: "Heal 100 damage from your Active Pokémon.", energyType: null, evolveFrom: null,
+  hp: null, name: "Jumbo Ice Cream", regulationMark: "H", retreat: null, searchTokens: ["heal", "100", "damage", "active", "pokemon"],
+  setName: "Surging Sparks", stage: null, suffix: null, trainerType: "Item", types: null,
+  weaknesses: null,
+};
+
+const ATTACKER_CARD = {
+  ...HEAL_CARD,
+  docId: "SSP-200",
+  effect: null,
+  name: "Random Attacker",
+  searchTokens: ["random", "attacker"],
+};
+
+const CARD_SEARCH: CardSearch = {
+  getByDocId: (id) => Effect.succeed(id === "SSP-076" ? HEAL_CARD : ATTACKER_CARD),
+  searchByToken: () => Effect.succeed([]),
+  searchByTokens: () => Effect.succeed([HEAL_CARD]),
+};
+
+const FUNCTIONS: CardFunctionQueries = {
+  findByFunction: (fn) => Effect.succeed(fn === "heal" ? ["SSP-076"] : []),
+  getForCard: () => Effect.succeed(null),
+  getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]]])),
+  listLowConfidence: () => Effect.succeed([]),
+};
+
+const INDEX: EmbeddingIndex = {
+  getVector: () => Effect.succeed(null),
+  search: () => Effect.succeed([{ cardId: "SSP-200", score: 0.9 }, { cardId: "SSP-076", score: 0.6 }]),
+  size: () => Effect.succeed(2),
+};
+
+const PROFILES: ArchetypeProfileQueries = {
+  listAll: () => Effect.succeed([]),
+};
+
+const PARSER: CardFunctionQueryParser = {
+  parse: () =>
+    Effect.succeed({
+      attributes: {},
+      freeTextForVector: "heal damage",
+      functions: [{ function: "heal" }],
+      tilt: "structured",
+    }),
+};
+
+const VERTEX: VertexAiService = {
+  embedBatch: () => Effect.succeed([]),
+  embedText: () => Effect.succeed([1, 0, 0]),
+  generateContent: () => Effect.succeed(""),
+  generateJson: () => Effect.succeed({}),
+};
+
+describe("CardFunctionSearch", () => {
+  it("ranks the structured function match above the dense-only match", async () => {
+    const search = makeCardFunctionSearch({
+      cards: CARD_SEARCH,
+      functions: FUNCTIONS,
+      index: INDEX,
+      parser: PARSER,
+      profiles: PROFILES,
+      vertex: VERTEX,
+    });
+
+    const results = await Effect.runPromise(
+      search.search({ text: "what heals damage" }),
+    );
+
+    expect(results.length).toBeGreaterThanOrEqual(1);
+    expect(results[0]?.cardId).toBe("SSP-076");
+    expect(results[0]?.matchedEntries.map((e) => e.function)).toContain("heal");
+  });
+
+  it("filters by attributes", async () => {
+    const search = makeCardFunctionSearch({
+      cards: CARD_SEARCH, functions: FUNCTIONS, index: INDEX, parser: PARSER, profiles: PROFILES, vertex: VERTEX,
+    });
+
+    const results = await Effect.runPromise(
+      search.search({ attributes: { category: "energy" } }),
+    );
+
+    expect(results).toHaveLength(0);
+  });
+});
