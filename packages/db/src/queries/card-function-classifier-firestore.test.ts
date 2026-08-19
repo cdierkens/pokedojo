@@ -142,8 +142,8 @@ describe("CardFunctionClassifier", () => {
       generateJson: () =>
         Effect.succeed({
           entries: [
-            { function: "accel", target: null, source: "supporter", scope: null, strength: 0.9, confidence: 0.9 },
-            { function: "not-a-verb", target: null, source: "supporter", scope: null, strength: 0.9, confidence: 0.9 },
+            { confidence: 0.9, function: "accel", scope: null, source: "supporter", strength: 0.9, target: null },
+            { confidence: 0.9, function: "not-a-verb", scope: null, source: "supporter", strength: 0.9, target: null },
           ],
         }),
     };
