@@ -17,6 +17,12 @@ import { GoogleAuth } from "google-auth-library";
 // ---------------------------------------------------------------------------
 
 export interface VertexAiService {
+  /** Embed many texts in one predict request. Returns vectors in input order. */
+  readonly embedBatch: (texts: readonly string[]) => Effect.Effect<readonly (readonly number[])[], VertexAiError>;
+
+  /** Embed a single text into a dense vector. */
+  readonly embedText: (text: string) => Effect.Effect<readonly number[], VertexAiError>;
+
   /** Call generateContent and return the raw text response. */
   readonly generateContent: (options: {
     jsonMode?: boolean;
@@ -33,12 +39,6 @@ export interface VertexAiService {
     prompt: string;
     systemPrompt?: string;
   }) => Effect.Effect<unknown, VertexAiError | VertexParseError>;
-
-  /** Embed a single text into a dense vector. */
-  readonly embedText: (text: string) => Effect.Effect<readonly number[], VertexAiError>;
-
-  /** Embed many texts in one predict request. Returns vectors in input order. */
-  readonly embedBatch: (texts: readonly string[]) => Effect.Effect<readonly (readonly number[])[], VertexAiError>;
 }
 
 export type VertexModel = "gemini-2.5-flash" | "gemini-2.5-pro";
@@ -74,10 +74,6 @@ const TIMEOUT = Duration.seconds(300);
 export const EMBEDDING_MODEL = "text-embedding-005";
 export const EMBEDDING_DIMENSIONS = 768;
 
-function buildEmbedEndpoint(): string {
-  return `https://${GCP_REGION}-aiplatform.googleapis.com/v1/projects/${GCP_PROJECT}/locations/${GCP_REGION}/publishers/google/models/${EMBEDDING_MODEL}:predict`;
-}
-
 export function extractVertexText(json: unknown): string | undefined {
   if (typeof json !== "object" || json === null) return undefined;
   if (!hasKey(json, "candidates")) return undefined;
@@ -96,30 +92,6 @@ export function extractVertexText(json: unknown): string | undefined {
   if (!hasKey(part, "text")) return undefined;
   const text = part.text;
   return typeof text === "string" ? text : undefined;
-}
-
-// ---------------------------------------------------------------------------
-// Pure helpers (exported for tests)
-// ---------------------------------------------------------------------------
-
-export function parseEmbeddingValues(json: unknown): readonly number[] | undefined {
-  if (typeof json !== "object" || json === null) return undefined;
-  if (!hasKey(json, "predictions")) return undefined;
-  const predictions = json.predictions;
-  if (!Array.isArray(predictions) || predictions.length === 0) return undefined;
-  const first: unknown = predictions[0];
-  if (typeof first !== "object" || first === null) return undefined;
-  if (!hasKey(first, "embeddings")) return undefined;
-  const embeddings = first.embeddings;
-  if (typeof embeddings !== "object" || embeddings === null) return undefined;
-  if (!hasKey(embeddings, "values")) return undefined;
-  const values = embeddings.values;
-  if (!Array.isArray(values)) return undefined;
-  const nums: number[] = [];
-  for (const v of values) {
-    if (typeof v === "number") nums.push(v);
-  }
-  return nums.length > 0 ? nums : undefined;
 }
 
 export function parseEmbeddingsBatch(json: unknown): readonly (readonly number[])[] | undefined {
@@ -146,6 +118,30 @@ export function parseEmbeddingsBatch(json: unknown): readonly (readonly number[]
   return out;
 }
 
+// ---------------------------------------------------------------------------
+// Pure helpers (exported for tests)
+// ---------------------------------------------------------------------------
+
+export function parseEmbeddingValues(json: unknown): readonly number[] | undefined {
+  if (typeof json !== "object" || json === null) return undefined;
+  if (!hasKey(json, "predictions")) return undefined;
+  const predictions = json.predictions;
+  if (!Array.isArray(predictions) || predictions.length === 0) return undefined;
+  const first: unknown = predictions[0];
+  if (typeof first !== "object" || first === null) return undefined;
+  if (!hasKey(first, "embeddings")) return undefined;
+  const embeddings = first.embeddings;
+  if (typeof embeddings !== "object" || embeddings === null) return undefined;
+  if (!hasKey(embeddings, "values")) return undefined;
+  const values = embeddings.values;
+  if (!Array.isArray(values)) return undefined;
+  const nums: number[] = [];
+  for (const v of values) {
+    if (typeof v === "number") nums.push(v);
+  }
+  return nums.length > 0 ? nums : undefined;
+}
+
 export function parseJsonFenced(text: string): unknown {
   const trimmed = text.trim();
   if (trimmed.startsWith("```")) {
@@ -156,6 +152,10 @@ export function parseJsonFenced(text: string): unknown {
     }
   }
   return JSON.parse(trimmed);
+}
+
+function buildEmbedEndpoint(): string {
+  return `https://${GCP_REGION}-aiplatform.googleapis.com/v1/projects/${GCP_PROJECT}/locations/${GCP_REGION}/publishers/google/models/${EMBEDDING_MODEL}:predict`;
 }
 
 function buildEndpoint(model: string): string {
@@ -310,7 +310,7 @@ const makeVertexAiService = Effect.gen(function* () {
       });
 
       const values = parseEmbeddingsBatch(json);
-      if (!values || values.length !== texts.length) {
+      if (values?.length !== texts.length) {
         return yield* Effect.fail(new VertexAiError({ message: "Embedding response count mismatch" }));
       }
       return values;

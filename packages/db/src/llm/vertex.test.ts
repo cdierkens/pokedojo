@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL, extractVertexText, parseEmbeddingValues, parseEmbeddingsBatch, parseJsonFenced } from "./vertex.js";
+import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL, extractVertexText, parseEmbeddingsBatch, parseEmbeddingValues, parseJsonFenced } from "./vertex.js";
 
 describe("extractVertexText", () => {
   it("extracts text from a generateContent response", () => {
