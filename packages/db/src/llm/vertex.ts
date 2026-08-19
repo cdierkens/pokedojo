@@ -110,7 +110,8 @@ export function parseEmbeddingsBatch(json: unknown): readonly (readonly number[]
     if (!Array.isArray(values)) return undefined;
     const nums: number[] = [];
     for (const v of values) {
-      if (typeof v === "number") nums.push(v);
+      if (typeof v !== "number" || !Number.isFinite(v)) return undefined;
+      nums.push(v);
     }
     if (nums.length === 0) return undefined;
     out.push(nums);
@@ -198,24 +199,9 @@ const makeVertexAiService = Effect.gen(function* () {
       },
     });
 
-  const generateContent: VertexAiService["generateContent"] = (options) =>
+  const postJson = (endpoint: string, body: unknown): Effect.Effect<unknown, VertexAiError> =>
     Effect.gen(function* () {
       const token = yield* getToken();
-      const endpoint = buildEndpoint(options.model);
-
-      const body: Record<string, unknown> = {
-        contents: [{ parts: [{ text: options.prompt }], role: "user" }],
-        generationConfig: {
-          maxOutputTokens: options.maxOutputTokens ?? 8192,
-          temperature: options.jsonMode ? 0.1 : 0.7,
-          ...(options.jsonMode && { responseMimeType: "application/json" }),
-        },
-      };
-
-      if (options.systemPrompt) {
-        body.systemInstruction = { parts: [{ text: options.systemPrompt }] };
-      }
-
       const response = yield* Effect.tryPromise({
         catch: (e) =>
           new VertexAiError({
@@ -242,22 +228,40 @@ const makeVertexAiService = Effect.gen(function* () {
         );
       }
 
-      const json: unknown = yield* Effect.tryPromise({
+      return yield* Effect.tryPromise({
         catch: () => new VertexAiError({ message: "Failed to parse response JSON" }),
         try: () => response.json(),
       });
-
-      const text = extractVertexText(json);
-      if (!text) {
-        return yield* Effect.fail(new VertexAiError({ message: "No text in Vertex AI response" }));
-      }
-      return text;
     }).pipe(
       Effect.timeoutFail({
         duration: TIMEOUT,
         onTimeout: () => new VertexAiError({ message: "Vertex AI request timed out (300s)" }),
       }),
     );
+
+  const generateContent: VertexAiService["generateContent"] = (options) =>
+    Effect.gen(function* () {
+      const body: Record<string, unknown> = {
+        contents: [{ parts: [{ text: options.prompt }], role: "user" }],
+        generationConfig: {
+          maxOutputTokens: options.maxOutputTokens ?? 8192,
+          temperature: options.jsonMode ? 0.1 : 0.7,
+          ...(options.jsonMode && { responseMimeType: "application/json" }),
+        },
+      };
+
+      if (options.systemPrompt) {
+        body.systemInstruction = { parts: [{ text: options.systemPrompt }] };
+      }
+
+      const json = yield* postJson(buildEndpoint(options.model), body);
+
+      const text = extractVertexText(json);
+      if (!text) {
+        return yield* Effect.fail(new VertexAiError({ message: "No text in Vertex AI response" }));
+      }
+      return text;
+    });
 
   const generateJson: VertexAiService["generateJson"] = (options) =>
     Effect.gen(function* () {
@@ -275,51 +279,13 @@ const makeVertexAiService = Effect.gen(function* () {
   const embedBatch = (texts: readonly string[]): Effect.Effect<readonly (readonly number[])[], VertexAiError> =>
     Effect.gen(function* () {
       if (texts.length === 0) return [] as const;
-      const token = yield* getToken();
-      const endpoint = buildEmbedEndpoint();
-
-      const body = { instances: texts.map((t) => ({ content: t })) };
-
-      const response = yield* Effect.tryPromise({
-        catch: (e) =>
-          new VertexAiError({
-            message: `Vertex embedding request failed: ${e instanceof Error ? e.message : String(e)}`,
-          }),
-        try: () =>
-          fetch(endpoint, {
-            body: JSON.stringify(body),
-            headers: {
-              "Authorization": `Bearer ${token}`,
-              "Content-Type": "application/json",
-            },
-            method: "POST",
-          }),
-      });
-
-      if (!response.ok) {
-        const errorText = yield* Effect.tryPromise({
-          catch: () => new VertexAiError({ message: `HTTP ${response.status}`, status: response.status }),
-          try: () => response.text(),
-        });
-        return yield* Effect.fail(new VertexAiError({ message: errorText, status: response.status }));
-      }
-
-      const json: unknown = yield* Effect.tryPromise({
-        catch: () => new VertexAiError({ message: "Failed to parse embedding response" }),
-        try: () => response.json(),
-      });
-
+      const json = yield* postJson(buildEmbedEndpoint(), { instances: texts.map((t) => ({ content: t })) });
       const values = parseEmbeddingsBatch(json);
       if (values?.length !== texts.length) {
         return yield* Effect.fail(new VertexAiError({ message: "Embedding response count mismatch" }));
       }
       return values;
-    }).pipe(
-      Effect.timeoutFail({
-        duration: TIMEOUT,
-        onTimeout: () => new VertexAiError({ message: "Vertex embedding request timed out (300s)" }),
-      }),
-    );
+    });
 
   const embedText = (text: string): Effect.Effect<readonly number[], VertexAiError> =>
     Effect.gen(function* () {
