@@ -6,14 +6,14 @@ import type { ParsedCardFunctionQuery } from "@pokedojo/logic";
 
 import { Context, Data, Effect } from "effect";
 
-export class CardFunctionParseError extends Data.TaggedError("CardFunctionParseError")<{
-  readonly message: string;
-  readonly cause?: unknown;
-}> {}
-
 export interface CardFunctionQueryParser {
   readonly parse: (text: string) => Effect.Effect<ParsedCardFunctionQuery, CardFunctionParseError>;
 }
+
+export class CardFunctionParseError extends Data.TaggedError("CardFunctionParseError")<{
+  readonly cause?: unknown;
+  readonly message: string;
+}> {}
 
 export const CardFunctionQueryParser = Context.GenericTag<CardFunctionQueryParser>(
   "@pokedojo/CardFunctionQueryParser",
