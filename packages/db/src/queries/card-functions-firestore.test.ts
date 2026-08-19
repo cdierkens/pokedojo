@@ -25,7 +25,7 @@ function buildMockDb(docs: Record<string, Record<string, unknown>>) {
             const arr = data.functions;
             return Array.isArray(arr) && arr.includes(value);
           })
-          .map(([k, data]) => ({ id: k.slice(collectionName.length + 1), data: () => data })),
+          .map(([k, data]) => ({ data: () => data, id: k.slice(collectionName.length + 1) })),
       }),
     }),
   });
@@ -106,17 +106,17 @@ describe("CardFunctionQueries (Firestore)", () => {
     const queries = makeCardFunctionQueries(buildMockDb({
       "card_functions/SSP-076": {
         cardId: "SSP-076",
-        functions: ["accel"],
         classifiedAt: "2026-08-18T00:00:00Z",
         classifiedBy: "llm",
         entries: [ENTRY],
+        functions: ["accel"],
       },
       "card_functions/SSP-077": {
         cardId: "SSP-077",
-        functions: ["heal"],
         classifiedAt: "2026-08-18T00:00:00Z",
         classifiedBy: "llm",
         entries: [{ ...ENTRY, function: "heal" }],
+        functions: ["heal"],
       },
     }));
 

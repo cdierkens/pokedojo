@@ -8,6 +8,12 @@ import { Context, Effect } from "effect";
 import type { FirestoreInfraError } from "./errors.js";
 
 export interface CardFunctionQueries {
+  /** Reverse lookup: cardIds whose classification includes `fn`. */
+  readonly findByFunction: (
+    fn: string,
+    limit?: number,
+  ) => Effect.Effect<readonly string[], FirestoreInfraError>;
+
   /** Fetch a single card's function classification (null when unclassified). */
   readonly getForCard: (
     cardId: string,
@@ -23,12 +29,6 @@ export interface CardFunctionQueries {
     threshold: number,
     limit?: number,
   ) => Effect.Effect<readonly CardFunctions[], FirestoreInfraError>;
-
-  /** Reverse lookup: cardIds whose classification includes `fn`. */
-  readonly findByFunction: (
-    fn: string,
-    limit?: number,
-  ) => Effect.Effect<readonly string[], FirestoreInfraError>;
 }
 
 export const CardFunctionQueries = Context.GenericTag<CardFunctionQueries>(
