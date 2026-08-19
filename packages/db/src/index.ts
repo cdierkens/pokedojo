@@ -9,30 +9,40 @@ export { getDb, Timestamp };
 export { WAITLIST_COLLECTION } from './firestore.js';
 export type { UserDoc } from './firestore.js';
 export { addToWaitlist, listWaitlistEmails, ListWaitlistError } from './firestore.js';
+export { VertexAiError, VertexAiLive, VertexParseError } from './llm/vertex.js';
+export { VertexAiService } from './llm/vertex.js';
+export type { VertexModel } from './llm/vertex.js';
 export type { NewsletterEditionDoc } from './newsletter-schema.js';
 export { decodeEditionDoc, NewsletterEditionDocSchema } from './newsletter-schema.js';
 export type { HighlightVerb } from './newsletter-verb.js';
+
 export { highlightVerb } from './newsletter-verb.js';
 export { ArchetypeProfileQueriesLayer, ArchetypeProfileQueriesLive } from './queries/archetype-profiles-firestore.js';
 export { ArchetypeProfileQueries } from './queries/archetype-profiles.js';
-
 export type { ArchetypeProfileDoc, ArchetypeProfileQueryError } from './queries/archetype-profiles.js';
 export { CardClassifierLayer, CardClassifierLive, makeCardClassifier } from './queries/card-classifier-firestore.js';
 export { CardClassifier } from './queries/card-classifier.js';
 export type { CardClassifierError, CardRoleMap, ClassifierError } from './queries/card-classifier.js';
+export { CardFunctionClassifierLive, makeCardFunctionClassifier } from './queries/card-function-classifier-firestore.js';
+export { CardFunctionClassifier, CardFunctionClassifyError } from './queries/card-function-classifier.js';
+export type { CardFunctionClassifierError } from './queries/card-function-classifier.js';
+export { CardFunctionQueriesLayer, CardFunctionQueriesLive, makeCardFunctionQueries } from './queries/card-functions-firestore.js';
+export { CardFunctionQueries } from './queries/card-functions.js';
 export { CardRepositoryLayer, CardRepositoryLive, makeCardRepository } from './queries/card-repository-firestore.js';
 export { CardSearchLayer, CardSearchLive, makeCardSearch } from './queries/card-search-firestore.js';
 export { CardSearch } from './queries/card-search.js';
 export type { CardAbilitySummary, CardAttackSummary, CardSearchOptions, CardSearchQueryError, CardSearchResult, CardWeaknessSummary } from './queries/card-search.js';
+
 export { DojoQueriesLayer, DojoQueriesLive } from './queries/dojo-firestore.js';
 export { BeltNotFoundError, DojoQueries, KataNotFoundError } from './queries/dojo.js';
 export type { DojoQueryError } from './queries/dojo.js';
 export { classifyFirestoreError, FirestoreConnectionError, FirestorePermissionError, FirestoreUnknownError } from './queries/errors.js';
+
 export type { FirestoreInfraError } from './queries/errors.js';
 export { GlossaryQueriesLayer, GlossaryQueriesLive } from './queries/glossary-firestore.js';
 export { GlossaryNotFoundError, GlossaryQueries } from './queries/glossary.js';
-export type { GlossaryQueryError, GlossaryWriteError, ListOptions, SearchOptions } from './queries/glossary.js';
 
+export type { GlossaryQueryError, GlossaryWriteError, ListOptions, SearchOptions } from './queries/glossary.js';
 export { makeMatchupBaselineQueries, MatchupBaselineQueriesLayer, MatchupBaselineQueriesLive } from './queries/matchup-baselines-firestore.js';
 export { MatchupBaselineQueries } from './queries/matchup-baselines.js';
 export type { MatchupBaselineDoc, MatchupBaselineQueryError } from './queries/matchup-baselines.js';
@@ -51,6 +61,7 @@ export {
   userProgressDocRef,
   userProgressRef,
 } from './scenarios.js';
+
 export type { ScenarioDoc, UserProgressDoc } from './schemas.js';
 export { decodeScenarioDoc, decodeUserProgressDoc, ScenarioDocSchema, UserProgressDocSchema } from './schemas.js';
 export { ScopedDb, ScopedDbLayer, ScopedDbLive } from './scoped-db.js';
