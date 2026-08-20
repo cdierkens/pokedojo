@@ -141,6 +141,13 @@ export function createCiCd(args: {
         member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
     });
 
+    // IAM: deploy SA can create/manage GCS buckets (e.g. card-embeddings)
+    new gcp.projects.IAMMember("deploy-sa-storage-admin", {
+        project,
+        role: "roles/storage.admin",
+        member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
+    });
+
     // IAM: allow GitHub Actions to impersonate the deploy SA via WIF
     new gcp.serviceaccount.IAMMember("deploy-sa-wif-binding", {
         serviceAccountId: deploySa.name,
