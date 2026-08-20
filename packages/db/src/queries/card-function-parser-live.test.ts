@@ -48,7 +48,7 @@ describe("CardFunctionQueryParser", () => {
       ...VERTEX_FAKE,
       generateJson: () =>
         Effect.succeed({
-          attributes: { hpMin: 300, hpMax: null, retreatMax: null },
+          attributes: { hpMax: null, hpMin: 300, retreatMax: null },
           freeTextForVector: "big ex",
           functions: [],
           tilt: "none",

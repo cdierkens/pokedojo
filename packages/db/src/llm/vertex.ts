@@ -296,7 +296,7 @@ const makeVertexAiService = Effect.gen(function* () {
   return { embedBatch, embedText, generateContent, generateJson } satisfies VertexAiService;
 });
 
-let cachedService: VertexAiService | null = null;
+let cachedService: null | VertexAiService = null;
 
 const makeCachedService = Effect.gen(function* () {
   if (cachedService !== null) return cachedService;
