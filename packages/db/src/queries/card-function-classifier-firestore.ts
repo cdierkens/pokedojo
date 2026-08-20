@@ -139,7 +139,7 @@ export function makeCardFunctionClassifier(
         if (unique.length === 0) return new Map<string, readonly CardFunctionEntry[]>();
         const results = yield* Effect.all(
           unique.map((id) => classifyCard(id).pipe(Effect.either)),
-          { concurrency: 4 },
+          { concurrency: 8 },
         );
         const map = new Map<string, readonly CardFunctionEntry[]>();
         for (let i = 0; i < unique.length; i++) {
