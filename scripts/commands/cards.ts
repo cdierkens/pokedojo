@@ -18,6 +18,7 @@
 import { Args, Command, Options } from "@effect/cli";
 import {
   ArchetypeProfileQueriesLayer,
+  CardFunctionClassifierLive,
   CardFunctionQueries,
   CardFunctionQueriesLayer,
   CardFunctionQueryParserLive,
@@ -26,6 +27,7 @@ import {
   CardSearch,
   CardSearchLive,
   EmbeddingIndexLive,
+  FirestoreClientLive,
   VertexAiLive,
   type CardSearchResult,
 } from "@pokedojo/db";
@@ -158,12 +160,14 @@ function formatCard(card: CardSearchResult): string {
 // ---------------------------------------------------------------------------
 
 const SearchLive = CardFunctionSearchLive.pipe(
-  Layer.provide(CardSearchLive),
   Layer.provide(CardFunctionQueriesLayer),
   Layer.provide(EmbeddingIndexLive),
   Layer.provide(ArchetypeProfileQueriesLayer),
   Layer.provide(CardFunctionQueryParserLive),
+  Layer.provide(CardFunctionClassifierLive),
+  Layer.provide(CardSearchLive),
   Layer.provide(VertexAiLive),
+  Layer.provide(FirestoreClientLive),
 );
 
 const CardsLayer = Layer.mergeAll(

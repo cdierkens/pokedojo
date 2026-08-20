@@ -2,12 +2,14 @@ import type { LoaderFunctionArgs } from "react-router";
 
 import {
   ArchetypeProfileQueriesLayer,
+  CardFunctionClassifierLive,
   CardFunctionQueriesLayer,
   CardFunctionQueryParserLive,
   CardFunctionSearch,
   CardFunctionSearchLive,
   CardSearchLive,
   EmbeddingIndexLive,
+  FirestoreClientLive,
   VertexAiLive,
 } from "@pokedojo/db";
 import { Effect, Layer } from "effect";
@@ -19,12 +21,14 @@ import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runLoader } from "~/lib/run-effect";
 
 const SearchLayer = CardFunctionSearchLive.pipe(
-  Layer.provide(CardSearchLive),
   Layer.provide(CardFunctionQueriesLayer),
   Layer.provide(EmbeddingIndexLive),
   Layer.provide(ArchetypeProfileQueriesLayer),
   Layer.provide(CardFunctionQueryParserLive),
+  Layer.provide(CardFunctionClassifierLive),
+  Layer.provide(CardSearchLive),
   Layer.provide(VertexAiLive),
+  Layer.provide(FirestoreClientLive),
 );
 
 export async function loader({ request }: LoaderFunctionArgs) {

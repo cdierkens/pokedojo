@@ -132,6 +132,23 @@ export function makeCardFunctionClassifier(
 
   return {
     classify: (cardId) => classifyCard(cardId),
+
+    classifyMany: (cardIds) =>
+      Effect.gen(function* () {
+        const unique = [...new Set(cardIds)];
+        if (unique.length === 0) return new Map<string, readonly CardFunctionEntry[]>();
+        const results = yield* Effect.all(
+          unique.map((id) => classifyCard(id).pipe(Effect.either)),
+          { concurrency: 4 },
+        );
+        const map = new Map<string, readonly CardFunctionEntry[]>();
+        for (let i = 0; i < unique.length; i++) {
+          const res = results[i];
+          const id = unique[i];
+          if (res._tag === "Right" && id !== undefined) map.set(id, res.right);
+        }
+        return map;
+      }),
   };
 }
 

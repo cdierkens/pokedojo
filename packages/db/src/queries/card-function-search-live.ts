@@ -16,6 +16,7 @@ import { Effect, Layer } from "effect";
 import type { EmbeddingIndex, ScoredCard } from "../embeddings/embedding-index.js";
 import type { VertexAiService } from "../llm/vertex.js";
 import type { ArchetypeProfileDoc, ArchetypeProfileQueries } from "./archetype-profiles.js";
+import type { CardFunctionClassifier } from "./card-function-classifier.js";
 import type { CardFunctionQueryParser } from "./card-function-parser.js";
 import type { CardFunctionSearch } from "./card-function-search.js";
 import type { CardFunctionQueries } from "./card-functions.js";
@@ -24,6 +25,7 @@ import type { CardSearch, CardSearchResult } from "./card-search.js";
 import { EmbeddingIndex as EmbeddingIndexTag } from "../embeddings/embedding-index.js";
 import { VertexAiService as VertexAiTag } from "../llm/vertex.js";
 import { ArchetypeProfileQueries as ArchetypeProfilesTag } from "./archetype-profiles.js";
+import { CardFunctionClassifier as CardFunctionClassifierTag } from "./card-function-classifier.js";
 import { CardFunctionQueryParser as ParserTag } from "./card-function-parser.js";
 import { CardFunctionSearchError, CardFunctionSearch as CardFunctionSearchTag } from "./card-function-search.js";
 import { CardFunctionQueries as CardFunctionQueriesTag } from "./card-functions.js";
@@ -31,9 +33,11 @@ import { CardSearch as CardSearchTag } from "./card-search.js";
 
 const DENSE_TOPK = 200;
 const MAX_CANDIDATES = 500;
+const MAX_LAZY_CLASSIFY = 100;
 
 export interface CardFunctionSearchDeps {
   readonly cards: CardSearch;
+  readonly classifier: CardFunctionClassifier;
   readonly functions: CardFunctionQueries;
   readonly index: EmbeddingIndex;
   readonly parser: CardFunctionQueryParser;
@@ -42,7 +46,7 @@ export interface CardFunctionSearchDeps {
 }
 
 export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFunctionSearch {
-  const { cards, functions, index, parser, profiles, vertex } = deps;
+  const { cards, classifier, functions, index, parser, profiles, vertex } = deps;
 
   return {
     search: (query) =>
@@ -72,10 +76,11 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
 
         let denseScored: readonly ScoredCard[] = [];
         if (freeText !== "") {
-          denseScored = yield* Effect.gen(function* () {
+          const denseAttempt = yield* Effect.gen(function* () {
             const vec = yield* vertex.embedText(freeText);
             return yield* index.search(vec, DENSE_TOPK);
-          });
+          }).pipe(Effect.either);
+          denseScored = denseAttempt._tag === "Right" ? denseAttempt.right : [];
         }
         for (const s of denseScored) candidateIds.add(s.cardId);
 
@@ -83,7 +88,18 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         const cardDocs = (yield* Effect.all(ids.map((id) => cards.getByDocId(id)), { concurrency: "unbounded" }))
           .filter((c): c is CardSearchResult => c !== null);
 
-        const entriesByCard = yield* functions.getForCards(ids);
+        const entriesByCard = new Map(yield* functions.getForCards(ids));
+
+        // Lazily classify unclassified candidates so structured matching can
+        // cover the pool over time (cached in Firestore after first query).
+        if (qFunctions.length > 0) {
+          const unclassified = ids.filter((id) => !entriesByCard.has(id)).slice(0, MAX_LAZY_CLASSIFY);
+          if (unclassified.length > 0) {
+            const newly = yield* classifier.classifyMany(unclassified);
+            for (const [id, entries] of newly) entriesByCard.set(id, entries);
+          }
+        }
+
         const allProfiles = query.usageArchetype ? yield* profiles.listAll() : [];
 
         const denseMap = new Map(denseScored.map((s) => [s.cardId, s.score]));
@@ -168,9 +184,9 @@ function usageBoost(
 
 export const CardFunctionSearchLive = Layer.effect(
   CardFunctionSearchTag,
-  Effect.all([CardSearchTag, CardFunctionQueriesTag, EmbeddingIndexTag, ArchetypeProfilesTag, ParserTag, VertexAiTag]).pipe(
-    Effect.map(([cards, functions, index, profiles, parser, vertex]) =>
-      makeCardFunctionSearch({ cards, functions, index, parser, profiles, vertex }),
+  Effect.all([CardSearchTag, CardFunctionQueriesTag, EmbeddingIndexTag, ArchetypeProfilesTag, ParserTag, VertexAiTag, CardFunctionClassifierTag]).pipe(
+    Effect.map(([cards, functions, index, profiles, parser, vertex, classifier]) =>
+      makeCardFunctionSearch({ cards, classifier, functions, index, parser, profiles, vertex }),
     ),
   ),
 );
