@@ -15,6 +15,14 @@ export interface CardFunctionClassifier {
   readonly classify: (
     cardId: string,
   ) => Effect.Effect<readonly CardFunctionEntry[], CardFunctionClassifierError>;
+
+  /**
+   * Classify many cards in parallel. Failures are skipped (returned map omits
+   * them), so this never fails — callers get a best-effort partial result.
+   */
+  readonly classifyMany: (
+    cardIds: readonly string[],
+  ) => Effect.Effect<ReadonlyMap<string, readonly CardFunctionEntry[]>, never>;
 }
 
 export type CardFunctionClassifierError = CardFunctionClassifyError | FirestoreInfraError;

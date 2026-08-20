@@ -6,10 +6,12 @@ import { describe, expect, it } from "vitest";
 import type { EmbeddingIndex } from "../embeddings/embedding-index.js";
 import type { VertexAiService } from "../llm/vertex.js";
 import type { ArchetypeProfileQueries } from "./archetype-profiles.js";
+import type { CardFunctionClassifier } from "./card-function-classifier.js";
 import type { CardFunctionQueryParser } from "./card-function-parser.js";
 import type { CardFunctionQueries } from "./card-functions.js";
 import type { CardSearch } from "./card-search.js";
 
+import { EmbeddingIndexError } from "../embeddings/embedding-index.js";
 import { makeCardFunctionSearch } from "./card-function-search-live.js";
 
 const HEAL_ENTRY: CardFunctionEntry = {
@@ -78,10 +80,20 @@ const VERTEX: VertexAiService = {
   generateJson: () => Effect.succeed({}),
 };
 
+const CLASSIFIER: CardFunctionClassifier = {
+  classify: () => Effect.succeed([HEAL_ENTRY]),
+  classifyMany: (ids) => {
+    const map = new Map<string, readonly CardFunctionEntry[]>();
+    for (const id of ids) if (id === "SSP-076") map.set(id, [HEAL_ENTRY]);
+    return Effect.succeed(map);
+  },
+};
+
 describe("CardFunctionSearch", () => {
   it("ranks the structured function match above the dense-only match", async () => {
     const search = makeCardFunctionSearch({
       cards: CARD_SEARCH,
+      classifier: CLASSIFIER,
       functions: FUNCTIONS,
       index: INDEX,
       parser: PARSER,
@@ -100,7 +112,7 @@ describe("CardFunctionSearch", () => {
 
   it("filters by attributes", async () => {
     const search = makeCardFunctionSearch({
-      cards: CARD_SEARCH, functions: FUNCTIONS, index: INDEX, parser: PARSER, profiles: PROFILES, vertex: VERTEX,
+      cards: CARD_SEARCH, classifier: CLASSIFIER, functions: FUNCTIONS, index: INDEX, parser: PARSER, profiles: PROFILES, vertex: VERTEX,
     });
 
     const results = await Effect.runPromise(
@@ -108,5 +120,43 @@ describe("CardFunctionSearch", () => {
     );
 
     expect(results).toHaveLength(0);
+  });
+
+  it("degrades gracefully when the dense index fails", async () => {
+    const failingIndex: EmbeddingIndex = {
+      getVector: () => Effect.fail(new EmbeddingIndexError({ message: "blob missing" })),
+      search: () => Effect.fail(new EmbeddingIndexError({ message: "blob missing" })),
+      size: () => Effect.fail(new EmbeddingIndexError({ message: "blob missing" })),
+    };
+    const search = makeCardFunctionSearch({
+      cards: CARD_SEARCH, classifier: CLASSIFIER, functions: FUNCTIONS, index: failingIndex, parser: PARSER, profiles: PROFILES, vertex: VERTEX,
+    });
+
+    const results = await Effect.runPromise(
+      search.search({ text: "what heals damage" }),
+    );
+
+    // Dense fails, but sparse + structured still surface the heal card.
+    expect(results.map((r) => r.cardId)).toContain("SSP-076");
+  });
+
+  it("classifies unclassified candidates on demand", async () => {
+    const noEntries: CardFunctionQueries = {
+      findByFunction: () => Effect.succeed([]),
+      getForCard: () => Effect.succeed(null),
+      getForCards: () => Effect.succeed(new Map()),
+      listLowConfidence: () => Effect.succeed([]),
+    };
+    const search = makeCardFunctionSearch({
+      cards: CARD_SEARCH, classifier: CLASSIFIER, functions: noEntries, index: INDEX, parser: PARSER, profiles: PROFILES, vertex: VERTEX,
+    });
+
+    const results = await Effect.runPromise(
+      search.search({ text: "what heals damage" }),
+    );
+
+    // No pre-classified entries, so the search lazily classifies SSP-076.
+    expect(results.map((r) => r.cardId)).toContain("SSP-076");
+    expect(results.find((r) => r.cardId === "SSP-076")?.matchedEntries.map((e) => e.function)).toContain("heal");
   });
 });
