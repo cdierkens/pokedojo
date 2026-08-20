@@ -100,7 +100,10 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
 
           if (qFunctions.length > 0 && matchedEntries.length === 0) continue;
 
-          const structured = qFunctions.length > 0 ? matchedEntries.length / qFunctions.length : 1;
+          const matchedFnCount = qFunctions.filter((f) =>
+            entries.some((e) => entryMatches(e, f.function, f.target)),
+          ).length;
+          const structured = qFunctions.length > 0 ? matchedFnCount / qFunctions.length : 1;
           const sparse = tokens.length > 0 ? sparseTokenScore(card.searchTokens, tokens) : undefined;
           const dense = denseMap.get(card.docId);
           const usage = usageBoost(card.name, allProfiles, query.usageArchetype);
@@ -162,7 +165,7 @@ function usageBoost(
     for (const c of p.coreCards) if (c.name === cardName) best = Math.max(best, c.weightedInclusion);
     for (const c of p.variableCards) if (c.name === cardName) best = Math.max(best, c.inclusion);
   }
-  return best;
+  return best > 0 ? best : undefined;
 }
 
 export const CardFunctionSearchLive = Layer.effect(

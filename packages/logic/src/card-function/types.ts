@@ -16,7 +16,6 @@ export interface CardFunctionQueryAttributes {
   readonly hpMax?: number;
   readonly hpMin?: number;
   readonly retreatMax?: number;
-  readonly rulebox?: boolean;
   readonly stage?: "basic" | "stage1" | "stage2" | null;
   readonly type?: string;
 }

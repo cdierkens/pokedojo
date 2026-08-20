@@ -18,7 +18,6 @@ const ParserResponseSchema = Schema.Struct({
     hpMax: Schema.optional(Schema.Number),
     hpMin: Schema.optional(Schema.Number),
     retreatMax: Schema.optional(Schema.Number),
-    rulebox: Schema.optional(Schema.Boolean),
     stage: Schema.optional(Schema.Literal("basic", "stage1", "stage2")),
     type: Schema.optional(Schema.String),
   }),
@@ -69,7 +68,6 @@ export function makeCardFunctionQueryParser(vertex: VertexAiService): CardFuncti
           ...(parsed.attributes.hpMin !== undefined ? { hpMin: parsed.attributes.hpMin } : {}),
           ...(parsed.attributes.hpMax !== undefined ? { hpMax: parsed.attributes.hpMax } : {}),
           ...(parsed.attributes.retreatMax !== undefined ? { retreatMax: parsed.attributes.retreatMax } : {}),
-          ...(parsed.attributes.rulebox !== undefined ? { rulebox: parsed.attributes.rulebox } : {}),
         };
 
         return {
@@ -90,7 +88,7 @@ Valid functions: ${CARD_FUNCTION_VERBS.join(", ")}.
 Return JSON:
 {
   "functions": [ { "function": "heal", "target": "damage" } ],
-  "attributes": { "category": "trainer", "stage": "basic", "type": "water", "hpMin": 300, "hpMax": null, "retreatMax": 2, "rulebox": true },
+  "attributes": { "category": "trainer", "stage": "basic", "type": "water", "hpMin": 300, "hpMax": null, "retreatMax": 2 },
   "freeTextForVector": "the original query, lightly normalized for semantic search",
   "tilt": "dense" | "sparse" | "structured" | "none"
 }
