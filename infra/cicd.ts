@@ -148,6 +148,13 @@ export function createCiCd(args: {
         member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
     });
 
+    // IAM: web service (runs as deploy SA) can call Vertex AI for search/classification
+    new gcp.projects.IAMMember("deploy-sa-aiplatform-user", {
+        project,
+        role: "roles/aiplatform.user",
+        member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
+    });
+
     // IAM: allow GitHub Actions to impersonate the deploy SA via WIF
     new gcp.serviceaccount.IAMMember("deploy-sa-wif-binding", {
         serviceAccountId: deploySa.name,
