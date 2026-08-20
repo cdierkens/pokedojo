@@ -33,7 +33,7 @@ import { CardSearch as CardSearchTag } from "./card-search.js";
 
 const DENSE_TOPK = 200;
 const MAX_CANDIDATES = 500;
-const MAX_LAZY_CLASSIFY = 100;
+const MAX_LAZY_CLASSIFY = 12;
 
 export interface CardFunctionSearchDeps {
   readonly cards: CardSearch;
