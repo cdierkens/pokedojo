@@ -132,6 +132,6 @@ const loadFromGcs = (): Effect.Effect<string, EmbeddingIndexError> =>
     });
   });
 
-export const EmbeddingIndexLive = Layer.sync(EmbeddingIndex, () =>
-  makeEmbeddingIndex(loadFromGcs),
-);
+const embeddingIndexInstance = makeEmbeddingIndex(loadFromGcs);
+
+export const EmbeddingIndexLive = Layer.sync(EmbeddingIndex, () => embeddingIndexInstance);

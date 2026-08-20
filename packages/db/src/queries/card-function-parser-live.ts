@@ -15,9 +15,9 @@ import {
 const ParserResponseSchema = Schema.Struct({
   attributes: Schema.Struct({
     category: Schema.optional(Schema.Literal("pokemon", "trainer", "energy")),
-    hpMax: Schema.optional(Schema.Number),
-    hpMin: Schema.optional(Schema.Number),
-    retreatMax: Schema.optional(Schema.Number),
+    hpMax: Schema.optional(Schema.NullOr(Schema.Number)),
+    hpMin: Schema.optional(Schema.NullOr(Schema.Number)),
+    retreatMax: Schema.optional(Schema.NullOr(Schema.Number)),
     stage: Schema.optional(Schema.Literal("basic", "stage1", "stage2")),
     type: Schema.optional(Schema.String),
   }),
@@ -65,9 +65,9 @@ export function makeCardFunctionQueryParser(vertex: VertexAiService): CardFuncti
           ...(parsed.attributes.category !== undefined ? { category: parsed.attributes.category } : {}),
           ...(parsed.attributes.stage !== undefined ? { stage: parsed.attributes.stage } : {}),
           ...(parsed.attributes.type !== undefined ? { type: parsed.attributes.type } : {}),
-          ...(parsed.attributes.hpMin !== undefined ? { hpMin: parsed.attributes.hpMin } : {}),
-          ...(parsed.attributes.hpMax !== undefined ? { hpMax: parsed.attributes.hpMax } : {}),
-          ...(parsed.attributes.retreatMax !== undefined ? { retreatMax: parsed.attributes.retreatMax } : {}),
+          ...(parsed.attributes.hpMin !== null && parsed.attributes.hpMin !== undefined ? { hpMin: parsed.attributes.hpMin } : {}),
+          ...(parsed.attributes.hpMax !== null && parsed.attributes.hpMax !== undefined ? { hpMax: parsed.attributes.hpMax } : {}),
+          ...(parsed.attributes.retreatMax !== null && parsed.attributes.retreatMax !== undefined ? { retreatMax: parsed.attributes.retreatMax } : {}),
         };
 
         return {

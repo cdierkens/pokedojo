@@ -296,7 +296,15 @@ const makeVertexAiService = Effect.gen(function* () {
   return { embedBatch, embedText, generateContent, generateJson } satisfies VertexAiService;
 });
 
+let cachedService: VertexAiService | null = null;
+
+const makeCachedService = Effect.gen(function* () {
+  if (cachedService !== null) return cachedService;
+  cachedService = yield* makeVertexAiService;
+  return cachedService;
+});
+
 export const VertexAiLive: Layer.Layer<VertexAiService, VertexAiError> = Layer.effect(
   VertexAiService,
-  makeVertexAiService,
+  makeCachedService,
 );
