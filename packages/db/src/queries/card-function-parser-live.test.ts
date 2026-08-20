@@ -43,12 +43,12 @@ describe("CardFunctionQueryParser", () => {
     expect(result.functions).toEqual([{ function: "heal" }]);
   });
 
-  it("accepts null numeric bounds and strips them", async () => {
+  it("accepts null bounds and null attributes, stripping them", async () => {
     const vertex: VertexAiService = {
       ...VERTEX_FAKE,
       generateJson: () =>
         Effect.succeed({
-          attributes: { hpMax: null, hpMin: 300, retreatMax: null },
+          attributes: { category: null, hpMax: null, hpMin: 300, retreatMax: null, stage: null, type: null },
           freeTextForVector: "big ex",
           functions: [],
           tilt: "none",
@@ -59,5 +59,8 @@ describe("CardFunctionQueryParser", () => {
     expect(result.attributes.hpMin).toBe(300);
     expect(result.attributes.hpMax).toBeUndefined();
     expect(result.attributes.retreatMax).toBeUndefined();
+    expect(result.attributes.category).toBeUndefined();
+    expect(result.attributes.stage).toBeUndefined();
+    expect(result.attributes.type).toBeUndefined();
   });
 });

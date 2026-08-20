@@ -14,12 +14,12 @@ import {
 
 const ParserResponseSchema = Schema.Struct({
   attributes: Schema.Struct({
-    category: Schema.optional(Schema.Literal("pokemon", "trainer", "energy")),
+    category: Schema.optional(Schema.NullOr(Schema.Literal("pokemon", "trainer", "energy"))),
     hpMax: Schema.optional(Schema.NullOr(Schema.Number)),
     hpMin: Schema.optional(Schema.NullOr(Schema.Number)),
     retreatMax: Schema.optional(Schema.NullOr(Schema.Number)),
-    stage: Schema.optional(Schema.Literal("basic", "stage1", "stage2")),
-    type: Schema.optional(Schema.String),
+    stage: Schema.optional(Schema.NullOr(Schema.Literal("basic", "stage1", "stage2"))),
+    type: Schema.optional(Schema.NullOr(Schema.String)),
   }),
   freeTextForVector: Schema.String,
   functions: Schema.Array(Schema.Struct({
@@ -62,9 +62,9 @@ export function makeCardFunctionQueryParser(vertex: VertexAiService): CardFuncti
           }));
 
         const attributes: ParsedCardFunctionQuery["attributes"] = {
-          ...(parsed.attributes.category !== undefined ? { category: parsed.attributes.category } : {}),
-          ...(parsed.attributes.stage !== undefined ? { stage: parsed.attributes.stage } : {}),
-          ...(parsed.attributes.type !== undefined ? { type: parsed.attributes.type } : {}),
+          ...(parsed.attributes.category !== null && parsed.attributes.category !== undefined ? { category: parsed.attributes.category } : {}),
+          ...(parsed.attributes.stage !== null && parsed.attributes.stage !== undefined ? { stage: parsed.attributes.stage } : {}),
+          ...(parsed.attributes.type !== null && parsed.attributes.type !== undefined ? { type: parsed.attributes.type } : {}),
           ...(parsed.attributes.hpMin !== null && parsed.attributes.hpMin !== undefined ? { hpMin: parsed.attributes.hpMin } : {}),
           ...(parsed.attributes.hpMax !== null && parsed.attributes.hpMax !== undefined ? { hpMax: parsed.attributes.hpMax } : {}),
           ...(parsed.attributes.retreatMax !== null && parsed.attributes.retreatMax !== undefined ? { retreatMax: parsed.attributes.retreatMax } : {}),
@@ -94,7 +94,7 @@ Return JSON:
 }
 
 - "functions" lists the card functions the user wants (omit target when unclear).
-- "attributes" lists hard filters (omit keys that don't apply; use null for "no max").
+- "attributes" are HARD FILTERS on the card being searched. ONLY set an attribute when the user EXPLICITLY states that property of the card they want — never infer it from context. Examples: set hpMin only when the user gives a specific number ("300 HP"); set type only when the user names a type ("water"); set category only when the user names a kind ("a trainer", "an energy"). A query like "what heals a big ex" is looking for a HEAL card, not a Pokémon — "big ex" is context about the target, so attributes must be {}. When in doubt, leave attributes empty.
 - "tilt" picks the dominant retrieval modality when the query is clearly dominated by one, else "none".
 - If the query is just a card name or literal phrase, set tilt to "sparse" and put the text in freeTextForVector.`;
 }

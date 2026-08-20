@@ -96,12 +96,12 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
           if (!matchesAttributes(card, qAttrs)) continue;
 
           const entries = entriesByCard.get(card.docId) ?? [];
-          const matchedEntries = entries.filter((e) => qFunctions.some((f) => entryMatches(e, f.function, f.target)));
+          const matchedEntries = entries.filter((e) => qFunctions.some((f) => entryMatches(e, f.function)));
 
           if (qFunctions.length > 0 && matchedEntries.length === 0) continue;
 
           const matchedFnCount = qFunctions.filter((f) =>
-            entries.some((e) => entryMatches(e, f.function, f.target)),
+            entries.some((e) => entryMatches(e, f.function)),
           ).length;
           const structured = qFunctions.length > 0 ? matchedFnCount / qFunctions.length : 1;
           const sparse = tokens.length > 0 ? sparseTokenScore(card.searchTokens, tokens) : undefined;
@@ -137,10 +137,8 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
   };
 }
 
-function entryMatches(entry: CardFunctionEntry, fn: string, target?: string): boolean {
-  if (entry.function !== fn) return false;
-  if (target !== undefined && entry.target !== target) return false;
-  return true;
+function entryMatches(entry: CardFunctionEntry, fn: string): boolean {
+  return entry.function === fn;
 }
 
 function matchesAttributes(card: CardSearchResult, attrs: CardFunctionQueryAttributes): boolean {
