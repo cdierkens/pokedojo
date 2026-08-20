@@ -157,14 +157,13 @@ function formatCard(card: CardSearchResult): string {
 // Handler
 // ---------------------------------------------------------------------------
 
-const CardsLayer = Layer.mergeAll(
-  CardSearchLive,
-  CardFunctionQueriesLayer,
-  CardFunctionSearchLive,
-  CardFunctionQueryParserLive,
-  EmbeddingIndexLive,
-  VertexAiLive,
-  ArchetypeProfileQueriesLayer,
+const CardsLayer = CardFunctionSearchLive.pipe(
+  Layer.provide(CardSearchLive),
+  Layer.provide(CardFunctionQueriesLayer),
+  Layer.provide(EmbeddingIndexLive),
+  Layer.provide(ArchetypeProfileQueriesLayer),
+  Layer.provide(CardFunctionQueryParserLive),
+  Layer.provide(VertexAiLive),
 );
 
 /**
