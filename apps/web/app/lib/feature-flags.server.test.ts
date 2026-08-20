@@ -43,7 +43,6 @@ describe("feature-flags.server", () => {
       const { isEnabled } = await import("./feature-flags.server");
       const request = new Request("https://pokedojo.com/");
       expect(await isEnabled("dojo", request)).toBe(false);
-      expect(await isEnabled("card-search", request)).toBe(false);
       expect(await isEnabled("deck-radar", request)).toBe(false);
     });
 
@@ -53,6 +52,7 @@ describe("feature-flags.server", () => {
       const { isEnabled } = await import("./feature-flags.server");
       const request = new Request("https://pokedojo.com/");
       expect(await isEnabled("academy", request)).toBe(true);
+      expect(await isEnabled("card-search", request)).toBe(true);
     });
   });
 

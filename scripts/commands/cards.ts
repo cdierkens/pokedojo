@@ -17,10 +17,19 @@
 /* eslint-disable no-console */
 import { Args, Command, Options } from "@effect/cli";
 import {
+  ArchetypeProfileQueriesLayer,
+  CardFunctionQueries,
+  CardFunctionQueriesLayer,
+  CardFunctionQueryParserLive,
+  CardFunctionSearch,
+  CardFunctionSearchLive,
   CardSearch,
   CardSearchLive,
+  EmbeddingIndexLive,
+  VertexAiLive,
   type CardSearchResult,
 } from "@pokedojo/db";
+import { LOW_CONFIDENCE_THRESHOLD } from "@pokedojo/types";
 import { Effect, Layer, Option } from "effect";
 
 // ---------------------------------------------------------------------------
@@ -52,6 +61,16 @@ const exactOption = Options.boolean("exact").pipe(
 const jsonOption = Options.boolean("json").pipe(
   Options.withDefault(false),
   Options.withDescription("Emit JSON"),
+);
+
+const reviewFunctionsOption = Options.boolean("review-functions").pipe(
+  Options.withDefault(false),
+  Options.withDescription("List card function classifications with low-confidence tags for review"),
+);
+
+const searchFunctionsOption = Options.text("search-functions").pipe(
+  Options.optional,
+  Options.withDescription("Search cards by function (e.g. 'what heals a big ex')"),
 );
 
 // ---------------------------------------------------------------------------
@@ -138,7 +157,20 @@ function formatCard(card: CardSearchResult): string {
 // Handler
 // ---------------------------------------------------------------------------
 
-const CardsLayer = Layer.mergeAll(CardSearchLive);
+const SearchLive = CardFunctionSearchLive.pipe(
+  Layer.provide(CardSearchLive),
+  Layer.provide(CardFunctionQueriesLayer),
+  Layer.provide(EmbeddingIndexLive),
+  Layer.provide(ArchetypeProfileQueriesLayer),
+  Layer.provide(CardFunctionQueryParserLive),
+  Layer.provide(VertexAiLive),
+);
+
+const CardsLayer = Layer.mergeAll(
+  SearchLive,
+  CardSearchLive,
+  CardFunctionQueriesLayer,
+);
 
 /**
  * Parse `--id` values like "SSP-076", "SSP:76", or "ssp-076" into candidate
@@ -168,12 +200,53 @@ function candidateDocIds(raw: string): string[] {
 
 export const cardsCommand = Command.make(
   "cards",
-  { all: allOption, exact: exactOption, id: idOption, json: jsonOption, name: needleArg },
+  { all: allOption, exact: exactOption, id: idOption, json: jsonOption, name: needleArg, reviewFunctions: reviewFunctionsOption, searchFunctions: searchFunctionsOption },
 ).pipe(
   Command.withDescription("Look up printed card text from the Firestore card registry"),
-  Command.withHandler(({ all, exact, id, json, name }) =>
+  Command.withHandler(({ all, exact, id, json, name, reviewFunctions, searchFunctions }) =>
     Effect.gen(function* () {
       const search = yield* CardSearch;
+
+      // --- Function review loop ----------------------------------------------
+      if (reviewFunctions) {
+        const queries = yield* CardFunctionQueries;
+        const docs = yield* queries.listLowConfidence(LOW_CONFIDENCE_THRESHOLD, 100);
+        if (docs.length === 0) {
+          console.log("No low-confidence classifications to review.");
+          return;
+        }
+        for (const doc of docs) {
+          console.log(`\n${doc.cardId}`);
+          for (const e of doc.entries) {
+            const flag = e.confidence < LOW_CONFIDENCE_THRESHOLD ? "  [LOW CONFIDENCE]" : "";
+            console.log(`  ${e.primary ? "*" : " "} ${e.function} (${e.source}) target=${e.target ?? "-"} scope=${e.scope ?? "-"} strength=${e.strength.toFixed(2)} conf=${e.confidence.toFixed(2)}${flag}`);
+          }
+        }
+        return;
+      }
+
+      // --- Function search ---------------------------------------------------
+      if (Option.isSome(searchFunctions)) {
+        const search = yield* CardFunctionSearch;
+        const results = yield* search.search({ text: searchFunctions.value, limit: 20 });
+        if (json) {
+          console.log(JSON.stringify({ query: searchFunctions.value, results }, null, 2));
+          return;
+        }
+        if (results.length === 0) {
+          console.error(`No cards matched "${searchFunctions.value}".`);
+          process.exitCode = 1;
+          return;
+        }
+        for (const r of results) {
+          const badges = r.matchedEntries.map((e) => `${e.primary ? "★" : ""}${e.function}`).join(", ");
+          const usage = r.matchedArchetypes.length > 0
+            ? ` — in ${r.matchedArchetypes.map((a) => `${a.archetype} ${Math.round(a.inclusion * 100)}%`).join(", ")}`
+            : "";
+          console.log(`${r.name} (${r.cardId}) — score ${r.score.toFixed(3)}${usage}\n  ${badges}`);
+        }
+        return;
+      }
 
       // --- ID-based lookup: unambiguous, resolves a single printing --------
       if (Option.isSome(id)) {

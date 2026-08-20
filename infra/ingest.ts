@@ -6,10 +6,11 @@ import * as pulumi from "@pulumi/pulumi";
  */
 export function createIngestInfra(args: {
     deploySaEmail: pulumi.Output<string>;
+    embeddingsBucketName: pulumi.Output<string>;
     project: string;
     region: string;
 }) {
-    const { deploySaEmail, project, region } = args;
+    const { deploySaEmail, embeddingsBucketName, project, region } = args;
     const config = new pulumi.Config();
 
     // Look up project number for deterministic Cloud Run URL
@@ -169,6 +170,13 @@ export function createIngestInfra(args: {
         member: pulumi.interpolate`serviceAccount:${ingestSa.email}`,
     });
 
+    // IAM: ingest SA writes/rewrites the embeddings blob
+    new gcp.storage.BucketIAMMember("ingest-sa-embeddings-access", {
+        bucket: embeddingsBucketName,
+        role: "roles/storage.objectUser",
+        member: pulumi.interpolate`serviceAccount:${ingestSa.email}`,
+    });
+
     // Cloud Run service for ingest workers
     const ingestService = new gcp.cloudrunv2.Service("pokedojo-ingest", {
         name: "pokedojo-ingest",
@@ -193,6 +201,7 @@ export function createIngestInfra(args: {
                     { name: "INGEST_SERVICE_ACCOUNT_EMAIL", valueSource: undefined, value: ingestSa.email },
                     { name: "YOUTUBE_API_KEY", value: config.requireSecret("youtubeApiKey") },
                     { name: "BROWSER_CONTEXT_BUCKET", valueSource: undefined, value: pulumi.interpolate`${contextBucket.name}` },
+                    { name: "EMBEDDINGS_BUCKET", valueSource: undefined, value: embeddingsBucketName },
                 ],
                 ports: { containerPort: 8080 },
                 resources: {

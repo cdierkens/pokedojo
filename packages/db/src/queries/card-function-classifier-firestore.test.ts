@@ -1,0 +1,166 @@
+import { Effect } from "effect";
+import { describe, expect, it } from "vitest";
+
+import type { VertexAiService } from "../llm/vertex.js";
+import type { CardSearch, CardSearchResult } from "./card-search.js";
+
+import { makeCardFunctionClassifier } from "./card-function-classifier-firestore.js";
+
+function makeCard(cardId: string): CardSearchResult {
+  return {
+    abilities: null,
+    attacks: null,
+    category: "trainer",
+    dexId: null,
+    docId: cardId,
+    effect: "Attach an Energy from your discard pile to 1 of your Benched Pokémon.",
+    energyType: null,
+    evolveFrom: null,
+    hp: null,
+    name: "Dark Patch",
+    regulationMark: "G",
+    retreat: null,
+    searchTokens: [],
+    setName: "Scarlet & Violet",
+    stage: null,
+    suffix: null,
+    trainerType: "Item",
+    types: null,
+    weaknesses: null,
+  };
+}
+
+function makeMockDb(docs: Record<string, Record<string, unknown>>) {
+  return {
+    collection: (name: string) => ({
+      doc: (id: string) => ({
+        get: async () => {
+          const data = docs[`${name}/${id}`];
+          return { data: () => data, exists: !!data };
+        },
+        set: async (data: Record<string, unknown>) => {
+          docs[`${name}/${id}`] = data;
+        },
+      }),
+    }),
+    docs,
+  };
+}
+
+const CARD_SEARCH_FAKE: CardSearch = {
+  getByDocId: (id) => Effect.succeed(makeCard(id)),
+  searchByToken: () => Effect.succeed([]),
+  searchByTokens: () => Effect.succeed([]),
+};
+
+const VERTEX_FAKE: VertexAiService = {
+  embedBatch: () => Effect.succeed([]),
+  embedText: () => Effect.succeed([]),
+  generateContent: () => Effect.succeed(""),
+  generateJson: () =>
+    Effect.succeed({
+      entries: [
+        { confidence: 0.85, function: "accel", scope: "generic", source: "item", strength: 0.9, target: "energy" },
+        { confidence: 0.8, function: "recover", scope: "to-hand", source: "item", strength: 0.6, target: "energy" },
+      ],
+    }),
+};
+
+describe("CardFunctionClassifier", () => {
+  it("returns cached entries without calling the LLM", async () => {
+    const db = makeMockDb({
+      "card_functions/SSP-076": {
+        cardId: "SSP-076",
+        classifiedAt: "2026-08-18T00:00:00Z",
+        classifiedBy: "llm",
+        entries: [{ confidence: 0.85, function: "accel", primary: true, scope: "generic", source: "supporter", strength: 0.9, target: "energy" }],
+        functions: ["accel"],
+      },
+    });
+    let llmCalled = false;
+    const vertex: VertexAiService = {
+      embedBatch: () => Effect.succeed([]),
+      embedText: () => Effect.succeed([]),
+      generateContent: () => Effect.succeed(""),
+      generateJson: () => {
+        llmCalled = true;
+        return Effect.succeed({ entries: [] });
+      },
+    };
+    const classifier = makeCardFunctionClassifier(db, CARD_SEARCH_FAKE, vertex);
+
+    const result = await Effect.runPromise(classifier.classify("SSP-076"));
+    expect(result).toHaveLength(1);
+    expect(llmCalled).toBe(false);
+  });
+
+  it("classifies on miss and writes cache", async () => {
+    const db = makeMockDb({});
+    const classifier = makeCardFunctionClassifier(db, CARD_SEARCH_FAKE, VERTEX_FAKE);
+
+    const result = await Effect.runPromise(classifier.classify("SSP-076"));
+
+    expect(result).toHaveLength(2);
+    const primaries = result.filter((e) => e.primary);
+    expect(primaries).toHaveLength(1);
+    expect(primaries[0]?.function).toBe("accel");
+
+    const written = db.docs["card_functions/SSP-076"];
+    const entries = written?.entries;
+    expect(Array.isArray(entries) ? entries : []).toHaveLength(2);
+  });
+
+  it("clamps strength and confidence to [0,1]", async () => {
+    const vertex: VertexAiService = {
+      embedBatch: () => Effect.succeed([]),
+      embedText: () => Effect.succeed([]),
+      generateContent: () => Effect.succeed(""),
+      generateJson: () =>
+        Effect.succeed({
+          entries: [{ confidence: 2, function: "accel", scope: null, source: "supporter", strength: 3, target: null }],
+        }),
+    };
+    const classifier = makeCardFunctionClassifier(makeMockDb({}), CARD_SEARCH_FAKE, vertex);
+
+    const result = await Effect.runPromise(classifier.classify("SSP-076"));
+    expect(result[0]?.strength).toBe(1);
+    expect(result[0]?.confidence).toBe(1);
+  });
+
+  it("fails with CardFunctionClassifyError when the card is not found", async () => {
+    const noCard: CardSearch = {
+      getByDocId: () => Effect.succeed(null),
+      searchByToken: () => Effect.succeed([]),
+      searchByTokens: () => Effect.succeed([]),
+    };
+    const classifier = makeCardFunctionClassifier(makeMockDb({}), noCard, VERTEX_FAKE);
+
+    const result = await Effect.runPromise(
+      classifier.classify("NOPE-001").pipe(Effect.either),
+    );
+    expect(result._tag).toBe("Left");
+    if (result._tag === "Left") {
+      expect(result.left._tag).toBe("CardFunctionClassifyError");
+    }
+  });
+
+  it("drops entries with an unknown verb from the LLM response", async () => {
+    const vertex: VertexAiService = {
+      embedBatch: () => Effect.succeed([]),
+      embedText: () => Effect.succeed([]),
+      generateContent: () => Effect.succeed(""),
+      generateJson: () =>
+        Effect.succeed({
+          entries: [
+            { confidence: 0.9, function: "accel", scope: null, source: "supporter", strength: 0.9, target: null },
+            { confidence: 0.9, function: "not-a-verb", scope: null, source: "supporter", strength: 0.9, target: null },
+          ],
+        }),
+    };
+    const classifier = makeCardFunctionClassifier(makeMockDb({}), CARD_SEARCH_FAKE, vertex);
+
+    const result = await Effect.runPromise(classifier.classify("SSP-076"));
+    expect(result).toHaveLength(1);
+    expect(result[0]?.function).toBe("accel");
+  });
+});

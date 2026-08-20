@@ -112,6 +112,7 @@ External APIs ──→ Source ──→ BigQuery (raw_items) ──→ Transfor
 - **Source item ID**: Per-source dedupe key (combined with `source` + `content_type`). Must be stable across runs.
 - **Transformer / Normalizer**: A pipeline that reads BQ raw data and writes app-ready Firestore documents. Multi-pass capable. Examples: `card-normalizer`, `standings-normalizer`, `decision-trainer`.
 - **Firestore read model**: App-facing normalized collections (`cards`, `sets`, `standings`, `scenarios`). Derived from BigQuery — never hand-edited.
+- **Card function**: A card's functional role as a relation `function × target × source × scope` (e.g. heal-damage-item-active), stored in the `card_functions` collection and driving the function-search Toolbelt tool.
 - **Work unit**: A single item discovered by a source and processed independently (via Cloud Tasks in prod). Processing MUST be idempotent.
 - **Watermark**: Source-specific cursor/state stored after a completed run. Enables incremental discovery.
 - **Ingest run**: Firestore-tracked lifecycle for one source execution. Has status, counts, metadata, mutex, TTL.

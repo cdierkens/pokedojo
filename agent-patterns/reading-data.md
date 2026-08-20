@@ -46,6 +46,11 @@ All Effect service tags are defined in either `@pokedojo/logic` (domain concepts
 | `DojoQueries` | `@pokedojo/DojoQueries` | `belts`, `katas` | `packages/db/src/queries/dojo.ts` | `packages/db/src/queries/dojo-firestore.ts` |
 | `ScenarioQueries` | `@pokedojo/ScenarioQueries` | `scenarios` | `packages/db/src/queries/scenarios.ts` | `packages/db/src/queries/scenarios-firestore.ts` |
 | `NewsletterQueries` | `@pokedojo/NewsletterQueries` | `newsletter_editions` | `packages/db/src/queries/newsletter.ts` | `packages/db/src/queries/newsletter-firestore.ts` |
+| `CardFunctionQueries` | `@pokedojo/CardFunctionQueries` | `card_functions` | `packages/db/src/queries/card-functions.ts` | `packages/db/src/queries/card-functions-firestore.ts` |
+| `CardFunctionClassifier` | `@pokedojo/CardFunctionClassifier` | `card_functions` (read/write) | `packages/db/src/queries/card-function-classifier.ts` | `packages/db/src/queries/card-function-classifier-firestore.ts` |
+| `CardFunctionSearch` | `@pokedojo/CardFunctionSearch` | `cards` + `card_functions` + embeddings + `archetype_profiles` | `packages/db/src/queries/card-function-search.ts` | `packages/db/src/queries/card-function-search-live.ts` |
+| `CardFunctionQueryParser` | `@pokedojo/CardFunctionQueryParser` | (LLM) | `packages/db/src/queries/card-function-parser.ts` | `packages/db/src/queries/card-function-parser-live.ts` |
+| `EmbeddingIndex` | `@pokedojo/EmbeddingIndex` | GCS blob | `packages/db/src/embeddings/embedding-index.ts` | (same file) |
 
 Each `*Live` export composes the Firestore client automatically. Import it and provide it to your Effect program.
 
@@ -91,6 +96,9 @@ No Firestore emulator required. This is the point of the abstraction.
 | Read a kata | `DojoQueries` |
 | Read a scenario | `ScenarioQueries` |
 | Query meta prevalence / weighted archetypes | **No repo yet.** Ad-hoc BQ via `scripts/lib/meta-bq.ts` is currently the answer. If you need this in the web app, build a `MetaSnapshotQueries` repo + a transformer that projects weighted meta into Firestore. |
+| Search cards by function ("what heals a big ex") | `CardFunctionSearch.search` |
+| Look up a card's function classification | `CardFunctionQueries.getForCard` |
+| Review low-confidence classifications | `CardFunctionQueries.listLowConfidence` |
 
 ## When the data you need isn't in Firestore
 

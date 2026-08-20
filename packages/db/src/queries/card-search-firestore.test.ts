@@ -130,6 +130,7 @@ describe("card-search-firestore", () => {
       expect(results[0]?.abilities?.[0]).toMatchObject({ name: "Infernal Reign" });
       expect(results[0]?.attacks).toHaveLength(1);
       expect(results[0]?.attacks?.[0]).toMatchObject({ damage: "180", name: "Burning Dark" });
+      expect(results[0]?.searchTokens).toContain("dark");
     });
   });
 

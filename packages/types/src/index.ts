@@ -34,8 +34,22 @@ export type {
   DecisionStep,
 } from "./board.js";
 
+export {
+  CARD_FUNCTION_VERBS,
+  CardFunctionEntrySchema,
+  CardFunctionsSchema,
+  FUNCTION_SOURCES,
+  LOW_CONFIDENCE_THRESHOLD,
+} from "./card-function.js";
+export type {
+  CardFunctionEntry,
+  CardFunctions,
+  CardFunctionVerb,
+  FunctionSource,
+} from "./card-function.js";
 export { DeckVersionSchema } from "./deck-version.js";
 export type { DeckVersion } from "./deck-version.js";
+
 export { DeckFormatSchema, DeckSchema } from "./deck.js";
 export type { Deck, DeckFormat } from "./deck.js";
 
@@ -76,6 +90,21 @@ export type {
 export { GlossaryTermSchema, SourceRefSchema } from "./glossary.js";
 export type { GlossaryTerm, SourceRef } from "./glossary.js";
 
+/**
+ * Core TCG Card Definition
+ */
+export const CardSchema = S.Struct({
+  hp: S.optional(S.String),
+  id: S.String.pipe(S.annotations({ description: "Unique ID from TCGdex or internal DB" })),
+  name: S.String,
+  rules: S.optional(S.Array(S.String)).pipe(S.withDecodingDefault(() => [])),
+  subtypes: S.optional(S.Array(S.String)).pipe(S.withDecodingDefault(() => [])),
+  supertype: S.Literal("Pokémon", "Trainer", "Energy"),
+  types: S.optional(S.Array(S.String)).pipe(S.withDecodingDefault(() => [])),
+});
+
+export type Card = S.Schema.Type<typeof CardSchema>;
+
 export {
   BeltSchema,
   DecisionKataContentSchema,
@@ -112,44 +141,6 @@ export type {
   TrueFalseQuestion,
   UserBeltProgress,
 } from "./kata.js";
-
-/**
- * Core TCG Card Definition
- */
-export const CardSchema = S.Struct({
-  hp: S.optional(S.String),
-  id: S.String.pipe(S.annotations({ description: "Unique ID from TCGdex or internal DB" })),
-  name: S.String,
-  rules: S.optional(S.Array(S.String)).pipe(S.withDecodingDefault(() => [])),
-  subtypes: S.optional(S.Array(S.String)).pipe(S.withDecodingDefault(() => [])),
-  supertype: S.Literal("Pokémon", "Trainer", "Energy"),
-  types: S.optional(S.Array(S.String)).pipe(S.withDecodingDefault(() => [])),
-});
-
-export type Card = S.Schema.Type<typeof CardSchema>;
-
-export {
-  ActionAlternativeSchema,
-  ActionEventSchema,
-  ActionEventTypeSchema,
-  ActionStepSchema,
-  CardRefSchema,
-  EnergyAttachmentSchema,
-  ProReplayScenarioSchema,
-  ReplayBoardStateSchema,
-  SourceMatchSchema,
-} from "./pro-replay.js";
-export type {
-  ActionAlternative,
-  ActionEvent,
-  ActionEventType,
-  ActionStep,
-  CardRef,
-  EnergyAttachment,
-  ProReplayScenario,
-  ReplayBoardState,
-  SourceMatch,
-} from "./pro-replay.js";
 
 /**
  * Interactive Lesson Scenario (Jump Start)
@@ -201,3 +192,26 @@ export const GlossaryConceptSchema = S.Struct({
 });
 
 export type GlossaryConcept = S.Schema.Type<typeof GlossaryConceptSchema>;
+
+export {
+  ActionAlternativeSchema,
+  ActionEventSchema,
+  ActionEventTypeSchema,
+  ActionStepSchema,
+  CardRefSchema,
+  EnergyAttachmentSchema,
+  ProReplayScenarioSchema,
+  ReplayBoardStateSchema,
+  SourceMatchSchema,
+} from "./pro-replay.js";
+export type {
+  ActionAlternative,
+  ActionEvent,
+  ActionEventType,
+  ActionStep,
+  CardRef,
+  EnergyAttachment,
+  ProReplayScenario,
+  ReplayBoardState,
+  SourceMatch,
+} from "./pro-replay.js";

@@ -1,0 +1,176 @@
+/**
+ * CardFunctionSearch — hybrid retrieval fusing dense, sparse, structured, and
+ * usage modalities. Pure scoring lives in @pokedojo/logic; this file wires the
+ * Effect services together.
+ */
+import type {
+  CardFunctionQueryAttributes,
+  CardFunctionResult,
+  ParsedCardFunctionQuery,
+} from "@pokedojo/logic";
+import type { CardFunctionEntry } from "@pokedojo/types";
+
+import { fuseScore, sparseTokenScore, tokenize, weightsForTilt } from "@pokedojo/logic";
+import { Effect, Layer } from "effect";
+
+import type { EmbeddingIndex, ScoredCard } from "../embeddings/embedding-index.js";
+import type { VertexAiService } from "../llm/vertex.js";
+import type { ArchetypeProfileDoc, ArchetypeProfileQueries } from "./archetype-profiles.js";
+import type { CardFunctionQueryParser } from "./card-function-parser.js";
+import type { CardFunctionSearch } from "./card-function-search.js";
+import type { CardFunctionQueries } from "./card-functions.js";
+import type { CardSearch, CardSearchResult } from "./card-search.js";
+
+import { EmbeddingIndex as EmbeddingIndexTag } from "../embeddings/embedding-index.js";
+import { VertexAiService as VertexAiTag } from "../llm/vertex.js";
+import { ArchetypeProfileQueries as ArchetypeProfilesTag } from "./archetype-profiles.js";
+import { CardFunctionQueryParser as ParserTag } from "./card-function-parser.js";
+import { CardFunctionSearchError, CardFunctionSearch as CardFunctionSearchTag } from "./card-function-search.js";
+import { CardFunctionQueries as CardFunctionQueriesTag } from "./card-functions.js";
+import { CardSearch as CardSearchTag } from "./card-search.js";
+
+const DENSE_TOPK = 200;
+const MAX_CANDIDATES = 500;
+
+export interface CardFunctionSearchDeps {
+  readonly cards: CardSearch;
+  readonly functions: CardFunctionQueries;
+  readonly index: EmbeddingIndex;
+  readonly parser: CardFunctionQueryParser;
+  readonly profiles: ArchetypeProfileQueries;
+  readonly vertex: VertexAiService;
+}
+
+export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFunctionSearch {
+  const { cards, functions, index, parser, profiles, vertex } = deps;
+
+  return {
+    search: (query) =>
+      Effect.gen(function* () {
+        const limit = query.limit ?? 20;
+        const regMarkMin = query.regMarkMin ?? "H";
+
+        const parsed: null | ParsedCardFunctionQuery = query.text ? yield* parser.parse(query.text) : null;
+
+        const qFunctions = query.functions ?? parsed?.functions ?? [];
+        const qAttrs: CardFunctionQueryAttributes = { ...(query.attributes ?? {}), ...(parsed?.attributes ?? {}) };
+        const freeText = parsed?.freeTextForVector ?? query.text ?? "";
+        const weights = weightsForTilt(parsed?.tilt ?? "none");
+
+        const candidateIds = new Set<string>();
+
+        const functionIdSets = yield* Effect.all(
+          qFunctions.map((f) => functions.findByFunction(f.function, DENSE_TOPK)),
+        );
+        for (const ids of functionIdSets) for (const id of ids) candidateIds.add(id);
+
+        const tokens = tokenize(freeText);
+        const sparseCards = tokens.length > 0
+          ? yield* cards.searchByTokens(tokens, { limit: DENSE_TOPK })
+          : [];
+        for (const c of sparseCards) candidateIds.add(c.docId);
+
+        let denseScored: readonly ScoredCard[] = [];
+        if (freeText !== "") {
+          denseScored = yield* Effect.gen(function* () {
+            const vec = yield* vertex.embedText(freeText);
+            return yield* index.search(vec, DENSE_TOPK);
+          });
+        }
+        for (const s of denseScored) candidateIds.add(s.cardId);
+
+        const ids = [...candidateIds].slice(0, MAX_CANDIDATES);
+        const cardDocs = (yield* Effect.all(ids.map((id) => cards.getByDocId(id)), { concurrency: "unbounded" }))
+          .filter((c): c is CardSearchResult => c !== null);
+
+        const entriesByCard = yield* functions.getForCards(ids);
+        const allProfiles = query.usageArchetype ? yield* profiles.listAll() : [];
+
+        const denseMap = new Map(denseScored.map((s) => [s.cardId, s.score]));
+        const results: CardFunctionResult[] = [];
+
+        for (const card of cardDocs) {
+          if (card.regulationMark !== null && card.regulationMark < regMarkMin) continue;
+          if (query.evolveFrom !== undefined && card.evolveFrom !== query.evolveFrom) continue;
+          if (query.dexId !== undefined && (!card.dexId?.includes(query.dexId))) continue;
+          if (!matchesAttributes(card, qAttrs)) continue;
+
+          const entries = entriesByCard.get(card.docId) ?? [];
+          const matchedEntries = entries.filter((e) => qFunctions.some((f) => entryMatches(e, f.function)));
+
+          if (qFunctions.length > 0 && matchedEntries.length === 0) continue;
+
+          const matchedFnCount = qFunctions.filter((f) =>
+            entries.some((e) => entryMatches(e, f.function)),
+          ).length;
+          const structured = qFunctions.length > 0 ? matchedFnCount / qFunctions.length : 1;
+          const sparse = tokens.length > 0 ? sparseTokenScore(card.searchTokens, tokens) : undefined;
+          const dense = denseMap.get(card.docId);
+          const usage = usageBoost(card.name, allProfiles, query.usageArchetype);
+
+          const score = fuseScore({ dense, sparse, structured, usage }, weights);
+
+          results.push({
+            cardId: card.docId,
+            category: card.category,
+            matchedArchetypes: usage !== undefined ? [{ archetype: query.usageArchetype ?? "", inclusion: usage }] : [],
+            matchedEntries,
+            name: card.name,
+            regulationMark: card.regulationMark,
+            score,
+            setName: card.setName,
+            stage: card.stage,
+            types: card.types,
+          });
+        }
+
+        results.sort((a, b) => b.score - a.score);
+        return results.slice(0, limit);
+      }).pipe(
+        Effect.mapError((cause) =>
+          new CardFunctionSearchError({
+            cause,
+            message: cause instanceof Error ? cause.message : String(cause),
+          }),
+        ),
+      ),
+  };
+}
+
+function entryMatches(entry: CardFunctionEntry, fn: string): boolean {
+  return entry.function === fn;
+}
+
+function matchesAttributes(card: CardSearchResult, attrs: CardFunctionQueryAttributes): boolean {
+  if (attrs.category !== undefined && card.category !== attrs.category) return false;
+  if (attrs.stage !== undefined && card.stage !== attrs.stage) return false;
+  if (attrs.type !== undefined && (!card.types?.includes(attrs.type))) return false;
+  if (attrs.hpMin !== undefined && (card.hp === null || card.hp < attrs.hpMin)) return false;
+  if (attrs.hpMax !== undefined && (card.hp === null || card.hp > attrs.hpMax)) return false;
+  if (attrs.retreatMax !== undefined && (card.retreat === null || card.retreat > attrs.retreatMax)) return false;
+  return true;
+}
+
+function usageBoost(
+  cardName: string,
+  profiles: readonly ArchetypeProfileDoc[],
+  usageArchetype?: string,
+): number | undefined {
+  if (!usageArchetype) return undefined;
+  let best = 0;
+  for (const p of profiles) {
+    if (p.archetype !== usageArchetype) continue;
+    for (const c of p.coreCards) if (c.name === cardName) best = Math.max(best, c.weightedInclusion);
+    for (const c of p.variableCards) if (c.name === cardName) best = Math.max(best, c.inclusion);
+  }
+  return best > 0 ? best : undefined;
+}
+
+export const CardFunctionSearchLive = Layer.effect(
+  CardFunctionSearchTag,
+  Effect.all([CardSearchTag, CardFunctionQueriesTag, EmbeddingIndexTag, ArchetypeProfilesTag, ParserTag, VertexAiTag]).pipe(
+    Effect.map(([cards, functions, index, profiles, parser, vertex]) =>
+      makeCardFunctionSearch({ cards, functions, index, parser, profiles, vertex }),
+    ),
+  ),
+);

@@ -131,6 +131,9 @@ function docToResult(docId: string, data: FirebaseFirestore.DocumentData): CardS
     name: typeof data.name === "string" ? data.name : "Unknown",
     regulationMark: typeof data.regulationMark === "string" ? data.regulationMark : null,
     retreat: typeof data.retreat === "number" ? data.retreat : null,
+    searchTokens: Array.isArray(data.searchTokens)
+      ? data.searchTokens.filter((t): t is string => typeof t === "string")
+      : [],
     setName: typeof data.setName === "string" ? data.setName : "",
     stage: typeof data.stage === "string" ? data.stage : null,
     suffix: typeof data.suffix === "string" ? data.suffix : null,

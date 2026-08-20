@@ -1,0 +1,225 @@
+/**
+ * CardFunctionClassifier Firestore + Vertex AI implementation.
+ *
+ * Lazy + cached: read `card_functions`, on miss classify via the shared Vertex
+ * client, set the primary flag on the highest-strength entry, and write back.
+ */
+import {
+  CARD_FUNCTION_VERBS,
+  type CardFunctionEntry,
+  type CardFunctions,
+  CardFunctionsSchema,
+  type CardFunctionVerb,
+  FUNCTION_SOURCES,
+  type FunctionSource,
+} from "@pokedojo/types";
+import { Effect, Layer, Schema } from "effect";
+
+import type { VertexAiService } from "../llm/vertex.js";
+import type { CardFunctionClassifier } from "./card-function-classifier.js";
+import type { CardSearch, CardSearchResult } from "./card-search.js";
+import type { FirestoreInfraError } from "./errors.js";
+
+import { FirestoreClient } from "../firestore-client.js";
+import { VertexAiService as VertexAiTag } from "../llm/vertex.js";
+import { CardFunctionClassifier as CardFunctionClassifierTag, CardFunctionClassifyError } from "./card-function-classifier.js";
+import { CardSearch as CardSearchTag } from "./card-search.js";
+import { classifyFirestoreError } from "./errors.js";
+
+const COLLECTION = "card_functions";
+
+/** Minimal DB seam so tests don't need real Firestore types. */
+export interface ClassifierDb {
+  collection(name: string): {
+    doc(id: string): {
+      get(): Promise<{ data(): Record<string, unknown> | undefined; exists: boolean }>;
+      set(data: Record<string, unknown>): Promise<unknown>;
+    };
+  };
+}
+
+const LlmResponseSchema = Schema.Struct({
+  entries: Schema.Array(
+    Schema.Struct({
+      confidence: Schema.Number,
+      function: Schema.String,
+      scope: Schema.NullOr(Schema.String),
+      source: Schema.String,
+      strength: Schema.Number,
+      target: Schema.NullOr(Schema.String),
+    }),
+  ),
+});
+
+const VALID_VERBS: ReadonlySet<string> = new Set<CardFunctionVerb>(CARD_FUNCTION_VERBS);
+const VALID_SOURCES: ReadonlySet<string> = new Set<FunctionSource>(FUNCTION_SOURCES);
+
+export function makeCardFunctionClassifier(
+  db: ClassifierDb,
+  cards: CardSearch,
+  vertex: VertexAiService,
+): CardFunctionClassifier {
+  const readCache = (cardId: string): Effect.Effect<CardFunctions | null, FirestoreInfraError> =>
+    Effect.tryPromise({
+      catch: (err) => classifyFirestoreError("cardFunctionClassifier.readCache", err),
+      try: async () => {
+        const snap = await db.collection(COLLECTION).doc(cardId).get();
+        if (!snap.exists) return null;
+        const decoded = Schema.decodeUnknownEither(CardFunctionsSchema, { onExcessProperty: "ignore" })(snap.data());
+        return decoded._tag === "Right" ? decoded.right : null;
+      },
+    });
+
+  const writeCache = (cardId: string, entries: readonly CardFunctionEntry[]) =>
+    Effect.tryPromise({
+      catch: (err) => classifyFirestoreError("cardFunctionClassifier.writeCache", err),
+      try: async () => {
+        await db.collection(COLLECTION).doc(cardId).set({
+          cardId,
+          classifiedAt: new Date().toISOString(),
+          classifiedBy: "llm",
+          entries: entries.map((e) => ({
+            confidence: e.confidence,
+            function: e.function,
+            primary: e.primary,
+            scope: e.scope,
+            source: e.source,
+            strength: e.strength,
+            target: e.target,
+          })),
+          functions: [...new Set(entries.map((e) => e.function))],
+        });
+      },
+    });
+
+  const classifyCard = (cardId: string) =>
+    Effect.gen(function* () {
+      const cached = yield* readCache(cardId);
+      if (cached !== null) return cached.entries;
+
+      const card = yield* cards.getByDocId(cardId);
+      if (card === null) {
+        return yield* Effect.fail(
+          new CardFunctionClassifyError({ message: `Card ${cardId} not found` }),
+        );
+      }
+
+      const raw = yield* vertex
+        .generateJson({
+          maxOutputTokens: 2048,
+          model: "gemini-2.5-flash",
+          prompt: buildCardPrompt(card),
+          systemPrompt: buildSystemPrompt(),
+        })
+        .pipe(
+          Effect.mapError(
+            (e) =>
+              new CardFunctionClassifyError({
+                cause: e,
+                message: `Vertex AI classification failed: ${e.message}`,
+              }),
+          ),
+        );
+
+      const parsed = yield* Schema.decodeUnknown(LlmResponseSchema)(raw).pipe(
+        Effect.mapError((e) => new CardFunctionClassifyError({ message: `Invalid LLM response: ${String(e)}` })),
+      );
+
+      const entries = applyPrimary(normalizeEntries(parsed.entries));
+      yield* writeCache(cardId, entries);
+      return entries;
+    });
+
+  return {
+    classify: (cardId) => classifyCard(cardId),
+  };
+}
+
+function applyPrimary(entries: readonly CardFunctionEntry[]): readonly CardFunctionEntry[] {
+  if (entries.length === 0) return entries;
+  let bestIndex = 0;
+  for (let i = 1; i < entries.length; i++) {
+    if ((entries[i]?.strength ?? 0) > (entries[bestIndex]?.strength ?? 0)) bestIndex = i;
+  }
+  return entries.map((e, i) => (i === bestIndex ? { ...e, primary: true } : { ...e, primary: false }));
+}
+
+function buildCardPrompt(card: CardSearchResult): string {
+  const lines: string[] = [`Name: ${card.name}`, `Category: ${card.category ?? ""}`];
+  if (card.trainerType !== null) lines.push(`Trainer type: ${card.trainerType}`);
+  if (card.energyType !== null) lines.push(`Energy type: ${card.energyType}`);
+  if (card.stage !== null) lines.push(`Stage: ${card.stage}`);
+  if (card.effect !== null) lines.push(`Effect: ${card.effect}`);
+  for (const a of card.abilities ?? []) lines.push(`Ability ${a.name ?? ""}: ${a.effect ?? ""}`);
+  for (const atk of card.attacks ?? []) lines.push(`Attack ${atk.name ?? ""} (${atk.damage ?? ""}): ${atk.effect ?? ""}`);
+  return lines.join("\n");
+}
+
+function buildSystemPrompt(): string {
+  return `You are a Pokémon TCG expert. Classify each card by its *functions* using this taxonomy.
+
+Each entry is a relation: function (verb) × target (object) × source (form) × scope.
+Valid functions: ${CARD_FUNCTION_VERBS.join(", ")}.
+Valid sources: ${FUNCTION_SOURCES.join(", ")}.
+target and scope are free strings; use null when not applicable.
+
+Strength is 0..1 (how central the function is to the card). Confidence is 0..1 (your certainty).
+
+Respond with JSON:
+{ "entries": [ { "function": "accel", "target": "energy", "source": "supporter", "scope": "generic", "strength": 0.9, "confidence": 0.8 } ] }
+
+A Basic Energy card or a pure attacker with no utility should return an empty entries array.`;
+}
+
+function clamp01(n: number): number {
+  return Math.max(0, Math.min(1, n));
+}
+
+function isSource(value: string): value is FunctionSource {
+  return VALID_SOURCES.has(value);
+}
+
+function isVerb(value: string): value is CardFunctionVerb {
+  return VALID_VERBS.has(value);
+}
+
+function normalizeEntries(raw: readonly unknown[]): readonly CardFunctionEntry[] {
+  const entries: CardFunctionEntry[] = [];
+  for (const item of raw) {
+    if (typeof item !== "object" || item === null) continue;
+    const record = toRecord(item);
+    if (typeof record.function !== "string" || !isVerb(record.function)) continue;
+    if (typeof record.source !== "string" || !isSource(record.source)) continue;
+    const strength = typeof record.strength === "number" && Number.isFinite(record.strength)
+      ? clamp01(record.strength)
+      : 0;
+    const confidence = typeof record.confidence === "number" && Number.isFinite(record.confidence)
+      ? clamp01(record.confidence)
+      : 0;
+    entries.push({
+      confidence,
+      function: record.function,
+      primary: false,
+      scope: typeof record.scope === "string" ? record.scope : null,
+      source: record.source,
+      strength,
+      target: typeof record.target === "string" ? record.target : null,
+    });
+  }
+  return entries;
+}
+
+function toRecord(value: object): Record<string, unknown> {
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- boundary narrowing from unknown object
+  return value as Record<string, unknown>;
+}
+
+export const CardFunctionClassifierLive = Layer.effect(
+  CardFunctionClassifierTag,
+  Effect.gen(function* () {
+    const { db } = yield* FirestoreClient;
+    const vertex = yield* VertexAiTag;
+    const cards = yield* CardSearchTag;
+    return makeCardFunctionClassifier(db, cards, vertex);
+  }),
+);
