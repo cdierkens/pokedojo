@@ -4,8 +4,8 @@ import type { LoaderFunctionArgs } from "react-router";
 import { GlossaryQueries, GlossaryQueriesLive } from "@pokedojo/db";
 import { GlossaryConceptWithFrequency, searchGlossary } from "@pokedojo/logic";
 import {
-  Button, H1, H2, H3,
-  H4, P
+  Button, EmptyState, H1, H2,
+  H4, Input, P
 } from "@pokedojo/ui";
 import { Effect } from "effect";
 import { ArrowRight, BookOpen, Hash, Search } from "lucide-react";
@@ -96,8 +96,8 @@ export default function Glossary() {
 
           <div className="relative mt-4 max-w-2xl">
             <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-content-subtle" />
-            <input
-              className="w-full rounded-xl border border-border/50 bg-surface-raised px-12 py-4 text-lg outline-none transition-all focus:border-brand/50 focus:ring-2 focus:ring-brand/20 shadow-sm"
+            <Input
+              className="h-14 pl-12 text-lg"
               defaultValue={query}
               key={query}
               onChange={(e) => {
@@ -180,12 +180,19 @@ export default function Glossary() {
             ))}
 
             {concepts.length === 0 && (
-              <div className="flex flex-col items-center justify-center py-20 text-center border-2 border-dashed border-border/50 rounded-2xl bg-surface-subdued">
-                <Search className="mb-4 h-12 w-12 text-content-subtle opacity-20" />
-                <H3 className="mb-2">No concepts found</H3>
-                <P>We couldn't find any results matching "{query}". Try a different term or browse the categories.</P>
-                <Button className="mt-6" onClick={() => setSearchParams({})} variant="brand">Clear Search</Button>
-              </div>
+              <EmptyState
+                action={
+                  <Button onClick={() => setSearchParams({})} variant="brand">
+                    Clear Search
+                  </Button>
+                }
+                className="border-2 border-dashed border-border/50 rounded-2xl bg-surface-subdued"
+                description={
+                  <>We couldn&apos;t find any results matching &ldquo;{query}&rdquo;. Try a different term or browse the categories.</>
+                }
+                icon={<Search className="h-6 w-6" />}
+                title="No concepts found"
+              />
             )}
           </div>
 

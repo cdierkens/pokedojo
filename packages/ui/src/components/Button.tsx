@@ -6,7 +6,7 @@ import { cn } from "../lib/utils";
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   isLoading?: boolean;
   size?: "lg" | "md" | "sm";
-  variant?: "brand" | "caution" | "critical" | "ghost" | "info" | "positive" | "secondary";
+  variant?: "brand" | "caution" | "critical" | "ghost" | "info" | "outline" | "positive" | "secondary";
 }
 
 /**
@@ -23,6 +23,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       critical: "bg-status-critical text-status-critical-foreground hover:bg-status-critical/90",
       ghost: "hover:bg-accent hover:text-accent-foreground",
       info: "bg-status-info text-status-info-foreground hover:bg-status-info/90",
+      outline: "border border-input bg-surface-raised text-content-primary hover:bg-surface-sunken",
       positive: "bg-status-positive text-status-positive-foreground hover:bg-status-positive/90",
       secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
     };

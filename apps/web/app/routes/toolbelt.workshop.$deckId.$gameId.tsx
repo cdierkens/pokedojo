@@ -3,7 +3,7 @@ import type { BattleLog, Deck, Game, Phase } from "@pokedojo/types";
 import { WorkspaceStore } from "@pokedojo/logic";
 import { detectPlayers } from "@pokedojo/logic/src/game-log/detect-players";
 import { parseBattleLog } from "@pokedojo/logic/src/game-log/parse-battle-log";
-import { PageSpinner } from "@pokedojo/ui";
+import { Button, PageSpinner } from "@pokedojo/ui";
 import { Effect, Option } from "effect";
 import { ArrowLeft, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -141,14 +141,10 @@ function CopyButton({ label, text }: { label: string; text: string }) {
       });
   };
   return (
-    <button
-      className="inline-flex items-center gap-2 rounded-lg border border-border/50 bg-surface-raised px-3 py-1.5 text-sm hover:border-brand/50"
-      onClick={handleCopy}
-      type="button"
-    >
+    <Button onClick={handleCopy} size="sm" type="button" variant="outline">
       <Copy className="h-3.5 w-3.5" />
       {copied ? "Copied!" : label}
-    </button>
+    </Button>
   );
 }
 

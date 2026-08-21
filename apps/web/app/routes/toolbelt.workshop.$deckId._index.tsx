@@ -9,9 +9,9 @@ import { parseBattleLog } from "@pokedojo/logic/src/game-log/parse-battle-log";
 import { deriveGameSummary } from "@pokedojo/logic/src/game-log/summary";
 import { resolveLineage } from "@pokedojo/logic/src/workshop/lineage";
 import { buildMatchupDossier } from "@pokedojo/logic/src/workshop/matchup-dossier";
-import { PageSpinner } from "@pokedojo/ui";
+import { Badge, Button, Callout, EmptyState, Field, Input, PageSpinner, Textarea } from "@pokedojo/ui";
 import { Effect, Either, Option } from "effect";
-import { ArrowLeft, Loader2, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLoaderData, useNavigate, useParams } from "react-router";
 
@@ -162,52 +162,41 @@ export default function DeckDetail() {
       </Link>
 
       <form className="space-y-4 mb-10" onSubmit={handleSaveDeck}>
-        <div>
-          <label className="block text-sm font-medium mb-1" htmlFor="deck-name">Deck name</label>
-          <input
-            className="w-full rounded-lg border border-border/50 bg-surface-raised px-4 py-2 focus:border-brand focus:outline-none"
+        <Field htmlFor="deck-name" label="Deck name">
+          <Input
             id="deck-name"
             onChange={(e) => setFormName(e.target.value)}
             value={formName}
           />
-        </div>
-        <div>
-          <label className="block text-sm font-medium mb-1" htmlFor="deck-list">Decklist (paste TCG Live export)</label>
-          <textarea
-            className="w-full rounded-lg border border-border/50 bg-surface-raised px-4 py-2 font-mono text-sm focus:border-brand focus:outline-none"
+        </Field>
+        <Field htmlFor="deck-list" label="Decklist (paste TCG Live export)">
+          <Textarea
+            className="font-mono"
             id="deck-list"
             onChange={(e) => setFormDecklist(e.target.value)}
             rows={12}
             value={formDecklist}
           />
-        </div>
-        <div>
-          <label className="block text-sm font-medium mb-1" htmlFor="deck-notes">Notes</label>
-          <textarea
-            className="w-full rounded-lg border border-border/50 bg-surface-raised px-4 py-2 focus:border-brand focus:outline-none"
+        </Field>
+        <Field htmlFor="deck-notes" label="Notes">
+          <Textarea
             id="deck-notes"
             onChange={(e) => setFormNotes(e.target.value)}
             rows={4}
             value={formNotes}
           />
-        </div>
-        <div>
-          <label className="block text-sm font-medium mb-1" htmlFor="deck-archetype">Archetype</label>
+        </Field>
+        <Field htmlFor="deck-archetype" label="Archetype">
           <ArchetypeSelect
             id="deck-archetype"
             onChange={setFormArchetype}
             profiles={profiles}
             value={formArchetype}
           />
-        </div>
-        <button
-          className="rounded-lg bg-brand px-4 py-2 text-white font-medium hover:bg-brand/90 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2"
-          disabled={isSaving}
-          type="submit"
-        >
-          {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+        </Field>
+        <Button isLoading={isSaving} type="submit">
           {isSaving ? "Saving…" : "Save deck"}
-        </button>
+        </Button>
       </form>
 
       <section className="border-t border-border/30 pt-8 mb-8">
@@ -221,66 +210,60 @@ export default function DeckDetail() {
       <div className="border-t border-border/30 pt-8">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-2xl font-bold">Games ({games.length})</h2>
-          <button
-            className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-white font-medium hover:bg-brand/90"
+          <Button
             onClick={() => setShowAddGame((v) => !v)}
             type="button"
           >
             <Plus className="h-4 w-4" />
             Add game
-          </button>
+          </Button>
         </div>
 
         {showAddGame && (
           <form className="space-y-4 mb-6 rounded-xl border border-border/50 bg-surface-raised p-6" onSubmit={handleAddGame}>
-            <div>
-              <label className="block text-sm font-medium mb-1" htmlFor="raw-log">Paste game log</label>
-              <textarea
-                className="w-full rounded-lg border border-border/50 bg-surface-sunken px-3 py-2 font-mono text-xs"
+            <Field htmlFor="raw-log" label="Paste game log">
+              <Textarea
+                className="font-mono text-xs"
                 id="raw-log"
                 name="rawLog"
                 placeholder="Setup&#10;X chose tails for the opening coin flip."
                 required
                 rows={10}
               />
-            </div>
+            </Field>
             {ambiguousPlayers !== null && (
-              <div className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 p-4 text-sm">
-                <p className="font-medium text-yellow-700 dark:text-yellow-300">Which player are you?</p>
+              <Callout title="Which player are you?" variant="caution">
                 <div className="mt-3 flex flex-wrap gap-2">
                   {ambiguousPlayers.names.map((name) => (
-                    <button
-                      className="rounded-lg border border-border/50 bg-surface-raised px-3 py-1.5 hover:border-brand/50"
+                    <Button
                       key={name}
                       onClick={() => void handleResolveAmbiguous(name)}
+                      size="sm"
                       type="button"
+                      variant="outline"
                     >
                       {name}
-                    </button>
+                    </Button>
                   ))}
                 </div>
-              </div>
+              </Callout>
             )}
             {addGameError !== null && (
-              <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
+              <Callout title="Could not parse game log" variant="critical">
                 {addGameError}
-              </div>
+              </Callout>
             )}
-            <button
-              className="rounded-lg bg-brand px-4 py-2 text-white font-medium hover:bg-brand/90 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2"
-              disabled={isAddingGame}
-              type="submit"
-            >
-              {isAddingGame && <Loader2 className="h-4 w-4 animate-spin" />}
+            <Button isLoading={isAddingGame} type="submit">
               {isAddingGame ? "Parsing…" : "Parse & save"}
-            </button>
+            </Button>
           </form>
         )}
 
         {games.length === 0 ? (
-          <div className="rounded-xl border border-border/30 bg-surface-raised/50 p-8 text-center text-content-subtle">
-            No games saved yet.
-          </div>
+          <EmptyState
+            className="rounded-xl border border-border/30 bg-surface-raised/50"
+            title="No games saved yet"
+          />
         ) : (
           <ul className="space-y-3">
             {games.map((game) => (
@@ -308,19 +291,17 @@ export default function DeckDetail() {
                     value={game.opponentArchetype ?? game.opponentArchetypeDetected ?? "unknown"}
                   />
                 </div>
-                <button
+                <Button
                   aria-label="Delete game"
-                  className="ml-4 rounded p-2 text-content-subtle hover:text-red-500 hover:bg-red-500/10 disabled:opacity-50 disabled:cursor-not-allowed"
-                  disabled={isDeleting === game.id}
+                  className="text-content-subtle hover:bg-status-critical/10 hover:text-status-critical"
+                  isLoading={isDeleting === game.id}
                   onClick={() => void handleDeleteGame(game.id)}
+                  size="sm"
                   type="button"
+                  variant="ghost"
                 >
-                  {isDeleting === game.id ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Trash2 className="h-4 w-4" />
-                  )}
-                </button>
+                  {isDeleting === game.id ? null : <Trash2 className="h-4 w-4" />}
+                </Button>
               </li>
             ))}
           </ul>
@@ -505,12 +486,12 @@ async function load(
 
 function ResultBadge({ winner }: { winner: "opponent" | "self" | null }) {
   if (winner === "self") {
-    return <span className="inline-block px-2 py-0.5 rounded text-xs font-medium bg-green-500/10 text-green-600">WIN</span>;
+    return <Badge variant="positive">WIN</Badge>;
   }
   if (winner === "opponent") {
-    return <span className="inline-block px-2 py-0.5 rounded text-xs font-medium bg-red-500/10 text-red-600">LOSS</span>;
+    return <Badge variant="critical">LOSS</Badge>;
   }
-  return <span className="inline-block px-2 py-0.5 rounded text-xs font-medium bg-surface-sunken text-content-subtle">TIE/INCOMPLETE</span>;
+  return <Badge variant="secondary">TIE/INCOMPLETE</Badge>;
 }
 
 async function saveDeck(

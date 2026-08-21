@@ -25,7 +25,7 @@ export function CardDetail({ cardId, onClose }: CardDetailProps) {
   return (
     <AnimatePresence>
       <ModalOverlay
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm entering:animate-in entering:fade-in exiting:animate-out exiting:fade-out"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/80 backdrop-blur-sm entering:animate-in entering:fade-in exiting:animate-out exiting:fade-out"
         isDismissable
         isOpen
         onOpenChange={(open) => { if (!open) onClose(); }}

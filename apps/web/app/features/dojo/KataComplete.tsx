@@ -1,4 +1,5 @@
-import { Link } from 'react-router';
+import { Button } from '@pokedojo/ui';
+import { useNavigate } from 'react-router';
 
 interface KataCompleteProps {
   beltSlug: string;
@@ -9,6 +10,7 @@ interface KataCompleteProps {
 }
 
 export function KataComplete({ beltSlug, correctCount, graduated, nextKataSlug, totalCount }: KataCompleteProps) {
+  const navigate = useNavigate();
   const score = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
 
   return (
@@ -22,30 +24,24 @@ export function KataComplete({ beltSlug, correctCount, graduated, nextKataSlug, 
           You got {correctCount} of {totalCount} correct ({score}%)
         </p>
         {graduated ? (
-          <p className="text-sm text-green-400 mb-6">
+          <p className="text-sm text-status-positive mb-6">
             ✓ You've graduated this kata
           </p>
         ) : (
-          <p className="text-sm text-content-muted mb-6">
+          <p className="text-sm text-content-subtle mb-6">
             You need 80% to graduate. Try again!
           </p>
         )}
 
         <div className="flex gap-3 justify-center">
           {graduated && nextKataSlug ? (
-            <Link
-              className="px-6 py-3 bg-brand text-white rounded-lg font-medium hover:bg-brand/90 transition-colors"
-              to={`/dojo/${beltSlug}/${nextKataSlug}`}
-            >
+            <Button onClick={() => navigate(`/dojo/${beltSlug}/${nextKataSlug}`)} type="button">
               Next Kata →
-            </Link>
+            </Button>
           ) : null}
-          <Link
-            className="px-6 py-3 bg-surface-secondary text-content-primary rounded-lg font-medium hover:bg-surface-secondary/80 transition-colors"
-            to={`/dojo/${beltSlug}`}
-          >
+          <Button onClick={() => navigate(`/dojo/${beltSlug}`)} type="button" variant="outline">
             Back to Belt
-          </Link>
+          </Button>
         </div>
       </div>
     </div>

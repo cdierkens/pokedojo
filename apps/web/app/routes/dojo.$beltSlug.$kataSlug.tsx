@@ -191,7 +191,7 @@ function KataPlayer({
         />
       );
     default:
-      return <p className="text-content-muted">Unsupported kata format: {kata.format}</p>;
+      return <p className="text-content-subtle">Unsupported kata format: {kata.format}</p>;
   }
 }
 

@@ -1,6 +1,7 @@
 import type { BoardState } from "@pokedojo/types";
 import type { Meta } from "@storybook/react";
 
+import { Button } from "@pokedojo/ui";
 import { useCallback, useState } from 'react';
 
 import { Board } from "./Board.js";
@@ -123,20 +124,23 @@ function GameView() {
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-lg font-semibold text-content-primary">{state.turnLabel}</h2>
           <div className="flex gap-2">
-            <button
-              className="px-4 py-2 text-sm rounded-lg bg-surface-raised border border-border/50 text-content-primary disabled:opacity-30 disabled:cursor-not-allowed hover:bg-surface-sunken transition-colors"
+            <Button
               disabled={currentIndex === 0}
               onClick={rewind}
+              size="sm"
+              type="button"
+              variant="outline"
             >
               ← Back
-            </button>
-            <button
-              className="px-4 py-2 text-sm rounded-lg bg-brand text-white disabled:opacity-30 disabled:cursor-not-allowed hover:bg-brand/90 transition-colors"
+            </Button>
+            <Button
               disabled={currentIndex === steps.length - 1}
               onClick={advance}
+              size="sm"
+              type="button"
             >
               Next →
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -163,7 +167,7 @@ function GameView() {
 
         {/* Selected card info */}
         {selectedCard && (
-          <div className="mt-4 text-center text-sm text-content-muted">
+          <div className="mt-4 text-center text-sm text-content-subtle">
             Selected: <span className="text-brand font-mono">{selectedCard}</span>
           </div>
         )}

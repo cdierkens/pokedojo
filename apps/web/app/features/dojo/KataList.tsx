@@ -22,7 +22,7 @@ export function KataList({ belt, katas, progress }: KataListProps) {
 
   return (
     <div className="max-w-2xl mx-auto py-8">
-      <Link className="text-sm text-content-muted hover:text-content-secondary mb-4 inline-block" to="/dojo">
+      <Link className="text-sm text-content-subtle hover:text-content-secondary mb-4 inline-block" to="/dojo">
         ← Back to Dojo
       </Link>
 
@@ -43,7 +43,7 @@ export function KataList({ belt, katas, progress }: KataListProps) {
                     isCurrent
                       ? 'border-brand bg-brand/5 ring-1 ring-brand/30'
                       : isGraduated
-                      ? 'border-green-500/30 bg-green-500/5'
+                      ? 'border-status-positive/30 bg-status-positive/5'
                       : 'border-border hover:border-brand/50'
                   }`}
                   to={`/dojo/${belt.slug}/${kata.slug}`}
@@ -55,13 +55,13 @@ export function KataList({ belt, katas, progress }: KataListProps) {
                       </span>
                       <div>
                         <h3 className="font-medium text-content-primary">{kata.title}</h3>
-                        <span className="text-xs text-content-muted">
+                        <span className="text-xs text-content-subtle">
                           {FORMAT_LABELS[kata.format] ?? kata.format}
                         </span>
                       </div>
                     </div>
                     {isGraduated && (
-                      <span className="text-xs text-green-400">Graduated</span>
+                      <span className="text-xs text-status-positive">Graduated</span>
                     )}
                   </div>
                 </Link>
@@ -71,7 +71,7 @@ export function KataList({ belt, katas, progress }: KataListProps) {
                     <span className="text-lg">🔒</span>
                     <div>
                       <h3 className="font-medium text-content-primary">{kata.title}</h3>
-                      <span className="text-xs text-content-muted">
+                      <span className="text-xs text-content-subtle">
                         {FORMAT_LABELS[kata.format] ?? kata.format}
                       </span>
                     </div>
@@ -86,7 +86,7 @@ export function KataList({ belt, katas, progress }: KataListProps) {
         <div className="mt-6 pt-6 border-t border-border">
           {gymLeaderUnlocked ? (
             <Link
-              className="block border-2 border-yellow-500/50 bg-yellow-500/5 rounded-xl p-5 hover:ring-2 hover:ring-yellow-500/30 transition-all"
+              className="block border-2 border-status-caution/50 bg-status-caution/5 rounded-xl p-5 hover:ring-2 hover:ring-status-caution/30 transition-all"
               to={`/dojo/${belt.slug}/gym-leader`}
             >
               <div className="flex items-center justify-between">
@@ -94,11 +94,11 @@ export function KataList({ belt, katas, progress }: KataListProps) {
                   <span className="text-2xl">⚔️</span>
                   <div>
                     <h3 className="font-bold text-content-primary">Gym Leader: The Foundation Test</h3>
-                    <span className="text-xs text-content-muted">5-part capstone challenge</span>
+                    <span className="text-xs text-content-subtle">5-part capstone challenge</span>
                   </div>
                 </div>
                 {progress?.gymLeaderPassed && (
-                  <span className="text-sm text-green-400 font-medium">Passed ✓</span>
+                  <span className="text-sm text-status-positive font-medium">Passed ✓</span>
                 )}
               </div>
             </Link>
@@ -108,7 +108,7 @@ export function KataList({ belt, katas, progress }: KataListProps) {
                 <span className="text-2xl">🔒</span>
                 <div>
                   <h3 className="font-bold text-content-primary">Gym Leader: The Foundation Test</h3>
-                  <span className="text-xs text-content-muted">
+                  <span className="text-xs text-content-subtle">
                     Graduate {belt.requiredGraduations} katas to unlock ({graduatedKatas.size}/{belt.requiredGraduations})
                   </span>
                 </div>

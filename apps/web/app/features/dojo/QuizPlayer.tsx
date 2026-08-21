@@ -2,6 +2,7 @@ import type { QuizContext } from '@pokedojo/logic';
 import type { QuizKataContent } from '@pokedojo/types';
 
 import { quizMachine } from '@pokedojo/logic';
+import { Button } from '@pokedojo/ui';
 import { useActor } from '@xstate/react';
 import { useEffect, useRef } from 'react';
 
@@ -73,7 +74,7 @@ export function QuizPlayer({
 
   return (
     <div className="max-w-2xl mx-auto py-8">
-      <div className="text-sm text-content-muted mb-6">
+      <div className="text-sm text-content-subtle mb-6">
         Question {ctx.currentQuestionIndex + 1} of {ctx.questions.length}
       </div>
 
@@ -92,14 +93,16 @@ export function QuizPlayer({
       {state.matches('presenting') && (
         <div className="space-y-3">
           {question.choices.map((choice) => (
-            <button
-              className="w-full text-left p-4 border border-border rounded-lg hover:border-brand/50 hover:bg-brand/5 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            <Button
+              className="w-full justify-start text-left font-normal"
               disabled={answeredRef.current}
               key={choice.id}
               onClick={() => { answeredRef.current = true; send({ choiceId: choice.id, type: 'ANSWER' }); }}
+              type="button"
+              variant="outline"
             >
               {choice.text}
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -111,30 +114,27 @@ export function QuizPlayer({
               <div
                 className={`p-4 border rounded-lg ${
                   choice.isCorrect
-                    ? 'border-green-500 bg-green-500/10'
+                    ? 'border-status-positive bg-status-positive/10'
                     : 'border-border opacity-50'
                 }`}
                 key={choice.id}
               >
                 {choice.text}
-                {choice.isCorrect && <span className="ml-2 text-green-400">✓</span>}
+                {choice.isCorrect && <span className="ml-2 text-status-positive">✓</span>}
               </div>
             ))}
           </div>
 
-          <div className={`p-4 rounded-lg ${ctx.lastAnswerCorrect ? 'bg-green-500/10' : 'bg-red-500/10'}`}>
+          <div className={`p-4 rounded-lg ${ctx.lastAnswerCorrect ? 'bg-status-positive/10' : 'bg-status-critical/10'}`}>
             <p className="text-sm font-medium mb-1">
               {ctx.lastAnswerCorrect ? '✅ Correct!' : '❌ Incorrect'}
             </p>
             <p className="text-sm text-content-secondary">{question.explanation}</p>
           </div>
 
-          <button
-            className="px-6 py-3 bg-brand text-white rounded-lg font-medium hover:bg-brand/90 transition-colors"
-            onClick={() => send({ type: 'CONTINUE' })}
-          >
+          <Button onClick={() => send({ type: 'CONTINUE' })} type="button">
             Continue
-          </button>
+          </Button>
         </div>
       )}
     </div>
