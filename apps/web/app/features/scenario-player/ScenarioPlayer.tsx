@@ -1,6 +1,6 @@
 import type { BoardState, DecisionStep } from '@pokedojo/types';
 
-import { PageSpinner } from "@pokedojo/ui";
+import { Button, PageSpinner } from "@pokedojo/ui";
 import { useState } from 'react';
 
 import { Board } from './Board.js';
@@ -72,12 +72,9 @@ export function ScenarioPlayer(props: ScenarioPlayerProps) {
 
       {state.matches('choosing') && selectedChoice && (
         <div className="text-center mt-6">
-          <button
-            className="px-6 py-3 bg-brand text-white rounded-lg font-medium hover:bg-brand/90 transition-colors"
-            onClick={playConsequence}
-          >
+          <Button onClick={playConsequence} size="lg">
             See what happens
-          </button>
+          </Button>
         </div>
       )}
 

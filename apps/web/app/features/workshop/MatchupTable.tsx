@@ -82,8 +82,8 @@ export function MatchupTable({ deckId, games, rows }: {
 
 function diffClass(diff: null | number, baselineCount: null | number): string {
   if (diff === null || baselineCount === null) return "";
-  if (diff >= 5) return "text-green-500";
-  if (diff <= -5) return "text-red-500";
+  if (diff >= 5) return "text-status-positive";
+  if (diff <= -5) return "text-status-critical";
   return "";
 }
 

@@ -50,7 +50,7 @@ export default function NewsletterIndex() {
       </p>
 
       {editions.length === 0 ? (
-        <p className="text-content-muted">No editions yet. Check back soon!</p>
+        <p className="text-content-subtle">No editions yet. Check back soon!</p>
       ) : (
         <div className="space-y-4">
           {editions.map((edition) => (
@@ -64,7 +64,7 @@ export default function NewsletterIndex() {
                   {formatDate(edition.id)}
                 </h2>
                 {edition.status === 'draft' && (
-                  <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-yellow-500/20 text-yellow-400 uppercase">
+                  <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-status-caution/20 text-status-caution uppercase">
                     Draft
                   </span>
                 )}
@@ -72,7 +72,7 @@ export default function NewsletterIndex() {
               <p className="text-content-secondary text-sm line-clamp-2">
                 {edition.intro}
               </p>
-              <div className="mt-3 flex items-center gap-4 text-xs text-content-muted">
+              <div className="mt-3 flex items-center gap-4 text-xs text-content-subtle">
                 <span>{edition.sections.length} sections</span>
                 <span>
                   {edition.sections.reduce((acc, s) => acc + s.stories.length, 0)} stories

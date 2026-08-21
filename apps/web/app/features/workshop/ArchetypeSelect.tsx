@@ -1,5 +1,6 @@
 import type { ArchetypeProfileDoc } from "@pokedojo/db";
 
+import { Button, Input } from "@pokedojo/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 interface ArchetypeSelectProps {
@@ -101,19 +102,20 @@ function displayLabel(profile: ArchetypeProfileDoc | undefined, value: string): 
 
   return (
     <div className="relative" ref={containerRef}>
-      <button
+      <Button
         aria-label={ariaLabel}
-        className="w-full rounded-lg border border-border/50 bg-surface-raised px-4 py-2 text-left focus:border-brand focus:outline-none"
+        className="w-full justify-start text-left font-normal"
         id={id}
         onClick={() => setIsOpen(!isOpen)}
         type="button"
+        variant="outline"
       >
         {displayLabel(selectedProfile, value)}
-      </button>
+      </Button>
       {isOpen && (
-        <div className="absolute z-10 mt-1 w-full rounded-lg border border-border/50 bg-surface-raised shadow-lg">
-          <input
-            className="w-full border-b border-border/30 bg-transparent px-3 py-2 text-sm focus:outline-none"
+        <div className="absolute z-10 mt-1 w-full overflow-hidden rounded-lg border border-border/50 bg-surface-raised shadow-lg">
+          <Input
+            className="rounded-none border-0 border-b border-border/30 focus-visible:border-border/30 focus-visible:ring-0"
             onChange={(e) => {
               setFilter(e.target.value);
               setHighlightedIndex(0);

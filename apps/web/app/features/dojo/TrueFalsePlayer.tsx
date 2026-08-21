@@ -2,6 +2,7 @@ import type { TrueFalseContext } from '@pokedojo/logic';
 import type { TrueFalseKataContent } from '@pokedojo/types';
 
 import { trueFalseMachine } from '@pokedojo/logic';
+import { Button } from '@pokedojo/ui';
 import { useActor } from '@xstate/react';
 import { useEffect, useRef } from 'react';
 
@@ -73,7 +74,7 @@ export function TrueFalsePlayer({
 
   return (
     <div className="max-w-2xl mx-auto py-8">
-      <div className="text-sm text-content-muted mb-6">
+      <div className="text-sm text-content-subtle mb-6">
         Question {ctx.currentQuestionIndex + 1} of {ctx.questions.length}
       </div>
 
@@ -91,47 +92,50 @@ export function TrueFalsePlayer({
 
       {state.matches('presenting') && (
         <div className="flex gap-4 justify-center">
-          <button
-            className="px-8 py-4 border border-green-500/50 rounded-lg text-lg font-medium hover:bg-green-500/10 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          <Button
+            className="border-status-positive/50 text-lg font-medium hover:bg-status-positive/10"
             disabled={answeredRef.current}
             onClick={() => { answeredRef.current = true; send({ answer: true, type: 'ANSWER' }); }}
+            size="lg"
+            type="button"
+            variant="outline"
           >
             ✅ True
-          </button>
-          <button
-            className="px-8 py-4 border border-red-500/50 rounded-lg text-lg font-medium hover:bg-red-500/10 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          </Button>
+          <Button
+            className="border-status-critical/50 text-lg font-medium hover:bg-status-critical/10"
             disabled={answeredRef.current}
             onClick={() => { answeredRef.current = true; send({ answer: false, type: 'ANSWER' }); }}
+            size="lg"
+            type="button"
+            variant="outline"
           >
             ❌ False
-          </button>
+          </Button>
         </div>
       )}
 
       {state.matches('feedback') && (
         <div className="space-y-4">
           <div className="flex gap-4 justify-center">
-            <div className={`px-8 py-4 rounded-lg text-lg font-medium ${question.isTrue ? 'bg-green-500/20 border border-green-500' : 'opacity-40 border border-border'}`}>
+            <div className={`px-8 py-4 rounded-lg text-lg font-medium ${question.isTrue ? 'bg-status-positive/20 border border-status-positive' : 'opacity-40 border border-border'}`}>
               ✅ True
             </div>
-            <div className={`px-8 py-4 rounded-lg text-lg font-medium ${!question.isTrue ? 'bg-red-500/20 border border-red-500' : 'opacity-40 border border-border'}`}>
+            <div className={`px-8 py-4 rounded-lg text-lg font-medium ${!question.isTrue ? 'bg-status-critical/20 border border-status-critical' : 'opacity-40 border border-border'}`}>
               ❌ False
             </div>
           </div>
 
-          <div className={`p-4 rounded-lg ${ctx.lastAnswerCorrect ? 'bg-green-500/10' : 'bg-red-500/10'}`}>
+          <div className={`p-4 rounded-lg ${ctx.lastAnswerCorrect ? 'bg-status-positive/10' : 'bg-status-critical/10'}`}>
             <p className="text-sm font-medium mb-1">
               {ctx.lastAnswerCorrect ? '✅ Correct!' : '❌ Incorrect'}
             </p>
             <p className="text-sm text-content-secondary">{question.explanation}</p>
           </div>
 
-          <button
-            className="px-6 py-3 bg-brand text-white rounded-lg font-medium hover:bg-brand/90 transition-colors"
-            onClick={() => send({ type: 'CONTINUE' })}
-          >
+          <Button onClick={() => send({ type: 'CONTINUE' })} type="button">
             Continue
-          </button>
+          </Button>
         </div>
       )}
     </div>

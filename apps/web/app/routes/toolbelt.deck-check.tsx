@@ -4,7 +4,7 @@ import type { ActionFunctionArgs } from "react-router";
 import { CardRepositoryLive } from "@pokedojo/db";
 import { CardRepository, type RepositoryError } from "@pokedojo/logic";
 import { parseDecklist } from "@pokedojo/logic/src/decklist/parser";
-import { Button } from "@pokedojo/ui";
+import { Button, Field, Textarea } from "@pokedojo/ui";
 import { Effect } from "effect";
 import { AlertCircle, CheckCircle2, ClipboardPaste, ExternalLink, XCircle } from "lucide-react";
 import { Form, Link, useActionData, useNavigation } from "react-router";
@@ -189,14 +189,12 @@ export default function DeckCheck() {
         {/* Input panel */}
         <div>
           <Form method="post">
-            <label className="block text-sm font-medium mb-2" htmlFor="decklist">
-              Deck Export
-            </label>
-            <textarea
-              className="w-full h-64 rounded-lg border border-border bg-surface-sunken p-4 font-mono text-sm placeholder:text-content-subtle/50 focus:border-brand focus:ring-1 focus:ring-brand outline-none resize-none"
-              id="decklist"
-              name="decklist"
-              placeholder={`Pokémon: 12
+            <Field htmlFor="decklist" label="Deck Export">
+              <Textarea
+                className="h-64 resize-none font-mono"
+                id="decklist"
+                name="decklist"
+                placeholder={`Pokémon: 12
 2 Latias ex SSP 76
 1 Chien-Pao SSP 56
 ...
@@ -210,7 +208,8 @@ Energy: 9
 ...
 
 Total Cards: 60`}
-            />
+              />
+            </Field>
             <Button
               className="mt-4 w-full justify-center"
               isLoading={isSubmitting}
@@ -238,7 +237,7 @@ Total Cards: 60`}
         {/* Results panel */}
         <div>
           {error && (
-            <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
+            <div className="rounded-lg border border-status-critical/30 bg-status-critical/10 p-4 text-sm text-status-critical">
               {error}
             </div>
           )}
@@ -252,34 +251,34 @@ Total Cards: 60`}
                     <span className="text-content-subtle">{result.summary.total} cards</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <CheckCircle2 className="h-4 w-4 text-green-500" />
+                    <CheckCircle2 className="h-4 w-4 text-status-positive" />
                     <span>{result.summary.standardLegal} legal</span>
                   </div>
                   {result.summary.rotated > 0 && (
                     <div className="flex items-center gap-1.5">
-                      <XCircle className="h-4 w-4 text-red-400" />
+                      <XCircle className="h-4 w-4 text-status-critical" />
                       <span>{result.summary.rotated} rotated</span>
                     </div>
                   )}
                   {result.summary.unknown > 0 && (
                     <div className="flex items-center gap-1.5">
-                      <AlertCircle className="h-4 w-4 text-yellow-500" />
+                      <AlertCircle className="h-4 w-4 text-status-caution" />
                       <span>{result.summary.unknown} unknown</span>
                     </div>
                   )}
                 </div>
                 {!result.summary.deckSizeValid && (
-                  <p className="mt-2 text-sm text-red-300 font-medium">
+                  <p className="mt-2 text-sm text-status-critical font-medium">
                     ✗ Deck has {result.summary.total} cards — Standard requires exactly 60.
                   </p>
                 )}
                 {result.summary.deckSizeValid && result.summary.rotated === 0 && result.summary.unknown === 0 && (
-                  <p className="mt-2 text-sm text-green-400 font-medium">
+                  <p className="mt-2 text-sm text-status-positive font-medium">
                     ✓ This deck is Standard-legal!
                   </p>
                 )}
                 {result.summary.rotated > 0 && (
-                  <p className="mt-2 text-sm text-red-300">
+                  <p className="mt-2 text-sm text-status-critical">
                     {result.summary.rotated} card(s) have rotated out of Standard.
                   </p>
                 )}
@@ -314,10 +313,10 @@ function CardRow({ card, entry }: { card?: CardLegality; entry: DecklistEntry; }
   return (
     <div className="flex items-center gap-2 py-1 px-2 rounded hover:bg-surface-sunken/50 text-sm">
       <span className="w-5 text-right text-content-subtle font-mono">{entry.count}×</span>
-      {status === true && <CheckCircle2 className="h-4 w-4 text-green-500 shrink-0" />}
-      {status === false && <XCircle className="h-4 w-4 text-red-400 shrink-0" />}
-      {status === null && <AlertCircle className="h-4 w-4 text-yellow-500 shrink-0" />}
-      <span className={status === false ? "text-red-300" : "text-foreground"}>
+      {status === true && <CheckCircle2 className="h-4 w-4 text-status-positive shrink-0" />}
+      {status === false && <XCircle className="h-4 w-4 text-status-critical shrink-0" />}
+      {status === null && <AlertCircle className="h-4 w-4 text-status-caution shrink-0" />}
+      <span className={status === false ? "text-status-critical" : "text-foreground"}>
         {entry.name}
       </span>
       <span className="text-content-subtle text-xs ml-auto font-mono">

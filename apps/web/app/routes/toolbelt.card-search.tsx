@@ -12,6 +12,7 @@ import {
   FirestoreClientLive,
   VertexAiLive,
 } from "@pokedojo/db";
+import { EmptyState, Input } from "@pokedojo/ui";
 import { Effect, Layer } from "effect";
 import { Search } from "lucide-react";
 import { Link, useLoaderData, useSearchParams } from "react-router";
@@ -85,8 +86,8 @@ export default function CardSearchRoute() {
         </p>
       </div>
 
-      <input
-        className="w-full rounded-xl border border-border/50 bg-surface px-4 py-3 text-lg focus:border-brand focus:outline-none"
+      <Input
+        className="h-12 text-lg"
         defaultValue={q}
         key={q}
         onChange={(e) => {
@@ -102,7 +103,12 @@ export default function CardSearchRoute() {
       />
 
       {q !== "" && results.length === 0 ? (
-        <p className="mt-8 text-content-subtle">No matches for &ldquo;{q}&rdquo;.</p>
+        <EmptyState
+          className="py-8"
+          description="Try a different phrasing or a more specific function."
+          icon={<Search className="h-5 w-5" />}
+          title={`No matches for “${q}”`}
+        />
       ) : null}
 
       <ul className="mt-8 space-y-3">
@@ -110,7 +116,7 @@ export default function CardSearchRoute() {
           const primary = r.matchedEntries.find((e) => e.primary) ?? r.matchedEntries[0];
           const secondary = r.matchedEntries.filter((e) => e !== primary);
           return (
-            <li className="rounded-xl border border-border/50 bg-surface p-5" key={r.cardId}>
+            <li className="rounded-xl border border-border/50 bg-surface-raised p-5" key={r.cardId}>
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <Link

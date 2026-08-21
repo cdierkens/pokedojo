@@ -2,7 +2,7 @@ import type { Deck, DeckVersion, Game } from "@pokedojo/types";
 
 import { WorkspaceStore } from "@pokedojo/logic";
 import { DeckSchema, DeckVersionSchema, GameSchema } from "@pokedojo/types";
-import { Button } from "@pokedojo/ui";
+import { Button, Input } from "@pokedojo/ui";
 import { Effect, Either, Schema } from "effect";
 import { Download, Upload } from "lucide-react";
 import { useRef, useState } from "react";
@@ -137,7 +137,7 @@ export function ImportExportButtons({ onImport }: { onImport?: () => void }) {
           <Upload className="h-4 w-4" />
           Import
         </Button>
-        <input
+        <Input
           accept="application/json,.json"
           className="hidden"
           onChange={(e) => {

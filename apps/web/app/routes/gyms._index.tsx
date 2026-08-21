@@ -35,7 +35,7 @@ export default function GymsIndex() {
                   key={scenario.slug}
                   to={`/gyms/${gym.slug}/${scenario.slug}`}
                 >
-                  <span className="text-content-muted text-sm w-6">{scenario.order}</span>
+                  <span className="text-content-subtle text-sm w-6">{scenario.order}</span>
                   <span className="text-content-primary text-sm font-medium">{scenario.title}</span>
                   {scenario.completed && (
                     <span className="ml-auto text-status-positive">✓</span>

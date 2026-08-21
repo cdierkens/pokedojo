@@ -1,3 +1,4 @@
+import { Button } from '@pokedojo/ui';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 
@@ -24,7 +25,7 @@ export function HandViewer({ cardIds, onCardClick }: HandViewerProps) {
 
   if (cardIds.length === 0) {
     return (
-      <div className="text-xs text-content-muted uppercase tracking-wider">
+      <div className="text-xs text-content-subtle uppercase tracking-wider">
         No cards
       </div>
     );
@@ -32,14 +33,16 @@ export function HandViewer({ cardIds, onCardClick }: HandViewerProps) {
 
   return (
     <div className="flex flex-col gap-2">
-      <button
+      <Button
         aria-expanded={expanded}
         aria-label={`${cardIds.length} cards in hand`}
-        className="text-xs text-content-muted uppercase tracking-wider hover:text-brand transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded px-1"
+        className="h-auto rounded px-1 py-0 text-xs font-normal uppercase tracking-wider text-content-subtle hover:bg-transparent hover:text-brand"
         onClick={() => setExpanded(!expanded)}
+        type="button"
+        variant="ghost"
       >
         {cardIds.length} card{cardIds.length !== 1 ? 's' : ''}
-      </button>
+      </Button>
 
       <AnimatePresence>
         {expanded && (

@@ -13,7 +13,7 @@ export function ConsequenceOverlay({ choice, onContinue }: ConsequenceOverlayPro
     <AnimatePresence>
       <motion.div
         animate={{ opacity: 1 }}
-        className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4"
+        className="fixed inset-0 bg-overlay/60 flex items-center justify-center z-50 p-4"
         exit={{ opacity: 0 }}
         initial={{ opacity: 0 }}
       >

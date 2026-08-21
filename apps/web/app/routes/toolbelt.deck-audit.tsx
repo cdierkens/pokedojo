@@ -4,7 +4,7 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { ArchetypeProfileQueries, ArchetypeProfileQueriesLayer, CardClassifier, CardClassifierLive } from "@pokedojo/db";
 import { buildCardIdMap, computeOverlay, detectOrphans, generateCoaching, matchArchetype, scoreDeck } from "@pokedojo/logic/src/deck-audit";
 import { parseDecklist } from "@pokedojo/logic/src/decklist/parser";
-import { Button, RadarChart } from "@pokedojo/ui";
+import { Button, Callout, Field, RadarChart, Textarea } from "@pokedojo/ui";
 import { Effect } from "effect";
 import { ClipboardPaste } from "lucide-react";
 import { Form, Link, useActionData, useNavigation } from "react-router";
@@ -144,16 +144,15 @@ export default function DeckAuditRoute() {
         {/* Input panel */}
         <div>
           <Form method="post">
-            <label className="block text-sm font-medium mb-2" htmlFor="decklist">
-              Deck Export
-            </label>
-            <textarea
-              className="w-full h-64 rounded-lg border border-border bg-surface-sunken p-4 font-mono text-sm placeholder:text-content-subtle/50 focus:border-brand focus:ring-1 focus:ring-brand outline-none resize-none"
-              data-testid="deck-audit-input"
-              id="decklist"
-              name="decklist"
-              placeholder={`Pokémon: 12\n2 Dragapult ex SFA 130\n4 Drakloak SFA 129\n...\n\nTrainer: 38\n4 Ultra Ball ASC 264\n...\n\nEnergy: 10\n4 Psychic Energy SVE 5\n...\n\nTotal Cards: 60`}
-            />
+            <Field htmlFor="decklist" label="Deck Export">
+              <Textarea
+                className="h-64 resize-none font-mono"
+                data-testid="deck-audit-input"
+                id="decklist"
+                name="decklist"
+                placeholder={`Pokémon: 12\n2 Dragapult ex SFA 130\n4 Drakloak SFA 129\n...\n\nTrainer: 38\n4 Ultra Ball ASC 264\n...\n\nEnergy: 10\n4 Psychic Energy SVE 5\n...\n\nTotal Cards: 60`}
+              />
+            </Field>
             <Button
               className="mt-4 w-full justify-center"
               data-testid="deck-audit-submit"
@@ -168,9 +167,9 @@ export default function DeckAuditRoute() {
         {/* Results panel */}
         <div>
           {error && (
-            <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
+            <Callout title="Analysis failed" variant="critical">
               {error}
-            </div>
+            </Callout>
           )}
 
           {result && <RadarResults result={result} />}
@@ -224,7 +223,7 @@ function RadarResults({ result }: { result: DeckIdentityResult }) {
 
       {/* Unclassified cards warning */}
       {result.unclassifiedCards.length > 0 && (
-        <div className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 p-3 text-xs text-yellow-300">
+        <div className="rounded-lg border border-status-caution/30 bg-status-caution/10 p-3 text-xs text-status-caution">
           <span className="font-medium">{result.unclassifiedCards.length} card(s)</span> not yet classified — their contributions aren&apos;t reflected in scores.
         </div>
       )}
@@ -256,11 +255,11 @@ function RadarResults({ result }: { result: DeckIdentityResult }) {
           </h4>
           <div className="space-y-2">
             {result.orphans.map((orphan: OrphanWarning) => (
-              <div className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 p-3" key={orphan.card}>
+              <div className="rounded-lg border border-status-caution/30 bg-status-caution/10 p-3" key={orphan.card}>
                 <span className="text-sm font-medium">{orphan.card}</span>
                 <p className="text-xs text-content-subtle mt-1">{orphan.issue}</p>
                 {orphan.suggestion && (
-                  <p className="text-xs text-yellow-300/80 mt-1">💡 {orphan.suggestion}</p>
+                  <p className="text-xs text-status-caution/80 mt-1">💡 {orphan.suggestion}</p>
                 )}
               </div>
             ))}

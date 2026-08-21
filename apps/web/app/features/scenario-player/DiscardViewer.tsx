@@ -23,7 +23,7 @@ export function DiscardViewer({ cardIds, onClose }: DiscardViewerProps) {
 
   return (
     <ModalOverlay
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 entering:animate-in entering:fade-in exiting:animate-out exiting:fade-out"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 entering:animate-in entering:fade-in exiting:animate-out exiting:fade-out"
       isDismissable
       isOpen
       onOpenChange={(open) => { if (!open) onClose(); }}
@@ -39,7 +39,7 @@ export function DiscardViewer({ cardIds, onClose }: DiscardViewerProps) {
               <Card cardId={id} key={id} size="sm" />
             ))}
             {cardIds.length === 0 && (
-              <p className="text-content-muted text-sm">Empty</p>
+              <p className="text-content-subtle text-sm">Empty</p>
             )}
           </div>
           <div className="mt-4 flex justify-end">

@@ -52,7 +52,7 @@ export function ProReplayPlayer({ scenario }: ProReplayPlayerProps) {
           <div className="text-lg text-content-secondary mb-1" data-testid="score-display">
             {score.correct} correct / {score.incorrect} incorrect
           </div>
-          <p className="text-content-muted text-sm">
+          <p className="text-content-subtle text-sm">
             {score.correct}/{score.correct + score.incorrect} pro plays
           </p>
         </div>
@@ -77,7 +77,7 @@ export function ProReplayPlayer({ scenario }: ProReplayPlayerProps) {
       <div className="flex items-center justify-between mb-4 px-2">
         <div>
           <h2 className="text-lg font-semibold text-content-primary">{scenario.title}</h2>
-          <p className="text-sm text-content-muted">
+          <p className="text-sm text-content-subtle">
             {scenario.sourceMatch.eventName} — {scenario.sourceMatch.stage}
           </p>
         </div>
@@ -109,7 +109,7 @@ export function ProReplayPlayer({ scenario }: ProReplayPlayerProps) {
           <div className="bg-surface-raised rounded-xl p-4 border border-border/50">
             <div className="flex items-center justify-between mb-3">
               <div>
-                <p className="text-xs text-content-muted uppercase tracking-wider">Your Hand</p>
+                <p className="text-xs text-content-subtle uppercase tracking-wider">Your Hand</p>
                 <p className="text-sm text-content-secondary">
                   Action {(currentStep?.actionIndex ?? 0) + 1} of {scenario.actions.length} — What would the pro play?
                 </p>
@@ -136,7 +136,7 @@ export function ProReplayPlayer({ scenario }: ProReplayPlayerProps) {
                     cardId={card.cardId}
                     size="md"
                   />
-                  <span className="text-xs text-content-muted max-w-[64px] text-center truncate">
+                  <span className="text-xs text-content-subtle max-w-[64px] text-center truncate">
                     {card.name}
                   </span>
                 </motion.button>
@@ -148,7 +148,7 @@ export function ProReplayPlayer({ scenario }: ProReplayPlayerProps) {
 
       {/* Correct overlay — proper modal with keyboard trap */}
       <ModalOverlay
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 entering:animate-in entering:fade-in exiting:animate-out exiting:fade-out"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/80 entering:animate-in entering:fade-in exiting:animate-out exiting:fade-out"
         isDismissable
         isOpen={state === "correct" && currentStep != null}
         onOpenChange={(open) => { if (!open) dismissExplanation(); }}
@@ -187,7 +187,7 @@ export function ProReplayPlayer({ scenario }: ProReplayPlayerProps) {
 
       {/* Consequence overlay — proper modal with keyboard trap */}
       <ModalOverlay
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 entering:animate-in entering:fade-in exiting:animate-out exiting:fade-out"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/80 entering:animate-in entering:fade-in exiting:animate-out exiting:fade-out"
         isDismissable
         isOpen={state === "consequence" && currentStep != null}
         onOpenChange={(open) => { if (!open) dismissExplanation(); }}
@@ -230,7 +230,7 @@ export function ProReplayPlayer({ scenario }: ProReplayPlayerProps) {
 
       {/* Discard pile modal */}
       <ModalOverlay
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 entering:animate-in entering:fade-in exiting:animate-out exiting:fade-out"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/80 entering:animate-in entering:fade-in exiting:animate-out exiting:fade-out"
         isDismissable
         isOpen={discardOwner != null}
         onOpenChange={(open) => { if (!open) setDiscardOwner(null); }}
@@ -247,13 +247,13 @@ export function ProReplayPlayer({ scenario }: ProReplayPlayerProps) {
                     {discardOwner === "player" ? "Your" : "Opponent's"} Discard Pile ({discardCards.length})
                   </Heading>
                   {discardCards.length === 0 ? (
-                    <p className="text-content-muted text-sm">No cards in discard.</p>
+                    <p className="text-content-subtle text-sm">No cards in discard.</p>
                   ) : (
                     <div className="flex flex-wrap gap-2 justify-center max-h-[60vh] overflow-y-auto">
                       {discardCards.map((card, i) => (
                         <div className="flex flex-col items-center gap-1" key={`${card.cardId}-${i}`}>
                           <Card cardId={card.cardId} size="sm" />
-                          <span className="text-xs text-content-muted max-w-[48px] text-center truncate">
+                          <span className="text-xs text-content-subtle max-w-[48px] text-center truncate">
                             {card.name}
                           </span>
                         </div>

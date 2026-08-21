@@ -1,3 +1,4 @@
+import { Button } from '@pokedojo/ui';
 import { AnimatePresence, motion } from 'framer-motion';
 
 import { Card } from './Card.js';
@@ -17,7 +18,7 @@ export function CardZone({ cardIds, clickable = false, count, faceDown = false, 
 
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-xs text-content-muted uppercase tracking-wider">{label}</span>
+      <span className="text-xs text-content-subtle uppercase tracking-wider">{label}</span>
       <motion.div className="flex gap-1 flex-wrap" layout>
         <AnimatePresence mode="popLayout">
           {cardIds.map(id => (
@@ -41,12 +42,14 @@ export function CardZone({ cardIds, clickable = false, count, faceDown = false, 
         )}
       </motion.div>
       {clickable && onClick && (
-        <button
-          className="text-xs text-brand hover:underline mt-1 self-start"
+        <Button
+          className="mt-1 h-auto self-start rounded px-0 py-0 text-xs font-normal text-brand hover:bg-transparent hover:underline"
           onClick={onClick}
+          type="button"
+          variant="ghost"
         >
           Inspect
-        </button>
+        </Button>
       )}
     </div>
   );

@@ -2,9 +2,10 @@ import type { GymLeaderContext } from '@pokedojo/logic';
 import type { GymLeaderContent } from '@pokedojo/types';
 
 import { gymLeaderMachine } from '@pokedojo/logic';
+import { Button } from '@pokedojo/ui';
 import { useActor } from '@xstate/react';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { useNavigate } from 'react-router';
 
 interface GymLeaderPartProps {
   content: unknown;
@@ -43,10 +44,10 @@ export function GymLeaderPlayer({ beltSlug, content, onComplete }: GymLeaderPlay
 
   return (
     <div className="max-w-2xl mx-auto py-8">
-      <div className="text-sm text-content-muted mb-2">
+      <div className="text-sm text-content-subtle mb-2">
         {content.title}
       </div>
-      <div className="text-sm text-content-muted mb-6">
+      <div className="text-sm text-content-subtle mb-6">
         Part {ctx.currentPartIndex + 1} of {ctx.parts.length}
       </div>
 
@@ -74,20 +75,26 @@ function GymLeaderPart({ content, format, onAnswer }: GymLeaderPartProps) {
           {String(data.statement ?? '')}
         </h2>
         <div className="flex gap-4 justify-center">
-          <button
-            className="px-8 py-4 border border-green-500/50 rounded-lg text-lg font-medium hover:bg-green-500/10 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          <Button
+            className="border-status-positive/50 text-lg font-medium hover:bg-status-positive/10"
             disabled={answered}
             onClick={() => { setAnswered(true); onAnswer(Boolean(data.isTrue) === true); }}
+            size="lg"
+            type="button"
+            variant="outline"
           >
             ✅ True
-          </button>
-          <button
-            className="px-8 py-4 border border-red-500/50 rounded-lg text-lg font-medium hover:bg-red-500/10 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          </Button>
+          <Button
+            className="border-status-critical/50 text-lg font-medium hover:bg-status-critical/10"
             disabled={answered}
             onClick={() => { setAnswered(true); onAnswer(Boolean(data.isTrue) === false); }}
+            size="lg"
+            type="button"
+            variant="outline"
           >
             ❌ False
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -102,14 +109,16 @@ function GymLeaderPart({ content, format, onAnswer }: GymLeaderPartProps) {
         </h2>
         <div className="space-y-3">
           {choices.map((choice: Record<string, unknown>, i: number) => (
-            <button
-              className="w-full text-left p-4 border border-border rounded-lg hover:border-brand/50 hover:bg-brand/5 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            <Button
+              className="w-full justify-start text-left font-normal"
               disabled={answered}
               key={i}
               onClick={() => { setAnswered(true); onAnswer(Boolean(choice.isCorrect)); }}
+              type="button"
+              variant="outline"
             >
               {String(choice.text ?? '')}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -126,14 +135,16 @@ function GymLeaderPart({ content, format, onAnswer }: GymLeaderPartProps) {
         </h2>
         <div className="space-y-3">
           {actions.map((action: Record<string, unknown>, i: number) => (
-            <button
-              className="w-full text-left p-4 border border-border rounded-lg hover:border-brand/50 hover:bg-brand/5 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            <Button
+              className="w-full justify-start text-left font-normal"
               disabled={answered}
               key={i}
               onClick={() => { setAnswered(true); onAnswer(Number(action.correctPosition) === 1); }}
+              type="button"
+              variant="outline"
             >
               {String(action.text ?? '')}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -150,24 +161,27 @@ function GymLeaderPart({ content, format, onAnswer }: GymLeaderPartProps) {
         </h2>
         <div className="space-y-3">
           {choices.map((choice: Record<string, unknown>, i: number) => (
-            <button
-              className="w-full text-left p-4 border border-border rounded-lg hover:border-brand/50 hover:bg-brand/5 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            <Button
+              className="w-full justify-start text-left font-normal"
               disabled={answered}
               key={i}
               onClick={() => { setAnswered(true); onAnswer(Boolean(choice.isCorrect)); }}
+              type="button"
+              variant="outline"
             >
               {String(choice.text ?? '')}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
     );
   }
 
-  return <p className="text-content-muted">Unknown format: {format}</p>;
+  return <p className="text-content-subtle">Unknown format: {format}</p>;
 }
 
 function GymLeaderResults({ beltSlug, ctx, title }: { beltSlug: string; ctx: GymLeaderContext; title: string }) {
+  const navigate = useNavigate();
   return (
     <div className="flex items-center justify-center min-h-[400px]">
       <div className="text-center max-w-md">
@@ -180,7 +194,7 @@ function GymLeaderResults({ beltSlug, ctx, title }: { beltSlug: string; ctx: Gym
         </p>
 
         {ctx.passed && (
-          <p className="text-lg text-green-400 font-medium mb-4">
+          <p className="text-lg text-status-positive font-medium mb-4">
             🏅 You earned your White Belt!
           </p>
         )}
@@ -194,12 +208,9 @@ function GymLeaderResults({ beltSlug, ctx, title }: { beltSlug: string; ctx: Gym
           ))}
         </div>
 
-        <Link
-          className="px-6 py-3 bg-brand text-white rounded-lg font-medium hover:bg-brand/90 transition-colors inline-block"
-          to={`/dojo/${beltSlug}`}
-        >
+        <Button onClick={() => navigate(`/dojo/${beltSlug}`)} type="button">
           Back to Belt
-        </Link>
+        </Button>
       </div>
     </div>
   );

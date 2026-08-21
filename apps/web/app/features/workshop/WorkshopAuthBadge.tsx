@@ -1,4 +1,4 @@
-import { Button, PageSpinner } from "@pokedojo/ui";
+import { Button, Input, PageSpinner } from "@pokedojo/ui";
 import { LogIn, LogOut, Mail } from "lucide-react";
 import { useState } from "react";
 
@@ -67,9 +67,9 @@ export function WorkshopAuthBadge() {
               if (email.trim().length > 0) sendEmailLink(email.trim());
             }}
           >
-            <input
+            <Input
               aria-label="Email address"
-              className="flex-1 rounded-lg border border-border/50 bg-surface-raised px-3 py-1.5 focus:border-brand focus:outline-none"
+              className="flex-1"
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
               type="email"
@@ -86,7 +86,7 @@ export function WorkshopAuthBadge() {
         )
       ) : null}
       {error !== null ? (
-        <p className="text-red-500">{error.message}</p>
+        <p className="text-status-critical">{error.message}</p>
       ) : null}
     </div>
   );
