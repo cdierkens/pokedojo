@@ -191,6 +191,32 @@ See `agent-patterns/effect-remix-integration.md` for detailed patterns.
 - Don't use arbitrary values when utility classes exist
 - Don't create custom CSS when Tailwind utilities suffice
 
+## UI Engineering — Primitive-First (Mandatory)
+
+The #1 recurring defect is hand-rolled form controls and missing loading/empty
+states (white-on-white inputs, buttons that silently do nothing while pending,
+blank screens on zero results). These rules are non-negotiable. See
+`docs/agents/ui-guidelines.md` for the full spec and load the `ui-engineering`
+skill (`.agents/skills/ui-engineering/`) before writing any UI.
+
+- **Never hand-roll a control.** No raw `<input>`, `<button>`, `<select>`,
+  `<textarea>`, `<label>`, or `<a>`-as-button. Every control comes from
+  `@pokedojo/ui` (`packages/ui`). If a primitive is missing, **add it to
+  `packages/ui` first**, then use it — never build a one-off.
+- **Form controls must be complete.** An `Input`/`Textarea`/`Select` sets, in one
+  place: `bg-*` **and** `text-*` + `placeholder:text-*`, `border-*`, `rounded-*`,
+  `focus-visible:ring-*`, `disabled:opacity-50`, and a label with hint/error slots.
+  A missing `text-*` token is the white-on-white bug — never ship it.
+- **Every async action shows a pending state.** Buttons use `Button isLoading`
+  (spinner + disabled). Loader-backed pages render a `Skeleton`/`PageSpinner`.
+  Searches show "searching…" and disable the input while pending.
+- **Always render empty + error states.** Zero results → `EmptyState`. Errors →
+  inline `Callout`/field error, never a silent `console.error` or blank page.
+- **Semantic tokens only.** Never raw colors (`white`, `text-gray-*`, hex,
+  `bg-[#...]`). Use the token system in `packages/config/tailwind.config.ts`.
+- **Compose primitives.** Feature components are compositions of primitives; they
+  add layout/wiring, never control styling.
+
 ## Monorepo Structure
 
 - `apps/web` — React Router v7 application (SSR, Google Cloud Run). Reads Firestore via Effect services from `@pokedojo/db`. **Must not call BigQuery or external APIs directly.**
@@ -235,6 +261,7 @@ All skills above are provided by the [superpowers](https://github.com/obra/super
 ### Custom Skills
 
 Project-specific skills in `.agents/skills/`:
+- `ui-engineering` — primitive-first UI: complete control contracts, pending/empty/error states, semantic tokens
 - `iterative-ci-fix` — Never guess CI fixes; run failing commands locally until green
 - `xstate-scenarios` — XState patterns for training simulator
 - `remix-v3-patterns` — Remix v3 conventions
