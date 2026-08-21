@@ -10,7 +10,7 @@ const meta: Meta<typeof Button> = {
     },
     variant: {
       control: "select",
-      options: ["brand", "positive", "caution", "critical", "info", "secondary", "ghost"],
+      options: ["brand", "positive", "caution", "critical", "info", "secondary", "ghost", "outline"],
     },
   },
   component: Button,
@@ -63,6 +63,13 @@ export const Secondary: Story = {
   args: {
     children: "Neutral Action",
     variant: "secondary",
+  },
+};
+
+export const Outline: Story = {
+  args: {
+    children: "Select…",
+    variant: "outline",
   },
 };
 
