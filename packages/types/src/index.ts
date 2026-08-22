@@ -35,13 +35,17 @@ export type {
 } from "./board.js";
 
 export {
+  CARD_FUNCTION_DEFINITIONS,
   CARD_FUNCTION_VERBS,
   CardFunctionEntrySchema,
   CardFunctionsSchema,
   FUNCTION_SOURCES,
+  isSourceAllowedForVerb,
   LOW_CONFIDENCE_THRESHOLD,
+  renderTaxonomyPrompt,
 } from "./card-function.js";
 export type {
+  CardFunctionDefinition,
   CardFunctionEntry,
   CardFunctions,
   CardFunctionVerb,
