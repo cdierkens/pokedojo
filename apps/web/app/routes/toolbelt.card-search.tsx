@@ -12,10 +12,10 @@ import {
   FirestoreClientLive,
   VertexAiLive,
 } from "@pokedojo/db";
-import { EmptyState, Input, Skeleton } from "@pokedojo/ui";
+import { Button, EmptyState, Input, Skeleton } from "@pokedojo/ui";
 import { Effect, Layer } from "effect";
 import { Loader2, Search } from "lucide-react";
-import { Link, useLoaderData, useLocation, useNavigation, useSearchParams } from "react-router";
+import { Form, Link, useLoaderData, useLocation, useNavigation } from "react-router";
 
 import { requireFlag } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
@@ -72,7 +72,6 @@ const SOURCE_LABEL: Record<string, string> = {
 
 export default function CardSearchRoute() {
   const { q, results } = useLoaderData<typeof loader>();
-  const [, setSearchParams] = useSearchParams();
   const navigation = useNavigation();
   const location = useLocation();
   const isSearching = navigation.state === "loading" && navigation.location?.search !== location.search;
@@ -89,22 +88,21 @@ export default function CardSearchRoute() {
         </p>
       </div>
 
-      <Input
-        className="h-12 text-lg"
-        defaultValue={q}
-        disabled={isSearching}
-        key={q}
-        onChange={(e) => {
-          const value = e.target.value;
-          setSearchParams((prev) => {
-            if (value) prev.set("q", value);
-            else prev.delete("q");
-            return prev;
-          }, { replace: true });
-        }}
-        placeholder='e.g. "what accelerates energy for three colors", "heal a big ex"'
-        type="text"
-      />
+      <Form className="flex gap-2" method="get" replace>
+        <Input
+          className="h-12 text-lg"
+          defaultValue={q}
+          disabled={isSearching}
+          key={q}
+          name="q"
+          placeholder='e.g. "what accelerates energy for three colors", "heal a big ex"'
+          type="text"
+        />
+        <Button className="h-12 shrink-0" isLoading={isSearching} size="lg" type="submit">
+          {isSearching ? null : <Search className="h-4 w-4" />}
+          Search
+        </Button>
+      </Form>
 
       {isSearching ? (
         <div className="mt-8 space-y-3" role="status">
