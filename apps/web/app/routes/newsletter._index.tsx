@@ -55,7 +55,7 @@ export default function NewsletterIndex() {
         <div className="space-y-4">
           {editions.map((edition) => (
             <Link
-              className="block rounded-xl border border-border/50 bg-surface-100 p-6 hover:border-brand/50 transition-colors"
+              className="block rounded-xl border border-border/50 bg-surface-raised p-6 hover:border-brand/50 transition-colors"
               key={edition.id}
               to={`/newsletter/${edition.id}`}
             >

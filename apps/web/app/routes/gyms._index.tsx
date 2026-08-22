@@ -21,8 +21,8 @@ export default function GymsIndex() {
           <div
             className={`rounded-xl border p-6 ${
               gym.unlocked
-                ? 'bg-surface-100 border-border/50'
-                : 'bg-surface-200 border-border/30 opacity-60'
+                ? 'bg-surface-raised border-border/50'
+                : 'bg-surface-sunken border-border/30 opacity-60'
             }`}
             key={gym.slug}
           >
@@ -31,7 +31,7 @@ export default function GymsIndex() {
             <div className="space-y-2">
               {gym.scenarios.map(scenario => (
                 <Link
-                  className="flex items-center gap-3 px-4 py-2 rounded-lg hover:bg-surface-200 transition-colors"
+                  className="flex items-center gap-3 px-4 py-2 rounded-lg hover:bg-surface-sunken transition-colors"
                   key={scenario.slug}
                   to={`/gyms/${gym.slug}/${scenario.slug}`}
                 >

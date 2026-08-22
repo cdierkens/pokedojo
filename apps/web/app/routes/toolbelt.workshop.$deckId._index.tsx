@@ -9,7 +9,7 @@ import { parseBattleLog } from "@pokedojo/logic/src/game-log/parse-battle-log";
 import { deriveGameSummary } from "@pokedojo/logic/src/game-log/summary";
 import { resolveLineage } from "@pokedojo/logic/src/workshop/lineage";
 import { buildMatchupDossier } from "@pokedojo/logic/src/workshop/matchup-dossier";
-import { Badge, Button, Callout, EmptyState, Field, Input, PageSpinner, Textarea } from "@pokedojo/ui";
+import { Badge, Button, Callout, ConfirmDialog, EmptyState, Field, Input, PageSpinner, Textarea } from "@pokedojo/ui";
 import { Effect, Either, Option } from "effect";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -18,6 +18,7 @@ import { Link, useLoaderData, useNavigate, useParams } from "react-router";
 import { ArchetypeSelect } from "~/features/workshop/ArchetypeSelect";
 import { MatchupTable } from "~/features/workshop/MatchupTable";
 import { buildMeta, SITE_URL } from "~/lib/meta";
+import { useNotify } from "~/lib/notify";
 import { runWorkshop } from "~/lib/run-workshop";
 
 interface LoadResult {
@@ -46,6 +47,8 @@ export default function DeckDetail() {
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState<null | string>(null);
   const [isAddingGame, setIsAddingGame] = useState(false);
+  const [pendingDeleteId, setPendingDeleteId] = useState<null | string>(null);
+  const notify = useNotify();
 
   const refresh = useCallback(async () => {
     const next = await load(deckId, profiles);
@@ -91,6 +94,7 @@ export default function DeckDetail() {
     await saveDeck(deck, formName, formNotes, formDecklist, formArchetype);
     await refresh();
     setIsSaving(false);
+    notify("Deck saved", { type: "success" });
   };
 
   const handleAddGame = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -144,10 +148,10 @@ export default function DeckDetail() {
   };
 
   const handleDeleteGame = async (id: string) => {
-    if (!confirm("Delete this game?")) return;
     setIsDeleting(id);
     await deleteGame(id);
     setIsDeleting(null);
+    notify("Game deleted", { type: "success" });
     await refresh();
   };
 
@@ -295,7 +299,7 @@ export default function DeckDetail() {
                   aria-label="Delete game"
                   className="text-content-subtle hover:bg-status-critical/10 hover:text-status-critical"
                   isLoading={isDeleting === game.id}
-                  onClick={() => void handleDeleteGame(game.id)}
+                  onClick={() => setPendingDeleteId(game.id)}
                   size="sm"
                   type="button"
                   variant="ghost"
@@ -307,6 +311,20 @@ export default function DeckDetail() {
           </ul>
         )}
       </div>
+
+      <ConfirmDialog
+        confirmLabel="Delete game"
+        description="This will permanently remove the game from your workshop. This cannot be undone."
+        destructive
+        onConfirm={() => {
+          if (pendingDeleteId !== null) void handleDeleteGame(pendingDeleteId);
+        }}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteId(null);
+        }}
+        open={pendingDeleteId !== null}
+        title="Delete this game?"
+      />
     </div>
   );
 }

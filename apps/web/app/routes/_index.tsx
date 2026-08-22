@@ -6,7 +6,7 @@ import fs from "fs";
 import { ArrowRight, BookOpen, Dumbbell, FileText, Search } from "lucide-react";
 import path from "path";
 import { type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
-import { Link, useActionData, useLoaderData, useNavigation } from "react-router";
+import { Link, useActionData, useLoaderData, useNavigate, useNavigation } from "react-router";
 
 import { JsonLd } from "~/components/json-ld";
 import { WaitlistForm } from "~/components/WaitlistForm";
@@ -76,6 +76,7 @@ export const loader = async (_args: LoaderFunctionArgs) => {
 export default function Index() {
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
+  const navigate = useNavigate();
   const { recentArticles } = useLoaderData<typeof loader>();
   const isSubmitting = navigation.state === "submitting";
 
@@ -104,7 +105,7 @@ export default function Index() {
                 We've added <strong>{actionData.email}</strong> to the PokeDojo waitlist. 
                 Get ready to level up.
               </P>
-              <Button className="mt-6" onClick={() => window.location.reload()} size="sm" variant="secondary">
+              <Button className="mt-6" onClick={() => navigate(".", { replace: true })} size="sm" variant="secondary">
                 Add another
               </Button>
             </div>
@@ -171,20 +172,16 @@ export default function Index() {
           </div>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Link className="group" to="/articles">
-              <Button className="gap-2" size="lg" variant="brand">
-                <FileText className="h-4 w-4" />
-                Browse Articles
-                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-              </Button>
-            </Link>
-            <Link className="group" to="/academy/glossary">
-              <Button className="gap-2" size="lg" variant="secondary">
-                <Search className="h-4 w-4" />
-                Explore Glossary
-                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-              </Button>
-            </Link>
+            <Button className="group gap-2" onClick={() => navigate("/articles")} size="lg" variant="brand">
+              <FileText className="h-4 w-4" />
+              Browse Articles
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            </Button>
+            <Button className="group gap-2" onClick={() => navigate("/academy/glossary")} size="lg" variant="secondary">
+              <Search className="h-4 w-4" />
+              Explore Glossary
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            </Button>
           </div>
         </div>
       </section>

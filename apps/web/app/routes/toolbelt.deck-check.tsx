@@ -245,7 +245,7 @@ Total Cards: 60`}
           {result?.summary && (
             <div>
               {/* Summary bar */}
-              <div className="rounded-lg border border-border/50 bg-surface p-4 mb-6">
+              <div className="rounded-lg border border-border/50 bg-surface-raised p-4 mb-6">
                 <div className="flex items-center gap-4 text-sm flex-wrap">
                   <div className="flex items-center gap-1.5">
                     <span className="text-content-subtle">{result.summary.total} cards</span>
