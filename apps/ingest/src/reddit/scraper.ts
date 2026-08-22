@@ -70,6 +70,7 @@ const RedditListingSchema = Schema.Struct({
 export interface FetchOptions {
   readonly maxResults?: number;
   readonly minScore?: number;
+  readonly timeRange?: "month" | "week";
 }
 
 export interface ParsedRedditPost extends RedditPost {
@@ -103,7 +104,8 @@ export const fetchRedditPosts = (
 ): Effect.Effect<readonly ParsedRedditPost[], RedditFetchError | RedditParseError> => {
   const maxResults = options?.maxResults ?? 15;
   const minScore = options?.minScore ?? DEFAULT_MIN_SCORE;
-  const url = `${BASE_URL}/top.json?t=week&limit=50`;
+  const timeRange = options?.timeRange ?? "week";
+  const url = `${BASE_URL}/top.json?t=${timeRange}&limit=50`;
 
   const fetchEffect = options?.browserScraper
     ? // Use BrowserScraper (real Chrome) — immune to UA/IP blocking
