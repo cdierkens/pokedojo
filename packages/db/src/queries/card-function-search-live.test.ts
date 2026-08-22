@@ -141,6 +141,38 @@ describe("CardFunctionSearch", () => {
     expect(results.map((r) => r.cardId)).toContain("SSP-076");
   });
 
+  it("falls back to query text when the parser returns an empty freeTextForVector", async () => {
+    const emptyFreeParser: CardFunctionQueryParser = {
+      parse: () => Effect.succeed({ attributes: {}, freeTextForVector: "", functions: [], tilt: "none" }),
+    };
+    let embedded = "";
+    let searched: string[] = [];
+    const vertex: VertexAiService = {
+      embedBatch: () => Effect.succeed([]),
+      embedText: (t) => {
+        embedded = t;
+        return Effect.succeed([1, 0, 0]);
+      },
+      generateContent: () => Effect.succeed(""),
+      generateJson: () => Effect.succeed({}),
+    };
+    const cards: CardSearch = {
+      ...CARD_SEARCH,
+      searchByTokens: (tokens) => {
+        searched = [...tokens];
+        return Effect.succeed([HEAL_CARD]);
+      },
+    };
+    const search = makeCardFunctionSearch({
+      cards, classifier: CLASSIFIER, functions: FUNCTIONS, index: INDEX, parser: emptyFreeParser, profiles: PROFILES, vertex,
+    });
+
+    await Effect.runPromise(search.search({ text: "heal active damage" }));
+
+    expect(embedded).toBe("heal active damage");
+    expect(searched).toEqual(["heal", "active", "damage"]);
+  });
+
   it("classifies unclassified candidates on demand", async () => {
     const noEntries: CardFunctionQueries = {
       findByFunction: () => Effect.succeed([]),

@@ -58,8 +58,13 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
 
         const qFunctions = query.functions ?? parsed?.functions ?? [];
         const qAttrs: CardFunctionQueryAttributes = { ...(query.attributes ?? {}), ...(parsed?.attributes ?? {}) };
-        const freeText = parsed?.freeTextForVector ?? query.text ?? "";
+        const rawFree = parsed?.freeTextForVector ?? query.text ?? "";
+        const freeText = rawFree.trim() === "" ? (query.text ?? "") : rawFree;
         const weights = weightsForTilt(parsed?.tilt ?? "none");
+
+        yield* Effect.logDebug(
+          `cardSearch parsed: functions=[${qFunctions.map((f) => f.function).join(", ")}] freeText="${freeText}" tilt=${parsed?.tilt ?? "none"} attrs=${JSON.stringify(qAttrs)}`,
+        );
 
         const candidateIds = new Set<string>();
 
@@ -85,6 +90,10 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         for (const s of denseScored) candidateIds.add(s.cardId);
 
         const ids = [...candidateIds].slice(0, MAX_CANDIDATES);
+
+        yield* Effect.logDebug(
+          `cardSearch modalities: dense=${denseScored.length > 0} sparse=${tokens.length > 0} structured=${qFunctions.length > 0} usage=${query.usageArchetype !== undefined} candidates=${ids.length}`,
+        );
         const cardDocs = (yield* Effect.all(ids.map((id) => cards.getByDocId(id)), { concurrency: "unbounded" }))
           .filter((c): c is CardSearchResult => c !== null);
 
