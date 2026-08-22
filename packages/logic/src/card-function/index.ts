@@ -2,6 +2,8 @@ export { cosineSimilarity } from "./cosine.js";
 export { DEFAULT_WEIGHTS, fuseScore, weightsForTilt } from "./fusion.js";
 export type { FusionWeights, ModalityScores } from "./fusion.js";
 export { sparseTokenScore, tokenize } from "./sparse.js";
+export { CARD_FUNCTION_DEFINITIONS, isSourceAllowedForVerb, renderTaxonomyPrompt } from "./taxonomy.js";
+export type { CardFunctionDefinition } from "./taxonomy.js";
 export type {
   CardFunctionQuery,
   CardFunctionQueryAttributes,

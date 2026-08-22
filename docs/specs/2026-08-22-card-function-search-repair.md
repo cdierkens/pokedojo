@@ -56,11 +56,13 @@ ever returns old printings by design.
 
 ## Taxonomy (17 verbs, definitions as data)
 
-The verb list and its canonical definitions move from prose/spec into
-`@pokedojo/types`:
+The verb list and its canonical definitions move from prose/spec into code.
+The verb list + Effect Schemas live in `@pokedojo/types` (the schema's
+`S.Literal` depends on them); the per-verb definitions and the pure helpers
+that consume them live in `@pokedojo/logic`:
 
 ```ts
-// packages/types/src/card-function.ts
+// packages/types/src/card-function.ts — verb list, sources, schemas
 
 export const CARD_FUNCTION_VERBS = [
   "draw", "tutor", "accel", "recover", "heal", "gust", "pivot",
@@ -123,11 +125,11 @@ declared in `CARD_FUNCTION_VERBS`; every `sources` entry is in `FUNCTION_SOURCES
 definitions table (verb → definition + allowed sources + examples) instead of
 the bare list. Same for the query-parser `systemPrompt()` in
 `card-function-parser-live.ts`. Both share one `renderTaxonomyPrompt()` helper
-in `@pokedojo/types`.
+in `@pokedojo/logic`.
 
 ### 1c. Source validation (secondary guard — not the fix)
 
-`isSourceAllowedForVerb(verb, source)` in `@pokedojo/types`; `normalizeEntries()`
+`isSourceAllowedForVerb(verb, source)` in `@pokedojo/logic`; `normalizeEntries()`
 drops entries whose `source` is outside the verb's allowed set.
 
 > **Honest framing:** this catches *incoherent* combinations (`draw(tool)`,
@@ -278,7 +280,8 @@ interface CardFunctionClassifier {
 
 | Change | File |
 |---|---|
-| 17-verb list + definitions + validation + prompt renderer | `packages/types/src/card-function.ts` |
+| 17-verb list + schemas | `packages/types/src/card-function.ts` |
+| definitions + validation + prompt renderer | `packages/logic/src/card-function/taxonomy.ts` |
 | schema exports | `packages/types/src/index.ts` |
 | classifier prompt + validation + `reclassify` | `packages/db/src/queries/card-function-classifier-firestore.ts` |
 | parser prompt | `packages/db/src/queries/card-function-parser-live.ts` |
