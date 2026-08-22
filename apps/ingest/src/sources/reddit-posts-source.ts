@@ -35,8 +35,22 @@ export const makeRedditPostsSource = (deps: {
   browserScraper: BrowserScraper;
 }) =>
   createWatermarkedSource({
-    discoverItems: (_ctx: WatermarkedDiscoverContext<unknown>) =>
-      fetchRedditPosts({ browserScraper: deps.browserScraper, maxResults: 25 }).pipe(
+    discoverItems: (ctx: WatermarkedDiscoverContext<unknown>) => {
+      const params =
+        ctx.params != null && typeof ctx.params === "object"
+          ? // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- narrowed via typeof checks
+            (ctx.params as Record<string, unknown>)
+          : {};
+      const timeRange =
+        params.timeRange === "month" || params.timeRange === "week"
+          ? params.timeRange
+          : undefined;
+
+      return fetchRedditPosts({
+        browserScraper: deps.browserScraper,
+        maxResults: 25,
+        timeRange,
+      }).pipe(
         Effect.map((posts) =>
           posts.map((p): WorkUnit => ({
             id: p.id,
@@ -61,7 +75,8 @@ export const makeRedditPostsSource = (deps: {
               source: "reddit-posts",
             }),
         ),
-      ),
+      );
+    },
 
     displayName: "r/pkmntcg",
     name: "reddit-posts",

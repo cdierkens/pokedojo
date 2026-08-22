@@ -155,6 +155,16 @@ External APIs ──→ Source ──→ BigQuery (raw_items) ──→ Transfor
 - **Deck lineage**: A workshop deck plus all its `parentDeckId` ancestors and descendants (e.g. Frosslass v1 → v2 → v3, which are separate decks). The unit of the deck dashboard — stats aggregate across the lineage by default. _Avoid:_ grouping by archetype slug (merges unrelated experiments); "deck family".
 - **Deck iteration vs fork**: Iteration is any list change on the same deck (edit or pasted replacement) — a new `DeckVersion`. A fork is a deliberate parallel line — a new `Deck` with `parentDeckId`. "Variant" is a synonym for fork, not a third concept. _Avoid:_ "variant" as a distinct mechanism; creating a new deck for a small tweak.
 
+### Card function verbs (search taxonomy)
+
+The `card_functions` taxonomy classifies cards by *function*. These four are the
+ones most prone to conflation; they must stay distinct in the classifier.
+
+- **Gust**: Force an opponent's Pokémon (usually from the bench) into the Active spot. Source can be supporter/item/ability/attack — any effect that forces the switch. _Avoid_: any effect that merely *damages* a benched Pokémon (that is snipe/spread, not gust). Examples: Boss's Orders, Prime Catcher, Counter Catcher, Hariyama.
+- **Pivot**: Switch or retreat **your own** Active Pokémon to the bench (for free, or with retreat aid). _Avoid_: "gust" (gust moves the *opponent*). Examples: Switch, Air Balloon, Latias ex, Rescue Board.
+- **Snipe**: Deal damage / place damage counters on a **single** targeted Pokémon on the opponent's bench. _Avoid_: "gust" (no forced switch), "spread" (multi-target). Examples: Fezandipiti ex "Cruel Arrow", Dusknoir "Cursed Blast".
+- **Spread**: Place damage counters across **multiple** of the opponent's Pokémon. _Avoid_: "snipe" (single-target). Examples: Dragapult ex "Phantom Dive", Froslass.
+
 ### Newsletter terms
 
 - **Story**: One editorial unit in a newsletter edition. Has headline, blurb, and 0..5 source links. Grouped into sections by category.

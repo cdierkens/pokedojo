@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   countCreatorAppearances,
   parseDateFlag,
+  parseDaysFlag,
   resolveQueryWindow,
 } from "./curate-newsletter.js";
 
@@ -48,6 +49,30 @@ describe("parseDateFlag", () => {
   });
 });
 
+describe("parseDaysFlag", () => {
+  it("returns 7 when --days is absent", async () => {
+    const days = await Effect.runPromise(parseDaysFlag([]));
+    expect(days).toBe(7);
+  });
+
+  it("parses --days as an integer", async () => {
+    const days = await Effect.runPromise(parseDaysFlag(["--days", "14"]));
+    expect(days).toBe(14);
+  });
+
+  it("fails when --days value is invalid", async () => {
+    const exit = await Effect.runPromiseExit(parseDaysFlag(["--days", "nope"]));
+    expect(exit._tag).toBe("Failure");
+    if (exit._tag === "Failure") {
+      const cause = Cause.failureOption(exit.cause);
+      expect(Option.isSome(cause)).toBe(true);
+      if (Option.isSome(cause)) {
+        expect(cause.value.message).toBe("Invalid --days value: nope");
+      }
+    }
+  });
+});
+
 describe("resolveQueryWindow", () => {
   it("returns a bounded rerun window when a date is provided", () => {
     const window = resolveQueryWindow(
@@ -66,6 +91,14 @@ describe("resolveQueryWindow", () => {
 
     expect(window.editionDate).toBe("2026-06-02");
     expect(window.since.toISOString()).toBe("2026-05-26T12:00:00.000Z");
+    expect(window.until).toBeUndefined();
+  });
+
+  it("honors a custom lookback window", () => {
+    const now = new Date("2026-06-02T12:00:00.000Z");
+    const window = resolveQueryWindow(undefined, now, 14);
+
+    expect(window.since.toISOString()).toBe("2026-05-19T12:00:00.000Z");
     expect(window.until).toBeUndefined();
   });
 });
