@@ -78,6 +78,36 @@ export const parseDateFlag = (
     return parsed;
   });
 
+export const parseDaysFlag = (
+  argv: readonly string[],
+): Effect.Effect<number, DateFlagError> =>
+  Effect.gen(function* () {
+    const flagIndex = argv.indexOf("--days");
+    if (flagIndex === -1) {
+      return LOOKBACK_DAYS;
+    }
+
+    const rawValue = argv[flagIndex + 1];
+    if (!rawValue || !/^\d+$/.test(rawValue)) {
+      return yield* Effect.fail(
+        new DateFlagError({
+          message: `Invalid --days value: ${rawValue ?? ""}`,
+        }),
+      );
+    }
+
+    const days = Number(rawValue);
+    if (!Number.isInteger(days) || days < 1) {
+      return yield* Effect.fail(
+        new DateFlagError({
+          message: `Invalid --days value: ${rawValue}`,
+        }),
+      );
+    }
+
+    return days;
+  });
+
 export function countCreatorAppearances(
   edition: Pick<EditionDocument, "sections">,
 ): readonly { readonly creatorId: string; readonly storyCount: number }[] {
@@ -103,13 +133,14 @@ export function countCreatorAppearances(
 export function resolveQueryWindow(
   runDate: Date | undefined,
   now: Date,
+  lookbackDays = LOOKBACK_DAYS,
 ): {
   readonly editionDate: string;
   readonly since: Date;
   readonly until?: Date;
 } {
   const baseDate = runDate ?? now;
-  const since = new Date(baseDate.getTime() - LOOKBACK_DAYS * MILLISECONDS_PER_DAY);
+  const since = new Date(baseDate.getTime() - lookbackDays * MILLISECONDS_PER_DAY);
 
   if (!runDate) {
     return {
@@ -132,7 +163,8 @@ export function resolveQueryWindow(
 const program = Effect.gen(function* () {
   const runId = randomUUID();
   const runDate = yield* parseDateFlag(process.argv.slice(2));
-  const window = resolveQueryWindow(runDate, new Date());
+  const lookbackDays = yield* parseDaysFlag(process.argv.slice(2));
+  const window = resolveQueryWindow(runDate, new Date(), lookbackDays);
 
   yield* Effect.logInfo(`Starting curation run: ${runId}`);
   yield* Effect.logInfo(`Querying items since: ${window.since.toISOString()}`);
