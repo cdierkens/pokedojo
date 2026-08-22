@@ -239,6 +239,7 @@ const PARSER: CardFunctionQueryParser = makeCardFunctionQueryParser(VERTEX);
 const CLASSIFIER: CardFunctionClassifier = {
   classify: () => Effect.succeed([]),
   classifyMany: () => Effect.succeed(new Map()),
+  reclassify: () => Effect.succeed([]),
 };
 
 function makeSearch() {

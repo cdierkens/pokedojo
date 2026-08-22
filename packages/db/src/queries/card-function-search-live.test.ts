@@ -87,6 +87,7 @@ const CLASSIFIER: CardFunctionClassifier = {
     for (const id of ids) if (id === "SSP-076") map.set(id, [HEAL_ENTRY]);
     return Effect.succeed(map);
   },
+  reclassify: () => Effect.succeed([HEAL_ENTRY]),
 };
 
 describe("CardFunctionSearch", () => {

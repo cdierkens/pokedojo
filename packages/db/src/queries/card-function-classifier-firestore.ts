@@ -4,6 +4,7 @@
  * Lazy + cached: read `card_functions`, on miss classify via the shared Vertex
  * client, set the primary flag on the highest-strength entry, and write back.
  */
+import { isSourceAllowedForVerb, renderTaxonomyPrompt } from "@pokedojo/logic";
 import {
   CARD_FUNCTION_VERBS,
   type CardFunctionEntry,
@@ -92,11 +93,8 @@ export function makeCardFunctionClassifier(
       },
     });
 
-  const classifyCard = (cardId: string) =>
+  const classifyCardFresh = (cardId: string) =>
     Effect.gen(function* () {
-      const cached = yield* readCache(cardId);
-      if (cached !== null) return cached.entries;
-
       const card = yield* cards.getByDocId(cardId);
       if (card === null) {
         return yield* Effect.fail(
@@ -130,9 +128,22 @@ export function makeCardFunctionClassifier(
       return entries;
     });
 
+  const classifyCard = (cardId: string) =>
+    Effect.gen(function* () {
+      const cached = yield* readCache(cardId);
+      if (cached !== null) return cached.entries;
+      return yield* classifyCardFresh(cardId);
+    });
+
+  const reclassify = (cardId: string) =>
+    Effect.gen(function* () {
+      const existing = yield* readCache(cardId);
+      if (existing !== null && existing.classifiedBy !== "llm") return existing.entries;
+      return yield* classifyCardFresh(cardId);
+    });
+
   return {
     classify: (cardId) => classifyCard(cardId),
-
     classifyMany: (cardIds) =>
       Effect.gen(function* () {
         const unique = [...new Set(cardIds)];
@@ -149,6 +160,8 @@ export function makeCardFunctionClassifier(
         }
         return map;
       }),
+
+    reclassify: (cardId) => reclassify(cardId),
   };
 }
 
@@ -176,9 +189,11 @@ function buildSystemPrompt(): string {
   return `You are a Pokémon TCG expert. Classify each card by its *functions* using this taxonomy.
 
 Each entry is a relation: function (verb) × target (object) × source (form) × scope.
-Valid functions: ${CARD_FUNCTION_VERBS.join(", ")}.
 Valid sources: ${FUNCTION_SOURCES.join(", ")}.
 target and scope are free strings; use null when not applicable.
+
+Function definitions:
+${renderTaxonomyPrompt()}
 
 Strength is 0..1 (how central the function is to the card). Confidence is 0..1 (your certainty).
 
@@ -207,6 +222,7 @@ function normalizeEntries(raw: readonly unknown[]): readonly CardFunctionEntry[]
     const record = toRecord(item);
     if (typeof record.function !== "string" || !isVerb(record.function)) continue;
     if (typeof record.source !== "string" || !isSource(record.source)) continue;
+    if (!isSourceAllowedForVerb(record.function, record.source)) continue;
     const strength = typeof record.strength === "number" && Number.isFinite(record.strength)
       ? clamp01(record.strength)
       : 0;

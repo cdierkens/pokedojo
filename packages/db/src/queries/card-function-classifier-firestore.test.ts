@@ -163,4 +163,102 @@ describe("CardFunctionClassifier", () => {
     expect(result).toHaveLength(1);
     expect(result[0]?.function).toBe("accel");
   });
+
+  it("drops entries whose source is invalid for the verb", async () => {
+    const vertex: VertexAiService = {
+      embedBatch: () => Effect.succeed([]),
+      embedText: () => Effect.succeed([]),
+      generateContent: () => Effect.succeed(""),
+      generateJson: () =>
+        Effect.succeed({
+          entries: [
+            { confidence: 0.9, function: "accel", scope: null, source: "supporter", strength: 0.9, target: null },
+            { confidence: 0.9, function: "gust", scope: null, source: "energy", strength: 0.9, target: null },
+            { confidence: 0.9, function: "snipe", scope: null, source: "supporter", strength: 0.9, target: null },
+          ],
+        }),
+    };
+    const classifier = makeCardFunctionClassifier(makeMockDb({}), CARD_SEARCH_FAKE, vertex);
+
+    const result = await Effect.runPromise(classifier.classify("SSP-076"));
+    expect(result.map((e) => e.function)).toEqual(["accel"]);
+  });
+
+  it("injects the taxonomy definitions into the classifier prompt", async () => {
+    let systemPrompt = "";
+    const vertex: VertexAiService = {
+      embedBatch: () => Effect.succeed([]),
+      embedText: () => Effect.succeed([]),
+      generateContent: () => Effect.succeed(""),
+      generateJson: (opts) => {
+        systemPrompt = opts.systemPrompt ?? "";
+        return Effect.succeed({ entries: [] });
+      },
+    };
+    const classifier = makeCardFunctionClassifier(makeMockDb({}), CARD_SEARCH_FAKE, vertex);
+
+    await Effect.runPromise(classifier.classify("SSP-076"));
+    expect(systemPrompt).toContain("Force an opponent");
+    expect(systemPrompt).toContain("SINGLE targeted");
+    expect(systemPrompt).toContain("YOUR OWN Active");
+  });
+
+  it("reclassify re-classifies a cached llm card and writes back", async () => {
+    const db = makeMockDb({
+      "card_functions/SSP-076": {
+        cardId: "SSP-076",
+        classifiedAt: "2026-08-18T00:00:00Z",
+        classifiedBy: "llm",
+        entries: [{ confidence: 0.9, function: "accel", primary: true, scope: "generic", source: "supporter", strength: 0.9, target: "energy" }],
+        functions: ["accel"],
+      },
+    });
+    let llmCalls = 0;
+    const vertex: VertexAiService = {
+      embedBatch: () => Effect.succeed([]),
+      embedText: () => Effect.succeed([]),
+      generateContent: () => Effect.succeed(""),
+      generateJson: () => {
+        llmCalls += 1;
+        return Effect.succeed({
+          entries: [
+            { confidence: 0.9, function: "snipe", scope: "counters", source: "attack", strength: 0.9, target: "opponent-bench-pokemon" },
+          ],
+        });
+      },
+    };
+    const classifier = makeCardFunctionClassifier(db, CARD_SEARCH_FAKE, vertex);
+
+    const result = await Effect.runPromise(classifier.reclassify("SSP-076"));
+    expect(llmCalls).toBe(1);
+    expect(result.map((e) => e.function)).toEqual(["snipe"]);
+    expect(db.docs["card_functions/SSP-076"]?.classifiedBy).toBe("llm");
+  });
+
+  it("reclassify returns manual docs unchanged without calling the LLM", async () => {
+    const db = makeMockDb({
+      "card_functions/SSP-076": {
+        cardId: "SSP-076",
+        classifiedAt: "2026-08-18T00:00:00Z",
+        classifiedBy: "manual",
+        entries: [{ confidence: 1, function: "gust", primary: true, scope: "bench-to-active", source: "supporter", strength: 0.95, target: "opponent-pokemon" }],
+        functions: ["gust"],
+      },
+    });
+    let llmCalled = false;
+    const vertex: VertexAiService = {
+      embedBatch: () => Effect.succeed([]),
+      embedText: () => Effect.succeed([]),
+      generateContent: () => Effect.succeed(""),
+      generateJson: () => {
+        llmCalled = true;
+        return Effect.succeed({ entries: [] });
+      },
+    };
+    const classifier = makeCardFunctionClassifier(db, CARD_SEARCH_FAKE, vertex);
+
+    const result = await Effect.runPromise(classifier.reclassify("SSP-076"));
+    expect(llmCalled).toBe(false);
+    expect(result.map((e) => e.function)).toEqual(["gust"]);
+  });
 });
