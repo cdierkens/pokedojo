@@ -28,7 +28,9 @@ import {
   CardSearchLive,
   EmbeddingIndexLive,
   FirestoreClientLive,
+  runCardFunctionEval,
   VertexAiLive,
+  VertexAiService,
   type CardSearchResult,
 } from "@pokedojo/db";
 import { LOW_CONFIDENCE_THRESHOLD } from "@pokedojo/types";
@@ -68,6 +70,11 @@ const jsonOption = Options.boolean("json").pipe(
 const reviewFunctionsOption = Options.boolean("review-functions").pipe(
   Options.withDefault(false),
   Options.withDescription("List card function classifications with low-confidence tags for review"),
+);
+
+const evalFunctionsOption = Options.boolean("eval-functions").pipe(
+  Options.withDefault(false),
+  Options.withDescription("Run the card function classifier against the golden eval set"),
 );
 
 const searchFunctionsOption = Options.text("search-functions").pipe(
@@ -174,6 +181,7 @@ const CardsLayer = Layer.mergeAll(
   SearchLive,
   CardSearchLive,
   CardFunctionQueriesLayer,
+  VertexAiLive,
 );
 
 /**
@@ -204,12 +212,27 @@ function candidateDocIds(raw: string): string[] {
 
 export const cardsCommand = Command.make(
   "cards",
-  { all: allOption, exact: exactOption, id: idOption, json: jsonOption, name: needleArg, reviewFunctions: reviewFunctionsOption, searchFunctions: searchFunctionsOption },
+  { all: allOption, evalFunctions: evalFunctionsOption, exact: exactOption, id: idOption, json: jsonOption, name: needleArg, reviewFunctions: reviewFunctionsOption, searchFunctions: searchFunctionsOption },
 ).pipe(
   Command.withDescription("Look up printed card text from the Firestore card registry"),
-  Command.withHandler(({ all, exact, id, json, name, reviewFunctions, searchFunctions }) =>
+  Command.withHandler(({ all, evalFunctions, exact, id, json, name, reviewFunctions, searchFunctions }) =>
     Effect.gen(function* () {
       const search = yield* CardSearch;
+
+      // --- Function eval loop ------------------------------------------------
+      if (evalFunctions) {
+        const vertex = yield* VertexAiService;
+        const results = yield* runCardFunctionEval(search, vertex);
+        let anyFailed = false;
+        for (const r of results) {
+          const status = r.passed ? "PASS" : "FAIL";
+          const detail = r.passed ? "" : ` — ${r.message ?? ""}`;
+          console.log(`${status} ${r.cardId}: expected=[${r.expected.join(", ")}] actual=[${r.actual.join(", ")}]${detail}`);
+          if (!r.passed) anyFailed = true;
+        }
+        if (anyFailed) process.exitCode = 1;
+        return;
+      }
 
       // --- Function review loop ----------------------------------------------
       if (reviewFunctions) {

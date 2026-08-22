@@ -39,7 +39,7 @@ export interface ClassifierDb {
   };
 }
 
-const LlmResponseSchema = Schema.Struct({
+export const LlmResponseSchema = Schema.Struct({
   entries: Schema.Array(
     Schema.Struct({
       confidence: Schema.Number,
@@ -54,6 +54,44 @@ const LlmResponseSchema = Schema.Struct({
 
 const VALID_VERBS: ReadonlySet<string> = new Set<CardFunctionVerb>(CARD_FUNCTION_VERBS);
 const VALID_SOURCES: ReadonlySet<string> = new Set<FunctionSource>(FUNCTION_SOURCES);
+
+export function applyPrimary(entries: readonly CardFunctionEntry[]): readonly CardFunctionEntry[] {
+  if (entries.length === 0) return entries;
+  let bestIndex = 0;
+  for (let i = 1; i < entries.length; i++) {
+    if ((entries[i]?.strength ?? 0) > (entries[bestIndex]?.strength ?? 0)) bestIndex = i;
+  }
+  return entries.map((e, i) => (i === bestIndex ? { ...e, primary: true } : { ...e, primary: false }));
+}
+
+export function buildCardPrompt(card: CardSearchResult): string {
+  const lines: string[] = [`Name: ${card.name}`, `Category: ${card.category ?? ""}`];
+  if (card.trainerType !== null) lines.push(`Trainer type: ${card.trainerType}`);
+  if (card.energyType !== null) lines.push(`Energy type: ${card.energyType}`);
+  if (card.stage !== null) lines.push(`Stage: ${card.stage}`);
+  if (card.effect !== null) lines.push(`Effect: ${card.effect}`);
+  for (const a of card.abilities ?? []) lines.push(`Ability ${a.name ?? ""}: ${a.effect ?? ""}`);
+  for (const atk of card.attacks ?? []) lines.push(`Attack ${atk.name ?? ""} (${atk.damage ?? ""}): ${atk.effect ?? ""}`);
+  return lines.join("\n");
+}
+
+export function buildSystemPrompt(): string {
+  return `You are a Pokémon TCG expert. Classify each card by its *functions* using this taxonomy.
+
+Each entry is a relation: function (verb) × target (object) × source (form) × scope.
+Valid sources: ${FUNCTION_SOURCES.join(", ")}.
+target and scope are free strings; use null when not applicable.
+
+Function definitions:
+${renderTaxonomyPrompt()}
+
+Strength is 0..1 (how central the function is to the card). Confidence is 0..1 (your certainty).
+
+Respond with JSON:
+{ "entries": [ { "function": "accel", "target": "energy", "source": "supporter", "scope": "generic", "strength": 0.9, "confidence": 0.8 } ] }
+
+A Basic Energy card or a pure attacker with no utility should return an empty entries array.`;
+}
 
 export function makeCardFunctionClassifier(
   db: ClassifierDb,
@@ -165,57 +203,7 @@ export function makeCardFunctionClassifier(
   };
 }
 
-function applyPrimary(entries: readonly CardFunctionEntry[]): readonly CardFunctionEntry[] {
-  if (entries.length === 0) return entries;
-  let bestIndex = 0;
-  for (let i = 1; i < entries.length; i++) {
-    if ((entries[i]?.strength ?? 0) > (entries[bestIndex]?.strength ?? 0)) bestIndex = i;
-  }
-  return entries.map((e, i) => (i === bestIndex ? { ...e, primary: true } : { ...e, primary: false }));
-}
-
-function buildCardPrompt(card: CardSearchResult): string {
-  const lines: string[] = [`Name: ${card.name}`, `Category: ${card.category ?? ""}`];
-  if (card.trainerType !== null) lines.push(`Trainer type: ${card.trainerType}`);
-  if (card.energyType !== null) lines.push(`Energy type: ${card.energyType}`);
-  if (card.stage !== null) lines.push(`Stage: ${card.stage}`);
-  if (card.effect !== null) lines.push(`Effect: ${card.effect}`);
-  for (const a of card.abilities ?? []) lines.push(`Ability ${a.name ?? ""}: ${a.effect ?? ""}`);
-  for (const atk of card.attacks ?? []) lines.push(`Attack ${atk.name ?? ""} (${atk.damage ?? ""}): ${atk.effect ?? ""}`);
-  return lines.join("\n");
-}
-
-function buildSystemPrompt(): string {
-  return `You are a Pokémon TCG expert. Classify each card by its *functions* using this taxonomy.
-
-Each entry is a relation: function (verb) × target (object) × source (form) × scope.
-Valid sources: ${FUNCTION_SOURCES.join(", ")}.
-target and scope are free strings; use null when not applicable.
-
-Function definitions:
-${renderTaxonomyPrompt()}
-
-Strength is 0..1 (how central the function is to the card). Confidence is 0..1 (your certainty).
-
-Respond with JSON:
-{ "entries": [ { "function": "accel", "target": "energy", "source": "supporter", "scope": "generic", "strength": 0.9, "confidence": 0.8 } ] }
-
-A Basic Energy card or a pure attacker with no utility should return an empty entries array.`;
-}
-
-function clamp01(n: number): number {
-  return Math.max(0, Math.min(1, n));
-}
-
-function isSource(value: string): value is FunctionSource {
-  return VALID_SOURCES.has(value);
-}
-
-function isVerb(value: string): value is CardFunctionVerb {
-  return VALID_VERBS.has(value);
-}
-
-function normalizeEntries(raw: readonly unknown[]): readonly CardFunctionEntry[] {
+export function normalizeEntries(raw: readonly unknown[]): readonly CardFunctionEntry[] {
   const entries: CardFunctionEntry[] = [];
   for (const item of raw) {
     if (typeof item !== "object" || item === null) continue;
@@ -240,6 +228,18 @@ function normalizeEntries(raw: readonly unknown[]): readonly CardFunctionEntry[]
     });
   }
   return entries;
+}
+
+function clamp01(n: number): number {
+  return Math.max(0, Math.min(1, n));
+}
+
+function isSource(value: string): value is FunctionSource {
+  return VALID_SOURCES.has(value);
+}
+
+function isVerb(value: string): value is CardFunctionVerb {
+  return VALID_VERBS.has(value);
 }
 
 function toRecord(value: object): Record<string, unknown> {
