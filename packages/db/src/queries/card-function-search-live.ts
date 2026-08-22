@@ -45,6 +45,16 @@ export interface CardFunctionSearchDeps {
   readonly vertex: VertexAiService;
 }
 
+interface ScoredCandidate {
+  readonly dense: number | undefined;
+  readonly matchedEntries: readonly CardFunctionEntry[];
+  readonly matchedStrength: number;
+  readonly result: CardFunctionResult;
+  readonly score: number;
+  readonly sparse: number | undefined;
+  readonly usage: number | undefined;
+}
+
 export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFunctionSearch {
   const { cards, classifier, functions, index, parser, profiles, vertex } = deps;
 
@@ -112,7 +122,7 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         const allProfiles = query.usageArchetype ? yield* profiles.listAll() : [];
 
         const denseMap = new Map(denseScored.map((s) => [s.cardId, s.score]));
-        const results: CardFunctionResult[] = [];
+        const scored: ScoredCandidate[] = [];
 
         for (const card of cardDocs) {
           if (card.regulationMark !== null && card.regulationMark < regMarkMin) continue;
@@ -134,23 +144,40 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
           const usage = usageBoost(card.name, allProfiles, query.usageArchetype);
 
           const score = fuseScore({ dense, sparse, structured, usage }, weights);
+          const matchedStrength = matchedEntries.reduce((max, e) => Math.max(max, e.strength), 0);
 
-          results.push({
-            cardId: card.docId,
-            category: card.category,
-            matchedArchetypes: usage !== undefined ? [{ archetype: query.usageArchetype ?? "", inclusion: usage }] : [],
+          scored.push({
+            dense,
             matchedEntries,
-            name: card.name,
-            regulationMark: card.regulationMark,
+            matchedStrength,
+            result: {
+              cardId: card.docId,
+              category: card.category,
+              matchedArchetypes: usage !== undefined ? [{ archetype: query.usageArchetype ?? "", inclusion: usage }] : [],
+              matchedEntries,
+              name: card.name,
+              regulationMark: card.regulationMark,
+              score,
+              setName: card.setName,
+              stage: card.stage,
+              types: card.types,
+            },
             score,
-            setName: card.setName,
-            stage: card.stage,
-            types: card.types,
+            sparse,
+            usage,
           });
         }
 
-        results.sort((a, b) => b.score - a.score);
-        return results.slice(0, limit);
+        scored.sort((a, b) =>
+          (b.score - a.score)
+          || ((b.dense ?? -1) - (a.dense ?? -1))
+          || ((b.sparse ?? -1) - (a.sparse ?? -1))
+          || ((b.usage ?? -1) - (a.usage ?? -1))
+          || (b.matchedStrength - a.matchedStrength)
+          || compareRegMark(b.result.regulationMark, a.result.regulationMark),
+        );
+
+        return scored.slice(0, limit).map((s) => s.result);
       }).pipe(
         Effect.mapError((cause) =>
           new CardFunctionSearchError({
@@ -160,6 +187,12 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         ),
       ),
   };
+}
+
+function compareRegMark(a: null | string, b: null | string): number {
+  const x = a ?? "";
+  const y = b ?? "";
+  return x === y ? 0 : x > y ? 1 : -1;
 }
 
 function entryMatches(entry: CardFunctionEntry, fn: string): boolean {

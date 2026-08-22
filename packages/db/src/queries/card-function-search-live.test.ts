@@ -173,6 +173,31 @@ describe("CardFunctionSearch", () => {
     expect(searched).toEqual(["heal", "active", "damage"]);
   });
 
+  it("breaks score ties by regulation mark (newest first)", async () => {
+    const healCardI = { ...HEAL_CARD, docId: "SSP-077", name: "Newer Heal", regulationMark: "I" };
+    const cards: CardSearch = {
+      getByDocId: (id) => Effect.succeed(id === "SSP-076" ? HEAL_CARD : healCardI),
+      searchByToken: () => Effect.succeed([]),
+      searchByTokens: () => Effect.succeed([]),
+    };
+    const functions: CardFunctionQueries = {
+      findByFunction: () => Effect.succeed(["SSP-076", "SSP-077"]),
+      getForCard: () => Effect.succeed(null),
+      getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]], ["SSP-077", [HEAL_ENTRY]]])),
+      listLowConfidence: () => Effect.succeed([]),
+    };
+    const search = makeCardFunctionSearch({
+      cards, classifier: CLASSIFIER, functions, index: INDEX, parser: PARSER, profiles: PROFILES, vertex: VERTEX,
+    });
+
+    const results = await Effect.runPromise(
+      search.search({ functions: [{ function: "heal" }] }),
+    );
+
+    // Identical fused scores; the tie-break prefers the newest regulation mark.
+    expect(results.map((r) => r.cardId)).toEqual(["SSP-077", "SSP-076"]);
+  });
+
   it("classifies unclassified candidates on demand", async () => {
     const noEntries: CardFunctionQueries = {
       findByFunction: () => Effect.succeed([]),
