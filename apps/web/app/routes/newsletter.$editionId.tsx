@@ -122,7 +122,7 @@ export default function NewsletterDetail() {
 
                 return (
                   <div
-                    className="rounded-lg border border-border/50 bg-surface-100 p-5"
+                    className="rounded-lg border border-border/50 bg-surface-raised p-5"
                     key={`${section.category}-${String(i)}`}
                   >
                     <h3 className="font-semibold text-content-primary mb-2">
@@ -136,7 +136,7 @@ export default function NewsletterDetail() {
                       <div className="flex flex-col gap-3">
                         {highlightSources.map((src) => (
                           <a
-                            className="block rounded-md border border-border/40 bg-surface-50 p-4 transition hover:border-brand hover:bg-surface-100"
+                            className="block rounded-md border border-border/40 bg-surface-50 p-4 transition hover:border-brand hover:bg-surface-raised"
                             href={src.url}
                             key={src.url}
                             rel="noopener noreferrer"
@@ -163,7 +163,7 @@ export default function NewsletterDetail() {
                         <div className="flex flex-col gap-2">
                           {supportingSources.map((src) => (
                             <a
-                              className="block rounded-md border border-border/30 bg-surface-50/50 px-3 py-2 transition hover:border-brand/60 hover:bg-surface-100"
+                              className="block rounded-md border border-border/30 bg-surface-subdued/50 px-3 py-2 transition hover:border-brand/60 hover:bg-surface-raised"
                               href={src.url}
                               key={src.url}
                               rel="noopener noreferrer"

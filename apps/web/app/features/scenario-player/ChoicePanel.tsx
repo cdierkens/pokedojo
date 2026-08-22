@@ -17,7 +17,7 @@ export function ChoicePanel({ choices, contextNarrative, disabled, onSelect, que
       className="w-full max-w-4xl mx-auto mt-6"
       initial={{ opacity: 0, y: 20 }}
     >
-      <div className="bg-surface-100 rounded-xl p-6 border border-border/50">
+      <div className="bg-surface-raised rounded-xl p-6 border border-border/50">
         <p className="text-content-secondary text-sm mb-2">{contextNarrative}</p>
         <h3 className="text-lg font-semibold text-content-primary mb-4">{question}</h3>
         <div className="flex flex-wrap gap-3">

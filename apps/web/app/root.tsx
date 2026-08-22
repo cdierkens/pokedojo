@@ -1,7 +1,9 @@
 import type { LoaderFunctionArgs } from "react-router";
 
 import "@pokedojo/ui/src/globals.css";
-import { BrandLogo } from "@pokedojo/ui";
+import { BrandLogo, Button } from "@pokedojo/ui";
+import { Menu, X } from "lucide-react";
+import { useState } from "react";
 import { isRouteErrorResponse, Links, Meta, NavLink, Outlet, Scripts, ScrollRestoration, useRouteError, useRouteLoaderData } from "react-router";
 
 import type { NavItem } from "~/lib/feature-flags.server";
@@ -63,17 +65,24 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </head>
       <body className="bg-background text-foreground antialiased min-h-screen flex flex-col">
         <NotificationProvider>
+          <a
+            className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-brand focus:px-4 focus:py-2 focus:font-semibold focus:text-brand-foreground"
+            href="#main-content"
+          >
+            Skip to content
+          </a>
           <header className="border-b border-border/50 bg-background/50 backdrop-blur-md sticky top-0 z-50">
             <nav className="container mx-auto px-6 h-16 flex items-center justify-between">
               <NavLink className="text-xl tracking-tighter" to="/">
                 <BrandLogo />
               </NavLink>
-              <div className="flex gap-8 items-center text-sm font-medium">
+              <div className="hidden gap-8 items-center text-sm font-medium md:flex">
                 <NavItems />
               </div>
+              <MobileNav />
             </nav>
           </header>
-          <main className="flex-grow">
+          <main className="flex-grow" id="main-content">
             {children}
           </main>
           <footer className="border-t border-border/30 py-12 bg-surface-sunken/50">
@@ -111,6 +120,44 @@ export function meta({ data }: { data: { isDev: boolean } }) {
     tags.push({ content: "noindex, nofollow", name: "robots" });
   }
   return tags;
+}
+
+function MobileNav() {
+  const [open, setOpen] = useState(false);
+  const data = useRouteLoaderData<typeof loader>("root");
+  const navItems: NavItem[] = data?.navItems ?? [];
+  return (
+    <div className="md:hidden">
+      <Button
+        aria-expanded={open}
+        aria-label={open ? "Close navigation" : "Open navigation"}
+        onClick={() => setOpen((v) => !v)}
+        size="sm"
+        type="button"
+        variant="ghost"
+      >
+        {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+      </Button>
+      {open ? (
+        <div className="absolute inset-x-0 top-16 border-b border-border/50 bg-background px-6 py-4">
+          <nav className="flex flex-col gap-4">
+            {navItems.map((item) => (
+              <NavLink
+                className={({ isActive }) =>
+                  isActive ? "text-brand font-semibold" : "text-content-subtle hover:text-foreground transition-colors"
+                }
+                key={item.to}
+                onClick={() => setOpen(false)}
+                to={item.to}
+              >
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 function NavItems() {

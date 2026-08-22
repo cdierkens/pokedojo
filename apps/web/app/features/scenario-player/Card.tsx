@@ -37,7 +37,7 @@ export function Card({ cardId, className = '', faceDown = false, onClick, size =
   if (error) {
     return (
       <motion.div
-        className={`${sizeClasses[size]} rounded-lg bg-surface-200 border-2 border-border/50 flex items-center justify-center ${className}`}
+        className={`${sizeClasses[size]} rounded-lg bg-surface-sunken border-2 border-border/50 flex items-center justify-center ${className}`}
       >
         <span className="text-content-subtle text-xs">?</span>
       </motion.div>
