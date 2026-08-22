@@ -151,6 +151,8 @@ Air Balloon, Latias ex (pivot); Fezandipiti ex, Dusknoir (snipe).
 `apps/ingest/src/scripts/reclassify-card-functions.ts` (Effect +
 `FirestoreClientLive` + `VertexAiLive`) with:
 
+- **Seed first:** upsert `MANUAL_FUNCTION_SEED` docs (`classifiedBy: "manual"`)
+  to Firestore before reclassifying, so ground truth is present on read.
 - **Batch + resume:** process in chunks; persist a cursor (last processed docId)
   to a Firestore doc so a crash resumes, not restarts.
 - **Quota-aware:** bounded concurrency (reuse the classifier's 8), backoff on
