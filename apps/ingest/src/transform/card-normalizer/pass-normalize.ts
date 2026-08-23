@@ -39,6 +39,7 @@ export interface NormalizedCardDoc {
   readonly name: string;
   readonly rarity: null | string;
   readonly regulationMark: null | string;
+  readonly resistances: null | unknown[];
   readonly retreat: null | number;
   readonly searchTokens: string[];
   readonly setId: string;
@@ -209,6 +210,7 @@ function normalizeCard(
       name,
       rarity: getString(meta, "rarity") ?? null,
       regulationMark: getString(meta, "regulationMark") ?? null,
+      resistances: Array.isArray(meta.resistances) ? meta.resistances : null,
       retreat: typeof meta.retreat === "number" ? meta.retreat : null,
       searchTokens: buildSearchTokens(meta),
       setId,

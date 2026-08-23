@@ -126,6 +126,7 @@ describe("card-normalizer pass", () => {
         liveCode: "ASC",
         localId: "274",
         name: "Mega Feraligatr ex",
+        resistances: [{ type: "Water", value: "-30" }],
         setId: "me02.5",
         setName: "Ascended Heroes",
         suffix: "ex",
@@ -142,6 +143,7 @@ describe("card-normalizer pass", () => {
     expect(result[0]).toMatchObject({
       dexId: [160],
       evolveFrom: "Croconaw",
+      resistances: [{ type: "Water", value: "-30" }],
       suffix: "ex",
       weaknesses: [{ type: "Lightning", value: "×2" }],
     });
@@ -194,6 +196,7 @@ describe("card-normalizer pass", () => {
       dexId: null,
       energyType: null,
       evolveFrom: null,
+      resistances: null,
       suffix: null,
       trainerType: null,
       weaknesses: null,

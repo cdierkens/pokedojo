@@ -311,7 +311,7 @@ describe("tcgdex-card-source discover", () => {
   });
 
   describe("work", () => {
-    it("writes extended card fields (evolveFrom, weaknesses, suffix, dexId) into the BQ row", async () => {
+    it("writes extended card fields (evolveFrom, weaknesses, resistances, suffix, dexId) into the BQ row", async () => {
       let writtenMetadata: unknown;
 
       const bqIngest: BigQueryIngest = {
@@ -336,6 +336,7 @@ describe("tcgdex-card-source discover", () => {
             localId: "274",
             name: "Mega Feraligatr ex",
             regulationMark: "J",
+            resistances: [{ type: "Water", value: "-30" }],
             retreat: 3,
             stage: "Stage2",
             suffix: "ex",
@@ -360,6 +361,7 @@ describe("tcgdex-card-source discover", () => {
       expect(writtenMetadata).toMatchObject({
         dexId: [160],
         evolveFrom: "Croconaw",
+        resistances: [{ type: "Water", value: "-30" }],
         suffix: "ex",
         weaknesses: [{ type: "Lightning", value: "×2" }],
       });

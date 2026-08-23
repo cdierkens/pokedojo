@@ -56,6 +56,7 @@ interface TcgdexCardFull {
   readonly name: string;
   readonly rarity?: string;
   readonly regulationMark?: string;
+  readonly resistances?: readonly { readonly type: string; readonly value?: string }[];
   readonly retreat?: number;
   readonly stage?: string;
   readonly subtypes?: readonly string[];
@@ -401,6 +402,7 @@ export const makeTcgdexCardSource = (deps: {
         name: card.name,
         rarity: card.rarity ?? null,
         regulationMark: card.regulationMark ?? null,
+        resistances: card.resistances ?? null,
         retreat: card.retreat ?? null,
         stage: card.stage ?? null,
         subtypes: card.subtypes ?? null,
