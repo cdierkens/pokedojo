@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import type { EmbeddingIndex } from "../embeddings/embedding-index.js";
 import type { VertexAiService } from "../llm/vertex.js";
 import type { ArchetypeProfileQueries } from "./archetype-profiles.js";
+import type { ArchetypeProfileDoc } from "./archetype-profiles.js";
 import type { CardFunctionClassifier } from "./card-function-classifier.js";
 import type { CardFunctionQueryParser } from "./card-function-parser.js";
 import type { CardFunctionQueries } from "./card-functions.js";
@@ -14,7 +15,7 @@ import type { CardSearch } from "./card-search.js";
 
 import { EmbeddingIndexError } from "../embeddings/embedding-index.js";
 import { CardFunctionParseError } from "./card-function-parser.js";
-import { makeCardFunctionSearch } from "./card-function-search-live.js";
+import { computePlayRates, makeCardFunctionSearch, toCardFace } from "./card-function-search-live.js";
 
 const HEAL_ENTRY: CardFunctionEntry = {
   confidence: 0.85,
@@ -29,9 +30,10 @@ const HEAL_ENTRY: CardFunctionEntry = {
 const HEAL_CARD = {
   abilities: null, attacks: null, category: "trainer", dexId: null, docId: "SSP-076",
   effect: "Heal 100 damage from your Active Pokémon.", energyType: null, evolveFrom: null,
-  hp: null, name: "Jumbo Ice Cream", regulationMark: "H", retreat: null, searchTokens: ["heal", "100", "damage", "active", "pokemon"],
-  setName: "Surging Sparks", stage: null, suffix: null, trainerType: "Item", types: null,
-  weaknesses: null,
+  hp: null, image: null, localId: null, name: "Jumbo Ice Cream", rarity: null, regulationMark: "H",
+  resistances: null, retreat: null, searchTokens: ["heal", "100", "damage", "active", "pokemon"],
+  setId: null, setName: "Surging Sparks", stage: null, subtypes: null, suffix: null, trainerType: "Item",
+  types: null, weaknesses: null,
 };
 
 const ATTACKER_CARD = {
@@ -237,6 +239,51 @@ describe("CardFunctionSearch", () => {
     expect(results.map((r) => r.cardId)).toEqual(["SSP-077", "SSP-076"]);
   });
 
+  it("breaks equal-relevance ties by play rate (staples above niche)", async () => {
+    const staple = { ...HEAL_CARD, docId: "SSP-100", name: "Staple Heal" };
+    const niche = { ...HEAL_CARD, docId: "SSP-101", name: "Niche Heal" };
+    const cards: CardSearch = {
+      getByDocId: (id) => Effect.succeed(id === "SSP-100" ? staple : niche),
+      searchByToken: () => Effect.succeed([]),
+      searchByTokens: () => Effect.succeed([]),
+    };
+    const functions: CardFunctionQueries = {
+      findByFunction: () => Effect.succeed(["SSP-100", "SSP-101"]),
+      getForCard: () => Effect.succeed(null),
+      getForCards: () => Effect.succeed(new Map([["SSP-100", [HEAL_ENTRY]], ["SSP-101", [HEAL_ENTRY]]])),
+      listLowConfidence: () => Effect.succeed([]),
+    };
+    const profiles: ArchetypeProfileQueries = {
+      listAll: () =>
+        Effect.succeed([
+          makeProfile({
+            coreCards: [{ avgCopies: 4, category: "trainer", name: "Staple Heal", weightedInclusion: 0.5 }],
+            totalWeightedLists: 10,
+            variableCards: [{ avgCopies: 1, inclusion: 0.1, name: "Niche Heal" }],
+          }),
+        ]),
+    };
+    const repository: CardRepository = {
+      getAllSets: () => Effect.die("not used"),
+      getAllStandardCardNames: () => Effect.succeed(["Staple Heal", "Niche Heal"]),
+      getCard: () => Effect.die("not used"),
+      getCardsByName: () => Effect.die("not used"),
+      getSetByLiveCode: () => Effect.die("not used"),
+      getStandardPrintsByName: () => Effect.die("not used"),
+    };
+    const search = makeCardFunctionSearch({
+      cards, classifier: CLASSIFIER, functions, index: INDEX, parser: PARSER, profiles, repository, vertex: VERTEX,
+    });
+
+    const results = await Effect.runPromise(
+      search.search({ functions: [{ function: "heal" }] }),
+    );
+
+    expect(results.map((r) => r.name)).toEqual(["Staple Heal", "Niche Heal"]);
+    expect(results[0]?.playRate).toBeGreaterThan(results[1]?.playRate ?? 0);
+    expect(results[0]?.card.name).toBe("Staple Heal");
+  });
+
   it("classifies unclassified candidates on demand", async () => {
     const noEntries: CardFunctionQueries = {
       findByFunction: () => Effect.succeed([]),
@@ -356,5 +403,80 @@ describe("CardFunctionSearch", () => {
 
     expect(results).toHaveLength(1);
     expect(results[0]?.regulationMark).toBe("H");
+  });
+});
+
+function makeProfile(overrides: Partial<ArchetypeProfileDoc> = {}): ArchetypeProfileDoc {
+  return {
+    archetype: "Heal",
+    coreCards: [],
+    formatWindow: "2025/2026",
+    lastUpdated: "2026-08-20T00:00:00Z",
+    parentArchetype: "Heal",
+    signatureCards: [],
+    totalWeightedLists: 10,
+    variableCards: [],
+    variantName: "Heal",
+    ...overrides,
+  };
+}
+
+describe("computePlayRates", () => {
+  it("weights inclusion by list count across profiles", () => {
+    const profiles = [
+      makeProfile({
+        archetype: "A",
+        coreCards: [{ avgCopies: 4, category: "pokemon", name: "Pikachu", weightedInclusion: 0.5 }],
+        totalWeightedLists: 10,
+        variableCards: [{ avgCopies: 2, inclusion: 0.2, name: "Switch" }],
+      }),
+      makeProfile({
+        archetype: "B",
+        coreCards: [{ avgCopies: 4, category: "pokemon", name: "Pikachu", weightedInclusion: 0.9 }],
+        totalWeightedLists: 10,
+      }),
+    ];
+
+    const rates = computePlayRates(profiles);
+
+    // totalWeight = 20; Pikachu: 0.5*10 + 0.9*10 = 14 → 0.7; Switch: 0.2*10 = 2 → 0.1
+    expect(rates.get("Pikachu")).toBeCloseTo(0.7);
+    expect(rates.get("Switch")).toBeCloseTo(0.1);
+  });
+
+  it("returns an empty map when there is no weighted list volume", () => {
+    const profiles = [
+      makeProfile({
+        coreCards: [{ avgCopies: 4, category: "pokemon", name: "Pikachu", weightedInclusion: 0.5 }],
+        totalWeightedLists: 0,
+      }),
+    ];
+
+    expect(computePlayRates(profiles).size).toBe(0);
+    expect(computePlayRates([]).size).toBe(0);
+  });
+});
+
+describe("toCardFace", () => {
+  it("projects the physical card fields including image, resistances, and name", () => {
+    const face = toCardFace({
+      ...HEAL_CARD,
+      image: "https://assets.tcgdex.net/en/sv/sv08/076",
+      localId: "076",
+      rarity: "Double Rare",
+      resistances: [{ type: "Water", value: "-30" }],
+      setId: "sv08",
+      subtypes: ["ex"],
+    });
+
+    expect(face.name).toBe("Jumbo Ice Cream");
+    expect(face.image).toBe("https://assets.tcgdex.net/en/sv/sv08/076");
+    expect(face.localId).toBe("076");
+    expect(face.rarity).toBe("Double Rare");
+    expect(face.regulationMark).toBe("H");
+    expect(face.setId).toBe("sv08");
+    expect(face.subtypes).toEqual(["ex"]);
+    expect(face.resistances).toEqual([{ type: "Water", value: "-30" }]);
+    expect(face.weaknesses).toBeNull();
   });
 });

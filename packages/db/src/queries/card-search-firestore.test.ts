@@ -194,7 +194,7 @@ describe("card-search-firestore", () => {
   });
 
   describe("extended fields", () => {
-    it("projects evolveFrom, suffix, weaknesses, and dexId", async () => {
+    it("projects evolveFrom, suffix, weaknesses, resistances, and dexId", async () => {
       const db = buildMockDb([], {
         "ASC-274": {
           category: "Pokemon",
@@ -202,6 +202,7 @@ describe("card-search-firestore", () => {
           evolveFrom: "Croconaw",
           name: "Mega Feraligatr ex",
           regulationMark: "J",
+          resistances: [{ type: "Water", value: "-30" }],
           setName: "Ascended Heroes",
           suffix: "ex",
           types: ["Water"],
@@ -216,6 +217,7 @@ describe("card-search-firestore", () => {
       expect(result?.suffix).toBe("ex");
       expect(result?.dexId).toEqual([160]);
       expect(result?.weaknesses).toEqual([{ type: "Lightning", value: "×2" }]);
+      expect(result?.resistances).toEqual([{ type: "Water", value: "-30" }]);
     });
 
     it("projects trainerType and energyType", async () => {
@@ -256,6 +258,7 @@ describe("card-search-firestore", () => {
       expect(result?.suffix).toBeNull();
       expect(result?.dexId).toBeNull();
       expect(result?.weaknesses).toBeNull();
+      expect(result?.resistances).toBeNull();
       expect(result?.trainerType).toBeNull();
       expect(result?.energyType).toBeNull();
     });

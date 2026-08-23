@@ -4,6 +4,7 @@
  * Effect services together.
  */
 import type {
+  CardFace,
   CardFunctionQueryAttributes,
   CardFunctionResult,
   CardRepository,
@@ -65,6 +66,33 @@ interface ScoredCandidate {
   readonly usage: number | undefined;
 }
 
+/**
+ * Play rate per card name (0..1): how much each name is actually played across
+ * the meta. Each archetype profile contributes its card inclusions weighted by
+ * its list count, so big archetypes dominate. Returns an empty map when there
+ * is no weighted-list volume to normalize against.
+ */
+export function computePlayRates(
+  profiles: readonly ArchetypeProfileDoc[],
+): Map<string, number> {
+  const rates = new Map<string, number>();
+  let totalWeight = 0;
+  for (const p of profiles) totalWeight += p.totalWeightedLists;
+  if (totalWeight <= 0) return rates;
+
+  for (const p of profiles) {
+    for (const c of p.coreCards) {
+      rates.set(c.name, (rates.get(c.name) ?? 0) + c.weightedInclusion * p.totalWeightedLists);
+    }
+    for (const c of p.variableCards) {
+      rates.set(c.name, (rates.get(c.name) ?? 0) + c.inclusion * p.totalWeightedLists);
+    }
+  }
+
+  for (const [name, weight] of rates) rates.set(name, weight / totalWeight);
+  return rates;
+}
+
 export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFunctionSearch {
   const { cards, classifier, functions, index, parser, profiles, repository, vertex } = deps;
 
@@ -77,6 +105,18 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
       const names = yield* repository.getAllStandardCardNames();
       legalNamesCache = new Set(names);
       return legalNamesCache;
+    });
+
+  // Play rate (how much each card name is actually played) changes slowly, so
+  // cache it too. Derived from archetype-profile inclusion weighted by list count.
+  let playRatesCache: Map<string, number> | null = null;
+  const getPlayRates = (): Effect.Effect<Map<string, number>, never> =>
+    Effect.gen(function* () {
+      if (playRatesCache !== null) return playRatesCache;
+      const attempt = yield* profiles.listAll().pipe(Effect.either);
+      const all = attempt._tag === "Right" ? attempt.right : [];
+      playRatesCache = computePlayRates(all);
+      return playRatesCache;
     });
 
   return {
@@ -148,6 +188,7 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         const allProfiles = query.usageArchetype ? yield* profiles.listAll() : [];
 
         const legalNames = yield* getLegalNames();
+        const playRates = yield* getPlayRates();
 
         const denseMap = new Map(denseScored.map((s) => [s.cardId, s.score]));
         const scored: ScoredCandidate[] = [];
@@ -174,17 +215,20 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
 
           const score = fuseScore({ dense, sparse, structured, usage }, weights);
           const matchedStrength = matchedEntries.reduce((max, e) => Math.max(max, e.strength), 0);
+          const playRate = playRates.get(card.name) ?? 0;
 
           scored.push({
             dense,
             matchedEntries,
             matchedStrength,
             result: {
+              card: toCardFace(card),
               cardId: card.docId,
               category: card.category,
               matchedArchetypes: usage !== undefined ? [{ archetype: query.usageArchetype ?? "", inclusion: usage }] : [],
               matchedEntries,
               name: card.name,
+              playRate,
               regulationMark: card.regulationMark,
               score,
               setName: card.setName,
@@ -199,6 +243,7 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
 
         scored.sort((a, b) =>
           (b.score - a.score)
+          || (b.result.playRate - a.result.playRate)
           || ((b.dense ?? -1) - (a.dense ?? -1))
           || ((b.sparse ?? -1) - (a.sparse ?? -1))
           || ((b.usage ?? -1) - (a.usage ?? -1))
@@ -215,6 +260,33 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
           }),
         ),
       ),
+  };
+}
+
+/** Project a search result into its physical card face. */
+export function toCardFace(card: CardSearchResult): CardFace {
+  return {
+    abilities: card.abilities,
+    attacks: card.attacks,
+    effect: card.effect,
+    energyType: card.energyType,
+    evolveFrom: card.evolveFrom,
+    hp: card.hp,
+    image: card.image,
+    localId: card.localId,
+    name: card.name,
+    rarity: card.rarity,
+    regulationMark: card.regulationMark,
+    resistances: card.resistances,
+    retreat: card.retreat,
+    setId: card.setId,
+    setName: card.setName,
+    stage: card.stage,
+    subtypes: card.subtypes,
+    suffix: card.suffix,
+    trainerType: card.trainerType,
+    types: card.types,
+    weaknesses: card.weaknesses,
   };
 }
 
