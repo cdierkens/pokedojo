@@ -26,7 +26,6 @@ import { Effect, Layer } from "effect";
 import type { EmbeddingIndex, ScoredCard } from "../embeddings/embedding-index.js";
 import type { VertexAiService } from "../llm/vertex.js";
 import type { ArchetypeProfileDoc, ArchetypeProfileQueries } from "./archetype-profiles.js";
-import type { CardFunctionClassifier } from "./card-function-classifier.js";
 import type { CardFunctionQueryParser } from "./card-function-parser.js";
 import type { CardFunctionSearch } from "./card-function-search.js";
 import type { CardFunctionQueries } from "./card-functions.js";
@@ -35,7 +34,6 @@ import type { CardSearch, CardSearchResult } from "./card-search.js";
 import { EmbeddingIndex as EmbeddingIndexTag } from "../embeddings/embedding-index.js";
 import { VertexAiService as VertexAiTag } from "../llm/vertex.js";
 import { ArchetypeProfileQueries as ArchetypeProfilesTag } from "./archetype-profiles.js";
-import { CardFunctionClassifier as CardFunctionClassifierTag } from "./card-function-classifier.js";
 import { CardFunctionQueryParser as ParserTag } from "./card-function-parser.js";
 import { CardFunctionSearchError, CardFunctionSearch as CardFunctionSearchTag } from "./card-function-search.js";
 import { CardFunctionQueries as CardFunctionQueriesTag } from "./card-functions.js";
@@ -43,11 +41,9 @@ import { CardSearch as CardSearchTag } from "./card-search.js";
 
 const DENSE_TOPK = 200;
 const MAX_CANDIDATES = 500;
-const MAX_LAZY_CLASSIFY = 12;
 
 export interface CardFunctionSearchDeps {
   readonly cards: CardSearch;
-  readonly classifier: CardFunctionClassifier;
   readonly functions: CardFunctionQueries;
   readonly index: EmbeddingIndex;
   readonly parser: CardFunctionQueryParser;
@@ -94,7 +90,7 @@ export function computePlayRates(
 }
 
 export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFunctionSearch {
-  const { cards, classifier, functions, index, parser, profiles, repository, vertex } = deps;
+  const { cards, functions, index, parser, profiles, repository, vertex } = deps;
 
   // The H-on name set only changes on set release, so cache it for the service
   // lifetime instead of materializing it on every query.
@@ -175,16 +171,6 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
 
         const entriesByCard = new Map(yield* functions.getForCards(ids));
 
-        // Lazily classify unclassified candidates so structured matching can
-        // cover the pool over time (cached in Firestore after first query).
-        if (qFunctions.length > 0) {
-          const unclassified = ids.filter((id) => !entriesByCard.has(id)).slice(0, MAX_LAZY_CLASSIFY);
-          if (unclassified.length > 0) {
-            const newly = yield* classifier.classifyMany(unclassified);
-            for (const [id, entries] of newly) entriesByCard.set(id, entries);
-          }
-        }
-
         const allProfiles = query.usageArchetype ? yield* profiles.listAll() : [];
 
         const legalNames = yield* getLegalNames();
@@ -201,12 +187,12 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
           if (!matchesAttributes(card, qAttrs)) continue;
 
           const entries = entriesByCard.get(card.docId) ?? [];
-          const matchedEntries = entries.filter((e) => qFunctions.some((f) => entryMatches(e, f.function)));
+          const matchedEntries = entries.filter((e) => qFunctions.some((f) => entryMatches(e, f.function, f.target)));
 
           if (qFunctions.length > 0 && matchedEntries.length === 0) continue;
 
           const matchedFnCount = qFunctions.filter((f) =>
-            entries.some((e) => entryMatches(e, f.function)),
+            entries.some((e) => entryMatches(e, f.function, f.target)),
           ).length;
           const structured = qFunctions.length > 0 ? matchedFnCount / qFunctions.length : 1;
           const sparse = tokens.length > 0 ? sparseTokenScore(card.searchTokens, tokens) : undefined;
@@ -296,8 +282,11 @@ function compareRegMark(a: null | string, b: null | string): number {
   return x === y ? 0 : x > y ? 1 : -1;
 }
 
-function entryMatches(entry: CardFunctionEntry, fn: string): boolean {
-  return entry.function === fn;
+function entryMatches(entry: CardFunctionEntry, fn: string, target?: string): boolean {
+  if (entry.function !== fn) return false;
+  if (target === undefined) return true;
+  if (entry.target === null) return true;
+  return entry.target.toLowerCase() === target.toLowerCase();
 }
 
 function eqInsensitive(a: null | string, b: null | string): boolean {
@@ -335,9 +324,9 @@ function usageBoost(
 
 export const CardFunctionSearchLive = Layer.effect(
   CardFunctionSearchTag,
-  Effect.all([CardSearchTag, CardFunctionQueriesTag, EmbeddingIndexTag, ArchetypeProfilesTag, ParserTag, VertexAiTag, CardFunctionClassifierTag, CardRepositoryTag]).pipe(
-    Effect.map(([cards, functions, index, profiles, parser, vertex, classifier, repository]) =>
-      makeCardFunctionSearch({ cards, classifier, functions, index, parser, profiles, repository, vertex }),
+  Effect.all([CardSearchTag, CardFunctionQueriesTag, EmbeddingIndexTag, ArchetypeProfilesTag, ParserTag, VertexAiTag, CardRepositoryTag]).pipe(
+    Effect.map(([cards, functions, index, profiles, parser, vertex, repository]) =>
+      makeCardFunctionSearch({ cards, functions, index, parser, profiles, repository, vertex }),
     ),
   ),
 );

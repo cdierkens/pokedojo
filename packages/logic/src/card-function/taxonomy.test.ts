@@ -57,4 +57,16 @@ describe("renderTaxonomyPrompt", () => {
     expect(renderTaxonomyPrompt()).toBe(renderTaxonomyPrompt());
     expect(renderTaxonomyPrompt().length).toBeGreaterThan(0);
   });
+
+  it("renders target vocabularies so lock subtypes stay distinct", () => {
+    const prompt = renderTaxonomyPrompt();
+    expect(prompt).toContain("(targets: item, ability, retreat)");
+  });
+});
+
+describe("lock targets", () => {
+  it("declares item, ability, and retreat as the lock target vocabulary", () => {
+    const lock = CARD_FUNCTION_DEFINITIONS.find((d) => d.verb === "lock");
+    expect(lock?.targets).toEqual(["item", "ability", "retreat"]);
+  });
 });

@@ -8,7 +8,6 @@ import type { EmbeddingIndex } from "../embeddings/embedding-index.js";
 import type { VertexAiService } from "../llm/vertex.js";
 import type { ArchetypeProfileQueries } from "./archetype-profiles.js";
 import type { ArchetypeProfileDoc } from "./archetype-profiles.js";
-import type { CardFunctionClassifier } from "./card-function-classifier.js";
 import type { CardFunctionQueryParser } from "./card-function-parser.js";
 import type { CardFunctionQueries } from "./card-functions.js";
 import type { CardSearch } from "./card-search.js";
@@ -84,16 +83,6 @@ const VERTEX: VertexAiService = {
   generateJson: () => Effect.succeed({}),
 };
 
-const CLASSIFIER: CardFunctionClassifier = {
-  classify: () => Effect.succeed([HEAL_ENTRY]),
-  classifyMany: (ids) => {
-    const map = new Map<string, readonly CardFunctionEntry[]>();
-    for (const id of ids) if (id === "SSP-076") map.set(id, [HEAL_ENTRY]);
-    return Effect.succeed(map);
-  },
-  reclassify: () => Effect.succeed([HEAL_ENTRY]),
-};
-
 const REPOSITORY: CardRepository = {
   getAllSets: () => Effect.die("not used"),
   getAllStandardCardNames: () => Effect.succeed(["Jumbo Ice Cream", "Random Attacker", "Newer Heal"]),
@@ -107,7 +96,6 @@ describe("CardFunctionSearch", () => {
   it("ranks the structured function match above the dense-only match", async () => {
     const search = makeCardFunctionSearch({
       cards: CARD_SEARCH,
-      classifier: CLASSIFIER,
       functions: FUNCTIONS,
       index: INDEX,
       parser: PARSER,
@@ -127,7 +115,7 @@ describe("CardFunctionSearch", () => {
 
   it("filters by attributes", async () => {
     const search = makeCardFunctionSearch({
-      cards: CARD_SEARCH, classifier: CLASSIFIER, functions: FUNCTIONS, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
+      cards: CARD_SEARCH, functions: FUNCTIONS, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
     });
 
     const results = await Effect.runPromise(
@@ -151,7 +139,7 @@ describe("CardFunctionSearch", () => {
       listLowConfidence: () => Effect.succeed([]),
     };
     const search = makeCardFunctionSearch({
-      cards, classifier: CLASSIFIER, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
+      cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
     });
 
     const results = await Effect.runPromise(
@@ -171,7 +159,7 @@ describe("CardFunctionSearch", () => {
       size: () => Effect.fail(new EmbeddingIndexError({ message: "blob missing" })),
     };
     const search = makeCardFunctionSearch({
-      cards: CARD_SEARCH, classifier: CLASSIFIER, functions: FUNCTIONS, index: failingIndex, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
+      cards: CARD_SEARCH, functions: FUNCTIONS, index: failingIndex, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
     });
 
     const results = await Effect.runPromise(
@@ -205,7 +193,7 @@ describe("CardFunctionSearch", () => {
       },
     };
     const search = makeCardFunctionSearch({
-      cards, classifier: CLASSIFIER, functions: FUNCTIONS, index: INDEX, parser: emptyFreeParser, profiles: PROFILES, repository: REPOSITORY, vertex,
+      cards, functions: FUNCTIONS, index: INDEX, parser: emptyFreeParser, profiles: PROFILES, repository: REPOSITORY, vertex,
     });
 
     await Effect.runPromise(search.search({ text: "heal active damage" }));
@@ -228,7 +216,7 @@ describe("CardFunctionSearch", () => {
       listLowConfidence: () => Effect.succeed([]),
     };
     const search = makeCardFunctionSearch({
-      cards, classifier: CLASSIFIER, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
+      cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
     });
 
     const results = await Effect.runPromise(
@@ -272,7 +260,7 @@ describe("CardFunctionSearch", () => {
       getStandardPrintsByName: () => Effect.die("not used"),
     };
     const search = makeCardFunctionSearch({
-      cards, classifier: CLASSIFIER, functions, index: INDEX, parser: PARSER, profiles, repository, vertex: VERTEX,
+      cards, functions, index: INDEX, parser: PARSER, profiles, repository, vertex: VERTEX,
     });
 
     const results = await Effect.runPromise(
@@ -324,7 +312,7 @@ describe("CardFunctionSearch", () => {
       getStandardPrintsByName: () => Effect.die("not used"),
     };
     const search = makeCardFunctionSearch({
-      cards, classifier: CLASSIFIER, functions, index, parser: PARSER, profiles, repository, vertex: VERTEX,
+      cards, functions, index, parser: PARSER, profiles, repository, vertex: VERTEX,
     });
 
     const results = await Effect.runPromise(
@@ -334,26 +322,6 @@ describe("CardFunctionSearch", () => {
     // Both match the function equally; the play-rate tie-break must surface the
     // staple ("Repair Directive") above the niche card that literally says heal.
     expect(results.map((r) => r.name)).toEqual(["Repair Directive", "Literal Heal"]);
-  });
-
-  it("classifies unclassified candidates on demand", async () => {
-    const noEntries: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed([]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const search = makeCardFunctionSearch({
-      cards: CARD_SEARCH, classifier: CLASSIFIER, functions: noEntries, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
-    });
-
-    const results = await Effect.runPromise(
-      search.search({ text: "what heals damage" }),
-    );
-
-    // No pre-classified entries, so the search lazily classifies SSP-076.
-    expect(results.map((r) => r.cardId)).toContain("SSP-076");
-    expect(results.find((r) => r.cardId === "SSP-076")?.matchedEntries.map((e) => e.function)).toContain("heal");
   });
 
   it("excludes cards whose name has no Standard-legal printing", async () => {
@@ -366,7 +334,7 @@ describe("CardFunctionSearch", () => {
       getStandardPrintsByName: () => Effect.die("not used"),
     };
     const search = makeCardFunctionSearch({
-      cards: CARD_SEARCH, classifier: CLASSIFIER, functions: FUNCTIONS, index: INDEX, parser: PARSER, profiles: PROFILES, repository, vertex: VERTEX,
+      cards: CARD_SEARCH, functions: FUNCTIONS, index: INDEX, parser: PARSER, profiles: PROFILES, repository, vertex: VERTEX,
     });
 
     const results = await Effect.runPromise(
@@ -398,7 +366,7 @@ describe("CardFunctionSearch", () => {
       getStandardPrintsByName: () => Effect.die("not used"),
     };
     const search = makeCardFunctionSearch({
-      cards, classifier: CLASSIFIER, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository, vertex: VERTEX,
+      cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository, vertex: VERTEX,
     });
 
     const results = await Effect.runPromise(
@@ -413,7 +381,7 @@ describe("CardFunctionSearch", () => {
       parse: () => Effect.fail(new CardFunctionParseError({ message: "boom" })),
     };
     const search = makeCardFunctionSearch({
-      cards: CARD_SEARCH, classifier: CLASSIFIER, functions: FUNCTIONS, index: INDEX, parser: failingParser, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
+      cards: CARD_SEARCH, functions: FUNCTIONS, index: INDEX, parser: failingParser, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
     });
 
     const results = await Effect.runPromise(
@@ -446,7 +414,7 @@ describe("CardFunctionSearch", () => {
       getStandardPrintsByName: () => Effect.die("not used"),
     };
     const search = makeCardFunctionSearch({
-      cards, classifier: CLASSIFIER, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository, vertex: VERTEX,
+      cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository, vertex: VERTEX,
     });
 
     const results = await Effect.runPromise(
@@ -455,6 +423,134 @@ describe("CardFunctionSearch", () => {
 
     expect(results).toHaveLength(1);
     expect(results[0]?.regulationMark).toBe("H");
+  });
+
+  it("does not match a lock entry whose target differs", async () => {
+    const lockItemEntry: CardFunctionEntry = {
+      confidence: 0.9,
+      function: "lock",
+      primary: true,
+      scope: null,
+      source: "attack",
+      strength: 0.9,
+      target: "item",
+    };
+    const functions: CardFunctionQueries = {
+      findByFunction: () => Effect.succeed(["SSP-076"]),
+      getForCard: () => Effect.succeed(null),
+      getForCards: () => Effect.succeed(new Map([["SSP-076", [lockItemEntry]]])),
+      listLowConfidence: () => Effect.succeed([]),
+    };
+    const parser: CardFunctionQueryParser = {
+      parse: () => Effect.succeed({ attributes: {}, freeTextForVector: "retreat lock", functions: [{ function: "lock", target: "retreat" }], tilt: "structured" }),
+    };
+    const search = makeCardFunctionSearch({
+      cards: CARD_SEARCH, functions, index: INDEX, parser, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
+    });
+
+    const results = await Effect.runPromise(search.search({ text: "retreat lock" }));
+
+    expect(results).toHaveLength(0);
+  });
+
+  it("matches a lock entry whose target matches", async () => {
+    const lockRetreatEntry: CardFunctionEntry = {
+      confidence: 0.9,
+      function: "lock",
+      primary: true,
+      scope: null,
+      source: "attack",
+      strength: 0.9,
+      target: "retreat",
+    };
+    const functions: CardFunctionQueries = {
+      findByFunction: () => Effect.succeed(["SSP-076"]),
+      getForCard: () => Effect.succeed(null),
+      getForCards: () => Effect.succeed(new Map([["SSP-076", [lockRetreatEntry]]])),
+      listLowConfidence: () => Effect.succeed([]),
+    };
+    const parser: CardFunctionQueryParser = {
+      parse: () => Effect.succeed({ attributes: {}, freeTextForVector: "retreat lock", functions: [{ function: "lock", target: "retreat" }], tilt: "structured" }),
+    };
+    const search = makeCardFunctionSearch({
+      cards: CARD_SEARCH, functions, index: INDEX, parser, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
+    });
+
+    const results = await Effect.runPromise(search.search({ text: "retreat lock" }));
+
+    expect(results.map((r) => r.cardId)).toEqual(["SSP-076"]);
+  });
+
+  it("matches a lock entry with a null target (generic fallback)", async () => {
+    const lockGenericEntry: CardFunctionEntry = {
+      confidence: 0.9,
+      function: "lock",
+      primary: true,
+      scope: null,
+      source: "attack",
+      strength: 0.9,
+      target: null,
+    };
+    const functions: CardFunctionQueries = {
+      findByFunction: () => Effect.succeed(["SSP-076"]),
+      getForCard: () => Effect.succeed(null),
+      getForCards: () => Effect.succeed(new Map([["SSP-076", [lockGenericEntry]]])),
+      listLowConfidence: () => Effect.succeed([]),
+    };
+    const parser: CardFunctionQueryParser = {
+      parse: () => Effect.succeed({ attributes: {}, freeTextForVector: "item lock", functions: [{ function: "lock", target: "item" }], tilt: "structured" }),
+    };
+    const search = makeCardFunctionSearch({
+      cards: CARD_SEARCH, functions, index: INDEX, parser, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
+    });
+
+    const results = await Effect.runPromise(search.search({ text: "item lock" }));
+
+    expect(results.map((r) => r.cardId)).toEqual(["SSP-076"]);
+  });
+
+  it("matches a lock entry whose target differs only in case", async () => {
+    const lockEntry: CardFunctionEntry = {
+      confidence: 0.9,
+      function: "lock",
+      primary: true,
+      scope: null,
+      source: "attack",
+      strength: 0.9,
+      target: "Item",
+    };
+    const functions: CardFunctionQueries = {
+      findByFunction: () => Effect.succeed(["SSP-076"]),
+      getForCard: () => Effect.succeed(null),
+      getForCards: () => Effect.succeed(new Map([["SSP-076", [lockEntry]]])),
+      listLowConfidence: () => Effect.succeed([]),
+    };
+    const parser: CardFunctionQueryParser = {
+      parse: () => Effect.succeed({ attributes: {}, freeTextForVector: "item lock", functions: [{ function: "lock", target: "item" }], tilt: "structured" }),
+    };
+    const search = makeCardFunctionSearch({
+      cards: CARD_SEARCH, functions, index: INDEX, parser, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
+    });
+
+    const results = await Effect.runPromise(search.search({ text: "item lock" }));
+
+    expect(results.map((r) => r.cardId)).toEqual(["SSP-076"]);
+  });
+
+  it("yields no structured match for an unclassified candidate (no lazy classification)", async () => {
+    const noEntries: CardFunctionQueries = {
+      findByFunction: () => Effect.succeed(["SSP-076"]),
+      getForCard: () => Effect.succeed(null),
+      getForCards: () => Effect.succeed(new Map()),
+      listLowConfidence: () => Effect.succeed([]),
+    };
+    const search = makeCardFunctionSearch({
+      cards: CARD_SEARCH, functions: noEntries, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
+    });
+
+    const results = await Effect.runPromise(search.search({ text: "what heals damage" }));
+
+    expect(results).toHaveLength(0);
   });
 });
 

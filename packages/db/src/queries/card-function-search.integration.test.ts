@@ -16,7 +16,6 @@ import { describe, expect, it } from "vitest";
 import type { EmbeddingIndex } from "../embeddings/embedding-index.js";
 import type { VertexAiService } from "../llm/vertex.js";
 import type { ArchetypeProfileQueries } from "./archetype-profiles.js";
-import type { CardFunctionClassifier } from "./card-function-classifier.js";
 import type { CardFunctionQueryParser } from "./card-function-parser.js";
 import type { CardFunctionQueries } from "./card-functions.js";
 import type { CardSearch, CardSearchResult } from "./card-search.js";
@@ -261,12 +260,6 @@ const VERTEX: VertexAiService = {
 
 const PARSER: CardFunctionQueryParser = makeCardFunctionQueryParser(VERTEX);
 
-const CLASSIFIER: CardFunctionClassifier = {
-  classify: () => Effect.succeed([]),
-  classifyMany: () => Effect.succeed(new Map()),
-  reclassify: () => Effect.succeed([]),
-};
-
 const REPOSITORY: CardRepository = {
   getAllSets: () => Effect.die("not used"),
   getAllStandardCardNames: () => Effect.succeed(["Jumbo Ice Cream", "Wally's", "Dudunsparce", "Crispin"]),
@@ -279,7 +272,6 @@ const REPOSITORY: CardRepository = {
 function makeSearch() {
   return makeCardFunctionSearch({
     cards: CARD_SEARCH,
-    classifier: CLASSIFIER,
     functions: CARD_FUNCTIONS,
     index: makeIndex(),
     parser: PARSER,

@@ -104,7 +104,7 @@ Return JSON:
   "tilt": "dense" | "sparse" | "structured" | "none"
 }
 
-- "functions" lists the card functions the user wants (omit target when unclear).
+- "functions" lists the card functions the user wants. Set "target" when the user names one — e.g. "item lock" → { "function": "lock", "target": "item" }, "retreat lock" → { "function": "lock", "target": "retreat" }. Use the listed targets for the verb; omit target when unclear.
 - "attributes" are HARD FILTERS on the card being searched. ONLY set an attribute when the user EXPLICITLY states that property of the card they want — never infer it from context. Examples: set hpMin only when the user gives a specific number ("300 HP"); set type only when the user names a type ("water"); set category only when the user names a kind ("a trainer", "an energy"). A query like "what heals a big ex" is looking for a HEAL card, not a Pokémon — "big ex" is context about the target, so attributes must be {}. When in doubt, leave attributes empty.
 - "tilt" picks the dominant retrieval modality when the query is clearly dominated by one, else "none".
 - If the query is just a card name or literal phrase, set tilt to "sparse" and put the text in freeTextForVector.`;

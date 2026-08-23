@@ -207,6 +207,7 @@ describe("CardFunctionClassifier", () => {
     expect(systemPrompt).toContain("Force an opponent");
     expect(systemPrompt).toContain("SINGLE targeted");
     expect(systemPrompt).toContain("YOUR OWN Active");
+    expect(systemPrompt).toContain("(targets: item, ability, retreat)");
   });
 
   it("reclassify re-classifies a cached llm card and writes back", async () => {
