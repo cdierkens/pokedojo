@@ -72,6 +72,9 @@ const classifyHealth = (
   if (lastRun.status === "failed" || lastRun.status === "completed_with_errors") {
     return "failing";
   }
+  // Non-terminal statuses (dispatched/dispatching/running) that somehow aren't
+  // reported as active — treat as still running rather than healthy/stale.
+  if (lastRun.status !== "completed") return "running";
   const age = now.getTime() - (lastRun.completedAt ?? lastRun.startedAt).getTime();
   return age > STALE_THRESHOLD_MS ? "stale" : "healthy";
 };
@@ -107,7 +110,7 @@ export const getStatusSummary = Effect.gen(function* () {
     KNOWN_SOURCES.map((source) =>
       Effect.gen(function* () {
         const [lastRun, activeRun] = yield* Effect.all([
-          runStore.getLastCompletedRun(source),
+          runStore.getLatestRun(source),
           sourceMutex.getActiveRun(source),
         ]);
 

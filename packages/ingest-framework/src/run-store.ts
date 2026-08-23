@@ -29,6 +29,15 @@ export interface RunStore {
   readonly getLastRun: (
     source: string
   ) => Effect.Effect<IngestRun | null, TrackerError>;
+  /**
+   * Most recent run for a source, regardless of status (includes `failed`).
+   * Unlike `getLastCompletedRun` this surfaces failures so health checks and
+   * alerts can see them. Fetches by source and sorts client-side to avoid a
+   * composite index on (source, startedAt).
+   */
+  readonly getLatestRun: (
+    source: string
+  ) => Effect.Effect<IngestRun | null, TrackerError>;
   readonly getRun: (
     runId: string
   ) => Effect.Effect<IngestRun | null, TrackerError>;
@@ -164,6 +173,21 @@ export const RunStoreLive = (client: IngestFirestoreClient) =>
 
             if (snapshot.empty) return null;
             return docToIngestRun(snapshot.docs[0]);
+          },
+        }),
+      getLatestRun: (source) =>
+        Effect.tryPromise({
+          catch: (cause) => classifyFirestoreError(cause, `getLatestRun(${source})`),
+          try: async () => {
+            const snapshot = await client.db
+              .collection(INGEST_RUNS_COLLECTION)
+              .where("source", "==", source)
+              .get();
+
+            if (snapshot.empty) return null;
+            const runs = snapshot.docs.map(docToIngestRun);
+            runs.sort((a: IngestRun, b: IngestRun) => b.startedAt.getTime() - a.startedAt.getTime());
+            return runs[0] ?? null;
           },
         }),
       getRun: (runId) =>
