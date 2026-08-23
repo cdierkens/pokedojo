@@ -79,6 +79,30 @@ export function createIngestMonitoring(args: {
         },
     });
 
+    // Source dispatch failures: a source's /dispatch call returned an error
+    // (e.g. DiscoverError). Distinct from the error-spike metric so a single
+    // source failing its daily run — while everything else succeeds — still
+    // pages. This is the signal for "cards silently stopped ingesting".
+    const ingestDispatchFailureMetric = new gcp.logging.Metric("ingest-dispatch-failures", {
+        name: "pokedojo/ingest_dispatch_failures",
+        description: "Count of failed source dispatches from the ingest service",
+        filter: [
+            'resource.type = "cloud_run_revision"',
+            'resource.labels.service_name = "pokedojo-ingest"',
+            'jsonPayload.message =~ "Dispatch failed"',
+        ].join("\n AND "),
+        labelExtractors: {
+            source: 'EXTRACT(jsonPayload.source)',
+        },
+        metricDescriptor: {
+            metricKind: "DELTA",
+            valueType: "INT64",
+            labels: [
+                { key: "source", valueType: "STRING", description: "Source name" },
+            ],
+        },
+    });
+
     // --- Alert Policies ---
 
     const errorSpikeAlert = new gcp.monitoring.AlertPolicy("ingest-error-spike", {
@@ -129,6 +153,33 @@ export function createIngestMonitoring(args: {
         },
         documentation: {
             content: "No ingest dispatch completions detected in the past 24 hours.\n\nThis means Cloud Scheduler jobs may be failing silently, or the ingest service is down.\n\nCheck:\n1. Cloud Scheduler job history in GCP Console\n2. Cloud Run service status for pokedojo-ingest\n3. Cloud Tasks queue for stuck/failed tasks",
+            mimeType: "text/markdown",
+        },
+    });
+
+    const dispatchFailureAlert = new gcp.monitoring.AlertPolicy("ingest-source-dispatch-failed", {
+        displayName: "Ingest source dispatch failed",
+        combiner: "OR",
+        conditions: [{
+            displayName: "A source's dispatch failed in the last 10 minutes",
+            conditionThreshold: {
+                filter: `metric.type = "logging.googleapis.com/user/pokedojo/ingest_dispatch_failures" AND resource.type = "cloud_run_revision"`,
+                comparison: "COMPARISON_GT",
+                thresholdValue: 0,
+                duration: "0s",
+                aggregations: [{
+                    alignmentPeriod: "600s",
+                    perSeriesAligner: "ALIGN_SUM",
+                    groupByFields: ["metric.labels.source"],
+                }],
+            },
+        }],
+        notificationChannels: [emailChannel.name],
+        alertStrategy: {
+            autoClose: "1800s", // Auto-close after 30min of silence (scheduler retries may self-heal)
+        },
+        documentation: {
+            content: "A source's dispatch returned an error, meaning it did not ingest anything this cycle.\n\nThe failing source is in the alert label `metric.labels.source`.\n\nCheck Cloud Logging:\n```\nresource.labels.service_name = \"pokedojo-ingest\"\njsonPayload.message =~ \"Dispatch failed\"\n```\n\nAlso run `pnpm ops status` to see the source's health and the recorded error on its latest run.",
             mimeType: "text/markdown",
         },
     });
@@ -336,8 +387,10 @@ export function createIngestMonitoring(args: {
 
     return {
         dashboard,
+        dispatchFailureAlert,
         emailChannel,
         errorSpikeAlert,
+        ingestDispatchFailureMetric,
         ingestDispatchMetric,
         ingestErrorMetric,
         noDispatchAlert,
