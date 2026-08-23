@@ -228,10 +228,18 @@ function entryMatches(entry: CardFunctionEntry, fn: string): boolean {
   return entry.function === fn;
 }
 
+function eqInsensitive(a: null | string, b: null | string): boolean {
+  return a !== null && b !== null && a.toLowerCase() === b.toLowerCase();
+}
+
 function matchesAttributes(card: CardSearchResult, attrs: CardFunctionQueryAttributes): boolean {
-  if (attrs.category !== undefined && card.category !== attrs.category) return false;
-  if (attrs.stage !== undefined && card.stage !== attrs.stage) return false;
-  if (attrs.type !== undefined && (!card.types?.includes(attrs.type))) return false;
+  if (attrs.category !== undefined && !eqInsensitive(card.category, attrs.category)) return false;
+  if (attrs.stage !== undefined && !eqInsensitive(card.stage, attrs.stage)) return false;
+  if (attrs.type !== undefined) {
+    const type = attrs.type.toLowerCase();
+    const matches = card.types?.some((t) => t.toLowerCase() === type) ?? false;
+    if (!matches) return false;
+  }
   if (attrs.hpMin !== undefined && (card.hp === null || card.hp < attrs.hpMin)) return false;
   if (attrs.hpMax !== undefined && (card.hp === null || card.hp > attrs.hpMax)) return false;
   if (attrs.retreatMax !== undefined && (card.retreat === null || card.retreat > attrs.retreatMax)) return false;
