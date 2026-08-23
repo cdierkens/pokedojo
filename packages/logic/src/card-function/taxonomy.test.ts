@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   CARD_FUNCTION_DEFINITIONS,
   isSourceAllowedForVerb,
+  isTargetAllowedForVerb,
   renderTaxonomyPrompt,
 } from "./taxonomy.js";
 
@@ -60,13 +61,36 @@ describe("renderTaxonomyPrompt", () => {
 
   it("renders target vocabularies so lock subtypes stay distinct", () => {
     const prompt = renderTaxonomyPrompt();
-    expect(prompt).toContain("(targets: item, ability, retreat)");
+    expect(prompt).toContain("(targets: item, ability, retreat, attack, tool, supporter)");
   });
 });
 
 describe("lock targets", () => {
-  it("declares item, ability, and retreat as the lock target vocabulary", () => {
+  it("declares the complete lock target vocabulary", () => {
     const lock = CARD_FUNCTION_DEFINITIONS.find((d) => d.verb === "lock");
-    expect(lock?.targets).toEqual(["item", "ability", "retreat"]);
+    expect(lock?.targets).toEqual(["item", "ability", "retreat", "attack", "tool", "supporter"]);
+  });
+});
+
+describe("isTargetAllowedForVerb", () => {
+  it("permits a listed target for a closed-vocabulary verb", () => {
+    expect(isTargetAllowedForVerb("lock", "item")).toBe(true);
+    expect(isTargetAllowedForVerb("lock", "attack")).toBe(true);
+    expect(isTargetAllowedForVerb("lock", "tool")).toBe(true);
+    expect(isTargetAllowedForVerb("lock", "supporter")).toBe(true);
+    expect(isTargetAllowedForVerb("lock", "retreat")).toBe(true);
+    expect(isTargetAllowedForVerb("gust", "opponent-pokemon")).toBe(true);
+  });
+
+  it("rejects an off-vocabulary target for a closed-vocabulary verb", () => {
+    expect(isTargetAllowedForVerb("lock", "energy")).toBe(false);
+    expect(isTargetAllowedForVerb("lock", "opponent-pokemon")).toBe(false);
+    expect(isTargetAllowedForVerb("gust", "energy")).toBe(false);
+    expect(isTargetAllowedForVerb("accel", "opponent-pokemon")).toBe(false);
+  });
+
+  it("permits any target for an open-vocabulary verb (no targets declared)", () => {
+    expect(isTargetAllowedForVerb("draw", "anything")).toBe(true);
+    expect(isTargetAllowedForVerb("recover", "energy")).toBe(true);
   });
 });

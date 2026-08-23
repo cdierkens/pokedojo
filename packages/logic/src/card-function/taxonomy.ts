@@ -39,7 +39,7 @@ export const CARD_FUNCTION_DEFINITIONS: readonly CardFunctionDefinition[] = [
   { definition: "Force an opponent's Pokémon (usually from the bench) into the Active spot. NEVER for effects that merely damage the bench.", examples: ["Boss's Orders", "Prime Catcher", "Counter Catcher", "Hariyama"], scopes: ["bench-to-active"], sources: ["supporter", "item", "ability", "attack"], targets: ["opponent-pokemon"], verb: "gust" },
   { definition: "Switch or retreat YOUR OWN Active Pokémon to the bench.", examples: ["Switch", "Air Balloon", "Latias ex", "Rescue Board"], sources: ["item", "tool", "ability", "supporter"], targets: ["own-pokemon"], verb: "pivot" },
   { definition: "Return a Pokémon to its owner's hand, discarding attached cards. NEVER for switch-to-bench (pivot) or switch-opponent's-active (gust).", examples: ["Scoop Up Net", "Penny"], sources: ["ability", "attack", "item", "supporter"], targets: ["own-pokemon", "opponent-pokemon"], verb: "bounce" },
-  { definition: "Prevent the opponent from playing items, using abilities, or retreating.", examples: ["Budew", "Watchtower"], sources: ["attack", "stadium", "ability"], targets: ["item", "ability", "retreat"], verb: "lock" },
+  { definition: "Prevent the opponent from playing items, supporters, or tools, using abilities, attacking, or retreating.", examples: ["Budew", "Watchtower", "Walrein", "Jamming Tower", "Scream Tail ex", "Sneasel"], sources: ["attack", "stadium", "ability"], targets: ["item", "ability", "retreat", "attack", "tool", "supporter"], verb: "lock" },
   { definition: "Disrupt the opponent's hand (shuffle away, discard, force a redraw).", examples: ["Iono", "Judge", "Unfair Stamp"], sources: ["supporter", "item"], targets: ["opponent-hand"], verb: "hand-disrupt" },
   { definition: "Remove the opponent's energy (discard from Pokémon/field).", examples: ["Enhanced Hammer", "Crushing Hammer"], sources: ["item", "attack"], targets: ["opponent-energy"], verb: "energy-deny" },
   { definition: "Discard cards from the opponent's deck.", examples: ["Xerosic's Machinations"], sources: ["supporter", "attack"], targets: ["opponent-deck"], verb: "mill" },
@@ -61,6 +61,19 @@ const VERB_DEFS: ReadonlyMap<CardFunctionVerb, CardFunctionDefinition> = new Map
 export function isSourceAllowedForVerb(verb: CardFunctionVerb, source: FunctionSource): boolean {
   const def = VERB_DEFS.get(verb);
   return def?.sources.includes(source) === true;
+}
+
+/**
+ * True iff `target` is an allowed target for `verb`.
+ *
+ * A verb without a declared `targets` list is an open vocabulary — any target
+ * is permitted. A verb with a declared list is closed — `target` must be one of
+ * the listed values (the caller handles `null`/unspecified separately).
+ */
+export function isTargetAllowedForVerb(verb: CardFunctionVerb, target: string): boolean {
+  const def = VERB_DEFS.get(verb);
+  if (def?.targets === undefined) return true;
+  return def.targets.includes(target);
 }
 
 /** Render the taxonomy definitions for injection into an LLM prompt. */
