@@ -128,7 +128,7 @@ function docToResult(docId: string, data: FirebaseFirestore.DocumentData): CardS
     energyType: typeof data.energyType === "string" ? data.energyType : null,
     evolveFrom: typeof data.evolveFrom === "string" ? data.evolveFrom : null,
     hp: typeof data.hp === "number" ? data.hp : null,
-    image: typeof data.image === "string" ? data.image : null,
+    image: typeof data.image === "string" ? resolveCardImage(data.image) : null,
     localId: typeof data.localId === "string" ? data.localId : null,
     name: typeof data.name === "string" ? data.name : "Unknown",
     rarity: typeof data.rarity === "string" ? data.rarity : null,
@@ -147,6 +147,17 @@ function docToResult(docId: string, data: FirebaseFirestore.DocumentData): CardS
     types: Array.isArray(data.types) ? data.types.filter((t: unknown): t is string => typeof t === "string") : null,
     weaknesses: Array.isArray(data.weaknesses) ? data.weaknesses : null,
   };
+}
+
+/**
+ * TCGdex stores the `image` field as a base URL (e.g.
+ * `https://assets.tcgdex.net/en/sv/sv08/076`) that only resolves once the
+ * CDN variant is appended (`/high.webp`, `/low.png`, …). Normalize it here so
+ * `CardSearchResult.image` is always a directly-loadable `<img>` src.
+ */
+function resolveCardImage(image: string): string {
+  if (/\.(png|webp|jpg|jpeg)$/i.test(image) || image.includes("/high.") || image.includes("/low.")) return image;
+  return `${image}/high.webp`;
 }
 
 // ---------------------------------------------------------------------------
