@@ -6,11 +6,19 @@
 import type {
   CardFunctionQueryAttributes,
   CardFunctionResult,
+  CardRepository,
   ParsedCardFunctionQuery,
 } from "@pokedojo/logic";
 import type { CardFunctionEntry } from "@pokedojo/types";
 
-import { fuseScore, sparseTokenScore, tokenize, weightsForTilt } from "@pokedojo/logic";
+import {
+  CardRepository as CardRepositoryTag,
+  fuseScore,
+  keepLatestPerName,
+  sparseTokenScore,
+  tokenize,
+  weightsForTilt,
+} from "@pokedojo/logic";
 import { Effect, Layer } from "effect";
 
 import type { EmbeddingIndex, ScoredCard } from "../embeddings/embedding-index.js";
@@ -42,6 +50,7 @@ export interface CardFunctionSearchDeps {
   readonly index: EmbeddingIndex;
   readonly parser: CardFunctionQueryParser;
   readonly profiles: ArchetypeProfileQueries;
+  readonly repository: CardRepository;
   readonly vertex: VertexAiService;
 }
 
@@ -56,13 +65,14 @@ interface ScoredCandidate {
 }
 
 export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFunctionSearch {
-  const { cards, classifier, functions, index, parser, profiles, vertex } = deps;
+  const { cards, classifier, functions, index, parser, profiles, repository, vertex } = deps;
 
   return {
     search: (query) =>
       Effect.gen(function* () {
         const limit = query.limit ?? 20;
-        const regMarkMin = query.regMarkMin ?? "H";
+        // Standard legality is name-based (a name is legal iff it has an H-on
+        // printing); the raw `regMarkMin` filter is replaced below.
 
         const parsed: null | ParsedCardFunctionQuery = query.text ? yield* parser.parse(query.text) : null;
 
@@ -121,11 +131,13 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
 
         const allProfiles = query.usageArchetype ? yield* profiles.listAll() : [];
 
+        const legalNames = new Set(yield* repository.getAllStandardCardNames());
+
         const denseMap = new Map(denseScored.map((s) => [s.cardId, s.score]));
         const scored: ScoredCandidate[] = [];
 
         for (const card of cardDocs) {
-          if (card.regulationMark !== null && card.regulationMark < regMarkMin) continue;
+          if (!legalNames.has(card.name)) continue;
           if (query.evolveFrom !== undefined && card.evolveFrom !== query.evolveFrom) continue;
           if (query.dexId !== undefined && (!card.dexId?.includes(query.dexId))) continue;
           if (!matchesAttributes(card, qAttrs)) continue;
@@ -177,7 +189,7 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
           || compareRegMark(b.result.regulationMark, a.result.regulationMark),
         );
 
-        return scored.slice(0, limit).map((s) => s.result);
+        return keepLatestPerName(scored.map((s) => s.result)).slice(0, limit);
       }).pipe(
         Effect.mapError((cause) =>
           new CardFunctionSearchError({
@@ -226,9 +238,9 @@ function usageBoost(
 
 export const CardFunctionSearchLive = Layer.effect(
   CardFunctionSearchTag,
-  Effect.all([CardSearchTag, CardFunctionQueriesTag, EmbeddingIndexTag, ArchetypeProfilesTag, ParserTag, VertexAiTag, CardFunctionClassifierTag]).pipe(
-    Effect.map(([cards, functions, index, profiles, parser, vertex, classifier]) =>
-      makeCardFunctionSearch({ cards, classifier, functions, index, parser, profiles, vertex }),
+  Effect.all([CardSearchTag, CardFunctionQueriesTag, EmbeddingIndexTag, ArchetypeProfilesTag, ParserTag, VertexAiTag, CardFunctionClassifierTag, CardRepositoryTag]).pipe(
+    Effect.map(([cards, functions, index, profiles, parser, vertex, classifier, repository]) =>
+      makeCardFunctionSearch({ cards, classifier, functions, index, parser, profiles, repository, vertex }),
     ),
   ),
 );
