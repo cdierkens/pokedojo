@@ -4,7 +4,7 @@
  * Lazy + cached: read `card_functions`, on miss classify via the shared Vertex
  * client, set the primary flag on the highest-strength entry, and write back.
  */
-import { isSourceAllowedForVerb, renderTaxonomyPrompt } from "@pokedojo/logic";
+import { isSourceAllowedForVerb, isTargetAllowedForVerb, renderTaxonomyPrompt } from "@pokedojo/logic";
 import {
   CARD_FUNCTION_VERBS,
   type CardFunctionEntry,
@@ -224,6 +224,8 @@ export function normalizeEntries(raw: readonly unknown[]): readonly CardFunction
     if (typeof record.function !== "string" || !isVerb(record.function)) continue;
     if (typeof record.source !== "string" || !isSource(record.source)) continue;
     if (!isSourceAllowedForVerb(record.function, record.source)) continue;
+    const target = typeof record.target === "string" ? record.target : null;
+    if (target !== null && !isTargetAllowedForVerb(record.function, target)) continue;
     const strength = typeof record.strength === "number" && Number.isFinite(record.strength)
       ? clamp01(record.strength)
       : 0;
@@ -237,7 +239,7 @@ export function normalizeEntries(raw: readonly unknown[]): readonly CardFunction
       scope: typeof record.scope === "string" ? record.scope : null,
       source: record.source,
       strength,
-      target: typeof record.target === "string" ? record.target : null,
+      target,
     });
   }
   return entries;
