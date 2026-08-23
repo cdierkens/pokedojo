@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL, extractVertexText, parseEmbeddingsBatch, parseEmbeddingValues, parseJsonFenced } from "./vertex.js";
+import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL, extractVertexText, isRetryableStatus, parseEmbeddingsBatch, parseEmbeddingValues, parseJsonFenced } from "./vertex.js";
 
 describe("extractVertexText", () => {
   it("extracts text from a generateContent response", () => {
@@ -30,6 +30,19 @@ describe("parseEmbeddingValues", () => {
 describe("parseJsonFenced", () => {
   it("strips markdown fences", () => {
     expect(parseJsonFenced('```json\n{"a":1}\n```')).toEqual({ a: 1 });
+  });
+});
+
+describe("isRetryableStatus", () => {
+  it("retries quota and unavailable statuses", () => {
+    expect(isRetryableStatus(429)).toBe(true);
+    expect(isRetryableStatus(503)).toBe(true);
+  });
+
+  it("does not retry other statuses or missing status", () => {
+    expect(isRetryableStatus(500)).toBe(false);
+    expect(isRetryableStatus(400)).toBe(false);
+    expect(isRetryableStatus(undefined)).toBe(false);
   });
 });
 
