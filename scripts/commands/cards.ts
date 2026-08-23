@@ -14,7 +14,6 @@
  *   pnpm ops cards --id SSP-076                 # unambiguous lookup by set + number
  *   pnpm ops cards --id TEF:114                 # colon or dash both work
  */
-/* eslint-disable no-console */
 import { Args, Command, Options } from "@effect/cli";
 import {
   ArchetypeProfileQueriesLayer,
@@ -28,6 +27,7 @@ import {
   CardRepositoryLayer,
   CardSearch,
   CardSearchLive,
+  type CardSearchResult,
   EmbeddingIndexLive,
   FirestoreClient,
   FirestoreClientLive,
@@ -36,7 +36,6 @@ import {
   runCardFunctionEval,
   VertexAiLive,
   VertexAiService,
-  type CardSearchResult,
 } from "@pokedojo/db";
 import { LOW_CONFIDENCE_THRESHOLD } from "@pokedojo/types";
 import { Effect, Layer, Option } from "effect";
@@ -98,42 +97,9 @@ const searchFunctionsOption = Options.text("search-functions").pipe(
 
 const STOP = new Set([
   "a", "an", "and", "are", "as", "at", "be", "but", "by", "for", "from",
-  "has", "have", "in", "is", "it", "its", "of", "on", "or", "that", "the",
-  "this", "to", "was", "with", "you", "your", "s",
+  "has", "have", "in", "is", "it", "its", "of", "on", "or", "s", "that",
+  "the", "this", "to", "was", "with", "you", "your",
 ]);
-
-/** Tokenize the same way the normalizer does — lowercased alphanumeric, stop-words stripped. */
-function tokenize(input: string): string[] {
-  return input
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((t) => t.length > 0 && !STOP.has(t));
-}
-
-/**
- * Dedupe printings to one row per canonical card name, preferring the
- * highest regulation mark (newest legal), then setName as tiebreaker.
- */
-function keepLatestPerName(results: readonly CardSearchResult[]): CardSearchResult[] {
-  const byName = new Map<string, CardSearchResult>();
-  for (const r of results) {
-    const existing = byName.get(r.name);
-    if (!existing) {
-      byName.set(r.name, r);
-      continue;
-    }
-    const a = r.regulationMark ?? "";
-    const b = existing.regulationMark ?? "";
-    if (a > b || (a === b && r.setName > existing.setName)) {
-      byName.set(r.name, r);
-    }
-  }
-  return Array.from(byName.values()).sort((a, b) => a.name.localeCompare(b.name));
-}
-
-// ---------------------------------------------------------------------------
-// Format
-// ---------------------------------------------------------------------------
 
 function formatCard(card: CardSearchResult): string {
   const lines: string[] = [];
@@ -172,6 +138,39 @@ function formatCard(card: CardSearchResult): string {
   return lines.join("\n");
 }
 
+/**
+ * Dedupe printings to one row per canonical card name, preferring the
+ * highest regulation mark (newest legal), then setName as tiebreaker.
+ */
+function keepLatestPerName(results: readonly CardSearchResult[]): CardSearchResult[] {
+  const byName = new Map<string, CardSearchResult>();
+  for (const r of results) {
+    const existing = byName.get(r.name);
+    if (!existing) {
+      byName.set(r.name, r);
+      continue;
+    }
+    const a = r.regulationMark ?? "";
+    const b = existing.regulationMark ?? "";
+    if (a > b || (a === b && r.setName > existing.setName)) {
+      byName.set(r.name, r);
+    }
+  }
+  return Array.from(byName.values()).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// ---------------------------------------------------------------------------
+// Format
+// ---------------------------------------------------------------------------
+
+/** Tokenize the same way the normalizer does — lowercased alphanumeric, stop-words stripped. */
+function tokenize(input: string): string[] {
+  return input
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length > 0 && !STOP.has(t));
+}
+
 // ---------------------------------------------------------------------------
 // Handler
 // ---------------------------------------------------------------------------
@@ -188,13 +187,18 @@ const SearchLive = CardFunctionSearchLive.pipe(
   Layer.provide(FirestoreClientLive),
 );
 
+const ClassifierLive = Layer.provide(
+  CardFunctionClassifierLive,
+  Layer.mergeAll(FirestoreClientLive, VertexAiLive, CardSearchLive),
+);
+
 const CardsLayer = Layer.mergeAll(
   SearchLive,
   CardSearchLive,
   CardFunctionQueriesLayer,
-  CardFunctionClassifierLive,
-  FirestoreClientLive,
   VertexAiLive,
+  ClassifierLive,
+  FirestoreClientLive,
 );
 
 /**
@@ -278,7 +282,7 @@ export const cardsCommand = Command.make(
       // --- Function search ---------------------------------------------------
       if (Option.isSome(searchFunctions)) {
         const search = yield* CardFunctionSearch;
-        const results = yield* search.search({ text: searchFunctions.value, limit: 20 });
+        const results = yield* search.search({ limit: 20, text: searchFunctions.value });
         if (json) {
           console.log(JSON.stringify({ query: searchFunctions.value, results }, null, 2));
           return;
