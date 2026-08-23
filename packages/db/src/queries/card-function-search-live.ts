@@ -74,7 +74,11 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         // Standard legality is name-based (a name is legal iff it has an H-on
         // printing); the raw `regMarkMin` filter is replaced below.
 
-        const parsed: null | ParsedCardFunctionQuery = query.text ? yield* parser.parse(query.text) : null;
+        let parsed: null | ParsedCardFunctionQuery = null;
+        if (query.text) {
+          const attempt = yield* parser.parse(query.text).pipe(Effect.either);
+          parsed = attempt._tag === "Right" ? attempt.right : null;
+        }
 
         const qFunctions = query.functions ?? parsed?.functions ?? [];
         const qAttrs: CardFunctionQueryAttributes = { ...(query.attributes ?? {}), ...(parsed?.attributes ?? {}) };

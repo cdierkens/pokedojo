@@ -13,6 +13,7 @@ import type { CardFunctionQueries } from "./card-functions.js";
 import type { CardSearch } from "./card-search.js";
 
 import { EmbeddingIndexError } from "../embeddings/embedding-index.js";
+import { CardFunctionParseError } from "./card-function-parser.js";
 import { makeCardFunctionSearch } from "./card-function-search-live.js";
 
 const HEAL_ENTRY: CardFunctionEntry = {
@@ -247,6 +248,21 @@ describe("CardFunctionSearch", () => {
     );
 
     expect(results.map((r) => r.name)).not.toContain("Random Attacker");
+  });
+
+  it("degrades to sparse+dense when the parser fails", async () => {
+    const failingParser: CardFunctionQueryParser = {
+      parse: () => Effect.fail(new CardFunctionParseError({ message: "boom" })),
+    };
+    const search = makeCardFunctionSearch({
+      cards: CARD_SEARCH, classifier: CLASSIFIER, functions: FUNCTIONS, index: INDEX, parser: failingParser, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
+    });
+
+    const results = await Effect.runPromise(
+      search.search({ text: "heal damage" }),
+    );
+
+    expect(results.map((r) => r.cardId)).toContain("SSP-076");
   });
 
   it("dedupes printings to one result per name", async () => {
