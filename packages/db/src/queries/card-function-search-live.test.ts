@@ -135,6 +135,33 @@ describe("CardFunctionSearch", () => {
     expect(results).toHaveLength(0);
   });
 
+  it("matches attributes case-insensitively (card data is capitalized)", async () => {
+    const capCard = { ...HEAL_CARD, category: "Trainer", stage: "Basic", types: ["Psychic"] };
+    const cards: CardSearch = {
+      getByDocId: () => Effect.succeed(capCard),
+      searchByToken: () => Effect.succeed([]),
+      searchByTokens: () => Effect.succeed([capCard]),
+    };
+    const functions: CardFunctionQueries = {
+      findByFunction: () => Effect.succeed(["SSP-076"]),
+      getForCard: () => Effect.succeed(null),
+      getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]]])),
+      listLowConfidence: () => Effect.succeed([]),
+    };
+    const search = makeCardFunctionSearch({
+      cards, classifier: CLASSIFIER, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
+    });
+
+    const results = await Effect.runPromise(
+      search.search({
+        attributes: { category: "trainer", stage: "basic", type: "psychic" },
+        functions: [{ function: "heal" }],
+      }),
+    );
+
+    expect(results.map((r) => r.cardId)).toEqual(["SSP-076"]);
+  });
+
   it("degrades gracefully when the dense index fails", async () => {
     const failingIndex: EmbeddingIndex = {
       getVector: () => Effect.fail(new EmbeddingIndexError({ message: "blob missing" })),
