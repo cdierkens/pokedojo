@@ -190,6 +190,28 @@ describe("CardFunctionClassifier", () => {
     expect(result.map((e) => e.function)).toEqual(["accel"]);
   });
 
+  it("drops entries whose target is invalid for the verb", async () => {
+    const vertex: VertexAiService = {
+      embedBatch: () => Effect.succeed([]),
+      embedText: () => Effect.succeed([]),
+      generateContent: () => Effect.succeed(""),
+      generateJson: () =>
+        Effect.succeed({
+          entries: [
+            { confidence: 0.9, function: "lock", scope: null, source: "attack", strength: 0.9, target: "item" },
+            { confidence: 0.9, function: "lock", scope: null, source: "attack", strength: 0.9, target: "energy" },
+            { confidence: 0.9, function: "gust", scope: null, source: "supporter", strength: 0.9, target: "opponent-pokemon" },
+            { confidence: 0.9, function: "accel", scope: null, source: "supporter", strength: 0.9, target: null },
+          ],
+        }),
+    };
+    const classifier = makeCardFunctionClassifier(makeMockDb({}), CARD_SEARCH_FAKE, vertex);
+
+    const result = await Effect.runPromise(classifier.classify("SSP-076"));
+    expect(result.map((e) => e.function)).toEqual(["lock", "gust", "accel"]);
+    expect(result.find((e) => e.function === "lock")?.target).toBe("item");
+  });
+
   it("injects the taxonomy definitions into the classifier prompt", async () => {
     let systemPrompt = "";
     const vertex: VertexAiService = {
@@ -207,7 +229,7 @@ describe("CardFunctionClassifier", () => {
     expect(systemPrompt).toContain("Force an opponent");
     expect(systemPrompt).toContain("SINGLE targeted");
     expect(systemPrompt).toContain("YOUR OWN Active");
-    expect(systemPrompt).toContain("(targets: item, ability, retreat)");
+    expect(systemPrompt).toContain("(targets: item, ability, retreat, attack, tool, supporter)");
   });
 
   it("reclassify re-classifies a cached llm card and writes back", async () => {
