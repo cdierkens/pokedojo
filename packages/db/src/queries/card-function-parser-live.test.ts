@@ -63,4 +63,55 @@ describe("CardFunctionQueryParser", () => {
     expect(result.attributes.stage).toBeUndefined();
     expect(result.attributes.type).toBeUndefined();
   });
+
+  it("extracts an explicit category keyword even when the LLM misses it", async () => {
+    const vertex: VertexAiService = {
+      ...VERTEX_FAKE,
+      generateJson: () =>
+        Effect.succeed({
+          attributes: {}, // LLM failed to set category
+          freeTextForVector: "pokemon card draw",
+          functions: [{ function: "draw" }],
+          tilt: "structured",
+        }),
+    };
+    const parser = makeCardFunctionQueryParser(vertex);
+    const result = await Effect.runPromise(parser.parse("pokemon card draw"));
+    expect(result.attributes.category).toBe("pokemon");
+    expect(result.freeTextForVector).toBe("card draw");
+    expect(result.functions).toEqual([{ function: "draw" }]);
+  });
+
+  it("keeps the LLM's category when the query has no explicit keyword", async () => {
+    const vertex: VertexAiService = {
+      ...VERTEX_FAKE,
+      generateJson: () =>
+        Effect.succeed({
+          attributes: { category: "energy" },
+          freeTextForVector: "accelerate energy",
+          functions: [{ function: "accel" }],
+          tilt: "structured",
+        }),
+    };
+    const parser = makeCardFunctionQueryParser(vertex);
+    const result = await Effect.runPromise(parser.parse("accelerate energy"));
+    expect(result.attributes.category).toBe("energy");
+    expect(result.freeTextForVector).toBe("accelerate energy");
+  });
+
+  it("normalizes a loose LLM category (supporter → trainer)", async () => {
+    const vertex: VertexAiService = {
+      ...VERTEX_FAKE,
+      generateJson: () =>
+        Effect.succeed({
+          attributes: { category: "supporter" },
+          freeTextForVector: "draw cards",
+          functions: [{ function: "draw" }],
+          tilt: "structured",
+        }),
+    };
+    const parser = makeCardFunctionQueryParser(vertex);
+    const result = await Effect.runPromise(parser.parse("draw cards"));
+    expect(result.attributes.category).toBe("trainer");
+  });
 });
