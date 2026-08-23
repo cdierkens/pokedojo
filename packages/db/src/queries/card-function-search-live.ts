@@ -285,7 +285,8 @@ function compareRegMark(a: null | string, b: null | string): number {
 function entryMatches(entry: CardFunctionEntry, fn: string, target?: string): boolean {
   if (entry.function !== fn) return false;
   if (target === undefined) return true;
-  return entry.target === target || entry.target === null;
+  if (entry.target === null) return true;
+  return entry.target.toLowerCase() === target.toLowerCase();
 }
 
 function eqInsensitive(a: null | string, b: null | string): boolean {

@@ -509,6 +509,34 @@ describe("CardFunctionSearch", () => {
     expect(results.map((r) => r.cardId)).toEqual(["SSP-076"]);
   });
 
+  it("matches a lock entry whose target differs only in case", async () => {
+    const lockEntry: CardFunctionEntry = {
+      confidence: 0.9,
+      function: "lock",
+      primary: true,
+      scope: null,
+      source: "attack",
+      strength: 0.9,
+      target: "Item",
+    };
+    const functions: CardFunctionQueries = {
+      findByFunction: () => Effect.succeed(["SSP-076"]),
+      getForCard: () => Effect.succeed(null),
+      getForCards: () => Effect.succeed(new Map([["SSP-076", [lockEntry]]])),
+      listLowConfidence: () => Effect.succeed([]),
+    };
+    const parser: CardFunctionQueryParser = {
+      parse: () => Effect.succeed({ attributes: {}, freeTextForVector: "item lock", functions: [{ function: "lock", target: "item" }], tilt: "structured" }),
+    };
+    const search = makeCardFunctionSearch({
+      cards: CARD_SEARCH, functions, index: INDEX, parser, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
+    });
+
+    const results = await Effect.runPromise(search.search({ text: "item lock" }));
+
+    expect(results.map((r) => r.cardId)).toEqual(["SSP-076"]);
+  });
+
   it("yields no structured match for an unclassified candidate (no lazy classification)", async () => {
     const noEntries: CardFunctionQueries = {
       findByFunction: () => Effect.succeed(["SSP-076"]),
