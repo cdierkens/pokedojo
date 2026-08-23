@@ -597,6 +597,9 @@ importers:
 
   packages/ui:
     dependencies:
+      '@pokedojo/logic':
+        specifier: workspace:*
+        version: link:../logic
       '@pokedojo/types':
         specifier: workspace:*
         version: link:../types
