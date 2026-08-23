@@ -64,14 +64,33 @@ describe("reclassifyStandardPool", () => {
     expect(state.cursorsWritten).toEqual(["B-002", "D-004"]);
   });
 
-  it("resumes from the persisted cursor", async () => {
+  it("resumes from the persisted cursor when resume is true", async () => {
+    const { store } = makeStore(["A-001", "B-002", "C-003"], "B-002");
+    const reclassified: string[] = [];
+
+    const done = await Effect.runPromise(reclassifyStandardPool(store, makeClassifier(reclassified), { resume: true }));
+
+    expect(reclassified).toEqual(["C-003"]);
+    expect(done).toBe(1);
+  });
+
+  it("starts fresh by default even when a cursor is persisted", async () => {
     const { store } = makeStore(["A-001", "B-002", "C-003"], "B-002");
     const reclassified: string[] = [];
 
     const done = await Effect.runPromise(reclassifyStandardPool(store, makeClassifier(reclassified)));
 
-    expect(reclassified).toEqual(["C-003"]);
-    expect(done).toBe(1);
+    expect(reclassified).toEqual(["A-001", "B-002", "C-003"]);
+    expect(done).toBe(3);
+  });
+
+  it("honors the limit option and stops after N cards", async () => {
+    const { state, store } = makeStore(["A-001", "B-002", "C-003", "D-004"]);
+
+    const done = await Effect.runPromise(reclassifyStandardPool(store, makeClassifier([]), { limit: 2 }));
+
+    expect(done).toBe(2);
+    expect(state.cursorsWritten).toEqual(["B-002"]);
   });
 
   it("continues past per-card failures", async () => {

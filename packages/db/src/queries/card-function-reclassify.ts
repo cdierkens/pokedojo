@@ -18,6 +18,8 @@ import { MANUAL_FUNCTION_SEED } from "../seed/card-functions-manual.js";
 export interface ReclassifyOptions {
   readonly concurrency?: number;
   readonly limit?: number;
+  /** When true, resume from the persisted cursor; otherwise start from the beginning. */
+  readonly resume?: boolean;
 }
 
 /** Minimal Firestore seam so the orchestration is testable without real Firestore. */
@@ -41,6 +43,7 @@ export function reclassifyStandardPool(
 ): Effect.Effect<number, BulkReclassifyError> {
   const concurrency = opts?.concurrency ?? 8;
   const limit = opts?.limit ?? Number.POSITIVE_INFINITY;
+  const resume = opts?.resume === true;
 
   return Effect.gen(function* () {
     yield* Effect.all(
@@ -50,7 +53,7 @@ export function reclassifyStandardPool(
 
     const cardIds = yield* store.listStandardCardIds();
     const cursor = yield* store.readCursor();
-    const start = cursor !== null ? cardIds.indexOf(cursor) + 1 : 0;
+    const start = resume && cursor !== null ? cardIds.indexOf(cursor) + 1 : 0;
     const remaining = cardIds.slice(Math.max(0, start)).slice(0, limit);
 
     let done = 0;
