@@ -1,7 +1,7 @@
 import { Schema as S } from "effect";
 
 /**
- * Card Function taxonomy — the 17-function vocabulary.
+ * Card Function taxonomy — the 24-function vocabulary.
  *
  * The unit is a relation: function (verb) × target (object) × source (form)
  * × scope, plus a primary flag and strength.
@@ -15,20 +15,27 @@ import { Schema as S } from "effect";
 export const CARD_FUNCTION_VERBS = [
   "draw",
   "tutor",
+  "deck-stack",
   "accel",
+  "energy-transfer",
   "recover",
   "heal",
+  "cleanse",
   "gust",
   "pivot",
+  "bounce",
   "lock",
   "hand-disrupt",
   "energy-deny",
   "mill",
+  "self-mill",
   "spread",
   "snipe",
   "boost",
+  "copy",
   "condition",
   "protect",
+  "prize",
   "ramp",
 ] as const;
 

@@ -9,8 +9,8 @@ import {
 } from "./card-function.js";
 
 describe("card-function taxonomy", () => {
-  it("defines 17 verbs including snipe", () => {
-    expect(CARD_FUNCTION_VERBS).toHaveLength(17);
+  it("defines 24 verbs including snipe", () => {
+    expect(CARD_FUNCTION_VERBS).toHaveLength(24);
     expect(CARD_FUNCTION_VERBS).toContain("snipe");
   });
 

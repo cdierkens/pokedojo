@@ -54,7 +54,7 @@ ever returns old printings by design.
 
 ---
 
-## Taxonomy (17 verbs, definitions as data)
+## Taxonomy (24 verbs, definitions as data)
 
 The verb list and its canonical definitions move from prose/spec into code.
 The verb list + Effect Schemas live in `@pokedojo/types` (the schema's
@@ -295,7 +295,7 @@ interface CardFunctionClassifier {
 
 | Change | File |
 |---|---|
-| 17-verb list + schemas | `packages/types/src/card-function.ts` |
+| 24-verb list + schemas | `packages/types/src/card-function.ts` |
 | definitions + validation + prompt renderer | `packages/logic/src/card-function/taxonomy.ts` |
 | schema exports | `packages/types/src/index.ts` |
 | classifier prompt + validation + `reclassify` | `packages/db/src/queries/card-function-classifier-firestore.ts` |

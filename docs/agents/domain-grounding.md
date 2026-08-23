@@ -65,7 +65,7 @@ prone to conflation — a classifier or search change must keep them distinct:
 
 - `gust` is *never* "damages the bench". An effect that merely puts damage on a bench
   Pokémon is `snipe` or `spread`, not `gust`.
-- The full 17-verb list + definitions live in `packages/logic/src/card-function/taxonomy.ts`
+- The full 24-verb list + definitions live in `packages/logic/src/card-function/taxonomy.ts`
   (`CARD_FUNCTION_DEFINITIONS`) — the single source of truth, injected into prompts and
   used for validation.
 
