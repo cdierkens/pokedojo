@@ -10,9 +10,9 @@
  *   pnpm ops clear-stale --dry-run    — Show what would be cleared
  */
 import { Command, Options } from "@effect/cli";
+import { RunStore } from "@pokedojo/ingest-framework";
 import { Effect } from "effect";
 
-import { RunStore } from "@pokedojo/ingest-framework";
 import { RunTrackerLayer } from "../lib/firestore.js";
 
 const DEFAULT_TTL_MINUTES = 10;

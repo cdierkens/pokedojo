@@ -15,15 +15,13 @@
  *   pnpm ops audit-kata packages/db/src/seed/katas/rules-*   # glob
  *   pnpm ops audit-kata --json                               # machine-readable
  */
-/* eslint-disable no-console */
-import { readFileSync } from "node:fs";
-import { globSync } from "node:fs";
-import { relative } from "node:path";
-
 import { Args, Command, Options } from "@effect/cli";
 import { CardRepositoryLive } from "@pokedojo/db";
 import { CardRepository, extractCardMentions, pickBestPrint } from "@pokedojo/logic";
 import { Effect } from "effect";
+import { readFileSync } from "node:fs";
+import { globSync } from "node:fs";
+import { relative } from "node:path";
 
 import { fetchDecklists } from "../lib/meta-bq.js";
 
@@ -73,15 +71,15 @@ interface KataReport {
 // Analysis
 // ---------------------------------------------------------------------------
 
+function symbolFor(tier: KataFinding["metaTier"]): string {
+  return { high: "✓", low: "⚠", medium: "•", none: "✗" }[tier];
+}
+
 function tierFor(pct: number): KataFinding["metaTier"] {
   if (pct === 0) return "none";
   if (pct < 2) return "low";
   if (pct < 10) return "medium";
   return "high";
-}
-
-function symbolFor(tier: KataFinding["metaTier"]): string {
-  return { high: "✓", low: "⚠", medium: "•", none: "✗" }[tier];
 }
 
 // ---------------------------------------------------------------------------

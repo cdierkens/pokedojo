@@ -12,54 +12,6 @@ import type { Decklist } from "../../apps/ingest/src/scripts/meta-analysis.js";
 const DATASET = process.env.BIGQUERY_DATASET ?? "pokedojo_ingest";
 const TABLE = process.env.BIGQUERY_TABLE ?? "raw_items";
 
-function decodeCards(raw: unknown): Decklist["cards"] {
-  if (!Array.isArray(raw)) return [];
-  const out: Decklist["cards"] = [];
-  for (const entry of raw) {
-    if (typeof entry !== "object" || entry === null) continue;
-    const rec: Record<string, unknown> = { ...entry };
-    const name = typeof rec.name === "string" ? rec.name : null;
-    const count = typeof rec.count === "number" ? rec.count : null;
-    const category = rec.category;
-    if (name === null || count === null) continue;
-    if (category !== "pokemon" && category !== "trainer" && category !== "energy") continue;
-    out.push({ category, count, name });
-  }
-  return out;
-}
-
-/**
- * Safe JSON parse — returns null on malformed input rather than throwing.
- * One bad row from BigQuery shouldn't take down the whole meta fetch.
- */
-function safeJsonParse(raw: string): null | unknown {
-  // eslint-disable-next-line no-restricted-syntax -- Intentional: guarded parse; failure is expected data-quality noise.
-  try {
-    return JSON.parse(raw);
-    // eslint-disable-next-line no-restricted-syntax
-  } catch {
-    return null;
-  }
-}
-
-function toIsoUnknown(v: unknown): null | string {
-  if (v === null || v === undefined) return null;
-  if (typeof v === "string") return v;
-  if (typeof v === "object" && "value" in v) {
-    const inner: unknown = Reflect.get(v, "value");
-    return typeof inner === "string" ? inner : null;
-  }
-  return null;
-}
-
-function daysBetween(from: null | string, now: Date): number | undefined {
-  if (from === null) return undefined;
-  const d = new Date(from);
-  if (Number.isNaN(d.getTime())) return undefined;
-  const diffMs = now.getTime() - d.getTime();
-  return Math.max(0, diffMs / (1000 * 60 * 60 * 24));
-}
-
 export interface FetchDecklistOpts {
   archetype?: string;
   windowDays: number;
@@ -195,4 +147,52 @@ export async function fetchDecklists(
     rowsFetched: rows.length,
     tournamentCount: tournaments.size,
   };
+}
+
+function daysBetween(from: null | string, now: Date): number | undefined {
+  if (from === null) return undefined;
+  const d = new Date(from);
+  if (Number.isNaN(d.getTime())) return undefined;
+  const diffMs = now.getTime() - d.getTime();
+  return Math.max(0, diffMs / (1000 * 60 * 60 * 24));
+}
+
+function decodeCards(raw: unknown): Decklist["cards"] {
+  if (!Array.isArray(raw)) return [];
+  const out: Decklist["cards"] = [];
+  for (const entry of raw) {
+    if (typeof entry !== "object" || entry === null) continue;
+    const rec: Record<string, unknown> = { ...entry };
+    const name = typeof rec.name === "string" ? rec.name : null;
+    const count = typeof rec.count === "number" ? rec.count : null;
+    const category = rec.category;
+    if (name === null || count === null) continue;
+    if (category !== "pokemon" && category !== "trainer" && category !== "energy") continue;
+    out.push({ category, count, name });
+  }
+  return out;
+}
+
+/**
+ * Safe JSON parse — returns null on malformed input rather than throwing.
+ * One bad row from BigQuery shouldn't take down the whole meta fetch.
+ */
+function safeJsonParse(raw: string): null | unknown {
+  // eslint-disable-next-line no-restricted-syntax -- Intentional: guarded parse; failure is expected data-quality noise.
+  try {
+    return JSON.parse(raw);
+     
+  } catch {
+    return null;
+  }
+}
+
+function toIsoUnknown(v: unknown): null | string {
+  if (v === null || v === undefined) return null;
+  if (typeof v === "string") return v;
+  if (typeof v === "object" && "value" in v) {
+    const inner: unknown = Reflect.get(v, "value");
+    return typeof inner === "string" ? inner : null;
+  }
+  return null;
 }

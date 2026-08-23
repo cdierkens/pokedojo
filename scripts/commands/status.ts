@@ -6,10 +6,10 @@
  * - Last run timestamp and duration
  * - Items processed/failed
  */
-import { Args, Command, Options } from "@effect/cli";
+import { Command, Options } from "@effect/cli";
+import { getStatusSummary, type StatusSummary } from "@pokedojo/ingest-framework";
 import { Effect } from "effect";
 
-import { getStatusSummary, type SourceStatus, type StatusSummary } from "@pokedojo/ingest-framework";
 import { RunTrackerLayer } from "../lib/firestore.js";
 
 // --- Formatting ---
@@ -28,7 +28,7 @@ const HEALTH_LABELS: Record<string, string> = {
   stale: "stale",
 };
 
-const formatDuration = (ms: number | null): string => {
+const formatDuration = (ms: null | number): string => {
   if (ms === null) return "—";
   if (ms < 1000) return `${ms}ms`;
   const seconds = Math.floor(ms / 1000);
@@ -38,7 +38,7 @@ const formatDuration = (ms: number | null): string => {
   return remainingSeconds > 0 ? `${minutes}m ${remainingSeconds}s` : `${minutes}m`;
 };
 
-const formatTimeAgo = (isoDate: string | null): string => {
+const formatTimeAgo = (isoDate: null | string): string => {
   if (!isoDate) return "never";
   const diff = Date.now() - new Date(isoDate).getTime();
   const hours = Math.floor(diff / (1000 * 60 * 60));

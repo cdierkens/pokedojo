@@ -1,0 +1,28 @@
+{
+  "name": "@pokedojo/scripts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@effect/cli": "^0.75.2",
+    "@effect/platform-node": "^0.106.0",
+    "@google-cloud/bigquery": "^8.3.1",
+    "@google-cloud/firestore": "^8.6.0",
+    "@pokedojo/db": "workspace:*",
+    "@pokedojo/ingest-framework": "workspace:*",
+    "@pokedojo/logic": "workspace:*",
+    "@pokedojo/types": "workspace:*",
+    "effect": "^3.21.2",
+    "google-auth-library": "^10.6.2"
+  },
+  "devDependencies": {
+    "@pokedojo/config": "workspace:*",
+    "@types/node": "catalog:",
+    "tsx": "^4.22.3",
+    "typescript": "catalog:"
+  }
+}

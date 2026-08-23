@@ -7,276 +7,274 @@
  *
  * Run: pnpm tsx scripts/seed-card-functions.ts [--dry-run]
  */
-/* eslint-disable no-console */
 import type { CardFunctionEntry } from "@pokedojo/types";
 
 import {
   CardSearch,
   CardSearchLive,
-  getDb,
   type CardSearchResult,
+  getDb,
 } from "@pokedojo/db";
 import { tokenize } from "@pokedojo/logic";
-
 import { Effect, Layer } from "effect";
 
 type SeedEntry = Omit<CardFunctionEntry, "primary">;
 
-const SEED: readonly { name: string; entries: readonly SeedEntry[] }[] = [
+const SEED: readonly { entries: readonly SeedEntry[]; name: string; }[] = [
   {
+    entries: [
+      {
+        confidence: 1,
+        function: "accel",
+        scope: "generic",
+        source: "supporter",
+        strength: 0.9,
+        target: "energy",
+      },
+    ],
     name: "Crispin",
-    entries: [
-      {
-        function: "accel",
-        target: "energy",
-        source: "supporter",
-        scope: "generic",
-        strength: 0.9,
-        confidence: 1,
-      },
-    ],
   },
   {
-    name: "Meowth ex",
     entries: [
       {
+        confidence: 1,
         function: "tutor",
+        scope: null,
+        source: "ability",
+        strength: 0.85,
         target: "supporter",
-        source: "ability",
-        scope: null,
-        strength: 0.85,
-        confidence: 1,
       },
     ],
+    name: "Meowth ex",
   },
   {
-    name: "Secret Box",
     entries: [
       {
+        confidence: 1,
         function: "tutor",
+        scope: null,
+        source: "item",
+        strength: 0.9,
         target: "trainer",
-        source: "item",
-        scope: null,
-        strength: 0.9,
-        confidence: 1,
       },
     ],
+    name: "Secret Box",
   },
   {
+    entries: [
+      {
+        confidence: 1,
+        function: "accel",
+        scope: "generic",
+        source: "item",
+        strength: 0.9,
+        target: "energy",
+      },
+    ],
     name: "Dark Patch",
-    entries: [
-      {
-        function: "accel",
-        target: "energy",
-        source: "item",
-        scope: "generic",
-        strength: 0.9,
-        confidence: 1,
-      },
-    ],
   },
   {
+    entries: [
+      {
+        confidence: 1,
+        function: "accel",
+        scope: "generic",
+        source: "item",
+        strength: 0.85,
+        target: "energy",
+      },
+    ],
     name: "Glass Trumpet",
-    entries: [
-      {
-        function: "accel",
-        target: "energy",
-        source: "item",
-        scope: "generic",
-        strength: 0.85,
-        confidence: 1,
-      },
-    ],
   },
   {
-    name: "Night Stretcher",
     entries: [
       {
+        confidence: 1,
         function: "recover",
-        target: "pokemon",
-        source: "item",
         scope: "to-hand",
+        source: "item",
         strength: 0.7,
-        confidence: 1,
+        target: "pokemon",
       },
       {
+        confidence: 1,
         function: "recover",
-        target: "energy",
-        source: "item",
         scope: "to-hand",
+        source: "item",
         strength: 0.6,
-        confidence: 1,
+        target: "energy",
       },
     ],
+    name: "Night Stretcher",
   },
   {
-    name: "Jumbo Ice Cream",
     entries: [
       {
+        confidence: 1,
         function: "heal",
+        scope: "active",
+        source: "item",
+        strength: 0.9,
         target: "damage",
-        source: "item",
-        scope: "active",
-        strength: 0.9,
-        confidence: 1,
       },
     ],
+    name: "Jumbo Ice Cream",
   },
   {
-    name: "Boss's Orders",
     entries: [
       {
+        confidence: 1,
         function: "gust",
-        target: "opponent-pokemon",
-        source: "supporter",
         scope: "bench",
+        source: "supporter",
         strength: 0.95,
-        confidence: 1,
-      },
-    ],
-  },
-  {
-    name: "Counter Catcher",
-    entries: [
-      {
-        function: "gust",
         target: "opponent-pokemon",
-        source: "item",
-        scope: "bench",
-        strength: 0.85,
-        confidence: 1,
       },
     ],
+    name: "Boss's Orders",
   },
   {
+    entries: [
+      {
+        confidence: 1,
+        function: "gust",
+        scope: "bench",
+        source: "item",
+        strength: 0.85,
+        target: "opponent-pokemon",
+      },
+    ],
+    name: "Counter Catcher",
+  },
+  {
+    entries: [
+      {
+        confidence: 1,
+        function: "pivot",
+        scope: "active",
+        source: "item",
+        strength: 0.9,
+        target: "own-pokemon",
+      },
+    ],
     name: "Switch",
-    entries: [
-      {
-        function: "pivot",
-        target: "own-pokemon",
-        source: "item",
-        scope: "active",
-        strength: 0.9,
-        confidence: 1,
-      },
-    ],
   },
   {
+    entries: [
+      {
+        confidence: 1,
+        function: "pivot",
+        scope: "active",
+        source: "ability",
+        strength: 0.85,
+        target: "own-pokemon",
+      },
+    ],
     name: "Latias ex",
-    entries: [
-      {
-        function: "pivot",
-        target: "own-pokemon",
-        source: "ability",
-        scope: "active",
-        strength: 0.85,
-        confidence: 1,
-      },
-    ],
   },
   {
-    name: "Budew",
     entries: [
       {
+        confidence: 1,
         function: "lock",
+        scope: null,
+        source: "attack",
+        strength: 0.8,
         target: "item",
-        source: "attack",
-        scope: null,
-        strength: 0.8,
-        confidence: 1,
       },
     ],
+    name: "Budew",
   },
   {
-    name: "Iono",
     entries: [
       {
+        confidence: 1,
         function: "hand-disrupt",
-        target: "opponent-hand",
-        source: "supporter",
         scope: "reset",
+        source: "supporter",
         strength: 0.9,
-        confidence: 1,
-      },
-    ],
-  },
-  {
-    name: "Judge",
-    entries: [
-      {
-        function: "hand-disrupt",
         target: "opponent-hand",
-        source: "supporter",
+      },
+    ],
+    name: "Iono",
+  },
+  {
+    entries: [
+      {
+        confidence: 1,
+        function: "hand-disrupt",
         scope: "shuffle",
-        strength: 0.85,
-        confidence: 1,
-      },
-    ],
-  },
-  {
-    name: "Enhanced Hammer",
-    entries: [
-      {
-        function: "energy-deny",
-        target: "opponent-energy",
-        source: "item",
-        scope: "discard",
-        strength: 0.85,
-        confidence: 1,
-      },
-    ],
-  },
-  {
-    name: "Xerosic's Machinations",
-    entries: [
-      {
-        function: "mill",
-        target: "opponent-deck",
         source: "supporter",
-        scope: "discard",
-        strength: 0.8,
-        confidence: 1,
-      },
-    ],
-  },
-  {
-    name: "Dragapult ex",
-    entries: [
-      {
-        function: "spread",
-        target: "bench",
-        source: "attack",
-        scope: "counters",
-        strength: 0.9,
-        confidence: 1,
-      },
-    ],
-  },
-  {
-    name: "Manaphy",
-    entries: [
-      {
-        function: "protect",
-        target: "bench",
-        source: "ability",
-        scope: "bench",
         strength: 0.85,
-        confidence: 1,
+        target: "opponent-hand",
       },
     ],
+    name: "Judge",
   },
   {
-    name: "Meganium",
     entries: [
       {
-        function: "ramp",
-        target: "energy-provide",
-        source: "ability",
-        scope: null,
-        strength: 0.8,
         confidence: 1,
+        function: "energy-deny",
+        scope: "discard",
+        source: "item",
+        strength: 0.85,
+        target: "opponent-energy",
       },
     ],
+    name: "Enhanced Hammer",
+  },
+  {
+    entries: [
+      {
+        confidence: 1,
+        function: "mill",
+        scope: "discard",
+        source: "supporter",
+        strength: 0.8,
+        target: "opponent-deck",
+      },
+    ],
+    name: "Xerosic's Machinations",
+  },
+  {
+    entries: [
+      {
+        confidence: 1,
+        function: "spread",
+        scope: "counters",
+        source: "attack",
+        strength: 0.9,
+        target: "bench",
+      },
+    ],
+    name: "Dragapult ex",
+  },
+  {
+    entries: [
+      {
+        confidence: 1,
+        function: "protect",
+        scope: "bench",
+        source: "ability",
+        strength: 0.85,
+        target: "bench",
+      },
+    ],
+    name: "Manaphy",
+  },
+  {
+    entries: [
+      {
+        confidence: 1,
+        function: "ramp",
+        scope: null,
+        source: "ability",
+        strength: 0.8,
+        target: "energy-provide",
+      },
+    ],
+    name: "Meganium",
   },
 ];
 
@@ -332,10 +330,10 @@ const program = Effect.gen(function* () {
     const entries = applyPrimary(item.entries);
     const doc = {
       cardId: card.docId,
-      entries,
-      functions: [...new Set(entries.map((e) => e.function))],
       classifiedAt: new Date().toISOString(),
       classifiedBy: "seed",
+      entries,
+      functions: [...new Set(entries.map((e) => e.function))],
     };
 
     if (dryRun) {
