@@ -18,6 +18,7 @@
 import { Args, Command, Options } from "@effect/cli";
 import {
   ArchetypeProfileQueriesLayer,
+  CardFunctionClassifier,
   CardFunctionClassifierLive,
   CardFunctionQueries,
   CardFunctionQueriesLayer,
@@ -28,7 +29,10 @@ import {
   CardSearch,
   CardSearchLive,
   EmbeddingIndexLive,
+  FirestoreClient,
   FirestoreClientLive,
+  makeFirestoreReclassifyStore,
+  reclassifyStandardPool,
   runCardFunctionEval,
   VertexAiLive,
   VertexAiService,
@@ -76,6 +80,11 @@ const reviewFunctionsOption = Options.boolean("review-functions").pipe(
 const evalFunctionsOption = Options.boolean("eval-functions").pipe(
   Options.withDefault(false),
   Options.withDescription("Run the card function classifier against the golden eval set"),
+);
+
+const reclassifyFunctionsOption = Options.boolean("reclassify-functions").pipe(
+  Options.withDefault(false),
+  Options.withDescription("Bulk reclassify the Standard card pool (overwrites llm tags, skips manual/seed)"),
 );
 
 const searchFunctionsOption = Options.text("search-functions").pipe(
@@ -183,6 +192,8 @@ const CardsLayer = Layer.mergeAll(
   SearchLive,
   CardSearchLive,
   CardFunctionQueriesLayer,
+  CardFunctionClassifierLive,
+  FirestoreClientLive,
   VertexAiLive,
 );
 
@@ -214,12 +225,22 @@ function candidateDocIds(raw: string): string[] {
 
 export const cardsCommand = Command.make(
   "cards",
-  { all: allOption, evalFunctions: evalFunctionsOption, exact: exactOption, id: idOption, json: jsonOption, name: needleArg, reviewFunctions: reviewFunctionsOption, searchFunctions: searchFunctionsOption },
+  { all: allOption, evalFunctions: evalFunctionsOption, exact: exactOption, id: idOption, json: jsonOption, name: needleArg, reclassifyFunctions: reclassifyFunctionsOption, reviewFunctions: reviewFunctionsOption, searchFunctions: searchFunctionsOption },
 ).pipe(
   Command.withDescription("Look up printed card text from the Firestore card registry"),
-  Command.withHandler(({ all, evalFunctions, exact, id, json, name, reviewFunctions, searchFunctions }) =>
+  Command.withHandler(({ all, evalFunctions, exact, id, json, name, reclassifyFunctions, reviewFunctions, searchFunctions }) =>
     Effect.gen(function* () {
       const search = yield* CardSearch;
+
+      // --- Bulk reclassification --------------------------------------------
+      if (reclassifyFunctions) {
+        const { db } = yield* FirestoreClient;
+        const classifier = yield* CardFunctionClassifier;
+        const store = makeFirestoreReclassifyStore(db);
+        const done = yield* reclassifyStandardPool(store, classifier);
+        console.log(`Reclassified ${done} card(s).`);
+        return;
+      }
 
       // --- Function eval loop ------------------------------------------------
       if (evalFunctions) {
