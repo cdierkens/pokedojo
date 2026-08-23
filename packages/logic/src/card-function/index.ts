@@ -1,4 +1,6 @@
 export { cosineSimilarity } from "./cosine.js";
+export { extractExplicitCategory, normalizeCategory, stripCategoryWords } from "./explicit-category.js";
+export type { ExplicitCategory } from "./explicit-category.js";
 export { DEFAULT_WEIGHTS, fuseScore, weightsForTilt } from "./fusion.js";
 export type { FusionWeights, ModalityScores } from "./fusion.js";
 export { sparseTokenScore, tokenize } from "./sparse.js";
