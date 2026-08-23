@@ -2,7 +2,6 @@ import type { LoaderFunctionArgs } from "react-router";
 
 import {
   ArchetypeProfileQueriesLayer,
-  CardFunctionClassifierLive,
   CardFunctionQueriesLayer,
   CardFunctionQueryParserLive,
   CardFunctionSearch,
@@ -27,7 +26,6 @@ const SearchLayer = CardFunctionSearchLive.pipe(
   Layer.provide(EmbeddingIndexLive),
   Layer.provide(ArchetypeProfileQueriesLayer),
   Layer.provide(CardFunctionQueryParserLive),
-  Layer.provide(CardFunctionClassifierLive),
   Layer.provide(CardRepositoryLayer),
   Layer.provide(CardSearchLive),
   Layer.provide(VertexAiLive),

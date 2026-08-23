@@ -80,7 +80,7 @@ export function buildSystemPrompt(): string {
 
 Each entry is a relation: function (verb) × target (object) × source (form) × scope.
 Valid sources: ${FUNCTION_SOURCES.join(", ")}.
-target and scope are free strings; use null when not applicable.
+target must be one of the verb's listed targets (or null when the verb has no targets). source must be one of the verb's listed sources. scope is a free string; use null when not applicable.
 
 Function definitions:
 ${renderTaxonomyPrompt()}
