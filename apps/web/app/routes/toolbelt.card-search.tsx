@@ -141,33 +141,35 @@ export default function CardSearchRoute() {
                 <li className="rounded-xl border border-border/50 bg-surface-raised p-5" key={r.cardId}>
                   <CardFace card={r.card} />
 
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {primary ? (
-                      <Badge variant="brand">
-                        ★ {primary.function}
-                        {primary.target ? ` → ${primary.target}` : ""}
-                        <span className="opacity-70">({SOURCE_LABEL[primary.source] ?? primary.source})</span>
-                      </Badge>
+                  <div className="mt-3 flex flex-col items-end gap-1.5">
+                    <div className="flex flex-wrap justify-end gap-2">
+                      {primary ? (
+                        <Badge variant="brand">
+                          ★ {primary.function}
+                          {primary.target ? ` → ${primary.target}` : ""}
+                          <span className="opacity-70">({SOURCE_LABEL[primary.source] ?? primary.source})</span>
+                        </Badge>
+                      ) : null}
+                      {secondary.map((e, i) => (
+                        <Badge key={`${e.function}-${i}`} variant="secondary">
+                          {e.function}
+                          {e.target ? ` → ${e.target}` : ""}
+                        </Badge>
+                      ))}
+                    </div>
+
+                    {r.playRate > 0 ? (
+                      <p className="text-sm text-content-subtle">
+                        in ~{Math.round(r.playRate * 100)}% of decks
+                      </p>
                     ) : null}
-                    {secondary.map((e, i) => (
-                      <Badge key={`${e.function}-${i}`} variant="secondary">
-                        {e.function}
-                        {e.target ? ` → ${e.target}` : ""}
-                      </Badge>
-                    ))}
+
+                    {r.matchedArchetypes.length > 0 ? (
+                      <p className="text-sm text-content-subtle">
+                        in {r.matchedArchetypes.map((a) => `${a.archetype} ${Math.round(a.inclusion * 100)}%`).join(", ")}
+                      </p>
+                    ) : null}
                   </div>
-
-                  {r.playRate > 0 ? (
-                    <p className="mt-2 text-sm text-content-subtle">
-                      in ~{Math.round(r.playRate * 100)}% of decks
-                    </p>
-                  ) : null}
-
-                  {r.matchedArchetypes.length > 0 ? (
-                    <p className="mt-2 text-sm text-content-subtle">
-                      in {r.matchedArchetypes.map((a) => `${a.archetype} ${Math.round(a.inclusion * 100)}%`).join(", ")}
-                    </p>
-                  ) : null}
                 </li>
               );
             })}

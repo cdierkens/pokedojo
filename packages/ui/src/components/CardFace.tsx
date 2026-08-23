@@ -23,12 +23,12 @@ export function CardFace({ card, className, ...props }: CardFaceProps) {
         {card.image ? (
           <img
             alt={card.name}
-            className="h-44 w-32 rounded-lg border border-border object-contain"
+            className="h-56 w-40 rounded-lg border border-border object-contain"
             loading="lazy"
             src={card.image}
           />
         ) : (
-          <Skeleton className="h-44 w-32 rounded-lg" data-testid="card-face-placeholder" />
+          <Skeleton className="h-56 w-40 rounded-lg" data-testid="card-face-placeholder" />
         )}
       </div>
 
