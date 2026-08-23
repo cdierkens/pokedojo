@@ -80,6 +80,8 @@ describe("isTargetAllowedForVerb", () => {
     expect(isTargetAllowedForVerb("lock", "supporter")).toBe(true);
     expect(isTargetAllowedForVerb("lock", "retreat")).toBe(true);
     expect(isTargetAllowedForVerb("gust", "opponent-pokemon")).toBe(true);
+    expect(isTargetAllowedForVerb("snipe", "opponent-bench-pokemon")).toBe(true);
+    expect(isTargetAllowedForVerb("snipe", "opponent-pokemon")).toBe(true);
   });
 
   it("rejects an off-vocabulary target for a closed-vocabulary verb", () => {
