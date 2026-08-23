@@ -34,11 +34,22 @@ export function fuseScore(s: ModalityScores, weights: FusionWeights): number {
   return total === 0 ? 0 : score / total;
 }
 
+/**
+ * Weight the modalities for a query's "tilt" (what the parser determined the
+ * query is primarily about).
+ *
+ * For a `structured` tilt the function match is a hard signal: every card that
+ * matches the queried function is *equally relevant* regardless of whether its
+ * text literally contains the function word (e.g. "draw 3 cards" vs "Recon
+ * Directive"). Dense/sparse are demoted to zero weight here so they can't split
+ * cards into separate score tiers — they still act as fine-grained tie-breaks in
+ * the sort (alongside play rate), just not inside the fused score.
+ */
 export function weightsForTilt(tilt: SearchTilt, base: FusionWeights = DEFAULT_WEIGHTS): FusionWeights {
   switch (tilt) {
     case "dense": return { ...base, dense: base.dense * TILT_MULTIPLIER };
     case "none": return base;
     case "sparse": return { ...base, sparse: base.sparse * TILT_MULTIPLIER };
-    case "structured": return { ...base, structured: base.structured * TILT_MULTIPLIER };
+    case "structured": return { dense: 0, sparse: 0, structured: 1, usage: base.usage };
   }
 }

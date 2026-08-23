@@ -301,8 +301,10 @@ describe("CardFunctionSearch (integration)", () => {
     // Structured hard-filter: only the two heal cards survive.
     expect(results.map((r) => r.cardId).sort()).toEqual(["HEAL-001", "HEAL-002"]);
 
-    // Ranking: HEAL-001 has cosine 1.0 to the query vector; HEAL-002 has 0.707.
-    expect(results[0]?.cardId).toBe("HEAL-001");
+    // Both match "heal" equally (structured tilt makes the function match
+    // dominant), so the play-rate tie-break surfaces Wally's (90% played) above
+    // Jumbo Ice Cream (0% played).
+    expect(results[0]?.cardId).toBe("HEAL-002");
     expect(results[0]?.matchedEntries.map((e) => e.function)).toContain("heal");
   });
 

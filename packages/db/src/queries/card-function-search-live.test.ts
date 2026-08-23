@@ -284,6 +284,58 @@ describe("CardFunctionSearch", () => {
     expect(results[0]?.card.name).toBe("Staple Heal");
   });
 
+  it("surfaces a non-literal function staple above a literal niche card", async () => {
+    // "Repair Directive" matches the heal function but its text does NOT say "heal".
+    const staple = { ...HEAL_CARD, docId: "SSP-100", name: "Repair Directive", searchTokens: ["repair", "damage", "active"] };
+    // "Literal Heal" literally says heal (so the old lexical score would rank it higher).
+    const niche = { ...HEAL_CARD, docId: "SSP-101", name: "Literal Heal", searchTokens: ["heal", "damage", "active"] };
+
+    const cards: CardSearch = {
+      getByDocId: (id) => Effect.succeed(id === "SSP-100" ? staple : niche),
+      searchByToken: () => Effect.succeed([]),
+      searchByTokens: () => Effect.succeed([]),
+    };
+    const functions: CardFunctionQueries = {
+      findByFunction: () => Effect.succeed(["SSP-100", "SSP-101"]),
+      getForCard: () => Effect.succeed(null),
+      getForCards: () => Effect.succeed(new Map([["SSP-100", [HEAL_ENTRY]], ["SSP-101", [HEAL_ENTRY]]])),
+      listLowConfidence: () => Effect.succeed([]),
+    };
+    const index: EmbeddingIndex = {
+      getVector: () => Effect.succeed(null),
+      search: () => Effect.succeed([]),
+      size: () => Effect.succeed(0),
+    };
+    const profiles: ArchetypeProfileQueries = {
+      listAll: () =>
+        Effect.succeed([
+          makeProfile({
+            coreCards: [{ avgCopies: 4, category: "trainer", name: "Repair Directive", weightedInclusion: 0.5 }],
+            totalWeightedLists: 10,
+          }),
+        ]),
+    };
+    const repository: CardRepository = {
+      getAllSets: () => Effect.die("not used"),
+      getAllStandardCardNames: () => Effect.succeed(["Repair Directive", "Literal Heal"]),
+      getCard: () => Effect.die("not used"),
+      getCardsByName: () => Effect.die("not used"),
+      getSetByLiveCode: () => Effect.die("not used"),
+      getStandardPrintsByName: () => Effect.die("not used"),
+    };
+    const search = makeCardFunctionSearch({
+      cards, classifier: CLASSIFIER, functions, index, parser: PARSER, profiles, repository, vertex: VERTEX,
+    });
+
+    const results = await Effect.runPromise(
+      search.search({ text: "heal damage" }),
+    );
+
+    // Both match the function equally; the play-rate tie-break must surface the
+    // staple ("Repair Directive") above the niche card that literally says heal.
+    expect(results.map((r) => r.name)).toEqual(["Repair Directive", "Literal Heal"]);
+  });
+
   it("classifies unclassified candidates on demand", async () => {
     const noEntries: CardFunctionQueries = {
       findByFunction: () => Effect.succeed([]),

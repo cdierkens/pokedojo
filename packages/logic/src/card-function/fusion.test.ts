@@ -33,4 +33,16 @@ describe("fusion", () => {
   it("returns 0 with no modalities", () => {
     expect(fuseScore({}, DEFAULT_WEIGHTS)).toBe(0);
   });
+
+  it("structured tilt makes the function match dominant over lexical match", () => {
+    const w = weightsForTilt("structured");
+    // A card whose text literally says "draw 3 cards" (strong lexical match)...
+    const literal = fuseScore({ dense: 1, sparse: 1, structured: 1 }, w);
+    // ...vs a card that only semantically draws ("Recon Directive — look at the
+    // top 2 cards"). Both match the function, so both must land in the same tier
+    // so the play-rate tie-break can order them instead of splitting 1.0 vs 0.8.
+    const nonLiteral = fuseScore({ dense: 0.65, sparse: 0.5, structured: 1 }, w);
+    expect(literal).toBeCloseTo(nonLiteral, 10);
+    expect(nonLiteral).toBe(1);
+  });
 });
