@@ -21,19 +21,19 @@ import {
  * expected set. This is the acceptance gate for classifier prompt changes.
  */
 
-export interface EvalTargetExpectation {
-  readonly function: CardFunctionVerb;
-  readonly target: string;
-}
-
 export interface EvalCase {
   readonly cardId: string;
   /** Function verbs the classifier must produce for this card. */
   readonly expected: readonly CardFunctionVerb[];
-  /** Function verbs that MUST NOT appear for this card. */
-  readonly forbidden?: readonly CardFunctionVerb[];
   /** Function × target relations the classifier must produce (pins closed vocabularies). */
   readonly expectedTargets?: readonly EvalTargetExpectation[];
+  /** Function verbs that MUST NOT appear for this card. */
+  readonly forbidden?: readonly CardFunctionVerb[];
+}
+
+export interface EvalTargetExpectation {
+  readonly function: CardFunctionVerb;
+  readonly target: string;
 }
 
 export const CARD_FUNCTION_EVAL_CASES: readonly EvalCase[] = [
@@ -66,30 +66,6 @@ export class CardFunctionEvalError extends Data.TaggedError("CardFunctionEvalErr
   readonly cause?: unknown;
   readonly message: string;
 }> {}
-
-/** Run every eval case, returning a result per case. Never fails — per-case errors become failed results. */
-export function runCardFunctionEval(
-  cards: CardSearch,
-  vertex: VertexAiService,
-): Effect.Effect<readonly EvalResult[], never> {
-  return Effect.gen(function* () {
-    const outcomes = yield* Effect.all(
-      CARD_FUNCTION_EVAL_CASES.map((c) => evalCase(cards, vertex, c).pipe(Effect.either)),
-      { concurrency: 4 },
-    );
-    return outcomes.map((outcome, i) => {
-      const c = CARD_FUNCTION_EVAL_CASES[i];
-      if (outcome._tag === "Right") return outcome.right;
-      return {
-        actual: [],
-        cardId: c?.cardId ?? "",
-        expected: c?.expected ?? [],
-        message: outcome.left.message,
-        passed: false,
-      };
-    });
-  });
-}
 
 export function evalCase(
   cards: CardSearch,
@@ -138,5 +114,29 @@ export function evalCase(
       : `missing=[${missing.join(",") || "-"}] forbidden=[${forbiddenHit.join(",") || "-"}] target-miss=[${targetMisses.map((t) => `${t.function}:${t.target}`).join(",") || "-"}]`;
 
     return { actual, cardId: c.cardId, expected: c.expected, message, passed };
+  });
+}
+
+/** Run every eval case, returning a result per case. Never fails — per-case errors become failed results. */
+export function runCardFunctionEval(
+  cards: CardSearch,
+  vertex: VertexAiService,
+): Effect.Effect<readonly EvalResult[], never> {
+  return Effect.gen(function* () {
+    const outcomes = yield* Effect.all(
+      CARD_FUNCTION_EVAL_CASES.map((c) => evalCase(cards, vertex, c).pipe(Effect.either)),
+      { concurrency: 4 },
+    );
+    return outcomes.map((outcome, i) => {
+      const c = CARD_FUNCTION_EVAL_CASES[i];
+      if (outcome._tag === "Right") return outcome.right;
+      return {
+        actual: [],
+        cardId: c?.cardId ?? "",
+        expected: c?.expected ?? [],
+        message: outcome.left.message,
+        passed: false,
+      };
+    });
   });
 }
