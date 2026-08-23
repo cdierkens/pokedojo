@@ -1,5 +1,6 @@
 import type { ParsedCardFunctionQuery } from "@pokedojo/logic";
 
+import { renderTaxonomyPrompt } from "@pokedojo/logic";
 import { CARD_FUNCTION_VERBS } from "@pokedojo/types";
 import { Effect, Layer, Schema } from "effect";
 
@@ -83,7 +84,8 @@ export function makeCardFunctionQueryParser(vertex: VertexAiService): CardFuncti
 function systemPrompt(): string {
   return `You are a Pokémon TCG search parser. Convert a free-text card query into a structured query.
 
-Valid functions: ${CARD_FUNCTION_VERBS.join(", ")}.
+Function definitions:
+${renderTaxonomyPrompt()}
 
 Return JSON:
 {

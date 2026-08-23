@@ -266,17 +266,17 @@ describe("CardFunctionSearch", () => {
   });
 
   it("dedupes printings to one result per name", async () => {
-    const switchE = { ...HEAL_CARD, docId: "BST-107", name: "Switch", regulationMark: "E", setName: "Battle Styles" };
-    const switchH = { ...HEAL_CARD, docId: "SVI-001", name: "Switch", regulationMark: "H", setName: "Scarlet & Violet" };
+    const switchE = { ...HEAL_CARD, docId: "OLD-001", name: "Switch", regulationMark: "E", setName: "Battle Styles" };
+    const switchH = { ...HEAL_CARD, docId: "NEW-001", name: "Switch", regulationMark: "H", setName: "Scarlet & Violet" };
     const cards: CardSearch = {
-      getByDocId: (id) => Effect.succeed(id === "BST-107" ? switchE : switchH),
+      getByDocId: (id) => Effect.succeed(id === "OLD-001" ? switchE : switchH),
       searchByToken: () => Effect.succeed([]),
       searchByTokens: () => Effect.succeed([]),
     };
     const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed(["BST-107", "SVI-001"]),
+      findByFunction: () => Effect.succeed(["OLD-001", "NEW-001"]),
       getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map([["BST-107", [HEAL_ENTRY]], ["SVI-001", [HEAL_ENTRY]]])),
+      getForCards: () => Effect.succeed(new Map([["NEW-001", [HEAL_ENTRY]], ["OLD-001", [HEAL_ENTRY]]])),
       listLowConfidence: () => Effect.succeed([]),
     };
     const repository: CardRepository = {

@@ -71,11 +71,11 @@ describe("runCardFunctionEval", () => {
     const results = await Effect.runPromise(runCardFunctionEval(CARD_SEARCH_FAKE, vertex));
 
     const passed = results.filter((r) => r.passed).map((r) => r.cardId).sort();
-    expect(passed).toEqual(["CIN-120", "MEG-073", "MEG-114"].sort());
+    expect(passed).toEqual(["MEG-073", "MEG-114"].sort());
 
     const failed = results.filter((r) => !r.passed).map((r) => r.cardId);
     expect(failed).toContain("SFA-038"); // Fezandipiti ex: gust is forbidden
-    expect(failed).toContain("BST-107"); // Switch: needs pivot
+    expect(failed).toContain("MEG-130"); // Switch: needs pivot
     expect(failed).toContain("TEF-157"); // Prime Catcher: needs gust + pivot
   });
 

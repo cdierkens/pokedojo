@@ -34,12 +34,11 @@ export const CARD_FUNCTION_EVAL_CASES: readonly EvalCase[] = [
   { cardId: "MEG-114", expected: ["gust"] }, // Boss's Orders
   { cardId: "TEF-157", expected: ["gust", "pivot"] }, // Prime Catcher
   { cardId: "MEG-073", expected: ["gust"] }, // Hariyama
-  { cardId: "BST-107", expected: ["pivot"] }, // Switch
+  { cardId: "MEG-130", expected: ["pivot"] }, // Switch
   { cardId: "MEG-166", expected: ["pivot"] }, // Air Balloon
   { cardId: "SSP-076", expected: ["pivot"] }, // Latias ex
   { cardId: "SFA-020", expected: ["snipe"] }, // Dusknoir
   { cardId: "TWM-130", expected: ["spread"], forbidden: ["snipe", "gust"] }, // Dragapult ex
-  { cardId: "CIN-120", expected: ["gust"] }, // Counter Catcher
 ];
 
 export interface EvalResult {

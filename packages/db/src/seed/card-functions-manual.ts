@@ -19,20 +19,6 @@ export interface ManualFunctionSeed {
 }
 
 export const MANUAL_FUNCTION_SEED: ReadonlyMap<string, ManualFunctionSeed> = new Map([
-  // Switch — pivot (item)
-  ["BST-107", {
-    classifiedBy: "manual",
-    entries: [
-      { confidence: 1, function: "pivot", primary: true, scope: null, source: "item", strength: 0.95, target: "own-pokemon" },
-    ],
-  }],
-  // Counter Catcher — gust (item)
-  ["CIN-120", {
-    classifiedBy: "manual",
-    entries: [
-      { confidence: 1, function: "gust", primary: true, scope: "bench-to-active", source: "item", strength: 0.9, target: "opponent-pokemon" },
-    ],
-  }],
   // Hariyama — gust (ability)
   ["MEG-073", {
     classifiedBy: "manual",
@@ -45,6 +31,13 @@ export const MANUAL_FUNCTION_SEED: ReadonlyMap<string, ManualFunctionSeed> = new
     classifiedBy: "manual",
     entries: [
       { confidence: 1, function: "gust", primary: true, scope: "bench-to-active", source: "supporter", strength: 0.95, target: "opponent-pokemon" },
+    ],
+  }],
+  // Switch — pivot (item)
+  ["MEG-130", {
+    classifiedBy: "manual",
+    entries: [
+      { confidence: 1, function: "pivot", primary: true, scope: null, source: "item", strength: 0.95, target: "own-pokemon" },
     ],
   }],
   // Air Balloon — pivot (tool)
