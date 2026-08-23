@@ -11,7 +11,7 @@ import {
   UnitTracker,
   type UnknownSourceError,
 } from "@pokedojo/ingest-framework";
-import { Context, Effect, Layer } from "effect";
+import { Cause, Context, Effect, Layer } from "effect";
 
 import { Dispatcher, type DispatchResult as DispatcherResult } from "../services/dispatcher.js";
 import { SourceRegistry } from "../sources/registry.js";
@@ -37,6 +37,31 @@ export class DispatchOrchestrator extends Context.Tag("DispatchOrchestrator")<
     >;
   }
 >() {}
+
+/** Render a failure `Cause` into a concise message (prefer typed failures over defects). */
+function describeCause(cause: Cause.Cause<unknown>): string {
+  const failures = Array.from(Cause.failures(cause));
+  if (failures.length > 0) return failures.map(describeError).join("; ");
+  const defects = Array.from(Cause.defects(cause));
+  if (defects.length > 0) {
+    return defects.map((d) => (d instanceof Error ? `${d.name}: ${d.message}` : String(d))).join("; ");
+  }
+  return Cause.pretty(cause);
+}
+
+/** Render one failure value into a human-readable string for the run's errors. */
+function describeError(error: unknown): string {
+  if (error instanceof Error) return `${error.name}: ${error.message}`;
+  if (error !== null && typeof error === "object") {
+    let tag = "";
+    if ("_tag" in error) tag = String(error._tag);
+    let message = "";
+    if ("message" in error && typeof error.message === "string") message = error.message;
+    if (tag !== "") return message !== "" ? `${tag}: ${message}` : tag;
+    return JSON.stringify(error);
+  }
+  return String(error);
+}
 
 export const DispatchOrchestratorLive = Layer.effect(
   DispatchOrchestrator,
@@ -69,8 +94,8 @@ export const DispatchOrchestratorLive = Layer.effect(
             sourceMutex,
             unitTracker
           ).pipe(
-            Effect.onError(() =>
-              sourceMutex.failRun(run.id, ["Dispatch fiber crashed before completion"]).pipe(
+            Effect.onError((cause) =>
+              sourceMutex.failRun(run.id, [describeCause(cause)]).pipe(
                 Effect.tap(() => Effect.logWarning(`Cleaned up orphaned run ${run.id}`)),
                 Effect.ignore
               )
