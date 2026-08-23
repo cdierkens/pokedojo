@@ -1,3 +1,4 @@
+import type { CardRepository } from "@pokedojo/logic";
 /**
  * Integration test: proves the CardFunctionSearch pipeline fits together over
  * a small in-memory corpus — real `makeEmbeddingIndex` (real cosine), real
@@ -239,6 +240,16 @@ const PARSER: CardFunctionQueryParser = makeCardFunctionQueryParser(VERTEX);
 const CLASSIFIER: CardFunctionClassifier = {
   classify: () => Effect.succeed([]),
   classifyMany: () => Effect.succeed(new Map()),
+  reclassify: () => Effect.succeed([]),
+};
+
+const REPOSITORY: CardRepository = {
+  getAllSets: () => Effect.die("not used"),
+  getAllStandardCardNames: () => Effect.succeed(["Jumbo Ice Cream", "Wally's", "Dudunsparce", "Crispin"]),
+  getCard: () => Effect.die("not used"),
+  getCardsByName: () => Effect.die("not used"),
+  getSetByLiveCode: () => Effect.die("not used"),
+  getStandardPrintsByName: () => Effect.die("not used"),
 };
 
 function makeSearch() {
@@ -249,6 +260,7 @@ function makeSearch() {
     index: makeIndex(),
     parser: PARSER,
     profiles: PROFILES,
+    repository: REPOSITORY,
     vertex: VERTEX,
   });
 }

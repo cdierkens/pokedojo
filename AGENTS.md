@@ -323,8 +323,14 @@ Available root commands:
 
 ## Reference Files
 
+> **Start at the index, not the flat list.** Two load-by-task indexes route you to the
+> right file for the task — read those first, then follow their pointers:
+> - `agent-patterns/README.md` — code patterns, load by task
+> - `docs/agents/README.md` — domain facts and constraints, load by task
+
 - `docs/agents/data-sources.md` — **READ FIRST** when INGESTING data (sources, BQ writes, ad-hoc analytical queries)
 - `agent-patterns/reading-data.md` — **READ FIRST** when READING data from an app path (CLI, web loader, transformer, agent tool). Enumerates every Effect service, when to use each, and the anti-patterns.
+- `docs/agents/domain-grounding.md` — **READ FIRST** when code reasons about cards, game rules, legality, or gameplay (card search/classifier, deck audit, scenarios, katas). Card facts are verified against `pnpm ops cards`, never training data.
 - `docs/agents/version-baseline.md` — Exact dependency versions
 - `agent-patterns/ingest-architecture.md` — Ingest pipeline dispatch/work lifecycle
 - `agent-patterns/adding-ingest-source.md` — How to add a new source to the pipeline

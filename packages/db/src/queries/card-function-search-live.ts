@@ -6,11 +6,20 @@
 import type {
   CardFunctionQueryAttributes,
   CardFunctionResult,
+  CardRepository,
   ParsedCardFunctionQuery,
 } from "@pokedojo/logic";
 import type { CardFunctionEntry } from "@pokedojo/types";
 
-import { fuseScore, sparseTokenScore, tokenize, weightsForTilt } from "@pokedojo/logic";
+import {
+  CardRepository as CardRepositoryTag,
+  fuseScore,
+  keepLatestPerName,
+  RepositoryError,
+  sparseTokenScore,
+  tokenize,
+  weightsForTilt,
+} from "@pokedojo/logic";
 import { Effect, Layer } from "effect";
 
 import type { EmbeddingIndex, ScoredCard } from "../embeddings/embedding-index.js";
@@ -42,24 +51,56 @@ export interface CardFunctionSearchDeps {
   readonly index: EmbeddingIndex;
   readonly parser: CardFunctionQueryParser;
   readonly profiles: ArchetypeProfileQueries;
+  readonly repository: CardRepository;
   readonly vertex: VertexAiService;
 }
 
+interface ScoredCandidate {
+  readonly dense: number | undefined;
+  readonly matchedEntries: readonly CardFunctionEntry[];
+  readonly matchedStrength: number;
+  readonly result: CardFunctionResult;
+  readonly score: number;
+  readonly sparse: number | undefined;
+  readonly usage: number | undefined;
+}
+
 export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFunctionSearch {
-  const { cards, classifier, functions, index, parser, profiles, vertex } = deps;
+  const { cards, classifier, functions, index, parser, profiles, repository, vertex } = deps;
+
+  // The H-on name set only changes on set release, so cache it for the service
+  // lifetime instead of materializing it on every query.
+  let legalNamesCache: null | Set<string> = null;
+  const getLegalNames = (): Effect.Effect<Set<string>, RepositoryError> =>
+    Effect.gen(function* () {
+      if (legalNamesCache !== null) return legalNamesCache;
+      const names = yield* repository.getAllStandardCardNames();
+      legalNamesCache = new Set(names);
+      return legalNamesCache;
+    });
 
   return {
     search: (query) =>
       Effect.gen(function* () {
         const limit = query.limit ?? 20;
-        const regMarkMin = query.regMarkMin ?? "H";
+        // Standard legality is name-based (a name is legal iff it has an H-on
+        // printing), and only H-on printings are returned below.
 
-        const parsed: null | ParsedCardFunctionQuery = query.text ? yield* parser.parse(query.text) : null;
+        let parsed: null | ParsedCardFunctionQuery = null;
+        if (query.text) {
+          const attempt = yield* parser.parse(query.text).pipe(Effect.either);
+          parsed = attempt._tag === "Right" ? attempt.right : null;
+        }
 
         const qFunctions = query.functions ?? parsed?.functions ?? [];
         const qAttrs: CardFunctionQueryAttributes = { ...(query.attributes ?? {}), ...(parsed?.attributes ?? {}) };
-        const freeText = parsed?.freeTextForVector ?? query.text ?? "";
+        const rawFree = parsed?.freeTextForVector ?? query.text ?? "";
+        const freeText = rawFree.trim() === "" ? (query.text ?? "") : rawFree;
         const weights = weightsForTilt(parsed?.tilt ?? "none");
+
+        yield* Effect.logDebug(
+          `cardSearch parsed: functions=[${qFunctions.map((f) => f.function).join(", ")}] freeText="${freeText}" tilt=${parsed?.tilt ?? "none"} attrs=${JSON.stringify(qAttrs)}`,
+        );
 
         const candidateIds = new Set<string>();
 
@@ -85,6 +126,10 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         for (const s of denseScored) candidateIds.add(s.cardId);
 
         const ids = [...candidateIds].slice(0, MAX_CANDIDATES);
+
+        yield* Effect.logDebug(
+          `cardSearch modalities: dense=${denseScored.length > 0} sparse=${tokens.length > 0} structured=${qFunctions.length > 0} usage=${query.usageArchetype !== undefined} candidates=${ids.length}`,
+        );
         const cardDocs = (yield* Effect.all(ids.map((id) => cards.getByDocId(id)), { concurrency: "unbounded" }))
           .filter((c): c is CardSearchResult => c !== null);
 
@@ -102,11 +147,14 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
 
         const allProfiles = query.usageArchetype ? yield* profiles.listAll() : [];
 
+        const legalNames = yield* getLegalNames();
+
         const denseMap = new Map(denseScored.map((s) => [s.cardId, s.score]));
-        const results: CardFunctionResult[] = [];
+        const scored: ScoredCandidate[] = [];
 
         for (const card of cardDocs) {
-          if (card.regulationMark !== null && card.regulationMark < regMarkMin) continue;
+          if (!legalNames.has(card.name)) continue;
+          if (card.regulationMark === null || card.regulationMark < "H") continue;
           if (query.evolveFrom !== undefined && card.evolveFrom !== query.evolveFrom) continue;
           if (query.dexId !== undefined && (!card.dexId?.includes(query.dexId))) continue;
           if (!matchesAttributes(card, qAttrs)) continue;
@@ -125,23 +173,40 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
           const usage = usageBoost(card.name, allProfiles, query.usageArchetype);
 
           const score = fuseScore({ dense, sparse, structured, usage }, weights);
+          const matchedStrength = matchedEntries.reduce((max, e) => Math.max(max, e.strength), 0);
 
-          results.push({
-            cardId: card.docId,
-            category: card.category,
-            matchedArchetypes: usage !== undefined ? [{ archetype: query.usageArchetype ?? "", inclusion: usage }] : [],
+          scored.push({
+            dense,
             matchedEntries,
-            name: card.name,
-            regulationMark: card.regulationMark,
+            matchedStrength,
+            result: {
+              cardId: card.docId,
+              category: card.category,
+              matchedArchetypes: usage !== undefined ? [{ archetype: query.usageArchetype ?? "", inclusion: usage }] : [],
+              matchedEntries,
+              name: card.name,
+              regulationMark: card.regulationMark,
+              score,
+              setName: card.setName,
+              stage: card.stage,
+              types: card.types,
+            },
             score,
-            setName: card.setName,
-            stage: card.stage,
-            types: card.types,
+            sparse,
+            usage,
           });
         }
 
-        results.sort((a, b) => b.score - a.score);
-        return results.slice(0, limit);
+        scored.sort((a, b) =>
+          (b.score - a.score)
+          || ((b.dense ?? -1) - (a.dense ?? -1))
+          || ((b.sparse ?? -1) - (a.sparse ?? -1))
+          || ((b.usage ?? -1) - (a.usage ?? -1))
+          || (b.matchedStrength - a.matchedStrength)
+          || compareRegMark(b.result.regulationMark, a.result.regulationMark),
+        );
+
+        return keepLatestPerName(scored.map((s) => s.result)).slice(0, limit);
       }).pipe(
         Effect.mapError((cause) =>
           new CardFunctionSearchError({
@@ -151,6 +216,12 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         ),
       ),
   };
+}
+
+function compareRegMark(a: null | string, b: null | string): number {
+  const x = a ?? "";
+  const y = b ?? "";
+  return x === y ? 0 : x > y ? 1 : -1;
 }
 
 function entryMatches(entry: CardFunctionEntry, fn: string): boolean {
@@ -184,9 +255,9 @@ function usageBoost(
 
 export const CardFunctionSearchLive = Layer.effect(
   CardFunctionSearchTag,
-  Effect.all([CardSearchTag, CardFunctionQueriesTag, EmbeddingIndexTag, ArchetypeProfilesTag, ParserTag, VertexAiTag, CardFunctionClassifierTag]).pipe(
-    Effect.map(([cards, functions, index, profiles, parser, vertex, classifier]) =>
-      makeCardFunctionSearch({ cards, classifier, functions, index, parser, profiles, vertex }),
+  Effect.all([CardSearchTag, CardFunctionQueriesTag, EmbeddingIndexTag, ArchetypeProfilesTag, ParserTag, VertexAiTag, CardFunctionClassifierTag, CardRepositoryTag]).pipe(
+    Effect.map(([cards, functions, index, profiles, parser, vertex, classifier, repository]) =>
+      makeCardFunctionSearch({ cards, classifier, functions, index, parser, profiles, repository, vertex }),
     ),
   ),
 );

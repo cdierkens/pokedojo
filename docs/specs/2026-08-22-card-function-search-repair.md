@@ -54,13 +54,15 @@ ever returns old printings by design.
 
 ---
 
-## Taxonomy (17 verbs, definitions as data)
+## Taxonomy (24 verbs, definitions as data)
 
-The verb list and its canonical definitions move from prose/spec into
-`@pokedojo/types`:
+The verb list and its canonical definitions move from prose/spec into code.
+The verb list + Effect Schemas live in `@pokedojo/types` (the schema's
+`S.Literal` depends on them); the per-verb definitions and the pure helpers
+that consume them live in `@pokedojo/logic`:
 
 ```ts
-// packages/types/src/card-function.ts
+// packages/types/src/card-function.ts — verb list, sources, schemas
 
 export const CARD_FUNCTION_VERBS = [
   "draw", "tutor", "accel", "recover", "heal", "gust", "pivot",
@@ -123,11 +125,11 @@ declared in `CARD_FUNCTION_VERBS`; every `sources` entry is in `FUNCTION_SOURCES
 definitions table (verb → definition + allowed sources + examples) instead of
 the bare list. Same for the query-parser `systemPrompt()` in
 `card-function-parser-live.ts`. Both share one `renderTaxonomyPrompt()` helper
-in `@pokedojo/types`.
+in `@pokedojo/logic`.
 
 ### 1c. Source validation (secondary guard — not the fix)
 
-`isSourceAllowedForVerb(verb, source)` in `@pokedojo/types`; `normalizeEntries()`
+`isSourceAllowedForVerb(verb, source)` in `@pokedojo/logic`; `normalizeEntries()`
 drops entries whose `source` is outside the verb's allowed set.
 
 > **Honest framing:** this catches *incoherent* combinations (`draw(tool)`,
@@ -149,6 +151,8 @@ Air Balloon, Latias ex (pivot); Fezandipiti ex, Dusknoir (snipe).
 `apps/ingest/src/scripts/reclassify-card-functions.ts` (Effect +
 `FirestoreClientLive` + `VertexAiLive`) with:
 
+- **Seed first:** upsert `MANUAL_FUNCTION_SEED` docs (`classifiedBy: "manual"`)
+  to Firestore before reclassifying, so ground truth is present on read.
 - **Batch + resume:** process in chunks; persist a cursor (last processed docId)
   to a Firestore doc so a crash resumes, not restarts.
 - **Quota-aware:** bounded concurrency (reuse the classifier's 8), backoff on
@@ -187,16 +191,24 @@ export class BulkReclassifyError extends Data.TaggedError("BulkReclassifyError")
 
 All in `packages/db/src/queries/card-function-search-live.ts` unless noted.
 
-### 2a. `freeTextForVector` empty fallback (highest impact — but verify first)
+### 2a. `freeTextForVector` empty fallback (defensive fix)
 
 ```ts
 const rawFree = parsed?.freeTextForVector ?? query.text ?? "";
 const freeText = rawFree.trim() === "" ? (query.text ?? "") : rawFree;
 ```
 
-Fixes `??` not catching `""`, which was disabling dense+sparse and producing the
-uniform `0.500` tie. **Verification step (2g) precedes this landing** — the
-uniform-tie explanation is the leading hypothesis, not yet observed.
+`??` does not catch `""`, so an empty `freeTextForVector` would silently disable
+dense+sparse. The fallback is a correct defensive fix, but it is **not** the
+cause of the uniform-tie bug.
+
+> **Verified root cause of the `0.500` tie (2026-08-22):** for
+> `"gusting for exempla"` the parser returns `functions=[gust]`, `tilt=sparse`,
+> and a non-empty `freeTextForVector`. `weightsForTilt("sparse")` raises sparse to
+> `0.3`; with dense unavailable (embedding index) and sparse matching nothing
+> (garbled tokens), every card collapses to `(0.3·0 + 0.3·1)/0.6 = 0.5`. The fix
+> is the tie-break (2d) plus reclassified tags (Layer 1) plus dense in prod — not
+> 2a.
 
 ### 2b. Legality-aware Standard filter (replaces raw regMark)
 
@@ -226,13 +238,18 @@ results.sort((a, b) =>
   (b.score - a.score)
   || ((b.dense ?? -1) - (a.dense ?? -1))
   || ((b.sparse ?? -1) - (a.sparse ?? -1))
-  || ((b.usage ?? -1) - (a.usage ?? -1)),
+  || ((b.usage ?? -1) - (a.usage ?? -1))
+  || (matchedStrength(b) - matchedStrength(a))   // prefer cards where the matched fn is primary/strong
+  || (regRank(b) - regRank(a)),                  // newest regulation mark first
 );
 ```
 
-Identical structured scores fall back to retrieval strength, never
-Set-insertion/doc-ID order. Prime Catcher's absence is a **coverage** (Layer 1)
-problem, not a slice problem — it is fixed by 1e, not by expanding `findByFunction`.
+Dense/sparse/usage alone do NOT break the `0.5` tie (they are `undefined`/`0`
+for all cards there), so the final fallbacks are the matched entry's strength +
+regulation-mark recency. Identical structured scores fall back to retrieval
+strength, never Set-insertion/doc-ID order. Prime Catcher's absence is a
+**coverage** (Layer 1) problem, not a slice problem — it is fixed by 1e, not by
+expanding `findByFunction`.
 
 ### 2e. Tokenization consistency (no migration)
 
@@ -278,7 +295,8 @@ interface CardFunctionClassifier {
 
 | Change | File |
 |---|---|
-| 17-verb list + definitions + validation + prompt renderer | `packages/types/src/card-function.ts` |
+| 24-verb list + schemas | `packages/types/src/card-function.ts` |
+| definitions + validation + prompt renderer | `packages/logic/src/card-function/taxonomy.ts` |
 | schema exports | `packages/types/src/index.ts` |
 | classifier prompt + validation + `reclassify` | `packages/db/src/queries/card-function-classifier-firestore.ts` |
 | parser prompt | `packages/db/src/queries/card-function-parser-live.ts` |

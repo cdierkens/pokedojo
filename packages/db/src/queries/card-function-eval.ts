@@ -1,0 +1,126 @@
+import type { CardFunctionVerb } from "@pokedojo/types";
+
+import { Data, Effect, Schema } from "effect";
+
+import type { VertexAiService } from "../llm/vertex.js";
+import type { CardSearch } from "./card-search.js";
+
+import {
+  applyPrimary,
+  buildCardPrompt,
+  buildSystemPrompt,
+  LlmResponseSchema,
+  normalizeEntries,
+} from "./card-function-classifier-firestore.js";
+
+/**
+ * Golden eval — a labeled set of cards against which the classifier is checked.
+ *
+ * Each case runs the real prompt + validation pipeline (fresh LLM call, no
+ * cache/seed short-circuit) and compares the resulting function verbs to the
+ * expected set. This is the acceptance gate for classifier prompt changes.
+ */
+
+export interface EvalCase {
+  readonly cardId: string;
+  /** Function verbs the classifier must produce for this card. */
+  readonly expected: readonly CardFunctionVerb[];
+  /** Function verbs that MUST NOT appear for this card. */
+  readonly forbidden?: readonly CardFunctionVerb[];
+}
+
+export const CARD_FUNCTION_EVAL_CASES: readonly EvalCase[] = [
+  { cardId: "SFA-038", expected: ["draw", "snipe"], forbidden: ["gust"] }, // Fezandipiti ex
+  { cardId: "MEG-114", expected: ["gust"] }, // Boss's Orders
+  { cardId: "TEF-157", expected: ["gust", "pivot"] }, // Prime Catcher
+  { cardId: "MEG-073", expected: ["gust"] }, // Hariyama
+  { cardId: "MEG-130", expected: ["pivot"] }, // Switch
+  { cardId: "MEG-166", expected: ["pivot"] }, // Air Balloon
+  { cardId: "SSP-076", expected: ["pivot"] }, // Latias ex
+  { cardId: "SFA-020", expected: ["snipe"] }, // Dusknoir
+  { cardId: "TWM-130", expected: ["spread"], forbidden: ["snipe", "gust"] }, // Dragapult ex
+];
+
+export interface EvalResult {
+  readonly actual: readonly CardFunctionVerb[];
+  readonly cardId: string;
+  readonly expected: readonly CardFunctionVerb[];
+  readonly message?: string;
+  readonly passed: boolean;
+}
+
+export class CardFunctionEvalError extends Data.TaggedError("CardFunctionEvalError")<{
+  readonly cardId?: string;
+  readonly cause?: unknown;
+  readonly message: string;
+}> {}
+
+/** Run every eval case, returning a result per case. Never fails — per-case errors become failed results. */
+export function runCardFunctionEval(
+  cards: CardSearch,
+  vertex: VertexAiService,
+): Effect.Effect<readonly EvalResult[], never> {
+  return Effect.gen(function* () {
+    const outcomes = yield* Effect.all(
+      CARD_FUNCTION_EVAL_CASES.map((c) => evalCase(cards, vertex, c).pipe(Effect.either)),
+      { concurrency: 4 },
+    );
+    return outcomes.map((outcome, i) => {
+      const c = CARD_FUNCTION_EVAL_CASES[i];
+      if (outcome._tag === "Right") return outcome.right;
+      return {
+        actual: [],
+        cardId: c?.cardId ?? "",
+        expected: c?.expected ?? [],
+        message: outcome.left.message,
+        passed: false,
+      };
+    });
+  });
+}
+
+function evalCase(
+  cards: CardSearch,
+  vertex: VertexAiService,
+  c: EvalCase,
+): Effect.Effect<EvalResult, CardFunctionEvalError> {
+  return Effect.gen(function* () {
+    const card = yield* cards.getByDocId(c.cardId).pipe(
+      Effect.mapError(
+        (e) => new CardFunctionEvalError({ cardId: c.cardId, cause: e, message: `card lookup failed: ${String(e)}` }),
+      ),
+    );
+    if (card === null) {
+      return yield* Effect.fail(new CardFunctionEvalError({ cardId: c.cardId, message: `card ${c.cardId} not found` }));
+    }
+
+    const raw = yield* vertex
+      .generateJson({
+        maxOutputTokens: 2048,
+        model: "gemini-2.5-flash",
+        prompt: buildCardPrompt(card),
+        systemPrompt: buildSystemPrompt(),
+      })
+      .pipe(
+        Effect.mapError(
+          (e) => new CardFunctionEvalError({ cardId: c.cardId, cause: e, message: `LLM failed: ${e.message}` }),
+        ),
+      );
+
+    const parsed = yield* Schema.decodeUnknown(LlmResponseSchema)(raw).pipe(
+      Effect.mapError(
+        (e) => new CardFunctionEvalError({ cardId: c.cardId, cause: e, message: `invalid LLM response: ${String(e)}` }),
+      ),
+    );
+
+    const actual = [...new Set(applyPrimary(normalizeEntries(parsed.entries)).map((e) => e.function))];
+    const missing = c.expected.filter((v) => !actual.includes(v));
+    const forbiddenHit = (c.forbidden ?? []).filter((v) => actual.includes(v));
+    const passed = missing.length === 0 && forbiddenHit.length === 0;
+    const message = passed
+      ? undefined
+      : `missing=[${missing.join(",") || "-"}] forbidden=[${forbiddenHit.join(",") || "-"}]`;
+
+    return { actual, cardId: c.cardId, expected: c.expected, message, passed };
+  });
+}

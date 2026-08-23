@@ -1,3 +1,4 @@
+import { getDb } from "@pokedojo/db";
 /**
  * Firestore client layer for the ops CLI.
  * Uses Application Default Credentials (ADC) — works with:
@@ -5,7 +6,6 @@
  *   - Service account (Cloud Run / CI)
  */
 import { RunStoreLive, SourceMutexLive } from "@pokedojo/ingest-framework";
-import { getDb } from "@pokedojo/db";
 import { Layer } from "effect";
 
 // Lazy init — Firestore connection is only created when the layer is actually used

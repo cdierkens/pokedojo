@@ -56,7 +56,7 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 | Deck Check (TCGdex legality validation) | 🟢 Built | [PRD: Deck Health Auditor](https://github.com/cdierkens/pokedojo/issues/12) |
 | Scenario Player (interactive, XState) | 🟢 Built | [Play Like a Pro v2](specs/play-like-a-pro-v2.md) |
 | Gyms Index (listing/progression) | 🟡 Partial | Hardcoded mock data — needs real Firestore query |
-| Card Search (Toolbelt) | ⭕ Planned | UI placeholder ("Coming Soon") |
+| Card Search (Toolbelt) | 🟢 Built | [Card Function Search](specs/2026-08-18-card-function-search.md) + [repair](specs/2026-08-22-card-function-search-repair.md) |
 | Auth (Google Identity) | ⭕ Planned | — |
 | Subscription / Paywall | ⭕ Planned | — |
 
@@ -163,8 +163,15 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 
 ### Engineering & Agent Docs
 
+> **Agent task routing lives in the load-by-task indexes, not this page.**
+> Code patterns → `../agent-patterns/README.md`; domain facts & constraints →
+> `agents/README.md`. This section lists the individual references.
+
 | Document | Purpose |
 |----------|---------|
+| [Code patterns index](../agent-patterns/README.md) | Load-by-task routing to Effect / React Router / ingest patterns |
+| [Agent reference index](agents/README.md) | Load-by-task routing to domain facts & constraints |
+| [Domain grounding](agents/domain-grounding.md) | Card facts, game rules, legality/errata, gameplay taxonomy |
 | [SDLC](sdlc.md) | Mandatory workflow: Plan → PRD → Issues → Spec → Implement |
 | [Version Baseline](agents/version-baseline.md) | Exact dependency versions (Effect 3.21.2, RR 7.15.1, etc.) |
 | [Domain Language](agents/domain.md) | Agent-facing domain glossary |

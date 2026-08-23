@@ -10,6 +10,10 @@ description: Use when writing or modifying any TypeScript file to enforce Effect
 This is a mandatory step-by-step checklist. Complete each item in order.
 Do not skip steps. If a step doesn't apply, explicitly say "N/A — [reason]".
 
+**Grounding first:** if the code reasons about cards, game rules, legality, or
+gameplay, read `docs/agents/domain-grounding.md` before writing — card facts are
+verified against `pnpm ops cards`, never training data.
+
 ---
 
 ## Pre-Coding Checklist

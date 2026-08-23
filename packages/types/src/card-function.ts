@@ -1,28 +1,41 @@
 import { Schema as S } from "effect";
 
 /**
- * Card Function taxonomy — the 16-function seed vocabulary.
+ * Card Function taxonomy — the 24-function vocabulary.
  *
  * The unit is a relation: function (verb) × target (object) × source (form)
  * × scope, plus a primary flag and strength.
+ *
+ * The verb list and Effect Schemas live here (the schema's `S.Literal` depends
+ * on them). The per-verb definitions and the pure helpers that consume them
+ * (`CARD_FUNCTION_DEFINITIONS`, `isSourceAllowedForVerb`, `renderTaxonomyPrompt`)
+ * live in `@pokedojo/logic`.
  */
 
 export const CARD_FUNCTION_VERBS = [
   "draw",
   "tutor",
+  "deck-stack",
   "accel",
+  "energy-transfer",
   "recover",
   "heal",
+  "cleanse",
   "gust",
   "pivot",
+  "bounce",
   "lock",
   "hand-disrupt",
   "energy-deny",
   "mill",
+  "self-mill",
   "spread",
+  "snipe",
   "boost",
+  "copy",
   "condition",
   "protect",
+  "prize",
   "ramp",
 ] as const;
 

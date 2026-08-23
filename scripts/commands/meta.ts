@@ -12,25 +12,23 @@
  * NOTE: The Limitless ingest sources already filter to official event types
  * (regional/international/worlds/special). Online tournaments are never fetched.
  */
-/* eslint-disable no-console */
 import { Args, Command, Options } from "@effect/cli";
 import { Effect } from "effect";
 
 import {
-  computeTechPieces,
-  computeUniversalStaples,
+  type ArchetypeSummary,
   computeCardInclusion,
+  computeUniversalStaples,
+  type Decklist,
   DEFAULT_EVENT_WEIGHTS,
   filterByRequiredPokemon,
   filterByVariant,
   rankArchetypes,
   rankArchetypesWeighted,
   summarizeVariants,
-  type ArchetypeSummary,
-  type Decklist,
   type WeightedArchetypeSummary,
 } from "../../apps/ingest/src/scripts/meta-analysis.js";
-import { fetchDecklists, type FetchDecklistResult } from "../lib/meta-bq.js";
+import { type FetchDecklistResult, fetchDecklists } from "../lib/meta-bq.js";
 
 // --- Shared options ---
 
@@ -241,10 +239,10 @@ function summarizeArchetype(decks: Decklist[]): {
   const score = scored[0]?.score ?? 0;
   const placementDist: Record<string, number> = {
     "1st": 0,
+    other: 0,
     "top-4": 0,
     "top-8": 0,
     "top-32": 0,
-    other: 0,
   };
   const recentPlacements: PlacementEntry[] = [];
   for (const d of decks) {

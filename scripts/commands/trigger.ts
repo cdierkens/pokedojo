@@ -5,9 +5,8 @@
  * Supports triggering any known source or "all" to trigger all sources.
  */
 import { Args, Command, Options } from "@effect/cli";
-import { Effect } from "effect";
-
 import { KNOWN_SOURCES } from "@pokedojo/ingest-framework";
+import { Effect } from "effect";
 
 const INGEST_SERVICE_URL =
   "https://pokedojo-ingest-jrkqqru7iq-uc.a.run.app";
@@ -62,7 +61,7 @@ export const triggerCommand = Command.make("trigger", { dryRun: dryRunOption, so
 
     // Validate source names
     for (const s of sources) {
-      if (!KNOWN_SOURCES.includes(s as (typeof KNOWN_SOURCES)[number])) {
+      if (!KNOWN_SOURCES.some((k) => k === s)) {
         yield* Effect.logError(`Unknown source: ${s}`);
         yield* Effect.logError(
           `Known sources: ${KNOWN_SOURCES.join(", ")}`,

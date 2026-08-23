@@ -29,9 +29,14 @@ export type { CardClassifierError, CardRoleMap, ClassifierError } from './querie
 export { CardFunctionClassifierLive, makeCardFunctionClassifier } from './queries/card-function-classifier-firestore.js';
 export { CardFunctionClassifier, CardFunctionClassifyError } from './queries/card-function-classifier.js';
 export type { CardFunctionClassifierError } from './queries/card-function-classifier.js';
+export { CARD_FUNCTION_EVAL_CASES, CardFunctionEvalError, runCardFunctionEval } from './queries/card-function-eval.js';
+export type { EvalCase, EvalResult } from './queries/card-function-eval.js';
 export { CardFunctionQueryParserLive, makeCardFunctionQueryParser } from "./queries/card-function-parser-live.js";
 export { CardFunctionQueryParser } from "./queries/card-function-parser.js";
 export { CardFunctionParseError } from "./queries/card-function-parser.js";
+export { makeFirestoreReclassifyStore } from './queries/card-function-reclassify-firestore.js';
+export { BulkReclassifyError, reclassifyStandardPool } from './queries/card-function-reclassify.js';
+export type { ReclassifyOptions, ReclassifyStore } from './queries/card-function-reclassify.js';
 
 export { CardFunctionSearchLive, makeCardFunctionSearch } from "./queries/card-function-search-live.js";
 export type { CardFunctionSearchDeps } from "./queries/card-function-search-live.js";
@@ -77,3 +82,5 @@ export {
 export type { ScenarioDoc, UserProgressDoc } from './schemas.js';
 export { decodeScenarioDoc, decodeUserProgressDoc, ScenarioDocSchema, UserProgressDocSchema } from './schemas.js';
 export { ScopedDb, ScopedDbLayer, ScopedDbLive } from './scoped-db.js';
+export { MANUAL_FUNCTION_SEED } from './seed/card-functions-manual.js';
+export type { ManualFunctionSeed } from './seed/card-functions-manual.js';

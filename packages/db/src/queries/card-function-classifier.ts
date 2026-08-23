@@ -23,6 +23,15 @@ export interface CardFunctionClassifier {
   readonly classifyMany: (
     cardIds: readonly string[],
   ) => Effect.Effect<ReadonlyMap<string, readonly CardFunctionEntry[]>, never>;
+
+  /**
+   * Re-classify a card even when it is already cached, and write the fresh
+   * result back. Refuses to overwrite `manual`/`seed` classifications — those
+   * are returned unchanged with no LLM call.
+   */
+  readonly reclassify: (
+    cardId: string,
+  ) => Effect.Effect<readonly CardFunctionEntry[], CardFunctionClassifierError>;
 }
 
 export type CardFunctionClassifierError = CardFunctionClassifyError | FirestoreInfraError;

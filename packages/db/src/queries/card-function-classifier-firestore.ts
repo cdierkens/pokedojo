@@ -4,6 +4,7 @@
  * Lazy + cached: read `card_functions`, on miss classify via the shared Vertex
  * client, set the primary flag on the highest-strength entry, and write back.
  */
+import { isSourceAllowedForVerb, renderTaxonomyPrompt } from "@pokedojo/logic";
 import {
   CARD_FUNCTION_VERBS,
   type CardFunctionEntry,
@@ -38,7 +39,7 @@ export interface ClassifierDb {
   };
 }
 
-const LlmResponseSchema = Schema.Struct({
+export const LlmResponseSchema = Schema.Struct({
   entries: Schema.Array(
     Schema.Struct({
       confidence: Schema.Number,
@@ -54,19 +55,64 @@ const LlmResponseSchema = Schema.Struct({
 const VALID_VERBS: ReadonlySet<string> = new Set<CardFunctionVerb>(CARD_FUNCTION_VERBS);
 const VALID_SOURCES: ReadonlySet<string> = new Set<FunctionSource>(FUNCTION_SOURCES);
 
+export function applyPrimary(entries: readonly CardFunctionEntry[]): readonly CardFunctionEntry[] {
+  if (entries.length === 0) return entries;
+  let bestIndex = 0;
+  for (let i = 1; i < entries.length; i++) {
+    if ((entries[i]?.strength ?? 0) > (entries[bestIndex]?.strength ?? 0)) bestIndex = i;
+  }
+  return entries.map((e, i) => (i === bestIndex ? { ...e, primary: true } : { ...e, primary: false }));
+}
+
+export function buildCardPrompt(card: CardSearchResult): string {
+  const lines: string[] = [`Name: ${card.name}`, `Category: ${card.category ?? ""}`];
+  if (card.trainerType !== null) lines.push(`Trainer type: ${card.trainerType}`);
+  if (card.energyType !== null) lines.push(`Energy type: ${card.energyType}`);
+  if (card.stage !== null) lines.push(`Stage: ${card.stage}`);
+  if (card.effect !== null) lines.push(`Effect: ${card.effect}`);
+  for (const a of card.abilities ?? []) lines.push(`Ability ${a.name ?? ""}: ${a.effect ?? ""}`);
+  for (const atk of card.attacks ?? []) lines.push(`Attack ${atk.name ?? ""} (${atk.damage ?? ""}): ${atk.effect ?? ""}`);
+  return lines.join("\n");
+}
+
+export function buildSystemPrompt(): string {
+  return `You are a Pokémon TCG expert. Classify each card by its *functions* using this taxonomy.
+
+Each entry is a relation: function (verb) × target (object) × source (form) × scope.
+Valid sources: ${FUNCTION_SOURCES.join(", ")}.
+target and scope are free strings; use null when not applicable.
+
+Function definitions:
+${renderTaxonomyPrompt()}
+
+Strength is 0..1 (how central the function is to the card). Confidence is 0..1 (your certainty).
+
+Respond with JSON:
+{ "entries": [ { "function": "accel", "target": "energy", "source": "supporter", "scope": "generic", "strength": 0.9, "confidence": 0.8 } ] }
+
+A Basic Energy card or a pure attacker with no utility should return an empty entries array.`;
+}
+
 export function makeCardFunctionClassifier(
   db: ClassifierDb,
   cards: CardSearch,
   vertex: VertexAiService,
 ): CardFunctionClassifier {
-  const readCache = (cardId: string): Effect.Effect<CardFunctions | null, FirestoreInfraError> =>
+  type CacheRead =
+    | { readonly _tag: "absent" }
+    | { readonly _tag: "decoded"; readonly doc: CardFunctions }
+    | { readonly _tag: "undecodable" };
+
+  const readCache = (cardId: string): Effect.Effect<CacheRead, FirestoreInfraError> =>
     Effect.tryPromise({
       catch: (err) => classifyFirestoreError("cardFunctionClassifier.readCache", err),
       try: async () => {
         const snap = await db.collection(COLLECTION).doc(cardId).get();
-        if (!snap.exists) return null;
+        if (!snap.exists) return { _tag: "absent" } as const;
         const decoded = Schema.decodeUnknownEither(CardFunctionsSchema, { onExcessProperty: "ignore" })(snap.data());
-        return decoded._tag === "Right" ? decoded.right : null;
+        return decoded._tag === "Right"
+          ? ({ _tag: "decoded", doc: decoded.right } as const)
+          : ({ _tag: "undecodable" } as const);
       },
     });
 
@@ -92,11 +138,8 @@ export function makeCardFunctionClassifier(
       },
     });
 
-  const classifyCard = (cardId: string) =>
+  const classifyCardFresh = (cardId: string) =>
     Effect.gen(function* () {
-      const cached = yield* readCache(cardId);
-      if (cached !== null) return cached.entries;
-
       const card = yield* cards.getByDocId(cardId);
       if (card === null) {
         return yield* Effect.fail(
@@ -130,9 +173,28 @@ export function makeCardFunctionClassifier(
       return entries;
     });
 
+  const classifyCard = (cardId: string) =>
+    Effect.gen(function* () {
+      const cached = yield* readCache(cardId);
+      if (cached._tag === "decoded") return cached.doc.entries;
+      if (cached._tag === "undecodable") {
+        return yield* Effect.fail(new CardFunctionClassifyError({ message: `Card ${cardId} cache doc is malformed` }));
+      }
+      return yield* classifyCardFresh(cardId);
+    });
+
+  const reclassify = (cardId: string) =>
+    Effect.gen(function* () {
+      const existing = yield* readCache(cardId);
+      if (existing._tag === "decoded" && existing.doc.classifiedBy !== "llm") return existing.doc.entries;
+      if (existing._tag === "undecodable") {
+        return yield* Effect.fail(new CardFunctionClassifyError({ message: `Card ${cardId} cache doc is malformed` }));
+      }
+      return yield* classifyCardFresh(cardId);
+    });
+
   return {
     classify: (cardId) => classifyCard(cardId),
-
     classifyMany: (cardIds) =>
       Effect.gen(function* () {
         const unique = [...new Set(cardIds)];
@@ -149,64 +211,19 @@ export function makeCardFunctionClassifier(
         }
         return map;
       }),
+
+    reclassify: (cardId) => reclassify(cardId),
   };
 }
 
-function applyPrimary(entries: readonly CardFunctionEntry[]): readonly CardFunctionEntry[] {
-  if (entries.length === 0) return entries;
-  let bestIndex = 0;
-  for (let i = 1; i < entries.length; i++) {
-    if ((entries[i]?.strength ?? 0) > (entries[bestIndex]?.strength ?? 0)) bestIndex = i;
-  }
-  return entries.map((e, i) => (i === bestIndex ? { ...e, primary: true } : { ...e, primary: false }));
-}
-
-function buildCardPrompt(card: CardSearchResult): string {
-  const lines: string[] = [`Name: ${card.name}`, `Category: ${card.category ?? ""}`];
-  if (card.trainerType !== null) lines.push(`Trainer type: ${card.trainerType}`);
-  if (card.energyType !== null) lines.push(`Energy type: ${card.energyType}`);
-  if (card.stage !== null) lines.push(`Stage: ${card.stage}`);
-  if (card.effect !== null) lines.push(`Effect: ${card.effect}`);
-  for (const a of card.abilities ?? []) lines.push(`Ability ${a.name ?? ""}: ${a.effect ?? ""}`);
-  for (const atk of card.attacks ?? []) lines.push(`Attack ${atk.name ?? ""} (${atk.damage ?? ""}): ${atk.effect ?? ""}`);
-  return lines.join("\n");
-}
-
-function buildSystemPrompt(): string {
-  return `You are a Pokémon TCG expert. Classify each card by its *functions* using this taxonomy.
-
-Each entry is a relation: function (verb) × target (object) × source (form) × scope.
-Valid functions: ${CARD_FUNCTION_VERBS.join(", ")}.
-Valid sources: ${FUNCTION_SOURCES.join(", ")}.
-target and scope are free strings; use null when not applicable.
-
-Strength is 0..1 (how central the function is to the card). Confidence is 0..1 (your certainty).
-
-Respond with JSON:
-{ "entries": [ { "function": "accel", "target": "energy", "source": "supporter", "scope": "generic", "strength": 0.9, "confidence": 0.8 } ] }
-
-A Basic Energy card or a pure attacker with no utility should return an empty entries array.`;
-}
-
-function clamp01(n: number): number {
-  return Math.max(0, Math.min(1, n));
-}
-
-function isSource(value: string): value is FunctionSource {
-  return VALID_SOURCES.has(value);
-}
-
-function isVerb(value: string): value is CardFunctionVerb {
-  return VALID_VERBS.has(value);
-}
-
-function normalizeEntries(raw: readonly unknown[]): readonly CardFunctionEntry[] {
+export function normalizeEntries(raw: readonly unknown[]): readonly CardFunctionEntry[] {
   const entries: CardFunctionEntry[] = [];
   for (const item of raw) {
     if (typeof item !== "object" || item === null) continue;
     const record = toRecord(item);
     if (typeof record.function !== "string" || !isVerb(record.function)) continue;
     if (typeof record.source !== "string" || !isSource(record.source)) continue;
+    if (!isSourceAllowedForVerb(record.function, record.source)) continue;
     const strength = typeof record.strength === "number" && Number.isFinite(record.strength)
       ? clamp01(record.strength)
       : 0;
@@ -224,6 +241,18 @@ function normalizeEntries(raw: readonly unknown[]): readonly CardFunctionEntry[]
     });
   }
   return entries;
+}
+
+function clamp01(n: number): number {
+  return Math.max(0, Math.min(1, n));
+}
+
+function isSource(value: string): value is FunctionSource {
+  return VALID_SOURCES.has(value);
+}
+
+function isVerb(value: string): value is CardFunctionVerb {
+  return VALID_VERBS.has(value);
 }
 
 function toRecord(value: object): Record<string, unknown> {

@@ -23,16 +23,13 @@ const AXES = [
   "switching-mobility",
 ] as const;
 
+const AXES_SET = new Set<string>(AXES);
+
 const CARD_ROLES_COLLECTION = "card_roles";
 const CARDS_COLLECTION = "cards";
 const PROJECT = "pokemon-496719";
 const MODEL = "gemini-2.5-flash";
 const REGION = "us-central1";
-
-interface RoleEntry {
-  axis: (typeof AXES)[number];
-  strength: number;
-}
 
 interface CardData {
   abilities?: { name: string; text: string }[];
@@ -45,59 +42,9 @@ interface CardData {
   types?: string[];
 }
 
-async function getAccessToken(): Promise<string> {
-  const auth = new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/cloud-platform"] });
-  const client = await auth.getClient();
-  const token = await client.getAccessToken();
-  if (!token.token) throw new Error("Failed to get access token");
-  return token.token;
-}
-
-async function lookupCardData(db: Firestore, cardIds: string[]): Promise<Map<string, CardData>> {
-  const result = new Map<string, CardData>();
-
-  for (const id of cardIds) {
-    // Skip energy — no classification needed
-    if (id.startsWith("energy-")) continue;
-
-    const snap = await db.collection(CARDS_COLLECTION).doc(id).get();
-    if (snap.exists) {
-      const data = snap.data()!;
-      result.set(id, {
-        abilities: data.abilities ?? [],
-        attacks: data.attacks ?? [],
-        category: data.category,
-        hp: data.hp,
-        id,
-        name: data.name ?? id,
-        stage: data.stage,
-        types: data.types ?? [],
-      });
-    } else {
-      console.warn(`  ⚠ Card ${id} not found in ${CARDS_COLLECTION} collection`);
-    }
-  }
-
-  return result;
-}
-
-function formatCardForPrompt(card: CardData): string {
-  const lines: string[] = [`[${card.id}] ${card.name}`];
-  if (card.category) lines.push(`  Category: ${card.category}`);
-  if (card.stage) lines.push(`  Stage: ${card.stage}`);
-  if (card.hp) lines.push(`  HP: ${card.hp}`);
-  if (card.types?.length) lines.push(`  Types: ${card.types.join(", ")}`);
-  if (card.abilities?.length) {
-    for (const a of card.abilities) {
-      lines.push(`  Ability "${a.name}": ${a.text}`);
-    }
-  }
-  if (card.attacks?.length) {
-    for (const a of card.attacks) {
-      lines.push(`  Attack "${a.name}" [${a.cost.join("")}] ${a.damage}: ${a.effect}`);
-    }
-  }
-  return lines.join("\n");
+interface RoleEntry {
+  axis: (typeof AXES)[number];
+  strength: number;
 }
 
 async function classifyCards(cards: Map<string, CardData>): Promise<Map<string, RoleEntry[]>> {
@@ -163,7 +110,7 @@ Respond in JSON format:
   for (const item of parsed.classifications) {
     const validRoles = (item.roles || []).filter(
       (r: { axis: string; strength: number }) =>
-        AXES.includes(r.axis) && r.strength >= 1 && r.strength <= 10,
+        AXES_SET.has(r.axis) && r.strength >= 1 && r.strength <= 10,
     );
     result.set(item.id, validRoles);
   }
@@ -171,16 +118,59 @@ Respond in JSON format:
   return result;
 }
 
-async function writeToFirestore(db: Firestore, classifications: Map<string, RoleEntry[]>): Promise<void> {
-  for (const [id, roles] of classifications) {
-    const ref = db.collection(CARD_ROLES_COLLECTION).doc(id);
-    await ref.set({
-      classifiedAt: new Date().toISOString(),
-      classifiedBy: "llm",
-      roles: roles.map((r) => ({ axis: r.axis, strength: r.strength })),
-    });
-    console.log(`  ✓ ${id}: ${roles.length} role(s)`);
+function formatCardForPrompt(card: CardData): string {
+  const lines: string[] = [`[${card.id}] ${card.name}`];
+  if (card.category) lines.push(`  Category: ${card.category}`);
+  if (card.stage) lines.push(`  Stage: ${card.stage}`);
+  if (card.hp) lines.push(`  HP: ${card.hp}`);
+  if (card.types?.length) lines.push(`  Types: ${card.types.join(", ")}`);
+  if (card.abilities?.length) {
+    for (const a of card.abilities) {
+      lines.push(`  Ability "${a.name}": ${a.text}`);
+    }
   }
+  if (card.attacks?.length) {
+    for (const a of card.attacks) {
+      lines.push(`  Attack "${a.name}" [${a.cost.join("")}] ${a.damage}: ${a.effect}`);
+    }
+  }
+  return lines.join("\n");
+}
+
+async function getAccessToken(): Promise<string> {
+  const auth = new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/cloud-platform"] });
+  const client = await auth.getClient();
+  const token = await client.getAccessToken();
+  if (!token.token) throw new Error("Failed to get access token");
+  return token.token;
+}
+
+async function lookupCardData(db: Firestore, cardIds: string[]): Promise<Map<string, CardData>> {
+  const result = new Map<string, CardData>();
+
+  for (const id of cardIds) {
+    // Skip energy — no classification needed
+    if (id.startsWith("energy-")) continue;
+
+    const snap = await db.collection(CARDS_COLLECTION).doc(id).get();
+    if (snap.exists) {
+      const data = snap.data()!;
+      result.set(id, {
+        abilities: data.abilities ?? [],
+        attacks: data.attacks ?? [],
+        category: data.category,
+        hp: data.hp,
+        id,
+        name: data.name ?? id,
+        stage: data.stage,
+        types: data.types ?? [],
+      });
+    } else {
+      console.warn(`  ⚠ Card ${id} not found in ${CARDS_COLLECTION} collection`);
+    }
+  }
+
+  return result;
 }
 
 async function main() {
@@ -241,6 +231,18 @@ async function main() {
   await writeToFirestore(db, classifications);
 
   console.log(`\n✅ Done! ${classifications.size} cards classified and cached.\n`);
+}
+
+async function writeToFirestore(db: Firestore, classifications: Map<string, RoleEntry[]>): Promise<void> {
+  for (const [id, roles] of classifications) {
+    const ref = db.collection(CARD_ROLES_COLLECTION).doc(id);
+    await ref.set({
+      classifiedAt: new Date().toISOString(),
+      classifiedBy: "llm",
+      roles: roles.map((r) => ({ axis: r.axis, strength: r.strength })),
+    });
+    console.log(`  ✓ ${id}: ${roles.length} role(s)`);
+  }
 }
 
 main().catch((err) => {

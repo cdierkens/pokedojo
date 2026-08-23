@@ -157,13 +157,16 @@ External APIs ──→ Source ──→ BigQuery (raw_items) ──→ Transfor
 
 ### Card function verbs (search taxonomy)
 
-The `card_functions` taxonomy classifies cards by *function*. These four are the
-ones most prone to conflation; they must stay distinct in the classifier.
+The `card_functions` taxonomy classifies cards by *function*. These are the ones
+most prone to conflation; they must stay distinct in the classifier.
 
 - **Gust**: Force an opponent's Pokémon (usually from the bench) into the Active spot. Source can be supporter/item/ability/attack — any effect that forces the switch. _Avoid_: any effect that merely *damages* a benched Pokémon (that is snipe/spread, not gust). Examples: Boss's Orders, Prime Catcher, Counter Catcher, Hariyama.
 - **Pivot**: Switch or retreat **your own** Active Pokémon to the bench (for free, or with retreat aid). _Avoid_: "gust" (gust moves the *opponent*). Examples: Switch, Air Balloon, Latias ex, Rescue Board.
+- **Bounce**: Return a Pokémon to its owner's **hand**, discarding attached cards. _Avoid_: "pivot" (stays in play) and "gust" (moves to active). Examples: Scoop Up Net, Penny.
 - **Snipe**: Deal damage / place damage counters on a **single** targeted Pokémon on the opponent's bench. _Avoid_: "gust" (no forced switch), "spread" (multi-target). Examples: Fezandipiti ex "Cruel Arrow", Dusknoir "Cursed Blast".
 - **Spread**: Place damage counters across **multiple** of the opponent's Pokémon. _Avoid_: "snipe" (single-target). Examples: Dragapult ex "Phantom Dive", Froslass.
+- **Heal**: Remove damage counters / heal HP. _Avoid_: "cleanse" (removes special *conditions*, not damage). Examples: Jumbo Ice Cream, Wally's.
+- **Cleanse**: Remove special conditions (poison/burn/sleep/confusion/paralysis). _Avoid_: "heal" (damage). Example: Full Heal.
 
 ### Newsletter terms
 
