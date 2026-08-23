@@ -5,6 +5,11 @@ export { sparseTokenScore, tokenize } from "./sparse.js";
 export { CARD_FUNCTION_DEFINITIONS, isSourceAllowedForVerb, renderTaxonomyPrompt } from "./taxonomy.js";
 export type { CardFunctionDefinition } from "./taxonomy.js";
 export type {
+  CardFace,
+  CardFaceAbility,
+  CardFaceAttack,
+  CardFaceResistance,
+  CardFaceWeakness,
   CardFunctionQuery,
   CardFunctionQueryAttributes,
   CardFunctionResult,

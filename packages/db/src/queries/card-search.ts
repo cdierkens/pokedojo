@@ -27,6 +27,11 @@ export interface CardAttackSummary {
   readonly name?: string;
 }
 
+export interface CardResistanceSummary {
+  readonly type?: string;
+  readonly value?: string;
+}
+
 export interface CardSearch {
   /**
    * Look up a single card by its Firestore document ID (`<setCode>-<paddedLocalId>`,
@@ -69,12 +74,18 @@ export interface CardSearchResult {
   readonly energyType: null | string;
   readonly evolveFrom: null | string;
   readonly hp: null | number;
+  readonly image: null | string;
+  readonly localId: null | string;
   readonly name: string;
+  readonly rarity: null | string;
   readonly regulationMark: null | string;
+  readonly resistances: CardResistanceSummary[] | null;
   readonly retreat: null | number;
   readonly searchTokens: readonly string[];
+  readonly setId: null | string;
   readonly setName: string;
   readonly stage: null | string;
+  readonly subtypes: null | string[];
   readonly suffix: null | string;
   readonly trainerType: null | string;
   readonly types: null | string[];
