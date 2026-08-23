@@ -15,6 +15,7 @@ import {
   CardRepository as CardRepositoryTag,
   fuseScore,
   keepLatestPerName,
+  RepositoryError,
   sparseTokenScore,
   tokenize,
   weightsForTilt,
@@ -67,12 +68,23 @@ interface ScoredCandidate {
 export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFunctionSearch {
   const { cards, classifier, functions, index, parser, profiles, repository, vertex } = deps;
 
+  // The H-on name set only changes on set release, so cache it for the service
+  // lifetime instead of materializing it on every query.
+  let legalNamesCache: null | Set<string> = null;
+  const getLegalNames = (): Effect.Effect<Set<string>, RepositoryError> =>
+    Effect.gen(function* () {
+      if (legalNamesCache !== null) return legalNamesCache;
+      const names = yield* repository.getAllStandardCardNames();
+      legalNamesCache = new Set(names);
+      return legalNamesCache;
+    });
+
   return {
     search: (query) =>
       Effect.gen(function* () {
         const limit = query.limit ?? 20;
         // Standard legality is name-based (a name is legal iff it has an H-on
-        // printing); the raw `regMarkMin` filter is replaced below.
+        // printing), and only H-on printings are returned below.
 
         let parsed: null | ParsedCardFunctionQuery = null;
         if (query.text) {
@@ -135,13 +147,14 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
 
         const allProfiles = query.usageArchetype ? yield* profiles.listAll() : [];
 
-        const legalNames = new Set(yield* repository.getAllStandardCardNames());
+        const legalNames = yield* getLegalNames();
 
         const denseMap = new Map(denseScored.map((s) => [s.cardId, s.score]));
         const scored: ScoredCandidate[] = [];
 
         for (const card of cardDocs) {
           if (!legalNames.has(card.name)) continue;
+          if (card.regulationMark === null || card.regulationMark < "H") continue;
           if (query.evolveFrom !== undefined && card.evolveFrom !== query.evolveFrom) continue;
           if (query.dexId !== undefined && (!card.dexId?.includes(query.dexId))) continue;
           if (!matchesAttributes(card, qAttrs)) continue;

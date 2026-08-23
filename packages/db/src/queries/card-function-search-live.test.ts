@@ -250,6 +250,38 @@ describe("CardFunctionSearch", () => {
     expect(results.map((r) => r.name)).not.toContain("Random Attacker");
   });
 
+  it("excludes an old printing of a legal name", async () => {
+    const oldPrint = { ...HEAL_CARD, docId: "OLD-001", name: "Switch", regulationMark: "E", setName: "Battle Styles" };
+    const cards: CardSearch = {
+      getByDocId: () => Effect.succeed(oldPrint),
+      searchByToken: () => Effect.succeed([]),
+      searchByTokens: () => Effect.succeed([oldPrint]),
+    };
+    const functions: CardFunctionQueries = {
+      findByFunction: () => Effect.succeed(["OLD-001"]),
+      getForCard: () => Effect.succeed(null),
+      getForCards: () => Effect.succeed(new Map([["OLD-001", [HEAL_ENTRY]]])),
+      listLowConfidence: () => Effect.succeed([]),
+    };
+    const repository: CardRepository = {
+      getAllSets: () => Effect.die("not used"),
+      getAllStandardCardNames: () => Effect.succeed(["Switch"]), // name IS legal
+      getCard: () => Effect.die("not used"),
+      getCardsByName: () => Effect.die("not used"),
+      getSetByLiveCode: () => Effect.die("not used"),
+      getStandardPrintsByName: () => Effect.die("not used"),
+    };
+    const search = makeCardFunctionSearch({
+      cards, classifier: CLASSIFIER, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository, vertex: VERTEX,
+    });
+
+    const results = await Effect.runPromise(
+      search.search({ functions: [{ function: "heal" }] }),
+    );
+
+    expect(results).toHaveLength(0); // legal name, but reg E print → excluded
+  });
+
   it("degrades to sparse+dense when the parser fails", async () => {
     const failingParser: CardFunctionQueryParser = {
       parse: () => Effect.fail(new CardFunctionParseError({ message: "boom" })),

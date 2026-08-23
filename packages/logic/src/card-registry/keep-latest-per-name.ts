@@ -4,6 +4,11 @@
  *
  * Shared by the card-function search (post-ranking dedupe) and the CLI card
  * lookup (`pnpm ops cards`).
+ *
+ * Note: regulation-mark ties break alphabetically by set name, not by release
+ * date (card docs don't carry a release date). Same-mark printings of a name
+ * are text-identical reprints in practice, so this is a harmless tie-break
+ * rather than a chronology guarantee.
  */
 export function keepLatestPerName<T extends { name: string; regulationMark: null | string; setName: string }>(
   items: readonly T[],

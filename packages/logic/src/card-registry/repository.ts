@@ -27,7 +27,7 @@ export interface CardRepository {
 
   /**
    * Return every distinct card name in the standard-legal pool
-   * (regulationMark >= "G"), sorted alphabetically. Used by tools that
+   * (regulationMark >= "H"), sorted alphabetically. Used by tools that
    * enumerate the card corpus — e.g. the kata auditor.
    */
   readonly getAllStandardCardNames: () => Effect.Effect<readonly string[], RepositoryError>;

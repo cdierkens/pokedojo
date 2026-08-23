@@ -69,10 +69,14 @@ export function reclassifyStandardPool(
   });
 }
 
+// Stable provenance timestamp for the manual seed — it is ground truth, not a
+// freshly-classified doc, so re-upserting must not churn `classifiedAt`.
+const SEED_CLASSIFIED_AT = "2026-08-22T00:00:00.000Z";
+
 function buildSeedDoc(docId: string, entries: readonly CardFunctionEntry[]): Record<string, unknown> {
   return {
     cardId: docId,
-    classifiedAt: new Date().toISOString(),
+    classifiedAt: SEED_CLASSIFIED_AT,
     classifiedBy: "manual",
     entries: entries.map((e) => ({
       confidence: e.confidence,

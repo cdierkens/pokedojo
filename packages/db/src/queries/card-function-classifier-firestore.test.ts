@@ -261,4 +261,30 @@ describe("CardFunctionClassifier", () => {
     expect(llmCalled).toBe(false);
     expect(result.map((e) => e.function)).toEqual(["gust"]);
   });
+
+  it("fails closed on a malformed cached doc instead of overwriting it", async () => {
+    const db = makeMockDb({
+      "card_functions/SSP-076": {
+        cardId: "SSP-076",
+        classifiedAt: "2026-08-18T00:00:00Z",
+        classifiedBy: "manual",
+        functions: ["gust"], // missing `entries` → schema decode fails
+      },
+    });
+    let llmCalled = false;
+    const vertex: VertexAiService = {
+      embedBatch: () => Effect.succeed([]),
+      embedText: () => Effect.succeed([]),
+      generateContent: () => Effect.succeed(""),
+      generateJson: () => {
+        llmCalled = true;
+        return Effect.succeed({ entries: [] });
+      },
+    };
+    const classifier = makeCardFunctionClassifier(db, CARD_SEARCH_FAKE, vertex);
+
+    const result = await Effect.runPromise(classifier.classify("SSP-076").pipe(Effect.either));
+    expect(result._tag).toBe("Left");
+    expect(llmCalled).toBe(false);
+  });
 });

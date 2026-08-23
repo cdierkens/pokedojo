@@ -98,14 +98,21 @@ export function makeCardFunctionClassifier(
   cards: CardSearch,
   vertex: VertexAiService,
 ): CardFunctionClassifier {
-  const readCache = (cardId: string): Effect.Effect<CardFunctions | null, FirestoreInfraError> =>
+  type CacheRead =
+    | { readonly _tag: "absent" }
+    | { readonly _tag: "decoded"; readonly doc: CardFunctions }
+    | { readonly _tag: "undecodable" };
+
+  const readCache = (cardId: string): Effect.Effect<CacheRead, FirestoreInfraError> =>
     Effect.tryPromise({
       catch: (err) => classifyFirestoreError("cardFunctionClassifier.readCache", err),
       try: async () => {
         const snap = await db.collection(COLLECTION).doc(cardId).get();
-        if (!snap.exists) return null;
+        if (!snap.exists) return { _tag: "absent" } as const;
         const decoded = Schema.decodeUnknownEither(CardFunctionsSchema, { onExcessProperty: "ignore" })(snap.data());
-        return decoded._tag === "Right" ? decoded.right : null;
+        return decoded._tag === "Right"
+          ? ({ _tag: "decoded", doc: decoded.right } as const)
+          : ({ _tag: "undecodable" } as const);
       },
     });
 
@@ -169,14 +176,20 @@ export function makeCardFunctionClassifier(
   const classifyCard = (cardId: string) =>
     Effect.gen(function* () {
       const cached = yield* readCache(cardId);
-      if (cached !== null) return cached.entries;
+      if (cached._tag === "decoded") return cached.doc.entries;
+      if (cached._tag === "undecodable") {
+        return yield* Effect.fail(new CardFunctionClassifyError({ message: `Card ${cardId} cache doc is malformed` }));
+      }
       return yield* classifyCardFresh(cardId);
     });
 
   const reclassify = (cardId: string) =>
     Effect.gen(function* () {
       const existing = yield* readCache(cardId);
-      if (existing !== null && existing.classifiedBy !== "llm") return existing.entries;
+      if (existing._tag === "decoded" && existing.doc.classifiedBy !== "llm") return existing.doc.entries;
+      if (existing._tag === "undecodable") {
+        return yield* Effect.fail(new CardFunctionClassifyError({ message: `Card ${cardId} cache doc is malformed` }));
+      }
       return yield* classifyCardFresh(cardId);
     });
 
