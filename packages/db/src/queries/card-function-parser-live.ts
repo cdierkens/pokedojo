@@ -1,6 +1,6 @@
 import type { ParsedCardFunctionQuery } from "@pokedojo/logic";
 
-import { renderTaxonomyPrompt } from "@pokedojo/logic";
+import { extractExplicitCategory, normalizeCategory, renderTaxonomyPrompt, stripCategoryWords } from "@pokedojo/logic";
 import { CARD_FUNCTION_VERBS } from "@pokedojo/types";
 import { Effect, Layer, Schema } from "effect";
 
@@ -15,7 +15,7 @@ import {
 
 const ParserResponseSchema = Schema.Struct({
   attributes: Schema.Struct({
-    category: Schema.optional(Schema.NullOr(Schema.Literal("pokemon", "trainer", "energy"))),
+    category: Schema.optional(Schema.NullOr(Schema.String)),
     hpMax: Schema.optional(Schema.NullOr(Schema.Number)),
     hpMin: Schema.optional(Schema.NullOr(Schema.Number)),
     retreatMax: Schema.optional(Schema.NullOr(Schema.Number)),
@@ -62,8 +62,13 @@ export function makeCardFunctionQueryParser(vertex: VertexAiService): CardFuncti
             ...(f.target !== undefined ? { target: f.target } : {}),
           }));
 
+        // A user who explicitly names a card kind ("pokemon", "supporter", …) is
+        // unambiguous — extract it deterministically rather than trust the LLM.
+        const explicitCategory = extractExplicitCategory(text);
+        const category = explicitCategory ?? normalizeCategory(parsed.attributes.category);
+
         const attributes: ParsedCardFunctionQuery["attributes"] = {
-          ...(parsed.attributes.category !== null && parsed.attributes.category !== undefined ? { category: parsed.attributes.category } : {}),
+          ...(category !== undefined ? { category } : {}),
           ...(parsed.attributes.stage !== null && parsed.attributes.stage !== undefined ? { stage: parsed.attributes.stage } : {}),
           ...(parsed.attributes.type !== null && parsed.attributes.type !== undefined ? { type: parsed.attributes.type } : {}),
           ...(parsed.attributes.hpMin !== null && parsed.attributes.hpMin !== undefined ? { hpMin: parsed.attributes.hpMin } : {}),
@@ -71,9 +76,13 @@ export function makeCardFunctionQueryParser(vertex: VertexAiService): CardFuncti
           ...(parsed.attributes.retreatMax !== null && parsed.attributes.retreatMax !== undefined ? { retreatMax: parsed.attributes.retreatMax } : {}),
         };
 
+        const freeTextForVector = explicitCategory !== undefined
+          ? stripCategoryWords(parsed.freeTextForVector, explicitCategory)
+          : parsed.freeTextForVector;
+
         return {
           attributes,
-          freeTextForVector: parsed.freeTextForVector,
+          freeTextForVector,
           functions,
           tilt: parsed.tilt,
         } satisfies ParsedCardFunctionQuery;
