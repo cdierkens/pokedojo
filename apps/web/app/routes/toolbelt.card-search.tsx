@@ -13,10 +13,10 @@ import {
   FirestoreClientLive,
   VertexAiLive,
 } from "@pokedojo/db";
-import { Button, EmptyState, Input, Skeleton } from "@pokedojo/ui";
+import { Badge, Button, CardFace, EmptyState, Input, Skeleton } from "@pokedojo/ui";
 import { Effect, Layer } from "effect";
 import { Loader2, Search } from "lucide-react";
-import { Form, Link, useLoaderData, useLocation, useNavigation } from "react-router";
+import { Form, useLoaderData, useLocation, useNavigation } from "react-router";
 
 import { requireFlag } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
@@ -139,38 +139,29 @@ export default function CardSearchRoute() {
               const secondary = r.matchedEntries.filter((e) => e !== primary);
               return (
                 <li className="rounded-xl border border-border/50 bg-surface-raised p-5" key={r.cardId}>
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <Link
-                        className="text-lg font-semibold hover:text-brand"
-                        to={`/toolbelt/card-search?q=${encodeURIComponent(r.name)}`}
-                      >
-                        {r.name}
-                      </Link>
-                      <span className="ml-2 text-sm text-content-subtle">
-                        {r.cardId} · {r.setName}
-                      </span>
-                    </div>
-                    <span className="text-sm text-content-subtle">
-                      score {r.score.toFixed(2)}
-                    </span>
-                  </div>
+                  <CardFace card={r.card} />
 
-                  <div className="mt-2 flex flex-wrap gap-2">
+                  <div className="mt-3 flex flex-wrap gap-2">
                     {primary ? (
-                      <span className="rounded-full bg-brand/15 px-2.5 py-0.5 text-sm font-medium text-brand">
+                      <Badge variant="brand">
                         ★ {primary.function}
                         {primary.target ? ` → ${primary.target}` : ""}
-                        <span className="ml-1 text-brand/70">({SOURCE_LABEL[primary.source] ?? primary.source})</span>
-                      </span>
+                        <span className="opacity-70">({SOURCE_LABEL[primary.source] ?? primary.source})</span>
+                      </Badge>
                     ) : null}
                     {secondary.map((e, i) => (
-                      <span className="rounded-full bg-surface-sunken px-2.5 py-0.5 text-sm text-content-subtle" key={`${e.function}-${i}`}>
+                      <Badge key={`${e.function}-${i}`} variant="secondary">
                         {e.function}
                         {e.target ? ` → ${e.target}` : ""}
-                      </span>
+                      </Badge>
                     ))}
                   </div>
+
+                  {r.playRate > 0 ? (
+                    <p className="mt-2 text-sm text-content-subtle">
+                      in ~{Math.round(r.playRate * 100)}% of decks
+                    </p>
+                  ) : null}
 
                   {r.matchedArchetypes.length > 0 ? (
                     <p className="mt-2 text-sm text-content-subtle">
