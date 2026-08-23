@@ -42,6 +42,9 @@ export const baseConfig: Partial<Config> = {
           sunken: "hsl(var(--surface-sunken))",
         },
 
+        // Modal/overlay scrim (dark in both themes)
+        overlay: "hsl(var(--overlay))",
+
         content: {
           primary: "hsl(var(--foreground))",
           secondary: "hsl(var(--content-secondary))",

@@ -83,7 +83,7 @@ describe("feature-flags.server", () => {
       const items = await getVisibleNavItems();
       const labels = items.map((i) => i.label);
       expect(labels).toContain("Academy");
-      expect(labels).toContain("Dispatch");
+      expect(labels).toContain("Articles");
       expect(labels).toContain("Newsletter");
       expect(labels).toContain("Toolbelt");
       expect(labels).toContain("Dojo");
@@ -98,7 +98,7 @@ describe("feature-flags.server", () => {
       const labels = items.map((i) => i.label);
       expect(labels).not.toContain("Dojo");
       expect(labels).toContain("Academy");
-      expect(labels).toContain("Dispatch");
+      expect(labels).toContain("Articles");
       expect(labels).toContain("Newsletter");
       expect(labels).toContain("Toolbelt");
     });

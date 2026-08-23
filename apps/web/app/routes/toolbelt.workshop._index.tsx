@@ -1,7 +1,7 @@
 import type { Deck } from "@pokedojo/types";
 
-import { PageSpinner } from "@pokedojo/ui";
-import { Hammer, Loader2, Plus, Trash2 } from "lucide-react";
+import { Button, ConfirmDialog, EmptyState, Input, PageSpinner } from "@pokedojo/ui";
+import { Hammer, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
@@ -14,6 +14,7 @@ import { ImportExportButtons } from "~/features/workshop/ImportExportButtons";
 import { useWorkshopUid } from "~/features/workshop/useWorkshopUid";
 import { WorkshopAuthBadge } from "~/features/workshop/WorkshopAuthBadge";
 import { buildMeta, SITE_URL } from "~/lib/meta";
+import { useNotify } from "~/lib/notify";
 
 export function meta() {
   return buildMeta({
@@ -27,7 +28,9 @@ export default function WorkshopIndex() {
   const [decks, setDecks] = useState<null | readonly Deck[]>(null);
   const [name, setName] = useState("");
   const [isCreating, setIsCreating] = useState(false);
+  const [pendingDeleteId, setPendingDeleteId] = useState<null | string>(null);
   const navigate = useNavigate();
+  const notify = useNotify();
   // Re-read the workspace when the signed-in user changes.
   const uid = useWorkshopUid();
 
@@ -49,8 +52,8 @@ export default function WorkshopIndex() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Delete this deck?")) return;
     await deleteDeckAction(id);
+    notify("Deck deleted", { type: "success" });
     await refresh();
   };
 
@@ -73,33 +76,28 @@ export default function WorkshopIndex() {
       </div>
 
       <form className="mb-8 flex gap-2" onSubmit={handleCreate}>
-        <input
-          className="flex-1 rounded-lg border border-border/50 bg-surface-raised px-4 py-2 focus:border-brand focus:outline-none"
+        <Input
+          aria-label="New deck name"
+          className="flex-1"
           onChange={(e) => setName(e.target.value)}
           placeholder="New deck name (optional)"
           type="text"
           value={name}
         />
-        <button
-          className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-white font-medium hover:bg-brand/90 disabled:opacity-50 disabled:cursor-not-allowed"
-          disabled={isCreating}
-          type="submit"
-        >
-          {isCreating ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Plus className="h-4 w-4" />
-          )}
+        <Button isLoading={isCreating} type="submit">
+          {isCreating ? null : <Plus className="h-4 w-4" />}
           {isCreating ? "Creating…" : "New deck"}
-        </button>
+        </Button>
       </form>
 
       {decks === null ? (
         <PageSpinner />
       ) : decks.length === 0 ? (
-        <div className="rounded-xl border border-border/30 bg-surface-raised/50 p-8 text-center text-content-subtle">
-          No decks yet. Create one above to get started.
-        </div>
+        <EmptyState
+          className="rounded-xl border border-border/30 bg-surface-raised/50"
+          description="Create one above to get started."
+          title="No decks yet"
+        />
       ) : (
         <ul className="space-y-3">
           {decks.map((deck) => (
@@ -115,18 +113,34 @@ export default function WorkshopIndex() {
                   Updated {new Date(deck.updatedAt).toLocaleString()}
                 </p>
               </Link>
-              <button
+              <Button
                 aria-label={`Delete ${deck.name}`}
-                className="ml-4 rounded p-2 text-content-subtle hover:text-red-500 hover:bg-red-500/10"
-                onClick={() => void handleDelete(deck.id)}
+                className="text-content-subtle hover:bg-status-critical/10 hover:text-status-critical"
+                onClick={() => setPendingDeleteId(deck.id)}
+                size="sm"
                 type="button"
+                variant="ghost"
               >
                 <Trash2 className="h-4 w-4" />
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
       )}
+
+      <ConfirmDialog
+        confirmLabel="Delete deck"
+        description="This will permanently remove the deck and its saved games. This cannot be undone."
+        destructive
+        onConfirm={() => {
+          if (pendingDeleteId !== null) void handleDelete(pendingDeleteId);
+        }}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteId(null);
+        }}
+        open={pendingDeleteId !== null}
+        title="Delete this deck?"
+      />
     </div>
   );
 }

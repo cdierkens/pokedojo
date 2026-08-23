@@ -65,7 +65,7 @@ export default function NewsletterDetail() {
       {/* Header */}
       <div className="mb-8">
         <Link
-          className="text-sm text-content-muted hover:text-brand transition-colors mb-4 inline-block"
+          className="text-sm text-content-subtle hover:text-brand transition-colors mb-4 inline-block"
           to="/newsletter"
         >
           ← All editions
@@ -75,17 +75,17 @@ export default function NewsletterDetail() {
             {formatDate(edition.id)}
           </h1>
           {edition.status === 'draft' && (
-            <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-yellow-500/20 text-yellow-400 uppercase">
+            <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-status-caution/20 text-status-caution uppercase">
               Draft
             </span>
           )}
           {edition.status === 'sent' && (
-            <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-green-500/20 text-green-400 uppercase">
+            <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-status-positive/20 text-status-positive uppercase">
               Sent
             </span>
           )}
           {edition.status === 'sending' && (
-            <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-400 uppercase">
+            <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-status-info/20 text-status-info uppercase">
               Sending
             </span>
           )}
@@ -122,7 +122,7 @@ export default function NewsletterDetail() {
 
                 return (
                   <div
-                    className="rounded-lg border border-border/50 bg-surface-100 p-5"
+                    className="rounded-lg border border-border/50 bg-surface-raised p-5"
                     key={`${section.category}-${String(i)}`}
                   >
                     <h3 className="font-semibold text-content-primary mb-2">
@@ -136,7 +136,7 @@ export default function NewsletterDetail() {
                       <div className="flex flex-col gap-3">
                         {highlightSources.map((src) => (
                           <a
-                            className="block rounded-md border border-border/40 bg-surface-50 p-4 transition hover:border-brand hover:bg-surface-100"
+                            className="block rounded-md border border-border/40 bg-surface-50 p-4 transition hover:border-brand hover:bg-surface-raised"
                             href={src.url}
                             key={src.url}
                             rel="noopener noreferrer"
@@ -145,7 +145,7 @@ export default function NewsletterDetail() {
                             <h4 className="font-semibold text-brand mb-1.5 leading-snug hover:underline">
                               {src.title ?? src.label}
                             </h4>
-                            <p className="text-xs uppercase tracking-wide text-content-muted">
+                            <p className="text-xs uppercase tracking-wide text-content-subtle">
                               {highlightVerb(src.label)} on {src.label} ↗
                             </p>
                           </a>
@@ -156,14 +156,14 @@ export default function NewsletterDetail() {
                     {supportingSources.length > 0 && (
                       <div className="mt-4">
                         {highlightSources.length > 0 && (
-                          <p className="text-xs uppercase tracking-wide text-content-muted mb-2">
+                          <p className="text-xs uppercase tracking-wide text-content-subtle mb-2">
                             More coverage
                           </p>
                         )}
                         <div className="flex flex-col gap-2">
                           {supportingSources.map((src) => (
                             <a
-                              className="block rounded-md border border-border/30 bg-surface-50/50 px-3 py-2 transition hover:border-brand/60 hover:bg-surface-100"
+                              className="block rounded-md border border-border/30 bg-surface-subdued/50 px-3 py-2 transition hover:border-brand/60 hover:bg-surface-raised"
                               href={src.url}
                               key={src.url}
                               rel="noopener noreferrer"
@@ -172,7 +172,7 @@ export default function NewsletterDetail() {
                               <p className="text-sm text-brand mb-0.5 leading-snug hover:underline">
                                 {src.title ?? src.label}
                               </p>
-                              <p className="text-[10px] uppercase tracking-wide text-content-muted">
+                              <p className="text-[10px] uppercase tracking-wide text-content-subtle">
                                 {highlightVerb(src.label)} on {src.label} ↗
                               </p>
                             </a>

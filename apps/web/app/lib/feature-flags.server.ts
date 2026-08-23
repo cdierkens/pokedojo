@@ -46,7 +46,7 @@ export async function requireFlag(flag: FeatureFlag, request: Request): Promise<
 
 const NAV_ITEMS: NavItem[] = [
   { flag: "academy", label: "Academy", to: "/academy" },
-  { label: "Dispatch", to: "/articles" },
+  { label: "Articles", to: "/articles" },
   { label: "Newsletter", to: "/newsletter" },
   { label: "Toolbelt", to: "/toolbelt" },
   { flag: "dojo", label: "Dojo", to: "/dojo" },

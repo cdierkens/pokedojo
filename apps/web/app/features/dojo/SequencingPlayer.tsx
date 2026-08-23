@@ -2,6 +2,7 @@ import type { SequencingContext } from '@pokedojo/logic';
 import type { SequencingKataContent } from '@pokedojo/types';
 
 import { sequencingMachine } from '@pokedojo/logic';
+import { Button } from '@pokedojo/ui';
 import { useActor } from '@xstate/react';
 import { useEffect, useRef } from 'react';
 
@@ -75,7 +76,7 @@ export function SequencingPlayer({
 
   return (
     <div className="max-w-4xl mx-auto py-8">
-      <div className="text-sm text-content-muted mb-4">
+      <div className="text-sm text-content-subtle mb-4">
         Scenario {ctx.currentQuestionIndex + 1} of {ctx.questions.length}
       </div>
 
@@ -99,16 +100,19 @@ export function SequencingPlayer({
               {ctx.selectedOrder.map((actionId, i) => {
                 const action = question.actions.find((a) => a.id === actionId);
                 return (
-                  <button
-                    className="px-3 py-2 bg-brand/20 border border-brand rounded-lg text-sm flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                  <Button
+                    className="border-brand bg-brand/20 text-content-primary hover:bg-brand/30"
                     disabled={submittedRef.current}
                     key={actionId}
                     onClick={() => send({ actionId, type: 'REMOVE_ACTION' })}
+                    size="sm"
+                    type="button"
+                    variant="outline"
                   >
                     <span className="font-bold text-brand">{i + 1}</span>
                     {action?.text}
-                    <span className="text-content-muted">×</span>
-                  </button>
+                    <span className="text-content-subtle">×</span>
+                  </Button>
                 );
               })}
             </div>
@@ -119,32 +123,34 @@ export function SequencingPlayer({
             {question.actions
               .filter((a) => !ctx.selectedOrder.includes(a.id))
               .map((action) => (
-                <button
-                  className="w-full text-left p-3 border border-border rounded-lg hover:border-brand/50 hover:bg-brand/5 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                <Button
+                  className="w-full justify-start text-left font-normal"
                   disabled={submittedRef.current}
                   key={action.id}
                   onClick={() => send({ actionId: action.id, type: 'PLACE_ACTION' })}
+                  type="button"
+                  variant="outline"
                 >
                   {action.text}
-                </button>
+                </Button>
               ))}
           </div>
 
           {ctx.selectedOrder.length === question.actions.length && (
-            <button
-              className="mt-4 px-6 py-3 bg-brand text-white rounded-lg font-medium hover:bg-brand/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            <Button
               disabled={submittedRef.current}
               onClick={() => { submittedRef.current = true; send({ type: 'SUBMIT' }); }}
+              type="button"
             >
               Submit Order
-            </button>
+            </Button>
           )}
         </div>
       )}
 
       {state.matches('feedback') && (
         <div className="mt-6 space-y-4">
-          <div className={`p-4 rounded-lg ${ctx.lastAnswerCorrect ? 'bg-green-500/10' : 'bg-red-500/10'}`}>
+          <div className={`p-4 rounded-lg ${ctx.lastAnswerCorrect ? 'bg-status-positive/10' : 'bg-status-critical/10'}`}>
             <p className="text-sm font-medium mb-1">
               {ctx.lastAnswerCorrect ? '✅ Correct order!' : '❌ Incorrect order'}
             </p>
@@ -152,7 +158,7 @@ export function SequencingPlayer({
           </div>
 
           {!ctx.lastAnswerCorrect && (
-            <div className="text-sm text-content-muted">
+            <div className="text-sm text-content-subtle">
               <p className="font-medium mb-1">Correct order:</p>
               {[...question.actions]
                 .sort((a, b) => a.correctPosition - b.correctPosition)
@@ -162,12 +168,9 @@ export function SequencingPlayer({
             </div>
           )}
 
-          <button
-            className="px-6 py-3 bg-brand text-white rounded-lg font-medium hover:bg-brand/90 transition-colors"
-            onClick={() => send({ type: 'CONTINUE' })}
-          >
+          <Button onClick={() => send({ type: 'CONTINUE' })} type="button">
             Continue
-          </button>
+          </Button>
         </div>
       )}
     </div>

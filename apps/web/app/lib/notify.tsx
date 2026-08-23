@@ -1,3 +1,4 @@
+import { Button } from "@pokedojo/ui";
 import { X } from "lucide-react";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 
@@ -84,9 +85,9 @@ function useIdCounter() {
 }
 
 const TYPE_STYLES: Record<NotificationType, string> = {
-  error: "border-red-500/30 bg-red-500/10 text-red-300",
+  error: "border-status-critical/30 bg-status-critical/10 text-status-critical",
   info: "border-brand/30 bg-brand/10 text-brand-foreground",
-  success: "border-green-500/30 bg-green-500/10 text-green-200",
+  success: "border-status-positive/30 bg-status-positive/10 text-status-positive",
 };
 
 export function NotificationArea() {
@@ -108,14 +109,15 @@ export function NotificationArea() {
           role="alert"
         >
           <span className="flex-1">{n.message}</span>
-          <button
+          <Button
             aria-label="Dismiss notification"
-            className="shrink-0 rounded p-0.5 opacity-70 transition-opacity hover:opacity-100"
+            className="h-auto shrink-0 rounded p-0.5 opacity-70 hover:bg-transparent hover:opacity-100"
             onClick={() => ctx.dismiss(n.id)}
             type="button"
+            variant="ghost"
           >
             <X className="h-3.5 w-3.5" />
-          </button>
+          </Button>
         </div>
       ))}
     </div>

@@ -30,7 +30,7 @@ export function BeltOverview({ belts, progress }: BeltOverviewProps) {
           const isLocked = belt.order > 1 && !beltProgress;
           const earned = beltProgress?.beltEarned ?? false;
           const graduatedCount = beltProgress?.graduatedKatas.length ?? 0;
-          const colorClass = BELT_COLORS[belt.slug] ?? 'border-border bg-surface-secondary';
+          const colorClass = BELT_COLORS[belt.slug] ?? 'border-border bg-surface-raised';
 
           return (
             <div key={belt.slug}>
@@ -41,9 +41,9 @@ export function BeltOverview({ belts, progress }: BeltOverviewProps) {
                       <h3 className="text-lg font-semibold text-content-primary">
                         🔒 {belt.name}
                       </h3>
-                      <p className="text-sm text-content-muted">{belt.description}</p>
+                      <p className="text-sm text-content-subtle">{belt.description}</p>
                     </div>
-                    <span className="text-xs text-content-muted uppercase">Coming soon</span>
+                    <span className="text-xs text-content-subtle uppercase">Coming soon</span>
                   </div>
                 </div>
               ) : (
@@ -56,14 +56,14 @@ export function BeltOverview({ belts, progress }: BeltOverviewProps) {
                       <h3 className="text-lg font-semibold text-content-primary">
                         {earned ? '🏅' : '⚪'} {belt.name}
                       </h3>
-                      <p className="text-sm text-content-muted">{belt.description}</p>
+                      <p className="text-sm text-content-subtle">{belt.description}</p>
                     </div>
                     <div className="text-right">
                       <span className="text-sm text-content-secondary">
                         {graduatedCount}/{belt.kataRefs.length} katas
                       </span>
                       {earned && (
-                        <p className="text-xs text-green-400">Belt earned ✓</p>
+                        <p className="text-xs text-status-positive">Belt earned ✓</p>
                       )}
                     </div>
                   </div>

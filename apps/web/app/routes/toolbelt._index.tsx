@@ -1,7 +1,13 @@
 import { Activity, ClipboardCheck, Hammer, Search, Wrench } from "lucide-react";
-import { Link } from "react-router";
+import { Link, type LoaderFunctionArgs, useLoaderData } from "react-router";
 
+import { isEnabled } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
+
+export async function loader({ request }: LoaderFunctionArgs) {
+  const deckRadarEnabled = await isEnabled("deck-radar", request);
+  return { deckRadarEnabled };
+}
 
 export function meta() {
   return buildMeta({
@@ -12,6 +18,7 @@ export function meta() {
 }
 
 export default function ToolbeltIndex() {
+  const { deckRadarEnabled } = useLoaderData<typeof loader>();
   return (
     <div className="container mx-auto px-6 py-12 max-w-4xl">
       <div className="mb-10">
@@ -26,7 +33,7 @@ export default function ToolbeltIndex() {
 
       <div className="grid gap-6 md:grid-cols-2">
         <Link
-          className="group rounded-xl border border-border/50 bg-surface p-6 hover:border-brand/50 hover:shadow-lg transition-all"
+          className="group rounded-xl border border-border/50 bg-surface-raised p-6 hover:border-brand/50 hover:shadow-lg transition-all"
           to="/toolbelt/deck-check"
         >
           <div className="flex items-center gap-3 mb-3">
@@ -43,26 +50,28 @@ export default function ToolbeltIndex() {
           </p>
         </Link>
 
-        <Link
-          className="group rounded-xl border border-border/50 bg-surface p-6 hover:border-brand/50 hover:shadow-lg transition-all"
-          to="/toolbelt/deck-audit"
-        >
-          <div className="flex items-center gap-3 mb-3">
-            <div className="rounded-lg bg-brand/10 p-2.5">
-              <Activity className="h-6 w-6 text-brand" />
+        {deckRadarEnabled ? (
+          <Link
+            className="group rounded-xl border border-border/50 bg-surface-raised p-6 hover:border-brand/50 hover:shadow-lg transition-all"
+            to="/toolbelt/deck-audit"
+          >
+            <div className="flex items-center gap-3 mb-3">
+              <div className="rounded-lg bg-brand/10 p-2.5">
+                <Activity className="h-6 w-6 text-brand" />
+              </div>
+              <h2 className="text-xl font-semibold group-hover:text-brand transition-colors">
+                Deck Health Audit
+              </h2>
             </div>
-            <h2 className="text-xl font-semibold group-hover:text-brand transition-colors">
-              Deck Health Audit
-            </h2>
-          </div>
-          <p className="text-content-subtle text-sm leading-relaxed">
-            Analyze your deck against archetype profiles from tournament data —
-            find missing staples, incomplete combos, and unusual tech choices.
-          </p>
-        </Link>
+            <p className="text-content-subtle text-sm leading-relaxed">
+              Analyze your deck against archetype profiles from tournament data —
+              find missing staples, incomplete combos, and unusual tech choices.
+            </p>
+          </Link>
+        ) : null}
 
         <Link
-          className="group rounded-xl border border-border/50 bg-surface p-6 hover:border-brand/50 hover:shadow-lg transition-all"
+          className="group rounded-xl border border-border/50 bg-surface-raised p-6 hover:border-brand/50 hover:shadow-lg transition-all"
           to="/toolbelt/workshop"
         >
           <div className="flex items-center gap-3 mb-3">
@@ -80,7 +89,7 @@ export default function ToolbeltIndex() {
         </Link>
 
         <Link
-          className="group rounded-xl border border-border/50 bg-surface p-6 hover:border-brand/50 hover:shadow-lg transition-all"
+          className="group rounded-xl border border-border/50 bg-surface-raised p-6 hover:border-brand/50 hover:shadow-lg transition-all"
           to="/toolbelt/card-search"
         >
           <div className="flex items-center gap-3 mb-3">

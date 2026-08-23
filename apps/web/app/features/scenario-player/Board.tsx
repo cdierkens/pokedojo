@@ -20,12 +20,12 @@ export function Board({ onCardClick, onDiscardInspect, opponentBoard, opponentHa
       <div className="mb-4 pb-4 border-b border-border/50">
         <div className="grid grid-cols-3 gap-4">
           <div className="flex flex-col items-center">
-            <span className="text-xs text-content-muted uppercase tracking-wider">Prizes</span>
+            <span className="text-xs text-content-subtle uppercase tracking-wider">Prizes</span>
             <span className="text-2xl font-bold text-content-secondary">{opponentBoard.prizes}</span>
           </div>
 
           <div className="flex flex-col items-center gap-2">
-            <span className="text-xs text-content-muted uppercase tracking-wider">Bench</span>
+            <span className="text-xs text-content-subtle uppercase tracking-wider">Bench</span>
             <motion.div className="flex gap-1.5 flex-nowrap overflow-x-auto pb-1" layout>
               <AnimatePresence mode="popLayout">
                 {opponentBoard.bench.map(id => (
@@ -46,7 +46,7 @@ export function Board({ onCardClick, onDiscardInspect, opponentBoard, opponentHa
               ))}
             </motion.div>
             <div className="mt-2">
-              <span className="text-xs text-content-muted uppercase tracking-wider">Active</span>
+              <span className="text-xs text-content-subtle uppercase tracking-wider">Active</span>
               <div className="mt-1">
                 <Card cardId={opponentBoard.active} onClick={() => onCardClick?.(opponentBoard.active)} size="lg" />
               </div>
@@ -69,18 +69,18 @@ export function Board({ onCardClick, onDiscardInspect, opponentBoard, opponentHa
       <div>
         <div className="grid grid-cols-3 gap-4">
           <div className="flex flex-col items-center">
-            <span className="text-xs text-content-muted uppercase tracking-wider">Prizes</span>
+            <span className="text-xs text-content-subtle uppercase tracking-wider">Prizes</span>
             <span className="text-2xl font-bold text-brand">{playerBoard.prizes}</span>
           </div>
 
           <div className="flex flex-col items-center gap-2">
             <div className="mb-2">
-              <span className="text-xs text-content-muted uppercase tracking-wider">Active</span>
+              <span className="text-xs text-content-subtle uppercase tracking-wider">Active</span>
               <div className="mt-1">
                 <Card cardId={playerBoard.active} onClick={() => onCardClick?.(playerBoard.active)} size="lg" />
               </div>
             </div>
-            <span className="text-xs text-content-muted uppercase tracking-wider">Bench</span>
+            <span className="text-xs text-content-subtle uppercase tracking-wider">Bench</span>
             <motion.div className="flex gap-1.5 flex-nowrap overflow-x-auto pb-1" layout>
               <AnimatePresence mode="popLayout">
                 {playerBoard.bench.map(id => (

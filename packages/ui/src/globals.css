@@ -12,6 +12,7 @@
     --surface-raised: 213 100% 95%;
     --surface-subdued: 213 100% 98%;
     --surface-sunken: 213 100% 90%;
+    --overlay: 213 100% 4%;
 
     --content-secondary: 213 50% 40%;
     --content-subtle: 213 40% 60%;
@@ -63,6 +64,7 @@
     --surface-raised: 213 100% 14%; /* #001f45 (Oxford Navy) */
     --surface-subdued: 213 100% 10%; /* Subtle middle ground */
     --surface-sunken: 213 100% 5%; /* Deep black-navy */
+    --overlay: 213 100% 4%;
 
     --content-secondary: 212 73% 73%; /* #88B6EB (Light Blue) */
     --content-subtle: 210 50% 60%; /* #6699CC (Slate Blue) */
