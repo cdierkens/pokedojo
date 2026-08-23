@@ -30,7 +30,7 @@ export { CardFunctionClassifierLive, makeCardFunctionClassifier } from './querie
 export { CardFunctionClassifier, CardFunctionClassifyError } from './queries/card-function-classifier.js';
 export type { CardFunctionClassifierError } from './queries/card-function-classifier.js';
 export { CARD_FUNCTION_EVAL_CASES, CardFunctionEvalError, runCardFunctionEval } from './queries/card-function-eval.js';
-export type { EvalCase, EvalResult } from './queries/card-function-eval.js';
+export type { EvalCase, EvalResult, EvalTargetExpectation } from './queries/card-function-eval.js';
 export { CardFunctionQueryParserLive, makeCardFunctionQueryParser } from "./queries/card-function-parser-live.js";
 export { CardFunctionQueryParser } from "./queries/card-function-parser.js";
 export { CardFunctionParseError } from "./queries/card-function-parser.js";

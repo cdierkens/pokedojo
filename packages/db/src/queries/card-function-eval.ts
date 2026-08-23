@@ -21,12 +21,19 @@ import {
  * expected set. This is the acceptance gate for classifier prompt changes.
  */
 
+export interface EvalTargetExpectation {
+  readonly function: CardFunctionVerb;
+  readonly target: string;
+}
+
 export interface EvalCase {
   readonly cardId: string;
   /** Function verbs the classifier must produce for this card. */
   readonly expected: readonly CardFunctionVerb[];
   /** Function verbs that MUST NOT appear for this card. */
   readonly forbidden?: readonly CardFunctionVerb[];
+  /** Function × target relations the classifier must produce (pins closed vocabularies). */
+  readonly expectedTargets?: readonly EvalTargetExpectation[];
 }
 
 export const CARD_FUNCTION_EVAL_CASES: readonly EvalCase[] = [
@@ -39,6 +46,11 @@ export const CARD_FUNCTION_EVAL_CASES: readonly EvalCase[] = [
   { cardId: "SSP-076", expected: ["pivot"] }, // Latias ex
   { cardId: "SFA-020", expected: ["snipe"] }, // Dusknoir
   { cardId: "TWM-130", expected: ["spread"], forbidden: ["snipe", "gust"] }, // Dragapult ex
+  { cardId: "PRE-004", expected: ["lock"], expectedTargets: [{ function: "lock", target: "item" }] }, // Budew — Itchy Pollen
+  { cardId: "TWM-153", expected: ["lock"], expectedTargets: [{ function: "lock", target: "tool" }] }, // Jamming Tower
+  { cardId: "ASC-044", expected: ["lock"], expectedTargets: [{ function: "lock", target: "retreat" }] }, // Sneasel — Beset
+  { cardId: "SSP-045", expected: ["lock"], expectedTargets: [{ function: "lock", target: "attack" }] }, // Walrein — Frigid Fangs
+  { cardId: "TWM-094", expected: ["lock"], expectedTargets: [{ function: "lock", target: "supporter" }] }, // Scream Tail ex — Scream
 ];
 
 export interface EvalResult {
@@ -79,7 +91,7 @@ export function runCardFunctionEval(
   });
 }
 
-function evalCase(
+export function evalCase(
   cards: CardSearch,
   vertex: VertexAiService,
   c: EvalCase,
@@ -113,13 +125,17 @@ function evalCase(
       ),
     );
 
-    const actual = [...new Set(applyPrimary(normalizeEntries(parsed.entries)).map((e) => e.function))];
+    const entries = applyPrimary(normalizeEntries(parsed.entries));
+    const actual = [...new Set(entries.map((e) => e.function))];
     const missing = c.expected.filter((v) => !actual.includes(v));
     const forbiddenHit = (c.forbidden ?? []).filter((v) => actual.includes(v));
-    const passed = missing.length === 0 && forbiddenHit.length === 0;
+    const targetMisses = (c.expectedTargets ?? []).filter(
+      (expected) => !entries.some((e) => e.function === expected.function && e.target === expected.target),
+    );
+    const passed = missing.length === 0 && forbiddenHit.length === 0 && targetMisses.length === 0;
     const message = passed
       ? undefined
-      : `missing=[${missing.join(",") || "-"}] forbidden=[${forbiddenHit.join(",") || "-"}]`;
+      : `missing=[${missing.join(",") || "-"}] forbidden=[${forbiddenHit.join(",") || "-"}] target-miss=[${targetMisses.map((t) => `${t.function}:${t.target}`).join(",") || "-"}]`;
 
     return { actual, cardId: c.cardId, expected: c.expected, message, passed };
   });
