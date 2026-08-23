@@ -9,7 +9,7 @@
  * This mirrors apps/ingest/src/summarize/gemini.ts so both sides share one
  * prompt/response contract. Embeddings are added in a later plan.
  */
-import { Context, Data, Duration, Effect, Layer } from "effect";
+import { Context, Data, Duration, Effect, Layer, Schedule } from "effect";
 import { GoogleAuth } from "google-auth-library";
 
 // ---------------------------------------------------------------------------
@@ -92,6 +92,14 @@ export function extractVertexText(json: unknown): string | undefined {
   if (!hasKey(part, "text")) return undefined;
   const text = part.text;
   return typeof text === "string" ? text : undefined;
+}
+
+/**
+ * True iff a Vertex HTTP status is transient and worth a bounded retry:
+ * 429 (resource exhausted / quota) and 503 (service unavailable).
+ */
+export function isRetryableStatus(status: number | undefined): boolean {
+  return status === 429 || status === 503;
 }
 
 export function parseEmbeddingsBatch(json: unknown): readonly (readonly number[])[] | undefined {
@@ -236,6 +244,11 @@ const makeVertexAiService = Effect.gen(function* () {
       Effect.timeoutFail({
         duration: TIMEOUT,
         onTimeout: () => new VertexAiError({ message: "Vertex AI request timed out (300s)" }),
+      }),
+      Effect.retry({
+        schedule: Schedule.exponential(Duration.seconds(1), 2),
+        times: 4,
+        while: (e) => isRetryableStatus(e.status),
       }),
     );
 

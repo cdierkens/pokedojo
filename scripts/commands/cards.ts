@@ -86,6 +86,16 @@ const reclassifyFunctionsOption = Options.boolean("reclassify-functions").pipe(
   Options.withDescription("Bulk reclassify the Standard card pool (overwrites llm tags, skips manual/seed)"),
 );
 
+const reclassifyLimitOption = Options.integer("limit").pipe(
+  Options.optional,
+  Options.withDescription("Reclassify at most N cards (for --reclassify-functions)"),
+);
+
+const reclassifyResumeOption = Options.boolean("resume").pipe(
+  Options.withDefault(false),
+  Options.withDescription("Resume --reclassify-functions from the persisted cursor"),
+);
+
 const searchFunctionsOption = Options.text("search-functions").pipe(
   Options.optional,
   Options.withDescription("Search cards by function (e.g. 'what heals a big ex')"),
@@ -228,10 +238,10 @@ function candidateDocIds(raw: string): string[] {
 
 export const cardsCommand = Command.make(
   "cards",
-  { all: allOption, evalFunctions: evalFunctionsOption, exact: exactOption, id: idOption, json: jsonOption, name: needleArg, reclassifyFunctions: reclassifyFunctionsOption, reviewFunctions: reviewFunctionsOption, searchFunctions: searchFunctionsOption },
+  { all: allOption, evalFunctions: evalFunctionsOption, exact: exactOption, id: idOption, json: jsonOption, limit: reclassifyLimitOption, name: needleArg, reclassifyFunctions: reclassifyFunctionsOption, resume: reclassifyResumeOption, reviewFunctions: reviewFunctionsOption, searchFunctions: searchFunctionsOption },
 ).pipe(
   Command.withDescription("Look up printed card text from the Firestore card registry"),
-  Command.withHandler(({ all, evalFunctions, exact, id, json, name, reclassifyFunctions, reviewFunctions, searchFunctions }) =>
+  Command.withHandler(({ all, evalFunctions, exact, id, json, limit, name, reclassifyFunctions, resume, reviewFunctions, searchFunctions }) =>
     Effect.gen(function* () {
       const search = yield* CardSearch;
 
@@ -240,8 +250,14 @@ export const cardsCommand = Command.make(
         const { db } = yield* FirestoreClient;
         const classifier = yield* CardFunctionClassifier;
         const store = makeFirestoreReclassifyStore(db);
-        const done = yield* reclassifyStandardPool(store, classifier);
-        console.log(`Reclassified ${done} card(s).`);
+        const result = yield* reclassifyStandardPool(store, classifier, {
+          limit: Option.getOrUndefined(limit),
+          resume,
+        });
+        console.log(`Reclassified ${result.processed} card(s) (${result.failed.length} failed).`);
+        if (result.failed.length > 0) {
+          console.log(`Failed: ${result.failed.join(", ")}`);
+        }
         return;
       }
 

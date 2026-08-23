@@ -36,7 +36,7 @@ export { CardFunctionQueryParser } from "./queries/card-function-parser.js";
 export { CardFunctionParseError } from "./queries/card-function-parser.js";
 export { makeFirestoreReclassifyStore } from './queries/card-function-reclassify-firestore.js';
 export { BulkReclassifyError, reclassifyStandardPool } from './queries/card-function-reclassify.js';
-export type { ReclassifyOptions, ReclassifyStore } from './queries/card-function-reclassify.js';
+export type { ReclassifyOptions, ReclassifyResult, ReclassifyStore } from './queries/card-function-reclassify.js';
 
 export { CardFunctionSearchLive, makeCardFunctionSearch } from "./queries/card-function-search-live.js";
 export type { CardFunctionSearchDeps } from "./queries/card-function-search-live.js";

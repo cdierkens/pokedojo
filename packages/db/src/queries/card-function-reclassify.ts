@@ -18,6 +18,14 @@ import { MANUAL_FUNCTION_SEED } from "../seed/card-functions-manual.js";
 export interface ReclassifyOptions {
   readonly concurrency?: number;
   readonly limit?: number;
+  /** When true, resume from the persisted cursor; otherwise start from the beginning. */
+  readonly resume?: boolean;
+}
+
+/** Outcome of a reclassification pass — processed count plus the doc IDs that failed. */
+export interface ReclassifyResult {
+  readonly failed: readonly string[];
+  readonly processed: number;
 }
 
 /** Minimal Firestore seam so the orchestration is testable without real Firestore. */
@@ -33,14 +41,15 @@ export class BulkReclassifyError extends Data.TaggedError("BulkReclassifyError")
   readonly message: string;
 }> {}
 
-/** Reclassify the Standard pool; returns the number of cards processed. */
+/** Reclassify the Standard pool; returns the number of cards processed plus any that failed. */
 export function reclassifyStandardPool(
   store: ReclassifyStore,
   classifier: CardFunctionClassifier,
   opts?: ReclassifyOptions,
-): Effect.Effect<number, BulkReclassifyError> {
+): Effect.Effect<ReclassifyResult, BulkReclassifyError> {
   const concurrency = opts?.concurrency ?? 8;
   const limit = opts?.limit ?? Number.POSITIVE_INFINITY;
+  const resume = opts?.resume === true;
 
   return Effect.gen(function* () {
     yield* Effect.all(
@@ -50,22 +59,30 @@ export function reclassifyStandardPool(
 
     const cardIds = yield* store.listStandardCardIds();
     const cursor = yield* store.readCursor();
-    const start = cursor !== null ? cardIds.indexOf(cursor) + 1 : 0;
+    // A stale cursor (a docId no longer in the Standard pool) has indexOf -1,
+    // which makes `start` 0 — a safe fallback to a fresh run.
+    const start = resume && cursor !== null ? cardIds.indexOf(cursor) + 1 : 0;
     const remaining = cardIds.slice(Math.max(0, start)).slice(0, limit);
 
-    let done = 0;
+    let processed = 0;
+    const failed: string[] = [];
     for (let i = 0; i < remaining.length; i += concurrency) {
       const batch = remaining.slice(i, i + concurrency);
-      yield* Effect.all(
+      const results = yield* Effect.all(
         batch.map((id) => classifier.reclassify(id).pipe(Effect.either)),
         { concurrency },
       );
+      for (let j = 0; j < batch.length; j++) {
+        const id = batch[j];
+        const res = results[j];
+        if (id !== undefined && res?._tag === "Left") failed.push(id);
+      }
+      processed += batch.length;
       const last = batch[batch.length - 1];
       if (last !== undefined) yield* store.writeCursor(last);
-      done += batch.length;
     }
 
-    return done;
+    return { failed, processed };
   });
 }
 
