@@ -46,9 +46,10 @@ describe("reclassifyStandardPool", () => {
     const { state, store } = makeStore(cardIds);
     const reclassified: string[] = [];
 
-    const done = await Effect.runPromise(reclassifyStandardPool(store, makeClassifier(reclassified)));
+    const result = await Effect.runPromise(reclassifyStandardPool(store, makeClassifier(reclassified)));
 
-    expect(done).toBe(2);
+    expect(result.processed).toBe(2);
+    expect(result.failed).toEqual([]);
     expect(reclassified).toEqual(["SSP-076", "TWM-130"]);
     for (const docId of MANUAL_FUNCTION_SEED.keys()) {
       expect(state.seedUpserts).toContain(docId);
@@ -58,9 +59,9 @@ describe("reclassifyStandardPool", () => {
   it("persists the cursor after each batch", async () => {
     const { state, store } = makeStore(["A-001", "B-002", "C-003", "D-004"]);
 
-    const done = await Effect.runPromise(reclassifyStandardPool(store, makeClassifier([]), { concurrency: 2 }));
+    const result = await Effect.runPromise(reclassifyStandardPool(store, makeClassifier([]), { concurrency: 2 }));
 
-    expect(done).toBe(4);
+    expect(result.processed).toBe(4);
     expect(state.cursorsWritten).toEqual(["B-002", "D-004"]);
   });
 
@@ -68,32 +69,32 @@ describe("reclassifyStandardPool", () => {
     const { store } = makeStore(["A-001", "B-002", "C-003"], "B-002");
     const reclassified: string[] = [];
 
-    const done = await Effect.runPromise(reclassifyStandardPool(store, makeClassifier(reclassified), { resume: true }));
+    const result = await Effect.runPromise(reclassifyStandardPool(store, makeClassifier(reclassified), { resume: true }));
 
     expect(reclassified).toEqual(["C-003"]);
-    expect(done).toBe(1);
+    expect(result.processed).toBe(1);
   });
 
   it("starts fresh by default even when a cursor is persisted", async () => {
     const { store } = makeStore(["A-001", "B-002", "C-003"], "B-002");
     const reclassified: string[] = [];
 
-    const done = await Effect.runPromise(reclassifyStandardPool(store, makeClassifier(reclassified)));
+    const result = await Effect.runPromise(reclassifyStandardPool(store, makeClassifier(reclassified)));
 
     expect(reclassified).toEqual(["A-001", "B-002", "C-003"]);
-    expect(done).toBe(3);
+    expect(result.processed).toBe(3);
   });
 
   it("honors the limit option and stops after N cards", async () => {
     const { state, store } = makeStore(["A-001", "B-002", "C-003", "D-004"]);
 
-    const done = await Effect.runPromise(reclassifyStandardPool(store, makeClassifier([]), { limit: 2 }));
+    const result = await Effect.runPromise(reclassifyStandardPool(store, makeClassifier([]), { limit: 2 }));
 
-    expect(done).toBe(2);
+    expect(result.processed).toBe(2);
     expect(state.cursorsWritten).toEqual(["B-002"]);
   });
 
-  it("continues past per-card failures", async () => {
+  it("continues past per-card failures and reports the failed ids", async () => {
     const classifier: CardFunctionClassifier = {
       classify: () => Effect.succeed([]),
       classifyMany: () => Effect.succeed(new Map()),
@@ -101,8 +102,9 @@ describe("reclassifyStandardPool", () => {
     };
     const { store } = makeStore(["A-001", "B-002", "C-003"]);
 
-    const done = await Effect.runPromise(reclassifyStandardPool(store, classifier));
+    const result = await Effect.runPromise(reclassifyStandardPool(store, classifier));
 
-    expect(done).toBe(3);
+    expect(result.processed).toBe(3);
+    expect(result.failed).toEqual(["B-002"]);
   });
 });

@@ -250,11 +250,14 @@ export const cardsCommand = Command.make(
         const { db } = yield* FirestoreClient;
         const classifier = yield* CardFunctionClassifier;
         const store = makeFirestoreReclassifyStore(db);
-        const done = yield* reclassifyStandardPool(store, classifier, {
+        const result = yield* reclassifyStandardPool(store, classifier, {
           limit: Option.getOrUndefined(limit),
           resume,
         });
-        console.log(`Reclassified ${done} card(s).`);
+        console.log(`Reclassified ${result.processed} card(s) (${result.failed.length} failed).`);
+        if (result.failed.length > 0) {
+          console.log(`Failed: ${result.failed.join(", ")}`);
+        }
         return;
       }
 
