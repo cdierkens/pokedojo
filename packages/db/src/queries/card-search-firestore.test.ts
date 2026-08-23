@@ -263,4 +263,40 @@ describe("card-search-firestore", () => {
       expect(result?.energyType).toBeNull();
     });
   });
+
+  describe("image resolution", () => {
+    it("appends the high.webp variant to TCGdex base image URLs", async () => {
+      const db = buildMockDb([], {
+        "SSP-076": {
+          category: "Pokemon",
+          image: "https://assets.tcgdex.net/en/sv/sv08/076",
+          name: "Latias ex",
+          regulationMark: "H",
+          setName: "Surging Sparks",
+        },
+      });
+      const search = makeCardSearch(db);
+
+      const result = await Effect.runPromise(search.getByDocId("SSP-076"));
+
+      expect(result?.image).toBe("https://assets.tcgdex.net/en/sv/sv08/076/high.webp");
+    });
+
+    it("leaves already-resolvable image URLs untouched", async () => {
+      const db = buildMockDb([], {
+        "SSP-076": {
+          category: "Pokemon",
+          image: "https://assets.tcgdex.net/en/sv/sv08/076/high.webp",
+          name: "Latias ex",
+          regulationMark: "H",
+          setName: "Surging Sparks",
+        },
+      });
+      const search = makeCardSearch(db);
+
+      const result = await Effect.runPromise(search.getByDocId("SSP-076"));
+
+      expect(result?.image).toBe("https://assets.tcgdex.net/en/sv/sv08/076/high.webp");
+    });
+  });
 });
