@@ -257,4 +257,41 @@ describe("TransformerRunner", () => {
     const errors = saved?.errors;
     expect(errors).toContain("LLM timeout");
   });
+
+  it("keeps the previous watermark when the pipeline fails", async () => {
+    const failingPipeline: Pipeline = {
+      description: "Failing test",
+      inputQuery: () => ({ contentType: "article" }),
+      name: "fail-pipeline",
+      passes: [
+        {
+          execute: () => Effect.fail(new PassExecutionError({ message: "LLM timeout", pass: "fail-pass" })),
+          name: "fail-pass",
+          outputSchema: Schema.Unknown,
+        },
+      ],
+    };
+
+    const fsData: Record<string, Record<string, unknown>> = {
+      "transformer_runs/fail-pipeline": {
+        lastWatermark: "2026-05-01T00:00:00Z",
+        pipelineName: "fail-pipeline",
+        status: "completed",
+      },
+    };
+    const layer = buildLayer([mockItem], fsData);
+
+    const result = await Effect.runPromise(
+      TransformerRunner.pipe(
+        Effect.flatMap((runner) => runner.run({ pipeline: failingPipeline })),
+        Effect.provide(layer),
+      ),
+    );
+
+    expect(result.pipelineResult.status).toBe("failed");
+    const saved: Record<string, unknown> | undefined = fsData["transformer_runs/fail-pipeline"];
+    expect(saved?.status).toBe("failed");
+    expect(saved?.lastWatermark).toBe("2026-05-01T00:00:00Z");
+    expect(saved?.errors).toContain("LLM timeout");
+  });
 });

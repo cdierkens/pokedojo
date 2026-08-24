@@ -163,6 +163,7 @@ export const TransformerRunnerLive = Layer.effect(
 
           // 5. Update watermark (unless dry-run)
           if (!dryRun) {
+            const failed = pipelineResult.status === "failed";
             const newestIngested = rawItems.reduce(
               (max, item) => (item.ingested_at > max ? item.ingested_at : max),
               rawItems[0].ingested_at,
@@ -172,10 +173,12 @@ export const TransformerRunnerLive = Layer.effect(
               errors: pipelineResult.passResults.flatMap((p) => [...p.errors]),
               itemsProcessed: rawItems.length,
               lastRunAt: new Date().toISOString(),
-              lastWatermark: newestIngested,
+              // On failure, keep the previous watermark so the failed batch is
+              // retried next run instead of being silently skipped.
+              lastWatermark: failed ? (lastRun?.lastWatermark ?? "") : newestIngested,
               outputCount: pipelineResult.outputs.length,
               pipelineName: pipeline.name,
-              status: pipelineResult.status === "failed" ? "failed" : "completed",
+              status: failed ? "failed" : "completed",
             });
           }
 
