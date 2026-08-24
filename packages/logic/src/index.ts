@@ -1,6 +1,7 @@
 /**
  * Logic for PokeDojo
  */
+export * from "./card-dedupe/index.js";
 export * from "./card-function/index.js";
 export * from "./card-registry/index.js";
 export * from "./deck-audit/index.js";
