@@ -10,6 +10,8 @@ import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
 import { GeminiService, GeminiServiceLive } from "../summarize/gemini.js";
 import { createArchetypeProfilerPipelineWithSink } from "../transform/archetype-profiler/pipeline.js";
 import { TransformerBQReaderLive } from "../transform/bq-reader-live.js";
+import { makeCardNormalizerPipeline } from "../transform/card-normalizer/pipeline.js";
+import { createCardNormalizerSink } from "../transform/card-normalizer/sink.js";
 import { makeDecisionTrainerPipeline } from "../transform/decision-trainer/pipeline.js";
 import { createDecisionTrainerSink } from "../transform/decision-trainer/sink.js";
 import { createMatchupBaselinePipelineWithSink } from "../transform/matchup-baseline/pipeline.js";
@@ -45,6 +47,7 @@ export const transformHandler = Effect.gen(function* () {
   const firestoreClient = yield* FirestoreClient;
   const pipelines: Record<string, Pipeline> = {
     "archetype-profiler": createArchetypeProfilerPipelineWithSink(firestoreClient.db),
+    "card-normalizer": makeCardNormalizerPipeline(createCardNormalizerSink(firestoreClient.db)),
     "decision-trainer": makeDecisionTrainerPipeline(createDecisionTrainerSink(firestoreClient.db)),
     "matchup-baseline": createMatchupBaselinePipelineWithSink(firestoreClient.db),
   };
