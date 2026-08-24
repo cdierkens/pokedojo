@@ -128,26 +128,24 @@ const program = Effect.gen(function* () {
       if (decision.kind === "conflict") {
         counts.conflict++;
         yield* Effect.logWarning(`[dedupe] conflict (names differ): ${doc.id} vs ${plan.canonical}`);
-        continue;
-      }
-      if (decision.kind === "delete") {
+      } else if (decision.kind === "delete") {
         counts.deleted++;
         yield* Effect.logInfo(`[dedupe] delete ${doc.id} (canonical ${plan.canonical} exists)`);
         if (!dryRun) pending.push({ ref: doc.ref, type: "delete" });
-        continue;
+      } else {
+        counts.rewritten++;
+        yield* Effect.logInfo(`[dedupe] rewrite ${doc.id} -> ${plan.canonical}`);
+        if (!dryRun) {
+          pending.push({ ref: doc.ref, type: "delete" });
+          pending.push({ data: doc.data(), ref: canonicalRef, type: "set" });
+        }
       }
-      // rewrite
-      counts.rewritten++;
-      yield* Effect.logInfo(`[dedupe] rewrite ${doc.id} -> ${plan.canonical}`);
-      if (!dryRun) {
-        pending.push({ ref: doc.ref, type: "delete" });
-        pending.push({ data: doc.data(), ref: canonicalRef, type: "set" });
+
+      if (pending.length >= BATCH_LIMIT) {
+        yield* flush();
       }
     }
 
-    if (pending.length >= BATCH_LIMIT) {
-      yield* flush();
-    }
     lastDoc = snap.docs[snap.docs.length - 1];
   }
 
