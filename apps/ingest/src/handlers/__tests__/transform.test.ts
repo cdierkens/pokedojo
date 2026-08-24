@@ -19,4 +19,10 @@ describe("Transform handler", () => {
     expect(source).toContain("createMatchupBaselinePipelineWithSink");
     expect(source).toContain('"matchup-baseline": createMatchupBaselinePipelineWithSink(firestoreClient.db)');
   });
+
+  it("wires card-normalizer to a sink-backed pipeline", () => {
+    const source = readFileSync(fileURLToPath(new URL("../transform.ts", import.meta.url)), "utf8");
+    expect(source).toContain("createCardNormalizerSink");
+    expect(source).toContain('"card-normalizer": makeCardNormalizerPipeline(createCardNormalizerSink(firestoreClient.db))');
+  });
 });

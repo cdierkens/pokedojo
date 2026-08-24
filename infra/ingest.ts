@@ -404,6 +404,31 @@ export function createIngestInfra(args: {
         },
     });
 
+    // --- Cloud Scheduler: card projection (Firestore read model) ---
+
+    new gcp.cloudscheduler.Job("card-normalizer-daily", {
+        name: "pokedojo-card-normalizer-daily",
+        description: "Daily card-normalizer transform — projects tcgdex BQ rows into Firestore cards/sets (30min after card sync)",
+        schedule: "30 8 * * *", // 8:30am UTC daily (after card sync completes)
+        timeZone: "Etc/UTC",
+        region,
+        httpTarget: {
+            uri: pulumi.interpolate`${ingestService.uri}/transform/card-normalizer`,
+            httpMethod: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: Buffer.from(JSON.stringify({})).toString("base64"),
+            oidcToken: {
+                serviceAccountEmail: ingestSa.email,
+            },
+        },
+        retryConfig: {
+            retryCount: 3,
+            minBackoffDuration: "60s",
+            maxBackoffDuration: "300s",
+            maxDoublings: 2,
+        },
+    });
+
     // --- Cloud Scheduler: daily tournament sync ---
 
     new gcp.cloudscheduler.Job("tournament-sync-daily", {
