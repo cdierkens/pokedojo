@@ -76,6 +76,23 @@ function makeSetRow(overrides: Partial<RawItemRow> = {}): RawItemRow {
   };
 }
 
+function makeSetRowFor(liveCode: string, tcgdexId: string, name: string, paddingWidth = 3): RawItemRow {
+  return makeSetRow({
+    metadata: {
+      cardCount: 100,
+      era: "sv",
+      liveCode,
+      name,
+      paddingWidth,
+      releaseDate: null,
+      tcgdexId,
+    },
+    row_id: `tcgdex:set:${tcgdexId}:run1`,
+    source_item_id: `set:${tcgdexId}`,
+    title: name,
+  });
+}
+
 describe("card-normalizer pass", () => {
   it("normalizes set rows into NormalizedSetDoc", async () => {
     const items = [makeSetRow()];
@@ -96,11 +113,11 @@ describe("card-normalizer pass", () => {
   });
 
   it("normalizes card rows into NormalizedCardDoc", async () => {
-    const items = [makeCardRow()];
+    const items = [makeSetRow(), makeCardRow()];
     const result = await Effect.runPromise(normalizePass.execute(items, STUB_CTX));
 
-    expect(result).toHaveLength(1);
-    expect(result[0]).toMatchObject({
+    const card = result.find((r) => r.collection === "cards");
+    expect(card).toMatchObject({
       attacks: [{ cost: ["Fire", "Fire"], damage: "120", name: "Flamethrower" }],
       collection: "cards",
       docId: "SSP-076",
@@ -113,34 +130,37 @@ describe("card-normalizer pass", () => {
       types: ["Fire"],
     });
     // searchTokens should include name + attack name tokens
-    expect(result[0]).toHaveProperty("searchTokens", expect.arrayContaining(["charizard", "flamethrower"]));
+    expect(card).toHaveProperty("searchTokens", expect.arrayContaining(["charizard", "flamethrower"]));
   });
 
   it("passes through extended Pokémon fields (evolveFrom, weaknesses, suffix, dexId)", async () => {
-    const items = [makeCardRow({
-      metadata: {
-        category: "Pokemon",
-        dexId: [160],
-        evolveFrom: "Croconaw",
-        hp: 370,
-        liveCode: "ASC",
-        localId: "274",
-        name: "Mega Feraligatr ex",
-        resistances: [{ type: "Water", value: "-30" }],
-        setId: "me02.5",
-        setName: "Ascended Heroes",
-        suffix: "ex",
-        types: ["Water"],
-        weaknesses: [{ type: "Lightning", value: "×2" }],
-      },
-      row_id: "tcgdex:me02.5-274:run1",
-      source_item_id: "me02.5-274",
-      title: "Mega Feraligatr ex",
-    })];
+    const items = [
+      makeSetRowFor("ASC", "me02.5", "Ascended Heroes"),
+      makeCardRow({
+        metadata: {
+          category: "Pokemon",
+          dexId: [160],
+          evolveFrom: "Croconaw",
+          hp: 370,
+          liveCode: "ASC",
+          localId: "274",
+          name: "Mega Feraligatr ex",
+          resistances: [{ type: "Water", value: "-30" }],
+          setId: "me02.5",
+          setName: "Ascended Heroes",
+          suffix: "ex",
+          types: ["Water"],
+          weaknesses: [{ type: "Lightning", value: "×2" }],
+        },
+        row_id: "tcgdex:me02.5-274:run1",
+        source_item_id: "me02.5-274",
+        title: "Mega Feraligatr ex",
+      }),
+    ];
 
     const result = await Effect.runPromise(normalizePass.execute(items, STUB_CTX));
-    expect(result).toHaveLength(1);
-    expect(result[0]).toMatchObject({
+    const card = result.find((r) => r.collection === "cards");
+    expect(card).toMatchObject({
       dexId: [160],
       evolveFrom: "Croconaw",
       resistances: [{ type: "Water", value: "-30" }],
@@ -151,6 +171,8 @@ describe("card-normalizer pass", () => {
 
   it("passes through trainerType and energyType", async () => {
     const items = [
+      makeSetRowFor("SV9", "sv09", "Journey Together"),
+      makeSetRowFor("TEF", "sv05", "Temporal Forces"),
       makeCardRow({
         metadata: {
           category: "Trainer",
@@ -183,16 +205,17 @@ describe("card-normalizer pass", () => {
     ];
 
     const result = await Effect.runPromise(normalizePass.execute(items, STUB_CTX));
-    expect(result).toHaveLength(2);
-    expect(result[0]).toMatchObject({ trainerType: "Supporter" });
-    expect(result[1]).toMatchObject({ energyType: "Special" });
+    const cards = result.filter((r) => r.collection === "cards");
+    expect(cards).toHaveLength(2);
+    expect(cards[0]).toMatchObject({ trainerType: "Supporter" });
+    expect(cards[1]).toMatchObject({ energyType: "Special" });
   });
 
   it("omits extended fields as null when absent", async () => {
-    const items = [makeCardRow()];
+    const items = [makeSetRow(), makeCardRow()];
     const result = await Effect.runPromise(normalizePass.execute(items, STUB_CTX));
-    expect(result).toHaveLength(1);
-    expect(result[0]).toMatchObject({
+    const card = result.find((r) => r.collection === "cards");
+    expect(card).toMatchObject({
       dexId: null,
       energyType: null,
       evolveFrom: null,
@@ -204,25 +227,28 @@ describe("card-normalizer pass", () => {
   });
 
   it("builds searchTokens from effect text on Energy cards", async () => {
-    const items = [makeCardRow({
-      content_hash: "energy1",
-      metadata: {
-        category: "Energy",
-        effect: "As long as this card is attached to a Pokémon, it provides every type of Energy but provides only 1 Energy at a time. If the Pokémon this card is attached to is Knocked Out by damage from an attack from your opponent's Pokémon, that player takes 1 fewer Prize card.",
-        liveCode: "TWM",
-        localId: "167",
-        name: "Legacy Energy",
-        setId: "sv06",
-        setName: "Twilight Masquerade",
-      },
-      row_id: "tcgdex:sv06-167:run1",
-      source_item_id: "sv06-167",
-      title: "Legacy Energy",
-    })];
+    const items = [
+      makeSetRowFor("TWM", "sv06", "Twilight Masquerade"),
+      makeCardRow({
+        content_hash: "energy1",
+        metadata: {
+          category: "Energy",
+          effect: "As long as this card is attached to a Pokémon, it provides every type of Energy but provides only 1 Energy at a time. If the Pokémon this card is attached to is Knocked Out by damage from an attack from your opponent's Pokémon, that player takes 1 fewer Prize card.",
+          liveCode: "TWM",
+          localId: "167",
+          name: "Legacy Energy",
+          setId: "sv06",
+          setName: "Twilight Masquerade",
+        },
+        row_id: "tcgdex:sv06-167:run1",
+        source_item_id: "sv06-167",
+        title: "Legacy Energy",
+      }),
+    ];
 
     const result = await Effect.runPromise(normalizePass.execute(items, STUB_CTX));
-    expect(result).toHaveLength(1);
-    expect(result[0]).toHaveProperty("searchTokens", expect.arrayContaining(["legacy", "energy", "prize", "knocked", "fewer"]));
+    const card = result.find((r) => r.collection === "cards");
+    expect(card).toHaveProperty("searchTokens", expect.arrayContaining(["legacy", "energy", "prize", "knocked", "fewer"]));
   });
 
   it("handles mixed card and set rows", async () => {
@@ -292,16 +318,218 @@ describe("card-normalizer pass", () => {
       setId: "sv06.5",
       setName: "Shrouded Fable",
     };
-    const items = [makeCardRow({ metadata: JSON.stringify(meta) })];
+    const items = [
+      makeSetRowFor("SFA", "sv06.5", "Shrouded Fable"),
+      makeCardRow({ metadata: JSON.stringify(meta) }),
+    ];
     const result = await Effect.runPromise(normalizePass.execute(items, STUB_CTX));
-    expect(result).toHaveLength(1);
-    expect(result[0]).toMatchObject({
+    const card = result.find((r) => r.collection === "cards");
+    expect(card).toMatchObject({
       collection: "cards",
       docId: "SFA-057",
       liveCode: "SFA",
       name: "Munkidori",
       regulationMark: "H",
     });
+  });
+
+  it("pads card localId to the set's paddingWidth when building docId", async () => {
+    const items = [
+      makeSetRow({
+        metadata: {
+          cardCount: 25,
+          era: "swsh",
+          liveCode: "MEP",
+          name: "MEP Black Star Promos",
+          paddingWidth: 3,
+          releaseDate: null,
+          tcgdexId: "mep",
+        },
+        row_id: "tcgdex:set:mep:run1",
+        source_item_id: "set:mep",
+        title: "MEP Black Star Promos",
+      }),
+      makeCardRow({
+        metadata: {
+          category: "Pokemon",
+          hp: 150,
+          liveCode: "MEP",
+          localId: "66",
+          name: "Tyrantrum",
+          setId: "mep",
+          setName: "MEP Black Star Promos",
+        },
+        row_id: "tcgdex:mep-66:run1",
+        source_item_id: "mep-66",
+        title: "Tyrantrum",
+      }),
+    ];
+
+    const result = await Effect.runPromise(normalizePass.execute(items, STUB_CTX));
+    const card = result.find((r) => r.collection === "cards");
+    expect(card).toMatchObject({ docId: "MEP-066", liveCode: "MEP", localId: "66" });
+  });
+
+  it("does not re-pad an already-padded localId (padding-duplicate collapse)", async () => {
+    const items = [
+      makeSetRow({
+        metadata: {
+          cardCount: 25,
+          era: "swsh",
+          liveCode: "MEP",
+          name: "MEP Black Star Promos",
+          paddingWidth: 3,
+          releaseDate: null,
+          tcgdexId: "mep",
+        },
+        row_id: "tcgdex:set:mep:run1",
+        source_item_id: "set:mep",
+        title: "MEP Black Star Promos",
+      }),
+      makeCardRow({
+        metadata: {
+          category: "Pokemon",
+          liveCode: "MEP",
+          localId: "66",
+          name: "Tyrantrum",
+          setId: "mep",
+          setName: "MEP Black Star Promos",
+        },
+        row_id: "tcgdex:mep-66:run1",
+        source_item_id: "mep-66",
+        title: "Tyrantrum",
+      }),
+      makeCardRow({
+        metadata: {
+          category: "Pokemon",
+          liveCode: "MEP",
+          localId: "066",
+          name: "Tyrantrum",
+          setId: "mep",
+          setName: "MEP Black Star Promos",
+        },
+        row_id: "tcgdex:mep-066:run1",
+        source_item_id: "mep-066",
+        title: "Tyrantrum",
+      }),
+    ];
+
+    const result = await Effect.runPromise(normalizePass.execute(items, STUB_CTX));
+    const docIds = result
+      .filter((r) => r.collection === "cards")
+      .map((r) => r.docId);
+    expect(docIds).toEqual(["MEP-066", "MEP-066"]);
+  });
+
+  it("fails loudly on empty setName", async () => {
+    const items = [
+      makeCardRow({
+        metadata: {
+          category: "Pokemon",
+          liveCode: "SSP",
+          localId: "012",
+          name: "Volcanion",
+          setId: "sv08",
+          setName: "",
+        },
+        row_id: "tcgdex:sv08-012:run1",
+        source_item_id: "sv08-012",
+        title: "Volcanion",
+      }),
+    ];
+
+    const exit = await Effect.runPromiseExit(normalizePass.execute(items, STUB_CTX));
+    expect(exit._tag).toBe("Failure");
+    if (exit._tag !== "Failure") return;
+    const s = JSON.stringify(exit.cause);
+    expect(s).toContain("IncompleteMetadataError");
+    expect(s).toContain("setName");
+  });
+
+  it("fails loudly on blank (whitespace-only) setName", async () => {
+    const items = [
+      makeCardRow({
+        metadata: {
+          category: "Pokemon",
+          liveCode: "SSP",
+          localId: "013",
+          name: "Vulpix",
+          setId: "sv08",
+          setName: "   ",
+        },
+        row_id: "tcgdex:sv08-013:run1",
+        source_item_id: "sv08-013",
+        title: "Vulpix",
+      }),
+    ];
+
+    const exit = await Effect.runPromiseExit(normalizePass.execute(items, STUB_CTX));
+    expect(exit._tag).toBe("Failure");
+    if (exit._tag !== "Failure") return;
+    const s = JSON.stringify(exit.cause);
+    expect(s).toContain("IncompleteMetadataError");
+    expect(s).toContain("setName");
+  });
+
+  it("leaves non-numeric localIds verbatim (never zero-pads promo ids)", async () => {
+    const items = [
+      makeSetRowFor("SWSH", "swshp", "Sword & Shield Promos"),
+      makeCardRow({
+        metadata: {
+          category: "Pokemon",
+          liveCode: "SWSH",
+          localId: "PR-SW",
+          name: "Charizard V",
+          setId: "swshp",
+          setName: "Sword & Shield Promos",
+        },
+        row_id: "tcgdex:swshp-PR-SW:run1",
+        source_item_id: "swshp-PR-SW",
+        title: "Charizard V",
+      }),
+      makeCardRow({
+        metadata: {
+          category: "Pokemon",
+          liveCode: "SWSH",
+          localId: "A1",
+          name: "Short Promo",
+          setId: "swshp",
+          setName: "Sword & Shield Promos",
+        },
+        row_id: "tcgdex:swshp-A1:run1",
+        source_item_id: "swshp-A1",
+        title: "Short Promo",
+      }),
+    ];
+
+    const result = await Effect.runPromise(normalizePass.execute(items, STUB_CTX));
+    const docIds = result.filter((r) => r.collection === "cards").map((r) => r.docId);
+    expect(docIds).toEqual(["SWSH-PR-SW", "SWSH-A1"]);
+  });
+
+  it("fails loudly when a card's set is missing from the batch (no silent padding default)", async () => {
+    const items = [
+      makeCardRow({
+        metadata: {
+          category: "Pokemon",
+          liveCode: "XYZ",
+          localId: "1",
+          name: "Orphan Card",
+          setId: "xyz",
+          setName: "Missing Set",
+        },
+        row_id: "tcgdex:xyz-1:run1",
+        source_item_id: "xyz-1",
+        title: "Orphan Card",
+      }),
+    ];
+
+    const exit = await Effect.runPromiseExit(normalizePass.execute(items, STUB_CTX));
+    expect(exit._tag).toBe("Failure");
+    if (exit._tag !== "Failure") return;
+    const s = JSON.stringify(exit.cause);
+    expect(s).toContain("IncompleteMetadataError");
+    expect(s).toContain("paddingWidth");
   });
 
   it("skips rows with non-card/set content_type", async () => {

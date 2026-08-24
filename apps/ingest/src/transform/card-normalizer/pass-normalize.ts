@@ -18,6 +18,9 @@ import type { Pass, PassContext } from "../types.js";
 
 import { IncompleteMetadataError, MalformedMetadataError, PassExecutionError } from "../errors.js";
 
+/** Fallback padding width when a set row does not carry an explicit value. */
+const DEFAULT_PADDING_WIDTH = 3;
+
 // ---------------------------------------------------------------------------
 // Output schema
 // ---------------------------------------------------------------------------
@@ -170,6 +173,7 @@ function getString(meta: Record<string, unknown>, key: string): string | undefin
 
 function normalizeCard(
   row: RawItemRow,
+  paddingWidthByLiveCode: ReadonlyMap<string, number>,
 ): Effect.Effect<NormalizedCardDoc, IncompleteMetadataError | MalformedMetadataError> {
   return Effect.gen(function* () {
     const meta = yield* extractMetadata(row);
@@ -180,14 +184,24 @@ function normalizeCard(
     const setId = getString(meta, "setId");
     const setName = getString(meta, "setName");
 
+    const setNameMissing = setName === undefined || setName.trim() === "";
+
     const missing: string[] = [];
     if (name === undefined) missing.push("name");
     if (localId === undefined) missing.push("localId");
     if (liveCode === undefined) missing.push("liveCode");
     if (setId === undefined) missing.push("setId");
-    if (setName === undefined) missing.push("setName");
+    if (setNameMissing) missing.push("setName");
 
-    if (name === undefined || localId === undefined || liveCode === undefined || setId === undefined || setName === undefined) {
+    if (name === undefined || localId === undefined || liveCode === undefined || setId === undefined || setNameMissing) {
+      return yield* Effect.fail(
+        new IncompleteMetadataError({ missingFields: missing, rowId: row.row_id }),
+      );
+    }
+
+    const paddingWidth = paddingWidthByLiveCode.get(liveCode);
+    if (paddingWidth === undefined) {
+      missing.push("paddingWidth");
       return yield* Effect.fail(
         new IncompleteMetadataError({ missingFields: missing, rowId: row.row_id }),
       );
@@ -199,7 +213,7 @@ function normalizeCard(
       category: getString(meta, "category") ?? null,
       collection: "cards" as const,
       dexId: Array.isArray(meta.dexId) ? meta.dexId.filter((n): n is number => typeof n === "number") : null,
-      docId: `${liveCode}-${localId}`,
+      docId: `${liveCode}-${padLocalId(localId, paddingWidth)}`,
       effect: getString(meta, "effect") ?? null,
       energyType: getString(meta, "energyType") ?? null,
       evolveFrom: getString(meta, "evolveFrom") ?? null,
@@ -253,11 +267,20 @@ function normalizeSet(
       era: getString(meta, "era") ?? "unknown",
       liveCode,
       name,
-      paddingWidth: typeof meta.paddingWidth === "number" ? meta.paddingWidth : 3,
+      paddingWidth: typeof meta.paddingWidth === "number" ? meta.paddingWidth : DEFAULT_PADDING_WIDTH,
       releaseDate: getString(meta, "releaseDate") ?? null,
       tcgdexId,
     };
   });
+}
+
+/**
+ * Pad a numeric localId to the set's padding width (e.g. "66" → "066").
+ * Non-numeric ids (promos like "TG01", "PR-SW") are left verbatim — zero-padding
+ * would corrupt their canonical form. Already-padded numeric ids are a no-op.
+ */
+function padLocalId(localId: string, paddingWidth: number): string {
+  return /^\d+$/.test(localId) ? localId.padStart(paddingWidth, "0") : localId;
 }
 
 function toRecord(value: object): Record<string, unknown> {
@@ -277,11 +300,22 @@ export const normalizePass: Pass<RawItemRow, NormalizedDoc> = {
     Effect.gen(function* () {
       const results: NormalizedDoc[] = [];
 
+      // First pass: normalize set rows and index each set's paddingWidth by
+      // liveCode so card rows can pad their localId to the set's canonical
+      // width. Card rows do not carry paddingWidth (only set rows do).
+      const paddingWidthByLiveCode = new Map<string, number>();
       for (const row of items) {
         if (row.content_type === "set") {
-          results.push(yield* normalizeSet(row));
-        } else if (row.content_type === "card") {
-          results.push(yield* normalizeCard(row));
+          const setDoc = yield* normalizeSet(row);
+          paddingWidthByLiveCode.set(setDoc.liveCode, setDoc.paddingWidth);
+          results.push(setDoc);
+        }
+      }
+
+      // Second pass: normalize card rows with the resolved paddingWidth.
+      for (const row of items) {
+        if (row.content_type === "card") {
+          results.push(yield* normalizeCard(row, paddingWidthByLiveCode));
         }
         // Rows of other content_types are ignored by design — the input
         // query is expected to constrain to card/set at the BQ boundary.
