@@ -17,7 +17,12 @@ const CATEGORY_MARKERS: readonly { category: ExplicitCategory; source: string }[
 /** Detect an explicitly-named card category in free text (e.g. "pokemon card draw" → "pokemon"). */
 export function extractExplicitCategory(text: string): ExplicitCategory | undefined {
   for (const { category, source } of CATEGORY_MARKERS) {
-    if (toWordBoundaryPattern(source, "i").test(text)) return category;
+    const match = toWordBoundaryPattern(source, "i").exec(text);
+    if (match === null) continue;
+    // "item lock" / "tool lock" / "supporter lock" name a lock *target*, not a
+    // card kind — don't misread the target word as a trainer sub-type.
+    if (category === "trainer" && isFollowedByLock(text, match.index + match[0].length)) continue;
+    return category;
   }
   return undefined;
 }
@@ -48,6 +53,10 @@ export function stripCategoryWords(text: string, category: ExplicitCategory): st
     .replace(toWordBoundaryPattern(marker.source, "gi"), " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function isFollowedByLock(text: string, index: number): boolean {
+  return /^\s*lock\b/i.test(text.slice(index));
 }
 
 function toWordBoundaryPattern(source: string, flags: string): RegExp {

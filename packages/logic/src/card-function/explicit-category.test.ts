@@ -21,6 +21,13 @@ describe("extractExplicitCategory", () => {
     expect(extractExplicitCategory("draw cards")).toBeUndefined();
     expect(extractExplicitCategory("heal a big ex")).toBeUndefined();
   });
+
+  it("does not treat a lock target as a trainer category", () => {
+    expect(extractExplicitCategory("item lock")).toBeUndefined();
+    expect(extractExplicitCategory("tool lock")).toBeUndefined();
+    expect(extractExplicitCategory("supporter lock")).toBeUndefined();
+    expect(extractExplicitCategory("items lock")).toBeUndefined();
+  });
 });
 
 describe("stripCategoryWords", () => {
