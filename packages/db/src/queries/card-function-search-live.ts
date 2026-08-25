@@ -115,6 +115,40 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
       return playRatesCache;
     });
 
+  // Query-level caches: parser.parse (Gemini generateJson) and vertex.embedText
+  // are pure functions of their input text, so repeat queries reuse the cached
+  // result instead of re-paying the round trip. Only successes are cached — a
+  // transient Vertex failure retries on the next call. Bounded by FIFO eviction.
+  const QUERY_CACHE_MAX = 1000;
+  const parseCache = new Map<string, ParsedCardFunctionQuery>();
+  const embedCache = new Map<string, readonly number[]>();
+
+  const cacheSet = <K, V>(cache: Map<K, V>, key: K, value: V): void => {
+    if (cache.size >= QUERY_CACHE_MAX) {
+      const oldest = cache.keys().next();
+      if (!oldest.done) cache.delete(oldest.value);
+    }
+    cache.set(key, value);
+  };
+
+  const cachedParse = (text: string) =>
+    Effect.gen(function* () {
+      const hit = parseCache.get(text);
+      if (hit !== undefined) return hit;
+      const result = yield* parser.parse(text);
+      cacheSet(parseCache, text, result);
+      return result;
+    });
+
+  const cachedEmbed = (text: string) =>
+    Effect.gen(function* () {
+      const hit = embedCache.get(text);
+      if (hit !== undefined) return hit;
+      const result = yield* vertex.embedText(text);
+      cacheSet(embedCache, text, result);
+      return result;
+    });
+
   return {
     search: (query) =>
       Effect.gen(function* () {
@@ -124,7 +158,7 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
 
         let parsed: null | ParsedCardFunctionQuery = null;
         if (query.text) {
-          const attempt = yield* parser.parse(query.text).pipe(Effect.either);
+          const attempt = yield* cachedParse(query.text).pipe(Effect.either);
           parsed = attempt._tag === "Right" ? attempt.right : null;
         }
 
@@ -154,7 +188,7 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         let denseScored: readonly ScoredCard[] = [];
         if (freeText !== "") {
           const denseAttempt = yield* Effect.gen(function* () {
-            const vec = yield* vertex.embedText(freeText);
+            const vec = yield* cachedEmbed(freeText);
             return yield* index.search(vec, DENSE_TOPK);
           }).pipe(Effect.either);
           denseScored = denseAttempt._tag === "Right" ? denseAttempt.right : [];

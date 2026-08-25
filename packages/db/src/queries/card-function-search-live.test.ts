@@ -555,6 +555,35 @@ describe("CardFunctionSearch", () => {
 
     expect(results).toHaveLength(0);
   });
+
+  it("caches the parser and embedding across identical queries", async () => {
+    let parseCalls = 0;
+    let embedCalls = 0;
+    const parser: CardFunctionQueryParser = {
+      parse: (text) => {
+        parseCalls += 1;
+        return Effect.succeed({ attributes: {}, freeTextForVector: text, functions: [{ function: "heal" }], tilt: "structured" });
+      },
+    };
+    const vertex: VertexAiService = {
+      embedBatch: () => Effect.succeed([]),
+      embedText: () => {
+        embedCalls += 1;
+        return Effect.succeed([1, 0, 0]);
+      },
+      generateContent: () => Effect.succeed(""),
+      generateJson: () => Effect.succeed({}),
+    };
+    const search = makeCardFunctionSearch({
+      cards: CARD_SEARCH, functions: FUNCTIONS, index: INDEX, parser, profiles: PROFILES, repository: REPOSITORY, vertex,
+    });
+
+    await Effect.runPromise(search.search({ text: "what heals damage" }));
+    await Effect.runPromise(search.search({ text: "what heals damage" }));
+
+    expect(parseCalls).toBe(1);
+    expect(embedCalls).toBe(1);
+  });
 });
 
 function makeProfile(overrides: Partial<ArchetypeProfileDoc> = {}): ArchetypeProfileDoc {
