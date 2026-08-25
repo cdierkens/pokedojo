@@ -116,6 +116,40 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
       return playRatesCache;
     });
 
+  // Query-level caches: parser.parse (Gemini generateJson) and vertex.embedText
+  // are pure functions of their input text, so repeat queries reuse the cached
+  // result instead of re-paying the round trip. Only successes are cached — a
+  // transient Vertex failure retries on the next call. Bounded by FIFO eviction.
+  const QUERY_CACHE_MAX = 1000;
+  const parseCache = new Map<string, ParsedCardFunctionQuery>();
+  const embedCache = new Map<string, readonly number[]>();
+
+  const cacheSet = <K, V>(cache: Map<K, V>, key: K, value: V): void => {
+    if (cache.size >= QUERY_CACHE_MAX) {
+      const oldest = cache.keys().next();
+      if (!oldest.done) cache.delete(oldest.value);
+    }
+    cache.set(key, value);
+  };
+
+  const cachedParse = (text: string) =>
+    Effect.gen(function* () {
+      const hit = parseCache.get(text);
+      if (hit !== undefined) return hit;
+      const result = yield* parser.parse(text);
+      cacheSet(parseCache, text, result);
+      return result;
+    });
+
+  const cachedEmbed = (text: string) =>
+    Effect.gen(function* () {
+      const hit = embedCache.get(text);
+      if (hit !== undefined) return hit;
+      const result = yield* vertex.embedText(text);
+      cacheSet(embedCache, text, result);
+      return result;
+    });
+
   return {
     search: (query) =>
       Effect.gen(function* () {
@@ -125,7 +159,7 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
 
         let parsed: null | ParsedCardFunctionQuery = null;
         if (query.text) {
-          const attempt = yield* parser.parse(query.text).pipe(Effect.either);
+          const attempt = yield* cachedParse(query.text).pipe(Effect.either);
           parsed = attempt._tag === "Right" ? attempt.right : null;
         }
 
@@ -136,32 +170,41 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         const rawFree = parsed?.freeTextForVector ?? query.text ?? "";
         const freeText = rawFree.trim() === "" ? (query.text ?? "") : rawFree;
         const weights = weightsForTilt(parsed?.tilt ?? "none");
+        const tokens = tokenize(freeText);
 
         yield* Effect.logDebug(
           `cardSearch parsed: functions=[${qFunctions.map((f) => f.function).join(", ")}] freeText="${freeText}" tilt=${parsed?.tilt ?? "none"} attrs=${JSON.stringify(qAttrs)}`,
         );
 
+        // Phase 1 — independent retrieval + lookups run in parallel: structured
+        // (findByFunction), sparse (searchByTokens), dense (embed + index), the
+        // cached legality/play-rate sets, and (when requested) usage profiles.
+        const [functionIdSets, sparseCards, denseScored, legalNames, playRates, allProfiles] =
+          yield* Effect.all(
+            [
+              Effect.all(qFunctions.map((f) => functions.findByFunction(f.function, DENSE_TOPK))),
+              tokens.length > 0
+                ? cards.searchByTokens(tokens, { limit: DENSE_TOPK })
+                : Effect.succeed<readonly CardSearchResult[]>([]),
+              freeText !== ""
+                ? Effect.gen(function* () {
+                    const vec = yield* cachedEmbed(freeText);
+                    return yield* index.search(vec, DENSE_TOPK);
+                  }).pipe(
+                    Effect.either,
+                    Effect.map((attempt) => attempt._tag === "Right" ? attempt.right : []),
+                  )
+                : Effect.succeed<readonly ScoredCard[]>([]),
+              getLegalNames(),
+              getPlayRates(),
+              query.usageArchetype ? profiles.listAll() : Effect.succeed<readonly ArchetypeProfileDoc[]>([]),
+            ],
+            { concurrency: "unbounded" },
+          );
+
         const candidateIds = new Set<string>();
-
-        const functionIdSets = yield* Effect.all(
-          qFunctions.map((f) => functions.findByFunction(f.function, DENSE_TOPK)),
-        );
         for (const ids of functionIdSets) for (const id of ids) candidateIds.add(id);
-
-        const tokens = tokenize(freeText);
-        const sparseCards = tokens.length > 0
-          ? yield* cards.searchByTokens(tokens, { limit: DENSE_TOPK })
-          : [];
         for (const c of sparseCards) candidateIds.add(c.docId);
-
-        let denseScored: readonly ScoredCard[] = [];
-        if (freeText !== "") {
-          const denseAttempt = yield* Effect.gen(function* () {
-            const vec = yield* vertex.embedText(freeText);
-            return yield* index.search(vec, DENSE_TOPK);
-          }).pipe(Effect.either);
-          denseScored = denseAttempt._tag === "Right" ? denseAttempt.right : [];
-        }
         for (const s of denseScored) candidateIds.add(s.cardId);
 
         // An attribute-only query (hard filters, no function and no free text)
@@ -170,34 +213,33 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         const attributeOnly = qFunctions.length === 0 && freeText === "" && Object.keys(qAttrs).length > 0;
 
         let ids: readonly string[];
-        let cardDocs: readonly CardSearchResult[];
+        let cardDocs: readonly (CardSearchResult | null)[];
+        let entriesByCard: ReadonlyMap<string, readonly CardFunctionEntry[]>;
+
         if (attributeOnly) {
           const attempt = yield* cards.listStandard().pipe(Effect.either);
-          cardDocs = attempt._tag === "Right" ? attempt.right : [];
-          ids = cardDocs.map((c) => c.docId);
+          const all = attempt._tag === "Right" ? attempt.right : [];
+          cardDocs = all;
+          ids = all.map((c) => c.docId);
+          entriesByCard = new Map<string, readonly CardFunctionEntry[]>();
         } else {
           ids = [...candidateIds].slice(0, MAX_CANDIDATES);
-          cardDocs = (yield* Effect.all(ids.map((id) => cards.getByDocId(id)), { concurrency: "unbounded" }))
-            .filter((c): c is CardSearchResult => c !== null);
+          // Phase 2 — materialize card docs and classifications in parallel.
+          [cardDocs, entriesByCard] = yield* Effect.all([
+            Effect.all(ids.map((id) => cards.getByDocId(id)), { concurrency: "unbounded" }),
+            functions.getForCards(ids),
+          ]);
         }
 
         yield* Effect.logDebug(
           `cardSearch modalities: dense=${denseScored.length > 0} sparse=${tokens.length > 0} structured=${qFunctions.length > 0} usage=${query.usageArchetype !== undefined} candidates=${ids.length}`,
         );
 
-        const entriesByCard = qFunctions.length > 0
-          ? new Map(yield* functions.getForCards(ids))
-          : new Map<string, readonly CardFunctionEntry[]>();
-
-        const allProfiles = query.usageArchetype ? yield* profiles.listAll() : [];
-
-        const legalNames = yield* getLegalNames();
-        const playRates = yield* getPlayRates();
-
         const denseMap = new Map(denseScored.map((s) => [s.cardId, s.score]));
         const scored: ScoredCandidate[] = [];
 
         for (const card of cardDocs) {
+          if (card === null) continue;
           if (!legalNames.has(card.name)) continue;
           if (card.regulationMark === null || card.regulationMark < "H") continue;
           if (query.evolveFrom !== undefined && card.evolveFrom !== query.evolveFrom) continue;
@@ -346,11 +388,25 @@ function usageBoost(
   return best > 0 ? best : undefined;
 }
 
-export const CardFunctionSearchLive = Layer.effect(
-  CardFunctionSearchTag,
-  Effect.all([CardSearchTag, CardFunctionQueriesTag, EmbeddingIndexTag, ArchetypeProfilesTag, ParserTag, VertexAiTag, CardRepositoryTag]).pipe(
-    Effect.map(([cards, functions, index, profiles, parser, vertex, repository]) =>
-      makeCardFunctionSearch({ cards, functions, index, parser, profiles, repository, vertex }),
-    ),
-  ),
-);
+// Memoize the search service at module scope so its per-instance caches
+// (parse/embed/legality/play-rate) survive across requests. Without this, a
+// fresh `makeCardFunctionSearch` — and its empty caches — would be rebuilt on
+// every `Effect.provide`, defeating the query caching. Mirrors VertexAiLive.
+let cachedSearch: CardFunctionSearch | null = null;
+
+const makeCachedSearch = Effect.gen(function* () {
+  if (cachedSearch !== null) return cachedSearch;
+  const [cards, functions, index, profiles, parser, vertex, repository] = yield* Effect.all([
+    CardSearchTag,
+    CardFunctionQueriesTag,
+    EmbeddingIndexTag,
+    ArchetypeProfilesTag,
+    ParserTag,
+    VertexAiTag,
+    CardRepositoryTag,
+  ]);
+  cachedSearch = makeCardFunctionSearch({ cards, functions, index, parser, profiles, repository, vertex });
+  return cachedSearch;
+});
+
+export const CardFunctionSearchLive = Layer.effect(CardFunctionSearchTag, makeCachedSearch);

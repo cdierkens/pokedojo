@@ -19,6 +19,13 @@ export interface EmbeddingIndex {
     topK: number,
   ) => Effect.Effect<readonly ScoredCard[], EmbeddingIndexError>;
 
+  /** Rank only `candidateIds` by cosine similarity to the query vector; returns topK. */
+  readonly searchWithin: (
+    queryVector: readonly number[],
+    candidateIds: readonly string[],
+    topK: number,
+  ) => Effect.Effect<readonly ScoredCard[], EmbeddingIndexError>;
+
   readonly size: () => Effect.Effect<number, EmbeddingIndexError>;
 }
 
@@ -91,6 +98,19 @@ export function makeEmbeddingIndex(
         const vectors = yield* load();
         const scored: ScoredCard[] = [];
         for (const [cardId, vec] of vectors) {
+          scored.push({ cardId, score: cosineSimilarity(queryVector, vec) });
+        }
+        scored.sort((a, b) => b.score - a.score);
+        return scored.slice(0, Math.max(0, topK));
+      }),
+
+    searchWithin: (queryVector, candidateIds, topK) =>
+      Effect.gen(function* () {
+        const vectors = yield* load();
+        const scored: ScoredCard[] = [];
+        for (const cardId of candidateIds) {
+          const vec = vectors.get(cardId);
+          if (vec === undefined) continue;
           scored.push({ cardId, score: cosineSimilarity(queryVector, vec) });
         }
         scored.sort((a, b) => b.score - a.score);

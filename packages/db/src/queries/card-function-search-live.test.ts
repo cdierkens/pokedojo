@@ -1,20 +1,17 @@
-import type { CardRepository } from "@pokedojo/logic";
 import type { CardFunctionEntry } from "@pokedojo/types";
 
-import { Effect } from "effect";
+import { CardRepository } from "@pokedojo/logic";
+import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 
-import type { EmbeddingIndex } from "../embeddings/embedding-index.js";
-import type { VertexAiService } from "../llm/vertex.js";
-import type { ArchetypeProfileQueries } from "./archetype-profiles.js";
-import type { ArchetypeProfileDoc } from "./archetype-profiles.js";
-import type { CardFunctionQueryParser } from "./card-function-parser.js";
-import type { CardFunctionQueries } from "./card-functions.js";
-import type { CardSearch } from "./card-search.js";
-
-import { EmbeddingIndexError } from "../embeddings/embedding-index.js";
-import { CardFunctionParseError } from "./card-function-parser.js";
-import { computePlayRates, makeCardFunctionSearch, toCardFace } from "./card-function-search-live.js";
+import { EmbeddingIndex, EmbeddingIndexError } from "../embeddings/embedding-index.js";
+import { VertexAiError, VertexAiService } from "../llm/vertex.js";
+import { type ArchetypeProfileDoc, ArchetypeProfileQueries } from "./archetype-profiles.js";
+import { CardFunctionParseError, CardFunctionQueryParser } from "./card-function-parser.js";
+import { CardFunctionSearchLive, computePlayRates, makeCardFunctionSearch, toCardFace } from "./card-function-search-live.js";
+import { CardFunctionSearch } from "./card-function-search.js";
+import { CardFunctionQueries } from "./card-functions.js";
+import { CardSearch } from "./card-search.js";
 
 const HEAL_ENTRY: CardFunctionEntry = {
   confidence: 0.85,
@@ -60,6 +57,7 @@ const FUNCTIONS: CardFunctionQueries = {
 const INDEX: EmbeddingIndex = {
   getVector: () => Effect.succeed(null),
   search: () => Effect.succeed([{ cardId: "SSP-200", score: 0.9 }, { cardId: "SSP-076", score: 0.6 }]),
+  searchWithin: () => Effect.succeed([]),
   size: () => Effect.succeed(2),
 };
 
@@ -388,6 +386,7 @@ describe("CardFunctionSearch", () => {
     const failingIndex: EmbeddingIndex = {
       getVector: () => Effect.fail(new EmbeddingIndexError({ message: "blob missing" })),
       search: () => Effect.fail(new EmbeddingIndexError({ message: "blob missing" })),
+      searchWithin: () => Effect.fail(new EmbeddingIndexError({ message: "blob missing" })),
       size: () => Effect.fail(new EmbeddingIndexError({ message: "blob missing" })),
     };
     const search = makeCardFunctionSearch({
@@ -527,6 +526,7 @@ describe("CardFunctionSearch", () => {
     const index: EmbeddingIndex = {
       getVector: () => Effect.succeed(null),
       search: () => Effect.succeed([]),
+      searchWithin: () => Effect.succeed([]),
       size: () => Effect.succeed(0),
     };
     const profiles: ArchetypeProfileQueries = {
@@ -788,6 +788,101 @@ describe("CardFunctionSearch", () => {
     const results = await Effect.runPromise(search.search({ text: "what heals damage" }));
 
     expect(results).toHaveLength(0);
+  });
+
+  it("caches the parser and embedding across identical queries", async () => {
+    let parseCalls = 0;
+    let embedCalls = 0;
+    const parser: CardFunctionQueryParser = {
+      parse: (text) => {
+        parseCalls += 1;
+        return Effect.succeed({ attributes: {}, freeTextForVector: text, functions: [{ function: "heal" }], tilt: "structured" });
+      },
+    };
+    const vertex: VertexAiService = {
+      embedBatch: () => Effect.succeed([]),
+      embedText: () => {
+        embedCalls += 1;
+        return Effect.succeed([1, 0, 0]);
+      },
+      generateContent: () => Effect.succeed(""),
+      generateJson: () => Effect.succeed({}),
+    };
+    const search = makeCardFunctionSearch({
+      cards: CARD_SEARCH, functions: FUNCTIONS, index: INDEX, parser, profiles: PROFILES, repository: REPOSITORY, vertex,
+    });
+
+    await Effect.runPromise(search.search({ text: "what heals damage" }));
+    await Effect.runPromise(search.search({ text: "what heals damage" }));
+
+    expect(parseCalls).toBe(1);
+    expect(embedCalls).toBe(1);
+  });
+
+  it("retries a failed parse on the next query instead of caching the failure", async () => {
+    let calls = 0;
+    const parser: CardFunctionQueryParser = {
+      parse: () => {
+        calls += 1;
+        if (calls === 1) return Effect.fail(new CardFunctionParseError({ message: "transient" }));
+        return Effect.succeed({ attributes: {}, freeTextForVector: "heal damage", functions: [{ function: "heal" }], tilt: "structured" });
+      },
+    };
+    const search = makeCardFunctionSearch({
+      cards: CARD_SEARCH, functions: FUNCTIONS, index: INDEX, parser, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
+    });
+
+    await Effect.runPromise(search.search({ text: "heal damage" }));
+    await Effect.runPromise(search.search({ text: "heal damage" }));
+
+    expect(calls).toBe(2);
+  });
+
+  it("retries a failed embed on the next query instead of caching the failure", async () => {
+    let calls = 0;
+    const vertex: VertexAiService = {
+      embedBatch: () => Effect.succeed([]),
+      embedText: () => {
+        calls += 1;
+        if (calls === 1) return Effect.fail(new VertexAiError({ message: "transient" }));
+        return Effect.succeed([1, 0, 0]);
+      },
+      generateContent: () => Effect.succeed(""),
+      generateJson: () => Effect.succeed({}),
+    };
+    const search = makeCardFunctionSearch({
+      cards: CARD_SEARCH, functions: FUNCTIONS, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex,
+    });
+
+    await Effect.runPromise(search.search({ text: "heal damage" }));
+    await Effect.runPromise(search.search({ text: "heal damage" }));
+
+    expect(calls).toBe(2);
+  });
+
+  it("memoizes the search service across separate provides", async () => {
+    const deps = Layer.mergeAll(
+      Layer.succeed(CardSearch, CARD_SEARCH),
+      Layer.succeed(CardFunctionQueries, FUNCTIONS),
+      Layer.succeed(EmbeddingIndex, INDEX),
+      Layer.succeed(ArchetypeProfileQueries, PROFILES),
+      Layer.succeed(CardFunctionQueryParser, PARSER),
+      Layer.succeed(VertexAiService, VERTEX),
+      Layer.succeed(CardRepository, REPOSITORY),
+    );
+    const live = CardFunctionSearchLive.pipe(Layer.provide(deps));
+
+    const get = () =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          return yield* CardFunctionSearch;
+        }).pipe(Effect.provide(live)),
+      );
+
+    const a = await get();
+    const b = await get();
+
+    expect(a).toBe(b);
   });
 });
 
