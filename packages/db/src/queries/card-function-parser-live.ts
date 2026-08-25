@@ -1,6 +1,15 @@
 import type { ParsedCardFunctionQuery } from "@pokedojo/logic";
 
-import { extractExplicitCategory, normalizeCategory, renderTaxonomyPrompt, stripCategoryWords } from "@pokedojo/logic";
+import {
+  extractExplicitAttackEnergy,
+  extractExplicitCategory,
+  normalizeCategory,
+  normalizeEnergyType,
+  renderTaxonomyPrompt,
+  renderTypeVocabularyPrompt,
+  stripAttackEnergyWords,
+  stripCategoryWords,
+} from "@pokedojo/logic";
 import { CARD_FUNCTION_VERBS } from "@pokedojo/types";
 import { Effect, Layer, Schema } from "effect";
 
@@ -15,6 +24,7 @@ import {
 
 const ParserResponseSchema = Schema.Struct({
   attributes: Schema.Struct({
+    attackEnergy: Schema.optional(Schema.NullOr(Schema.String)),
     category: Schema.optional(Schema.NullOr(Schema.String)),
     hpMax: Schema.optional(Schema.NullOr(Schema.Number)),
     hpMin: Schema.optional(Schema.NullOr(Schema.Number)),
@@ -67,18 +77,37 @@ export function makeCardFunctionQueryParser(vertex: VertexAiService): CardFuncti
         const explicitCategory = extractExplicitCategory(text);
         const category = explicitCategory ?? normalizeCategory(parsed.attributes.category);
 
+        // An explicitly-named attack energy cost ("water energy attack") is a
+        // hard, deterministic signal — extract it rather than trust the LLM.
+        const explicitAttackEnergy = extractExplicitAttackEnergy(text);
+
+        const rawType = parsed.attributes.type;
+        // When the attack-cost cue fired, drop an LLM `type` naming that same
+        // energy (a Pokémon's own type is never an attack cost).
+        const type = rawType !== null && rawType !== undefined
+          && !(explicitAttackEnergy !== undefined && normalizeEnergyType(rawType) === explicitAttackEnergy)
+          ? rawType
+          : undefined;
+
+        const rawAttackEnergy = parsed.attributes.attackEnergy;
+        const attackEnergy = explicitAttackEnergy
+          ?? (rawAttackEnergy !== null && rawAttackEnergy !== undefined ? rawAttackEnergy : undefined);
+
         const attributes: ParsedCardFunctionQuery["attributes"] = {
           ...(category !== undefined ? { category } : {}),
           ...(parsed.attributes.stage !== null && parsed.attributes.stage !== undefined ? { stage: parsed.attributes.stage } : {}),
-          ...(parsed.attributes.type !== null && parsed.attributes.type !== undefined ? { type: parsed.attributes.type } : {}),
+          ...(type !== undefined ? { type } : {}),
+          ...(attackEnergy !== undefined ? { attackEnergy } : {}),
           ...(parsed.attributes.hpMin !== null && parsed.attributes.hpMin !== undefined ? { hpMin: parsed.attributes.hpMin } : {}),
           ...(parsed.attributes.hpMax !== null && parsed.attributes.hpMax !== undefined ? { hpMax: parsed.attributes.hpMax } : {}),
           ...(parsed.attributes.retreatMax !== null && parsed.attributes.retreatMax !== undefined ? { retreatMax: parsed.attributes.retreatMax } : {}),
         };
 
-        const freeTextForVector = explicitCategory !== undefined
-          ? stripCategoryWords(parsed.freeTextForVector, explicitCategory)
-          : parsed.freeTextForVector;
+        const freeTextForVector = stripAttackEnergyWords(
+          explicitCategory !== undefined
+            ? stripCategoryWords(parsed.freeTextForVector, explicitCategory)
+            : parsed.freeTextForVector,
+        );
 
         return {
           attributes,
@@ -96,16 +125,20 @@ function systemPrompt(): string {
 Function definitions:
 ${renderTaxonomyPrompt()}
 
+Energy types (use these canonical names; parenthesized words are alternate spellings the user may use):
+${renderTypeVocabularyPrompt()}
+
 Return JSON:
 {
   "functions": [ { "function": "heal", "target": "damage" } ],
-  "attributes": { "category": "trainer", "stage": "basic", "type": "water", "hpMin": 300, "hpMax": null, "retreatMax": 2 },
+  "attributes": { "category": "trainer", "stage": "basic", "type": "water", "attackEnergy": "lightning", "hpMin": 300, "hpMax": null, "retreatMax": 2 },
   "freeTextForVector": "the original query, lightly normalized for semantic search",
   "tilt": "dense" | "sparse" | "structured" | "none"
 }
 
 - "functions" lists the card functions the user wants. Set "target" when the user names one — e.g. "item lock" → { "function": "lock", "target": "item" }, "retreat lock" → { "function": "lock", "target": "retreat" }. Use the listed targets for the verb; omit target when unclear.
 - "attributes" are HARD FILTERS on the card being searched. ONLY set an attribute when the user EXPLICITLY states that property of the card they want — never infer it from context. Examples: set hpMin only when the user gives a specific number ("300 HP"); set type only when the user names a type ("water"); set category only when the user names a kind ("a trainer", "an energy"). A query like "what heals a big ex" is looking for a HEAL card, not a Pokémon — "big ex" is context about the target, so attributes must be {}. When in doubt, leave attributes empty.
+- "type" is the Pokémon's OWN type ("water pokemon", "dark pokemon") — the kind of Pokémon the user wants. "attackEnergy" is the ENERGY COST of an attack ("water energy attack", "attack that costs lightning") — a card that has an attack using that energy. These are different: a Water Pokémon whose attack costs Fire is "type":"water", NOT "attackEnergy":"water". Emit the energy NAME ONLY (e.g. "water"), never the phrase "water energy".
 - "tilt" picks the dominant retrieval modality when the query is clearly dominated by one, else "none".
 - If the query is just a card name or literal phrase, set tilt to "sparse" and put the text in freeTextForVector.`;
 }
