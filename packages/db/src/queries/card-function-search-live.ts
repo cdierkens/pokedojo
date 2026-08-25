@@ -16,6 +16,7 @@ import {
   CardRepository as CardRepositoryTag,
   fuseScore,
   keepLatestPerName,
+  normalizeEnergyType,
   RepositoryError,
   sparseTokenScore,
   tokenize,
@@ -297,8 +298,14 @@ function matchesAttributes(card: CardSearchResult, attrs: CardFunctionQueryAttri
   if (attrs.category !== undefined && !eqInsensitive(card.category, attrs.category)) return false;
   if (attrs.stage !== undefined && !eqInsensitive(card.stage, attrs.stage)) return false;
   if (attrs.type !== undefined) {
-    const type = attrs.type.toLowerCase();
-    const matches = card.types?.some((t) => t.toLowerCase() === type) ?? false;
+    const canonical = normalizeEnergyType(attrs.type);
+    const matches = canonical !== undefined && (card.types?.some((t) => t.toLowerCase() === canonical) ?? false);
+    if (!matches) return false;
+  }
+  if (attrs.attackEnergy !== undefined) {
+    const canonical = normalizeEnergyType(attrs.attackEnergy);
+    const matches = canonical !== undefined
+      && (card.attacks?.some((a) => a.cost?.some((c) => c.toLowerCase() === canonical)) ?? false);
     if (!matches) return false;
   }
   if (attrs.hpMin !== undefined && (card.hp === null || card.hp < attrs.hpMin)) return false;
