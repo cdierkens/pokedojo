@@ -1,21 +1,17 @@
-import type { CardRepository } from "@pokedojo/logic";
 import type { CardFunctionEntry } from "@pokedojo/types";
 
-import { Effect } from "effect";
+import { CardRepository } from "@pokedojo/logic";
+import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 
-import type { EmbeddingIndex } from "../embeddings/embedding-index.js";
-import type { VertexAiService } from "../llm/vertex.js";
-import type { ArchetypeProfileQueries } from "./archetype-profiles.js";
-import type { ArchetypeProfileDoc } from "./archetype-profiles.js";
-import type { CardFunctionQueryParser } from "./card-function-parser.js";
-import type { CardFunctionQueries } from "./card-functions.js";
-import type { CardSearch } from "./card-search.js";
-
-import { EmbeddingIndexError } from "../embeddings/embedding-index.js";
-import { VertexAiError } from "../llm/vertex.js";
-import { CardFunctionParseError } from "./card-function-parser.js";
-import { computePlayRates, makeCardFunctionSearch, toCardFace } from "./card-function-search-live.js";
+import { EmbeddingIndex, EmbeddingIndexError } from "../embeddings/embedding-index.js";
+import { VertexAiError, VertexAiService } from "../llm/vertex.js";
+import { type ArchetypeProfileDoc, ArchetypeProfileQueries } from "./archetype-profiles.js";
+import { CardFunctionParseError, CardFunctionQueryParser } from "./card-function-parser.js";
+import { CardFunctionSearchLive, computePlayRates, makeCardFunctionSearch, toCardFace } from "./card-function-search-live.js";
+import { CardFunctionSearch } from "./card-function-search.js";
+import { CardFunctionQueries } from "./card-functions.js";
+import { CardSearch } from "./card-search.js";
 
 const HEAL_ENTRY: CardFunctionEntry = {
   confidence: 0.85,
@@ -625,6 +621,31 @@ describe("CardFunctionSearch", () => {
     await Effect.runPromise(search.search({ text: "heal damage" }));
 
     expect(calls).toBe(2);
+  });
+
+  it("memoizes the search service across separate provides", async () => {
+    const deps = Layer.mergeAll(
+      Layer.succeed(CardSearch, CARD_SEARCH),
+      Layer.succeed(CardFunctionQueries, FUNCTIONS),
+      Layer.succeed(EmbeddingIndex, INDEX),
+      Layer.succeed(ArchetypeProfileQueries, PROFILES),
+      Layer.succeed(CardFunctionQueryParser, PARSER),
+      Layer.succeed(VertexAiService, VERTEX),
+      Layer.succeed(CardRepository, REPOSITORY),
+    );
+    const live = CardFunctionSearchLive.pipe(Layer.provide(deps));
+
+    const get = () =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          return yield* CardFunctionSearch;
+        }).pipe(Effect.provide(live)),
+      );
+
+    const a = await get();
+    const b = await get();
+
+    expect(a).toBe(b);
   });
 });
 

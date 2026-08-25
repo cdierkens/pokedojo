@@ -363,11 +363,25 @@ function usageBoost(
   return best > 0 ? best : undefined;
 }
 
-export const CardFunctionSearchLive = Layer.effect(
-  CardFunctionSearchTag,
-  Effect.all([CardSearchTag, CardFunctionQueriesTag, EmbeddingIndexTag, ArchetypeProfilesTag, ParserTag, VertexAiTag, CardRepositoryTag]).pipe(
-    Effect.map(([cards, functions, index, profiles, parser, vertex, repository]) =>
-      makeCardFunctionSearch({ cards, functions, index, parser, profiles, repository, vertex }),
-    ),
-  ),
-);
+// Memoize the search service at module scope so its per-instance caches
+// (parse/embed/legality/play-rate) survive across requests. Without this, a
+// fresh `makeCardFunctionSearch` — and its empty caches — would be rebuilt on
+// every `Effect.provide`, defeating the query caching. Mirrors VertexAiLive.
+let cachedSearch: CardFunctionSearch | null = null;
+
+const makeCachedSearch = Effect.gen(function* () {
+  if (cachedSearch !== null) return cachedSearch;
+  const [cards, functions, index, profiles, parser, vertex, repository] = yield* Effect.all([
+    CardSearchTag,
+    CardFunctionQueriesTag,
+    EmbeddingIndexTag,
+    ArchetypeProfilesTag,
+    ParserTag,
+    VertexAiTag,
+    CardRepositoryTag,
+  ]);
+  cachedSearch = makeCardFunctionSearch({ cards, functions, index, parser, profiles, repository, vertex });
+  return cachedSearch;
+});
+
+export const CardFunctionSearchLive = Layer.effect(CardFunctionSearchTag, makeCachedSearch);
