@@ -238,6 +238,11 @@ skill (`.agents/skills/ui-engineering/`) before writing any UI.
 
 **The agent checks for relevant skills before any task. These are mandatory workflows, not suggestions.**
 
+**Worktrees are mandatory for all feature work.** Never work directly on `main` or
+branch in the primary checkout. Create an isolated worktree under `.worktrees/`
+(gitignored) via the `using-worktrees` skill — one worktree per feature branch.
+Load `using-worktrees` (project) rather than `using-git-worktrees` (superpowers).
+
 ### The Basic Workflow
 
 1. **brainstorming** — Activates before writing code. Refines rough ideas through questions, explores alternatives, presents design in sections for validation. Saves design document.
