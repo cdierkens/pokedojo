@@ -38,9 +38,9 @@ function makeCard(cardId: string): CardSearchResult {
 
 const CARD_SEARCH_FAKE: CardSearch = {
   getByDocId: (id) => Effect.succeed(makeCard(id)),
+  listStandard: () => Effect.succeed([]),
   searchByToken: () => Effect.succeed([]),
   searchByTokens: () => Effect.succeed([]),
-  listStandard: () => Effect.succeed([]),
 };
 
 function makeVertex(entries: unknown[]): VertexAiService {
@@ -90,9 +90,9 @@ describe("runCardFunctionEval", () => {
   it("never fails the whole eval on a per-case error", async () => {
     const noCard: CardSearch = {
       getByDocId: () => Effect.succeed(null),
+      listStandard: () => Effect.succeed([]),
       searchByToken: () => Effect.succeed([]),
       searchByTokens: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([]),
     };
     const vertex = makeVertex([GUST_ENTRY]);
     const results = await Effect.runPromise(runCardFunctionEval(noCard, vertex));

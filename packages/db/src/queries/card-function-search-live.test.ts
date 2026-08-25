@@ -45,9 +45,9 @@ const ATTACKER_CARD = {
 
 const CARD_SEARCH: CardSearch = {
   getByDocId: (id) => Effect.succeed(id === "SSP-076" ? HEAL_CARD : ATTACKER_CARD),
+  listStandard: () => Effect.succeed([]),
   searchByToken: () => Effect.succeed([]),
   searchByTokens: () => Effect.succeed([HEAL_CARD]),
-  listStandard: () => Effect.succeed([]),
 };
 
 const FUNCTIONS: CardFunctionQueries = {
@@ -130,9 +130,9 @@ describe("CardFunctionSearch", () => {
     const capCard = { ...HEAL_CARD, category: "Trainer", stage: "Basic", types: ["Psychic"] };
     const cards: CardSearch = {
       getByDocId: () => Effect.succeed(capCard),
+      listStandard: () => Effect.succeed([]),
       searchByToken: () => Effect.succeed([]),
       searchByTokens: () => Effect.succeed([capCard]),
-      listStandard: () => Effect.succeed([]),
     };
     const functions: CardFunctionQueries = {
       findByFunction: () => Effect.succeed(["SSP-076"]),
@@ -158,9 +158,9 @@ describe("CardFunctionSearch", () => {
     const card = { ...HEAL_CARD, category: "pokemon", types: ["Darkness"] };
     const cards: CardSearch = {
       getByDocId: () => Effect.succeed(card),
+      listStandard: () => Effect.succeed([]),
       searchByToken: () => Effect.succeed([]),
       searchByTokens: () => Effect.succeed([card]),
-      listStandard: () => Effect.succeed([]),
     };
     const functions: CardFunctionQueries = {
       findByFunction: () => Effect.succeed(["SSP-076"]),
@@ -181,9 +181,9 @@ describe("CardFunctionSearch", () => {
     const card = { ...HEAL_CARD, attacks: [{ cost: ["Lightning"], damage: "40", name: "Thunder" }], category: "pokemon" };
     const cards: CardSearch = {
       getByDocId: () => Effect.succeed(card),
+      listStandard: () => Effect.succeed([]),
       searchByToken: () => Effect.succeed([]),
       searchByTokens: () => Effect.succeed([card]),
-      listStandard: () => Effect.succeed([]),
     };
     const functions: CardFunctionQueries = {
       findByFunction: () => Effect.succeed(["SSP-076"]),
@@ -204,9 +204,9 @@ describe("CardFunctionSearch", () => {
     const waterFire = { ...HEAL_CARD, attacks: [{ cost: ["Fire"], damage: "40", name: "Flame" }], category: "pokemon", types: ["Water"] };
     const cards: CardSearch = {
       getByDocId: () => Effect.succeed(waterFire),
+      listStandard: () => Effect.succeed([]),
       searchByToken: () => Effect.succeed([]),
       searchByTokens: () => Effect.succeed([waterFire]),
-      listStandard: () => Effect.succeed([]),
     };
     const functions: CardFunctionQueries = {
       findByFunction: () => Effect.succeed(["SSP-076"]),
@@ -230,9 +230,9 @@ describe("CardFunctionSearch", () => {
     const trainer = { ...HEAL_CARD, attacks: null, category: "trainer" };
     const cards: CardSearch = {
       getByDocId: () => Effect.succeed(trainer),
+      listStandard: () => Effect.succeed([]),
       searchByToken: () => Effect.succeed([]),
       searchByTokens: () => Effect.succeed([trainer]),
-      listStandard: () => Effect.succeed([]),
     };
     const functions: CardFunctionQueries = {
       findByFunction: () => Effect.succeed(["SSP-076"]),
@@ -253,9 +253,9 @@ describe("CardFunctionSearch", () => {
     const trainer = { ...HEAL_CARD, category: "trainer", types: null };
     const cards: CardSearch = {
       getByDocId: () => Effect.succeed(trainer),
+      listStandard: () => Effect.succeed([]),
       searchByToken: () => Effect.succeed([]),
       searchByTokens: () => Effect.succeed([trainer]),
-      listStandard: () => Effect.succeed([]),
     };
     const functions: CardFunctionQueries = {
       findByFunction: () => Effect.succeed(["SSP-076"]),
@@ -276,9 +276,9 @@ describe("CardFunctionSearch", () => {
     const mixed = { ...HEAL_CARD, attacks: [{ cost: ["Water", "Colorless"], damage: "30", name: "Splash" }], category: "pokemon" };
     const cards: CardSearch = {
       getByDocId: () => Effect.succeed(mixed),
+      listStandard: () => Effect.succeed([]),
       searchByToken: () => Effect.succeed([]),
       searchByTokens: () => Effect.succeed([mixed]),
-      listStandard: () => Effect.succeed([]),
     };
     const functions: CardFunctionQueries = {
       findByFunction: () => Effect.succeed(["SSP-076"]),
@@ -306,9 +306,9 @@ describe("CardFunctionSearch", () => {
     };
     const cards: CardSearch = {
       getByDocId: () => Effect.succeed(twoAttacks),
+      listStandard: () => Effect.succeed([]),
       searchByToken: () => Effect.succeed([]),
       searchByTokens: () => Effect.succeed([twoAttacks]),
-      listStandard: () => Effect.succeed([]),
     };
     const functions: CardFunctionQueries = {
       findByFunction: () => Effect.succeed(["SSP-076"]),
@@ -329,9 +329,9 @@ describe("CardFunctionSearch", () => {
     const fireCost = { ...HEAL_CARD, attacks: [{ cost: ["Fire"], damage: "40", name: "Flame" }], category: "pokemon" };
     const cards: CardSearch = {
       getByDocId: () => Effect.succeed(fireCost),
+      listStandard: () => Effect.succeed([]),
       searchByToken: () => Effect.succeed([]),
       searchByTokens: () => Effect.succeed([fireCost]),
-      listStandard: () => Effect.succeed([]),
     };
     const functions: CardFunctionQueries = {
       findByFunction: () => Effect.succeed(["SSP-076"]),
@@ -346,7 +346,7 @@ describe("CardFunctionSearch", () => {
 
     // The caller's explicit "fire" wins over the parser's "water" cue.
     const results = await Effect.runPromise(
-      search.search({ text: "water energy attack", attributes: { attackEnergy: "fire" }, functions: [{ function: "heal" }] }),
+      search.search({ attributes: { attackEnergy: "fire" }, functions: [{ function: "heal" }], text: "water energy attack" }),
     );
 
     expect(results.map((r) => r.cardId)).toEqual(["SSP-076"]);
@@ -357,9 +357,9 @@ describe("CardFunctionSearch", () => {
     const fire = { ...HEAL_CARD, category: "pokemon", docId: "FIRE-1", name: "Fire Flinger", types: ["Fire"] };
     const cards: CardSearch = {
       getByDocId: () => Effect.succeed(null),
+      listStandard: () => Effect.succeed([water, fire]),
       searchByToken: () => Effect.succeed([]),
       searchByTokens: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([water, fire]),
     };
     const functions: CardFunctionQueries = {
       findByFunction: () => Effect.succeed([]),
@@ -438,9 +438,9 @@ describe("CardFunctionSearch", () => {
     const healCardI = { ...HEAL_CARD, docId: "SSP-077", name: "Newer Heal", regulationMark: "I" };
     const cards: CardSearch = {
       getByDocId: (id) => Effect.succeed(id === "SSP-076" ? HEAL_CARD : healCardI),
+      listStandard: () => Effect.succeed([]),
       searchByToken: () => Effect.succeed([]),
       searchByTokens: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([]),
     };
     const functions: CardFunctionQueries = {
       findByFunction: () => Effect.succeed(["SSP-076", "SSP-077"]),
@@ -465,9 +465,9 @@ describe("CardFunctionSearch", () => {
     const niche = { ...HEAL_CARD, docId: "SSP-101", name: "Niche Heal" };
     const cards: CardSearch = {
       getByDocId: (id) => Effect.succeed(id === "SSP-100" ? staple : niche),
+      listStandard: () => Effect.succeed([]),
       searchByToken: () => Effect.succeed([]),
       searchByTokens: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([]),
     };
     const functions: CardFunctionQueries = {
       findByFunction: () => Effect.succeed(["SSP-100", "SSP-101"]),
@@ -514,9 +514,9 @@ describe("CardFunctionSearch", () => {
 
     const cards: CardSearch = {
       getByDocId: (id) => Effect.succeed(id === "SSP-100" ? staple : niche),
+      listStandard: () => Effect.succeed([]),
       searchByToken: () => Effect.succeed([]),
       searchByTokens: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([]),
     };
     const functions: CardFunctionQueries = {
       findByFunction: () => Effect.succeed(["SSP-100", "SSP-101"]),
@@ -583,9 +583,9 @@ describe("CardFunctionSearch", () => {
     const oldPrint = { ...HEAL_CARD, docId: "OLD-001", name: "Switch", regulationMark: "E", setName: "Battle Styles" };
     const cards: CardSearch = {
       getByDocId: () => Effect.succeed(oldPrint),
+      listStandard: () => Effect.succeed([]),
       searchByToken: () => Effect.succeed([]),
       searchByTokens: () => Effect.succeed([oldPrint]),
-      listStandard: () => Effect.succeed([]),
     };
     const functions: CardFunctionQueries = {
       findByFunction: () => Effect.succeed(["OLD-001"]),
@@ -632,9 +632,9 @@ describe("CardFunctionSearch", () => {
     const switchH = { ...HEAL_CARD, docId: "NEW-001", name: "Switch", regulationMark: "H", setName: "Scarlet & Violet" };
     const cards: CardSearch = {
       getByDocId: (id) => Effect.succeed(id === "OLD-001" ? switchE : switchH),
+      listStandard: () => Effect.succeed([]),
       searchByToken: () => Effect.succeed([]),
       searchByTokens: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([]),
     };
     const functions: CardFunctionQueries = {
       findByFunction: () => Effect.succeed(["OLD-001", "NEW-001"]),

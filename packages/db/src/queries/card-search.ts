@@ -44,6 +44,12 @@ export interface CardSearch {
     docId: string,
   ) => Effect.Effect<CardSearchResult | null, CardSearchQueryError>;
 
+  /**
+   * Enumerate every Standard-legal (H-on) card. Used as the candidate pool for
+   * attribute-only facet searches that have no function or free-text term.
+   */
+  readonly listStandard: () => Effect.Effect<CardSearchResult[], CardSearchQueryError>;
+
   /** Search cards by a single keyword token (indexed, fast) */
   readonly searchByToken: (
     token: string,
@@ -55,12 +61,6 @@ export interface CardSearch {
     tokens: string[],
     opts?: CardSearchOptions,
   ) => Effect.Effect<CardSearchResult[], CardSearchQueryError>;
-
-  /**
-   * Enumerate every Standard-legal (H-on) card. Used as the candidate pool for
-   * attribute-only facet searches that have no function or free-text term.
-   */
-  readonly listStandard: () => Effect.Effect<CardSearchResult[], CardSearchQueryError>;
 }
 
 export interface CardSearchOptions {

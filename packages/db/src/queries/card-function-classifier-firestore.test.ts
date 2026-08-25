@@ -55,9 +55,9 @@ function makeMockDb(docs: Record<string, Record<string, unknown>>) {
 
 const CARD_SEARCH_FAKE: CardSearch = {
   getByDocId: (id) => Effect.succeed(makeCard(id)),
+  listStandard: () => Effect.succeed([]),
   searchByToken: () => Effect.succeed([]),
   searchByTokens: () => Effect.succeed([]),
-  listStandard: () => Effect.succeed([]),
 };
 
 const VERTEX_FAKE: VertexAiService = {
@@ -137,9 +137,9 @@ describe("CardFunctionClassifier", () => {
   it("fails with CardFunctionClassifyError when the card is not found", async () => {
     const noCard: CardSearch = {
       getByDocId: () => Effect.succeed(null),
+      listStandard: () => Effect.succeed([]),
       searchByToken: () => Effect.succeed([]),
       searchByTokens: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([]),
     };
     const classifier = makeCardFunctionClassifier(makeMockDb({}), noCard, VERTEX_FAKE);
 
