@@ -153,8 +153,6 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
     search: (query) =>
       Effect.gen(function* () {
         const limit = query.limit ?? 20;
-        // Standard legality is name-based (a name is legal iff it has an H-on
-        // printing), and only H-on printings are returned below.
 
         let parsed: null | ParsedCardFunctionQuery = null;
         if (query.text) {
@@ -167,32 +165,41 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         const rawFree = parsed?.freeTextForVector ?? query.text ?? "";
         const freeText = rawFree.trim() === "" ? (query.text ?? "") : rawFree;
         const weights = weightsForTilt(parsed?.tilt ?? "none");
+        const tokens = tokenize(freeText);
 
         yield* Effect.logDebug(
           `cardSearch parsed: functions=[${qFunctions.map((f) => f.function).join(", ")}] freeText="${freeText}" tilt=${parsed?.tilt ?? "none"} attrs=${JSON.stringify(qAttrs)}`,
         );
 
+        // Phase 1 — independent retrieval + lookups run in parallel: structured
+        // (findByFunction), sparse (searchByTokens), dense (embed + index), the
+        // cached legality/play-rate sets, and (when requested) usage profiles.
+        const [functionIdSets, sparseCards, denseScored, legalNames, playRates, allProfiles] =
+          yield* Effect.all(
+            [
+              Effect.all(qFunctions.map((f) => functions.findByFunction(f.function, DENSE_TOPK))),
+              tokens.length > 0
+                ? cards.searchByTokens(tokens, { limit: DENSE_TOPK })
+                : Effect.succeed<readonly CardSearchResult[]>([]),
+              freeText !== ""
+                ? Effect.gen(function* () {
+                    const vec = yield* cachedEmbed(freeText);
+                    return yield* index.search(vec, DENSE_TOPK);
+                  }).pipe(
+                    Effect.either,
+                    Effect.map((attempt) => attempt._tag === "Right" ? attempt.right : []),
+                  )
+                : Effect.succeed<readonly ScoredCard[]>([]),
+              getLegalNames(),
+              getPlayRates(),
+              query.usageArchetype ? profiles.listAll() : Effect.succeed<readonly ArchetypeProfileDoc[]>([]),
+            ],
+            { concurrency: "unbounded" },
+          );
+
         const candidateIds = new Set<string>();
-
-        const functionIdSets = yield* Effect.all(
-          qFunctions.map((f) => functions.findByFunction(f.function, DENSE_TOPK)),
-        );
         for (const ids of functionIdSets) for (const id of ids) candidateIds.add(id);
-
-        const tokens = tokenize(freeText);
-        const sparseCards = tokens.length > 0
-          ? yield* cards.searchByTokens(tokens, { limit: DENSE_TOPK })
-          : [];
         for (const c of sparseCards) candidateIds.add(c.docId);
-
-        let denseScored: readonly ScoredCard[] = [];
-        if (freeText !== "") {
-          const denseAttempt = yield* Effect.gen(function* () {
-            const vec = yield* cachedEmbed(freeText);
-            return yield* index.search(vec, DENSE_TOPK);
-          }).pipe(Effect.either);
-          denseScored = denseAttempt._tag === "Right" ? denseAttempt.right : [];
-        }
         for (const s of denseScored) candidateIds.add(s.cardId);
 
         const ids = [...candidateIds].slice(0, MAX_CANDIDATES);
@@ -200,20 +207,18 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         yield* Effect.logDebug(
           `cardSearch modalities: dense=${denseScored.length > 0} sparse=${tokens.length > 0} structured=${qFunctions.length > 0} usage=${query.usageArchetype !== undefined} candidates=${ids.length}`,
         );
-        const cardDocs = (yield* Effect.all(ids.map((id) => cards.getByDocId(id)), { concurrency: "unbounded" }))
-          .filter((c): c is CardSearchResult => c !== null);
 
-        const entriesByCard = new Map(yield* functions.getForCards(ids));
-
-        const allProfiles = query.usageArchetype ? yield* profiles.listAll() : [];
-
-        const legalNames = yield* getLegalNames();
-        const playRates = yield* getPlayRates();
+        // Phase 2 — materialize card docs and classifications in parallel.
+        const [cardDocs, entriesByCard] = yield* Effect.all([
+          Effect.all(ids.map((id) => cards.getByDocId(id)), { concurrency: "unbounded" }),
+          functions.getForCards(ids),
+        ]);
 
         const denseMap = new Map(denseScored.map((s) => [s.cardId, s.score]));
         const scored: ScoredCandidate[] = [];
 
         for (const card of cardDocs) {
+          if (card === null) continue;
           if (!legalNames.has(card.name)) continue;
           if (card.regulationMark === null || card.regulationMark < "H") continue;
           if (query.evolveFrom !== undefined && card.evolveFrom !== query.evolveFrom) continue;
