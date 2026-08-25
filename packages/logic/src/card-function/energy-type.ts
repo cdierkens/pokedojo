@@ -10,24 +10,24 @@
  */
 
 const TYPE_ALIASES: ReadonlyMap<string, string> = new Map([
-  ["grass", "grass"],
-  ["leaf", "grass"],
-  ["plant", "grass"],
-  ["fire", "fire"],
-  ["water", "water"],
-  ["lightning", "lightning"],
-  ["electric", "lightning"],
-  ["psychic", "psychic"],
-  ["fighting", "fighting"],
-  ["darkness", "darkness"],
-  ["dark", "darkness"],
-  ["metal", "metal"],
-  ["steel", "metal"],
-  ["fairy", "fairy"],
-  ["dragon", "dragon"],
   ["colorless", "colorless"],
   ["colourless", "colorless"],
+  ["dark", "darkness"],
+  ["darkness", "darkness"],
+  ["dragon", "dragon"],
+  ["electric", "lightning"],
+  ["fairy", "fairy"],
+  ["fighting", "fighting"],
+  ["fire", "fire"],
+  ["grass", "grass"],
+  ["leaf", "grass"],
+  ["lightning", "lightning"],
+  ["metal", "metal"],
   ["normal", "colorless"],
+  ["plant", "grass"],
+  ["psychic", "psychic"],
+  ["steel", "metal"],
+  ["water", "water"],
 ]);
 
 /**
@@ -35,7 +35,42 @@ const TYPE_ALIASES: ReadonlyMap<string, string> = new Map([
  * when the word is not a recognized TCG type (including game-type names like
  * "ice" or "rock", which have no direct TCG equivalent).
  */
-export function normalizeEnergyType(raw: string | null | undefined): string | undefined {
+export function normalizeEnergyType(raw: null | string | undefined): string | undefined {
   if (raw === null || raw === undefined) return undefined;
   return TYPE_ALIASES.get(raw.toLowerCase().trim());
+}
+
+const ALIAS_ALTERNATION = [...TYPE_ALIASES.keys()].sort((a, b) => b.length - a.length).join("|");
+
+/**
+ * The "X energy attack" patterns — a type word adjacent to both "energy" and
+ * "attack". These are the only phrases deterministically treated as an attack
+ * *cost*; a bare type word ("dark pokemon") or a bare "X energy" ("accelerate
+ * water energy") is not.
+ */
+const ATTACK_ENERGY_PATTERNS: readonly RegExp[] = [
+  new RegExp(`\\b(${ALIAS_ALTERNATION})\\s+energy\\s+attack\\b`, "i"),
+  new RegExp(`\\battack\\b[^.!?]{0,40}?\\b(${ALIAS_ALTERNATION})\\s+energy\\b`, "i"),
+];
+
+/**
+ * Detect an explicitly-named attack energy cost ("water energy attack",
+ * "attack that costs lightning energy") and return the canonical type name.
+ * Returns `undefined` when the query doesn't name an attack's energy cost.
+ */
+export function extractExplicitAttackEnergy(text: string): string | undefined {
+  for (const pattern of ATTACK_ENERGY_PATTERNS) {
+    const match = pattern.exec(text);
+    if (match !== null) return normalizeEnergyType(match[1]);
+  }
+  return undefined;
+}
+
+/** Remove the "X energy attack" phrase from free text so it doesn't pollute semantic search. */
+export function stripAttackEnergyWords(text: string): string {
+  let result = text;
+  for (const pattern of ATTACK_ENERGY_PATTERNS) {
+    result = result.replace(new RegExp(pattern.source, "gi"), " ");
+  }
+  return result.replace(/\s+/g, " ").trim();
 }

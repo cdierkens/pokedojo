@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { normalizeEnergyType } from "./energy-type.js";
+import { extractExplicitAttackEnergy, normalizeEnergyType, stripAttackEnergyWords } from "./energy-type.js";
 
 describe("normalizeEnergyType", () => {
   it("maps colloquial alternates of the same TCG type to the canonical name", () => {
@@ -31,5 +31,32 @@ describe("normalizeEnergyType", () => {
     expect(normalizeEnergyType("")).toBeUndefined();
     expect(normalizeEnergyType(null)).toBeUndefined();
     expect(normalizeEnergyType(undefined)).toBeUndefined();
+  });
+});
+
+describe("extractExplicitAttackEnergy", () => {
+  it('detects the "X energy attack" phrase', () => {
+    expect(extractExplicitAttackEnergy("water energy attack")).toBe("water");
+    expect(extractExplicitAttackEnergy("electric energy attack")).toBe("lightning");
+  });
+
+  it('detects "attack … X energy" phrasing', () => {
+    expect(extractExplicitAttackEnergy("attack that costs lightning energy")).toBe("lightning");
+  });
+
+  it("does not treat a bare type word or a bare energy mention as an attack cost", () => {
+    expect(extractExplicitAttackEnergy("dark pokemon with draw")).toBeUndefined();
+    expect(extractExplicitAttackEnergy("accelerate water energy")).toBeUndefined();
+    expect(extractExplicitAttackEnergy("Dark Patch")).toBeUndefined();
+  });
+});
+
+describe("stripAttackEnergyWords", () => {
+  it("removes the attack-energy phrase from free text", () => {
+    expect(stripAttackEnergyWords("water energy attack with retreat lock")).toBe("with retreat lock");
+  });
+
+  it("leaves text untouched when no attack-energy phrase is present", () => {
+    expect(stripAttackEnergyWords("dark pokemon with draw")).toBe("dark pokemon with draw");
   });
 });
