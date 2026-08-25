@@ -499,6 +499,143 @@ describe("CardFunctionSearch", () => {
     expect(received).toEqual([{ regMarkMax: "J", regMarkMin: "I" }]);
   });
 
+  it("normalizes a lowercase regMarkMin", async () => {
+    const cardH = { ...HEAL_CARD, docId: "SSP-076" };
+    const cardI = { ...HEAL_CARD, docId: "SSP-077", name: "Newer Heal", regulationMark: "I" };
+    const cards: CardSearch = {
+      getByDocId: (id) => Effect.succeed(id === "SSP-076" ? cardH : cardI),
+      listStandard: () => Effect.succeed([]),
+      searchByToken: () => Effect.succeed([]),
+      searchByTokens: () => Effect.succeed([]),
+    };
+    const functions: CardFunctionQueries = {
+      findByFunction: () => Effect.succeed(["SSP-076", "SSP-077"]),
+      getForCard: () => Effect.succeed(null),
+      getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]], ["SSP-077", [HEAL_ENTRY]]])),
+      listLowConfidence: () => Effect.succeed([]),
+    };
+    const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
+
+    const results = await Effect.runPromise(
+      search.search({ functions: [{ function: "heal" }], regMarkMin: "i" }),
+    );
+
+    expect(results.map((r) => r.cardId)).toEqual(["SSP-077"]);
+  });
+
+  it("normalizes a lowercase regMarkMax", async () => {
+    const cardH = { ...HEAL_CARD, docId: "SSP-076" };
+    const cardJ = { ...HEAL_CARD, docId: "SSP-077", name: "Newer Heal", regulationMark: "J" };
+    const cards: CardSearch = {
+      getByDocId: (id) => Effect.succeed(id === "SSP-076" ? cardH : cardJ),
+      listStandard: () => Effect.succeed([]),
+      searchByToken: () => Effect.succeed([]),
+      searchByTokens: () => Effect.succeed([]),
+    };
+    const functions: CardFunctionQueries = {
+      findByFunction: () => Effect.succeed(["SSP-076", "SSP-077"]),
+      getForCard: () => Effect.succeed(null),
+      getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]], ["SSP-077", [HEAL_ENTRY]]])),
+      listLowConfidence: () => Effect.succeed([]),
+    };
+    const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
+
+    const results = await Effect.runPromise(
+      search.search({ functions: [{ function: "heal" }], regMarkMax: "i" }),
+    );
+
+    expect(results.map((r) => r.cardId)).toEqual(["SSP-076"]);
+  });
+
+  it("clamps regMarkMin below Standard up to H", async () => {
+    const cardG = { ...HEAL_CARD, docId: "SSP-076", regulationMark: "G" };
+    const cardH = { ...HEAL_CARD, docId: "SSP-077", name: "Newer Heal", regulationMark: "H" };
+    const cards: CardSearch = {
+      getByDocId: (id) => Effect.succeed(id === "SSP-076" ? cardG : cardH),
+      listStandard: () => Effect.succeed([]),
+      searchByToken: () => Effect.succeed([]),
+      searchByTokens: () => Effect.succeed([]),
+    };
+    const functions: CardFunctionQueries = {
+      findByFunction: () => Effect.succeed(["SSP-076", "SSP-077"]),
+      getForCard: () => Effect.succeed(null),
+      getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]], ["SSP-077", [HEAL_ENTRY]]])),
+      listLowConfidence: () => Effect.succeed([]),
+    };
+    const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
+
+    const results = await Effect.runPromise(
+      search.search({ functions: [{ function: "heal" }], regMarkMin: "g" }),
+    );
+
+    expect(results.map((r) => r.cardId)).toEqual(["SSP-077"]);
+  });
+
+  it("caches the standard list per regulation-mark range", async () => {
+    const calls: string[] = [];
+    const water = { ...HEAL_CARD, category: "pokemon", docId: "WATER-1", name: "Water Locker", types: ["Water"] };
+    const cards: CardSearch = {
+      getByDocId: () => Effect.succeed(null),
+      listStandard: (opts) => {
+        calls.push(`${opts?.regMarkMin ?? ""}:${opts?.regMarkMax ?? ""}`);
+        return Effect.succeed([water]);
+      },
+      searchByToken: () => Effect.succeed([]),
+      searchByTokens: () => Effect.succeed([]),
+    };
+    const functions: CardFunctionQueries = {
+      findByFunction: () => Effect.succeed([]),
+      getForCard: () => Effect.succeed(null),
+      getForCards: () => Effect.succeed(new Map()),
+      listLowConfidence: () => Effect.succeed([]),
+    };
+    const repository: CardRepository = {
+      getAllSets: () => Effect.die("not used"),
+      getAllStandardCardNames: () => Effect.succeed(["Water Locker"]),
+      getCard: () => Effect.die("not used"),
+      getCardsByName: () => Effect.die("not used"),
+      getSetByLiveCode: () => Effect.die("not used"),
+      getStandardPrintsByName: () => Effect.die("not used"),
+    };
+    const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository, vertex: VERTEX });
+
+    await Effect.runPromise(search.search({ attributes: { type: "water" }, regMarkMax: "I" }));
+    await Effect.runPromise(search.search({ attributes: { type: "water" }, regMarkMax: "J" }));
+
+    expect(calls).toEqual(["H:I", "H:J"]);
+  });
+
+  it("excludes a pre-H printing of a legal name from attribute-only search", async () => {
+    const oldPrint = { ...HEAL_CARD, category: "pokemon", docId: "OLD-1", name: "Water Locker", regulationMark: "E", types: ["Water"] };
+    const cards: CardSearch = {
+      getByDocId: () => Effect.succeed(null),
+      listStandard: () => Effect.succeed([oldPrint]),
+      searchByToken: () => Effect.succeed([]),
+      searchByTokens: () => Effect.succeed([]),
+    };
+    const functions: CardFunctionQueries = {
+      findByFunction: () => Effect.succeed([]),
+      getForCard: () => Effect.succeed(null),
+      getForCards: () => Effect.succeed(new Map()),
+      listLowConfidence: () => Effect.succeed([]),
+    };
+    const repository: CardRepository = {
+      getAllSets: () => Effect.die("not used"),
+      getAllStandardCardNames: () => Effect.succeed(["Water Locker"]),
+      getCard: () => Effect.die("not used"),
+      getCardsByName: () => Effect.die("not used"),
+      getSetByLiveCode: () => Effect.die("not used"),
+      getStandardPrintsByName: () => Effect.die("not used"),
+    };
+    const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository, vertex: VERTEX });
+
+    const results = await Effect.runPromise(
+      search.search({ attributes: { type: "water" } }),
+    );
+
+    expect(results).toHaveLength(0);
+  });
+
   it("degrades gracefully when the dense index fails", async () => {
     const failingIndex: EmbeddingIndex = {
       getVector: () => Effect.fail(new EmbeddingIndexError({ message: "blob missing" })),

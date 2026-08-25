@@ -68,7 +68,7 @@ export interface CardSearch {
 
 export interface CardSearchOptions {
   readonly limit?: number;
-  readonly minRegulation?: string;
+  readonly regMarkMin?: string;
 }
 
 export type CardSearchQueryError = FirestoreInfraError;
