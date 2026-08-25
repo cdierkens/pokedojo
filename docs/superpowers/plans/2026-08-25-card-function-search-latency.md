@@ -259,7 +259,7 @@ Expected: PASS (no regressions — the cache preserves existing behavior).
 
 ```bash
 git add packages/db/src/queries/card-function-search-live.ts packages/db/src/queries/card-function-search-live.test.ts
-git commit -m "perf(db): cache query parse and embedding results in card function search"
+git commit -m "refactor(db): cache query parse and embedding results in card function search"
 ```
 
 ---
@@ -432,7 +432,7 @@ Expected: 0 errors. (The `ScoredCard` import stays used by the `Effect.succeed<r
 
 ```bash
 git add packages/db/src/queries/card-function-search-live.ts
-git commit -m "perf(db): parallelize card function search retrieval fan-out"
+git commit -m "refactor(db): parallelize card function search retrieval fan-out"
 ```
 
 ---
