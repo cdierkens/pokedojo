@@ -3,6 +3,7 @@ import type { ParsedCardFunctionQuery } from "@pokedojo/logic";
 import {
   extractExplicitAttackEnergy,
   extractExplicitCategory,
+  extractExplicitType,
   normalizeCategory,
   normalizeEnergyType,
   renderTaxonomyPrompt,
@@ -82,12 +83,14 @@ export function makeCardFunctionQueryParser(vertex: VertexAiService): CardFuncti
         const explicitAttackEnergy = extractExplicitAttackEnergy(text);
 
         const rawType = parsed.attributes.type;
-        // When the attack-cost cue fired, drop an LLM `type` naming that same
+        // A deterministic "X pokemon"/"X-type" claim wins; otherwise trust the
+        // LLM, dropping its `type` only when the attack-cost cue named that same
         // energy (a Pokémon's own type is never an attack cost).
-        const type = rawType !== null && rawType !== undefined
-          && !(explicitAttackEnergy !== undefined && normalizeEnergyType(rawType) === explicitAttackEnergy)
-          ? rawType
-          : undefined;
+        const type = extractExplicitType(text)
+          ?? (rawType !== null && rawType !== undefined
+            && !(explicitAttackEnergy !== undefined && normalizeEnergyType(rawType) === explicitAttackEnergy)
+            ? rawType
+            : undefined);
 
         const rawAttackEnergy = parsed.attributes.attackEnergy;
         const attackEnergy = explicitAttackEnergy

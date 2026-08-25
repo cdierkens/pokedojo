@@ -196,4 +196,21 @@ describe("CardFunctionQueryParser", () => {
     const result = await Effect.runPromise(parser.parse("water energy attack with retreat lock"));
     expect(result.freeTextForVector).toBe("with retreat lock");
   });
+
+  it("keeps a Pokémon type asserted alongside the attack-cost cue", async () => {
+    const vertex: VertexAiService = {
+      ...VERTEX_FAKE,
+      generateJson: () =>
+        Effect.succeed({
+          attributes: { attackEnergy: "water", type: "water" },
+          freeTextForVector: "water pokemon with water energy attack",
+          functions: [{ function: "boost" }],
+          tilt: "structured",
+        }),
+    };
+    const parser = makeCardFunctionQueryParser(vertex);
+    const result = await Effect.runPromise(parser.parse("water pokemon with water energy attack"));
+    expect(result.attributes.attackEnergy).toBe("water");
+    expect(result.attributes.type).toBe("water");
+  });
 });
