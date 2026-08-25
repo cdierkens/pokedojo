@@ -202,6 +202,37 @@ const CORPUS: readonly CorpusCard[] = [
     entries: [{ confidence: 1, function: "lock", primary: true, scope: null, source: "attack", strength: 0.9, target: "retreat" }],
     vector: [0, 0, 0, 0],
   },
+  {
+    card: {
+      abilities: null,
+      attacks: [{ cost: ["Darkness"], damage: "20", effect: "Draw a card.", name: "Shadow Draw" }],
+      category: "pokemon",
+      dexId: null,
+      docId: "DARK-001",
+      effect: null,
+      energyType: null,
+      evolveFrom: null,
+      hp: 80,
+      image: null,
+      localId: null,
+      name: "Dark Drawer",
+      rarity: null,
+      regulationMark: "H",
+      resistances: null,
+      retreat: 1,
+      searchTokens: ["draw", "dark"],
+      setId: null,
+      setName: "Surging Sparks",
+      stage: "basic",
+      subtypes: null,
+      suffix: null,
+      trainerType: null,
+      types: ["Darkness"],
+      weaknesses: null,
+    },
+    entries: [{ confidence: 1, function: "draw", primary: true, scope: null, source: "attack", strength: 0.9, target: null }],
+    vector: [0, 1, 0, 0],
+  },
 ];
 
 const byId = new Map(CORPUS.map((c) => [c.card.docId, c]));
@@ -280,7 +311,9 @@ const VERTEX: VertexAiService = {
     Effect.succeed(
       options.prompt.includes("retreat lock")
         ? { attributes: {}, freeTextForVector: "retreat lock", functions: [{ function: "lock", target: "retreat" }], tilt: "structured" }
-        : { attributes: {}, freeTextForVector: "heal", functions: [{ function: "heal" }], tilt: "structured" },
+        : options.prompt.includes("dark pokemon")
+          ? { attributes: { type: "dark" }, freeTextForVector: "draw", functions: [{ function: "draw" }], tilt: "structured" }
+          : { attributes: {}, freeTextForVector: "heal", functions: [{ function: "heal" }], tilt: "structured" },
     ),
 };
 
@@ -292,7 +325,7 @@ const PARSER: CardFunctionQueryParser = makeCardFunctionQueryParser(VERTEX);
 
 const REPOSITORY: CardRepository = {
   getAllSets: () => Effect.die("not used"),
-  getAllStandardCardNames: () => Effect.succeed(["Jumbo Ice Cream", "Wally's", "Dudunsparce", "Crispin", "Water Locker"]),
+  getAllStandardCardNames: () => Effect.succeed(["Jumbo Ice Cream", "Wally's", "Dudunsparce", "Crispin", "Water Locker", "Dark Drawer"]),
   getCard: () => Effect.die("not used"),
   getCardsByName: () => Effect.die("not used"),
   getSetByLiveCode: () => Effect.die("not used"),
@@ -360,5 +393,15 @@ describe("CardFunctionSearch (integration)", () => {
     );
 
     expect(results.map((r) => r.cardId)).toContain("LOCK-001");
+  });
+
+  it('surfaces a darkness-type draw card for "dark pokemon with draw"', async () => {
+    const search = makeSearch();
+    const results = await Effect.runPromise(
+      search.search({ text: "dark pokemon with draw" }),
+    );
+
+    expect(results.map((r) => r.cardId)).toContain("DARK-001");
+    expect(results.map((r) => r.cardId)).not.toContain("DRAW-001");
   });
 });

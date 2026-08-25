@@ -32,22 +32,34 @@ describe("normalizeEnergyType", () => {
     expect(normalizeEnergyType(null)).toBeUndefined();
     expect(normalizeEnergyType(undefined)).toBeUndefined();
   });
+
+  it("does not normalize a multi-word phrase (name-only contract)", () => {
+    expect(normalizeEnergyType("water energy")).toBeUndefined();
+    expect(normalizeEnergyType("darkness energy")).toBeUndefined();
+  });
 });
 
 describe("extractExplicitAttackEnergy", () => {
   it('detects the "X energy attack" phrase', () => {
     expect(extractExplicitAttackEnergy("water energy attack")).toBe("water");
     expect(extractExplicitAttackEnergy("electric energy attack")).toBe("lightning");
+    expect(extractExplicitAttackEnergy("darkness energy attack")).toBe("darkness");
   });
 
   it('detects "attack … X energy" phrasing', () => {
     expect(extractExplicitAttackEnergy("attack that costs lightning energy")).toBe("lightning");
+    expect(extractExplicitAttackEnergy("attack with water energy")).toBe("water");
   });
 
   it("does not treat a bare type word or a bare energy mention as an attack cost", () => {
     expect(extractExplicitAttackEnergy("dark pokemon with draw")).toBeUndefined();
     expect(extractExplicitAttackEnergy("accelerate water energy")).toBeUndefined();
     expect(extractExplicitAttackEnergy("Dark Patch")).toBeUndefined();
+  });
+
+  it("does not map a Pokémon game type onto a TCG energy type", () => {
+    expect(extractExplicitAttackEnergy("ice energy attack")).toBeUndefined();
+    expect(extractExplicitAttackEnergy("rock energy attack")).toBeUndefined();
   });
 });
 

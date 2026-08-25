@@ -163,4 +163,37 @@ describe("CardFunctionQueryParser", () => {
     expect(result.attributes.attackEnergy).toBe("water");
     expect(result.attributes.type).toBeUndefined();
   });
+
+  it("keeps a distinct LLM type when the attack-cost cue fires", async () => {
+    const vertex: VertexAiService = {
+      ...VERTEX_FAKE,
+      generateJson: () =>
+        Effect.succeed({
+          attributes: { attackEnergy: "water", type: "fire" },
+          freeTextForVector: "fire pokemon with water energy attack",
+          functions: [{ function: "boost" }],
+          tilt: "structured",
+        }),
+    };
+    const parser = makeCardFunctionQueryParser(vertex);
+    const result = await Effect.runPromise(parser.parse("fire pokemon with water energy attack"));
+    expect(result.attributes.attackEnergy).toBe("water");
+    expect(result.attributes.type).toBe("fire");
+  });
+
+  it("strips the attack-energy phrase from freeTextForVector", async () => {
+    const vertex: VertexAiService = {
+      ...VERTEX_FAKE,
+      generateJson: () =>
+        Effect.succeed({
+          attributes: { attackEnergy: "water" },
+          freeTextForVector: "water energy attack with retreat lock",
+          functions: [{ function: "lock", target: "retreat" }],
+          tilt: "structured",
+        }),
+    };
+    const parser = makeCardFunctionQueryParser(vertex);
+    const result = await Effect.runPromise(parser.parse("water energy attack with retreat lock"));
+    expect(result.freeTextForVector).toBe("with retreat lock");
+  });
 });

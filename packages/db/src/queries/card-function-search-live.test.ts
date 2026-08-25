@@ -175,7 +175,7 @@ describe("CardFunctionSearch", () => {
   });
 
   it("normalizes a colloquial attack energy name against attack cost", async () => {
-    const card = { ...HEAL_CARD, category: "pokemon", attacks: [{ name: "Thunder", cost: ["Lightning"], damage: "40" }] };
+    const card = { ...HEAL_CARD, attacks: [{ cost: ["Lightning"], damage: "40", name: "Thunder" }], category: "pokemon" };
     const cards: CardSearch = {
       getByDocId: () => Effect.succeed(card),
       searchByToken: () => Effect.succeed([]),
@@ -197,7 +197,7 @@ describe("CardFunctionSearch", () => {
   });
 
   it("filters attack energy cost independently from the Pokémon's own type", async () => {
-    const waterFire = { ...HEAL_CARD, category: "pokemon", types: ["Water"], attacks: [{ name: "Flame", cost: ["Fire"], damage: "40" }] };
+    const waterFire = { ...HEAL_CARD, attacks: [{ cost: ["Fire"], damage: "40", name: "Flame" }], category: "pokemon", types: ["Water"] };
     const cards: CardSearch = {
       getByDocId: () => Effect.succeed(waterFire),
       searchByToken: () => Effect.succeed([]),
@@ -219,6 +219,101 @@ describe("CardFunctionSearch", () => {
 
     const byFireCost = await Effect.runPromise(search.search({ attributes: { attackEnergy: "fire" }, functions: [{ function: "heal" }] }));
     expect(byFireCost.map((r) => r.cardId)).toEqual(["SSP-076"]);
+  });
+
+  it("rejects an attack energy filter for a card with no attacks", async () => {
+    const trainer = { ...HEAL_CARD, attacks: null, category: "trainer" };
+    const cards: CardSearch = {
+      getByDocId: () => Effect.succeed(trainer),
+      searchByToken: () => Effect.succeed([]),
+      searchByTokens: () => Effect.succeed([trainer]),
+    };
+    const functions: CardFunctionQueries = {
+      findByFunction: () => Effect.succeed(["SSP-076"]),
+      getForCard: () => Effect.succeed(null),
+      getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]]])),
+      listLowConfidence: () => Effect.succeed([]),
+    };
+    const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
+
+    const results = await Effect.runPromise(
+      search.search({ attributes: { attackEnergy: "water" }, functions: [{ function: "heal" }] }),
+    );
+
+    expect(results).toHaveLength(0);
+  });
+
+  it("rejects a type filter for a card with no types", async () => {
+    const trainer = { ...HEAL_CARD, category: "trainer", types: null };
+    const cards: CardSearch = {
+      getByDocId: () => Effect.succeed(trainer),
+      searchByToken: () => Effect.succeed([]),
+      searchByTokens: () => Effect.succeed([trainer]),
+    };
+    const functions: CardFunctionQueries = {
+      findByFunction: () => Effect.succeed(["SSP-076"]),
+      getForCard: () => Effect.succeed(null),
+      getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]]])),
+      listLowConfidence: () => Effect.succeed([]),
+    };
+    const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
+
+    const results = await Effect.runPromise(
+      search.search({ attributes: { type: "dark" }, functions: [{ function: "heal" }] }),
+    );
+
+    expect(results).toHaveLength(0);
+  });
+
+  it("matches attack energy against any cost slot, including mixed costs", async () => {
+    const mixed = { ...HEAL_CARD, attacks: [{ cost: ["Water", "Colorless"], damage: "30", name: "Splash" }], category: "pokemon" };
+    const cards: CardSearch = {
+      getByDocId: () => Effect.succeed(mixed),
+      searchByToken: () => Effect.succeed([]),
+      searchByTokens: () => Effect.succeed([mixed]),
+    };
+    const functions: CardFunctionQueries = {
+      findByFunction: () => Effect.succeed(["SSP-076"]),
+      getForCard: () => Effect.succeed(null),
+      getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]]])),
+      listLowConfidence: () => Effect.succeed([]),
+    };
+    const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
+
+    const results = await Effect.runPromise(
+      search.search({ attributes: { attackEnergy: "water" }, functions: [{ function: "heal" }] }),
+    );
+
+    expect(results.map((r) => r.cardId)).toEqual(["SSP-076"]);
+  });
+
+  it("matches attack energy when any attack costs that energy", async () => {
+    const twoAttacks = {
+      ...HEAL_CARD,
+      attacks: [
+        { cost: ["Colorless"], damage: "10", name: "Tackle" },
+        { cost: ["Water"], damage: "20", name: "Splash" },
+      ],
+      category: "pokemon",
+    };
+    const cards: CardSearch = {
+      getByDocId: () => Effect.succeed(twoAttacks),
+      searchByToken: () => Effect.succeed([]),
+      searchByTokens: () => Effect.succeed([twoAttacks]),
+    };
+    const functions: CardFunctionQueries = {
+      findByFunction: () => Effect.succeed(["SSP-076"]),
+      getForCard: () => Effect.succeed(null),
+      getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]]])),
+      listLowConfidence: () => Effect.succeed([]),
+    };
+    const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
+
+    const results = await Effect.runPromise(
+      search.search({ attributes: { attackEnergy: "water" }, functions: [{ function: "heal" }] }),
+    );
+
+    expect(results.map((r) => r.cardId)).toEqual(["SSP-076"]);
   });
 
   it("degrades gracefully when the dense index fails", async () => {
