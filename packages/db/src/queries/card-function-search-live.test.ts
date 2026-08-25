@@ -13,6 +13,7 @@ import type { CardFunctionQueries } from "./card-functions.js";
 import type { CardSearch } from "./card-search.js";
 
 import { EmbeddingIndexError } from "../embeddings/embedding-index.js";
+import { VertexAiError } from "../llm/vertex.js";
 import { CardFunctionParseError } from "./card-function-parser.js";
 import { computePlayRates, makeCardFunctionSearch, toCardFace } from "./card-function-search-live.js";
 
@@ -583,6 +584,47 @@ describe("CardFunctionSearch", () => {
 
     expect(parseCalls).toBe(1);
     expect(embedCalls).toBe(1);
+  });
+
+  it("retries a failed parse on the next query instead of caching the failure", async () => {
+    let calls = 0;
+    const parser: CardFunctionQueryParser = {
+      parse: () => {
+        calls += 1;
+        if (calls === 1) return Effect.fail(new CardFunctionParseError({ message: "transient" }));
+        return Effect.succeed({ attributes: {}, freeTextForVector: "heal damage", functions: [{ function: "heal" }], tilt: "structured" });
+      },
+    };
+    const search = makeCardFunctionSearch({
+      cards: CARD_SEARCH, functions: FUNCTIONS, index: INDEX, parser, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
+    });
+
+    await Effect.runPromise(search.search({ text: "heal damage" }));
+    await Effect.runPromise(search.search({ text: "heal damage" }));
+
+    expect(calls).toBe(2);
+  });
+
+  it("retries a failed embed on the next query instead of caching the failure", async () => {
+    let calls = 0;
+    const vertex: VertexAiService = {
+      embedBatch: () => Effect.succeed([]),
+      embedText: () => {
+        calls += 1;
+        if (calls === 1) return Effect.fail(new VertexAiError({ message: "transient" }));
+        return Effect.succeed([1, 0, 0]);
+      },
+      generateContent: () => Effect.succeed(""),
+      generateJson: () => Effect.succeed({}),
+    };
+    const search = makeCardFunctionSearch({
+      cards: CARD_SEARCH, functions: FUNCTIONS, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex,
+    });
+
+    await Effect.runPromise(search.search({ text: "heal damage" }));
+    await Effect.runPromise(search.search({ text: "heal damage" }));
+
+    expect(calls).toBe(2);
   });
 });
 
