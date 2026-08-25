@@ -5,6 +5,7 @@
  * Multi-token queries use the first token for the indexed query and
  * intersect remaining tokens client-side.
  */
+import { normalizeRegMark, regMarkFloor } from "@pokedojo/logic";
 import { Effect, Layer } from "effect";
 
 import type { CardSearchOptions, CardSearchQueryError, CardSearchResult } from "./card-search.js";
@@ -34,7 +35,7 @@ export function makeCardSearch(db: FirebaseFirestore.Firestore): CardSearch {
       catch: (err) => classifyFirestoreError("cardSearch.searchByToken", err),
       try: async () => {
         const limit = Math.min(opts?.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
-        const minReg = opts?.minRegulation;
+        const minReg = opts?.regMarkMin;
 
         let query: FirebaseFirestore.Query = db
           .collection(CARDS_COLLECTION)
@@ -70,14 +71,19 @@ export function makeCardSearch(db: FirebaseFirestore.Firestore): CardSearch {
         Effect.withSpan("db.cardSearch.getByDocId", { attributes: { "db.cardSearch.docId": docId } }),
       ),
 
-    listStandard: () =>
+    listStandard: (opts) =>
       Effect.tryPromise({
         catch: (err) => classifyFirestoreError("cardSearch.listStandard", err),
         try: async () => {
-          const snap = await db
+          const min = regMarkFloor(opts?.regMarkMin);
+          const max = normalizeRegMark(opts?.regMarkMax);
+          let query: FirebaseFirestore.Query = db
             .collection(CARDS_COLLECTION)
-            .where("regulationMark", ">=", "H")
-            .get();
+            .where("regulationMark", ">=", min);
+          if (max !== undefined) {
+            query = query.where("regulationMark", "<=", max);
+          }
+          const snap = await query.get();
           return snap.docs.map((doc) => docToResult(doc.id, doc.data() ?? {}));
         },
       }).pipe(Effect.withSpan("db.cardSearch.listStandard")),

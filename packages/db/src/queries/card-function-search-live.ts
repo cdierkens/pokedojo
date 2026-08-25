@@ -17,6 +17,8 @@ import {
   fuseScore,
   keepLatestPerName,
   normalizeEnergyType,
+  normalizeRegMark,
+  regMarkFloor,
   RepositoryError,
   sparseTokenScore,
   tokenize,
@@ -116,14 +118,8 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
       return playRatesCache;
     });
 
-  // Query-level caches: parser.parse (Gemini generateJson) and vertex.embedText
-  // are pure functions of their input text, so repeat queries reuse the cached
-  // result instead of re-paying the round trip. Only successes are cached — a
-  // transient Vertex failure retries on the next call. Bounded by FIFO eviction.
+  // Bounded FIFO eviction shared by the query-level and standard-list caches.
   const QUERY_CACHE_MAX = 1000;
-  const parseCache = new Map<string, ParsedCardFunctionQuery>();
-  const embedCache = new Map<string, readonly number[]>();
-
   const cacheSet = <K, V>(cache: Map<K, V>, key: K, value: V): void => {
     if (cache.size >= QUERY_CACHE_MAX) {
       const oldest = cache.keys().next();
@@ -131,6 +127,28 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
     }
     cache.set(key, value);
   };
+
+  // The standard (H-on) card list is large (~2.5k docs) and only changes on set
+  // release, so cache it per regulation-mark range for the service lifetime.
+  // The range is pushed into the Firestore query so a narrow "only J" first
+  // query reads far fewer docs than the full standard pool.
+  const standardCardsCache = new Map<string, readonly CardSearchResult[]>();
+  const getStandardCards = (min: string, max: string | undefined) =>
+    Effect.gen(function* () {
+      const key = `${min}:${max ?? ""}`;
+      const hit = standardCardsCache.get(key);
+      if (hit !== undefined) return hit;
+      const all = yield* cards.listStandard({ regMarkMax: max, regMarkMin: min });
+      cacheSet(standardCardsCache, key, all);
+      return all;
+    });
+
+  // Query-level caches: parser.parse (Gemini generateJson) and vertex.embedText
+  // are pure functions of their input text, so repeat queries reuse the cached
+  // result instead of re-paying the round trip. Only successes are cached — a
+  // transient Vertex failure retries on the next call.
+  const parseCache = new Map<string, ParsedCardFunctionQuery>();
+  const embedCache = new Map<string, readonly number[]>();
 
   const cachedParse = (text: string) =>
     Effect.gen(function* () {
@@ -154,6 +172,8 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
     search: (query) =>
       Effect.gen(function* () {
         const limit = query.limit ?? 20;
+        const regMarkMin = regMarkFloor(query.regMarkMin);
+        const regMarkMax = normalizeRegMark(query.regMarkMax);
         // Standard legality is name-based (a name is legal iff it has an H-on
         // printing), and only H-on printings are returned below.
 
@@ -217,7 +237,7 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         let entriesByCard: ReadonlyMap<string, readonly CardFunctionEntry[]>;
 
         if (attributeOnly) {
-          const attempt = yield* cards.listStandard().pipe(Effect.either);
+          const attempt = yield* getStandardCards(regMarkMin, regMarkMax).pipe(Effect.either);
           const all = attempt._tag === "Right" ? attempt.right : [];
           cardDocs = all;
           ids = all.map((c) => c.docId);
@@ -241,7 +261,8 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         for (const card of cardDocs) {
           if (card === null) continue;
           if (!legalNames.has(card.name)) continue;
-          if (card.regulationMark === null || card.regulationMark < "H") continue;
+          if (card.regulationMark === null || card.regulationMark < regMarkMin) continue;
+          if (regMarkMax !== undefined && card.regulationMark > regMarkMax) continue;
           if (query.evolveFrom !== undefined && card.evolveFrom !== query.evolveFrom) continue;
           if (query.dexId !== undefined && (!card.dexId?.includes(query.dexId))) continue;
           if (!matchesAttributes(card, qAttrs)) continue;
