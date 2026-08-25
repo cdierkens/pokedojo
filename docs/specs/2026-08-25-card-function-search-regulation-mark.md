@@ -20,25 +20,30 @@ Two gaps in the search service:
 
 ## Decisions
 
-1. **Regulation-mark range filter, min + max.** Wire `regMarkMin` (default `"H"`,
-   unchanged) and add `regMarkMax?: string`. Both are applied client-side as a
-   scalar range over the candidate cards.
-2. **Cache the standard card list.** Cache `listStandard()` once per service
-   instance (mirroring `getLegalNames`), and apply the regMark range client-side
-   over that cached list. No per-range cache keys, no Firestore index changes —
-   regulation mark is a scalar string and a single-field range needs no composite
-   index anyway.
-3. **Push the range into Firestore, cache per range.** `listStandard({ regMarkMin,
+1. **Regulation-mark range filter, min + max.** Wire `regMarkMin` (default `"H"`)
+   and add `regMarkMax?: string`. Inputs are normalized (uppercased, single
+   letter) and the floor is clamped to Standard — `regMarkMin` below `"H"` is
+   treated as `"H"`, so pre-H printings never surface.
+2. **Push the range into Firestore, cache per range.** `listStandard({ regMarkMin,
    regMarkMax })` narrows the `where("regulationMark", …)` query so a "only J" cold
    query reads ~hundreds of docs instead of the full ~2.5k pool. Results are cached
-   per `(min, max)` key (a small map — ranges are few), so warm queries are free and
-   cold queries are narrow. `regulationMark` is a scalar with a single-field index,
-   so no composite index is required.
-4. **Scope stays Standard (H-on).** Setting `regMarkMin < "H"` does not surface
-   pre-H cards: candidates still come from the H-on pool (function/sparse/dense
-   lookup + `listStandard`). The range is for narrowing *within* Standard.
+   per `(min, max)` key in a FIFO-bounded map (few distinct ranges), so warm queries
+   are free and cold queries are narrow. `regulationMark` is a scalar with a
+   single-field index, so no composite index is required.
+3. **Scope stays Standard (H-on).** The floor is clamped to `"H"`, so the range
+   only ever narrows *within* Standard — it never surfaces pre-H printings, even
+   when the caller passes `regMarkMin < "H"`.
 
 ## Changes
+
+### `packages/logic/src/card-registry/regulation-mark.ts` (new)
+
+```ts
+export const STANDARD_REG_MARK = "H";
+
+export function normalizeRegMark(raw: string | undefined): string | undefined; // uppercase + single-letter validate
+export function regMarkFloor(raw: string | undefined): string;                 // clamp to >= "H"
+```
 
 ### `packages/logic/src/card-function/types.ts`
 
@@ -49,8 +54,8 @@ export interface CardFunctionQuery {
   readonly evolveFrom?: string;
   readonly functions?: readonly { readonly function: string; readonly target?: string }[];
   readonly limit?: number;
-  readonly regMarkMin?: string;          // default "H"
   readonly regMarkMax?: string;          // NEW — inclusive ceiling
+  readonly regMarkMin?: string;          // default "H"
   readonly text?: string;
   readonly usageArchetype?: string;
 }
@@ -58,39 +63,38 @@ export interface CardFunctionQuery {
 
 ### `packages/db/src/queries/card-function-search-live.ts`
 
-Cache the standard card list next to `getLegalNames`/`getPlayRates`:
+Normalize + clamp at the query boundary, cache per range (FIFO-bounded via the
+shared `cacheSet`), and apply the range in the loop:
 
 ```ts
-let standardCardsCache: readonly CardSearchResult[] | null = null;
-const getStandardCards = (): Effect.Effect<readonly CardSearchResult[], CardSearchQueryError> =>
-  Effect.gen(function* () {
-    if (standardCardsCache !== null) return standardCardsCache;
-    const cards0 = yield* cards.listStandard();
-    standardCardsCache = cards0;
-    return cards0;
-  });
-```
+const regMarkMin = regMarkFloor(query.regMarkMin);
+const regMarkMax = normalizeRegMark(query.regMarkMax);
 
-Attribute-only branch uses the cache instead of `cards.listStandard()` directly.
+const standardCardsCache = new Map<string, readonly CardSearchResult[]>();
+const getStandardCards = (min, max) => /* cached, listStandard({ regMarkMin: min, regMarkMax: max }) */;
 
-Wire the range into the loop (replacing the hardcoded floor):
-
-```ts
-const regMarkMin = query.regMarkMin ?? "H";
 // …inside the candidate loop…
 if (!legalNames.has(card.name)) continue;
 if (card.regulationMark === null || card.regulationMark < regMarkMin) continue;
-if (query.regMarkMax !== undefined && card.regulationMark > query.regMarkMax) continue;
+if (regMarkMax !== undefined && card.regulationMark > regMarkMax) continue;
 ```
+
+### `packages/db/src/queries/card-search.ts` + `card-search-firestore.ts`
+
+`listStandard` accepts `{ regMarkMin, regMarkMax }`, clamps/normalizes them, and
+pushes the range into `where("regulationMark", ">=", min).where("regulationMark", "<=", max)`.
+(`CardSearchOptions.minRegulation` is renamed `regMarkMin` for naming consistency.)
 
 ## Test cases
 
-- `search({ attributes: { type: "water" } })` with `regMarkMin: "I"` excludes an
-  H-marked Water card and keeps an I-marked one.
+- `regMarkMin: "I"` excludes an H-marked card and keeps an I-marked one.
 - `regMarkMax: "I"` excludes a J-marked card, keeps an H-marked one.
 - Default (no regMark args) behaves as today (`< "H"` dropped).
-- `listStandard` cache is hit once across two attribute-only queries (assert the
-  fake's `listStandard` call count).
+- Lowercase `regMarkMin: "i"` / `regMarkMax: "i"` normalize to `"I"`.
+- `regMarkMin: "g"` clamps to `"H"` (a G-marked card is excluded).
+- `listStandard` cache hits once across two identical attribute-only queries, and
+  keys per range (same min, different max → two distinct calls).
+- Attribute-only search excludes a pre-H printing of a legal name.
 
 ## Out of scope
 
