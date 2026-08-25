@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { extractExplicitAttackEnergy, normalizeEnergyType, stripAttackEnergyWords } from "./energy-type.js";
+import { extractExplicitAttackEnergy, normalizeEnergyType, renderTypeVocabularyPrompt, stripAttackEnergyWords } from "./energy-type.js";
 
 describe("normalizeEnergyType", () => {
   it("maps colloquial alternates of the same TCG type to the canonical name", () => {
@@ -58,5 +58,15 @@ describe("stripAttackEnergyWords", () => {
 
   it("leaves text untouched when no attack-energy phrase is present", () => {
     expect(stripAttackEnergyWords("dark pokemon with draw")).toBe("dark pokemon with draw");
+  });
+});
+
+describe("renderTypeVocabularyPrompt", () => {
+  it("lists canonical names and their colloquial aliases", () => {
+    const prompt = renderTypeVocabularyPrompt();
+    expect(prompt).toContain("darkness");
+    expect(prompt).toContain("dark");
+    expect(prompt).toContain("lightning");
+    expect(prompt).toContain("electric");
   });
 });

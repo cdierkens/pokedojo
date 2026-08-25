@@ -74,3 +74,24 @@ export function stripAttackEnergyWords(text: string): string {
   }
   return result.replace(/\s+/g, " ").trim();
 }
+
+/**
+ * Render the canonical energy names and their colloquial aliases for injection
+ * into the parser prompt. Derived from `TYPE_ALIASES` so it cannot drift.
+ */
+export function renderTypeVocabularyPrompt(): string {
+  const aliasesByCanonical = new Map<string, string[]>();
+  for (const [alias, canonical] of TYPE_ALIASES) {
+    if (alias === canonical) continue;
+    const list = aliasesByCanonical.get(canonical) ?? [];
+    list.push(alias);
+    aliasesByCanonical.set(canonical, list);
+  }
+  const canonicals = [...new Set(TYPE_ALIASES.values())];
+  return canonicals
+    .map((canonical) => {
+      const aliases = aliasesByCanonical.get(canonical) ?? [];
+      return aliases.length > 0 ? `${canonical} (aliases: ${aliases.join(", ")})` : canonical;
+    })
+    .join(", ");
+}
