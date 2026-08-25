@@ -171,6 +171,37 @@ const CORPUS: readonly CorpusCard[] = [
     entries: [entry("accel")],
     vector: [0, 0, 1, 0],
   },
+  {
+    card: {
+      abilities: null,
+      attacks: [{ cost: ["Water"], damage: "30", effect: "Your opponent's Active Pokémon can't retreat during their next turn.", name: "Ice Block" }],
+      category: "pokemon",
+      dexId: null,
+      docId: "LOCK-001",
+      effect: null,
+      energyType: null,
+      evolveFrom: null,
+      hp: 90,
+      image: null,
+      localId: null,
+      name: "Water Locker",
+      rarity: null,
+      regulationMark: "H",
+      resistances: null,
+      retreat: 2,
+      searchTokens: ["retreat", "lock", "water"],
+      setId: null,
+      setName: "Surging Sparks",
+      stage: "basic",
+      subtypes: null,
+      suffix: null,
+      trainerType: null,
+      types: ["Water"],
+      weaknesses: null,
+    },
+    entries: [{ confidence: 1, function: "lock", primary: true, scope: null, source: "attack", strength: 0.9, target: "retreat" }],
+    vector: [0, 0, 0, 0],
+  },
 ];
 
 const byId = new Map(CORPUS.map((c) => [c.card.docId, c]));
@@ -245,13 +276,12 @@ const VERTEX: VertexAiService = {
   // The query is pure "heal" → [heal, draw, accel, pokemon] = [1, 0, 0, 0].
   embedText: () => Effect.succeed([1, 0, 0, 0] as const),
   generateContent: () => Effect.succeed(""),
-  generateJson: () =>
-    Effect.succeed({
-      attributes: {},
-      freeTextForVector: "heal",
-      functions: [{ function: "heal" }],
-      tilt: "structured",
-    }),
+  generateJson: (options) =>
+    Effect.succeed(
+      options.prompt.includes("retreat lock")
+        ? { attributes: {}, freeTextForVector: "retreat lock", functions: [{ function: "lock", target: "retreat" }], tilt: "structured" }
+        : { attributes: {}, freeTextForVector: "heal", functions: [{ function: "heal" }], tilt: "structured" },
+    ),
 };
 
 // ---------------------------------------------------------------------------
@@ -262,7 +292,7 @@ const PARSER: CardFunctionQueryParser = makeCardFunctionQueryParser(VERTEX);
 
 const REPOSITORY: CardRepository = {
   getAllSets: () => Effect.die("not used"),
-  getAllStandardCardNames: () => Effect.succeed(["Jumbo Ice Cream", "Wally's", "Dudunsparce", "Crispin"]),
+  getAllStandardCardNames: () => Effect.succeed(["Jumbo Ice Cream", "Wally's", "Dudunsparce", "Crispin", "Water Locker"]),
   getCard: () => Effect.die("not used"),
   getCardsByName: () => Effect.die("not used"),
   getSetByLiveCode: () => Effect.die("not used"),
@@ -321,5 +351,14 @@ describe("CardFunctionSearch (integration)", () => {
 
     // Both heal cards are trainers, not energy — attribute filter drops them.
     expect(results).toHaveLength(0);
+  });
+
+  it('surfaces a water-energy attack card for "water energy attack with retreat lock"', async () => {
+    const search = makeSearch();
+    const results = await Effect.runPromise(
+      search.search({ text: "water energy attack with retreat lock" }),
+    );
+
+    expect(results.map((r) => r.cardId)).toContain("LOCK-001");
   });
 });
