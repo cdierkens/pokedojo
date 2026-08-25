@@ -56,4 +56,21 @@ describe("EmbeddingIndex", () => {
     );
     expect(calls).toBe(1);
   });
+
+  it("ranks only within the given candidate ids", async () => {
+    const index = makeEmbeddingIndex(loadBlob);
+    const result = await Effect.runPromise(
+      index.searchWithin([0.7, 0.7, 0], ["SSP-078", "SSP-077"], 10),
+    );
+    // [0.7,0.7,0] is SSP-078 itself (cos 1.0), then SSP-077 (~0.707); SSP-076 is excluded.
+    expect(result.map((r) => r.cardId)).toEqual(["SSP-078", "SSP-077"]);
+  });
+
+  it("skips candidate ids not present in the index", async () => {
+    const index = makeEmbeddingIndex(loadBlob);
+    const result = await Effect.runPromise(
+      index.searchWithin([1, 0, 0], ["NOPE-001", "SSP-076"], 10),
+    );
+    expect(result.map((r) => r.cardId)).toEqual(["SSP-076"]);
+  });
 });

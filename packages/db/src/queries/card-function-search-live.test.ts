@@ -59,6 +59,7 @@ const FUNCTIONS: CardFunctionQueries = {
 const INDEX: EmbeddingIndex = {
   getVector: () => Effect.succeed(null),
   search: () => Effect.succeed([{ cardId: "SSP-200", score: 0.9 }, { cardId: "SSP-076", score: 0.6 }]),
+  searchWithin: () => Effect.succeed([]),
   size: () => Effect.succeed(2),
 };
 
@@ -156,6 +157,7 @@ describe("CardFunctionSearch", () => {
     const failingIndex: EmbeddingIndex = {
       getVector: () => Effect.fail(new EmbeddingIndexError({ message: "blob missing" })),
       search: () => Effect.fail(new EmbeddingIndexError({ message: "blob missing" })),
+      searchWithin: () => Effect.fail(new EmbeddingIndexError({ message: "blob missing" })),
       size: () => Effect.fail(new EmbeddingIndexError({ message: "blob missing" })),
     };
     const search = makeCardFunctionSearch({
@@ -292,6 +294,7 @@ describe("CardFunctionSearch", () => {
     const index: EmbeddingIndex = {
       getVector: () => Effect.succeed(null),
       search: () => Effect.succeed([]),
+      searchWithin: () => Effect.succeed([]),
       size: () => Effect.succeed(0),
     };
     const profiles: ArchetypeProfileQueries = {
