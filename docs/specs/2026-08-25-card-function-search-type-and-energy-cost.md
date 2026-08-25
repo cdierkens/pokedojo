@@ -43,20 +43,22 @@ against real card data. Two queries fail today:
    `attackEnergy`. This covers the LLM path *and* direct `query.attributes`
    callers (which bypass the parser). The parser stays a faithful transcription +
    schema decode, matching the existing convention where `type` is passed raw.
-4. **Deterministic `attackEnergy` extraction, but no deterministic `type`
-   extraction.** The phrase "X energy attack" (a type word adjacent to both
-   "energy" and "attack") is an unambiguous signal for attack *cost*, so we
-   extract `attackEnergy` deterministically — mirroring the proven
-   `extractExplicitCategory` pattern — and strip it from the vector text. The
-   bare type word ("dark pokemon", "water") is *not* deterministically extracted
-   ("Dark Patch" is a card name, "draw" is a verb): the Pokémon's own `type`
-   stays LLM-judged + normalized. When the deterministic cue fires for a type,
-   any LLM-emitted `type` equal to that same canonical type is dropped, so a
-   confident-but-wrong `type` filter can't silently coexist with the cue.
-5. **Explicit filters are the escape hatch, deferred.** `CardFunctionQuery.attributes`
-   already accepts `type`/`attackEnergy`/`functions` deterministically (bypassing
-   the parser), so an API caller or future facet UI can set them with 100%
-   confidence. Facet UI on `/toolbelt/card-search` is out of scope for this change.
+4. **Deterministic `attackEnergy` and `type` extraction.** The phrase "X energy
+   attack" (a type word adjacent to both "energy" and "attack") is an unambiguous
+   signal for attack *cost*, so `attackEnergy` is extracted deterministically and
+   stripped from the vector text. The phrase "X pokemon" / "X-type" is an
+   unambiguous signal for the Pokémon's *own* type, so `type` is also extracted
+   deterministically (`extractExplicitType`). Only the bare type word ("dark",
+   "water") with no "pokemon"/"type"/"energy" cue stays LLM-judged + normalized.
+   When the attack-cost cue fires but no type claim is present, an LLM-emitted
+   `type` naming that same energy is dropped (a confident-but-wrong `type` can't
+   silently coexist with the cue).
+5. **Explicit filters are the escape hatch.** `CardFunctionQuery.attributes`
+   accepts `type`/`attackEnergy`/`functions` deterministically and **takes
+   precedence over parser-derived attributes** when both are present. An
+   attribute-only query (attributes, no function and no free text) enumerates the
+   standard pool via `CardSearch.listStandard()` so the hard filter actually runs.
+   Facet UI on `/toolbelt/card-search` remains out of scope for this change.
 6. **No new Effect service or error type** — this is additive to the existing
    `CardFunctionQueryParser` and `CardFunctionSearch`. Existing
    `CardFunctionParseError` / `CardFunctionSearchError` suffice.
