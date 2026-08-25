@@ -2,10 +2,13 @@
  * Energy-type vocabulary normalization for card-function search.
  *
  * A Pokémon's `types` and an attack's `cost` share one canonical vocabulary —
- * the 11 TCG energy names. Queries use colloquial alternates of the *same* TCG
- * type ("dark", "electric", "steel"), so this module maps them to canonical
- * lowercase names. It deliberately does NOT map Pokémon-game-type names onto
- * TCG types ("ice"→"water", "rock"→"fighting") — those are lossy and would
+ * the 11 TCG energy names. Queries use colloquial alternates, so this module
+ * maps them to canonical lowercase names.
+ *
+ * Scope: only *unambiguous 1:1 renames* of the same TCG type are accepted
+ * ("dark"→Darkness, "electric"→Lightning, "steel"→Metal, "normal"→Colorless).
+ * Lossy folds of *distinct* Pokémon-game types onto a TCG type are NOT
+ * ("ice"→Water, "rock"→Fighting, "ghost"→Psychic/Darkness) — those would
  * surface cards the user didn't mean.
  */
 
@@ -50,8 +53,28 @@ const ALIAS_ALTERNATION = [...TYPE_ALIASES.keys()].sort((a, b) => b.length - a.l
  */
 const ATTACK_ENERGY_PATTERNS: readonly RegExp[] = [
   new RegExp(`\\b(${ALIAS_ALTERNATION})\\s+energy\\s+attack\\b`, "i"),
-  new RegExp(`\\battack\\b[^.!?]{0,40}?\\b(${ALIAS_ALTERNATION})\\s+energy\\b`, "i"),
+  new RegExp(`\\battack\\b\\s+(?:that\\s+(?:costs|needs|uses|requires)|costing|for|using|with)\\s+(${ALIAS_ALTERNATION})\\s+energy\\b`, "i"),
 ];
+
+/**
+ * The "X pokemon" / "X-type" pattern — a type word asserting the Pokémon's OWN
+ * type, distinct from an attack cost ("X energy attack").
+ */
+const TYPE_CLAIM_PATTERN = new RegExp(
+  `\\b(${ALIAS_ALTERNATION})(?:-type(?:\\s+pok[eé]mon)?|\\s+type|\\s+pok[eé]mon)\\b`,
+  "i",
+);
+
+/**
+ * Detect an explicitly-asserted Pokémon type ("water pokemon", "water-type",
+ * "dark type") and return the canonical type name. This is the Pokémon's own
+ * type, not an attack's energy cost — "water energy attack" does NOT match.
+ */
+export function extractExplicitType(text: string): string | undefined {
+  const match = TYPE_CLAIM_PATTERN.exec(text);
+  if (match !== null) return normalizeEnergyType(match[1]);
+  return undefined;
+}
 
 /**
  * Detect an explicitly-named attack energy cost ("water energy attack",
@@ -64,15 +87,6 @@ export function extractExplicitAttackEnergy(text: string): string | undefined {
     if (match !== null) return normalizeEnergyType(match[1]);
   }
   return undefined;
-}
-
-/** Remove the "X energy attack" phrase from free text so it doesn't pollute semantic search. */
-export function stripAttackEnergyWords(text: string): string {
-  let result = text;
-  for (const pattern of ATTACK_ENERGY_PATTERNS) {
-    result = result.replace(new RegExp(pattern.source, "gi"), " ");
-  }
-  return result.replace(/\s+/g, " ").trim();
 }
 
 /**
@@ -94,4 +108,13 @@ export function renderTypeVocabularyPrompt(): string {
       return aliases.length > 0 ? `${canonical} (aliases: ${aliases.join(", ")})` : canonical;
     })
     .join(", ");
+}
+
+/** Remove the "X energy attack" phrase from free text so it doesn't pollute semantic search. */
+export function stripAttackEnergyWords(text: string): string {
+  let result = text;
+  for (const pattern of ATTACK_ENERGY_PATTERNS) {
+    result = result.replace(new RegExp(pattern.source, "gi"), " ");
+  }
+  return result.replace(/\s+/g, " ").trim();
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { extractExplicitAttackEnergy, normalizeEnergyType, renderTypeVocabularyPrompt, stripAttackEnergyWords } from "./energy-type.js";
+import { extractExplicitAttackEnergy, extractExplicitType, normalizeEnergyType, renderTypeVocabularyPrompt, stripAttackEnergyWords } from "./energy-type.js";
 
 describe("normalizeEnergyType", () => {
   it("maps colloquial alternates of the same TCG type to the canonical name", () => {
@@ -60,6 +60,29 @@ describe("extractExplicitAttackEnergy", () => {
   it("does not map a Pokémon game type onto a TCG energy type", () => {
     expect(extractExplicitAttackEnergy("ice energy attack")).toBeUndefined();
     expect(extractExplicitAttackEnergy("rock energy attack")).toBeUndefined();
+  });
+
+  it("does not treat an intervening energy-action verb as an attack cost", () => {
+    expect(extractExplicitAttackEnergy("attack then accelerate water energy")).toBeUndefined();
+    expect(extractExplicitAttackEnergy("attack X then water energy")).toBeUndefined();
+  });
+});
+
+describe("extractExplicitType", () => {
+  it('detects an explicitly-asserted "X pokemon" / "X-type" type', () => {
+    expect(extractExplicitType("dark pokemon with draw")).toBe("darkness");
+    expect(extractExplicitType("water-type pokemon")).toBe("water");
+    expect(extractExplicitType("lightning type")).toBe("lightning");
+  });
+
+  it("does not treat an attack energy mention as a Pokémon type", () => {
+    expect(extractExplicitType("water energy attack")).toBeUndefined();
+    expect(extractExplicitType("accelerate water energy")).toBeUndefined();
+    expect(extractExplicitType("Dark Patch")).toBeUndefined();
+  });
+
+  it("detects a Pokémon type alongside an attack energy cost", () => {
+    expect(extractExplicitType("water pokemon with water energy attack")).toBe("water");
   });
 });
 
