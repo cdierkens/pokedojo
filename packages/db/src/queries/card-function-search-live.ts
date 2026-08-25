@@ -153,6 +153,8 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
     search: (query) =>
       Effect.gen(function* () {
         const limit = query.limit ?? 20;
+        // Standard legality is name-based (a name is legal iff it has an H-on
+        // printing), and only H-on printings are returned below.
 
         let parsed: null | ParsedCardFunctionQuery = null;
         if (query.text) {
