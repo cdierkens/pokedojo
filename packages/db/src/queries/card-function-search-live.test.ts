@@ -464,6 +464,41 @@ describe("CardFunctionSearch", () => {
     expect(listStandardCalls).toBe(1);
   });
 
+  it("pushes the regulation-mark range into listStandard", async () => {
+    const received: { regMarkMax?: string; regMarkMin?: string }[] = [];
+    const water = { ...HEAL_CARD, category: "pokemon", docId: "WATER-1", name: "Water Locker", types: ["Water"] };
+    const cards: CardSearch = {
+      getByDocId: () => Effect.succeed(null),
+      listStandard: (opts) => {
+        received.push(opts ?? {});
+        return Effect.succeed([water]);
+      },
+      searchByToken: () => Effect.succeed([]),
+      searchByTokens: () => Effect.succeed([]),
+    };
+    const functions: CardFunctionQueries = {
+      findByFunction: () => Effect.succeed([]),
+      getForCard: () => Effect.succeed(null),
+      getForCards: () => Effect.succeed(new Map()),
+      listLowConfidence: () => Effect.succeed([]),
+    };
+    const repository: CardRepository = {
+      getAllSets: () => Effect.die("not used"),
+      getAllStandardCardNames: () => Effect.succeed(["Water Locker"]),
+      getCard: () => Effect.die("not used"),
+      getCardsByName: () => Effect.die("not used"),
+      getSetByLiveCode: () => Effect.die("not used"),
+      getStandardPrintsByName: () => Effect.die("not used"),
+    };
+    const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository, vertex: VERTEX });
+
+    await Effect.runPromise(
+      search.search({ attributes: { type: "water" }, regMarkMax: "J", regMarkMin: "I" }),
+    );
+
+    expect(received).toEqual([{ regMarkMax: "J", regMarkMin: "I" }]);
+  });
+
   it("degrades gracefully when the dense index fails", async () => {
     const failingIndex: EmbeddingIndex = {
       getVector: () => Effect.fail(new EmbeddingIndexError({ message: "blob missing" })),

@@ -70,14 +70,17 @@ export function makeCardSearch(db: FirebaseFirestore.Firestore): CardSearch {
         Effect.withSpan("db.cardSearch.getByDocId", { attributes: { "db.cardSearch.docId": docId } }),
       ),
 
-    listStandard: () =>
+    listStandard: (opts) =>
       Effect.tryPromise({
         catch: (err) => classifyFirestoreError("cardSearch.listStandard", err),
         try: async () => {
-          const snap = await db
+          let query: FirebaseFirestore.Query = db
             .collection(CARDS_COLLECTION)
-            .where("regulationMark", ">=", "H")
-            .get();
+            .where("regulationMark", ">=", opts?.regMarkMin ?? "H");
+          if (opts?.regMarkMax !== undefined) {
+            query = query.where("regulationMark", "<=", opts.regMarkMax);
+          }
+          const snap = await query.get();
           return snap.docs.map((doc) => docToResult(doc.id, doc.data() ?? {}));
         },
       }).pipe(Effect.withSpan("db.cardSearch.listStandard")),

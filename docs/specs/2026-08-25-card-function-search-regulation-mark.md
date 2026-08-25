@@ -28,9 +28,12 @@ Two gaps in the search service:
    over that cached list. No per-range cache keys, no Firestore index changes —
    regulation mark is a scalar string and a single-field range needs no composite
    index anyway.
-3. **No Firestore push-down.** Pushing the range into `where("regulationMark", …)`
-   would re-read Firestore per distinct range; with the full list cached, in-memory
-   filtering is strictly cheaper after the first query.
+3. **Push the range into Firestore, cache per range.** `listStandard({ regMarkMin,
+   regMarkMax })` narrows the `where("regulationMark", …)` query so a "only J" cold
+   query reads ~hundreds of docs instead of the full ~2.5k pool. Results are cached
+   per `(min, max)` key (a small map — ranges are few), so warm queries are free and
+   cold queries are narrow. `regulationMark` is a scalar with a single-field index,
+   so no composite index is required.
 4. **Scope stays Standard (H-on).** Setting `regMarkMin < "H"` does not surface
    pre-H cards: candidates still come from the H-on pool (function/sparse/dense
    lookup + `listStandard`). The range is for narrowing *within* Standard.
@@ -91,6 +94,6 @@ if (query.regMarkMax !== undefined && card.regulationMark > query.regMarkMax) co
 
 ## Out of scope
 
-- Firestore index push-down (unnecessary once the list is cached).
 - Expanding below Standard (Expanded legality).
 - A regulation-mark facet UI (folds into the future facet slice).
+- Composite indexes (regulation mark is a single-field range; no composite needed).

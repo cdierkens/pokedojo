@@ -117,14 +117,17 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
     });
 
   // The standard (H-on) card list is large (~2.5k docs) and only changes on set
-  // release, so cache it for the service lifetime — attribute-only queries then
-  // filter it in memory instead of re-scanning Firestore.
-  let standardCardsCache: null | readonly CardSearchResult[] = null;
-  const getStandardCards = () =>
+  // release, so cache it per regulation-mark range for the service lifetime.
+  // The range is pushed into the Firestore query so a narrow "only J" first
+  // query reads far fewer docs than the full standard pool.
+  const standardCardsCache = new Map<string, readonly CardSearchResult[]>();
+  const getStandardCards = (min: string, max: string | undefined) =>
     Effect.gen(function* () {
-      if (standardCardsCache !== null) return standardCardsCache;
-      const all = yield* cards.listStandard();
-      standardCardsCache = all;
+      const key = `${min}:${max ?? ""}`;
+      const hit = standardCardsCache.get(key);
+      if (hit !== undefined) return hit;
+      const all = yield* cards.listStandard({ regMarkMax: max, regMarkMin: min });
+      standardCardsCache.set(key, all);
       return all;
     });
 
@@ -230,7 +233,7 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         let entriesByCard: ReadonlyMap<string, readonly CardFunctionEntry[]>;
 
         if (attributeOnly) {
-          const attempt = yield* getStandardCards().pipe(Effect.either);
+          const attempt = yield* getStandardCards(regMarkMin, query.regMarkMax).pipe(Effect.either);
           const all = attempt._tag === "Right" ? attempt.right : [];
           cardDocs = all;
           ids = all.map((c) => c.docId);
