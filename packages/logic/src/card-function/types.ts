@@ -54,6 +54,7 @@ export interface CardFunctionQuery {
   readonly evolveFrom?: string;
   readonly functions?: readonly { readonly function: string; readonly target?: string }[];
   readonly limit?: number;
+  readonly regMarkMax?: string;
   readonly regMarkMin?: string;
   readonly text?: string;
   readonly usageArchetype?: string;

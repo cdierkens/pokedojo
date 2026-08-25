@@ -116,6 +116,18 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
       return playRatesCache;
     });
 
+  // The standard (H-on) card list is large (~2.5k docs) and only changes on set
+  // release, so cache it for the service lifetime — attribute-only queries then
+  // filter it in memory instead of re-scanning Firestore.
+  let standardCardsCache: null | readonly CardSearchResult[] = null;
+  const getStandardCards = () =>
+    Effect.gen(function* () {
+      if (standardCardsCache !== null) return standardCardsCache;
+      const all = yield* cards.listStandard();
+      standardCardsCache = all;
+      return all;
+    });
+
   // Query-level caches: parser.parse (Gemini generateJson) and vertex.embedText
   // are pure functions of their input text, so repeat queries reuse the cached
   // result instead of re-paying the round trip. Only successes are cached — a
@@ -154,6 +166,7 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
     search: (query) =>
       Effect.gen(function* () {
         const limit = query.limit ?? 20;
+        const regMarkMin = query.regMarkMin ?? "H";
         // Standard legality is name-based (a name is legal iff it has an H-on
         // printing), and only H-on printings are returned below.
 
@@ -217,7 +230,7 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         let entriesByCard: ReadonlyMap<string, readonly CardFunctionEntry[]>;
 
         if (attributeOnly) {
-          const attempt = yield* cards.listStandard().pipe(Effect.either);
+          const attempt = yield* getStandardCards().pipe(Effect.either);
           const all = attempt._tag === "Right" ? attempt.right : [];
           cardDocs = all;
           ids = all.map((c) => c.docId);
@@ -241,7 +254,8 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         for (const card of cardDocs) {
           if (card === null) continue;
           if (!legalNames.has(card.name)) continue;
-          if (card.regulationMark === null || card.regulationMark < "H") continue;
+          if (card.regulationMark === null || card.regulationMark < regMarkMin) continue;
+          if (query.regMarkMax !== undefined && card.regulationMark > query.regMarkMax) continue;
           if (query.evolveFrom !== undefined && card.evolveFrom !== query.evolveFrom) continue;
           if (query.dexId !== undefined && (!card.dexId?.includes(query.dexId))) continue;
           if (!matchesAttributes(card, qAttrs)) continue;
