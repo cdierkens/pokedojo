@@ -140,6 +140,7 @@ External APIs ──→ Source ──→ BigQuery (raw_items) ──→ Transfor
 - **Regulation mark**: Letter printed on modern cards (D, E, F, G, H, I) determining format legality. Standard currently allows G+.
 - **Reprint legality**: A card with the same name in a newer legal set makes ALL printings of that name Standard-legal. Key for deck checker correctness.
 - **Card identity vs printing**: "Charizard ex" (gameplay name) ≠ `sv03-006` (specific printing ID). Reprints share identity but have different printing IDs.
+- **Type vs attack energy cost**: A Pokémon's `types` is its *own* type(s); an attack's `cost` is the *energy required to use it*. Both use the same 11 canonical TCG energy names (`Grass, Fire, Water, Lightning, Psychic, Fighting, Darkness, Metal, Fairy, Dragon, Colorless`). Search queries normalize colloquial alternates of the *same* TCG type (dark→Darkness, electric→Lightning, steel→Metal), never game-type→TCG-type mappings. _Avoid:_ treating "dark pokemon" (type) as "dark-energy attack" (cost).
 - **Live code**: TCG Live's set abbreviation (e.g., "SSP", "SVI", "MEW"). Maps to TCGdex `abbreviation.official`. Used in deck exports.
 - **Deck export format**: TCG Live's text format for decklists. Format: `{count} {name} {liveCode} {number}`. Sections: Pokémon, Trainer, Energy.
 - **Archetype**: A meta deck family/classification (e.g., "Dragapult Dusknoir", "Raging Bolt Ogerpon"). Defined by 1-3 signature Pokemon. Used for profiling, standings grouping, and deck audit matching. NOT a literal decklist.

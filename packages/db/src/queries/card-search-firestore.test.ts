@@ -168,6 +168,20 @@ describe("card-search-firestore", () => {
     });
   });
 
+  describe("listStandard", () => {
+    it("returns every standard-legal card, projected to full search results", async () => {
+      const db = buildMockDb([LEGACY_ENERGY, CHARIZARD_EX]);
+      const search = makeCardSearch(db);
+
+      const results = await Effect.runPromise(search.listStandard());
+
+      expect(results.map((r) => r.docId).sort()).toEqual(["SSP-076", "TWM-167"]);
+      const charizard = results.find((r) => r.docId === "SSP-076");
+      expect(charizard?.types).toEqual(["Fire"]);
+      expect(charizard?.attacks?.[0]?.cost).toEqual(["Fire", "Fire"]);
+    });
+  });
+
   describe("getByDocId", () => {
     it("returns the card when the document exists", async () => {
       const db = buildMockDb([], { "SSP-076": CHARIZARD_EX });

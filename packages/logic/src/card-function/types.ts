@@ -60,6 +60,8 @@ export interface CardFunctionQuery {
 }
 
 export interface CardFunctionQueryAttributes {
+  /** Attack cost energy type — a card has an attack that costs this energy. Normalized at match time. */
+  readonly attackEnergy?: string;
   readonly category?: "energy" | "pokemon" | "trainer";
   readonly hpMax?: number;
   readonly hpMin?: number;

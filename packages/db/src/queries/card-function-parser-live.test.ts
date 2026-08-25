@@ -114,4 +114,103 @@ describe("CardFunctionQueryParser", () => {
     const result = await Effect.runPromise(parser.parse("draw cards"));
     expect(result.attributes.category).toBe("trainer");
   });
+
+  it("passes through an LLM-provided attack energy cost", async () => {
+    const vertex: VertexAiService = {
+      ...VERTEX_FAKE,
+      generateJson: () =>
+        Effect.succeed({
+          attributes: { attackEnergy: "water" },
+          freeTextForVector: "water attack",
+          functions: [{ function: "boost" }],
+          tilt: "structured",
+        }),
+    };
+    const parser = makeCardFunctionQueryParser(vertex);
+    const result = await Effect.runPromise(parser.parse("water attack"));
+    expect(result.attributes.attackEnergy).toBe("water");
+  });
+
+  it("strips a null attack energy cost", async () => {
+    const vertex: VertexAiService = {
+      ...VERTEX_FAKE,
+      generateJson: () =>
+        Effect.succeed({
+          attributes: { attackEnergy: null },
+          freeTextForVector: "big ex",
+          functions: [],
+          tilt: "none",
+        }),
+    };
+    const parser = makeCardFunctionQueryParser(vertex);
+    const result = await Effect.runPromise(parser.parse("big ex"));
+    expect(result.attributes.attackEnergy).toBeUndefined();
+  });
+
+  it("extracts a deterministic attack energy cost and drops a conflicting type", async () => {
+    const vertex: VertexAiService = {
+      ...VERTEX_FAKE,
+      generateJson: () =>
+        Effect.succeed({
+          attributes: { attackEnergy: "fire", type: "water" },
+          freeTextForVector: "water energy attack with retreat lock",
+          functions: [{ function: "lock", target: "retreat" }],
+          tilt: "structured",
+        }),
+    };
+    const parser = makeCardFunctionQueryParser(vertex);
+    const result = await Effect.runPromise(parser.parse("water energy attack with retreat lock"));
+    expect(result.attributes.attackEnergy).toBe("water");
+    expect(result.attributes.type).toBeUndefined();
+  });
+
+  it("keeps a distinct LLM type when the attack-cost cue fires", async () => {
+    const vertex: VertexAiService = {
+      ...VERTEX_FAKE,
+      generateJson: () =>
+        Effect.succeed({
+          attributes: { attackEnergy: "water", type: "fire" },
+          freeTextForVector: "fire pokemon with water energy attack",
+          functions: [{ function: "boost" }],
+          tilt: "structured",
+        }),
+    };
+    const parser = makeCardFunctionQueryParser(vertex);
+    const result = await Effect.runPromise(parser.parse("fire pokemon with water energy attack"));
+    expect(result.attributes.attackEnergy).toBe("water");
+    expect(result.attributes.type).toBe("fire");
+  });
+
+  it("strips the attack-energy phrase from freeTextForVector", async () => {
+    const vertex: VertexAiService = {
+      ...VERTEX_FAKE,
+      generateJson: () =>
+        Effect.succeed({
+          attributes: { attackEnergy: "water" },
+          freeTextForVector: "water energy attack with retreat lock",
+          functions: [{ function: "lock", target: "retreat" }],
+          tilt: "structured",
+        }),
+    };
+    const parser = makeCardFunctionQueryParser(vertex);
+    const result = await Effect.runPromise(parser.parse("water energy attack with retreat lock"));
+    expect(result.freeTextForVector).toBe("with retreat lock");
+  });
+
+  it("keeps a Pokémon type asserted alongside the attack-cost cue", async () => {
+    const vertex: VertexAiService = {
+      ...VERTEX_FAKE,
+      generateJson: () =>
+        Effect.succeed({
+          attributes: { attackEnergy: "water", type: "water" },
+          freeTextForVector: "water pokemon with water energy attack",
+          functions: [{ function: "boost" }],
+          tilt: "structured",
+        }),
+    };
+    const parser = makeCardFunctionQueryParser(vertex);
+    const result = await Effect.runPromise(parser.parse("water pokemon with water energy attack"));
+    expect(result.attributes.attackEnergy).toBe("water");
+    expect(result.attributes.type).toBe("water");
+  });
 });

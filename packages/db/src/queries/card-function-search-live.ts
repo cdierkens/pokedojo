@@ -16,6 +16,7 @@ import {
   CardRepository as CardRepositoryTag,
   fuseScore,
   keepLatestPerName,
+  normalizeEnergyType,
   RepositoryError,
   sparseTokenScore,
   tokenize,
@@ -163,7 +164,9 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         }
 
         const qFunctions = query.functions ?? parsed?.functions ?? [];
-        const qAttrs: CardFunctionQueryAttributes = { ...(query.attributes ?? {}), ...(parsed?.attributes ?? {}) };
+        // Explicit `query.attributes` win over parser-derived attributes — a
+        // caller's hard filter is authoritative over the LLM's interpretation.
+        const qAttrs: CardFunctionQueryAttributes = { ...(parsed?.attributes ?? {}), ...(query.attributes ?? {}) };
         const rawFree = parsed?.freeTextForVector ?? query.text ?? "";
         const freeText = rawFree.trim() === "" ? (query.text ?? "") : rawFree;
         const weights = weightsForTilt(parsed?.tilt ?? "none");
@@ -204,17 +207,33 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         for (const c of sparseCards) candidateIds.add(c.docId);
         for (const s of denseScored) candidateIds.add(s.cardId);
 
-        const ids = [...candidateIds].slice(0, MAX_CANDIDATES);
+        // An attribute-only query (hard filters, no function and no free text)
+        // has no function/sparse/dense candidates, so enumerate the standard
+        // pool and let `matchesAttributes` filter it.
+        const attributeOnly = qFunctions.length === 0 && freeText === "" && Object.keys(qAttrs).length > 0;
+
+        let ids: readonly string[];
+        let cardDocs: readonly (CardSearchResult | null)[];
+        let entriesByCard: ReadonlyMap<string, readonly CardFunctionEntry[]>;
+
+        if (attributeOnly) {
+          const attempt = yield* cards.listStandard().pipe(Effect.either);
+          const all = attempt._tag === "Right" ? attempt.right : [];
+          cardDocs = all;
+          ids = all.map((c) => c.docId);
+          entriesByCard = new Map<string, readonly CardFunctionEntry[]>();
+        } else {
+          ids = [...candidateIds].slice(0, MAX_CANDIDATES);
+          // Phase 2 — materialize card docs and classifications in parallel.
+          [cardDocs, entriesByCard] = yield* Effect.all([
+            Effect.all(ids.map((id) => cards.getByDocId(id)), { concurrency: "unbounded" }),
+            functions.getForCards(ids),
+          ]);
+        }
 
         yield* Effect.logDebug(
           `cardSearch modalities: dense=${denseScored.length > 0} sparse=${tokens.length > 0} structured=${qFunctions.length > 0} usage=${query.usageArchetype !== undefined} candidates=${ids.length}`,
         );
-
-        // Phase 2 — materialize card docs and classifications in parallel.
-        const [cardDocs, entriesByCard] = yield* Effect.all([
-          Effect.all(ids.map((id) => cards.getByDocId(id)), { concurrency: "unbounded" }),
-          functions.getForCards(ids),
-        ]);
 
         const denseMap = new Map(denseScored.map((s) => [s.cardId, s.score]));
         const scored: ScoredCandidate[] = [];
@@ -338,8 +357,14 @@ function matchesAttributes(card: CardSearchResult, attrs: CardFunctionQueryAttri
   if (attrs.category !== undefined && !eqInsensitive(card.category, attrs.category)) return false;
   if (attrs.stage !== undefined && !eqInsensitive(card.stage, attrs.stage)) return false;
   if (attrs.type !== undefined) {
-    const type = attrs.type.toLowerCase();
-    const matches = card.types?.some((t) => t.toLowerCase() === type) ?? false;
+    const canonical = normalizeEnergyType(attrs.type);
+    const matches = canonical !== undefined && (card.types?.some((t) => t.toLowerCase() === canonical) ?? false);
+    if (!matches) return false;
+  }
+  if (attrs.attackEnergy !== undefined) {
+    const canonical = normalizeEnergyType(attrs.attackEnergy);
+    const matches = canonical !== undefined
+      && (card.attacks?.some((a) => a.cost?.some((c) => c.toLowerCase() === canonical)) ?? false);
     if (!matches) return false;
   }
   if (attrs.hpMin !== undefined && (card.hp === null || card.hp < attrs.hpMin)) return false;
