@@ -66,17 +66,6 @@ const TYPE_CLAIM_PATTERN = new RegExp(
 );
 
 /**
- * Detect an explicitly-asserted Pokémon type ("water pokemon", "water-type",
- * "dark type") and return the canonical type name. This is the Pokémon's own
- * type, not an attack's energy cost — "water energy attack" does NOT match.
- */
-export function extractExplicitType(text: string): string | undefined {
-  const match = TYPE_CLAIM_PATTERN.exec(text);
-  if (match !== null) return normalizeEnergyType(match[1]);
-  return undefined;
-}
-
-/**
  * Detect an explicitly-named attack energy cost ("water energy attack",
  * "attack that costs lightning energy") and return the canonical type name.
  * Returns `undefined` when the query doesn't name an attack's energy cost.
@@ -86,6 +75,17 @@ export function extractExplicitAttackEnergy(text: string): string | undefined {
     const match = pattern.exec(text);
     if (match !== null) return normalizeEnergyType(match[1]);
   }
+  return undefined;
+}
+
+/**
+ * Detect an explicitly-asserted Pokémon type ("water pokemon", "water-type",
+ * "dark type") and return the canonical type name. This is the Pokémon's own
+ * type, not an attack's energy cost — "water energy attack" does NOT match.
+ */
+export function extractExplicitType(text: string): string | undefined {
+  const match = TYPE_CLAIM_PATTERN.exec(text);
+  if (match !== null) return normalizeEnergyType(match[1]);
   return undefined;
 }
 

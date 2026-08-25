@@ -44,6 +44,7 @@ const CARD_SEARCH_FAKE: CardSearch = {
   getByDocId: (id) => Effect.succeed(makeCard(id)),
   searchByToken: () => Effect.succeed([]),
   searchByTokens: () => Effect.succeed([]),
+  listStandard: () => Effect.succeed([]),
 };
 
 function makeMockDb(docs: Record<string, Record<string, unknown>>) {

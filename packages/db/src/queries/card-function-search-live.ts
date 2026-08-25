@@ -130,7 +130,9 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         }
 
         const qFunctions = query.functions ?? parsed?.functions ?? [];
-        const qAttrs: CardFunctionQueryAttributes = { ...(query.attributes ?? {}), ...(parsed?.attributes ?? {}) };
+        // Explicit `query.attributes` win over parser-derived attributes — a
+        // caller's hard filter is authoritative over the LLM's interpretation.
+        const qAttrs: CardFunctionQueryAttributes = { ...(parsed?.attributes ?? {}), ...(query.attributes ?? {}) };
         const rawFree = parsed?.freeTextForVector ?? query.text ?? "";
         const freeText = rawFree.trim() === "" ? (query.text ?? "") : rawFree;
         const weights = weightsForTilt(parsed?.tilt ?? "none");
@@ -162,15 +164,30 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         }
         for (const s of denseScored) candidateIds.add(s.cardId);
 
-        const ids = [...candidateIds].slice(0, MAX_CANDIDATES);
+        // An attribute-only query (hard filters, no function and no free text)
+        // has no function/sparse/dense candidates, so enumerate the standard
+        // pool and let `matchesAttributes` filter it.
+        const attributeOnly = qFunctions.length === 0 && freeText === "" && Object.keys(qAttrs).length > 0;
+
+        let ids: readonly string[];
+        let cardDocs: readonly CardSearchResult[];
+        if (attributeOnly) {
+          const attempt = yield* cards.listStandard().pipe(Effect.either);
+          cardDocs = attempt._tag === "Right" ? attempt.right : [];
+          ids = cardDocs.map((c) => c.docId);
+        } else {
+          ids = [...candidateIds].slice(0, MAX_CANDIDATES);
+          cardDocs = (yield* Effect.all(ids.map((id) => cards.getByDocId(id)), { concurrency: "unbounded" }))
+            .filter((c): c is CardSearchResult => c !== null);
+        }
 
         yield* Effect.logDebug(
           `cardSearch modalities: dense=${denseScored.length > 0} sparse=${tokens.length > 0} structured=${qFunctions.length > 0} usage=${query.usageArchetype !== undefined} candidates=${ids.length}`,
         );
-        const cardDocs = (yield* Effect.all(ids.map((id) => cards.getByDocId(id)), { concurrency: "unbounded" }))
-          .filter((c): c is CardSearchResult => c !== null);
 
-        const entriesByCard = new Map(yield* functions.getForCards(ids));
+        const entriesByCard = qFunctions.length > 0
+          ? new Map(yield* functions.getForCards(ids))
+          : new Map<string, readonly CardFunctionEntry[]>();
 
         const allProfiles = query.usageArchetype ? yield* profiles.listAll() : [];
 

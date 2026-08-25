@@ -110,6 +110,18 @@ export function makeCardSearch(db: FirebaseFirestore.Firestore): CardSearch {
           attributes: { "db.cardSearch.tokenCount": tokens.length },
         }),
       ),
+
+    listStandard: () =>
+      Effect.tryPromise({
+        catch: (err) => classifyFirestoreError("cardSearch.listStandard", err),
+        try: async () => {
+          const snap = await db
+            .collection(CARDS_COLLECTION)
+            .where("regulationMark", ">=", "H")
+            .get();
+          return snap.docs.map((doc) => docToResult(doc.id, doc.data() ?? {}));
+        },
+      }).pipe(Effect.withSpan("db.cardSearch.listStandard")),
   };
 }
 

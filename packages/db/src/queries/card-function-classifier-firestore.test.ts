@@ -57,6 +57,7 @@ const CARD_SEARCH_FAKE: CardSearch = {
   getByDocId: (id) => Effect.succeed(makeCard(id)),
   searchByToken: () => Effect.succeed([]),
   searchByTokens: () => Effect.succeed([]),
+  listStandard: () => Effect.succeed([]),
 };
 
 const VERTEX_FAKE: VertexAiService = {
@@ -138,6 +139,7 @@ describe("CardFunctionClassifier", () => {
       getByDocId: () => Effect.succeed(null),
       searchByToken: () => Effect.succeed([]),
       searchByTokens: () => Effect.succeed([]),
+      listStandard: () => Effect.succeed([]),
     };
     const classifier = makeCardFunctionClassifier(makeMockDb({}), noCard, VERTEX_FAKE);
 

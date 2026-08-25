@@ -40,6 +40,7 @@ const CARD_SEARCH_FAKE: CardSearch = {
   getByDocId: (id) => Effect.succeed(makeCard(id)),
   searchByToken: () => Effect.succeed([]),
   searchByTokens: () => Effect.succeed([]),
+  listStandard: () => Effect.succeed([]),
 };
 
 function makeVertex(entries: unknown[]): VertexAiService {
@@ -91,6 +92,7 @@ describe("runCardFunctionEval", () => {
       getByDocId: () => Effect.succeed(null),
       searchByToken: () => Effect.succeed([]),
       searchByTokens: () => Effect.succeed([]),
+      listStandard: () => Effect.succeed([]),
     };
     const vertex = makeVertex([GUST_ENTRY]);
     const results = await Effect.runPromise(runCardFunctionEval(noCard, vertex));
