@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { createRoutesStub } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import Account from "./account";
+import Account from "~/routes/account";
 
 const useAuthMock = vi.fn();
 
