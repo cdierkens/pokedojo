@@ -155,7 +155,7 @@ function MobileNav() {
                 {item.label}
               </NavLink>
             ))}
-            <AccountMenu />
+            <AccountMenu onClick={() => setOpen(false)} />
           </nav>
         </div>
       ) : null}

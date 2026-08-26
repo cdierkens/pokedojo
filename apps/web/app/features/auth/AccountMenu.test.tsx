@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { createRoutesStub } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -54,5 +54,16 @@ describe("AccountMenu", () => {
       "href",
       "/account",
     );
+  });
+
+  it("invokes onClick when the link is clicked", () => {
+    const onClick = vi.fn();
+    useAuthMock.mockReturnValue(state("anonymous"));
+    const Stub = createRoutesStub([
+      { Component: () => <AccountMenu onClick={onClick} />, path: "/" },
+    ]);
+    render(<Stub />);
+    fireEvent.click(screen.getByRole("link", { name: /sign in/i }));
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });
