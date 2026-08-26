@@ -16,14 +16,17 @@ PokeDojo is an interactive Pokémon TCG training platform. The industry only pro
 | **The Dojo** | Future | Premium interactive training: Techniques (competitive competencies) practiced through Katas (bite-sized exercises), with Belt progression tracking. Paid tier. |
 | **The Oracle** | Internal | Ingest pipeline (Source→BigQuery→Transform→Firestore). Never user-facing. |
 
-### Navigation Model (4 items by user intent)
+### Navigation Model (5 items)
 
 | Nav Item | Intent | Contains | Free/Paid |
 |----------|--------|----------|-----------|
 | Academy | "Teach me" | Guides (Build, Learn, Play) + Glossary | Free |
-| Dispatch | "What's new" | Articles + Newsletter archive | Free |
-| Toolbelt | "Help me do" | Deck Check, Card Search, etc. | Free |
+| Articles | "Read a guide" | Long-form strategy articles | Free |
+| Newsletter | "What's new" | Dojo Dispatch newsletter archive | Free |
+| Toolbelt | "Help me do" | Deck Check, Deck Audit, Card Search, Workshop | Free |
 | Dojo | "Practice with me" | Interactive scenarios, Gyms | Paid (future) |
+
+"The Dispatch" is the product-surface name; its nav items are Articles + Newsletter.
 
 ### Academy Guides
 
@@ -126,6 +129,10 @@ External APIs ──→ Source ──→ BigQuery (raw_items) ──→ Transfor
 - **Deck**: A named, tracked identity in the Workshop (e.g., "My Festival Lead"). Long-lived; aggregate stats attach here. Distinct from a raw decklist — a Deck has metadata (name, archetype hint, format), a fork lineage pointer, and N `DeckVersion` records. _Avoid:_ "list" (that's the decklist text inside a `DeckVersion`).
 - **DeckVersion**: An immutable snapshot of a `Deck`'s decklist at a point in time. Every `deck save` creates a new `DeckVersion` — no overwrites. Enables per-version stats and rollback. Diffs between versions are computed at read time from full snapshots (not stored as diffs). _Avoid:_ "revision", "edit".
 - **Fork**: A separate `Deck` with `parentDeckId` set to another. Semantically means "this is a distinct line I want to track separately" — fresh stats, new identity. Use when the variation is fundamental enough that shared stats would mislead. _Avoid:_ "copy", "clone" (imply mechanical duplication; fork implies intentional divergence).
+
+### Identity terms
+
+- **Account**: A user's sign-in identity — their email and linked providers (Google, email-link). The site-wide identity surface, distinct from a Workspace (which is their Workshop *content*). Every visitor has one implicitly (anonymous-first); linking a provider upgrades it in place and preserves the Workspace. _Avoid:_ "profile" (social/public connotation, and an existing Workspace synonym), "user" (the Firebase object).
 
 ### Dojo content terms
 
