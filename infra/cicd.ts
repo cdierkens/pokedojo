@@ -113,6 +113,15 @@ export function createCiCd(args: {
         member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
     });
 
+    // IAM: deploy SA can manage Identity Platform config (authorizedDomains,
+    // sign-in providers) — infra/auth.ts's Config and DefaultSupportedIdpConfig
+    // resources need this beyond the read-only roles/firebase.viewer.
+    new gcp.projects.IAMMember("deploy-sa-firebaseauth-admin", {
+        project,
+        role: "roles/firebaseauth.admin",
+        member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
+    });
+
     // IAM: deploy SA can manage monitoring dashboards and alert policies
     new gcp.projects.IAMMember("deploy-sa-monitoring-admin", {
         project,
