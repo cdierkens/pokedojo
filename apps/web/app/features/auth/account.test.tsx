@@ -38,7 +38,7 @@ describe("Account page", () => {
     const Stub = createRoutesStub([{ Component: Account, path: "/account" }]);
     render(<Stub initialEntries={["/account"]} />);
     expect(screen.getByRole("button", { name: /sign in with google/i })).toBeInTheDocument();
-    expect(screen.getByLabelText(/email me a sign-in link/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
   });
 
   it("shows the email and sign-out when signed in", () => {
@@ -81,7 +81,7 @@ describe("Account page", () => {
     useAuthMock.mockReturnValue(authState);
     const Stub = createRoutesStub([{ Component: Account, path: "/account" }]);
     render(<Stub initialEntries={["/account"]} />);
-    const input = screen.getByLabelText<HTMLInputElement>(/email me a sign-in link/i);
+    const input = screen.getByLabelText<HTMLInputElement>(/email address/i);
     fireEvent.change(input, { target: { value: "  me@example.com  " } });
     const form = input.form;
     if (form === null) {
