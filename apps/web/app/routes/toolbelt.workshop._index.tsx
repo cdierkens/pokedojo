@@ -1,10 +1,11 @@
 import type { Deck } from "@pokedojo/types";
 
-import { Button, ConfirmDialog, EmptyState, Input, PageSpinner } from "@pokedojo/ui";
+import { Button, Callout, ConfirmDialog, EmptyState, Input, PageSpinner } from "@pokedojo/ui";
 import { Hammer, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
+import { useAuth } from "~/features/auth/useAuth";
 import {
   createDeckAction,
   deleteDeckAction,
@@ -12,13 +13,12 @@ import {
 } from "~/features/workshop/actions";
 import { ImportExportButtons } from "~/features/workshop/ImportExportButtons";
 import { useWorkshopUid } from "~/features/workshop/useWorkshopUid";
-import { WorkshopAuthBadge } from "~/features/workshop/WorkshopAuthBadge";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { useNotify } from "~/lib/notify";
 
 export function meta() {
   return buildMeta({
-    description: "Save your Pokémon TCG decks and review pasted game logs. Local-first — nothing leaves your browser.",
+    description: "Save your Pokémon TCG decks and review pasted game logs. Works offline, syncs across devices.",
     title: "Deck Workshop",
     url: `${SITE_URL}/toolbelt/workshop`,
   });
@@ -31,6 +31,7 @@ export default function WorkshopIndex() {
   const [pendingDeleteId, setPendingDeleteId] = useState<null | string>(null);
   const navigate = useNavigate();
   const notify = useNotify();
+  const { status } = useAuth();
   // Re-read the workspace when the signed-in user changes.
   const uid = useWorkshopUid();
 
@@ -67,9 +68,16 @@ export default function WorkshopIndex() {
         <p className="mt-2 text-content-subtle text-lg">
           Save decks and review pasted PTCG Live game logs. Works offline, syncs when you're online.
         </p>
-        <div className="mt-4">
-          <WorkshopAuthBadge />
-        </div>
+        {status === "anonymous" ? (
+          <Callout className="mt-4" title="Guest workspace">
+            <span>
+              Sign in to keep your decks and games on every device.{" "}
+              <Link className="font-medium text-brand hover:underline" to="/account">
+                Sign in
+              </Link>
+            </span>
+          </Callout>
+        ) : null}
         <div className="mt-4">
           <ImportExportButtons onImport={() => void refresh()} />
         </div>

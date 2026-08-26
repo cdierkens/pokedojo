@@ -12,12 +12,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ensureUser } from "~/lib/firebase.client";
 
-import { useWorkshopAuth } from "./useWorkshopAuth";
+import { useAuth } from "./useAuth";
 
 vi.mock("~/lib/firebase.client", () => ({
+  auth: { currentUser: null },
   ensureUser: vi.fn(() => Promise.resolve({ isAnonymous: true, uid: "u1" })),
   resetAuthBootstrap: vi.fn(),
-  auth: { currentUser: null },
 }));
 
 vi.mock("firebase/auth", () => ({
@@ -43,7 +43,7 @@ function makeUser(isAnonymous: boolean): User {
   return Object.assign(Object.create(null), { isAnonymous, uid: "u1" });
 }
 
-describe("useWorkshopAuth", () => {
+describe("useAuth", () => {
   beforeEach(() => {
     vi.mocked(onAuthStateChanged).mockClear();
     vi.mocked(ensureUser).mockClear();
@@ -55,12 +55,12 @@ describe("useWorkshopAuth", () => {
   });
 
   it("starts in loading status", () => {
-    const { result } = renderHook(() => useWorkshopAuth());
+    const { result } = renderHook(() => useAuth());
     expect(result.current.status).toBe("loading");
   });
 
   it("bootstraps an anonymous session once when auth state is null", async () => {
-    renderHook(() => useWorkshopAuth());
+    renderHook(() => useAuth());
     const subscriber = vi.mocked(onAuthStateChanged).mock.calls[0][1];
     await act(async () => {
       if (typeof subscriber === "function") subscriber(null);
@@ -71,7 +71,7 @@ describe("useWorkshopAuth", () => {
   });
 
   it("reports anonymous status for an anonymous user", async () => {
-    const { result } = renderHook(() => useWorkshopAuth());
+    const { result } = renderHook(() => useAuth());
     const subscriber = vi.mocked(onAuthStateChanged).mock.calls[0][1];
     await act(async () => {
       if (typeof subscriber === "function") subscriber(makeUser(true));
@@ -80,7 +80,7 @@ describe("useWorkshopAuth", () => {
   });
 
   it("reports signed-in status for a linked user", async () => {
-    const { result } = renderHook(() => useWorkshopAuth());
+    const { result } = renderHook(() => useAuth());
     const subscriber = vi.mocked(onAuthStateChanged).mock.calls[0][1];
     await act(async () => {
       if (typeof subscriber === "function") subscriber(makeUser(false));
@@ -89,7 +89,7 @@ describe("useWorkshopAuth", () => {
   });
 });
 
-describe("useWorkshopAuth email link completion", () => {
+describe("useAuth email link completion", () => {
   beforeEach(() => {
     vi.mocked(linkWithCredential).mockReset();
     vi.mocked(signInWithEmailLink).mockReset();
@@ -104,7 +104,7 @@ describe("useWorkshopAuth email link completion", () => {
     // Regression: `currentUser` is still null on a cold load, so the hook
     // must await the bootstrap before choosing link-vs-signin.
     vi.mocked(ensureUser).mockResolvedValue(makeUser(true));
-    renderHook(() => useWorkshopAuth());
+    renderHook(() => useAuth());
     await waitFor(() => {
       expect(vi.mocked(linkWithCredential)).toHaveBeenCalledTimes(1);
     });
@@ -113,7 +113,7 @@ describe("useWorkshopAuth email link completion", () => {
 
   it("signs in normally when the visitor is already a linked user", async () => {
     vi.mocked(ensureUser).mockResolvedValue(makeUser(false));
-    renderHook(() => useWorkshopAuth());
+    renderHook(() => useAuth());
     await waitFor(() => {
       expect(vi.mocked(signInWithEmailLink)).toHaveBeenCalledTimes(1);
     });
@@ -134,7 +134,7 @@ describe("useWorkshopAuth email link completion", () => {
     vi.mocked(linkWithCredential).mockRejectedValue(
       new FirebaseError(code, "already in use"),
     );
-    const { result } = renderHook(() => useWorkshopAuth());
+    const { result } = renderHook(() => useAuth());
     await waitFor(() => {
       expect(vi.mocked(signInWithEmailLink)).toHaveBeenCalledTimes(1);
     });
@@ -149,7 +149,7 @@ describe("useWorkshopAuth email link completion", () => {
     vi.mocked(linkWithCredential).mockRejectedValue(
       new FirebaseError("auth/invalid-action-code", "expired link"),
     );
-    const { result } = renderHook(() => useWorkshopAuth());
+    const { result } = renderHook(() => useAuth());
     await waitFor(() => {
       expect(result.current.error).not.toBeNull();
     });
