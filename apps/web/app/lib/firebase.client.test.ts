@@ -31,7 +31,7 @@ vi.mock("firebase/firestore", () => ({
   persistentMultipleTabManager: vi.fn(),
 }));
 
-describe("ensureWorkshopUser", () => {
+describe("ensureUser", () => {
   beforeEach(() => {
     vi.resetModules();
     authState.currentUser = null;
@@ -39,10 +39,10 @@ describe("ensureWorkshopUser", () => {
   });
 
   it("creates one anonymous user and shares it across callers", async () => {
-    const { ensureWorkshopUser } = await import("./firebase.client");
+    const { ensureUser } = await import("./firebase.client");
     // Start both before awaiting so they overlap, exercising single-flight.
-    const first = ensureWorkshopUser();
-    const second = ensureWorkshopUser();
+    const first = ensureUser();
+    const second = ensureUser();
     const a = await first;
     const b = await second;
     expect(signInAnonymously).toHaveBeenCalledTimes(1);
@@ -54,12 +54,12 @@ describe("ensureWorkshopUser", () => {
     // Regression: after a guest signs in, returning the memoized anonymous
     // user kept the workspace store reading the abandoned guest workspace,
     // so the visitor's own decks looked like they had vanished.
-    const { ensureWorkshopUser } = await import("./firebase.client");
-    const guest = await ensureWorkshopUser();
+    const { ensureUser } = await import("./firebase.client");
+    const guest = await ensureUser();
     expect(guest.uid).toBe("guest");
 
     authState.currentUser = { isAnonymous: false, uid: "real-user" };
-    const current = await ensureWorkshopUser();
+    const current = await ensureUser();
     expect(current.uid).toBe("real-user");
   });
 });

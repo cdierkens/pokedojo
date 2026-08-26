@@ -18,9 +18,9 @@ import {
 import { useCallback, useEffect, useState } from "react";
 
 import {
-  ensureWorkshopUser,
-  resetWorkshopUserBootstrap,
-  workshopAuth,
+  ensureUser,
+  resetAuthBootstrap,
+  auth,
 } from "~/lib/firebase.client";
 
 export class WorkshopAuthError extends Data.TaggedError("WorkshopAuthError")<{
@@ -75,12 +75,12 @@ export function useWorkshopAuth(): WorkshopAuth {
   );
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(workshopAuth, (next) => {
+    const unsubscribe = onAuthStateChanged(auth, (next) => {
       setUser(next);
       if (next === null) {
         run(
           authAction(
-            () => ensureWorkshopUser(),
+            () => ensureUser(),
             "anonymous sign-in failed",
           ),
         );
@@ -90,21 +90,21 @@ export function useWorkshopAuth(): WorkshopAuth {
   }, [run]);
 
   useEffect(() => {
-    if (!isSignInWithEmailLink(workshopAuth, window.location.href)) return;
+    if (!isSignInWithEmailLink(auth, window.location.href)) return;
     const email = window.localStorage.getItem(EMAIL_FOR_LINK_KEY);
     if (email === null) return;
     // Resolve the bootstrap first: on a cold load `currentUser` is still
     // null here, and skipping the wait would sign the visitor into a brand
     // new account instead of upgrading their guest workspace in place.
     const complete = authAction(async () => {
-      const current = await ensureWorkshopUser();
+      const current = await ensureUser();
       if (current.isAnonymous) {
         return await linkWithCredential(
           current,
           EmailAuthProvider.credentialWithLink(email, window.location.href),
         );
       }
-      return await signInWithEmailLink(workshopAuth, email, window.location.href);
+      return await signInWithEmailLink(auth, email, window.location.href);
     }, "completing email sign-in failed");
     run(
       complete.pipe(
@@ -120,7 +120,7 @@ export function useWorkshopAuth(): WorkshopAuth {
             LINK_REJECTED_CODES.has(failure.cause.code)
           ) {
             return authAction(
-              () => signInWithEmailLink(workshopAuth, email, window.location.href),
+              () => signInWithEmailLink(auth, email, window.location.href),
               "completing email sign-in failed",
             );
           }
@@ -138,11 +138,11 @@ export function useWorkshopAuth(): WorkshopAuth {
   const linkGoogle = useCallback(() => {
     setError(null);
     const provider = new GoogleAuthProvider();
-    const current = workshopAuth.currentUser;
+    const current = auth.currentUser;
     const attempt = current?.isAnonymous
       ? authAction(() => linkWithPopup(current, provider), "Google sign-in failed")
       : authAction(
-          () => signInWithPopup(workshopAuth, provider),
+          () => signInWithPopup(auth, provider),
           "Google sign-in failed",
         );
     run(
@@ -159,7 +159,7 @@ export function useWorkshopAuth(): WorkshopAuth {
             );
             if (credential !== null) {
               return authAction(
-                () => signInWithCredential(workshopAuth, credential),
+                () => signInWithCredential(auth, credential),
                 "Google sign-in failed",
               );
             }
@@ -176,7 +176,7 @@ export function useWorkshopAuth(): WorkshopAuth {
       run(
         authAction(
           () =>
-            sendSignInLinkToEmail(workshopAuth, email, {
+            sendSignInLinkToEmail(auth, email, {
               handleCodeInApp: true,
               url: `${window.location.origin}/toolbelt/workshop`,
             }),
@@ -196,8 +196,8 @@ export function useWorkshopAuth(): WorkshopAuth {
 
   const signOutUser = useCallback(() => {
     setError(null);
-    resetWorkshopUserBootstrap();
-    run(authAction(() => signOut(workshopAuth), "sign-out failed"));
+    resetAuthBootstrap();
+    run(authAction(() => signOut(auth), "sign-out failed"));
   }, [run]);
 
   const status: WorkshopAuthStatus =
