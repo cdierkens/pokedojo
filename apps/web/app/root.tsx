@@ -8,8 +8,8 @@ import { isRouteErrorResponse, Links, Meta, NavLink, Outlet, Scripts, ScrollRest
 
 import type { NavItem } from "~/lib/feature-flags.server";
 
-import { getVisibleNavItems } from "~/lib/feature-flags.server";
 import { AccountMenu } from "~/features/auth/AccountMenu";
+import { getVisibleNavItems } from "~/lib/feature-flags.server";
 import { NotificationArea, NotificationProvider } from "~/lib/notify";
 
 import "./tailwind.css";
