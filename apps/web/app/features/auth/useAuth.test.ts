@@ -3,9 +3,12 @@ import type { User } from "firebase/auth";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { FirebaseError } from "firebase/app";
 import {
+  GoogleAuthProvider,
   isSignInWithEmailLink,
   linkWithCredential,
+  linkWithPopup,
   onAuthStateChanged,
+  signInWithCredential,
   signInWithEmailLink,
 } from "firebase/auth";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,8 +17,18 @@ import { ensureUser } from "~/lib/firebase.client";
 
 import { useAuth } from "./useAuth";
 
+// The mocked module's `auth` export is a plain object, not the real
+// (read-only-typed) Firebase `Auth`, so tests can freely reassign
+// `currentUser` on it to simulate an anonymous vs. linked session.
+// vi.hoisted is required because vi.mock factories run before module-level
+// const declarations.
+const { mockAuth } = vi.hoisted(() => {
+  const state: { currentUser: null | User } = { currentUser: null };
+  return { mockAuth: state };
+});
+
 vi.mock("~/lib/firebase.client", () => ({
-  auth: { currentUser: null },
+  auth: mockAuth,
   ensureUser: vi.fn(() => Promise.resolve({ isAnonymous: true, uid: "u1" })),
   resetAuthBootstrap: vi.fn(),
 }));
@@ -154,5 +167,62 @@ describe("useAuth email link completion", () => {
       expect(result.current.error).not.toBeNull();
     });
     expect(vi.mocked(signInWithEmailLink)).not.toHaveBeenCalled();
+  });
+});
+
+describe("useAuth linkGoogle", () => {
+  beforeEach(() => {
+    vi.mocked(linkWithPopup).mockReset();
+    vi.mocked(signInWithCredential).mockReset();
+    vi.mocked(GoogleAuthProvider.credentialFromError).mockReset();
+  });
+
+  it.each([
+    // A guest's anonymous account is linked to a Google identity that
+    // already owns another user. Firebase reports this as
+    // credential-already-in-use when the Google credential itself is
+    // taken, and as email-already-in-use (server EMAIL_EXISTS) when the
+    // Google account's email belongs to a different, non-anonymous user —
+    // e.g. one created earlier via the email link.
+    "auth/credential-already-in-use",
+    "auth/email-already-in-use",
+  ])("signs into the existing account when linking is rejected with %s", async (code) => {
+    const anonymousUser = makeUser(true);
+    mockAuth.currentUser = anonymousUser;
+    const failure = new FirebaseError(code, "already in use");
+    vi.mocked(linkWithPopup).mockRejectedValue(failure);
+    const fakeCredential = Object.create(null);
+    vi.mocked(GoogleAuthProvider.credentialFromError).mockReturnValue(fakeCredential);
+    vi.mocked(signInWithCredential).mockResolvedValue(Object.create(null));
+
+    const { result } = renderHook(() => useAuth());
+    act(() => {
+      result.current.linkGoogle();
+    });
+
+    await waitFor(() => {
+      expect(vi.mocked(signInWithCredential)).toHaveBeenCalledWith(mockAuth, fakeCredential);
+    });
+    expect(result.current.error).toBeNull();
+    mockAuth.currentUser = null;
+  });
+
+  it("still surfaces unrelated Google sign-in failures", async () => {
+    const anonymousUser = makeUser(true);
+    mockAuth.currentUser = anonymousUser;
+    vi.mocked(linkWithPopup).mockRejectedValue(
+      new FirebaseError("auth/popup-closed-by-user", "closed"),
+    );
+
+    const { result } = renderHook(() => useAuth());
+    act(() => {
+      result.current.linkGoogle();
+    });
+
+    await waitFor(() => {
+      expect(result.current.error).not.toBeNull();
+    });
+    expect(vi.mocked(signInWithCredential)).not.toHaveBeenCalled();
+    mockAuth.currentUser = null;
   });
 });
