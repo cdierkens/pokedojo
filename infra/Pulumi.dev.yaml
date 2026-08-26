@@ -7,3 +7,6 @@ config:
     secure: v1:m4ycDx+cllqhboyq:lPKOTCGvzQ8xWAYS8ZbhJLs3YQg1RwgWH/UK80IIOOFXgg==
   gcp:userProjectOverride: "true"
   gcp:billingProject: pokemon-496719
+  pokedojo-infra:googleOauthClientId: 966329529427-8mjv2ccf8tn9pp73u9iqa64ou570uuus.apps.googleusercontent.com
+  pokedojo-infra:googleOauthClientSecret:
+    secure: v1:O9a/hFSMwvUik82x:Cgac99w4PFYUeYCtKLTq4MhbSX/znA88fqYDrywvc9zlkrxtdn90WB7W37EC2LgTayDi
