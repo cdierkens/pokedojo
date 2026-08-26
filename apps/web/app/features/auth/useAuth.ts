@@ -55,19 +55,19 @@ export function useAuth(): AuthState {
   const [user, setUser] = useState<null | User>(null);
   const [error, setError] = useState<AuthError | null>(null);
   const [emailLinkSent, setEmailLinkSent] = useState(false);
-  const [pending, setPending] = useState(false);
+  const [inflight, setInflight] = useState(0);
 
   const run = useCallback((effect: Effect.Effect<unknown, AuthError>) => {
-    setPending(true);
+    setInflight((n) => n + 1);
     void Effect.runPromise(
       effect.pipe(
         Effect.match({
           onFailure: (failure) => setError(failure),
-          onSuccess: () => undefined,
+          onSuccess: () => setError(null),
         }),
       ),
     ).finally(() => {
-      setPending(false);
+      setInflight((n) => n - 1);
     });
   }, []);
 
@@ -194,7 +194,7 @@ export function useAuth(): AuthState {
     emailLinkSent,
     error,
     linkGoogle,
-    pending,
+    pending: inflight > 0,
     sendEmailLink,
     signOutUser,
     status,
