@@ -137,11 +137,17 @@ export function useAuth(): AuthState {
     run(
       attempt.pipe(
         Effect.catchAll((failure) => {
-          // Linking fails when the Google account already owns another user;
-          // fall back to signing in as that user instead.
+          // Linking fails when the Google identity already owns another
+          // user — either the same Google credential is already linked
+          // elsewhere (credential-already-in-use), or the Google account's
+          // email already belongs to a different, non-anonymous user, e.g.
+          // one created earlier via the email link (email-already-in-use).
+          // Either way, Firebase attaches the OAuth credential to the error
+          // so we can sign into that existing account instead of leaving
+          // the visitor stuck on a failed link.
           if (
             failure.cause instanceof FirebaseError &&
-            failure.cause.code === "auth/credential-already-in-use"
+            LINK_REJECTED_CODES.has(failure.cause.code)
           ) {
             const credential = GoogleAuthProvider.credentialFromError(failure.cause);
             if (credential !== null) {
