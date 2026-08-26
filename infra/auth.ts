@@ -44,7 +44,7 @@ export function createAuth({ devServiceUrl, project }: AuthArgs) {
             "localhost",
             "pokedojo.pro",
             "www.pokedojo.pro",
-            "dev.pokedojo.dev",
+            "dev.pokedojo.pro",
             host,
         ]),
         signIn: {
