@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { createRoutesStub } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -14,10 +14,10 @@ function state(status: "anonymous" | "loading" | "signed-in", overrides?: Record
   const base = Object.assign(Object.create(null), {
     emailLinkSent: false,
     error: null,
-    linkGoogle: () => undefined,
+    linkGoogle: vi.fn(),
     pending: false,
-    sendEmailLink: () => undefined,
-    signOutUser: () => undefined,
+    sendEmailLink: vi.fn(),
+    signOutUser: vi.fn(),
     user: null,
     ...overrides,
   });
@@ -58,5 +58,46 @@ describe("Account page", () => {
     const Stub = createRoutesStub([{ Component: Account, path: "/account" }]);
     render(<Stub initialEntries={["/account"]} />);
     expect(screen.getByText(/google sign-in failed/i)).toBeInTheDocument();
+  });
+
+  it("shows a spinner while loading", () => {
+    useAuthMock.mockReturnValue(state("loading"));
+    const Stub = createRoutesStub([{ Component: Account, path: "/account" }]);
+    render(<Stub initialEntries={["/account"]} />);
+    expect(screen.getByRole("status")).toBeInTheDocument();
+  });
+
+  it("invokes linkGoogle when the Google button is clicked", () => {
+    const authState = state("anonymous");
+    useAuthMock.mockReturnValue(authState);
+    const Stub = createRoutesStub([{ Component: Account, path: "/account" }]);
+    render(<Stub initialEntries={["/account"]} />);
+    fireEvent.click(screen.getByRole("button", { name: /sign in with google/i }));
+    expect(authState.linkGoogle).toHaveBeenCalledTimes(1);
+  });
+
+  it("invokes sendEmailLink with the trimmed email on submit", () => {
+    const authState = state("anonymous");
+    useAuthMock.mockReturnValue(authState);
+    const Stub = createRoutesStub([{ Component: Account, path: "/account" }]);
+    render(<Stub initialEntries={["/account"]} />);
+    const input = screen.getByLabelText<HTMLInputElement>(/email me a sign-in link/i);
+    fireEvent.change(input, { target: { value: "  me@example.com  " } });
+    const form = input.form;
+    if (form === null) {
+      expect(form).not.toBeNull();
+      return;
+    }
+    fireEvent.submit(form);
+    expect(authState.sendEmailLink).toHaveBeenCalledWith("me@example.com");
+  });
+
+  it("invokes signOutUser when sign out is clicked", () => {
+    const authState = state("signed-in");
+    useAuthMock.mockReturnValue(authState);
+    const Stub = createRoutesStub([{ Component: Account, path: "/account" }]);
+    render(<Stub initialEntries={["/account"]} />);
+    fireEvent.click(screen.getByRole("button", { name: /sign out/i }));
+    expect(authState.signOutUser).toHaveBeenCalledTimes(1);
   });
 });
