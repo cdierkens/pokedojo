@@ -134,7 +134,7 @@ createIngestMonitoring({ project });
 
 // --- Auth (Firebase / Identity Platform) ---
 
-const { webApp, webAppConfig } = createAuth({ project });
+const { webApp, webAppConfig } = createAuth({ devServiceUrl: devService.uri, project });
 
 // --- Outputs ---
 

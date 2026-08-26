@@ -2,6 +2,8 @@ import * as gcp from "@pulumi/gcp";
 import * as pulumi from "@pulumi/pulumi";
 
 export interface AuthArgs {
+    /** Cloud Run URL (https://…) of the dev web service; its host is an authorized domain. */
+    devServiceUrl: pulumi.Input<string>;
     project: string;
 }
 
@@ -10,8 +12,12 @@ export interface AuthArgs {
  * Providers: anonymous (bootstrap), Google, email link.
  * See docs/adr/0007-firebase-client-writes-for-workspaces.md.
  */
-export function createAuth({ project }: AuthArgs) {
+export function createAuth({ devServiceUrl, project }: AuthArgs) {
     const config = new pulumi.Config();
+
+    const devServiceHost = pulumi.output(devServiceUrl).apply(
+        (url) => new URL(url).host,
+    );
 
     const identityToolkitApi = new gcp.projects.Service("identitytoolkit-api", {
         project,
@@ -34,11 +40,13 @@ export function createAuth({ project }: AuthArgs) {
     // created. `import` is idempotent once the resource is in state.
     const authConfig = new gcp.identityplatform.Config("pokedojo-auth", {
         project,
-        authorizedDomains: [
+        authorizedDomains: devServiceHost.apply((host) => [
             "localhost",
             "pokedojo.pro",
             "www.pokedojo.pro",
-        ],
+            "dev.pokedojo.pro",
+            host,
+        ]),
         signIn: {
             allowDuplicateEmails: false,
             anonymous: { enabled: true },

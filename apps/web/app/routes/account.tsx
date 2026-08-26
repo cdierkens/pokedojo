@@ -18,26 +18,39 @@ export default function Account() {
       {status === "loading" ? (
         <PageSpinner label="Loading account…" />
       ) : status === "anonymous" ? (
-        <div className="mt-6 space-y-4">
+        <div className="mt-6 max-w-md rounded-lg border border-border bg-surface-raised p-6">
           <Callout title="Guest workspace">
             You're browsing as a guest. Sign in to keep your decks and games on
             every device.
           </Callout>
-          <Button isLoading={pending} onClick={linkGoogle} type="button" variant="brand">
+          <Button
+            className="mt-4 w-full"
+            isLoading={pending}
+            onClick={linkGoogle}
+            type="button"
+            variant="brand"
+          >
             <LogIn className="mr-2 h-4 w-4" />
             Sign in with Google
           </Button>
+
+          <div className="my-5 flex items-center gap-3 text-xs font-medium uppercase tracking-wide text-content-subtle">
+            <div className="h-px flex-1 bg-border" />
+            or sign in with email
+            <div className="h-px flex-1 bg-border" />
+          </div>
+
           {emailLinkSent ? (
             <Callout variant="positive">Link sent — check your inbox.</Callout>
           ) : (
             <form
-              className="space-y-2"
+              className="space-y-3"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (email.trim().length > 0) sendEmailLink(email.trim());
               }}
             >
-              <Field htmlFor="signin-email" label="Email me a sign-in link">
+              <Field htmlFor="signin-email" label="Email address">
                 <Input
                   id="signin-email"
                   onChange={(e) => setEmail(e.target.value)}
@@ -46,20 +59,20 @@ export default function Account() {
                   value={email}
                 />
               </Field>
-              <Button isLoading={pending} type="submit" variant="secondary">
+              <Button className="w-full" isLoading={pending} type="submit" variant="outline">
                 <Mail className="mr-2 h-4 w-4" />
-                Send link
+                Send sign-in link
               </Button>
             </form>
           )}
         </div>
       ) : (
-        <div className="mt-6 space-y-4">
+        <div className="mt-6 max-w-md rounded-lg border border-border bg-surface-raised p-6">
           <Callout title="Signed in" variant="positive">
             {user?.email ?? "You're signed in."}
           </Callout>
-          <div className="flex flex-wrap items-center gap-4">
-            <Button isLoading={pending} onClick={signOutUser} type="button" variant="secondary">
+          <div className="mt-4 flex flex-wrap items-center gap-4">
+            <Button isLoading={pending} onClick={signOutUser} type="button" variant="outline">
               <LogOut className="mr-2 h-4 w-4" />
               Sign out
             </Button>
@@ -71,7 +84,7 @@ export default function Account() {
       )}
 
       {error !== null ? (
-        <div className="mt-4">
+        <div className="mt-4 max-w-md">
           <Callout title="Sign-in failed" variant="critical">
             {error.message}
           </Callout>

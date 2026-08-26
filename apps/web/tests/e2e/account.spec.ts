@@ -13,7 +13,7 @@ test.describe("Account", () => {
     await page.goto("/account");
     await expect(page.getByRole("heading", { name: "Account" })).toBeVisible();
     await expect(page.getByRole("button", { name: /sign in with google/i })).toBeVisible();
-    await expect(page.getByLabel(/email me a sign-in link/i)).toBeVisible();
+    await expect(page.getByLabel(/email address/i)).toBeVisible();
     await expect(page.getByRole("button", { name: /sign out/i })).toHaveCount(0);
   });
 
