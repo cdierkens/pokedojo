@@ -8,6 +8,7 @@ import { isRouteErrorResponse, Links, Meta, NavLink, Outlet, Scripts, ScrollRest
 
 import type { NavItem } from "~/lib/feature-flags.server";
 
+import { AccountMenu } from "~/features/auth/AccountMenu";
 import { getVisibleNavItems } from "~/lib/feature-flags.server";
 import { NotificationArea, NotificationProvider } from "~/lib/notify";
 
@@ -78,6 +79,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </NavLink>
               <div className="hidden gap-8 items-center text-sm font-medium md:flex">
                 <NavItems />
+                <AccountMenu />
               </div>
               <MobileNav />
             </nav>
@@ -153,6 +155,7 @@ function MobileNav() {
                 {item.label}
               </NavLink>
             ))}
+            <AccountMenu onClick={() => setOpen(false)} />
           </nav>
         </div>
       ) : null}

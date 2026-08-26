@@ -10,14 +10,14 @@ import {
 } from "firebase/auth";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ensureWorkshopUser } from "~/lib/firebase.client";
+import { ensureUser } from "~/lib/firebase.client";
 
-import { useWorkshopAuth } from "./useWorkshopAuth";
+import { useAuth } from "./useAuth";
 
 vi.mock("~/lib/firebase.client", () => ({
-  ensureWorkshopUser: vi.fn(() => Promise.resolve({ isAnonymous: true, uid: "u1" })),
-  resetWorkshopUserBootstrap: vi.fn(),
-  workshopAuth: { currentUser: null },
+  auth: { currentUser: null },
+  ensureUser: vi.fn(() => Promise.resolve({ isAnonymous: true, uid: "u1" })),
+  resetAuthBootstrap: vi.fn(),
 }));
 
 vi.mock("firebase/auth", () => ({
@@ -43,10 +43,10 @@ function makeUser(isAnonymous: boolean): User {
   return Object.assign(Object.create(null), { isAnonymous, uid: "u1" });
 }
 
-describe("useWorkshopAuth", () => {
+describe("useAuth", () => {
   beforeEach(() => {
     vi.mocked(onAuthStateChanged).mockClear();
-    vi.mocked(ensureWorkshopUser).mockClear();
+    vi.mocked(ensureUser).mockClear();
   });
 
   afterEach(() => {
@@ -55,23 +55,23 @@ describe("useWorkshopAuth", () => {
   });
 
   it("starts in loading status", () => {
-    const { result } = renderHook(() => useWorkshopAuth());
+    const { result } = renderHook(() => useAuth());
     expect(result.current.status).toBe("loading");
   });
 
   it("bootstraps an anonymous session once when auth state is null", async () => {
-    renderHook(() => useWorkshopAuth());
+    renderHook(() => useAuth());
     const subscriber = vi.mocked(onAuthStateChanged).mock.calls[0][1];
     await act(async () => {
       if (typeof subscriber === "function") subscriber(null);
     });
     await waitFor(() => {
-      expect(vi.mocked(ensureWorkshopUser)).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(ensureUser)).toHaveBeenCalledTimes(1);
     });
   });
 
   it("reports anonymous status for an anonymous user", async () => {
-    const { result } = renderHook(() => useWorkshopAuth());
+    const { result } = renderHook(() => useAuth());
     const subscriber = vi.mocked(onAuthStateChanged).mock.calls[0][1];
     await act(async () => {
       if (typeof subscriber === "function") subscriber(makeUser(true));
@@ -80,7 +80,7 @@ describe("useWorkshopAuth", () => {
   });
 
   it("reports signed-in status for a linked user", async () => {
-    const { result } = renderHook(() => useWorkshopAuth());
+    const { result } = renderHook(() => useAuth());
     const subscriber = vi.mocked(onAuthStateChanged).mock.calls[0][1];
     await act(async () => {
       if (typeof subscriber === "function") subscriber(makeUser(false));
@@ -89,7 +89,7 @@ describe("useWorkshopAuth", () => {
   });
 });
 
-describe("useWorkshopAuth email link completion", () => {
+describe("useAuth email link completion", () => {
   beforeEach(() => {
     vi.mocked(linkWithCredential).mockReset();
     vi.mocked(signInWithEmailLink).mockReset();
@@ -103,8 +103,8 @@ describe("useWorkshopAuth email link completion", () => {
   it("upgrades the guest workspace in place instead of creating a new account", async () => {
     // Regression: `currentUser` is still null on a cold load, so the hook
     // must await the bootstrap before choosing link-vs-signin.
-    vi.mocked(ensureWorkshopUser).mockResolvedValue(makeUser(true));
-    renderHook(() => useWorkshopAuth());
+    vi.mocked(ensureUser).mockResolvedValue(makeUser(true));
+    renderHook(() => useAuth());
     await waitFor(() => {
       expect(vi.mocked(linkWithCredential)).toHaveBeenCalledTimes(1);
     });
@@ -112,8 +112,8 @@ describe("useWorkshopAuth email link completion", () => {
   });
 
   it("signs in normally when the visitor is already a linked user", async () => {
-    vi.mocked(ensureWorkshopUser).mockResolvedValue(makeUser(false));
-    renderHook(() => useWorkshopAuth());
+    vi.mocked(ensureUser).mockResolvedValue(makeUser(false));
+    renderHook(() => useAuth());
     await waitFor(() => {
       expect(vi.mocked(signInWithEmailLink)).toHaveBeenCalledTimes(1);
     });
@@ -130,11 +130,11 @@ describe("useWorkshopAuth email link completion", () => {
     // sign-in from a fresh browser tries to link first. When that email
     // already has an account the link is rejected, and without a fallback
     // the visitor is left stranded as a guest.
-    vi.mocked(ensureWorkshopUser).mockResolvedValue(makeUser(true));
+    vi.mocked(ensureUser).mockResolvedValue(makeUser(true));
     vi.mocked(linkWithCredential).mockRejectedValue(
       new FirebaseError(code, "already in use"),
     );
-    const { result } = renderHook(() => useWorkshopAuth());
+    const { result } = renderHook(() => useAuth());
     await waitFor(() => {
       expect(vi.mocked(signInWithEmailLink)).toHaveBeenCalledTimes(1);
     });
@@ -145,11 +145,11 @@ describe("useWorkshopAuth email link completion", () => {
   });
 
   it("still surfaces unrelated sign-in failures", async () => {
-    vi.mocked(ensureWorkshopUser).mockResolvedValue(makeUser(true));
+    vi.mocked(ensureUser).mockResolvedValue(makeUser(true));
     vi.mocked(linkWithCredential).mockRejectedValue(
       new FirebaseError("auth/invalid-action-code", "expired link"),
     );
-    const { result } = renderHook(() => useWorkshopAuth());
+    const { result } = renderHook(() => useAuth());
     await waitFor(() => {
       expect(result.current.error).not.toBeNull();
     });
