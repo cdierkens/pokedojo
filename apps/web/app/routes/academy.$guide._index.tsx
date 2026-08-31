@@ -129,11 +129,11 @@ export default function GuideIndex() {
   );
 }
 
-export function meta({ data }: { data: undefined | { guide: { title: string } } }) {
-  if (!data?.guide) return [{ title: "Guide Not Found | PokeDojo" }];
+export function meta({ loaderData }: { loaderData: undefined | { guide: { title: string } } }) {
+  if (!loaderData?.guide) return [{ title: "Guide Not Found | PokeDojo" }];
   return buildMeta({
-    description: `${data.guide.title} guide — PokeDojo Academy`,
-    title: `${data.guide.title} Guide`,
+    description: `${loaderData.guide.title} guide — PokeDojo Academy`,
+    title: `${loaderData.guide.title} Guide`,
     url: `${SITE_URL}/academy`,
   });
 }

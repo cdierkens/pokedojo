@@ -1,6 +1,6 @@
 # Version Baseline
 
-> Generated: 2026-05-19  
+> Generated: 2026-08-30  
 > Source: `pnpm-lock.yaml` catalog + per-package `package.json` files
 
 This document is the single source of truth for dependency versions in this repo. All pattern files, agent guidance, and coding standards MUST target these exact versions.
@@ -12,21 +12,21 @@ This document is the single source of truth for dependency versions in this repo
 | `effect` | **3.21.2** | Stable | Catalog-managed. All Effect code must target 3.x API surface, NOT v4 |
 | `@effect/platform` | **0.96.1+** | Stable | Used in `apps/ingest`. Pinned in ingest, catalog elsewhere |
 | `@effect/platform-node` | **0.106.0+** | Stable | Used in `apps/ingest` |
-| `react-router` | **7.15.1** | Stable | Replaces @remix-run/* packages. Core framework for routing, loaders, actions |
-| `@react-router/dev` | **7.15.1** | Stable | Vite plugin and dev tools |
-| `@react-router/node` | **7.15.1** | Stable | Node.js runtime adapter |
-| `@react-router/serve` | **7.15.1** | Stable | Production server |
-| `@react-router/fs-routes` | **7.15.1** | Stable | File-based route conventions |
-| `react` | **19.2.6** | Stable | Catalog-managed |
-| `react-dom` | **19.2.6** | Stable | Catalog-managed |
+| `react-router` | **8.3.1** | Stable | Replaces @remix-run/* packages. Core framework for routing, loaders, actions |
+| `@react-router/dev` | **8.3.1** | Stable | Vite plugin and dev tools |
+| `@react-router/node` | **8.3.1** | Stable | Node.js runtime adapter |
+| `@react-router/serve` | **8.3.1** | Stable | Production server |
+| `@react-router/fs-routes` | **8.3.1** | Stable | File-based route conventions |
+| `react` | **19.2.8** | Stable | Catalog-managed |
+| `react-dom` | **19.2.8** | Stable | Catalog-managed |
 
 ## Build & Tooling
 
 | Package | Version | Status | Notes |
 |---------|---------|--------|-------|
 | `typescript` | **5.9.3** | Stable | Catalog-managed |
-| `vite` | **6.4.2** | Stable | Catalog-managed |
-| `vitest` | **3.2.4** | Stable | Catalog-managed |
+| `vite` | **7.3.6** | Stable | Catalog-managed |
+| `vitest` | **4.1.7** | Stable | Catalog-managed |
 | `turbo` | **2.9.14** | Stable | Root devDep |
 | `esbuild` | **0.28.0** | Stable | Pinned |
 | `eslint` | **10.4.0** | Stable | Pinned |
@@ -106,11 +106,10 @@ This document is the single source of truth for dependency versions in this repo
 
 ## Version Mismatches & Tensions
 
-### 1. Remix: Two separate packages
-- `@remix-run/*` packages: **2.17.4** (stable) — Core Remix framework (loaders, actions, routes, forms). There is NO 3.0.0-beta.0 of `@remix-run/react` — it doesn't exist.
-- `remix` package: **3.0.0-beta.0** (beta) — A **separate utility library** with data-schema, data-table, auth, session, middleware, etc. This is NOT "Remix v3" — it's a companion package.
-- **Impact:** Use `@remix-run/*` for all route/data loading. The `remix` package's `data-schema`, `data-table`, `auth`, and `session` APIs compete with our chosen stack (`@effect/schema`, Drizzle, Effect-based auth). Agents should NOT use them.
-- **Note:** `remix` 3.0.0-beta.0 includes its own `data-schema`, `data-table`, `auth`, `session`, and `fetch-router` APIs. These compete with our chosen stack (`@effect/schema`, Drizzle ORM, custom auth). Agents should NOT use `remix/data-schema`, `remix/data-table`, or `remix/auth` — use Effect Schema, Drizzle, and Effect-based auth instead.
+### 1. React Router v8 (no @remix-run/*)
+- All routing is `react-router` v8.3.1. The `@remix-run/*` packages and the `remix` companion package are **gone** — do not import from either.
+- v8 is ESM-only, requires Node 22.22+/React 19.2.7+/Vite 7+, and has middleware enabled by default.
+- `meta` functions use `loaderData` (not `data`); `react-router-dom` is removed (use `react-router/dom` for DOM APIs).
 
 ### 2. Zod vs @effect/schema
 - AGENTS.md mandates `@effect/schema` replaces Zod
@@ -129,12 +128,6 @@ This document is the single source of truth for dependency versions in this repo
 - `@remix-run/eslint-config`: pinned at `^2.17.4` (not catalog)
 - `eslint`: **10.4.0** (very recent, may have compatibility issues with older eslint configs)
 - **Impact:** Monitor for lint rule conflicts.
-
-## Worktree Divergence
-
-The `.worktrees/glossary-rework/` worktree has **different versions**:
-- `@remix-run/*`: **2.9.0** (vs main's 2.17.4)
-- This is expected for a feature branch but agents working on main should NOT use these versions.
 
 ## Catalog Management
 

@@ -48,12 +48,12 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
   return { edition };
 }
 
-export function meta({ data }: { data: undefined | { edition: { id: string } } }) {
-  if (!data) return [{ title: "Newsletter | PokeDojo" }];
+export function meta({ loaderData }: { loaderData: undefined | { edition: { id: string } } }) {
+  if (!loaderData) return [{ title: "Newsletter | PokeDojo" }];
   return buildMeta({
     description: `PokeDojo weekly newsletter edition — competitive Pokémon TCG meta updates and strategy tips.`,
-    title: `Newsletter — ${formatDate(data.edition.id)}`,
-    url: `${SITE_URL}/newsletter/${data.edition.id}`,
+    title: `Newsletter — ${formatDate(loaderData.edition.id)}`,
+    url: `${SITE_URL}/newsletter/${loaderData.edition.id}`,
   });
 }
 
