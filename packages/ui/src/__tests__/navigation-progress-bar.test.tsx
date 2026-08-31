@@ -19,4 +19,11 @@ describe("NavigationProgressBar", () => {
     expect(bar).toHaveAttribute("aria-hidden", "false");
     expect(bar.className).toContain("opacity-100");
   });
+
+  it("accepts a className override for positioning", () => {
+    render(<NavigationProgressBar active={true} className="top-16" />);
+
+    const bar = screen.getByRole("progressbar");
+    expect(bar.className).toContain("top-16");
+  });
 });
