@@ -15,7 +15,7 @@ import {
 import { Badge, Button, CardFace, EmptyState, Input, Skeleton } from "@pokedojo/ui";
 import { Effect, Layer } from "effect";
 import { Loader2, Search } from "lucide-react";
-import { Form, useLoaderData, useLocation, useNavigation } from "react-router";
+import { Form, useLoaderData, useNavigation } from "react-router";
 
 import { requireFlag } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
@@ -73,8 +73,7 @@ const SOURCE_LABEL: Record<string, string> = {
 export default function CardSearchRoute() {
   const { q, results } = useLoaderData<typeof loader>();
   const navigation = useNavigation();
-  const location = useLocation();
-  const isSearching = navigation.state === "loading" && navigation.location?.search !== location.search;
+  const isSearching = navigation.state === "loading" && navigation.formMethod === "GET";
 
   return (
     <div className="container mx-auto px-6 py-12 max-w-4xl">
