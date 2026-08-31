@@ -96,6 +96,15 @@ export const baseConfig: Partial<Config> = {
         sans: ["Inter", "sans-serif"],
         mono: ["JetBrains Mono", "monospace"],
       },
+      keyframes: {
+        "nav-progress": {
+          "0%": { transform: "translateX(-100%)" },
+          "100%": { transform: "translateX(200%)" },
+        },
+      },
+      animation: {
+        "nav-progress": "nav-progress 1s ease-in-out infinite",
+      },
     },
   },
 };

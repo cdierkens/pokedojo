@@ -1,10 +1,10 @@
 import type { LoaderFunctionArgs } from "react-router";
 
 import "@pokedojo/ui/src/globals.css";
-import { BrandLogo, Button } from "@pokedojo/ui";
+import { BrandLogo, Button, NavigationProgressBar } from "@pokedojo/ui";
 import { Menu, X } from "lucide-react";
 import { useState } from "react";
-import { isRouteErrorResponse, Links, Meta, NavLink, Outlet, Scripts, ScrollRestoration, useRouteError, useRouteLoaderData } from "react-router";
+import { isRouteErrorResponse, Links, Meta, NavLink, Outlet, Scripts, ScrollRestoration, useNavigation, useRouteError, useRouteLoaderData } from "react-router";
 
 import type { NavItem } from "~/lib/feature-flags.server";
 
@@ -56,6 +56,9 @@ export function headers() {
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {
+  const navigation = useNavigation();
+  const isNavigating = navigation.state !== "idle";
+
   return (
     <html className="dark" lang="en">
       <head>
@@ -66,6 +69,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </head>
       <body className="bg-background text-foreground antialiased min-h-screen flex flex-col">
         <NotificationProvider>
+          <NavigationProgressBar active={isNavigating} />
           <a
             className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-brand focus:px-4 focus:py-2 focus:font-semibold focus:text-brand-foreground"
             href="#main-content"
