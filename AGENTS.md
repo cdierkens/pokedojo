@@ -218,7 +218,7 @@ skill (`.agents/skills/ui-engineering/`) before writing any UI.
 
 ## Monorepo Structure
 
-- `apps/web` — React Router v7 application (SSR, Google Cloud Run). Reads Firestore via Effect services from `@pokedojo/db`. **Must not call BigQuery or external APIs directly.**
+- `apps/web` — React Router v8 application (SSR, Google Cloud Run). Reads Firestore via Effect services from `@pokedojo/db`. **Must not call BigQuery or external APIs directly.**
 - `apps/ingest` — Data pipeline (Effect + Node.js). The only place that writes to BigQuery and Firestore. Sources → BQ; transformers → Firestore.
 - `packages/logic` — Pure business logic and domain interfaces (NO side effects). Defines repository interfaces (e.g. `CardRepository`).
 - `packages/db` — Firestore-backed implementations of the domain repositories (Effect services). This is what CLI, web, and transformers import for reads.
@@ -280,7 +280,7 @@ Read `CONTEXT.md` for domain terms:
 - **Gym:** Learning module within The Lab
 - **Jump Start:** Onboarding path using interactive Scenarios
 - **The Oracle:** Ingest/data processing engine
-- **The Lab:** Training hub (React Router v7 + XState)
+- **The Lab:** Training hub (React Router v8 + XState)
 - **The Depot:** E-commerce for Master Kits
 - **Master Kits:** 60-card competitive decks
 - **Uptrading:** Positive prize-exchange ratio

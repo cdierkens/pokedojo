@@ -1,7 +1,7 @@
-# React Router v7 Data Loading
+# React Router v8 Data Loading
 
-> **Target:** `react-router` 7.15.1  
-> **Note:** `clientLoader` and `clientAction` are available in React Router v7. Single-fetch is the default behavior.
+> **Target:** `react-router` 8.3.1  
+> **Note:** `clientLoader` and `clientAction` are available in React Router (since v7). Single-fetch is the default behavior.
 
 ## Loader vs clientLoader
 

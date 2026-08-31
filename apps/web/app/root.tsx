@@ -124,6 +124,10 @@ export function meta({ loaderData }: { loaderData: { isDev: boolean } }) {
   return tags;
 }
 
+// Root data (isDev flag, navItems) is derived from hostname/env and in-memory
+// feature flags — constant for the lifetime of a deployment, so it never
+// needs to re-run on client-side navigation. Revisit if root loader data
+// ever becomes per-user or per-session.
 export function shouldRevalidate() {
   return false;
 }
