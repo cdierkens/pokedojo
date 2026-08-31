@@ -6,11 +6,15 @@ node_modules
 .git
 .worktrees
 
-# Build outputs — the image builds these itself.
-**/build
-**/dist
+# Build outputs — the image builds these itself. Anchored to the known
+# workspace-root output paths (not **/build or **/dist) so this can't
+# accidentally swallow content directories that happen to share the name,
+# e.g. apps/web/app/content/academy/guides/build/.
+apps/*/build
+apps/*/dist
+packages/*/dist
+apps/*/.react-router
 **/.turbo
-**/.react-router
 
 # Local environment and tooling state.
 **/.env
