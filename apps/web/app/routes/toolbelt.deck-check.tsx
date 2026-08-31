@@ -9,6 +9,7 @@ import { Effect } from "effect";
 import { AlertCircle, CheckCircle2, ClipboardPaste, ExternalLink, XCircle } from "lucide-react";
 import { Form, Link, useActionData, useNavigation } from "react-router";
 
+import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runAction } from "~/lib/run-effect";
 
@@ -29,6 +30,10 @@ export function meta() {
     title: "Deck Legality Check",
     url: `${SITE_URL}/toolbelt/deck-check`,
   });
+}
+
+export function ErrorBoundary() {
+  return <RouteErrorBoundary backTo={{ href: "/toolbelt", label: "Back to Toolbelt" }} />;
 }
 
 // Basic energy card names — always legal regardless of set/print

@@ -17,6 +17,7 @@ import { Effect, Layer } from "effect";
 import { Loader2, Search } from "lucide-react";
 import { Form, useLoaderData, useLocation, useNavigation } from "react-router";
 
+import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { requireFlag } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runLoader } from "~/lib/run-effect";
@@ -57,6 +58,10 @@ export function meta() {
     title: "Card Search",
     url: `${SITE_URL}/toolbelt/card-search`,
   });
+}
+
+export function ErrorBoundary() {
+  return <RouteErrorBoundary backTo={{ href: "/toolbelt", label: "Back to Toolbelt" }} />;
 }
 
 const SOURCE_LABEL: Record<string, string> = {
