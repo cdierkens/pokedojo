@@ -9,7 +9,7 @@ import {
 } from "@pokedojo/ui";
 import { Effect } from "effect";
 import { ArrowRight, BookOpen, Hash, Search } from "lucide-react";
-import { Link, useLoaderData, useSearchParams } from "react-router";
+import { data, Link, useLoaderData, useSearchParams } from "react-router";
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { requireFlag } from "~/lib/feature-flags.server";
@@ -73,7 +73,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   const filteredConcepts = searchGlossary(allDocs.map(toConceptWithFrequency), query);
 
-  return { concepts: filteredConcepts, query };
+  return data(
+    { concepts: filteredConcepts, query },
+    { headers: { "Cache-Control": "public, max-age=60, s-maxage=300" } },
+  );
 };
 
 export default function Glossary() {
