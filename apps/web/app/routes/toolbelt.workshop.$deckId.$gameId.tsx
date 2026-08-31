@@ -1,4 +1,5 @@
 import type { BattleLog, Deck, Game, Phase } from "@pokedojo/types";
+import type { ClientLoaderFunctionArgs } from "react-router";
 
 import { WorkspaceStore } from "@pokedojo/logic";
 import { detectPlayers } from "@pokedojo/logic/src/game-log/detect-players";
@@ -6,8 +7,8 @@ import { parseBattleLog } from "@pokedojo/logic/src/game-log/parse-battle-log";
 import { Button, PageSpinner } from "@pokedojo/ui";
 import { Effect, Option } from "effect";
 import { ArrowLeft, Copy } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { useState } from "react";
+import { Link, useLoaderData } from "react-router";
 
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runWorkshop } from "~/lib/run-workshop";
@@ -19,26 +20,17 @@ interface LoadResult {
   readonly rawLog: string;
 }
 
-export default function GameReview() {
-  const params = useParams();
+export async function clientLoader({ params }: ClientLoaderFunctionArgs): Promise<LoadResult | null> {
   const deckId = params.deckId ?? "";
   const gameId = params.gameId ?? "";
-  const [data, setData] = useState<"loading" | "not-found" | LoadResult>("loading");
+  return load(deckId, gameId);
+}
+clientLoader.hydrate = true;
 
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const next = await load(deckId, gameId);
-      if (cancelled) return;
-      setData(next ?? "not-found");
-    })();
-    return () => { cancelled = true; };
-  }, [deckId, gameId]);
+export default function GameReview() {
+  const data = useLoaderData<typeof clientLoader>();
 
-  if (data === "loading") {
-    return <PageSpinner />;
-  }
-  if (data === "not-found") {
+  if (data === null) {
     return (
       <div className="container mx-auto px-6 py-12">
         <p>Game not found.</p>
@@ -115,6 +107,10 @@ export default function GameReview() {
       </div>
     </div>
   );
+}
+
+export function HydrateFallback() {
+  return <PageSpinner />;
 }
 
 export function meta() {
