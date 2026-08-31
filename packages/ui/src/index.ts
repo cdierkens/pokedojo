@@ -10,6 +10,7 @@ export * from "./components/Field";
 export * from "./components/Input";
 export * from "./components/Label";
 export * from "./components/LogicNode";
+export * from "./components/NavigationProgressBar";
 export * from "./components/PageSpinner";
 export * from "./components/RadarChart";
 export * from "./components/Select";
