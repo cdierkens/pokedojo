@@ -85,7 +85,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </head>
       <body className="bg-background text-foreground antialiased min-h-screen flex flex-col">
         <NotificationProvider>
-          <NavigationProgressBar active={showProgress} />
+          <NavigationProgressBar active={showProgress} className="top-16" />
           <a
             className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-brand focus:px-4 focus:py-2 focus:font-semibold focus:text-brand-foreground"
             href="#main-content"
