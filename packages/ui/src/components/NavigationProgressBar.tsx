@@ -15,13 +15,16 @@ export function NavigationProgressBar({ active }: NavigationProgressBarProps) {
   return (
     <div
       aria-hidden={!active}
+      aria-label="Loading"
       className={cn(
         "fixed inset-x-0 top-0 z-[100] h-1 overflow-hidden transition-opacity duration-200",
         active ? "opacity-100" : "opacity-0",
       )}
       role="progressbar"
     >
-      <div className="h-full w-1/3 animate-nav-progress bg-brand" />
+      {active && (
+        <div className="h-full w-1/3 animate-nav-progress bg-brand motion-reduce:w-full motion-reduce:animate-none" />
+      )}
     </div>
   );
 }

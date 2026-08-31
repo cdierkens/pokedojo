@@ -3,7 +3,7 @@ import type { LoaderFunctionArgs } from "react-router";
 import "@pokedojo/ui/src/globals.css";
 import { BrandLogo, Button, NavigationProgressBar } from "@pokedojo/ui";
 import { Menu, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { isRouteErrorResponse, Links, Meta, NavLink, Outlet, Scripts, ScrollRestoration, useNavigation, useRouteError, useRouteLoaderData } from "react-router";
 
 import type { NavItem } from "~/lib/feature-flags.server";
@@ -55,9 +55,25 @@ export function headers() {
   };
 }
 
+// Most navigations on this app resolve in well under this window thanks to
+// cached loaders (see agent-patterns/react-router-data-loading.md), so delay
+// showing the bar to avoid flashing it on fast, already-snappy transitions —
+// only genuinely slow navigations should surface the indicator.
+const NAV_PROGRESS_SHOW_DELAY_MS = 150;
+
 export function Layout({ children }: { children: React.ReactNode }) {
   const navigation = useNavigation();
   const isNavigating = navigation.state !== "idle";
+  const [showProgress, setShowProgress] = useState(false);
+
+  useEffect(() => {
+    if (!isNavigating) {
+      setShowProgress(false);
+      return;
+    }
+    const timer = setTimeout(() => setShowProgress(true), NAV_PROGRESS_SHOW_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [isNavigating]);
 
   return (
     <html className="dark" lang="en">
@@ -69,7 +85,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </head>
       <body className="bg-background text-foreground antialiased min-h-screen flex flex-col">
         <NotificationProvider>
-          <NavigationProgressBar active={isNavigating} />
+          <NavigationProgressBar active={showProgress} />
           <a
             className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-brand focus:px-4 focus:py-2 focus:font-semibold focus:text-brand-foreground"
             href="#main-content"
