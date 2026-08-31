@@ -25,5 +25,6 @@ describe("NavigationProgressBar", () => {
 
     const bar = screen.getByRole("progressbar");
     expect(bar.className).toContain("top-16");
+    expect(bar.className).not.toContain("top-0");
   });
 });

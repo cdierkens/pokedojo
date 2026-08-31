@@ -55,8 +55,7 @@ export function headers() {
   };
 }
 
-// Most navigations on this app resolve in well under this window thanks to
-// cached loaders (see agent-patterns/react-router-data-loading.md), so delay
+// Most navigations on this app resolve well under this window, so delay
 // showing the bar to avoid flashing it on fast, already-snappy transitions —
 // only genuinely slow navigations should surface the indicator.
 const NAV_PROGRESS_SHOW_DELAY_MS = 150;
