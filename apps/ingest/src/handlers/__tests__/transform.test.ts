@@ -11,7 +11,7 @@ describe("Transform handler", () => {
     },
     // The transform module pulls in the full pipeline graph; first import is
     // slow under a fully parallel test run, so give it extra headroom.
-    { timeout: 30_000 },
+    30_000,
   );
 
   it("wires matchup-baseline to a sink-backed pipeline", () => {

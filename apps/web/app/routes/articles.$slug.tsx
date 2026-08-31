@@ -138,11 +138,11 @@ export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/articles", label: "Back to Articles" }} />;
 }
 
-export function meta({ data }: { data: undefined | { article: { description: string; slug: string; title: string; } } }) {
-  if (!data?.article) return [{ title: "Article Not Found | PokeDojo" }];
+export function meta({ loaderData }: { loaderData: undefined | { article: { description: string; slug: string; title: string; } } }) {
+  if (!loaderData?.article) return [{ title: "Article Not Found | PokeDojo" }];
   return buildMeta({
-    description: data.article.description,
-    title: data.article.title,
-    url: `${SITE_URL}/articles/${data.article.slug}`,
+    description: loaderData.article.description,
+    title: loaderData.article.title,
+    url: `${SITE_URL}/articles/${loaderData.article.slug}`,
   });
 }

@@ -79,8 +79,8 @@
 
 Key versions:
 - **Effect:** 3.21.2 (NOT v4)
-- **React Router:** 7.15.1 (stable, replaces Remix)
-- **React:** 19.2.6
+- **React Router:** 8.3.1 (stable, replaces Remix)
+- **React:** 19.2.8
 - **Tailwind:** 3.4.19 (NOT v4)
 - **TypeScript:** 5.9.3
 
@@ -126,9 +126,9 @@ Key versions:
 
 See `agent-patterns/effect-core.md`, `agent-patterns/effect-schema.md`, `agent-patterns/effect-layers.md` for detailed patterns.
 
-## React Router v7 Best Practices
+## React Router v8 Best Practices
 
-> Note: React Router v7 is the successor to Remix v2. All route/data loading uses `react-router` 7.15.1.
+> Note: React Router v8.3.1 is the successor to Remix v2. All route/data loading uses `react-router`.
 
 ### Route Structure
 - Use file-based routing in `app/routes/`

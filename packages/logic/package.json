@@ -17,6 +17,7 @@
   },
   "devDependencies": {
     "@pokedojo/config": "workspace:*",
+    "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

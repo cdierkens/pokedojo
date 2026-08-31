@@ -114,11 +114,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
   return { isDev, navItems };
 }
 
-export function meta({ data }: { data: { isDev: boolean } }) {
+export function meta({ loaderData }: { loaderData: { isDev: boolean } }) {
   const tags: Record<string, string>[] = [
     { title: "PokeDojo — Master Every Matchup." },
   ];
-  if (data?.isDev) {
+  if (loaderData?.isDev) {
     tags.push({ content: "noindex, nofollow", name: "robots" });
   }
   return tags;

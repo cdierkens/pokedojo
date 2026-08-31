@@ -181,11 +181,11 @@ export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/academy", label: "Back to Academy" }} />;
 }
 
-export function meta({ data }: { data: ChapterData | undefined }) {
-  if (!data) return [{ title: "Chapter Not Found | PokeDojo" }];
+export function meta({ loaderData }: { loaderData: ChapterData | undefined }) {
+  if (!loaderData) return [{ title: "Chapter Not Found | PokeDojo" }];
   return buildMeta({
-    description: data.description,
-    title: `${data.title} — ${data.guideTitle} Guide`,
-    url: `${SITE_URL}/academy/${data.guide}/${data.slug}`,
+    description: loaderData.description,
+    title: `${loaderData.title} — ${loaderData.guideTitle} Guide`,
+    url: `${SITE_URL}/academy/${loaderData.guide}/${loaderData.slug}`,
   });
 }
