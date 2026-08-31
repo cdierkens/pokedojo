@@ -124,6 +124,10 @@ export function meta({ loaderData }: { loaderData: { isDev: boolean } }) {
   return tags;
 }
 
+export function shouldRevalidate() {
+  return false;
+}
+
 function MobileNav() {
   const [open, setOpen] = useState(false);
   const data = useRouteLoaderData<typeof loader>("root");
