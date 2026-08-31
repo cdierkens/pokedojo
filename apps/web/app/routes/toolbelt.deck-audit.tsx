@@ -14,6 +14,10 @@ import { requireFlag } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runAction } from "~/lib/run-effect";
 
+export function ErrorBoundary() {
+  return <RouteErrorBoundary backTo={{ href: "/toolbelt", label: "Back to Toolbelt" }} />;
+}
+
 export async function loader({ request }: LoaderFunctionArgs) {
   await requireFlag("deck-radar", request);
   return null;
@@ -25,10 +29,6 @@ export function meta() {
     title: "Deck Identity Radar",
     url: `${SITE_URL}/toolbelt/deck-audit`,
   });
-}
-
-export function ErrorBoundary() {
-  return <RouteErrorBoundary backTo={{ href: "/toolbelt", label: "Back to Toolbelt" }} />;
 }
 
 export const action = async ({ request }: ActionFunctionArgs) => {

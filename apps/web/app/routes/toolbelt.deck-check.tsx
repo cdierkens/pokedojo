@@ -24,16 +24,16 @@ interface CardLegality {
   setCode: string;
 }
 
+export function ErrorBoundary() {
+  return <RouteErrorBoundary backTo={{ href: "/toolbelt", label: "Back to Toolbelt" }} />;
+}
+
 export function meta() {
   return buildMeta({
     description: "Paste your TCG Live deck export to check Standard and Expanded legality for every card.",
     title: "Deck Legality Check",
     url: `${SITE_URL}/toolbelt/deck-check`,
   });
-}
-
-export function ErrorBoundary() {
-  return <RouteErrorBoundary backTo={{ href: "/toolbelt", label: "Back to Toolbelt" }} />;
 }
 
 // Basic energy card names — always legal regardless of set/print

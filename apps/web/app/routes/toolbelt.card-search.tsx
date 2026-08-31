@@ -33,6 +33,10 @@ const SearchLayer = CardFunctionSearchLive.pipe(
   Layer.provide(FirestoreClientLive),
 );
 
+export function ErrorBoundary() {
+  return <RouteErrorBoundary backTo={{ href: "/toolbelt", label: "Back to Toolbelt" }} />;
+}
+
 export async function loader({ request }: LoaderFunctionArgs) {
   await requireFlag("card-search", request);
   const url = new URL(request.url);
@@ -58,10 +62,6 @@ export function meta() {
     title: "Card Search",
     url: `${SITE_URL}/toolbelt/card-search`,
   });
-}
-
-export function ErrorBoundary() {
-  return <RouteErrorBoundary backTo={{ href: "/toolbelt", label: "Back to Toolbelt" }} />;
 }
 
 const SOURCE_LABEL: Record<string, string> = {

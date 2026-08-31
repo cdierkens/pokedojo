@@ -5,6 +5,10 @@ import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { isEnabled } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 
+export function ErrorBoundary() {
+  return <RouteErrorBoundary backTo={{ href: "/", label: "Back to home" }} />;
+}
+
 export async function loader({ request }: LoaderFunctionArgs) {
   const deckRadarEnabled = await isEnabled("deck-radar", request);
   return { deckRadarEnabled };
@@ -16,10 +20,6 @@ export function meta() {
     title: "Toolbelt",
     url: `${SITE_URL}/toolbelt`,
   });
-}
-
-export function ErrorBoundary() {
-  return <RouteErrorBoundary backTo={{ href: "/", label: "Back to home" }} />;
 }
 
 export default function ToolbeltIndex() {
