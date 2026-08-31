@@ -88,7 +88,7 @@ test.describe("Deck Workshop", () => {
     // eslint-disable-next-line no-restricted-syntax -- Playwright uses native Promise APIs
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("button", { name: /export/i }).click(),
+      page.getByRole("button", { exact: true, name: "Export" }).click(),
     ]);
     const path = await download.path();
     expect(path).toBeTruthy();
