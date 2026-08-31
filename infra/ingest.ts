@@ -648,10 +648,10 @@ export function createIngestInfra(args: {
         timeZone: "Etc/UTC",
         region,
         httpTarget: {
-            uri: pulumi.interpolate`${ingestService.uri}/dispatch`,
+            uri: pulumi.interpolate`${ingestService.uri}/transform/archetype-profiler`,
             httpMethod: "POST",
             headers: { "Content-Type": "application/json" },
-            body: Buffer.from(JSON.stringify({ pipeline: "archetype-profiler", params: { force: true } })).toString("base64"),
+            body: Buffer.from(JSON.stringify({})).toString("base64"),
             oidcToken: {
                 serviceAccountEmail: ingestSa.email,
             },
