@@ -55,8 +55,7 @@ export function headers() {
   };
 }
 
-// Most navigations on this app resolve in well under this window thanks to
-// cached loaders (see agent-patterns/react-router-data-loading.md), so delay
+// Most navigations on this app resolve well under this window, so delay
 // showing the bar to avoid flashing it on fast, already-snappy transitions —
 // only genuinely slow navigations should surface the indicator.
 const NAV_PROGRESS_SHOW_DELAY_MS = 150;
@@ -85,7 +84,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </head>
       <body className="bg-background text-foreground antialiased min-h-screen flex flex-col">
         <NotificationProvider>
-          <NavigationProgressBar active={showProgress} />
+          <NavigationProgressBar active={showProgress} className="top-16" />
           <a
             className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-brand focus:px-4 focus:py-2 focus:font-semibold focus:text-brand-foreground"
             href="#main-content"
