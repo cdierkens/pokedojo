@@ -17,6 +17,7 @@ import { Effect, Layer } from "effect";
 import { Loader2, Search } from "lucide-react";
 import { Form, useLoaderData, useNavigation } from "react-router";
 
+import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { requireFlag } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runLoader } from "~/lib/run-effect";
@@ -31,6 +32,10 @@ const SearchLayer = CardFunctionSearchLive.pipe(
   Layer.provide(VertexAiLive),
   Layer.provide(FirestoreClientLive),
 );
+
+export function ErrorBoundary() {
+  return <RouteErrorBoundary backTo={{ href: "/toolbelt", label: "Back to Toolbelt" }} />;
+}
 
 export async function loader({ request }: LoaderFunctionArgs) {
   await requireFlag("card-search", request);

@@ -2,8 +2,8 @@ import type { Deck } from "@pokedojo/types";
 
 import { Button, Callout, ConfirmDialog, EmptyState, Input, PageSpinner } from "@pokedojo/ui";
 import { Hammer, Plus, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useLoaderData, useNavigate, useRevalidator } from "react-router";
 
 import { useAuth } from "~/features/auth/useAuth";
 import {
@@ -16,6 +16,10 @@ import { useWorkshopUid } from "~/features/workshop/useWorkshopUid";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { useNotify } from "~/lib/notify";
 
+export async function clientLoader(): Promise<readonly Deck[]> {
+  return listDecksAction();
+}
+
 export function meta() {
   return buildMeta({
     description: "Save your Pokémon TCG decks and review pasted game logs. Works offline, syncs across devices.",
@@ -23,26 +27,27 @@ export function meta() {
     url: `${SITE_URL}/toolbelt/workshop`,
   });
 }
+clientLoader.hydrate = true;
+
+export function HydrateFallback() {
+  return <PageSpinner />;
+}
 
 export default function WorkshopIndex() {
-  const [decks, setDecks] = useState<null | readonly Deck[]>(null);
+  const decks = useLoaderData<typeof clientLoader>();
   const [name, setName] = useState("");
   const [isCreating, setIsCreating] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<null | string>(null);
   const navigate = useNavigate();
   const notify = useNotify();
   const { status } = useAuth();
-  // Re-read the workspace when the signed-in user changes.
+  const revalidator = useRevalidator();
   const uid = useWorkshopUid();
 
-  const refresh = useCallback(async () => {
-    const next = await listDecksAction();
-    setDecks(next);
-  }, []);
-
+  // Re-read the workspace when the signed-in user changes.
   useEffect(() => {
-    void refresh();
-  }, [refresh, uid]);
+    void revalidator.revalidate();
+  }, [uid, revalidator]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,7 +60,7 @@ export default function WorkshopIndex() {
   const handleDelete = async (id: string) => {
     await deleteDeckAction(id);
     notify("Deck deleted", { type: "success" });
-    await refresh();
+    void revalidator.revalidate();
   };
 
   return (
@@ -79,7 +84,7 @@ export default function WorkshopIndex() {
           </Callout>
         ) : null}
         <div className="mt-4">
-          <ImportExportButtons onImport={() => void refresh()} />
+          <ImportExportButtons onImport={() => void revalidator.revalidate()} />
         </div>
       </div>
 
@@ -98,9 +103,7 @@ export default function WorkshopIndex() {
         </Button>
       </form>
 
-      {decks === null ? (
-        <PageSpinner />
-      ) : decks.length === 0 ? (
+      {decks.length === 0 ? (
         <EmptyState
           className="rounded-xl border border-border/30 bg-surface-raised/50"
           description="Create one above to get started."

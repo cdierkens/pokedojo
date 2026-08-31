@@ -6,7 +6,7 @@ import fs from "fs";
 import { ArrowRight, BookOpen, Dumbbell, FileText, Search } from "lucide-react";
 import path from "path";
 import { type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
-import { Link, useActionData, useLoaderData, useNavigate, useNavigation } from "react-router";
+import { data, Link, useActionData, useLoaderData, useNavigate, useNavigation } from "react-router";
 
 import { JsonLd } from "~/components/json-ld";
 import { WaitlistForm } from "~/components/WaitlistForm";
@@ -52,7 +52,10 @@ export const loader = async (_args: LoaderFunctionArgs) => {
   const articlesDir = path.join(process.cwd(), "app/content/articles");
 
   if (!fs.existsSync(articlesDir)) {
-    return { recentArticles: [] };
+    return data(
+      { recentArticles: [] },
+      { headers: { "Cache-Control": "public, max-age=3600, s-maxage=86400" } },
+    );
   }
 
   const recentArticles: ArticlePreview[] = fs.readdirSync(articlesDir)
@@ -70,7 +73,10 @@ export const loader = async (_args: LoaderFunctionArgs) => {
     })
     .slice(0, 3);
 
-  return { recentArticles };
+  return data(
+    { recentArticles },
+    { headers: { "Cache-Control": "public, max-age=3600, s-maxage=86400" } },
+  );
 };
 
 export default function Index() {

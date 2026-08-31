@@ -3,7 +3,7 @@ import {
   NewsletterQueriesLive,
 } from '@pokedojo/db';
 import { Effect } from 'effect';
-import { Link, type LoaderFunctionArgs, useLoaderData } from 'react-router';
+import { data, Link, type LoaderFunctionArgs, useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
 import { isDevContext } from '~/lib/feature-flags.server';
@@ -28,7 +28,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const showDrafts = isDevContext(request);
   const visible = showDrafts ? editions : editions.filter((e) => e.status !== 'draft');
 
-  return { editions: visible };
+  return data(
+    { editions: visible },
+    { headers: { "Cache-Control": "public, max-age=60, s-maxage=300" } },
+  );
 }
 
 export function meta() {

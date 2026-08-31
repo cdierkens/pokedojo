@@ -139,7 +139,7 @@ See `agent-patterns/effect-core.md`, `agent-patterns/effect-schema.md`, `agent-p
 ### Data Loading
 - Use `loader` for server-side data fetching
 - Use `useLoaderData<typeof loader>()` for type-safe data access
-- Use `clientLoader` for client-side hydration (v3 feature, may be incomplete in beta)
+- Use `clientLoader` for browser-only data (e.g. Firebase client SDK) — see `agent-patterns/react-router-data-loading.md`
 - Fetch in parallel with `Promise.all` inside loaders
 
 ### Forms & Mutations
@@ -147,23 +147,22 @@ See `agent-patterns/effect-core.md`, `agent-patterns/effect-schema.md`, `agent-p
 - Use `useActionData<typeof action>()` for action results
 - Use `useNavigation()` for loading states
 - Validate in the action — never trust client-side validation only
-- Return `json()` or `redirect()` from actions — NOT HTML
+- Return the data object directly, or use the data() helper to attach headers
 
 ### Error Handling
 - Export `ErrorBoundary` to catch loader/action errors
-- Export `CatchBoundary` for HTTP errors (4xx, 5xx)
 - Throw `Response` with status codes for expected errors
 - Use `useRouteError()` in error boundaries
 
 ### Single-Fetch
-- Single-fetch is NOT enabled in this project
-- `clientLoader` and `clientAction` ARE available in React Router v7
+- Single-fetch is the default in v8 (and was since v7). Do NOT re-enable or disable it.
+- `clientLoader` and `clientAction` run in the browser; use `clientLoader.hydrate = true` + `HydrateFallback` for client data.
 
 ### What to Avoid (React Router)
 - Don't use Remix v1 patterns (`useRouteLoaderData`, etc.)
 - Don't fetch data in `useEffect` — use loaders
 - Don't mutate data in loaders — use actions
-- Don't use `json()` helper — return raw objects (v7 deprecated it)
+- Don't use the json() helper — use data()
 - Don't use Next.js patterns (`getServerSideProps`, etc.)
 - Don't use `@remix-run/*` imports — use `react-router` directly
 
@@ -219,7 +218,7 @@ skill (`.agents/skills/ui-engineering/`) before writing any UI.
 
 ## Monorepo Structure
 
-- `apps/web` — React Router v7 application (SSR, Google Cloud Run). Reads Firestore via Effect services from `@pokedojo/db`. **Must not call BigQuery or external APIs directly.**
+- `apps/web` — React Router v8 application (SSR, Google Cloud Run). Reads Firestore via Effect services from `@pokedojo/db`. **Must not call BigQuery or external APIs directly.**
 - `apps/ingest` — Data pipeline (Effect + Node.js). The only place that writes to BigQuery and Firestore. Sources → BQ; transformers → Firestore.
 - `packages/logic` — Pure business logic and domain interfaces (NO side effects). Defines repository interfaces (e.g. `CardRepository`).
 - `packages/db` — Firestore-backed implementations of the domain repositories (Effect services). This is what CLI, web, and transformers import for reads.
@@ -281,7 +280,7 @@ Read `CONTEXT.md` for domain terms:
 - **Gym:** Learning module within The Lab
 - **Jump Start:** Onboarding path using interactive Scenarios
 - **The Oracle:** Ingest/data processing engine
-- **The Lab:** Training hub (React Router v7 + XState)
+- **The Lab:** Training hub (React Router v8 + XState)
 - **The Depot:** E-commerce for Master Kits
 - **Master Kits:** 60-card competitive decks
 - **Uptrading:** Positive prize-exchange ratio

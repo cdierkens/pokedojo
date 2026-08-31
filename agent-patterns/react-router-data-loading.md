@@ -1,7 +1,14 @@
-# React Router v7 Data Loading
+# React Router v8 Data Loading
 
-> **Target:** `react-router` 7.15.1  
-> **Note:** `clientLoader` and `clientAction` are available in React Router v7. Single-fetch is the default behavior.
+> **Target:** `react-router` 8.3.1  
+> **Note:** `clientLoader` and `clientAction` are available in React Router (since v7). Single-fetch is the default behavior.
+
+## Loader vs clientLoader
+
+- **`loader`** — server-only data (Firestore via `@pokedojo/db`, filesystem MDX). Stripped from the client bundle.
+- **`clientLoader`** — browser-only data (Firebase client SDK / `runWorkshop`). Add `clientLoader.hydrate = true` + `HydrateFallback` for pre-paint loading.
+- **`shouldRevalidate`** — return `false` to keep a route's data across navigations (e.g. root loader). Single-fetch re-runs reused ancestor loaders by default, so add this to any loader whose data can't change mid-session.
+- **`Cache-Control`** — wrap near-static loader returns with `data(payload, { headers: { "Cache-Control": "..." } })`.
 
 ## Loader Pattern
 

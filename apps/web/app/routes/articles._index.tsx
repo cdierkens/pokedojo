@@ -3,7 +3,7 @@ import fs from "fs";
 import { ArrowRight, BookOpen, Calendar } from "lucide-react";
 import path from "path";
 import { type LoaderFunctionArgs } from "react-router";
-import { Link, useLoaderData } from "react-router";
+import { data, Link, useLoaderData } from "react-router";
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { parseArticleFile } from "~/lib/frontmatter";
@@ -33,7 +33,10 @@ export const loader = async (_args: LoaderFunctionArgs) => {
   const articlesDir = path.join(process.cwd(), "app/content/articles");
 
   if (!fs.existsSync(articlesDir)) {
-    return { articles: [] };
+    return data(
+      { articles: [] },
+      { headers: { "Cache-Control": "public, max-age=3600, s-maxage=86400" } },
+    );
   }
 
   const articles: ArticleMeta[] = fs.readdirSync(articlesDir)
@@ -52,7 +55,10 @@ export const loader = async (_args: LoaderFunctionArgs) => {
     })
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
 
-  return { articles };
+  return data(
+    { articles },
+    { headers: { "Cache-Control": "public, max-age=3600, s-maxage=86400" } },
+  );
 };
 
 export default function ArticlesIndex() {

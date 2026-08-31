@@ -1,7 +1,7 @@
 import { H1, H2, P } from "@pokedojo/ui";
 import { ArrowRight, BookOpen } from "lucide-react";
 import { type LoaderFunctionArgs } from "react-router";
-import { Link, useLoaderData } from "react-router";
+import { data, Link, useLoaderData } from "react-router";
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { requireFlag } from "~/lib/feature-flags.server";
@@ -33,7 +33,10 @@ const GUIDES = [
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   await requireFlag("academy", request);
-  return { guides: GUIDES };
+  return data(
+    { guides: GUIDES },
+    { headers: { "Cache-Control": "public, max-age=3600, s-maxage=86400" } },
+  );
 };
 
 export default function AcademyIndex() {

@@ -6,7 +6,7 @@ import {
 } from '@pokedojo/db';
 import { highlightVerb } from '@pokedojo/db/newsletter-verb';
 import { Effect } from 'effect';
-import { Link, useLoaderData } from 'react-router';
+import { data, Link, useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
 import { isDevContext } from '~/lib/feature-flags.server';
@@ -45,7 +45,10 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     throw new Response("Not Found", { status: 404 });
   }
 
-  return { edition };
+  return data(
+    { edition },
+    { headers: { "Cache-Control": "public, max-age=60, s-maxage=300" } },
+  );
 }
 
 export function meta({ loaderData }: { loaderData: undefined | { edition: { id: string } } }) {

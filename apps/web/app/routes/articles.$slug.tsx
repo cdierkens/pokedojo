@@ -4,7 +4,7 @@ import { ArrowLeft, Calendar, Tag } from "lucide-react";
 import Markdown from "markdown-to-jsx";
 import path from "path";
 import { type LoaderFunctionArgs } from "react-router";
-import { Link, useLoaderData } from "react-router";
+import { data, Link, useLoaderData } from "react-router";
 
 import { JsonLd } from "~/components/json-ld";
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
@@ -65,7 +65,10 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
     title: frontmatter.title || slug,
   };
 
-  return { article };
+  return data(
+    { article },
+    { headers: { "Cache-Control": "public, max-age=3600, s-maxage=86400" } },
+  );
 };
 
 export default function ArticleDetail() {
