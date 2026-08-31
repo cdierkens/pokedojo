@@ -3,7 +3,7 @@ import fs from "fs";
 import { ArrowLeft, ArrowRight, BookOpen } from "lucide-react";
 import path from "path";
 import { type LoaderFunctionArgs } from "react-router";
-import { Link, useLoaderData } from "react-router";
+import { data, Link, useLoaderData } from "react-router";
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { requireFlag } from "~/lib/feature-flags.server";
@@ -45,7 +45,10 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   const guidesDir = path.join(process.cwd(), "app/content/academy/guides", guide);
 
   if (!fs.existsSync(guidesDir)) {
-    return { chapters: [], guide: guideMeta, guideSlug: guide };
+    return data(
+      { chapters: [], guide: guideMeta, guideSlug: guide },
+      { headers: { "Cache-Control": "public, max-age=3600, s-maxage=86400" } },
+    );
   }
 
   const chapters: ChapterMeta[] = fs.readdirSync(guidesDir)
@@ -63,7 +66,10 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
     })
     .sort((a, b) => a.chapter - b.chapter);
 
-  return { chapters, guide: guideMeta, guideSlug: guide };
+  return data(
+    { chapters, guide: guideMeta, guideSlug: guide },
+    { headers: { "Cache-Control": "public, max-age=3600, s-maxage=86400" } },
+  );
 };
 
 export function ErrorBoundary() {

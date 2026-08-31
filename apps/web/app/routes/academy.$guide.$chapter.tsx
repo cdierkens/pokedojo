@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, BookOpen } from "lucide-react";
 import Markdown from "markdown-to-jsx";
 import path from "path";
 import { type LoaderFunctionArgs } from "react-router";
-import { Link, useLoaderData } from "react-router";
+import { data, Link, useLoaderData } from "react-router";
 
 import { JsonLd } from "~/components/json-ld";
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
@@ -85,7 +85,7 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
 
   const guideTitle = guide.charAt(0).toUpperCase() + guide.slice(1);
 
-  const data: ChapterData = {
+  const chapterData: ChapterData = {
     chapter: frontmatter.chapter,
     content,
     description: frontmatter.description,
@@ -97,7 +97,10 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
     title: frontmatter.title,
   };
 
-  return data;
+  return data(
+    chapterData,
+    { headers: { "Cache-Control": "public, max-age=3600, s-maxage=86400" } },
+  );
 };
 
 export default function ChapterDetail() {
