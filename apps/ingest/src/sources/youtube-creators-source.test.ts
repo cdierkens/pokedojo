@@ -116,6 +116,45 @@ describe("youtube-creators-source", () => {
       const units = await Effect.runPromise(source.discover({ lastRun: null, params: {} }));
       expect(units).toHaveLength(1);
     });
+
+    it("paginates uploads and stops at the maxPagesPerChannel cap", async () => {
+      vi.mocked(mockYouTube.getChannelUploadsPlaylistByHandle).mockReturnValue(Effect.succeed("UUazul"));
+
+      const mkPage = (videoId: string, token: null | string) => ({
+        items: [{
+          channelId: "UCAzul",
+          channelTitle: "AzulGG",
+          description: "",
+          publishedAt: "2026-09-01T12:00:00Z",
+          thumbnailUrl: "",
+          title: `Video ${videoId}`,
+          videoId,
+        }],
+        nextPageToken: token,
+        totalResults: 50,
+      });
+
+      vi.mocked(mockYouTube.getPlaylistItems)
+        .mockReturnValueOnce(Effect.succeed(mkPage("v1", "TOKEN1")))
+        .mockReturnValueOnce(Effect.succeed(mkPage("v2", "TOKEN2")))
+        .mockReturnValueOnce(Effect.succeed(mkPage("v3", "TOKEN3")))
+        .mockReturnValue(Effect.succeed(mkPage("v4", null)));
+
+      const source = makeYouTubeCreatorsSource({
+        bqIngest: mockBq,
+        config: {
+          channels: [{ handle: "@AzulGG", title: "AzulGG" }],
+        },
+        transcript: mockTranscript,
+        youtube: mockYouTube,
+      });
+
+      const units = await Effect.runPromise(source.discover({ lastRun: null, params: {} }));
+
+      // Default cap is 3 pages: 3 playlist fetches, tokens stop the loop at page 3
+      expect(vi.mocked(mockYouTube.getPlaylistItems)).toHaveBeenCalledTimes(3);
+      expect(units.map((u) => u.id)).toEqual(["v1", "v2", "v3"]);
+    });
   });
 
   describe("work", () => {
