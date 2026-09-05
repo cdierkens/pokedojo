@@ -151,6 +151,21 @@ export function createIngestInfra(args: {
         },
     });
 
+    const queueRss = new gcp.cloudtasks.Queue("pokedojo-ingest-rss", {
+        name: "pokedojo-ingest-rss",
+        location: region,
+        rateLimits: {
+            maxDispatchesPerSecond: 1,
+            maxConcurrentDispatches: 2,
+        },
+        retryConfig: {
+            maxAttempts: 3,
+            minBackoff: "10s",
+            maxBackoff: "300s",
+            maxDoublings: 4,
+        },
+    });
+
     // --- GCS: browser context storage for WAF-protected sites ---
 
     const contextBucket = new gcp.storage.Bucket("browser-contexts", {
@@ -197,6 +212,7 @@ export function createIngestInfra(args: {
                     { name: "QUEUE_POKEGYM", valueSource: undefined, value: pulumi.interpolate`projects/${project}/locations/${region}/queues/${queuePokegym.name}` },
                     { name: "QUEUE_REDDIT", valueSource: undefined, value: pulumi.interpolate`projects/${project}/locations/${region}/queues/${queueReddit.name}` },
                     { name: "QUEUE_BROWSER", valueSource: undefined, value: pulumi.interpolate`projects/${project}/locations/${region}/queues/${queueBrowser.name}` },
+                    { name: "QUEUE_RSS", valueSource: undefined, value: pulumi.interpolate`projects/${project}/locations/${region}/queues/${queueRss.name}` },
                     { name: "INGEST_SERVICE_URL", valueSource: undefined, value: serviceUrl },
                     { name: "INGEST_SERVICE_ACCOUNT_EMAIL", valueSource: undefined, value: ingestSa.email },
                     { name: "YOUTUBE_API_KEY", value: config.requireSecret("youtubeApiKey") },
@@ -513,6 +529,52 @@ export function createIngestInfra(args: {
             httpMethod: "POST",
             headers: { "Content-Type": "application/json" },
             body: Buffer.from(JSON.stringify({ source: "youtube-community", params: {} })).toString("base64"),
+            oidcToken: {
+                serviceAccountEmail: ingestSa.email,
+            },
+        },
+        retryConfig: {
+            retryCount: 5,
+            minBackoffDuration: "60s",
+            maxBackoffDuration: "300s",
+            maxDoublings: 3,
+        },
+    });
+
+    new gcp.cloudscheduler.Job("youtube-creators-daily", {
+        name: "pokedojo-youtube-creators-daily",
+        description: "Daily YouTube creator sync — uploads from a fixed channel list (AzulGG, OmniPoke, Tricky Gym, …)",
+        schedule: "45 8 * * *", // 8:45am UTC daily (with youtube-community)
+        timeZone: "Etc/UTC",
+        region,
+        httpTarget: {
+            uri: pulumi.interpolate`${ingestService.uri}/dispatch`,
+            httpMethod: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: Buffer.from(JSON.stringify({ source: "youtube-creators", params: {} })).toString("base64"),
+            oidcToken: {
+                serviceAccountEmail: ingestSa.email,
+            },
+        },
+        retryConfig: {
+            retryCount: 5,
+            minBackoffDuration: "60s",
+            maxBackoffDuration: "300s",
+            maxDoublings: 3,
+        },
+    });
+
+    new gcp.cloudscheduler.Job("rss-feeds-daily", {
+        name: "pokedojo-rss-feeds-daily",
+        description: "Daily RSS feed sync — Substack articles + podcast episodes (Celio's Network, Uncommon Energy, Meta Pod)",
+        schedule: "0 13 * * *", // 1:00pm UTC daily
+        timeZone: "Etc/UTC",
+        region,
+        httpTarget: {
+            uri: pulumi.interpolate`${ingestService.uri}/dispatch`,
+            httpMethod: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: Buffer.from(JSON.stringify({ source: "rss-feeds", params: {} })).toString("base64"),
             oidcToken: {
                 serviceAccountEmail: ingestSa.email,
             },
