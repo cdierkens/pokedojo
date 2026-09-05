@@ -32,6 +32,7 @@ export const NewsletterItemSchema = S.Struct({
     "pokemoncard",
     "pokemon.com",
     "reddit",
+    "rss",
     "tcgplayer",
     "twitter",
     "youtube",
