@@ -158,7 +158,7 @@ const SourceRegistryLayer = Layer.unwrapEffect(
             { handle: "@TimDanklin", title: "Tim Danklin" },
             { handle: "@TrustYourPilotTCG", title: "TrustYourPilot" },
             { handle: "@BruceBuildsDecks", title: "Bruce Builds Decks" },
-            { handle: "@Whimsicast", title: "Whimsicast" },
+            { handle: "@WhimsicottTCG", title: "Whimsicast" },
           ],
         },
         transcript,

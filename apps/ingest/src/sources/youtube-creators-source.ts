@@ -73,51 +73,71 @@ export const makeYouTubeCreatorsSource = (deps: {
   createWatermarkedSource({
     discoverItems: (_ctx) =>
       Effect.gen(function* () {
-        const maxPages = deps.config.maxPagesPerChannel ?? DEFAULT_MAX_PAGES;
         const seenIds = new Set<string>();
         const allUnits: WorkUnit[] = [];
 
-        for (const channel of deps.config.channels) {
-          const playlistId = yield* Effect.mapError(
-            deps.youtube.getChannelUploadsPlaylistByHandle(channel.handle),
-            (e) =>
-              new DiscoverError({
-                cause: e,
-                message: `Failed to resolve uploads playlist for ${channel.handle}: ${e.message}`,
-                source: "youtube-creators",
-              }),
-          );
+        const discoverChannel = (
+          channel: { readonly handle: string; readonly title: string },
+        ): Effect.Effect<WorkUnit[], DiscoverError> =>
+          Effect.gen(function* () {
+            const maxPages = deps.config.maxPagesPerChannel ?? DEFAULT_MAX_PAGES;
+            const units: WorkUnit[] = [];
 
-          let pageToken: string | undefined;
-          let pages = 0;
-          do {
-            const page = yield* Effect.mapError(
-              deps.youtube.getPlaylistItems(playlistId, pageToken),
+            const playlistId = yield* Effect.mapError(
+              deps.youtube.getChannelUploadsPlaylistByHandle(channel.handle),
               (e) =>
                 new DiscoverError({
                   cause: e,
-                  message: `Failed to fetch playlist for ${channel.handle}: ${e.message}`,
+                  message: `Failed to resolve uploads playlist for ${channel.handle}: ${e.message}`,
                   source: "youtube-creators",
                 }),
             );
 
-            for (const item of page.items) {
-              if (seenIds.has(item.videoId)) continue;
-              seenIds.add(item.videoId);
-              allUnits.push({
-                id: item.videoId,
-                metadata: {
-                  channelId: item.channelId,
-                  channelTitle: item.channelTitle,
-                  publishedAt: item.publishedAt,
-                  title: item.title,
-                },
-              });
-            }
+            let pageToken: string | undefined;
+            let pages = 0;
+            do {
+              const page = yield* Effect.mapError(
+                deps.youtube.getPlaylistItems(playlistId, pageToken),
+                (e) =>
+                  new DiscoverError({
+                    cause: e,
+                    message: `Failed to fetch playlist for ${channel.handle}: ${e.message}`,
+                    source: "youtube-creators",
+                  }),
+              );
 
-            pageToken = page.nextPageToken ?? undefined;
-            pages++;
-          } while (pageToken && pages < maxPages);
+              for (const item of page.items) {
+                if (seenIds.has(item.videoId)) continue;
+                seenIds.add(item.videoId);
+                units.push({
+                  id: item.videoId,
+                  metadata: {
+                    channelId: item.channelId,
+                    channelTitle: item.channelTitle,
+                    publishedAt: item.publishedAt,
+                    title: item.title,
+                  },
+                });
+              }
+
+              pageToken = page.nextPageToken ?? undefined;
+              pages++;
+            } while (pageToken && pages < maxPages);
+
+            return units;
+          });
+
+        for (const channel of deps.config.channels) {
+          // A channel that fails to resolve (bad handle, API error) is skipped
+          // with a warning — one bad handle shouldn't starve the other channels
+          const channelUnits = yield* discoverChannel(channel).pipe(
+            Effect.catchAll((e) =>
+              Effect.logWarning(`[youtube-creators] skipping ${channel.handle}: ${e.message}`).pipe(
+                Effect.as([]),
+              ),
+            ),
+          );
+          allUnits.push(...channelUnits);
         }
 
         return allUnits;

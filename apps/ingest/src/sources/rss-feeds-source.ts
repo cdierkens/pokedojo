@@ -22,6 +22,7 @@ import {
   WorkError,
 } from "@pokedojo/ingest-framework";
 import { Effect } from "effect";
+import { createHash } from "node:crypto";
 
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
@@ -46,6 +47,16 @@ export interface RssFeedConfig {
 // --- Constants ---
 
 const USER_AGENT = "Mozilla/5.0 (compatible; PokeDojo/1.0; +https://pokemon.dierkens.dev)";
+
+// --- Helpers ---
+
+/**
+ * Hash an item's native id (guid/link) into a Firestore-safe unit id.
+ * Raw URLs contain "//", which is invalid in Firestore document paths.
+ */
+function hashUnitId(id: string): string {
+  return createHash("sha256").update(id).digest("hex");
+}
 
 // --- Factory ---
 
@@ -89,14 +100,16 @@ export const makeRssFeedsSource = (deps: {
           }
 
           for (const item of items) {
+            const itemId = item.guid ?? item.link;
             allUnits.push({
-              id: item.guid ?? item.link,
+              id: hashUnitId(itemId),
               metadata: {
                 author: item.author,
                 contentHtml: item.contentHtml,
                 enclosureUrl: item.enclosureUrl,
                 feedKey: feed.feedKey,
                 feedName: feed.feedName,
+                itemId,
                 link: item.link,
                 publishedAt: item.publishedAt,
                 title: item.title,
@@ -136,6 +149,7 @@ export const makeRssFeedsSource = (deps: {
         const { bodyText, wordCount } = extractArticleBody(contentHtml);
 
         const link = typeof meta.link === "string" ? meta.link : unit.id;
+        const sourceItemId = typeof meta.itemId === "string" ? meta.itemId : unit.id;
         const author = typeof meta.author === "string" ? meta.author : undefined;
         const enclosureUrl = typeof meta.enclosureUrl === "string" ? meta.enclosureUrl : null;
         const feedName = typeof meta.feedName === "string" ? meta.feedName : feedKey;
@@ -162,10 +176,10 @@ export const makeRssFeedsSource = (deps: {
           ingested_at: new Date().toISOString(),
           metadata: rssMetadata,
           published_at: publishedAt,
-          row_id: `rss:${unit.id}:${ctx.runId}`,
+          row_id: `rss:${sourceItemId}:${ctx.runId}`,
           run_id: ctx.runId,
           source: "rss",
-          source_item_id: unit.id,
+          source_item_id: sourceItemId,
           tags: [feedKey],
           title,
         };

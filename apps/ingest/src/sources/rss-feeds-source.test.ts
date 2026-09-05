@@ -81,7 +81,12 @@ describe("rss-feeds-source", () => {
 
       expect(fetchFn).toHaveBeenCalledTimes(2);
       expect(units).toHaveLength(2);
-      expect(units[0].id).toBe("https://celiosnetwork.substack.com/p/post-rotation-primer");
+      // Unit id must be a Firestore-safe hash — raw URLs contain "//", which
+      // is invalid in Firestore document paths
+      expect(units[0].id).toMatch(/^[a-f0-9]{64}$/);
+      expect(units[0].metadata).toMatchObject({
+        itemId: "https://celiosnetwork.substack.com/p/post-rotation-primer",
+      });
     });
 
     it("skips a feed that fails to fetch without failing the run", async () => {
@@ -114,6 +119,7 @@ describe("rss-feeds-source", () => {
               enclosureUrl: null,
               feedKey: "celios-network",
               feedName: "Celio's Network",
+              itemId: "https://celiosnetwork.substack.com/p/post-rotation-primer",
               link: "https://celiosnetwork.substack.com/p/post-rotation-primer",
               publishedAt: "2026-09-05T04:00:00.000Z",
               title: "Post Rotation Primer",
@@ -130,6 +136,7 @@ describe("rss-feeds-source", () => {
       expect(row.content_type).toBe("article");
       expect(row.category).toBe("strategy");
       expect(row.row_id).toBe("rss:https://celiosnetwork.substack.com/p/post-rotation-primer:run-1");
+      expect(row.source_item_id).toBe("https://celiosnetwork.substack.com/p/post-rotation-primer");
 
       const meta = row.metadata as Record<string, unknown>; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- test access
       expect(meta.body_text).toBe("Rotation changes the format.");
@@ -152,6 +159,7 @@ describe("rss-feeds-source", () => {
               enclosureUrl: "https://anchor.fm/s/238c39d0/podcast/play/audio.mp3",
               feedKey: "metapod",
               feedName: "Meta Pod",
+              itemId: "https://podcasters.spotify.com/pod/show/metapodtcg/episodes/294",
               link: "https://podcasters.spotify.com/pod/show/metapodtcg/episodes/294",
               publishedAt: "2026-09-02T08:00:00.000Z",
               title: "Worlds of Doom",
@@ -166,6 +174,7 @@ describe("rss-feeds-source", () => {
       const row = vi.mocked(mockBq.loadItems).mock.calls[0][0][0];
       expect(row.content_type).toBe("podcast");
       expect(row.category).toBe("meta-analysis");
+      expect(row.source_item_id).toBe("https://podcasters.spotify.com/pod/show/metapodtcg/episodes/294");
 
       const meta = row.metadata as Record<string, unknown>; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- test access
       expect(meta.enclosure_url).toBe("https://anchor.fm/s/238c39d0/podcast/play/audio.mp3");
