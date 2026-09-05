@@ -31,10 +31,12 @@ import { makePokemonRulesSource } from "./sources/pokemon-rules-source.js";
 import { makePokemonCardArticleSource } from "./sources/pokemoncard-article-source.js";
 import { makeRedditPostsSource } from "./sources/reddit-posts-source.js";
 import { makeSourceRegistry } from "./sources/registry.js";
+import { makeRssFeedsSource } from "./sources/rss-feeds-source.js";
 import { makeTcgdexCardSource } from "./sources/tcgdex-card-source.js";
 import { makeTcgplayerArticleSource } from "./sources/tcgplayer-article-source.js";
 import { makeTwitterSource } from "./sources/twitter-source.js";
 import { makeYouTubeCommunitySource } from "./sources/youtube-community-source.js";
+import { makeYouTubeCreatorsSource } from "./sources/youtube-creators-source.js";
 import { makeYouTubeVodSource } from "./sources/youtube-vod-source.js";
 import { makeTracingLayer } from "./tracing.js";
 import { makeTranscriptService, makeYouTubeApiClient } from "./youtube/index.js";
@@ -45,7 +47,7 @@ const serviceAccountEmail = process.env.INGEST_SERVICE_ACCOUNT_EMAIL;
 const youtubeApiKey = process.env.YOUTUBE_API_KEY ?? "";
 
 const queuePaths: Record<string, string> = {};
-for (const key of ["QUEUE_TCGDEX", "QUEUE_LIMITLESS", "QUEUE_YOUTUBE", "QUEUE_POKEBEACH", "QUEUE_POKEGYM", "QUEUE_REDDIT", "QUEUE_BROWSER"]) {
+for (const key of ["QUEUE_TCGDEX", "QUEUE_LIMITLESS", "QUEUE_YOUTUBE", "QUEUE_POKEBEACH", "QUEUE_POKEGYM", "QUEUE_REDDIT", "QUEUE_BROWSER", "QUEUE_RSS"]) {
   const val = process.env[key];
   if (val) queuePaths[key] = val;
 }
@@ -96,6 +98,34 @@ const SourceRegistryLayer = Layer.unwrapEffect(
       "pokemon-rules": makePokemonRulesSource({ bqIngest: withDisplayName(bqIngest, "Pokémon Rules"), browserScraper }),
       "pokemoncard-articles": makePokemonCardArticleSource({ bqIngest: withDisplayName(bqIngest, "PokémonCard.io"), browserScraper }),
       "reddit-posts": makeRedditPostsSource({ bqIngest: withDisplayName(bqIngest, "r/pkmntcg"), browserScraper }),
+      "rss-feeds": makeRssFeedsSource({
+        bqIngest: withDisplayName(bqIngest, "RSS"),
+        config: {
+          feeds: [
+            {
+              category: "strategy",
+              contentType: "article",
+              feedKey: "celios-network",
+              feedName: "Celio's Network",
+              url: "https://celiosnetwork.substack.com/feed",
+            },
+            {
+              category: "meta-analysis",
+              contentType: "podcast",
+              feedKey: "uncommon-energy",
+              feedName: "Uncommon Energy",
+              url: "https://anchor.fm/s/8755b1a8/podcast/rss",
+            },
+            {
+              category: "meta-analysis",
+              contentType: "podcast",
+              feedKey: "metapod",
+              feedName: "Meta Pod",
+              url: "https://anchor.fm/s/238c39d0/podcast/rss",
+            },
+          ],
+        },
+      }),
       tcgdex: makeTcgdexCardSource({ bqIngest: withDisplayName(bqIngest, "TCGdex") }),
       "tcgplayer-articles": makeTcgplayerArticleSource({ bqIngest: withDisplayName(bqIngest, "TCGPlayer"), browserScraper }),
       twitter: makeTwitterSource({ bqIngest: withDisplayName(bqIngest, "Twitter"), browserScraper }),
@@ -106,6 +136,29 @@ const SourceRegistryLayer = Layer.unwrapEffect(
             "pokemon tcg competitive",
             "pokemon tcg deck profile",
             "pokemon tcg tournament",
+            "pokemon tcg rogue deck",
+            "pokemon tcg expanded",
+            "pokemon tcg tabletop",
+          ],
+        },
+        transcript,
+        youtube,
+      }),
+      "youtube-creators": makeYouTubeCreatorsSource({
+        bqIngest: withDisplayName(bqIngest, "YouTube"),
+        config: {
+          channels: [
+            { handle: "@AzulGG", title: "AzulGG" },
+            { handle: "@OmniPoke", title: "OmniPoke" },
+            { handle: "@TrickyGym", title: "Tricky Gym" },
+            { handle: "@ZapdosTCG", title: "ZapdosTCG" },
+            { handle: "@CeliosNetwork", title: "Celio's Network" },
+            { handle: "@RahulReddy", title: "Rahul Reddy" },
+            { handle: "@ForTheWinTCG", title: "ForTheWinTCG" },
+            { handle: "@TimDanklin", title: "Tim Danklin" },
+            { handle: "@TrustYourPilotTCG", title: "TrustYourPilot" },
+            { handle: "@BruceBuildsDecks", title: "Bruce Builds Decks" },
+            { handle: "@Whimsicast", title: "Whimsicast" },
           ],
         },
         transcript,

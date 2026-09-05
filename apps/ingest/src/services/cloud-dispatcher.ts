@@ -25,10 +25,12 @@ const SOURCE_TO_QUEUE_KEY: Record<string, string> = {
   "pokemon-rules": "QUEUE_BROWSER",
   "pokemoncard-articles": "QUEUE_BROWSER",
   "reddit-posts": "QUEUE_REDDIT",
+  "rss-feeds": "QUEUE_RSS",
   tcgdex: "QUEUE_TCGDEX",
   "tcgplayer-articles": "QUEUE_BROWSER",
   twitter: "QUEUE_BROWSER",
   "youtube-community": "QUEUE_YOUTUBE",
+  "youtube-creators": "QUEUE_YOUTUBE",
   "youtube-vods": "QUEUE_YOUTUBE",
 };
 
