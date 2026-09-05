@@ -86,6 +86,13 @@ export function makeBrowserTranscriptService(): Effect.Effect<
             return new TranscriptFetchError(videoId, `Browser transcript fetch failed: ${msg}`, cause);
           },
           try: async () => {
+            // Navigate to the video page to ensure we have a valid context
+            await page.goto(`https://www.youtube.com/watch?v=${videoId}`, {
+              timeout: 30000,
+              waitUntil: "domcontentloaded",
+            });
+            await page.waitForTimeout(2000);
+
             // Call InnerTube API from browser context with ANDROID client.
             // This returns caption track URLs; browser fetch retrieves the XML.
             const tracks = await page.evaluate(async (vid: string) => {
