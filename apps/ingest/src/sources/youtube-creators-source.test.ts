@@ -2,9 +2,8 @@ import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BigQueryIngest } from "../bigquery/ingest.js";
-import type { TranscriptService } from "../youtube/index.js";
-import type { YouTubeApiClient } from "../youtube/index.js";
 
+import { type TranscriptService, type YouTubeApiClient, YouTubeApiError } from "../youtube/index.js";
 import { makeYouTubeCreatorsSource } from "./youtube-creators-source.js";
 
 const mockYouTube: YouTubeApiClient = {
@@ -154,6 +153,47 @@ describe("youtube-creators-source", () => {
       // Default cap is 3 pages: 3 playlist fetches, tokens stop the loop at page 3
       expect(vi.mocked(mockYouTube.getPlaylistItems)).toHaveBeenCalledTimes(3);
       expect(units.map((u) => u.id)).toEqual(["v1", "v2", "v3"]);
+    });
+
+    it("skips a channel whose uploads playlist cannot be resolved", async () => {
+      vi.mocked(mockYouTube.getChannelUploadsPlaylistByHandle)
+        .mockReturnValueOnce(Effect.succeed("UUazul"))
+        .mockReturnValueOnce(
+          Effect.fail(new YouTubeApiError("No uploads playlist found for channel @Bad")),
+        );
+
+      vi.mocked(mockYouTube.getPlaylistItems).mockReturnValue(
+        Effect.succeed({
+          items: [{
+            channelId: "UCAzul",
+            channelTitle: "AzulGG",
+            description: "",
+            publishedAt: "2026-09-01T12:00:00Z",
+            thumbnailUrl: "",
+            title: "PTCGL League Cup Run",
+            videoId: "azul1",
+          }],
+          nextPageToken: null,
+          totalResults: 1,
+        }),
+      );
+
+      const source = makeYouTubeCreatorsSource({
+        bqIngest: mockBq,
+        config: {
+          channels: [
+            { handle: "@AzulGG", title: "AzulGG" },
+            { handle: "@Bad", title: "Bad Channel" },
+          ],
+        },
+        transcript: mockTranscript,
+        youtube: mockYouTube,
+      });
+
+      const units = await Effect.runPromise(source.discover({ lastRun: null, params: {} }));
+
+      // A failing channel is skipped with a warning; the good channel still contributes
+      expect(units.map((u) => u.id)).toEqual(["azul1"]);
     });
   });
 
