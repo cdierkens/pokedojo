@@ -121,6 +121,9 @@ export function makeBrowserTranscriptService(): Effect.Effect<
               }));
             }, videoId);
 
+            // eslint-disable-next-line no-console -- temporary debug logging
+            console.log(`[tx-dbg] ${videoId} tracks=${JSON.stringify(tracks)}`);
+
             if (!tracks || tracks.length === 0) return null;
 
             // Prefer English, fall back to first available
