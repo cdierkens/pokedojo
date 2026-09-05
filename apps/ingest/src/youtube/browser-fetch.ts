@@ -1,13 +1,21 @@
+/**
+ * Browser-backed transcript service — uses stealth Playwright Chrome to call
+ * YouTube's InnerTube API from within a browser page context, then fetches
+ * the transcript XML directly.
+ *
+ * Bypasses YouTube's data center IP blocking that affects the InnerTube API
+ * and HTML scraping from Cloud Run. The ANDROID client context returns
+ * caption tracks; the browser's same-origin fetch retrieves the XML.
+ */
 import type { BrowserContext, Page } from "playwright-core";
 
-/**
- * Browser-backed fetch — uses stealth Playwright Chrome to make HTTP requests
- * from within a YouTube page context. Bypasses YouTube's data center IP blocking
- * that affects the InnerTube API and HTML scraping from Cloud Run.
- */
 import { Effect } from "effect";
 import { chromium } from "playwright-extra";
 import StealthPlugin from "puppeteer-extra-plugin-stealth";
+
+import type { TranscriptService } from "./transcript.js";
+
+import { TranscriptFetchError } from "./transcript.js";
 
 chromium.use(StealthPlugin());
 
@@ -20,14 +28,12 @@ export class BrowserFetchError {
 }
 
 /**
- * Create a fetch function backed by a stealth browser session.
- * The browser navigates to a YouTube video page first so that subsequent
- * fetch() calls from within that context carry valid cookies and fingerprint.
- *
- * Returns the fetch function and a cleanup Effect to close the browser.
+ * Create a TranscriptService backed by a stealth browser.
+ * Calls InnerTube API with ANDROID client from within the browser context,
+ * then fetches transcript XML from the caption track URL.
  */
-export function makeBrowserFetch(): Effect.Effect<
-  { cleanup: Effect.Effect<void>; fetch: typeof globalThis.fetch; },
+export function makeBrowserTranscriptService(): Effect.Effect<
+  { cleanup: Effect.Effect<void>; service: TranscriptService; },
   BrowserFetchError
 > {
   return Effect.gen(function* () {
@@ -68,56 +74,135 @@ export function makeBrowserFetch(): Effect.Effect<
           timeout: 30000,
           waitUntil: "domcontentloaded",
         });
-        // Wait for page to settle and set cookies
         await page.waitForTimeout(3000);
       },
     });
 
-    const browserFetch: typeof globalThis.fetch = async (input, init) => {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-      const method = init?.method ?? "GET";
+    const service: TranscriptService = {
+      getTranscript: (videoId) =>
+        Effect.tryPromise({
+          catch: (cause) => {
+            const msg = cause instanceof Error ? cause.message : String(cause);
+            return new TranscriptFetchError(videoId, `Browser transcript fetch failed: ${msg}`, cause);
+          },
+          try: async () => {
+            // Call InnerTube API from browser context with ANDROID client.
+            // This returns caption track URLs; browser fetch retrieves the XML.
+            const tracks = await page.evaluate(async (vid: string) => {
+              const res = await fetch(
+                "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
+                {
+                  body: JSON.stringify({
+                    context: {
+                      client: {
+                        clientName: "ANDROID",
+                        clientVersion: "20.10.38",
+                      },
+                    },
+                    videoId: vid,
+                  }),
+                  headers: { "Content-Type": "application/json" },
+                  method: "POST",
+                },
+              );
+              const data = await res.json();
+              // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- safe property access on API response
+              const captionTracks = (data as Record<string, unknown>)?.captions as Record<string, unknown> | undefined;
+              if (!captionTracks) return [];
+              // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- safe property access
+              const trackList = captionTracks.playerCaptionsTracklistRenderer as Record<string, unknown> | undefined;
+              if (!trackList) return [];
+              // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- safe property access
+              const raw = trackList.captionTracks as Record<string, unknown>[] | undefined;
+              if (!Array.isArray(raw)) return [];
+              return raw.map((t) => ({
+                baseUrl: String(t.baseUrl ?? ""),
+                languageCode: String(t.languageCode ?? ""),
+              }));
+            }, videoId);
 
-      // Headers must be a plain object for JSON serialization across Playwright boundary
-      let headers: Record<string, string> = {};
-      if (init?.headers) {
-        if (init.headers instanceof Headers) {
-          init.headers.forEach((v, k) => { headers[k] = v; });
-        } else if (Array.isArray(init.headers)) {
-          for (const [k, v] of init.headers) headers[k] = v;
-        } else {
-          headers = { ...init.headers };
-        }
-      }
+            if (!tracks || tracks.length === 0) return null;
 
-      const body = typeof init?.body === "string" ? init.body : null;
+            // Prefer English, fall back to first available
+            const track = tracks.find((t) => t.languageCode.startsWith("en")) ?? tracks[0];
+            if (!track?.baseUrl) return null;
 
-      const result = await page.evaluate(
-        async ({ body, headers, method, url }) => {
-          const res = await fetch(url, { body, headers, method });
-          const responseHeaders: Record<string, string> = {};
-          res.headers.forEach((v, k) => { responseHeaders[k] = v; });
-          return {
-            body: await res.text(),
-            headers: responseHeaders,
-            ok: res.ok,
-            status: res.status,
-            statusText: res.statusText,
-          };
-        },
-        { body, headers, method, url },
-      );
+            // Fetch transcript XML via browser (same-origin, no CORS issues)
+            const xml = await page.evaluate(async (url: string) => {
+              const res = await fetch(url);
+              return res.text();
+            }, track.baseUrl);
 
-      return new Response(result.body, {
-        headers: result.headers,
-        status: result.status,
-        statusText: result.statusText,
-      });
+            if (!xml) return null;
+
+            const text = parseTranscriptXml(xml);
+            return text || null;
+          },
+        }).pipe(
+          Effect.catchTag("TranscriptFetchError", (err) =>
+            Effect.logWarning(
+              `[tx-dbg] ${videoId} browser-transcript-error: ${err.message}`,
+            ).pipe(Effect.as(null)),
+          ),
+          Effect.tap((value) =>
+            value === null
+              ? Effect.logWarning(`[tx-dbg] ${videoId} null-transcript`)
+              : Effect.void,
+          ),
+        ),
     };
 
     const cleanup = Effect.promise(() =>
       browser.close().catch(() => {}),
     ).pipe(Effect.as(void 0));
 
-    return { cleanup, fetch: browserFetch };
+    return { cleanup, service };
   });
+}
+
+function decodeEntities(text: string): string {
+  return text
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&apos;/g, "'")
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)));
+}
+
+/**
+ * Parse srv3 or classic transcript XML into flat text.
+ */
+function parseTranscriptXml(xml: string): string {
+  const parts: string[] = [];
+
+  // srv3 format: <p t="ms" d="ms"><s>word</s>...</p>
+  const pRegex = /<p\s+t="\d+"\s+d="\d+"[^>]*>([\s\S]*?)<\/p>/g;
+  let match: null | RegExpExecArray;
+  while ((match = pRegex.exec(xml)) !== null) {
+    const inner = match[1];
+    let text = "";
+    const sRegex = /<s[^>]*>([^<]*)<\/s>/g;
+    let sMatch: null | RegExpExecArray;
+    while ((sMatch = sRegex.exec(inner)) !== null) {
+      text += sMatch[1];
+    }
+    if (!text) {
+      text = inner.replace(/<[^>]+>/g, "");
+    }
+    text = decodeEntities(text).trim();
+    if (text) parts.push(text);
+  }
+  if (parts.length > 0) return parts.join(" ");
+
+  // Classic format: <text start="s" dur="s">content</text>
+  const classicRegex = /<text start="[^"]*" dur="[^"]*">([^<]*)<\/text>/g;
+  let classicMatch: null | RegExpExecArray;
+  while ((classicMatch = classicRegex.exec(xml)) !== null) {
+    const text = decodeEntities(classicMatch[1]).trim();
+    if (text) parts.push(text);
+  }
+  return parts.join(" ");
 }
