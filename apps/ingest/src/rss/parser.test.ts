@@ -73,4 +73,29 @@ describe("parseRssFeed", () => {
   it("returns an empty array for XML without items", () => {
     expect(parseRssFeed("<rss><channel><title>x</title></channel></rss>")).toEqual([]);
   });
+
+  it("returns null publishedAt for an unparseable date and still parses the rest", () => {
+    const items = parseRssFeed(`<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <item>
+      <title>Broken Date</title>
+      <link>https://example.com/broken</link>
+      <guid>https://example.com/broken</guid>
+      <pubDate>not a date</pubDate>
+      <description>Body</description>
+    </item>
+    <item>
+      <title>Good Item</title>
+      <link>https://example.com/good</link>
+      <guid>https://example.com/good</guid>
+      <pubDate>Wed, 02 Sep 2026 08:00:00 GMT</pubDate>
+      <description>Body</description>
+    </item>
+  </channel>
+</rss>`);
+    expect(items).toHaveLength(2);
+    expect(items[0].publishedAt).toBeNull();
+    expect(items[1].publishedAt).toBe("2026-09-02T08:00:00.000Z");
+  });
 });
