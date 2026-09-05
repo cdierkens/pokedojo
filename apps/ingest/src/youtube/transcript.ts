@@ -24,7 +24,9 @@ export class TranscriptFetchError {
   ) {}
 }
 
-export function makeTranscriptService(): TranscriptService {
+export function makeTranscriptService(options?: {
+  readonly fetch?: typeof globalThis.fetch;
+}): TranscriptService {
   return {
     getTranscript: (videoId) =>
       Effect.tryPromise({
@@ -41,7 +43,9 @@ export function makeTranscriptService(): TranscriptService {
           return new TranscriptFetchError(videoId, `Transcript fetch failed: ${msg}`, cause);
         },
         try: async () => {
-          const entries = await fetchTranscript(videoId);
+          const entries = await fetchTranscript(videoId, {
+            fetch: options?.fetch,
+          });
           if (!entries || entries.length === 0) return null;
           return entries.map((e) => e.text).join(" ");
         },

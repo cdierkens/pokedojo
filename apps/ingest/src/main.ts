@@ -39,7 +39,7 @@ import { makeYouTubeCommunitySource } from "./sources/youtube-community-source.j
 import { makeYouTubeCreatorsSource } from "./sources/youtube-creators-source.js";
 import { makeYouTubeVodSource } from "./sources/youtube-vod-source.js";
 import { makeTracingLayer } from "./tracing.js";
-import { makeTranscriptService, makeYouTubeApiClient } from "./youtube/index.js";
+import { makeBrowserFetch, makeTranscriptService, makeYouTubeApiClient } from "./youtube/index.js";
 
 const isDryRun = process.argv.includes("--dry-run");
 const serviceUrl = process.env.INGEST_SERVICE_URL;
@@ -85,7 +85,15 @@ const SourceRegistryLayer = Layer.unwrapEffect(
     const browserScraper = yield* BrowserScraper;
 
     const youtube = makeYouTubeApiClient(youtubeApiKey);
-    const transcript = makeTranscriptService();
+
+    // Use stealth browser for transcript fetching — bypasses YouTube's
+    // data center IP blocking that affects InnerTube/scraping from Cloud Run.
+    const { cleanup: browserCleanup, fetch: browserFetch } = yield* makeBrowserFetch();
+    const transcript = makeTranscriptService({ fetch: browserFetch });
+
+    // Ensure browser is cleaned up on process exit
+    process.on("SIGTERM", () => { Effect.runFork(browserCleanup); });
+    process.on("SIGINT", () => { Effect.runFork(browserCleanup); });
 
     return makeSourceRegistry({
       "limitless-decklists": makeLimitlessDecklistSource({ bqIngest: withDisplayName(bqIngest, "Limitless TCG") }),
