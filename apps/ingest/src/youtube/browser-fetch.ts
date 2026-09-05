@@ -139,6 +139,7 @@ export function makeBrowserTranscriptService(): Effect.Effect<
             }
 
             // Fetch transcript XML via browser (same-origin)
+            process.stderr.write(`[tx-dbg] ${videoId} fetching XML from: ${track.baseUrl.slice(0, 100)}\n`);
             const xml = await page.evaluate(async (url: string) => {
               const res = await fetch(url);
               return res.text();
