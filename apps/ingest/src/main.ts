@@ -39,7 +39,7 @@ import { makeYouTubeCommunitySource } from "./sources/youtube-community-source.j
 import { makeYouTubeCreatorsSource } from "./sources/youtube-creators-source.js";
 import { makeYouTubeVodSource } from "./sources/youtube-vod-source.js";
 import { makeTracingLayer } from "./tracing.js";
-import { makeBrowserFetch, makeTranscriptService, makeYouTubeApiClient } from "./youtube/index.js";
+import { makeBrowserTranscriptService, makeYouTubeApiClient } from "./youtube/index.js";
 
 const isDryRun = process.argv.includes("--dry-run");
 const serviceUrl = process.env.INGEST_SERVICE_URL;
@@ -88,8 +88,7 @@ const SourceRegistryLayer = Layer.unwrapEffect(
 
     // Use stealth browser for transcript fetching — bypasses YouTube's
     // data center IP blocking that affects InnerTube/scraping from Cloud Run.
-    const { cleanup: browserCleanup, fetch: browserFetch } = yield* makeBrowserFetch();
-    const transcript = makeTranscriptService({ fetch: browserFetch });
+    const { cleanup: browserCleanup, service: transcript } = yield* makeBrowserTranscriptService();
 
     // Ensure browser is cleaned up on process exit
     process.on("SIGTERM", () => { Effect.runFork(browserCleanup); });
