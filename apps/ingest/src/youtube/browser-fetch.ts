@@ -1,12 +1,12 @@
 /**
- * Transcript service — calls YouTube's InnerTube API directly from Node.js
- * to get caption track URLs, then fetches transcript XML.
+ * Transcript service — wraps youtube-transcript with a custom fetch that
+ * adds the ANDROID User-Agent header required by YouTube's InnerTube API.
  *
- * The InnerTube API with ANDROID client returns caption tracks when called
- * with the correct User-Agent. This bypasses the youtube-transcript package
- * which was being blocked from data center IPs.
+ * YouTube blocks InnerTube API requests from data center IPs unless the
+ * request appears to come from the Android YouTube app.
  */
 import { Effect } from "effect";
+import { fetchTranscript } from "youtube-transcript";
 
 import type { TranscriptService } from "./transcript.js";
 
@@ -21,8 +21,8 @@ export class BrowserFetchError {
 }
 
 /**
- * Create a TranscriptService that calls InnerTube API directly from Node.js.
- * No browser needed — the API works from data center IPs with the ANDROID client.
+ * Create a TranscriptService that uses youtube-transcript with a custom
+ * fetch function that adds the ANDROID User-Agent header.
  */
 export function makeBrowserTranscriptService(): Effect.Effect<
   { cleanup: Effect.Effect<void>; service: TranscriptService; },
@@ -33,61 +33,33 @@ export function makeBrowserTranscriptService(): Effect.Effect<
       Effect.tryPromise({
         catch: (cause) => {
           const msg = cause instanceof Error ? cause.message : String(cause);
-          return new TranscriptFetchError(videoId, `InnerTube transcript fetch failed: ${msg}`, cause);
+          if (
+            msg.includes("disabled") ||
+            msg.includes("not available") ||
+            msg.includes("Could not get the transcript")
+          ) {
+            return new TranscriptFetchError(videoId, "Captions unavailable", cause);
+          }
+          return new TranscriptFetchError(videoId, `Transcript fetch failed: ${msg}`, cause);
         },
         try: async () => {
-          // Call InnerTube API with ANDROID client
-          const res = await fetch(
-            "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
-            {
-              body: JSON.stringify({
-                context: {
-                  client: {
-                    clientName: "ANDROID",
-                    clientVersion: "20.10.38",
-                  },
-                },
-                videoId,
-              }),
-              headers: {
-                "Content-Type": "application/json",
-                "User-Agent": "com.google.android.youtube/20.10.38 (Linux; U; Android 14)",
-              },
-              method: "POST",
-            },
-          );
-
-          // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- safe property access on API response
-          const data = await res.json() as Record<string, unknown>;
-          // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- safe property access
-          const captions = data?.captions as Record<string, unknown> | undefined;
-          if (!captions) return null;
-          // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- safe property access
-          const trackList = captions.playerCaptionsTracklistRenderer as Record<string, unknown> | undefined;
-          if (!trackList) return null;
-          // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- safe property access
-          const raw = trackList.captionTracks as Record<string, unknown>[] | undefined;
-          if (!Array.isArray(raw) || raw.length === 0) return null;
-
-          // Prefer English, fall back to first available
-          const track = raw.find((t) => String(t.languageCode ?? "").startsWith("en")) ?? raw[0];
-          const trackUrl = String(track.baseUrl ?? "");
-          if (!trackUrl) return null;
-
-          // Fetch transcript XML
-          const xmlRes = await fetch(trackUrl);
-          const xml = await xmlRes.text();
-          if (!xml) return null;
-
-          const text = parseTranscriptXml(xml);
-          return text || null;
+          const entries = await fetchTranscript(videoId, {
+            fetch: androidFetch,
+          });
+          if (!entries || entries.length === 0) return null;
+          return entries.map((e) => e.text).join(" ");
         },
       }).pipe(
-        Effect.catchTag("TranscriptFetchError", (err) =>
-          Effect.logWarning(
-            `[tx-dbg] ${videoId} innertube-error: ${err.message}`,
-          ).pipe(Effect.as(null)),
-        ),
+        Effect.catchTag("TranscriptFetchError", (err) => {
+          if (err.message === "Captions unavailable") {
+            return Effect.logWarning(
+              `[tx-dbg] ${videoId} captions-unavailable`,
+            ).pipe(Effect.as(null));
+          }
+          return Effect.logWarning(
+            `[tx-dbg] ${videoId} transcript-error: ${err.message}`,
+          ).pipe(Effect.as(null));
+        }),
         Effect.tap((value) =>
           value === null
             ? Effect.logWarning(`[tx-dbg] ${videoId} null-transcript`)
@@ -101,49 +73,26 @@ export function makeBrowserTranscriptService(): Effect.Effect<
   return Effect.succeed({ cleanup, service });
 }
 
-function decodeEntities(text: string): string {
-  return text
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&apos;/g, "'")
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)));
-}
-
 /**
- * Parse srv3 or classic transcript XML into flat text.
+ * Custom fetch that adds the ANDROID YouTube User-Agent header.
+ * The youtube-transcript package uses this for the InnerTube API call.
  */
-function parseTranscriptXml(xml: string): string {
-  const parts: string[] = [];
+async function androidFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
 
-  // srv3 format: <p t="ms" d="ms"><s>word</s>...</p>
-  const pRegex = /<p\s+t="\d+"\s+d="\d+"[^>]*>([\s\S]*?)<\/p>/g;
-  let match: null | RegExpExecArray;
-  while ((match = pRegex.exec(xml)) !== null) {
-    const inner = match[1];
-    let text = "";
-    const sRegex = /<s[^>]*>([^<]*)<\/s>/g;
-    let sMatch: null | RegExpExecArray;
-    while ((sMatch = sRegex.exec(inner)) !== null) {
-      text += sMatch[1];
+  // Merge headers with the ANDROID UA
+  const headers: Record<string, string> = {
+    "User-Agent": "com.google.android.youtube/20.10.38 (Linux; U; Android 14)",
+  };
+  if (init?.headers) {
+    if (init.headers instanceof Headers) {
+      init.headers.forEach((v, k) => { headers[k] = v; });
+    } else if (Array.isArray(init.headers)) {
+      for (const [k, v] of init.headers) headers[k] = v;
+    } else {
+      Object.assign(headers, init.headers);
     }
-    if (!text) {
-      text = inner.replace(/<[^>]+>/g, "");
-    }
-    text = decodeEntities(text).trim();
-    if (text) parts.push(text);
   }
-  if (parts.length > 0) return parts.join(" ");
 
-  // Classic format: <text start="s" dur="s">content</text>
-  const classicRegex = /<text start="[^"]*" dur="[^"]*">([^<]*)<\/text>/g;
-  let classicMatch: null | RegExpExecArray;
-  while ((classicMatch = classicRegex.exec(xml)) !== null) {
-    const text = decodeEntities(classicMatch[1]).trim();
-    if (text) parts.push(text);
-  }
-  return parts.join(" ");
+  return fetch(url, { ...init, headers });
 }
