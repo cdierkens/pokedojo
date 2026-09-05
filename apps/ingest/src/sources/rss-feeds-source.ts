@@ -82,6 +82,12 @@ export const makeRssFeedsSource = (deps: {
             ),
           );
 
+          if (items.length === 0) {
+            yield* Effect.logWarning(
+              `[rss-feeds] feed "${feed.feedName}" (${feed.url}) returned 0 items`,
+            );
+          }
+
           for (const item of items) {
             allUnits.push({
               id: item.guid ?? item.link,
