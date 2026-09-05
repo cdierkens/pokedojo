@@ -49,10 +49,18 @@ export function makeTranscriptService(): TranscriptService {
         // Treat "captions unavailable" as null, not an error
         Effect.catchTag("TranscriptFetchError", (err) => {
           if (err.message === "Captions unavailable") {
-            return Effect.succeed(null);
+            const underlying = err.cause instanceof Error ? err.cause.message : String(err.cause);
+            return Effect.logWarning(
+              `[tx-dbg] ${videoId} captions-unavailable underlying="${underlying}"`,
+            ).pipe(Effect.as(null));
           }
           return Effect.fail(err);
         }),
+        Effect.tap((value) =>
+          value === null
+            ? Effect.logWarning(`[tx-dbg] ${videoId} null-transcript`)
+            : Effect.void
+        ),
       ),
   };
 }
