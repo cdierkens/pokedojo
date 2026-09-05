@@ -63,8 +63,6 @@ const testItems: NewsletterItem[] = [
 describe("writeEdition", () => {
   it("should call Gemini Pro and decode response", async () => {
     const llmResponse = {
-      generatedAt: "2026-05-25T12:00:00Z",
-      id: "2026-05-25",
       intro: "Big week in Pokémon TCG!",
       sections: [
         {
@@ -99,13 +97,50 @@ describe("writeEdition", () => {
       writeEdition(testRanked, testClusters, testItems).pipe(Effect.provide(layer)),
     );
 
-    expect(result.id).toBe("2026-05-25");
+    expect(result.id).toBe(new Date().toISOString().slice(0, 10));
+    expect(result.generatedAt).toBeDefined();
     expect(result.intro).toBe("Big week in Pokémon TCG!");
     expect(result.sections).toHaveLength(1);
     expect(result.sections[0].stories[0].headline).toBe("Charizard ex Sweeps NAIC");
     expect(result.sections[0].stories[0].sources).toHaveLength(2);
     expect(result.sections[0].stories[0].sources[0].label).toBe("PokéBeach");
     expect(result.sections[0].stories[0].sources[1].label).toBe("r/pkmntcg");
+  });
+
+  it("should compute id and generatedAt in code, ignoring LLM-provided dates", async () => {
+    const llmResponse = {
+      generatedAt: "1999-01-01T00:00:00Z",
+      id: "1999-01-01",
+      intro: "Big week in Pokémon TCG!",
+      sections: [
+        {
+          category: "tournament-results",
+          emoji: "🏆",
+          stories: [
+            {
+              blurb: "Charizard ex dominated the field at NAIC.",
+              clusterId: "naic",
+              headline: "Charizard ex Sweeps NAIC",
+            },
+          ],
+        },
+      ],
+    };
+
+    const sourceSelectResponse = { picks: [] };
+
+    const layer = makeTestGeminiService([llmResponse, sourceSelectResponse]);
+
+    const before = Date.now();
+    const result = await Effect.runPromise(
+      writeEdition(testRanked, testClusters, testItems).pipe(Effect.provide(layer)),
+    );
+    const after = Date.now();
+
+    expect(result.id).toBe(new Date().toISOString().slice(0, 10));
+    const generatedAtMs = new Date(result.generatedAt).getTime();
+    expect(generatedAtMs).toBeGreaterThanOrEqual(before - 1000);
+    expect(generatedAtMs).toBeLessThanOrEqual(after + 1000);
   });
 
   it("should fail with GeminiParseError on invalid LLM response", async () => {
