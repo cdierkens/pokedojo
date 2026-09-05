@@ -55,6 +55,10 @@ export interface VideoDetails {
 }
 
 export interface YouTubeApiClient {
+  readonly getChannelUploadsPlaylistByHandle: (
+    handle: string,
+  ) => Effect.Effect<string, YouTubeApiError>;
+
   readonly getPlaylistItems: (
     playlistId: string,
     pageToken?: string,
@@ -156,6 +160,22 @@ export function makeYouTubeApiClient(apiKey: string): YouTubeApiClient {
     });
 
   return {
+    getChannelUploadsPlaylistByHandle: (handle) =>
+      Effect.gen(function* () {
+        const data = yield* request("channels", {
+          forHandle: handle,
+          part: "contentDetails",
+        });
+        const first = arr(data, "items")[0];
+        const uploads = str(prop(first, "contentDetails", "relatedPlaylists"), "uploads");
+        if (!uploads) {
+          return yield* Effect.fail(
+            new YouTubeApiError(`No uploads playlist found for channel ${handle}`),
+          );
+        }
+        return uploads;
+      }),
+
     getPlaylistItems: (playlistId, pageToken) => {
       const params: Record<string, string> = {
         maxResults: "50",

@@ -8,6 +8,7 @@ import type { TranscriptService } from "../youtube/index.js";
 import { makeYouTubeCommunitySource } from "./youtube-community-source.js";
 
 const mockYouTube: YouTubeApiClient = {
+  getChannelUploadsPlaylistByHandle: vi.fn(),
   getPlaylistItems: vi.fn(),
   getVideoDetails: vi.fn(),
   searchVideos: vi.fn(),

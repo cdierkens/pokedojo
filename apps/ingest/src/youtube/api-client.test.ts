@@ -168,4 +168,66 @@ describe("YouTubeApiClient", () => {
       expect(result).toEqual([]);
     });
   });
+
+  describe("getChannelUploadsPlaylistByHandle", () => {
+    it("returns the uploads playlist id for a channel handle", async () => {
+      const fetchFn = vi.fn().mockResolvedValue({
+        json: () => Promise.resolve({
+          items: [
+            {
+              contentDetails: {
+                relatedPlaylists: { uploads: "UUazul" },
+              },
+            },
+          ],
+        }),
+        ok: true,
+      });
+      vi.stubGlobal("fetch", fetchFn);
+
+      const client = makeYouTubeApiClient(API_KEY);
+      const result = await Effect.runPromise(
+        client.getChannelUploadsPlaylistByHandle("@AzulGG"),
+      );
+
+      expect(result).toBe("UUazul");
+
+      const fetchCall = fetchFn.mock.calls[0][0];
+      expect(fetchCall).toContain("forHandle=%40AzulGG");
+      expect(fetchCall).toContain("part=contentDetails");
+
+      vi.unstubAllGlobals();
+    });
+
+    it("fails when the channel has no uploads playlist", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+        json: () => Promise.resolve({ items: [] }),
+        ok: true,
+      }));
+
+      const client = makeYouTubeApiClient(API_KEY);
+      const exit = await Effect.runPromiseExit(
+        client.getChannelUploadsPlaylistByHandle("@Nobody"),
+      );
+
+      expect(exit._tag).toBe("Failure");
+      vi.unstubAllGlobals();
+    });
+
+    it("fails on HTTP error", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+        ok: false,
+        status: 403,
+        text: () => Promise.resolve("Quota exceeded"),
+      }));
+
+      const client = makeYouTubeApiClient(API_KEY);
+      const exit = await Effect.runPromiseExit(
+        client.getChannelUploadsPlaylistByHandle("@AzulGG"),
+      );
+
+      expect(exit._tag).toBe("Failure");
+      vi.unstubAllGlobals();
+    });
+  });
 });
