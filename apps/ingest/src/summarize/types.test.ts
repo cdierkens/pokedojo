@@ -277,8 +277,6 @@ describe("GeminiRankedSourceSchema", () => {
 describe("GeminiWriteResponseSchema with highlights", () => {
   it("should decode a write response that includes highlights", async () => {
     const raw = {
-      generatedAt: "2026-07-13T12:00:00Z",
-      id: "2026-07-13",
       intro: "A big week.",
       sections: [
         {
@@ -305,8 +303,6 @@ describe("GeminiWriteResponseSchema with highlights", () => {
 describe("GeminiWriteResponseSchema with topSources", () => {
   it("should decode a write response that includes topSources", async () => {
     const raw = {
-      generatedAt: "2026-06-02T12:00:00Z",
-      id: "2026-06-02",
       intro: "A big week.",
       sections: [
         {
@@ -338,8 +334,6 @@ describe("GeminiWriteResponseSchema with topSources", () => {
 
   it("should decode a write response without topSources (backward compat)", async () => {
     const raw = {
-      generatedAt: "2026-06-02T12:00:00Z",
-      id: "2026-06-02",
       intro: "A big week.",
       sections: [
         {

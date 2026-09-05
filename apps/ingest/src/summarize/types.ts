@@ -201,8 +201,6 @@ export const GeminiWriteSectionSchema = S.Struct({
 
 /** Raw Gemini write pass response — no sources in stories */
 export const GeminiWriteResponseSchema = S.Struct({
-  generatedAt: S.String,
-  id: S.String,
   intro: S.String,
   sections: S.Array(GeminiWriteSectionSchema),
 });

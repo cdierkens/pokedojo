@@ -39,8 +39,6 @@ Highlight rules — YOUR job in this pass:
 
 Output format — respond with valid JSON:
 {
-  "id": "YYYY-MM-DD",
-  "generatedAt": "ISO-8601-timestamp",
   "intro": "1-2 sentence newsletter opener that sets the scene for the week",
   "sections": [
     {
@@ -351,7 +349,7 @@ export const writeEdition = (
     });
 
     const geminiResponse = yield* Effect.mapError(
-      Schema.decodeUnknown(GeminiWriteResponseSchema)(raw),
+      Schema.decodeUnknown(GeminiWriteResponseSchema, { onExcessProperty: "ignore" })(raw),
       (e) => new GeminiParseError({ message: `Invalid write response: ${String(e)}` }),
     );
 
@@ -442,9 +440,11 @@ export const writeEdition = (
       };
     });
 
+    const editionId = new Date().toISOString().slice(0, 10);
+
     return {
-      generatedAt: geminiResponse.generatedAt,
-      id: geminiResponse.id,
+      generatedAt: new Date().toISOString(),
+      id: editionId,
       intro: geminiResponse.intro,
       sections,
     };
