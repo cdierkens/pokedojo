@@ -26,6 +26,14 @@ const MDXComponents = {
   p: (props: Record<string, unknown>) => (
     <div className="leading-7 [&:not(:first-child)]:mt-6 text-content-secondary" {...props} />
   ),
+  pre: ({ children, ...props }: Record<string, unknown> & { children: React.ReactNode }) => (
+    <pre
+      className="my-6 overflow-x-auto rounded-lg border border-border bg-surface-raised p-4 font-mono text-sm leading-relaxed text-content-secondary [&>code]:bg-transparent [&>code]:px-0 [&>code]:py-0 [&>code]:font-normal [&>code]:text-content-primary"
+      {...props}
+    >
+      {children}
+    </pre>
+  ),
 };
 
 interface ArticleData {
