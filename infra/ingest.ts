@@ -379,6 +379,13 @@ export function createIngestInfra(args: {
         member: pulumi.interpolate`serviceAccount:${ingestSa.email}`,
     });
 
+    // IAM: ingest SA can call Vertex AI (Gemini) for LLM pipeline passes
+    new gcp.projects.IAMMember("ingest-sa-aiplatform-user", {
+        project,
+        role: "roles/aiplatform.user",
+        member: pulumi.interpolate`serviceAccount:${ingestSa.email}`,
+    });
+
     // --- Cloud Scheduler: daily card sync check ---
 
     new gcp.cloudscheduler.Job("card-sync-daily", {
