@@ -597,10 +597,11 @@ export function createIngestInfra(args: {
 
     new gcp.cloudscheduler.Job("reddit-posts-daily", {
         name: "pokedojo-reddit-posts-daily",
-        description: "Daily Reddit r/pkmntcg top posts — fetches top/week via JSON API",
+        description: "Daily Reddit r/pkmntcg top posts — fetches top/week via browser scraper; watermark dedup gives most-popular-over-week",
         schedule: "0 11 * * *", // 11:00am UTC daily
         timeZone: "Etc/UTC",
         region,
+        paused: false,
         httpTarget: {
             uri: pulumi.interpolate`${ingestService.uri}/dispatch`,
             httpMethod: "POST",
@@ -649,6 +650,29 @@ export function createIngestInfra(args: {
         region,
         httpTarget: {
             uri: pulumi.interpolate`${ingestService.uri}/transform/archetype-profiler`,
+            httpMethod: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: Buffer.from(JSON.stringify({})).toString("base64"),
+            oidcToken: {
+                serviceAccountEmail: ingestSa.email,
+            },
+        },
+        retryConfig: {
+            retryCount: 3,
+            minBackoffDuration: "60s",
+            maxBackoffDuration: "300s",
+            maxDoublings: 2,
+        },
+    });
+
+    new gcp.cloudscheduler.Job("newsletter-weekly", {
+        name: "pokedojo-newsletter-weekly",
+        description: "Weekly newsletter draft — clusters/ranks items ingested since last run, writes draft edition to Firestore newsletter_editions",
+        schedule: "0 6 * * 4", // 06:00 UTC every Thursday
+        timeZone: "Etc/UTC",
+        region,
+        httpTarget: {
+            uri: pulumi.interpolate`${ingestService.uri}/transform/newsletter`,
             httpMethod: "POST",
             headers: { "Content-Type": "application/json" },
             body: Buffer.from(JSON.stringify({})).toString("base64"),
