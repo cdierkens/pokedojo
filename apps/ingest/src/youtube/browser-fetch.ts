@@ -133,7 +133,10 @@ export function makeBrowserTranscriptService(): Effect.Effect<
 
             // Prefer English, fall back to first available
             const track = result.tracks.find((t) => t.languageCode.startsWith("en")) ?? result.tracks[0];
-            if (!track?.baseUrl) return null;
+            if (!track?.baseUrl) {
+              process.stderr.write(`[tx-dbg] ${videoId} no baseUrl: ${JSON.stringify(result.tracks)}\n`);
+              return null;
+            }
 
             // Fetch transcript XML via browser (same-origin)
             const xml = await page.evaluate(async (url: string) => {
