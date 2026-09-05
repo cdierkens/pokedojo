@@ -126,8 +126,8 @@ export function makeBrowserTranscriptService(): Effect.Effect<
             }, videoId);
 
             if (!result.tracks || result.tracks.length === 0) {
-              // eslint-disable-next-line no-console -- temporary debug logging
-              console.warn(`[tx-dbg] ${videoId} no tracks: ${result.reason ?? "unknown"}`);
+              // Log reason to stderr which Cloud Logging captures
+              process.stderr.write(`[tx-dbg] ${videoId} no tracks: ${result.reason ?? "unknown"}\n`);
               return null;
             }
 
