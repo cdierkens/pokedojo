@@ -125,7 +125,11 @@ export function makeBrowserTranscriptService(): Effect.Effect<
               }
             }, videoId);
 
-            if (!result.tracks || result.tracks.length === 0) return null;
+            if (!result.tracks || result.tracks.length === 0) {
+              // eslint-disable-next-line no-console -- temporary debug logging
+              console.log(`[tx-dbg] ${videoId} no tracks: ${result.reason}`);
+              return null;
+            }
 
             // Prefer English, fall back to first available
             const track = result.tracks.find((t) => t.languageCode.startsWith("en")) ?? result.tracks[0];
