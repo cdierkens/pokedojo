@@ -140,12 +140,20 @@ export function makeBrowserTranscriptService(): Effect.Effect<
 
           yield* Effect.tryPromise({
             catch: (err) => new TranscriptFetchError(videoId, `Navigation failed: ${String(err)}`, err),
-            try: () =>
-              page.goto(`https://www.youtube.com/watch?v=${videoId}`, {
+            try: async () => {
+              const response = await page.goto(`https://www.youtube.com/watch?v=${videoId}`, {
                 timeout: 30000,
                 waitUntil: "domcontentloaded",
-              }).catch(() => { /* ignore navigation errors — page still loads */ }),
-          });
+              }).catch(() => null);
+              return { status: response?.status(), url: page.url() };
+            },
+          }).pipe(
+            Effect.tap((nav) =>
+              Effect.logDebug("[youtube-transcript] Navigation complete").pipe(
+                Effect.annotateLogs({ navStatus: nav.status, navUrl: nav.url, videoId }),
+              ),
+            ),
+          );
 
           yield* Effect.tryPromise({
             catch: () => undefined,
@@ -184,8 +192,10 @@ export function makeBrowserTranscriptService(): Effect.Effect<
                 if (text.startsWith("<")) return { reason: "HTML response", tracks: [] };
                 const data = JSON.parse(text);
                 // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- safe property access on API response
+                const playability = (data as Record<string, unknown>)?.playabilityStatus as Record<string, unknown> | undefined;
+                // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- safe property access
                 const captions = (data as Record<string, unknown>)?.captions as Record<string, unknown> | undefined;
-                if (!captions) return { reason: "no captions in response", tracks: [] };
+                if (!captions) return { reason: `no captions (status: ${playability?.status ?? "unknown"})`, tracks: [] };
                 // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- safe property access
                 const trackList = captions.playerCaptionsTracklistRenderer as Record<string, unknown> | undefined;
                 if (!trackList) return { reason: "no trackList in response", tracks: [] };
