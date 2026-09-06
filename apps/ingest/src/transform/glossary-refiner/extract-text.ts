@@ -23,7 +23,8 @@ export function extractTextFromItem(item: ExtractableItem): string | undefined {
   const meta = parseMetadata(item.metadata);
   if (!meta) return undefined;
 
-  const text = typeof meta[fieldName] === "string" ? meta[fieldName] : undefined;
+  const raw = typeof meta[fieldName] === "string" ? meta[fieldName] : undefined;
+  const text = raw === "__unavailable__" ? undefined : raw;
   if (!text) return undefined;
 
   if (item.title && item.title.trim().length > 0) {
