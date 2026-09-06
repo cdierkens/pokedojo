@@ -141,8 +141,14 @@ export function makeBrowserTranscriptService(): Effect.Effect<
                 );
                 const data = await res.json();
                 // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- safe property access
+                const playability = (data as Record<string, unknown>)?.playabilityStatus as Record<string, unknown> | undefined;
+                // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- safe property access
                 const captions = (data as Record<string, unknown>)?.captions as Record<string, unknown> | undefined;
-                if (!captions) return { reason: "no captions", tracks: [] };
+                if (!captions) {
+                  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- safe property access
+                  const keys = Object.keys(data as Record<string, unknown>).join(",");
+                  return { reason: `no captions (status: ${playability?.status ?? "unknown"}, keys: ${keys})`, tracks: [] };
+                }
                 // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- safe property access
                 const trackList = captions.playerCaptionsTracklistRenderer as Record<string, unknown> | undefined;
                 if (!trackList) return { reason: "no trackList", tracks: [] };
