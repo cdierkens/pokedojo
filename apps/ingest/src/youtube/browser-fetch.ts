@@ -50,6 +50,13 @@ export function makeBrowserTranscriptService(): Effect.Effect<
 
     // Download context from GCS if local file doesn't exist
     const CONTEXT_BUCKET = process.env.BROWSER_CONTEXT_BUCKET;
+    yield* Effect.logInfo("[youtube-transcript] Initializing browser transcript service").pipe(
+      Effect.annotateLogs({
+        contextPath,
+        gcsBucket: CONTEXT_BUCKET ?? "not-configured",
+      }),
+    );
+
     yield* Effect.tryPromise({
       catch: () => undefined,
       try: async () => {
@@ -58,15 +65,19 @@ export function makeBrowserTranscriptService(): Effect.Effect<
     }).pipe(
       Effect.catchAll(() =>
         CONTEXT_BUCKET
-          ? Effect.tryPromise({
-              catch: (err) => new BrowserFetchError("Failed to download YouTube context from GCS", err),
-              try: async () => {
-                const storage = new Storage();
-                const bucket = storage.bucket(CONTEXT_BUCKET);
-                const [contents] = await bucket.file("contexts/youtube.json").download();
-                await mkdir(path.dirname(contextPath), { recursive: true });
-                await writeFile(contextPath, contents);
-              },
+          ? Effect.gen(function* () {
+              yield* Effect.logInfo("[youtube-transcript] Context not found locally, downloading from GCS");
+              yield* Effect.tryPromise({
+                catch: (err) => new BrowserFetchError("Failed to download YouTube context from GCS", err),
+                try: async () => {
+                  const storage = new Storage();
+                  const bucket = storage.bucket(CONTEXT_BUCKET);
+                  const [contents] = await bucket.file("contexts/youtube.json").download();
+                  await mkdir(path.dirname(contextPath), { recursive: true });
+                  await writeFile(contextPath, contents);
+                },
+              });
+              yield* Effect.logInfo("[youtube-transcript] Context downloaded from GCS");
             })
           : Effect.fail(new BrowserFetchError("YouTube context not found locally and BROWSER_CONTEXT_BUCKET not set")),
       ),
@@ -76,6 +87,11 @@ export function makeBrowserTranscriptService(): Effect.Effect<
       catch: (err) => new BrowserFetchError("Failed to read YouTube context", err),
       try: () => readFile(contextPath, "utf-8").then(JSON.parse),
     });
+
+    const cookieCount = Array.isArray(contextData.cookies) ? contextData.cookies.length : 0;
+    yield* Effect.logInfo("[youtube-transcript] Context loaded").pipe(
+      Effect.annotateLogs({ cookieCount }),
+    );
 
     const browser = yield* Effect.tryPromise({
       catch: (err) => new BrowserFetchError("Failed to launch browser", err),
@@ -90,6 +106,8 @@ export function makeBrowserTranscriptService(): Effect.Effect<
           headless: true,
         }),
     });
+
+    yield* Effect.logInfo("[youtube-transcript] Browser launched");
 
     const context = yield* Effect.tryPromise({
       catch: (err) => new BrowserFetchError("Failed to create browser context", err),
@@ -110,24 +128,40 @@ export function makeBrowserTranscriptService(): Effect.Effect<
       try: () => context.newPage(),
     });
 
+    yield* Effect.logInfo("[youtube-transcript] Browser context and page created, ready for transcript requests");
+
     const service: TranscriptService = {
       getTranscript: (videoId) =>
-        Effect.tryPromise({
-          catch: (cause) => {
-            const msg = cause instanceof Error ? cause.message : String(cause);
-            return new TranscriptFetchError(videoId, `Browser transcript fetch failed: ${msg}`, cause);
-          },
-          try: async () => {
-            // Navigate to video page to establish session
-            await page.goto(`https://www.youtube.com/watch?v=${videoId}`, {
-              timeout: 30000,
-              waitUntil: "domcontentloaded",
-            }).catch(() => { /* ignore navigation errors */ });
-            await page.waitForTimeout(3000);
+        Effect.gen(function* () {
+          // Navigate to video page to establish session
+          yield* Effect.logDebug("[youtube-transcript] Navigating to video page").pipe(
+            Effect.annotateLogs({ videoId }),
+          );
 
-            // Call InnerTube API from browser context with ANDROID client.
-            // This returns valid timedtext URLs that work from the browser.
-            const result = await page.evaluate(async (vid: string) => {
+          yield* Effect.tryPromise({
+            catch: (err) => new TranscriptFetchError(videoId, `Navigation failed: ${String(err)}`, err),
+            try: () =>
+              page.goto(`https://www.youtube.com/watch?v=${videoId}`, {
+                timeout: 30000,
+                waitUntil: "domcontentloaded",
+              }).catch(() => { /* ignore navigation errors — page still loads */ }),
+          });
+
+          yield* Effect.tryPromise({
+            catch: () => undefined,
+            try: () => page.waitForTimeout(3000),
+          });
+
+          // Call InnerTube API from browser context with ANDROID client.
+          // This returns valid timedtext URLs that work from the browser.
+          yield* Effect.logDebug("[youtube-transcript] Calling InnerTube API from browser context").pipe(
+            Effect.annotateLogs({ videoId }),
+          );
+
+          const result = yield* Effect.tryPromise({
+            catch: (err) => new TranscriptFetchError(videoId, `InnerTube API call failed: ${String(err)}`, err),
+             
+            try: () => page.evaluate(async (vid: string) => {
               // eslint-disable-next-line no-restricted-syntax -- page.evaluate runs in browser context, not Node.js
               try {
                 const res = await fetch(
@@ -147,60 +181,98 @@ export function makeBrowserTranscriptService(): Effect.Effect<
                   },
                 );
                 const text = await res.text();
-                if (text.startsWith("<")) return { tracks: [] };
+                if (text.startsWith("<")) return { reason: "HTML response", tracks: [] };
                 const data = JSON.parse(text);
-                // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- safe property access
+                // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- safe property access on API response
                 const captions = (data as Record<string, unknown>)?.captions as Record<string, unknown> | undefined;
-                if (!captions) return { tracks: [] };
+                if (!captions) return { reason: "no captions in response", tracks: [] };
                 // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- safe property access
                 const trackList = captions.playerCaptionsTracklistRenderer as Record<string, unknown> | undefined;
-                if (!trackList) return { tracks: [] };
+                if (!trackList) return { reason: "no trackList in response", tracks: [] };
                 // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- safe property access
                 const raw = trackList.captionTracks as Record<string, unknown>[] | undefined;
-                if (!Array.isArray(raw)) return { tracks: [] };
+                if (!Array.isArray(raw)) return { reason: "no captionTracks array", tracks: [] };
                 return {
                   tracks: raw.map((t) => ({
                     baseUrl: String(t.baseUrl ?? ""),
                     languageCode: String(t.languageCode ?? ""),
                   })),
                 };
-              } catch {
-                return { tracks: [] };
+              } catch (e) {
+                return { reason: String(e), tracks: [] };
               }
-            }, videoId);
+            }, videoId),
+          });
 
-            if (!result.tracks || result.tracks.length === 0) return null;
+          const trackCount = result.tracks?.length ?? 0;
+          yield* Effect.logInfo("[youtube-transcript] InnerTube API response received").pipe(
+            Effect.annotateLogs({
+              reason: trackCount === 0 ? (result.reason ?? "unknown") : "ok",
+              trackCount,
+              videoId,
+            }),
+          );
 
-            const track = result.tracks.find((t) => t.languageCode.startsWith("en")) ?? result.tracks[0];
-            if (!track?.baseUrl) return null;
+          if (!result.tracks || result.tracks.length === 0) {
+            return null;
+          }
 
-            // Fetch transcript XML from browser context (same-origin, works)
-            const xml = await page.evaluate(async (url: string) => {
+          const track = result.tracks.find((t) => t.languageCode.startsWith("en")) ?? result.tracks[0];
+          if (!track?.baseUrl) {
+            yield* Effect.logWarning("[youtube-transcript] No usable caption track found").pipe(
+              Effect.annotateLogs({ trackCount, videoId }),
+            );
+            return null;
+          }
+
+          // Fetch transcript XML from browser context (same-origin, works)
+          yield* Effect.logDebug("[youtube-transcript] Fetching transcript XML").pipe(
+            Effect.annotateLogs({ lang: track.languageCode, videoId }),
+          );
+
+          const xml = yield* Effect.tryPromise({
+            catch: (err) => new TranscriptFetchError(videoId, `XML fetch failed: ${String(err)}`, err),
+            try: () => page.evaluate(async (url: string) => {
               const res = await fetch(url);
               return res.text();
-            }, track.baseUrl);
+            }, track.baseUrl),
+          });
 
-            if (!xml) return null;
+          if (!xml) {
+            yield* Effect.logWarning("[youtube-transcript] Transcript XML was empty").pipe(
+              Effect.annotateLogs({ videoId }),
+            );
+            return null;
+          }
 
-            return parseTranscriptXml(xml) || null;
-          },
+          const text = parseTranscriptXml(xml);
+
+          yield* Effect.logInfo("[youtube-transcript] Transcript extracted").pipe(
+            Effect.annotateLogs({
+              lang: track.languageCode,
+              textLength: text.length,
+              videoId,
+              xmlLength: xml.length,
+            }),
+          );
+
+          return text || null;
         }).pipe(
-          Effect.catchTag("TranscriptFetchError", (err) =>
-            Effect.logWarning(
-              `[tx-dbg] ${videoId} browser-error: ${err.message}`,
-            ).pipe(Effect.as(null)),
-          ),
-          Effect.tap((value) =>
-            value === null
-              ? Effect.logWarning(`[tx-dbg] ${videoId} null-transcript`)
-              : Effect.void,
+          Effect.catchAll((err) =>
+            Effect.logError("[youtube-transcript] Transcript fetch error").pipe(
+              Effect.annotateLogs({ error: String(err), videoId }),
+              Effect.as(null),
+            ),
           ),
         ),
     };
 
     const cleanup = Effect.promise(() =>
       browser.close().catch(() => {}),
-    ).pipe(Effect.as(void 0));
+    ).pipe(
+      Effect.tap(() => Effect.logInfo("[youtube-transcript] Browser closed")),
+      Effect.as(void 0),
+    );
 
     return { cleanup, service };
   });
