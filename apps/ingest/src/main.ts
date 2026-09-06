@@ -86,8 +86,9 @@ const SourceRegistryLayer = Layer.unwrapEffect(
 
     const youtube = makeYouTubeApiClient(youtubeApiKey);
 
-    // Use stealth browser for transcript fetching — bypasses YouTube's
-    // data center IP blocking that affects InnerTube/scraping from Cloud Run.
+    // Use stealth browser with captured YouTube context to call InnerTube API.
+    // The browser context provides valid cookies that make InnerTube return
+    // working timedtext URLs.
     const { cleanup: browserCleanup, service: transcript } = yield* makeBrowserTranscriptService();
 
     // Ensure browser is cleaned up on process exit

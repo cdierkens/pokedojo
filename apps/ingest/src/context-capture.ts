@@ -41,6 +41,10 @@ const SITES: Record<string, { name: string; url: string }> = {
     name: "Twitter/X",
     url: "https://x.com/home",
   },
+  youtube: {
+    name: "YouTube",
+    url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+  },
 };
 
 const CONTEXTS_DIR = path.resolve(
