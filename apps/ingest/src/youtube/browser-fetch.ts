@@ -144,8 +144,14 @@ export function makeBrowserTranscriptService(): Effect.Effect<
           const tracks = Array.isArray(rawTracks) ? rawTracks : [];
           const trackCount = tracks.length;
 
+          // Log top-level keys for debugging
+          const hasRC = prop(data, "responseContext") != null;
+          const hasVD = prop(data, "videoDetails") != null;
+
           yield* Effect.logInfo("[youtube-transcript] InnerTube response").pipe(
             Effect.annotateLogs({
+              hasResponseContext: hasRC,
+              hasVideoDetails: hasVD,
               reason: trackCount === 0 ? `no captions (status: ${status ?? "unknown"})` : "ok",
               trackCount,
               videoId,
