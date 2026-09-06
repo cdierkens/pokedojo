@@ -30,13 +30,13 @@ const batchOption = Options.integer("batch").pipe(
 );
 
 const concurrencyOption = Options.integer("concurrency").pipe(
-  Options.withDefault(3),
-  Options.withDescription("Concurrent transcript fetches (default: 3)"),
+  Options.withDefault(2),
+  Options.withDescription("Concurrent transcript fetches (default: 2, BQ DML limit)"),
 );
 
 const delayOption = Options.integer("delay").pipe(
-  Options.withDefault(5000),
-  Options.withDescription("Inter-batch delay in ms (default: 5000)"),
+  Options.withDefault(8000),
+  Options.withDescription("Inter-batch delay in ms (default: 8000)"),
 );
 
 const dryRunOption = Options.boolean("dry-run").pipe(

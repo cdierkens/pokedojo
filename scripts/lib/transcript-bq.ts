@@ -37,12 +37,14 @@ export async function discoverMissingTranscripts(
   const sql = `
     SELECT
       source_item_id,
-      title
+      ANY_VALUE(title) AS title,
+      MAX(ingested_at) AS latest_ingested
     FROM \`${DATASET}.${TABLE}\`
     WHERE source = 'youtube'
       AND content_type = 'vod_transcript'
       AND JSON_VALUE(metadata, '$.transcript_text') IS NULL
-    ORDER BY ingested_at DESC
+    GROUP BY source_item_id
+    ORDER BY latest_ingested DESC
     ${limitClause}
   `;
 
