@@ -74,7 +74,7 @@ export async function updateTranscript(
 
   const sql = `
     UPDATE \`${DATASET}.${TABLE}\`
-    SET metadata = JSON_SET(COALESCE(metadata, '{}'), '$.transcript_text', @transcript)
+    SET metadata = JSON_SET(IFNULL(metadata, PARSE_JSON('{}')), '$.transcript_text', @transcript)
     WHERE source = 'youtube'
       AND source_item_id = @videoId
       AND content_type = 'vod_transcript'
