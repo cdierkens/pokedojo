@@ -123,7 +123,8 @@ function extractTranscript(metadata: unknown): string | undefined {
   const obj = parseMetadataObject(metadata);
   if (!obj) return undefined;
   // Support both "transcript_text" (BQ column name) and "transcript" (legacy)
-  const val = obj.transcript_text ?? obj.transcript;
+  const raw = obj.transcript_text ?? obj.transcript;
+  const val = raw === "__unavailable__" ? null : raw;
   return typeof val === "string" && val.length > 0 ? val : undefined;
 }
 
