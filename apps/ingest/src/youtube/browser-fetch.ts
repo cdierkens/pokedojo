@@ -7,8 +7,7 @@
  * transcript XML when fetched from the same context.
  *
  * Key insight: calling InnerTube from a video page context returns
- * LOGIN_REQUIRED, but from the homepage it works. The timedtext URLs
- * also only work from the homepage context (not video page).
+ * LOGIN_REQUIRED, but from the homepage it works.
  */
 import type { BrowserContext, Page } from "playwright-core";
 
@@ -99,8 +98,7 @@ export function makeBrowserTranscriptService(): Effect.Effect<
       try: () => context.newPage(),
     });
 
-    // Navigate to YouTube homepage to establish session.
-    // InnerTube API works from homepage context but not from video page context.
+    // Navigate to YouTube homepage — InnerTube works from homepage, not video page
     yield* Effect.tryPromise({
       catch: (err) => new BrowserFetchError("Failed to navigate to YouTube", err),
       try: () => page.goto("https://www.youtube.com/", { timeout: 30000, waitUntil: "domcontentloaded" }),
@@ -111,82 +109,66 @@ export function makeBrowserTranscriptService(): Effect.Effect<
       try: () => page.waitForTimeout(3000),
     });
 
-    yield* Effect.logInfo("[youtube-transcript] Browser context and page created, ready for transcript requests");
+    yield* Effect.logInfo("[youtube-transcript] Browser ready for transcript requests");
 
     const service: TranscriptService = {
       getTranscript: (videoId) =>
         Effect.gen(function* () {
-          yield* Effect.logDebug("[youtube-transcript] Calling InnerTube API from homepage context").pipe(
+          yield* Effect.logDebug("[youtube-transcript] Calling InnerTube API").pipe(
             Effect.annotateLogs({ videoId }),
           );
 
-          // Call InnerTube API from homepage context with ANDROID client.
-          // Returns caption track URLs. Homepage context is key — video page returns LOGIN_REQUIRED.
-          const result = yield* Effect.tryPromise({
+          // Call InnerTube API from browser context — returns raw JSON text
+          const jsonText = yield* Effect.tryPromise({
             catch: (err) => new TranscriptFetchError(videoId, `InnerTube API failed: ${String(err)}`, err),
-             
             try: () => page.evaluate(async (vid: string) => {
-              // eslint-disable-next-line no-restricted-syntax -- page.evaluate runs in browser context, not Node.js
-              try {
-                const res = await fetch(
-                  "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
-                  {
-                    body: JSON.stringify({
-                      context: { client: { clientName: "ANDROID", clientVersion: "20.10.38" } },
-                      videoId: vid,
-                    }),
-                    headers: { "Content-Type": "application/json" },
-                    method: "POST",
-                  },
-                );
-                const data = await res.json();
-                // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- safe property access
-                const captions = (data as Record<string, unknown>)?.captions as Record<string, unknown> | undefined;
-                if (!captions) return { reason: "no captions", tracks: [] };
-                // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- safe property access
-                const trackList = captions.playerCaptionsTracklistRenderer as Record<string, unknown> | undefined;
-                if (!trackList) return { reason: "no trackList", tracks: [] };
-                // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- safe property access
-                const raw = trackList.captionTracks as Record<string, unknown>[] | undefined;
-                if (!Array.isArray(raw) || raw.length === 0) return { reason: "no tracks", tracks: [] };
-                return {
-                  tracks: raw.map((t) => ({
-                    baseUrl: String(t.baseUrl ?? ""),
-                    languageCode: String(t.languageCode ?? ""),
-                  })),
-                };
-              } catch (e) {
-                return { reason: String(e), tracks: [] };
-              }
+              const res = await fetch(
+                "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
+                {
+                  body: JSON.stringify({
+                    context: { client: { clientName: "ANDROID", clientVersion: "20.10.38" } },
+                    videoId: vid,
+                  }),
+                  headers: { "Content-Type": "application/json" },
+                  method: "POST",
+                },
+              );
+              return res.text();
             }, videoId),
           });
 
-          const trackCount = result.tracks?.length ?? 0;
-          yield* Effect.logInfo("[youtube-transcript] InnerTube API response received").pipe(
+          // Parse in Node.js — safe property access via prop()
+          const data: unknown = JSON.parse(jsonText);
+          const rawTracks = prop(data, "captions", "playerCaptionsTracklistRenderer", "captionTracks");
+          const status = prop(data, "playabilityStatus", "status");
+          const tracks = Array.isArray(rawTracks) ? rawTracks : [];
+          const trackCount = tracks.length;
+
+          yield* Effect.logInfo("[youtube-transcript] InnerTube response").pipe(
             Effect.annotateLogs({
-              reason: trackCount === 0 ? (result.reason ?? "unknown") : "ok",
+              reason: trackCount === 0 ? `no captions (status: ${status ?? "unknown"})` : "ok",
               trackCount,
               videoId,
             }),
           );
 
-          if (!result.tracks || result.tracks.length === 0) return null;
+          if (trackCount === 0) return null;
 
-          const track = result.tracks.find((t) => t.languageCode.startsWith("en")) ?? result.tracks[0];
-          if (!track?.baseUrl) return null;
+          // Find English track or fall back to first
+          const first = tracks[0];
+          const enTrack = tracks.find((t) => String(prop(t, "languageCode") ?? "").startsWith("en"));
+          const track = enTrack ?? first;
+          const baseUrl = String(prop(track, "baseUrl") ?? "");
+          const lang = String(prop(track, "languageCode") ?? "");
+          if (!baseUrl) return null;
 
-          // Fetch transcript XML from homepage context (same-origin, works)
-          yield* Effect.logDebug("[youtube-transcript] Fetching transcript XML").pipe(
-            Effect.annotateLogs({ lang: track.languageCode, videoId }),
-          );
-
+          // Fetch transcript XML from browser context (same-origin)
           const xml = yield* Effect.tryPromise({
             catch: (err) => new TranscriptFetchError(videoId, `XML fetch failed: ${String(err)}`, err),
-             
             try: () => page.evaluate(async (url: string) => {
               const res = await fetch(url);
               return res.text();
-            }, track.baseUrl),
+            }, baseUrl),
           });
 
           if (!xml) {
@@ -199,12 +181,7 @@ export function makeBrowserTranscriptService(): Effect.Effect<
           const text = parseTranscriptXml(xml);
 
           yield* Effect.logInfo("[youtube-transcript] Transcript extracted").pipe(
-            Effect.annotateLogs({
-              lang: track.languageCode,
-              textLength: text.length,
-              videoId,
-              xmlLength: xml.length,
-            }),
+            Effect.annotateLogs({ lang, textLength: text.length, videoId, xmlLength: xml.length }),
           );
 
           return text || null;
@@ -227,6 +204,11 @@ export function makeBrowserTranscriptService(): Effect.Effect<
 
     return { cleanup, service };
   });
+}
+
+/** Type guard: is this a non-null object? */
+function isObj(v: unknown): v is Record<string, unknown> {
+  return v != null && typeof v === "object";
 }
 
 function parseTranscriptXml(xml: string): string {
@@ -254,4 +236,14 @@ function parseTranscriptXml(xml: string): string {
     if (text) parts.push(text);
   }
   return parts.join(" ");
+}
+
+/** Safe nested property access on unknown objects — no type assertions. */
+function prop(obj: unknown, ...keys: string[]): unknown {
+  let current: unknown = obj;
+  for (const key of keys) {
+    if (!isObj(current)) return undefined;
+    current = current[key];
+  }
+  return current;
 }
