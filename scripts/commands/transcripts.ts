@@ -130,7 +130,7 @@ export const transcriptsCommand = Command.make(
           chunk.map((candidate): Effect.Effect<BatchResult, never, never> =>
             Effect.gen(function* () {
               const text: null | string = yield* Effect.tryPromise({
-                catch: (err) =>
+                catch: (err: unknown) =>
                   err instanceof TranscriptFetchError
                     ? err
                     : new TranscriptFetchError(candidate.sourceItemId, String(err)),
