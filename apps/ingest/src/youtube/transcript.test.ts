@@ -24,7 +24,7 @@ describe("TranscriptService", () => {
 
     const result = await Effect.runPromise(service.getTranscript("vid123"));
     expect(result).toBe("Hello everyone welcome to the finals of the tournament");
-    expect(mockedFetch).toHaveBeenCalledWith("vid123", { fetch: undefined });
+    expect(mockedFetch).toHaveBeenCalledWith("vid123");
   });
 
   it("returns null when entries are empty", async () => {
