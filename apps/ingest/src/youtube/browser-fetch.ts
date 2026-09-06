@@ -10,7 +10,7 @@ import type { Page } from "playwright-core";
 
 import { Storage } from "@google-cloud/storage";
 import { Effect } from "effect";
-import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import * as path from "node:path";
 import { chromium } from "playwright-extra";
 import StealthPlugin from "puppeteer-extra-plugin-stealth";
@@ -48,7 +48,8 @@ export function makeBrowserTranscriptService(): Effect.Effect<
       "youtube.json",
     );
 
-    // Download context from GCS if local file doesn't exist
+    // Always download context from GCS to get the latest version.
+    // The BrowserScraper pattern: download fresh on every startup.
     const CONTEXT_BUCKET = process.env.BROWSER_CONTEXT_BUCKET;
     yield* Effect.logInfo("[youtube-transcript] Initializing browser transcript service").pipe(
       Effect.annotateLogs({
@@ -57,31 +58,19 @@ export function makeBrowserTranscriptService(): Effect.Effect<
       }),
     );
 
-    yield* Effect.tryPromise({
-      catch: () => undefined,
-      try: async () => {
-        await access(contextPath);
-      },
-    }).pipe(
-      Effect.catchAll(() =>
-        CONTEXT_BUCKET
-          ? Effect.gen(function* () {
-              yield* Effect.logInfo("[youtube-transcript] Context not found locally, downloading from GCS");
-              yield* Effect.tryPromise({
-                catch: (err) => new BrowserFetchError("Failed to download YouTube context from GCS", err),
-                try: async () => {
-                  const storage = new Storage();
-                  const bucket = storage.bucket(CONTEXT_BUCKET);
-                  const [contents] = await bucket.file("contexts/youtube.json").download();
-                  await mkdir(path.dirname(contextPath), { recursive: true });
-                  await writeFile(contextPath, contents);
-                },
-              });
-              yield* Effect.logInfo("[youtube-transcript] Context downloaded from GCS");
-            })
-          : Effect.fail(new BrowserFetchError("YouTube context not found locally and BROWSER_CONTEXT_BUCKET not set")),
-      ),
-    );
+    if (CONTEXT_BUCKET) {
+      yield* Effect.logInfo("[youtube-transcript] Downloading context from GCS");
+      yield* Effect.tryPromise({
+        catch: (err) => new BrowserFetchError("Failed to download YouTube context from GCS", err),
+        try: async () => {
+          const storage = new Storage();
+          const bucket = storage.bucket(CONTEXT_BUCKET);
+          const [contents] = await bucket.file("contexts/youtube.json").download();
+          await mkdir(path.dirname(contextPath), { recursive: true });
+          await writeFile(contextPath, contents);
+        },
+      });
+    }
 
     const contextData = yield* Effect.tryPromise({
       catch: (err) => new BrowserFetchError("Failed to read YouTube context", err),
