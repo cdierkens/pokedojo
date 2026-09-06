@@ -8,7 +8,7 @@
 import { Command, Options } from "@effect/cli";
 import { Duration, Effect } from "effect";
 
-import { makeTranscriptService, TranscriptFetchError } from "../../apps/ingest/src/youtube/index.js";
+import { makeTranscriptService } from "../../apps/ingest/src/youtube/index.js";
 import {
   type BackfillSummary,
   discoverMissingTranscripts,
@@ -129,14 +129,7 @@ export const transcriptsCommand = Command.make(
         const results: readonly BatchResult[] = yield* Effect.all(
           chunk.map((candidate): Effect.Effect<BatchResult, never, never> =>
             Effect.gen(function* () {
-              const text: null | string = yield* Effect.tryPromise({
-                catch: (err: unknown) =>
-                  err instanceof TranscriptFetchError
-                    ? err
-                    : new TranscriptFetchError(candidate.sourceItemId, String(err)),
-                try: () =>
-                  Effect.runPromise(transcript.getTranscript(candidate.sourceItemId)),
-              });
+              const text: null | string = yield* transcript.getTranscript(candidate.sourceItemId);
 
               const valueToWrite = text ?? UNAVAILABLE_SENTINEL;
               yield* Effect.tryPromise({
