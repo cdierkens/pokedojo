@@ -11,16 +11,16 @@ const TABLE = process.env.BIGQUERY_TABLE ?? "raw_items";
 
 export const UNAVAILABLE_SENTINEL = "__unavailable__";
 
-export interface TranscriptCandidate {
-  readonly sourceItemId: string;
-  readonly title: string;
-}
-
 export interface BackfillSummary {
-  readonly errors: ReadonlyArray<{ videoId: string; error: string }>;
+  readonly errors: readonly { error: string; videoId: string; }[];
   readonly fetched: number;
   readonly total: number;
   readonly unavailable: number;
+}
+
+export interface TranscriptCandidate {
+  readonly sourceItemId: string;
+  readonly title: string;
 }
 
 /**
@@ -60,4 +60,28 @@ export async function discoverMissingTranscripts(
   }
 
   return candidates;
+}
+
+/**
+ * Write a transcript (or sentinel) back to BigQuery for a single video.
+ * Updates the metadata JSON blob's transcript_text field.
+ */
+export async function updateTranscript(
+  videoId: string,
+  transcript: string,
+): Promise<void> {
+  const bq = new BigQuery();
+
+  const sql = `
+    UPDATE \`${DATASET}.${TABLE}\`
+    SET metadata = JSON_SET(COALESCE(metadata, '{}'), '$.transcript_text', @transcript)
+    WHERE source = 'youtube'
+      AND source_item_id = @videoId
+      AND content_type = 'vod_transcript'
+  `;
+
+  await bq.query({
+    params: { transcript, videoId },
+    query: sql,
+  });
 }
