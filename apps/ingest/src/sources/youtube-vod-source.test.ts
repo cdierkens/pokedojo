@@ -150,8 +150,8 @@ describe("youtube-vod-source", () => {
         Effect.succeed("Hello and welcome to the finals"),
       );
 
-      vi.mocked(mockBq.loadItems).mockReturnValue(
-        Effect.succeed({ insertedCount: 1, skippedCount: 0 }),
+      vi.mocked(mockBq.mergeItems).mockReturnValue(
+        Effect.succeed({ insertedCount: 1, mergedCount: 1, updatedCount: 0 }),
       );
 
       const source = makeYouTubeVodSource({
@@ -179,8 +179,8 @@ describe("youtube-vod-source", () => {
       expect(result.rowsWritten).toBe(1);
 
       // Verify BQ was called with correct shape
-      const loadCall = vi.mocked(mockBq.loadItems).mock.calls[0];
-      const row = loadCall[0][0];
+      const mergeCall = vi.mocked(mockBq.mergeItems).mock.calls[0];
+      const row = mergeCall[0][0];
       expect(row.content_type).toBe("vod_transcript");
       expect(row.source).toBe("youtube");
       expect(row.category).toBe("video");
@@ -193,6 +193,66 @@ describe("youtube-vod-source", () => {
       expect(meta.stage).toBe("Finals");
       expect(meta.transcript_text).toBe("Hello and welcome to the finals");
       expect(meta.duration_seconds).toBe(930);
+    });
+
+    it("uses mergeItems with stable keys to prevent duplicate rows across runs", async () => {
+      vi.mocked(mockYouTube.getVideoDetails).mockReturnValue(
+        Effect.succeed([
+          {
+            channelId: "UC123",
+            channelTitle: "Play! Pokémon",
+            commentCount: 5,
+            description: "Tournament footage",
+            durationIso: "PT15M30S",
+            likeCount: 100,
+            publishedAt: "2026-05-16T12:00:00Z",
+            tags: ["pokemon"],
+            thumbnailUrl: "https://img.youtube.com/thumb.jpg",
+            title: "Player A vs Player B - Pokémon TCG Finals | 2026 Utrecht Regional Championships",
+            videoId: "vid1",
+            viewCount: 5000,
+          },
+        ]),
+      );
+
+      vi.mocked(mockTranscript.getTranscript).mockReturnValue(
+        Effect.succeed("Hello and welcome to the finals"),
+      );
+
+      vi.mocked(mockBq.mergeItems).mockReturnValue(
+        Effect.succeed({ insertedCount: 1, mergedCount: 1, updatedCount: 0 }),
+      );
+
+      const source = makeYouTubeVodSource({
+        bqIngest: mockBq,
+        config,
+        transcript: mockTranscript,
+        youtube: mockYouTube,
+      });
+
+      await Effect.runPromise(
+        source.work(
+          {
+            id: "vid1",
+            metadata: {
+              channelId: "UC123",
+              channelTitle: "Play! Pokémon",
+              publishedAt: "2026-05-16T12:00:00Z",
+              title: "Player A vs Player B - Pokémon TCG Finals | 2026 Utrecht Regional Championships",
+            },
+          },
+          { runId: "run-123", source: "youtube-vods" },
+        ),
+      );
+
+      expect(mockBq.mergeItems).toHaveBeenCalledOnce();
+      expect(mockBq.loadItems).not.toHaveBeenCalled();
+
+      const mergeCall = vi.mocked(mockBq.mergeItems).mock.calls[0];
+      const mergeKeys = mergeCall[1];
+      expect(mergeKeys).toContain("source");
+      expect(mergeKeys).toContain("source_item_id");
+      expect(mergeKeys).toContain("content_type");
     });
 
     it("handles missing transcript gracefully", async () => {
@@ -216,8 +276,8 @@ describe("youtube-vod-source", () => {
       );
 
       vi.mocked(mockTranscript.getTranscript).mockReturnValue(Effect.succeed(null));
-      vi.mocked(mockBq.loadItems).mockReturnValue(
-        Effect.succeed({ insertedCount: 1, skippedCount: 0 }),
+      vi.mocked(mockBq.mergeItems).mockReturnValue(
+        Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 }),
       );
 
       const source = makeYouTubeVodSource({
@@ -235,7 +295,7 @@ describe("youtube-vod-source", () => {
       );
 
       expect(result.rowsWritten).toBe(1);
-      const row = vi.mocked(mockBq.loadItems).mock.calls[0][0][0];
+      const row = vi.mocked(mockBq.mergeItems).mock.calls[0][0][0];
       const meta = row.metadata as Record<string, unknown>; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- test access
       expect(meta.transcript_text).toBeNull();
     });
