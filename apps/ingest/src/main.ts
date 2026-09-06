@@ -39,7 +39,7 @@ import { makeYouTubeCommunitySource } from "./sources/youtube-community-source.j
 import { makeYouTubeCreatorsSource } from "./sources/youtube-creators-source.js";
 import { makeYouTubeVodSource } from "./sources/youtube-vod-source.js";
 import { makeTracingLayer } from "./tracing.js";
-import { makeBrowserTranscriptService, makeYouTubeApiClient } from "./youtube/index.js";
+import { makeTranscriptService, makeYouTubeApiClient } from "./youtube/index.js";
 
 const isDryRun = process.argv.includes("--dry-run");
 const serviceUrl = process.env.INGEST_SERVICE_URL;
@@ -85,15 +85,7 @@ const SourceRegistryLayer = Layer.unwrapEffect(
     const browserScraper = yield* BrowserScraper;
 
     const youtube = makeYouTubeApiClient(youtubeApiKey);
-
-    // Use stealth browser with captured YouTube context to call InnerTube API.
-    // The browser context provides valid cookies that make InnerTube return
-    // working timedtext URLs.
-    const { cleanup: browserCleanup, service: transcript } = yield* makeBrowserTranscriptService();
-
-    // Ensure browser is cleaned up on process exit
-    process.on("SIGTERM", () => { Effect.runFork(browserCleanup); });
-    process.on("SIGINT", () => { Effect.runFork(browserCleanup); });
+    const transcript = makeTranscriptService();
 
     return makeSourceRegistry({
       "limitless-decklists": makeLimitlessDecklistSource({ bqIngest: withDisplayName(bqIngest, "Limitless TCG") }),
