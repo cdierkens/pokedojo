@@ -138,14 +138,20 @@ export function makeBrowserTranscriptService(): Effect.Effect<
             Effect.annotateLogs({ videoId }),
           );
 
-          yield* Effect.tryPromise({
-            catch: (err) => new TranscriptFetchError(videoId, `Navigation failed: ${String(err)}`, err),
-            try: () =>
-              page.goto(`https://www.youtube.com/watch?v=${videoId}`, {
+          const navResult = yield* Effect.tryPromise({
+            catch: (): { navStatus: number | undefined; navUrl: string } => ({ navStatus: undefined, navUrl: "unknown" }),
+            try: async () => {
+              const response = await page.goto(`https://www.youtube.com/watch?v=${videoId}`, {
                 timeout: 30000,
                 waitUntil: "domcontentloaded",
-              }).catch(() => { /* ignore navigation errors — page still loads */ }),
+              }).catch(() => null);
+              return { navStatus: response?.status(), navUrl: page.url() };
+            },
           });
+
+          yield* Effect.logDebug("[youtube-transcript] Navigation complete").pipe(
+            Effect.annotateLogs({ navStatus: navResult.navStatus, navUrl: navResult.navUrl, videoId }),
+          );
 
           yield* Effect.tryPromise({
             catch: () => undefined,
@@ -162,8 +168,9 @@ export function makeBrowserTranscriptService(): Effect.Effect<
             catch: (err) => new TranscriptFetchError(videoId, `InnerTube API call failed: ${String(err)}`, err),
              
             try: () => page.evaluate(async (vid: string) => {
-              // eslint-disable-next-line no-restricted-syntax -- page.evaluate runs in browser context, not Node.js
-              try {
+               
+          // eslint-disable-next-line no-restricted-syntax -- navigation error handling outside Effect context
+          try {
                 const res = await fetch(
                   "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
                   {
@@ -184,8 +191,10 @@ export function makeBrowserTranscriptService(): Effect.Effect<
                 if (text.startsWith("<")) return { reason: "HTML response", tracks: [] };
                 const data = JSON.parse(text);
                 // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- safe property access on API response
+                const playability = (data as Record<string, unknown>)?.playabilityStatus as Record<string, unknown> | undefined;
+                // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- safe property access
                 const captions = (data as Record<string, unknown>)?.captions as Record<string, unknown> | undefined;
-                if (!captions) return { reason: "no captions in response", tracks: [] };
+                if (!captions) return { reason: `no captions (status: ${playability?.status ?? "unknown"})`, tracks: [] };
                 // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- safe property access
                 const trackList = captions.playerCaptionsTracklistRenderer as Record<string, unknown> | undefined;
                 if (!trackList) return { reason: "no trackList in response", tracks: [] };
@@ -260,7 +269,7 @@ export function makeBrowserTranscriptService(): Effect.Effect<
         }).pipe(
           Effect.catchAll((err) =>
             Effect.logError("[youtube-transcript] Transcript fetch error").pipe(
-              Effect.annotateLogs({ error: String(err), videoId }),
+              Effect.annotateLogs({ error: err instanceof Error ? err.message : JSON.stringify(err), videoId }),
               Effect.as(null),
             ),
           ),
