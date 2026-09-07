@@ -66,3 +66,17 @@ export const InlineCode = ({ className, ...props }: TypographyProps) => (
 export const Subtle = ({ className, ...props }: TypographyProps) => (
   <p className={cn("text-sm text-content-subtle", className)} {...props} />
 );
+
+interface TextLinkProps extends React.AnchorHTMLAttributes<HTMLAnchorElement> {
+  children?: React.ReactNode;
+}
+
+export const TextLink = ({ className, ...props }: TextLinkProps) => (
+  <a
+    className={cn(
+      "text-brand underline underline-offset-2 hover:text-brand-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 rounded-sm",
+      className
+    )}
+    {...props}
+  />
+);

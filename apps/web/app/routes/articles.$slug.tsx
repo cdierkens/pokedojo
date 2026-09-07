@@ -1,4 +1,4 @@
-import { Callout, H1, H2, H3, H4, InlineCode, LogicNode, P } from "@pokedojo/ui";
+import { Callout, H1, H2, H3, H4, InlineCode, LogicNode, P, TextLink } from "@pokedojo/ui";
 import fs from "fs";
 import { ArrowLeft, Calendar, Tag } from "lucide-react";
 import Markdown from "markdown-to-jsx";
@@ -13,6 +13,7 @@ import { buildMeta, SITE_URL } from "~/lib/meta";
 import { articleJsonLd, breadcrumbJsonLd } from "~/lib/structured-data";
 
 const MDXComponents = {
+  a: TextLink,
   blockquote: ({ children }: { children: React.ReactNode }) => (
     <Callout className="my-6" title="Strategy Note" variant="info">
       {children}
