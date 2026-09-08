@@ -6,24 +6,24 @@ import { CARD_IMAGE_CDN_BASE, cardImageUrl } from "./url.js";
 
 describe("CARD_IMAGE_CDN_BASE", () => {
   it("points at the self-hosted CDN", () => {
-    expect(CARD_IMAGE_CDN_BASE).toBe("https://storage.googleapis.com/pokemon-496719-card-images");
+    expect(CARD_IMAGE_CDN_BASE).toBe("https://storage.googleapis.com/cdn.pokedojo.pro");
   });
 });
 
 describe("cardImageUrl", () => {
   it("builds {base}/{setId}/{paddedLocalId}.jpg", () => {
-    expect(cardImageUrl("sv08", "76")).toBe("https://storage.googleapis.com/pokemon-496719-card-images/sv08/076.jpg");
-    expect(cardImageUrl("sv06", "92")).toBe("https://storage.googleapis.com/pokemon-496719-card-images/sv06/092.jpg");
-    expect(cardImageUrl("me01", "114")).toBe("https://storage.googleapis.com/pokemon-496719-card-images/me01/114.jpg");
+    expect(cardImageUrl("sv08", "76")).toBe("https://storage.googleapis.com/cdn.pokedojo.pro/sv08/076.jpg");
+    expect(cardImageUrl("sv06", "92")).toBe("https://storage.googleapis.com/cdn.pokedojo.pro/sv06/092.jpg");
+    expect(cardImageUrl("me01", "114")).toBe("https://storage.googleapis.com/cdn.pokedojo.pro/me01/114.jpg");
   });
 
   it("pads to width 3 by default", () => {
-    expect(cardImageUrl("sv10", "189")).toBe("https://storage.googleapis.com/pokemon-496719-card-images/sv10/189.jpg");
-    expect(cardImageUrl("sv03.5", "62")).toBe("https://storage.googleapis.com/pokemon-496719-card-images/sv03.5/062.jpg");
+    expect(cardImageUrl("sv10", "189")).toBe("https://storage.googleapis.com/cdn.pokedojo.pro/sv10/189.jpg");
+    expect(cardImageUrl("sv03.5", "62")).toBe("https://storage.googleapis.com/cdn.pokedojo.pro/sv03.5/062.jpg");
   });
 
   it("keeps non-numeric localIds verbatim", () => {
-    expect(cardImageUrl("svp", "SV001")).toBe("https://storage.googleapis.com/pokemon-496719-card-images/svp/SV001.jpg");
+    expect(cardImageUrl("svp", "SV001")).toBe("https://storage.googleapis.com/cdn.pokedojo.pro/svp/SV001.jpg");
   });
 });
 

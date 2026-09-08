@@ -6,8 +6,8 @@ automatically (honoring object `Cache-Control`), so no Cloud CDN / load balancer
 is needed at this traffic level. The third-party TCGdex CDN (`assets.tcgdex.net`)
 is no longer used for the self-hosted (Standard) sets.
 
-- Base URL: `https://storage.googleapis.com/pokemon-496719-card-images`
-- Bucket: `pokemon-496719-card-images` (public read via IAM `allUsers`, uniform bucket-level access)
+- Base URL: `https://storage.googleapis.com/cdn.pokedojo.pro`
+- Bucket: `cdn.pokedojo.pro` (public read via IAM `allUsers`, uniform bucket-level access)
 - Base constant: `CARD_IMAGE_CDN_BASE` in `packages/logic/src/card-image/url.ts`
 
 > **Why not Cloud CDN / Media CDN?** Media CDN is allow-list-gated (the EdgeCache
@@ -28,7 +28,7 @@ Every card image lives at:
 - `localId` = the card's collector number, zero-padded to 3 for numeric ids
   (`76` → `076`); non-numeric ids (`TG017`, `SV001`) are left verbatim.
 
-Example: Surging Sparks #076 → `https://storage.googleapis.com/pokemon-496719-card-images/sv08/076.jpg`.
+Example: Surging Sparks #076 → `https://storage.googleapis.com/cdn.pokedojo.pro/sv08/076.jpg`.
 
 Runtime URL construction is pure: `cardImageUrl(setId, localId)` in
 `packages/logic/src/card-image/`. It is used by:
@@ -79,7 +79,7 @@ disk); `sourceFilesUnmatched` should be 0.
 
 ```bash
 gsutil -m rsync -r -d docs/assets/images-canonical \
-  gs://pokemon-496719-card-images/ \
+  gs://cdn.pokedojo.pro/ \
   -h "Cache-Control:public,max-age=31536000,immutable"
 ```
 

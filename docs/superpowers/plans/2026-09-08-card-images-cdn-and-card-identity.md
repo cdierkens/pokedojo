@@ -9,7 +9,7 @@
 > CDN requires a ~$18/mo load balancer. The serving layer was pivoted to a **public GCS
 > bucket served directly from `storage.googleapis.com`** (GCS edge-caches public objects
 > honoring `Cache-Control`; no LB). `CARD_IMAGE_CDN_BASE` =
-> `https://storage.googleapis.com/pokemon-496719-card-images`. The rest of this plan
+> `https://storage.googleapis.com/cdn.pokedojo.pro`. The rest of this plan
 > (key derivation, reorg/coverage, code swaps, card-identity consolidation) is unchanged.
 
 **Architecture:** Image object keys are derived purely from card fields already in Firestore: `{tcgdexId}/{pad(localId,3)}.jpg` (`setId` + `localId` on each card; `tcgdexId` on each `sets` doc). On-disk `docs/assets/images` files use a `tcgdexId`-derived naming (`sv01→sv1`, `me02.5→me2-5`) plus a 4-row override table and one messy promos set; a pure `parseSourceFile()` maps source files → canonical keys. A one-time reorg script produces a canonical tree + a Firestore-coverage report (the go/no-go gate). Two new `packages/logic` modules (`card-identity`, `card-image`) own all key derivation; the existing duplicate padding/docId helpers are deleted. Media CDN (`EdgeCacheOrigin` + `EdgeCacheService`) fronts a private GCS bucket — no load balancer, no per-hour fee.
@@ -896,7 +896,7 @@ git commit -m "feat(infra): add card-images bucket and Media CDN service"
 
 ```bash
 gsutil -m rsync -r -d docs/assets/images-canonical \
-  gs://pokemon-496719-card-images/ \
+  gs://cdn.pokedojo.pro/ \
   -h "Cache-Control:public,max-age=31536000,immutable"
 ```
 

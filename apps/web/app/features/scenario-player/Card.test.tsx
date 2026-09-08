@@ -20,13 +20,13 @@ describe('Card', () => {
   it('pads single-digit set numbers for SV era cards', () => {
     render(<Card cardId="sv6-092" />);
     const img = screen.getByAltText('sv6-092');
-    expect(img).toHaveAttribute('src', 'https://storage.googleapis.com/pokemon-496719-card-images/sv06/092.jpg');
+    expect(img).toHaveAttribute('src', 'https://storage.googleapis.com/cdn.pokedojo.pro/sv06/092.jpg');
   });
 
   it('serves dotted special-set ids from the self-hosted CDN', () => {
     render(<Card cardId="sv04.5-091" />);
     const img = screen.getByAltText('sv04.5-091');
-    expect(img).toHaveAttribute('src', 'https://storage.googleapis.com/pokemon-496719-card-images/sv04.5/091.jpg');
+    expect(img).toHaveAttribute('src', 'https://storage.googleapis.com/cdn.pokedojo.pro/sv04.5/091.jpg');
   });
 
   it('applies size classes correctly', () => {

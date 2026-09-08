@@ -4,7 +4,7 @@ import { padLocalId } from "../card-identity/index.js";
 const IMAGE_PADDING_WIDTH = 3;
 
 /** Base URL of the self-hosted card image bucket (public GCS, edge-cached). */
-export const CARD_IMAGE_CDN_BASE = "https://storage.googleapis.com/pokemon-496719-card-images";
+export const CARD_IMAGE_CDN_BASE = "https://storage.googleapis.com/cdn.pokedojo.pro";
 
 /**
  * Canonical self-hosted image URL for a card: `{base}/{setId}/{paddedLocalId}.jpg`.
