@@ -3,14 +3,12 @@ import type { CardFace as CardFaceData } from "@pokedojo/logic";
 import React from "react";
 
 import { cn } from "../lib/utils";
-import { Button } from "./Button";
 import { CardFaceBody } from "./CardFaceBody";
 import { Image } from "./Image";
 import { Skeleton } from "./Skeleton";
 
 export interface CardPreviewProps extends React.HTMLAttributes<HTMLDivElement> {
   card: CardFaceData | null;
-  onRetry?: () => void;
   status: CardPreviewStatus;
 }
 
@@ -19,9 +17,11 @@ export type CardPreviewStatus = "error" | "idle" | "loading" | "success";
 /**
  * Compact card preview for hover popovers: a small decorative image on top and
  * the full card text below (reuses CardFaceBody). Renders a skeleton while
- * loading and an inline error with a retry action on failure.
+ * loading and an inline informative error on failure. The error state is
+ * non-interactive because CardPreview renders inside a tooltip, whose portalled
+ * content is unreachable by mouse or keyboard.
  */
-export function CardPreview({ card, className, onRetry, status, ...props }: CardPreviewProps) {
+export function CardPreview({ card, className, status, ...props }: CardPreviewProps) {
   if (card !== null) {
     return (
       <div className={cn("flex flex-col gap-3", className)} {...props}>
@@ -52,11 +52,6 @@ export function CardPreview({ card, className, onRetry, status, ...props }: Card
   return (
     <div className={cn("space-y-3", className)} {...props}>
       <p className="text-sm text-content-secondary">Couldn&apos;t load this card.</p>
-      {onRetry ? (
-        <Button onClick={onRetry} size="sm" variant="outline">
-          Retry
-        </Button>
-      ) : null}
     </div>
   );
 }

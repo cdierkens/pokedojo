@@ -1,7 +1,7 @@
 import type { CardFace as CardFaceData } from "@pokedojo/logic";
 
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 
 import { CardPreview } from "../components/CardPreview";
 
@@ -46,12 +46,10 @@ describe("CardPreview", () => {
     expect(screen.getByTestId("card-preview-skeleton")).toBeInTheDocument();
   });
 
-  it("renders an error with a retry action", () => {
-    const onRetry = vi.fn();
-    render(<CardPreview card={null} onRetry={onRetry} status="error" />);
+  it("renders an informative error without a retry button", () => {
+    render(<CardPreview card={null} status="error" />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-
-    expect(onRetry).toHaveBeenCalledOnce();
+    expect(screen.getByText(/Couldn't load this card/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });

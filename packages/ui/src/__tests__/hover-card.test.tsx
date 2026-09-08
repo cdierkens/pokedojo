@@ -43,4 +43,15 @@ describe("HoverCard", () => {
     await user.tab();
     expect(await screen.findByText("Card preview content")).toBeInTheDocument();
   });
+
+  it("closes on Escape", async () => {
+    const user = userEvent.setup();
+    renderHoverCard();
+
+    await user.tab();
+    expect(await screen.findByText("Card preview content")).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByText("Card preview content")).not.toBeInTheDocument();
+  });
 });
