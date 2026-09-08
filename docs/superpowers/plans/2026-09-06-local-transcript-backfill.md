@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Add a `pnpm ops transcripts backfill` CLI command that fetches missing YouTube transcripts from a residential IP and writes them back to BigQuery.
+**Goal:** Add a `pnpm ops transcripts backfill` CLI command that fetches missing YouTube transcripts from a residential IP and writes them back to BigQuery as structured entries.
 
-**Architecture:** New CLI subcommand in `scripts/commands/transcripts.ts` backed by a BQ helper in `scripts/lib/transcript-bq.ts`. Uses the existing `makeTranscriptService()` from `apps/ingest/src/youtube/transcript.ts` for fetching. Writes transcripts via single-row BQ UPDATE statements. Treats unavailable captions with a `'__unavailable__'` sentinel to prevent re-fetching.
+**Architecture:** New CLI subcommand in `scripts/commands/transcripts.ts` backed by a BQ helper in `scripts/lib/transcript-bq.ts`. Uses the existing `makeTranscriptService()` from `apps/ingest/src/youtube/transcript.ts` for fetching, which returns structured `TranscriptEntry[]` (offset/duration/lang per cue). Writes transcripts via single-row BQ UPDATE statements: flattened text into `metadata.transcript_text` and the structured array into `metadata.transcript_entries`. Treats unavailable captions with a `'__unavailable__'` sentinel to prevent re-fetching.
 
 **Tech Stack:** TypeScript, Effect 3.21.2, `@effect/cli`, `@google-cloud/bigquery`, `youtube-transcript`, Vitest
 
@@ -14,10 +14,16 @@
 
 | File | Action | Purpose |
 |------|--------|---------|
-| `scripts/lib/transcript-bq.ts` | Create | BQ discovery query + single-row UPDATE |
+| `scripts/lib/transcript-bq.ts` | Create | BQ discovery query + single-row UPDATE (writes both transcript fields) |
 | `scripts/lib/transcript-bq.test.ts` | Create | Unit tests for BQ helper |
 | `scripts/commands/transcripts.ts` | Create | CLI subcommand with backfill logic |
 | `scripts/cli.ts` | Modify | Register `transcriptsCommand` |
+| `apps/ingest/src/youtube/transcript.ts` | Modify | Return structured `TranscriptEntry[]`; add `flattenTranscript` |
+| `apps/ingest/src/youtube/browser-fetch.ts` | Modify | Parse transcript XML (srv3 + classic) into entries with timing |
+| `apps/ingest/src/youtube/index.ts` | Modify | Re-export `TranscriptEntry` / `flattenTranscript` |
+| `apps/ingest/src/sources/youtube-vod-source.ts` | Modify | Write `transcript_entries` + flattened `transcript_text` |
+| `apps/ingest/src/sources/youtube-community-source.ts` | Modify | Write `transcript_entries` + flattened `transcript_text` |
+| `apps/ingest/src/sources/youtube-creators-source.ts` | Modify | Write `transcript_entries` + flattened `transcript_text` |
 | `apps/ingest/src/transform/decision-trainer/pass-extraction.ts` | Modify | Handle `'__unavailable__'` sentinel |
 | `apps/ingest/src/transform/glossary-refiner/extract-text.ts` | Modify | Handle `'__unavailable__'` sentinel |
 
@@ -59,7 +65,7 @@ export interface BackfillSummary {
 }
 
 /**
- * Discover YouTube VOD rows where transcript_text is null.
+ * Discover YouTube rows where transcript_text is null.
  * Returns video IDs and titles for fetching.
  */
 export async function discoverMissingTranscripts(
@@ -72,12 +78,13 @@ export async function discoverMissingTranscripts(
   const sql = `
     SELECT
       source_item_id,
-      title
+      ANY_VALUE(title) AS title,
+      MAX(ingested_at) AS latest_ingested
     FROM \`${DATASET}.${TABLE}\`
     WHERE source = 'youtube'
-      AND content_type = 'vod_transcript'
       AND JSON_VALUE(metadata, '$.transcript_text') IS NULL
-    ORDER BY ingested_at DESC
+    GROUP BY source_item_id
+    ORDER BY latest_ingested DESC
     ${limitClause}
   `;
 
@@ -122,28 +129,51 @@ git commit -m "feat(scripts): add BQ discovery query for transcript backfill"
 Add to `scripts/lib/transcript-bq.ts`:
 
 ```typescript
+import type { TranscriptEntry } from "../../apps/ingest/src/youtube/transcript.js";
+import { flattenTranscript } from "../../apps/ingest/src/youtube/transcript.js";
+
 /**
  * Write a transcript (or sentinel) back to BigQuery for a single video.
- * Updates the metadata JSON blob's transcript_text field.
+ * Updates both transcript_text (flat) and transcript_entries (structured).
  */
 export async function updateTranscript(
   videoId: string,
-  transcript: string,
+  entries: null | readonly TranscriptEntry[],
 ): Promise<void> {
   const bq = new BigQuery();
 
+  if (entries === null) {
+    const sql = `
+      UPDATE \`${DATASET}.${TABLE}\`
+      SET metadata = JSON_SET(
+        IFNULL(metadata, PARSE_JSON('{}')),
+        '$.transcript_text', @transcript,
+        '$.transcript_entries', NULL
+      )
+      WHERE source = 'youtube'
+        AND source_item_id = @videoId
+    `;
+    await bq.query({ params: { transcript: UNAVAILABLE_SENTINEL, videoId }, query: sql });
+    return;
+  }
+
+  const flatText = flattenTranscript(entries);
+  const entriesJson = JSON.stringify(entries);
+
   const sql = `
     UPDATE \`${DATASET}.${TABLE}\`
-    SET metadata = JSON_SET(COALESCE(metadata, '{}'), '$.transcript_text', @transcript)
+    SET metadata = JSON_SET(
+      JSON_SET(
+        IFNULL(metadata, PARSE_JSON('{}')),
+        '$.transcript_text', @flatText
+      ),
+      '$.transcript_entries', PARSE_JSON(@entriesJson)
+    )
     WHERE source = 'youtube'
       AND source_item_id = @videoId
-      AND content_type = 'vod_transcript'
   `;
 
-  await bq.query({
-    params: { transcript, videoId },
-    query: sql,
-  });
+  await bq.query({ params: { entriesJson, flatText, videoId }, query: sql });
 }
 ```
 
@@ -183,7 +213,6 @@ import { Effect } from "effect";
 import {
   type BackfillSummary,
   discoverMissingTranscripts,
-  UNAVAILABLE_SENTINEL,
   updateTranscript,
 } from "../lib/transcript-bq.js";
 
@@ -307,8 +336,8 @@ export const transcriptsCommand = Command.make(
                   videoId: candidate.sourceItemId,
                 }),
                 try: async () => {
-                  const text = await Effect.runPromise(transcript.getTranscript(candidate.sourceItemId));
-                  return { text, videoId: candidate.sourceItemId };
+                  const entries = await Effect.runPromise(transcript.getTranscript(candidate.sourceItemId));
+                  return { entries, videoId: candidate.sourceItemId };
                 },
               });
 
@@ -317,13 +346,12 @@ export const transcriptsCommand = Command.make(
                 return result;
               }
 
-              // Write to BQ
-              const valueToWrite = result.text ?? UNAVAILABLE_SENTINEL;
-              await updateTranscript(result.videoId, valueToWrite);
+              // Write to BQ (null entries → sentinel written by updateTranscript)
+              await updateTranscript(result.videoId, result.entries);
 
               return {
-                chars: result.text?.length ?? 0,
-                unavailable: result.text === null,
+                chars: result.entries ? result.entries.reduce((n, e) => n + e.text.length, 0) : 0,
+                unavailable: result.entries === null,
                 videoId: result.videoId,
               };
             }).pipe(
@@ -503,7 +531,7 @@ Expected: Either finds 0 candidates (if transcript was written) or retries the s
 
 ```bash
 bq query --use_legacy_sql=false \
-  "SELECT source_item_id, JSON_VALUE(metadata, '$.transcript_text') as transcript
+  "SELECT source_item_id, JSON_VALUE(metadata, '$.transcript_text') as transcript, JSON_ARRAY_LENGTH(JSON_VALUE_ARRAY(metadata, '$.transcript_entries')) as entry_count
    FROM pokedojo_ingest.raw_items
    WHERE source = 'youtube' AND content_type = 'vod_transcript'
    AND JSON_VALUE(metadata, '$.transcript_text') IS NOT NULL
@@ -511,4 +539,47 @@ bq query --use_legacy_sql=false \
    LIMIT 5"
 ```
 
-Expected: Shows videos with non-null, non-sentinel transcript text
+Expected: Shows videos with non-null, non-sentinel transcript text and a positive `entry_count`
+
+---
+
+### Task 7: Structured Transcript Entries (Post-Plan Follow-up)
+
+> Follow-up work beyond the original plan (PR #377): upgrade transcript storage from a flat string to structured entries with timing, so downstream consumers can use per-cue offsets/durations. Landed after the flat-text backfill shipped.
+
+**Files:**
+- Modify: `apps/ingest/src/youtube/transcript.ts`
+- Modify: `apps/ingest/src/youtube/browser-fetch.ts`
+- Modify: `apps/ingest/src/youtube/index.ts`
+- Modify: `apps/ingest/src/sources/youtube-vod-source.ts`
+- Modify: `apps/ingest/src/sources/youtube-community-source.ts`
+- Modify: `apps/ingest/src/sources/youtube-creators-source.ts`
+- Modify: `scripts/lib/transcript-bq.ts`
+- Modify: `scripts/commands/transcripts.ts`
+
+- [ ] **Step 1: Make TranscriptService return structured entries**
+
+In `apps/ingest/src/youtube/transcript.ts`, change `getTranscript` to return `Effect.Effect<null | readonly TranscriptEntry[], TranscriptFetchError>` where `TranscriptEntry = { offset, duration, lang, text }` (ms-based). Add `flattenTranscript(entries)` that joins cue text with spaces.
+
+- [ ] **Step 2: Parse XML into entries in browser-fetch.ts**
+
+Update `parseTranscriptXml` to extract `t`/`d` attributes into `offset`/`duration` (ms) for both srv3 (`<p t= d=>`) and classic (`<text start= dur=>`, seconds → ms) formats.
+
+- [ ] **Step 3: Re-export from youtube/index.ts**
+
+Add `flattenTranscript` to the value exports and `TranscriptEntry` to the type exports.
+
+- [ ] **Step 4: Sources write both fields**
+
+Each YouTube source writes `transcript_entries: entries` plus `transcript_text: entries ? flattenTranscript(entries) : null` into row metadata, keeping flat consumers working.
+
+- [ ] **Step 5: Update backfill CLI + BQ helper**
+
+`updateTranscript(videoId, entries)` writes flattened text to `$.transcript_text` and the JSON array to `$.transcript_entries`; null entries write the sentinel to `transcript_text` and NULL to `transcript_entries`.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add apps/ingest/src/youtube apps/ingest/src/sources scripts/lib/transcript-bq.ts scripts/commands/transcripts.ts
+git commit -m "feat(ingest): store structured transcript entries with timing"
+```
