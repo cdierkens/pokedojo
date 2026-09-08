@@ -34,6 +34,8 @@ export type {
   DecisionStep,
 } from "./board.js";
 
+export { CardFaceSchema } from "./card-face.js";
+export type { CardFace } from "./card-face.js";
 export {
   CARD_FUNCTION_VERBS,
   CardFunctionEntrySchema,
@@ -47,6 +49,7 @@ export type {
   CardFunctionVerb,
   FunctionSource,
 } from "./card-function.js";
+
 export { DeckVersionSchema } from "./deck-version.js";
 export type { DeckVersion } from "./deck-version.js";
 
@@ -87,9 +90,6 @@ export type {
   GlossarySourceRef,
 } from "./glossary-doc.js";
 
-export { GlossaryTermSchema, SourceRefSchema } from "./glossary.js";
-export type { GlossaryTerm, SourceRef } from "./glossary.js";
-
 /**
  * Core TCG Card Definition
  */
@@ -104,6 +104,9 @@ export const CardSchema = S.Struct({
 });
 
 export type Card = S.Schema.Type<typeof CardSchema>;
+
+export { GlossaryTermSchema, SourceRefSchema } from "./glossary.js";
+export type { GlossaryTerm, SourceRef } from "./glossary.js";
 
 export {
   BeltSchema,
