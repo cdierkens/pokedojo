@@ -23,7 +23,8 @@
     "generate-newsletter": "tsx src/summarize/pipeline.ts",
     "audit-cards": "tsx src/commands/audit-card-accuracy.ts",
     "analyze-meta-for-katas": "tsx src/scripts/analyze-meta-for-katas.ts",
-    "fetch:url": "tsx src/fetch-url.ts"
+    "fetch:url": "tsx src/fetch-url.ts",
+    "reorg:images": "tsx src/scripts/reorg-card-images.ts"
   },
   "dependencies": {
     "@effect/opentelemetry": "^0.63.0",
