@@ -85,11 +85,11 @@ describe("card-repository-firestore", () => {
 
       const repo = makeCardRepository(db);
       const result = await Effect.runPromise(
-        repo.getCard({ collectorNumber: 76, setCode: "SSP" }),
+        repo.getCard({ collectorNumber: "76", setCode: "SSP" }),
       );
 
       expect(result.name).toBe("Latias ex");
-      expect(result.ref).toEqual({ collectorNumber: 76, setCode: "SSP" });
+      expect(result.ref).toEqual({ collectorNumber: "76", setCode: "SSP" });
       expect(result.legality.standard).toBe(true);
       expect(result.regulationMark).toBe("H");
       expect(result.rarity).toBe("Double Rare");
@@ -123,7 +123,7 @@ describe("card-repository-firestore", () => {
 
       const repo = makeCardRepository(db);
       const result = await Effect.runPromise(
-        repo.getCard({ collectorNumber: 121, setCode: "TEF" }),
+        repo.getCard({ collectorNumber: "121", setCode: "TEF" }),
       );
 
       expect(result.attacks).toEqual([
@@ -145,10 +145,29 @@ describe("card-repository-firestore", () => {
 
       const repo = makeCardRepository(db);
       const result = await Effect.runPromiseExit(
-        repo.getCard({ collectorNumber: 999, setCode: "SSP" }),
+        repo.getCard({ collectorNumber: "999", setCode: "SSP" }),
       );
 
       expect(result._tag).toBe("Failure");
+    });
+
+    it("resolves a non-numeric (promo) collector number to its docId", async () => {
+      const db = buildMockDb({
+        cardDocs: {
+          "SVP-TG017": { category: "Pokemon", name: "Gengar ex", regulationMark: "H" },
+        },
+        setDocs: {
+          SVP: { liveCode: "SVP", name: "Scarlet & Violet Black Star Promos", paddingWidth: 3 },
+        },
+      });
+
+      const repo = makeCardRepository(db);
+      const result = await Effect.runPromise(
+        repo.getCard({ collectorNumber: "TG017", setCode: "SVP" }),
+      );
+
+      expect(result.name).toBe("Gengar ex");
+      expect(result.ref).toEqual({ collectorNumber: "TG017", setCode: "SVP" });
     });
 
     it("defaults padding to 3 when set has no paddingWidth", async () => {
@@ -163,7 +182,7 @@ describe("card-repository-firestore", () => {
 
       const repo = makeCardRepository(db);
       const result = await Effect.runPromise(
-        repo.getCard({ collectorNumber: 1, setCode: "MEW" }),
+        repo.getCard({ collectorNumber: "1", setCode: "MEW" }),
       );
 
       expect(result.name).toBe("Mew");
@@ -189,7 +208,7 @@ describe("card-repository-firestore", () => {
 
       const repo = makeCardRepository(db);
       const result = await Effect.runPromise(
-        repo.getCard({ collectorNumber: 274, setCode: "ASC" }),
+        repo.getCard({ collectorNumber: "274", setCode: "ASC" }),
       );
 
       expect(result.evolveFrom).toBe("Croconaw");
@@ -214,13 +233,13 @@ describe("card-repository-firestore", () => {
 
       const repo = makeCardRepository(db);
 
-      const trainer = await Effect.runPromise(repo.getCard({ collectorNumber: 146, setCode: "SV9" }));
+      const trainer = await Effect.runPromise(repo.getCard({ collectorNumber: "146", setCode: "SV9" }));
       expect(trainer.trainerType).toBe("Supporter");
 
-      const energy = await Effect.runPromise(repo.getCard({ collectorNumber: 162, setCode: "TEF" }));
+      const energy = await Effect.runPromise(repo.getCard({ collectorNumber: "162", setCode: "TEF" }));
       expect(energy.energyType).toBe("Special");
 
-      const pokemon = await Effect.runPromise(repo.getCard({ collectorNumber: 76, setCode: "SSP" }));
+      const pokemon = await Effect.runPromise(repo.getCard({ collectorNumber: "76", setCode: "SSP" }));
       expect(pokemon.evolveFrom).toBeUndefined();
       expect(pokemon.suffix).toBeUndefined();
       expect(pokemon.weaknesses).toEqual([]);
@@ -286,6 +305,39 @@ describe("card-repository-firestore", () => {
       const result = await Effect.runPromise(repo.getCardsByName("Nonexistent"));
 
       expect(result).toEqual([]);
+    });
+
+    it("keeps non-numeric (promo) localIds intact instead of coercing to 0", async () => {
+      const db = buildMockDb({
+        queryResults: [
+          {
+            category: "Pokemon",
+            docId: "SVP-TG017",
+            name: "Gengar ex",
+            regulationMark: "H",
+            setId: "svp",
+            setName: "Scarlet & Violet Black Star Promos",
+          },
+        ],
+      });
+
+      const repo = makeCardRepository(db);
+      const result = await Effect.runPromise(repo.getCardsByName("Gengar ex"));
+
+      expect(result[0]?.ref).toEqual({ collectorNumber: "TG017", setCode: "SVP" });
+    });
+
+    it("returns unpadded numeric collector numbers so refs match URL params", async () => {
+      const db = buildMockDb({
+        queryResults: [
+          { category: "Pokemon", docId: "SSP-076", name: "Latias ex", regulationMark: "H" },
+        ],
+      });
+
+      const repo = makeCardRepository(db);
+      const result = await Effect.runPromise(repo.getCardsByName("Latias ex"));
+
+      expect(result[0]?.ref).toEqual({ collectorNumber: "76", setCode: "SSP" });
     });
 
     it("projects attacks and abilities on getCardsByName results", async () => {
@@ -356,6 +408,37 @@ describe("card-repository-firestore", () => {
       const prints = await Effect.runPromise(repo.getStandardPrintsByName("Alakazam"));
       expect(prints).toHaveLength(1);
       expect(prints[0]?.regulationMark).toBe("H");
+    });
+
+    it("keeps non-numeric (promo) localIds intact instead of coercing to 0", async () => {
+      const db = buildMockDb({
+        queryResults: [
+          {
+            category: "Pokemon",
+            docId: "SVP-TG017",
+            name: "Gengar ex",
+            regulationMark: "H",
+          },
+        ],
+      });
+
+      const repo = makeCardRepository(db);
+      const prints = await Effect.runPromise(repo.getStandardPrintsByName("Gengar ex"));
+
+      expect(prints[0]?.ref).toEqual({ collectorNumber: "TG017", setCode: "SVP" });
+    });
+
+    it("returns unpadded numeric collector numbers so refs match URL params", async () => {
+      const db = buildMockDb({
+        queryResults: [
+          { category: "Pokemon", docId: "SSP-076", name: "Latias ex", regulationMark: "H" },
+        ],
+      });
+
+      const repo = makeCardRepository(db);
+      const prints = await Effect.runPromise(repo.getStandardPrintsByName("Latias ex"));
+
+      expect(prints[0]?.ref).toEqual({ collectorNumber: "76", setCode: "SSP" });
     });
   });
 
@@ -463,7 +546,7 @@ describe("card-repository-firestore", () => {
     it("getCard fails with RepositoryError (not CardNotFoundError) on infra failure", async () => {
       const repo = makeCardRepository(buildFailingDb("doc.get"));
       const exit = await Effect.runPromiseExit(
-        repo.getCard({ collectorNumber: 76, setCode: "SSP" }),
+        repo.getCard({ collectorNumber: "76", setCode: "SSP" }),
       );
 
       expect(exit._tag).toBe("Failure");

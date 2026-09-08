@@ -11,28 +11,28 @@ const mockDecklist: ParsedDecklist = {
     {
       declaredCount: 10,
       entries: [
-        { count: 4, name: "Dreepy", ref: { collectorNumber: 247, setCode: "ASC" } },
-        { count: 4, name: "Drakloak", ref: { collectorNumber: 248, setCode: "ASC" } },
-        { count: 2, name: "Dragapult ex", ref: { collectorNumber: 130, setCode: "TWM" } },
+        { count: 4, name: "Dreepy", ref: { collectorNumber: "247", setCode: "ASC" } },
+        { count: 4, name: "Drakloak", ref: { collectorNumber: "248", setCode: "ASC" } },
+        { count: 2, name: "Dragapult ex", ref: { collectorNumber: "130", setCode: "TWM" } },
       ],
       type: "Pokémon",
     },
     {
       declaredCount: 13,
       entries: [
-        { count: 4, name: "Ultra Ball", ref: { collectorNumber: 264, setCode: "ASC" } },
-        { count: 4, name: "Buddy-Buddy Poffin", ref: { collectorNumber: 223, setCode: "TWM" } },
-        { count: 3, name: "Boss's Orders", ref: { collectorNumber: 256, setCode: "ASC" } },
-        { count: 4, name: "Crushing Hammer", ref: { collectorNumber: 71, setCode: "POR" } },
-        { count: 1, name: "Judge", ref: { collectorNumber: 222, setCode: "DRI" } },
-        { count: 2, name: "Night Stretcher", ref: { collectorNumber: 251, setCode: "SSP" } },
+        { count: 4, name: "Ultra Ball", ref: { collectorNumber: "264", setCode: "ASC" } },
+        { count: 4, name: "Buddy-Buddy Poffin", ref: { collectorNumber: "223", setCode: "TWM" } },
+        { count: 3, name: "Boss's Orders", ref: { collectorNumber: "256", setCode: "ASC" } },
+        { count: 4, name: "Crushing Hammer", ref: { collectorNumber: "71", setCode: "POR" } },
+        { count: 1, name: "Judge", ref: { collectorNumber: "222", setCode: "DRI" } },
+        { count: 2, name: "Night Stretcher", ref: { collectorNumber: "251", setCode: "SSP" } },
       ],
       type: "Trainer",
     },
     {
       declaredCount: 3,
       entries: [
-        { count: 3, name: "Basic {P} Energy", ref: { collectorNumber: 7, setCode: "MEE" } },
+        { count: 3, name: "Basic {P} Energy", ref: { collectorNumber: "7", setCode: "MEE" } },
       ],
       type: "Energy",
     },

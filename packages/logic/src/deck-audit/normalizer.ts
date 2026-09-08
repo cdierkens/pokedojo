@@ -36,7 +36,7 @@ interface DecklistSection {
   readonly entries: readonly {
     readonly count: number;
     readonly name: string;
-    readonly ref: { readonly collectorNumber: number; readonly setCode: string; };
+    readonly ref: { readonly collectorNumber: string; readonly setCode: string; };
   }[];
 }
 
@@ -81,7 +81,7 @@ export function buildNormalizedCardMap(
  * Produce a stable card ID. Energy cards get synthetic "energy-{type}" keys
  * (since all printings are functionally identical). All others get "{setCode}-{number}".
  */
-export function cardId(name: string, setCode: string, collectorNumber: number): string {
+export function cardId(name: string, setCode: string, collectorNumber: string): string {
   const normalized = normalizeEnergyName(name);
   if (CANONICAL_PATTERN.test(normalized)) {
     const typeName = normalized.replace(" Energy", "").toLowerCase();

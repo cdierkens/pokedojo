@@ -224,8 +224,8 @@ export function makeCardSearch(db: FirebaseFirestore.Firestore): CardSearch {
 // Implementation
 // ---------------------------------------------------------------------------
 
-function cardDocId(setCode: string, collectorNumber: number, paddingWidth: number): string {
-  return canonicalCardDocId(setCode, String(collectorNumber), paddingWidth);
+function cardDocId(setCode: string, collectorNumber: string, paddingWidth: number): string {
+  return canonicalCardDocId(setCode, collectorNumber, paddingWidth);
 }
 
 function docToResult(docId: string, data: FirebaseFirestore.DocumentData): CardSearchResult {

@@ -17,7 +17,7 @@ import { CardRepository } from "./repository.js";
  *
  * @example
  * ```ts
- * const card = yield* resolve({ setCode: "SSP", collectorNumber: 76 });
+ * const card = yield* resolve({ setCode: "SSP", collectorNumber: "76" });
  * // { name: "Latias ex", legality: { standard: true, ... }, ... }
  * ```
  */

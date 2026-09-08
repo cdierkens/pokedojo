@@ -34,26 +34,26 @@ describe("normalizeEnergyName", () => {
 
 describe("cardId", () => {
   it("returns set-number for non-energy cards", () => {
-    expect(cardId("Ultra Ball", "ASC", 264)).toBe("ASC-264");
-    expect(cardId("Dragapult ex", "TWM", 130)).toBe("TWM-130");
-    expect(cardId("Dipplin", "SCR", 13)).toBe("SCR-13");
-    expect(cardId("Dipplin", "TWM", 18)).toBe("TWM-18");
+    expect(cardId("Ultra Ball", "ASC", "264")).toBe("ASC-264");
+    expect(cardId("Dragapult ex", "TWM", "130")).toBe("TWM-130");
+    expect(cardId("Dipplin", "SCR", "13")).toBe("SCR-13");
+    expect(cardId("Dipplin", "TWM", "18")).toBe("TWM-18");
   });
 
   it("returns synthetic energy ID for TCG Live energy format", () => {
-    expect(cardId("Basic {P} Energy", "MEE", 5)).toBe("energy-psychic");
-    expect(cardId("Basic {R} Energy", "MEE", 2)).toBe("energy-fire");
-    expect(cardId("Basic {D} Energy", "MEE", 7)).toBe("energy-darkness");
+    expect(cardId("Basic {P} Energy", "MEE", "5")).toBe("energy-psychic");
+    expect(cardId("Basic {R} Energy", "MEE", "2")).toBe("energy-fire");
+    expect(cardId("Basic {D} Energy", "MEE", "7")).toBe("energy-darkness");
   });
 
   it("returns synthetic energy ID for canonical energy names", () => {
-    expect(cardId("Psychic Energy", "SVE", 5)).toBe("energy-psychic");
-    expect(cardId("Grass Energy", "MEE", 1)).toBe("energy-grass");
+    expect(cardId("Psychic Energy", "SVE", "5")).toBe("energy-psychic");
+    expect(cardId("Grass Energy", "MEE", "1")).toBe("energy-grass");
   });
 
   it("differentiates same-name cards from different sets", () => {
-    const dipplinSCR = cardId("Dipplin", "SCR", 13);
-    const dipplinTWM = cardId("Dipplin", "TWM", 18);
+    const dipplinSCR = cardId("Dipplin", "SCR", "13");
+    const dipplinTWM = cardId("Dipplin", "TWM", "18");
     expect(dipplinSCR).not.toBe(dipplinTWM);
   });
 });
@@ -64,15 +64,15 @@ describe("buildCardIdMap", () => {
       {
         declaredCount: 4,
         entries: [
-          { count: 2, name: "Dipplin", ref: { collectorNumber: 13, setCode: "SCR" } },
-          { count: 1, name: "Dipplin", ref: { collectorNumber: 18, setCode: "TWM" } },
+          { count: 2, name: "Dipplin", ref: { collectorNumber: "13", setCode: "SCR" } },
+          { count: 1, name: "Dipplin", ref: { collectorNumber: "18", setCode: "TWM" } },
         ],
         type: "Pokémon" as const,
       },
       {
         declaredCount: 4,
         entries: [
-          { count: 4, name: "Ultra Ball", ref: { collectorNumber: 264, setCode: "ASC" } },
+          { count: 4, name: "Ultra Ball", ref: { collectorNumber: "264", setCode: "ASC" } },
         ],
         type: "Trainer" as const,
       },
@@ -92,8 +92,8 @@ describe("buildCardIdMap", () => {
       {
         declaredCount: 7,
         entries: [
-          { count: 4, name: "Basic {P} Energy", ref: { collectorNumber: 5, setCode: "MEE" } },
-          { count: 3, name: "Basic {R} Energy", ref: { collectorNumber: 2, setCode: "MEE" } },
+          { count: 4, name: "Basic {P} Energy", ref: { collectorNumber: "5", setCode: "MEE" } },
+          { count: 3, name: "Basic {R} Energy", ref: { collectorNumber: "2", setCode: "MEE" } },
         ],
         type: "Energy" as const,
       },
@@ -113,9 +113,9 @@ describe("buildCardIdMap", () => {
       {
         declaredCount: 3,
         entries: [
-          { count: 1, name: "Crispin", ref: { collectorNumber: 105, setCode: "PRE" } },
-          { count: 1, name: "Crispin", ref: { collectorNumber: 105, setCode: "PRE" } },
-          { count: 1, name: "Crispin", ref: { collectorNumber: 133, setCode: "SCR" } },
+          { count: 1, name: "Crispin", ref: { collectorNumber: "105", setCode: "PRE" } },
+          { count: 1, name: "Crispin", ref: { collectorNumber: "105", setCode: "PRE" } },
+          { count: 1, name: "Crispin", ref: { collectorNumber: "133", setCode: "SCR" } },
         ],
         type: "Trainer" as const,
       },

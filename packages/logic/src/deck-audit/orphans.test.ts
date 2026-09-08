@@ -14,10 +14,10 @@ interface TestEntry {
 }
 
 function makeDecklist(entries: TestEntry[]): ParsedDecklist {
-  const sections = new Map<SectionType, { count: number; name: string; ref: { collectorNumber: number; setCode: string } }[]>();
+  const sections = new Map<SectionType, { count: number; name: string; ref: { collectorNumber: string; setCode: string } }[]>();
   for (const e of entries) {
     const sec = sections.get(e.type) ?? [];
-    sec.push({ count: e.count, name: e.name, ref: { collectorNumber: 1, setCode: "SVI" } });
+    sec.push({ count: e.count, name: e.name, ref: { collectorNumber: "1", setCode: "SVI" } });
     sections.set(e.type, sec);
   }
   const sectionList = [...sections.entries()].map(([type, secEntries]) => ({

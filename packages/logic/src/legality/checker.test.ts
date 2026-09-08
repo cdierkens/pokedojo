@@ -8,7 +8,7 @@ function makeCard(overrides: Partial<ResolvedCard> = {}): ResolvedCard {
   return {
     legality: { expanded: true, standard: true },
     name: "Latias ex",
-    ref: { collectorNumber: 76, setCode: "SSP" },
+    ref: { collectorNumber: "76", setCode: "SSP" },
     regulationMark: "H",
     set: {
       liveCode: "SSP",
@@ -35,7 +35,7 @@ describe("checkLegality", () => {
     const card = makeCard({
       legality: { expanded: true, standard: false },
       name: "Professor's Research",
-      ref: { collectorNumber: 62, setCode: "CPA" },
+      ref: { collectorNumber: "62", setCode: "CPA" },
       regulationMark: "D",
       set: {
         liveCode: "CPA",
@@ -65,13 +65,13 @@ describe("checkLegality", () => {
   it("includes card name and reference in result", () => {
     const card = makeCard({
       name: "Teal Mask Ogerpon ex",
-      ref: { collectorNumber: 25, setCode: "TWM" },
+      ref: { collectorNumber: "25", setCode: "TWM" },
     });
 
     const result = checkLegality(card);
 
     expect(result.name).toBe("Teal Mask Ogerpon ex");
-    expect(result.ref).toEqual({ collectorNumber: 25, setCode: "TWM" });
+    expect(result.ref).toEqual({ collectorNumber: "25", setCode: "TWM" });
   });
 
   it("handles cards with no regulation mark (older sets)", () => {

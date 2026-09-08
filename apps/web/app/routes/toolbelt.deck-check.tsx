@@ -14,7 +14,7 @@ import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runAction } from "~/lib/run-effect";
 
 interface CardLegality {
-  collectorNumber: number;
+  collectorNumber: string;
   count: number;
   error?: string;
   isExpandedLegal: boolean | null;
@@ -66,7 +66,7 @@ const BASIC_ENERGY_NAMES = new Set([
 
 function resolveCardLegality(
   setCode: string,
-  collectorNumber: number,
+  collectorNumber: string,
   cardName: string,
 ): Effect.Effect<
   null | { expanded: boolean; regulationMark?: string; standard: boolean },

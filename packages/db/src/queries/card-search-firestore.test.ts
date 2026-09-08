@@ -380,7 +380,7 @@ describe("card-search-firestore", () => {
       );
       const search = makeCardSearch(db);
 
-      const result = await Effect.runPromise(search.getByRef({ collectorNumber: 76, setCode: "SSP" }));
+      const result = await Effect.runPromise(search.getByRef({ collectorNumber: "76", setCode: "SSP" }));
 
       expect(result).not.toBeNull();
       expect(result?.docId).toBe("SSP-076");
@@ -391,7 +391,7 @@ describe("card-search-firestore", () => {
       const db = buildMockDb([], {}, { SSP: { liveCode: "SSP", paddingWidth: 3 } });
       const search = makeCardSearch(db);
 
-      const result = await Effect.runPromise(search.getByRef({ collectorNumber: 76, setCode: "SSP" }));
+      const result = await Effect.runPromise(search.getByRef({ collectorNumber: "76", setCode: "SSP" }));
 
       expect(result).toBeNull();
     });
@@ -400,7 +400,7 @@ describe("card-search-firestore", () => {
       const db = buildMockDb([], { "SSP-123": CHARIZARD_EX });
       const search = makeCardSearch(db);
 
-      const result = await Effect.runPromise(search.getByRef({ collectorNumber: 123, setCode: "SSP" }));
+      const result = await Effect.runPromise(search.getByRef({ collectorNumber: "123", setCode: "SSP" }));
 
       expect(result?.docId).toBe("SSP-123");
     });
@@ -413,9 +413,22 @@ describe("card-search-firestore", () => {
       );
       const search = makeCardSearch(db);
 
-      const result = await Effect.runPromise(search.getByRef({ collectorNumber: 76, setCode: "SSP" }));
+      const result = await Effect.runPromise(search.getByRef({ collectorNumber: "76", setCode: "SSP" }));
 
       expect(result?.attacks?.[0]?.damage).toBe("90");
+    });
+
+    it("resolves a non-numeric (promo) collector number to its docId", async () => {
+      const db = buildMockDb(
+        [],
+        { "SVP-TG017": { ...CHARIZARD_EX } },
+        { SVP: { liveCode: "SVP", paddingWidth: 3 } },
+      );
+      const search = makeCardSearch(db);
+
+      const result = await Effect.runPromise(search.getByRef({ collectorNumber: "TG017", setCode: "SVP" }));
+
+      expect(result?.docId).toBe("SVP-TG017");
     });
   });
 
@@ -430,8 +443,8 @@ describe("card-search-firestore", () => {
 
       const results = await Effect.runPromise(
         search.getByRefs([
-          { collectorNumber: 76, setCode: "SSP" },
-          { collectorNumber: 167, setCode: "TWM" },
+          { collectorNumber: "76", setCode: "SSP" },
+          { collectorNumber: "167", setCode: "TWM" },
         ]),
       );
 
@@ -445,8 +458,8 @@ describe("card-search-firestore", () => {
 
       const results = await Effect.runPromise(
         search.getByRefs([
-          { collectorNumber: 76, setCode: "SSP" },
-          { collectorNumber: 999, setCode: "SSP" },
+          { collectorNumber: "76", setCode: "SSP" },
+          { collectorNumber: "999", setCode: "SSP" },
         ]),
       );
 

@@ -17,7 +17,7 @@ const CardDetailLayer = Layer.merge(CardSearchLive, CardRepositoryLive);
 
 export interface CardDetailData {
   card: CardSearchResult;
-  collectorNumber: number;
+  collectorNumber: string;
   legality: { expanded: boolean; standard: boolean };
   related: readonly ResolvedCard[];
   setCode: string;
@@ -72,8 +72,10 @@ export function ErrorBoundary() {
 
 export async function loader({ params }: LoaderFunctionArgs): Promise<CardDetailData> {
   const setCode = params.setCode ?? "";
-  const collectorNumber = Number.parseInt(params.collectorNumber ?? "", 10);
-  if (setCode === "" || Number.isNaN(collectorNumber)) {
+  // Keep the raw collector-number string — promo localIds ("TG017", "SV001")
+  // are non-numeric and must survive to the Firestore docId lookup.
+  const collectorNumber = params.collectorNumber ?? "";
+  if (setCode === "" || collectorNumber === "") {
     // eslint-disable-next-line no-restricted-syntax -- Intentional: React Router requires thrown Response for error boundaries
     throw new Response("Not Found", { status: 404 });
   }
