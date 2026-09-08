@@ -29,8 +29,8 @@ interface ReorgReport {
   readonly cardsWithImage: number;
   readonly imageKeys: Record<string, string>;
   readonly missingCards: string[];
-  readonly orphans: string[];
   readonly pngSkipped: string[];
+  readonly sourceFilesUnmatched: string[];
 }
 
 function copyFile(from: string, to: string): Effect.Effect<void, Error> {
@@ -114,10 +114,9 @@ function readCardKeys(
 function reorganize(
   source: string,
   out: string,
-): Effect.Effect<{ orphans: string[]; pngSkipped: string[]; produced: Set<string> }, Error> {
+): Effect.Effect<{ pngSkipped: string[]; produced: Set<string> }, Error> {
   return Effect.gen(function* () {
     const folders = yield* listDirs(source);
-    const orphans: string[] = [];
     const pngSkipped: string[] = [];
     const produced = new Set<string>();
 
@@ -140,7 +139,7 @@ function reorganize(
         produced.add(rel);
       }
     }
-    return { orphans, pngSkipped, produced };
+    return { pngSkipped, produced };
   });
 }
 
@@ -157,9 +156,10 @@ const program = Effect.gen(function* () {
   ];
   const modernSet = new Set(modernIds);
 
-  const { orphans, pngSkipped, produced } = yield* reorganize(args.source, args.out);
+  const { pngSkipped, produced } = yield* reorganize(args.source, args.out);
 
   const cardKeys = yield* readCardKeys(db, modernIds);
+  const cardKeySet = new Set<string>();
   const imageKeys: Record<string, string> = {};
   const cardsWithImage: string[] = [];
   const missingCards: string[] = [];
@@ -169,9 +169,16 @@ const program = Effect.gen(function* () {
       ? card.localId.padStart(3, "0")
       : card.localId;
     const key = `${card.setId}/${localPadded}.jpg`;
+    cardKeySet.add(key);
     imageKeys[`${card.setId}-${card.localId}`] = key;
     if (produced.has(key)) cardsWithImage.push(key);
     else missingCards.push(key);
+  }
+
+  // Source files whose canonical key has no matching Firestore card.
+  const sourceFilesUnmatched: string[] = [];
+  for (const key of produced) {
+    if (!cardKeySet.has(key)) sourceFilesUnmatched.push(key);
   }
 
   const report: ReorgReport = {
@@ -179,8 +186,8 @@ const program = Effect.gen(function* () {
     cardsWithImage: cardsWithImage.length,
     imageKeys,
     missingCards,
-    orphans,
     pngSkipped,
+    sourceFilesUnmatched,
   };
 
   yield* ensureDir(args.out);
@@ -191,10 +198,12 @@ const program = Effect.gen(function* () {
 
   yield* Effect.logInfo(
     `[reorg] produced=${produced.size} keys, cardsWithImage=${report.cardsWithImage}, ` +
-      `cardsMissingImage=${report.cardsMissingImage}, pngSkipped=${pngSkipped.length}`,
+      `cardsMissingImage=${report.cardsMissingImage}, pngSkipped=${pngSkipped.length}, ` +
+      `sourceFilesUnmatched=${sourceFilesUnmatched.length}`,
   );
   for (const m of missingCards) yield* Effect.logInfo(`[reorg] missing: ${m}`);
   for (const p of pngSkipped) yield* Effect.logInfo(`[reorg] png-skipped: ${p}`);
+  for (const u of sourceFilesUnmatched) yield* Effect.logInfo(`[reorg] unmatched: ${u}`);
 });
 
 Effect.runPromise(

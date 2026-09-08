@@ -22,17 +22,6 @@ export const SET_CODE_OVERRIDES: Readonly<Record<string, string>> = {
   svp: "svbsp", // SVP Black Star Promos
 };
 
-/**
- * Derive the on-disk set code for a TCGdex id (inverse of the mechanical
- * tcgdexId form). Used for documentation/tests; the reorg walk keys off the
- * folder table instead.
- */
-export function deriveOnDiskSetCode(tcgdexId: string): string {
-  const override = SET_CODE_OVERRIDES[tcgdexId];
-  if (override !== undefined) return override;
-  return tcgdexId.replace(/^(\D+)0+/, "$1").replace(".", "-");
-}
-
 /** Modern folder name → canonical tcgdexId. */
 const FOLDER_TO_TCGDEX_ID: Readonly<Record<string, string>> = {
   "151": "sv03.5",
@@ -41,9 +30,9 @@ const FOLDER_TO_TCGDEX_ID: Readonly<Record<string, string>> = {
   "chaos-rising": "me04",
   "destined-rivals": "sv10",
   "journey-together": "sv09",
+  "mee": "mee",
   "mega-evolution": "me01",
   "mega-evolution-promos": "mep",
-  "mee": "mee",
   "obsidian-flames": "sv03",
   "paldea-evolved": "sv02",
   "paldean-fates": "sv04.5",
@@ -80,7 +69,7 @@ const SVP_PNG = /^SVP_(\d+)_R_EN\.png$/i;
  * Map a file in a modern folder to its canonical card identity, or null if the
  * file does not belong to the modern image set.
  */
-export function parseSourceFile(folder: string, filename: string): SourceCard | null {
+export function parseSourceFile(folder: string, filename: string): null | SourceCard {
   const tcgdexId = FOLDER_TO_TCGDEX_ID[folder];
   if (tcgdexId === undefined) return null;
 
@@ -99,4 +88,12 @@ export function parseSourceFile(folder: string, filename: string): SourceCard | 
   const parsed = EN_MAIN.exec(filename);
   if (parsed === null) return null;
   return { localId: parsed[2] ?? "", tcgdexId };
+}
+
+/** The tcgdexIds that are self-hosted on the image CDN (sv + me eras). */
+export const SELF_HOSTED_SET_IDS: ReadonlySet<string> = new Set(Object.values(FOLDER_TO_TCGDEX_ID));
+
+/** True when the set's images are self-hosted on the CDN (not the TCGdex CDN). */
+export function isSelfHostedSetId(setId: string): boolean {
+  return SELF_HOSTED_SET_IDS.has(setId);
 }

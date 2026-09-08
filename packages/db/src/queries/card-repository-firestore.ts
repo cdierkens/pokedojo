@@ -22,7 +22,7 @@ import type {
   SetNotFoundError,
 } from "@pokedojo/logic";
 
-import { CardRepository as CardRepositoryTag, RepositoryError } from "@pokedojo/logic";
+import { cardDocId as canonicalCardDocId, CardRepository as CardRepositoryTag, RepositoryError } from "@pokedojo/logic";
 import { Effect, Layer } from "effect";
 
 import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
@@ -262,7 +262,7 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
 }
 
 function cardDocId(setCode: string, collectorNumber: number, paddingWidth: number): string {
-  return `${setCode}-${padCollectorNumber(collectorNumber, paddingWidth)}`;
+  return canonicalCardDocId(setCode, String(collectorNumber), paddingWidth);
 }
 
 function mapSupertype(category: null | string | undefined): "Energy" | "Pokémon" | "Trainer" {
@@ -271,10 +271,6 @@ function mapSupertype(category: null | string | undefined): "Energy" | "Pokémon
   if (lower === "energy") return "Energy";
   if (lower === "trainer") return "Trainer";
   return "Pokémon";
-}
-
-function padCollectorNumber(num: number, paddingWidth: number): string {
-  return String(num).padStart(paddingWidth, "0");
 }
 
 function projectAbilities(raw: unknown): readonly CardAbility[] {

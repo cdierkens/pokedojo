@@ -317,7 +317,43 @@ describe("card-search-firestore", () => {
       expect(result?.image).toBe("https://cdn.pokedojo.pro/sv08/076.jpg");
     });
 
-    it("returns null for a card missing setId or localId", async () => {
+    it("falls back to the stored TCGdex image for legacy (non-self-hosted) sets", async () => {
+      const db = buildMockDb([], {
+        "SIT-123": {
+          category: "Pokemon",
+          image: "https://assets.tcgdex.net/en/swsh/swsh12/123",
+          localId: "123",
+          name: "Test Card",
+          regulationMark: "G",
+          setId: "swsh12",
+          setName: "Silver Tempest",
+        },
+      });
+      const search = makeCardSearch(db);
+
+      const result = await Effect.runPromise(search.getByDocId("SIT-123"));
+
+      expect(result?.image).toBe("https://assets.tcgdex.net/en/swsh/swsh12/123/high.webp");
+    });
+
+    it("returns null for a card missing setId", async () => {
+      const db = buildMockDb([], {
+        "SSP-076": {
+          category: "Pokemon",
+          localId: "76",
+          name: "Latias ex",
+          regulationMark: "H",
+          setName: "Surging Sparks",
+        },
+      });
+      const search = makeCardSearch(db);
+
+      const result = await Effect.runPromise(search.getByDocId("SSP-076"));
+
+      expect(result?.image).toBeNull();
+    });
+
+    it("returns null for a card missing localId", async () => {
       const db = buildMockDb([], {
         "SSP-076": {
           category: "Pokemon",

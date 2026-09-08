@@ -6,10 +6,11 @@
  * intersect remaining tokens client-side.
  */
 import {
+  cardDocId as canonicalCardDocId,
   cardImageUrl,
   DEFAULT_PADDING_WIDTH,
+  isSelfHostedSetId,
   normalizeRegMark,
-  padLocalId,
   regMarkFloor,
 } from "@pokedojo/logic";
 import { Effect, Layer } from "effect";
@@ -224,7 +225,7 @@ export function makeCardSearch(db: FirebaseFirestore.Firestore): CardSearch {
 // ---------------------------------------------------------------------------
 
 function cardDocId(setCode: string, collectorNumber: number, paddingWidth: number): string {
-  return `${setCode}-${padLocalId(String(collectorNumber), paddingWidth)}`;
+  return canonicalCardDocId(setCode, String(collectorNumber), paddingWidth);
 }
 
 function docToResult(docId: string, data: FirebaseFirestore.DocumentData): CardSearchResult {
@@ -244,7 +245,7 @@ function docToResult(docId: string, data: FirebaseFirestore.DocumentData): CardS
     energyType: typeof data.energyType === "string" ? data.energyType : null,
     evolveFrom: typeof data.evolveFrom === "string" ? data.evolveFrom : null,
     hp: typeof data.hp === "number" ? data.hp : null,
-    image: resolveCardImage(data.setId, data.localId),
+    image: resolveCardImage(data.setId, data.localId, data.image),
     localId: typeof data.localId === "string" ? data.localId : null,
     name: typeof data.name === "string" ? data.name : "Unknown",
     rarity: typeof data.rarity === "string" ? data.rarity : null,
@@ -266,14 +267,23 @@ function docToResult(docId: string, data: FirebaseFirestore.DocumentData): CardS
 }
 
 /**
- * Build the self-hosted card image URL from the card's TCGdex setId + localId.
- * Returns null when either is missing (the card has no renderable image).
+ * Build the card image URL: the self-hosted CDN for modern (sv + me) sets, or
+ * the stored TCGdex image for legacy sets we do not self-host. Returns null
+ * when no image is resolvable.
  */
-function resolveCardImage(setId: unknown, localId: unknown): null | string {
-  if (typeof setId !== "string" || setId === "" || typeof localId !== "string" || localId === "") {
-    return null;
+function resolveCardImage(setId: unknown, localId: unknown, storedImage: unknown): null | string {
+  if (
+    typeof setId === "string" && setId !== ""
+    && isSelfHostedSetId(setId)
+    && typeof localId === "string" && localId !== ""
+  ) {
+    return cardImageUrl(setId, localId);
   }
-  return cardImageUrl(setId, localId);
+  if (typeof storedImage === "string" && storedImage !== "") {
+    if (/\.(png|webp|jpg|jpeg)$/i.test(storedImage)) return storedImage;
+    return `${storedImage}/high.webp`;
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------

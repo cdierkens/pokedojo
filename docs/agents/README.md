@@ -14,6 +14,7 @@ Code *patterns* live in `agent-patterns/`; these are the *facts* and *rules*.
 | Checking or adding a dependency | `version-baseline.md` — exact pinned versions |
 | Looking up domain language | `domain.md` (+ root `CONTEXT.md` for the full glossary) |
 | Working with GitHub issues / labels | `issue-tracker.md`, `triage-labels.md` |
+| Managing the card image CDN (reorg, upload, adding a set) | `image-cdn.md` — object key scheme, reorg + coverage gate, gsutil upload |
 
 ## File inventory
 
@@ -26,6 +27,7 @@ Code *patterns* live in `agent-patterns/`; these are the *facts* and *rules*.
 | `domain.md` | Domain-language contribution rules |
 | `issue-tracker.md` | Where issues live + agent workflow |
 | `triage-labels.md` | The five canonical triage labels |
+| `image-cdn.md` | Self-hosted card image CDN: key scheme, reorg, upload, adding sets |
 
 ## Sibling indexes
 

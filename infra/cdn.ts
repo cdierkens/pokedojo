@@ -73,10 +73,15 @@ export function createImageCdn(args: { project: string }) {
     });
 
     // --- Allow Media CDN fill SA to read the private bucket ---
+    // The fill SA is `service-<PROJECT_NUMBER>@gcp-sa-mediaedgefill`, keyed off
+    // the project NUMBER, not the project ID.
+    const projectNumber = pulumi.output(
+        gcp.organizations.getProject({ projectId: project }).then((p) => p.number),
+    );
     new gcp.storage.BucketIAMMember("card-images-cdn-read", {
         bucket: bucket.name,
         role: "roles/storage.objectViewer",
-        member: pulumi.interpolate`serviceAccount:service-${project}@gcp-sa-mediaedgefill.iam.gserviceaccount.com`,
+        member: pulumi.interpolate`serviceAccount:service-${projectNumber}@gcp-sa-mediaedgefill.iam.gserviceaccount.com`,
     });
 
     return {

@@ -62,7 +62,7 @@ pnpm --filter @pokedojo/ingest exec tsx \
 
 Review `docs/assets/images-canonical/coverage.json`: `cardsMissingImage` should
 only contain genuine dataset gaps (currently MEP/SVE/SVP promos not present on
-disk); `sourceFilesUnmatched`/orphans should be 0.
+disk); `sourceFilesUnmatched` should be 0.
 
 ## Uploading to GCS
 

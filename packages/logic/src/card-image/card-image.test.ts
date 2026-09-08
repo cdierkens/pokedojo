@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { deriveOnDiskSetCode, parseSourceFile } from "./on-disk.js";
+import { isSelfHostedSetId, parseSourceFile } from "./on-disk.js";
 import { parseTcgdexCardId } from "./tcgdex.js";
 import { CARD_IMAGE_CDN_BASE, cardImageUrl } from "./url.js";
 
@@ -38,8 +38,24 @@ describe("parseTcgdexCardId", () => {
     expect(parseTcgdexCardId("swsh12-123")).toEqual({ localId: "123", setId: "swsh12" });
   });
 
-  it("parses me sets", () => {
+it("parses me sets", () => {
     expect(parseTcgdexCardId("me2-93")).toEqual({ localId: "93", setId: "me02" });
+  });
+
+  it("parses dotted special-set ids", () => {
+    expect(parseTcgdexCardId("sv04.5-091")).toEqual({ localId: "091", setId: "sv04.5" });
+    expect(parseTcgdexCardId("me02.5-158")).toEqual({ localId: "158", setId: "me02.5" });
+    expect(parseTcgdexCardId("sv8.5-035")).toEqual({ localId: "035", setId: "sv08.5" });
+    expect(parseTcgdexCardId("swsh3.5-62")).toEqual({ localId: "62", setId: "swsh3.5" });
+  });
+
+  it("parses sv10.5 split sets (Black Bolt / White Flare)", () => {
+    expect(parseTcgdexCardId("sv10.5b-071")).toEqual({ localId: "071", setId: "sv10.5b" });
+    expect(parseTcgdexCardId("sv10.5w-116")).toEqual({ localId: "116", setId: "sv10.5w" });
+  });
+
+  it("lowercases the set id", () => {
+    expect(parseTcgdexCardId("SV6-092")).toEqual({ localId: "092", setId: "sv06" });
   });
 
   it("returns null for malformed ids", () => {
@@ -48,57 +64,50 @@ describe("parseTcgdexCardId", () => {
   });
 });
 
-describe("deriveOnDiskSetCode", () => {
-  it("strips a single leading zero from the numeric part", () => {
-    expect(deriveOnDiskSetCode("sv01")).toBe("sv1");
-    expect(deriveOnDiskSetCode("me01")).toBe("me1");
-    expect(deriveOnDiskSetCode("sv10")).toBe("sv10");
+describe("isSelfHostedSetId", () => {
+  it("is true for the 26 modern (sv + me) set ids", () => {
+    expect(isSelfHostedSetId("sv01")).toBe(true);
+    expect(isSelfHostedSetId("sv08")).toBe(true);
+    expect(isSelfHostedSetId("sv03.5")).toBe(true);
+    expect(isSelfHostedSetId("sv10.5b")).toBe(true);
+    expect(isSelfHostedSetId("me02.5")).toBe(true);
+    expect(isSelfHostedSetId("mep")).toBe(true);
+    expect(isSelfHostedSetId("sve")).toBe(true);
   });
 
-  it("converts . to - in special set ids", () => {
-    expect(deriveOnDiskSetCode("sv03.5")).toBe("sv3-5");
-    expect(deriveOnDiskSetCode("me02.5")).toBe("me2-5");
-    expect(deriveOnDiskSetCode("sv08.5")).toBe("sv8-5");
-  });
-
-  it("applies the 4 overrides", () => {
-    expect(deriveOnDiskSetCode("svp")).toBe("svbsp");
-    expect(deriveOnDiskSetCode("mep")).toBe("mebsp");
-    expect(deriveOnDiskSetCode("sv10.5b")).toBe("zsv10-5");
-    expect(deriveOnDiskSetCode("sv10.5w")).toBe("rsv10-5");
-  });
-
-  it("leaves already-canonical codes alone", () => {
-    expect(deriveOnDiskSetCode("sve")).toBe("sve");
-    expect(deriveOnDiskSetCode("mee")).toBe("mee");
+  it("is false for legacy and unknown set ids", () => {
+    expect(isSelfHostedSetId("swsh12")).toBe(false);
+    expect(isSelfHostedSetId("base1")).toBe(false);
+    expect(isSelfHostedSetId("sm12")).toBe(false);
+    expect(isSelfHostedSetId("nope")).toBe(false);
   });
 });
 
 describe("parseSourceFile (modern _en_ folders)", () => {
   it("parses main sv/me files, stripping _std and -N noise", () => {
-    expect(parseSourceFile("surging-sparks", "sv8_en_149_std.jpg")).toEqual({ tcgdexId: "sv08", localId: "149" });
-    expect(parseSourceFile("scarlet-violet", "sv1_en_068-1.jpg")).toEqual({ tcgdexId: "sv01", localId: "068" });
-    expect(parseSourceFile("151", "sv3-5_en_062_std.jpg")).toEqual({ tcgdexId: "sv03.5", localId: "062" });
-    expect(parseSourceFile("mega-evolution", "me1_en_105_std.jpg")).toEqual({ tcgdexId: "me01", localId: "105" });
-    expect(parseSourceFile("ascended-heroes", "me2-5_en_264_std.jpg")).toEqual({ tcgdexId: "me02.5", localId: "264" });
+    expect(parseSourceFile("surging-sparks", "sv8_en_149_std.jpg")).toEqual({ localId: "149", tcgdexId: "sv08" });
+    expect(parseSourceFile("scarlet-violet", "sv1_en_068-1.jpg")).toEqual({ localId: "068", tcgdexId: "sv01" });
+    expect(parseSourceFile("151", "sv3-5_en_062_std.jpg")).toEqual({ localId: "062", tcgdexId: "sv03.5" });
+    expect(parseSourceFile("mega-evolution", "me1_en_105_std.jpg")).toEqual({ localId: "105", tcgdexId: "me01" });
+    expect(parseSourceFile("ascended-heroes", "me2-5_en_264_std.jpg")).toEqual({ localId: "264", tcgdexId: "me02.5" });
   });
 
   it("handles the four override folders", () => {
-    expect(parseSourceFile("scarlet-violet-promos", "svbsp_en_063_std.jpg")).toEqual({ tcgdexId: "svp", localId: "063" });
-    expect(parseSourceFile("mega-evolution-promos", "mebsp_en_003_std.jpg")).toEqual({ tcgdexId: "mep", localId: "003" });
-    expect(parseSourceFile("black-bolt", "zsv10-5_en_071_std.jpg")).toEqual({ tcgdexId: "sv10.5b", localId: "071" });
-    expect(parseSourceFile("white-flare", "rsv10-5_en_116_std.jpg")).toEqual({ tcgdexId: "sv10.5w", localId: "116" });
+    expect(parseSourceFile("scarlet-violet-promos", "svbsp_en_063_std.jpg")).toEqual({ localId: "063", tcgdexId: "svp" });
+    expect(parseSourceFile("mega-evolution-promos", "mebsp_en_003_std.jpg")).toEqual({ localId: "003", tcgdexId: "mep" });
+    expect(parseSourceFile("black-bolt", "zsv10-5_en_071_std.jpg")).toEqual({ localId: "071", tcgdexId: "sv10.5b" });
+    expect(parseSourceFile("white-flare", "rsv10-5_en_116_std.jpg")).toEqual({ localId: "116", tcgdexId: "sv10.5w" });
   });
 
   it("strips variant suffixes in the SVP promos folder", () => {
-    expect(parseSourceFile("scarlet-violet-promos", "svbsp_en_125-out.jpg")).toEqual({ tcgdexId: "svp", localId: "125" });
-    expect(parseSourceFile("scarlet-violet-promos", "svbsp_en_149_std-1.jpg")).toEqual({ tcgdexId: "svp", localId: "149" });
+    expect(parseSourceFile("scarlet-violet-promos", "svbsp_en_125-out.jpg")).toEqual({ localId: "125", tcgdexId: "svp" });
+    expect(parseSourceFile("scarlet-violet-promos", "svbsp_en_149_std-1.jpg")).toEqual({ localId: "149", tcgdexId: "svp" });
   });
 
   it("parses the SVP legacy promo shapes", () => {
-    expect(parseSourceFile("scarlet-violet-promos", "en_US-Promo_SV-004-mimikyu_ex.jpg")).toEqual({ tcgdexId: "svp", localId: "004" });
-    expect(parseSourceFile("scarlet-violet-promos", "en_US-Promo_SV-SV001-sprigatito.jpg")).toEqual({ tcgdexId: "svp", localId: "001" });
-    expect(parseSourceFile("scarlet-violet-promos", "SVP_209_R_EN.png")).toEqual({ tcgdexId: "svp", localId: "209" });
+    expect(parseSourceFile("scarlet-violet-promos", "en_US-Promo_SV-004-mimikyu_ex.jpg")).toEqual({ localId: "004", tcgdexId: "svp" });
+    expect(parseSourceFile("scarlet-violet-promos", "en_US-Promo_SV-SV001-sprigatito.jpg")).toEqual({ localId: "001", tcgdexId: "svp" });
+    expect(parseSourceFile("scarlet-violet-promos", "SVP_209_R_EN.png")).toEqual({ localId: "209", tcgdexId: "svp" });
   });
 
   it("returns null for legacy / non-modern files", () => {
