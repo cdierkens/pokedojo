@@ -9,6 +9,7 @@ export * from "./components/Checkbox";
 export * from "./components/ConfirmDialog";
 export * from "./components/EmptyState";
 export * from "./components/Field";
+export * from "./components/HoverCard";
 export * from "./components/Image";
 export * from "./components/Input";
 export * from "./components/Label";
