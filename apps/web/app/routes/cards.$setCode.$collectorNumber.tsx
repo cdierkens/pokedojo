@@ -50,9 +50,11 @@ export default function CardDetailRoute() {
             {related.map((r) => (
               <li key={`${r.ref.setCode}-${r.ref.collectorNumber}`}>
                 <CardLink cardRef={r.ref} name={r.name}>
-                  <span className="inline-flex flex-wrap items-baseline gap-x-2">
+                  <span className="flex flex-col">
                     <span>{r.name}</span>
-                    <span className="text-sm text-content-subtle">{r.set.name}</span>
+                    <span className="text-sm text-content-subtle">
+                      {`${r.set.name} · ${r.ref.collectorNumber}${r.regulationMark ? ` · ${r.regulationMark}` : ""}`}
+                    </span>
                   </span>
                 </CardLink>
               </li>

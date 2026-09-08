@@ -71,7 +71,7 @@ describe("CardDetailRoute", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Other prints" })).toBeInTheDocument();
     const relatedLink = screen.getByRole("link", { name: /Charizard ex/ });
     expect(relatedLink).toHaveAttribute("href", "/cards/OBF/26");
-    expect(screen.getByText("Obsidian Flames")).toBeInTheDocument();
+    expect(screen.getByText(/Obsidian Flames · 26/)).toBeInTheDocument();
   });
 
   it("omits the related-prints section when there are none", async () => {
