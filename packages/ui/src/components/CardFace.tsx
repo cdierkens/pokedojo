@@ -24,7 +24,7 @@ export function CardFace({ card, className, ...props }: CardFaceProps) {
         {card.image ? (
           <Image
             alt=""
-            className="h-56 w-40 rounded-lg border border-border"
+            className="h-56 w-40 rounded-xl border border-border overflow-hidden"
             loading="lazy"
             src={card.image}
           />

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { type CardDocIdContext, decideDedupeAction, padLocalId, planCardDocId } from "./plan.js";
+import { padLocalId } from "../card-identity/index.js";
+import { type CardDocIdContext, decideDedupeAction, planCardDocId } from "./plan.js";
 
 const CTX: CardDocIdContext = {
   liveCodes: new Set(["ASC", "MEP", "SSP", "SVP"]),

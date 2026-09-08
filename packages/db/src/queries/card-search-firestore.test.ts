@@ -299,13 +299,14 @@ describe("card-search-firestore", () => {
   });
 
   describe("image resolution", () => {
-    it("appends the high.webp variant to TCGdex base image URLs", async () => {
+    it("builds the self-hosted image URL from setId and localId", async () => {
       const db = buildMockDb([], {
         "SSP-076": {
           category: "Pokemon",
-          image: "https://assets.tcgdex.net/en/sv/sv08/076",
+          localId: "76",
           name: "Latias ex",
           regulationMark: "H",
+          setId: "sv08",
           setName: "Surging Sparks",
         },
       });
@@ -313,14 +314,33 @@ describe("card-search-firestore", () => {
 
       const result = await Effect.runPromise(search.getByDocId("SSP-076"));
 
-      expect(result?.image).toBe("https://assets.tcgdex.net/en/sv/sv08/076/high.webp");
+      expect(result?.image).toBe("https://storage.googleapis.com/cdn.pokedojo.pro/sv08/076.jpg");
     });
 
-    it("leaves already-resolvable image URLs untouched", async () => {
+    it("falls back to the stored TCGdex image for legacy (non-self-hosted) sets", async () => {
+      const db = buildMockDb([], {
+        "SIT-123": {
+          category: "Pokemon",
+          image: "https://assets.tcgdex.net/en/swsh/swsh12/123",
+          localId: "123",
+          name: "Test Card",
+          regulationMark: "G",
+          setId: "swsh12",
+          setName: "Silver Tempest",
+        },
+      });
+      const search = makeCardSearch(db);
+
+      const result = await Effect.runPromise(search.getByDocId("SIT-123"));
+
+      expect(result?.image).toBe("https://assets.tcgdex.net/en/swsh/swsh12/123/high.webp");
+    });
+
+    it("returns null for a card missing setId", async () => {
       const db = buildMockDb([], {
         "SSP-076": {
           category: "Pokemon",
-          image: "https://assets.tcgdex.net/en/sv/sv08/076/high.webp",
+          localId: "76",
           name: "Latias ex",
           regulationMark: "H",
           setName: "Surging Sparks",
@@ -330,7 +350,24 @@ describe("card-search-firestore", () => {
 
       const result = await Effect.runPromise(search.getByDocId("SSP-076"));
 
-      expect(result?.image).toBe("https://assets.tcgdex.net/en/sv/sv08/076/high.webp");
+      expect(result?.image).toBeNull();
+    });
+
+    it("returns null for a card missing localId", async () => {
+      const db = buildMockDb([], {
+        "SSP-076": {
+          category: "Pokemon",
+          name: "Latias ex",
+          regulationMark: "H",
+          setId: "sv08",
+          setName: "Surging Sparks",
+        },
+      });
+      const search = makeCardSearch(db);
+
+      const result = await Effect.runPromise(search.getByDocId("SSP-076"));
+
+      expect(result?.image).toBeNull();
     });
   });
 
