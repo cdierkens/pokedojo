@@ -5,7 +5,12 @@
  * Multi-token queries use the first token for the indexed query and
  * intersect remaining tokens client-side.
  */
-import { normalizeRegMark, regMarkFloor } from "@pokedojo/logic";
+import {
+  DEFAULT_PADDING_WIDTH,
+  normalizeRegMark,
+  padLocalId,
+  regMarkFloor,
+} from "@pokedojo/logic";
 import { Effect, Layer } from "effect";
 
 import type { CardSearchOptions, CardSearchQueryError, CardSearchResult } from "./card-search.js";
@@ -19,11 +24,12 @@ import { classifyFirestoreError } from "./errors.js";
 // ---------------------------------------------------------------------------
 
 const CARDS_COLLECTION = "cards";
+const SETS_COLLECTION = "sets";
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
 
 // ---------------------------------------------------------------------------
-// Helpers
+// Implementation
 // ---------------------------------------------------------------------------
 
 export function makeCardSearch(db: FirebaseFirestore.Firestore): CardSearch {
@@ -69,6 +75,87 @@ export function makeCardSearch(db: FirebaseFirestore.Firestore): CardSearch {
         },
       }).pipe(
         Effect.withSpan("db.cardSearch.getByDocId", { attributes: { "db.cardSearch.docId": docId } }),
+      ),
+
+    getByRef: (ref) =>
+      Effect.gen(function* () {
+        const setDoc = yield* Effect.tryPromise({
+          catch: (err) => classifyFirestoreError("cardSearch.getByRef.setLookup", err),
+          try: () => db.collection(SETS_COLLECTION).doc(ref.setCode).get(),
+        });
+        const setData = setDoc.exists ? setDoc.data() : undefined;
+        const paddingWidth =
+          setData !== undefined && typeof setData.paddingWidth === "number"
+            ? setData.paddingWidth
+            : DEFAULT_PADDING_WIDTH;
+
+        const docId = cardDocId(ref.setCode, ref.collectorNumber, paddingWidth);
+        const cardSnap = yield* Effect.tryPromise({
+          catch: (err) => classifyFirestoreError("cardSearch.getByRef.cardLookup", err),
+          try: () => db.collection(CARDS_COLLECTION).doc(docId).get(),
+        });
+
+        if (!cardSnap.exists) return null;
+        return docToResult(cardSnap.id, cardSnap.data() ?? {});
+      }).pipe(
+        Effect.withSpan("db.cardSearch.getByRef", {
+          attributes: {
+            "db.cardSearch.collectorNumber": ref.collectorNumber,
+            "db.cardSearch.setCode": ref.setCode,
+          },
+        }),
+      ),
+
+    getByRefs: (refs) =>
+      Effect.gen(function* () {
+        const uniqueSetCodes = Array.from(new Set(refs.map((r) => r.setCode)));
+        const setSnaps = yield* Effect.all(
+          uniqueSetCodes.map((setCode) =>
+            Effect.tryPromise({
+              catch: (err) => classifyFirestoreError("cardSearch.getByRefs.setLookup", err),
+              try: () => db.collection(SETS_COLLECTION).doc(setCode).get(),
+            }).pipe(Effect.map((snap) => ({ setCode, snap }))),
+          ),
+          { concurrency: "unbounded" },
+        );
+
+        const paddingBySet = new Map<string, number>();
+        for (const { setCode, snap } of setSnaps) {
+          const data = snap.exists ? snap.data() : undefined;
+          paddingBySet.set(
+            setCode,
+            data !== undefined && typeof data.paddingWidth === "number"
+              ? data.paddingWidth
+              : DEFAULT_PADDING_WIDTH,
+          );
+        }
+
+        const cardSnaps = yield* Effect.all(
+          refs.map((ref) => {
+            const docId = cardDocId(
+              ref.setCode,
+              ref.collectorNumber,
+              paddingBySet.get(ref.setCode) ?? DEFAULT_PADDING_WIDTH,
+            );
+            return Effect.tryPromise({
+              catch: (err) => classifyFirestoreError("cardSearch.getByRefs.cardLookup", err),
+              try: () => db.collection(CARDS_COLLECTION).doc(docId).get(),
+            });
+          }),
+          { concurrency: "unbounded" },
+        );
+
+        const results: CardSearchResult[] = [];
+        for (const snap of cardSnaps) {
+          if (snap.exists) {
+            results.push(docToResult(snap.id, snap.data() ?? {}));
+          }
+        }
+        return results;
+      }).pipe(
+        Effect.withSpan("db.cardSearch.getByRefs", {
+          attributes: { "db.cardSearch.refCount": refs.length },
+        }),
       ),
 
     listStandard: (opts) =>
@@ -135,10 +222,20 @@ export function makeCardSearch(db: FirebaseFirestore.Firestore): CardSearch {
 // Implementation
 // ---------------------------------------------------------------------------
 
+function cardDocId(setCode: string, collectorNumber: number, paddingWidth: number): string {
+  return `${setCode}-${padLocalId(String(collectorNumber), paddingWidth)}`;
+}
+
 function docToResult(docId: string, data: FirebaseFirestore.DocumentData): CardSearchResult {
   return {
     abilities: Array.isArray(data.abilities) ? data.abilities : null,
-    attacks: Array.isArray(data.attacks) ? data.attacks : null,
+    attacks: Array.isArray(data.attacks)
+      ? data.attacks.map((a) =>
+          a !== null && typeof a === "object" && typeof a.damage === "number"
+            ? { ...a, damage: String(a.damage) }
+            : a,
+        )
+      : null,
     category: typeof data.category === "string" ? data.category : null,
     dexId: Array.isArray(data.dexId) ? data.dexId.filter((n: unknown): n is number => typeof n === "number") : null,
     docId,

@@ -54,10 +54,10 @@ const TRAINER: CardFaceData = {
 };
 
 describe("CardFace", () => {
-  it("renders the scanned image with the card name as alt text", () => {
+  it("renders the scanned image as decorative alongside the text", () => {
     render(<CardFace card={CHARIZARD} />);
 
-    const img = screen.getByAltText("Charizard ex");
+    const img = screen.getByAltText("");
     expect(img).toHaveAttribute("src", "https://assets.tcgdex.net/en/sv/sv08/076");
   });
 

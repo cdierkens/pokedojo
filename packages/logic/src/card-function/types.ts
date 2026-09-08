@@ -32,7 +32,7 @@ export interface CardFaceAbility {
 }
 
 export interface CardFaceAttack {
-  readonly cost?: string[];
+  readonly cost?: readonly string[];
   readonly damage?: string;
   readonly effect?: string;
   readonly name?: string;

@@ -68,6 +68,8 @@ export interface ResolvedCard {
   readonly legality: LegalityStatus;
   /** Card name as printed */
   readonly name: string;
+  /** Rarity label (e.g., "Double Rare", "Special Illustration Rare"). */
+  readonly rarity?: string;
   /** Canonical reference (set code + collector number) */
   readonly ref: CardReference;
   /** Regulation mark (e.g., "G", "H") — may be absent for older cards */

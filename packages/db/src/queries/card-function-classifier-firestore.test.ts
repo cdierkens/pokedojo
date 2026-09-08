@@ -55,6 +55,8 @@ function makeMockDb(docs: Record<string, Record<string, unknown>>) {
 
 const CARD_SEARCH_FAKE: CardSearch = {
   getByDocId: (id) => Effect.succeed(makeCard(id)),
+  getByRef: () => Effect.succeed(null),
+  getByRefs: () => Effect.succeed([]),
   listStandard: () => Effect.succeed([]),
   searchByToken: () => Effect.succeed([]),
   searchByTokens: () => Effect.succeed([]),
@@ -137,6 +139,8 @@ describe("CardFunctionClassifier", () => {
   it("fails with CardFunctionClassifyError when the card is not found", async () => {
     const noCard: CardSearch = {
       getByDocId: () => Effect.succeed(null),
+      getByRef: () => Effect.succeed(null),
+      getByRefs: () => Effect.succeed([]),
       listStandard: () => Effect.succeed([]),
       searchByToken: () => Effect.succeed([]),
       searchByTokens: () => Effect.succeed([]),

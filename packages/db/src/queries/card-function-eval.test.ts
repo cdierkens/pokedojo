@@ -38,6 +38,8 @@ function makeCard(cardId: string): CardSearchResult {
 
 const CARD_SEARCH_FAKE: CardSearch = {
   getByDocId: (id) => Effect.succeed(makeCard(id)),
+  getByRef: () => Effect.succeed(null),
+  getByRefs: () => Effect.succeed([]),
   listStandard: () => Effect.succeed([]),
   searchByToken: () => Effect.succeed([]),
   searchByTokens: () => Effect.succeed([]),
@@ -90,6 +92,8 @@ describe("runCardFunctionEval", () => {
   it("never fails the whole eval on a per-case error", async () => {
     const noCard: CardSearch = {
       getByDocId: () => Effect.succeed(null),
+      getByRef: () => Effect.succeed(null),
+      getByRefs: () => Effect.succeed([]),
       listStandard: () => Effect.succeed([]),
       searchByToken: () => Effect.succeed([]),
       searchByTokens: () => Effect.succeed([]),
