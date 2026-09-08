@@ -132,6 +132,7 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 | [Transformer Framework](specs/2026-05-27-transformer-framework.md) | 2026-05-27 | Approved | Oracle |
 | [Pipeline Orchestrator](specs/2026-05-28-pipeline-orchestrator.md) | 2026-05-28 | Draft | Oracle |
 | [Context Grounding](specs/2026-05-29-context-grounding.md) | 2026-05-29 | Draft | Oracle |
+| [Local Transcript Backfill](specs/2026-09-06-local-transcript-backfill.md) | 2026-09-06 | Implemented | Oracle |
 | [Play Like a Pro v2](specs/play-like-a-pro-v2.md) | — | Draft | Lab |
 
 ### Design Documents (Superpowers)
@@ -149,6 +150,7 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 | [Phase 1 Archive Foundation](superpowers/plans/2026-05-19-phase-1-archive-data-foundation.md) | 2026-05-19 | Implemented |
 | [Seed Pipeline](superpowers/plans/2026-05-21-seed-pipeline.md) | 2026-05-21 | Implemented |
 | [Firestore Env Scoping](superpowers/plans/2026-05-21-firestore-env-scoping-plan.md) | 2026-05-21 | Implemented |
+| [Local Transcript Backfill](superpowers/plans/2026-09-06-local-transcript-backfill.md) | 2026-09-06 | Implemented |
 
 ### Research & Content
 
