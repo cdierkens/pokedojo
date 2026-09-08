@@ -28,17 +28,17 @@ describe("cardImageUrl", () => {
 
 describe("parseTcgdexCardId", () => {
   it("parses sv/N sets and pads the numeric set part to 2, keeping the collector number raw", () => {
-    expect(parseTcgdexCardId("sv6-092")).toEqual({ setId: "sv06", localId: "092" });
-    expect(parseTcgdexCardId("sv10-189")).toEqual({ setId: "sv10", localId: "189" });
-    expect(parseTcgdexCardId("sv6-92")).toEqual({ setId: "sv06", localId: "92" });
+    expect(parseTcgdexCardId("sv6-092")).toEqual({ localId: "092", setId: "sv06" });
+    expect(parseTcgdexCardId("sv10-189")).toEqual({ localId: "189", setId: "sv10" });
+    expect(parseTcgdexCardId("sv6-92")).toEqual({ localId: "92", setId: "sv06" });
   });
 
   it("parses swsh sets with an already-2-digit numeric part unchanged", () => {
-    expect(parseTcgdexCardId("swsh12-123")).toEqual({ setId: "swsh12", localId: "123" });
+    expect(parseTcgdexCardId("swsh12-123")).toEqual({ localId: "123", setId: "swsh12" });
   });
 
   it("parses me sets", () => {
-    expect(parseTcgdexCardId("me2-93")).toEqual({ setId: "me02", localId: "93" });
+    expect(parseTcgdexCardId("me2-93")).toEqual({ localId: "93", setId: "me02" });
   });
 
   it("returns null for malformed ids", () => {

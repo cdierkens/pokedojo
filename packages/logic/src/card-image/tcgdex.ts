@@ -11,7 +11,7 @@ export interface TcgdexCardId {
  * 2 digits so "sv6" → "sv06" (TCGdex canonical). Sets whose numeric part is
  * already ≥ 2 digits (e.g. "swsh12") are unchanged.
  */
-export function parseTcgdexCardId(cardId: string): TcgdexCardId | null {
+export function parseTcgdexCardId(cardId: string): null | TcgdexCardId {
   const match = /^([a-z]+)(\d{1,2})-(\d+[A-Z]?)$/i.exec(cardId);
   if (match === null) return null;
   const setGroup = match[1] ?? "";

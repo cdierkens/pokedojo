@@ -3,6 +3,7 @@
  */
 export * from "./card-dedupe/index.js";
 export * from "./card-function/index.js";
+export * from "./card-image/index.js";
 export * from "./card-registry/index.js";
 export * from "./deck-audit/index.js";
 export * from "./dojo/index.js";
