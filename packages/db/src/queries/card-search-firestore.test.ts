@@ -8,7 +8,11 @@ import { makeCardSearch } from "./card-search-firestore.js";
 // Mock helpers
 // ---------------------------------------------------------------------------
 
-function buildMockDb(queryResults: Record<string, unknown>[], docLookup?: Record<string, null | Record<string, unknown>>) {
+function buildMockDb(
+  queryResults: Record<string, unknown>[],
+  docLookup?: Record<string, null | Record<string, unknown>>,
+  setsDocLookup?: Record<string, null | Record<string, unknown>>,
+) {
   const mockLimit = vi.fn().mockReturnThis();
   const mockGet = vi.fn().mockResolvedValue({
     docs: queryResults.map((data, i) => ({
@@ -28,18 +32,34 @@ function buildMockDb(queryResults: Record<string, unknown>[], docLookup?: Record
     };
   });
 
-  const mockCollection = vi.fn().mockReturnValue({
-    doc: mockDoc,
-    get: mockGet,
-    limit: mockLimit,
-    where: vi.fn().mockReturnValue({
+  const mockSetDoc = vi.fn().mockImplementation((setCode: string) => {
+    const data = setsDocLookup?.[setCode] ?? null;
+    return {
+      get: vi.fn().mockResolvedValue({
+        data: () => data ?? undefined,
+        exists: data !== null,
+        id: setCode,
+      }),
+    };
+  });
+
+  const mockCollection = vi.fn().mockImplementation((name: string) => {
+    if (name === "sets") {
+      return { doc: mockSetDoc };
+    }
+    return {
+      doc: mockDoc,
       get: mockGet,
-      limit: vi.fn().mockReturnValue({ get: mockGet }),
+      limit: mockLimit,
       where: vi.fn().mockReturnValue({
         get: mockGet,
         limit: vi.fn().mockReturnValue({ get: mockGet }),
+        where: vi.fn().mockReturnValue({
+          get: mockGet,
+          limit: vi.fn().mockReturnValue({ get: mockGet }),
+        }),
       }),
-    }),
+    };
   });
 
   return {
@@ -311,6 +331,90 @@ describe("card-search-firestore", () => {
       const result = await Effect.runPromise(search.getByDocId("SSP-076"));
 
       expect(result?.image).toBe("https://assets.tcgdex.net/en/sv/sv08/076/high.webp");
+    });
+  });
+
+  describe("getByRef", () => {
+    it("resolves padding width from the set doc and returns the card face", async () => {
+      const db = buildMockDb(
+        [],
+        { "SSP-076": CHARIZARD_EX },
+        { SSP: { liveCode: "SSP", name: "Surging Sparks", paddingWidth: 3 } },
+      );
+      const search = makeCardSearch(db);
+
+      const result = await Effect.runPromise(search.getByRef({ collectorNumber: 76, setCode: "SSP" }));
+
+      expect(result).not.toBeNull();
+      expect(result?.docId).toBe("SSP-076");
+      expect(result).toMatchObject({ name: "Charizard ex", regulationMark: "H" });
+    });
+
+    it("returns null when the card does not exist", async () => {
+      const db = buildMockDb([], {}, { SSP: { liveCode: "SSP", paddingWidth: 3 } });
+      const search = makeCardSearch(db);
+
+      const result = await Effect.runPromise(search.getByRef({ collectorNumber: 76, setCode: "SSP" }));
+
+      expect(result).toBeNull();
+    });
+
+    it("defaults padding width to 3 when the set doc is missing", async () => {
+      const db = buildMockDb([], { "SSP-123": CHARIZARD_EX });
+      const search = makeCardSearch(db);
+
+      const result = await Effect.runPromise(search.getByRef({ collectorNumber: 123, setCode: "SSP" }));
+
+      expect(result?.docId).toBe("SSP-123");
+    });
+
+    it("normalizes numeric attack damage to a string", async () => {
+      const db = buildMockDb(
+        [],
+        { "SSP-076": { ...CHARIZARD_EX, attacks: [{ cost: ["Colorless"], damage: 90, name: "Tail Smash" }] } },
+        { SSP: { liveCode: "SSP", paddingWidth: 3 } },
+      );
+      const search = makeCardSearch(db);
+
+      const result = await Effect.runPromise(search.getByRef({ collectorNumber: 76, setCode: "SSP" }));
+
+      expect(result?.attacks?.[0]?.damage).toBe("90");
+    });
+  });
+
+  describe("getByRefs", () => {
+    it("resolves multiple refs and returns found faces", async () => {
+      const db = buildMockDb(
+        [],
+        { "SSP-076": CHARIZARD_EX, "TWM-167": LEGACY_ENERGY },
+        { SSP: { paddingWidth: 3 }, TWM: { paddingWidth: 3 } },
+      );
+      const search = makeCardSearch(db);
+
+      const results = await Effect.runPromise(
+        search.getByRefs([
+          { collectorNumber: 76, setCode: "SSP" },
+          { collectorNumber: 167, setCode: "TWM" },
+        ]),
+      );
+
+      expect(results).toHaveLength(2);
+      expect(results.map((r) => r.docId).sort()).toEqual(["SSP-076", "TWM-167"]);
+    });
+
+    it("skips refs whose cards are missing", async () => {
+      const db = buildMockDb([], { "SSP-076": CHARIZARD_EX }, { SSP: { paddingWidth: 3 } });
+      const search = makeCardSearch(db);
+
+      const results = await Effect.runPromise(
+        search.getByRefs([
+          { collectorNumber: 76, setCode: "SSP" },
+          { collectorNumber: 999, setCode: "SSP" },
+        ]),
+      );
+
+      expect(results).toHaveLength(1);
+      expect(results[0]?.docId).toBe("SSP-076");
     });
   });
 });

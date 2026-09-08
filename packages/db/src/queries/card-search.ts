@@ -6,6 +6,8 @@
  * Single-token queries use a direct Firestore index. Multi-token queries use
  * the rarest token for the indexed query and filter remaining tokens client-side.
  */
+import type { CardReference } from "@pokedojo/logic";
+
 import { Context, Effect } from "effect";
 
 import type { FirestoreInfraError } from "./errors.js";
@@ -43,6 +45,24 @@ export interface CardSearch {
   readonly getByDocId: (
     docId: string,
   ) => Effect.Effect<CardSearchResult | null, CardSearchQueryError>;
+
+  /**
+   * Look up a single card by its structured reference (set code + collector
+   * number). Resolves the set's padding width to build the doc ID. Returns
+   * null when no card matches.
+   */
+  readonly getByRef: (
+    ref: CardReference,
+  ) => Effect.Effect<CardSearchResult | null, CardSearchQueryError>;
+
+  /**
+   * Batch lookup of cards by reference. Resolves each set's padding width and
+   * reads docs in parallel, skipping refs whose card does not exist. Used for
+   * bulk prefetch (e.g. decklist pages).
+   */
+  readonly getByRefs: (
+    refs: readonly CardReference[],
+  ) => Effect.Effect<CardSearchResult[], CardSearchQueryError>;
 
   /**
    * Enumerate Standard-legal (H-on) cards, optionally narrowed to a regulation
