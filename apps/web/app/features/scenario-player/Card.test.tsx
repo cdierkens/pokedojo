@@ -14,13 +14,13 @@ describe('Card', () => {
     render(<Card cardId="swsh12-123" />);
     const img = screen.getByAltText('swsh12-123');
     expect(img).toBeInTheDocument();
-    expect(img).toHaveAttribute('src', 'https://assets.tcgdex.net/en/swsh/swsh12/123/high.webp');
+    expect(img).toHaveAttribute('src', 'https://cdn.pokedojo.pro/swsh12/123.jpg');
   });
 
   it('pads single-digit set numbers for SV era cards', () => {
     render(<Card cardId="sv6-092" />);
     const img = screen.getByAltText('sv6-092');
-    expect(img).toHaveAttribute('src', 'https://assets.tcgdex.net/en/sv/sv06/092/high.webp');
+    expect(img).toHaveAttribute('src', 'https://cdn.pokedojo.pro/sv06/092.jpg');
   });
 
   it('applies size classes correctly', () => {
