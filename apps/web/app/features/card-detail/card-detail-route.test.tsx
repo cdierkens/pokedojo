@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { createRoutesStub } from "react-router";
 import { describe, expect, it } from "vitest";
 
-import CardDetailRoute, { meta } from "./cards.$setCode.$collectorNumber";
+import CardDetailRoute, { meta } from "~/routes/cards.$setCode.$collectorNumber";
 
 const CHARIZARD = {
   abilities: [{ effect: "Once during your turn", name: "Infernal Reign", type: "Ability" }],
