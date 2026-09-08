@@ -51,4 +51,14 @@ describe("CardFaceSchema", () => {
     const card = decode({ ...FIXTURE, category: "Pokemon", docId: "SSP-076", searchTokens: ["charizard"] });
     expect(card.name).toBe("Charizard ex");
   });
+
+  it("rejects numeric attack damage at the boundary", () => {
+    expect(() =>
+      decode({ ...FIXTURE, attacks: [{ cost: ["Colorless"], damage: 90, name: "Tail Smash" }] }),
+    ).toThrow();
+  });
+
+  it("rejects a missing required name", () => {
+    expect(() => decode({ ...FIXTURE, name: undefined })).toThrow();
+  });
 });
