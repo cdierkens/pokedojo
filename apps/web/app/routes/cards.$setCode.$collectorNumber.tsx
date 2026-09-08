@@ -53,7 +53,7 @@ export default function CardDetailRoute() {
                   <span className="flex flex-col">
                     <span>{r.name}</span>
                     <span className="text-sm text-content-subtle">
-                      {`${r.set.name} · ${r.ref.collectorNumber}${r.regulationMark ? ` · ${r.regulationMark}` : ""}`}
+                      {`${r.set.name} · ${r.ref.collectorNumber}${r.rarity ? ` · ${r.rarity}` : ""}${r.regulationMark ? ` · ${r.regulationMark}` : ""}`}
                     </span>
                   </span>
                 </CardLink>

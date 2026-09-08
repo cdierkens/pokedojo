@@ -129,6 +129,7 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
               : false,
           },
           name: typeof data.name === "string" ? data.name : "",
+          rarity: typeof data.rarity === "string" ? data.rarity : undefined,
           ref,
           regulationMark: typeof data.regulationMark === "string" ? data.regulationMark : undefined,
           set: {
@@ -173,6 +174,7 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
                   : false,
               },
               name: typeof data.name === "string" ? data.name : "",
+              rarity: typeof data.rarity === "string" ? data.rarity : undefined,
               ref: { collectorNumber, setCode },
               regulationMark: typeof data.regulationMark === "string" ? data.regulationMark : undefined,
               set: {
@@ -239,6 +241,7 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
               effect: typeof data.effect === "string" ? data.effect : undefined,
               legality: { expanded: true, standard: true },
               name: typeof data.name === "string" ? data.name : name,
+              rarity: typeof data.rarity === "string" ? data.rarity : undefined,
               ref: { collectorNumber, setCode },
               regulationMark: reg,
               set: {

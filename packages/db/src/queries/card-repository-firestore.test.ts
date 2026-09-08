@@ -68,6 +68,7 @@ describe("card-repository-firestore", () => {
           "SSP-076": {
             category: "Pokemon",
             name: "Latias ex",
+            rarity: "Double Rare",
             regulationMark: "H",
           },
         },
@@ -91,6 +92,7 @@ describe("card-repository-firestore", () => {
       expect(result.ref).toEqual({ collectorNumber: 76, setCode: "SSP" });
       expect(result.legality.standard).toBe(true);
       expect(result.regulationMark).toBe("H");
+      expect(result.rarity).toBe("Double Rare");
       expect(result.set.name).toBe("Surging Sparks");
       expect(result.supertype).toBe("Pokémon");
     });

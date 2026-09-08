@@ -39,6 +39,7 @@ async function renderDetail(overrides?: Record<string, unknown>) {
         related: [
           {
             name: "Charizard ex",
+            rarity: "Double Rare",
             ref: { collectorNumber: 26, setCode: "OBF" },
             set: { liveCode: "OBF", name: "Obsidian Flames", releaseDate: "", tcgdexId: "sv03" },
             supertype: "Pokémon",
@@ -71,7 +72,7 @@ describe("CardDetailRoute", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Other prints" })).toBeInTheDocument();
     const relatedLink = screen.getByRole("link", { name: /Charizard ex/ });
     expect(relatedLink).toHaveAttribute("href", "/cards/OBF/26");
-    expect(screen.getByText(/Obsidian Flames · 26/)).toBeInTheDocument();
+    expect(screen.getByText(/Obsidian Flames · 26 · Double Rare/)).toBeInTheDocument();
   });
 
   it("omits the related-prints section when there are none", async () => {
