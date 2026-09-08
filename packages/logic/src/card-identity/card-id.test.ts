@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { cardDocId } from "./doc-id.js";
 import { DEFAULT_PADDING_WIDTH, padLocalId } from "./pad.js";
 
 describe("padLocalId", () => {
@@ -29,5 +30,16 @@ describe("padLocalId", () => {
 describe("DEFAULT_PADDING_WIDTH", () => {
   it("is 3", () => {
     expect(DEFAULT_PADDING_WIDTH).toBe(3);
+  });
+});
+
+describe("cardDocId", () => {
+  it("builds {liveCode}-{paddedLocalId}", () => {
+    expect(cardDocId("SSP", "76", 3)).toBe("SSP-076");
+    expect(cardDocId("MEW", "4", 3)).toBe("MEW-004");
+  });
+
+  it("keeps non-numeric localIds verbatim", () => {
+    expect(cardDocId("SVP", "TG017", 3)).toBe("SVP-TG017");
   });
 });
