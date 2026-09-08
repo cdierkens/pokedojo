@@ -29,6 +29,9 @@ storybook-static/
 apps/ingest/data/contexts/*.json
 apps/ingest/data/contexts/.chrome-profile-*
 
+# Local card image dataset + canonical reorg output (served from GCS/CDN)
+docs/assets/
+
 # Decompiled third-party assemblies (research only; never commit)
 .scratch/decomp/
 .envrc
