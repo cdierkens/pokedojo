@@ -949,13 +949,11 @@ describe("CardPreview", () => {
     expect(screen.getByTestId("card-preview-skeleton")).toBeInTheDocument();
   });
 
-  it("renders an error with a retry action", () => {
-    const onRetry = vi.fn();
-    render(<CardPreview card={null} onRetry={onRetry} status="error" />);
+  it("renders an informative error without a retry button", () => {
+    render(<CardPreview card={null} status="error" />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-
-    expect(onRetry).toHaveBeenCalledOnce();
+    expect(screen.getByText(/Couldn't load this card/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });
 ```
@@ -975,7 +973,6 @@ import type { CardFace as CardFaceData } from "@pokedojo/logic";
 import React from "react";
 
 import { cn } from "../lib/utils";
-import { Button } from "./Button";
 import { CardFaceBody } from "./CardFaceBody";
 import { Image } from "./Image";
 import { Skeleton } from "./Skeleton";
@@ -984,16 +981,18 @@ export type CardPreviewStatus = "error" | "idle" | "loading" | "success";
 
 export interface CardPreviewProps extends React.HTMLAttributes<HTMLDivElement> {
   card: CardFaceData | null;
-  onRetry?: () => void;
   status: CardPreviewStatus;
 }
 
 /**
  * Compact card preview for hover popovers: a small decorative image on top and
  * the full card text below (reuses CardFaceBody). Renders a skeleton while
- * loading and an inline error with a retry action on failure.
+ * loading and an informative error on failure. The error state is
+ * NON-INTERACTIVE (no retry button) because the preview renders inside a RAC
+ * Tooltip, which cannot host focusable content — recovery is click-through to
+ * the detail page, and each re-open of the popover re-fetches automatically.
  */
-export function CardPreview({ card, className, onRetry, status, ...props }: CardPreviewProps) {
+export function CardPreview({ card, className, status, ...props }: CardPreviewProps) {
   if (card !== null) {
     return (
       <div className={cn("flex flex-col gap-3", className)} {...props}>
@@ -1024,11 +1023,6 @@ export function CardPreview({ card, className, onRetry, status, ...props }: Card
   return (
     <div className={cn("space-y-3", className)} {...props}>
       <p className="text-sm text-content-secondary">Couldn&apos;t load this card.</p>
-      {onRetry ? (
-        <Button onClick={onRetry} size="sm" variant="outline">
-          Retry
-        </Button>
-      ) : null}
     </div>
   );
 }
@@ -1498,23 +1492,6 @@ describe("useCardFace", () => {
     await waitFor(() => expect(result.current.status).toBe("error"));
     expect(result.current.card).toBeNull();
   });
-
-  it("retries after an error", async () => {
-    fetchMock.mockResolvedValueOnce({ ok: false, status: 500 });
-    fetchMock.mockResolvedValueOnce({
-      json: () => Promise.resolve(CARD_JSON),
-      ok: true,
-    });
-
-    const { result } = renderHook(() => useCardFace(REF));
-
-    await waitFor(() => expect(result.current.status).toBe("error"));
-
-    result.current.retry();
-
-    await waitFor(() => expect(result.current.status).toBe("success"));
-    expect(result.current.card?.name).toBe("Charizard ex");
-  });
 });
 ```
 
@@ -1542,7 +1519,6 @@ export type CardFaceStatus = "error" | "idle" | "loading" | "success";
 
 export interface UseCardFaceResult {
   card: CardFace | null;
-  retry: () => void;
   status: CardFaceStatus;
 }
 
@@ -1552,6 +1528,7 @@ const decodeCardFace = Schema.decodeUnknownSync(CardFaceSchema, { onExcessProper
  * Resolves a card face by reference. Returns instantly from the module cache
  * when present; otherwise fetches the JSON resource route. Because this hook is
  * mounted only while a HoverCard preview is open, the fetch is lazy per card.
+ * No retry API: each open of the preview remounts the hook and re-fetches.
  */
 export function useCardFace(ref: CardReference): UseCardFaceResult {
   const key = cardCacheKey(ref);
@@ -1593,14 +1570,14 @@ export function useCardFace(ref: CardReference): UseCardFaceResult {
     load();
   }, [load]);
 
-  return { card, retry: load, status };
+  return { card, status };
 }
 ```
 
 - [ ] **Step 4: Run the test to verify it passes**
 
 Run: `pnpm --filter web test app/features/card-detail/useCardFace.test.ts`
-Expected: PASS (4 tests).
+Expected: PASS (3 tests).
 
 - [ ] **Step 5: Typecheck + commit**
 
@@ -1735,8 +1712,8 @@ function CardLinkPreview({ card, cardRef }: { card?: CardFaceData; cardRef: Card
 }
 
 function LazyCardPreview({ cardRef }: { cardRef: CardReference }) {
-  const { card, retry, status } = useCardFace(cardRef);
-  return <CardPreview card={card} onRetry={retry} status={status} />;
+  const { card, status } = useCardFace(cardRef);
+  return <CardPreview card={card} status={status} />;
 }
 ```
 
