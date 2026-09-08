@@ -69,7 +69,9 @@ describe("CardDetailRoute", () => {
     expect(screen.getByText("HP 330")).toBeInTheDocument();
     expect(screen.getByText("Infernal Reign")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Other prints" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Charizard ex" })).toHaveAttribute("href", "/cards/OBF/26");
+    const relatedLink = screen.getByRole("link", { name: /Charizard ex/ });
+    expect(relatedLink).toHaveAttribute("href", "/cards/OBF/26");
+    expect(screen.getByText("Obsidian Flames")).toBeInTheDocument();
   });
 
   it("omits the related-prints section when there are none", async () => {

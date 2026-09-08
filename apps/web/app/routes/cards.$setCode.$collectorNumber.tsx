@@ -49,7 +49,12 @@ export default function CardDetailRoute() {
           <ul className="mt-3 space-y-1">
             {related.map((r) => (
               <li key={`${r.ref.setCode}-${r.ref.collectorNumber}`}>
-                <CardLink cardRef={r.ref} name={r.name} />
+                <CardLink cardRef={r.ref} name={r.name}>
+                  <span className="inline-flex flex-wrap items-baseline gap-x-2">
+                    <span>{r.name}</span>
+                    <span className="text-sm text-content-subtle">{r.set.name}</span>
+                  </span>
+                </CardLink>
               </li>
             ))}
           </ul>
