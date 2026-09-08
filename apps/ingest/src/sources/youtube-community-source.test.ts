@@ -138,7 +138,10 @@ describe("youtube-community-source", () => {
       );
 
       vi.mocked(mockTranscript.getTranscript).mockReturnValue(
-        Effect.succeed("Today we're looking at Charizard ex"),
+        Effect.succeed([
+          { duration: 3000, lang: "en", offset: 0, text: "Today we're looking at" },
+          { duration: 2000, lang: "en", offset: 3000, text: "Charizard ex" },
+        ]),
       );
 
       vi.mocked(mockBq.loadItems).mockReturnValue(
@@ -178,6 +181,10 @@ describe("youtube-community-source", () => {
 
       const meta = row.metadata as Record<string, unknown>; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- test access
       expect(meta.transcript_text).toBe("Today we're looking at Charizard ex");
+      expect(meta.transcript_entries).toEqual([
+        { duration: 3000, lang: "en", offset: 0, text: "Today we're looking at" },
+        { duration: 2000, lang: "en", offset: 3000, text: "Charizard ex" },
+      ]);
       expect(meta.view_count).toBe(15000);
       expect(meta.duration_seconds).toBe(765);
 

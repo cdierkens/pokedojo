@@ -21,10 +21,11 @@ import { Effect } from "effect";
 
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
-import type { TranscriptService, YouTubeApiClient } from "../youtube/index.js";
+import type { TranscriptEntry, TranscriptService, YouTubeApiClient } from "../youtube/index.js";
 
 import { stableContentHash } from "../bigquery/schema.js";
 import { isOnTopic } from "../content-filter.js";
+import { flattenTranscript } from "../youtube/index.js";
 
 // --- Watermark ---
 
@@ -213,9 +214,9 @@ export const makeYouTubeCommunitySource = (deps: {
       }
 
       // 2. Fetch transcript (skip for refresh-only — already have it)
-      let transcript: null | string = null;
+      let transcriptEntries: null | readonly TranscriptEntry[] = null;
       if (!isRefresh) {
-        transcript = yield* Effect.mapError(
+        transcriptEntries = yield* Effect.mapError(
           deps.transcript.getTranscript(videoId),
           (e) => new WorkError(`Transcript fetch failed for ${videoId}: ${e.message}`, e),
         );
@@ -234,7 +235,8 @@ export const makeYouTubeCommunitySource = (deps: {
         last_refreshed_at: now,
         like_count: video.likeCount,
         thumbnail_url: video.thumbnailUrl,
-        transcript_text: transcript,
+        transcript_entries: transcriptEntries,
+        transcript_text: transcriptEntries ? flattenTranscript(transcriptEntries) : null,
         video_id: videoId,
         view_count: video.viewCount,
       };

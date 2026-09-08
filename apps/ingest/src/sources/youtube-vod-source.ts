@@ -25,11 +25,11 @@ import { Effect } from "effect";
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 import type { TournamentRef, YouTubeApiClient } from "../youtube/index.js";
-import type { TranscriptService } from "../youtube/index.js";
+import type { TranscriptEntry, TranscriptService } from "../youtube/index.js";
 
 import { stableContentHash } from "../bigquery/schema.js";
 import { isOnTopic } from "../content-filter.js";
-import { matchVideoToTournament } from "../youtube/index.js";
+import { flattenTranscript, matchVideoToTournament } from "../youtube/index.js";
 
 // --- Watermark ---
 
@@ -174,7 +174,7 @@ export const makeYouTubeVodSource = (deps: {
         }
 
         // 2. Fetch transcript (null if unavailable)
-        const transcript = yield* Effect.mapError(
+        const transcriptEntries: null | readonly TranscriptEntry[] = yield* Effect.mapError(
           deps.transcript.getTranscript(videoId),
           (e) => new WorkError(`Transcript fetch failed for ${videoId}: ${e.message}`, e),
         );
@@ -206,7 +206,8 @@ export const makeYouTubeVodSource = (deps: {
           thumbnail_url: video.thumbnailUrl,
           tournament_id: match?.tournamentId ?? null,
           tournament_name: match?.tournamentName ?? null,
-          transcript_text: transcript,
+          transcript_entries: transcriptEntries,
+          transcript_text: transcriptEntries ? flattenTranscript(transcriptEntries) : null,
           video_id: videoId,
           view_count: video.viewCount,
         };

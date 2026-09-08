@@ -12,7 +12,6 @@ import { makeTranscriptService } from "../../apps/ingest/src/youtube/index.js";
 import {
   type BackfillSummary,
   discoverMissingTranscripts,
-  UNAVAILABLE_SENTINEL,
   updateTranscript,
 } from "../lib/transcript-bq.js";
 
@@ -129,17 +128,16 @@ export const transcriptsCommand = Command.make(
         const results: readonly BatchResult[] = yield* Effect.all(
           chunk.map((candidate): Effect.Effect<BatchResult, never, never> =>
             Effect.gen(function* () {
-              const text: null | string = yield* transcript.getTranscript(candidate.sourceItemId);
+              const entries = yield* transcript.getTranscript(candidate.sourceItemId);
 
-              const valueToWrite = text ?? UNAVAILABLE_SENTINEL;
               yield* Effect.tryPromise({
                 catch: (err) => new Error(`BQ update failed: ${String(err)}`),
-                try: () => updateTranscript(candidate.sourceItemId, valueToWrite),
+                try: () => updateTranscript(candidate.sourceItemId, entries),
               });
 
               return {
-                chars: text?.length ?? 0,
-                unavailable: text === null,
+                chars: entries ? entries.reduce((n, e) => n + e.text.length, 0) : 0,
+                unavailable: entries === null,
                 videoId: candidate.sourceItemId,
               };
             }).pipe(

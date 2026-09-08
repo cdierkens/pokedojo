@@ -215,7 +215,10 @@ describe("youtube-creators-source", () => {
           viewCount: 30000,
         }]),
       );
-      vi.mocked(mockTranscript.getTranscript).mockReturnValue(Effect.succeed("Turn one, I draw into..."));
+      vi.mocked(mockTranscript.getTranscript).mockReturnValue(Effect.succeed([
+        { duration: 3000, lang: "en", offset: 0, text: "Turn one," },
+        { duration: 2000, lang: "en", offset: 3000, text: "I draw into..." },
+      ]));
       vi.mocked(mockBq.loadItems).mockReturnValue(Effect.succeed({ insertedCount: 1, skippedCount: 0 }));
 
       const source = makeYouTubeCreatorsSource({
@@ -251,6 +254,10 @@ describe("youtube-creators-source", () => {
 
       const meta = row.metadata as Record<string, unknown>; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- test access
       expect(meta.transcript_text).toBe("Turn one, I draw into...");
+      expect(meta.transcript_entries).toEqual([
+        { duration: 3000, lang: "en", offset: 0, text: "Turn one," },
+        { duration: 2000, lang: "en", offset: 3000, text: "I draw into..." },
+      ]);
       expect(meta.duration_seconds).toBe(765);
     });
 
