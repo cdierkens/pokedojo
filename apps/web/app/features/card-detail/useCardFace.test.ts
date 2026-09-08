@@ -28,7 +28,7 @@ const CARD_JSON = {
   weaknesses: null,
 };
 
-const REF = { collectorNumber: 76, setCode: "SSP" };
+const REF = { collectorNumber: "76", setCode: "SSP" };
 
 const fetchMock = vi.fn();
 
@@ -96,5 +96,16 @@ describe("useCardFace", () => {
 
     await waitFor(() => expect(result.current.status).toBe("error"));
     expect(result.current.card).toBeNull();
+  });
+
+  it("fetches the promo JSON route with the raw non-numeric collector number", async () => {
+    fetchMock.mockResolvedValue({
+      json: () => Promise.resolve(CARD_JSON),
+      ok: true,
+    });
+
+    renderHook(() => useCardFace({ collectorNumber: "TG017", setCode: "SVP" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/cards/SVP/TG017.json"));
   });
 });

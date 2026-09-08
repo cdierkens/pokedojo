@@ -25,7 +25,7 @@ const makeDecklist = (cardNames: string[]): ParsedDecklist => ({
       entries: cardNames.map((name) => ({
         count: 1,
         name,
-        ref: { collectorNumber: 1, setCode: "SVI" },
+        ref: { collectorNumber: "1", setCode: "SVI" },
       })),
       type: "Pokémon",
     },

@@ -16,7 +16,7 @@ const SSP_SET: SetInfo = {
 const LATIAS: ResolvedCard = {
   legality: { expanded: true, standard: true },
   name: "Latias ex",
-  ref: { collectorNumber: 76, setCode: "SSP" },
+  ref: { collectorNumber: "76", setCode: "SSP" },
   regulationMark: "H",
   set: SSP_SET,
   supertype: "Pokémon",
@@ -25,7 +25,7 @@ const LATIAS: ResolvedCard = {
 const CHIEN_PAO: ResolvedCard = {
   legality: { expanded: true, standard: true },
   name: "Chien-Pao",
-  ref: { collectorNumber: 56, setCode: "SSP" },
+  ref: { collectorNumber: "56", setCode: "SSP" },
   regulationMark: "H",
   set: SSP_SET,
   supertype: "Pokémon",
@@ -68,17 +68,17 @@ function runWithMock<A, E>(effect: Effect.Effect<A, E, CardRepository>) {
 
 describe("resolve", () => {
   it("resolves a known card reference", async () => {
-    const result = await runWithMock(resolve({ collectorNumber: 76, setCode: "SSP" }));
+    const result = await runWithMock(resolve({ collectorNumber: "76", setCode: "SSP" }));
     expect(result.name).toBe("Latias ex");
     expect(result.legality.standard).toBe(true);
     expect(result.set.name).toBe("Surging Sparks");
   });
 
   it("fails for unknown card reference", async () => {
-    const error = await runFailWithMock(resolve({ collectorNumber: 999, setCode: "SSP" }));
+    const error = await runFailWithMock(resolve({ collectorNumber: "999", setCode: "SSP" }));
     expect(error).toMatchObject({
       _tag: "CardNotFoundError",
-      ref: { collectorNumber: 999, setCode: "SSP" },
+      ref: { collectorNumber: "999", setCode: "SSP" },
     });
   });
 });
@@ -86,8 +86,8 @@ describe("resolve", () => {
 describe("resolveAll", () => {
   it("resolves multiple cards in parallel", async () => {
     const refs: CardReference[] = [
-      { collectorNumber: 76, setCode: "SSP" },
-      { collectorNumber: 56, setCode: "SSP" },
+      { collectorNumber: "76", setCode: "SSP" },
+      { collectorNumber: "56", setCode: "SSP" },
     ];
     const results = await runWithMock(resolveAll(refs));
     expect(results).toHaveLength(2);
@@ -97,8 +97,8 @@ describe("resolveAll", () => {
 
   it("fails if any card is not found", async () => {
     const refs: CardReference[] = [
-      { collectorNumber: 76, setCode: "SSP" },
-      { collectorNumber: 999, setCode: "SSP" },
+      { collectorNumber: "76", setCode: "SSP" },
+      { collectorNumber: "999", setCode: "SSP" },
     ];
     const error = await runFailWithMock(resolveAll(refs));
     expect(error).toMatchObject({ _tag: "CardNotFoundError" });

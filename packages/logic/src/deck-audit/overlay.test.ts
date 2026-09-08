@@ -61,4 +61,19 @@ describe("computeOverlay", () => {
     const drawSearch = result.find((s) => s.axis === "draw-search");
     expect(drawSearch!.rawScore).toBe(32);
   });
+
+  it("keeps multi-hyphen promo ids intact so role lookups match", () => {
+    const coreCards = [
+      { avgCopies: 2, category: "pokemon" as const, id: "PR-SV-165", name: "Flutter Mane ex", weightedInclusion: 0.9 },
+    ];
+    // Role map keyed by the exact card id — must stay "PR-SV-165" end to end.
+    const roleMap: CardRoleMap = new Map([
+      ["PR-SV-165", [{ axis: "draw-search", strength: 8 }]],
+    ]);
+
+    const result = computeOverlay(coreCards, roleMap);
+
+    const drawSearch = result.find((s) => s.axis === "draw-search");
+    expect(drawSearch!.rawScore).toBe(16);
+  });
 });

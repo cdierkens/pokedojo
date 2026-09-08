@@ -32,7 +32,7 @@ const SVI_SET: SetInfo = {
 const LATIAS: ResolvedCard = {
   legality: { expanded: true, standard: true },
   name: "Latias ex",
-  ref: { collectorNumber: 76, setCode: "SSP" },
+  ref: { collectorNumber: "76", setCode: "SSP" },
   regulationMark: "H",
   set: SSP_SET,
   supertype: "Pokémon",
@@ -42,7 +42,7 @@ const LATIAS: ResolvedCard = {
 const PROF_RESEARCH_CPA: ResolvedCard = {
   legality: { expanded: true, standard: false },
   name: "Professor's Research",
-  ref: { collectorNumber: 62, setCode: "CPA" },
+  ref: { collectorNumber: "62", setCode: "CPA" },
   regulationMark: "D",
   set: CPA_SET,
   supertype: "Trainer",
@@ -51,7 +51,7 @@ const PROF_RESEARCH_CPA: ResolvedCard = {
 const PROF_RESEARCH_SVI: ResolvedCard = {
   legality: { expanded: true, standard: true },
   name: "Professor's Research",
-  ref: { collectorNumber: 189, setCode: "SVI" },
+  ref: { collectorNumber: "189", setCode: "SVI" },
   regulationMark: "G",
   set: SVI_SET,
   supertype: "Trainer",
@@ -61,7 +61,7 @@ const PROF_RESEARCH_SVI: ResolvedCard = {
 const GUZMA: ResolvedCard = {
   legality: { expanded: true, standard: false },
   name: "Guzma",
-  ref: { collectorNumber: 115, setCode: "BUS" },
+  ref: { collectorNumber: "115", setCode: "BUS" },
   set: {
     liveCode: "BUS",
     name: "Burning Shadows",

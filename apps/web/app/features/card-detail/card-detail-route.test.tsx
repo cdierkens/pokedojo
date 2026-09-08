@@ -34,13 +34,13 @@ async function renderDetail(overrides?: Record<string, unknown>) {
       Component: CardDetailRoute,
       loader: () => ({
         card: CHARIZARD,
-        collectorNumber: 76,
+        collectorNumber: "76",
         legality: { expanded: true, standard: true },
         related: [
           {
             name: "Charizard ex",
             rarity: "Double Rare",
-            ref: { collectorNumber: 26, setCode: "OBF" },
+            ref: { collectorNumber: "26", setCode: "OBF" },
             set: { liveCode: "OBF", name: "Obsidian Flames", releaseDate: "", tcgdexId: "sv03" },
             supertype: "Pokémon",
           },

@@ -130,13 +130,13 @@ describe("parseDecklist", () => {
       expect(pokemon[0]).toEqual({
         count: 2,
         name: "Latias ex",
-        ref: { collectorNumber: 76, setCode: "SSP" },
+        ref: { collectorNumber: "76", setCode: "SSP" },
       });
 
       expect(pokemon[4]).toEqual({
         count: 3,
         name: "Teal Mask Ogerpon ex",
-        ref: { collectorNumber: 25, setCode: "TWM" },
+        ref: { collectorNumber: "25", setCode: "TWM" },
       });
     });
 
@@ -146,7 +146,7 @@ describe("parseDecklist", () => {
 
       const lillie = trainers.find((e) => e.name === "Lillie's Determination");
       expect(lillie).toBeDefined();
-      expect(lillie?.ref).toEqual({ collectorNumber: 184, setCode: "MEG" });
+      expect(lillie?.ref).toEqual({ collectorNumber: "184", setCode: "MEG" });
 
       const boss = trainers.find((e) => e.name === "Boss's Orders");
       expect(boss).toBeDefined();
@@ -160,13 +160,13 @@ describe("parseDecklist", () => {
       expect(energy[0]).toEqual({
         count: 2,
         name: "Basic {G} Energy",
-        ref: { collectorNumber: 9, setCode: "SVE" },
+        ref: { collectorNumber: "9", setCode: "SVE" },
       });
 
       expect(energy[4]).toEqual({
         count: 1,
         name: "Basic {W} Energy",
-        ref: { collectorNumber: 3, setCode: "MEE" },
+        ref: { collectorNumber: "3", setCode: "MEE" },
       });
     });
 
@@ -197,11 +197,11 @@ describe("parseDecklist", () => {
 
       const cynthia = trainers.find((e) => e.name === "Cynthia & Caitlin");
       expect(cynthia).toBeDefined();
-      expect(cynthia?.ref).toEqual({ collectorNumber: 189, setCode: "CEC" });
+      expect(cynthia?.ref).toEqual({ collectorNumber: "189", setCode: "CEC" });
 
       const pokegear = trainers.find((e) => e.name === "Pokégear 3.0");
       expect(pokegear).toBeDefined();
-      expect(pokegear?.ref).toEqual({ collectorNumber: 84, setCode: "BLK" });
+      expect(pokegear?.ref).toEqual({ collectorNumber: "84", setCode: "BLK" });
     });
 
     it("parses special energy with type notation", () => {
@@ -210,11 +210,11 @@ describe("parseDecklist", () => {
 
       const unitEnergy = energy.find((e) => e.name === "Unit Energy {F}{D}{Y}");
       expect(unitEnergy).toBeDefined();
-      expect(unitEnergy?.ref).toEqual({ collectorNumber: 118, setCode: "FLI" });
+      expect(unitEnergy?.ref).toEqual({ collectorNumber: "118", setCode: "FLI" });
 
       const stoneEnergy = energy.find((e) => e.name === "Stone {F} Energy");
       expect(stoneEnergy).toBeDefined();
-      expect(stoneEnergy?.ref).toEqual({ collectorNumber: 164, setCode: "VIV" });
+      expect(stoneEnergy?.ref).toEqual({ collectorNumber: "164", setCode: "VIV" });
     });
 
     it("parses high-count basic energy", () => {
@@ -225,7 +225,7 @@ describe("parseDecklist", () => {
         (e) => e.name === "Basic {F} Energy" && e.count === 7,
       );
       expect(fightingEnergy).toBeDefined();
-      expect(fightingEnergy?.ref).toEqual({ collectorNumber: 14, setCode: "SVE" });
+      expect(fightingEnergy?.ref).toEqual({ collectorNumber: "14", setCode: "SVE" });
     });
 
     it("computes total to 60", () => {
@@ -258,6 +258,14 @@ describe("parseDecklist", () => {
       const input = "Pokemon: 2\n2 Pikachu SVE 1\n\nTotal Cards: 2";
       const result = parseDecklist(input);
       expect(result.sections[0].type).toBe("Pokémon");
+    });
+
+    it("parses promo cards with non-numeric collector numbers as strings", () => {
+      const input = "Pokémon: 2\n2 Flareon BRS TG01\n\nTotal Cards: 2";
+      const result = parseDecklist(input);
+      const entry = result.sections[0].entries[0];
+      expect(entry?.name).toBe("Flareon");
+      expect(entry?.ref).toEqual({ collectorNumber: "TG01", setCode: "BRS" });
     });
   });
 });

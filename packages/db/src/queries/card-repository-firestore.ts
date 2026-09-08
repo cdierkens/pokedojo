@@ -160,8 +160,9 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
             const data = doc.data();
             const parts = doc.id.split("-");
             const setCode = parts[0] ?? "";
+            // Keep the raw localId string — parseInt would coerce promos like
+            // "TG017"/"SV001" to 0, destroying the doc identity.
             const localId = parts.slice(1).join("-");
-            const collectorNumber = parseInt(localId, 10) || 0;
 
             cards.push({
               abilities: projectAbilities(data.abilities),
@@ -175,7 +176,7 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
               },
               name: typeof data.name === "string" ? data.name : "",
               rarity: typeof data.rarity === "string" ? data.rarity : undefined,
-              ref: { collectorNumber, setCode },
+              ref: { collectorNumber: localId, setCode },
               regulationMark: typeof data.regulationMark === "string" ? data.regulationMark : undefined,
               set: {
                 liveCode: setCode,
@@ -232,8 +233,9 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
             if (reg < "H") continue;
             const parts = doc.id.split("-");
             const setCode = parts[0] ?? "";
+            // Keep the raw localId string — parseInt would coerce promos like
+            // "TG017"/"SV001" to 0, destroying the doc identity.
             const localId = parts.slice(1).join("-");
-            const collectorNumber = parseInt(localId, 10) || 0;
 
             cards.push({
               abilities: projectAbilities(data.abilities),
@@ -242,7 +244,7 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
               legality: { expanded: true, standard: true },
               name: typeof data.name === "string" ? data.name : name,
               rarity: typeof data.rarity === "string" ? data.rarity : undefined,
-              ref: { collectorNumber, setCode },
+              ref: { collectorNumber: localId, setCode },
               regulationMark: reg,
               set: {
                 liveCode: setCode,
@@ -261,8 +263,8 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
   };
 }
 
-function cardDocId(setCode: string, collectorNumber: number, paddingWidth: number): string {
-  return canonicalCardDocId(setCode, String(collectorNumber), paddingWidth);
+function cardDocId(setCode: string, collectorNumber: string, paddingWidth: number): string {
+  return canonicalCardDocId(setCode, collectorNumber, paddingWidth);
 }
 
 function mapSupertype(category: null | string | undefined): "Energy" | "Pokémon" | "Trainer" {
