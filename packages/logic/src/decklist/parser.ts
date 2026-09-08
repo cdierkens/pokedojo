@@ -28,7 +28,7 @@ const TOTAL_FOOTER_RE = /^Total Cards:\s*(\d+)$/i;
  * the second-to-last is the set code, and everything else is the name.
  * The collector number is kept as a string (promos use ids like "TG017").
  */
-const CARD_LINE_RE = /^(\d+)\s+(.+)\s+([A-Z][A-Za-z0-9]+)\s+([A-Z0-9]+)$/;
+const CARD_LINE_RE = /^(\d+)\s+(.+)\s+([A-Z][A-Za-z0-9]+)\s+([A-Z0-9]*[0-9][A-Z0-9]*)$/;
 
 /**
  * Parse a TCG Live deck export string into structured decklist data.

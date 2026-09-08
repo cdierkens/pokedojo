@@ -160,9 +160,9 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
             const data = doc.data();
             const parts = doc.id.split("-");
             const setCode = parts[0] ?? "";
-            // Keep the raw localId string — parseInt would coerce promos like
-            // "TG017"/"SV001" to 0, destroying the doc identity.
-            const localId = parts.slice(1).join("-");
+            // Keep the raw localId as a string — parseInt would coerce promos
+            // like "TG017"/"SV001" to 0. Strip padding so refs stay canonical.
+            const localId = canonicalCollectorNumber(parts.slice(1).join("-"));
 
             cards.push({
               abilities: projectAbilities(data.abilities),
@@ -233,9 +233,9 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
             if (reg < "H") continue;
             const parts = doc.id.split("-");
             const setCode = parts[0] ?? "";
-            // Keep the raw localId string — parseInt would coerce promos like
-            // "TG017"/"SV001" to 0, destroying the doc identity.
-            const localId = parts.slice(1).join("-");
+            // Keep the raw localId as a string — parseInt would coerce promos
+            // like "TG017"/"SV001" to 0. Strip padding so refs stay canonical.
+            const localId = canonicalCollectorNumber(parts.slice(1).join("-"));
 
             cards.push({
               abilities: projectAbilities(data.abilities),
@@ -261,6 +261,10 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
         },
       }).pipe(Effect.withSpan("db.cards.getStandardPrintsByName", { attributes: { "db.cards.name": name } })),
   };
+}
+
+function canonicalCollectorNumber(localId: string): string {
+  return /^\d+$/.test(localId) ? localId.replace(/^0+/, "") || "0" : localId;
 }
 
 function cardDocId(setCode: string, collectorNumber: string, paddingWidth: number): string {

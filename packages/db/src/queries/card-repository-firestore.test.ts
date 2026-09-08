@@ -327,6 +327,19 @@ describe("card-repository-firestore", () => {
       expect(result[0]?.ref).toEqual({ collectorNumber: "TG017", setCode: "SVP" });
     });
 
+    it("returns unpadded numeric collector numbers so refs match URL params", async () => {
+      const db = buildMockDb({
+        queryResults: [
+          { category: "Pokemon", docId: "SSP-076", name: "Latias ex", regulationMark: "H" },
+        ],
+      });
+
+      const repo = makeCardRepository(db);
+      const result = await Effect.runPromise(repo.getCardsByName("Latias ex"));
+
+      expect(result[0]?.ref).toEqual({ collectorNumber: "76", setCode: "SSP" });
+    });
+
     it("projects attacks and abilities on getCardsByName results", async () => {
       const db = buildMockDb({
         queryResults: [
@@ -413,6 +426,19 @@ describe("card-repository-firestore", () => {
       const prints = await Effect.runPromise(repo.getStandardPrintsByName("Gengar ex"));
 
       expect(prints[0]?.ref).toEqual({ collectorNumber: "TG017", setCode: "SVP" });
+    });
+
+    it("returns unpadded numeric collector numbers so refs match URL params", async () => {
+      const db = buildMockDb({
+        queryResults: [
+          { category: "Pokemon", docId: "SSP-076", name: "Latias ex", regulationMark: "H" },
+        ],
+      });
+
+      const repo = makeCardRepository(db);
+      const prints = await Effect.runPromise(repo.getStandardPrintsByName("Latias ex"));
+
+      expect(prints[0]?.ref).toEqual({ collectorNumber: "76", setCode: "SSP" });
     });
   });
 

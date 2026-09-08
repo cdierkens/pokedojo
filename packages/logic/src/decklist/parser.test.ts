@@ -267,5 +267,11 @@ describe("parseDecklist", () => {
       expect(entry?.name).toBe("Flareon");
       expect(entry?.ref).toEqual({ collectorNumber: "TG01", setCode: "BRS" });
     });
+
+    it("skips lines whose last token is not a collector number", () => {
+      const input = "Pokémon: 2\n2 Boss's Orders PAL\n\nTotal Cards: 2";
+      const result = parseDecklist(input);
+      expect(result.sections[0].entries).toHaveLength(0);
+    });
   });
 });
