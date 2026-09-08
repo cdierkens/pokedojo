@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { createRoutesStub } from "react-router";
 import { describe, expect, it } from "vitest";
 
-import CardDetailRoute from "./cards.$setCode.$collectorNumber";
+import CardDetailRoute, { meta } from "./cards.$setCode.$collectorNumber";
 
 const CHARIZARD = {
   abilities: [{ effect: "Once during your turn", name: "Infernal Reign", type: "Ability" }],
@@ -76,5 +76,10 @@ describe("CardDetailRoute", () => {
     await renderDetail({ related: [] });
 
     expect(screen.queryByRole("heading", { level: 2, name: "Other prints" })).not.toBeInTheDocument();
+  });
+
+  it("returns a not-found title when the loader 404s", () => {
+    const tags = meta({ loaderData: undefined });
+    expect(tags[0]).toMatchObject({ title: "Card Not Found | PokeDojo" });
   });
 });

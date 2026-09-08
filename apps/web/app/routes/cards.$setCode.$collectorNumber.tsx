@@ -103,7 +103,10 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<CardDetail
   };
 }
 
-export function meta({ loaderData }: { loaderData: CardDetailData }) {
+export function meta({ loaderData }: { loaderData: CardDetailData | undefined }) {
+  if (loaderData === undefined) {
+    return [{ title: "Card Not Found | PokeDojo" }];
+  }
   const { card, collectorNumber, setCode } = loaderData;
   const types = (card.types ?? []).join(", ");
   return buildMeta({
