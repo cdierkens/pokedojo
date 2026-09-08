@@ -6,6 +6,7 @@
  * intersect remaining tokens client-side.
  */
 import {
+  cardImageUrl,
   DEFAULT_PADDING_WIDTH,
   normalizeRegMark,
   padLocalId,
@@ -243,7 +244,7 @@ function docToResult(docId: string, data: FirebaseFirestore.DocumentData): CardS
     energyType: typeof data.energyType === "string" ? data.energyType : null,
     evolveFrom: typeof data.evolveFrom === "string" ? data.evolveFrom : null,
     hp: typeof data.hp === "number" ? data.hp : null,
-    image: typeof data.image === "string" ? resolveCardImage(data.image) : null,
+    image: resolveCardImage(data.setId, data.localId),
     localId: typeof data.localId === "string" ? data.localId : null,
     name: typeof data.name === "string" ? data.name : "Unknown",
     rarity: typeof data.rarity === "string" ? data.rarity : null,
@@ -265,14 +266,14 @@ function docToResult(docId: string, data: FirebaseFirestore.DocumentData): CardS
 }
 
 /**
- * TCGdex stores the `image` field as a base URL (e.g.
- * `https://assets.tcgdex.net/en/sv/sv08/076`) that only resolves once the
- * CDN variant is appended (`/high.webp`, `/low.png`, …). Normalize it here so
- * `CardSearchResult.image` is always a directly-loadable `<img>` src.
+ * Build the self-hosted card image URL from the card's TCGdex setId + localId.
+ * Returns null when either is missing (the card has no renderable image).
  */
-function resolveCardImage(image: string): string {
-  if (/\.(png|webp|jpg|jpeg)$/i.test(image) || image.includes("/high.") || image.includes("/low.")) return image;
-  return `${image}/high.webp`;
+function resolveCardImage(setId: unknown, localId: unknown): null | string {
+  if (typeof setId !== "string" || setId === "" || typeof localId !== "string" || localId === "") {
+    return null;
+  }
+  return cardImageUrl(setId, localId);
 }
 
 // ---------------------------------------------------------------------------
