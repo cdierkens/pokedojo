@@ -15,7 +15,7 @@ describe("TranscriptService", () => {
   const service = makeTranscriptService();
   const mockedFetch = vi.mocked(fetchTranscript);
 
-  it("returns concatenated transcript text", async () => {
+  it("returns structured transcript entries", async () => {
     mockedFetch.mockResolvedValue([
       { duration: 2000, offset: 0, text: "Hello everyone" },
       { duration: 3000, offset: 2000, text: "welcome to the finals" },
@@ -23,7 +23,11 @@ describe("TranscriptService", () => {
     ]);
 
     const result = await Effect.runPromise(service.getTranscript("vid123"));
-    expect(result).toBe("Hello everyone welcome to the finals of the tournament");
+    expect(result).toEqual([
+      { duration: 2000, lang: "en", offset: 0, text: "Hello everyone" },
+      { duration: 3000, lang: "en", offset: 2000, text: "welcome to the finals" },
+      { duration: 2000, lang: "en", offset: 5000, text: "of the tournament" },
+    ]);
     expect(mockedFetch).toHaveBeenCalledWith("vid123");
   });
 

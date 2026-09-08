@@ -18,7 +18,7 @@ import * as path from "node:path";
 import { chromium } from "playwright-extra";
 import StealthPlugin from "puppeteer-extra-plugin-stealth";
 
-import type { TranscriptService } from "./transcript.js";
+import type { TranscriptEntry, TranscriptService } from "./transcript.js";
 
 import { TranscriptFetchError } from "./transcript.js";
 
@@ -184,13 +184,13 @@ export function makeBrowserTranscriptService(): Effect.Effect<
             return null;
           }
 
-          const text = parseTranscriptXml(xml);
+          const entries = parseTranscriptXml(xml);
 
           yield* Effect.logInfo("[youtube-transcript] Transcript extracted").pipe(
-            Effect.annotateLogs({ lang, textLength: text.length, videoId, xmlLength: xml.length }),
+            Effect.annotateLogs({ entryCount: entries.length, lang, videoId, xmlLength: xml.length }),
           );
 
-          return text || null;
+          return entries.length > 0 ? entries : null;
         }).pipe(
           Effect.catchAll((err) =>
             Effect.logError("[youtube-transcript] Transcript fetch error").pipe(
@@ -217,12 +217,15 @@ function isObj(v: unknown): v is Record<string, unknown> {
   return v != null && typeof v === "object";
 }
 
-function parseTranscriptXml(xml: string): string {
-  const parts: string[] = [];
-  const pRegex = /<p\s+t="\d+"\s+d="\d+"[^>]*>([\s\S]*?)<\/p>/g;
+function parseTranscriptXml(xml: string): TranscriptEntry[] {
+  const entries: TranscriptEntry[] = [];
+  // srv3 format: <p t="1234" d="5678" ...>text</p> (t/d in ms)
+  const pRegex = /<p\s+t="(\d+)"\s+d="(\d+)"[^>]*>([\s\S]*?)<\/p>/g;
   let match: null | RegExpExecArray;
   while ((match = pRegex.exec(xml)) !== null) {
-    const inner = match[1];
+    const offsetMs = Number(match[1]);
+    const durationMs = Number(match[2]);
+    const inner = match[3];
     let text = "";
     const sRegex = /<s[^>]*>([^<]*)<\/s>/g;
     let sMatch: null | RegExpExecArray;
@@ -231,17 +234,28 @@ function parseTranscriptXml(xml: string): string {
     }
     if (!text) text = inner.replace(/<[^>]+>/g, "");
     text = text.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&apos;/g, "'").trim();
-    if (text) parts.push(text);
+    if (text) entries.push({
+      duration: durationMs,
+      lang: "en",
+      offset: offsetMs,
+      text,
+    });
   }
-  if (parts.length > 0) return parts.join(" ");
+  if (entries.length > 0) return entries;
 
-  const classicRegex = /<text start="[^"]*" dur="[^"]*">([^<]*)<\/text>/g;
+  // classic format: <text start="1.234" dur="5.678">text</text> (seconds)
+  const classicRegex = /<text start="([^"]*)" dur="([^"]*)">([^<]*)<\/text>/g;
   let classicMatch: null | RegExpExecArray;
   while ((classicMatch = classicRegex.exec(xml)) !== null) {
-    const text = classicMatch[1].replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&apos;/g, "'").trim();
-    if (text) parts.push(text);
+    const text = classicMatch[3].replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&apos;/g, "'").trim();
+    if (text) entries.push({
+      duration: Math.round(Number(classicMatch[2]) * 1000),
+      lang: "en",
+      offset: Math.round(Number(classicMatch[1]) * 1000),
+      text,
+    });
   }
-  return parts.join(" ");
+  return entries;
 }
 
 /** Safe nested property access on unknown objects — no type assertions. */

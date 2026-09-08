@@ -6,6 +6,10 @@
  */
 import { BigQuery } from "@google-cloud/bigquery";
 
+import type { TranscriptEntry } from "../../apps/ingest/src/youtube/transcript.js";
+
+import { flattenTranscript } from "../../apps/ingest/src/youtube/transcript.js";
+
 const DATASET = process.env.BIGQUERY_DATASET ?? "pokedojo_ingest";
 const TABLE = process.env.BIGQUERY_TABLE ?? "raw_items";
 
@@ -41,7 +45,6 @@ export async function discoverMissingTranscripts(
       MAX(ingested_at) AS latest_ingested
     FROM \`${DATASET}.${TABLE}\`
     WHERE source = 'youtube'
-      AND content_type = 'vod_transcript'
       AND JSON_VALUE(metadata, '$.transcript_text') IS NULL
     GROUP BY source_item_id
     ORDER BY latest_ingested DESC
@@ -66,24 +69,44 @@ export async function discoverMissingTranscripts(
 
 /**
  * Write a transcript (or sentinel) back to BigQuery for a single video.
- * Updates the metadata JSON blob's transcript_text field.
+ * Updates both transcript_text (flat) and transcript_entries (structured).
  */
 export async function updateTranscript(
   videoId: string,
-  transcript: string,
+  entries: null | readonly TranscriptEntry[],
 ): Promise<void> {
   const bq = new BigQuery();
 
+  if (entries === null) {
+    const sql = `
+      UPDATE \`${DATASET}.${TABLE}\`
+      SET metadata = JSON_SET(
+        IFNULL(metadata, PARSE_JSON('{}')),
+        '$.transcript_text', @transcript,
+        '$.transcript_entries', NULL
+      )
+      WHERE source = 'youtube'
+        AND source_item_id = @videoId
+    `;
+    await bq.query({ params: { transcript: UNAVAILABLE_SENTINEL, videoId }, query: sql });
+    return;
+  }
+
+  const flatText = flattenTranscript(entries);
+  const entriesJson = JSON.stringify(entries);
+
   const sql = `
     UPDATE \`${DATASET}.${TABLE}\`
-    SET metadata = JSON_SET(IFNULL(metadata, PARSE_JSON('{}')), '$.transcript_text', @transcript)
+    SET metadata = JSON_SET(
+      JSON_SET(
+        IFNULL(metadata, PARSE_JSON('{}')),
+        '$.transcript_text', @flatText
+      ),
+      '$.transcript_entries', PARSE_JSON(@entriesJson)
+    )
     WHERE source = 'youtube'
       AND source_item_id = @videoId
-      AND content_type = 'vod_transcript'
   `;
 
-  await bq.query({
-    params: { transcript, videoId },
-    query: sql,
-  });
+  await bq.query({ params: { entriesJson, flatText, videoId }, query: sql });
 }

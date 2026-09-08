@@ -1,6 +1,7 @@
 /**
  * Transcript fetcher — wraps `youtube-transcript` package.
- * Returns flat text or null when captions are unavailable.
+ * Returns structured entries with timing data, or null when captions
+ * are unavailable.
  *
  * NOTE: This service works from residential IPs but is blocked from
  * GCP data center IPs (YouTube's anti-bot protection). Transcript
@@ -9,10 +10,19 @@
 import { Effect } from "effect";
 import { fetchTranscript } from "youtube-transcript";
 
+export interface TranscriptEntry {
+  /** Duration of this cue in milliseconds */
+  readonly duration: number;
+  readonly lang: string;
+  /** Offset from video start in milliseconds */
+  readonly offset: number;
+  readonly text: string;
+}
+
 export interface TranscriptService {
   readonly getTranscript: (
     videoId: string,
-  ) => Effect.Effect<null | string, TranscriptFetchError>;
+  ) => Effect.Effect<null | readonly TranscriptEntry[], TranscriptFetchError>;
 }
 
 export class TranscriptFetchError {
@@ -22,6 +32,11 @@ export class TranscriptFetchError {
     readonly message: string,
     readonly cause?: unknown,
   ) {}
+}
+
+/** Flatten structured entries to a single text string. */
+export function flattenTranscript(entries: readonly TranscriptEntry[]): string {
+  return entries.map((e) => e.text).join(" ");
 }
 
 export function makeTranscriptService(): TranscriptService {
@@ -42,7 +57,12 @@ export function makeTranscriptService(): TranscriptService {
         try: async () => {
           const entries = await fetchTranscript(videoId);
           if (!entries || entries.length === 0) return null;
-          return entries.map((e) => e.text).join(" ");
+          return entries.map((e) => ({
+            duration: e.duration,
+            lang: e.lang ?? "en",
+            offset: e.offset,
+            text: e.text,
+          }));
         },
       }).pipe(
         Effect.catchTag("TranscriptFetchError", (err) => {

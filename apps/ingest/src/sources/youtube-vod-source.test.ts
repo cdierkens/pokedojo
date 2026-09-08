@@ -147,7 +147,10 @@ describe("youtube-vod-source", () => {
       );
 
       vi.mocked(mockTranscript.getTranscript).mockReturnValue(
-        Effect.succeed("Hello and welcome to the finals"),
+        Effect.succeed([
+          { duration: 3000, lang: "en", offset: 0, text: "Hello and welcome" },
+          { duration: 2000, lang: "en", offset: 3000, text: "to the finals" },
+        ]),
       );
 
       vi.mocked(mockBq.mergeItems).mockReturnValue(
@@ -192,6 +195,10 @@ describe("youtube-vod-source", () => {
       expect(meta.player2).toBe("Player B");
       expect(meta.stage).toBe("Finals");
       expect(meta.transcript_text).toBe("Hello and welcome to the finals");
+      expect(meta.transcript_entries).toEqual([
+        { duration: 3000, lang: "en", offset: 0, text: "Hello and welcome" },
+        { duration: 2000, lang: "en", offset: 3000, text: "to the finals" },
+      ]);
       expect(meta.duration_seconds).toBe(930);
     });
 
@@ -216,7 +223,10 @@ describe("youtube-vod-source", () => {
       );
 
       vi.mocked(mockTranscript.getTranscript).mockReturnValue(
-        Effect.succeed("Hello and welcome to the finals"),
+        Effect.succeed([
+          { duration: 3000, lang: "en", offset: 0, text: "Hello and welcome" },
+          { duration: 2000, lang: "en", offset: 3000, text: "to the finals" },
+        ]),
       );
 
       vi.mocked(mockBq.mergeItems).mockReturnValue(

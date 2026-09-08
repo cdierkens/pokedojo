@@ -24,10 +24,11 @@ import { Effect } from "effect";
 
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
-import type { TranscriptService, YouTubeApiClient } from "../youtube/index.js";
+import type { TranscriptEntry, TranscriptService, YouTubeApiClient } from "../youtube/index.js";
 
 import { stableContentHash } from "../bigquery/schema.js";
 import { isOnTopic } from "../content-filter.js";
+import { flattenTranscript } from "../youtube/index.js";
 
 // --- Config ---
 
@@ -168,7 +169,7 @@ export const makeYouTubeCreatorsSource = (deps: {
         }
 
         // 3. Fetch transcript
-        const transcript = yield* Effect.mapError(
+        const transcriptEntries: null | readonly TranscriptEntry[] = yield* Effect.mapError(
           deps.transcript.getTranscript(videoId),
           (e) => new WorkError(`Transcript fetch failed for ${videoId}: ${e.message}`, e),
         );
@@ -182,7 +183,8 @@ export const makeYouTubeCreatorsSource = (deps: {
           duration_seconds: parseDuration(video.durationIso),
           like_count: video.likeCount,
           thumbnail_url: video.thumbnailUrl,
-          transcript_text: transcript,
+          transcript_entries: transcriptEntries,
+          transcript_text: transcriptEntries ? flattenTranscript(transcriptEntries) : null,
           video_id: videoId,
           view_count: video.viewCount,
         };
