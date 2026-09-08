@@ -1,0 +1,114 @@
+import type { CardSearchResult } from "@pokedojo/db";
+import type { ResolvedCard } from "@pokedojo/logic";
+import type { LoaderFunctionArgs } from "react-router";
+
+import { CardRepositoryLive, CardSearch, CardSearchLive } from "@pokedojo/db";
+import { CardRepository } from "@pokedojo/logic";
+import { Badge, CardFace } from "@pokedojo/ui";
+import { Effect, Layer } from "effect";
+import { useLoaderData } from "react-router";
+
+import { RouteErrorBoundary } from "~/components/route-error-boundary";
+import { CardLink } from "~/features/card-detail/CardLink";
+import { buildMeta, SITE_URL } from "~/lib/meta";
+import { runLoader } from "~/lib/run-effect";
+
+const CardDetailLayer = Layer.merge(CardSearchLive, CardRepositoryLive);
+
+export interface CardDetailData {
+  card: CardSearchResult;
+  collectorNumber: number;
+  legality: { expanded: boolean; standard: boolean };
+  related: readonly ResolvedCard[];
+  setCode: string;
+}
+
+export default function CardDetailRoute() {
+  const { card, legality, related } = useLoaderData<typeof loader>();
+
+  return (
+    <div className="container mx-auto max-w-4xl px-6 py-12">
+      <nav aria-label="Breadcrumb" className="mb-4 text-sm text-content-subtle">
+        {card.setName}
+      </nav>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="text-3xl font-bold tracking-tight">{card.name}</h1>
+        <Badge variant={legality.standard ? "positive" : "secondary"}>
+          {legality.standard ? "Standard" : "Expanded"}
+        </Badge>
+      </div>
+
+      <div className="mt-6">
+        <CardFace card={card} />
+      </div>
+
+      {related.length > 0 ? (
+        <section aria-labelledby="related-prints-heading" className="mt-10">
+          <h2 className="text-xl font-semibold" id="related-prints-heading">Other prints</h2>
+          <ul className="mt-3 space-y-1">
+            {related.map((r) => (
+              <li key={`${r.ref.setCode}-${r.ref.collectorNumber}`}>
+                <CardLink cardRef={r.ref} name={r.name} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+export function ErrorBoundary() {
+  return <RouteErrorBoundary backTo={{ href: "/", label: "Back to home" }} />;
+}
+
+export async function loader({ params }: LoaderFunctionArgs): Promise<CardDetailData> {
+  const setCode = params.setCode ?? "";
+  const collectorNumber = Number.parseInt(params.collectorNumber ?? "", 10);
+  if (setCode === "" || Number.isNaN(collectorNumber)) {
+    // eslint-disable-next-line no-restricted-syntax -- Intentional: React Router requires thrown Response for error boundaries
+    throw new Response("Not Found", { status: 404 });
+  }
+
+  const program = Effect.gen(function* () {
+    const search = yield* CardSearch;
+    const repo = yield* CardRepository;
+    const card = yield* search.getByRef({ collectorNumber, setCode });
+    if (card === null) return null;
+    const related = yield* repo.getCardsByName(card.name);
+    return { card, related };
+  });
+
+  const result = await runLoader(program.pipe(Effect.provide(CardDetailLayer)), {
+    spanName: "loader.card-detail",
+  });
+
+  if (result === null) {
+    // eslint-disable-next-line no-restricted-syntax -- Intentional: React Router requires thrown Response for error boundaries
+    throw new Response("Card not found", { status: 404 });
+  }
+
+  const standard = result.card.regulationMark !== null && result.card.regulationMark >= "H";
+  const related = result.related.filter(
+    (r) => r.ref.setCode !== setCode || r.ref.collectorNumber !== collectorNumber,
+  );
+
+  return {
+    card: result.card,
+    collectorNumber,
+    legality: { expanded: true, standard },
+    related,
+    setCode,
+  };
+}
+
+export function meta({ loaderData }: { loaderData: CardDetailData }) {
+  const { card, collectorNumber, setCode } = loaderData;
+  const types = (card.types ?? []).join(", ");
+  return buildMeta({
+    description: `${card.name} (${card.setName})${types ? ` — ${types}` : ""} — HP, attacks, abilities, weakness, resistance, retreat, legality, and related prints.`,
+    title: card.name,
+    url: `${SITE_URL}/cards/${setCode}/${collectorNumber}`,
+  });
+}
