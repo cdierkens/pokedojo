@@ -399,7 +399,7 @@ describe("card-search-firestore", () => {
       );
 
       expect(results).toHaveLength(2);
-      expect(results.map((r) => r.docId).sort()).toEqual(["SSP-076", "TWM-167"]);
+      expect(results.map((r) => r.docId)).toEqual(["SSP-076", "TWM-167"]);
     });
 
     it("skips refs whose cards are missing", async () => {

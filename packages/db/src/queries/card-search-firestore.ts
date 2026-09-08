@@ -116,6 +116,7 @@ export function makeCardSearch(db: FirebaseFirestore.Firestore): CardSearch {
               try: () => db.collection(SETS_COLLECTION).doc(setCode).get(),
             }).pipe(Effect.map((snap) => ({ setCode, snap }))),
           ),
+          { concurrency: "unbounded" },
         );
 
         const paddingBySet = new Map<string, number>();
@@ -141,6 +142,7 @@ export function makeCardSearch(db: FirebaseFirestore.Firestore): CardSearch {
               try: () => db.collection(CARDS_COLLECTION).doc(docId).get(),
             });
           }),
+          { concurrency: "unbounded" },
         );
 
         const results: CardSearchResult[] = [];
@@ -150,7 +152,11 @@ export function makeCardSearch(db: FirebaseFirestore.Firestore): CardSearch {
           }
         }
         return results;
-      }).pipe(Effect.withSpan("db.cardSearch.getByRefs")),
+      }).pipe(
+        Effect.withSpan("db.cardSearch.getByRefs", {
+          attributes: { "db.cardSearch.refCount": refs.length },
+        }),
+      ),
 
     listStandard: (opts) =>
       Effect.tryPromise({
