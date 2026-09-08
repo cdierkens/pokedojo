@@ -107,9 +107,9 @@ const embeddingsBucket = new gcp.storage.Bucket("card-embeddings", {
     uniformBucketLevelAccess: true,
 });
 
-// --- GCS + Media CDN: self-hosted card images ---
+// --- GCS: self-hosted card images (public bucket, direct object serving) ---
 
-const { bucketName: cardImagesBucketName, dnsCnameRecord, ipv4Addresses: cardImageCdnIpv4, ipv6Addresses: cardImageCdnIpv6 } = createImageCdn({ project });
+const { bucketName: cardImagesBucketName } = createImageCdn({ project });
 
 // --- Web ---
 
@@ -155,9 +155,4 @@ export const firebaseApiKey = webAppConfig.apply((c) => c.apiKey);
 export const firebaseAppId = webApp.appId;
 export const firebaseAuthDomain = webAppConfig.apply((c) => c.authDomain);
 export const firebaseProjectId = project;
-export {
-    dnsCnameRecord as cardImageCdnDnsCname,
-    cardImagesBucketName as cardImagesBucket,
-    cardImageCdnIpv4,
-    cardImageCdnIpv6,
-};
+export const cardImagesBucket = cardImagesBucketName;

@@ -314,7 +314,7 @@ describe("card-search-firestore", () => {
 
       const result = await Effect.runPromise(search.getByDocId("SSP-076"));
 
-      expect(result?.image).toBe("https://cdn.pokedojo.pro/sv08/076.jpg");
+      expect(result?.image).toBe("https://storage.googleapis.com/pokemon-496719-card-images/sv08/076.jpg");
     });
 
     it("falls back to the stored TCGdex image for legacy (non-self-hosted) sets", async () => {

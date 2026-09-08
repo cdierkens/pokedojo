@@ -4,6 +4,14 @@
 
 **Goal:** Serve card images for all current-Standard (H-on) sets from our own GCS bucket behind Media CDN, with a deterministic, testable object-key derivation — and consolidate the scattered card-identity/padding helpers into one `packages/logic` module along the way.
 
+> **POST-IMPLEMENTATION PIVOT (serving layer):** Media CDN is **allow-list-gated** — the
+> EdgeCache APIs return "Method not found" until Google authorizes the project, and Cloud
+> CDN requires a ~$18/mo load balancer. The serving layer was pivoted to a **public GCS
+> bucket served directly from `storage.googleapis.com`** (GCS edge-caches public objects
+> honoring `Cache-Control`; no LB). `CARD_IMAGE_CDN_BASE` =
+> `https://storage.googleapis.com/pokemon-496719-card-images`. The rest of this plan
+> (key derivation, reorg/coverage, code swaps, card-identity consolidation) is unchanged.
+
 **Architecture:** Image object keys are derived purely from card fields already in Firestore: `{tcgdexId}/{pad(localId,3)}.jpg` (`setId` + `localId` on each card; `tcgdexId` on each `sets` doc). On-disk `docs/assets/images` files use a `tcgdexId`-derived naming (`sv01→sv1`, `me02.5→me2-5`) plus a 4-row override table and one messy promos set; a pure `parseSourceFile()` maps source files → canonical keys. A one-time reorg script produces a canonical tree + a Firestore-coverage report (the go/no-go gate). Two new `packages/logic` modules (`card-identity`, `card-image`) own all key derivation; the existing duplicate padding/docId helpers are deleted. Media CDN (`EdgeCacheOrigin` + `EdgeCacheService`) fronts a private GCS bucket — no load balancer, no per-hour fee.
 
 **Tech Stack:** TypeScript, Effect 3.21.2 (`@effect/schema` at boundaries, `Effect` for the reorg script), vitest (TDD), Pulumi `@pulumi/gcp` (networkservices EdgeCache), @pokedojo/logic / @pokedojo/db workspace packages.

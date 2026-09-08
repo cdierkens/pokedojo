@@ -1,12 +1,20 @@
-# Card Image CDN (self-hosted)
+# Card Image Hosting (self-hosted GCS)
 
-Card images are served from our own GCS bucket behind **Media CDN** (no load
-balancer). The third-party TCGdex CDN (`assets.tcgdex.net`) is no longer used at
-serve time.
+Card images are served from our own **public GCS bucket**, directly from
+`storage.googleapis.com`. GCS serves publicly-cached objects from Google's edge
+automatically (honoring object `Cache-Control`), so no Cloud CDN / load balancer
+is needed at this traffic level. The third-party TCGdex CDN (`assets.tcgdex.net`)
+is no longer used for the self-hosted (Standard) sets.
 
-- CDN host: `https://cdn.pokedojo.pro`
-- Origin bucket: `pokemon-496719-card-images` (private; Media CDN fill SA reads it)
+- Base URL: `https://storage.googleapis.com/pokemon-496719-card-images`
+- Bucket: `pokemon-496719-card-images` (public read via IAM `allUsers`, uniform bucket-level access)
 - Base constant: `CARD_IMAGE_CDN_BASE` in `packages/logic/src/card-image/url.ts`
+
+> **Why not Cloud CDN / Media CDN?** Media CDN is allow-list-gated (the EdgeCache
+> APIs return "Method not found" until Google authorizes the project). Cloud CDN
+> requires an external load balancer (~$18/mo forwarding rule). Both are
+> unnecessary until egress justifies them — GCS's own edge cache suffices for
+> public image objects.
 
 ## Object key scheme
 
@@ -20,7 +28,7 @@ Every card image lives at:
 - `localId` = the card's collector number, zero-padded to 3 for numeric ids
   (`76` → `076`); non-numeric ids (`TG017`, `SV001`) are left verbatim.
 
-Example: Surging Sparks #076 → `https://cdn.pokedojo.pro/sv08/076.jpg`.
+Example: Surging Sparks #076 → `https://storage.googleapis.com/pokemon-496719-card-images/sv08/076.jpg`.
 
 Runtime URL construction is pure: `cardImageUrl(setId, localId)` in
 `packages/logic/src/card-image/`. It is used by:
@@ -29,6 +37,9 @@ Runtime URL construction is pure: `cardImageUrl(setId, localId)` in
   search / card detail / related prints.
 - `apps/web/app/features/scenario-player/Card.tsx` (`getCardImageUrl`, via
   `parseTcgdexCardId`) — scenario player and replay boards.
+
+Sets not self-hosted (legacy, pre-Scarlet-&-Violet) fall back to the stored TCGdex
+image via `isSelfHostedSetId`.
 
 ## Scope
 
@@ -72,7 +83,8 @@ gsutil -m rsync -r -d docs/assets/images-canonical \
   -h "Cache-Control:public,max-age=31536000,immutable"
 ```
 
-Images are immutable; the CDN caches with `FORCE_CACHE_ALL` and a 1-year TTL.
+Images are immutable; the 1-year immutable `Cache-Control` lets GCS (and browser
+caches) serve them without revalidation.
 
 ## Adding a new Standard set
 
