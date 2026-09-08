@@ -33,3 +33,6 @@ apps/ingest/data/contexts/.chrome-profile-*
 .scratch/decomp/
 .envrc
 apps/ingest/data/chrome-profile/
+
+# Local scratch/reference images for superpowers docs (unreferenced, ~3GB)
+docs/assets/
