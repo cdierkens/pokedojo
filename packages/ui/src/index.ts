@@ -3,6 +3,7 @@ export * from "./components/BrandLogo";
 export * from "./components/Button";
 export * from "./components/Callout";
 export * from "./components/CardFace";
+export * from "./components/CardFaceBody";
 export * from "./components/Checkbox";
 export * from "./components/ConfirmDialog";
 export * from "./components/EmptyState";
