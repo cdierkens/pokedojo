@@ -76,4 +76,25 @@ describe("useCardFace", () => {
     await waitFor(() => expect(result.current.status).toBe("error"));
     expect(result.current.card).toBeNull();
   });
+
+  it("reports an error when the response fails schema decoding", async () => {
+    fetchMock.mockResolvedValue({
+      json: () => Promise.resolve({ name: 123 }),
+      ok: true,
+    });
+
+    const { result } = renderHook(() => useCardFace(REF));
+
+    await waitFor(() => expect(result.current.status).toBe("error"));
+    expect(result.current.card).toBeNull();
+  });
+
+  it("reports an error when the fetch rejects", async () => {
+    fetchMock.mockRejectedValue(new Error("network down"));
+
+    const { result } = renderHook(() => useCardFace(REF));
+
+    await waitFor(() => expect(result.current.status).toBe("error"));
+    expect(result.current.card).toBeNull();
+  });
 });
