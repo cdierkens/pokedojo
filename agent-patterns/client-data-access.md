@@ -1,0 +1,59 @@
+# Client-Side Data Access — Workspace Migration In Progress
+
+> **READ THIS FIRST** before touching `apps/web/app/lib/*.client.ts`, the
+> Workshop Deck Builder, DeckVersions, or Games — i.e. any data owned by the
+> signed-in visitor.
+>
+> **Direction of travel: OFF the client Firebase SDK, ONTO the server layer.**
+> Workspaces currently read/write Firestore directly from the browser
+> (`firebase-workspace-store.client.ts`, per
+> `docs/adr/0007-firebase-client-writes-for-workspaces.md`). That pattern is
+> being ripped out. **Do not copy it for new code, and do not extend it.**
+> New workspace work should read through a server `loader` (Firestore via
+> `@pokedojo/db`, admin SDK) exactly like every other collection in
+> `reading-data.md` — mutations through an `action`. If you're adding a
+> workspace feature and are unsure whether to touch the client store or wait
+> for the server-side path, ask before writing more client Firestore code.
+
+## Why this is changing
+
+Direct client Firestore access was an explicit, ADR'd exception to the
+"ingest/server is the sole writer" rule (ADR-0007), justified at the time by
+needing offline-capable, cross-device sync without a server round trip. It's
+being reversed — treat ADR-0007 as due for a superseding ADR once the
+migration lands, not as standing guidance. The target is the same golden rule
+`reading-data.md` already enforces everywhere else: **the browser never talks
+to Firestore directly; it goes through the server.**
+
+## What NOT to do
+
+- **Don't write new `*.client.ts` files that call `firebase/firestore`
+  directly.** That's the exact pattern being removed.
+- **Don't extend `WorkspaceStore`'s Firebase-client adapter** with new methods
+  for new features — it's scheduled for deletion, not growth.
+- **Don't treat the current client-write pattern as a template** for other
+  "needs offline/instant feel" features. It was a deliberate, narrow exception,
+  not a reusable architecture.
+
+## What TO do
+
+- **New workspace reads** go through a server `loader` that calls a
+  Firestore-backed Effect service, same shape as `CardRepository` /
+  `CardSearch` in `reading-data.md`'s service inventory.
+- **New workspace writes** go through a server `action` (see
+  `react-router-forms.md`), not a client `setDoc`/`deleteDoc` call.
+- If a `WorkspaceStore`-shaped Effect Tag still makes sense as the interface
+  once this migrates, that's fine — the Tag/interface in `packages/logic` can
+  stay. What changes is the adapter: a server-side Firestore adapter (like
+  `CardRepositoryLive`) instead of a browser one.
+- When you touch this area, check whether the migration has already started
+  (look for a newer ADR superseding 0007, or a server-side workspace repo in
+  `packages/db`) before assuming the client path is still current.
+
+## Testing
+
+Existing client-adapter tests
+(`apps/web/tests/emulator/firebase-workspace-store.test.ts`) are legacy for as
+long as the client adapter exists. Don't invest in expanding client-side
+Firestore test coverage — put new test effort behind the server-side path
+once it exists, using the same fake-`Layer` pattern as `reading-data.md`.
