@@ -95,6 +95,8 @@ jobs:
           java-version: '21'
       - name: Pre-download Firebase emulators
         run: pnpm exec firebase setup:emulators:firestore
+      - name: Run Firestore decode-policy integration tests
+        run: bash scripts/with-firebase-emulators.sh pnpm --filter @pokedojo/db test:integration
       - name: Run Playwright E2E tests
         run: bash scripts/with-firebase-emulators.sh --client-only pnpm --filter web test:e2e
         env:
