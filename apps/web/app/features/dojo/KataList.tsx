@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 
 interface KataListProps {
   belt: Belt;
-  katas: Kata[];
+  katas: readonly Kata[];
   progress: null | UserBeltProgress;
 }
 
