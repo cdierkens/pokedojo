@@ -17,17 +17,21 @@ describe("cardImageUrlFromRef", () => {
   });
 
   it("keeps non-numeric collector numbers verbatim", () => {
-    expect(cardImageUrlFromRef({ collectorNumber: "TG017", setCode: "SVP" })).toBe(
-      "https://storage.googleapis.com/cdn.pokedojo.pro/svp/TG017.jpg",
-    );
+    expect(
+      cardImageUrlFromRef({ collectorNumber: "TG017", setCode: "SVP" }),
+    ).toBe("https://storage.googleapis.com/cdn.pokedojo.pro/svp/TG017.jpg");
   });
 
   it("returns null for an unknown live code", () => {
-    expect(cardImageUrlFromRef({ collectorNumber: "1", setCode: "NOTASET" })).toBeNull();
+    expect(
+      cardImageUrlFromRef({ collectorNumber: "1", setCode: "NOTASET" }),
+    ).toBeNull();
   });
 
   it("returns null for a legacy (non-self-hosted) live code", () => {
-    expect(cardImageUrlFromRef({ collectorNumber: "1", setCode: "SWSH" })).toBeNull();
+    expect(
+      cardImageUrlFromRef({ collectorNumber: "1", setCode: "SWSH" }),
+    ).toBeNull();
   });
 });
 
