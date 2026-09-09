@@ -35,10 +35,10 @@ const sampleVersion: DeckVersion = {
   decklist: {
     sections: [
       {
-        type: "Pokémon",
         entries: [
           { count: 1, name: "Slowking", ref: { collectorNumber: 58, setCode: "SCR" } },
         ],
+        type: "Pokémon",
       },
     ],
   },
