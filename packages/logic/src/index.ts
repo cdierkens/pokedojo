@@ -7,6 +7,7 @@ export { cardDocId } from "./card-identity/index.js";
 export * from "./card-image/index.js";
 export * from "./card-registry/index.js";
 export * from "./deck-audit/index.js";
+export * from "./decklist/index.js";
 export * from "./dojo/index.js";
 export * from "./game-log/detect-archetype.js";
 export * from "./game-log/detect-players.js";

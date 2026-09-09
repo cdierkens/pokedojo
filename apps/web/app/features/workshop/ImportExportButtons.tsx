@@ -1,23 +1,14 @@
-import type { Deck, DeckVersion, Game } from "@pokedojo/types";
+import type { DeckVersion, Game } from "@pokedojo/types";
 
 import { WorkspaceStore } from "@pokedojo/logic";
-import { DeckSchema, DeckVersionSchema, GameSchema } from "@pokedojo/types";
 import { Button, Input } from "@pokedojo/ui";
-import { Effect, Either, Schema } from "effect";
+import { Effect, Either } from "effect";
 import { Download, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { runWorkshop } from "~/lib/run-workshop";
 
-const ExportBundle = Schema.Struct({
-  decks: Schema.Array(DeckSchema),
-  exportedAt: Schema.Number,
-  games: Schema.Array(GameSchema),
-  version: Schema.Literal(2),
-  versions: Schema.Array(DeckVersionSchema),
-});
-
-type ExportBundleT = Schema.Schema.Type<typeof ExportBundle>;
+import { type ExportBundleT, importBundleEffect } from "./import-bundle";
 
 async function exportBundle(): Promise<ExportBundleT> {
   return runWorkshop(
@@ -42,30 +33,6 @@ async function exportBundle(): Promise<ExportBundleT> {
       return bundle;
     }),
   );
-}
-
-function importBundleEffect(raw: unknown) {
-  return Effect.gen(function* () {
-    const bundle = yield* Schema.decodeUnknown(ExportBundle)(raw);
-    yield* Effect.gen(function* () {
-      const store = yield* WorkspaceStore;
-      for (const deck of bundle.decks) {
-        const d: Deck = deck;
-        yield* store.saveDeck(d);
-      }
-      for (const version of bundle.versions) {
-        yield* store.saveDeckVersion(version);
-      }
-      for (const game of bundle.games) {
-        yield* store.saveGame(game);
-      }
-    });
-    return {
-      decks: bundle.decks.length,
-      games: bundle.games.length,
-      versions: bundle.versions.length,
-    };
-  });
 }
 
 function parseJsonEffect(text: string) {

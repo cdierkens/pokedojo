@@ -27,10 +27,30 @@ describe("Workshop schemas — decode roundtrip", () => {
       changeNote: "initial import",
       createdAt: 1_700_000_000_000,
       deckId: "deck-1",
-      decklistText: "Pokémon: 1\n1 Slowking SCR 58\n",
+      decklist: {
+        sections: [
+          {
+            entries: [
+              { count: 1, name: "Slowking", ref: { collectorNumber: "58", setCode: "SCR" } },
+            ],
+            type: "Pokémon" as const,
+          },
+        ],
+      },
       id: "version-1",
     };
     expect(S.decodeUnknownSync(DeckVersionSchema)(version)).toEqual(version);
+  });
+
+  it("DeckVersionSchema rejects a version without decklist", () => {
+    expect(() =>
+      S.decodeUnknownSync(DeckVersionSchema)({
+        changeNote: null,
+        createdAt: 1,
+        deckId: "deck-1",
+        id: "version-1",
+      }),
+    ).toThrow();
   });
 
   it("GameSummarySchema decodes with null winner", () => {

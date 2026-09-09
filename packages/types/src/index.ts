@@ -57,6 +57,19 @@ export { DeckFormatSchema, DeckSchema } from "./deck.js";
 export type { Deck, DeckFormat } from "./deck.js";
 
 export {
+  CardReferenceSchema,
+  DecklistEntrySchema,
+  DecklistSchema,
+  DecklistSectionSchema,
+} from "./decklist.js";
+export type {
+  CardReference,
+  Decklist,
+  DecklistEntry,
+  DecklistSection,
+} from "./decklist.js";
+
+export {
   GAME_ACTION_KINDS,
   GAME_EVENT_KINDS,
   GameActionSchema,

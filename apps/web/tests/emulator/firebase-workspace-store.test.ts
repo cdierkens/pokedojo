@@ -4,7 +4,7 @@ import { WorkspaceStoreError } from "@pokedojo/logic";
 import { Effect, Option } from "effect";
 import { initializeApp } from "firebase/app";
 import { connectAuthEmulator, getAuth, signInAnonymously } from "firebase/auth";
-import { connectFirestoreEmulator, getFirestore } from "firebase/firestore";
+import { connectFirestoreEmulator, doc, getFirestore, setDoc } from "firebase/firestore";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { makeFirebaseWorkspaceStore } from "../../app/lib/firebase-workspace-store";
@@ -85,7 +85,16 @@ describe("firebase workspace store — decks", () => {
         changeNote: "first",
         createdAt: 100,
         deckId: "d2",
-        decklistText: "4 Slowpoke SSP 1",
+        decklist: {
+          sections: [
+            {
+              entries: [
+                { count: 4, name: "Slowpoke", ref: { collectorNumber: "1", setCode: "SSP" } },
+              ],
+              type: "Pokémon",
+            },
+          ],
+        },
         id: "d2-v1",
       }),
     );
@@ -94,7 +103,17 @@ describe("firebase workspace store — decks", () => {
         changeNote: "second",
         createdAt: 200,
         deckId: "d2",
-        decklistText: "4 Slowpoke SSP 1\n1 Slowking SSP 2",
+        decklist: {
+          sections: [
+            {
+              entries: [
+                { count: 4, name: "Slowpoke", ref: { collectorNumber: "1", setCode: "SSP" } },
+                { count: 1, name: "Slowking", ref: { collectorNumber: "2", setCode: "SSP" } },
+              ],
+              type: "Pokémon",
+            },
+          ],
+        },
         id: "d2-v2",
       }),
     );
@@ -140,6 +159,36 @@ describe("firebase workspace store — decks", () => {
     expect(
       Option.isNone(await Effect.runPromise(store.getDeckVersion("d2-v1"))),
     ).toBe(true);
+  });
+
+  it("migrates a legacy text-only version on read", async () => {
+    const store = makeStore();
+    await Effect.runPromise(store.saveDeck(sampleDeck("d3", 100)));
+    await setDoc(doc(db, "workspaces", uid, "versions", "d3-v1"), {
+      changeNote: "legacy",
+      createdAt: 100,
+      deckId: "d3",
+      decklistText: "Pokémon: 4\n4 Slowpoke SSP 1\n",
+      id: "d3-v1",
+    });
+
+    const version = await Effect.runPromise(store.getDeckVersion("d3-v1"));
+    expect(Option.isSome(version)).toBe(true);
+    if (Option.isSome(version)) {
+      expect(version.value).toMatchObject({
+        decklist: {
+          sections: [
+            {
+              entries: [
+                { count: 4, name: "Slowpoke", ref: { collectorNumber: "1", setCode: "SSP" } },
+              ],
+              type: "Pokémon",
+            },
+          ],
+        },
+        id: "d3-v1",
+      });
+    }
   });
 
   it("fails with WorkspaceStoreError when the uid effect fails", async () => {

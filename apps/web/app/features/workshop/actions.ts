@@ -35,7 +35,7 @@ export function createDeckAction(name: string): Promise<Deck> {
         changeNote: "initial empty deck",
         createdAt: now,
         deckId: id,
-        decklistText: "",
+        decklist: { sections: [] },
         id: versionId,
       });
       return deck;
