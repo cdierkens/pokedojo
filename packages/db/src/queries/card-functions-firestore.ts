@@ -4,18 +4,20 @@
 import type { CardFunctionEntry, CardFunctions } from "@pokedojo/types";
 
 import { CardFunctionsSchema } from "@pokedojo/types";
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Layer } from "effect";
 
 import type { CardFunctionQueries } from "./card-functions.js";
 import type { FirestoreInfraError } from "./errors.js";
 
+import { decodeFirestoreDoc, decodeFirestoreDocs } from "../decode.js";
 import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
 import { CardFunctionQueries as CardFunctionQueriesTag } from "./card-functions.js";
 import { classifyFirestoreError } from "./errors.js";
 
 const COLLECTION = "card_functions";
 
-const decodeDoc = Schema.decodeUnknownEither(CardFunctionsSchema, { onExcessProperty: "ignore" });
+const decodeDoc = decodeFirestoreDoc(CardFunctionsSchema);
+const decodeDocs = decodeFirestoreDocs(CardFunctionsSchema);
 
 export function makeCardFunctionQueries(
   db: FirebaseFirestore.Firestore,
@@ -23,14 +25,18 @@ export function makeCardFunctionQueries(
   const readOne = (
     cardId: string,
   ): Effect.Effect<CardFunctions | null, FirestoreInfraError> =>
-    Effect.tryPromise({
-      catch: (err) => classifyFirestoreError("cardFunctions.getForCard", err),
-      try: async () => {
-        const snap = await db.collection(COLLECTION).doc(cardId).get();
-        if (!snap.exists) return null;
-        const decoded = decodeDoc(snap.data());
-        return decoded._tag === "Right" ? decoded.right : null;
-      },
+    Effect.gen(function* () {
+      const snap = yield* Effect.tryPromise({
+        catch: (err) => classifyFirestoreError("cardFunctions.getForCard", err),
+        try: () => db.collection(COLLECTION).doc(cardId).get(),
+      });
+      if (!snap.exists) return null;
+      return yield* decodeDoc({
+        collection: COLLECTION,
+        docId: cardId,
+        operation: "cardFunctions.getForCard",
+        raw: snap.data(),
+      });
     });
 
   return {
@@ -65,20 +71,18 @@ export function makeCardFunctionQueries(
       }),
 
     listLowConfidence: (threshold, limit) =>
-      Effect.tryPromise({
-        catch: (err) => classifyFirestoreError("cardFunctions.listLowConfidence", err),
-        try: async () => {
-          const snapshot = await db.collection(COLLECTION).get();
-          const out: CardFunctions[] = [];
-          for (const doc of snapshot.docs) {
-            const decoded = decodeDoc(doc.data());
-            if (decoded._tag === "Left") continue;
-            const hasLow = decoded.right.entries.some((e) => e.confidence < threshold);
-            if (hasLow) out.push(decoded.right);
-            if (limit !== undefined && out.length >= limit) break;
-          }
-          return out;
-        },
+      Effect.gen(function* () {
+        const snapshot = yield* Effect.tryPromise({
+          catch: (err) => classifyFirestoreError("cardFunctions.listLowConfidence", err),
+          try: () => db.collection(COLLECTION).get(),
+        });
+        const docs = yield* decodeDocs({
+          collection: COLLECTION,
+          docs: snapshot.docs.map((doc) => ({ data: doc.data(), id: doc.id })),
+          operation: "cardFunctions.listLowConfidence",
+        });
+        const out = docs.filter((doc) => doc.entries.some((e) => e.confidence < threshold));
+        return limit === undefined ? out : out.slice(0, limit);
       }),
   };
 }

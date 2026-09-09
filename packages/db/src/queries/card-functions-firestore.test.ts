@@ -64,6 +64,17 @@ describe("CardFunctionQueries (Firestore)", () => {
     expect(result).toBeNull();
   });
 
+  it("drops an undecodable card function document instead of throwing", async () => {
+    const queries = makeCardFunctionQueries(buildMockDb({
+      "card_functions/SSP-BAD": {
+        cardId: "SSP-BAD",
+        entries: "not-an-array",
+      },
+    }));
+    const result = await Effect.runPromise(queries.getForCard("SSP-BAD"));
+    expect(result).toBeNull();
+  });
+
   it("returns entries for many cards, omitting missing", async () => {
     const queries = makeCardFunctionQueries(buildMockDb({
       "card_functions/SSP-076": {
@@ -95,6 +106,25 @@ describe("CardFunctionQueries (Firestore)", () => {
         classifiedBy: "llm",
         entries: [{ ...ENTRY, confidence: 0.9 }],
         functions: ["accel"],
+      },
+    }));
+
+    const result = await Effect.runPromise(queries.listLowConfidence(0.7));
+    expect(result.map((d) => d.cardId)).toEqual(["SSP-076"]);
+  });
+
+  it("drops undecodable docs from the low-confidence listing instead of throwing", async () => {
+    const queries = makeCardFunctionQueries(buildMockDb({
+      "card_functions/SSP-076": {
+        cardId: "SSP-076",
+        classifiedAt: "2026-08-18T00:00:00Z",
+        classifiedBy: "llm",
+        entries: [{ ...ENTRY, confidence: 0.4 }],
+        functions: ["accel"],
+      },
+      "card_functions/SSP-BAD": {
+        cardId: "SSP-BAD",
+        entries: "not-an-array",
       },
     }));
 

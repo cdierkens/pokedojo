@@ -1,10 +1,11 @@
 import type { GlossaryDoc } from "@pokedojo/types";
 
 import { GlossaryDocSchema } from "@pokedojo/types";
-import { Effect, Layer, Schema as S } from "effect";
+import { Effect, Layer } from "effect";
 
 import type { GlossaryQueryError, ListOptions, SearchOptions } from "./glossary.js";
 
+import { decodeFirestoreDocOrFail, decodeFirestoreDocs } from "../decode.js";
 import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
 import {
   classifyFirestoreError,
@@ -16,13 +17,8 @@ const COLLECTION = "glossary";
 
 const CONFIDENCE_ORDER = ["extracted", "draft", "verified", "curated"] as const;
 
-const decodeGlossaryDoc = S.decodeUnknownSync(GlossaryDocSchema, { onExcessProperty: "ignore" });
-
-/** Safely decode a Firestore doc, returning null for invalid docs */
-function safeDecodeGlossaryDoc(raw: unknown): GlossaryDoc | null {
-  const result = S.decodeUnknownEither(GlossaryDocSchema, { onExcessProperty: "ignore" })(raw);
-  return result._tag === "Right" ? result.right : null;
-}
+const decodeDoc = decodeFirestoreDocOrFail(GlossaryDocSchema);
+const decodeDocs = decodeFirestoreDocs(GlossaryDocSchema);
 
 const FIRESTORE_BATCH_LIMIT = 500;
 
@@ -72,67 +68,73 @@ export const makeGlossaryQueries = (db: FirebaseFirestore.Firestore): GlossaryQu
       if (result === null || result === undefined) {
         return yield* Effect.fail(new GlossaryNotFoundError(id));
       }
-      return decodeGlossaryDoc(result);
+      return yield* decodeDoc({
+        collection: COLLECTION,
+        docId: id,
+        operation: "glossary.getById",
+        raw: result,
+      });
     }).pipe(Effect.withSpan("db.glossary.getById", { attributes: { "db.glossary.id": id } })),
 
   list: (opts?: ListOptions) =>
-    Effect.tryPromise({
-      catch: (err) => classifyGlossaryError("glossary.list", err),
-      try: async () => {
-        let query: FirebaseFirestore.Query = db.collection(COLLECTION);
+    Effect.gen(function* () {
+      let query: FirebaseFirestore.Query = db.collection(COLLECTION);
 
-        if (opts?.category) {
-          query = query.where("categories", "array-contains", opts.category);
-        }
+      if (opts?.category) {
+        query = query.where("categories", "array-contains", opts.category);
+      }
 
-        if (opts?.minConfidence) {
-          const minIdx = CONFIDENCE_ORDER.indexOf(opts.minConfidence);
-          const allowedValues = CONFIDENCE_ORDER.slice(minIdx);
-          query = query.where("confidence", "in", allowedValues);
-        }
+      if (opts?.minConfidence) {
+        const minIdx = CONFIDENCE_ORDER.indexOf(opts.minConfidence);
+        const allowedValues = CONFIDENCE_ORDER.slice(minIdx);
+        query = query.where("confidence", "in", allowedValues);
+      }
 
-        const snapshot = await query.get();
-        const docs = snapshot.docs
-          .map((doc) => safeDecodeGlossaryDoc(doc.data()))
-          .filter((d): d is GlossaryDoc => d !== null);
+      const snapshot = yield* Effect.tryPromise({
+        catch: (err) => classifyGlossaryError("glossary.list", err),
+        try: () => query.get(),
+      });
+      const docs = yield* decodeDocs({
+        collection: COLLECTION,
+        docs: snapshot.docs.map((doc) => ({ data: doc.data(), id: doc.id })),
+        operation: "glossary.list",
+      });
 
-        // Sort client-side to avoid requiring a composite index
-        docs.sort((a, b) => b.weight - a.weight);
+      // Sort client-side to avoid requiring a composite index
+      const sorted = [...docs].sort((a, b) => b.weight - a.weight);
 
-        if (opts?.limit) {
-          return docs.slice(0, opts.limit);
-        }
-        return docs;
-      },
+      return opts?.limit ? sorted.slice(0, opts.limit) : sorted;
     }).pipe(Effect.withSpan("db.glossary.list")),
 
   search: (queryText: string, opts?: SearchOptions) =>
-    Effect.tryPromise({
-      catch: (err) => classifyGlossaryError("glossary.search", err),
-      try: async () => {
-        let query: FirebaseFirestore.Query = db.collection(COLLECTION);
+    Effect.gen(function* () {
+      let query: FirebaseFirestore.Query = db.collection(COLLECTION);
 
-        if (opts?.minConfidence) {
-          const minIdx = CONFIDENCE_ORDER.indexOf(opts.minConfidence);
-          const allowedValues = CONFIDENCE_ORDER.slice(minIdx);
-          query = query.where("confidence", "in", allowedValues);
-        }
+      if (opts?.minConfidence) {
+        const minIdx = CONFIDENCE_ORDER.indexOf(opts.minConfidence);
+        const allowedValues = CONFIDENCE_ORDER.slice(minIdx);
+        query = query.where("confidence", "in", allowedValues);
+      }
 
-        const snapshot = await query.get();
-        const allDocs = snapshot.docs
-          .map((doc) => safeDecodeGlossaryDoc(doc.data()))
-          .filter((d): d is GlossaryDoc => d !== null);
+      const snapshot = yield* Effect.tryPromise({
+        catch: (err) => classifyGlossaryError("glossary.search", err),
+        try: () => query.get(),
+      });
+      const allDocs = yield* decodeDocs({
+        collection: COLLECTION,
+        docs: snapshot.docs.map((doc) => ({ data: doc.data(), id: doc.id })),
+        operation: "glossary.search",
+      });
 
-        if (!queryText.trim()) return allDocs;
+      if (!queryText.trim()) return [...allDocs];
 
-        const q = queryText.toLowerCase();
-        return allDocs.filter((doc) =>
-          doc.name.toLowerCase().includes(q) ||
-          doc.aliases.some((a) => a.toLowerCase().includes(q)) ||
-          doc.definition.toLowerCase().includes(q) ||
-          doc.categories.some((c) => c.toLowerCase().includes(q)),
-        );
-      },
+      const q = queryText.toLowerCase();
+      return allDocs.filter((doc) =>
+        doc.name.toLowerCase().includes(q) ||
+        doc.aliases.some((a) => a.toLowerCase().includes(q)) ||
+        doc.definition.toLowerCase().includes(q) ||
+        doc.categories.some((c) => c.toLowerCase().includes(q)),
+      );
     }),
 
   upsert: (term: GlossaryDoc) =>

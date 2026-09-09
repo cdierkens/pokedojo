@@ -1,7 +1,6 @@
 import { Effect, Layer, Schema } from "effect";
 
-import type { MatchupBaselineDoc } from "./matchup-baselines.js";
-
+import { decodeFirestoreDocs } from "../decode.js";
 import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
 import { classifyFirestoreError } from "./errors.js";
 import { MatchupBaselineQueries } from "./matchup-baselines.js";
@@ -17,21 +16,21 @@ const MatchupBaselineDocSchema = Schema.Struct({
   winPct: Schema.Number,
 });
 
-const decodeBaseline = Schema.decodeUnknownEither(MatchupBaselineDocSchema, { onExcessProperty: "ignore" });
+const decodeDocs = decodeFirestoreDocs(MatchupBaselineDocSchema);
 
 export const makeMatchupBaselineQueries = (db: FirebaseFirestore.Firestore): MatchupBaselineQueries => ({
   listForArchetype: (archetype) =>
-    Effect.tryPromise({
-      catch: (err) => classifyFirestoreError("matchupBaselines.listForArchetype", err),
-      try: async () => {
-        const snapshot = await db.collection(COLLECTION).where("archetype", "==", archetype).get();
-        const baselines: MatchupBaselineDoc[] = [];
-        for (const doc of snapshot.docs) {
-          const result = decodeBaseline(doc.data());
-          if (result._tag === "Right") baselines.push(result.right);
-        }
-        return baselines.sort((a, b) => a.opponentArchetype.localeCompare(b.opponentArchetype));
-      },
+    Effect.gen(function* () {
+      const snapshot = yield* Effect.tryPromise({
+        catch: (err) => classifyFirestoreError("matchupBaselines.listForArchetype", err),
+        try: () => db.collection(COLLECTION).where("archetype", "==", archetype).get(),
+      });
+      const baselines = yield* decodeDocs({
+        collection: COLLECTION,
+        docs: snapshot.docs.map((doc) => ({ data: doc.data(), id: doc.id })),
+        operation: "matchupBaselines.listForArchetype",
+      });
+      return [...baselines].sort((a, b) => a.opponentArchetype.localeCompare(b.opponentArchetype));
     }),
 });
 
