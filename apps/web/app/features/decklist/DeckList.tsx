@@ -22,11 +22,11 @@ export interface DeckListProps {
  * still works via CardLink's lazy fetch.
  */
 export function DeckList({ decklist }: DeckListProps) {
-  if (decklist.sections.length === 0) {
+  if (decklist.sections.every((section) => section.entries.length === 0)) {
     return <EmptyState description="This decklist has no cards yet." title="No cards" />;
   }
   return (
-    <div className="space-y-6">
+    <div className="not-prose space-y-6">
       {decklist.sections.map((section) => (
         <DeckListSection key={section.type} section={section} />
       ))}

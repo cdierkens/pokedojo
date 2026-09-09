@@ -62,9 +62,8 @@ The set-id systems:
 
 `isSelfHostedSetId(tcgdexId)` (from `card-image/on-disk.ts`) distinguishes the
 self-hosted sv/me sets from legacy ones. **Only self-hosted sets have a derivable
-thumbnail.** Legacy sets (`CRI`, etc.) return `null` — the deck guide itself mixes
-self-hosted and legacy (`Transformation Tome CRI 83`), so this fallback is
-required, not hypothetical.
+thumbnail.** Legacy sets (e.g. `SWSH` Sword & Shield era) return `null`. Note the
+deck guide's `CRI` is Chaos Rising (`me04`, self-hosted) — not a legacy set.
 
 ## 2. `packages/logic` — Pure Bridge
 

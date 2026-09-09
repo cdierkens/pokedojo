@@ -41,4 +41,8 @@ describe("LIVE_CODE_TO_TCGDEX_ID", () => {
       expect(SELF_HOSTED_SET_IDS.has(tcgdexId)).toBe(true);
     }
   });
+
+  it("covers every self-hosted set id (no missing bridge rows)", () => {
+    expect(new Set(Object.values(LIVE_CODE_TO_TCGDEX_ID))).toEqual(SELF_HOSTED_SET_IDS);
+  });
 });
