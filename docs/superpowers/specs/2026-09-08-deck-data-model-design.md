@@ -156,13 +156,14 @@ is now fed from the derived text and writes through the parse→structure path.
 
 ## 6. Module Exports
 
-- `packages/logic/src/decklist/types.ts`: re-export canonical types
-  (`Decklist`, `DecklistSection`, `DecklistEntry`, `CardReference`) from
-  `@pokedojo/types` so existing deep imports (`../decklist/types.js` used by
-  deck-audit) keep working; keep `ParsedDecklist` (diagnostics) + `parseDecklist`
-  as-is.
-- Add `packages/logic/src/decklist/index.ts` and export `./decklist` from
-  `packages/logic/src/index.ts` (the module is currently missing from the root).
+- `packages/logic/src/decklist/types.ts`: UNCHANGED — parse types keep their
+  diagnostics (`declaredCount` per section, `computedTotal`, `declaredTotal`)
+  used by `parseDecklist`, deck-check, and deck-audit. The stored structure is
+  schema-owned in `packages/types`; `toDecklist` (in `serialize.ts`) maps a
+  `ParsedDecklist` to the stored `Decklist`, dropping diagnostics.
+- Add `packages/logic/src/decklist/serialize.ts` (`serializeDecklist`,
+  `toDecklist`), `migration.ts` (`migrateDeckVersion`), `index.ts`, and export
+  `./decklist` from `packages/logic/src/index.ts`.
 
 ## 7. Testing
 
@@ -178,8 +179,9 @@ is now fed from the derived text and writes through the parse→structure path.
 ## 8. Files Touched (shape)
 
 - `packages/types/src/decklist.ts` (new), `deck-version.ts`, `index.ts`.
-- `packages/logic/src/decklist/types.ts`, `serialize.ts` (new),
-  `migration.ts` (new), `index.ts` (new); `packages/logic/src/index.ts`.
+- `packages/logic/src/decklist/serialize.ts` (new) + `types.ts` (unchanged):
+  `serializeDecklist` + `toDecklist`; parse types stay local. Plus `migration.ts`
+  (new), `index.ts` (new); `packages/logic/src/index.ts`.
 - `apps/web/app/lib/firebase-workspace-store.ts`.
 - `apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx`.
 - Co-located tests.
