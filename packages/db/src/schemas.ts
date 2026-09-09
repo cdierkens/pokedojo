@@ -39,14 +39,3 @@ export const UserProgressDocSchema = S.Struct({
 
 export type UserProgressDoc = S.Schema.Type<typeof UserProgressDocSchema>;
 
-/**
- * Decode raw Firestore data into a ScenarioDoc.
- * Ignores excess properties (e.g. _seededAt, createdAt).
- */
-export const decodeScenarioDoc = S.decodeUnknownSync(ScenarioDocSchema, { onExcessProperty: "ignore" });
-
-/**
- * Decode raw Firestore data into a UserProgressDoc.
- * Ignores excess properties (e.g. updatedAt).
- */
-export const decodeUserProgressDoc = S.decodeUnknownSync(UserProgressDocSchema, { onExcessProperty: "ignore" });

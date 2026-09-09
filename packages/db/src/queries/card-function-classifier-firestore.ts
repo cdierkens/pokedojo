@@ -21,6 +21,7 @@ import type { CardFunctionClassifier } from "./card-function-classifier.js";
 import type { CardSearch, CardSearchResult } from "./card-search.js";
 import type { FirestoreInfraError } from "./errors.js";
 
+import { decodeFirestoreDoc } from "../decode.js";
 import { FirestoreClient } from "../firestore-client.js";
 import { VertexAiService as VertexAiTag } from "../llm/vertex.js";
 import { CardFunctionClassifier as CardFunctionClassifierTag, CardFunctionClassifyError } from "./card-function-classifier.js";
@@ -103,17 +104,24 @@ export function makeCardFunctionClassifier(
     | { readonly _tag: "decoded"; readonly doc: CardFunctions }
     | { readonly _tag: "undecodable" };
 
+  const decodeCardFunctions = decodeFirestoreDoc(CardFunctionsSchema);
+
   const readCache = (cardId: string): Effect.Effect<CacheRead, FirestoreInfraError> =>
-    Effect.tryPromise({
-      catch: (err) => classifyFirestoreError("cardFunctionClassifier.readCache", err),
-      try: async () => {
-        const snap = await db.collection(COLLECTION).doc(cardId).get();
-        if (!snap.exists) return { _tag: "absent" } as const;
-        const decoded = Schema.decodeUnknownEither(CardFunctionsSchema, { onExcessProperty: "ignore" })(snap.data());
-        return decoded._tag === "Right"
-          ? ({ _tag: "decoded", doc: decoded.right } as const)
-          : ({ _tag: "undecodable" } as const);
-      },
+    Effect.gen(function* () {
+      const snap = yield* Effect.tryPromise({
+        catch: (err) => classifyFirestoreError("cardFunctionClassifier.readCache", err),
+        try: () => db.collection(COLLECTION).doc(cardId).get(),
+      });
+      if (!snap.exists) return { _tag: "absent" } as const;
+      const decoded = yield* decodeCardFunctions({
+        collection: COLLECTION,
+        docId: cardId,
+        operation: "cardFunctionClassifier.readCache",
+        raw: snap.data(),
+      });
+      return decoded === null
+        ? ({ _tag: "undecodable" } as const)
+        : ({ _tag: "decoded", doc: decoded } as const);
     });
 
   const writeCache = (cardId: string, entries: readonly CardFunctionEntry[]) =>

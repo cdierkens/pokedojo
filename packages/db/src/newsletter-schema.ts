@@ -45,9 +45,3 @@ export const NewsletterEditionDocSchema = S.Struct({
 });
 
 export type NewsletterEditionDoc = S.Schema.Type<typeof NewsletterEditionDocSchema>;
-
-/**
- * Decode raw Firestore data into a NewsletterEditionDoc.
- * Ignores excess properties.
- */
-export const decodeEditionDoc = S.decodeUnknownSync(NewsletterEditionDocSchema, { onExcessProperty: "ignore" });

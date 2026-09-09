@@ -18,7 +18,7 @@ export { VertexAiService } from './llm/vertex.js';
 export type { VertexModel } from './llm/vertex.js';
 
 export type { NewsletterEditionDoc } from './newsletter-schema.js';
-export { decodeEditionDoc, NewsletterEditionDocSchema } from './newsletter-schema.js';
+export { NewsletterEditionDocSchema } from './newsletter-schema.js';
 export type { HighlightVerb } from './newsletter-verb.js';
 export { highlightVerb } from './newsletter-verb.js';
 export { ArchetypeProfileQueriesLayer, ArchetypeProfileQueriesLive } from './queries/archetype-profiles-firestore.js';
@@ -81,7 +81,7 @@ export {
   userProgressRef,
 } from './scenarios.js';
 export type { ScenarioDoc, UserProgressDoc } from './schemas.js';
-export { decodeScenarioDoc, decodeUserProgressDoc, ScenarioDocSchema, UserProgressDocSchema } from './schemas.js';
+export { ScenarioDocSchema, UserProgressDocSchema } from './schemas.js';
 export { ScopedDb, ScopedDbLayer, ScopedDbLive } from './scoped-db.js';
 export { MANUAL_FUNCTION_SEED } from './seed/card-functions-manual.js';
 export type { ManualFunctionSeed } from './seed/card-functions-manual.js';
