@@ -2,6 +2,8 @@ import type { GlossaryConfidence, GlossaryDoc } from "@pokedojo/types";
 
 import { Context, Effect } from "effect";
 
+import type { FirestoreDecodeError } from "../decode.js";
+
 import {
   FirestoreConnectionError,
   FirestorePermissionError,
@@ -13,7 +15,7 @@ import {
 export interface GlossaryQueries {
   readonly batchUpsert: (terms: GlossaryDoc[]) => Effect.Effect<number, GlossaryWriteError>;
 
-  readonly getById: (id: string) => Effect.Effect<GlossaryDoc, GlossaryNotFoundError | GlossaryQueryError>;
+  readonly getById: (id: string) => Effect.Effect<GlossaryDoc, FirestoreDecodeError | GlossaryNotFoundError | GlossaryQueryError>;
 
   readonly list: (opts?: ListOptions) => Effect.Effect<GlossaryDoc[], GlossaryQueryError>;
 

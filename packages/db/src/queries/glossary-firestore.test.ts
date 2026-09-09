@@ -77,6 +77,19 @@ describe("makeGlossaryQueries", () => {
     expect(result._tag).toBe("Failure");
   });
 
+  it("getById fails with a typed FirestoreDecodeError for a malformed term instead of throwing", async () => {
+    const mockDocRef = { get: vi.fn().mockResolvedValue({ data: () => ({ id: "gusting" }), exists: true }) };
+    const mockCollection = { doc: vi.fn().mockReturnValue(mockDocRef) };
+    const db = { collection: vi.fn().mockReturnValue(mockCollection) } as unknown as FirebaseFirestore.Firestore;
+    const queries = makeGlossaryQueries(db);
+    const exit = await Effect.runPromiseExit(queries.getById("gusting"));
+    expect(exit._tag).toBe("Failure");
+    if (exit._tag !== "Failure") return;
+    expect(exit.cause._tag).toBe("Fail");
+    if (exit.cause._tag !== "Fail") return;
+    expect(exit.cause.error).toMatchObject({ _tag: "FirestoreDecodeError", docId: "gusting" });
+  });
+
   it("upsert writes a document", async () => {
     const db = buildMockDb([]);
     const queries = makeGlossaryQueries(db);
@@ -100,6 +113,13 @@ describe("makeGlossaryQueries", () => {
     expect(results[0].id).toBe("gusting");
   });
 
+  it("list drops an undecodable term instead of throwing", async () => {
+    const db = buildMockDb([mockTerm, { id: "broken" }]);
+    const queries = makeGlossaryQueries(db);
+    const results = await Effect.runPromise(queries.list());
+    expect(results.map((r) => r.id)).toEqual(["gusting"]);
+  });
+
   it("search filters by query text", async () => {
     const mockDocs = [{ data: () => mockTerm, exists: true, id: "gusting" }];
     const mockQuery = {
@@ -116,5 +136,26 @@ describe("makeGlossaryQueries", () => {
     const queries = makeGlossaryQueries(db);
     const results = await Effect.runPromise(queries.search("gust"));
     expect(results.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("search drops an undecodable term instead of throwing", async () => {
+    const mockDocs = [
+      { data: () => mockTerm, exists: true, id: "gusting" },
+      { data: () => ({ id: "broken" }), exists: true, id: "broken" },
+    ];
+    const mockQuery = {
+      get: vi.fn().mockResolvedValue({ docs: mockDocs, empty: false }),
+      where: vi.fn().mockReturnThis(),
+    };
+    const mockCollection = {
+      get: vi.fn().mockResolvedValue({ docs: mockDocs, empty: false }),
+      where: vi.fn().mockReturnValue(mockQuery),
+    };
+    const db = {
+      collection: vi.fn().mockReturnValue(mockCollection),
+    } as unknown as FirebaseFirestore.Firestore;
+    const queries = makeGlossaryQueries(db);
+    const results = await Effect.runPromise(queries.search("gust"));
+    expect(results.map((r) => r.id)).toEqual(["gusting"]);
   });
 });

@@ -1,7 +1,6 @@
 import { Effect, Layer, Schema } from "effect";
 
-import type { ArchetypeProfileDoc } from "./archetype-profiles.js";
-
+import { decodeFirestoreDocs } from "../decode.js";
 import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
 import { ArchetypeProfileQueries } from "./archetype-profiles.js";
 import { classifyFirestoreError } from "./errors.js";
@@ -33,25 +32,20 @@ const ArchetypeProfileDocSchema = Schema.Struct({
   variantName: Schema.optionalWith(Schema.String, { default: () => "" }),
 });
 
-const decodeProfile = Schema.decodeUnknownEither(ArchetypeProfileDocSchema, { onExcessProperty: "ignore" });
+const decodeDocs = decodeFirestoreDocs(ArchetypeProfileDocSchema);
 
 export const makeArchetypeProfileQueries = (db: FirebaseFirestore.Firestore): ArchetypeProfileQueries => ({
   listAll: () =>
-    Effect.tryPromise({
-      catch: (err) => classifyFirestoreError("archetypeProfiles.listAll", err),
-      try: async () => {
-        const snapshot = await db.collection(COLLECTION).get();
-        const profiles: ArchetypeProfileDoc[] = [];
-
-        for (const doc of snapshot.docs) {
-          const result = decodeProfile(doc.data());
-          if (result._tag === "Right") {
-            profiles.push(result.right);
-          }
-        }
-
-        return profiles;
-      },
+    Effect.gen(function* () {
+      const snapshot = yield* Effect.tryPromise({
+        catch: (err) => classifyFirestoreError("archetypeProfiles.listAll", err),
+        try: () => db.collection(COLLECTION).get(),
+      });
+      return yield* decodeDocs({
+        collection: COLLECTION,
+        docs: snapshot.docs.map((doc) => ({ data: doc.data(), id: doc.id })),
+        operation: "archetypeProfiles.listAll",
+      });
     }),
 });
 
