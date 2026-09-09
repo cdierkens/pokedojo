@@ -32,7 +32,16 @@ const sampleVersion: DeckVersion = {
   changeNote: "initial import",
   createdAt: 1_700_000_000_000,
   deckId: "deck-1",
-  decklistText: "Pokémon: 1\n1 Slowking SCR 58\n",
+  decklist: {
+    sections: [
+      {
+        type: "Pokémon",
+        entries: [
+          { count: 1, name: "Slowking", ref: { collectorNumber: 58, setCode: "SCR" } },
+        ],
+      },
+    ],
+  },
   id: "version-1",
 };
 

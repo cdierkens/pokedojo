@@ -2,7 +2,7 @@ import type { ArchetypeProfileDoc } from "@pokedojo/db";
 import type { BattleLog, Deck, DeckVersion, Game } from "@pokedojo/types";
 
 import { ArchetypeProfileQueries, ArchetypeProfileQueriesLayer, MatchupBaselineQueries, MatchupBaselineQueriesLayer } from "@pokedojo/db";
-import { WorkspaceStore } from "@pokedojo/logic";
+import { parseDecklist, serializeDecklist, toDecklist, WorkspaceStore } from "@pokedojo/logic";
 import { collectOpponentCardNames, detectOpponentArchetype } from "@pokedojo/logic/src/game-log/detect-archetype";
 import { detectPlayers } from "@pokedojo/logic/src/game-log/detect-players";
 import { parseBattleLog } from "@pokedojo/logic/src/game-log/parse-battle-log";
@@ -58,7 +58,7 @@ export default function DeckDetail() {
     }
     setData(next);
     setFormName(next.deck.name);
-    setFormDecklist(next.currentVersion?.decklistText ?? "");
+    setFormDecklist(next.currentVersion ? serializeDecklist(next.currentVersion.decklist) : "");
     setFormNotes(next.deck.notes);
     setFormArchetype(next.deck.archetype ?? "");
   }, [deckId, profiles]);
@@ -536,7 +536,7 @@ async function saveDeck(
         changeNote: "browser workshop save",
         createdAt: now,
         deckId: deck.id,
-        decklistText,
+        decklist: toDecklist(parseDecklist(decklistText)),
         id: versionId,
       });
       yield* store.saveDeck(nextDeck);
