@@ -83,6 +83,18 @@ describe('ScenarioQueries', () => {
     }
   });
 
+  it('fails with a typed FirestoreDecodeError for a malformed scenario instead of throwing', async () => {
+    mockWhereGet.mockResolvedValue({
+      docs: [{ data: () => ({ slug: 'opening-hand' }), id: 'opening-hand' }],
+      empty: false,
+    });
+
+    const exit = await Effect.runPromiseExit(queries.loadBySlug('opening-hand'));
+    expect(exit._tag).toBe('Failure');
+    if (exit._tag !== 'Failure' || exit.cause._tag !== 'Fail') return;
+    expect(exit.cause.error).toMatchObject({ _tag: 'FirestoreDecodeError', docId: 'opening-hand' });
+  });
+
   it('loads scenarios by gym slug', async () => {
     mockWhereGet.mockResolvedValue({
       docs: [
@@ -94,6 +106,18 @@ describe('ScenarioQueries', () => {
     const result = await Effect.runPromise(queries.loadByGym('card-chain'));
     expect(result).toHaveLength(2);
     expect(result[0].slug).toBe('scenario-1');
+  });
+
+  it('loads scenarios by gym slug, dropping an undecodable one instead of throwing', async () => {
+    mockWhereGet.mockResolvedValue({
+      docs: [
+        { data: () => ({ ...mockScenario, gymSlug: 'card-chain', slug: 'scenario-1' }), id: 'scenario-1' },
+        { data: () => ({ gymSlug: 'card-chain' }), id: 'broken' },
+      ],
+    });
+
+    const result = await Effect.runPromise(queries.loadByGym('card-chain'));
+    expect(result.map((s) => s.slug)).toEqual(['scenario-1']);
   });
 
   it('saves progress', async () => {
@@ -132,6 +156,16 @@ describe('ScenarioQueries', () => {
 
   it('returns null when progress not found', async () => {
     mockGet.mockResolvedValue({ exists: false });
+
+    const result = await Effect.runPromise(queries.loadProgress('session-1', 'opening-hand'));
+    expect(result).toBeNull();
+  });
+
+  it('drops an undecodable progress document, returning null instead of throwing', async () => {
+    mockGet.mockResolvedValue({
+      data: () => ({ completed: 'not-a-boolean', scenarioSlug: 'opening-hand', sessionId: 'session-1' }),
+      exists: true,
+    });
 
     const result = await Effect.runPromise(queries.loadProgress('session-1', 'opening-hand'));
     expect(result).toBeNull();

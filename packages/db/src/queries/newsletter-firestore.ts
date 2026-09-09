@@ -5,8 +5,9 @@
  */
 import { Effect, Layer } from 'effect';
 
+import { decodeFirestoreDocOrFail, decodeFirestoreDocs } from '../decode.js';
 import { FirestoreClient, FirestoreClientLive } from '../firestore-client.js';
-import { decodeEditionDoc } from '../newsletter-schema.js';
+import { NewsletterEditionDocSchema } from '../newsletter-schema.js';
 import {
   classifyFirestoreError,
   type FirestoreInfraError,
@@ -15,34 +16,43 @@ import { EditionNotFoundError, NewsletterQueries } from './newsletter.js';
 
 const COLLECTION = 'newsletter_editions';
 
+const decodeEdition = decodeFirestoreDocOrFail(NewsletterEditionDocSchema);
+const decodeEditions = decodeFirestoreDocs(NewsletterEditionDocSchema);
+
 function classifyAsQueryError(operation: string, err: unknown): FirestoreInfraError {
   return classifyFirestoreError(operation, err);
 }
 
 export const makeNewsletterQueries = (db: FirebaseFirestore.Firestore): NewsletterQueries => ({
   getEdition: (id: string) =>
-    Effect.tryPromise({
-      catch: (err) => classifyAsQueryError('getEdition', err),
-      try: async () => db.collection(COLLECTION).doc(id).get(),
-    }).pipe(
-      Effect.flatMap((doc) =>
-        doc.exists
-          ? Effect.succeed(decodeEditionDoc({ ...doc.data(), id: doc.id }))
-          : Effect.fail(new EditionNotFoundError(id)),
-      ),
-      Effect.withSpan("db.newsletter.getEdition", { attributes: { "db.newsletter.id": id } }),
-    ),
+    Effect.gen(function* () {
+      const doc = yield* Effect.tryPromise({
+        catch: (err) => classifyAsQueryError('getEdition', err),
+        try: async () => db.collection(COLLECTION).doc(id).get(),
+      });
+      if (!doc.exists) return yield* Effect.fail(new EditionNotFoundError(id));
+      return yield* decodeEdition({
+        collection: COLLECTION,
+        docId: id,
+        operation: 'getEdition',
+        raw: { ...doc.data(), id: doc.id },
+      });
+    }).pipe(Effect.withSpan("db.newsletter.getEdition", { attributes: { "db.newsletter.id": id } })),
 
   listEditions: () =>
-    Effect.tryPromise({
-      catch: (err) => classifyAsQueryError('listEditions', err),
-      try: async () => {
-        const snapshot = await db.collection(COLLECTION)
+    Effect.gen(function* () {
+      const snapshot = yield* Effect.tryPromise({
+        catch: (err) => classifyAsQueryError('listEditions', err),
+        try: async () => db.collection(COLLECTION)
           .orderBy('generatedAt', 'desc')
           .limit(50)
-          .get();
-        return snapshot.docs.map((doc) => decodeEditionDoc({ ...doc.data(), id: doc.id }));
-      },
+          .get(),
+      });
+      return yield* decodeEditions({
+        collection: COLLECTION,
+        docs: snapshot.docs.map((doc) => ({ data: { ...doc.data(), id: doc.id }, id: doc.id })),
+        operation: 'listEditions',
+      });
     }).pipe(Effect.withSpan("db.newsletter.listEditions")),
 
   updateEditionStatus: (id: string, status: "approved" | "sending" | "sent", sentAt?: string) =>

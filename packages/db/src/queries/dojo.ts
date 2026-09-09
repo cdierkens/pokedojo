@@ -2,6 +2,7 @@ import type { Belt, Kata, UserBeltProgress } from '@pokedojo/types';
 
 import { Context, Effect } from 'effect';
 
+import type { FirestoreDecodeError } from '../decode.js';
 import type { FirestoreInfraError } from './errors.js';
 
 import {
@@ -14,18 +15,18 @@ import {
 export interface DojoQueries {
   readonly loadBelt: (slug: string) => Effect.Effect<
     Belt,
-    BeltNotFoundError | FirestoreConnectionError | FirestorePermissionError | FirestoreUnknownError
+    BeltNotFoundError | FirestoreConnectionError | FirestoreDecodeError | FirestorePermissionError | FirestoreUnknownError
   >;
   readonly loadBelts: () => Effect.Effect<
-    Belt[],
+    readonly Belt[],
     FirestoreConnectionError | FirestorePermissionError | FirestoreUnknownError
   >;
   readonly loadKata: (slug: string) => Effect.Effect<
     Kata,
-    FirestoreConnectionError | FirestorePermissionError | FirestoreUnknownError | KataNotFoundError
+    FirestoreConnectionError | FirestoreDecodeError | FirestorePermissionError | FirestoreUnknownError | KataNotFoundError
   >;
   readonly loadKatasByBelt: (beltSlug: string) => Effect.Effect<
-    Kata[],
+    readonly Kata[],
     FirestoreConnectionError | FirestorePermissionError | FirestoreUnknownError
   >;
   readonly loadProgress: (sessionId: string, beltSlug: string) => Effect.Effect<

@@ -82,6 +82,14 @@ describe('NewsletterQueries', () => {
       const result = await Effect.runPromise(queries.listEditions());
       expect(result).toHaveLength(0);
     });
+
+    it('drops an undecodable edition instead of throwing', async () => {
+      const db = makeMockDb([MOCK_EDITION, { id: 'broken', status: 'draft' }]);
+      const queries = makeNewsletterQueries(db);
+
+      const result = await Effect.runPromise(queries.listEditions());
+      expect(result.map((e) => e.id)).toEqual(['2026-05-28']);
+    });
   });
 
   describe('getEdition', () => {
@@ -102,6 +110,17 @@ describe('NewsletterQueries', () => {
       const exit = await Effect.runPromiseExit(queries.getEdition('2099-01-01'));
 
       expect(exit._tag).toBe('Failure');
+    });
+
+    it('fails with a typed FirestoreDecodeError for a malformed edition instead of throwing', async () => {
+      const db = makeMockDb([{ id: '2026-06-04', status: 'draft' }]);
+      const queries = makeNewsletterQueries(db);
+
+      const exit = await Effect.runPromiseExit(queries.getEdition('2026-06-04'));
+
+      expect(exit._tag).toBe('Failure');
+      if (exit._tag !== 'Failure' || exit.cause._tag !== 'Fail') return;
+      expect(exit.cause.error).toMatchObject({ _tag: 'FirestoreDecodeError', docId: '2026-06-04' });
     });
   });
 

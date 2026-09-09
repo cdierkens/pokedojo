@@ -1,5 +1,6 @@
 import { Context, Effect } from 'effect';
 
+import type { FirestoreDecodeError } from '../decode.js';
 import type { FirestoreInfraError } from './errors.js';
 
 import {
@@ -27,12 +28,12 @@ export type { FirestoreInfraError };
 
 export interface ScenarioQueries {
   readonly loadByGym: (gymSlug: string) => Effect.Effect<
-    ScenarioDoc[],
+    readonly ScenarioDoc[],
     FirestoreConnectionError | FirestorePermissionError | FirestoreUnknownError
   >;
   readonly loadBySlug: (slug: string) => Effect.Effect<
     ScenarioDoc,
-    FirestoreConnectionError | FirestorePermissionError | FirestoreUnknownError | ScenarioNotFoundError
+    FirestoreConnectionError | FirestoreDecodeError | FirestorePermissionError | FirestoreUnknownError | ScenarioNotFoundError
   >;
   readonly loadProgress: (
     sessionId: string,

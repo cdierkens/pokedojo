@@ -4,6 +4,7 @@
  */
 import { Context, Effect } from 'effect';
 
+import type { FirestoreDecodeError } from '../decode.js';
 import type { NewsletterEditionDoc } from '../newsletter-schema.js';
 import type { FirestoreConnectionError, FirestorePermissionError, FirestoreUnknownError } from './errors.js';
 
@@ -12,6 +13,7 @@ import type { FirestoreConnectionError, FirestorePermissionError, FirestoreUnkno
 export type NewsletterFirestoreError =
   | EditionNotFoundError
   | FirestoreConnectionError
+  | FirestoreDecodeError
   | FirestorePermissionError
   | FirestoreUnknownError;
 

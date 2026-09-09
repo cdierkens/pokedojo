@@ -3,7 +3,7 @@ import type { Belt, UserBeltProgress } from '@pokedojo/types';
 import { Link } from 'react-router';
 
 interface BeltOverviewProps {
-  belts: Belt[];
+  belts: readonly Belt[];
   progress: Record<string, UserBeltProgress>;
 }
 
