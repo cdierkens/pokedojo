@@ -11,8 +11,10 @@ import { runLoader } from "~/lib/run-effect";
  */
 export async function loader({ params }: LoaderFunctionArgs): Promise<Response> {
   const setCode = params.setCode ?? "";
-  const collectorNumber = Number.parseInt(params.collectorNumber ?? "", 10);
-  if (setCode === "" || Number.isNaN(collectorNumber)) {
+  // Keep the raw collector-number string — promo localIds ("TG017", "SV001")
+  // are non-numeric and must survive to the Firestore docId lookup.
+  const collectorNumber = params.collectorNumber ?? "";
+  if (setCode === "" || collectorNumber === "") {
     return new Response("Not Found", { status: 404 });
   }
 

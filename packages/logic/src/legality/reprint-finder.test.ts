@@ -39,7 +39,7 @@ const SVI_SET: SetInfo = {
 const PROF_RESEARCH_CPA: ResolvedCard = {
   legality: { expanded: true, standard: false },
   name: "Professor's Research",
-  ref: { collectorNumber: 62, setCode: "CPA" },
+  ref: { collectorNumber: "62", setCode: "CPA" },
   regulationMark: "D",
   set: CPA_SET,
   supertype: "Trainer",
@@ -48,7 +48,7 @@ const PROF_RESEARCH_CPA: ResolvedCard = {
 const PROF_RESEARCH_BRS: ResolvedCard = {
   legality: { expanded: true, standard: false },
   name: "Professor's Research",
-  ref: { collectorNumber: 147, setCode: "BRS" },
+  ref: { collectorNumber: "147", setCode: "BRS" },
   regulationMark: "F",
   set: BRS_SET,
   supertype: "Trainer",
@@ -57,7 +57,7 @@ const PROF_RESEARCH_BRS: ResolvedCard = {
 const PROF_RESEARCH_SVI: ResolvedCard = {
   legality: { expanded: true, standard: true },
   name: "Professor's Research",
-  ref: { collectorNumber: 189, setCode: "SVI" },
+  ref: { collectorNumber: "189", setCode: "SVI" },
   regulationMark: "G",
   set: SVI_SET,
   supertype: "Trainer",
@@ -67,7 +67,7 @@ const PROF_RESEARCH_SVI: ResolvedCard = {
 const GUZMA: ResolvedCard = {
   legality: { expanded: true, standard: false },
   name: "Guzma",
-  ref: { collectorNumber: 115, setCode: "BUS" },
+  ref: { collectorNumber: "115", setCode: "BUS" },
   set: {
     liveCode: "BUS",
     name: "Burning Shadows",
@@ -125,7 +125,7 @@ describe("findReprints", () => {
     const results = await runWithMock(findReprints("Professor's Research"));
     const legal = results.filter((r) => r.isStandardLegal);
     expect(legal).toHaveLength(1);
-    expect(legal[0].ref).toEqual({ collectorNumber: 189, setCode: "SVI" });
+    expect(legal[0].ref).toEqual({ collectorNumber: "189", setCode: "SVI" });
   });
 
   it("returns empty for a card with no reprints found by name", async () => {

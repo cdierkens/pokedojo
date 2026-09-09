@@ -28,7 +28,7 @@ export function CardPreview({ card, className, status, ...props }: CardPreviewPr
         {card.image ? (
           <Image
             alt=""
-            className="h-40 w-28 self-start rounded-lg border border-border"
+            className="h-40 w-28 self-start rounded-xl border border-border overflow-hidden"
             loading="lazy"
             src={card.image}
           />

@@ -6,9 +6,11 @@
  * intersect remaining tokens client-side.
  */
 import {
+  cardDocId as canonicalCardDocId,
+  cardImageUrl,
   DEFAULT_PADDING_WIDTH,
+  isSelfHostedSetId,
   normalizeRegMark,
-  padLocalId,
   regMarkFloor,
 } from "@pokedojo/logic";
 import { Effect, Layer } from "effect";
@@ -222,8 +224,8 @@ export function makeCardSearch(db: FirebaseFirestore.Firestore): CardSearch {
 // Implementation
 // ---------------------------------------------------------------------------
 
-function cardDocId(setCode: string, collectorNumber: number, paddingWidth: number): string {
-  return `${setCode}-${padLocalId(String(collectorNumber), paddingWidth)}`;
+function cardDocId(setCode: string, collectorNumber: string, paddingWidth: number): string {
+  return canonicalCardDocId(setCode, collectorNumber, paddingWidth);
 }
 
 function docToResult(docId: string, data: FirebaseFirestore.DocumentData): CardSearchResult {
@@ -243,7 +245,7 @@ function docToResult(docId: string, data: FirebaseFirestore.DocumentData): CardS
     energyType: typeof data.energyType === "string" ? data.energyType : null,
     evolveFrom: typeof data.evolveFrom === "string" ? data.evolveFrom : null,
     hp: typeof data.hp === "number" ? data.hp : null,
-    image: typeof data.image === "string" ? resolveCardImage(data.image) : null,
+    image: resolveCardImage(data.setId, data.localId, data.image),
     localId: typeof data.localId === "string" ? data.localId : null,
     name: typeof data.name === "string" ? data.name : "Unknown",
     rarity: typeof data.rarity === "string" ? data.rarity : null,
@@ -265,14 +267,23 @@ function docToResult(docId: string, data: FirebaseFirestore.DocumentData): CardS
 }
 
 /**
- * TCGdex stores the `image` field as a base URL (e.g.
- * `https://assets.tcgdex.net/en/sv/sv08/076`) that only resolves once the
- * CDN variant is appended (`/high.webp`, `/low.png`, …). Normalize it here so
- * `CardSearchResult.image` is always a directly-loadable `<img>` src.
+ * Build the card image URL: the self-hosted CDN for modern (sv + me) sets, or
+ * the stored TCGdex image for legacy sets we do not self-host. Returns null
+ * when no image is resolvable.
  */
-function resolveCardImage(image: string): string {
-  if (/\.(png|webp|jpg|jpeg)$/i.test(image) || image.includes("/high.") || image.includes("/low.")) return image;
-  return `${image}/high.webp`;
+function resolveCardImage(setId: unknown, localId: unknown, storedImage: unknown): null | string {
+  if (
+    typeof setId === "string" && setId !== ""
+    && isSelfHostedSetId(setId)
+    && typeof localId === "string" && localId !== ""
+  ) {
+    return cardImageUrl(setId, localId);
+  }
+  if (typeof storedImage === "string" && storedImage !== "") {
+    if (/\.(png|webp|jpg|jpeg)$/i.test(storedImage)) return storedImage;
+    return `${storedImage}/high.webp`;
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------

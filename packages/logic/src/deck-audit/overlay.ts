@@ -30,7 +30,7 @@ export function computeOverlay(
   roleMap: CardRoleMap,
 ): readonly RadarScore[] {
   const sectionMap = { energy: "Energy", pokemon: "Pokémon", trainer: "Trainer" } as const;
-  const sections: Record<string, { count: number; name: string; ref: { collectorNumber: number; setCode: string } }[]> = {
+  const sections: Record<string, { count: number; name: string; ref: { collectorNumber: string; setCode: string } }[]> = {
     Energy: [],
     "Pokémon": [],
     Trainer: [],
@@ -47,8 +47,8 @@ export function computeOverlay(
     // Split on first hyphen only to handle multi-hyphen IDs (e.g. "PR-SV-165", "energy-psychic")
     const hyphenIdx = cardIdStr.indexOf("-");
     const setCode = hyphenIdx >= 0 ? cardIdStr.slice(0, hyphenIdx) : cardIdStr;
-    const numStr = hyphenIdx >= 0 ? cardIdStr.slice(hyphenIdx + 1) : "0";
-    const collectorNumber = Number(numStr) || 0;
+    // Keep the raw localId string — Number() would corrupt non-numeric ids ("SV-165" → 0)
+    const collectorNumber = hyphenIdx >= 0 ? cardIdStr.slice(hyphenIdx + 1) : "0";
     sections[sectionType].push({
       count: copies,
       name: card.name,

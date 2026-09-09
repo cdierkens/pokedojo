@@ -27,8 +27,12 @@ export interface CardNotFoundError {
 
 /** A reference to a card using TCG Live format (e.g., "SSP 76") */
 export interface CardReference {
-  /** Collector number within the set (e.g., 76, 123) */
-  readonly collectorNumber: number;
+  /**
+   * Collector number within the set as a string. Numeric for most printings
+   * (e.g. "76"), but promo/trainer-gallery/special printings use ids like
+   * "TG017", "SV001", "SWSH014", "PR-SW" — keeping it a string preserves them.
+   */
+  readonly collectorNumber: string;
   /** Set code from TCG Live (e.g., "SSP", "TEF", "ASC") */
   readonly setCode: string;
 }

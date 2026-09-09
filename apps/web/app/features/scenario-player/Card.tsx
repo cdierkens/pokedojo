@@ -1,3 +1,4 @@
+import { cardImageUrl, isSelfHostedSetId, parseTcgdexCardId } from '@pokedojo/logic';
 import { motion } from 'framer-motion';
 import { useState } from 'react';
 
@@ -68,15 +69,13 @@ export function Card({ cardId, className = '', faceDown = false, onClick, size =
 }
 
 function getCardImageUrl(cardId: string): string {
-  // cardId format: "sv6-092" or "swsh12-123"
-  // TCGdex URL: https://assets.tcgdex.net/en/{group}/{setId}/{num}/high.webp
-  // Set group: "sv6" → group "sv", padded setId "sv06"
-  //            "swsh12" → group "swsh", setId "swsh12" (already 2 digits)
-  const parts = cardId.split('-');
-  const rawSet = parts[0];
-  const num = parts[parts.length - 1];
-  const setGroup = rawSet.replace(/[0-9.]/g, '');
-  const setDigits = rawSet.replace(/[^0-9.]/g, '').replace('.', '');
-  const paddedSet = `${setGroup}${setDigits.padStart(2, '0')}`;
-  return `https://assets.tcgdex.net/en/${setGroup}/${paddedSet}/${num}/high.webp`;
+  // cardId format is TCGdex-style, e.g. "sv6-092", "sv04.5-091" or "swsh12-123".
+  const parsed = parseTcgdexCardId(cardId);
+  if (parsed === null) return '';
+  if (isSelfHostedSetId(parsed.setId)) {
+    return cardImageUrl(parsed.setId, parsed.localId);
+  }
+  // Legacy sets are not self-hosted; keep serving their TCGdex image.
+  const group = parsed.setId.replace(/[0-9.]+$/, '');
+  return `https://assets.tcgdex.net/en/${group}/${parsed.setId}/${parsed.localId}/high.webp`;
 }

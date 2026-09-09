@@ -299,13 +299,14 @@ describe("card-search-firestore", () => {
   });
 
   describe("image resolution", () => {
-    it("appends the high.webp variant to TCGdex base image URLs", async () => {
+    it("builds the self-hosted image URL from setId and localId", async () => {
       const db = buildMockDb([], {
         "SSP-076": {
           category: "Pokemon",
-          image: "https://assets.tcgdex.net/en/sv/sv08/076",
+          localId: "76",
           name: "Latias ex",
           regulationMark: "H",
+          setId: "sv08",
           setName: "Surging Sparks",
         },
       });
@@ -313,14 +314,33 @@ describe("card-search-firestore", () => {
 
       const result = await Effect.runPromise(search.getByDocId("SSP-076"));
 
-      expect(result?.image).toBe("https://assets.tcgdex.net/en/sv/sv08/076/high.webp");
+      expect(result?.image).toBe("https://storage.googleapis.com/cdn.pokedojo.pro/sv08/076.jpg");
     });
 
-    it("leaves already-resolvable image URLs untouched", async () => {
+    it("falls back to the stored TCGdex image for legacy (non-self-hosted) sets", async () => {
+      const db = buildMockDb([], {
+        "SIT-123": {
+          category: "Pokemon",
+          image: "https://assets.tcgdex.net/en/swsh/swsh12/123",
+          localId: "123",
+          name: "Test Card",
+          regulationMark: "G",
+          setId: "swsh12",
+          setName: "Silver Tempest",
+        },
+      });
+      const search = makeCardSearch(db);
+
+      const result = await Effect.runPromise(search.getByDocId("SIT-123"));
+
+      expect(result?.image).toBe("https://assets.tcgdex.net/en/swsh/swsh12/123/high.webp");
+    });
+
+    it("returns null for a card missing setId", async () => {
       const db = buildMockDb([], {
         "SSP-076": {
           category: "Pokemon",
-          image: "https://assets.tcgdex.net/en/sv/sv08/076/high.webp",
+          localId: "76",
           name: "Latias ex",
           regulationMark: "H",
           setName: "Surging Sparks",
@@ -330,7 +350,24 @@ describe("card-search-firestore", () => {
 
       const result = await Effect.runPromise(search.getByDocId("SSP-076"));
 
-      expect(result?.image).toBe("https://assets.tcgdex.net/en/sv/sv08/076/high.webp");
+      expect(result?.image).toBeNull();
+    });
+
+    it("returns null for a card missing localId", async () => {
+      const db = buildMockDb([], {
+        "SSP-076": {
+          category: "Pokemon",
+          name: "Latias ex",
+          regulationMark: "H",
+          setId: "sv08",
+          setName: "Surging Sparks",
+        },
+      });
+      const search = makeCardSearch(db);
+
+      const result = await Effect.runPromise(search.getByDocId("SSP-076"));
+
+      expect(result?.image).toBeNull();
     });
   });
 
@@ -343,7 +380,7 @@ describe("card-search-firestore", () => {
       );
       const search = makeCardSearch(db);
 
-      const result = await Effect.runPromise(search.getByRef({ collectorNumber: 76, setCode: "SSP" }));
+      const result = await Effect.runPromise(search.getByRef({ collectorNumber: "76", setCode: "SSP" }));
 
       expect(result).not.toBeNull();
       expect(result?.docId).toBe("SSP-076");
@@ -354,7 +391,7 @@ describe("card-search-firestore", () => {
       const db = buildMockDb([], {}, { SSP: { liveCode: "SSP", paddingWidth: 3 } });
       const search = makeCardSearch(db);
 
-      const result = await Effect.runPromise(search.getByRef({ collectorNumber: 76, setCode: "SSP" }));
+      const result = await Effect.runPromise(search.getByRef({ collectorNumber: "76", setCode: "SSP" }));
 
       expect(result).toBeNull();
     });
@@ -363,7 +400,7 @@ describe("card-search-firestore", () => {
       const db = buildMockDb([], { "SSP-123": CHARIZARD_EX });
       const search = makeCardSearch(db);
 
-      const result = await Effect.runPromise(search.getByRef({ collectorNumber: 123, setCode: "SSP" }));
+      const result = await Effect.runPromise(search.getByRef({ collectorNumber: "123", setCode: "SSP" }));
 
       expect(result?.docId).toBe("SSP-123");
     });
@@ -376,9 +413,22 @@ describe("card-search-firestore", () => {
       );
       const search = makeCardSearch(db);
 
-      const result = await Effect.runPromise(search.getByRef({ collectorNumber: 76, setCode: "SSP" }));
+      const result = await Effect.runPromise(search.getByRef({ collectorNumber: "76", setCode: "SSP" }));
 
       expect(result?.attacks?.[0]?.damage).toBe("90");
+    });
+
+    it("resolves a non-numeric (promo) collector number to its docId", async () => {
+      const db = buildMockDb(
+        [],
+        { "SVP-TG017": { ...CHARIZARD_EX } },
+        { SVP: { liveCode: "SVP", paddingWidth: 3 } },
+      );
+      const search = makeCardSearch(db);
+
+      const result = await Effect.runPromise(search.getByRef({ collectorNumber: "TG017", setCode: "SVP" }));
+
+      expect(result?.docId).toBe("SVP-TG017");
     });
   });
 
@@ -393,8 +443,8 @@ describe("card-search-firestore", () => {
 
       const results = await Effect.runPromise(
         search.getByRefs([
-          { collectorNumber: 76, setCode: "SSP" },
-          { collectorNumber: 167, setCode: "TWM" },
+          { collectorNumber: "76", setCode: "SSP" },
+          { collectorNumber: "167", setCode: "TWM" },
         ]),
       );
 
@@ -408,8 +458,8 @@ describe("card-search-firestore", () => {
 
       const results = await Effect.runPromise(
         search.getByRefs([
-          { collectorNumber: 76, setCode: "SSP" },
-          { collectorNumber: 999, setCode: "SSP" },
+          { collectorNumber: "76", setCode: "SSP" },
+          { collectorNumber: "999", setCode: "SSP" },
         ]),
       );
 

@@ -39,8 +39,8 @@ const Stub = createRoutesStub([
   {
     Component: () => (
       <>
-        <CardLink cardRef={{ collectorNumber: 76, setCode: "SSP" }} name="Charizard ex" />
-        <CardLink cardRef={{ collectorNumber: 146, setCode: "SV9" }}>
+        <CardLink cardRef={{ collectorNumber: "76", setCode: "SSP" }} name="Charizard ex" />
+        <CardLink cardRef={{ collectorNumber: "146", setCode: "SV9" }}>
           <strong>Brock&apos;s Scouting</strong>
         </CardLink>
       </>
@@ -78,7 +78,7 @@ describe("CardLink", () => {
     const StubWithCard = createRoutesStub([
       { Component: () => <h1>Card detail page</h1>, path: "/cards/:setCode/:collectorNumber" },
       {
-        Component: () => <CardLink card={CHARIZARD} cardRef={{ collectorNumber: 76, setCode: "SSP" }} name="Charizard ex" />,
+        Component: () => <CardLink card={CHARIZARD} cardRef={{ collectorNumber: "76", setCode: "SSP" }} name="Charizard ex" />,
         path: "/",
       },
     ]);

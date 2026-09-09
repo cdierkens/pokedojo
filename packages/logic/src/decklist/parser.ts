@@ -26,8 +26,9 @@ const TOTAL_FOOTER_RE = /^Total Cards:\s*(\d+)$/i;
  * The card name is everything between count and the last two tokens (setCode + number).
  * We parse from the end: the last token is always the collector number,
  * the second-to-last is the set code, and everything else is the name.
+ * The collector number is kept as a string (promos use ids like "TG017").
  */
-const CARD_LINE_RE = /^(\d+)\s+(.+)\s+([A-Z][A-Za-z0-9]+)\s+(\d+)$/;
+const CARD_LINE_RE = /^(\d+)\s+(.+)\s+([A-Z][A-Za-z0-9]+)\s+([A-Z0-9]*[0-9][A-Z0-9]*)$/;
 
 /**
  * Parse a TCG Live deck export string into structured decklist data.
@@ -117,7 +118,7 @@ function parseCardLine(line: string): DecklistEntry | null {
   const count = parseInt(match[1], 10);
   const name = match[2].trim();
   const setCode = match[3];
-  const collectorNumber = parseInt(match[4], 10);
+  const collectorNumber = match[4];
 
   const ref: CardReference = { collectorNumber, setCode };
   return { count, name, ref };

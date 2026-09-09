@@ -34,7 +34,11 @@ describe("card-cache", () => {
   });
 
   it("keys cards by setCode-collectorNumber", () => {
-    expect(cardCacheKey({ collectorNumber: 76, setCode: "SSP" })).toBe("SSP-76");
+    expect(cardCacheKey({ collectorNumber: "76", setCode: "SSP" })).toBe("SSP-76");
+  });
+
+  it("keys promo cards by their raw non-numeric collector number", () => {
+    expect(cardCacheKey({ collectorNumber: "TG017", setCode: "SVP" })).toBe("SVP-TG017");
   });
 
   it("returns null for an unknown key", () => {

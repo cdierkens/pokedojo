@@ -12,6 +12,8 @@
  *    (e.g. `sv08-001` instead of `SSP-001`).
  */
 
+import { DEFAULT_PADDING_WIDTH, padLocalId } from "../card-identity/index.js";
+
 export interface CardDocIdContext {
   /** Every known liveCode (the Firestore `sets` doc IDs). */
   readonly liveCodes: ReadonlySet<string>;
@@ -36,13 +38,10 @@ export type DedupeDecision =
   | { readonly kind: "delete" }
   | { readonly kind: "rewrite" };
 
-export const DEFAULT_PADDING_WIDTH = 3;
-
 /**
  * Decide delete-vs-rewrite-vs-conflict for a mis-keyed doc, given whether its
  * canonical doc already exists and what name that canonical doc carries.
- */
-export function decideDedupeAction(
+ */export function decideDedupeAction(
   thisName: string,
   canonicalExists: boolean,
   canonicalName: string | undefined,
@@ -50,11 +49,6 @@ export function decideDedupeAction(
   if (!canonicalExists) return { kind: "rewrite" };
   if (canonicalName === thisName) return { kind: "delete" };
   return { kind: "conflict" };
-}
-
-/** Zero-pad a numeric localId to the set's padding width; leave non-numeric ids untouched. */
-export function padLocalId(localId: string, paddingWidth: number): string {
-  return /^\d+$/.test(localId) ? localId.padStart(paddingWidth, "0") : localId;
 }
 
 /** Classify a card docId against the set catalog. */
