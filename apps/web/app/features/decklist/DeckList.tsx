@@ -42,7 +42,7 @@ function DeckListRow({ entry }: { entry: DecklistEntry }) {
         {entry.count}
       </span>
       {imageUrl !== null ? (
-        <Image alt="" className="h-10 w-7 shrink-0 rounded-sm" src={imageUrl} />
+        <Image alt="" className="h-10 w-7 shrink-0 rounded-sm" loading="lazy" src={imageUrl} />
       ) : null}
       <CardLink cardRef={entry.ref} name={entry.name} />
     </li>

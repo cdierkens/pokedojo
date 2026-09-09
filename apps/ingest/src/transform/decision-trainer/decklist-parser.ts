@@ -9,9 +9,13 @@
 
 // ---------------------------------------------------------------------------
 // Set Code → TCGdex Set ID mapping
+//
+// Subset of LIVE_CODE_TO_TCGDEX_ID (packages/logic/src/card-image/ref.ts) used
+// by the decision-trainer transcript parser. Keep in sync — a consistency test
+// pins every entry here to the canonical table.
 // ---------------------------------------------------------------------------
 
-const SET_CODE_TO_TCGDEX: Record<string, string> = {
+export const SET_CODE_TO_TCGDEX: Record<string, string> = {
   ASC: "me02.5",  // Ascended Heroes
   CRI: "me04",    // Chaos Rising
   DRI: "sv10",    // Destined Rivals

@@ -97,10 +97,11 @@ not in scope now.
 ### 2.1 Tests
 
 - Known liveCode resolves to `{base}/{tcgdexId}/{pad(collectorNumber,3)}.jpg`.
-- Legacy liveCode (`CRI`) → `null`.
+- Legacy liveCode (e.g. `SWSH`) → `null`.
 - Unknown liveCode → `null`.
-- Every value in `LIVE_CODE_TO_TCGDEX_ID` is a member of `SELF_HOSTED_SET_IDS`
-  (consistency guard with the on-disk set).
+- Every value in `LIVE_CODE_TO_TCGDEX_ID` is a member of `SELF_HOSTED_SET_IDS`,
+  and every `SELF_HOSTED_SET_IDS` member is present (bijection guard with the
+  on-disk set).
 
 ## 3. `DeckList` Component (`apps/web`)
 
@@ -115,7 +116,7 @@ interface DeckListProps {
 
 - Renders sections in `decklist.sections` order, each with a header
   (`Pokémon`/`Trainer`/`Energy` + section total) and one row per entry.
-- Each row: **count** (a `Badge`) + **thumbnail** + **name**.
+- Each row: **count** (a right-aligned `tabular-nums` span) + **thumbnail** + **name**.
   - Thumbnail: `<Image src={cardImageUrlFromRef(ref)}>` only when non-null.
     `Image` already provides a loading skeleton and a broken-image fallback.
     Legacy rows render count + name without a thumbnail.
@@ -176,9 +177,9 @@ Pokémon: 19
 Render `<DeckList decklist={currentVersion.decklist} />` as the **read-only
 visual counterpart** above the existing editable `<Textarea>` in the deck detail
 form. The textarea stays the source of truth for editing; `currentVersion.decklist`
-is already client-side data (no loader change). When no `currentVersion.decklist`
-exists (legacy version not yet migrated), the form still shows the textarea and
-the `DeckList` renders its `EmptyState`.
+is already client-side data (no loader change). When no `currentVersion` exists
+(legacy version not yet migrated), the preview is hidden and the form still shows
+the textarea.
 
 ## 6. Error Handling & Effect Patterns
 
