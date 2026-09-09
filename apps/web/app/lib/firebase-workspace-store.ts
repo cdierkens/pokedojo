@@ -2,8 +2,8 @@ import type { WorkspaceStoreService } from "@pokedojo/logic";
 import type { Deck, DeckVersion, Game } from "@pokedojo/types";
 import type { Firestore } from "firebase/firestore";
 
-import { WorkspaceStoreError } from "@pokedojo/logic";
-import { DeckSchema, DeckVersionSchema, GameSchema } from "@pokedojo/types";
+import { migrateDeckVersion, WorkspaceStoreError } from "@pokedojo/logic";
+import { DeckSchema, GameSchema } from "@pokedojo/types";
 import { Effect, Option, Schema } from "effect";
 import {
   collection,
@@ -17,7 +17,6 @@ import {
 } from "firebase/firestore";
 
 const decodeDeck = Schema.decodeUnknown(DeckSchema, { onExcessProperty: "ignore" });
-const decodeDeckVersion = Schema.decodeUnknown(DeckVersionSchema, { onExcessProperty: "ignore" });
 const decodeGame = Schema.decodeUnknown(GameSchema, { onExcessProperty: "ignore" });
 
 /**
@@ -82,8 +81,10 @@ export function makeFirebaseWorkspaceStore(
           "getDeckVersion failed",
         );
         if (!snap.exists()) return Option.none<DeckVersion>();
-        const decoded = yield* decodeDeckVersion(snap.data()).pipe(
-          Effect.mapError((cause) => fail("getDeckVersion: decode failed", cause)),
+        const decoded = yield* migrateDeckVersion(snap.data()).pipe(
+          Effect.mapError((cause) =>
+            fail("getDeckVersion: migrate/decode failed", cause),
+          ),
         );
         return Option.some(decoded);
       }),
@@ -158,9 +159,9 @@ export function makeFirebaseWorkspaceStore(
         );
         const decoded = yield* Effect.all(
           snaps.docs.map((d) =>
-            decodeDeckVersion(d.data()).pipe(
+            migrateDeckVersion(d.data()).pipe(
               Effect.mapError((cause) =>
-                fail("listVersionsForDeck: decode failed", cause),
+                fail("listVersionsForDeck: migrate/decode failed", cause),
               ),
             ),
           ),
