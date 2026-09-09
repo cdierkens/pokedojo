@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cardDocId } from "./doc-id.js";
+import { cardDocId, refKeyFromDocId } from "./doc-id.js";
 import { DEFAULT_PADDING_WIDTH, padLocalId } from "./pad.js";
 
 describe("padLocalId", () => {
@@ -41,5 +41,28 @@ describe("cardDocId", () => {
 
   it("keeps non-numeric localIds verbatim", () => {
     expect(cardDocId("SVP", "TG017", 3)).toBe("SVP-TG017");
+  });
+});
+
+describe("refKeyFromDocId", () => {
+  it("recovers the unpadded ref key from a padded docId", () => {
+    expect(refKeyFromDocId("SSP-076")).toBe("SSP-76");
+    expect(refKeyFromDocId("MEW-004")).toBe("MEW-4");
+    expect(refKeyFromDocId("ASC-016")).toBe("ASC-16");
+  });
+
+  it("keeps non-numeric collector numbers verbatim", () => {
+    expect(refKeyFromDocId("SVP-TG017")).toBe("SVP-TG017");
+    expect(refKeyFromDocId("SVP-PR-SW")).toBe("SVP-PR-SW");
+  });
+
+  it("handles per-set padding widths other than 3", () => {
+    expect(refKeyFromDocId("TK4G-09")).toBe("TK4G-9");
+    expect(refKeyFromDocId("B2-07")).toBe("B2-7");
+  });
+
+  it("returns null when the docId has no separator", () => {
+    expect(refKeyFromDocId("nohyphen")).toBeNull();
+    expect(refKeyFromDocId("")).toBeNull();
   });
 });

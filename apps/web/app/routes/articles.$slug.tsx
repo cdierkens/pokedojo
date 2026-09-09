@@ -1,18 +1,24 @@
-import { parseDecklist, toDecklist } from "@pokedojo/logic";
+import type { CardFace } from "@pokedojo/logic";
+import type { LoaderFunctionArgs } from "react-router";
+
+import { CardSearch, CardSearchLive } from "@pokedojo/db";
+import { parseDecklist, refKeyFromDocId, toDecklist } from "@pokedojo/logic";
 import { Callout, H1, H2, H3, H4, InlineCode, LogicNode, P, TextLink } from "@pokedojo/ui";
+import { Effect } from "effect";
 import fs from "fs";
 import { ArrowLeft, Calendar, Tag } from "lucide-react";
 import Markdown from "markdown-to-jsx";
 import path from "path";
-import { type LoaderFunctionArgs } from "react-router";
 import { data, Link, useLoaderData } from "react-router";
 
 import { JsonLd } from "~/components/json-ld";
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { DeckList } from "~/features/decklist";
+import { extractDecklistRefs } from "~/features/decklist/extractDecklistRefs";
 import { getDecklistFenceText } from "~/features/decklist/getDecklistFenceText";
 import { parseArticleFile } from "~/lib/frontmatter";
 import { buildMeta, SITE_URL } from "~/lib/meta";
+import { runLoader } from "~/lib/run-effect";
 import { articleJsonLd, breadcrumbJsonLd } from "~/lib/structured-data";
 
 const MDXComponents = {
@@ -31,9 +37,10 @@ const MDXComponents = {
     <div className="leading-7 [&:not(:first-child)]:mt-6 text-content-secondary" {...props} />
   ),
   pre: ({ children, ...props }: Record<string, unknown> & { children: React.ReactNode }) => {
+    const { decklistCards } = useLoaderData<typeof loader>();
     const decklistText = getDecklistFenceText(children);
     if (decklistText !== null) {
-      return <DeckList decklist={toDecklist(parseDecklist(decklistText))} />;
+      return <DeckList cards={decklistCards} decklist={toDecklist(parseDecklist(decklistText))} />;
     }
     return (
       <pre
@@ -83,8 +90,30 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
     title: frontmatter.title || slug,
   };
 
+  // Extract decklist refs from markdown, dedupe by setCode-collectorNumber
+  const refs = extractDecklistRefs(content);
+  const uniqueRefs = Array.from(
+    new Map(refs.map((r) => [`${r.setCode}-${r.collectorNumber}`, r])).values(),
+  );
+
+  // Resolve card faces server-side via CardSearch
+  const program = Effect.gen(function* () {
+    const search = yield* CardSearch;
+    const results = yield* search.getByRefs(uniqueRefs);
+    const cards: Record<string, CardFace> = {};
+    for (const r of results) {
+      const key = refKeyFromDocId(r.docId);
+      if (key !== null) cards[key] = r;
+    }
+    return { decklistCards: cards };
+  });
+
+  const { decklistCards } = await runLoader(program.pipe(Effect.provide(CardSearchLive)), {
+    spanName: "loader.article-decklist",
+  });
+
   return data(
-    { article },
+    { article, decklistCards },
     { headers: { "Cache-Control": "public, max-age=3600, s-maxage=86400" } },
   );
 };

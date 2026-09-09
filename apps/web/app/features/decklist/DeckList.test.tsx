@@ -1,3 +1,5 @@
+import type { CardFace } from "@pokedojo/logic";
+
 import { render, screen } from "@testing-library/react";
 import { createRoutesStub } from "react-router";
 import { describe, expect, it } from "vitest";
@@ -22,9 +24,65 @@ const DECKLIST = {
   ],
 };
 
+function makeCard(overrides: Partial<CardFace>): CardFace {
+  return {
+    abilities: null,
+    attacks: null,
+    effect: null,
+    energyType: null,
+    evolveFrom: null,
+    hp: null,
+    image: null,
+    localId: null,
+    name: "Card",
+    rarity: null,
+    regulationMark: null,
+    resistances: null,
+    retreat: null,
+    setId: null,
+    setName: "Set",
+    stage: null,
+    subtypes: null,
+    suffix: null,
+    trainerType: null,
+    types: null,
+    weaknesses: null,
+    ...overrides,
+  };
+}
+
+const CARDS: Record<string, CardFace> = {
+  "ASC-155": makeCard({
+    localId: "155",
+    name: "N's Zekrom",
+    rarity: "Illustration rare",
+    regulationMark: "H",
+    setName: "Ascended Heroes",
+  }),
+  "JTG-97": makeCard({
+    localId: "097",
+    name: "N's Zorua",
+    rarity: "Double rare",
+    regulationMark: "H",
+    setName: "Journey Together",
+  }),
+  "SWSH-82": makeCard({
+    localId: "082",
+    name: "Special Red Card",
+    rarity: "Common",
+    regulationMark: "E",
+    setName: "Sword & Shield",
+  }),
+};
+
 const Stub = createRoutesStub([
   { Component: () => <h1>Card detail page</h1>, path: "/cards/:setCode/:collectorNumber" },
   { Component: () => <DeckList decklist={DECKLIST} />, path: "/" },
+]);
+
+const StubWithCards = createRoutesStub([
+  { Component: () => <h1>Card detail page</h1>, path: "/cards/:setCode/:collectorNumber" },
+  { Component: () => <DeckList cards={CARDS} decklist={DECKLIST} />, path: "/" },
 ]);
 
 describe("DeckList", () => {
@@ -56,5 +114,16 @@ describe("DeckList", () => {
     ]);
     render(<EmptyStub initialEntries={["/"]} />);
     expect(screen.getByText("No cards")).toBeInTheDocument();
+  });
+
+  it("renders footer line when cards are provided", () => {
+    render(<StubWithCards initialEntries={["/"]} />);
+    expect(screen.getByText("Journey Together · 097 · Double rare · H")).toBeInTheDocument();
+    expect(screen.getByText("Ascended Heroes · 155 · Illustration rare · H")).toBeInTheDocument();
+  });
+
+  it("does not render footer lines when cards are not provided", () => {
+    render(<Stub initialEntries={["/"]} />);
+    expect(screen.queryByText("Journey Together · 097 · Double rare · H")).not.toBeInTheDocument();
   });
 });

@@ -1,6 +1,5 @@
-import { describe, expect, it } from "vitest";
-
 import { LIVE_CODE_TO_TCGDEX_ID } from "@pokedojo/logic";
+import { describe, expect, it } from "vitest";
 
 import { parseDecklistLine, parseDecklistsFromTranscript, SET_CODE_TO_TCGDEX, toPassContextDecklists } from "../decklist-parser.js";
 
