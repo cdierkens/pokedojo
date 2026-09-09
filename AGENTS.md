@@ -242,6 +242,14 @@ branch in the primary checkout. Create an isolated worktree under `.worktrees/`
 (gitignored) via the `using-worktrees` skill — one worktree per feature branch.
 Load `using-worktrees` (project) rather than `using-git-worktrees` (superpowers).
 
+**Always work from the latest `main`.** Create the worktree off `origin/main`
+(`git fetch origin main --prune` then `git worktree add … origin/main`), never
+off the current checkout's HEAD. Before and during a feature, stay synced: if
+`git merge-base HEAD origin/main` is behind, rebase/merge `origin/main`. CI runs
+against the PR merge commit, so a stale base surfaces every integration mismatch
+as a CI failure your local checkout can't reproduce (type/API/schema drift on
+`main`).
+
 ### The Basic Workflow
 
 1. **brainstorming** — Activates before writing code. Refines rough ideas through questions, explores alternatives, presents design in sections for validation. Saves design document.
