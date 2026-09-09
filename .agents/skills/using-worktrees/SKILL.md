@@ -62,6 +62,32 @@ cd "$path"
 pnpm install
 ```
 
+## Step 2b: Copy gitignored local config/env files
+
+A worktree is a fresh checkout, so **gitignored files do not exist in it**. These
+are often required to run the app locally, and their absence fails in confusing
+ways (e.g. an empty `VITE_FIREBASE_API_KEY` throws `auth/invalid-api-key`, killing
+client hydration → "no loading states, full page loads" with no console error
+pointing at the missing file).
+
+Copy every local-only file from the **primary checkout** into the worktree:
+
+```bash
+# Copy each gitignored-but-present file from the primary checkout into this worktree
+git -C <PRIMARY_CHECKOUT> ls-files --others --ignored --exclude-standard \
+  | grep -vE '^\.worktrees/' | while read -r f; do
+    [ -f "<PRIMARY_CHECKOUT>/$f" ] || continue
+    [ -f "$f" ] || { mkdir -p "$(dirname "$f")"; cp "<PRIMARY_CHECKOUT>/$f" "$f"; }
+  done
+```
+
+The key one in this repo is `apps/web/.env` (Firebase/Vite config). Verify it, then
+restart the dev server (vite reads env at startup) and confirm the app hydrates
+(client navigation works; interactive elements respond — not full page loads).
+
+> Do NOT commit these files — they are gitignored by design (they contain
+> secrets). `git status` must stay clean after copying.
+
 ## Step 3: Verify Clean Baseline
 
 ```bash
@@ -96,6 +122,7 @@ pnpm lint && pnpm typecheck && pnpm test
 | In a submodule | Treat as normal repo |
 | `.worktrees/` exists | Use it (verify ignored) |
 | Neither exists | Create `.worktrees/`, add to `.gitignore` |
+| Gitignored env/config missing (e.g. `apps/web/.env`) | Copy from primary checkout (Step 2b); missing → hydration/auth failures |
 | Permission error | Work in place |
 | Tests fail on clean branch | Report, ask user |
 
@@ -105,3 +132,5 @@ pnpm lint && pnpm typecheck && pnpm test
 - Never skip the gitignore check for project-local directories
 - Never proceed with failing baseline without asking
 - Always run `pnpm install` after worktree creation
+- Never assume gitignored env/config (e.g. `apps/web/.env`) exists in the worktree — copy it from the primary checkout (Step 2b)
+- Never treat "no loading states / full page loads / dead UI" as a bug in app code before ruling out a missing client env file (Step 2b)
