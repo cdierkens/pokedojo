@@ -15,11 +15,18 @@ type ImageStatus = "error" | "loaded" | "loading";
  * decorative images where adjacent text already carries the semantics.
  */
 export function Image({ alt, className, src, ...props }: ImageProps) {
-  const [status, setStatus] = React.useState<ImageStatus>(src ? "loading" : "error");
+  const [status, setStatus] = React.useState<ImageStatus>(() => (src ? "loading" : "error"));
 
-  React.useEffect(() => {
-    setStatus(src ? "loading" : "error");
-  }, [src]);
+  // Callback ref fires when the element mounts (and on src change via the keyed
+  // re-render), so cached or already-hydrated images sync immediately instead of
+  // waiting for an onLoad event that may never come.
+  const imgRef = React.useCallback(
+    (node: HTMLImageElement | null) => {
+      if (node === null) return;
+      setStatus(statusFromNode(node, Boolean(src)));
+    },
+    [src],
+  );
 
   return (
     <span className={cn("relative block", className)}>
@@ -40,9 +47,22 @@ export function Image({ alt, className, src, ...props }: ImageProps) {
         className={cn("h-full w-full object-contain", status === "loaded" ? "visible" : "invisible")}
         onError={() => setStatus("error")}
         onLoad={() => setStatus("loaded")}
+        ref={imgRef}
         src={src}
         {...props}
       />
     </span>
   );
+}
+
+/** Derive the load status from the DOM element's own state. */
+function statusFromNode(node: HTMLImageElement, hasSrc: boolean): ImageStatus {
+  if (!hasSrc) return "error";
+  // `complete` is true once the image has either finished loading or failed.
+  // Browsers set it before React attaches onLoad for already-cached images, and
+  // on SSR the <img> may finish loading before hydration — so relying on the
+  // onLoad event alone leaves the skeleton stuck forever. `naturalWidth === 0`
+  // distinguishes a failed load from a successful one.
+  if (!node.complete) return "loading";
+  return node.naturalWidth > 0 ? "loaded" : "error";
 }
