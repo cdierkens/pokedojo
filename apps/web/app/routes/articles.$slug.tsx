@@ -1,3 +1,4 @@
+import { parseDecklist, toDecklist } from "@pokedojo/logic";
 import { Callout, H1, H2, H3, H4, InlineCode, LogicNode, P, TextLink } from "@pokedojo/ui";
 import fs from "fs";
 import { ArrowLeft, Calendar, Tag } from "lucide-react";
@@ -8,6 +9,8 @@ import { data, Link, useLoaderData } from "react-router";
 
 import { JsonLd } from "~/components/json-ld";
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
+import { DeckList } from "~/features/decklist";
+import { getDecklistFenceText } from "~/features/decklist/getDecklistFenceText";
 import { parseArticleFile } from "~/lib/frontmatter";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { articleJsonLd, breadcrumbJsonLd } from "~/lib/structured-data";
@@ -27,14 +30,20 @@ const MDXComponents = {
   p: (props: Record<string, unknown>) => (
     <div className="leading-7 [&:not(:first-child)]:mt-6 text-content-secondary" {...props} />
   ),
-  pre: ({ children, ...props }: Record<string, unknown> & { children: React.ReactNode }) => (
-    <pre
-      className="my-6 overflow-x-auto rounded-lg border border-border bg-surface-raised p-4 font-mono text-sm leading-relaxed text-content-secondary [&>code]:bg-transparent [&>code]:px-0 [&>code]:py-0 [&>code]:font-normal [&>code]:text-content-primary"
-      {...props}
-    >
-      {children}
-    </pre>
-  ),
+  pre: ({ children, ...props }: Record<string, unknown> & { children: React.ReactNode }) => {
+    const decklistText = getDecklistFenceText(children);
+    if (decklistText !== null) {
+      return <DeckList decklist={toDecklist(parseDecklist(decklistText))} />;
+    }
+    return (
+      <pre
+        className="my-6 overflow-x-auto rounded-lg border border-border bg-surface-raised p-4 font-mono text-sm leading-relaxed text-content-secondary [&>code]:bg-transparent [&>code]:px-0 [&>code]:py-0 [&>code]:font-normal [&>code]:text-content-primary"
+        {...props}
+      >
+        {children}
+      </pre>
+    );
+  },
 };
 
 interface ArticleData {
