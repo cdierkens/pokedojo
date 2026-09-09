@@ -15,6 +15,7 @@ import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLoaderData, useNavigate, useParams } from "react-router";
 
+import { DeckList } from "~/features/decklist";
 import { ArchetypeSelect } from "~/features/workshop/ArchetypeSelect";
 import { MatchupTable } from "~/features/workshop/MatchupTable";
 import { buildMeta, SITE_URL } from "~/lib/meta";
@@ -173,6 +174,12 @@ export default function DeckDetail() {
             value={formName}
           />
         </Field>
+        {data.currentVersion ? (
+          <div>
+            <p className="mb-2 text-sm font-medium text-content-secondary">Card preview</p>
+            <DeckList decklist={data.currentVersion.decklist} />
+          </div>
+        ) : null}
         <Field htmlFor="deck-list" label="Decklist (paste TCG Live export)">
           <Textarea
             className="font-mono"

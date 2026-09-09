@@ -2,6 +2,7 @@ import type { CardFace as CardFaceData } from "@pokedojo/logic";
 
 import React from "react";
 
+import { formatCardSetLine } from "../lib/card-set-line";
 import { cn } from "../lib/utils";
 import { Badge } from "./Badge";
 import { H3, Subtle } from "./Typography";
@@ -75,12 +76,7 @@ export function CardFaceBody({ card, className, ...props }: CardFaceBodyProps) {
         </div>
       ) : null}
 
-      <Subtle className="pt-1">
-        {card.setName}
-        {card.localId ? ` · ${card.localId}` : ""}
-        {card.rarity ? ` · ${card.rarity}` : ""}
-        {card.regulationMark ? ` · ${card.regulationMark}` : ""}
-      </Subtle>
+      <Subtle className="pt-1">{formatCardSetLine(card)}</Subtle>
     </div>
   );
 }

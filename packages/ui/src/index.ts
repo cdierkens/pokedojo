@@ -22,4 +22,5 @@ export * from "./components/Skeleton";
 export * from "./components/Switch";
 export * from "./components/Textarea";
 export * from "./components/Typography";
+export * from "./lib/card-set-line";
 export * from "./lib/utils";
