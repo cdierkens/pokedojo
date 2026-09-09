@@ -12,6 +12,33 @@ It will default to the remote repository associated with the current branch.
 
 When working with this repo, track all bugs, features, and chores in GitHub Issues.
 
+## Project board
+
+Open work is tracked on the **Main** project board (`gh project … 4 --owner cdierkens`).
+
+Every ticket an agent publishes goes on this board — an issue that isn't on it is invisible to whoever is picking up work next. Its single-select fields are `Status` (Backlog, Ready, In progress, In review, Done), `Priority` (P0–P2) and `Size` (XS–XL).
+
+Look field and option IDs up rather than hardcoding them; they differ per board and change when a field is edited:
+
+```bash
+gh project field-list 4 --owner cdierkens --format json \
+  | jq -r '.fields[] | select(.type=="ProjectV2SingleSelectField") | "\(.name)|\(.id)|" + ([.options[] | "\(.name)=\(.id)"] | join(","))'
+```
+
+`Status` encodes the frontier: a ticket whose blockers are all closed is **Ready**; a ticket still waiting on a blocker stays in **Backlog**. Set `Priority` and `Size` at publish time — leaving them empty defers triage onto a human.
+
+## Blocking edges and the frontier
+
+These apply to every ticket on this tracker, not just wayfinder ones.
+
+A ticket that depends on another lists `**Blocked by:** #<n>` in its body. GitHub's native blocking and sub-issue relationships are not fully exposed in `gh` today, so body text plus the board's `Status` field is the convention — do not reach for a native relationship instead.
+
+The **frontier** is the set of tickets that are open, unblocked and unclaimed. Read it off the board's `Ready` column; the body text is the durable record behind it.
+
+### Claiming a ticket
+
+`gh issue edit <n> --add-assignee @me` before any work — that assignment IS the claim. Move the item to `In progress` on the board at the same time.
+
 ## Wayfinding operations
 
 Wayfinder produces a **map** (a root issue) plus **child tickets** on this tracker. GitHub's native sub-issue and blocking relationships are not fully exposed in `gh` CLI today, so we use a body-text convention that mirrors what wayfinder's local-tracker fallback expects.
@@ -38,11 +65,7 @@ gh issue list --label "wayfinder:grilling,wayfinder:research,wayfinder:prototype
 
 ### Blocking edges
 
-A ticket that depends on another lists `**Blocked by:** #<n>` in its body. To find the **frontier** (open, unblocked, unclaimed tickets), filter the child list for tickets whose Blocked-by references are all closed and whose `assignees` is empty.
-
-### Claiming a ticket
-
-`gh issue edit <n> --add-assignee @me` before any work — that assignment IS the claim.
+Per the tracker-wide convention above. To find a **map's** frontier specifically, filter its child list for tickets whose Blocked-by references are all closed and whose `assignees` is empty.
 
 ### Resolving a ticket
 
