@@ -1,6 +1,13 @@
+import * as S from "effect/Schema";
 import { describe, expect, it } from "vitest";
 
-import { decodeScenarioDoc, decodeUserProgressDoc } from "./schemas.js";
+import { ScenarioDocSchema, UserProgressDocSchema } from "./schemas.js";
+
+// These tests exercise the schema shapes directly (required fields, excess-
+// property handling) rather than the app's Firestore-document read path —
+// synchronous decode here is a schema-definition unit test, not a reader.
+const decodeScenarioDoc = S.decodeUnknownSync(ScenarioDocSchema, { onExcessProperty: "ignore" });
+const decodeUserProgressDoc = S.decodeUnknownSync(UserProgressDocSchema, { onExcessProperty: "ignore" });
 
 describe("ScenarioDocSchema", () => {
   const validDoc = {

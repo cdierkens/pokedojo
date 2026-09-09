@@ -306,10 +306,11 @@ Read `CONTEXT.md` for domain terms:
 - ✅ XState `types: {} as { context: X; events: Y }` — allowed with targeted eslint-disable (ONLY place this is acceptable)
 
 ### How to handle data from external boundaries:
-1. **Firestore/API responses** → Use `Schema.decodeUnknownSync(MySchema, { onExcessProperty: "ignore" })(data)`
-2. **MDX frontmatter** → Use shared `parseArticleFile()` / `parseGlossaryFile()` from `app/lib/frontmatter.ts`
-3. **URL params** → Validate with Effect Schema or throw `Response` with status code
-4. **Unknown objects** → Use a `toRecord()` helper with a single justified eslint-disable
+1. **Firestore documents in `packages/db`** → Use `decodeFirestoreDoc`/`decodeFirestoreDocs`/`decodeFirestoreDocOrFail` from `packages/db/src/decode.ts` (see `agent-patterns/reading-data.md`). Raw `Schema.decodeUnknownSync`/`decodeUnknownEither` calls are banned by lint outside that module.
+2. **Other external responses (LLM output, blobs, non-Firestore APIs)** → Use `Schema.decodeUnknown(MySchema)(data)` inside an Effect pipeline (not the `Sync`/`Either` sync forms)
+3. **MDX frontmatter** → Use shared `parseArticleFile()` / `parseGlossaryFile()` from `app/lib/frontmatter.ts`
+4. **URL params** → Validate with Effect Schema or throw `Response` with status code
+5. **Unknown objects** → Use a `toRecord()` helper with a single justified eslint-disable
 
 ### NEVER do this:
 ```typescript
@@ -320,8 +321,11 @@ const data = rawData as MyType;
 // ❌ DO NOT cast at boundaries
 const scenario = doc.data() as DecisionScenario;
 
-// ✅ DO decode at boundaries
+// ❌ DO NOT hand-roll sync/Either decode for Firestore documents in packages/db
 const scenario = Schema.decodeUnknownSync(DecisionScenarioSchema, { onExcessProperty: "ignore" })(doc.data());
+
+// ✅ DO decode Firestore documents through decode.ts
+const scenario = yield* decodeFirestoreDocOrFail(DecisionScenarioSchema)({ collection, docId, operation, raw: doc.data() });
 ```
 
 ## Turbo Tasks

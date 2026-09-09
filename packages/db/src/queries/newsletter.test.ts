@@ -1,8 +1,14 @@
 import { Effect } from 'effect';
+import * as S from 'effect/Schema';
 import { describe, expect, it } from 'vitest';
 
-import { decodeEditionDoc } from '../newsletter-schema.js';
+import { NewsletterEditionDocSchema } from '../newsletter-schema.js';
 import { makeNewsletterQueries } from './newsletter-firestore.js';
+
+// Exercises the schema shape directly (excess-property handling) rather than
+// the app's Firestore-document read path — this is a schema-definition unit
+// test, not a reader, so synchronous decode is appropriate here.
+const decodeEditionDoc = S.decodeUnknownSync(NewsletterEditionDocSchema, { onExcessProperty: 'ignore' });
 
 // ---------------------------------------------------------------------------
 // Mock Firestore

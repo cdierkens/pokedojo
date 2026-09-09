@@ -54,6 +54,29 @@ All Effect service tags are defined in either `@pokedojo/logic` (domain concepts
 
 Each `*Live` export composes the Firestore client automatically. Import it and provide it to your Effect program.
 
+## Firestore document decoding
+
+`packages/db/src/decode.ts` is the **only** place a raw Firestore document becomes
+a typed value. Every `*-firestore.ts` reader decodes through one of its three
+helpers instead of hand-rolling `Schema.decodeUnknownSync`/`decodeUnknownEither`:
+
+| Helper | Failure behavior | Use for |
+|---|---|---|
+| `decodeFirestoreDoc(schema)` | Logs a warning, resolves to `null` | Nullable single-doc reads (e.g. progress docs) |
+| `decodeFirestoreDocs(schema)` | Logs a warning per bad doc, drops it, keeps the rest | List reads |
+| `decodeFirestoreDocOrFail(schema)` | Fails the Effect with a typed `FirestoreDecodeError` | Single required reads where the caller must distinguish "malformed" from "not found" |
+
+A raw `decodeUnknownSync`/`decodeUnknownEither` call anywhere in `packages/db/src`
+(outside `*.test.ts`) fails lint (`no-restricted-syntax` in `packages/db/eslint.config.js`) —
+synchronous decode turns a malformed document into an unrecoverable defect
+instead of a typed failure in the Effect error channel.
+
+`*.test.ts` files are exempt: a handful of tests (`schemas.test.ts`,
+`queries/newsletter.test.ts`, `seed/card-functions-manual.test.ts`) decode a
+schema directly to assert its *shape* (required fields, excess-property
+handling) — that's a schema-definition unit test, not a Firestore-document
+read, so the policy doesn't apply.
+
 ## Usage Pattern
 
 ```ts
