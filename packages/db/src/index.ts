@@ -3,6 +3,7 @@ import { Timestamp } from "@google-cloud/firestore";
 import { getDb } from './firestore.js';
 
 export { COLLECTION_SCOPES, isScoped } from './collections.js';
+export { FirestoreDecodeError } from './decode.js';
 export { EmbeddingIndex } from "./embeddings/embedding-index.js";
 export { EmbeddingIndexError, EmbeddingIndexLive, makeEmbeddingIndex } from "./embeddings/embedding-index.js";
 export { getDb, Timestamp };

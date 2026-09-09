@@ -18,7 +18,7 @@
 import type { ParseError } from "effect/ParseResult";
 
 import { Data, Effect, Schema } from "effect";
-import { TreeFormatter } from "effect/ParseResult";
+import { ArrayFormatter } from "effect/ParseResult";
 
 export interface DecodeFirestoreDocParams {
   readonly collection: string;
@@ -38,7 +38,22 @@ export class FirestoreDecodeError extends Data.TaggedError("FirestoreDecodeError
   }
 }
 
-const formatIssue = (error: ParseError): string => TreeFormatter.formatErrorSync(error);
+const MAX_ISSUES = 3;
+
+/**
+ * Summarize a ParseError as a short, log-friendly string: the failing
+ * field paths and messages, not the full schema AST (TreeFormatter's
+ * output can be several KB for large discriminated unions).
+ */
+const formatIssue = (error: ParseError): string => {
+  const issues = ArrayFormatter.formatErrorSync(error);
+  const summary = issues
+    .slice(0, MAX_ISSUES)
+    .map((issue) => `${issue.path.join(".") || "<root>"}: ${issue.message}`)
+    .join("; ");
+  const remaining = issues.length - MAX_ISSUES;
+  return remaining > 0 ? `${summary} (+${remaining} more)` : summary;
+};
 
 /**
  * Decode a single Firestore document. An undecodable document never fails

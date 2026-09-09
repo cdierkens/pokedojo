@@ -23,18 +23,19 @@ export function makeCardFunctionQueries(
   db: FirebaseFirestore.Firestore,
 ): CardFunctionQueries {
   const readOne = (
+    operation: string,
     cardId: string,
   ): Effect.Effect<CardFunctions | null, FirestoreInfraError> =>
     Effect.gen(function* () {
       const snap = yield* Effect.tryPromise({
-        catch: (err) => classifyFirestoreError("cardFunctions.getForCard", err),
+        catch: (err) => classifyFirestoreError(operation, err),
         try: () => db.collection(COLLECTION).doc(cardId).get(),
       });
       if (!snap.exists) return null;
       return yield* decodeDoc({
         collection: COLLECTION,
         docId: cardId,
-        operation: "cardFunctions.getForCard",
+        operation,
         raw: snap.data(),
       });
     });
@@ -52,15 +53,16 @@ export function makeCardFunctionQueries(
         },
       }),
 
-    getForCard: (cardId) => readOne(cardId),
+    getForCard: (cardId) => readOne("cardFunctions.getForCard", cardId),
 
     getForCards: (cardIds) =>
       Effect.gen(function* () {
         const unique = [...new Set(cardIds)];
         if (unique.length === 0) return new Map<string, readonly CardFunctionEntry[]>();
-        const docs = yield* Effect.all(unique.map((id) => readOne(id)), {
-          concurrency: "unbounded",
-        });
+        const docs = yield* Effect.all(
+          unique.map((id) => readOne("cardFunctions.getForCards", id)),
+          { concurrency: "unbounded" },
+        );
         const map = new Map<string, readonly CardFunctionEntry[]>();
         for (let i = 0; i < unique.length; i++) {
           const doc = docs[i];
