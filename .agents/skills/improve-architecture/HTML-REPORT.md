@@ -49,7 +49,7 @@ Each candidate is one `<article>`:
 - **Before / After diagram** — side by side, ~320px tall
 - **Problem** — one sentence
 - **Solution** — one sentence
-- **Wins** — bullets, ≤6 words each, using glossary terms (leverage, locality, depth)
+- **Wins** — bullets, ≤6 words each, using `codebase-design` glossary terms (leverage, locality, depth)
 
 ## Diagram Patterns
 
@@ -79,6 +79,6 @@ After: one thick band.
 
 - Generous whitespace, not dashboard-dense
 - Color sparingly: emerald/indigo accent, red for leakage, amber for warnings
-- Use LANGUAGE.md terms exactly in all prose
+- Use `codebase-design` glossary terms exactly in all prose
 - No hedging. No "it's worth noting that…"
 - If a diagram needs a paragraph to explain, redraw the diagram
