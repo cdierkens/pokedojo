@@ -136,7 +136,7 @@ It is applied at the workspace-store decode boundary
 
 `apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx`:
 
-- **Save:** `saveDeckVersion` writes `decklist: parseDecklist(formDecklist)`.
+- **Save:** `saveDeckVersion` writes `decklist: toDecklist(parseDecklist(decklistText))`.
 - **Load/display:** `currentVersion.decklist` is the source; the paste box value
   is `serializeDecklist(currentVersion.decklist)`.
 
