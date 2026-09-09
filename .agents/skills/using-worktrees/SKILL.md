@@ -7,7 +7,7 @@ description: Use when starting feature work that needs isolation from the curren
 
 ## Overview
 
-Ensure work happens in an isolated workspace. Detect existing isolation first, then create if needed.
+Ensure work happens in an isolated workspace. Detect existing isolation first, then create if needed. **Always create off the latest `origin/main`** — a worktree created off a stale local checkout silently forks the feature, and CI runs against the PR merge commit, so every integration issue surfaces there instead of locally.
 
 ## Step 0: Detect Existing Isolation
 
@@ -50,9 +50,16 @@ If NOT ignored, add to `.gitignore` and commit before proceeding.
 BRANCH_NAME="feat/short-description"  # or fix/, refactor/
 path=".worktrees/$BRANCH_NAME"
 
-git worktree add "$path" -b "$BRANCH_NAME"
+# Base off the LATEST main — never the current checkout's HEAD.
+# A stale base silently forks the feature; CI runs the PR merge commit, so
+# the result is green locally and red in CI (e.g. a `main` type/API change
+# your branch predates). Fetch first, then branch from origin/main.
+git fetch origin main --prune
+git worktree add "$path" -b "$BRANCH_NAME" origin/main
 cd "$path"
 ```
+
+**Base branch:** default to `origin/main`. Only branch off a different branch when the user explicitly asks (e.g. stacking on an open feature PR).
 
 **If permission error:** Report sandbox restriction, work in current directory instead.
 
@@ -122,6 +129,7 @@ pnpm lint && pnpm typecheck && pnpm test
 | In a submodule | Treat as normal repo |
 | `.worktrees/` exists | Use it (verify ignored) |
 | Neither exists | Create `.worktrees/`, add to `.gitignore` |
+| Stale base risk | Always `git fetch origin main --prune` + `git worktree add … origin/main`; never branch off the current checkout's HEAD |
 | Gitignored env/config missing (e.g. `apps/web/.env`) | Copy from primary checkout (Step 2b); missing → hydration/auth failures |
 | Permission error | Work in place |
 | Tests fail on clean branch | Report, ask user |
@@ -132,5 +140,6 @@ pnpm lint && pnpm typecheck && pnpm test
 - Never skip the gitignore check for project-local directories
 - Never proceed with failing baseline without asking
 - Always run `pnpm install` after worktree creation
+- **Never create a worktree off the current checkout's HEAD without fetching `origin/main` first** — a stale base forks the feature, and CI (running the PR merge commit) breaks with errors your local checkout can't reproduce
 - Never assume gitignored env/config (e.g. `apps/web/.env`) exists in the worktree — copy it from the primary checkout (Step 2b)
 - Never treat "no loading states / full page loads / dead UI" as a bug in app code before ruling out a missing client env file (Step 2b)
