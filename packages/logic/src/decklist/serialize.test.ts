@@ -9,19 +9,19 @@ const DECKLIST: Decklist = {
   sections: [
     {
       entries: [
-        { count: 4, name: "N's Zorua", ref: { collectorNumber: 97, setCode: "JTG" } },
+        { count: 4, name: "N's Zorua", ref: { collectorNumber: "97", setCode: "JTG" } },
       ],
       type: "Pokémon",
     },
     {
       entries: [
-        { count: 4, name: "Buddy-Buddy Poffin", ref: { collectorNumber: 144, setCode: "TEF" } },
+        { count: 4, name: "Buddy-Buddy Poffin", ref: { collectorNumber: "144", setCode: "TEF" } },
       ],
       type: "Trainer",
     },
     {
       entries: [
-        { count: 8, name: "Darkness Energy", ref: { collectorNumber: 7, setCode: "MEE" } },
+        { count: 8, name: "Darkness Energy", ref: { collectorNumber: "7", setCode: "MEE" } },
       ],
       type: "Energy",
     },
@@ -59,13 +59,13 @@ describe("serializeDecklist", () => {
       sections: [
         {
           entries: [
-            { count: 1, name: "Slowking", ref: { collectorNumber: 58, setCode: "SCR" } },
+            { count: 1, name: "Slowking", ref: { collectorNumber: "58", setCode: "SCR" } },
           ],
           type: "Pokémon",
         },
         {
           entries: [
-            { count: 2, name: "Pikachu", ref: { collectorNumber: 1, setCode: "SVE" } },
+            { count: 2, name: "Pikachu", ref: { collectorNumber: "1", setCode: "SVE" } },
           ],
           type: "Pokémon",
         },

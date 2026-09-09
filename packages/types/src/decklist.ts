@@ -2,7 +2,7 @@ import { Schema as S } from "effect";
 
 /** A reference to a card using TCG Live format (e.g., "SSP 76"). */
 export const CardReferenceSchema = S.Struct({
-  collectorNumber: S.Number,
+  collectorNumber: S.String,
   setCode: S.String,
 });
 

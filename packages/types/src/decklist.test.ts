@@ -7,19 +7,19 @@ const DECKLIST = {
   sections: [
     {
       entries: [
-        { count: 4, name: "N's Zorua", ref: { collectorNumber: 97, setCode: "JTG" } },
+        { count: 4, name: "N's Zorua", ref: { collectorNumber: "97", setCode: "JTG" } },
       ],
       type: "Pokémon",
     },
     {
       entries: [
-        { count: 4, name: "Buddy-Buddy Poffin", ref: { collectorNumber: 144, setCode: "TEF" } },
+        { count: 4, name: "Buddy-Buddy Poffin", ref: { collectorNumber: "144", setCode: "TEF" } },
       ],
       type: "Trainer",
     },
     {
       entries: [
-        { count: 8, name: "Darkness Energy", ref: { collectorNumber: 7, setCode: "MEE" } },
+        { count: 8, name: "Darkness Energy", ref: { collectorNumber: "7", setCode: "MEE" } },
       ],
       type: "Energy",
     },
@@ -34,11 +34,25 @@ describe("DecklistSchema", () => {
     expect(decode(DECKLIST)).toEqual(DECKLIST);
   });
 
+  it("decodes promo-style alphanumeric collector numbers", () => {
+    const promo = {
+      sections: [
+        {
+          entries: [
+            { count: 1, name: "Greninja", ref: { collectorNumber: "TG21", setCode: "SWSH" } },
+          ],
+          type: "Pokémon",
+        },
+      ],
+    };
+    expect(decode(promo)).toEqual(promo);
+  });
+
   it("rejects an entry with a non-numeric count", () => {
     const bad = {
       sections: [
         {
-          entries: [{ count: "four", name: "X", ref: { collectorNumber: 1, setCode: "SSP" } }],
+          entries: [{ count: "four", name: "X", ref: { collectorNumber: "1", setCode: "SSP" } }],
           type: "Pokémon",
         },
       ],

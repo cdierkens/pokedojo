@@ -89,7 +89,7 @@ describe("firebase workspace store — decks", () => {
           sections: [
             {
               entries: [
-                { count: 4, name: "Slowpoke", ref: { collectorNumber: 1, setCode: "SSP" } },
+                { count: 4, name: "Slowpoke", ref: { collectorNumber: "1", setCode: "SSP" } },
               ],
               type: "Pokémon",
             },
@@ -107,8 +107,8 @@ describe("firebase workspace store — decks", () => {
           sections: [
             {
               entries: [
-                { count: 4, name: "Slowpoke", ref: { collectorNumber: 1, setCode: "SSP" } },
-                { count: 1, name: "Slowking", ref: { collectorNumber: 2, setCode: "SSP" } },
+                { count: 4, name: "Slowpoke", ref: { collectorNumber: "1", setCode: "SSP" } },
+                { count: 1, name: "Slowking", ref: { collectorNumber: "2", setCode: "SSP" } },
               ],
               type: "Pokémon",
             },
@@ -180,7 +180,7 @@ describe("firebase workspace store — decks", () => {
           sections: [
             {
               entries: [
-                { count: 4, name: "Slowpoke", ref: { collectorNumber: 1, setCode: "SSP" } },
+                { count: 4, name: "Slowpoke", ref: { collectorNumber: "1", setCode: "SSP" } },
               ],
               type: "Pokémon",
             },

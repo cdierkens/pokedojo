@@ -31,7 +31,7 @@ describe("Workshop schemas — decode roundtrip", () => {
         sections: [
           {
             entries: [
-              { count: 1, name: "Slowking", ref: { collectorNumber: 58, setCode: "SCR" } },
+              { count: 1, name: "Slowking", ref: { collectorNumber: "58", setCode: "SCR" } },
             ],
             type: "Pokémon" as const,
           },
