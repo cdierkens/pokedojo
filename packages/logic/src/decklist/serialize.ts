@@ -1,32 +1,37 @@
-import type { Decklist, DecklistSection } from "@pokedojo/types";
+import type { Decklist, DecklistEntry, DecklistSection } from "@pokedojo/types";
 
 import type { ParsedDecklist } from "./types.js";
 
-const SECTION_ORDER: readonly ("Energy" | "Pokémon" | "Trainer")[] = [
-  "Pokémon",
-  "Trainer",
-  "Energy",
-];
+const SECTION_ORDER: readonly DecklistSection["type"][] = ["Pokémon", "Trainer", "Energy"];
 
 /**
  * Serialize a structured decklist into TCG Live export text: section headers
  * with computed counts, one "count name SET NUM" line per entry, a blank line
  * between sections, and a "Total Cards: N" footer. Sections are emitted in
- * canonical order (Pokémon, Trainer, Energy). Returns "" for an empty decklist.
+ * canonical order (Pokémon, Trainer, Energy), merging any duplicate sections of
+ * the same type so no cards are dropped. Returns "" for an empty decklist.
  */
 export function serializeDecklist(decklist: Decklist): string {
-  const ordered = SECTION_ORDER.map((type) =>
-    decklist.sections.find((section) => section.type === type),
-  ).filter((section): section is DecklistSection => section !== undefined);
+  const entriesByType = new Map<DecklistSection["type"], DecklistEntry[]>();
+  for (const section of decklist.sections) {
+    const existing = entriesByType.get(section.type);
+    if (existing === undefined) {
+      entriesByType.set(section.type, [...section.entries]);
+    } else {
+      existing.push(...section.entries);
+    }
+  }
 
   const lines: string[] = [];
   let total = 0;
-  for (const section of ordered) {
-    const sectionTotal = section.entries.reduce((sum, entry) => sum + entry.count, 0);
+  for (const type of SECTION_ORDER) {
+    const entries = entriesByType.get(type);
+    if (entries === undefined) continue;
+    const sectionTotal = entries.reduce((sum, entry) => sum + entry.count, 0);
     if (sectionTotal === 0) continue;
     total += sectionTotal;
-    lines.push(`${section.type}: ${sectionTotal}`);
-    for (const entry of section.entries) {
+    lines.push(`${type}: ${sectionTotal}`);
+    for (const entry of entries) {
       lines.push(`${entry.count} ${entry.name} ${entry.ref.setCode} ${entry.ref.collectorNumber}`);
     }
     lines.push("");

@@ -46,7 +46,7 @@ export function migrateDeckVersion(
     if (text === null) {
       return yield* Effect.fail(
         new DeckVersionMigrationError({
-          message: "Deck version has neither decklist nor decklistText.",
+          message: "Deck version has no decklist and no parseable decklistText.",
         }),
       );
     }

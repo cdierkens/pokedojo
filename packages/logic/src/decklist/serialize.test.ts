@@ -53,6 +53,28 @@ describe("serializeDecklist", () => {
   it("round-trips through parseDecklist", () => {
     expect(serializeDecklist(toDecklist(parseDecklist(TEXT)))).toBe(TEXT);
   });
+
+  it("merges duplicate sections of the same type instead of dropping them", () => {
+    const duplicatePokemon: Decklist = {
+      sections: [
+        {
+          entries: [
+            { count: 1, name: "Slowking", ref: { collectorNumber: 58, setCode: "SCR" } },
+          ],
+          type: "Pokémon",
+        },
+        {
+          entries: [
+            { count: 2, name: "Pikachu", ref: { collectorNumber: 1, setCode: "SVE" } },
+          ],
+          type: "Pokémon",
+        },
+      ],
+    };
+    expect(serializeDecklist(duplicatePokemon)).toBe(
+      ["Pokémon: 3", "1 Slowking SCR 58", "2 Pikachu SVE 1", "", "Total Cards: 3"].join("\n"),
+    );
+  });
 });
 
 describe("toDecklist", () => {

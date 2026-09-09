@@ -48,4 +48,23 @@ describe("migrateDeckVersion", () => {
       expect(result.left).toBeInstanceOf(DeckVersionMigrationError);
     }
   });
+
+  it("fails with a cause when decklist is present but malformed", async () => {
+    const result = await Effect.runPromise(
+      Effect.either(migrateDeckVersion({ ...MODERN, decklist: { sections: "nope" } })),
+    );
+    expect(result._tag).toBe("Left");
+    if (result._tag === "Left") {
+      expect(result.left).toBeInstanceOf(DeckVersionMigrationError);
+      expect(result.left.cause).toBeDefined();
+    }
+  });
+
+  it("fails for non-object input", async () => {
+    const result = await Effect.runPromise(Effect.either(migrateDeckVersion(null)));
+    expect(result._tag).toBe("Left");
+    if (result._tag === "Left") {
+      expect(result.left).toBeInstanceOf(DeckVersionMigrationError);
+    }
+  });
 });
