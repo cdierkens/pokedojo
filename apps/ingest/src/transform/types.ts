@@ -73,6 +73,11 @@ export interface Pipeline {
   readonly schedule?: null | string;
   /** Where to write final output. Omit for dry-run/output-to-file only. */
   readonly sink?: PipelineSink;
+  /**
+   * Gate input on the ingested_at watermark from the last run (default true).
+   * Set false for pipelines that define their own window (e.g. published_at).
+   */
+  readonly useWatermark?: boolean;
 }
 
 /** Query params for fetching pipeline input from BigQuery */
@@ -80,11 +85,17 @@ export interface PipelineInputQuery {
   /** Filter by category values */
   readonly categories?: readonly string[];
   readonly contentType?: string;
+  /** Keep only the most recent row per source_item_id */
+  readonly dedupBySourceItem?: boolean;
   /** Exclude specific content types */
   readonly excludeContentTypes?: readonly string[];
+  /** Allowlist of content types */
+  readonly includeContentTypes?: readonly string[];
   readonly limit?: number;
   /** JSON metadata field conditions (e.g., duration_seconds < 3600) */
   readonly metadataFilters?: readonly MetadataFilter[];
+  /** ISO floor on published_at (falls back to ingested_at when null) */
+  readonly publishedSince?: string;
   readonly since?: string;
   readonly source?: string;
   readonly table?: string;

@@ -25,20 +25,11 @@ import {
 } from "./editions/creator-history.js";
 import { EditionStore, EditionStoreLive, FirestoreClient } from "./editions/store.js";
 import { summarize } from "./summarize/pipeline.js";
+import { NEWSLETTER_CONTENT_TYPES } from "./transform/newsletter/pipeline.js";
 
 const LOOKBACK_DAYS = 7;
 const HISTORY_LOOKBACK_WEEKS = 4;
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
-
-/** Content types eligible for the newsletter pipeline (allowlist). */
-const NEWSLETTER_CONTENT_TYPES = [
-  "article",
-  "community_video",
-  "post",
-  "tournament_result",
-  "tweet",
-  "vod_transcript",
-] as const;
 
 // ---------------------------------------------------------------------------
 // Exported helpers (tested independently)

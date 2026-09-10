@@ -294,4 +294,43 @@ describe("TransformerRunner", () => {
     expect(saved?.lastWatermark).toBe("2026-05-01T00:00:00Z");
     expect(saved?.errors).toContain("LLM timeout");
   });
+
+  it("ignores the stored watermark when pipeline.useWatermark is false", async () => {
+    let receivedSince: null | string | undefined;
+    const bqReader = Layer.succeed(TransformerBQReader, {
+      queryForPipeline: (_pipeline, _params, since) => {
+        receivedSince = since;
+        return Effect.succeed([mockItem]);
+      },
+    });
+    const llm = Layer.succeed(TransformerLLM, { service: noopLLM });
+    const fsClient = Layer.succeed(WatermarkFirestoreClient, makeMockFirestore({
+      "transformer_runs/test-pipeline": {
+        errors: [],
+        itemsProcessed: 1,
+        lastRunAt: "2026-05-27T00:00:00Z",
+        lastWatermark: "2026-05-27T00:00:00Z",
+        outputCount: 1,
+        pipelineName: "test-pipeline",
+        status: "completed",
+      },
+    }));
+    const layer = TransformerRunnerLive.pipe(
+      Layer.provide(bqReader),
+      Layer.provide(llm),
+      Layer.provide(WatermarkServiceLive.pipe(Layer.provide(fsClient))),
+    );
+
+    const result = await Effect.runPromise(
+      TransformerRunner.pipe(
+        Effect.flatMap((runner) => runner.run({
+          pipeline: { ...makePassThroughPipeline(), useWatermark: false },
+        })),
+        Effect.provide(layer),
+      ),
+    );
+
+    expect(result.skipped).toBe(false);
+    expect(receivedSince).toBeNull();
+  });
 });

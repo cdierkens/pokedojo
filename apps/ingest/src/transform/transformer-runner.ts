@@ -99,11 +99,12 @@ export const TransformerRunnerLive = Layer.effect(
 
           // 1. Read watermark
           const lastRun: null | TransformerRun = yield* watermark.getLastRun(pipeline.name);
-          const since = params.since ?? lastRun?.lastWatermark ?? null;
+          const useWatermark = pipeline.useWatermark !== false;
+          const since = useWatermark ? (params.since ?? lastRun?.lastWatermark ?? null) : null;
 
           yield* Effect.logInfo(
             `[${pipeline.name}] Starting run ${runId}` +
-            (since ? ` (since: ${since})` : " (full backfill)") +
+            (since ? ` (since: ${since})` : useWatermark ? " (full backfill)" : " (pipeline-defined window)") +
             (dryRun ? " [DRY RUN]" : ""),
           );
 
