@@ -31,9 +31,17 @@ export const TransformerBQReaderLive = Layer.effect(
             conditions.push("content_type = @contentType");
             queryParams.contentType = query.contentType;
           }
+          if (query.publishedSince) {
+            conditions.push("COALESCE(published_at, ingested_at) >= @publishedSince");
+            queryParams.publishedSince = query.publishedSince;
+          }
           if (query.categories && query.categories.length > 0) {
             conditions.push("category IN UNNEST(@categories)");
             queryParams.categories = query.categories;
+          }
+          if (query.includeContentTypes && query.includeContentTypes.length > 0) {
+            conditions.push("content_type IN UNNEST(@includeContentTypes)");
+            queryParams.includeContentTypes = query.includeContentTypes;
           }
           if (query.excludeContentTypes && query.excludeContentTypes.length > 0) {
             conditions.push("content_type NOT IN UNNEST(@excludeContentTypes)");
@@ -56,7 +64,12 @@ export const TransformerBQReaderLive = Layer.effect(
 
           const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
           const limit = query.limit ?? 100;
-          const sql = `SELECT * FROM \`${fullTableId}\` ${whereClause} ORDER BY ingested_at DESC LIMIT @limit`;
+          const sql = query.dedupBySourceItem
+            ? `SELECT * EXCEPT(rn) FROM (
+                SELECT *, ROW_NUMBER() OVER (PARTITION BY source_item_id ORDER BY ingested_at DESC) AS rn
+                FROM \`${fullTableId}\` ${whereClause}
+              ) WHERE rn = 1 ORDER BY ingested_at DESC LIMIT @limit`
+            : `SELECT * FROM \`${fullTableId}\` ${whereClause} ORDER BY ingested_at DESC LIMIT @limit`;
 
           const rows = yield* Effect.tryPromise({
             catch: (e) => new BigQueryReadError({ message: `BQ query failed: ${String(e)}` }),
