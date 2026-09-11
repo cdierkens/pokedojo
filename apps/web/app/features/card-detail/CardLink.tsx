@@ -27,11 +27,11 @@ export function CardLink({ card, cardRef, children, name }: CardLinkProps) {
   const label = children ?? name ?? card?.name ?? `${cardRef.setCode} ${cardRef.collectorNumber}`;
 
   return (
-    <HoverCard>
+    <HoverCard closeDelay={0} delay={50}>
       <HoverCard.Trigger>
         <Link to={`/cards/${cardRef.setCode}/${cardRef.collectorNumber}`}>{label}</Link>
       </HoverCard.Trigger>
-      <HoverCard.Content maxWidthClassName="max-w-none">
+      <HoverCard.Content maxWidthClassName="max-w-none" placement="right">
         <CardLinkPreview card={card} cardRef={cardRef} />
       </HoverCard.Content>
     </HoverCard>

@@ -89,4 +89,22 @@ describe("CardLink", () => {
 
     expect(await screen.findByText("HP 330")).toBeInTheDocument();
   });
+
+  it("anchors hover previews to the right of the card link", async () => {
+    const user = userEvent.setup();
+    const StubWithCard = createRoutesStub([
+      { Component: () => <h1>Card detail page</h1>, path: "/cards/:setCode/:collectorNumber" },
+      {
+        Component: () => <CardLink card={CHARIZARD} cardRef={{ collectorNumber: "76", setCode: "SSP" }} name="Charizard ex" />,
+        path: "/",
+      },
+    ]);
+    render(<StubWithCard initialEntries={["/"]} />);
+
+    const link = screen.getByRole("link", { name: "Charizard ex" });
+    await user.pointer([{ target: document.body }, { target: link }]);
+
+    await screen.findByText("HP 330");
+    expect(screen.getByRole("tooltip")).toHaveAttribute("data-placement", "right");
+  });
 });
