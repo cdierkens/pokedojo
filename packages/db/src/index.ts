@@ -72,6 +72,9 @@ export type { NewsletterFirestoreError } from './queries/newsletter.js';
 export { ScenarioQueriesLayer, ScenarioQueriesLive } from './queries/scenarios-firestore.js';
 export { ScenarioNotFoundError, ScenarioQueries } from './queries/scenarios.js';
 
+export { makeSetCatalogQueries, SetCatalogQueriesLayer, SetCatalogQueriesLive } from './queries/set-catalog-firestore.js';
+export { SetCatalogQueries } from './queries/set-catalog.js';
+export type { SetCatalogQueryError, SetDoc } from './queries/set-catalog.js';
 export {
   scenarioDocRef,
   SCENARIOS_COLLECTION,

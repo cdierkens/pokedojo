@@ -63,6 +63,29 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
 
+  set-catalog-check:
+    name: Set Catalog Drift
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Set up Firestore credentials
+        run: echo "$FIRESTORE_SERVICE_ACCOUNT_KEY_B64" | base64 -d > /tmp/firestore-key.json
+        env:
+          FIRESTORE_SERVICE_ACCOUNT_KEY_B64: ${{ secrets.FIRESTORE_SERVICE_ACCOUNT_KEY_B64 }}
+      - name: Check committed set catalog against Firestore
+        run: pnpm ops set-catalog --check
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: /tmp/firestore-key.json
+          GOOGLE_CLOUD_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}
+          FIRESTORE_DATABASE_ID: "(default)"
+
   e2e-test:
     name: E2E Tests
     runs-on: ubuntu-latest

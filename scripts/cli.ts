@@ -17,13 +17,14 @@ import { auditKataCommand } from "./commands/audit-kata.js";
 import { cardsCommand } from "./commands/cards.js";
 import { clearStaleCommand } from "./commands/clear-stale.js";
 import { metaCommand } from "./commands/meta.js";
+import { setCatalogCommand } from "./commands/set-catalog.js";
 import { statusCommand } from "./commands/status.js";
 import { transcriptsCommand } from "./commands/transcripts.js";
 import { triggerCommand } from "./commands/trigger.js";
 
 const rootCommand = Command.make("ops").pipe(
   Command.withDescription("PokeDojo operations CLI"),
-  Command.withSubcommands([auditKataCommand, cardsCommand, clearStaleCommand, metaCommand, statusCommand, transcriptsCommand, triggerCommand]),
+  Command.withSubcommands([auditKataCommand, cardsCommand, clearStaleCommand, metaCommand, setCatalogCommand, statusCommand, transcriptsCommand, triggerCommand]),
 );
 
 const cli = Command.run(rootCommand, {
