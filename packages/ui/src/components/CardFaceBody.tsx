@@ -14,7 +14,7 @@ export interface CardFaceBodyProps extends React.HTMLAttributes<HTMLDivElement> 
 /**
  * The text-only portion of a card face (name, HP, types, abilities, attacks,
  * effects, weakness/resistance/retreat, set footer). Shared by CardFace and
- * CardPreview so both stay in sync. Pair with a decorative card image.
+ * CardPreview so both stay in sync.
  */
 export function CardFaceBody({ card, className, ...props }: CardFaceBodyProps) {
   return (

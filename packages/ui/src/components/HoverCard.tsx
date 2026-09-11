@@ -13,6 +13,8 @@ export interface HoverCardContentProps {
   children: React.ReactNode;
   className?: string;
   containerPadding?: number;
+  maxHeightClassName?: string;
+  maxWidthClassName?: string;
   offset?: number;
   placement?: "bottom" | "left" | "right" | "top";
 }
@@ -50,13 +52,17 @@ export function HoverCardContent({
   children,
   className,
   containerPadding = 16,
+  maxHeightClassName = "max-h-[80vh]",
+  maxWidthClassName = "max-w-xs",
   offset = 8,
   placement = "bottom",
 }: HoverCardContentProps) {
   return (
     <Tooltip
       className={cn(
-        "max-h-[70vh] max-w-xs overflow-y-auto rounded-xl border border-border bg-surface-raised p-3 shadow-lg outline-none",
+        "overflow-y-auto rounded-xl border border-border bg-surface-raised p-3 shadow-lg outline-none",
+        maxHeightClassName,
+        maxWidthClassName,
         className,
       )}
       containerPadding={containerPadding}

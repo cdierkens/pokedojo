@@ -2,15 +2,16 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
+import { Button } from "../components/Button";
 import { HoverCard } from "../components/HoverCard";
 
-function renderHoverCard() {
+function renderHoverCard(contentClassName?: string) {
   render(
     <HoverCard closeDelay={0} delay={0}>
       <HoverCard.Trigger>
-        <button type="button">Trigger</button>
+        <Button type="button">Trigger</Button>
       </HoverCard.Trigger>
-      <HoverCard.Content>Card preview content</HoverCard.Content>
+      <HoverCard.Content maxWidthClassName={contentClassName}>Card preview content</HoverCard.Content>
     </HoverCard>,
   );
 }
@@ -53,5 +54,13 @@ describe("HoverCard", () => {
 
     await user.keyboard("{Escape}");
     expect(screen.queryByText("Card preview content")).not.toBeInTheDocument();
+  });
+
+  it("allows callers to lift the default max-width cap", async () => {
+    const user = userEvent.setup();
+    renderHoverCard("max-w-none");
+
+    await user.tab();
+    expect(await screen.findByText("Card preview content")).toHaveClass("max-w-none");
   });
 });
