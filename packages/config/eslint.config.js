@@ -39,6 +39,19 @@ export default tseslint.config(
       // ─── Effect Best Practices ──────────────────────────────────────────
       // These enforce idiomatic Effect-TS patterns at lint time.
       "no-console": ["error"],
+      // ─── Package seams ─────────────────────────────────────────────────
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@pokedojo/logic/*"],
+              message:
+                "Import from the @pokedojo/logic root. Its internal file layout is not a public interface; add missing symbols to packages/logic/src/index.ts.",
+            },
+          ],
+        },
+      ],
       "no-restricted-syntax": [
         "error",
         {
