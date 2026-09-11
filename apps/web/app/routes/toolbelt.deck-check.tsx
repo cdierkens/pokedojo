@@ -1,9 +1,8 @@
-import type { DecklistEntry, DecklistSection } from "@pokedojo/logic/src/decklist/types";
+import type { DecklistEntry, DecklistSection } from "@pokedojo/logic";
 import type { ActionFunctionArgs } from "react-router";
 
 import { CardRepositoryLive } from "@pokedojo/db";
-import { CardRepository, type RepositoryError } from "@pokedojo/logic";
-import { parseDecklist } from "@pokedojo/logic/src/decklist/parser";
+import { CardRepository, parseDecklist, type RepositoryError } from "@pokedojo/logic";
 import { Button, Field, Textarea } from "@pokedojo/ui";
 import { Effect } from "effect";
 import { AlertCircle, CheckCircle2, ClipboardPaste, ExternalLink, XCircle } from "lucide-react";
