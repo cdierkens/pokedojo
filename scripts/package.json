@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@effect/cli": "^0.75.2",
+    "@effect/platform": "^0.96.1",
     "@effect/platform-node": "^0.106.0",
     "@google-cloud/bigquery": "^8.3.1",
     "@google-cloud/firestore": "^8.6.0",

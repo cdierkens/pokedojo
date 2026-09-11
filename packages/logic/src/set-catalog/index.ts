@@ -2,6 +2,8 @@ import type { SetCatalogEntry } from "./types.js";
 
 import { SET_CATALOG } from "./catalog.generated.js";
 
+export { buildSetCatalog, diffSetCatalog } from "./build.js";
+export type { SetCatalogDiff, SetCatalogSource } from "./build.js";
 export { SET_CATALOG } from "./catalog.generated.js";
 export { CoverageReportError, selfHostedSetIdsFromCoverage } from "./coverage.js";
 export { renderSetCatalogModule, SET_CATALOG_REGEN_COMMAND } from "./render.js";
