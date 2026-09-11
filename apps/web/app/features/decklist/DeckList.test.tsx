@@ -1,8 +1,9 @@
 import type { CardFace } from "@pokedojo/logic";
 
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createRoutesStub } from "react-router";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DeckList } from "./DeckList";
 
@@ -85,7 +86,26 @@ const StubWithCards = createRoutesStub([
   { Component: () => <DeckList cards={CARDS} decklist={DECKLIST} />, path: "/" },
 ]);
 
+function stubClipboardUnavailable() {
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: undefined,
+  });
+}
+
+function stubClipboardWrite(writeText: Clipboard["writeText"]) {
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText },
+  });
+}
+
 describe("DeckList", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
   it("renders section headers with totals", () => {
     render(<Stub initialEntries={["/"]} />);
     expect(screen.getByRole("heading", { name: "Pokémon6" })).toBeInTheDocument();
@@ -125,5 +145,76 @@ describe("DeckList", () => {
   it("does not render footer lines when cards are not provided", () => {
     render(<Stub initialEntries={["/"]} />);
     expect(screen.queryByText("Journey Together · 097 · Double rare · H")).not.toBeInTheDocument();
+  });
+
+  it("copies the decklist as TCG Live import text", async () => {
+    const writeText = vi.fn<Clipboard["writeText"]>().mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    stubClipboardWrite(writeText);
+
+    render(<Stub initialEntries={["/"]} />);
+    await user.click(screen.getByRole("button", { name: "Copy list" }));
+
+    expect(writeText).toHaveBeenCalledWith(
+      [
+        "Pokémon: 6",
+        "4 N's Zorua JTG 97",
+        "2 N's Zekrom ASC 155",
+        "",
+        "Trainer: 1",
+        "1 Special Red Card SWSH 82",
+        "",
+        "Total Cards: 7",
+      ].join("\n"),
+    );
+    expect(await screen.findByText("Copied")).toBeInTheDocument();
+  });
+
+  it("shows an inline error when clipboard writing fails", async () => {
+    const writeText = vi.fn<Clipboard["writeText"]>().mockRejectedValue(new DOMException("Denied", "NotAllowedError"));
+    const user = userEvent.setup();
+    stubClipboardWrite(writeText);
+
+    render(<Stub initialEntries={["/"]} />);
+    await user.click(screen.getByRole("button", { name: "Copy list" }));
+
+    expect(await screen.findByText("Couldn't copy decklist")).toBeInTheDocument();
+    expect(screen.getByText("Your browser blocked clipboard access.")).toBeInTheDocument();
+  });
+
+  it("shows an inline error when clipboard is unavailable", async () => {
+    const user = userEvent.setup();
+    stubClipboardUnavailable();
+
+    render(<Stub initialEntries={["/"]} />);
+    await user.click(screen.getByRole("button", { name: "Copy list" }));
+
+    expect(await screen.findByText("Couldn't copy decklist")).toBeInTheDocument();
+  });
+
+  it("keeps the button loading when a previous copied timeout expires during a new write", async () => {
+    vi.useFakeTimers();
+    const pendingWrite = Promise.withResolvers<void>();
+    const writeText = vi
+      .fn<Clipboard["writeText"]>()
+      .mockResolvedValueOnce(undefined)
+      .mockReturnValueOnce(pendingWrite.promise);
+    stubClipboardWrite(writeText);
+
+    render(<Stub initialEntries={["/"]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy list" }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.getByText("Copied")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy list" }));
+    expect(screen.getByRole("button", { name: "Copy list" })).toBeDisabled();
+
+    await act(async () => {
+      vi.advanceTimersByTime(2_000);
+    });
+
+    expect(screen.getByRole("button", { name: "Copy list" })).toBeDisabled();
   });
 });

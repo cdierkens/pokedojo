@@ -16,6 +16,7 @@ export * from "./components/Label";
 export * from "./components/LogicNode";
 export * from "./components/NavigationProgressBar";
 export * from "./components/PageSpinner";
+export * from "./components/Panel";
 export * from "./components/RadarChart";
 export * from "./components/Select";
 export * from "./components/Skeleton";
