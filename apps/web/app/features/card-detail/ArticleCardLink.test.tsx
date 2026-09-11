@@ -64,4 +64,18 @@ describe("ArticleCardLink", () => {
 
     expect(screen.getByRole("link", { name: "Alakazam" })).toHaveAttribute("href", "/cards/MEG/140");
   });
+
+  it("finds prefetched cards when the MDX ref uses numeric padding", () => {
+    const Stub = createRoutesStub([
+      { Component: () => <h1>Card detail page</h1>, path: "/cards/:setCode/:collectorNumber" },
+      {
+        Component: () => <ArticleCardLink cards={{ "SSP-76": makeCard("Charizard ex") }} ref="SSP-076" />,
+        path: "/",
+      },
+    ]);
+
+    render(<Stub initialEntries={["/"]} />);
+
+    expect(screen.getByRole("link", { name: "Charizard ex" })).toHaveAttribute("href", "/cards/SSP/076");
+  });
 });

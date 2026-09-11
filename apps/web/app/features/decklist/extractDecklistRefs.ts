@@ -4,7 +4,7 @@ import { parseDecklist } from "@pokedojo/logic";
 
 const FENCE_RE = /```decklist\n?([\s\S]*?)```/g;
 const MARKDOWN_CARD_RE = /<Card\b[^>]*\bref=["']([^"']+)["'][^>]*>/g;
-const MARKDOWN_CARD_REF_RE = /^([A-Z][A-Z0-9]*)-([A-Z0-9-]*[0-9][A-Z0-9-]*)$/;
+const MARKDOWN_CARD_REF_RE = /^([A-Z][A-Z0-9]*)-([A-Z0-9][A-Z0-9-]*)$/;
 
 /**
  * Extract decklist fences from raw markdown and return all card references.
@@ -49,4 +49,12 @@ export function parseMarkdownCardRef(rawRef: string): CardReference | null {
   if (setCode === undefined || collectorNumber === undefined) return null;
 
   return { collectorNumber, setCode };
+}
+
+export function markdownCardRefKey(ref: CardReference): string {
+  const collectorNumber = /^\d+$/.test(ref.collectorNumber)
+    ? ref.collectorNumber.replace(/^0+/, "") || "0"
+    : ref.collectorNumber;
+
+  return `${ref.setCode}-${collectorNumber}`;
 }

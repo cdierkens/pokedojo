@@ -1,7 +1,7 @@
 import type { CardFace as CardFaceData } from "@pokedojo/logic";
 import type { ReactNode } from "react";
 
-import { parseMarkdownCardRef } from "~/features/decklist/extractDecklistRefs";
+import { markdownCardRefKey, parseMarkdownCardRef } from "~/features/decklist/extractDecklistRefs";
 
 import { CardLink } from "./CardLink";
 
@@ -17,7 +17,7 @@ export function ArticleCardLink({ cards, children, ref: rawRef }: ArticleCardLin
     return <>{children ?? rawRef}</>;
   }
 
-  const card = cards[`${cardRef.setCode}-${cardRef.collectorNumber}`];
+  const card = cards[markdownCardRefKey(cardRef)];
 
   return (
     <CardLink card={card} cardRef={cardRef}>

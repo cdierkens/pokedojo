@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { extractMarkdownCardRefs, parseMarkdownCardRef } from "./extractDecklistRefs";
+import { extractMarkdownCardRefs, markdownCardRefKey, parseMarkdownCardRef } from "./extractDecklistRefs";
 
 describe("parseMarkdownCardRef", () => {
   it("parses an MDX Card ref into a CardReference", () => {
@@ -12,9 +12,26 @@ describe("parseMarkdownCardRef", () => {
     });
   });
 
+  it("supports documented non-numeric collector IDs", () => {
+    expect(parseMarkdownCardRef("SVP-PR-SW")).toEqual({
+      collectorNumber: "PR-SW",
+      setCode: "SVP",
+    });
+  });
+
   it("rejects refs that are not SET-NUMBER", () => {
     expect(parseMarkdownCardRef("JTG 98")).toBeNull();
     expect(parseMarkdownCardRef("zoroark")).toBeNull();
+  });
+
+  describe("markdownCardRefKey", () => {
+    it("normalizes padded numeric collector numbers for prefetched card lookup", () => {
+      expect(markdownCardRefKey({ collectorNumber: "076", setCode: "SSP" })).toBe("SSP-76");
+    });
+
+    it("keeps non-numeric collector numbers intact", () => {
+      expect(markdownCardRefKey({ collectorNumber: "PR-SW", setCode: "SVP" })).toBe("SVP-PR-SW");
+    });
   });
 });
 
