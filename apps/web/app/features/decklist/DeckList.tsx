@@ -2,7 +2,7 @@ import type { CardFace, CardReference } from "@pokedojo/logic";
 import type { Decklist } from "@pokedojo/types";
 
 import { cardImageUrlFromRef, serializeDecklist } from "@pokedojo/logic";
-import { Badge, Button, Callout, EmptyState, formatCardSetLine, Image } from "@pokedojo/ui";
+import { Badge, Button, Callout, EmptyState, formatCardSetLine, Image, Panel } from "@pokedojo/ui";
 import { Data, Effect } from "effect";
 import { useEffect, useRef, useState } from "react";
 
@@ -99,7 +99,7 @@ export function DeckList({ cards, decklist }: DeckListProps) {
   };
 
   return (
-    <div className="not-prose space-y-5">
+    <Panel className="not-prose space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-base font-semibold text-content-primary">Decklist</h2>
         <div className="flex items-center gap-3">
@@ -121,7 +121,7 @@ export function DeckList({ cards, decklist }: DeckListProps) {
       {decklist.sections.map((section) => (
         <DeckListSection cards={cards} key={section.type} section={section} />
       ))}
-    </div>
+    </Panel>
   );
 }
 
