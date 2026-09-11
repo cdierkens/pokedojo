@@ -2,7 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { extractMarkdownCardRefs, markdownCardRefKey, parseMarkdownCardRef } from "./extractDecklistRefs";
+import {
+  extractCardStripRefs,
+  extractMarkdownCardRefs,
+  markdownCardRefKey,
+  parseMarkdownCardRef,
+} from "./extractDecklistRefs";
 
 describe("parseMarkdownCardRef", () => {
   it("parses an MDX Card ref into a CardReference", () => {
@@ -63,5 +68,22 @@ describe("article MDX Card refs", () => {
     }
 
     expect(invalidRefs).toEqual([]);
+  });
+});
+
+describe("extractCardStripRefs", () => {
+  it("collects every ref from a CardStrip refs attribute", () => {
+    const markdown = '# Title\n\n<CardStrip refs="JTG-98 ASC-155  JTG-27" />\n';
+    expect(extractCardStripRefs(markdown)).toEqual([
+      { collectorNumber: "98", setCode: "JTG" },
+      { collectorNumber: "155", setCode: "ASC" },
+      { collectorNumber: "27", setCode: "JTG" },
+    ]);
+  });
+
+  it("skips refs that do not parse", () => {
+    expect(extractCardStripRefs('<CardStrip refs="JTG-98 zoroark" />')).toEqual([
+      { collectorNumber: "98", setCode: "JTG" },
+    ]);
   });
 });

@@ -14,8 +14,13 @@ import { data, Link, useLoaderData } from "react-router";
 import { JsonLd } from "~/components/json-ld";
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { ArticleCardLink } from "~/features/card-detail/ArticleCardLink";
+import { ArticleCardStrip } from "~/features/card-detail/ArticleCardStrip";
 import { DeckList } from "~/features/decklist";
-import { extractDecklistRefs, extractMarkdownCardRefs } from "~/features/decklist/extractDecklistRefs";
+import {
+  extractCardStripRefs,
+  extractDecklistRefs,
+  extractMarkdownCardRefs,
+} from "~/features/decklist/extractDecklistRefs";
 import { getDecklistFenceText } from "~/features/decklist/getDecklistFenceText";
 import { parseArticleFile } from "~/lib/frontmatter";
 import { buildMeta, SITE_URL } from "~/lib/meta";
@@ -30,6 +35,7 @@ const MDXComponents = {
     </Callout>
   ),
   Card: ArticleCard,
+  CardStrip: ArticleCardStripFromLoader,
   code: InlineCode,
   h1: (props: Record<string, unknown>) => <H2 className="mt-8 mb-4" {...props} />,
   h2: (props: Record<string, unknown>) => <H3 className="mt-6 mb-2" {...props} />,
@@ -73,6 +79,11 @@ function ArticleCard({ children, ref: rawRef }: { children?: React.ReactNode; re
   );
 }
 
+function ArticleCardStripFromLoader({ refs }: { refs?: string }) {
+  const { decklistCards } = useLoaderData<typeof loader>();
+  return <ArticleCardStrip cards={decklistCards} refs={refs} />;
+}
+
 export const loader = async ({ params }: LoaderFunctionArgs) => {
   const { slug } = params;
 
@@ -102,7 +113,11 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
   };
 
   // Extract card refs from markdown, dedupe by setCode-collectorNumber
-  const refs = [...extractDecklistRefs(content), ...extractMarkdownCardRefs(content)];
+  const refs = [
+    ...extractDecklistRefs(content),
+    ...extractMarkdownCardRefs(content),
+    ...extractCardStripRefs(content),
+  ];
   const uniqueRefs = Array.from(
     new Map(refs.map((r) => [`${r.setCode}-${r.collectorNumber}`, r])).values(),
   );
