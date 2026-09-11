@@ -1,9 +1,16 @@
-import type { CoachingNote, DeckIdentityResult, OrphanWarning, RadarScore } from "@pokedojo/logic/src/deck-audit";
+import type { CoachingNote, DeckIdentityResult, OrphanWarning, RadarScore } from "@pokedojo/logic";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
 import { ArchetypeProfileQueries, ArchetypeProfileQueriesLayer, CardClassifier, CardClassifierLive } from "@pokedojo/db";
-import { buildCardIdMap, computeOverlay, detectOrphans, generateCoaching, matchArchetype, scoreDeck } from "@pokedojo/logic/src/deck-audit";
-import { parseDecklist } from "@pokedojo/logic/src/decklist/parser";
+import {
+  buildCardIdMap,
+  computeOverlay,
+  detectOrphans,
+  generateCoaching,
+  matchArchetype,
+  parseDecklist,
+  scoreDeck,
+} from "@pokedojo/logic";
 import { Button, Callout, Field, RadarChart, Textarea } from "@pokedojo/ui";
 import { Effect } from "effect";
 import { ClipboardPaste } from "lucide-react";

@@ -2,13 +2,19 @@ import type { ArchetypeProfileDoc } from "@pokedojo/db";
 import type { BattleLog, Deck, DeckVersion, Game } from "@pokedojo/types";
 
 import { ArchetypeProfileQueries, ArchetypeProfileQueriesLayer, MatchupBaselineQueries, MatchupBaselineQueriesLayer } from "@pokedojo/db";
-import { parseDecklist, serializeDecklist, toDecklist, WorkspaceStore } from "@pokedojo/logic";
-import { collectOpponentCardNames, detectOpponentArchetype } from "@pokedojo/logic/src/game-log/detect-archetype";
-import { detectPlayers } from "@pokedojo/logic/src/game-log/detect-players";
-import { parseBattleLog } from "@pokedojo/logic/src/game-log/parse-battle-log";
-import { deriveGameSummary } from "@pokedojo/logic/src/game-log/summary";
-import { resolveLineage } from "@pokedojo/logic/src/workshop/lineage";
-import { buildMatchupDossier } from "@pokedojo/logic/src/workshop/matchup-dossier";
+import {
+  buildMatchupDossier,
+  collectOpponentCardNames,
+  deriveGameSummary,
+  detectOpponentArchetype,
+  detectPlayers,
+  parseBattleLog,
+  parseDecklist,
+  resolveLineage,
+  serializeDecklist,
+  toDecklist,
+  WorkspaceStore,
+} from "@pokedojo/logic";
 import { Badge, Button, Callout, ConfirmDialog, EmptyState, Field, Input, PageSpinner, Textarea } from "@pokedojo/ui";
 import { Effect, Either, Option } from "effect";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";

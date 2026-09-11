@@ -1,9 +1,7 @@
 import type { BattleLog, Deck, Game, Phase } from "@pokedojo/types";
 import type { ClientLoaderFunctionArgs } from "react-router";
 
-import { WorkspaceStore } from "@pokedojo/logic";
-import { detectPlayers } from "@pokedojo/logic/src/game-log/detect-players";
-import { parseBattleLog } from "@pokedojo/logic/src/game-log/parse-battle-log";
+import { detectPlayers, parseBattleLog, WorkspaceStore } from "@pokedojo/logic";
 import { Button, PageSpinner } from "@pokedojo/ui";
 import { Effect, Option } from "effect";
 import { ArrowLeft, Copy } from "lucide-react";

@@ -1,4 +1,4 @@
-import type { MatchupRow } from "@pokedojo/logic/src/workshop/matchup-dossier";
+import type { MatchupRow } from "@pokedojo/logic";
 import type { Game } from "@pokedojo/types";
 
 import { Link } from "react-router";
