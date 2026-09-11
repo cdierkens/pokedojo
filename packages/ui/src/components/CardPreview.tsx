@@ -14,26 +14,30 @@ export interface CardPreviewProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export type CardPreviewStatus = "error" | "idle" | "loading" | "success";
 
+const CARD_IMAGE_CLASS_NAME = "aspect-[5/7] w-[min(300px,57vh,calc(100vw-2rem))] max-h-[80vh] overflow-hidden rounded-xl border border-border";
+
 /**
- * Compact card preview for hover popovers: a small decorative image on top and
- * the full card text below (reuses CardFaceBody). Renders a skeleton while
- * loading and an inline informative error on failure. The error state is
- * non-interactive because CardPreview renders inside a tooltip, whose portalled
- * content is unreachable by mouse or keyboard.
+ * Hover preview for card links: shows the card image at a legible size and
+ * keeps full card text available to screen readers. Renders visible card text
+ * when image art is missing.
  */
 export function CardPreview({ card, className, status, ...props }: CardPreviewProps) {
   if (card !== null) {
     return (
       <div className={cn("flex flex-col gap-3", className)} {...props}>
         {card.image ? (
-          <Image
-            alt=""
-            className="h-40 w-28 self-start rounded-xl border border-border overflow-hidden"
-            loading="lazy"
-            src={card.image}
-          />
-        ) : null}
-        <CardFaceBody card={card} />
+          <>
+            <Image
+              alt={card.name}
+              className={CARD_IMAGE_CLASS_NAME}
+              loading="lazy"
+              src={card.image}
+            />
+            <CardFaceBody card={card} className="sr-only" />
+          </>
+        ) : (
+          <CardFaceBody card={card} />
+        )}
       </div>
     );
   }
@@ -41,10 +45,7 @@ export function CardPreview({ card, className, status, ...props }: CardPreviewPr
   if (status === "idle" || status === "loading") {
     return (
       <div className={cn("space-y-3", className)} {...props}>
-        <Skeleton className="h-40 w-28 rounded-lg" data-testid="card-preview-skeleton" />
-        <Skeleton className="h-4 w-2/3 rounded" />
-        <Skeleton className="h-4 w-full rounded" />
-        <Skeleton className="h-4 w-full rounded" />
+        <Skeleton className={CARD_IMAGE_CLASS_NAME} data-testid="card-preview-skeleton" />
       </div>
     );
   }

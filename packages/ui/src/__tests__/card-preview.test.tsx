@@ -30,20 +30,40 @@ const CHARIZARD: CardFaceData = {
 };
 
 describe("CardPreview", () => {
-  it("renders the full card text with a decorative image", () => {
+  it("renders a large named image with screen-reader card text", () => {
     render(<CardPreview card={CHARIZARD} status="success" />);
 
-    expect(screen.getByText("Charizard ex")).toBeInTheDocument();
-    expect(screen.getByText("HP 330")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Charizard ex" })).toHaveClass(
+      "h-full",
+      "w-full",
+    );
+    expect(screen.getByAltText("Charizard ex").parentElement).toHaveClass(
+      "aspect-[5/7]",
+      "w-[min(300px,57vh,calc(100vw-2rem))]",
+      "max-h-[80vh]",
+    );
+    expect(screen.getByText("Charizard ex").closest(".sr-only")).not.toBeNull();
+    expect(screen.getByText("HP 330").closest(".sr-only")).not.toBeNull();
     expect(screen.getByText("Infernal Reign")).toBeInTheDocument();
     expect(screen.getByText("Burning Dark")).toBeInTheDocument();
-    expect(screen.getByAltText("")).toBeInTheDocument();
+  });
+
+  it("renders visible card text when the image is missing", () => {
+    render(<CardPreview card={{ ...CHARIZARD, image: null }} status="success" />);
+
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(screen.getByText("Charizard ex").closest(".sr-only")).toBeNull();
+    expect(screen.getByText("HP 330").closest(".sr-only")).toBeNull();
   });
 
   it("renders a skeleton while loading", () => {
     render(<CardPreview card={null} status="loading" />);
 
-    expect(screen.getByTestId("card-preview-skeleton")).toBeInTheDocument();
+    expect(screen.getByTestId("card-preview-skeleton")).toHaveClass(
+      "aspect-[5/7]",
+      "w-[min(300px,57vh,calc(100vw-2rem))]",
+      "max-h-[80vh]",
+    );
   });
 
   it("renders an informative error without a retry button", () => {

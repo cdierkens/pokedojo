@@ -18,7 +18,7 @@ export interface CardLinkProps {
 }
 
 /**
- * Inline link to a card detail page with a full-text hover preview. The link
+ * Inline link to a card detail page with an accessible card hover preview. The link
  * is a thin container: pass count/thumbnail via `children`. Hover opens a
  * CardPreview (lazy-fetched via useCardFace when no prefetched face is given);
  * click navigates to /cards/:setCode/:collectorNumber.
@@ -31,7 +31,7 @@ export function CardLink({ card, cardRef, children, name }: CardLinkProps) {
       <HoverCard.Trigger>
         <Link to={`/cards/${cardRef.setCode}/${cardRef.collectorNumber}`}>{label}</Link>
       </HoverCard.Trigger>
-      <HoverCard.Content>
+      <HoverCard.Content maxWidthClassName="max-w-none">
         <CardLinkPreview card={card} cardRef={cardRef} />
       </HoverCard.Content>
     </HoverCard>
