@@ -56,6 +56,11 @@ export default tseslint.config(
         "error",
         {
           message:
+            "Import from the @pokedojo/logic root. Its internal file layout is not a public interface; add missing symbols to packages/logic/src/index.ts.",
+          selector: "ImportExpression > Literal[value=/^@pokedojo\\u002Flogic\\u002F/]",
+        },
+        {
+          message:
             "Use Effect.try({ try: ..., catch: (e) => new YourError(...) }) or Effect.tryPromise({ try, catch }) instead of try/catch.",
           selector: "TryStatement",
         },
