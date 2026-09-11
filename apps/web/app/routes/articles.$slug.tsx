@@ -55,15 +55,6 @@ const MDXComponents = {
   },
 };
 
-function ArticleCard({ children, ref: rawRef }: { children?: React.ReactNode; ref?: string }) {
-  const { decklistCards } = useLoaderData<typeof loader>();
-  return (
-    <ArticleCardLink cards={decklistCards} ref={rawRef}>
-      {children}
-    </ArticleCardLink>
-  );
-}
-
 interface ArticleData {
   category: string;
   content: string;
@@ -71,6 +62,15 @@ interface ArticleData {
   publishedAt: string;
   slug: string;
   title: string;
+}
+
+function ArticleCard({ children, ref: rawRef }: { children?: React.ReactNode; ref?: string }) {
+  const { decklistCards } = useLoaderData<typeof loader>();
+  return (
+    <ArticleCardLink cards={decklistCards} ref={rawRef}>
+      {children}
+    </ArticleCardLink>
+  );
 }
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {

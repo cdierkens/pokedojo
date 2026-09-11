@@ -26,17 +26,6 @@ export function extractDecklistRefs(markdown: string): CardReference[] {
   return refs;
 }
 
-export function parseMarkdownCardRef(rawRef: string): CardReference | null {
-  const match = MARKDOWN_CARD_REF_RE.exec(rawRef.trim());
-  if (match === null) return null;
-
-  const setCode = match[1];
-  const collectorNumber = match[2];
-  if (setCode === undefined || collectorNumber === undefined) return null;
-
-  return { collectorNumber, setCode };
-}
-
 export function extractMarkdownCardRefs(markdown: string): CardReference[] {
   const refs: CardReference[] = [];
   for (const match of markdown.matchAll(MARKDOWN_CARD_RE)) {
@@ -49,4 +38,15 @@ export function extractMarkdownCardRefs(markdown: string): CardReference[] {
     }
   }
   return refs;
+}
+
+export function parseMarkdownCardRef(rawRef: string): CardReference | null {
+  const match = MARKDOWN_CARD_REF_RE.exec(rawRef.trim());
+  if (match === null) return null;
+
+  const setCode = match[1];
+  const collectorNumber = match[2];
+  if (setCode === undefined || collectorNumber === undefined) return null;
+
+  return { collectorNumber, setCode };
 }
