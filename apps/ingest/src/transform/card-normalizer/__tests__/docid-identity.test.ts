@@ -3,18 +3,26 @@ import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
 import type { RawItemRow } from "../../../bigquery/schema.js";
+import type { GeminiServiceApi } from "../../../summarize/gemini.js";
 import type { PassContext } from "../../types.js";
 
 import { normalizePass } from "../pass-normalize.js";
 
-// The normalize pass never touches llm, so we pass a minimal context
-// eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- test stub for unused dependency
-const STUB_CTX = {
-  llm: {},
+// The normalize pass never touches llm; any call is a test bug.
+const unusedLlm = (method: string) => () => Effect.die(new Error(`llm.${method} called by normalize pass`));
+const NO_LLM: GeminiServiceApi = {
+  createContextCache: unusedLlm("createContextCache"),
+  deleteContextCache: unusedLlm("deleteContextCache"),
+  generateContent: unusedLlm("generateContent"),
+  generateJson: unusedLlm("generateJson"),
+  generateWithCache: unusedLlm("generateWithCache"),
+};
+const STUB_CTX: PassContext = {
+  llm: NO_LLM,
   params: {},
   passOutputs: {},
   runId: "test-run-1",
-} as PassContext;
+};
 
 function cardRow(liveCode: string, localId: string): RawItemRow {
   return {
