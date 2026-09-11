@@ -1,4 +1,4 @@
-import { tokenize } from "@pokedojo/logic";
+import { cardDocId, DEFAULT_PADDING_WIDTH, tokenize } from "@pokedojo/logic";
 /**
  * Card Normalizer Pass — transforms raw BQ card/set rows into normalized
  * Firestore-ready documents.
@@ -17,9 +17,6 @@ import type { RawItemRow } from "../../bigquery/schema.js";
 import type { Pass, PassContext } from "../types.js";
 
 import { IncompleteMetadataError, MalformedMetadataError, PassExecutionError } from "../errors.js";
-
-/** Fallback padding width when a set row does not carry an explicit value. */
-const DEFAULT_PADDING_WIDTH = 3;
 
 // ---------------------------------------------------------------------------
 // Output schema
@@ -213,7 +210,7 @@ function normalizeCard(
       category: getString(meta, "category") ?? null,
       collection: "cards" as const,
       dexId: Array.isArray(meta.dexId) ? meta.dexId.filter((n): n is number => typeof n === "number") : null,
-      docId: `${liveCode}-${padLocalId(localId, paddingWidth)}`,
+      docId: cardDocId(liveCode, localId, paddingWidth),
       effect: getString(meta, "effect") ?? null,
       energyType: getString(meta, "energyType") ?? null,
       evolveFrom: getString(meta, "evolveFrom") ?? null,
@@ -272,15 +269,6 @@ function normalizeSet(
       tcgdexId,
     };
   });
-}
-
-/**
- * Pad a numeric localId to the set's padding width (e.g. "66" → "066").
- * Non-numeric ids (promos like "TG01", "PR-SW") are left verbatim — zero-padding
- * would corrupt their canonical form. Already-padded numeric ids are a no-op.
- */
-function padLocalId(localId: string, paddingWidth: number): string {
-  return /^\d+$/.test(localId) ? localId.padStart(paddingWidth, "0") : localId;
 }
 
 function toRecord(value: object): Record<string, unknown> {
