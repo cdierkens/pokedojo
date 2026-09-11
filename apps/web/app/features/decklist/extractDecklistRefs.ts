@@ -40,6 +40,14 @@ export function extractMarkdownCardRefs(markdown: string): CardReference[] {
   return refs;
 }
 
+export function markdownCardRefKey(ref: CardReference): string {
+  const collectorNumber = /^\d+$/.test(ref.collectorNumber)
+    ? ref.collectorNumber.replace(/^0+/, "") || "0"
+    : ref.collectorNumber;
+
+  return `${ref.setCode}-${collectorNumber}`;
+}
+
 export function parseMarkdownCardRef(rawRef: string): CardReference | null {
   const match = MARKDOWN_CARD_REF_RE.exec(rawRef.trim());
   if (match === null) return null;
@@ -49,12 +57,4 @@ export function parseMarkdownCardRef(rawRef: string): CardReference | null {
   if (setCode === undefined || collectorNumber === undefined) return null;
 
   return { collectorNumber, setCode };
-}
-
-export function markdownCardRefKey(ref: CardReference): string {
-  const collectorNumber = /^\d+$/.test(ref.collectorNumber)
-    ? ref.collectorNumber.replace(/^0+/, "") || "0"
-    : ref.collectorNumber;
-
-  return `${ref.setCode}-${collectorNumber}`;
 }
