@@ -16,19 +16,15 @@
  */
 import { Args, Command, Options } from "@effect/cli";
 import {
-  ArchetypeProfileQueriesLayer,
   CardFunctionClassifier,
   CardFunctionClassifierLive,
   CardFunctionQueries,
   CardFunctionQueriesLayer,
-  CardFunctionQueryParserLive,
   CardFunctionSearch,
   CardFunctionSearchLive,
-  CardRepositoryLayer,
   CardSearch,
   CardSearchLive,
   type CardSearchResult,
-  EmbeddingIndexLive,
   FirestoreClient,
   FirestoreClientLive,
   makeFirestoreReclassifyStore,
@@ -185,24 +181,13 @@ function tokenize(input: string): string[] {
 // Handler
 // ---------------------------------------------------------------------------
 
-const SearchLive = CardFunctionSearchLive.pipe(
-  Layer.provide(CardFunctionQueriesLayer),
-  Layer.provide(EmbeddingIndexLive),
-  Layer.provide(ArchetypeProfileQueriesLayer),
-  Layer.provide(CardFunctionQueryParserLive),
-  Layer.provide(CardRepositoryLayer),
-  Layer.provide(CardSearchLive),
-  Layer.provide(VertexAiLive),
-  Layer.provide(FirestoreClientLive),
-);
-
 const ClassifierLive = Layer.provide(
   CardFunctionClassifierLive,
   Layer.mergeAll(FirestoreClientLive, VertexAiLive, CardSearchLive),
 );
 
 const CardsLayer = Layer.mergeAll(
-  SearchLive,
+  CardFunctionSearchLive,
   CardSearchLive,
   CardFunctionQueriesLayer,
   VertexAiLive,
