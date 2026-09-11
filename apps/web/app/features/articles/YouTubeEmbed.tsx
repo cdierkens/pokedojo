@@ -1,3 +1,5 @@
+import { TextLink } from "@pokedojo/ui";
+
 export interface YouTubeEmbedProps {
   /** YouTube video id (the `v=` query value). */
   id: string;
@@ -35,9 +37,9 @@ export function YouTubeEmbed({ id, start, title }: YouTubeEmbedProps) {
       </div>
       <figcaption className="mt-2 text-center text-sm text-content-subtle">
         {title}.{" "}
-        <a className="text-status-info hover:underline" href={watchHref} rel="noreferrer" target="_blank">
+        <TextLink href={watchHref} rel="noreferrer" target="_blank">
           Watch on YouTube
-        </a>
+        </TextLink>
       </figcaption>
     </figure>
   );
