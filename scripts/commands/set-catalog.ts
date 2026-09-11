@@ -21,7 +21,7 @@ import {
   SET_CATALOG,
   SET_CATALOG_REGEN_COMMAND,
 } from "@pokedojo/logic";
-import { Data, Effect, Option } from "effect";
+import { Data, Duration, Effect, Option, Schedule } from "effect";
 
 const DEFAULT_COVERAGE_URL = "https://storage.googleapis.com/cdn.pokedojo.pro/coverage.json";
 
@@ -34,6 +34,16 @@ const coverageOption = Options.file("coverage").pipe(
   Options.withDescription(`Local image coverage report (default: ${DEFAULT_COVERAGE_URL})`),
   Options.optional,
 );
+
+class CoverageLoadError extends Data.TaggedError("CoverageLoadError")<{
+  readonly cause: unknown;
+  readonly source: string;
+}> {
+  override get message(): string {
+    const detail = this.cause instanceof Error ? this.cause.message : String(this.cause);
+    return `Could not load image coverage report from ${this.source}: ${detail}`;
+  }
+}
 
 class SetCatalogStaleError extends Data.TaggedError("SetCatalogStaleError")<{
   readonly added: readonly string[];
@@ -50,19 +60,32 @@ class SetCatalogStaleError extends Data.TaggedError("SetCatalogStaleError")<{
   }
 }
 
-const loadCoverage = (localPath: Option.Option<string>) =>
+const CDN_FETCH_TIMEOUT = Duration.seconds(15);
+const CDN_RETRY = Schedule.exponential(Duration.millis(500)).pipe(Schedule.intersect(Schedule.recurs(3)));
+
+const parseJson = (source: string, text: string) =>
+  Effect.try({
+    catch: (cause) => new CoverageLoadError({ cause, source }),
+    try: (): unknown => JSON.parse(text),
+  });
+
+const loadCoverage = (localPath: Option.Option<string>): Effect.Effect<unknown, CoverageLoadError, FileSystem.FileSystem | HttpClient.HttpClient> =>
   Effect.gen(function* () {
     if (Option.isSome(localPath)) {
       const fs = yield* FileSystem.FileSystem;
-      const text = yield* fs.readFileString(localPath.value);
-      return yield* Effect.try({
-        catch: (cause) => new Error(`Invalid JSON in ${localPath.value}: ${String(cause)}`),
-        try: (): unknown => JSON.parse(text),
-      });
+      const text = yield* fs
+        .readFileString(localPath.value)
+        .pipe(Effect.mapError((cause) => new CoverageLoadError({ cause, source: localPath.value })));
+      return yield* parseJson(localPath.value, text);
     }
     const client = yield* HttpClient.HttpClient;
-    const response = yield* client.get(DEFAULT_COVERAGE_URL).pipe(Effect.flatMap(HttpClientResponse.filterStatusOk));
-    return yield* response.json;
+    return yield* client.get(DEFAULT_COVERAGE_URL).pipe(
+      Effect.flatMap(HttpClientResponse.filterStatusOk),
+      Effect.flatMap((response) => response.json),
+      Effect.timeout(CDN_FETCH_TIMEOUT),
+      Effect.retry(CDN_RETRY),
+      Effect.mapError((cause) => new CoverageLoadError({ cause, source: DEFAULT_COVERAGE_URL })),
+    );
   });
 
 export const setCatalogCommand = Command.make("set-catalog", { check: checkFlag, coverage: coverageOption }).pipe(
