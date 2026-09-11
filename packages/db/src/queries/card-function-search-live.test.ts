@@ -8,7 +8,13 @@ import { EmbeddingIndex, EmbeddingIndexError } from "../embeddings/embedding-ind
 import { VertexAiError, VertexAiService } from "../llm/vertex.js";
 import { type ArchetypeProfileDoc, ArchetypeProfileQueries } from "./archetype-profiles.js";
 import { CardFunctionParseError, CardFunctionQueryParser } from "./card-function-parser.js";
-import { CardFunctionSearchLive, computePlayRates, makeCardFunctionSearch, toCardFace } from "./card-function-search-live.js";
+import {
+  CardFunctionSearchLayer,
+  CardFunctionSearchLive,
+  computePlayRates,
+  makeCardFunctionSearch,
+  toCardFace,
+} from "./card-function-search-live.js";
 import { CardFunctionSearch } from "./card-function-search.js";
 import { CardFunctionQueries } from "./card-functions.js";
 import { CardSearch } from "./card-search.js";
@@ -1174,7 +1180,7 @@ describe("CardFunctionSearch", () => {
       Layer.succeed(VertexAiService, VERTEX),
       Layer.succeed(CardRepository, REPOSITORY),
     );
-    const live = CardFunctionSearchLive.pipe(Layer.provide(deps));
+    const live = CardFunctionSearchLayer.pipe(Layer.provide(deps));
 
     const get = () =>
       Effect.runPromise(
@@ -1187,6 +1193,12 @@ describe("CardFunctionSearch", () => {
     const b = await get();
 
     expect(a).toBe(b);
+  });
+
+  it("ships CardFunctionSearchLive with every dependency already provided", () => {
+    // RIn = never: callers provide this one Layer and nothing else.
+    const wired: Layer.Layer<CardFunctionSearch, unknown, never> = CardFunctionSearchLive;
+    expect(Layer.isLayer(wired)).toBe(true);
   });
 });
 
