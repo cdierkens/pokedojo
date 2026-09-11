@@ -13,6 +13,7 @@ import { data, Link, useLoaderData } from "react-router";
 
 import { JsonLd } from "~/components/json-ld";
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
+import { YouTubeEmbed } from "~/features/articles/YouTubeEmbed";
 import { ArticleCardLink } from "~/features/card-detail/ArticleCardLink";
 import { ArticleCardStrip } from "~/features/card-detail/ArticleCardStrip";
 import { DeckList } from "~/features/decklist";
@@ -48,7 +49,11 @@ const MDXComponents = {
     const { decklistCards } = useLoaderData<typeof loader>();
     const decklistText = getDecklistFenceText(children);
     if (decklistText !== null) {
-      return <DeckList cards={decklistCards} decklist={toDecklist(parseDecklist(decklistText))} />;
+      return (
+        <div className="my-8">
+          <DeckList cards={decklistCards} decklist={toDecklist(parseDecklist(decklistText))} />
+        </div>
+      );
     }
     return (
       <pre
@@ -59,6 +64,7 @@ const MDXComponents = {
       </pre>
     );
   },
+  YouTube: YouTubeEmbed,
 };
 
 interface ArticleData {
