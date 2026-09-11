@@ -436,7 +436,7 @@ const makeCachedSearch = Effect.gen(function* () {
   return cachedSearch;
 });
 
-/** Search service alone — callers (and tests) supply its seven dependencies. */
+/** Search service alone — internal seam for tests; not exported from the package root. */
 export const CardFunctionSearchLayer = Layer.effect(CardFunctionSearchTag, makeCachedSearch);
 
 /**
