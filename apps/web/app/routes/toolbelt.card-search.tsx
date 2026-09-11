@@ -1,19 +1,8 @@
 import type { LoaderFunctionArgs } from "react-router";
 
-import {
-  ArchetypeProfileQueriesLayer,
-  CardFunctionQueriesLayer,
-  CardFunctionQueryParserLive,
-  CardFunctionSearch,
-  CardFunctionSearchLive,
-  CardRepositoryLayer,
-  CardSearchLive,
-  EmbeddingIndexLive,
-  FirestoreClientLive,
-  VertexAiLive,
-} from "@pokedojo/db";
+import { CardFunctionSearch, CardFunctionSearchLive } from "@pokedojo/db";
 import { Badge, Button, CardFace, EmptyState, Input, Skeleton } from "@pokedojo/ui";
-import { Effect, Layer } from "effect";
+import { Effect } from "effect";
 import { Loader2, Search } from "lucide-react";
 import { Form, useLoaderData, useNavigation } from "react-router";
 
@@ -21,17 +10,6 @@ import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { requireFlag } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runLoader } from "~/lib/run-effect";
-
-const SearchLayer = CardFunctionSearchLive.pipe(
-  Layer.provide(CardFunctionQueriesLayer),
-  Layer.provide(EmbeddingIndexLive),
-  Layer.provide(ArchetypeProfileQueriesLayer),
-  Layer.provide(CardFunctionQueryParserLive),
-  Layer.provide(CardRepositoryLayer),
-  Layer.provide(CardSearchLive),
-  Layer.provide(VertexAiLive),
-  Layer.provide(FirestoreClientLive),
-);
 
 export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/toolbelt", label: "Back to Toolbelt" }} />;
@@ -49,7 +27,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     return yield* search.search({ limit: 25, text: q });
   });
 
-  const results = await runLoader(program.pipe(Effect.provide(SearchLayer)), {
+  const results = await runLoader(program.pipe(Effect.provide(CardFunctionSearchLive)), {
     spanName: "loader.card-search",
   });
 

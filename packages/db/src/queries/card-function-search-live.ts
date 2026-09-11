@@ -34,12 +34,18 @@ import type { CardFunctionSearch } from "./card-function-search.js";
 import type { CardFunctionQueries } from "./card-functions.js";
 import type { CardSearch, CardSearchResult } from "./card-search.js";
 
-import { EmbeddingIndex as EmbeddingIndexTag } from "../embeddings/embedding-index.js";
-import { VertexAiService as VertexAiTag } from "../llm/vertex.js";
+import { EmbeddingIndexLive, EmbeddingIndex as EmbeddingIndexTag } from "../embeddings/embedding-index.js";
+import { FirestoreClientLive } from "../firestore-client.js";
+import { VertexAiLive, VertexAiService as VertexAiTag } from "../llm/vertex.js";
+import { ArchetypeProfileQueriesLayer } from "./archetype-profiles-firestore.js";
 import { ArchetypeProfileQueries as ArchetypeProfilesTag } from "./archetype-profiles.js";
+import { CardFunctionQueryParserLive } from "./card-function-parser-live.js";
 import { CardFunctionQueryParser as ParserTag } from "./card-function-parser.js";
 import { CardFunctionSearchError, CardFunctionSearch as CardFunctionSearchTag } from "./card-function-search.js";
+import { CardFunctionQueriesLayer } from "./card-functions-firestore.js";
 import { CardFunctionQueries as CardFunctionQueriesTag } from "./card-functions.js";
+import { CardRepositoryLayer } from "./card-repository-firestore.js";
+import { CardSearchLayer } from "./card-search-firestore.js";
 import { CardSearch as CardSearchTag } from "./card-search.js";
 
 const DENSE_TOPK = 200;
@@ -430,4 +436,21 @@ const makeCachedSearch = Effect.gen(function* () {
   return cachedSearch;
 });
 
-export const CardFunctionSearchLive = Layer.effect(CardFunctionSearchTag, makeCachedSearch);
+/** Search service alone — internal seam for tests; not exported from the package root. */
+export const CardFunctionSearchLayer = Layer.effect(CardFunctionSearchTag, makeCachedSearch);
+
+/**
+ * Fully wired: one Layer, no further `Layer.provide` needed. The dependency
+ * graph is an internal detail of @pokedojo/db, so adding a dependency to the
+ * search service must not break callers.
+ */
+export const CardFunctionSearchLive = CardFunctionSearchLayer.pipe(
+  Layer.provide(CardFunctionQueriesLayer),
+  Layer.provide(EmbeddingIndexLive),
+  Layer.provide(ArchetypeProfileQueriesLayer),
+  Layer.provide(CardFunctionQueryParserLive),
+  Layer.provide(CardRepositoryLayer),
+  Layer.provide(CardSearchLayer),
+  Layer.provide(VertexAiLive),
+  Layer.provide(FirestoreClientLive),
+);
