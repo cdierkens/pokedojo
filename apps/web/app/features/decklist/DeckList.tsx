@@ -71,17 +71,26 @@ export function DeckList({ cards, decklist }: DeckListProps) {
     return <EmptyState description="This decklist has no cards yet." title="No cards" />;
   }
 
+  const clearCopiedTimeout = () => {
+    if (copiedTimeoutRef.current !== null) {
+      clearTimeout(copiedTimeoutRef.current);
+      copiedTimeoutRef.current = null;
+    }
+  };
+
   const handleCopy = () => {
+    clearCopiedTimeout();
     setCopyState("copying");
     void Effect.runPromise(
       writeDecklistToClipboard(decklistText).pipe(
         Effect.match({
-          onFailure: () => setCopyState("error"),
+          onFailure: () => {
+            clearCopiedTimeout();
+            setCopyState("error");
+          },
           onSuccess: () => {
             setCopyState("copied");
-            if (copiedTimeoutRef.current !== null) {
-              clearTimeout(copiedTimeoutRef.current);
-            }
+            clearCopiedTimeout();
             copiedTimeoutRef.current = setTimeout(() => setCopyState("idle"), 2_000);
           },
         }),

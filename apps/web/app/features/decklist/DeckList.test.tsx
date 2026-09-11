@@ -1,6 +1,6 @@
 import type { CardFace } from "@pokedojo/logic";
 
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRoutesStub } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -86,6 +86,13 @@ const StubWithCards = createRoutesStub([
   { Component: () => <DeckList cards={CARDS} decklist={DECKLIST} />, path: "/" },
 ]);
 
+function stubClipboardUnavailable() {
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: undefined,
+  });
+}
+
 function stubClipboardWrite(writeText: Clipboard["writeText"]) {
   Object.defineProperty(navigator, "clipboard", {
     configurable: true,
@@ -96,6 +103,7 @@ function stubClipboardWrite(writeText: Clipboard["writeText"]) {
 describe("DeckList", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   it("renders section headers with totals", () => {
@@ -172,5 +180,41 @@ describe("DeckList", () => {
 
     expect(await screen.findByText("Couldn't copy decklist")).toBeInTheDocument();
     expect(screen.getByText("Your browser blocked clipboard access.")).toBeInTheDocument();
+  });
+
+  it("shows an inline error when clipboard is unavailable", async () => {
+    const user = userEvent.setup();
+    stubClipboardUnavailable();
+
+    render(<Stub initialEntries={["/"]} />);
+    await user.click(screen.getByRole("button", { name: "Copy list" }));
+
+    expect(await screen.findByText("Couldn't copy decklist")).toBeInTheDocument();
+  });
+
+  it("keeps the button loading when a previous copied timeout expires during a new write", async () => {
+    vi.useFakeTimers();
+    const pendingWrite = Promise.withResolvers<void>();
+    const writeText = vi
+      .fn<Clipboard["writeText"]>()
+      .mockResolvedValueOnce(undefined)
+      .mockReturnValueOnce(pendingWrite.promise);
+    stubClipboardWrite(writeText);
+
+    render(<Stub initialEntries={["/"]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy list" }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.getByText("Copied")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy list" }));
+    expect(screen.getByRole("button", { name: "Copy list" })).toBeDisabled();
+
+    await act(async () => {
+      vi.advanceTimersByTime(2_000);
+    });
+
+    expect(screen.getByRole("button", { name: "Copy list" })).toBeDisabled();
   });
 });
