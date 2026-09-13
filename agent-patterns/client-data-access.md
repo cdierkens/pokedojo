@@ -33,6 +33,13 @@ deliberately; see ADR-0008 for the trade-off.
 - **Don't read a uid from the client** (form field, header, `auth.currentUser`
   sent to the server). The server verifies it from the session cookie.
 
+## Deploying `firestore.rules`
+
+Rules are **not** deployed by CI. After changing `firestore.rules`, run
+`pnpm deploy:rules --project pokemon-496719` (dev and prod share the Firebase
+project). Until deployed, the live rules are whatever was last pushed — merging
+alone changes nothing.
+
 ## What TO do
 
 - **Workspace reads** go through a server `loader`. Write the read as an

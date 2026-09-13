@@ -122,8 +122,8 @@ jobs:
         run: bash scripts/with-firebase-emulators.sh pnpm --filter @pokedojo/db test:integration
       - name: Run web emulator tests (auth session, rules)
         run: bash scripts/with-firebase-emulators.sh pnpm --filter web test:emulator
-      # Workshop loaders read the workspace server-side, so its server must
-      # share the emulated auth + firestore the browser writes to.
+      # Workshop loaders/actions hit Firestore server-side, so the server must
+      # share the emulated auth + firestore the browser signs in against.
       - name: Run Playwright E2E tests (workshop, fully emulated)
         run: bash scripts/with-firebase-emulators.sh pnpm --filter web test:e2e --project=workshop
         env:

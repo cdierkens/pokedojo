@@ -52,7 +52,7 @@ describe("firestore security rules", () => {
     await assertFails(db.doc("scenarios/s1").get());
   });
 
-  it("still lets the Admin SDK (rules bypassed) manage workspace documents", async () => {
+  it("does not block writes that bypass rules, as the server's Admin SDK does", async () => {
     let exists = false;
     await env.withSecurityRulesDisabled(async (ctx) => {
       await ctx.firestore().doc("workspaces/alice/decks/d1").set({ name: "Slowking" });
