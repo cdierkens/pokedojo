@@ -1,0 +1,189 @@
+import { Effect, Layer, Option } from "effect";
+import { afterEach, describe, expect, it } from "vitest";
+
+import {
+  AUTH_COOKIE_NAME,
+  clearAuthCookie,
+  getVerifiedIdentity,
+  IdentityError,
+  IdentityVerifier,
+  readAuthCookie,
+  serializeAuthCookie,
+} from "./identity.server";
+import { handleSessionRequest } from "./session-handler.server";
+
+const originalNodeEnv = process.env.NODE_ENV;
+afterEach(() => {
+  process.env.NODE_ENV = originalNodeEnv;
+});
+
+const failWith = (reason: IdentityError["reason"]) =>
+  Effect.fail(new IdentityError({ message: reason, reason }));
+
+// Session cookie value encodes the outcome so tests can steer the verifier.
+const FakeVerifier = Layer.succeed(IdentityVerifier, {
+  createSession: (idToken) =>
+    idToken === "good-token"
+      ? Effect.succeed("session:alice")
+      : idToken === "down-token"
+        ? failWith("unavailable")
+        : failWith("invalid"),
+  verifySession: (cookie) =>
+    cookie.startsWith("session:")
+      ? Effect.succeed({ isAnonymous: cookie.endsWith(":anon"), uid: cookie.slice("session:".length).replace(/:anon$/, "") })
+      : cookie === "expired"
+        ? failWith("expired")
+        : cookie === "down"
+          ? failWith("unavailable")
+          : failWith("invalid"),
+});
+
+const run = <A>(effect: Effect.Effect<A, never, IdentityVerifier>) =>
+  Effect.runPromise(effect.pipe(Effect.provide(FakeVerifier)));
+
+const withCookie = (value: null | string) =>
+  new Request("http://localhost/x", {
+    headers: value === null ? {} : { cookie: `other=1; ${AUTH_COOKIE_NAME}=${value}; more=2` },
+  });
+
+describe("auth cookie helpers", () => {
+  it("reads the auth cookie out of a multi-cookie header", () => {
+    expect(readAuthCookie(withCookie("abc"))).toEqual(Option.some("abc"));
+    expect(readAuthCookie(withCookie(null))).toEqual(Option.none());
+  });
+
+  it("serializes an httpOnly, SameSite cookie that is Secure only in production", () => {
+    process.env.NODE_ENV = "development";
+    const dev = serializeAuthCookie("v");
+    expect(dev).toContain(`${AUTH_COOKIE_NAME}=v`);
+    expect(dev).toContain("HttpOnly");
+    expect(dev).toContain("SameSite=Lax");
+    expect(dev).toContain("Path=/");
+    expect(dev).not.toContain("Secure");
+
+    process.env.NODE_ENV = "production";
+    expect(serializeAuthCookie("v")).toContain("; Secure");
+  });
+
+  it("clears with Max-Age=0", () => {
+    expect(clearAuthCookie()).toContain(`${AUTH_COOKIE_NAME}=;`);
+    expect(clearAuthCookie()).toContain("Max-Age=0");
+    expect(clearAuthCookie()).toContain("HttpOnly");
+  });
+});
+
+describe("getVerifiedIdentity", () => {
+  it("returns the identity for a valid cookie", async () => {
+    expect(await run(getVerifiedIdentity(withCookie("session:alice")))).toEqual(
+      Option.some({ isAnonymous: false, uid: "alice" }),
+    );
+    expect(await run(getVerifiedIdentity(withCookie("session:guest:anon")))).toEqual(
+      Option.some({ isAnonymous: true, uid: "guest" }),
+    );
+  });
+
+  it.each([
+    ["absent", null],
+    ["tampered", "garbage"],
+    ["expired", "expired"],
+    ["verifier unavailable", "down"],
+  ])("yields none when the cookie is %s", async (_label, value) => {
+    expect(await run(getVerifiedIdentity(withCookie(value)))).toEqual(Option.none());
+  });
+});
+
+describe("handleSessionRequest", () => {
+  const sameOrigin = { origin: "http://localhost", "sec-fetch-site": "same-origin" };
+  const post = (body: BodyInit | null, headers: Record<string, string> = {}) =>
+    new Request("http://localhost/auth/session", {
+      body,
+      headers: { "Content-Type": "application/json", ...sameOrigin, ...headers },
+      method: "POST",
+    });
+  const del = (headers: Record<string, string> = sameOrigin) =>
+    new Request("http://localhost/auth/session", { headers, method: "DELETE" });
+
+  it("sets the session cookie for a valid ID token", async () => {
+    process.env.NODE_ENV = "development";
+    const response = await run(handleSessionRequest(post(JSON.stringify({ idToken: "good-token" }))));
+    expect(response.status).toBe(204);
+    const cookie = response.headers.get("Set-Cookie") ?? "";
+    expect(cookie).toContain(`${AUTH_COOKIE_NAME}=session:alice`);
+    expect(cookie).toContain("HttpOnly");
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+  });
+
+  it("rejects an invalid ID token with 401 and no cookie", async () => {
+    const response = await run(handleSessionRequest(post(JSON.stringify({ idToken: "bad-token" }))));
+    expect(response.status).toBe(401);
+    expect(response.headers.get("Set-Cookie")).toBeNull();
+  });
+
+  it("returns 503 when the verifier is unavailable", async () => {
+    const response = await run(handleSessionRequest(post(JSON.stringify({ idToken: "down-token" }))));
+    expect(response.status).toBe(503);
+  });
+
+  it("returns 400 for malformed or schema-invalid bodies", async () => {
+    expect((await run(handleSessionRequest(post("{not json")))).status).toBe(400);
+    expect((await run(handleSessionRequest(post(JSON.stringify({ idToken: "" }))))).status).toBe(400);
+    expect((await run(handleSessionRequest(post(JSON.stringify({ token: "x" }))))).status).toBe(400);
+  });
+
+  it("refuses cross-site POST and DELETE without touching the cookie", async () => {
+    const good = JSON.stringify({ idToken: "good-token" });
+    const crossSite = await run(
+      handleSessionRequest(post(good, { origin: "https://evil.example", "sec-fetch-site": "cross-site" })),
+    );
+    expect(crossSite.status).toBe(403);
+    expect(crossSite.headers.get("Set-Cookie")).toBeNull();
+
+    const foreignOrigin = new Request("http://localhost/auth/session", {
+      body: good,
+      headers: { "Content-Type": "application/json", origin: "https://evil.example" },
+      method: "POST",
+    });
+    expect((await run(handleSessionRequest(foreignOrigin))).status).toBe(403);
+
+    const noProvenance = new Request("http://localhost/auth/session", {
+      body: good,
+      headers: { "Content-Type": "application/json" },
+      method: "POST",
+    });
+    expect((await run(handleSessionRequest(noProvenance))).status).toBe(403);
+
+    const logoutCsrf = await run(handleSessionRequest(del({ "sec-fetch-site": "cross-site" })));
+    expect(logoutCsrf.status).toBe(403);
+    expect(logoutCsrf.headers.get("Set-Cookie")).toBeNull();
+  });
+
+  it("accepts Origin-only provenance when it matches the host", async () => {
+    const originOnly = new Request("http://localhost/auth/session", {
+      body: JSON.stringify({ idToken: "good-token" }),
+      headers: { "Content-Type": "application/json", origin: "http://localhost" },
+      method: "POST",
+    });
+    expect((await run(handleSessionRequest(originOnly))).status).toBe(204);
+  });
+
+  it("refuses non-JSON content types (simple-request CSRF vector)", async () => {
+    const response = await run(
+      handleSessionRequest(post(JSON.stringify({ idToken: "good-token" }), { "Content-Type": "text/plain" })),
+    );
+    expect(response.status).toBe(415);
+    expect(response.headers.get("Set-Cookie")).toBeNull();
+  });
+
+  it("clears the cookie on DELETE", async () => {
+    const response = await run(handleSessionRequest(del()));
+    expect(response.status).toBe(204);
+    expect(response.headers.get("Set-Cookie")).toContain("Max-Age=0");
+  });
+
+  it("rejects other methods with 405", async () => {
+    const response = await run(
+      handleSessionRequest(new Request("http://localhost/auth/session", { headers: sameOrigin, method: "PUT" })),
+    );
+    expect(response.status).toBe(405);
+  });
+});

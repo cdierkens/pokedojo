@@ -20,9 +20,13 @@ server-authoritative data model to build on.
 
 - **Establish server-verified identity first, independently** (#400). The
   client exchanges its Firebase ID token at a resource route; the server
-  verifies it with the Admin SDK and sets an httpOnly session cookie. This
-  extends the existing `pokedojo-session` cookie mechanism from ADR-0005
-  rather than standing up a second, parallel session system.
+  verifies it with the Admin SDK and sets an httpOnly session cookie
+  (`pokedojo-auth`, a Firebase session cookie, 14-day max, re-exchanged on
+  every client `onIdTokenChanged` tick). It lands alongside ADR-0005's
+  `pokedojo-session` device cookie rather than replacing its value in place —
+  the Dojo routes rewrite that cookie on every load, so sharing the name
+  would clobber the auth session. #405 retires `pokedojo-session`, leaving one
+  cookie and one session system.
 - **#400 ships on its own release**, before any consumer adopts it. Dojo
   progress (#405) and Workshop (#401–#404) each migrate to verified identity
   independently, on their own timelines, not as one atomic chain.
@@ -48,8 +52,9 @@ server-authoritative data model to build on.
   addressed via optimistic UI, not local-first storage.
 - Firebase Auth stays on the client (sign-in, linking, sign-out); only client
   **Firestore** access is removed.
-- The `pokedojo-session` cookie is extended to carry verified-uid state
-  rather than replaced.
+- Verified identity lives in its own `pokedojo-auth` cookie. The
+  `pokedojo-session` device cookie coexists with it until #405 re-keys Dojo
+  progress on the uid and retires it.
 - #401–#404 land sequentially in a single-developer, dev-then-release
   workflow with no independent production deploys between them, so there is
   no real window where client and server writers are simultaneously live

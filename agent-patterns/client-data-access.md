@@ -42,13 +42,20 @@ to Firestore directly; it goes through the server.**
   `CardSearch` in `reading-data.md`'s service inventory.
 - **New workspace writes** go through a server `action` (see
   `react-router-forms.md`), not a client `setDoc`/`deleteDoc` call.
+- **Identity in loaders/actions** comes from `~/lib/auth/identity.server`:
+  `getVerifiedUid(request)` (uid or `null`) or `requireVerifiedUid(request)`
+  (uid or thrown 401). The uid is verified from the httpOnly `pokedojo-auth`
+  cookie via the Admin SDK — never read a uid from form data or headers. Feed
+  it to `WorkspaceStoreLive(uid)` from `@pokedojo/db` to get the server-side
+  workspace adapter. Anonymous Firebase users have a verified uid too.
 - If a `WorkspaceStore`-shaped Effect Tag still makes sense as the interface
   once this migrates, that's fine — the Tag/interface in `packages/logic` can
   stay. What changes is the adapter: a server-side Firestore adapter (like
-  `CardRepositoryLive`) instead of a browser one.
+  `CardRepositoryLive`) instead of a browser one — `WorkspaceStoreLive(uid)`
+  in `packages/db` is that adapter.
 - When you touch this area, check whether the migration has already started
-  (look for a newer ADR superseding 0007, or a server-side workspace repo in
-  `packages/db`) before assuming the client path is still current.
+  (ADR-0008 supersedes 0007; the server-side adapter and identity helpers
+  above already exist) before assuming the client path is still current.
 
 ## Testing
 

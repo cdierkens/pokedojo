@@ -1,0 +1,47 @@
+import type { User } from "firebase/auth";
+
+import { Data, Effect } from "effect";
+
+export class SessionSyncError extends Data.TaggedError("SessionSyncError")<{
+  readonly cause?: unknown;
+  readonly message: string;
+}> {}
+
+const SESSION_URL = "/auth/session";
+
+const request = (init: RequestInit, message: string) =>
+  Effect.tryPromise({
+    catch: (cause) => new SessionSyncError({ cause, message }),
+    try: () => fetch(SESSION_URL, { credentials: "same-origin", ...init }),
+  }).pipe(
+    Effect.filterOrFail(
+      (response) => response.ok,
+      (response) => new SessionSyncError({ message: `${message}: HTTP ${response.status}` }),
+    ),
+    Effect.asVoid,
+  );
+
+/**
+ * Exchange the user's current ID token for the httpOnly session cookie.
+ * Called on every `onIdTokenChanged` tick, so Firebase's hourly token refresh
+ * also refreshes the server session well before its 14-day expiry.
+ */
+export const syncSessionCookie = (user: User): Effect.Effect<void, SessionSyncError> =>
+  Effect.tryPromise({
+    catch: (cause) => new SessionSyncError({ cause, message: "getIdToken failed" }),
+    try: () => user.getIdToken(),
+  }).pipe(
+    Effect.flatMap((idToken) =>
+      request(
+        {
+          body: JSON.stringify({ idToken }),
+          headers: { "Content-Type": "application/json" },
+          method: "POST",
+        },
+        "session exchange failed",
+      ),
+    ),
+  );
+
+export const clearSessionCookie = (): Effect.Effect<void, SessionSyncError> =>
+  request({ method: "DELETE" }, "session clear failed");

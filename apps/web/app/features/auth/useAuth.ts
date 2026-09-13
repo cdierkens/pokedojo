@@ -9,6 +9,7 @@ import {
   linkWithCredential,
   linkWithPopup,
   onAuthStateChanged,
+  onIdTokenChanged,
   sendSignInLinkToEmail,
   signInWithCredential,
   signInWithEmailLink,
@@ -18,6 +19,8 @@ import {
 import { useCallback, useEffect, useState } from "react";
 
 import { auth, ensureUser, resetAuthBootstrap } from "~/lib/firebase.client";
+
+import { clearSessionCookie, syncSessionCookie } from "./session-sync.client";
 
 export class AuthError extends Data.TaggedError("AuthError")<{
   readonly cause?: unknown;
@@ -80,6 +83,22 @@ export function useAuth(): AuthState {
     });
     return unsubscribe;
   }, [run]);
+
+  // Keep the httpOnly server session in step with the Firebase user. Fires
+  // on load, sign-in/link/sign-out and the hourly token refresh. A failed
+  // exchange is logged, not surfaced: the visitor is still signed in
+  // client-side and the next tick retries.
+  useEffect(() => {
+    const unsubscribe = onIdTokenChanged(auth, (next) => {
+      if (next === null) return;
+      void Effect.runPromise(
+        syncSessionCookie(next).pipe(
+          Effect.catchAll((failure) => Effect.logWarning(`auth: ${failure.message}`)),
+        ),
+      );
+    });
+    return unsubscribe;
+  }, []);
 
   useEffect(() => {
     if (!isSignInWithEmailLink(auth, window.location.href)) return;
@@ -190,7 +209,15 @@ export function useAuth(): AuthState {
   const signOutUser = useCallback(() => {
     setError(null);
     resetAuthBootstrap();
-    run(authAction(() => signOut(auth), "sign-out failed"));
+    // Clear the server session first; if that fails, stay signed in rather
+    // than leave a live httpOnly session behind a signed-out client. The
+    // anonymous user minted after sign-out gets a fresh cookie of its own.
+    run(
+      clearSessionCookie().pipe(
+        Effect.mapError((failure) => new AuthError({ cause: failure, message: "sign-out failed" })),
+        Effect.andThen(authAction(() => signOut(auth), "sign-out failed")),
+      ),
+    );
   }, [run]);
 
   const status: AuthStatus =

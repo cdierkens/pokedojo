@@ -1,6 +1,7 @@
 import type { User } from "firebase/auth";
 
 import { act, renderHook, waitFor } from "@testing-library/react";
+import { Effect } from "effect";
 import { FirebaseError } from "firebase/app";
 import {
   GoogleAuthProvider,
@@ -8,13 +9,16 @@ import {
   linkWithCredential,
   linkWithPopup,
   onAuthStateChanged,
+  onIdTokenChanged,
   signInWithCredential,
   signInWithEmailLink,
+  signOut,
 } from "firebase/auth";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ensureUser } from "~/lib/firebase.client";
 
+import { clearSessionCookie, SessionSyncError, syncSessionCookie } from "./session-sync.client";
 import { useAuth } from "./useAuth";
 
 // The mocked module's `auth` export is a plain object, not the real
@@ -33,6 +37,12 @@ vi.mock("~/lib/firebase.client", () => ({
   resetAuthBootstrap: vi.fn(),
 }));
 
+vi.mock("./session-sync.client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./session-sync.client")>()),
+  clearSessionCookie: vi.fn(() => Effect.void),
+  syncSessionCookie: vi.fn(() => Effect.void),
+}));
+
 vi.mock("firebase/auth", () => ({
   EmailAuthProvider: { credentialWithLink: vi.fn() },
   GoogleAuthProvider: class MockGoogleAuthProvider {
@@ -42,6 +52,7 @@ vi.mock("firebase/auth", () => ({
   linkWithCredential: vi.fn(),
   linkWithPopup: vi.fn(),
   onAuthStateChanged: vi.fn(() => () => undefined),
+  onIdTokenChanged: vi.fn(() => () => undefined),
   sendSignInLinkToEmail: vi.fn(() => Promise.resolve()),
   signInAnonymously: vi.fn(() => Promise.resolve({})),
   signInWithCredential: vi.fn(),
@@ -59,7 +70,11 @@ function makeUser(isAnonymous: boolean): User {
 describe("useAuth", () => {
   beforeEach(() => {
     vi.mocked(onAuthStateChanged).mockClear();
+    vi.mocked(onIdTokenChanged).mockClear();
     vi.mocked(ensureUser).mockClear();
+    vi.mocked(syncSessionCookie).mockClear();
+    vi.mocked(clearSessionCookie).mockClear();
+    vi.mocked(signOut).mockClear();
   });
 
   afterEach(() => {
@@ -224,5 +239,66 @@ describe("useAuth linkGoogle", () => {
     });
     expect(vi.mocked(signInWithCredential)).not.toHaveBeenCalled();
     mockAuth.currentUser = null;
+  });
+});
+
+describe("useAuth server session sync", () => {
+  beforeEach(() => {
+    vi.mocked(isSignInWithEmailLink).mockReturnValue(false);
+    window.localStorage.clear();
+    vi.mocked(ensureUser).mockResolvedValue(makeUser(true));
+    vi.mocked(onIdTokenChanged).mockClear();
+    vi.mocked(syncSessionCookie).mockReset();
+    vi.mocked(clearSessionCookie).mockReset();
+    vi.mocked(signOut).mockReset();
+    vi.mocked(syncSessionCookie).mockReturnValue(Effect.void);
+    vi.mocked(clearSessionCookie).mockReturnValue(Effect.void);
+    vi.mocked(signOut).mockResolvedValue(undefined);
+  });
+
+  it("exchanges the ID token for a server session whenever it changes", async () => {
+    renderHook(() => useAuth());
+    const subscriber = vi.mocked(onIdTokenChanged).mock.calls[0][1];
+    const user = makeUser(true);
+    await act(async () => {
+      if (typeof subscriber === "function") {
+        subscriber(null);
+        subscriber(user);
+      }
+    });
+    expect(syncSessionCookie).toHaveBeenCalledTimes(1);
+    expect(syncSessionCookie).toHaveBeenCalledWith(user);
+  });
+
+  it("clears the server session before signing out of Firebase", async () => {
+    const order: string[] = [];
+    vi.mocked(clearSessionCookie).mockImplementation(() =>
+      Effect.sync(() => {
+        order.push("clear");
+      }),
+    );
+    vi.mocked(signOut).mockImplementation(() => {
+      order.push("signOut");
+      return Promise.resolve();
+    });
+
+    const { result } = renderHook(() => useAuth());
+    await act(async () => {
+      result.current.signOutUser();
+    });
+    await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+    expect(order).toEqual(["clear", "signOut"]);
+  });
+
+  it("keeps the Firebase session when the server clear fails", async () => {
+    vi.mocked(clearSessionCookie).mockImplementation(() =>
+      Effect.fail(new SessionSyncError({ message: "session clear failed: HTTP 503" })),
+    );
+    const { result } = renderHook(() => useAuth());
+    await act(async () => {
+      result.current.signOutUser();
+    });
+    await waitFor(() => expect(result.current.error?.message).toBe("sign-out failed"));
+    expect(signOut).not.toHaveBeenCalled();
   });
 });

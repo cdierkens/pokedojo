@@ -36,6 +36,7 @@
     "@xstate/react": "^6.1.0",
     "effect": "catalog:",
     "firebase": "^12.9.0",
+    "firebase-admin": "^14.4.0",
     "framer-motion": "^12.39.0",
     "google-gax": "^5.0.6",
     "gray-matter": "^4.0.3",
