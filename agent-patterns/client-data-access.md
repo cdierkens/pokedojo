@@ -1,39 +1,37 @@
-# Client-Side Data Access — Workspace Migration In Progress
+# Client-Side Data Access — Workspaces Go Through the Server
 
 > **READ THIS FIRST** before touching `apps/web/app/lib/*.client.ts`, the
 > Workshop Deck Builder, DeckVersions, or Games — i.e. any data owned by the
 > signed-in visitor.
 >
-> **Direction of travel: OFF the client Firebase SDK, ONTO the server layer.**
-> Workspaces currently read/write Firestore directly from the browser
-> (`firebase-workspace-store.client.ts`, per
-> `docs/adr/0007-firebase-client-writes-for-workspaces.md`). That pattern is
-> being ripped out. **Do not copy it for new code, and do not extend it.**
-> New workspace work should read through a server `loader` (Firestore via
-> `@pokedojo/db`, admin SDK) exactly like every other collection in
-> `reading-data.md` — mutations through an `action`. If you're adding a
-> workspace feature and are unsure whether to touch the client store or wait
-> for the server-side path, ask before writing more client Firestore code.
+> **The browser never talks to Firestore.** Workspace data
+> (`workspaces/{uid}/…`) is read in server `loader`s and written in server
+> `action`s via `@pokedojo/db` (Admin SDK), exactly like every other
+> collection in `reading-data.md`. `firestore.rules` denies *all* client
+> access — a client `firebase/firestore` call can't work even if you write
+> one. The only Firebase client SDK in the browser is **Auth**
+> (`~/lib/firebase.client.ts`: sign-in, linking, sign-out, the ID-token →
+> session-cookie exchange).
 
-## Why this is changing
+## Background
 
 Direct client Firestore access was an explicit, ADR'd exception to the
-"ingest/server is the sole writer" rule (ADR-0007), justified at the time by
-needing offline-capable, cross-device sync without a server round trip. It's
-being reversed — treat ADR-0007 as due for a superseding ADR once the
-migration lands, not as standing guidance. The target is the same golden rule
-`reading-data.md` already enforces everywhere else: **the browser never talks
-to Firestore directly; it goes through the server.**
+"ingest/server is the sole writer" rule (ADR-0007), justified by offline-first
+editing. ADR-0008 reversed it: identity is verified server-side from the
+httpOnly `pokedojo-auth` cookie, reads and writes are server-authoritative,
+and the client adapter, its Layer, the persistent local cache and the
+permissive rules were deleted (#401–#404). Offline editing was dropped
+deliberately; see ADR-0008 for the trade-off.
 
 ## What NOT to do
 
-- **Don't write new `*.client.ts` files that call `firebase/firestore`
-  directly.** That's the exact pattern being removed.
-- **Don't extend `WorkspaceStore`'s Firebase-client adapter** with new methods
-  for new features — it's scheduled for deletion, not growth.
-- **Don't treat the current client-write pattern as a template** for other
-  "needs offline/instant feel" features. It was a deliberate, narrow exception,
-  not a reusable architecture.
+- **Don't add `firebase/firestore` imports to `apps/web`.** There is no
+  client adapter to extend, and the rules reject every client read/write.
+- **Don't open `firestore.rules` back up** for a "needs instant feel" feature.
+  Perceived latency is handled with `useFetcher` optimistic UI, not client
+  writes.
+- **Don't read a uid from the client** (form field, header, `auth.currentUser`
+  sent to the server). The server verifies it from the session cookie.
 
 ## What TO do
 
@@ -101,19 +99,16 @@ to Firestore directly; it goes through the server.**
   cookie via the Admin SDK — never read a uid from form data or headers. Feed
   it to `WorkspaceStoreLive(uid)` from `@pokedojo/db` to get the server-side
   workspace adapter. Anonymous Firebase users have a verified uid too.
-- If a `WorkspaceStore`-shaped Effect Tag still makes sense as the interface
-  once this migrates, that's fine — the Tag/interface in `packages/logic` can
-  stay. What changes is the adapter: a server-side Firestore adapter (like
-  `CardRepositoryLive`) instead of a browser one — `WorkspaceStoreLive(uid)`
-  in `packages/db` is that adapter.
-- When you touch this area, check whether the migration has already started
-  (ADR-0008 supersedes 0007; the server-side adapter and identity helpers
-  above already exist) before assuming the client path is still current.
+- The `WorkspaceStore` Tag/interface lives in `packages/logic`; the only
+  adapter is the server-side `WorkspaceStoreLive(uid)` in `packages/db`
+  (like `CardRepositoryLive`). Tests use `InMemoryWorkspaceStoreLayer`.
 
 ## Testing
 
-Existing client-adapter tests
-(`apps/web/tests/emulator/firebase-workspace-store.test.ts`) are legacy for as
-long as the client adapter exists. Don't invest in expanding client-side
-Firestore test coverage — put new test effort behind the server-side path
-once it exists, using the same fake-`Layer` pattern as `reading-data.md`.
+- Loader/mutation programs: unit-test against `InMemoryWorkspaceStoreLayer`
+  (`features/workshop/loaders.test.ts`, `mutations.test.ts`).
+- Route actions end to end: `features/workshop/route-actions.test.ts`.
+- Rules: `tests/emulator/firestore-rules.test.ts` asserts every client
+  read/write is denied, including a user's own workspace. Run with
+  `pnpm test:emulator`.
+- Browser flow: `tests/e2e/workshop.spec.ts` against the emulators.

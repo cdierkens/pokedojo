@@ -35,7 +35,6 @@ vi.mock("~/lib/firebase.client", () => ({
   auth: {},
   ensureUser: vi.fn(),
   resetAuthBootstrap: vi.fn(),
-  workshopDb: {},
 }));
 
 vi.mock("~/lib/auth/identity.server", async (importOriginal) => {
