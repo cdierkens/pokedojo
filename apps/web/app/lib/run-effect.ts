@@ -15,6 +15,8 @@ const BASE_ERROR_MAP: Readonly<Record<string, number>> = {
   FirestoreConnectionError: 503,
   FirestorePermissionError: 403,
   FirestoreUnknownError: 500,
+  IdentityError: 503,
+  WorkspaceStoreError: 503,
 };
 
 export interface RunOptions<E extends Tagged> {

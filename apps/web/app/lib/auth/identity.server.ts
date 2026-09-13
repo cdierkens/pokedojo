@@ -139,12 +139,13 @@ export function serializeAuthCookie(value: string): string {
 
 /**
  * Verified identity for a request, or none. Absent, tampered, expired and
- * revoked cookies all yield none; only the verifier's `unavailable` outcome
- * is logged, since it means the backend, not the visitor, has a problem.
+ * revoked cookies all yield none. A verifier that is `unavailable` fails:
+ * that is the backend's problem, not the visitor's, and callers that would
+ * otherwise serve a guest view must not mistake an outage for "no session".
  */
-export const getVerifiedIdentity = (
+export const getVerifiedIdentityStrict = (
   request: Request,
-): Effect.Effect<Option.Option<VerifiedIdentity>, never, IdentityVerifier> =>
+): Effect.Effect<Option.Option<VerifiedIdentity>, IdentityError, IdentityVerifier> =>
   Effect.gen(function* () {
     const cookie = readAuthCookie(request);
     if (Option.isNone(cookie)) return Option.none();
@@ -152,12 +153,20 @@ export const getVerifiedIdentity = (
     return yield* verifier.verifySession(cookie.value).pipe(
       Effect.map(Option.some),
       Effect.catchTag("IdentityError", (error) =>
-        error.reason === "unavailable"
-          ? Effect.as(Effect.logWarning(`identity: verifier unavailable: ${error.message}`), Option.none())
-          : Effect.succeed(Option.none()),
+        error.reason === "unavailable" ? Effect.fail(error) : Effect.succeed(Option.none()),
       ),
     );
   });
+
+/** As `getVerifiedIdentityStrict`, but an unavailable verifier is logged and treated as none. */
+export const getVerifiedIdentity = (
+  request: Request,
+): Effect.Effect<Option.Option<VerifiedIdentity>, never, IdentityVerifier> =>
+  getVerifiedIdentityStrict(request).pipe(
+    Effect.catchTag("IdentityError", (error) =>
+      Effect.as(Effect.logWarning(`identity: verifier unavailable: ${error.message}`), Option.none()),
+    ),
+  );
 
 export const getVerifiedUidEffect = (
   request: Request,

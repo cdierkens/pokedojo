@@ -55,12 +55,3 @@ export function deleteDeckAction(id: string): Promise<void> {
     }),
   );
 }
-
-export function listDecksAction(): Promise<readonly Deck[]> {
-  return runWorkshop(
-    Effect.gen(function* () {
-      const store = yield* WorkspaceStore;
-      return yield* store.listDecks;
-    }),
-  );
-}

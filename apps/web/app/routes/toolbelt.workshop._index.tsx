@@ -1,23 +1,31 @@
-import type { Deck } from "@pokedojo/types";
+import type { LoaderFunctionArgs } from "react-router";
 
-import { Button, Callout, ConfirmDialog, EmptyState, Input, PageSpinner } from "@pokedojo/ui";
+import { Button, Callout, ConfirmDialog, EmptyState, Input } from "@pokedojo/ui";
 import { Hammer, Plus, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useLoaderData, useNavigate, useRevalidator } from "react-router";
 
+import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { useAuth } from "~/features/auth/useAuth";
-import {
-  createDeckAction,
-  deleteDeckAction,
-  listDecksAction,
-} from "~/features/workshop/actions";
+import { createDeckAction, deleteDeckAction } from "~/features/workshop/actions";
 import { ImportExportButtons } from "~/features/workshop/ImportExportButtons";
-import { useWorkshopUid } from "~/features/workshop/useWorkshopUid";
+import { loadDecks } from "~/features/workshop/loaders";
+import { useWorkspaceSession } from "~/features/workshop/useWorkspaceSession";
+import { WorkspaceGate } from "~/features/workshop/WorkspaceGate";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { useNotify } from "~/lib/notify";
+import { loadWorkspace } from "~/lib/workshop.server";
 
-export async function clientLoader(): Promise<readonly Deck[]> {
-  return listDecksAction();
+export function ErrorBoundary() {
+  return <RouteErrorBoundary backTo={{ href: "/toolbelt", label: "Back to Toolbelt" }} />;
+}
+
+export async function loader({ request }: LoaderFunctionArgs) {
+  const { data: decks, sessionUid } = await loadWorkspace(request, loadDecks, {
+    guest: [],
+    spanName: "workshop.index",
+  });
+  return { decks, sessionUid };
 }
 
 export function meta() {
@@ -27,27 +35,17 @@ export function meta() {
     url: `${SITE_URL}/toolbelt/workshop`,
   });
 }
-clientLoader.hydrate = true;
-
-export function HydrateFallback() {
-  return <PageSpinner />;
-}
 
 export default function WorkshopIndex() {
-  const decks = useLoaderData<typeof clientLoader>();
+  const { decks, sessionUid } = useLoaderData<typeof loader>();
   const [name, setName] = useState("");
   const [isCreating, setIsCreating] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<null | string>(null);
   const navigate = useNavigate();
   const notify = useNotify();
   const { status } = useAuth();
-  const revalidator = useRevalidator();
-  const uid = useWorkshopUid();
-
-  // Re-read the workspace when the signed-in user changes.
-  useEffect(() => {
-    void revalidator.revalidate();
-  }, [uid, revalidator]);
+  const { revalidate } = useRevalidator();
+  const sessionStatus = useWorkspaceSession(sessionUid);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,7 +58,7 @@ export default function WorkshopIndex() {
   const handleDelete = async (id: string) => {
     await deleteDeckAction(id);
     notify("Deck deleted", { type: "success" });
-    void revalidator.revalidate();
+    void revalidate();
   };
 
   return (
@@ -84,7 +82,7 @@ export default function WorkshopIndex() {
           </Callout>
         ) : null}
         <div className="mt-4">
-          <ImportExportButtons onImport={() => void revalidator.revalidate()} />
+          <ImportExportButtons onImport={() => void revalidate()} />
         </div>
       </div>
 
@@ -103,6 +101,7 @@ export default function WorkshopIndex() {
         </Button>
       </form>
 
+      <WorkspaceGate status={sessionStatus}>
       {decks.length === 0 ? (
         <EmptyState
           className="rounded-xl border border-border/30 bg-surface-raised/50"
@@ -138,6 +137,7 @@ export default function WorkshopIndex() {
           ))}
         </ul>
       )}
+      </WorkspaceGate>
 
       <ConfirmDialog
         confirmLabel="Delete deck"

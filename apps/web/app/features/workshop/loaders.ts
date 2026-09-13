@@ -1,0 +1,90 @@
+import type { ArchetypeDetectionProfile, UnmatchedBattleLogLineError, WorkspaceStoreError } from "@pokedojo/logic";
+import type { BattleLog, Deck, DeckVersion, Game } from "@pokedojo/types";
+
+import { parseBattleLog, refreshGameSummary, resolveLineage, WorkspaceStore } from "@pokedojo/logic";
+import { Effect, Option } from "effect";
+
+/**
+ * Workshop read programs. Written against the `WorkspaceStore` service so
+ * server loaders provide the uid-scoped Firestore layer and tests provide
+ * the in-memory one. Pure reads: nothing here writes back.
+ */
+
+export interface DeckDetail {
+  readonly allDecks: readonly Deck[];
+  readonly currentVersion: DeckVersion | null;
+  readonly deck: Deck;
+  readonly games: readonly Game[];
+}
+
+export interface GameReview {
+  readonly battleLog: BattleLog;
+  readonly deck: Deck;
+  readonly game: Game;
+}
+
+export const loadDecks: Effect.Effect<readonly Deck[], WorkspaceStoreError, WorkspaceStore> = Effect.gen(
+  function* () {
+    const store = yield* WorkspaceStore;
+    return yield* store.listDecks;
+  },
+);
+
+/** Deck, current version and games across its lineage; `null` when the deck is not in this workspace. */
+export const loadDeckDetail = (
+  deckId: string,
+  profiles: readonly ArchetypeDetectionProfile[],
+): Effect.Effect<DeckDetail | null, WorkspaceStoreError, WorkspaceStore> =>
+  Effect.gen(function* () {
+    const store = yield* WorkspaceStore;
+    const deckOpt = yield* store.getDeck(deckId);
+    if (Option.isNone(deckOpt)) return null;
+    const deck = deckOpt.value;
+
+    const [currentVersionOpt, allDecks] = yield* Effect.all(
+      [store.getDeckVersion(deck.currentVersionId), store.listDecks],
+      { concurrency: "unbounded" },
+    );
+    const lineage = resolveLineage(deckId, allDecks);
+    const lineageDecks = lineage.decks.length === 0 ? [deck] : lineage.decks;
+    const stored = (yield* Effect.all(
+      lineageDecks.map((lineageDeck) => store.listGamesForDeck(lineageDeck.id)),
+      { concurrency: 4 },
+    )).flat();
+    const games = yield* Effect.all(
+      stored.map((game) => refreshIfStale(game, profiles)),
+      { concurrency: 4 },
+    );
+
+    return {
+      allDecks,
+      currentVersion: Option.getOrNull(currentVersionOpt),
+      deck,
+      games,
+    };
+  });
+
+/** Game with its parsed log; `null` when the game or deck is not in this workspace. */
+export const loadGameReview = (
+  deckId: string,
+  gameId: string,
+): Effect.Effect<GameReview | null, UnmatchedBattleLogLineError | WorkspaceStoreError, WorkspaceStore> =>
+  Effect.gen(function* () {
+    const store = yield* WorkspaceStore;
+    const [gameOpt, deckOpt] = yield* Effect.all([store.getGame(gameId), store.getDeck(deckId)], {
+      concurrency: "unbounded",
+    });
+    if (Option.isNone(gameOpt) || Option.isNone(deckOpt)) return null;
+
+    const game = yield* refreshIfStale(gameOpt.value, []);
+    const battleLog = yield* parseBattleLog(game.rawLog, {
+      localPlayerName: game.localPlayerName ?? undefined,
+    });
+    return { battleLog, deck: deckOpt.value, game };
+  });
+
+// Only unsettled games are re-parsed: legacy rows without a detected local
+// player, or ones whose outcome the parser could not yet resolve. Bounds the
+// per-request parse cost to the games that can still change.
+const refreshIfStale = (game: Game, profiles: readonly ArchetypeDetectionProfile[]): Effect.Effect<Game> =>
+  game.localPlayerName === null || game.summary.winner === null ? refreshGameSummary(game, profiles) : Effect.succeed(game);

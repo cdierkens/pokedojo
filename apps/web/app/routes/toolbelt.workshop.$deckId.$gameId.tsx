@@ -1,43 +1,39 @@
-import type { BattleLog, Deck, Game, Phase } from "@pokedojo/types";
-import type { ClientLoaderFunctionArgs } from "react-router";
+import type { Phase } from "@pokedojo/types";
+import type { LoaderFunctionArgs } from "react-router";
 
-import { detectPlayers, parseBattleLog, WorkspaceStore } from "@pokedojo/logic";
-import { Button, PageSpinner } from "@pokedojo/ui";
-import { Effect, Option } from "effect";
+import { Button } from "@pokedojo/ui";
 import { ArrowLeft, Copy } from "lucide-react";
 import { useState } from "react";
 import { Link, useLoaderData } from "react-router";
 
+import { RouteErrorBoundary } from "~/components/route-error-boundary";
+import { loadGameReview } from "~/features/workshop/loaders";
+import { useWorkspaceSession } from "~/features/workshop/useWorkspaceSession";
+import { WorkspaceGate } from "~/features/workshop/WorkspaceGate";
 import { buildMeta, SITE_URL } from "~/lib/meta";
-import { runWorkshop } from "~/lib/run-workshop";
+import { loadWorkspace } from "~/lib/workshop.server";
 
-interface LoadResult {
-  readonly battleLog: BattleLog;
-  readonly deck: Deck;
-  readonly game: Game;
-  readonly rawLog: string;
+export function ErrorBoundary() {
+  return <RouteErrorBoundary backTo={{ href: "/toolbelt/workshop", label: "Back to workshop" }} />;
 }
-
-export async function clientLoader({ params }: ClientLoaderFunctionArgs): Promise<LoadResult | null> {
-  const deckId = params.deckId ?? "";
-  const gameId = params.gameId ?? "";
-  return load(deckId, gameId);
-}
-clientLoader.hydrate = true;
 
 export default function GameReview() {
-  const data = useLoaderData<typeof clientLoader>();
+  const { review, sessionUid } = useLoaderData<typeof loader>();
+  const sessionStatus = useWorkspaceSession(sessionUid);
 
-  if (data === null) {
+  if (review === null) {
     return (
       <div className="container mx-auto px-6 py-12">
-        <p>Game not found.</p>
+        <WorkspaceGate status={sessionStatus}>
+          <p>Game not found.</p>
+        </WorkspaceGate>
         <Link className="text-brand" to="/toolbelt/workshop">← Back to workshop</Link>
       </div>
     );
   }
 
-  const { battleLog, deck, game, rawLog } = data;
+  const { battleLog, deck, game } = review;
+  const rawLog = game.rawLog;
 
   return (
     <div className="container mx-auto px-6 py-12 max-w-4xl">
@@ -107,8 +103,14 @@ export default function GameReview() {
   );
 }
 
-export function HydrateFallback() {
-  return <PageSpinner />;
+export async function loader({ params, request }: LoaderFunctionArgs) {
+  const deckId = params.deckId ?? "";
+  const gameId = params.gameId ?? "";
+  const { data: review, sessionUid } = await loadWorkspace(request, loadGameReview(deckId, gameId), {
+    guest: null,
+    spanName: "workshop.game",
+  });
+  return { review, sessionUid };
 }
 
 export function meta() {
@@ -142,13 +144,6 @@ function CopyButton({ label, text }: { label: string; text: string }) {
   );
 }
 
-async function detectLocalPlayerName(rawLog: string): Promise<string> {
-  const parsed = await Effect.runPromise(parseBattleLog(rawLog));
-  const detected = detectPlayers(parsed);
-  if (detected._tag === "Right") return detected.right.localPlayerName;
-  return "";
-}
-
 function EntryRow({ raw, templateKey }: { raw: string; templateKey: string }) {
   return (
     <div className="text-sm flex items-baseline gap-2">
@@ -158,29 +153,6 @@ function EntryRow({ raw, templateKey }: { raw: string; templateKey: string }) {
       <span className="flex-1">{raw}</span>
     </div>
   );
-}
-
-async function load(deckId: string, gameId: string): Promise<LoadResult | null> {
-  const raw = await runWorkshop(
-    Effect.gen(function* () {
-      const store = yield* WorkspaceStore;
-      const gameOpt = yield* store.getGame(gameId);
-      const deckOpt = yield* store.getDeck(deckId);
-      if (Option.isNone(gameOpt) || Option.isNone(deckOpt)) return null;
-      return { deck: Option.getOrThrow(deckOpt), game: Option.getOrThrow(gameOpt) };
-    }),
-  );
-  if (raw === null) return null;
-  const localPlayerName = raw.game.localPlayerName ?? await detectLocalPlayerName(raw.game.rawLog);
-  const battleLog = await Effect.runPromise(
-    parseBattleLog(raw.game.rawLog, { localPlayerName }),
-  );
-  return {
-    battleLog,
-    deck: raw.deck,
-    game: raw.game,
-    rawLog: raw.game.rawLog,
-  };
 }
 
 function phaseTitle(phase: Phase): string {

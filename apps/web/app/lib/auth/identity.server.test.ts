@@ -5,6 +5,7 @@ import {
   AUTH_COOKIE_NAME,
   clearAuthCookie,
   getVerifiedIdentity,
+  getVerifiedIdentityStrict,
   IdentityError,
   IdentityVerifier,
   readAuthCookie,
@@ -89,6 +90,19 @@ describe("getVerifiedIdentity", () => {
     ["verifier unavailable", "down"],
   ])("yields none when the cookie is %s", async (_label, value) => {
     expect(await run(getVerifiedIdentity(withCookie(value)))).toEqual(Option.none());
+  });
+});
+
+describe("getVerifiedIdentityStrict", () => {
+  it("yields none for absent, tampered and expired cookies", async () => {
+    for (const value of [null, "garbage", "expired"]) {
+      expect(await run(getVerifiedIdentityStrict(withCookie(value)).pipe(Effect.orDie))).toEqual(Option.none());
+    }
+  });
+
+  it("fails when the verifier is unavailable", async () => {
+    const exit = await run(Effect.exit(getVerifiedIdentityStrict(withCookie("down"))));
+    expect(exit._tag).toBe("Failure");
   });
 });
 
