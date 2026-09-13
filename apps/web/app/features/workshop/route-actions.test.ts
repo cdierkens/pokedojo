@@ -30,6 +30,14 @@ vi.mock("@pokedojo/db", async (importOriginal) => {
   };
 });
 
+// The route modules transitively import the browser Firebase SDK, which needs an API key at load time.
+vi.mock("~/lib/firebase.client", () => ({
+  auth: {},
+  ensureUser: vi.fn(),
+  resetAuthBootstrap: vi.fn(),
+  workshopDb: {},
+}));
+
 vi.mock("~/lib/auth/identity.server", async (importOriginal) => {
   const actual = await importOriginal<typeof import("~/lib/auth/identity.server")>();
   return {
