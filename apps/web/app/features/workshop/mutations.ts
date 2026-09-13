@@ -8,6 +8,7 @@ import {
   detectPlayers,
   parseBattleLog,
   parseDecklist,
+  resolveLineage,
   toDecklist,
   WorkspaceStore,
 } from "@pokedojo/logic";
@@ -96,10 +97,15 @@ export const deleteDeck = (id: string): Effect.Effect<void, WorkspaceStoreError,
     yield* store.deleteDeck(id);
   });
 
-export const deleteGame = (id: string): Effect.Effect<void, WorkspaceStoreError, WorkspaceStore> =>
+/** Deletes a game shown on `deckId`'s page: its own or one from a deck in its lineage. */
+export const deleteGame = (
+  deckId: string,
+  gameId: string,
+): Effect.Effect<void, WorkshopNotFoundError | WorkspaceStoreError, WorkspaceStore> =>
   Effect.gen(function* () {
     const store = yield* WorkspaceStore;
-    yield* store.deleteGame(id);
+    const game = yield* requireLineageGame(deckId, gameId);
+    yield* store.deleteGame(game.id);
   });
 
 /** Records a new version from the pasted decklist and points the deck at it. */
@@ -177,14 +183,14 @@ export const addGame = (args: {
 
 /** Pins the opponent archetype the user confirmed; `"unknown"` clears it. */
 export const confirmOpponentArchetype = (
+  deckId: string,
   gameId: string,
   value: string,
 ): Effect.Effect<Game, WorkshopNotFoundError | WorkspaceStoreError, WorkspaceStore> =>
   Effect.gen(function* () {
     const store = yield* WorkspaceStore;
-    const gameOpt = yield* store.getGame(gameId);
-    if (Option.isNone(gameOpt)) return yield* new WorkshopNotFoundError({ id: gameId, kind: "game" });
-    const game: Game = { ...gameOpt.value, opponentArchetype: value === "unknown" ? null : value };
+    const stored = yield* requireLineageGame(deckId, gameId);
+    const game: Game = { ...stored, opponentArchetype: value === "unknown" ? null : value };
     yield* store.saveGame(game);
     return game;
   });
@@ -211,6 +217,24 @@ export const exportBundle: Effect.Effect<ExportBundleData, WorkspaceStoreError, 
     };
   },
 );
+
+// The deck page lists games across the deck's lineage, so a game is in scope
+// when it belongs to any deck of that lineage — not only `deckId` itself.
+const requireLineageGame = (
+  deckId: string,
+  gameId: string,
+): Effect.Effect<Game, WorkshopNotFoundError | WorkspaceStoreError, WorkspaceStore> =>
+  Effect.gen(function* () {
+    const store = yield* WorkspaceStore;
+    const [gameOpt, allDecks] = yield* Effect.all([store.getGame(gameId), store.listDecks], {
+      concurrency: "unbounded",
+    });
+    if (Option.isNone(gameOpt)) return yield* new WorkshopNotFoundError({ id: gameId, kind: "game" });
+    const lineageIds = new Set(resolveLineage(deckId, allDecks).decks.map((deck) => deck.id));
+    lineageIds.add(deckId);
+    if (!lineageIds.has(gameOpt.value.deckId)) return yield* new WorkshopNotFoundError({ id: gameId, kind: "game" });
+    return gameOpt.value;
+  });
 
 type PlayerResolution =
   | { readonly _tag: "ambiguous"; readonly names: readonly string[] }

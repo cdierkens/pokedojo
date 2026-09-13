@@ -233,8 +233,8 @@ describe("confirmOpponentArchetype", () => {
     const result = await run(
       Effect.gen(function* () {
         const game = yield* savedGame;
-        const pinned = yield* confirmOpponentArchetype(game.id, "Charizard ex");
-        const cleared = yield* confirmOpponentArchetype(game.id, "unknown");
+        const pinned = yield* confirmOpponentArchetype(game.deckId, game.id, "Charizard ex");
+        const cleared = yield* confirmOpponentArchetype(game.deckId, game.id, "unknown");
         return { cleared, pinned };
       }),
     );
@@ -243,8 +243,34 @@ describe("confirmOpponentArchetype", () => {
   });
 
   it("fails with WorkshopNotFoundError for a game outside the workspace", async () => {
-    const exit = await runExit(confirmOpponentArchetype("missing", "x"));
+    const exit = await runExit(confirmOpponentArchetype("deck", "missing", "x"));
     expect(failureTag(exit)).toBe("WorkshopNotFoundError");
+  });
+
+  it("refuses a game that belongs to an unrelated deck", async () => {
+    const exit = await runExit(
+      Effect.gen(function* () {
+        const game = yield* savedGame;
+        const other = yield* createDeck("Other");
+        return yield* confirmOpponentArchetype(other.id, game.id, "Charizard ex");
+      }),
+    );
+    expect(failureTag(exit)).toBe("WorkshopNotFoundError");
+  });
+
+  it("accepts a game from a deck in the same lineage", async () => {
+    const result = await run(
+      Effect.gen(function* () {
+        const game = yield* savedGame;
+        const store = yield* WorkspaceStore;
+        const parent = yield* store.getDeck(game.deckId);
+        if (Option.isNone(parent)) return yield* Effect.die("expected parent");
+        const child: Deck = { ...parent.value, id: "child", name: "Child", parentDeckId: parent.value.id };
+        yield* store.saveDeck(child);
+        return yield* confirmOpponentArchetype(child.id, game.id, "Charizard ex");
+      }),
+    );
+    expect(result.opponentArchetype).toBe("Charizard ex");
   });
 });
 
@@ -272,11 +298,24 @@ describe("deleteDeck / deleteGame", () => {
       Effect.gen(function* () {
         const deck = yield* createDeck("Deck");
         const outcome = yield* addGame({ deckId: deck.id, localPlayerName: undefined, profiles: [], rawLog: RAW_LOG });
-        if (outcome._tag === "saved") yield* deleteGame(outcome.game.id);
+        if (outcome._tag === "saved") yield* deleteGame(deck.id, outcome.game.id);
         return yield* withStore((store) => store.listGamesForDeck(deck.id));
       }),
     );
     expect(games).toHaveLength(0);
+  });
+
+  it("refuses to delete a game from another deck's page", async () => {
+    const exit = await runExit(
+      Effect.gen(function* () {
+        const deck = yield* createDeck("Deck");
+        const other = yield* createDeck("Other");
+        const outcome = yield* addGame({ deckId: deck.id, localPlayerName: undefined, profiles: [], rawLog: RAW_LOG });
+        if (outcome._tag !== "saved") return yield* Effect.die("expected a saved game");
+        return yield* deleteGame(other.id, outcome.game.id);
+      }),
+    );
+    expect(failureTag(exit)).toBe("WorkshopNotFoundError");
   });
 });
 

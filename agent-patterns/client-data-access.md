@@ -60,17 +60,25 @@ to Firestore directly; it goes through the server.**
   `setDoc`/`deleteDoc` call. Write the mutation as an Effect program against
   the `WorkspaceStore` Tag (see `apps/web/app/features/workshop/mutations.ts`,
   tested with `InMemoryWorkspaceStoreLayer`; ids and timestamps are minted
-  there, never taken from the client). In the route `action`, decode the form
-  with `decodeForm(formData, Schema)` — one `Schema.Struct` per `intent`, in a
-  `Schema.Union` — and run the program with `mutateWorkspace(request, program,
-  { onError, spanName })` from `~/lib/workshop.server`. It refuses cross-site
-  requests, resolves the verified uid, provides `WorkspaceStoreLive(uid)`, and
-  returns an `ActionResult`: `{ ok: true, value }` or `{ ok: false, reason,
-  error, status }`. `onError` maps the program's *expected* failures
+  there, never taken from the client). In the route `action`, **first** call
+  `authorizeMutation(request)` from `~/lib/workshop.server` — before
+  `request.formData()` — it refuses cross-site requests (403), oversized
+  bodies (`MAX_MUTATION_BODY_BYTES`, 413) and missing sessions (401) without
+  touching the body, and returns the verified uid. Then decode the form with
+  `decodeForm(formData, Schema)` — one `Schema.Struct` per `intent`, in a
+  `Schema.Union` — and run the program with `runMutation(uid, program, {
+  onError, spanName })`, which provides `WorkspaceStoreLive(uid)` and returns
+  an `ActionResult`: `{ ok: true, value }` or `{ ok: false, reason, error,
+  status }`. `onError` maps the program's *expected* failures
   (`WorkshopNotFoundError`, a bad battle log, a malformed backup) to inline
   failures; return `undefined` for anything else and it propagates to the
   `ErrorBoundary`. Return `respond(result)` so the HTTP status matches, or a
-  `redirect(...)` on success when the flow moves pages.
+  `redirect(...)` on success when the flow moves pages. Programs that act on a
+  game take the page's `deckId` too and check the game belongs to that deck's
+  lineage (`requireLineageGame`) — the store is uid-scoped, not deck-scoped.
+  Route actions are unit-tested end to end in
+  `features/workshop/route-actions.test.ts` by mocking `WorkspaceStoreLive`
+  and `IdentityVerifierLive`.
 - **Every mutation uses `useFetcher` with optimistic UI.** Render the
   in-flight state from `fetcher.formData` / `fetcher.state` immediately (hide
   a row whose delete is pending, show the value being confirmed, `Button
@@ -89,7 +97,7 @@ to Firestore directly; it goes through the server.**
 - **Identity in loaders/actions** comes from `~/lib/auth/identity.server`:
   `getVerifiedUid(request)` (uid or `null`) or `requireVerifiedUid(request)`
   (uid or thrown 401); workshop routes get this for free via
-  `loadWorkspace`/`mutateWorkspace`. The uid is verified from the httpOnly `pokedojo-auth`
+  `loadWorkspace`/`authorizeMutation`. The uid is verified from the httpOnly `pokedojo-auth`
   cookie via the Admin SDK — never read a uid from form data or headers. Feed
   it to `WorkspaceStoreLive(uid)` from `@pokedojo/db` to get the server-side
   workspace adapter. Anonymous Firebase users have a verified uid too.

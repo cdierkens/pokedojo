@@ -12,7 +12,10 @@ import { getVerifiedIdentityStrict, IdentityVerifierLive } from "./auth/identity
 import { isSameOrigin } from "./auth/session-handler.server";
 import { runAction, runLoader } from "./run-effect";
 
-export type ActionFailureReason = "forbidden" | "invalid" | "not-found" | "unauthenticated" | "unprocessable";
+export type ActionFailureReason = "forbidden" | "invalid" | "not-found" | "too-large" | "unauthenticated" | "unprocessable";
+
+/** Upper bound on a mutation body; a workshop backup is well under this. */
+export const MAX_MUTATION_BODY_BYTES = 8 * 1024 * 1024;
 
 /**
  * Outcome of a workshop mutation, returned as action data rather than thrown
@@ -76,6 +79,7 @@ const FAILURE_STATUS: Readonly<Record<ActionFailureReason, number>> = {
   forbidden: 403,
   invalid: 400,
   "not-found": 404,
+  "too-large": 413,
   unauthenticated: 401,
   unprocessable: 422,
 };
@@ -90,32 +94,62 @@ export const decodeForm = <A, I extends Record<string, unknown>>(
   );
 
 /**
- * Run a `WorkspaceStore` program against the workspace of the request's
- * verified uid, for a mutation. Refuses cross-site requests and requests
- * with no session. `onError` turns the program's own failures into inline
- * results; anything it leaves undefined propagates to the ErrorBoundary.
+ * Gate a mutation before its body is read: refuse cross-site requests,
+ * oversized bodies and requests with no session. Returns the verified uid.
+ * Cheap checks run first so a rejected request never costs a body parse or
+ * a Firestore read.
  */
+export const authorizeMutationEffect = (
+  request: Request,
+): Effect.Effect<ActionResult<string>, IdentityError, IdentityVerifier> =>
+  Effect.gen(function* () {
+    if (!isSameOrigin(request)) return failure("forbidden", "Cross-site request refused");
+    const declared = Number(request.headers.get("content-length") ?? "0");
+    if (declared > MAX_MUTATION_BODY_BYTES) return failure("too-large", "That request is too large.");
+    const identity = yield* getVerifiedIdentityStrict(request);
+    if (Option.isNone(identity)) {
+      return failure("unauthenticated", "Your session has expired. Reload the page and try again.");
+    }
+    return { ok: true, value: identity.value.uid };
+  });
+
+/**
+ * Run a `WorkspaceStore` program against `uid`'s workspace. `onError` turns
+ * the program's own failures into inline results; anything it leaves
+ * undefined propagates to the ErrorBoundary.
+ */
+export const runMutationEffect = <A, E, StoreError>(
+  uid: string,
+  program: Effect.Effect<A, E, WorkspaceStore>,
+  storeFor: (uid: string) => Layer.Layer<WorkspaceStore, StoreError>,
+  onError: (error: E | StoreError) => ActionResult<never> | undefined,
+): Effect.Effect<ActionResult<A>, E | StoreError> =>
+  program.pipe(
+    Effect.provide(storeFor(uid)),
+    Effect.map((value): ActionResult<A> => ({ ok: true, value })),
+    Effect.catchAll((error) => {
+      const handled = onError(error);
+      return handled === undefined ? Effect.fail(error) : Effect.succeed(handled);
+    }),
+  );
+
+/** `authorizeMutationEffect` then `runMutationEffect`, for callers that hold no body. */
 export const mutateWorkspaceEffect = <A, E, StoreError>(
   request: Request,
   program: Effect.Effect<A, E, WorkspaceStore>,
   storeFor: (uid: string) => Layer.Layer<WorkspaceStore, StoreError>,
   onError: (error: E | StoreError) => ActionResult<never> | undefined,
 ): Effect.Effect<ActionResult<A>, E | IdentityError | StoreError, IdentityVerifier> =>
-  Effect.gen(function* () {
-    if (!isSameOrigin(request)) return failure("forbidden", "Cross-site request refused");
-    const identity = yield* getVerifiedIdentityStrict(request);
-    if (Option.isNone(identity)) {
-      return failure("unauthenticated", "Your session has expired. Reload the page and try again.");
-    }
-    return yield* program.pipe(
-      Effect.provide(storeFor(identity.value.uid)),
-      Effect.map((value): ActionResult<A> => ({ ok: true, value })),
-      Effect.catchAll((error) => {
-        const handled = onError(error);
-        return handled === undefined ? Effect.fail(error) : Effect.succeed(handled);
-      }),
-    );
+  authorizeMutationEffect(request).pipe(
+    Effect.flatMap((auth) => (auth.ok ? runMutationEffect(auth.value, program, storeFor, onError) : Effect.succeed(auth))),
+  );
+
+/** Action helper: authorize before touching the body. Returns the uid or an inline failure. */
+export function authorizeMutation(request: Request): Promise<ActionResult<string>> {
+  return runAction(authorizeMutationEffect(request).pipe(Effect.provide(IdentityVerifierLive)), {
+    spanName: "workshop.authorize",
   });
+}
 
 export function loadWorkspace<A, E extends Tagged>(
   request: Request,
@@ -134,21 +168,19 @@ export function loadWorkspace<A, E extends Tagged>(
   return runLoader(effect, { errorMap, spanName: options.spanName });
 }
 
-export function mutateWorkspace<A, E extends Tagged>(
-  request: Request,
+/** Wrap an `ActionResult` as action data carrying the matching HTTP status. */
+export function respond<A>(result: ActionResult<A>) {
+  return data(result, { status: result.ok ? 200 : result.status });
+}
+
+/** Action helper: run a write program for an authorized uid. */
+export function runMutation<A, E extends Tagged>(
+  uid: string,
   program: Effect.Effect<A, E, WorkspaceStore>,
   options: {
     readonly onError: (error: E | WorkspaceStoreError) => ActionResult<never> | undefined;
     readonly spanName: string;
   },
 ): Promise<ActionResult<A>> {
-  const effect = mutateWorkspaceEffect(request, program, WorkspaceStoreLive, options.onError).pipe(
-    Effect.provide(IdentityVerifierLive),
-  );
-  return runAction(effect, { spanName: options.spanName });
-}
-
-/** Wrap an `ActionResult` as action data carrying the matching HTTP status. */
-export function respond<A>(result: ActionResult<A>) {
-  return data(result, { status: result.ok ? 200 : result.status });
+  return runAction(runMutationEffect(uid, program, WorkspaceStoreLive, options.onError), { spanName: options.spanName });
 }

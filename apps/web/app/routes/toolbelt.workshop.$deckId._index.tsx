@@ -25,7 +25,7 @@ import { WorkspaceGate } from "~/features/workshop/WorkspaceGate";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { useNotify } from "~/lib/notify";
 import { runLoader } from "~/lib/run-effect";
-import { decodeForm, failure, loadWorkspace, mutateWorkspace, respond } from "~/lib/workshop.server";
+import { authorizeMutation, decodeForm, failure, loadWorkspace, respond, runMutation } from "~/lib/workshop.server";
 
 const SaveDeckSchema = Schema.Struct({
   archetype: Schema.optionalWith(Schema.String, { default: () => "" }),
@@ -38,7 +38,7 @@ const SaveDeckSchema = Schema.Struct({
 const AddGameSchema = Schema.Struct({
   intent: Schema.Literal("add-game"),
   localPlayerName: Schema.optional(Schema.NonEmptyString),
-  rawLog: Schema.compose(Schema.Trim, Schema.NonEmptyString),
+  rawLog: Schema.String.pipe(Schema.filter((log) => log.trim().length > 0)),
 });
 
 const ConfirmArchetypeSchema = Schema.Struct({
@@ -68,6 +68,9 @@ const loadProfiles = () =>
 
 export async function action({ params, request }: ActionFunctionArgs) {
   const deckId = params.deckId ?? "";
+  const auth = await authorizeMutation(request);
+  if (!auth.ok) return respond(auth);
+  const uid = auth.value;
   const form = await request.formData();
   const input = await Effect.runPromise(Effect.either(decodeForm(form, DeckRouteSchema)));
   if (input._tag === "Left") return respond(failure("invalid", "That request was malformed."));
@@ -75,8 +78,8 @@ export async function action({ params, request }: ActionFunctionArgs) {
   switch (input.right.intent) {
     case "add-game": {
       const profiles = await loadProfiles();
-      const result = await mutateWorkspace(
-        request,
+      const result = await runMutation(
+        uid,
         addGame({ deckId, localPlayerName: input.right.localPlayerName, profiles, rawLog: input.right.rawLog }),
         {
           onError: (error) =>
@@ -92,21 +95,21 @@ export async function action({ params, request }: ActionFunctionArgs) {
       return respond(result);
     }
     case "confirm-archetype": {
-      const result = await mutateWorkspace(request, confirmOpponentArchetype(input.right.gameId, input.right.value), {
+      const result = await runMutation(uid, confirmOpponentArchetype(deckId, input.right.gameId, input.right.value), {
         onError: notFound,
         spanName: "workshop.confirmArchetype",
       });
       return respond(result);
     }
     case "delete-game": {
-      const result = await mutateWorkspace(request, deleteGame(input.right.gameId), {
-        onError: () => undefined,
+      const result = await runMutation(uid, deleteGame(deckId, input.right.gameId), {
+        onError: notFound,
         spanName: "workshop.deleteGame",
       });
       return respond(result);
     }
     case "save-deck": {
-      const result = await mutateWorkspace(request, saveDeck(deckId, input.right), {
+      const result = await runMutation(uid, saveDeck(deckId, input.right), {
         onError: notFound,
         spanName: "workshop.saveDeck",
       });
@@ -255,7 +258,7 @@ function DeckEditor({
   // Hide the game while its delete is in flight; the list reconciles on revalidation.
   const deletingId = deleteFetcher.state !== "idle" ? deleteFetcher.formData?.get("gameId") : null;
   const visibleGames = games.filter((game) => game.id !== deletingId);
-  const deleteError = deleteFetcher.data?.ok === false ? deleteFetcher.data.error : null;
+  const deleteError = deleteFetcher.state === "idle" && deleteFetcher.data?.ok === false ? deleteFetcher.data.error : null;
 
   useEffect(() => {
     if (deleteFetcher.state === "idle" && deleteFetcher.data?.ok === true) {
@@ -374,7 +377,7 @@ function DeckForm({
 }) {
   const [archetype, setArchetype] = useState(deck.archetype ?? "");
   const isSaving = fetcher.state !== "idle";
-  const saveError = fetcher.data?.ok === false ? fetcher.data.error : null;
+  const saveError = fetcher.state === "idle" && fetcher.data?.ok === false ? fetcher.data.error : null;
 
   return (
     <fetcher.Form
@@ -440,7 +443,7 @@ function GameRow({
   const pendingValue = archetypeFetcher.state !== "idle" ? archetypeFetcher.formData?.get("value") : null;
   const archetypeValue =
     typeof pendingValue === "string" ? pendingValue : game.opponentArchetype ?? game.opponentArchetypeDetected ?? "unknown";
-  const archetypeError = archetypeFetcher.data?.ok === false ? archetypeFetcher.data.error : null;
+  const archetypeError = archetypeFetcher.state === "idle" && archetypeFetcher.data?.ok === false ? archetypeFetcher.data.error : null;
 
   return (
     <li className="group flex items-center justify-between rounded-xl border border-border/50 bg-surface-raised p-4 hover:border-brand/50 transition-colors">

@@ -3,7 +3,7 @@ import { Data, Effect, Layer, Schema } from "effect";
 import { describe, expect, it, vi } from "vitest";
 
 import { AUTH_COOKIE_NAME, IdentityError, IdentityVerifier } from "./auth/identity.server";
-import { decodeForm, failure, loadWorkspaceEffect, mutateWorkspaceEffect } from "./workshop.server";
+import { decodeForm, failure, loadWorkspaceEffect, MAX_MUTATION_BODY_BYTES, mutateWorkspaceEffect } from "./workshop.server";
 
 const FakeVerifier = Layer.succeed(IdentityVerifier, {
   createSession: () => Effect.fail(new IdentityError({ message: "unused", reason: "invalid" })),
@@ -125,6 +125,20 @@ describe("mutateWorkspaceEffect", () => {
       ),
     );
     expect(exit._tag).toBe("Failure");
+  });
+
+  it("rejects an oversized body before reading identity", async () => {
+    const storeFor = vi.fn(() => InMemoryWorkspaceStoreLayer);
+    const result = await Effect.runPromise(
+      mutateWorkspaceEffect(
+        post("session:alice", { "content-length": String(MAX_MUTATION_BODY_BYTES + 1), "sec-fetch-site": "same-origin" }),
+        whoami,
+        storeFor,
+        noop,
+      ).pipe(Effect.provide(FakeVerifier)),
+    );
+    expect(result).toMatchObject({ ok: false, reason: "too-large", status: 413 });
+    expect(storeFor).not.toHaveBeenCalled();
   });
 
   it("fails rather than reporting unauthenticated when the verifier is unavailable", async () => {

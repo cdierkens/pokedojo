@@ -19,7 +19,7 @@ import { useWorkspaceSession } from "~/features/workshop/useWorkspaceSession";
 import { WorkspaceGate } from "~/features/workshop/WorkspaceGate";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { useNotify } from "~/lib/notify";
-import { decodeForm, failure, loadWorkspace, mutateWorkspace, respond } from "~/lib/workshop.server";
+import { authorizeMutation, decodeForm, failure, loadWorkspace, MAX_MUTATION_BODY_BYTES, respond, runMutation } from "~/lib/workshop.server";
 
 const CreateDeckSchema = Schema.Struct({
   intent: Schema.Literal("create-deck"),
@@ -39,13 +39,16 @@ const ImportBundleSchema = Schema.Struct({
 const WorkshopSchema = Schema.Union(CreateDeckSchema, DeleteDeckSchema, ImportBundleSchema);
 
 export async function action({ request }: ActionFunctionArgs) {
+  const auth = await authorizeMutation(request);
+  if (!auth.ok) return respond(auth);
+  const uid = auth.value;
   const form = await request.formData();
   const input = await Effect.runPromise(Effect.either(decodeForm(form, WorkshopSchema)));
   if (input._tag === "Left") return respond(failure("invalid", "That request was malformed."));
 
   switch (input.right.intent) {
     case "create-deck": {
-      const result = await mutateWorkspace(request, createDeck(input.right.name), {
+      const result = await runMutation(uid, createDeck(input.right.name), {
         onError: () => undefined,
         spanName: "workshop.createDeck",
       });
@@ -53,16 +56,19 @@ export async function action({ request }: ActionFunctionArgs) {
       return respond(result);
     }
     case "delete-deck": {
-      const result = await mutateWorkspace(request, deleteDeck(input.right.deckId), {
+      const result = await runMutation(uid, deleteDeck(input.right.deckId), {
         onError: () => undefined,
         spanName: "workshop.deleteDeck",
       });
       return respond(result);
     }
     case "import-bundle": {
+      if (input.right.bundle.size > MAX_MUTATION_BODY_BYTES) {
+        return respond(failure("too-large", "That backup file is too large to import."));
+      }
       const text = await input.right.bundle.text();
       const program = parseBundleJson(text).pipe(Effect.flatMap(importBundleEffect));
-      const result = await mutateWorkspace(request, program, {
+      const result = await runMutation(uid, program, {
         onError: (error) => {
           switch (error._tag) {
             case "BundleSyntaxError":
@@ -112,12 +118,12 @@ export default function WorkshopIndex() {
   const deleteFetcher = useFetcher<ActionResult<void>>();
 
   const isCreating = createFetcher.state !== "idle";
-  const createError = createFetcher.data?.ok === false ? createFetcher.data.error : null;
+  const createError = createFetcher.state === "idle" && createFetcher.data?.ok === false ? createFetcher.data.error : null;
 
   // Hide the deck while its delete is in flight; the list reconciles on revalidation.
   const deletingId = deleteFetcher.state !== "idle" ? deleteFetcher.formData?.get("deckId") : null;
   const visibleDecks = decks.filter((deck) => deck.id !== deletingId);
-  const deleteError = deleteFetcher.data?.ok === false ? deleteFetcher.data.error : null;
+  const deleteError = deleteFetcher.state === "idle" && deleteFetcher.data?.ok === false ? deleteFetcher.data.error : null;
 
   useEffect(() => {
     if (deleteFetcher.state === "idle" && deleteFetcher.data?.ok === true) {
