@@ -168,6 +168,9 @@ import { CardSearch, CardSearchLive } from "@pokedojo/db";
 one collection subtree NOT owned by the ingest pipeline: the web client
 writes it directly via the Firebase client SDK behind the `WorkspaceStore`
 Effect service, per `docs/adr/0007-firebase-client-writes-for-workspaces.md`.
-**This is being reversed** — new workspace work should read/write through the
-server layer, not extend the client Firestore path. See
+**This is being reversed** (`docs/adr/0008-server-verified-identity-and-workspace-writes.md`)
+— new workspace work should read/write through the server layer, not extend
+the client Firestore path. Server side, provide `WorkspaceStoreLive(uid)` from
+`@pokedojo/db` per request with the verified uid; it implements the same
+`WorkspaceStore` tag against the same document paths. See
 [client-data-access.md](./client-data-access.md) before touching this area.

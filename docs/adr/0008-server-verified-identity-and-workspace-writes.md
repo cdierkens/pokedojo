@@ -1,0 +1,58 @@
+# ADR 0008: Server-verified identity and server-authoritative Workspace writes
+
+**Status:** accepted
+**Supersedes:** ADR-0005 (cookie session before auth), ADR-0007 (Firebase client writes for workspaces)
+
+## Context
+
+ADR-0005 deferred real auth by keying Dojo progress to an anonymous per-device
+cookie. ADR-0007 deferred server auth a different way — it let the Firebase
+**client** SDK write Workshop data (`workspaces/{uid}/…`) directly, using
+`persistentLocalCache` for local-first, offline-capable storage, specifically
+so no sync code needed to be owned server-side.
+
+Both deferrals are now the blocker. Dojo progress can't sync across devices
+(device-keyed, not person-keyed) and Workshop is about to grow into a full
+deck tool, kata tracking, and other saved-user features that need a
+server-authoritative data model to build on.
+
+## Decision
+
+- **Establish server-verified identity first, independently** (#400). The
+  client exchanges its Firebase ID token at a resource route; the server
+  verifies it with the Admin SDK and sets an httpOnly session cookie. This
+  extends the existing `pokedojo-session` cookie mechanism from ADR-0005
+  rather than standing up a second, parallel session system.
+- **#400 ships on its own release**, before any consumer adopts it. Dojo
+  progress (#405) and Workshop (#401–#404) each migrate to verified identity
+  independently, on their own timelines, not as one atomic chain.
+- **Workshop moves to server-authoritative writes** (#401–#404): a
+  server-side `WorkspaceStore` adapter, reads and writes moved onto loaders
+  and actions, and the client Firestore path deleted with `firestore.rules`
+  locked down. This reverses ADR-0007's client-write model.
+- **Mutations adopt `useFetcher`-based optimistic UI** as part of #403, not
+  as later polish — the round trip is rendered from `fetcher.formData`
+  immediately and rolled back on failure. This is the standard React Router
+  pattern for masking server-round-trip latency without owning sync code.
+
+## Consequences
+
+- **Offline-first Workshop editing is dropped, deliberately.** ADR-0007's
+  guarantee (view/edit decks with no network via `persistentLocalCache`) no
+  longer holds once #404 deletes the client Firestore path. This is an
+  accepted trade-off, not a gap to be quietly reclaimed — there is no planned
+  service-worker or local-cache follow-up at this time. If offline editing is
+  needed later, it requires a new decision, not an assumed carry-over from
+  this one.
+- Every Workshop read/write becomes a server round trip; perceived latency is
+  addressed via optimistic UI, not local-first storage.
+- Firebase Auth stays on the client (sign-in, linking, sign-out); only client
+  **Firestore** access is removed.
+- The `pokedojo-session` cookie is extended to carry verified-uid state
+  rather than replaced.
+- #401–#404 land sequentially in a single-developer, dev-then-release
+  workflow with no independent production deploys between them, so there is
+  no real window where client and server writers are simultaneously live
+  against production data. No dual-writer test is required under this
+  workflow; if deploys become independent (e.g. a team with staged rollouts),
+  this assumption must be revisited and a coexistence-window test added.
