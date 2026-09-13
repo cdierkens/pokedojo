@@ -1,6 +1,6 @@
 # Web clients write user Workspaces to Firestore directly
 
-**Status:** accepted
+**Status:** superseded by [ADR-0008](./0008-server-verified-identity-and-workspace-writes.md)
 
 Workshop data (Decks, DeckVersions, Games) needed durable, cross-device,
 offline-capable storage, but the architecture rule said `apps/ingest` is the
