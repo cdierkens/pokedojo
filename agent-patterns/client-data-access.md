@@ -36,7 +36,7 @@ deliberately; see ADR-0008 for the trade-off.
 ## Deploying `firestore.rules`
 
 Rules are **not** deployed by CI. After changing `firestore.rules`, run
-`pnpm deploy:rules --project pokemon-496719` (dev and prod share the Firebase
+`pnpm deploy:rules` (dev and prod share the Firebase
 project). Until deployed, the live rules are whatever was last pushed — merging
 alone changes nothing.
 
