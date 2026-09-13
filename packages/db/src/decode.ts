@@ -55,6 +55,25 @@ const formatIssue = (error: ParseError): string => {
   return remaining > 0 ? `${summary} (+${remaining} more)` : summary;
 };
 
+export interface DropUndecodableDocParams {
+  readonly collection: string;
+  readonly docId: string;
+  readonly issue: string;
+  readonly operation: string;
+}
+
+/**
+ * The drop-and-warn half of the policy, for readers whose decode step is
+ * not a plain Schema (e.g. a lazy migration). Logs and succeeds with `null`.
+ */
+export const dropUndecodableDoc = (params: DropUndecodableDocParams): Effect.Effect<null> =>
+  Effect.as(
+    Effect.logWarning(
+      `Dropped undecodable Firestore document: collection=${params.collection} docId=${params.docId} operation=${params.operation} issue=${params.issue}`,
+    ),
+    null,
+  );
+
 /**
  * Decode a single Firestore document. An undecodable document never fails
  * the caller — it logs a warning and the Effect succeeds with `null`.
@@ -64,12 +83,12 @@ export const decodeFirestoreDoc =
   (params: DecodeFirestoreDocParams): Effect.Effect<A | null> =>
     Schema.decodeUnknown(schema, { onExcessProperty: "ignore" })(params.raw).pipe(
       Effect.catchTag("ParseError", (error) =>
-        Effect.as(
-          Effect.logWarning(
-            `Dropped undecodable Firestore document: collection=${params.collection} docId=${params.docId} operation=${params.operation} issue=${formatIssue(error)}`,
-          ),
-          null,
-        ),
+        dropUndecodableDoc({
+          collection: params.collection,
+          docId: params.docId,
+          issue: formatIssue(error),
+          operation: params.operation,
+        }),
       ),
     );
 

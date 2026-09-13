@@ -88,3 +88,4 @@ export { ScenarioDocSchema, UserProgressDocSchema } from './schemas.js';
 export { ScopedDb, ScopedDbLayer, ScopedDbLive } from './scoped-db.js';
 export { MANUAL_FUNCTION_SEED } from './seed/card-functions-manual.js';
 export type { ManualFunctionSeed } from './seed/card-functions-manual.js';
+export { makeFirestoreWorkspaceStore, WorkspaceStoreLayer, WorkspaceStoreLive } from './workspace/workspace-store-firestore.js';
