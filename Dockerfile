@@ -24,7 +24,7 @@ RUN ls apps/web/build/server/index.js
 # Create production-ready standalone directory
 RUN pnpm --filter web deploy --prod /app/out
 # Copy build artifacts into the deploy output
-RUN cp -r apps/web/build /app/out/build
+RUN cp -r apps/web/build /app/out/build && cp apps/web/server.js /app/out/server.js
 
 FROM base AS runner
 WORKDIR /app
@@ -34,4 +34,4 @@ COPY --from=builder /app/out ./
 EXPOSE 8080
 ENV PORT=8080
 
-CMD ["node_modules/.bin/react-router-serve", "./build/server/index.js"]
+CMD ["node", "server.js"]
