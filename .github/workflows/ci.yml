@@ -122,8 +122,14 @@ jobs:
         run: bash scripts/with-firebase-emulators.sh pnpm --filter @pokedojo/db test:integration
       - name: Run web emulator tests (auth session, workspace store, rules)
         run: bash scripts/with-firebase-emulators.sh pnpm --filter web test:emulator
-      - name: Run Playwright E2E tests
-        run: bash scripts/with-firebase-emulators.sh --client-only pnpm --filter web test:e2e
+      # Workshop loaders read the workspace server-side, so its server must
+      # share the emulated auth + firestore the browser writes to.
+      - name: Run Playwright E2E tests (workshop, fully emulated)
+        run: bash scripts/with-firebase-emulators.sh pnpm --filter web test:e2e --project=workshop
+        env:
+          POKEDOJO_ENV: dev
+      - name: Run Playwright E2E tests (content, real dev Firestore)
+        run: bash scripts/with-firebase-emulators.sh --client-only pnpm --filter web test:e2e --project=content
         env:
           GOOGLE_APPLICATION_CREDENTIALS: /tmp/firestore-key.json
           GOOGLE_CLOUD_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}

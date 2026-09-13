@@ -34,6 +34,12 @@ server-authoritative data model to build on.
   server-side `WorkspaceStore` adapter, reads and writes moved onto loaders
   and actions, and the client Firestore path deleted with `firestore.rules`
   locked down. This reverses ADR-0007's client-write model.
+- **Reads land first (#402), with a guest fallback.** Loaders read the
+  workspace for the cookie's verified uid; a request with no valid session
+  gets empty/`null` data and the client revalidates once the token exchange
+  sets the cookie. The heal-on-read that re-derived stale game summaries no
+  longer writes back — it is a pure re-derivation on every read
+  (`refreshGameSummary` in `packages/logic`).
 - **Mutations adopt `useFetcher`-based optimistic UI** as part of #403, not
   as later polish — the round trip is rendered from `fetcher.formData`
   immediately and rolled back on failure. This is the standard React Router

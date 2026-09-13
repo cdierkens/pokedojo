@@ -37,9 +37,25 @@ to Firestore directly; it goes through the server.**
 
 ## What TO do
 
-- **New workspace reads** go through a server `loader` that calls a
-  Firestore-backed Effect service, same shape as `CardRepository` /
-  `CardSearch` in `reading-data.md`'s service inventory.
+- **Workspace reads** go through a server `loader`. Write the read as an
+  Effect program against the `WorkspaceStore` Tag (see
+  `apps/web/app/features/workshop/loaders.ts`, tested with
+  `InMemoryWorkspaceStoreLayer`) and run it with `loadWorkspace(request,
+  program, { guest, spanName })` from `~/lib/workshop.server`. It resolves the
+  verified uid, provides `WorkspaceStoreLive(uid)`, and returns `{ data,
+  sessionUid }` — `guest` with `sessionUid: null` when the request carries no
+  valid session, never another user's data.
+- **Pages loaded before the session cookie existed** (first visit, sign-in,
+  sign-out) must revalidate once it lands: call
+  `useWorkspaceSession(sessionUid)` in the route component and wrap the
+  workspace content in `WorkspaceGate` with the status it returns
+  (`connecting` / `failed` / `ready`) so the page never shows a false empty or
+  not-found state. It listens to the `session-signal` that `syncSessionCookie`
+  fires on success or failure — not `onIdTokenChanged`, which fires before the
+  cookie is set.
+- **Auth outage ≠ guest.** `loadWorkspace` uses `getVerifiedIdentityStrict`:
+  absent/expired/invalid cookies are "no session", but an unavailable verifier
+  fails the loader (503) rather than serving an empty workspace.
 - **New workspace writes** go through a server `action` (see
   `react-router-forms.md`), not a client `setDoc`/`deleteDoc` call.
 - **Identity in loaders/actions** comes from `~/lib/auth/identity.server`:

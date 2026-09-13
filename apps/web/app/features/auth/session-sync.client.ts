@@ -2,6 +2,8 @@ import type { User } from "firebase/auth";
 
 import { Data, Effect } from "effect";
 
+import { notifySessionSynced, notifySessionSyncFailed } from "./session-signal";
+
 export class SessionSyncError extends Data.TaggedError("SessionSyncError")<{
   readonly cause?: unknown;
   readonly message: string;
@@ -41,6 +43,8 @@ export const syncSessionCookie = (user: User): Effect.Effect<void, SessionSyncEr
         "session exchange failed",
       ),
     ),
+    Effect.tap(() => Effect.sync(() => notifySessionSynced(user.uid))),
+    Effect.tapError(() => Effect.sync(() => notifySessionSyncFailed())),
   );
 
 export const clearSessionCookie = (): Effect.Effect<void, SessionSyncError> =>
