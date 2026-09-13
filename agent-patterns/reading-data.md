@@ -162,15 +162,14 @@ import { CardSearch, CardSearchLive } from "@pokedojo/db";
 
 **❌ Making a script "just call Firestore directly" instead of adding it to `@pokedojo/db`.** Every consumer should be behind a service so tests can inject a fake and future backend swaps (e.g., a search service upgrade to Typesense) don't require touching every call site.
 
-## Exception: user Workspaces (client-written — being migrated away from)
+## User Workspaces (server-written, per verified uid)
 
-`workspaces/{uid}/…` (Workshop Decks, DeckVersions, Games) is currently the
-one collection subtree NOT owned by the ingest pipeline: the web client
-writes it directly via the Firebase client SDK behind the `WorkspaceStore`
-Effect service, per `docs/adr/0007-firebase-client-writes-for-workspaces.md`.
-**This is being reversed** (`docs/adr/0008-server-verified-identity-and-workspace-writes.md`)
-— new workspace work should read/write through the server layer, not extend
-the client Firestore path. Server side, provide `WorkspaceStoreLive(uid)` from
-`@pokedojo/db` per request with the verified uid; it implements the same
-`WorkspaceStore` tag against the same document paths. See
+`workspaces/{uid}/…` (Workshop Decks, DeckVersions, Games) is the one
+collection subtree NOT written by the ingest pipeline: the **web server**
+writes it from route `action`s, per
+`docs/adr/0008-server-verified-identity-and-workspace-writes.md`. Provide
+`WorkspaceStoreLive(uid)` from `@pokedojo/db` per request with the uid
+verified from the session cookie; it implements the `WorkspaceStore` tag from
+`packages/logic`. The browser has no Firestore access at all —
+`firestore.rules` deny every client read/write. See
 [client-data-access.md](./client-data-access.md) before touching this area.

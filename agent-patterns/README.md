@@ -10,7 +10,7 @@ the "how to do it right" references; `docs/agents/` holds the domain/reference f
 |---|---|
 | Writing/modifying any `.ts` (Effect pipeline) | `effect-core.md` → `effect-schema.md` → `effect-layers.md` |
 | Reading data from an app path (CLI, loader, transformer) | `reading-data.md` |
-| Touching user workspace data (decks, versions, games) — client Firestore access is being removed | `client-data-access.md` |
+| Touching user workspace data (decks, versions, games) — server loaders/actions only, no client Firestore | `client-data-access.md` |
 | Adding a new ingest source | `adding-ingest-source.md` (+ `docs/agents/data-sources.md`) |
 | Understanding ingest dispatch / work lifecycle | `ingest-architecture.md` |
 | Building a React Router route | `react-router-routes.md` |
@@ -34,7 +34,7 @@ These are enforced, not optional — load before touching code:
 | File | Covers |
 |---|---|
 | `reading-data.md` | Every `@pokedojo/db` Effect service, when to use each, anti-patterns |
-| `client-data-access.md` | Workspace client-Firestore migration status — what NOT to build, where new work goes instead |
+| `client-data-access.md` | Workspace data goes through server loaders/actions; browser has no Firestore access — what NOT to build |
 | `effect-core.md` | `Effect.gen`, error handling, retry, composition |
 | `effect-schema.md` | `@effect/schema` validation, decodeUnknown, branded types |
 | `effect-layers.md` | `Context.Tag`, `Layer`, dependency injection |

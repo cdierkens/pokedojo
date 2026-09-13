@@ -24,13 +24,6 @@ vi.mock("firebase/auth", () => ({
   signInAnonymously: () => signInAnonymously(),
 }));
 
-vi.mock("firebase/firestore", () => ({
-  connectFirestoreEmulator: vi.fn(),
-  initializeFirestore: () => ({}),
-  persistentLocalCache: vi.fn(),
-  persistentMultipleTabManager: vi.fn(),
-}));
-
 describe("ensureUser", () => {
   beforeEach(() => {
     vi.resetModules();

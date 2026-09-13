@@ -3,9 +3,10 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   forbidOnly: !!process.env.CI,
   fullyParallel: true,
-  // `workshop` reads the workspace server-side, so its server must share the
-  // emulated auth + firestore the browser writes to; `content` needs real dev
-  // Firestore for glossary/articles. CI runs them under different env.
+  // `workshop` reads/writes the workspace server-side against emulated
+  // Firestore while the browser signs in against emulated Auth; `content`
+  // needs real dev Firestore for glossary/articles. CI runs them under
+  // different env.
   projects: [
     {
       name: "workshop",

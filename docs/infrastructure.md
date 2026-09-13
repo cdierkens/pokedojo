@@ -95,6 +95,13 @@ Cloud Scheduler (daily)
         → Update run status in Firestore
 ```
 
+## Firestore Security Rules
+
+`firestore.rules` (repo root) deny all client access; the web server and
+ingest use the Admin SDK, which bypasses rules. Rules are deployed manually,
+not by CI: `pnpm deploy:rules`. Tests:
+`pnpm test:emulator` (`apps/web/tests/emulator/firestore-rules.test.ts`).
+
 ## Web Services
 
 - **Dev:** Cloud Run `pokedojo-web-dev`

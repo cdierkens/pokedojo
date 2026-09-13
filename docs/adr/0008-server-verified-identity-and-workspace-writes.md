@@ -1,6 +1,6 @@
 # ADR 0008: Server-verified identity and server-authoritative Workspace writes
 
-**Status:** accepted
+**Status:** accepted — implemented (#400–#404 landed; `firestore.rules` now deny all client access)
 **Supersedes:** ADR-0005 (cookie session before auth), ADR-0007 (Firebase client writes for workspaces)
 
 ## Context
