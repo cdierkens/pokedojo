@@ -92,5 +92,30 @@ test.describe("Deck Workshop", () => {
     ]);
     const path = await download.path();
     expect(path).toBeTruthy();
+
+    // Import the same file back; the server action reports what it restored.
+    await page.locator('input[type="file"]').setInputFiles(path);
+    await expect(page.getByRole("status")).toHaveText(/Imported 1 deck\(s\), 1 version\(s\), 0 game\(s\)\./);
+    await expect(page.getByRole("heading", { name: /^Export Test$/ })).toBeVisible();
+  });
+
+  test("saving a deck records a new version and shows the result inline", async ({ page }) => {
+    await page.goto("/toolbelt/workshop");
+    await expect(page.getByText(/guest workspace/i)).toBeVisible({ timeout: 15_000 });
+    await page.getByPlaceholder("New deck name (optional)").fill("Save Test");
+    await page.getByRole("button", { name: /new deck/i }).click();
+    await expect(page.getByLabel("Deck name")).toHaveValue("Save Test");
+    // The route settles (manifest patch + post-action revalidation) shortly
+    // after landing; typing before that is lost to the remount.
+    await page.waitForLoadState("networkidle");
+
+    await page.getByLabel("Deck name").fill("Renamed Deck");
+    await page.getByLabel(/Decklist/).fill("Pokémon: 1\n1 Slowking SCR 58");
+    await page.getByRole("button", { name: /save deck/i }).click();
+
+    await expect(page.getByText("Deck saved")).toBeVisible();
+    await expect(page.getByLabel("Deck name")).toHaveValue("Renamed Deck");
+    await expect(page.getByText("Card preview")).toBeVisible();
+    await expect(page.getByLabel(/Decklist/)).toHaveValue(/Slowking/);
   });
 });

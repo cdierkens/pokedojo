@@ -1,6 +1,6 @@
 import type { ArchetypeProfileDoc, MatchupBaselineDoc } from "@pokedojo/db";
 import type { Deck, DeckVersion, Game } from "@pokedojo/types";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
+import type { ActionFunctionArgs, FetcherWithComponents, LoaderFunctionArgs } from "react-router";
 
 import { ArchetypeProfileQueries, ArchetypeProfileQueriesLayer, MatchupBaselineQueries, MatchupBaselineQueriesLayer } from "@pokedojo/db";
 import { buildMatchupDossier, resolveLineage, serializeDecklist } from "@pokedojo/logic";
@@ -249,6 +249,8 @@ function DeckEditor({
   const [pendingDeleteId, setPendingDeleteId] = useState<null | string>(null);
   const notify = useNotify();
   const deleteFetcher = useFetcher<ActionResult<void>>();
+  // Owned here, not by the keyed DeckForm, so the result outlives the remount a save triggers.
+  const saveFetcher = useFetcher<ActionResult<Deck>>();
 
   // Hide the game while its delete is in flight; the list reconciles on revalidation.
   const deletingId = deleteFetcher.state !== "idle" ? deleteFetcher.formData?.get("gameId") : null;
@@ -260,6 +262,10 @@ function DeckEditor({
       notify("Game deleted", { type: "success" });
     }
   }, [deleteFetcher.data, deleteFetcher.state, notify]);
+
+  useEffect(() => {
+    if (saveFetcher.state === "idle" && saveFetcher.data?.ok === true) notify("Deck saved", { type: "success" });
+  }, [saveFetcher.data, saveFetcher.state, notify]);
 
   const lineage = resolveLineage(deck.id, allDecks);
   const lineageDeckIds = new Set(lineage.decks.map((lineageDeck) => lineageDeck.id));
@@ -284,6 +290,7 @@ function DeckEditor({
       <DeckForm
         currentVersion={currentVersion}
         deck={deck}
+        fetcher={saveFetcher}
         key={`${deck.currentVersionId}:${String(deck.updatedAt)}`}
         profiles={profiles}
       />
@@ -357,21 +364,17 @@ function DeckEditor({
 function DeckForm({
   currentVersion,
   deck,
+  fetcher,
   profiles,
 }: {
   readonly currentVersion: DeckVersion | null;
   readonly deck: Deck;
+  readonly fetcher: FetcherWithComponents<ActionResult<Deck>>;
   readonly profiles: readonly ArchetypeProfileDoc[];
 }) {
-  const fetcher = useFetcher<ActionResult<Deck>>();
-  const notify = useNotify();
   const [archetype, setArchetype] = useState(deck.archetype ?? "");
   const isSaving = fetcher.state !== "idle";
   const saveError = fetcher.data?.ok === false ? fetcher.data.error : null;
-
-  useEffect(() => {
-    if (fetcher.state === "idle" && fetcher.data?.ok === true) notify("Deck saved", { type: "success" });
-  }, [fetcher.data, fetcher.state, notify]);
 
   return (
     <fetcher.Form
