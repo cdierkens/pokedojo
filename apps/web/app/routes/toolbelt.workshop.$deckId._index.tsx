@@ -1,41 +1,122 @@
 import type { ArchetypeProfileDoc, MatchupBaselineDoc } from "@pokedojo/db";
-import type { BattleLog, Deck, DeckVersion, Game } from "@pokedojo/types";
-import type { LoaderFunctionArgs } from "react-router";
+import type { Deck, DeckVersion, Game } from "@pokedojo/types";
+import type { ActionFunctionArgs, FetcherWithComponents, LoaderFunctionArgs } from "react-router";
 
 import { ArchetypeProfileQueries, ArchetypeProfileQueriesLayer, MatchupBaselineQueries, MatchupBaselineQueriesLayer } from "@pokedojo/db";
-import {
-  buildMatchupDossier,
-  collectOpponentCardNames,
-  deriveGameSummary,
-  detectOpponentArchetype,
-  detectPlayers,
-  parseBattleLog,
-  parseDecklist,
-  resolveLineage,
-  serializeDecklist,
-  toDecklist,
-  WorkspaceStore,
-} from "@pokedojo/logic";
+import { buildMatchupDossier, resolveLineage, serializeDecklist } from "@pokedojo/logic";
 import { Badge, Button, Callout, ConfirmDialog, EmptyState, Field, Input, Textarea } from "@pokedojo/ui";
-import { Effect, Either, Option } from "effect";
+import { Effect, Schema } from "effect";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
-import { Link, useLoaderData, useNavigate, useRevalidator } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, redirect, useFetcher, useLoaderData } from "react-router";
 
 import type { DeckDetail as DeckDetailData } from "~/features/workshop/loaders";
+import type { AddGameOutcome } from "~/features/workshop/mutations";
+import type { ActionResult } from "~/lib/workshop.server";
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { DeckList } from "~/features/decklist";
 import { ArchetypeSelect } from "~/features/workshop/ArchetypeSelect";
 import { loadDeckDetail } from "~/features/workshop/loaders";
 import { MatchupTable } from "~/features/workshop/MatchupTable";
+import { addGame, confirmOpponentArchetype, deleteGame, saveDeck } from "~/features/workshop/mutations";
 import { useWorkspaceSession } from "~/features/workshop/useWorkspaceSession";
 import { WorkspaceGate } from "~/features/workshop/WorkspaceGate";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { useNotify } from "~/lib/notify";
 import { runLoader } from "~/lib/run-effect";
-import { runWorkshop } from "~/lib/run-workshop";
-import { loadWorkspace } from "~/lib/workshop.server";
+import { authorizeMutation, decodeForm, failure, loadWorkspace, respond, runMutation } from "~/lib/workshop.server";
+
+const SaveDeckSchema = Schema.Struct({
+  archetype: Schema.optionalWith(Schema.String, { default: () => "" }),
+  decklistText: Schema.optionalWith(Schema.String, { default: () => "" }),
+  intent: Schema.Literal("save-deck"),
+  name: Schema.optionalWith(Schema.String, { default: () => "" }),
+  notes: Schema.optionalWith(Schema.String, { default: () => "" }),
+});
+
+const AddGameSchema = Schema.Struct({
+  intent: Schema.Literal("add-game"),
+  localPlayerName: Schema.optional(Schema.NonEmptyString),
+  rawLog: Schema.String.pipe(Schema.filter((log) => log.trim().length > 0)),
+});
+
+const ConfirmArchetypeSchema = Schema.Struct({
+  gameId: Schema.NonEmptyString,
+  intent: Schema.Literal("confirm-archetype"),
+  value: Schema.NonEmptyString,
+});
+
+const DeleteGameSchema = Schema.Struct({
+  gameId: Schema.NonEmptyString,
+  intent: Schema.Literal("delete-game"),
+});
+
+const DeckRouteSchema = Schema.Union(SaveDeckSchema, AddGameSchema, ConfirmArchetypeSchema, DeleteGameSchema);
+
+const notFound = (error: { readonly _tag: string }) =>
+  error._tag === "WorkshopNotFoundError" ? failure("not-found", "That item is no longer in your workshop.") : undefined;
+
+const loadProfiles = () =>
+  runLoader(
+    Effect.gen(function* () {
+      const queries = yield* ArchetypeProfileQueries;
+      return yield* queries.listAll();
+    }).pipe(Effect.provide(ArchetypeProfileQueriesLayer)),
+    { spanName: "workshop.deck.profiles" },
+  );
+
+export async function action({ params, request }: ActionFunctionArgs) {
+  const deckId = params.deckId ?? "";
+  const auth = await authorizeMutation(request);
+  if (!auth.ok) return respond(auth);
+  const uid = auth.value;
+  const form = await request.formData();
+  const input = await Effect.runPromise(Effect.either(decodeForm(form, DeckRouteSchema)));
+  if (input._tag === "Left") return respond(failure("invalid", "That request was malformed."));
+
+  switch (input.right.intent) {
+    case "add-game": {
+      const profiles = await loadProfiles();
+      const result = await runMutation(
+        uid,
+        addGame({ deckId, localPlayerName: input.right.localPlayerName, profiles, rawLog: input.right.rawLog }),
+        {
+          onError: (error) =>
+            error._tag === "UnmatchedBattleLogLineError"
+              ? failure("unprocessable", `Line ${String(error.lineNumber)} of that log couldn't be read: ${error.line}`)
+              : notFound(error),
+          spanName: "workshop.addGame",
+        },
+      );
+      if (result.ok && result.value._tag === "saved") {
+        return redirect(`/toolbelt/workshop/${deckId}/${result.value.game.id}`);
+      }
+      return respond(result);
+    }
+    case "confirm-archetype": {
+      const result = await runMutation(uid, confirmOpponentArchetype(deckId, input.right.gameId, input.right.value), {
+        onError: notFound,
+        spanName: "workshop.confirmArchetype",
+      });
+      return respond(result);
+    }
+    case "delete-game": {
+      const result = await runMutation(uid, deleteGame(deckId, input.right.gameId), {
+        onError: notFound,
+        spanName: "workshop.deleteGame",
+      });
+      return respond(result);
+    }
+    case "save-deck": {
+      const result = await runMutation(uid, saveDeck(deckId, input.right), {
+        onError: notFound,
+        spanName: "workshop.saveDeck",
+      });
+      return respond(result);
+    }
+  }
+}
 
 export default function DeckDetail() {
   const { baselines, detail, profiles, sessionUid } = useLoaderData<typeof loader>();
@@ -92,66 +173,68 @@ export function meta() {
   });
 }
 
-async function addGame(args: {
-  readonly deckId: string;
-  readonly deckVersionId: string;
-  readonly localPlayerName: string;
-  readonly opponentName: string;
-  readonly profiles: readonly ArchetypeProfileDoc[];
-  readonly rawLog: string;
-}): Promise<Game> {
-  const parsed = await Effect.runPromise(parseBattleLog(args.rawLog, { localPlayerName: args.localPlayerName }));
-  const summary = deriveGameSummary(parsed, { localPlayerName: args.localPlayerName });
-  const opponentCardNames = collectOpponentCardNames(parsed, args.opponentName);
-  const detectedArchetype = detectOpponentArchetype({ opponentCardNames, profiles: args.profiles })[0]?.archetype ?? null;
-  const now = Date.now();
-  const gameId = `game-${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  const game: Game = {
-    createdAt: now,
-    deckId: args.deckId,
-    deckVersionId: args.deckVersionId,
-    id: gameId,
-    localPlayerName: args.localPlayerName,
-    opponentArchetype: null,
-    opponentArchetypeDetected: detectedArchetype,
-    opponentName: args.opponentName,
-    rawLog: args.rawLog,
-    summary,
-  };
-  await runWorkshop(
-    Effect.gen(function* () {
-      const store = yield* WorkspaceStore;
-      yield* store.saveGame(game);
-    }),
-  );
-  return game;
-}
+/**
+ * Paste-a-log form. The server detects players; when the log is ambiguous
+ * it answers with the candidate names and the picker resubmits the same
+ * log with the chosen local player. On success the action redirects to the
+ * saved game.
+ */
+function AddGameForm() {
+  const fetcher = useFetcher<ActionResult<AddGameOutcome>>();
+  const isPending = fetcher.state !== "idle";
+  const outcome = isPending ? undefined : fetcher.data;
+  const ambiguousNames = outcome?.ok === true && outcome.value._tag === "ambiguous" ? outcome.value.names : null;
+  const error =
+    outcome?.ok === false
+      ? outcome.error
+      : outcome?.ok === true && outcome.value._tag === "unparseable"
+        ? "That game log couldn't be parsed for player names. Check that it includes both player names, then try again."
+        : null;
 
-function collectPlayerNamesForPicker(parsed: BattleLog): readonly string[] {
-  const names = new Set<string>();
-  for (const phase of parsed.phases) {
-    const turn = /^(.+?)['’]s Turn$/u.exec(phase.plainTextPhaseTitle);
-    const turnName = turn?.[1];
-    if (turnName !== undefined) names.add(turnName);
-    for (const main of phase.mainEntries) {
-      const playerName = main.event.groups.playerName;
-      if (playerName !== undefined) names.add(playerName);
-    }
-  }
-  return [...names].sort((a, b) => a.localeCompare(b));
-}
-
-async function confirmOpponentArchetype(gameId: string, value: string): Promise<void> {
-  await runWorkshop(
-    Effect.gen(function* () {
-      const store = yield* WorkspaceStore;
-      const gameOpt = yield* store.getGame(gameId);
-      if (Option.isNone(gameOpt)) return;
-      yield* store.saveGame({
-        ...gameOpt.value,
-        opponentArchetype: value === "unknown" ? null : value,
-      });
-    }),
+  return (
+    <fetcher.Form className="space-y-4 mb-6 rounded-xl border border-border/50 bg-surface-raised p-6" method="post">
+      <Field htmlFor="raw-log" label="Paste game log">
+        <Textarea
+          className="font-mono text-xs"
+          disabled={isPending}
+          id="raw-log"
+          name="rawLog"
+          placeholder="Setup&#10;X chose tails for the opening coin flip."
+          required
+          rows={10}
+        />
+      </Field>
+      {ambiguousNames !== null && (
+        <Callout title="Which player are you?" variant="caution">
+          <div className="mt-3 flex flex-wrap gap-2">
+            {ambiguousNames.map((name) => (
+              <Button
+                key={name}
+                onClick={(e) => {
+                  const body = new FormData(e.currentTarget.form ?? undefined);
+                  body.set("intent", "add-game");
+                  body.set("localPlayerName", name);
+                  void fetcher.submit(body, { method: "post" });
+                }}
+                size="sm"
+                type="button"
+                variant="outline"
+              >
+                {name}
+              </Button>
+            ))}
+          </div>
+        </Callout>
+      )}
+      {error !== null && (
+        <Callout title="Could not save game" variant="critical">
+          {error}
+        </Callout>
+      )}
+      <Button isLoading={isPending} name="intent" type="submit" value="add-game">
+        {isPending ? "Parsing…" : "Parse & save"}
+      </Button>
+    </fetcher.Form>
   );
 }
 
@@ -165,19 +248,27 @@ function DeckEditor({
   readonly profiles: readonly ArchetypeProfileDoc[];
 }) {
   const { allDecks, currentVersion, deck, games } = detail;
-  const deckId = deck.id;
-  const navigate = useNavigate();
-  const { revalidate } = useRevalidator();
   const [showAddGame, setShowAddGame] = useState(false);
-  const [ambiguousPlayers, setAmbiguousPlayers] = useState<null | {
-    readonly names: readonly string[];
-    readonly rawLog: string;
-  }>(null);
-  const [addGameError, setAddGameError] = useState<null | string>(null);
-  const [isDeleting, setIsDeleting] = useState<null | string>(null);
-  const [isAddingGame, setIsAddingGame] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<null | string>(null);
   const notify = useNotify();
+  const deleteFetcher = useFetcher<ActionResult<void>>();
+  // Owned here, not by the keyed DeckForm, so the result outlives the remount a save triggers.
+  const saveFetcher = useFetcher<ActionResult<Deck>>();
+
+  // Hide the game while its delete is in flight; the list reconciles on revalidation.
+  const deletingId = deleteFetcher.state !== "idle" ? deleteFetcher.formData?.get("gameId") : null;
+  const visibleGames = games.filter((game) => game.id !== deletingId);
+  const deleteError = deleteFetcher.state === "idle" && deleteFetcher.data?.ok === false ? deleteFetcher.data.error : null;
+
+  useEffect(() => {
+    if (deleteFetcher.state === "idle" && deleteFetcher.data?.ok === true) {
+      notify("Game deleted", { type: "success" });
+    }
+  }, [deleteFetcher.data, deleteFetcher.state, notify]);
+
+  useEffect(() => {
+    if (saveFetcher.state === "idle" && saveFetcher.data?.ok === true) notify("Deck saved", { type: "success" });
+  }, [saveFetcher.data, saveFetcher.state, notify]);
 
   const lineage = resolveLineage(deck.id, allDecks);
   const lineageDeckIds = new Set(lineage.decks.map((lineageDeck) => lineageDeck.id));
@@ -186,64 +277,6 @@ function DeckEditor({
     deckArchetype: deck.archetype,
     games: games.filter((game) => lineageDeckIds.has(game.deckId)),
   });
-
-  const handleAddGame = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setIsAddingGame(true);
-    setAddGameError(null);
-    const form = new FormData(e.currentTarget);
-    const rawLog = String(form.get("rawLog") ?? "");
-    if (rawLog.trim().length === 0) { setIsAddingGame(false); return; }
-
-    const parsed = await Effect.runPromise(parseBattleLog(rawLog));
-    const detected = detectPlayers(parsed);
-    if (Either.isLeft(detected)) {
-      if (detected.left.reason === "ambiguous") {
-        setAmbiguousPlayers({ names: collectPlayerNamesForPicker(parsed), rawLog });
-      } else {
-        setAmbiguousPlayers(null);
-        setAddGameError("That game log couldn't be parsed for player names. Check that it includes both player names, then try again.");
-      }
-      setIsAddingGame(false);
-      return;
-    }
-
-    const game = await addGame({
-      deckId: deck.id,
-      deckVersionId: deck.currentVersionId,
-      localPlayerName: detected.right.localPlayerName,
-      opponentName: detected.right.opponentName,
-      profiles,
-      rawLog,
-    });
-    setAddGameError(null);
-    setAmbiguousPlayers(null);
-    void navigate(`/toolbelt/workshop/${deckId}/${game.id}`);
-  };
-
-  const handleResolveAmbiguous = async (localPlayerName: string) => {
-    if (ambiguousPlayers === null) return;
-    const opponentName = ambiguousPlayers.names.find((name) => name !== localPlayerName) ?? "Unknown opponent";
-    const game = await addGame({
-      deckId: deck.id,
-      deckVersionId: deck.currentVersionId,
-      localPlayerName,
-      opponentName,
-      profiles,
-      rawLog: ambiguousPlayers.rawLog,
-    });
-    setAddGameError(null);
-    setAmbiguousPlayers(null);
-    void navigate(`/toolbelt/workshop/${deckId}/${game.id}`);
-  };
-
-  const handleDeleteGame = async (id: string) => {
-    setIsDeleting(id);
-    await deleteGame(id);
-    await revalidate();
-    setIsDeleting(null);
-    notify("Game deleted", { type: "success" });
-  };
 
   return (
     <div className="container mx-auto px-6 py-12 max-w-4xl">
@@ -260,8 +293,8 @@ function DeckEditor({
       <DeckForm
         currentVersion={currentVersion}
         deck={deck}
+        fetcher={saveFetcher}
         key={`${deck.currentVersionId}:${String(deck.updatedAt)}`}
-        onSaved={() => notify("Deck saved", { type: "success" })}
         profiles={profiles}
       />
 
@@ -275,7 +308,7 @@ function DeckEditor({
 
       <div className="border-t border-border/30 pt-8">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-2xl font-bold">Games ({games.length})</h2>
+          <h2 className="text-2xl font-bold">Games ({visibleGames.length})</h2>
           <Button
             onClick={() => setShowAddGame((v) => !v)}
             type="button"
@@ -285,90 +318,29 @@ function DeckEditor({
           </Button>
         </div>
 
-        {showAddGame && (
-          <form className="space-y-4 mb-6 rounded-xl border border-border/50 bg-surface-raised p-6" onSubmit={handleAddGame}>
-            <Field htmlFor="raw-log" label="Paste game log">
-              <Textarea
-                className="font-mono text-xs"
-                id="raw-log"
-                name="rawLog"
-                placeholder="Setup&#10;X chose tails for the opening coin flip."
-                required
-                rows={10}
-              />
-            </Field>
-            {ambiguousPlayers !== null && (
-              <Callout title="Which player are you?" variant="caution">
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {ambiguousPlayers.names.map((name) => (
-                    <Button
-                      key={name}
-                      onClick={() => void handleResolveAmbiguous(name)}
-                      size="sm"
-                      type="button"
-                      variant="outline"
-                    >
-                      {name}
-                    </Button>
-                  ))}
-                </div>
-              </Callout>
-            )}
-            {addGameError !== null && (
-              <Callout title="Could not parse game log" variant="critical">
-                {addGameError}
-              </Callout>
-            )}
-            <Button isLoading={isAddingGame} type="submit">
-              {isAddingGame ? "Parsing…" : "Parse & save"}
-            </Button>
-          </form>
-        )}
+        {showAddGame && <AddGameForm />}
 
-        {games.length === 0 ? (
+        {deleteError !== null ? (
+          <Callout className="mb-4" title="Couldn't delete game" variant="critical">
+            {deleteError}
+          </Callout>
+        ) : null}
+
+        {visibleGames.length === 0 ? (
           <EmptyState
             className="rounded-xl border border-border/30 bg-surface-raised/50"
             title="No games saved yet"
           />
         ) : (
           <ul className="space-y-3">
-            {games.map((game) => (
-              <li
-                className="group flex items-center justify-between rounded-xl border border-border/50 bg-surface-raised p-4 hover:border-brand/50 transition-colors"
+            {visibleGames.map((game) => (
+              <GameRow
+                deckId={deck.id}
+                game={game}
                 key={game.id}
-              >
-                <Link className="flex-1 min-w-0" to={`/toolbelt/workshop/${deck.id}/${game.id}`}>
-                  <div className="flex items-center gap-2">
-                    <ResultBadge winner={game.summary.winner} />
-                    <h3 className="font-semibold group-hover:text-brand transition-colors truncate">
-                      vs {game.opponentName}
-                    </h3>
-                  </div>
-                  <p className="text-sm text-content-subtle mt-1">
-                    {game.summary.turnCount} turns · {game.summary.totalEntries} events ·{" "}
-                    {new Date(game.createdAt).toLocaleString()}
-                  </p>
-                </Link>
-                <div className="ml-4 w-56">
-                  <ArchetypeSelect
-                    aria-label="Opponent archetype"
-                    onChange={(val) => void confirmOpponentArchetype(game.id, val).then(() => revalidate())}
-                    profiles={profiles}
-                    value={game.opponentArchetype ?? game.opponentArchetypeDetected ?? "unknown"}
-                  />
-                </div>
-                <Button
-                  aria-label="Delete game"
-                  className="text-content-subtle hover:bg-status-critical/10 hover:text-status-critical"
-                  isLoading={isDeleting === game.id}
-                  onClick={() => setPendingDeleteId(game.id)}
-                  size="sm"
-                  type="button"
-                  variant="ghost"
-                >
-                  {isDeleting === game.id ? null : <Trash2 className="h-4 w-4" />}
-                </Button>
-              </li>
+                onDelete={() => setPendingDeleteId(game.id)}
+                profiles={profiles}
+              />
             ))}
           </ul>
         )}
@@ -379,7 +351,8 @@ function DeckEditor({
         description="This will permanently remove the game from your workshop. This cannot be undone."
         destructive
         onConfirm={() => {
-          if (pendingDeleteId !== null) void handleDeleteGame(pendingDeleteId);
+          if (pendingDeleteId === null) return;
+          void deleteFetcher.submit({ gameId: pendingDeleteId, intent: "delete-game" }, { method: "post" });
         }}
         onOpenChange={(open) => {
           if (!open) setPendingDeleteId(null);
@@ -394,40 +367,33 @@ function DeckEditor({
 function DeckForm({
   currentVersion,
   deck,
-  onSaved,
+  fetcher,
   profiles,
 }: {
   readonly currentVersion: DeckVersion | null;
   readonly deck: Deck;
-  readonly onSaved: () => void;
+  readonly fetcher: FetcherWithComponents<ActionResult<Deck>>;
   readonly profiles: readonly ArchetypeProfileDoc[];
 }) {
-  const { revalidate } = useRevalidator();
-  const [formName, setFormName] = useState(deck.name);
-  const [formDecklist, setFormDecklist] = useState(
-    currentVersion ? serializeDecklist(currentVersion.decklist) : "",
-  );
-  const [formNotes, setFormNotes] = useState(deck.notes);
-  const [formArchetype, setFormArchetype] = useState(deck.archetype ?? "");
-  const [isSaving, setIsSaving] = useState(false);
-
-  const handleSaveDeck = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSaving(true);
-    await saveDeck(deck, formName, formNotes, formDecklist, formArchetype);
-    await revalidate();
-    setIsSaving(false);
-    onSaved();
-  };
+  const [archetype, setArchetype] = useState(deck.archetype ?? "");
+  const isSaving = fetcher.state !== "idle";
+  const saveError = fetcher.state === "idle" && fetcher.data?.ok === false ? fetcher.data.error : null;
 
   return (
-    <form className="space-y-4 mb-10" onSubmit={handleSaveDeck}>
+    <fetcher.Form
+      className="space-y-4 mb-10"
+      method="post"
+      onSubmit={(e) => {
+        // The archetype combobox has no native field; append its value.
+        e.preventDefault();
+        const body = new FormData(e.currentTarget);
+        body.set("intent", "save-deck");
+        body.set("archetype", archetype);
+        void fetcher.submit(body, { method: "post" });
+      }}
+    >
       <Field htmlFor="deck-name" label="Deck name">
-        <Input
-          id="deck-name"
-          onChange={(e) => setFormName(e.target.value)}
-          value={formName}
-        />
+        <Input defaultValue={deck.name} id="deck-name" name="name" />
       </Field>
       {currentVersion ? (
         <div>
@@ -438,41 +404,87 @@ function DeckForm({
       <Field htmlFor="deck-list" label="Decklist (paste TCG Live export)">
         <Textarea
           className="font-mono"
+          defaultValue={currentVersion ? serializeDecklist(currentVersion.decklist) : ""}
           id="deck-list"
-          onChange={(e) => setFormDecklist(e.target.value)}
+          name="decklistText"
           rows={12}
-          value={formDecklist}
         />
       </Field>
       <Field htmlFor="deck-notes" label="Notes">
-        <Textarea
-          id="deck-notes"
-          onChange={(e) => setFormNotes(e.target.value)}
-          rows={4}
-          value={formNotes}
-        />
+        <Textarea defaultValue={deck.notes} id="deck-notes" name="notes" rows={4} />
       </Field>
       <Field htmlFor="deck-archetype" label="Archetype">
-        <ArchetypeSelect
-          id="deck-archetype"
-          onChange={setFormArchetype}
-          profiles={profiles}
-          value={formArchetype}
-        />
+        <ArchetypeSelect id="deck-archetype" onChange={setArchetype} profiles={profiles} value={archetype} />
       </Field>
+      {saveError !== null ? (
+        <Callout title="Couldn't save deck" variant="critical">
+          {saveError}
+        </Callout>
+      ) : null}
       <Button isLoading={isSaving} type="submit">
         {isSaving ? "Saving…" : "Save deck"}
       </Button>
-    </form>
+    </fetcher.Form>
   );
 }
 
-async function deleteGame(id: string): Promise<void> {
-  await runWorkshop(
-    Effect.gen(function* () {
-      const store = yield* WorkspaceStore;
-      yield* store.deleteGame(id);
-    }),
+function GameRow({
+  deckId,
+  game,
+  onDelete,
+  profiles,
+}: {
+  readonly deckId: string;
+  readonly game: Game;
+  readonly onDelete: () => void;
+  readonly profiles: readonly ArchetypeProfileDoc[];
+}) {
+  const archetypeFetcher = useFetcher<ActionResult<Game>>();
+  const pendingValue = archetypeFetcher.state !== "idle" ? archetypeFetcher.formData?.get("value") : null;
+  const archetypeValue =
+    typeof pendingValue === "string" ? pendingValue : game.opponentArchetype ?? game.opponentArchetypeDetected ?? "unknown";
+  const archetypeError = archetypeFetcher.state === "idle" && archetypeFetcher.data?.ok === false ? archetypeFetcher.data.error : null;
+
+  return (
+    <li className="group flex items-center justify-between rounded-xl border border-border/50 bg-surface-raised p-4 hover:border-brand/50 transition-colors">
+      <Link className="flex-1 min-w-0" to={`/toolbelt/workshop/${deckId}/${game.id}`}>
+        <div className="flex items-center gap-2">
+          <ResultBadge winner={game.summary.winner} />
+          <h3 className="font-semibold group-hover:text-brand transition-colors truncate">
+            vs {game.opponentName}
+          </h3>
+        </div>
+        <p className="text-sm text-content-subtle mt-1">
+          {game.summary.turnCount} turns · {game.summary.totalEntries} events ·{" "}
+          {new Date(game.createdAt).toLocaleString()}
+        </p>
+      </Link>
+      <div className="ml-4 w-56">
+        <ArchetypeSelect
+          aria-label="Opponent archetype"
+          onChange={(value) =>
+            void archetypeFetcher.submit({ gameId: game.id, intent: "confirm-archetype", value }, { method: "post" })
+          }
+          profiles={profiles}
+          value={archetypeValue}
+        />
+        {archetypeError !== null ? (
+          <p className="mt-1 text-xs text-status-critical" role="alert">
+            {archetypeError}
+          </p>
+        ) : null}
+      </div>
+      <Button
+        aria-label="Delete game"
+        className="text-content-subtle hover:bg-status-critical/10 hover:text-status-critical"
+        onClick={onDelete}
+        size="sm"
+        type="button"
+        variant="ghost"
+      >
+        <Trash2 className="h-4 w-4" />
+      </Button>
+    </li>
   );
 }
 
@@ -484,36 +496,4 @@ function ResultBadge({ winner }: { winner: "opponent" | "self" | null }) {
     return <Badge variant="critical">LOSS</Badge>;
   }
   return <Badge variant="secondary">TIE/INCOMPLETE</Badge>;
-}
-
-async function saveDeck(
-  deck: Deck,
-  name: string,
-  notes: string,
-  decklistText: string,
-  archetype: string,
-): Promise<void> {
-  const now = Date.now();
-  const versionId = `version-${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  const nextDeck: Deck = {
-    ...deck,
-    archetype: archetype.trim() || null,
-    currentVersionId: versionId,
-    name: name.trim() || "Untitled deck",
-    notes,
-    updatedAt: now,
-  };
-  return runWorkshop(
-    Effect.gen(function* () {
-      const store = yield* WorkspaceStore;
-      yield* store.saveDeckVersion({
-        changeNote: "browser workshop save",
-        createdAt: now,
-        deckId: deck.id,
-        decklist: toDecklist(parseDecklist(decklistText)),
-        id: versionId,
-      });
-      yield* store.saveDeck(nextDeck);
-    }),
-  );
 }

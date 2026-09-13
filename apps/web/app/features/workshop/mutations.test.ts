@@ -1,0 +1,337 @@
+import type { Deck } from "@pokedojo/types";
+
+import { InMemoryWorkspaceStoreLayer, WorkspaceStore } from "@pokedojo/logic";
+import { Cause, Effect, Exit, Option } from "effect";
+import { describe, expect, it } from "vitest";
+
+import {
+  addGame,
+  confirmOpponentArchetype,
+  createDeck,
+  deleteDeck,
+  deleteGame,
+  exportBundle,
+  saveDeck,
+} from "./mutations";
+
+const RAW_LOG = `Setup
+Opponent chose tails for the opening coin flip.
+me won the coin toss.
+me decided to go first.
+me drew 7 cards for the opening hand.
+- 7 drawn cards.
+   • Slowpoke, Slowking, Ultra Ball, Basic Psychic Energy, Basic Psychic Energy, Poké Pad, Kyurem
+Opponent drew 7 cards for the opening hand.
+- 7 drawn cards.
+me played Slowpoke to the Active Spot.
+Opponent played Snorunt to the Active Spot.
+
+me's Turn
+me drew Basic Psychic Energy.
+me ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent ended their turn.
+
+me's Turn
+me drew Slowking.
+me evolved Slowpoke to Slowking in the Active Spot.
+me's Slowking used Seek Inspiration on Opponent's Snorunt for 110 damage.
+Opponent's Snorunt was Knocked Out!
+me took a Prize card.
+All Prize cards taken. me wins.
+`;
+
+const AMBIGUOUS_LOG = `Setup
+Izunzun chose tails for the opening coin flip.
+cdierkens won the coin toss.
+cdierkens decided to go first.
+Izunzun drew 7 cards for the opening hand.
+- 7 drawn cards.
+cdierkens drew 7 cards for the opening hand.
+- 7 drawn cards.
+Izunzun played Munkidori to the Active Spot.
+cdierkens played Applin to the Active Spot.
+
+cdierkens's Turn
+cdierkens drew a card.
+cdierkens ended their turn.
+
+Izunzun's Turn
+Izunzun drew a card.
+Izunzun ended their turn.
+`;
+
+const SINGLE_PLAYER_LOG = `Setup
+cdierkens chose tails for the opening coin flip.
+cdierkens decided to go first.
+cdierkens drew 7 cards for the opening hand.
+- 7 drawn cards.
+cdierkens played Applin to the Active Spot.
+`;
+
+const run = <A, E>(program: Effect.Effect<A, E, WorkspaceStore>) =>
+  Effect.runPromise(program.pipe(Effect.provide(InMemoryWorkspaceStoreLayer)));
+
+const runExit = <A, E>(program: Effect.Effect<A, E, WorkspaceStore>) =>
+  Effect.runPromise(Effect.exit(program).pipe(Effect.provide(InMemoryWorkspaceStoreLayer)));
+
+const withStore = <A, E>(f: (store: WorkspaceStore["Type"]) => Effect.Effect<A, E>) =>
+  Effect.gen(function* () {
+    const store = yield* WorkspaceStore;
+    return yield* f(store);
+  });
+
+const failureTag = (exit: Exit.Exit<unknown, { readonly _tag: string }>): null | string =>
+  Exit.isFailure(exit) && Cause.isFailType(exit.cause) ? exit.cause.error._tag : null;
+
+describe("createDeck", () => {
+  it("saves a deck with an empty initial version and defaults a blank name", async () => {
+    const result = await run(
+      Effect.gen(function* () {
+        const deck = yield* createDeck("   ");
+        const store = yield* WorkspaceStore;
+        const version = yield* store.getDeckVersion(deck.currentVersionId);
+        return { deck, version: Option.getOrNull(version) };
+      }),
+    );
+    expect(result.deck.name).toBe("Untitled deck");
+    expect(result.deck.id.startsWith("deck-")).toBe(true);
+    expect(result.version?.deckId).toBe(result.deck.id);
+    expect(result.version?.decklist).toEqual({ sections: [] });
+  });
+
+  it("trims the provided name", async () => {
+    const deck = await run(createDeck("  Slowking  "));
+    expect(deck.name).toBe("Slowking");
+  });
+});
+
+describe("saveDeck", () => {
+  it("records a new version from the pasted decklist and repoints the deck", async () => {
+    const result = await run(
+      Effect.gen(function* () {
+        const created = yield* createDeck("Old");
+        const saved = yield* saveDeck(created.id, {
+          archetype: "  ",
+          decklistText: "Pokémon: 1\n1 Slowking SCR 58",
+          name: "New",
+          notes: "n",
+        });
+        const store = yield* WorkspaceStore;
+        const versions = yield* store.listVersionsForDeck(created.id);
+        const version = yield* store.getDeckVersion(saved.currentVersionId);
+        return { created, saved, version: Option.getOrNull(version), versions };
+      }),
+    );
+    expect(result.saved.name).toBe("New");
+    expect(result.saved.archetype).toBeNull();
+    expect(result.saved.currentVersionId).not.toBe(result.created.currentVersionId);
+    expect(result.versions).toHaveLength(2);
+    expect(result.version?.decklist.sections[0]?.entries[0]?.name).toBe("Slowking");
+  });
+
+  it("fails with WorkshopNotFoundError for a deck outside the workspace", async () => {
+    const exit = await runExit(saveDeck("missing", { archetype: "", decklistText: "", name: "x", notes: "" }));
+    expect(failureTag(exit)).toBe("WorkshopNotFoundError");
+  });
+});
+
+describe("addGame", () => {
+  const seed = () => createDeck("Deck");
+
+  it("detects players, derives the summary and saves the game", async () => {
+    const result = await run(
+      Effect.gen(function* () {
+        const deck = yield* seed();
+        const outcome = yield* addGame({ deckId: deck.id, localPlayerName: undefined, profiles: [], rawLog: RAW_LOG });
+        const store = yield* WorkspaceStore;
+        const games = yield* store.listGamesForDeck(deck.id);
+        return { deck, games, outcome };
+      }),
+    );
+    expect(result.outcome._tag).toBe("saved");
+    if (result.outcome._tag !== "saved") return;
+    expect(result.outcome.game.localPlayerName).toBe("me");
+    expect(result.outcome.game.opponentName).toBe("Opponent");
+    expect(result.outcome.game.summary.winner).toBe("self");
+    expect(result.outcome.game.deckVersionId).toBe(result.deck.currentVersionId);
+    expect(result.games).toHaveLength(1);
+  });
+
+  it("returns the candidate names for an ambiguous log without saving", async () => {
+    const result = await run(
+      Effect.gen(function* () {
+        const deck = yield* seed();
+        const outcome = yield* addGame({ deckId: deck.id, localPlayerName: undefined, profiles: [], rawLog: AMBIGUOUS_LOG });
+        const games = yield* withStore((store) => store.listGamesForDeck(deck.id));
+        return { games, outcome };
+      }),
+    );
+    expect(result.outcome).toEqual({ _tag: "ambiguous", names: ["cdierkens", "Izunzun"] });
+    expect(result.games).toHaveLength(0);
+  });
+
+  it("saves an ambiguous log once the local player is named", async () => {
+    const outcome = await run(
+      Effect.gen(function* () {
+        const deck = yield* seed();
+        return yield* addGame({ deckId: deck.id, localPlayerName: "Izunzun", profiles: [], rawLog: AMBIGUOUS_LOG });
+      }),
+    );
+    expect(outcome._tag).toBe("saved");
+    if (outcome._tag !== "saved") return;
+    expect(outcome.game.localPlayerName).toBe("Izunzun");
+    expect(outcome.game.opponentName).toBe("cdierkens");
+  });
+
+  it("re-asks when the named local player is not in the log", async () => {
+    const outcome = await run(
+      Effect.gen(function* () {
+        const deck = yield* seed();
+        return yield* addGame({ deckId: deck.id, localPlayerName: "nobody", profiles: [], rawLog: AMBIGUOUS_LOG });
+      }),
+    );
+    expect(outcome._tag).toBe("ambiguous");
+  });
+
+  it("reports an unparseable log when players cannot be detected", async () => {
+    const outcome = await run(
+      Effect.gen(function* () {
+        const deck = yield* seed();
+        return yield* addGame({ deckId: deck.id, localPlayerName: undefined, profiles: [], rawLog: SINGLE_PLAYER_LOG });
+      }),
+    );
+    expect(outcome).toEqual({ _tag: "unparseable" });
+  });
+
+  it("fails with UnmatchedBattleLogLineError for a log with unknown lines", async () => {
+    const exit = await runExit(
+      Effect.gen(function* () {
+        const deck = yield* seed();
+        return yield* addGame({ deckId: deck.id, localPlayerName: undefined, profiles: [], rawLog: "not a log" });
+      }),
+    );
+    expect(failureTag(exit)).toBe("UnmatchedBattleLogLineError");
+  });
+
+  it("fails with WorkshopNotFoundError for a deck outside the workspace", async () => {
+    const exit = await runExit(addGame({ deckId: "missing", localPlayerName: undefined, profiles: [], rawLog: RAW_LOG }));
+    expect(failureTag(exit)).toBe("WorkshopNotFoundError");
+  });
+});
+
+describe("confirmOpponentArchetype", () => {
+  const savedGame = Effect.gen(function* () {
+    const deck = yield* createDeck("Deck");
+    const outcome = yield* addGame({ deckId: deck.id, localPlayerName: undefined, profiles: [], rawLog: RAW_LOG });
+    return outcome._tag === "saved" ? outcome.game : yield* Effect.die("expected a saved game");
+  });
+
+  it("pins the confirmed archetype and clears it for unknown", async () => {
+    const result = await run(
+      Effect.gen(function* () {
+        const game = yield* savedGame;
+        const pinned = yield* confirmOpponentArchetype(game.deckId, game.id, "Charizard ex");
+        const cleared = yield* confirmOpponentArchetype(game.deckId, game.id, "unknown");
+        return { cleared, pinned };
+      }),
+    );
+    expect(result.pinned.opponentArchetype).toBe("Charizard ex");
+    expect(result.cleared.opponentArchetype).toBeNull();
+  });
+
+  it("fails with WorkshopNotFoundError for a game outside the workspace", async () => {
+    const exit = await runExit(confirmOpponentArchetype("deck", "missing", "x"));
+    expect(failureTag(exit)).toBe("WorkshopNotFoundError");
+  });
+
+  it("refuses a game that belongs to an unrelated deck", async () => {
+    const exit = await runExit(
+      Effect.gen(function* () {
+        const game = yield* savedGame;
+        const other = yield* createDeck("Other");
+        return yield* confirmOpponentArchetype(other.id, game.id, "Charizard ex");
+      }),
+    );
+    expect(failureTag(exit)).toBe("WorkshopNotFoundError");
+  });
+
+  it("accepts a game from a deck in the same lineage", async () => {
+    const result = await run(
+      Effect.gen(function* () {
+        const game = yield* savedGame;
+        const store = yield* WorkspaceStore;
+        const parent = yield* store.getDeck(game.deckId);
+        if (Option.isNone(parent)) return yield* Effect.die("expected parent");
+        const child: Deck = { ...parent.value, id: "child", name: "Child", parentDeckId: parent.value.id };
+        yield* store.saveDeck(child);
+        return yield* confirmOpponentArchetype(child.id, game.id, "Charizard ex");
+      }),
+    );
+    expect(result.opponentArchetype).toBe("Charizard ex");
+  });
+});
+
+describe("deleteDeck / deleteGame", () => {
+  it("removes the deck with its versions and games", async () => {
+    const result = await run(
+      Effect.gen(function* () {
+        const deck = yield* createDeck("Deck");
+        yield* addGame({ deckId: deck.id, localPlayerName: undefined, profiles: [], rawLog: RAW_LOG });
+        yield* deleteDeck(deck.id);
+        const store = yield* WorkspaceStore;
+        const [remaining, versions, games] = yield* Effect.all([
+          store.getDeck(deck.id),
+          store.listVersionsForDeck(deck.id),
+          store.listGamesForDeck(deck.id),
+        ]);
+        return { games, remaining: Option.isNone(remaining), versions };
+      }),
+    );
+    expect(result).toEqual({ games: [], remaining: true, versions: [] });
+  });
+
+  it("removes a single game", async () => {
+    const games = await run(
+      Effect.gen(function* () {
+        const deck = yield* createDeck("Deck");
+        const outcome = yield* addGame({ deckId: deck.id, localPlayerName: undefined, profiles: [], rawLog: RAW_LOG });
+        if (outcome._tag === "saved") yield* deleteGame(deck.id, outcome.game.id);
+        return yield* withStore((store) => store.listGamesForDeck(deck.id));
+      }),
+    );
+    expect(games).toHaveLength(0);
+  });
+
+  it("refuses to delete a game from another deck's page", async () => {
+    const exit = await runExit(
+      Effect.gen(function* () {
+        const deck = yield* createDeck("Deck");
+        const other = yield* createDeck("Other");
+        const outcome = yield* addGame({ deckId: deck.id, localPlayerName: undefined, profiles: [], rawLog: RAW_LOG });
+        if (outcome._tag !== "saved") return yield* Effect.die("expected a saved game");
+        return yield* deleteGame(other.id, outcome.game.id);
+      }),
+    );
+    expect(failureTag(exit)).toBe("WorkshopNotFoundError");
+  });
+});
+
+describe("exportBundle", () => {
+  it("collects every deck with its versions and games", async () => {
+    const bundle = await run(
+      Effect.gen(function* () {
+        const a = yield* createDeck("A");
+        yield* createDeck("B");
+        yield* addGame({ deckId: a.id, localPlayerName: undefined, profiles: [], rawLog: RAW_LOG });
+        return yield* exportBundle;
+      }),
+    );
+    expect(bundle.version).toBe(2);
+    expect(bundle.decks.map((deck: Deck) => deck.name).sort()).toEqual(["A", "B"]);
+    expect(bundle.versions).toHaveLength(2);
+    expect(bundle.games).toHaveLength(1);
+  });
+});

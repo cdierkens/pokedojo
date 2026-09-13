@@ -56,11 +56,48 @@ to Firestore directly; it goes through the server.**
 - **Auth outage ≠ guest.** `loadWorkspace` uses `getVerifiedIdentityStrict`:
   absent/expired/invalid cookies are "no session", but an unavailable verifier
   fails the loader (503) rather than serving an empty workspace.
-- **New workspace writes** go through a server `action` (see
-  `react-router-forms.md`), not a client `setDoc`/`deleteDoc` call.
+- **Workspace writes** go through a server `action`, never a client
+  `setDoc`/`deleteDoc` call. Write the mutation as an Effect program against
+  the `WorkspaceStore` Tag (see `apps/web/app/features/workshop/mutations.ts`,
+  tested with `InMemoryWorkspaceStoreLayer`; ids and timestamps are minted
+  there, never taken from the client). In the route `action`, **first** call
+  `authorizeMutation(request)` from `~/lib/workshop.server` — before
+  `request.formData()` — it refuses cross-site requests (403), oversized
+  bodies (`MAX_MUTATION_BODY_BYTES`, 413) and missing sessions (401) without
+  touching the body, and returns the verified uid. Then decode the form with
+  `decodeForm(formData, Schema)` — one `Schema.Struct` per `intent`, in a
+  `Schema.Union` — and run the program with `runMutation(uid, program, {
+  onError, spanName })`, which provides `WorkspaceStoreLive(uid)` and returns
+  an `ActionResult`: `{ ok: true, value }` or `{ ok: false, reason, error,
+  status }`. `onError` maps the program's *expected* failures
+  (`WorkshopNotFoundError`, a bad battle log, a malformed backup) to inline
+  failures; return `undefined` for anything else and it propagates to the
+  `ErrorBoundary`. Return `respond(result)` so the HTTP status matches, or a
+  `redirect(...)` on success when the flow moves pages. Programs that act on a
+  game take the page's `deckId` too and check the game belongs to that deck's
+  lineage (`requireLineageGame`) — the store is uid-scoped, not deck-scoped.
+  Route actions are unit-tested end to end in
+  `features/workshop/route-actions.test.ts` by mocking `WorkspaceStoreLive`
+  and `IdentityVerifierLive`.
+- **Every mutation uses `useFetcher` with optimistic UI.** Render the
+  in-flight state from `fetcher.formData` / `fetcher.state` immediately (hide
+  a row whose delete is pending, show the value being confirmed, `Button
+  isLoading`), let revalidation reconcile, and show `fetcher.data.error` in
+  an inline `Callout` on failure — the optimistic state disappears with the
+  submission, so rollback is automatic. Pass the intent as the submit
+  button's `name="intent" value="…"` or in `fetcher.submit({ intent, … })`;
+  no hidden inputs.
+- **Gate mutations on the session.** Forms are `disabled` until
+  `useWorkspaceSession` returns `ready`, so a first-visit page never posts
+  before the cookie exists. If it still happens, the action returns
+  `reason: "unauthenticated"` inline rather than throwing a 401 page.
+- **Export** is a resource route (`toolbelt.workshop.export[.]json.ts`)
+  returning a `Content-Disposition: attachment` response; the browser reads
+  nothing from Firestore for it.
 - **Identity in loaders/actions** comes from `~/lib/auth/identity.server`:
   `getVerifiedUid(request)` (uid or `null`) or `requireVerifiedUid(request)`
-  (uid or thrown 401). The uid is verified from the httpOnly `pokedojo-auth`
+  (uid or thrown 401); workshop routes get this for free via
+  `loadWorkspace`/`authorizeMutation`. The uid is verified from the httpOnly `pokedojo-auth`
   cookie via the Admin SDK — never read a uid from form data or headers. Feed
   it to `WorkspaceStoreLive(uid)` from `@pokedojo/db` to get the server-side
   workspace adapter. Anonymous Firebase users have a verified uid too.

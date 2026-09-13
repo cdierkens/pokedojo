@@ -1,20 +1,92 @@
-import type { LoaderFunctionArgs } from "react-router";
+import type { Deck } from "@pokedojo/types";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
 import { Button, Callout, ConfirmDialog, EmptyState, Input } from "@pokedojo/ui";
+import { Effect, Schema } from "effect";
 import { Hammer, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
-import { Link, useLoaderData, useNavigate, useRevalidator } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, redirect, useFetcher, useLoaderData } from "react-router";
+
+import type { ActionResult } from "~/lib/workshop.server";
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { useAuth } from "~/features/auth/useAuth";
-import { createDeckAction, deleteDeckAction } from "~/features/workshop/actions";
+import { importBundleEffect, parseBundleJson } from "~/features/workshop/import-bundle";
 import { ImportExportButtons } from "~/features/workshop/ImportExportButtons";
 import { loadDecks } from "~/features/workshop/loaders";
+import { createDeck, deleteDeck } from "~/features/workshop/mutations";
 import { useWorkspaceSession } from "~/features/workshop/useWorkspaceSession";
 import { WorkspaceGate } from "~/features/workshop/WorkspaceGate";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { useNotify } from "~/lib/notify";
-import { loadWorkspace } from "~/lib/workshop.server";
+import { authorizeMutation, decodeForm, failure, loadWorkspace, MAX_MUTATION_BODY_BYTES, respond, runMutation } from "~/lib/workshop.server";
+
+const CreateDeckSchema = Schema.Struct({
+  intent: Schema.Literal("create-deck"),
+  name: Schema.optionalWith(Schema.String, { default: () => "" }),
+});
+
+const DeleteDeckSchema = Schema.Struct({
+  deckId: Schema.NonEmptyString,
+  intent: Schema.Literal("delete-deck"),
+});
+
+const ImportBundleSchema = Schema.Struct({
+  bundle: Schema.instanceOf(Blob),
+  intent: Schema.Literal("import-bundle"),
+});
+
+const WorkshopSchema = Schema.Union(CreateDeckSchema, DeleteDeckSchema, ImportBundleSchema);
+
+export async function action({ request }: ActionFunctionArgs) {
+  const auth = await authorizeMutation(request);
+  if (!auth.ok) return respond(auth);
+  const uid = auth.value;
+  const form = await request.formData();
+  const input = await Effect.runPromise(Effect.either(decodeForm(form, WorkshopSchema)));
+  if (input._tag === "Left") return respond(failure("invalid", "That request was malformed."));
+
+  switch (input.right.intent) {
+    case "create-deck": {
+      const result = await runMutation(uid, createDeck(input.right.name), {
+        onError: () => undefined,
+        spanName: "workshop.createDeck",
+      });
+      if (result.ok) return redirect(`/toolbelt/workshop/${result.value.id}`);
+      return respond(result);
+    }
+    case "delete-deck": {
+      const result = await runMutation(uid, deleteDeck(input.right.deckId), {
+        onError: () => undefined,
+        spanName: "workshop.deleteDeck",
+      });
+      return respond(result);
+    }
+    case "import-bundle": {
+      if (input.right.bundle.size > MAX_MUTATION_BODY_BYTES) {
+        return respond(failure("too-large", "That backup file is too large to import."));
+      }
+      const text = await input.right.bundle.text();
+      const program = parseBundleJson(text).pipe(Effect.flatMap(importBundleEffect));
+      const result = await runMutation(uid, program, {
+        onError: (error) => {
+          switch (error._tag) {
+            case "BundleSyntaxError":
+              return failure("invalid", `That file is not valid JSON (${error.message}).`);
+            case "DeckVersionMigrationError":
+              return failure("unprocessable", "A deck version in that backup could not be read.");
+            case "ParseError":
+              return failure("unprocessable", "That file is not a PokeDojo workshop backup.");
+            case "WorkspaceStoreError":
+              return undefined;
+          }
+        },
+        spanName: "workshop.importBundle",
+      });
+      return respond(result);
+    }
+  }
+}
 
 export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/toolbelt", label: "Back to Toolbelt" }} />;
@@ -38,28 +110,26 @@ export function meta() {
 
 export default function WorkshopIndex() {
   const { decks, sessionUid } = useLoaderData<typeof loader>();
-  const [name, setName] = useState("");
-  const [isCreating, setIsCreating] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<null | string>(null);
-  const navigate = useNavigate();
   const notify = useNotify();
   const { status } = useAuth();
-  const { revalidate } = useRevalidator();
   const sessionStatus = useWorkspaceSession(sessionUid);
+  const createFetcher = useFetcher<ActionResult<Deck>>();
+  const deleteFetcher = useFetcher<ActionResult<void>>();
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsCreating(true);
-    const deck = await createDeckAction(name);
-    setName("");
-    void navigate(`/toolbelt/workshop/${deck.id}`);
-  };
+  const isCreating = createFetcher.state !== "idle";
+  const createError = createFetcher.state === "idle" && createFetcher.data?.ok === false ? createFetcher.data.error : null;
 
-  const handleDelete = async (id: string) => {
-    await deleteDeckAction(id);
-    notify("Deck deleted", { type: "success" });
-    void revalidate();
-  };
+  // Hide the deck while its delete is in flight; the list reconciles on revalidation.
+  const deletingId = deleteFetcher.state !== "idle" ? deleteFetcher.formData?.get("deckId") : null;
+  const visibleDecks = decks.filter((deck) => deck.id !== deletingId);
+  const deleteError = deleteFetcher.state === "idle" && deleteFetcher.data?.ok === false ? deleteFetcher.data.error : null;
+
+  useEffect(() => {
+    if (deleteFetcher.state === "idle" && deleteFetcher.data?.ok === true) {
+      notify("Deck deleted", { type: "success" });
+    }
+  }, [deleteFetcher.data, deleteFetcher.state, notify]);
 
   return (
     <div className="container mx-auto px-6 py-12 max-w-4xl">
@@ -69,7 +139,7 @@ export default function WorkshopIndex() {
           Deck Workshop
         </h1>
         <p className="mt-2 text-content-subtle text-lg">
-          Save decks and review pasted PTCG Live game logs. Works offline, syncs when you're online.
+          Save decks and review pasted PTCG Live game logs. Synced to your account on every device.
         </p>
         {status === "anonymous" ? (
           <Callout className="mt-4" title="Guest workspace">
@@ -82,27 +152,37 @@ export default function WorkshopIndex() {
           </Callout>
         ) : null}
         <div className="mt-4">
-          <ImportExportButtons onImport={() => void revalidate()} />
+          <ImportExportButtons disabled={sessionStatus !== "ready"} />
         </div>
       </div>
 
-      <form className="mb-8 flex gap-2" onSubmit={handleCreate}>
+      <createFetcher.Form className="mb-8 flex gap-2" method="post">
         <Input
           aria-label="New deck name"
           className="flex-1"
-          onChange={(e) => setName(e.target.value)}
+          disabled={sessionStatus !== "ready"}
+          name="name"
           placeholder="New deck name (optional)"
           type="text"
-          value={name}
         />
-        <Button isLoading={isCreating} type="submit">
+        <Button disabled={sessionStatus !== "ready"} isLoading={isCreating} name="intent" type="submit" value="create-deck">
           {isCreating ? null : <Plus className="h-4 w-4" />}
           {isCreating ? "Creating…" : "New deck"}
         </Button>
-      </form>
+      </createFetcher.Form>
+      {createError !== null ? (
+        <Callout className="mb-8" title="Couldn't create deck" variant="critical">
+          {createError}
+        </Callout>
+      ) : null}
+      {deleteError !== null ? (
+        <Callout className="mb-8" title="Couldn't delete deck" variant="critical">
+          {deleteError}
+        </Callout>
+      ) : null}
 
       <WorkspaceGate status={sessionStatus}>
-      {decks.length === 0 ? (
+      {visibleDecks.length === 0 ? (
         <EmptyState
           className="rounded-xl border border-border/30 bg-surface-raised/50"
           description="Create one above to get started."
@@ -110,30 +190,8 @@ export default function WorkshopIndex() {
         />
       ) : (
         <ul className="space-y-3">
-          {decks.map((deck) => (
-            <li
-              className="group flex items-center justify-between rounded-xl border border-border/50 bg-surface-raised p-4 hover:border-brand/50 transition-colors"
-              key={deck.id}
-            >
-              <Link className="flex-1 min-w-0" to={`/toolbelt/workshop/${deck.id}`}>
-                <h2 className="font-semibold group-hover:text-brand transition-colors truncate">
-                  {deck.name}
-                </h2>
-                <p className="text-sm text-content-subtle mt-1">
-                  Updated {new Date(deck.updatedAt).toLocaleString()}
-                </p>
-              </Link>
-              <Button
-                aria-label={`Delete ${deck.name}`}
-                className="text-content-subtle hover:bg-status-critical/10 hover:text-status-critical"
-                onClick={() => setPendingDeleteId(deck.id)}
-                size="sm"
-                type="button"
-                variant="ghost"
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </li>
+          {visibleDecks.map((deck) => (
+            <DeckRow deck={deck} key={deck.id} onDelete={() => setPendingDeleteId(deck.id)} />
           ))}
         </ul>
       )}
@@ -144,7 +202,8 @@ export default function WorkshopIndex() {
         description="This will permanently remove the deck and its saved games. This cannot be undone."
         destructive
         onConfirm={() => {
-          if (pendingDeleteId !== null) void handleDelete(pendingDeleteId);
+          if (pendingDeleteId === null) return;
+          void deleteFetcher.submit({ deckId: pendingDeleteId, intent: "delete-deck" }, { method: "post" });
         }}
         onOpenChange={(open) => {
           if (!open) setPendingDeleteId(null);
@@ -153,5 +212,26 @@ export default function WorkshopIndex() {
         title="Delete this deck?"
       />
     </div>
+  );
+}
+
+function DeckRow({ deck, onDelete }: { readonly deck: Deck; readonly onDelete: () => void }) {
+  return (
+    <li className="group flex items-center justify-between rounded-xl border border-border/50 bg-surface-raised p-4 hover:border-brand/50 transition-colors">
+      <Link className="flex-1 min-w-0" to={`/toolbelt/workshop/${deck.id}`}>
+        <h2 className="font-semibold group-hover:text-brand transition-colors truncate">{deck.name}</h2>
+        <p className="text-sm text-content-subtle mt-1">Updated {new Date(deck.updatedAt).toLocaleString()}</p>
+      </Link>
+      <Button
+        aria-label={`Delete ${deck.name}`}
+        className="text-content-subtle hover:bg-status-critical/10 hover:text-status-critical"
+        onClick={onDelete}
+        size="sm"
+        type="button"
+        variant="ghost"
+      >
+        <Trash2 className="h-4 w-4" />
+      </Button>
+    </li>
   );
 }

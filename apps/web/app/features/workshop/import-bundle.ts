@@ -1,7 +1,16 @@
-import { WorkspaceStore } from "@pokedojo/logic";
-import { migrateDeckVersion } from "@pokedojo/logic";
+import type { DeckVersionMigrationError, WorkspaceStoreError } from "@pokedojo/logic";
+import type { ParseResult } from "effect";
+
+import { migrateDeckVersion, WorkspaceStore } from "@pokedojo/logic";
 import { DeckSchema, GameSchema } from "@pokedojo/types";
-import { Effect, Schema } from "effect";
+import { Data, Effect, Schema } from "effect";
+
+export type ImportBundleError = DeckVersionMigrationError | ParseResult.ParseError | WorkspaceStoreError;
+
+/** The uploaded backup was not JSON. */
+export class BundleSyntaxError extends Data.TaggedError("BundleSyntaxError")<{
+  readonly message: string;
+}> {}
 
 export const ExportBundle = Schema.Struct({
   decks: Schema.Array(DeckSchema),
@@ -13,13 +22,26 @@ export const ExportBundle = Schema.Struct({
 
 export type ExportBundleT = Schema.Schema.Type<typeof ExportBundle>;
 
+export interface ImportSummary {
+  readonly decks: number;
+  readonly games: number;
+  readonly versions: number;
+}
+
+/** Parse the uploaded backup text; a `SyntaxError` means it was not JSON. */
+export const parseBundleJson = (text: string): Effect.Effect<unknown, BundleSyntaxError> =>
+  Effect.try({
+    catch: (cause) => new BundleSyntaxError({ message: cause instanceof Error ? cause.message : "invalid JSON" }),
+    try: (): unknown => JSON.parse(text),
+  });
+
 /**
  * Import a workshop backup bundle. Decodes the bundle, lazily migrates any
  * legacy text-only versions (decklistText) to the structured decklist, and
  * saves everything through the WorkspaceStore. Fails explicitly when a version
  * is malformed (migration is all-or-nothing).
  */
-export function importBundleEffect(raw: unknown) {
+export function importBundleEffect(raw: unknown): Effect.Effect<ImportSummary, ImportBundleError, WorkspaceStore> {
   return Effect.gen(function* () {
     const bundle = yield* Schema.decodeUnknown(ExportBundle)(raw);
     const versions = yield* Effect.all(

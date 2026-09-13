@@ -2,13 +2,29 @@ import type { WorkspaceStore, WorkspaceStoreError } from "@pokedojo/logic";
 import type { Layer } from "effect";
 
 import { WorkspaceStoreLive } from "@pokedojo/db";
-import { Effect, Option } from "effect";
+import { Data, Effect, Option, Schema } from "effect";
+import { data } from "react-router";
 
 import type { IdentityError, IdentityVerifier } from "./auth/identity.server";
 import type { ErrorStatusMap } from "./run-effect";
 
 import { getVerifiedIdentityStrict, IdentityVerifierLive } from "./auth/identity.server";
-import { runLoader } from "./run-effect";
+import { isSameOrigin } from "./auth/session-handler.server";
+import { runAction, runLoader } from "./run-effect";
+
+export type ActionFailureReason = "forbidden" | "invalid" | "not-found" | "too-large" | "unauthenticated" | "unprocessable";
+
+/** Upper bound on a mutation body; a workshop backup is well under this. */
+export const MAX_MUTATION_BODY_BYTES = 8 * 1024 * 1024;
+
+/**
+ * Outcome of a workshop mutation, returned as action data rather than thrown
+ * so `useFetcher` callers can roll back optimistic UI and show the message
+ * inline. Infra failures (store, verifier) still throw to the ErrorBoundary.
+ */
+export type ActionResult<A> =
+  | { readonly error: string; readonly ok: false; readonly reason: ActionFailureReason; readonly status: number }
+  | { readonly ok: true; readonly value: A };
 
 export interface WorkspaceLoad<A> {
   readonly data: A;
@@ -19,6 +35,11 @@ export interface WorkspaceLoad<A> {
 interface Tagged {
   readonly _tag: string;
 }
+
+/** Malformed or missing form fields; the client sent something the schema rejects. */
+export class InvalidFormError extends Data.TaggedError("InvalidFormError")<{
+  readonly message: string;
+}> {}
 
 /**
  * Run a `WorkspaceStore` program against the workspace of the request's
@@ -47,6 +68,89 @@ export const loadWorkspaceEffect = <A, E, StoreError>(
     ),
   );
 
+export const failure = (reason: ActionFailureReason, error: string): ActionResult<never> => ({
+  error,
+  ok: false,
+  reason,
+  status: FAILURE_STATUS[reason],
+});
+
+const FAILURE_STATUS: Readonly<Record<ActionFailureReason, number>> = {
+  forbidden: 403,
+  invalid: 400,
+  "not-found": 404,
+  "too-large": 413,
+  unauthenticated: 401,
+  unprocessable: 422,
+};
+
+/** Decode form fields with a schema; the error is an `InvalidFormError` the action reports as 400. */
+export const decodeForm = <A, I extends Record<string, unknown>>(
+  form: FormData,
+  schema: Schema.Schema<A, I>,
+): Effect.Effect<A, InvalidFormError> =>
+  Schema.decodeUnknown(schema)(Object.fromEntries(form.entries())).pipe(
+    Effect.mapError((error) => new InvalidFormError({ message: error.message })),
+  );
+
+/**
+ * Gate a mutation before its body is read: refuse cross-site requests,
+ * oversized bodies and requests with no session. Returns the verified uid.
+ * Cheap checks run first so a rejected request never costs a body parse or
+ * a Firestore read.
+ */
+export const authorizeMutationEffect = (
+  request: Request,
+): Effect.Effect<ActionResult<string>, IdentityError, IdentityVerifier> =>
+  Effect.gen(function* () {
+    if (!isSameOrigin(request)) return failure("forbidden", "Cross-site request refused");
+    const declared = Number(request.headers.get("content-length") ?? "0");
+    if (declared > MAX_MUTATION_BODY_BYTES) return failure("too-large", "That request is too large.");
+    const identity = yield* getVerifiedIdentityStrict(request);
+    if (Option.isNone(identity)) {
+      return failure("unauthenticated", "Your session has expired. Reload the page and try again.");
+    }
+    return { ok: true, value: identity.value.uid };
+  });
+
+/**
+ * Run a `WorkspaceStore` program against `uid`'s workspace. `onError` turns
+ * the program's own failures into inline results; anything it leaves
+ * undefined propagates to the ErrorBoundary.
+ */
+export const runMutationEffect = <A, E, StoreError>(
+  uid: string,
+  program: Effect.Effect<A, E, WorkspaceStore>,
+  storeFor: (uid: string) => Layer.Layer<WorkspaceStore, StoreError>,
+  onError: (error: E | StoreError) => ActionResult<never> | undefined,
+): Effect.Effect<ActionResult<A>, E | StoreError> =>
+  program.pipe(
+    Effect.provide(storeFor(uid)),
+    Effect.map((value): ActionResult<A> => ({ ok: true, value })),
+    Effect.catchAll((error) => {
+      const handled = onError(error);
+      return handled === undefined ? Effect.fail(error) : Effect.succeed(handled);
+    }),
+  );
+
+/** `authorizeMutationEffect` then `runMutationEffect`, for callers that hold no body. */
+export const mutateWorkspaceEffect = <A, E, StoreError>(
+  request: Request,
+  program: Effect.Effect<A, E, WorkspaceStore>,
+  storeFor: (uid: string) => Layer.Layer<WorkspaceStore, StoreError>,
+  onError: (error: E | StoreError) => ActionResult<never> | undefined,
+): Effect.Effect<ActionResult<A>, E | IdentityError | StoreError, IdentityVerifier> =>
+  authorizeMutationEffect(request).pipe(
+    Effect.flatMap((auth) => (auth.ok ? runMutationEffect(auth.value, program, storeFor, onError) : Effect.succeed(auth))),
+  );
+
+/** Action helper: authorize before touching the body. Returns the uid or an inline failure. */
+export function authorizeMutation(request: Request): Promise<ActionResult<string>> {
+  return runAction(authorizeMutationEffect(request).pipe(Effect.provide(IdentityVerifierLive)), {
+    spanName: "workshop.authorize",
+  });
+}
+
 export function loadWorkspace<A, E extends Tagged>(
   request: Request,
   program: Effect.Effect<A, E, WorkspaceStore>,
@@ -62,4 +166,21 @@ export function loadWorkspace<A, E extends Tagged>(
   // IdentityError and WorkspaceStoreError map to 503 via runLoader's base map.
   const errorMap: ErrorStatusMap<E | IdentityError | WorkspaceStoreError> | undefined = options.errorMap;
   return runLoader(effect, { errorMap, spanName: options.spanName });
+}
+
+/** Wrap an `ActionResult` as action data carrying the matching HTTP status. */
+export function respond<A>(result: ActionResult<A>) {
+  return data(result, { status: result.ok ? 200 : result.status });
+}
+
+/** Action helper: run a write program for an authorized uid. */
+export function runMutation<A, E extends Tagged>(
+  uid: string,
+  program: Effect.Effect<A, E, WorkspaceStore>,
+  options: {
+    readonly onError: (error: E | WorkspaceStoreError) => ActionResult<never> | undefined;
+    readonly spanName: string;
+  },
+): Promise<ActionResult<A>> {
+  return runAction(runMutationEffect(uid, program, WorkspaceStoreLive, options.onError), { spanName: options.spanName });
 }
