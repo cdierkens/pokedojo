@@ -1,0 +1,249 @@
+import type { ArchetypeDetectionProfile, UnmatchedBattleLogLineError, WorkspaceStoreError } from "@pokedojo/logic";
+import type { BattleLog, Deck, DeckVersion, Game } from "@pokedojo/types";
+
+import {
+  collectOpponentCardNames,
+  deriveGameSummary,
+  detectOpponentArchetype,
+  detectPlayers,
+  parseBattleLog,
+  parseDecklist,
+  toDecklist,
+  WorkspaceStore,
+} from "@pokedojo/logic";
+import { Data, Effect, Either, Option } from "effect";
+
+/**
+ * Workshop write programs. Written against the `WorkspaceStore` service so
+ * server actions provide the uid-scoped Firestore layer and tests provide the
+ * in-memory one. Ids and timestamps are minted here, never accepted from the
+ * client.
+ */
+
+export type AddGameOutcome =
+  | { readonly _tag: "ambiguous"; readonly names: readonly string[] }
+  | { readonly _tag: "saved"; readonly game: Game }
+  | { readonly _tag: "unparseable" };
+
+export interface ExportBundleData {
+  readonly decks: readonly Deck[];
+  readonly exportedAt: number;
+  readonly games: readonly Game[];
+  readonly version: 2;
+  readonly versions: readonly DeckVersion[];
+}
+
+export interface SaveDeckInput {
+  readonly archetype: string;
+  readonly decklistText: string;
+  readonly name: string;
+  readonly notes: string;
+}
+
+/** The target deck or game is not in this workspace. */
+export class WorkshopNotFoundError extends Data.TaggedError("WorkshopNotFoundError")<{
+  readonly id: string;
+  readonly kind: "deck" | "game";
+}> {}
+
+const mintId = (prefix: string): Effect.Effect<string> =>
+  Effect.sync(() => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
+
+const now = Effect.sync(() => Date.now());
+
+const deckName = (raw: string): string => {
+  const trimmed = raw.trim();
+  return trimmed.length > 0 ? trimmed : "Untitled deck";
+};
+
+export const createDeck = (name: string): Effect.Effect<Deck, WorkspaceStoreError, WorkspaceStore> =>
+  Effect.gen(function* () {
+    const store = yield* WorkspaceStore;
+    const createdAt = yield* now;
+    const id = yield* mintId("deck");
+    const versionId = yield* mintId("version");
+    const deck: Deck = {
+      archetype: null,
+      createdAt,
+      currentVersionId: versionId,
+      format: "standard",
+      id,
+      name: deckName(name),
+      notes: "",
+      parentDeckId: null,
+      updatedAt: createdAt,
+    };
+    yield* store.saveDeck(deck);
+    yield* store.saveDeckVersion({
+      changeNote: "initial empty deck",
+      createdAt,
+      deckId: id,
+      decklist: { sections: [] },
+      id: versionId,
+    });
+    return deck;
+  });
+
+/** Deletes the deck together with every version and game recorded against it. */
+export const deleteDeck = (id: string): Effect.Effect<void, WorkspaceStoreError, WorkspaceStore> =>
+  Effect.gen(function* () {
+    const store = yield* WorkspaceStore;
+    const [games, versions] = yield* Effect.all([store.listGamesForDeck(id), store.listVersionsForDeck(id)], {
+      concurrency: "unbounded",
+    });
+    yield* Effect.all(games.map((game) => store.deleteGame(game.id)), { concurrency: 4 });
+    yield* Effect.all(versions.map((version) => store.deleteDeckVersion(version.id)), { concurrency: 4 });
+    yield* store.deleteDeck(id);
+  });
+
+export const deleteGame = (id: string): Effect.Effect<void, WorkspaceStoreError, WorkspaceStore> =>
+  Effect.gen(function* () {
+    const store = yield* WorkspaceStore;
+    yield* store.deleteGame(id);
+  });
+
+/** Records a new version from the pasted decklist and points the deck at it. */
+export const saveDeck = (
+  deckId: string,
+  input: SaveDeckInput,
+): Effect.Effect<Deck, WorkshopNotFoundError | WorkspaceStoreError, WorkspaceStore> =>
+  Effect.gen(function* () {
+    const store = yield* WorkspaceStore;
+    const deckOpt = yield* store.getDeck(deckId);
+    if (Option.isNone(deckOpt)) return yield* new WorkshopNotFoundError({ id: deckId, kind: "deck" });
+    const savedAt = yield* now;
+    const versionId = yield* mintId("version");
+    const archetype = input.archetype.trim();
+    const deck: Deck = {
+      ...deckOpt.value,
+      archetype: archetype.length > 0 ? archetype : null,
+      currentVersionId: versionId,
+      name: deckName(input.name),
+      notes: input.notes,
+      updatedAt: savedAt,
+    };
+    yield* store.saveDeckVersion({
+      changeNote: "browser workshop save",
+      createdAt: savedAt,
+      deckId,
+      decklist: toDecklist(parseDecklist(input.decklistText)),
+      id: versionId,
+    });
+    yield* store.saveDeck(deck);
+    return deck;
+  });
+
+/**
+ * Parse a pasted battle log and save it as a game of `deckId`. Player
+ * detection runs from the log unless the client already resolved an
+ * ambiguous log by naming the local player.
+ */
+export const addGame = (args: {
+  readonly deckId: string;
+  readonly localPlayerName: string | undefined;
+  readonly profiles: readonly ArchetypeDetectionProfile[];
+  readonly rawLog: string;
+}): Effect.Effect<AddGameOutcome, UnmatchedBattleLogLineError | WorkshopNotFoundError | WorkspaceStoreError, WorkspaceStore> =>
+  Effect.gen(function* () {
+    const store = yield* WorkspaceStore;
+    const deckOpt = yield* store.getDeck(args.deckId);
+    if (Option.isNone(deckOpt)) return yield* new WorkshopNotFoundError({ id: args.deckId, kind: "deck" });
+    const deck = deckOpt.value;
+
+    const players = yield* resolvePlayers(args.rawLog, args.localPlayerName);
+    if (players._tag !== "resolved") return players;
+
+    const parsed = yield* parseBattleLog(args.rawLog, { localPlayerName: players.localPlayerName });
+    const summary = deriveGameSummary(parsed, { localPlayerName: players.localPlayerName });
+    const opponentCardNames = collectOpponentCardNames(parsed, players.opponentName);
+    const detected = detectOpponentArchetype({ opponentCardNames, profiles: args.profiles })[0]?.archetype ?? null;
+    const createdAt = yield* now;
+    const id = yield* mintId("game");
+    const game: Game = {
+      createdAt,
+      deckId: deck.id,
+      deckVersionId: deck.currentVersionId,
+      id,
+      localPlayerName: players.localPlayerName,
+      opponentArchetype: null,
+      opponentArchetypeDetected: detected,
+      opponentName: players.opponentName,
+      rawLog: args.rawLog,
+      summary,
+    };
+    yield* store.saveGame(game);
+    return { _tag: "saved", game };
+  });
+
+/** Pins the opponent archetype the user confirmed; `"unknown"` clears it. */
+export const confirmOpponentArchetype = (
+  gameId: string,
+  value: string,
+): Effect.Effect<Game, WorkshopNotFoundError | WorkspaceStoreError, WorkspaceStore> =>
+  Effect.gen(function* () {
+    const store = yield* WorkspaceStore;
+    const gameOpt = yield* store.getGame(gameId);
+    if (Option.isNone(gameOpt)) return yield* new WorkshopNotFoundError({ id: gameId, kind: "game" });
+    const game: Game = { ...gameOpt.value, opponentArchetype: value === "unknown" ? null : value };
+    yield* store.saveGame(game);
+    return game;
+  });
+
+export const exportBundle: Effect.Effect<ExportBundleData, WorkspaceStoreError, WorkspaceStore> = Effect.gen(
+  function* () {
+    const store = yield* WorkspaceStore;
+    const decks = yield* store.listDecks;
+    const perDeck = yield* Effect.all(
+      decks.map((deck) =>
+        Effect.all([store.listVersionsForDeck(deck.id), store.listGamesForDeck(deck.id)], {
+          concurrency: "unbounded",
+        }),
+      ),
+      { concurrency: 4 },
+    );
+    const exportedAt = yield* now;
+    return {
+      decks,
+      exportedAt,
+      games: perDeck.flatMap(([, games]) => games),
+      version: 2,
+      versions: perDeck.flatMap(([versions]) => versions),
+    };
+  },
+);
+
+type PlayerResolution =
+  | { readonly _tag: "ambiguous"; readonly names: readonly string[] }
+  | { readonly _tag: "resolved"; readonly localPlayerName: string; readonly opponentName: string }
+  | { readonly _tag: "unparseable" };
+
+function collectPlayerNames(parsed: BattleLog): readonly string[] {
+  const names = new Set<string>();
+  for (const phase of parsed.phases) {
+    const turn = /^(.+?)['’]s Turn$/u.exec(phase.plainTextPhaseTitle);
+    const turnName = turn?.[1];
+    if (turnName !== undefined) names.add(turnName);
+    for (const main of phase.mainEntries) {
+      const playerName = main.event.groups.playerName;
+      if (playerName !== undefined) names.add(playerName);
+    }
+  }
+  return [...names].sort((a, b) => a.localeCompare(b));
+}
+
+const resolvePlayers = (
+  rawLog: string,
+  localPlayerName: string | undefined,
+): Effect.Effect<PlayerResolution, UnmatchedBattleLogLineError> =>
+  Effect.gen(function* () {
+    const parsed = yield* parseBattleLog(rawLog);
+    const names = collectPlayerNames(parsed);
+    if (localPlayerName !== undefined) {
+      if (!names.includes(localPlayerName)) return { _tag: "ambiguous", names };
+      const opponentName = names.find((name) => name !== localPlayerName) ?? "Unknown opponent";
+      return { _tag: "resolved", localPlayerName, opponentName };
+    }
+    const detected = detectPlayers(parsed);
+    if (Either.isRight(detected)) return { _tag: "resolved", ...detected.right };
+    return detected.left.reason === "ambiguous" ? { _tag: "ambiguous", names } : { _tag: "unparseable" };
+  });

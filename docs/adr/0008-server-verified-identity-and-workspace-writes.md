@@ -40,6 +40,14 @@ server-authoritative data model to build on.
   sets the cookie. The heal-on-read that re-derived stale game summaries no
   longer writes back — it is a pure re-derivation on every read
   (`refreshGameSummary` in `packages/logic`).
+- **Writes follow (#403) as per-route `action`s** discriminated by an
+  `intent` field and validated server-side with Effect Schema. Battle-log and
+  decklist parsing run on the server inside the action; ids and timestamps
+  are minted server-side. Expected failures (not found, unparseable log,
+  malformed backup, no session) return as inline action data so the client
+  can roll back; infra failures still reach the `ErrorBoundary`. After #403
+  the browser issues no Firestore writes; the client adapter is dead code
+  until #404 deletes it.
 - **Mutations adopt `useFetcher`-based optimistic UI** as part of #403, not
   as later polish — the round trip is rendered from `fetcher.formData`
   immediately and rolled back on failure. This is the standard React Router
