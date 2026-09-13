@@ -1,7 +1,8 @@
 {
   "extends": "../../packages/config/base.tsconfig.json",
-  "include": ["vite.config.ts", "vitest.emulator.config.ts", "react-router.config.ts", "tailwind.config.ts", "playwright.config.ts", "app/**/*.ts", "app/**/*.tsx", "test/**/*.ts", "tests/**/*.ts"],
+  "include": ["server.js", "vite.config.ts", "vitest.emulator.config.ts", "react-router.config.ts", "tailwind.config.ts", "playwright.config.ts", "app/**/*.ts", "app/**/*.tsx", "test/**/*.ts", "tests/**/*.ts"],
   "compilerOptions": {
+    "allowJs": true,
     "jsx": "react-jsx",
     "noEmit": true,
     "lib": ["DOM", "DOM.Iterable", "ESNext"],
