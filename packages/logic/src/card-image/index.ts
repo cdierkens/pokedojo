@@ -1,4 +1,4 @@
-export { cardImageUrlFromRef } from "./ref.js";
+export { cardImageSrc, cardImageUrlFromRef, cardImageUrlFromTcgdexId, tcgdexImageUrl } from "./resolve.js";
 export { isSelfHostedSetId } from "./self-hosted.js";
 export { parseTcgdexCardId } from "./tcgdex.js";
 export type { TcgdexCardId } from "./tcgdex.js";

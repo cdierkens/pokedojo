@@ -1,4 +1,4 @@
-import { cardImageUrl, isSelfHostedSetId, parseTcgdexCardId } from '@pokedojo/logic';
+import { cardImageUrlFromTcgdexId } from '@pokedojo/logic';
 import { motion } from 'framer-motion';
 import { useState } from 'react';
 
@@ -62,20 +62,8 @@ export function Card({ cardId, className = '', faceDown = false, onClick, size =
         loading="lazy"
         onError={() => setError(true)}
         onLoad={() => setLoaded(true)}
-        src={getCardImageUrl(cardId)}
+        src={cardImageUrlFromTcgdexId(cardId) ?? ''}
       />
     </motion.div>
   );
-}
-
-function getCardImageUrl(cardId: string): string {
-  // cardId format is TCGdex-style, e.g. "sv6-092", "sv04.5-091" or "swsh12-123".
-  const parsed = parseTcgdexCardId(cardId);
-  if (parsed === null) return '';
-  if (isSelfHostedSetId(parsed.setId)) {
-    return cardImageUrl(parsed.setId, parsed.localId);
-  }
-  // Legacy sets are not self-hosted; keep serving their TCGdex image.
-  const group = parsed.setId.replace(/[0-9.]+$/, '');
-  return `https://assets.tcgdex.net/en/${group}/${parsed.setId}/${parsed.localId}/high.webp`;
 }
