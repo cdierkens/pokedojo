@@ -30,6 +30,10 @@ describe("set code resolution via the generated catalog", () => {
     expect(parseDecklistLine("1 Arven SVI 166")?.cardId).toBe("sv01-166");
   });
 
+  it("pads with the set's catalog width rather than a fixed 3", () => {
+    expect(parseDecklistLine("1 Card AOR 7")?.cardId).toBe("xy7-7");
+  });
+
   it("degrades to the raw lowercase form for an unknown set code", () => {
     expect(parseDecklistLine("1 Mystery ZZZ 12")).toEqual({ cardId: "zzz-12", count: 1, name: "Mystery" });
   });
