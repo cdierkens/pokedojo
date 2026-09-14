@@ -97,7 +97,7 @@ new gcp.firestore.Index("katas-slug-index", {
 
 // --- CI/CD ---
 
-const { deploySa, repository, wifProvider } = createCiCd({ githubRepo, project, region });
+const { deploySa, firebaseRulesAdmin, repository, wifProvider } = createCiCd({ githubRepo, project, region });
 
 // --- GCS: card embeddings blob (dense search modality) ---
 
@@ -139,7 +139,7 @@ createIngestMonitoring({ project });
 
 // --- Auth (Firebase / Identity Platform) ---
 
-const { webApp, webAppConfig } = createAuth({ devServiceUrl: devService.uri, project });
+const { webApp, webAppConfig } = createAuth({ devServiceUrl: devService.uri, firebaseRulesAdmin, project });
 
 // --- Outputs ---
 
