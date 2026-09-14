@@ -1,13 +1,41 @@
-import { SET_BY_LIVE_CODE } from "@pokedojo/logic";
 import { describe, expect, it } from "vitest";
 
-import { parseDecklistLine, parseDecklistsFromTranscript, SET_CODE_TO_TCGDEX, toPassContextDecklists } from "../decklist-parser.js";
+import { parseDecklistLine, parseDecklistsFromTranscript, toPassContextDecklists } from "../decklist-parser.js";
 
-describe("SET_CODE_TO_TCGDEX", () => {
-  it("stays in sync with the generated set catalog in packages/logic", () => {
-    for (const [setCode, tcgdexId] of Object.entries(SET_CODE_TO_TCGDEX)) {
-      expect(SET_BY_LIVE_CODE.get(setCode)?.tcgdexId).toBe(tcgdexId);
-    }
+/** Card ids the parser produced under its retired hand-copied set table. */
+const LEGACY_SET_IDS: readonly (readonly [string, string])[] = [
+  ["ASC", "me02.5"],
+  ["CRI", "me04"],
+  ["DRI", "sv10"],
+  ["JTG", "sv09"],
+  ["MEE", "mee"],
+  ["MEG", "me01"],
+  ["MEP", "mep"],
+  ["PFL", "me02"],
+  ["POR", "me03"],
+  ["PRE", "sv08.5"],
+  ["SCR", "sv07"],
+  ["SFA", "sv06.5"],
+  ["SSP", "sv08"],
+  ["TEF", "sv05"],
+  ["TWM", "sv06"],
+];
+
+describe("set code resolution via the generated catalog", () => {
+  it.each(LEGACY_SET_IDS)("still produces the legacy card id for %s", (setCode, tcgdexId) => {
+    expect(parseDecklistLine(`1 Card ${setCode} 7`)?.cardId).toBe(`${tcgdexId}-007`);
+  });
+
+  it("resolves a set that the retired table never listed", () => {
+    expect(parseDecklistLine("1 Arven SVI 166")?.cardId).toBe("sv01-166");
+  });
+
+  it("pads with the set's catalog width rather than a fixed 3", () => {
+    expect(parseDecklistLine("1 Card AOR 7")?.cardId).toBe("xy7-7");
+  });
+
+  it("degrades to the raw lowercase form for an unknown set code", () => {
+    expect(parseDecklistLine("1 Mystery ZZZ 12")).toEqual({ cardId: "zzz-12", count: 1, name: "Mystery" });
   });
 });
 
