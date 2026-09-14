@@ -5,33 +5,11 @@
  *   4 Dreepy ASC 158
  *   → count=4, name="Dreepy", setCode="ASC", number="158"
  *   → cardId = "me02.5-158" (tcgdex ID)
+ *
+ * Set codes resolve through the generated set catalog in @pokedojo/logic.
  */
 
-// ---------------------------------------------------------------------------
-// Set Code → TCGdex Set ID mapping
-//
-// Subset of the generated set catalog (packages/logic/src/set-catalog) used
-// by the decision-trainer transcript parser. Keep in sync — a consistency test
-// pins every entry here to the catalog.
-// ---------------------------------------------------------------------------
-
-export const SET_CODE_TO_TCGDEX: Record<string, string> = {
-  ASC: "me02.5",  // Ascended Heroes
-  CRI: "me04",    // Chaos Rising
-  DRI: "sv10",    // Destined Rivals
-  JTG: "sv09",    // Journey Together
-  MEE: "mee",     // Mega Evolution Energy
-  MEG: "me01",    // Mega Evolution
-  MEP: "mep",     // MEP Black Star Promos
-  PFL: "me02",    // Phantasmal Flames
-  POR: "me03",    // Perfect Order
-  PRE: "sv08.5",  // Prismatic Evolutions
-  SCR: "sv07",    // Stellar Crown
-  SFA: "sv06.5",  // Shrouded Fable
-  SSP: "sv08",    // Surging Sparks
-  TEF: "sv05",    // Temporal Forces
-  TWM: "sv06",    // Twilight Masquerade
-};
+import { padLocalId, SET_BY_LIVE_CODE } from "@pokedojo/logic";
 
 // ---------------------------------------------------------------------------
 // Decklist entry
@@ -71,17 +49,13 @@ export function parseDecklistLine(line: string): DecklistEntry | null {
   const setCode = match[3];
   const number = match[4];
 
-  const tcgdexSetId = SET_CODE_TO_TCGDEX[setCode];
-  if (!tcgdexSetId) {
+  const set = SET_BY_LIVE_CODE.get(setCode);
+  if (!set) {
     // Unknown set code — use raw format
     return { cardId: `${setCode.toLowerCase()}-${number}`, count, name };
   }
 
-  // Zero-pad number to 3 digits for TCGdex
-  const paddedNumber = number.padStart(3, "0");
-  const cardId = `${tcgdexSetId}-${paddedNumber}`;
-
-  return { cardId, count, name };
+  return { cardId: `${set.tcgdexId}-${padLocalId(number, set.paddingWidth)}`, count, name };
 }
 
 /**
