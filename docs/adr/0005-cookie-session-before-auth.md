@@ -1,6 +1,6 @@
 # ADR 0005: Cookie Session Before Real Auth
 
-**Status:** superseded by [ADR-0008](./0008-server-verified-identity-and-workspace-writes.md) — identity is now server-verified via the `pokedojo-auth` cookie.
+**Status:** superseded by [ADR-0008](./0008-server-verified-identity-and-workspace-writes.md) — identity is now server-verified via the `pokedojo-auth` cookie. The `pokedojo-session` cookie and `dojo-session.server.ts` were removed in #405; Dojo and Gym progress is keyed on the verified Firebase uid (anonymous or linked), with no backfill of old device-keyed progress.
 
 We will persist Dojo progress via an anonymous per-device cookie session (`pokedojo-session`) before adding real user accounts. Magic-link email auth is planned as a later phase, at which point anonymous `sessionId`-keyed progress will migrate to `userId`-keyed on sign-up.
 

@@ -3,20 +3,28 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 
 import { ScenarioQueries, ScenarioQueriesLive } from '@pokedojo/db';
 import { DecisionScenarioSchema, ProReplayScenarioSchema } from '@pokedojo/types';
-import { Effect, Schema } from 'effect';
-import { useEffect } from 'react';
+import { Effect, Option, Schema } from 'effect';
+import { useEffect, useRef } from 'react';
 import { useFetcher, useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
 import { ScenarioPlayer } from '~/features/scenario-player/index.js';
 import { ProReplayPlayer } from '~/features/scenario-player/ProReplayPlayer.js';
+import { useWorkspaceSession } from '~/features/workshop/useWorkspaceSession';
+import { IdentityVerifierLive } from '~/lib/auth/identity.server';
+import { getProgressUid, identifyProgressWriter, loadProgressFor } from '~/lib/dojo-progress.server';
 import { requireFlag } from '~/lib/feature-flags.server';
 import { buildMeta, SITE_URL } from '~/lib/meta';
 import { useNotify } from '~/lib/notify';
 import { runAction, runLoader } from '~/lib/run-effect';
 
 export async function action({ params, request }: ActionFunctionArgs) {
-  const sessionId = getSessionId(request);
+  const writer = await runAction(
+    identifyProgressWriter(request).pipe(Effect.provide(IdentityVerifierLive)),
+    { spanName: "action.gyms.scenario.identity" },
+  );
+  if (writer.uid === null) return writer.failure;
+  const uid = writer.uid;
   const scenarioSlug = params.scenarioSlug!;
   const formData = await request.formData();
   const snapshotRaw = formData.get('snapshot');
@@ -24,7 +32,7 @@ export async function action({ params, request }: ActionFunctionArgs) {
 
   const program = Effect.gen(function* () {
     const queries = yield* ScenarioQueries;
-    yield* queries.saveProgress(sessionId, scenarioSlug, snapshot);
+    yield* queries.saveProgress(uid, scenarioSlug, snapshot);
     return { ok: true };
   });
 
@@ -42,7 +50,6 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
   await requireFlag("dojo", request);
   const scenarioSlug = params.scenarioSlug!;
   const gymSlug = params.gymSlug!;
-  const sessionId = getSessionId(request);
 
   const loadScenarioEffect = Effect.gen(function* () {
     const queries = yield* ScenarioQueries;
@@ -59,8 +66,10 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
   });
 
   const loadProgressEffect = Effect.gen(function* () {
+    const uid = yield* getProgressUid(request);
     const queries = yield* ScenarioQueries;
-    return yield* queries.loadProgress(sessionId, scenarioSlug);
+    const progress = yield* loadProgressFor(uid, (id) => queries.loadProgress(id, scenarioSlug));
+    return { progress, sessionUid: Option.getOrNull(uid) };
   });
 
   const { gymSlug: gym, proReplayScenario, scenario } = await runLoader(
@@ -74,12 +83,12 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     },
   );
 
-  // Progress is non-critical UX metadata: a fresh session or a transient
-  // Firestore blip should not take down a fully-playable scenario page. We
-  // deliberately swallow errors here (typed-caught, logged) and degrade to
-  // savedSnapshot=null. This is a documented exception to the silent-recovery
-  // ban — the scenario is idempotent to progress being absent.
-  const progress = await runLoader(
+  // Progress is non-critical UX metadata: a guest, a verifier outage or a
+  // transient Firestore blip should not take down a fully-playable scenario
+  // page. We deliberately swallow errors here (typed-caught, logged) and
+  // degrade to savedSnapshot=null. This is a documented exception to the
+  // silent-recovery ban — the scenario is idempotent to progress being absent.
+  const { progress, sessionUid } = await runLoader(
     loadProgressEffect.pipe(
       Effect.tapError((err) =>
         Effect.sync(() => {
@@ -90,8 +99,9 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
         }),
       ),
       // eslint-disable-next-line no-restricted-syntax
-      Effect.catchAll(() => Effect.succeed(null)),
+      Effect.catchAll(() => Effect.succeed({ progress: null, sessionUid: null })),
       Effect.provide(ScenarioQueriesLive),
+      Effect.provide(IdentityVerifierLive),
     ),
     { spanName: "loader.gyms.progress" },
   );
@@ -102,7 +112,7 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     savedSnapshot: progress?.snapshot ?? null,
     scenario,
     scenarioSlug,
-    sessionId,
+    sessionUid,
   };
 }
 
@@ -117,15 +127,26 @@ export function meta({ params }: { params: { gymSlug?: string; scenarioSlug?: st
 }
 
 export default function ScenarioRoute() {
-  const { gymSlug, proReplayScenario, savedSnapshot, scenario, scenarioSlug, sessionId } = useLoaderData<typeof loader>();
+  const { gymSlug, proReplayScenario, savedSnapshot, scenario, scenarioSlug, sessionUid } = useLoaderData<typeof loader>();
+  useWorkspaceSession(sessionUid);
   const fetcher = useFetcher();
   const notify = useNotify();
+  // Autosave fires per step; only toast when the failure changes so a guest isn't nagged every move.
+  const lastSaveError = useRef<null | string>(null);
 
   useEffect(() => {
     if (fetcher.state === 'idle' && fetcher.data) {
       const result = toResultRecord(fetcher.data);
-      if (!result.ok) {
-        notify('Failed to save progress', { type: 'error' });
+      if (result.ok) {
+        lastSaveError.current = null;
+        return;
+      }
+      const message = typeof result.error === 'object' && result.error !== null && 'message' in result.error
+        ? String(result.error.message)
+        : 'Failed to save progress';
+      if (lastSaveError.current !== message) {
+        lastSaveError.current = message;
+        notify(message, { type: 'error' });
       }
     }
   }, [fetcher.state, fetcher.data, notify]);
@@ -167,17 +188,9 @@ export default function ScenarioRoute() {
         onSaveProgress={handleSaveProgress}
         savedSnapshot={savedSnapshot}
         scenarioSlug={scenarioSlug}
-        sessionId={sessionId}
       />
     </div>
   );
-}
-
-function getSessionId(request: Request): string {
-  const cookie = request.headers.get('cookie') || '';
-  const match = /pokedojo-session=([^;]+)/.exec(cookie);
-  if (match) return match[1];
-  return crypto.randomUUID();
 }
 
 function toResultRecord(value: unknown): Record<string, unknown> {

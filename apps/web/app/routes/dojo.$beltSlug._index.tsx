@@ -1,18 +1,21 @@
 import type { LoaderFunctionArgs } from 'react-router';
 
 import { DojoQueries, DojoQueriesLive } from '@pokedojo/db';
-import { Effect } from 'effect';
-import { data, useLoaderData } from 'react-router';
+import { Effect, Option } from 'effect';
+import { useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
 import { KataList } from '~/features/dojo/KataList.js';
-import { getOrCreateDojoSession } from '~/lib/dojo-session.server';
+import { useWorkspaceSession } from '~/features/workshop/useWorkspaceSession';
+import { IdentityVerifierLive } from '~/lib/auth/identity.server';
+import { getProgressUid, loadProgressFor } from '~/lib/dojo-progress.server';
 import { requireFlag } from '~/lib/feature-flags.server';
 import { buildMeta, SITE_URL } from '~/lib/meta';
 import { runLoader } from '~/lib/run-effect';
 
 export default function BeltDetailRoute() {
-  const { belt, katas, progress } = useLoaderData<typeof loader>();
+  const { belt, katas, progress, sessionUid } = useLoaderData<typeof loader>();
+  useWorkspaceSession(sessionUid);
   return (
     <div className="max-w-4xl mx-auto py-12 px-4">
       <KataList belt={belt} katas={katas} progress={progress} />
@@ -27,25 +30,23 @@ export function ErrorBoundary() {
 export async function loader({ params, request }: LoaderFunctionArgs) {
   await requireFlag("dojo", request);
   const beltSlug = params.beltSlug!;
-  const { cookieHeader, sessionId } = getOrCreateDojoSession(request);
 
   const program = Effect.gen(function* () {
+    const uid = yield* getProgressUid(request);
     const queries = yield* DojoQueries;
     const belt = yield* queries.loadBelt(beltSlug);
     const katas = yield* queries.loadKatasByBelt(beltSlug);
-    const progress = yield* queries.loadProgress(sessionId, beltSlug);
-    return { belt, katas, progress };
+    const progress = yield* loadProgressFor(uid, (id) => queries.loadProgress(id, beltSlug));
+    return { belt, katas, progress, sessionUid: Option.getOrNull(uid) };
   });
 
-  const result = await runLoader(
-    program.pipe(Effect.provide(DojoQueriesLive)),
+  return runLoader(
+    program.pipe(Effect.provide(DojoQueriesLive), Effect.provide(IdentityVerifierLive)),
     {
       errorMap: { BeltNotFoundError: 404 },
       spanName: "loader.dojo.belt",
     },
   );
-
-  return data(result, { headers: { 'Set-Cookie': cookieHeader } });
 }
 
 export function meta({ params }: { params: { beltSlug?: string } }) {

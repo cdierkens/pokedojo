@@ -1,18 +1,21 @@
 import type { LoaderFunctionArgs } from 'react-router';
 
 import { DojoQueries, DojoQueriesLive } from '@pokedojo/db';
-import { Effect } from 'effect';
-import { data, useLoaderData } from 'react-router';
+import { Effect, Option } from 'effect';
+import { useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
 import { BeltOverview } from '~/features/dojo/BeltOverview.js';
-import { getOrCreateDojoSession } from '~/lib/dojo-session.server';
+import { useWorkspaceSession } from '~/features/workshop/useWorkspaceSession';
+import { IdentityVerifierLive } from '~/lib/auth/identity.server';
+import { getProgressUid, loadProgressFor } from '~/lib/dojo-progress.server';
 import { requireFlag } from '~/lib/feature-flags.server';
 import { buildMeta, SITE_URL } from '~/lib/meta';
 import { runLoader } from '~/lib/run-effect';
 
 export default function DojoIndex() {
-  const { beltData } = useLoaderData<typeof loader>();
+  const { beltData, sessionUid } = useLoaderData<typeof loader>();
+  useWorkspaceSession(sessionUid);
   const belts = beltData.map((bd) => bd.belt);
   const progress: Record<string, import('@pokedojo/types').UserBeltProgress> = {};
   for (const bd of beltData) {
@@ -33,28 +36,29 @@ export function ErrorBoundary() {
 
 export async function loader({ request }: LoaderFunctionArgs) {
   await requireFlag("dojo", request);
-  const { cookieHeader, sessionId } = getOrCreateDojoSession(request);
 
   const program = Effect.gen(function* () {
+    const uid = yield* getProgressUid(request);
     const queries = yield* DojoQueries;
     const belts = yield* queries.loadBelts();
 
     const progressList = yield* Effect.all(
-      belts.map((belt) => queries.loadProgress(sessionId, belt.slug)),
+      belts.map((belt) => loadProgressFor(uid, (id) => queries.loadProgress(id, belt.slug))),
     );
 
-    return belts.map((belt, i) => ({
-      belt,
-      progress: progressList[i] ?? null,
-    }));
+    return {
+      beltData: belts.map((belt, i) => ({
+        belt,
+        progress: progressList[i] ?? null,
+      })),
+      sessionUid: Option.getOrNull(uid),
+    };
   });
 
-  const beltData = await runLoader(
-    program.pipe(Effect.provide(DojoQueriesLive)),
+  return runLoader(
+    program.pipe(Effect.provide(DojoQueriesLive), Effect.provide(IdentityVerifierLive)),
     { spanName: "loader.dojo.index" },
   );
-
-  return data({ beltData }, { headers: { 'Set-Cookie': cookieHeader } });
 }
 
 export function meta() {
