@@ -13,18 +13,19 @@ import { SequencingPlayer } from '~/features/dojo/SequencingPlayer.js';
 import { TrueFalsePlayer } from '~/features/dojo/TrueFalsePlayer.js';
 import { useWorkspaceSession } from '~/features/workshop/useWorkspaceSession';
 import { IdentityVerifierLive } from '~/lib/auth/identity.server';
-import { getProgressUid, KataLockedError, loadProgressFor, unauthenticatedProgressResult } from '~/lib/dojo-progress.server';
+import { getProgressUid, identifyProgressWriter, KataLockedError, loadProgressFor } from '~/lib/dojo-progress.server';
 import { requireFlag } from '~/lib/feature-flags.server';
 import { buildMeta, SITE_URL } from '~/lib/meta';
 import { useNotify } from '~/lib/notify';
 import { runAction, runLoader } from '~/lib/run-effect';
 
 export async function action({ params, request }: ActionFunctionArgs) {
-  const uid = await runAction(
-    getProgressUid(request).pipe(Effect.provide(IdentityVerifierLive)),
+  const writer = await runAction(
+    identifyProgressWriter(request).pipe(Effect.provide(IdentityVerifierLive)),
     { spanName: "action.dojo.kata.identity" },
   );
-  if (Option.isNone(uid)) return unauthenticatedProgressResult();
+  if (writer.uid === null) return writer.failure;
+  const uid = writer.uid;
   const beltSlug = params.beltSlug!;
   const kataSlug = params.kataSlug!;
   const formData = await request.formData();
@@ -32,13 +33,13 @@ export async function action({ params, request }: ActionFunctionArgs) {
 
   const program = Effect.gen(function* () {
     const queries = yield* DojoQueries;
-    const existing = yield* queries.loadProgress(uid.value, beltSlug);
+    const existing = yield* queries.loadProgress(uid, beltSlug);
 
     const kata = yield* queries.loadKata(kataSlug);
     const katas = yield* queries.loadKatasByBelt(beltSlug);
 
     const progress = computeProgressUpdate({ existing, graduated, kata });
-    yield* queries.saveProgress(uid.value, beltSlug, progress);
+    yield* queries.saveProgress(uid, beltSlug, progress);
 
     const nextKata = katas.find((k) => k.order === kata.order + 1);
     return { nextKataSlug: nextKata?.slug ?? null, ok: true };
@@ -54,6 +55,8 @@ export async function action({ params, request }: ActionFunctionArgs) {
 }
 
 export function ErrorBoundary() {
+  // A fresh device can hit the lock 403 before its auth cookie exists; re-run the loader once the session lands.
+  useWorkspaceSession(null);
   return <RouteErrorBoundary backTo={{ href: "/dojo", label: "Back to Dojo" }} />;
 }
 

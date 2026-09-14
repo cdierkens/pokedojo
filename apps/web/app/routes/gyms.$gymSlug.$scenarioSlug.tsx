@@ -4,7 +4,7 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 import { ScenarioQueries, ScenarioQueriesLive } from '@pokedojo/db';
 import { DecisionScenarioSchema, ProReplayScenarioSchema } from '@pokedojo/types';
 import { Effect, Option, Schema } from 'effect';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useFetcher, useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
@@ -12,18 +12,19 @@ import { ScenarioPlayer } from '~/features/scenario-player/index.js';
 import { ProReplayPlayer } from '~/features/scenario-player/ProReplayPlayer.js';
 import { useWorkspaceSession } from '~/features/workshop/useWorkspaceSession';
 import { IdentityVerifierLive } from '~/lib/auth/identity.server';
-import { getProgressUid, loadProgressFor, unauthenticatedProgressResult } from '~/lib/dojo-progress.server';
+import { getProgressUid, identifyProgressWriter, loadProgressFor } from '~/lib/dojo-progress.server';
 import { requireFlag } from '~/lib/feature-flags.server';
 import { buildMeta, SITE_URL } from '~/lib/meta';
 import { useNotify } from '~/lib/notify';
 import { runAction, runLoader } from '~/lib/run-effect';
 
 export async function action({ params, request }: ActionFunctionArgs) {
-  const uid = await runAction(
-    getProgressUid(request).pipe(Effect.provide(IdentityVerifierLive)),
+  const writer = await runAction(
+    identifyProgressWriter(request).pipe(Effect.provide(IdentityVerifierLive)),
     { spanName: "action.gyms.scenario.identity" },
   );
-  if (Option.isNone(uid)) return unauthenticatedProgressResult();
+  if (writer.uid === null) return writer.failure;
+  const uid = writer.uid;
   const scenarioSlug = params.scenarioSlug!;
   const formData = await request.formData();
   const snapshotRaw = formData.get('snapshot');
@@ -31,7 +32,7 @@ export async function action({ params, request }: ActionFunctionArgs) {
 
   const program = Effect.gen(function* () {
     const queries = yield* ScenarioQueries;
-    yield* queries.saveProgress(uid.value, scenarioSlug, snapshot);
+    yield* queries.saveProgress(uid, scenarioSlug, snapshot);
     return { ok: true };
   });
 
@@ -130,12 +131,22 @@ export default function ScenarioRoute() {
   useWorkspaceSession(sessionUid);
   const fetcher = useFetcher();
   const notify = useNotify();
+  // Autosave fires per step; only toast when the failure changes so a guest isn't nagged every move.
+  const lastSaveError = useRef<null | string>(null);
 
   useEffect(() => {
     if (fetcher.state === 'idle' && fetcher.data) {
       const result = toResultRecord(fetcher.data);
-      if (!result.ok) {
-        notify('Failed to save progress', { type: 'error' });
+      if (result.ok) {
+        lastSaveError.current = null;
+        return;
+      }
+      const message = typeof result.error === 'object' && result.error !== null && 'message' in result.error
+        ? String(result.error.message)
+        : 'Failed to save progress';
+      if (lastSaveError.current !== message) {
+        lastSaveError.current = message;
+        notify(message, { type: 'error' });
       }
     }
   }, [fetcher.state, fetcher.data, notify]);

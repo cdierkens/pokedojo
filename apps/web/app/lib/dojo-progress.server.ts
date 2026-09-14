@@ -27,6 +27,18 @@ export const loadProgressFor = <A, E, R>(
     onSome: load,
   });
 
+export interface ProgressWriteFailure {
+  readonly error: { readonly message: string };
+  readonly ok: false;
+}
+
+/** Who a progress write is for, or the inline failure the action should return instead. */
+export type ProgressWriter =
+  | { readonly failure: null; readonly uid: string }
+  | { readonly failure: ProgressWriteFailureResult; readonly uid: null };
+
+type ProgressWriteFailureResult = ReturnType<typeof data<ProgressWriteFailure>>;
+
 /** Not enough graduated katas for the belt's Gym Leader; mapped to 403. */
 export class GymLeaderLockedError extends Data.TaggedError("GymLeaderLockedError")<{
   readonly beltSlug: string;
@@ -42,9 +54,31 @@ export class KataLockedError extends Data.TaggedError("KataLockedError")<{
   readonly kataSlug: string;
 }> {}
 
-/** Inline action failure for a progress write with no identified user. */
-export const unauthenticatedProgressResult = () =>
-  data(
-    { error: { message: "Sign in to save your progress" }, ok: false },
-    { status: 401 },
+const writeFailure = (message: string, status: number): ProgressWriteFailureResult =>
+  data({ error: { message }, ok: false }, { status });
+
+/**
+ * Resolve the uid a progress action writes under. A guest or a verifier
+ * outage yields an inline failure (401 / 503) so the client shows a toast
+ * instead of the route error boundary — progress is never worth a crash.
+ */
+export const identifyProgressWriter = (
+  request: Request,
+): Effect.Effect<ProgressWriter, never, IdentityVerifier> =>
+  getProgressUid(request).pipe(
+    Effect.map(
+      Option.match({
+        onNone: (): ProgressWriter => ({
+          failure: writeFailure("Sign in to save your progress", 401),
+          uid: null,
+        }),
+        onSome: (uid): ProgressWriter => ({ failure: null, uid }),
+      }),
+    ),
+    Effect.catchTag("IdentityError", (error) =>
+      Effect.as(
+        Effect.logWarning(`progress: verifier unavailable: ${error.message}`),
+        { failure: writeFailure("Couldn't save your progress right now", 503), uid: null },
+      ),
+    ),
   );
