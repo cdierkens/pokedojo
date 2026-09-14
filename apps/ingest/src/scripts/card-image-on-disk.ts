@@ -3,8 +3,8 @@
  * modern (sv + me era) set folders. Legacy folders (pre-Scarlet-&-Violet)
  * return null — they are intentionally out of scope.
  *
- * Exposed only as `@pokedojo/logic/image-ingest` for the path that reads actual
- * files; renderers resolve set identity from the generated set catalog.
+ * Lives in ingest because only the reorg script reads the filesystem; renderers
+ * resolve set identity from the generated set catalog in @pokedojo/logic.
  *
  * Modern on-disk codes are TCGdex ids with a leading zero stripped from the
  * numeric component and "." → "-" (sv01→sv1, sv03.5→sv3-5), with a few explicit

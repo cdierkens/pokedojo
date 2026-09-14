@@ -53,7 +53,7 @@ Only the current-Standard (H-on) sets are self-hosted: the `sv` + `me` eras
 
 The source dataset lives in `docs/assets/images/` (gitignored; NOT in the repo).
 Modern folders use a `tcgdexId`-derived on-disk code with a 4-row override table
-in `packages/logic/src/card-image/on-disk.ts`:
+in `apps/ingest/src/scripts/card-image-on-disk.ts`:
 
 | tcgdexId | on-disk code |
 |---|---|
@@ -97,8 +97,8 @@ caches) serve them without revalidation.
    `{code}_en_{number}(_std|-N)?.jpg` naming (or a folder listed in
    `FOLDER_TO_TCGDEX_ID`).
 2. Add/confirm the folder→tcgdexId entry in
-   `packages/logic/src/card-image/on-disk.ts` (used only by the reorg /
-   image-ingest path that reads the files).
+   `apps/ingest/src/scripts/card-image-on-disk.ts` (used only by the reorg
+   script that reads the files).
 3. Run the reorg script; confirm the coverage gate (0 orphans, minimal missing).
 4. Upload via `gsutil rsync` (above).
 5. Run `pnpm ops set-catalog` and commit the regenerated
