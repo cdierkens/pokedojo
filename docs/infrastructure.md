@@ -98,9 +98,13 @@ Cloud Scheduler (daily)
 ## Firestore Security Rules
 
 `firestore.rules` (repo root) deny all client access; the web server and
-ingest use the Admin SDK, which bypasses rules. Rules are deployed manually,
-not by CI: `pnpm deploy:rules`. Tests:
-`pnpm test:emulator` (`apps/web/tests/emulator/firestore-rules.test.ts`).
+ingest use the Admin SDK, which bypasses rules. Rules are deployed by Pulumi
+(`infra/auth.ts`: `gcp.firebaserules.Ruleset` + `Release` named
+`cloud.firestore`) on push to `main`. The release was created by an early
+manual `firebase deploy` and imported into the `dev` stack state once with
+`pulumi import gcp:firebaserules/release:Release firestore-rules-release
+projects/pokemon-496719/releases/cloud.firestore`. Tests: `pnpm test:emulator`
+(`apps/web/tests/emulator/firestore-rules.test.ts`).
 
 ## Web Services
 

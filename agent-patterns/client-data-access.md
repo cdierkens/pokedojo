@@ -35,10 +35,10 @@ deliberately; see ADR-0008 for the trade-off.
 
 ## Deploying `firestore.rules`
 
-Rules are **not** deployed by CI. After changing `firestore.rules`, run
-`pnpm deploy:rules` (dev and prod share the Firebase
-project). Until deployed, the live rules are whatever was last pushed — merging
-alone changes nothing.
+Rules deploy with the rest of the infrastructure: `infra/auth.ts` reads the
+repo-root `firestore.rules` into a `gcp.firebaserules.Ruleset` and points the
+`cloud.firestore` release at it, so a merge to `main` publishes them via
+`pulumi up`. Never `firebase deploy --only firestore:rules` by hand.
 
 ## What TO do
 

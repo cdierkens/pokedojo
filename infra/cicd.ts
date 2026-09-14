@@ -122,6 +122,14 @@ export function createCiCd(args: {
         member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
     });
 
+    // IAM: deploy SA can publish Firestore security rules (infra/auth.ts
+    // Ruleset + Release).
+    const firebaseRulesAdmin = new gcp.projects.IAMMember("deploy-sa-firebaserules-admin", {
+        project,
+        role: "roles/firebaserules.admin",
+        member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
+    });
+
     // IAM: deploy SA can manage monitoring dashboards and alert policies
     new gcp.projects.IAMMember("deploy-sa-monitoring-admin", {
         project,
@@ -164,5 +172,5 @@ export function createCiCd(args: {
         member: pulumi.interpolate`principalSet://iam.googleapis.com/${wifPool.name}/attribute.repository/${githubRepo}`,
     });
 
-    return { deploySa, repository, wifPool, wifProvider };
+    return { deploySa, firebaseRulesAdmin, repository, wifPool, wifProvider };
 }
