@@ -3,39 +3,44 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 import { DojoQueries, DojoQueriesLive } from '@pokedojo/db';
 import { computeGymLeaderProgressUpdate } from '@pokedojo/logic';
 import { GymLeaderContentSchema } from '@pokedojo/types';
-import { Effect, Schema } from 'effect';
+import { Effect, Option, Schema } from 'effect';
 import { useEffect } from 'react';
-import { data, useFetcher, useLoaderData } from 'react-router';
+import { useFetcher, useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
 import { GymLeaderPlayer } from '~/features/dojo/GymLeaderPlayer.js';
-import { getOrCreateDojoSession } from '~/lib/dojo-session.server';
+import { useWorkspaceSession } from '~/features/workshop/useWorkspaceSession';
+import { IdentityVerifierLive } from '~/lib/auth/identity.server';
+import { getProgressUid, GymLeaderLockedError, GymLeaderMissingError, loadProgressFor, unauthenticatedProgressResult } from '~/lib/dojo-progress.server';
 import { requireFlag } from '~/lib/feature-flags.server';
 import { buildMeta, SITE_URL } from '~/lib/meta';
 import { useNotify } from '~/lib/notify';
 import { runAction, runLoader } from '~/lib/run-effect';
 
 export async function action({ params, request }: ActionFunctionArgs) {
-  const { cookieHeader, sessionId } = getOrCreateDojoSession(request);
+  const uid = await runAction(
+    getProgressUid(request).pipe(Effect.provide(IdentityVerifierLive)),
+    { spanName: "action.dojo.gym-leader.identity" },
+  );
+  if (Option.isNone(uid)) return unauthenticatedProgressResult();
   const beltSlug = params.beltSlug!;
   const formData = await request.formData();
   const passed = formData.get('passed') === 'true';
 
   const program = Effect.gen(function* () {
     const queries = yield* DojoQueries;
-    const existing = yield* queries.loadProgress(sessionId, beltSlug);
+    const existing = yield* queries.loadProgress(uid.value, beltSlug);
 
     const progress = computeGymLeaderProgressUpdate({ existing, passed });
-    yield* queries.saveProgress(sessionId, beltSlug, progress);
+    yield* queries.saveProgress(uid.value, beltSlug, progress);
 
     return { beltEarned: progress.beltEarned, ok: true };
   });
 
-  const result = await runAction(
+  return runAction(
     program.pipe(Effect.provide(DojoQueriesLive)),
     { spanName: "action.dojo.gym-leader" },
   );
-  return data(result, { headers: { 'Set-Cookie': cookieHeader } });
 }
 
 export function ErrorBoundary() {
@@ -43,7 +48,8 @@ export function ErrorBoundary() {
 }
 
 export default function GymLeaderRoute() {
-  const { beltSlug, content } = useLoaderData<typeof loader>();
+  const { beltSlug, content, sessionUid } = useLoaderData<typeof loader>();
+  useWorkspaceSession(sessionUid);
   const fetcher = useFetcher();
   const notify = useNotify();
 
@@ -88,40 +94,36 @@ export default function GymLeaderRoute() {
 export async function loader({ params, request }: LoaderFunctionArgs) {
   await requireFlag("dojo", request);
   const beltSlug = params.beltSlug!;
-  const { cookieHeader, sessionId } = getOrCreateDojoSession(request);
 
   const program = Effect.gen(function* () {
+    const uid = yield* getProgressUid(request);
     const queries = yield* DojoQueries;
     const belt = yield* queries.loadBelt(beltSlug);
-    const progress = yield* queries.loadProgress(sessionId, beltSlug);
+    const progress = yield* loadProgressFor(uid, (id) => queries.loadProgress(id, beltSlug));
 
     // Require enough graduated katas
     const graduatedCount = progress?.graduatedKatas.length ?? 0;
     if (graduatedCount < belt.requiredGraduations) {
-      // eslint-disable-next-line no-restricted-syntax -- React Router requires thrown Response for locked content
-      throw new Response("Gym Leader locked", { status: 403 });
+      return yield* Effect.fail(new GymLeaderLockedError({ beltSlug }));
     }
 
     if (!belt.gymLeaderSlug) {
-      // eslint-disable-next-line no-restricted-syntax -- React Router requires thrown Response for missing gym leader
-      throw new Response("No Gym Leader configured", { status: 404 });
+      return yield* Effect.fail(new GymLeaderMissingError({ beltSlug }));
     }
 
     const kata = yield* queries.loadKata(belt.gymLeaderSlug);
-    const content = Schema.decodeUnknownSync(GymLeaderContentSchema, { onExcessProperty: 'ignore' })(kata.content);
+    const content = yield* Schema.decodeUnknown(GymLeaderContentSchema, { onExcessProperty: 'ignore' })(kata.content);
 
-    return { beltSlug, content };
+    return { beltSlug, content, sessionUid: Option.getOrNull(uid) };
   });
 
-  const result = await runLoader(
-    program.pipe(Effect.provide(DojoQueriesLive)),
+  return runLoader(
+    program.pipe(Effect.provide(DojoQueriesLive), Effect.provide(IdentityVerifierLive)),
     {
-      errorMap: { BeltNotFoundError: 404, KataNotFoundError: 404 },
+      errorMap: { BeltNotFoundError: 404, GymLeaderLockedError: 403, GymLeaderMissingError: 404, KataNotFoundError: 404 },
       spanName: "loader.dojo.gym-leader",
     },
   );
-
-  return data(result, { headers: { 'Set-Cookie': cookieHeader } });
 }
 
 export function meta({ params }: { params: { beltSlug?: string } }) {

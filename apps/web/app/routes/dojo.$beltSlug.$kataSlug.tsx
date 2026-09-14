@@ -3,22 +3,28 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 import { DojoQueries, DojoQueriesLive } from '@pokedojo/db';
 import { computeProgressUpdate } from '@pokedojo/logic';
 import { QuizKataContentSchema, SequencingKataContentSchema, TrueFalseKataContentSchema } from '@pokedojo/types';
-import { Effect, Schema } from 'effect';
+import { Effect, Option, Schema } from 'effect';
 import { useEffect } from 'react';
-import { data, useFetcher, useLoaderData } from 'react-router';
+import { useFetcher, useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
 import { QuizPlayer } from '~/features/dojo/QuizPlayer.js';
 import { SequencingPlayer } from '~/features/dojo/SequencingPlayer.js';
 import { TrueFalsePlayer } from '~/features/dojo/TrueFalsePlayer.js';
-import { getOrCreateDojoSession } from '~/lib/dojo-session.server';
+import { useWorkspaceSession } from '~/features/workshop/useWorkspaceSession';
+import { IdentityVerifierLive } from '~/lib/auth/identity.server';
+import { getProgressUid, KataLockedError, loadProgressFor, unauthenticatedProgressResult } from '~/lib/dojo-progress.server';
 import { requireFlag } from '~/lib/feature-flags.server';
 import { buildMeta, SITE_URL } from '~/lib/meta';
 import { useNotify } from '~/lib/notify';
 import { runAction, runLoader } from '~/lib/run-effect';
 
 export async function action({ params, request }: ActionFunctionArgs) {
-  const { cookieHeader, sessionId } = getOrCreateDojoSession(request);
+  const uid = await runAction(
+    getProgressUid(request).pipe(Effect.provide(IdentityVerifierLive)),
+    { spanName: "action.dojo.kata.identity" },
+  );
+  if (Option.isNone(uid)) return unauthenticatedProgressResult();
   const beltSlug = params.beltSlug!;
   const kataSlug = params.kataSlug!;
   const formData = await request.formData();
@@ -26,26 +32,25 @@ export async function action({ params, request }: ActionFunctionArgs) {
 
   const program = Effect.gen(function* () {
     const queries = yield* DojoQueries;
-    const existing = yield* queries.loadProgress(sessionId, beltSlug);
+    const existing = yield* queries.loadProgress(uid.value, beltSlug);
 
     const kata = yield* queries.loadKata(kataSlug);
     const katas = yield* queries.loadKatasByBelt(beltSlug);
 
     const progress = computeProgressUpdate({ existing, graduated, kata });
-    yield* queries.saveProgress(sessionId, beltSlug, progress);
+    yield* queries.saveProgress(uid.value, beltSlug, progress);
 
     const nextKata = katas.find((k) => k.order === kata.order + 1);
     return { nextKataSlug: nextKata?.slug ?? null, ok: true };
   });
 
-  const result = await runAction(
+  return runAction(
     program.pipe(Effect.provide(DojoQueriesLive)),
     {
       errorMap: { KataNotFoundError: 404 },
       spanName: "action.dojo.kata",
     },
   );
-  return data(result, { headers: { 'Set-Cookie': cookieHeader } });
 }
 
 export function ErrorBoundary() {
@@ -53,7 +58,8 @@ export function ErrorBoundary() {
 }
 
 export default function KataPlayerRoute() {
-  const { beltSlug, kata, nextKataSlug } = useLoaderData<typeof loader>();
+  const { beltSlug, kata, nextKataSlug, sessionUid } = useLoaderData<typeof loader>();
+  useWorkspaceSession(sessionUid);
   const fetcher = useFetcher();
   const notify = useNotify();
 
@@ -100,19 +106,18 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
   await requireFlag("dojo", request);
   const beltSlug = params.beltSlug!;
   const kataSlug = params.kataSlug!;
-  const { cookieHeader, sessionId } = getOrCreateDojoSession(request);
 
   const program = Effect.gen(function* () {
+    const uid = yield* getProgressUid(request);
     const queries = yield* DojoQueries;
     const kata = yield* queries.loadKata(kataSlug);
     const katas = yield* queries.loadKatasByBelt(beltSlug);
-    const progress = yield* queries.loadProgress(sessionId, beltSlug);
+    const progress = yield* loadProgressFor(uid, (id) => queries.loadProgress(id, beltSlug));
 
     // First kata is always unlocked (progress default matches KataList's ?? 1).
     const highestUnlocked = progress?.highestUnlocked ?? 1;
     if (kata.order > highestUnlocked) {
-      // eslint-disable-next-line no-restricted-syntax -- React Router requires throwing Response for locked katas
-      throw new Response("Kata is locked", { status: 403 });
+      return yield* Effect.fail(new KataLockedError({ kataSlug }));
     }
 
     const nextKata = katas.find((k) => k.order === kata.order + 1);
@@ -121,18 +126,17 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
       beltSlug,
       kata,
       nextKataSlug: nextKata?.slug ?? null,
+      sessionUid: Option.getOrNull(uid),
     };
   });
 
-  const result = await runLoader(
-    program.pipe(Effect.provide(DojoQueriesLive)),
+  return runLoader(
+    program.pipe(Effect.provide(DojoQueriesLive), Effect.provide(IdentityVerifierLive)),
     {
-      errorMap: { KataNotFoundError: 404 },
+      errorMap: { KataLockedError: 403, KataNotFoundError: 404 },
       spanName: "loader.dojo.kata",
     },
   );
-
-  return data(result, { headers: { 'Set-Cookie': cookieHeader } });
 }
 
 export function meta({ params }: { params: { beltSlug?: string; kataSlug?: string } }) {

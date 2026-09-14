@@ -15,7 +15,6 @@ interface ScenarioPlayerProps {
   onSaveProgress: (snapshot: unknown) => Promise<void>;
   savedSnapshot: null | unknown;
   scenarioSlug: string;
-  sessionId: string;
 }
 
 export function ScenarioPlayer(props: ScenarioPlayerProps) {
