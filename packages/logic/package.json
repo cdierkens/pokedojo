@@ -6,7 +6,8 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./image-ingest": "./src/card-image/on-disk.ts"
   },
   "scripts": {
     "test": "vitest run",

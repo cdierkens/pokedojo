@@ -45,7 +45,8 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ["@pokedojo/logic/*"],
+              // `image-ingest` is a declared package export: folder-name parsing for the path that reads image files.
+              group: ["@pokedojo/logic/*", "!@pokedojo/logic/image-ingest"],
               message:
                 "Import from the @pokedojo/logic root. Its internal file layout is not a public interface; add missing symbols to packages/logic/src/index.ts.",
             },

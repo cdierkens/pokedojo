@@ -14,7 +14,7 @@
  *     --source /abs/path/docs/assets/images --out /abs/path/docs/assets/images-canonical
  */
 import { FirestoreClient, FirestoreClientLive } from "@pokedojo/db";
-import { parseSourceFile, type SourceCard } from "@pokedojo/logic";
+import { parseSourceFile, type SourceCard } from "@pokedojo/logic/image-ingest";
 import { Effect, Logger, LogLevel } from "effect";
 import { promises as fs } from "node:fs";
 import { dirname, join } from "node:path";

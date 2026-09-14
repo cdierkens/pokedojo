@@ -1,6 +1,6 @@
 import type { CardReference } from "../card-registry/types.js";
 
-import { SET_BY_LIVE_CODE } from "../set-catalog/index.js";
+import { SET_BY_LIVE_CODE } from "../set-catalog/lookup.js";
 import { cardImageUrl } from "./url.js";
 
 /**
