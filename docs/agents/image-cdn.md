@@ -39,7 +39,12 @@ Runtime URL construction is pure: `cardImageUrl(setId, localId)` in
   `parseTcgdexCardId`) — scenario player and replay boards.
 
 Sets not self-hosted (legacy, pre-Scarlet-&-Violet) fall back to the stored TCGdex
-image via `isSelfHostedSetId`.
+image via `isSelfHostedSetId`. Both `isSelfHostedSetId` and `cardImageUrlFromRef`
+resolve set identity and hosting from the generated set catalog
+(`packages/logic/src/set-catalog`, `selfHosted` flag) — there is no hand-maintained
+Live-code → TCGdex map and no renderer depends on on-disk folder names. The image
+object key is always padded to width 3, independent of the catalog's
+`paddingWidth` (the bucket's files are physically named that way).
 
 ## Scope
 
@@ -92,14 +97,16 @@ caches) serve them without revalidation.
    `{code}_en_{number}(_std|-N)?.jpg` naming (or a folder listed in
    `FOLDER_TO_TCGDEX_ID`).
 2. Add/confirm the folder→tcgdexId entry in
-   `packages/logic/src/card-image/on-disk.ts`.
+   `packages/logic/src/card-image/on-disk.ts` (used only by the reorg /
+   image-ingest path that reads the files).
 3. Run the reorg script; confirm the coverage gate (0 orphans, minimal missing).
 4. Upload via `gsutil rsync` (above).
 5. Run `pnpm ops set-catalog` and commit the regenerated
    `packages/logic/src/set-catalog/catalog.generated.ts`. The catalog's
    `selfHosted` flag is derived from the uploaded `coverage.json`, and CI
    (`set-catalog-check`) fails if the committed module drifts from Firestore
-   `sets` + coverage.
+   `sets` + coverage. Renderers pick the new set up from the catalog — no
+   other map to update.
 
 ## Known gaps
 

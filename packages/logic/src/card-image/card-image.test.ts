@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { isSelfHostedSetId, parseSourceFile } from "./on-disk.js";
+import { parseSourceFile } from "./on-disk.js";
+import { isSelfHostedSetId } from "./self-hosted.js";
 import { parseTcgdexCardId } from "./tcgdex.js";
 import { CARD_IMAGE_CDN_BASE, cardImageUrl } from "./url.js";
 
