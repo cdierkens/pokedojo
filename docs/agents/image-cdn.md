@@ -33,9 +33,10 @@ Example: Surging Sparks #076 → `https://storage.googleapis.com/cdn.pokedojo.pr
 Runtime URL construction is pure and lives in `packages/logic/src/card-image/`.
 `cardImageSrc(set, localId)` in `resolve.ts` is the single image-resolution path:
 self-hosted sets serve from our bucket via `cardImageUrl(setId, localId)`; every
-other set falls back to TCGdex via `tcgdexImageUrl` (`assets.tcgdex.net/en/{era}/
-{tcgdexId}/{localId}/high.webp`, where `era` is the catalog's TCGdex serie id).
-Two entry points wrap it:
+other set falls back to TCGdex (`assets.tcgdex.net/en/{era}/{tcgdexId}/{localId}/
+high.webp`, where `era` is the catalog's TCGdex serie id and the numeric localId is
+padded to the catalog `paddingWidth`, matching TCGdex's per-set convention). Two
+public entry points wrap it:
 
 - `cardImageUrlFromRef(ref)` — decklists and article card strips (live code +
   collector number). Returns null only when the live code is absent from the catalog.
@@ -43,8 +44,10 @@ Two entry points wrap it:
   (`apps/web/app/features/scenario-player/Card.tsx`). Returns null when the id is
   unparsable or its set is absent from the catalog.
 
-`packages/db/src/queries/card-search-firestore.ts` (`resolveCardImage`) also calls
-`cardImageUrl` directly for card search / card detail / related prints.
+`packages/db/src/queries/card-search-firestore.ts` (`resolveCardImage`) is the one
+deliberate exception: card search / card detail / related prints call `cardImageUrl`
+for self-hosted sets and otherwise prefer the per-card TCGdex image string stored on
+the Firestore doc over a derived URL.
 
 Set identity and hosting come from the generated set catalog
 (`packages/logic/src/set-catalog`, `selfHosted` flag) — there is no hand-maintained

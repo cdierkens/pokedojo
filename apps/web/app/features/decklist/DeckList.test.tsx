@@ -18,7 +18,7 @@ const DECKLIST = {
     },
     {
       entries: [
-        { count: 1, name: "Special Red Card", ref: { collectorNumber: "82", setCode: "SWSH" } },
+        { count: 1, name: "Lugia V", ref: { collectorNumber: "138", setCode: "SIT" } },
       ],
       type: "Trainer" as const,
     },
@@ -67,12 +67,12 @@ const CARDS: Record<string, CardFace> = {
     regulationMark: "H",
     setName: "Journey Together",
   }),
-  "SWSH-82": makeCard({
-    localId: "082",
-    name: "Special Red Card",
-    rarity: "Common",
-    regulationMark: "E",
-    setName: "Sword & Shield",
+  "SIT-138": makeCard({
+    localId: "138",
+    name: "Lugia V",
+    rarity: "Ultra Rare",
+    regulationMark: "F",
+    setName: "Silver Tempest",
   }),
 };
 
@@ -121,11 +121,32 @@ describe("DeckList", () => {
     expect(img?.src).toBe("https://storage.googleapis.com/cdn.pokedojo.pro/sv09/097.jpg");
   });
 
-  it("renders a legacy row without a thumbnail image", () => {
+  it("renders a legacy (non-self-hosted) row with a TCGdex fallback thumbnail", () => {
     const { container } = render(<Stub initialEntries={["/"]} />);
-    expect(screen.getByRole("link", { name: "Special Red Card" })).toBeInTheDocument();
-    const imgs = container.querySelectorAll("img");
-    expect(imgs).toHaveLength(2); // only self-hosted JTG and ASC rows
+    expect(screen.getByRole("link", { name: "Lugia V" })).toBeInTheDocument();
+    const srcs = Array.from(container.querySelectorAll("img")).map((img) => img.src);
+    expect(srcs).toHaveLength(3);
+    expect(srcs).toContain("https://assets.tcgdex.net/en/swsh/swsh12/138/high.webp");
+  });
+
+  it("renders a row whose set is absent from the catalog without a thumbnail", () => {
+    const UnknownStub = createRoutesStub([
+      {
+        Component: () => (
+          <DeckList
+            decklist={{
+              sections: [
+                { entries: [{ count: 1, name: "Mystery", ref: { collectorNumber: "1", setCode: "NOTASET" } }], type: "Trainer" },
+              ],
+            }}
+          />
+        ),
+        path: "/",
+      },
+    ]);
+    const { container } = render(<UnknownStub initialEntries={["/"]} />);
+    expect(screen.getByRole("link", { name: "Mystery" })).toBeInTheDocument();
+    expect(container.querySelectorAll("img")).toHaveLength(0);
   });
 
   it("renders an empty state for an empty decklist", () => {
@@ -162,7 +183,7 @@ describe("DeckList", () => {
         "2 N's Zekrom ASC 155",
         "",
         "Trainer: 1",
-        "1 Special Red Card SWSH 82",
+        "1 Lugia V SIT 138",
         "",
         "Total Cards: 7",
       ].join("\n"),

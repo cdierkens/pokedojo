@@ -34,12 +34,21 @@ describe("cardImageUrlFromRef", () => {
     );
   });
 
-  it("uses the catalog era as the TCGdex serie for promo and special sets", () => {
-    expect(cardImageUrlFromRef({ collectorNumber: "1", setCode: "XYP" })).toBe(
-      "https://assets.tcgdex.net/en/xy/xyp/1/high.webp",
+  it("pads the TCGdex localId to the set's catalog width (swsh12 pads, xy7 does not)", () => {
+    expect(cardImageUrlFromRef({ collectorNumber: "1", setCode: "SIT" })).toBe(
+      "https://assets.tcgdex.net/en/swsh/swsh12/001/high.webp",
     );
-    expect(cardImageUrlFromRef({ collectorNumber: "TG01", setCode: "ASR:TG" })).toBe(
-      "https://assets.tcgdex.net/en/swsh/swsh10.5tg/TG01/high.webp",
+    expect(cardImageUrlFromRef({ collectorNumber: "7", setCode: "AOR" })).toBe(
+      "https://assets.tcgdex.net/en/xy/xy7/7/high.webp",
+    );
+  });
+
+  it("uses the catalog era as the TCGdex serie and keeps promo ids verbatim", () => {
+    expect(cardImageUrlFromRef({ collectorNumber: "XY01", setCode: "XYP" })).toBe(
+      "https://assets.tcgdex.net/en/xy/xyp/XY01/high.webp",
+    );
+    expect(cardImageUrlFromRef({ collectorNumber: "1", setCode: "CEL" })).toBe(
+      "https://assets.tcgdex.net/en/swsh/cel25/1/high.webp",
     );
   });
 });
@@ -67,7 +76,8 @@ describe("cardImageUrlFromRef against the set catalog", () => {
       if (set.selfHosted) {
         expect(url).toBe(`https://storage.googleapis.com/cdn.pokedojo.pro/${set.tcgdexId}/001.jpg`);
       } else {
-        expect(url).toBe(`https://assets.tcgdex.net/en/${set.era}/${set.tcgdexId}/1/high.webp`);
+        const localId = "1".padStart(set.paddingWidth, "0");
+        expect(url).toBe(`https://assets.tcgdex.net/en/${set.era}/${set.tcgdexId}/${localId}/high.webp`);
       }
     }
   });

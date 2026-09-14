@@ -13,6 +13,7 @@ interface CardProps {
 export function Card({ cardId, className = '', faceDown = false, onClick, size = 'md' }: CardProps) {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState(false);
+  const imageUrl = cardImageUrlFromTcgdexId(cardId);
 
   const sizeClasses = {
     lg: 'w-24 aspect-[2.5/3.5]',
@@ -35,7 +36,7 @@ export function Card({ cardId, className = '', faceDown = false, onClick, size =
     );
   }
 
-  if (error) {
+  if (error || imageUrl === null) {
     return (
       <motion.div
         className={`${sizeClasses[size]} rounded-lg bg-surface-sunken border-2 border-border/50 flex items-center justify-center ${className}`}
@@ -62,7 +63,7 @@ export function Card({ cardId, className = '', faceDown = false, onClick, size =
         loading="lazy"
         onError={() => setError(true)}
         onLoad={() => setLoaded(true)}
-        src={cardImageUrlFromTcgdexId(cardId) ?? ''}
+        src={imageUrl}
       />
     </motion.div>
   );
