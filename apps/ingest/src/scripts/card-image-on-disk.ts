@@ -3,6 +3,9 @@
  * modern (sv + me era) set folders. Legacy folders (pre-Scarlet-&-Violet)
  * return null — they are intentionally out of scope.
  *
+ * Lives in ingest because only the reorg script reads the filesystem; renderers
+ * resolve set identity from the generated set catalog in @pokedojo/logic.
+ *
  * Modern on-disk codes are TCGdex ids with a leading zero stripped from the
  * numeric component and "." → "-" (sv01→sv1, sv03.5→sv3-5), with a few explicit
  * overrides below. The folder name is the primary signal; the `_en_` embedded
@@ -88,12 +91,4 @@ export function parseSourceFile(folder: string, filename: string): null | Source
   const parsed = EN_MAIN.exec(filename);
   if (parsed === null) return null;
   return { localId: parsed[2] ?? "", tcgdexId };
-}
-
-/** The tcgdexIds that are self-hosted on the image CDN (sv + me eras). */
-export const SELF_HOSTED_SET_IDS: ReadonlySet<string> = new Set(Object.values(FOLDER_TO_TCGDEX_ID));
-
-/** True when the set's images are self-hosted on the CDN (not the TCGdex CDN). */
-export function isSelfHostedSetId(setId: string): boolean {
-  return SELF_HOSTED_SET_IDS.has(setId);
 }

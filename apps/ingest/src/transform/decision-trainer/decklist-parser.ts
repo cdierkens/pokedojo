@@ -10,9 +10,9 @@
 // ---------------------------------------------------------------------------
 // Set Code → TCGdex Set ID mapping
 //
-// Subset of LIVE_CODE_TO_TCGDEX_ID (packages/logic/src/card-image/ref.ts) used
+// Subset of the generated set catalog (packages/logic/src/set-catalog) used
 // by the decision-trainer transcript parser. Keep in sync — a consistency test
-// pins every entry here to the canonical table.
+// pins every entry here to the catalog.
 // ---------------------------------------------------------------------------
 
 export const SET_CODE_TO_TCGDEX: Record<string, string> = {

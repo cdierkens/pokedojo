@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { SELF_HOSTED_SET_IDS } from "./on-disk.js";
-import { cardImageUrlFromRef, LIVE_CODE_TO_TCGDEX_ID } from "./ref.js";
+import { SET_CATALOG } from "../set-catalog/index.js";
+import { cardImageUrlFromRef } from "./ref.js";
 
 describe("cardImageUrlFromRef", () => {
   it("derives the CDN URL for a self-hosted set from a ref", () => {
@@ -35,14 +35,21 @@ describe("cardImageUrlFromRef", () => {
   });
 });
 
-describe("LIVE_CODE_TO_TCGDEX_ID", () => {
-  it("only maps to self-hosted set ids", () => {
-    for (const tcgdexId of Object.values(LIVE_CODE_TO_TCGDEX_ID)) {
-      expect(SELF_HOSTED_SET_IDS.has(tcgdexId)).toBe(true);
+describe("cardImageUrlFromRef against the set catalog", () => {
+  it("resolves every self-hosted catalog set and no legacy set", () => {
+    for (const set of SET_CATALOG) {
+      const url = cardImageUrlFromRef({ collectorNumber: "1", setCode: set.liveCode });
+      if (set.selfHosted) {
+        expect(url).toBe(`https://storage.googleapis.com/cdn.pokedojo.pro/${set.tcgdexId}/001.jpg`);
+      } else {
+        expect(url).toBeNull();
+      }
     }
   });
 
-  it("covers every self-hosted set id (no missing bridge rows)", () => {
-    expect(new Set(Object.values(LIVE_CODE_TO_TCGDEX_ID))).toEqual(SELF_HOSTED_SET_IDS);
+  it("pads image keys to width 3 for every self-hosted set (bucket layout, not catalog paddingWidth)", () => {
+    for (const set of SET_CATALOG.filter((entry) => entry.selfHosted)) {
+      expect(cardImageUrlFromRef({ collectorNumber: "7", setCode: set.liveCode })).toMatch(/\/007\.jpg$/);
+    }
   });
 });

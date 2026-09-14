@@ -1,12 +1,12 @@
-import { LIVE_CODE_TO_TCGDEX_ID } from "@pokedojo/logic";
+import { SET_BY_LIVE_CODE } from "@pokedojo/logic";
 import { describe, expect, it } from "vitest";
 
 import { parseDecklistLine, parseDecklistsFromTranscript, SET_CODE_TO_TCGDEX, toPassContextDecklists } from "../decklist-parser.js";
 
 describe("SET_CODE_TO_TCGDEX", () => {
-  it("stays in sync with the canonical bridge in packages/logic", () => {
+  it("stays in sync with the generated set catalog in packages/logic", () => {
     for (const [setCode, tcgdexId] of Object.entries(SET_CODE_TO_TCGDEX)) {
-      expect(LIVE_CODE_TO_TCGDEX_ID[setCode]).toBe(tcgdexId);
+      expect(SET_BY_LIVE_CODE.get(setCode)?.tcgdexId).toBe(tcgdexId);
     }
   });
 });

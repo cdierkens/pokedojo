@@ -14,10 +14,11 @@
  *     --source /abs/path/docs/assets/images --out /abs/path/docs/assets/images-canonical
  */
 import { FirestoreClient, FirestoreClientLive } from "@pokedojo/db";
-import { parseSourceFile, type SourceCard } from "@pokedojo/logic";
 import { Effect, Logger, LogLevel } from "effect";
 import { promises as fs } from "node:fs";
 import { dirname, join } from "node:path";
+
+import { parseSourceFile, type SourceCard } from "./card-image-on-disk.js";
 
 interface Args {
   readonly out: string;
@@ -147,7 +148,7 @@ const program = Effect.gen(function* () {
   const args = yield* parseArgs(process.argv);
   const { db } = yield* FirestoreClient;
 
-  // The 26 modern-set tcgdexIds are the folder table keys in on-disk.ts.
+  // The 26 modern-set tcgdexIds are the folder table keys in card-image-on-disk.ts.
   const modernIds = [
     "sv01", "sv02", "sv03", "sv03.5", "sv04", "sv04.5", "sv05", "sv06",
     "sv06.5", "sv07", "sv08", "sv08.5", "sv09", "sv10", "sve", "svp",
