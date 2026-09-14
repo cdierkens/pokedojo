@@ -30,19 +30,28 @@ Every card image lives at:
 
 Example: Surging Sparks #076 → `https://storage.googleapis.com/cdn.pokedojo.pro/sv08/076.jpg`.
 
-Runtime URL construction is pure: `cardImageUrl(setId, localId)` in
-`packages/logic/src/card-image/`. It is used by:
+Runtime URL construction is pure and lives in `packages/logic/src/card-image/`.
+`cardImageSrc(set, localId)` in `resolve.ts` is the single image-resolution path:
+self-hosted sets serve from our bucket via `cardImageUrl(setId, localId)`; every
+other set falls back to TCGdex (`assets.tcgdex.net/en/{era}/{tcgdexId}/{localId}/
+high.webp`, where `era` is the catalog's TCGdex serie id and the numeric localId is
+padded to the catalog `paddingWidth`, matching TCGdex's per-set convention). Two
+public entry points wrap it:
 
-- `packages/db/src/queries/card-search-firestore.ts` (`resolveCardImage`) — card
-  search / card detail / related prints.
-- `apps/web/app/features/scenario-player/Card.tsx` (`getCardImageUrl`, via
-  `parseTcgdexCardId`) — scenario player and replay boards.
+- `cardImageUrlFromRef(ref)` — decklists and article card strips (live code +
+  collector number). Returns null only when the live code is absent from the catalog.
+- `cardImageUrlFromTcgdexId(cardId)` — scenario player and replay boards
+  (`apps/web/app/features/scenario-player/Card.tsx`). Returns null when the id is
+  unparsable or its set is absent from the catalog.
 
-Sets not self-hosted (legacy, pre-Scarlet-&-Violet) fall back to the stored TCGdex
-image via `isSelfHostedSetId`. Both `isSelfHostedSetId` and `cardImageUrlFromRef`
-resolve set identity and hosting from the generated set catalog
+`packages/db/src/queries/card-search-firestore.ts` (`resolveCardImage`) is the one
+deliberate exception: card search / card detail / related prints call `cardImageUrl`
+for self-hosted sets and otherwise prefer the per-card TCGdex image string stored on
+the Firestore doc over a derived URL.
+
+Set identity and hosting come from the generated set catalog
 (`packages/logic/src/set-catalog`, `selfHosted` flag) — there is no hand-maintained
-Live-code → TCGdex map and no renderer depends on on-disk folder names. The image
+Live-code → TCGdex map and no renderer implements its own fallback. The image
 object key is always padded to width 3, independent of the catalog's
 `paddingWidth` (the bucket's files are physically named that way).
 

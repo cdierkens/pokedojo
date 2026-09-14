@@ -17,6 +17,12 @@ describe('Card', () => {
     expect(img).toHaveAttribute('src', 'https://assets.tcgdex.net/en/swsh/swsh12/123/high.webp');
   });
 
+  it('renders the placeholder when the set is absent from the catalog', () => {
+    render(<Card cardId="zz99-001" />);
+    expect(screen.getByText('?')).toBeInTheDocument();
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+
   it('pads single-digit set numbers for SV era cards', () => {
     render(<Card cardId="sv6-092" />);
     const img = screen.getByAltText('sv6-092');

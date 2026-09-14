@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { SET_CATALOG } from "../set-catalog/catalog.generated.js";
-import { cardImageUrlFromRef } from "./ref.js";
+import { cardImageUrlFromRef } from "./resolve.js";
 
 /**
  * Baseline of the sets whose images are served from our bucket, as of the
