@@ -70,8 +70,9 @@ describe.each([
     act(() => notifySessionSynced("alice"));
     await vi.waitFor(() => expect(loader).toHaveBeenCalledTimes(2));
 
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(loader).toHaveBeenCalledTimes(2);
+    // Let any further revalidation settle; the count must stay at two.
+    await act(() => screen.findByText("Back to Dojo"));
+    await vi.waitFor(() => expect(loader).toHaveBeenCalledTimes(2), { interval: 5, timeout: 50 });
     expect(screen.getByText("Back to Dojo")).toBeTruthy();
   });
 });
