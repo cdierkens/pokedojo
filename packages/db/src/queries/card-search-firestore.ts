@@ -6,11 +6,12 @@
  * intersect remaining tokens client-side.
  */
 import {
-  cardDocId as canonicalCardDocId,
+  cardDocId,
   cardImageUrl,
   DEFAULT_PADDING_WIDTH,
   isSelfHostedSetId,
   normalizeRegMark,
+  padLocalId,
   regMarkFloor,
 } from "@pokedojo/logic";
 import { Effect, Layer } from "effect";
@@ -30,9 +31,11 @@ const SETS_COLLECTION = "sets";
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
 
-// ---------------------------------------------------------------------------
-// Implementation
-// ---------------------------------------------------------------------------
+interface PlayableSetDoc {
+  readonly liveCode: string;
+  readonly paddingWidth: number;
+  readonly tcgdexId: string;
+}
 
 export function makeCardSearch(db: FirebaseFirestore.Firestore): CardSearch {
   const executeTokenQuery = (
@@ -81,17 +84,18 @@ export function makeCardSearch(db: FirebaseFirestore.Firestore): CardSearch {
 
     getByRef: (ref) =>
       Effect.gen(function* () {
-        const setDoc = yield* Effect.tryPromise({
+        const setSnap = yield* Effect.tryPromise({
           catch: (err) => classifyFirestoreError("cardSearch.getByRef.setLookup", err),
-          try: () => db.collection(SETS_COLLECTION).doc(ref.setCode).get(),
+          try: () => db.collection(SETS_COLLECTION)
+            .where("liveCode", "==", ref.setCode)
+            .where("cardCount", ">", 0)
+            .get(),
         });
-        const setData = setDoc.exists ? setDoc.data() : undefined;
-        const paddingWidth =
-          setData !== undefined && typeof setData.paddingWidth === "number"
-            ? setData.paddingWidth
-            : DEFAULT_PADDING_WIDTH;
+        if (setSnap.docs.length === 0) return null;
+        if (setSnap.docs.length > 1) return yield* Effect.fail(ambiguousLiveCode(ref.setCode, setSnap.docs));
+        const set = playableSetFromDoc(setSnap.docs[0]!);
 
-        const docId = cardDocId(ref.setCode, ref.collectorNumber, paddingWidth);
+        const docId = cardDocId(set.tcgdexId, padLocalId(ref.collectorNumber, set.paddingWidth));
         const cardSnap = yield* Effect.tryPromise({
           catch: (err) => classifyFirestoreError("cardSearch.getByRef.cardLookup", err),
           try: () => db.collection(CARDS_COLLECTION).doc(docId).get(),
@@ -115,30 +119,27 @@ export function makeCardSearch(db: FirebaseFirestore.Firestore): CardSearch {
           uniqueSetCodes.map((setCode) =>
             Effect.tryPromise({
               catch: (err) => classifyFirestoreError("cardSearch.getByRefs.setLookup", err),
-              try: () => db.collection(SETS_COLLECTION).doc(setCode).get(),
+              try: () => db.collection(SETS_COLLECTION)
+                .where("liveCode", "==", setCode)
+                .where("cardCount", ">", 0)
+                .get(),
             }).pipe(Effect.map((snap) => ({ setCode, snap }))),
           ),
           { concurrency: "unbounded" },
         );
 
-        const paddingBySet = new Map<string, number>();
+        const setsByLiveCode = new Map<string, PlayableSetDoc>();
         for (const { setCode, snap } of setSnaps) {
-          const data = snap.exists ? snap.data() : undefined;
-          paddingBySet.set(
-            setCode,
-            data !== undefined && typeof data.paddingWidth === "number"
-              ? data.paddingWidth
-              : DEFAULT_PADDING_WIDTH,
-          );
+          if (snap.docs.length === 0) continue;
+          if (snap.docs.length > 1) return yield* Effect.fail(ambiguousLiveCode(setCode, snap.docs));
+          setsByLiveCode.set(setCode, playableSetFromDoc(snap.docs[0]!));
         }
 
         const cardSnaps = yield* Effect.all(
           refs.map((ref) => {
-            const docId = cardDocId(
-              ref.setCode,
-              ref.collectorNumber,
-              paddingBySet.get(ref.setCode) ?? DEFAULT_PADDING_WIDTH,
-            );
+            const set = setsByLiveCode.get(ref.setCode);
+            if (set === undefined) return Effect.succeed(null);
+            const docId = cardDocId(set.tcgdexId, padLocalId(ref.collectorNumber, set.paddingWidth));
             return Effect.tryPromise({
               catch: (err) => classifyFirestoreError("cardSearch.getByRefs.cardLookup", err),
               try: () => db.collection(CARDS_COLLECTION).doc(docId).get(),
@@ -149,7 +150,7 @@ export function makeCardSearch(db: FirebaseFirestore.Firestore): CardSearch {
 
         const results: CardSearchResult[] = [];
         for (const snap of cardSnaps) {
-          if (snap.exists) {
+          if (snap?.exists) {
             results.push(docToResult(snap.id, snap.data() ?? {}));
           }
         }
@@ -220,13 +221,22 @@ export function makeCardSearch(db: FirebaseFirestore.Firestore): CardSearch {
   };
 }
 
+function ambiguousLiveCode(liveCode: string, docs: readonly FirebaseFirestore.QueryDocumentSnapshot[]) {
+  const tcgdexIds = docs.map((doc) => {
+    const data = doc.data();
+    return typeof data.tcgdexId === "string" ? data.tcgdexId : doc.id;
+  }).sort();
+  return {
+    _tag: "AmbiguousLiveCodeError" as const,
+    liveCode,
+    message: `Set data conflict — TCG Live code ${liveCode} maps to ${tcgdexIds.join(", ")}`,
+    tcgdexIds,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Implementation
 // ---------------------------------------------------------------------------
-
-function cardDocId(setCode: string, collectorNumber: string, _paddingWidth: number): string {
-  return canonicalCardDocId(setCode, collectorNumber);
-}
 
 function docToResult(docId: string, data: FirebaseFirestore.DocumentData): CardSearchResult {
   return {
@@ -246,6 +256,7 @@ function docToResult(docId: string, data: FirebaseFirestore.DocumentData): CardS
     evolveFrom: typeof data.evolveFrom === "string" ? data.evolveFrom : null,
     hp: typeof data.hp === "number" ? data.hp : null,
     image: resolveCardImage(data.setId, data.localId, data.image),
+    liveCode: typeof data.liveCode === "string" ? data.liveCode : null,
     localId: typeof data.localId === "string" ? data.localId : null,
     name: typeof data.name === "string" ? data.name : "Unknown",
     rarity: typeof data.rarity === "string" ? data.rarity : null,
@@ -263,6 +274,15 @@ function docToResult(docId: string, data: FirebaseFirestore.DocumentData): CardS
     trainerType: typeof data.trainerType === "string" ? data.trainerType : null,
     types: Array.isArray(data.types) ? data.types.filter((t: unknown): t is string => typeof t === "string") : null,
     weaknesses: Array.isArray(data.weaknesses) ? data.weaknesses : null,
+  };
+}
+
+function playableSetFromDoc(doc: FirebaseFirestore.QueryDocumentSnapshot): PlayableSetDoc {
+  const data = doc.data();
+  return {
+    liveCode: typeof data.liveCode === "string" ? data.liveCode : doc.id,
+    paddingWidth: typeof data.paddingWidth === "number" ? data.paddingWidth : DEFAULT_PADDING_WIDTH,
+    tcgdexId: typeof data.tcgdexId === "string" ? data.tcgdexId : doc.id,
   };
 }
 

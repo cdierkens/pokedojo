@@ -148,7 +148,15 @@ export function makeCardFunctionClassifier(
 
   const classifyCardFresh = (cardId: string) =>
     Effect.gen(function* () {
-      const card = yield* cards.getByDocId(cardId);
+      const card = yield* cards.getByDocId(cardId).pipe(
+        Effect.mapError(
+          (e) =>
+            new CardFunctionClassifyError({
+              cause: e,
+              message: "Card search failed",
+            }),
+        ),
+      );
       if (card === null) {
         return yield* Effect.fail(
           new CardFunctionClassifyError({ message: `Card ${cardId} not found` }),

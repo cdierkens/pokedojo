@@ -1591,7 +1591,7 @@ pnpm --filter @pokedojo/db test -- src/queries/card-repository-firestore.test.ts
 git add packages/db/src/queries/card-repository-firestore.ts packages/db/src/queries/card-repository-firestore.test.ts && git commit -m "feat(db): resolve repository live refs through set queries" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
-## Task 8: Resolving CardSearch live refs through playable set queries
+## Task 8: Resolving CardSearch live refs through playable set queries ✅
 **Files:** `packages/db/src/queries/card-search-firestore.test.ts`, `packages/db/src/queries/card-search-firestore.ts`
 
 Checked `packages/db/src/queries/card-search.ts`, `card-classifier-firestore.ts`, `card-functions-firestore.ts`, `card-function-classifier-firestore.ts`, `card-function-search-live.ts`, `card-function-reclassify-firestore.ts`, and `set-catalog-firestore.ts`. Only `card-search.ts` needs the interface change from Task 6; the other files either read ids supplied by callers or list set docs without assuming set doc ids.

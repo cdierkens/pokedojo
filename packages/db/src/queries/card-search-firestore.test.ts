@@ -43,9 +43,35 @@ function buildMockDb(
     };
   });
 
+  const setRows = Object.entries(setsDocLookup ?? {}).flatMap(([docId, data]) =>
+    data === null ? [] : [{ ...data, docId }],
+  );
+  const makeSetQuery = (
+    filters: readonly { readonly field: string; readonly op: string; readonly value: unknown }[],
+  ): unknown => {
+    const rows = setRows.filter((data) => matchesFilters(data, filters));
+    const query = {
+      get: vi.fn().mockResolvedValue({
+        docs: rows.map((data, i) => ({
+          data: () => data,
+          id: typeof data.docId === "string" ? data.docId : `doc-${i}`,
+        })),
+      }),
+      where: vi.fn().mockImplementation((field: string, op: string, value: unknown) =>
+        makeSetQuery([...filters, { field, op, value }]),
+      ),
+    };
+    return query;
+  };
+
   const mockCollection = vi.fn().mockImplementation((name: string) => {
     if (name === "sets") {
-      return { doc: mockSetDoc };
+      return {
+        doc: mockSetDoc,
+        where: vi.fn().mockImplementation((field: string, op: string, value: unknown) =>
+          makeSetQuery([{ field, op, value }]),
+        ),
+      };
     }
     return {
       doc: mockDoc,
@@ -65,6 +91,21 @@ function buildMockDb(
   return {
     collection: mockCollection,
   } as unknown as FirebaseFirestore.Firestore;
+}
+
+function matchesFilters(
+  data: Record<string, unknown>,
+  filters: readonly { readonly field: string; readonly op: string; readonly value: unknown }[],
+): boolean {
+  return filters.every(({ field, op, value }) => {
+    const fieldValue = data[field];
+    if (op === "==") return fieldValue === value;
+    if (op === ">") {
+      if (field === "cardCount" && fieldValue === undefined) return true;
+      return typeof fieldValue === "number" && typeof value === "number" && fieldValue > value;
+    }
+    return true;
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -375,16 +416,32 @@ describe("card-search-firestore", () => {
     it("resolves padding width from the set doc and returns the card face", async () => {
       const db = buildMockDb(
         [],
-        { "SSP-076": CHARIZARD_EX },
-        { SSP: { liveCode: "SSP", name: "Surging Sparks", paddingWidth: 3 } },
+        { "sv08-076": { ...CHARIZARD_EX, liveCode: "SSP", localId: "076", setId: "sv08" } },
+        { SSP: { cardCount: 252, liveCode: "SSP", name: "Surging Sparks", paddingWidth: 3, tcgdexId: "sv08" } },
       );
       const search = makeCardSearch(db);
 
       const result = await Effect.runPromise(search.getByRef({ collectorNumber: "76", setCode: "SSP" }));
 
       expect(result).not.toBeNull();
-      expect(result?.docId).toBe("SSP-076");
+      expect(result?.docId).toBe("sv08-076");
       expect(result).toMatchObject({ name: "Charizard ex", regulationMark: "H" });
+    });
+
+    it("fails when the live code maps to multiple playable sets", async () => {
+      const db = buildMockDb(
+        [],
+        {},
+        {
+          "doc-0": { cardCount: 128, liveCode: "30C", paddingWidth: 3, tcgdexId: "30th" },
+          "doc-1": { cardCount: 30, liveCode: "30C", paddingWidth: 3, tcgdexId: "30th-c" },
+        },
+      );
+      const search = makeCardSearch(db);
+
+      const exit = await Effect.runPromiseExit(search.getByRef({ collectorNumber: "1", setCode: "30C" }));
+
+      expect(exit._tag).toBe("Failure");
     });
 
     it("returns null when the card does not exist", async () => {
@@ -396,13 +453,13 @@ describe("card-search-firestore", () => {
       expect(result).toBeNull();
     });
 
-    it("defaults padding width to 3 when the set doc is missing", async () => {
+    it("returns null when the playable set doc is missing", async () => {
       const db = buildMockDb([], { "SSP-123": CHARIZARD_EX });
       const search = makeCardSearch(db);
 
       const result = await Effect.runPromise(search.getByRef({ collectorNumber: "123", setCode: "SSP" }));
 
-      expect(result?.docId).toBe("SSP-123");
+      expect(result).toBeNull();
     });
 
     it("normalizes numeric attack damage to a string", async () => {
@@ -436,8 +493,14 @@ describe("card-search-firestore", () => {
     it("resolves multiple refs and returns found faces", async () => {
       const db = buildMockDb(
         [],
-        { "SSP-076": CHARIZARD_EX, "TWM-167": LEGACY_ENERGY },
-        { SSP: { paddingWidth: 3 }, TWM: { paddingWidth: 3 } },
+        {
+          "sv06-167": { ...LEGACY_ENERGY, liveCode: "TWM", localId: "167", setId: "sv06" },
+          "sv08-076": { ...CHARIZARD_EX, liveCode: "SSP", localId: "076", setId: "sv08" },
+        },
+        {
+          SSP: { cardCount: 252, liveCode: "SSP", paddingWidth: 3, tcgdexId: "sv08" },
+          TWM: { cardCount: 226, liveCode: "TWM", paddingWidth: 3, tcgdexId: "sv06" },
+        },
       );
       const search = makeCardSearch(db);
 
@@ -449,11 +512,15 @@ describe("card-search-firestore", () => {
       );
 
       expect(results).toHaveLength(2);
-      expect(results.map((r) => r.docId)).toEqual(["SSP-076", "TWM-167"]);
+      expect(results.map((r) => r.docId)).toEqual(["sv08-076", "sv06-167"]);
     });
 
     it("skips refs whose cards are missing", async () => {
-      const db = buildMockDb([], { "SSP-076": CHARIZARD_EX }, { SSP: { paddingWidth: 3 } });
+      const db = buildMockDb(
+        [],
+        { "sv08-076": { ...CHARIZARD_EX, liveCode: "SSP", localId: "076", setId: "sv08" } },
+        { SSP: { cardCount: 252, liveCode: "SSP", paddingWidth: 3, tcgdexId: "sv08" } },
+      );
       const search = makeCardSearch(db);
 
       const results = await Effect.runPromise(
@@ -464,7 +531,7 @@ describe("card-search-firestore", () => {
       );
 
       expect(results).toHaveLength(1);
-      expect(results[0]?.docId).toBe("SSP-076");
+      expect(results[0]?.docId).toBe("sv08-076");
     });
   });
 });

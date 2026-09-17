@@ -18,6 +18,7 @@ function makeCard(cardId: string): CardSearchResult {
     evolveFrom: null,
     hp: 30,
     image: null,
+    liveCode: null,
     localId: null,
     name: "Budew",
     rarity: null,
