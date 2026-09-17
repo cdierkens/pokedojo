@@ -21,8 +21,9 @@ const decodeCardFace = Schema.decodeUnknownSync(CardFaceSchema, { onExcessProper
  * mounted only while a HoverCard preview is open, the fetch is lazy per card.
  * No retry API: each open of the preview remounts the hook and re-fetches.
  */
-export function useCardFace(ref: CardReference): UseCardFaceResult {
-  const key = cardCacheKey(ref);
+export function useCardFace(ref: CardReference, path?: string): UseCardFaceResult {
+  const pagePath = path ?? `/cards/${ref.setCode}/${ref.collectorNumber}`;
+  const key = path === undefined ? cardCacheKey(ref) : pagePath;
   const cached = getCachedCard(key);
   const [card, setCard] = useState<CardFace | null>(cached);
   const [status, setStatus] = useState<CardFaceStatus>(cached ? "success" : "idle");
@@ -39,7 +40,7 @@ export function useCardFace(ref: CardReference): UseCardFaceResult {
     const attemptId = attemptRef.current + 1;
     attemptRef.current = attemptId;
 
-    fetch(`/cards/${ref.setCode}/${ref.collectorNumber}.json`)
+    fetch(`${pagePath}.json`)
       .then(async (response) => {
         if (!response.ok) return null;
         return response.json();
@@ -59,7 +60,7 @@ export function useCardFace(ref: CardReference): UseCardFaceResult {
       .catch(() => {
         if (attemptRef.current === attemptId) setStatus("error");
       });
-  }, [key, ref.collectorNumber, ref.setCode]);
+  }, [key, pagePath]);
 
   useEffect(() => {
     load();

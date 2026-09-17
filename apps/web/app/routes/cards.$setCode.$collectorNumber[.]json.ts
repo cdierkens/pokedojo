@@ -1,6 +1,7 @@
 import type { LoaderFunctionArgs } from "react-router";
 
 import { CardSearch, CardSearchLive } from "@pokedojo/db";
+import { cardDocId } from "@pokedojo/logic";
 import { Effect } from "effect";
 
 import { runLoader } from "~/lib/run-effect";
@@ -20,7 +21,8 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<Response> 
 
   const program = Effect.gen(function* () {
     const search = yield* CardSearch;
-    return yield* search.getByRef({ collectorNumber, setCode });
+    return (yield* search.getByRef({ collectorNumber, setCode }))
+      ?? (yield* search.getByDocId(cardDocId(setCode, collectorNumber)));
   });
 
   const card = await runLoader(

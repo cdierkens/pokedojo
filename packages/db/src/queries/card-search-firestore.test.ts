@@ -494,14 +494,14 @@ describe("card-search-firestore", () => {
     it("resolves a non-numeric (promo) collector number to its docId", async () => {
       const db = buildMockDb(
         [],
-        { "SVP-TG017": { ...CHARIZARD_EX } },
-        { SVP: { liveCode: "SVP", paddingWidth: 3 } },
+        { "svp-TG017": { ...CHARIZARD_EX } },
+        { svp: { liveCode: "SVP", paddingWidth: 3, tcgdexId: "svp" } },
       );
       const search = makeCardSearch(db);
 
       const result = await Effect.runPromise(search.getByRef({ collectorNumber: "TG017", setCode: "SVP" }));
 
-      expect(result?.docId).toBe("SVP-TG017");
+      expect(result?.docId).toBe("svp-TG017");
     });
   });
 

@@ -15,7 +15,7 @@
  */
 import { Storage } from "@google-cloud/storage";
 import { FirestoreClient, FirestoreClientLive } from "@pokedojo/db";
-import { MigrationMappingError, planCardIdMigration } from "@pokedojo/logic";
+import { findMigrationCollisions, MigrationCollisionError, MigrationMappingError, planCardIdMigration } from "@pokedojo/logic";
 import { Effect, Logger, LogLevel, Schema } from "effect";
 
 import type { Counts, DocPlan, MigrationPhase, PlannedOp } from "./migrate-card-ids-plan.js";
@@ -44,7 +44,7 @@ const EmbeddingsBlobSchema = Schema.Struct({
 function buildCardMap(
   db: FirebaseFirestore.Firestore,
   dryRun: boolean,
-): Effect.Effect<{ readonly counts: Counts; readonly map: ReadonlyMap<string, string> }, Error | MigrationMappingError> {
+): Effect.Effect<{ readonly counts: Counts; readonly map: ReadonlyMap<string, string> }, Error | MigrationCollisionError | MigrationMappingError> {
   return Effect.gen(function* () {
     const docs = yield* readAllDocs(db, "cards");
     const map = new Map<string, string>();
@@ -64,6 +64,9 @@ function buildCardMap(
     }
     // Dry-run reports every unmapped doc, then refuses; live runs skip them.
     if (dryRun && failures.length > 0) return yield* Effect.fail(failures[0]!);
+    // Two legacy docs claiming one new id would be resolved by batch order — refuse.
+    const collisions = findMigrationCollisions(map);
+    if (collisions.length > 0) return yield* Effect.fail(new MigrationCollisionError({ collisions }));
     return { counts, map };
   });
 }

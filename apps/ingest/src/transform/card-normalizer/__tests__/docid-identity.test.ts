@@ -24,7 +24,8 @@ const STUB_CTX: PassContext = {
   runId: "test-run-1",
 };
 
-function cardRow(liveCode: string, localId: string): RawItemRow {
+// Real TCGdex ids: Live codes and tcgdex set ids are independent identifiers.
+function cardRow(liveCode: string, tcgdexId: string, localId: string): RawItemRow {
   return {
     category: "core",
     content_hash: "card",
@@ -34,7 +35,7 @@ function cardRow(liveCode: string, localId: string): RawItemRow {
       liveCode,
       localId,
       name: `Card ${localId}`,
-      setId: liveCode.toLowerCase(),
+      setId: tcgdexId,
       setName: `${liveCode} set`,
     },
     published_at: null,
@@ -47,14 +48,14 @@ function cardRow(liveCode: string, localId: string): RawItemRow {
   };
 }
 
-async function docIdFor(liveCode: string, localId: string, paddingWidth?: number): Promise<string | undefined> {
+async function docIdFor(liveCode: string, tcgdexId: string, localId: string, paddingWidth?: number): Promise<string | undefined> {
   const result = await Effect.runPromise(
-    normalizePass.execute([setRow(liveCode, paddingWidth), cardRow(liveCode, localId)], STUB_CTX),
+    normalizePass.execute([setRow(liveCode, tcgdexId, paddingWidth), cardRow(liveCode, tcgdexId, localId)], STUB_CTX),
   );
   return result.find((r) => r.collection === "cards")?.docId;
 }
 
-function setRow(liveCode: string, paddingWidth?: number): RawItemRow {
+function setRow(liveCode: string, tcgdexId: string, paddingWidth?: number): RawItemRow {
   return {
     category: "core",
     content_hash: "set",
@@ -66,7 +67,7 @@ function setRow(liveCode: string, paddingWidth?: number): RawItemRow {
       liveCode,
       name: `${liveCode} set`,
       ...(paddingWidth === undefined ? {} : { paddingWidth }),
-      tcgdexId: liveCode.toLowerCase(),
+      tcgdexId,
     },
     published_at: null,
     row_id: `set:${liveCode}`,
@@ -82,27 +83,27 @@ function setRow(liveCode: string, paddingWidth?: number): RawItemRow {
 // write side and every reader agree on what a card's docId is.
 describe("card-normalizer docId identity", () => {
   it("matches cardDocId for a numeric localId", async () => {
-    expect(await docIdFor("MEP", "66", 3)).toBe(cardDocId("mep", "66"));
-    expect(await docIdFor("MEP", "66", 3)).toBe("mep-66");
+    expect(await docIdFor("MEP", "mep", "66", 3)).toBe(cardDocId("mep", "66"));
+    expect(await docIdFor("MEP", "mep", "66", 3)).toBe("mep-66");
   });
 
   it("matches cardDocId for an already-padded localId", async () => {
-    expect(await docIdFor("SSP", "076", 3)).toBe(cardDocId("ssp", "076"));
-    expect(await docIdFor("SSP", "076", 3)).toBe("ssp-076");
+    expect(await docIdFor("SSP", "sv08", "076", 3)).toBe(cardDocId("sv08", "076"));
+    expect(await docIdFor("SSP", "sv08", "076", 3)).toBe("sv08-076");
   });
 
   it("matches cardDocId for a non-numeric promo localId", async () => {
-    expect(await docIdFor("SWSH", "PR-SW", 3)).toBe(cardDocId("swsh", "PR-SW"));
-    expect(await docIdFor("SWSH", "PR-SW", 3)).toBe("swsh-PR-SW");
+    expect(await docIdFor("PR-SW", "swshp", "PR-SW", 3)).toBe(cardDocId("swshp", "PR-SW"));
+    expect(await docIdFor("PR-SW", "swshp", "PR-SW", 3)).toBe("swshp-PR-SW");
   });
 
   it("ignores paddingWidth when building TCGdex ids", async () => {
-    expect(await docIdFor("TK4G", "9", 2)).toBe(cardDocId("tk4g", "9"));
-    expect(await docIdFor("TK4G", "9", 2)).toBe("tk4g-9");
+    expect(await docIdFor("TK4G", "tk-hs-g", "9", 2)).toBe(cardDocId("tk-hs-g", "9"));
+    expect(await docIdFor("TK4G", "tk-hs-g", "9", 2)).toBe("tk-hs-g-9");
   });
 
   it("keeps localId verbatim when the set row omits paddingWidth", async () => {
-    expect(await docIdFor("MEW", "4")).toBe(cardDocId("mew", "4"));
-    expect(await docIdFor("MEW", "4")).toBe("mew-4");
+    expect(await docIdFor("MEW", "sv03.5", "4")).toBe(cardDocId("sv03.5", "4"));
+    expect(await docIdFor("MEW", "sv03.5", "4")).toBe("sv03.5-4");
   });
 });

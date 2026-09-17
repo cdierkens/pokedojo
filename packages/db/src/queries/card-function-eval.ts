@@ -37,20 +37,20 @@ export interface EvalTargetExpectation {
 }
 
 export const CARD_FUNCTION_EVAL_CASES: readonly EvalCase[] = [
-  { cardId: "SFA-038", expected: ["draw", "snipe"], forbidden: ["gust"] }, // Fezandipiti ex
-  { cardId: "MEG-114", expected: ["gust"] }, // Boss's Orders
-  { cardId: "TEF-157", expected: ["gust", "pivot"] }, // Prime Catcher
-  { cardId: "MEG-073", expected: ["gust"] }, // Hariyama
-  { cardId: "MEG-130", expected: ["pivot"] }, // Switch
-  { cardId: "MEG-166", expected: ["pivot"] }, // Air Balloon
-  { cardId: "SSP-076", expected: ["pivot"] }, // Latias ex
-  { cardId: "SFA-020", expected: ["snipe"] }, // Dusknoir
-  { cardId: "TWM-130", expected: ["spread"], forbidden: ["snipe", "gust"] }, // Dragapult ex
-  { cardId: "PRE-004", expected: ["lock"], expectedTargets: [{ function: "lock", target: "item" }] }, // Budew — Itchy Pollen
-  { cardId: "TWM-153", expected: ["lock"], expectedTargets: [{ function: "lock", target: "tool" }] }, // Jamming Tower
-  { cardId: "ASC-044", expected: ["lock"], expectedTargets: [{ function: "lock", target: "retreat" }] }, // Sneasel — Beset
-  { cardId: "SSP-045", expected: ["lock"], expectedTargets: [{ function: "lock", target: "attack" }] }, // Walrein — Frigid Fangs
-  { cardId: "TWM-094", expected: ["lock"], expectedTargets: [{ function: "lock", target: "supporter" }] }, // Scream Tail ex — Scream
+  { cardId: "sv06.5-038", expected: ["draw", "snipe"], forbidden: ["gust"] }, // Fezandipiti ex
+  { cardId: "me01-114", expected: ["gust"] }, // Boss's Orders
+  { cardId: "sv05-157", expected: ["gust", "pivot"] }, // Prime Catcher
+  { cardId: "me01-073", expected: ["gust"] }, // Hariyama
+  { cardId: "me01-130", expected: ["pivot"] }, // Switch
+  { cardId: "me01-166", expected: ["pivot"] }, // Air Balloon
+  { cardId: "sv08-076", expected: ["pivot"] }, // Latias ex
+  { cardId: "sv06.5-020", expected: ["snipe"] }, // Dusknoir
+  { cardId: "sv06-130", expected: ["spread"], forbidden: ["snipe", "gust"] }, // Dragapult ex
+  { cardId: "sv08.5-004", expected: ["lock"], expectedTargets: [{ function: "lock", target: "item" }] }, // Budew — Itchy Pollen
+  { cardId: "sv06-153", expected: ["lock"], expectedTargets: [{ function: "lock", target: "tool" }] }, // Jamming Tower
+  { cardId: "me02.5-044", expected: ["lock"], expectedTargets: [{ function: "lock", target: "retreat" }] }, // Sneasel — Beset
+  { cardId: "sv08-045", expected: ["lock"], expectedTargets: [{ function: "lock", target: "attack" }] }, // Walrein — Frigid Fangs
+  { cardId: "sv06-094", expected: ["lock"], expectedTargets: [{ function: "lock", target: "supporter" }] }, // Scream Tail ex — Scream
 ];
 
 export interface EvalResult {

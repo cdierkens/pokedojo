@@ -87,7 +87,7 @@ export class AmbiguousLiveCodeError extends Data.TaggedError("AmbiguousLiveCodeE
 
 ## Normalizer uniqueness guard (apps/ingest/src/transform/card-normalizer)
 
-Primary line of defence. After normalising set rows, `liveAddressableSets(setDocs)` must resolve; otherwise the pass fails with `DuplicateLiveCodeError` (imported from `@pokedojo/logic`). Companion sets are still written — they are browsable by TCGdex id, just not Live-addressable by the shared code.
+Primary line of defence. After normalising set rows, `liveAddressableSets(setDocs)` must resolve; otherwise the pass fails with `DuplicateLiveCodeError` (imported from `@pokedojo/logic`). Companion sets are still written — they are browsable by TCGdex id, just not Live-addressable by the shared code. The web card route accepts both forms: `/cards/{LIVE}/{n}` resolves via `getByRef`, and when that misses, `/cards/{tcgdexSetId}/{localId}` resolves via `getByDocId`. `cardHref()` in `@pokedojo/logic` picks the Live form only when the committed catalog says that Live code addresses the card's set; otherwise it emits the doc-id form (so `30th-c` prints never link to the `30th` card).
 
 ## Normalizer (apps/ingest/src/transform/card-normalizer)
 

@@ -2852,7 +2852,7 @@ Two-phase: `--delete-old` is the only destructive step and runs last, after the 
    ```bash
    pnpm ops set-catalog && pnpm ops set-catalog --check
    ```
-8. Only after 6–7 pass, delete old-keyed docs (dry-run first; deletes only docs whose new twin exists):
+8. Only after 6–7 pass, delete old-keyed docs (dry-run first; deletes only docs whose new twin exists). The step-7 deploy must have completed first: the web server loads `card-embeddings/standard.json` once per process, so a revision started before the copy phase still holds old-keyed embedding ids and dense search would go dark once the old `cards` docs are gone.
    ```bash
    pnpm --filter @pokedojo/ingest tsx src/scripts/migrate-card-ids-to-tcgdex.ts --delete-old --dry-run
    pnpm --filter @pokedojo/ingest tsx src/scripts/migrate-card-ids-to-tcgdex.ts --delete-old

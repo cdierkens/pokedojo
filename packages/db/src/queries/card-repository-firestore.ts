@@ -174,6 +174,7 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
             cards.push({
               abilities: projectAbilities(data.abilities),
               attacks: projectAttacks(data.attacks),
+              docId: doc.id,
               effect: typeof data.effect === "string" ? data.effect : undefined,
               legality: {
                 expanded: true,
@@ -249,6 +250,7 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
             cards.push({
               abilities: projectAbilities(data.abilities),
               attacks: projectAttacks(data.attacks),
+              docId: doc.id,
               effect: typeof data.effect === "string" ? data.effect : undefined,
               legality: { expanded: true, standard: true },
               name: typeof data.name === "string" ? data.name : name,

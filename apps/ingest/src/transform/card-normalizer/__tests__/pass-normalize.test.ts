@@ -522,6 +522,27 @@ describe("card-normalizer pass", () => {
     expect(s).toContain("sv09");
   });
 
+  it("fails when a new set alone in the batch collides with a catalogued set's liveCode", async () => {
+    // Incremental runs only carry changed sets; sv08 (SSP) already exists in the catalog.
+    const exit = await Effect.runPromiseExit(normalizePass.execute([
+      makeSetRowFor("SSP", "zz99", "Impostor Sparks"),
+    ], STUB_CTX));
+    expect(exit._tag).toBe("Failure");
+    if (exit._tag !== "Failure") return;
+    const s = JSON.stringify(exit.cause);
+    expect(s).toContain("DuplicateLiveCodeError");
+    expect(s).toContain("sv08");
+    expect(s).toContain("zz99");
+  });
+
+  it("allows a batch that re-emits a catalogued set under its own liveCode", async () => {
+    const result = await Effect.runPromise(normalizePass.execute([
+      makeSetRowFor("SSP", "sv08", "Surging Sparks"),
+      makeSetRowFor("30C", "30th-c", "30th Anniversary Classic Collection"),
+    ], STUB_CTX));
+    expect(result.filter((r) => r.collection === "sets").map((r) => r.docId)).toEqual(["sv08", "30th-c"]);
+  });
+
   it("allows a companion set named under its parent to share a liveCode", async () => {
     const result = await Effect.runPromise(normalizePass.execute([
       makeSetRowFor("30C", "30th", "30th Anniversary"),

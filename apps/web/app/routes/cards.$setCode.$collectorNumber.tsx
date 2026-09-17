@@ -3,7 +3,7 @@ import type { ResolvedCard } from "@pokedojo/logic";
 import type { LoaderFunctionArgs } from "react-router";
 
 import { CardRepositoryLive, CardSearch, CardSearchLive } from "@pokedojo/db";
-import { CardRepository } from "@pokedojo/logic";
+import { cardDocId, cardHref, CardRepository } from "@pokedojo/logic";
 import { Badge, Callout, CardFace } from "@pokedojo/ui";
 import { Effect, Layer } from "effect";
 import { useLoaderData } from "react-router";
@@ -66,8 +66,8 @@ export default function CardDetailRoute() {
           <h2 className="text-xl font-semibold" id="related-prints-heading">Other prints</h2>
           <ul className="mt-3 space-y-1">
             {related.map((r) => (
-              <li key={`${r.ref.setCode}-${r.ref.collectorNumber}`}>
-                <CardLink cardRef={r.ref} name={r.name}>
+              <li key={r.docId ?? `${r.ref.setCode}-${r.ref.collectorNumber}`}>
+                <CardLink cardRef={r.ref} href={cardHref({ docId: r.docId, ref: r.ref, tcgdexSetId: r.set.tcgdexId })} name={r.name}>
                   <span className="flex flex-col">
                     <span>{r.name}</span>
                     <span className="text-sm text-content-subtle">
@@ -101,7 +101,10 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<CardDetail
   const program = Effect.gen(function* () {
     const search = yield* CardSearch;
     const repo = yield* CardRepository;
-    const card = yield* search.getByRef({ collectorNumber, setCode });
+    // Live ref first; fall back to the doc-id form (`/cards/30th-c/001`) used
+    // for companion sets that share a Live code and are not Live-addressable.
+    const card = (yield* search.getByRef({ collectorNumber, setCode }))
+      ?? (yield* search.getByDocId(cardDocId(setCode, collectorNumber)));
     if (card === null) return null;
     const related = yield* repo.getCardsByName(card.name);
     return { card, related };
@@ -131,12 +134,11 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<CardDetail
   }
 
   const standard = result.value.card.regulationMark !== null && result.value.card.regulationMark >= "H";
-  const related = result.value.related.filter(
-    (r) => r.ref.setCode !== setCode || r.ref.collectorNumber !== collectorNumber,
-  );
+  const { card } = result.value;
+  const related = result.value.related.filter((r) => r.docId !== card.docId);
 
   return {
-    card: result.value.card,
+    card,
     collectorNumber,
     legality: { expanded: true, standard },
     related,

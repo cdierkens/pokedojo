@@ -219,10 +219,10 @@ describe("card-repository-firestore", () => {
     it("resolves a non-numeric (promo) collector number to its docId", async () => {
       const db = buildMockDb({
         cardDocs: {
-          "SVP-TG017": { category: "Pokemon", name: "Gengar ex", regulationMark: "H" },
+          "svp-TG017": { category: "Pokemon", name: "Gengar ex", regulationMark: "H" },
         },
         setDocs: {
-          SVP: { liveCode: "SVP", name: "Scarlet & Violet Black Star Promos", paddingWidth: 3 },
+          svp: { liveCode: "SVP", name: "Scarlet & Violet Black Star Promos", paddingWidth: 3, tcgdexId: "svp" },
         },
       });
 

@@ -13,6 +13,8 @@ export interface CardLinkProps {
   cardRef: CardReference;
   /** Overrides the inline label (defaults to the card name). Compose count/thumbnail here. */
   children?: ReactNode;
+  /** Overrides the page path (e.g. the doc-id form for companion sets). Defaults to the Live ref path. */
+  href?: string;
   /** Display name used when the face isn't resolved yet. */
   name?: string;
 }
@@ -23,34 +25,35 @@ export interface CardLinkProps {
  * CardPreview (lazy-fetched via useCardFace when no prefetched face is given);
  * click navigates to /cards/:setCode/:collectorNumber.
  */
-export function CardLink({ card, cardRef, children, name }: CardLinkProps) {
+export function CardLink({ card, cardRef, children, href, name }: CardLinkProps) {
   const label = children ?? name ?? card?.name ?? `${cardRef.setCode} ${cardRef.collectorNumber}`;
+  const path = href ?? `/cards/${cardRef.setCode}/${cardRef.collectorNumber}`;
 
   return (
     <HoverCard closeDelay={0} delay={50}>
       <HoverCard.Trigger>
         <Link
           className="text-status-info hover:underline"
-          to={`/cards/${cardRef.setCode}/${cardRef.collectorNumber}`}
+          to={path}
         >
           {label}
         </Link>
       </HoverCard.Trigger>
       <HoverCard.Content maxWidthClassName="max-w-none" placement="right">
-        <CardLinkPreview card={card} cardRef={cardRef} />
+        <CardLinkPreview card={card} cardRef={cardRef} path={path} />
       </HoverCard.Content>
     </HoverCard>
   );
 }
 
-function CardLinkPreview({ card, cardRef }: { card?: CardFaceData; cardRef: CardReference }) {
+function CardLinkPreview({ card, cardRef, path }: { card?: CardFaceData; cardRef: CardReference; path: string }) {
   if (card !== undefined) {
     return <CardPreview card={card} status="success" />;
   }
-  return <LazyCardPreview cardRef={cardRef} />;
+  return <LazyCardPreview cardRef={cardRef} path={path} />;
 }
 
-function LazyCardPreview({ cardRef }: { cardRef: CardReference }) {
-  const { card, status } = useCardFace(cardRef);
+function LazyCardPreview({ cardRef, path }: { cardRef: CardReference; path: string }) {
+  const { card, status } = useCardFace(cardRef, path);
   return <CardPreview card={card} status={status} />;
 }

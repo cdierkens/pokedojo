@@ -70,6 +70,8 @@ export interface ResolvedCard {
   readonly attacks?: readonly CardAttack[];
   /** National Pokédex number(s) for grouping evolution lines/forms. */
   readonly dexId?: readonly number[];
+  /** Firestore doc id `{tcgdexSetId}-{localId}`; set by Firestore-backed repositories. */
+  readonly docId?: string;
   /** Rules/effect text (Trainer cards, Energy cards). */
   readonly effect?: string;
   /** "Normal" (basic) vs "Special" energy. Absent for non-energy cards. */

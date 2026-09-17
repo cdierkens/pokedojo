@@ -1,4 +1,4 @@
-import { cardDocId, DEFAULT_PADDING_WIDTH, DuplicateLiveCodeError, liveAddressableSets, tokenize } from "@pokedojo/logic";
+import { cardDocId, DEFAULT_PADDING_WIDTH, DuplicateLiveCodeError, liveAddressableSets, SET_CATALOG, tokenize } from "@pokedojo/logic";
 /**
  * Card Normalizer Pass — transforms raw BQ card/set rows into normalized
  * Firestore-ready documents.
@@ -72,10 +72,18 @@ const NormalizedDocSchema = S.Unknown;
 // Metadata extraction (Effect-based, no try/catch, no silent returns)
 // ---------------------------------------------------------------------------
 
+/**
+ * Incremental runs only carry changed sets, so check the batch against the
+ * committed catalog as the known set universe (batch docs win by tcgdexId).
+ */
 function assertUniqueLiveCodes(
   sets: readonly NormalizedSetDoc[],
 ): Effect.Effect<void, DuplicateLiveCodeError> {
-  const index = liveAddressableSets(sets);
+  const batchIds = new Set(sets.map((s) => s.tcgdexId));
+  const known = SET_CATALOG
+    .filter((entry) => !batchIds.has(entry.tcgdexId))
+    .map((entry) => ({ liveCode: entry.liveCode, tcgdexId: entry.tcgdexId }));
+  const index = liveAddressableSets([...sets, ...known]);
   return index._tag === "ambiguous"
     ? Effect.fail(new DuplicateLiveCodeError({ liveCode: index.liveCode, tcgdexIds: index.tcgdexIds }))
     : Effect.void;

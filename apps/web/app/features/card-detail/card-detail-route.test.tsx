@@ -75,6 +75,22 @@ describe("CardDetailRoute", () => {
     expect(screen.getByText(/Obsidian Flames · 26 · Double Rare/)).toBeInTheDocument();
   });
 
+  it("links companion-set prints by tcgdex doc id, not the shared Live code", async () => {
+    await renderDetail({
+      related: [
+        {
+          docId: "30th-c-001",
+          name: "Charizard",
+          ref: { collectorNumber: "1", setCode: "30C" },
+          set: { liveCode: "30C", name: "Classic Collection", releaseDate: "", tcgdexId: "30th-c" },
+          supertype: "Pokémon",
+        },
+      ],
+    });
+    const link = screen.getByRole("link", { name: /Charizard/ });
+    expect(link).toHaveAttribute("href", "/cards/30th-c/001");
+  });
+
   it("omits the related-prints section when there are none", async () => {
     await renderDetail({ related: [] });
 
