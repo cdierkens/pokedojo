@@ -1247,7 +1247,7 @@ pnpm --filter @pokedojo/logic typecheck && pnpm --filter @pokedojo/db typecheck
 git add packages/logic/src/card-registry packages/db/src/queries/card-search.ts && git commit -m "feat(logic): expose ambiguous live code errors" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
-## Task 7: Resolving repository live refs through playable set queries
+## Task 7: Resolving repository live refs through playable set queries ✅
 **Files:** `packages/db/src/queries/card-repository-firestore.test.ts`, `packages/db/src/queries/card-repository-firestore.ts`
 
 ### Edit 7.1: Rewrite repository tests to use TCGdex card ids and live-code set queries

@@ -22,7 +22,7 @@ import type {
   SetNotFoundError,
 } from "@pokedojo/logic";
 
-import { cardDocId as canonicalCardDocId, CardRepository as CardRepositoryTag, RepositoryError } from "@pokedojo/logic";
+import { cardDocId, CardRepository as CardRepositoryTag, padLocalId, RepositoryError } from "@pokedojo/logic";
 import { Effect, Layer } from "effect";
 
 import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
@@ -90,18 +90,24 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
 
     getCard: (ref: CardReference) =>
       Effect.gen(function* () {
-        const setDoc = yield* Effect.tryPromise({
-          catch: repoError("getCard.setLookup"),
-          try: () => db.collection(SETS_COLLECTION).doc(ref.setCode).get(),
-        });
+        const setDocs = yield* queryPlayableSets(db, ref.setCode, "getCard.setLookup");
+        if (setDocs.length === 0) {
+          return yield* Effect.fail({
+            _tag: "CardNotFoundError" as const,
+            message: `Set ${ref.setCode} not found`,
+            ref,
+          } satisfies CardNotFoundError);
+        }
+        if (setDocs.length > 1) {
+          return yield* Effect.fail(ambiguousLiveCode(ref.setCode, setDocs));
+        }
 
-        const setDataRaw = setDoc.exists ? setDoc.data() : undefined;
-        const paddingWidth =
-          setDataRaw !== undefined && typeof setDataRaw.paddingWidth === "number"
-            ? setDataRaw.paddingWidth
-            : 3;
+        const setDoc = setDocs[0]!;
+        const setDataRaw = setDoc.data();
+        const paddingWidth = typeof setDataRaw.paddingWidth === "number" ? setDataRaw.paddingWidth : 3;
+        const tcgdexId = typeof setDataRaw.tcgdexId === "string" ? setDataRaw.tcgdexId : setDoc.id;
 
-        const docId = cardDocId(ref.setCode, ref.collectorNumber, paddingWidth);
+        const docId = cardDocId(tcgdexId, padLocalId(ref.collectorNumber, paddingWidth));
         const cardSnap = yield* Effect.tryPromise({
           catch: repoError("getCard.cardLookup"),
           try: () => db.collection(CARDS_COLLECTION).doc(docId).get(),
@@ -158,11 +164,10 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
           const cards: ResolvedCard[] = [];
           for (const doc of snap.docs) {
             const data = doc.data();
-            const parts = doc.id.split("-");
-            const setCode = parts[0] ?? "";
+            const setCode = typeof data.liveCode === "string" ? data.liveCode : "";
             // Keep the raw localId as a string — parseInt would coerce promos
             // like "TG017"/"SV001" to 0. Strip padding so refs stay canonical.
-            const localId = canonicalCollectorNumber(parts.slice(1).join("-"));
+            const localId = canonicalCollectorNumber(typeof data.localId === "string" ? data.localId : "");
 
             cards.push({
               abilities: projectAbilities(data.abilities),
@@ -195,12 +200,9 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
 
     getSetByLiveCode: (liveCode: string) =>
       Effect.gen(function* () {
-        const snap = yield* Effect.tryPromise({
-          catch: repoError("getSetByLiveCode"),
-          try: () => db.collection(SETS_COLLECTION).doc(liveCode).get(),
-        });
+        const docs = yield* queryPlayableSets(db, liveCode, "getSetByLiveCode");
 
-        if (!snap.exists) {
+        if (docs.length === 0) {
           return yield* Effect.fail({
             _tag: "SetNotFoundError" as const,
             message: `Set ${liveCode} not found`,
@@ -208,6 +210,11 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
           } satisfies SetNotFoundError);
         }
 
+        if (docs.length > 1) {
+          return yield* Effect.fail(ambiguousLiveCode(liveCode, docs));
+        }
+
+        const snap = docs[0]!;
         const data = snap.data() ?? {};
         return {
           liveCode,
@@ -231,11 +238,10 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
             const data = doc.data();
             const reg = typeof data.regulationMark === "string" ? data.regulationMark : "";
             if (reg < "H") continue;
-            const parts = doc.id.split("-");
-            const setCode = parts[0] ?? "";
+            const setCode = typeof data.liveCode === "string" ? data.liveCode : "";
             // Keep the raw localId as a string — parseInt would coerce promos
             // like "TG017"/"SV001" to 0. Strip padding so refs stay canonical.
-            const localId = canonicalCollectorNumber(parts.slice(1).join("-"));
+            const localId = canonicalCollectorNumber(typeof data.localId === "string" ? data.localId : "");
 
             cards.push({
               abilities: projectAbilities(data.abilities),
@@ -263,12 +269,26 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
   };
 }
 
-function canonicalCollectorNumber(localId: string): string {
-  return /^\d+$/.test(localId) ? localId.replace(/^0+/, "") || "0" : localId;
+function ambiguousLiveCode(liveCode: string, docs: readonly FirebaseFirestore.QueryDocumentSnapshot[]): {
+  readonly _tag: "AmbiguousLiveCodeError";
+  readonly liveCode: string;
+  readonly message: string;
+  readonly tcgdexIds: readonly string[];
+} {
+  const tcgdexIds = docs.map((doc) => {
+    const data = doc.data();
+    return typeof data.tcgdexId === "string" ? data.tcgdexId : doc.id;
+  }).sort();
+  return {
+    _tag: "AmbiguousLiveCodeError" as const,
+    liveCode,
+    message: `Set data conflict — TCG Live code ${liveCode} maps to ${tcgdexIds.join(", ")}`,
+    tcgdexIds,
+  };
 }
 
-function cardDocId(setCode: string, collectorNumber: string, _paddingWidth: number): string {
-  return canonicalCardDocId(setCode, collectorNumber);
+function canonicalCollectorNumber(localId: string): string {
+  return /^\d+$/.test(localId) ? localId.replace(/^0+/, "") || "0" : localId;
 }
 
 function mapSupertype(category: null | string | undefined): "Energy" | "Pokémon" | "Trainer" {
@@ -339,6 +359,23 @@ function projectWeaknesses(raw: unknown): readonly CardWeakness[] {
   return out;
 }
 
+function queryPlayableSets(
+  db: FirebaseFirestore.Firestore,
+  liveCode: string,
+  operation: string,
+): Effect.Effect<readonly FirebaseFirestore.QueryDocumentSnapshot[], RepositoryError> {
+  return Effect.tryPromise({
+    catch: repoError(operation),
+    try: async () => {
+      const snap = await db.collection(SETS_COLLECTION)
+        .where("liveCode", "==", liveCode)
+        .where("cardCount", ">", 0)
+        .get();
+      return snap.docs;
+    },
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Layer
 // ---------------------------------------------------------------------------
@@ -354,4 +391,3 @@ export const CardRepositoryLayer = Layer.effect(
 export const CardRepositoryLive = CardRepositoryLayer.pipe(
   Layer.provide(FirestoreClientLive),
 );
-
