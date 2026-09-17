@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SET_CATALOG } from "../set-catalog/index.js";
+import { SET_BY_LIVE_CODE, SET_CATALOG } from "../set-catalog/index.js";
 import { cardImageUrlFromRef, cardImageUrlFromTcgdexId } from "./resolve.js";
 
 describe("cardImageUrlFromRef", () => {
@@ -77,6 +77,8 @@ describe("cardImageUrlFromTcgdexId", () => {
 describe("cardImageUrlFromRef against the set catalog", () => {
   it("serves every self-hosted set from the bucket and every other set from TCGdex", () => {
     for (const set of SET_CATALOG) {
+      // Companion sets sharing a Live code (30th-c under 30th) are not Live-addressable.
+      if (SET_BY_LIVE_CODE.get(set.liveCode)?.tcgdexId !== set.tcgdexId) continue;
       const url = cardImageUrlFromRef({ collectorNumber: "1", setCode: set.liveCode });
       if (set.selfHosted) {
         expect(url).toBe(`https://storage.googleapis.com/cdn.pokedojo.pro/${set.tcgdexId}/001.jpg`);

@@ -14,6 +14,16 @@ export const SET_CATALOG: readonly SetCatalogEntry[] = [
     tcgdexId: "30th",
   },
   {
+    cardCount: 0,
+    era: "me",
+    liveCode: "30C",
+    name: "30th Classic Collection",
+    paddingWidth: 3,
+    releaseDate: "2026-09-16",
+    selfHosted: false,
+    tcgdexId: "30th-c",
+  },
+  {
     cardCount: 98,
     era: "xy",
     liveCode: "AOR",
