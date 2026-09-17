@@ -267,8 +267,8 @@ function canonicalCollectorNumber(localId: string): string {
   return /^\d+$/.test(localId) ? localId.replace(/^0+/, "") || "0" : localId;
 }
 
-function cardDocId(setCode: string, collectorNumber: string, paddingWidth: number): string {
-  return canonicalCardDocId(setCode, collectorNumber, paddingWidth);
+function cardDocId(setCode: string, collectorNumber: string, _paddingWidth: number): string {
+  return canonicalCardDocId(setCode, collectorNumber);
 }
 
 function mapSupertype(category: null | string | undefined): "Energy" | "Pokémon" | "Trainer" {

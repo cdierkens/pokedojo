@@ -146,7 +146,7 @@ export const auditKataCommand = Command.make(
               const pick = pickBestPrint(text, prints);
               const stale = prints.length > 0 && pick === null;
               const matchedPrintRef = pick
-                ? cardDocId(pick.print.ref.setCode, pick.print.ref.collectorNumber, 3)
+                ? cardDocId(pick.print.ref.setCode, pick.print.ref.collectorNumber)
                 : null;
               return {
                 matchedPrintRef,

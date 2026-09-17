@@ -1,6 +1,6 @@
 # TCGdex ID Card Key — Implementation Plan
 
-## Task 1: Adding TCGdex-keyed card identity helpers
+## Task 1: Adding TCGdex-keyed card identity helpers ✅
 **Files:** `packages/logic/src/card-identity/card-id.test.ts`, `packages/logic/src/card-identity/doc-id.ts`, `packages/logic/src/card-identity/index.ts`, `packages/logic/src/index.ts`
 
 ### Edit 1.1: Replace doc-id tests with TCGdex id and last-dash split coverage
