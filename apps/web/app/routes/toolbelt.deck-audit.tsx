@@ -136,8 +136,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return result;
   });
 
-  const result = await runAction(
+  const actionResult = await runAction(
     program.pipe(
+      Effect.map((result) => ({ _tag: "success" as const, result })),
+      Effect.catchTag("AmbiguousLiveCodeError", () =>
+        Effect.succeed({
+          _tag: "conflict" as const,
+          error: "Set data conflict — a TCG Live set code maps to more than one set.",
+        }),
+      ),
       Effect.provide(CardClassifierLive),
       Effect.provide(CardSearchLive),
       Effect.provide(ArchetypeProfileQueriesLayer),
@@ -145,7 +152,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     { spanName: "action.deck-identity-radar" },
   );
 
-  return { result };
+  if (actionResult._tag === "conflict") {
+    return { error: actionResult.error };
+  }
+
+  return { result: actionResult.result };
 };
 
 type ActionData = ReturnType<typeof action> extends Promise<infer T> ? T : never;
