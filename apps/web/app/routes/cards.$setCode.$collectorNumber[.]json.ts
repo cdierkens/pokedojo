@@ -23,9 +23,20 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<Response> 
     return yield* search.getByRef({ collectorNumber, setCode });
   });
 
-  const card = await runLoader(program.pipe(Effect.provide(CardSearchLive)), {
+  const card = await runLoader(
+    program.pipe(
+      Effect.catchTag("AmbiguousLiveCodeError", () => Effect.succeed("ambiguous-live-code" as const)),
+      Effect.provide(CardSearchLive),
+    ), {
     spanName: "loader.card-detail-json",
   });
+
+  if (card === "ambiguous-live-code") {
+    return Response.json(
+      { error: "Set data conflict — a TCG Live set code maps to more than one set." },
+      { status: 409 },
+    );
+  }
 
   if (card === null) {
     return new Response("Not Found", { status: 404 });

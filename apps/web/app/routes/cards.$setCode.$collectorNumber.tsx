@@ -4,7 +4,7 @@ import type { LoaderFunctionArgs } from "react-router";
 
 import { CardRepositoryLive, CardSearch, CardSearchLive } from "@pokedojo/db";
 import { CardRepository } from "@pokedojo/logic";
-import { Badge, CardFace } from "@pokedojo/ui";
+import { Badge, Callout, CardFace } from "@pokedojo/ui";
 import { Effect, Layer } from "effect";
 import { useLoaderData } from "react-router";
 
@@ -15,16 +15,34 @@ import { runLoader } from "~/lib/run-effect";
 
 const CardDetailLayer = Layer.merge(CardSearchLive, CardRepositoryLive);
 
-export interface CardDetailData {
+export interface CardDetailConflictData {
+  readonly conflict: true;
+  readonly message: string;
+}
+
+export type CardDetailData = CardDetailConflictData | CardDetailSuccessData;
+
+export interface CardDetailSuccessData {
   card: CardSearchResult;
   collectorNumber: string;
+  readonly conflict?: false;
   legality: { expanded: boolean; standard: boolean };
   related: readonly ResolvedCard[];
   setCode: string;
 }
 
 export default function CardDetailRoute() {
-  const { card, legality, related } = useLoaderData<typeof loader>();
+  const data = useLoaderData<typeof loader>();
+  if (data.conflict === true) {
+    return (
+      <div className="container mx-auto max-w-4xl px-6 py-12">
+        <Callout title="Set data conflict" variant="critical">
+          {data.message}
+        </Callout>
+      </div>
+    );
+  }
+  const { card, legality, related } = data;
 
   return (
     <div className="container mx-auto max-w-4xl px-6 py-12">
@@ -89,22 +107,36 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<CardDetail
     return { card, related };
   });
 
-  const result = await runLoader(program.pipe(Effect.provide(CardDetailLayer)), {
+  const result = await runLoader(
+    program.pipe(
+      Effect.map((value) => ({ _tag: "success" as const, value })),
+      Effect.catchTag("AmbiguousLiveCodeError", () =>
+        Effect.succeed({
+          _tag: "conflict" as const,
+          message: "Set data conflict — a TCG Live set code maps to more than one set.",
+        }),
+      ),
+      Effect.provide(CardDetailLayer),
+    ), {
     spanName: "loader.card-detail",
   });
 
-  if (result === null) {
+  if (result._tag === "conflict") {
+    return { conflict: true, message: result.message };
+  }
+
+  if (result.value === null) {
     // eslint-disable-next-line no-restricted-syntax -- Intentional: React Router requires thrown Response for error boundaries
     throw new Response("Card not found", { status: 404 });
   }
 
-  const standard = result.card.regulationMark !== null && result.card.regulationMark >= "H";
-  const related = result.related.filter(
+  const standard = result.value.card.regulationMark !== null && result.value.card.regulationMark >= "H";
+  const related = result.value.related.filter(
     (r) => r.ref.setCode !== setCode || r.ref.collectorNumber !== collectorNumber,
   );
 
   return {
-    card: result.card,
+    card: result.value.card,
     collectorNumber,
     legality: { expanded: true, standard },
     related,
@@ -115,6 +147,9 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<CardDetail
 export function meta({ loaderData }: { loaderData: CardDetailData | undefined }) {
   if (loaderData === undefined) {
     return [{ title: "Card Not Found | PokeDojo" }];
+  }
+  if (loaderData.conflict === true) {
+    return [{ title: "Set Data Conflict | PokeDojo" }];
   }
   const { card, collectorNumber, setCode } = loaderData;
   const types = (card.types ?? []).join(", ");

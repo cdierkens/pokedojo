@@ -2,8 +2,8 @@ import type { DecklistEntry, DecklistSection } from "@pokedojo/logic";
 import type { ActionFunctionArgs } from "react-router";
 
 import { CardRepositoryLive } from "@pokedojo/db";
-import { CardRepository, parseDecklist, type RepositoryError } from "@pokedojo/logic";
-import { Button, Field, Textarea } from "@pokedojo/ui";
+import { type AmbiguousLiveCodeError, CardRepository, parseDecklist, type RepositoryError } from "@pokedojo/logic";
+import { Button, Callout, Field, Textarea } from "@pokedojo/ui";
 import { Effect } from "effect";
 import { AlertCircle, CheckCircle2, ClipboardPaste, ExternalLink, XCircle } from "lucide-react";
 import { Form, Link, useActionData, useNavigation } from "react-router";
@@ -69,7 +69,7 @@ function resolveCardLegality(
   cardName: string,
 ): Effect.Effect<
   null | { expanded: boolean; regulationMark?: string; standard: boolean },
-  RepositoryError,
+  AmbiguousLiveCodeError | RepositoryError,
   CardRepository
 > {
   // Basic energies are always legal in every format
@@ -142,10 +142,25 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return cardResults;
   });
 
-  const cardResults = await runAction(
-    program.pipe(Effect.provide(CardRepositoryLive)),
+  const actionResult = await runAction(
+    program.pipe(
+      Effect.map((cards) => ({ _tag: "success" as const, cards })),
+      Effect.catchTag("AmbiguousLiveCodeError", () =>
+        Effect.succeed({
+          _tag: "conflict" as const,
+          error: "Set data conflict — a TCG Live set code maps to more than one set.",
+        }),
+      ),
+      Effect.provide(CardRepositoryLive),
+    ),
     { spanName: "action.deck-check" },
   );
+
+  if (actionResult._tag === "conflict") {
+    return { error: actionResult.error };
+  }
+
+  const cardResults = actionResult.cards;
 
   const standardLegal = cardResults.filter((c) => c.isStandardLegal === true).reduce((sum, c) => sum + c.count, 0);
   const rotated = cardResults.filter((c) => c.isStandardLegal === false).reduce((sum, c) => sum + c.count, 0);
@@ -241,9 +256,9 @@ Total Cards: 60`}
         {/* Results panel */}
         <div>
           {error && (
-            <div className="rounded-lg border border-status-critical/30 bg-status-critical/10 p-4 text-sm text-status-critical">
+            <Callout title="Unable to check deck" variant="critical">
               {error}
-            </div>
+            </Callout>
           )}
 
           {result?.summary && (

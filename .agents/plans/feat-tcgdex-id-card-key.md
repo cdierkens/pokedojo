@@ -2112,7 +2112,7 @@ pnpm --filter scripts typecheck && pnpm --filter @pokedojo/ingest typecheck
 git add scripts/commands/audit-kata.ts scripts/classify-cards.ts && git commit -m "fix(scripts): stop building audit refs with card doc ids" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
-## Task 12: Mapping ambiguous live-code read errors in web loaders
+## Task 12: Mapping ambiguous live-code read errors in web loaders ✅
 **Files:** `apps/web/app/routes/toolbelt.deck-check.tsx`, `apps/web/app/routes/cards.$setCode.$collectorNumber.tsx`, `apps/web/app/routes/cards.$setCode.$collectorNumber[.]json.ts`
 
 ### Edit 12.1: Import Callout in deck-check
