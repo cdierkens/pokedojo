@@ -1031,7 +1031,7 @@ pnpm --filter @pokedojo/ingest test -- src/transform/card-normalizer/__tests__/p
 git add apps/ingest/src/transform/card-normalizer && git commit -m "feat(ingest): normalize cards under tcgdex doc ids" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
-## Task 6: Adding AmbiguousLiveCodeError to card read interfaces
+## Task 6: Adding AmbiguousLiveCodeError to card read interfaces ✅
 **Files:** `packages/logic/src/card-registry/types.ts`, `packages/logic/src/card-registry/repository.ts`, `packages/logic/src/card-registry/resolver.ts`, `packages/logic/src/card-registry/set-mapping.ts`, `packages/logic/src/card-registry/index.ts`, `packages/db/src/queries/card-search.ts`
 
 ### Edit 6.1: Add AmbiguousLiveCodeError type and registry union

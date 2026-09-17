@@ -8,7 +8,7 @@
 import { Effect } from "effect";
 
 import type { RepositoryError } from "./repository.js";
-import type { CardNotFoundError, CardReference, ResolvedCard } from "./types.js";
+import type { AmbiguousLiveCodeError, CardNotFoundError, CardReference, ResolvedCard } from "./types.js";
 
 import { CardRepository } from "./repository.js";
 
@@ -23,7 +23,7 @@ import { CardRepository } from "./repository.js";
  */
 export function resolve(
   ref: CardReference,
-): Effect.Effect<ResolvedCard, CardNotFoundError | RepositoryError, CardRepository> {
+): Effect.Effect<ResolvedCard, AmbiguousLiveCodeError | CardNotFoundError | RepositoryError, CardRepository> {
   return Effect.gen(function* () {
     const repo = yield* CardRepository;
     return yield* repo.getCard(ref);
@@ -36,6 +36,6 @@ export function resolve(
  */
 export function resolveAll(
   refs: readonly CardReference[],
-): Effect.Effect<readonly ResolvedCard[], CardNotFoundError | RepositoryError, CardRepository> {
+): Effect.Effect<readonly ResolvedCard[], AmbiguousLiveCodeError | CardNotFoundError | RepositoryError, CardRepository> {
   return Effect.all(refs.map(resolve), { concurrency: "unbounded" });
 }

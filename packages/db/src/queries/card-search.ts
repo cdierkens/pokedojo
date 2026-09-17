@@ -6,7 +6,7 @@
  * Single-token queries use a direct Firestore index. Multi-token queries use
  * the rarest token for the indexed query and filter remaining tokens client-side.
  */
-import type { CardReference } from "@pokedojo/logic";
+import type { AmbiguousLiveCodeError, CardReference } from "@pokedojo/logic";
 
 import { Context, Effect } from "effect";
 
@@ -91,7 +91,7 @@ export interface CardSearchOptions {
   readonly regMarkMin?: string;
 }
 
-export type CardSearchQueryError = FirestoreInfraError;
+export type CardSearchQueryError = AmbiguousLiveCodeError | FirestoreInfraError;
 
 export interface CardSearchResult {
   readonly abilities: CardAbilitySummary[] | null;
@@ -104,6 +104,7 @@ export interface CardSearchResult {
   readonly evolveFrom: null | string;
   readonly hp: null | number;
   readonly image: null | string;
+  readonly liveCode: null | string;
   readonly localId: null | string;
   readonly name: string;
   readonly rarity: null | string;

@@ -5,6 +5,14 @@
  * and resolved card data used across the legality system.
  */
 
+/** Error when a TCG Live set code maps to multiple playable TCGdex sets. */
+export interface AmbiguousLiveCodeError {
+  readonly _tag: "AmbiguousLiveCodeError";
+  readonly liveCode: string;
+  readonly message: string;
+  readonly tcgdexIds: readonly string[];
+}
+
 /** A single ability on a Pokémon card */
 export interface CardAbility {
   readonly effect: string;
@@ -38,7 +46,7 @@ export interface CardReference {
 }
 
 /** Union of all card registry errors */
-export type CardRegistryError = CardNotFoundError | SetNotFoundError;
+export type CardRegistryError = AmbiguousLiveCodeError | CardNotFoundError | SetNotFoundError;
 
 /** A single weakness on a Pokémon card */
 export interface CardWeakness {
