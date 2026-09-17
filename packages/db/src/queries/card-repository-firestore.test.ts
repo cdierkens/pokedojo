@@ -169,18 +169,36 @@ describe("card-repository-firestore", () => {
       ]);
     });
 
-    it("fails with AmbiguousLiveCodeError when a playable live code maps to multiple sets", async () => {
+    it("resolves a shared live code to the parent set, not its companion", async () => {
       const db = buildMockDb({
+        cardDocs: { "30th-001": { category: "Pokemon", localId: "001", name: "Exeggcute", setId: "30th" } },
         setQueryResults: [
-          { docId: "30th", liveCode: "30C", name: "30th", paddingWidth: 3, tcgdexId: "30th" },
           { docId: "30th-c", liveCode: "30C", name: "Classic", paddingWidth: 3, tcgdexId: "30th-c" },
+          { docId: "30th", liveCode: "30C", name: "30th", paddingWidth: 3, tcgdexId: "30th" },
         ],
       });
 
       const repo = makeCardRepository(db);
-      const exit = await Effect.runPromiseExit(repo.getCard({ collectorNumber: "1", setCode: "30C" }));
+      const result = await Effect.runPromise(repo.getCard({ collectorNumber: "1", setCode: "30C" }));
+
+      expect(result.name).toBe("Exeggcute");
+    });
+
+    it("fails with AmbiguousLiveCodeError when unrelated sets share a live code", async () => {
+      const db = buildMockDb({
+        setQueryResults: [
+          { docId: "sv08", liveCode: "SSP", name: "A", paddingWidth: 3, tcgdexId: "sv08" },
+          { docId: "sv09", liveCode: "SSP", name: "B", paddingWidth: 3, tcgdexId: "sv09" },
+        ],
+      });
+
+      const repo = makeCardRepository(db);
+      const exit = await Effect.runPromiseExit(repo.getCard({ collectorNumber: "1", setCode: "SSP" }));
 
       expect(exit._tag).toBe("Failure");
+      if (exit._tag === "Failure") {
+        expect(JSON.stringify(exit.cause)).toContain("AmbiguousLiveCodeError");
+      }
     });
 
     it("fails with CardNotFoundError when card doc missing", async () => {
@@ -595,7 +613,7 @@ describe("card-repository-firestore", () => {
     });
 
     it("getCard fails with RepositoryError (not CardNotFoundError) on infra failure", async () => {
-      const repo = makeCardRepository(buildFailingDb("doc.get"));
+      const repo = makeCardRepository(buildFailingDb("where.get"));
       const exit = await Effect.runPromiseExit(
         repo.getCard({ collectorNumber: "76", setCode: "SSP" }),
       );
@@ -608,7 +626,7 @@ describe("card-repository-firestore", () => {
     });
 
     it("getSetByLiveCode fails with RepositoryError on infra failure", async () => {
-      const repo = makeCardRepository(buildFailingDb("doc.get"));
+      const repo = makeCardRepository(buildFailingDb("where.get"));
       const exit = await Effect.runPromiseExit(repo.getSetByLiveCode("SSP"));
 
       expect(exit._tag).toBe("Failure");

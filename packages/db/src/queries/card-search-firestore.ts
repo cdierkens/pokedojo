@@ -21,6 +21,7 @@ import type { CardSearchOptions, CardSearchQueryError, CardSearchResult } from "
 import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
 import { CardSearch } from "./card-search.js";
 import { classifyFirestoreError } from "./errors.js";
+import { resolveSetDocForLiveCode } from "./live-code.js";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -88,12 +89,12 @@ export function makeCardSearch(db: FirebaseFirestore.Firestore): CardSearch {
           catch: (err) => classifyFirestoreError("cardSearch.getByRef.setLookup", err),
           try: () => db.collection(SETS_COLLECTION)
             .where("liveCode", "==", ref.setCode)
-            .where("cardCount", ">", 0)
             .get(),
         });
-        if (setSnap.docs.length === 0) return null;
-        if (setSnap.docs.length > 1) return yield* Effect.fail(ambiguousLiveCode(ref.setCode, setSnap.docs));
-        const set = playableSetFromDoc(setSnap.docs[0]!);
+        const resolved = resolveSetDocForLiveCode(setSnap.docs);
+        if (resolved._tag === "none") return null;
+        if (resolved._tag === "ambiguous") return yield* Effect.fail(ambiguousLiveCode(ref.setCode, resolved.tcgdexIds));
+        const set = playableSetFromDoc(resolved.doc);
 
         const docId = cardDocId(set.tcgdexId, padLocalId(ref.collectorNumber, set.paddingWidth));
         const cardSnap = yield* Effect.tryPromise({
@@ -121,7 +122,6 @@ export function makeCardSearch(db: FirebaseFirestore.Firestore): CardSearch {
               catch: (err) => classifyFirestoreError("cardSearch.getByRefs.setLookup", err),
               try: () => db.collection(SETS_COLLECTION)
                 .where("liveCode", "==", setCode)
-                .where("cardCount", ">", 0)
                 .get(),
             }).pipe(Effect.map((snap) => ({ setCode, snap }))),
           ),
@@ -130,9 +130,10 @@ export function makeCardSearch(db: FirebaseFirestore.Firestore): CardSearch {
 
         const setsByLiveCode = new Map<string, PlayableSetDoc>();
         for (const { setCode, snap } of setSnaps) {
-          if (snap.docs.length === 0) continue;
-          if (snap.docs.length > 1) return yield* Effect.fail(ambiguousLiveCode(setCode, snap.docs));
-          setsByLiveCode.set(setCode, playableSetFromDoc(snap.docs[0]!));
+          const resolved = resolveSetDocForLiveCode(snap.docs);
+          if (resolved._tag === "none") continue;
+          if (resolved._tag === "ambiguous") return yield* Effect.fail(ambiguousLiveCode(setCode, resolved.tcgdexIds));
+          setsByLiveCode.set(setCode, playableSetFromDoc(resolved.doc));
         }
 
         const cardSnaps = yield* Effect.all(
@@ -221,11 +222,7 @@ export function makeCardSearch(db: FirebaseFirestore.Firestore): CardSearch {
   };
 }
 
-function ambiguousLiveCode(liveCode: string, docs: readonly FirebaseFirestore.QueryDocumentSnapshot[]) {
-  const tcgdexIds = docs.map((doc) => {
-    const data = doc.data();
-    return typeof data.tcgdexId === "string" ? data.tcgdexId : doc.id;
-  }).sort();
+function ambiguousLiveCode(liveCode: string, tcgdexIds: readonly string[]) {
   return {
     _tag: "AmbiguousLiveCodeError" as const,
     liveCode,

@@ -36,7 +36,20 @@ export function splitCardDocId(docId: string): null | { readonly localId: string
 
 ## Set catalog (packages/logic/src/set-catalog)
 
-Render-side only (image URL resolution). `SET_BY_LIVE_CODE` includes only sets with `cardCount > 0` and `buildSetCatalog` fails on duplicates as a second line of defence:
+Render-side only (image URL resolution). `live-addressable.ts` holds the pure parent-prefix rule shared by every guard:
+
+```ts
+/** Among sets sharing one live code, the unique set whose tcgdexId prefixes all others. */
+export function resolveLiveAddressableSet<T extends { tcgdexId: string }>(candidates: readonly T[]):
+  | { _tag: "none" } | { _tag: "resolved"; set: T } | { _tag: "ambiguous"; tcgdexIds: readonly string[] };
+
+/** Index every set by live code, or report the first code with no unique parent. */
+export function liveAddressableSets<T extends LiveCodedSet>(sets: readonly T[]):
+  | { _tag: "resolved"; byLiveCode: ReadonlyMap<string, T> }
+  | { _tag: "ambiguous"; liveCode: string; tcgdexIds: readonly string[] };
+```
+
+`SET_BY_LIVE_CODE` is `liveAddressableSets(SET_CATALOG).byLiveCode` (companions resolve to their parent; zero-card promo sets stay addressable) and `buildSetCatalog` fails on ambiguity as a second line of defence:
 
 ```ts
 export class DuplicateLiveCodeError extends Data.TaggedError("DuplicateLiveCodeError")<{
@@ -44,7 +57,7 @@ export class DuplicateLiveCodeError extends Data.TaggedError("DuplicateLiveCodeE
   readonly tcgdexIds: readonly string[];
 }> {}
 
-/** Fails when two sets with cardCount > 0 share a liveCode. */
+/** Fails when sets sharing a liveCode have no unique parent-prefix set. */
 export function buildSetCatalog(
   sets: readonly SetCatalogSource[],
   selfHostedSetIds: ReadonlySet<string>,
@@ -57,9 +70,9 @@ export function buildSetCatalog(
 
 `getCard(ref)` / `getByRefs(refs)` / search-by-ref resolve against **live Firestore** so new sets work without a deploy:
 
-1. `sets.where("liveCode", "==", ref.setCode).where("cardCount", ">", 0)` (composite index: `liveCode ASC, cardCount ASC`). Results are memoised per request in `getByRefs`.
-2. 0 docs → `CardNotFoundError` (existing type).
-3. >1 docs → `AmbiguousLiveCodeError` — upstream data error, never guessed:
+1. `sets.where("liveCode", "==", ref.setCode)` (single-field index, no composite needed), then `resolveSetDocForLiveCode(docs)` (`packages/db/src/queries/live-code.ts`) applies the parent-prefix rule. Results are memoised per request in `getByRefs`.
+2. `none` → `CardNotFoundError` (existing type).
+3. `ambiguous` → `AmbiguousLiveCodeError` — upstream data error, never guessed:
 
 ```ts
 export class AmbiguousLiveCodeError extends Data.TaggedError("AmbiguousLiveCodeError")<{
@@ -74,7 +87,7 @@ export class AmbiguousLiveCodeError extends Data.TaggedError("AmbiguousLiveCodeE
 
 ## Normalizer uniqueness guard (apps/ingest/src/transform/card-normalizer)
 
-Primary line of defence. After normalising set rows, if two sets with `cardCount > 0` share a `liveCode`, the pass fails with `DuplicateLiveCodeError` (imported from `@pokedojo/logic`). Sets with `cardCount === 0` are still written — they are browsable by TCGdex id, just not Live-addressable.
+Primary line of defence. After normalising set rows, `liveAddressableSets(setDocs)` must resolve; otherwise the pass fails with `DuplicateLiveCodeError` (imported from `@pokedojo/logic`). Companion sets are still written — they are browsable by TCGdex id, just not Live-addressable by the shared code.
 
 ## Normalizer (apps/ingest/src/transform/card-normalizer)
 
@@ -112,13 +125,12 @@ Rollout: dry-run → live run → deploy PR (readers + normalizer + catalog) →
 | db reads | `queries/card-repository-firestore.ts`, `queries/card-search-firestore.ts` (local `cardDocId` helpers removed) |
 | web | `routes/articles.$slug.tsx` (`refKeyFromDocId` → field-based key) |
 | ingest | `transform/card-normalizer/pass-normalize.ts` + tests, new migration script |
-| infra | `infra/ingest.ts` — Pulumi `gcp.firestore.Index` on `sets(liveCode ASC, cardCount ASC)` (see ADR-0004 pattern near line 284) |
 | scripts | `commands/audit-kata.ts`, `classify-cards.ts`, `commands/set-catalog.ts` |
 | docs | `CONTEXT.md` (done), `agent-patterns/reading-data.md` naming section |
 
 ## Acceptance
 
-- Unit: `cardDocId("30th-c","001") === "30th-c-001"`; `splitCardDocId("30th-c-001")` round-trips; `buildSetCatalog` fails on duplicate playable live codes and excludes `cardCount === 0` from the live index.
+- Unit: `cardDocId("30th-c","001") === "30th-c-001"`; `splitCardDocId("30th-c-001")` round-trips; `buildSetCatalog` fails when sets sharing a live code have no unique parent; `SET_BY_LIVE_CODE.get("30C")` is `30th` and `SET_BY_LIVE_CODE.get("MEP")` is `mep`.
 - Integration: `card-normalizer` on the current BQ window writes both 30th sets with no overwrite.
-- Read path: a pasted Live line `1 Pikachu ex 30C 54` resolves to `cards/30th-054`; `30th-c` (`cardCount 0`) is invisible to the live-code query.
+- Read path: a pasted Live line `1 Pikachu ex 30C 54` resolves to `cards/30th-054`; `30th-c` defers to its parent `30th` under the live-code query.
 - Migration dry-run reports 0 unmapped `card_functions` ids before the live run.

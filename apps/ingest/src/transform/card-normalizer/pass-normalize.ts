@@ -1,4 +1,4 @@
-import { cardDocId, DEFAULT_PADDING_WIDTH, DuplicateLiveCodeError, tokenize } from "@pokedojo/logic";
+import { cardDocId, DEFAULT_PADDING_WIDTH, DuplicateLiveCodeError, liveAddressableSets, tokenize } from "@pokedojo/logic";
 /**
  * Card Normalizer Pass — transforms raw BQ card/set rows into normalized
  * Firestore-ready documents.
@@ -72,23 +72,13 @@ const NormalizedDocSchema = S.Unknown;
 // Metadata extraction (Effect-based, no try/catch, no silent returns)
 // ---------------------------------------------------------------------------
 
-function assertUniquePlayableLiveCodes(
+function assertUniqueLiveCodes(
   sets: readonly NormalizedSetDoc[],
 ): Effect.Effect<void, DuplicateLiveCodeError> {
-  return Effect.gen(function* () {
-    const byLiveCode = new Map<string, string[]>();
-    for (const set of sets) {
-      if (set.cardCount <= 0) continue;
-      const ids = byLiveCode.get(set.liveCode) ?? [];
-      ids.push(set.tcgdexId);
-      byLiveCode.set(set.liveCode, ids);
-    }
-    for (const [liveCode, tcgdexIds] of byLiveCode) {
-      if (tcgdexIds.length > 1) {
-        return yield* Effect.fail(new DuplicateLiveCodeError({ liveCode, tcgdexIds: tcgdexIds.sort() }));
-      }
-    }
-  });
+  const index = liveAddressableSets(sets);
+  return index._tag === "ambiguous"
+    ? Effect.fail(new DuplicateLiveCodeError({ liveCode: index.liveCode, tcgdexIds: index.tcgdexIds }))
+    : Effect.void;
 }
 
 // ---------------------------------------------------------------------------
@@ -307,7 +297,7 @@ export const normalizePass: Pass<RawItemRow, NormalizedDoc> = {
           results.push(setDoc);
         }
       }
-      yield* assertUniquePlayableLiveCodes(setDocs);
+      yield* assertUniqueLiveCodes(setDocs);
 
       // Second pass: normalize card rows by their TCGdex identity.
       for (const row of items) {

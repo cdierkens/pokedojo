@@ -507,10 +507,10 @@ describe("card-normalizer pass", () => {
     expect(docIds).toEqual(["swshp-PR-SW", "swshp-A1"]);
   });
 
-  it("fails loudly when two playable sets share a liveCode", async () => {
+  it("fails loudly when unrelated sets share a liveCode", async () => {
     const items = [
-      makeSetRowFor("30C", "30th", "30th Anniversary"),
-      makeSetRowFor("30C", "30th-c", "30th Anniversary Classic Collection"),
+      makeSetRowFor("SSP", "sv08", "Surging Sparks"),
+      makeSetRowFor("SSP", "sv09", "Not Surging Sparks"),
     ];
 
     const exit = await Effect.runPromiseExit(normalizePass.execute(items, STUB_CTX));
@@ -518,19 +518,14 @@ describe("card-normalizer pass", () => {
     if (exit._tag !== "Failure") return;
     const s = JSON.stringify(exit.cause);
     expect(s).toContain("DuplicateLiveCodeError");
-    expect(s).toContain("30C");
-    expect(s).toContain("30th-c");
+    expect(s).toContain("SSP");
+    expect(s).toContain("sv09");
   });
 
-  it("allows cardCount 0 companion sets with duplicate liveCode", async () => {
-    const companion = makeSetRowFor("30C", "30th-c", "30th Anniversary Classic Collection");
-    const metadata = companion.metadata;
-    const companionZero = typeof metadata === "object" && metadata !== null
-      ? { ...companion, metadata: { ...metadata, cardCount: 0 } }
-      : companion;
+  it("allows a companion set named under its parent to share a liveCode", async () => {
     const result = await Effect.runPromise(normalizePass.execute([
       makeSetRowFor("30C", "30th", "30th Anniversary"),
-      companionZero,
+      makeSetRowFor("30C", "30th-c", "30th Anniversary Classic Collection"),
     ], STUB_CTX));
     expect(result.filter((r) => r.collection === "sets").map((r) => r.docId)).toEqual(["30th", "30th-c"]);
   });

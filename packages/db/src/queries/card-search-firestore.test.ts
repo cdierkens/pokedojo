@@ -428,18 +428,34 @@ describe("card-search-firestore", () => {
       expect(result).toMatchObject({ name: "Charizard ex", regulationMark: "H" });
     });
 
-    it("fails when the live code maps to multiple playable sets", async () => {
+    it("resolves a shared live code to the parent set, not its companion", async () => {
       const db = buildMockDb(
         [],
-        {},
+        { "30th-001": { ...CHARIZARD_EX, localId: "001", name: "Exeggcute", setId: "30th" } },
         {
-          "doc-0": { cardCount: 128, liveCode: "30C", paddingWidth: 3, tcgdexId: "30th" },
-          "doc-1": { cardCount: 30, liveCode: "30C", paddingWidth: 3, tcgdexId: "30th-c" },
+          "doc-0": { cardCount: 0, liveCode: "30C", paddingWidth: 3, tcgdexId: "30th-c" },
+          "doc-1": { cardCount: 128, liveCode: "30C", paddingWidth: 3, tcgdexId: "30th" },
         },
       );
       const search = makeCardSearch(db);
 
-      const exit = await Effect.runPromiseExit(search.getByRef({ collectorNumber: "1", setCode: "30C" }));
+      const result = await Effect.runPromise(search.getByRef({ collectorNumber: "1", setCode: "30C" }));
+
+      expect(result?.docId).toBe("30th-001");
+    });
+
+    it("fails when unrelated sets share a live code", async () => {
+      const db = buildMockDb(
+        [],
+        {},
+        {
+          "doc-0": { cardCount: 128, liveCode: "SSP", paddingWidth: 3, tcgdexId: "sv08" },
+          "doc-1": { cardCount: 30, liveCode: "SSP", paddingWidth: 3, tcgdexId: "sv09" },
+        },
+      );
+      const search = makeCardSearch(db);
+
+      const exit = await Effect.runPromiseExit(search.getByRef({ collectorNumber: "1", setCode: "SSP" }));
 
       expect(exit._tag).toBe("Failure");
     });

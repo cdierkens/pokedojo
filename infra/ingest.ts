@@ -314,16 +314,6 @@ export function createIngestInfra(args: {
         ],
     });
 
-    new gcp.firestore.Index("sets-liveCode-cardCount", {
-        project,
-        database: "(default)",
-        collection: "sets",
-        fields: [
-            { fieldPath: "liveCode", order: "ASCENDING" },
-            { fieldPath: "cardCount", order: "ASCENDING" },
-        ],
-    });
-
     // Used by stale-unit-sweeper: status == "failed" AND completedAt >= cutoff
     new gcp.firestore.Index("ingest-runs-status-completed", {
         project,

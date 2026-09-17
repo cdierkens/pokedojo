@@ -22,11 +22,18 @@ already use TCGdex ids.
 - `sets/{tcgdexId}` (e.g. `sv08`, `30th-c`); `cards/{tcgdexId}-{localId}`
   (e.g. `sv08-076`, `30th-c-001`). `liveCode` becomes a field on the set doc.
 - Live refs resolve through a live Firestore query
-  `sets.where(liveCode ==, cardCount > 0)`, so new sets work without a
-  deploy. Sets with `cardCount === 0` (no Live-numbered cards) are invisible
-  to it. More than one hit is `AmbiguousLiveCodeError`; the normalizer fails
-  the run when two playable sets share a live code — we surface upstream
-  errors rather than rank candidates at read time.
+  `sets.where(liveCode ==)`, so new sets work without a deploy. When several
+  sets share a code, the **parent-prefix rule** picks the addressable one:
+  the unique set whose `tcgdexId` is a prefix of every other candidate
+  (`30th` over `30th-c`, `cel25` over `cel25cc`). Companion collections are
+  named under their parent by TCGdex, and their cards carry prefixed Live
+  numbers (`CEL CC1`), so they are never addressed by the bare code. No unique
+  parent is `AmbiguousLiveCodeError` at read time and `DuplicateLiveCodeError`
+  in the normalizer and catalog build — we surface upstream errors rather
+  than rank candidates at read time.
+- `cardCount` is **not** a Live-addressability signal: TCGdex reports
+  `official: 0` for promo sets (`mep`, 89 playable cards) and `25` for
+  `cel25cc`, which Live does not address by `CEL`.
 - One-shot big-bang migration: derive `old → new` from each doc's
   `liveCode`/`localId` and the set's `tcgdexId`, rewrite `cards`, `sets`,
   `card_functions`, `card_roles`, and the embeddings blob, deploy readers,
@@ -41,6 +48,12 @@ already use TCGdex ids.
 - **Read-time tiebreak (prefer `cardCount > 0`, then lexical)** — rejected:
   Live refs are unique by design, so multiple matches is an error, not a
   ranking problem.
+- **Exclude `cardCount === 0` sets from the live index** — rejected after
+  implementation: it dropped `mep` (promos, `official: 0`) and would have
+  kept `cel25cc` (`official: 25`). The count measures printed cards, not
+  Live numbering.
+- **Explicit companion denylist** — a maintenance chore for every future
+  companion set; the prefix rule needs no upkeep.
 - **Dual-key transition** — doubles storage and complicates every reader for
   a window a solo project does not need.
 

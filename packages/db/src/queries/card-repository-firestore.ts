@@ -26,6 +26,7 @@ import { cardDocId, CardRepository as CardRepositoryTag, padLocalId, RepositoryE
 import { Effect, Layer } from "effect";
 
 import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
+import { resolveSetDocForLiveCode } from "./live-code.js";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -90,19 +91,20 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
 
     getCard: (ref: CardReference) =>
       Effect.gen(function* () {
-        const setDocs = yield* queryPlayableSets(db, ref.setCode, "getCard.setLookup");
-        if (setDocs.length === 0) {
+        const setDocs = yield* querySetsByLiveCode(db, ref.setCode, "getCard.setLookup");
+        const setMatch = resolveSetDocForLiveCode(setDocs);
+        if (setMatch._tag === "none") {
           return yield* Effect.fail({
             _tag: "CardNotFoundError" as const,
             message: `Set ${ref.setCode} not found`,
             ref,
           } satisfies CardNotFoundError);
         }
-        if (setDocs.length > 1) {
-          return yield* Effect.fail(ambiguousLiveCode(ref.setCode, setDocs));
+        if (setMatch._tag === "ambiguous") {
+          return yield* Effect.fail(ambiguousLiveCode(ref.setCode, setMatch.tcgdexIds));
         }
 
-        const setDoc = setDocs[0]!;
+        const setDoc = setMatch.doc;
         const setDataRaw = setDoc.data();
         const paddingWidth = typeof setDataRaw.paddingWidth === "number" ? setDataRaw.paddingWidth : 3;
         const tcgdexId = typeof setDataRaw.tcgdexId === "string" ? setDataRaw.tcgdexId : setDoc.id;
@@ -200,9 +202,10 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
 
     getSetByLiveCode: (liveCode: string) =>
       Effect.gen(function* () {
-        const docs = yield* queryPlayableSets(db, liveCode, "getSetByLiveCode");
+        const docs = yield* querySetsByLiveCode(db, liveCode, "getSetByLiveCode");
+        const resolved = resolveSetDocForLiveCode(docs);
 
-        if (docs.length === 0) {
+        if (resolved._tag === "none") {
           return yield* Effect.fail({
             _tag: "SetNotFoundError" as const,
             message: `Set ${liveCode} not found`,
@@ -210,11 +213,11 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
           } satisfies SetNotFoundError);
         }
 
-        if (docs.length > 1) {
-          return yield* Effect.fail(ambiguousLiveCode(liveCode, docs));
+        if (resolved._tag === "ambiguous") {
+          return yield* Effect.fail(ambiguousLiveCode(liveCode, resolved.tcgdexIds));
         }
 
-        const snap = docs[0]!;
+        const snap = resolved.doc;
         const data = snap.data() ?? {};
         return {
           liveCode,
@@ -269,16 +272,12 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
   };
 }
 
-function ambiguousLiveCode(liveCode: string, docs: readonly FirebaseFirestore.QueryDocumentSnapshot[]): {
+function ambiguousLiveCode(liveCode: string, tcgdexIds: readonly string[]): {
   readonly _tag: "AmbiguousLiveCodeError";
   readonly liveCode: string;
   readonly message: string;
   readonly tcgdexIds: readonly string[];
 } {
-  const tcgdexIds = docs.map((doc) => {
-    const data = doc.data();
-    return typeof data.tcgdexId === "string" ? data.tcgdexId : doc.id;
-  }).sort();
   return {
     _tag: "AmbiguousLiveCodeError" as const,
     liveCode,
@@ -359,7 +358,7 @@ function projectWeaknesses(raw: unknown): readonly CardWeakness[] {
   return out;
 }
 
-function queryPlayableSets(
+function querySetsByLiveCode(
   db: FirebaseFirestore.Firestore,
   liveCode: string,
   operation: string,
@@ -369,7 +368,6 @@ function queryPlayableSets(
     try: async () => {
       const snap = await db.collection(SETS_COLLECTION)
         .where("liveCode", "==", liveCode)
-        .where("cardCount", ">", 0)
         .get();
       return snap.docs;
     },

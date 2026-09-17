@@ -30,22 +30,22 @@ describe("buildSetCatalog", () => {
     expect(entry).toEqual({ ...SSP_DOC, selfHosted: false });
   });
 
-  it("fails when two playable sets share one live code", async () => {
+  it("fails when unrelated sets share one live code", async () => {
     const result = await Effect.runPromise(Effect.either(buildSetCatalog([
-      { ...SSP_DOC, tcgdexId: "30th" },
-      { ...SSP_DOC, name: "Classic Collection", tcgdexId: "30th-c" },
+      { ...SSP_DOC, tcgdexId: "sv08" },
+      { ...SSP_DOC, name: "Other", tcgdexId: "sv09" },
     ], new Set())));
     expect(Either.isLeft(result)).toBe(true);
     if (Either.isLeft(result)) {
       expect(result.left).toMatchObject({
         _tag: "DuplicateLiveCodeError",
         liveCode: "SSP",
-        tcgdexIds: ["30th", "30th-c"],
+        tcgdexIds: ["sv08", "sv09"],
       });
     }
   });
 
-  it("allows companion sets with cardCount 0 to share a live code", async () => {
+  it("allows a companion set named under its parent to share a live code", async () => {
     const catalog = await Effect.runPromise(buildSetCatalog([
       { ...SSP_DOC, tcgdexId: "30th" },
       { ...SSP_DOC, cardCount: 0, name: "Classic Collection", tcgdexId: "30th-c" },

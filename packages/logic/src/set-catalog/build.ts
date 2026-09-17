@@ -2,6 +2,8 @@ import { Data, Effect } from "effect";
 
 import type { SetCatalogEntry } from "./types.js";
 
+import { liveAddressableSets } from "./live-addressable.js";
+
 export interface SetCatalogDiff {
   readonly added: readonly string[];
   readonly changed: readonly string[];
@@ -16,7 +18,7 @@ export class DuplicateLiveCodeError extends Data.TaggedError("DuplicateLiveCodeE
   readonly tcgdexIds: readonly string[];
 }> {
   override get message(): string {
-    return `Duplicate playable TCG Live set code ${this.liveCode}: ${this.tcgdexIds.join(", ")}`;
+    return `Live set code ${this.liveCode} has no unique parent set: ${this.tcgdexIds.join(", ")}`;
   }
 }
 
@@ -26,17 +28,9 @@ export function buildSetCatalog(
   selfHostedSetIds: ReadonlySet<string>,
 ): Effect.Effect<readonly SetCatalogEntry[], DuplicateLiveCodeError> {
   return Effect.gen(function* () {
-    const playableByLiveCode = new Map<string, string[]>();
-    for (const set of sets) {
-      if (set.cardCount <= 0) continue;
-      const ids = playableByLiveCode.get(set.liveCode) ?? [];
-      ids.push(set.tcgdexId);
-      playableByLiveCode.set(set.liveCode, ids);
-    }
-    for (const [liveCode, tcgdexIds] of playableByLiveCode) {
-      if (tcgdexIds.length > 1) {
-        return yield* Effect.fail(new DuplicateLiveCodeError({ liveCode, tcgdexIds: tcgdexIds.sort() }));
-      }
+    const index = liveAddressableSets(sets);
+    if (index._tag === "ambiguous") {
+      return yield* Effect.fail(new DuplicateLiveCodeError({ liveCode: index.liveCode, tcgdexIds: index.tcgdexIds }));
     }
 
     return sets

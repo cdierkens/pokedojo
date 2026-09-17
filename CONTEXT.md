@@ -187,7 +187,7 @@ most prone to conflation; they must stay distinct in the classifier.
 
 - **Card doc ID**: TCGdex card id `{tcgdexSetId}-{localId}` (e.g., `sv08-076`, `30th-c-001`). Unique by construction; set ids may contain `-` and `.`, so never split a card doc ID on the first `-`. _Avoid:_ `{LIVE_CODE}-{localId}` as a key (live codes are not unique across sets — e.g. `30C`).
 - **Set doc ID**: TCGdex set id (e.g., `sv08`, `30th-c`). `liveCode` is a queryable field on the set doc, not the key.
-- **Live code ambiguity**: One live code may map to several TCGdex sets (main set + companion collection). Live refs are unique by design (companion cards carry a prefixed number, e.g. `CEL CC1`), so the live-code index is a unique map: sets with `cardCount === 0` (no Live-numbered cards) are excluded, and two playable sets sharing a live code is an upstream data error that fails the catalog build. _Avoid:_ ranking or tiebreaking candidate sets at read time.
+- **Live code ambiguity**: One live code may map to several TCGdex sets (main set + companion collection). Live refs are unique by design (companion cards carry a prefixed number, e.g. `CEL CC1`), so the live-code index is a unique map via the **parent-prefix rule**: the set whose TCGdex id prefixes every other candidate (`30th` over `30th-c`) is Live-addressable; two unrelated sets sharing a live code is an upstream data error that fails the catalog build. `cardCount` is not a signal (promo sets report 0 and are playable). _Avoid:_ ranking or tiebreaking candidate sets at read time.
 - **LocalId**: The collector number within a set. Padding varies by era (3-digit for SV+, unpadded for early SWSH).
 
 ## Terminology Mapping (Internal → Public)
