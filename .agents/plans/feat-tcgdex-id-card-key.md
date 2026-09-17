@@ -1903,7 +1903,7 @@ pnpm --filter infra typecheck
 git add infra/ingest.ts && git commit -m "feat(infra): index playable set live-code lookups" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
-## Task 10: Re-keying article route card maps without refKeyFromDocId
+## Task 10: Re-keying article route card maps without refKeyFromDocId ✅
 **Files:** `apps/web/app/routes/articles.$slug.tsx`
 
 ### Edit 10.1: Remove refKeyFromDocId import

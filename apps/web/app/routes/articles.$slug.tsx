@@ -2,7 +2,7 @@ import type { CardFace } from "@pokedojo/logic";
 import type { LoaderFunctionArgs } from "react-router";
 
 import { CardSearch, CardSearchLive } from "@pokedojo/db";
-import { parseDecklist, refKeyFromDocId, toDecklist } from "@pokedojo/logic";
+import { parseDecklist, toDecklist } from "@pokedojo/logic";
 import { Callout, H1, H2, H3, H4, InlineCode, LogicNode, P, TextLink } from "@pokedojo/ui";
 import { Effect } from "effect";
 import fs from "fs";
@@ -76,6 +76,12 @@ interface ArticleData {
   title: string;
 }
 
+interface ArticleLoaderData {
+  readonly article: ArticleData;
+  readonly decklistCards: Record<string, CardFace>;
+  readonly decklistError: null | string;
+}
+
 function ArticleCard({ children, ref: rawRef }: { children?: React.ReactNode; ref?: string }) {
   const { decklistCards } = useLoaderData<typeof loader>();
   return (
@@ -88,6 +94,10 @@ function ArticleCard({ children, ref: rawRef }: { children?: React.ReactNode; re
 function ArticleCardStripFromLoader({ refs }: { refs?: string }) {
   const { decklistCards } = useLoaderData<typeof loader>();
   return <ArticleCardStrip cards={decklistCards} refs={refs} />;
+}
+
+function collectorKey(localId: string): string {
+  return /^\d+$/.test(localId) ? localId.replace(/^0+/, "") || "0" : localId;
 }
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
@@ -134,24 +144,32 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
     const results = yield* search.getByRefs(uniqueRefs);
     const cards: Record<string, CardFace> = {};
     for (const r of results) {
-      const key = refKeyFromDocId(r.docId);
-      if (key !== null) cards[key] = r;
+      if (r.liveCode !== null && r.localId !== null) {
+        cards[`${r.liveCode}-${collectorKey(r.localId)}`] = r;
+      }
     }
-    return { decklistCards: cards };
-  });
+    return { decklistCards: cards, decklistError: null } satisfies Pick<ArticleLoaderData, "decklistCards" | "decklistError">;
+  }).pipe(
+    Effect.catchTag("AmbiguousLiveCodeError", () =>
+      Effect.succeed({
+        decklistCards: {},
+        decklistError: "Set data conflict — a TCG Live set code maps to more than one set.",
+      } satisfies Pick<ArticleLoaderData, "decklistCards" | "decklistError">),
+    ),
+  );
 
-  const { decklistCards } = await runLoader(program.pipe(Effect.provide(CardSearchLive)), {
+  const { decklistCards, decklistError } = await runLoader(program.pipe(Effect.provide(CardSearchLive)), {
     spanName: "loader.article-decklist",
   });
 
   return data(
-    { article, decklistCards },
+    { article, decklistCards, decklistError },
     { headers: { "Cache-Control": "public, max-age=3600, s-maxage=86400" } },
   );
 };
 
 export default function ArticleDetail() {
-  const { article } = useLoaderData<typeof loader>();
+  const { article, decklistError } = useLoaderData<typeof loader>();
 
   return (
     <div className="min-h-screen bg-background text-foreground selection:bg-brand/30">
@@ -193,6 +211,12 @@ export default function ArticleDetail() {
           <H1 className="max-w-4xl">{article.title}</H1>
           <P className="mt-4 max-w-3xl text-lg opacity-80">{article.description}</P>
         </div>
+
+        {decklistError !== null ? (
+          <Callout className="mb-6" title="Set data conflict" variant="critical">
+            {decklistError}
+          </Callout>
+        ) : null}
 
         {/* Article Content */}
         <article className="prose prose-invert max-w-none">
