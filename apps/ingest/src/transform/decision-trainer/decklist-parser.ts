@@ -9,7 +9,7 @@
  * Set codes resolve through the generated set catalog in @pokedojo/logic.
  */
 
-import { padLocalId, SET_BY_LIVE_CODE } from "@pokedojo/logic";
+import { padLocalId, SET_BY_LIVE_CODE, SET_CATALOG } from "@pokedojo/logic";
 
 // ---------------------------------------------------------------------------
 // Decklist entry
@@ -49,7 +49,8 @@ export function parseDecklistLine(line: string): DecklistEntry | null {
   const setCode = match[3];
   const number = match[4];
 
-  const set = SET_BY_LIVE_CODE.get(setCode);
+  const set = SET_BY_LIVE_CODE.get(setCode)
+    ?? SET_CATALOG.find((entry) => entry.selfHosted && entry.liveCode === setCode);
   if (!set) {
     // Unknown set code — use raw format
     return { cardId: `${setCode.toLowerCase()}-${number}`, count, name };
