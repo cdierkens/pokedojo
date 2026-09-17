@@ -7,9 +7,9 @@ import { SET_CATALOG } from "./catalog.generated.js";
  * (not the barrel) so they never pull in the Effect-based build/coverage code.
  */
 
-/** Catalog entries keyed by TCG Live code (e.g. "SSP"). */
+/** Catalog entries keyed by playable TCG Live code (e.g. "SSP"). */
 export const SET_BY_LIVE_CODE: ReadonlyMap<string, SetCatalogEntry> = new Map(
-  SET_CATALOG.map((entry) => [entry.liveCode, entry]),
+  SET_CATALOG.filter((entry) => entry.cardCount > 0).map((entry) => [entry.liveCode, entry]),
 );
 
 /** Catalog entries keyed by TCGdex id (e.g. "sv08"). */

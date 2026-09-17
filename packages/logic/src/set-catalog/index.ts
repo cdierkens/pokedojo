@@ -1,4 +1,4 @@
-export { buildSetCatalog, diffSetCatalog } from "./build.js";
+export { buildSetCatalog, diffSetCatalog, DuplicateLiveCodeError } from "./build.js";
 export type { SetCatalogDiff, SetCatalogSource } from "./build.js";
 export { SET_CATALOG } from "./catalog.generated.js";
 export { CoverageReportError, selfHostedSetIdsFromCoverage } from "./coverage.js";

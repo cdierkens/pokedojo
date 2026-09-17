@@ -10,10 +10,11 @@ describe("generated SET_CATALOG", () => {
     expect(SET_CATALOG.length).toBeGreaterThan(0);
   });
 
-  it("has unique liveCodes and tcgdexIds so the lookup maps lose nothing", () => {
-    expect(duplicates(SET_CATALOG.map((s) => s.liveCode))).toEqual([]);
+  it("has unique playable liveCodes and unique tcgdexIds so lookup maps lose nothing", () => {
+    const playable = SET_CATALOG.filter((s) => s.cardCount > 0);
+    expect(duplicates(playable.map((s) => s.liveCode))).toEqual([]);
     expect(duplicates(SET_CATALOG.map((s) => s.tcgdexId))).toEqual([]);
-    expect(SET_BY_LIVE_CODE.size).toBe(SET_CATALOG.length);
+    expect(SET_BY_LIVE_CODE.size).toBe(playable.length);
     expect(SET_BY_TCGDEX_ID.size).toBe(SET_CATALOG.length);
   });
 

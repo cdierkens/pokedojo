@@ -1,3 +1,4 @@
+import { Effect, Either } from "effect";
 import { describe, expect, it } from "vitest";
 
 import type { SetCatalogEntry } from "./types.js";
@@ -16,17 +17,40 @@ const SSP_DOC = {
 const BS_DOC = { ...SSP_DOC, era: "base", liveCode: "BS", name: "Base Set", releaseDate: null, tcgdexId: "base1" };
 
 describe("buildSetCatalog", () => {
-  it("marks a set self-hosted iff its tcgdexId has images in the coverage report", () => {
-    const catalog = buildSetCatalog([SSP_DOC, BS_DOC], new Set(["sv08"]));
+  it("marks a set self-hosted iff its tcgdexId has images in the coverage report", async () => {
+    const catalog = await Effect.runPromise(buildSetCatalog([SSP_DOC, BS_DOC], new Set(["sv08"])));
     expect(catalog.map((e) => [e.liveCode, e.selfHosted])).toEqual([
       ["BS", false],
       ["SSP", true],
     ]);
   });
 
-  it("carries every Firestore field through unchanged", () => {
-    const [entry] = buildSetCatalog([SSP_DOC], new Set());
+  it("carries every Firestore field through unchanged", async () => {
+    const [entry] = await Effect.runPromise(buildSetCatalog([SSP_DOC], new Set()));
     expect(entry).toEqual({ ...SSP_DOC, selfHosted: false });
+  });
+
+  it("fails when two playable sets share one live code", async () => {
+    const result = await Effect.runPromise(Effect.either(buildSetCatalog([
+      { ...SSP_DOC, tcgdexId: "30th" },
+      { ...SSP_DOC, name: "Classic Collection", tcgdexId: "30th-c" },
+    ], new Set())));
+    expect(Either.isLeft(result)).toBe(true);
+    if (Either.isLeft(result)) {
+      expect(result.left).toMatchObject({
+        _tag: "DuplicateLiveCodeError",
+        liveCode: "SSP",
+        tcgdexIds: ["30th", "30th-c"],
+      });
+    }
+  });
+
+  it("allows companion sets with cardCount 0 to share a live code", async () => {
+    const catalog = await Effect.runPromise(buildSetCatalog([
+      { ...SSP_DOC, tcgdexId: "30th" },
+      { ...SSP_DOC, cardCount: 0, name: "Classic Collection", tcgdexId: "30th-c" },
+    ], new Set()));
+    expect(catalog.map((s) => s.tcgdexId)).toEqual(["30th", "30th-c"]);
   });
 });
 

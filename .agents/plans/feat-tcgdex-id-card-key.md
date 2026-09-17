@@ -340,7 +340,7 @@ pnpm --filter @pokedojo/logic test -- src/set-catalog/coverage.test.ts
 git add packages/logic/src/set-catalog/coverage.ts packages/logic/src/set-catalog/coverage.test.ts && git commit -m "fix(logic): split image coverage keys on last dash" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
-## Task 3: Guarding the set catalog against duplicate playable live codes
+## Task 3: Guarding the set catalog against duplicate playable live codes ✅
 **Files:** `packages/logic/src/set-catalog/build.test.ts`, `packages/logic/src/set-catalog/catalog.test.ts`, `packages/logic/src/set-catalog/build.ts`, `packages/logic/src/set-catalog/lookup.ts`, `packages/logic/src/set-catalog/index.ts`
 
 ### Edit 3.1: Replace build catalog tests with Effect-aware duplicate coverage
