@@ -3,7 +3,7 @@
  */
 export * from "./card-dedupe/index.js";
 export * from "./card-function/index.js";
-export { cardDocId, padLocalId, splitCardDocId } from "./card-identity/index.js";
+export { cardDocId, MigrationMappingError, padLocalId, planCardIdMigration, splitCardDocId } from "./card-identity/index.js";
 export * from "./card-image/index.js";
 export * from "./card-registry/index.js";
 export * from "./deck-audit/index.js";

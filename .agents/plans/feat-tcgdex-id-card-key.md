@@ -2334,7 +2334,7 @@ pnpm --filter web typecheck
 git add apps/web/app/routes && git commit -m "fix(web): render ambiguous live-code conflicts inline" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
-## Task 13: Adding card-id migration planner and rewrite script
+## Task 13: Adding card-id migration planner and rewrite script ✅
 **Files:** `packages/logic/src/card-identity/migration.test.ts`, `packages/logic/src/card-identity/migration.ts`, `packages/logic/src/card-identity/index.ts`, `packages/logic/src/index.ts`, `apps/ingest/src/scripts/migrate-card-ids-to-tcgdex.ts`
 
 ### Edit 13.1: Add migration planner tests
