@@ -3,8 +3,8 @@
  * populated by the card-normalizer transformer.
  *
  * Doc IDs:
- * - cards: {LIVE_CODE}-{localId} (e.g., "SSP-076")
- * - sets: {liveCode} (e.g., "SSP")
+ * - cards: {tcgdexSetId}-{localId} (e.g., "sv08-076", "30th-c-001")
+ * - sets: {tcgdexId} (e.g., "sv08"); Live refs resolve via the liveCode field
  *
  * Failure policy (STRICT): infrastructure errors surface as `RepositoryError`.
  * We never `catchAll` to an empty result — callers must handle real failures

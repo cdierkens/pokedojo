@@ -20,7 +20,7 @@ export function planCardIdMigration(
     if (typeof doc.setId !== "string") {
       return yield* Effect.fail(new MigrationMappingError({ collection: "cards", oldId, reason: "missing-setId" }));
     }
-    if (typeof doc.localId !== "string") {
+    if (typeof doc.localId !== "string" || doc.localId.trim() === "") {
       return yield* Effect.fail(new MigrationMappingError({ collection: "cards", oldId, reason: "missing-localId" }));
     }
     if (doc.setId.trim() === "") {

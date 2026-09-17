@@ -63,6 +63,11 @@ describe("cardImageUrlFromTcgdexId", () => {
     expect(cardImageUrlFromTcgdexId("swsh12-123")).toBe("https://assets.tcgdex.net/en/swsh/swsh12/123/high.webp");
   });
 
+  it("resolves canonical doc ids whose set id is not letters+digits", () => {
+    expect(cardImageUrlFromTcgdexId("cel25cc-CC001")).toBe("https://assets.tcgdex.net/en/swsh/cel25cc/CC001/high.webp");
+    expect(cardImageUrlFromTcgdexId("cel25-001")).toBe("https://assets.tcgdex.net/en/swsh/cel25/001/high.webp");
+  });
+
   it("returns null when unparsable or the set is absent from the catalog", () => {
     expect(cardImageUrlFromTcgdexId("test-card")).toBeNull();
     expect(cardImageUrlFromTcgdexId("zz99-001")).toBeNull();

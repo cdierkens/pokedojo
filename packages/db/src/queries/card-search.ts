@@ -36,8 +36,8 @@ export interface CardResistanceSummary {
 
 export interface CardSearch {
   /**
-   * Look up a single card by its Firestore document ID (`<setCode>-<paddedLocalId>`,
-   * e.g. "SSP-076"). Returns null when no card matches.
+   * Look up a single card by its Firestore document ID (`<tcgdexSetId>-<localId>`,
+   * e.g. "sv08-076"). Returns null when no card matches.
    *
    * This is the unambiguous, ID-based lookup — prefer it over name-based search
    * when analyzing decklists, since decklists carry set+number per card.

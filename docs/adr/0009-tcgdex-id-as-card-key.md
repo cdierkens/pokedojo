@@ -34,10 +34,11 @@ already use TCGdex ids.
 - `cardCount` is **not** a Live-addressability signal: TCGdex reports
   `official: 0` for promo sets (`mep`, 89 playable cards) and `25` for
   `cel25cc`, which Live does not address by `CEL`.
-- One-shot big-bang migration: derive `old → new` from each doc's
-  `liveCode`/`localId` and the set's `tcgdexId`, rewrite `cards`, `sets`,
-  `card_functions`, `card_roles`, and the embeddings blob, deploy readers,
-  then delete old-keyed docs.
+- Two-phase migration: derive `old → new` from each doc's `setId`/`localId`;
+  **copy** upserts new-keyed `cards`, `sets`, `card_functions`, `card_roles`
+  and the embeddings blob while old docs remain (both reader generations
+  work); deploy readers; then **`--delete-old`** removes old-keyed docs whose
+  twin exists. Each phase is idempotent and retryable.
 
 ## Considered options
 

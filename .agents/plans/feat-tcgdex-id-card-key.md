@@ -1851,6 +1851,8 @@ git add packages/db/src/queries/card-search.ts packages/db/src/queries/card-sear
 ## Task 9: Adding Firestore composite index for playable live-code lookup ✅
 **Files:** `infra/ingest.ts`
 
+> **Superseded:** the `cardCount > 0` filter was replaced by the parent-prefix rule (`live-addressable.ts`); the read path is a single-field `where("liveCode","==")` and this composite index was removed. Do not re-add it.
+
 ### Edit 9.1: Add sets liveCode/cardCount composite index
 **File:** `infra/ingest.ts`
 old_str:
@@ -2816,19 +2818,26 @@ git add agent-patterns/reading-data.md .agents/skills/ingest-operations/SKILL.md
 
 ## Rollout
 
-1. Apply infrastructure first so the live-code query index exists:
+The migration is two-phase so old and new readers both work between steps (`--delete-old` is the only destructive step).
+
+1. Infrastructure (index removal; no query needs a composite index anymore):
    ```bash
    cd infra && pnpm typecheck && pulumi up
    ```
-2. Run migration dry-run and require zero unmapped `card_functions` before live run:
+2. Copy-phase dry-run; require zero `unmapped` in `mapping`/`card_functions` before continuing:
    ```bash
    pnpm --filter @pokedojo/ingest tsx src/scripts/migrate-card-ids-to-tcgdex.ts --dry-run
    ```
-3. Run live migration:
+3. Copy phase (upserts new-keyed docs + embeddings; old docs remain, safe to re-run):
    ```bash
    pnpm --filter @pokedojo/ingest tsx src/scripts/migrate-card-ids-to-tcgdex.ts
    ```
-4. Deploy the merged app/ingest readers.
+4. Deploy the merged app/ingest readers and verify the read path (step 7) against the new keys.
+4b. Only after verification, delete old-keyed docs (dry-run first; deletes only docs whose new twin exists):
+   ```bash
+   pnpm --filter @pokedojo/ingest tsx src/scripts/migrate-card-ids-to-tcgdex.ts --delete-old --dry-run
+   pnpm --filter @pokedojo/ingest tsx src/scripts/migrate-card-ids-to-tcgdex.ts --delete-old
+   ```
 5. Regenerate and verify the committed set catalog:
    ```bash
    pnpm ops set-catalog
