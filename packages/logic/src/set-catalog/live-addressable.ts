@@ -50,7 +50,8 @@ export function resolveLiveAddressableSet<T extends { readonly tcgdexId: string 
   if (candidates.length === 1) return { _tag: "resolved", set: candidates[0] };
 
   const parents = candidates.filter((candidate) =>
-    candidates.every(
+    candidate.tcgdexId !== ""
+    && candidates.every(
       (other) => other === candidate || (other.tcgdexId !== candidate.tcgdexId && other.tcgdexId.startsWith(candidate.tcgdexId)),
     ),
   );

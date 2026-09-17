@@ -1,7 +1,9 @@
 /**
  * Pure planning for the live-code → TCGdex-id migration. Two phases keep the
- * store readable throughout: `copy` upserts new-keyed docs and leaves the old
- * ones; `delete-old` removes an old doc only once its new-keyed twin exists.
+ * store readable throughout: `copy` creates missing new-keyed docs and leaves
+ * the old ones (an existing target is never overwritten, so a fresher
+ * normalizer write survives a re-run); `delete-old` removes an old doc only
+ * once its new-keyed twin exists.
  */
 
 export type Counts = Record<DocOutcome, number>;
@@ -77,7 +79,10 @@ function planRekey(
 ): DocPlan {
   if (nextId === undefined) return { ops: [], outcome: "unmapped" };
   if (nextId === oldId) return { ops: [], outcome: "skipped" };
-  if (phase === "copy") return { ops: [{ data, docId: nextId, type: "set" }], outcome: "rewritten" };
+  if (phase === "copy") {
+    if (targetExists(nextId)) return { ops: [], outcome: "skipped" };
+    return { ops: [{ data, docId: nextId, type: "set" }], outcome: "rewritten" };
+  }
   if (!targetExists(nextId)) return { ops: [], outcome: "missing-target" };
   return { ops: [{ docId: oldId, type: "delete" }], outcome: "rewritten" };
 }

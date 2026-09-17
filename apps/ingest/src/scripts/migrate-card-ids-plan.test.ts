@@ -15,6 +15,13 @@ describe("planDocOps", () => {
     });
   });
 
+  it("copy phase leaves an existing target untouched so newer normalizer output is not regressed", () => {
+    expect(planDocOps("copy", "SSP-076", { name: "old" }, map, () => true)).toEqual({
+      ops: [],
+      outcome: "skipped",
+    });
+  });
+
   it("copy phase stamps cardId on dependent docs", () => {
     const plan = planDocOps("copy", "SSP-076", { cardId: "SSP-076" }, map, () => false, { stampCardId: true });
     expect(plan.ops).toEqual([{ data: { cardId: "sv08-076" }, docId: "sv08-076", type: "set" }]);

@@ -35,10 +35,12 @@ already use TCGdex ids.
   `official: 0` for promo sets (`mep`, 89 playable cards) and `25` for
   `cel25cc`, which Live does not address by `CEL`.
 - Two-phase migration: derive `old → new` from each doc's `setId`/`localId`;
-  **copy** upserts new-keyed `cards`, `sets`, `card_functions`, `card_roles`
-  and the embeddings blob while old docs remain (both reader generations
-  work); deploy readers; then **`--delete-old`** removes old-keyed docs whose
-  twin exists. Each phase is idempotent and retryable.
+  **copy** creates missing new-keyed `cards`, `sets`, `card_functions`,
+  `card_roles` and re-keys the embeddings blob while old docs remain (both
+  reader generations work); deploy readers; then **`--delete-old`** removes
+  old-keyed docs whose twin exists. Each phase is idempotent and retryable.
+  Readers carry no permanent dual-key logic; the only concession is that the
+  live-code set lookup collapses two docs with the same `tcgdexId` into one.
 
 ## Considered options
 
@@ -55,8 +57,9 @@ already use TCGdex ids.
   Live numbering.
 - **Explicit companion denylist** — a maintenance chore for every future
   companion set; the prefix rule needs no upkeep.
-- **Dual-key transition** — doubles storage and complicates every reader for
-  a window a solo project does not need.
+- **Permanent dual-key readers** (accept both key shapes forever) — rejected;
+  the short copy→delete window above is the only overlap, and old docs are
+  removed once readers are deployed.
 
 ## Consequences
 

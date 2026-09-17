@@ -35,6 +35,29 @@ describe("resolveLiveAddressableSet", () => {
   });
 });
 
+describe("resolveLiveAddressableSet edge cases", () => {
+  it("never lets a blank tcgdexId act as the universal parent", () => {
+    expect(resolveLiveAddressableSet([set("", "SSP"), set("sv08", "SSP")])).toEqual({
+      _tag: "ambiguous",
+      tcgdexIds: ["", "sv08"],
+    });
+  });
+
+  it("resolves prefix chains to the shortest id", () => {
+    expect(resolveLiveAddressableSet([set("abc", "X"), set("a", "X"), set("ab", "X")])).toEqual({
+      _tag: "resolved",
+      set: set("a", "X"),
+    });
+  });
+
+  it("treats a dotted sibling as a companion of its prefix (upstream must give siblings distinct codes)", () => {
+    expect(resolveLiveAddressableSet([set("sv08", "SSP"), set("sv08.5", "SSP")])).toEqual({
+      _tag: "resolved",
+      set: set("sv08", "SSP"),
+    });
+  });
+});
+
 describe("liveAddressableSets", () => {
   it("keeps zero-card promo sets and drops prefix companions", () => {
     const mep = { ...set("mep", "MEP"), cardCount: 0 };

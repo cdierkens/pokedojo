@@ -174,7 +174,7 @@ function extractTextFields(obj: unknown): string[] {
 
 function getString(meta: Record<string, unknown>, key: string): string | undefined {
   const v = meta[key];
-  return typeof v === "string" ? v : undefined;
+  return typeof v === "string" && v.trim() !== "" ? v : undefined;
 }
 
 function normalizeCard(

@@ -110,15 +110,19 @@ export class MigrationMappingError extends Data.TaggedError("MigrationMappingErr
 }> {}
 ```
 
-Steps, in order:
-1. **Derive map** `oldId → newId` from `cards` docs: `newId = cardDocId(doc.setId, doc.localId)`. Any doc lacking `setId`/`localId` → `MigrationMappingError` (abort in dry-run; skip + report in live run).
-2. **Rewrite `sets`**: `sets/{liveCode}` → `sets/{tcgdexId}`.
-3. **Rewrite `cards`**: copy to new id, delete old.
-4. **Rewrite `card_functions`** (6.7k) and **`card_roles`**: new doc id + `cardId` field via the map. Unmapped ids reported, not dropped.
-5. **Rewrite embeddings blob**: re-key vectors via the map; unmapped keys dropped with a count in the report.
-6. Report: per-collection `{ rewritten, skipped, unmapped }`.
+Each run, in order:
+1. **Derive map** `oldId → newId` from every `cards` doc (old- and new-keyed): `newId = cardDocId(doc.setId, doc.localId)`. Docs lacking `setId`/`localId` → `MigrationMappingError`; dry-run logs all of them then fails, live runs skip + count them.
+2. **`card_functions`** (6.7k) and **`card_roles`**: keyed by old card id via the map; `card_functions` also gets `cardId` re-stamped.
+3. **`cards`**.
+4. **Embeddings blob** (copy phase only): re-key vectors via the map; unmapped keys dropped with a count. Safe mid-window because both doc generations exist and readers join by `getByDocId`.
+5. **`sets`**: `sets/{liveCode}` → `sets/{tcgdexId}` from the doc's `tcgdexId` field.
+6. Report: per-collection `{ rewritten, skipped, unmapped, missing-target }`.
 
-Rollout: dry-run → live run → deploy PR (readers + normalizer + catalog) → re-run `pnpm ops set-catalog` → trigger `card-normalizer` → verify `cards/30th-001` and `cards/30th-c-001` both exist.
+Per doc: `copy` creates the new-keyed doc only if it does not already exist (a fresher normalizer write is never overwritten); `--delete-old` deletes the old doc only if the new twin exists. Both phases use one paged scan per collection and batches ≤ 450.
+
+Mid-window a set exists under both keys with the same `tcgdexId`; `resolveSetDocForLiveCode` collapses those to one candidate, preferring the tcgdexId-keyed doc.
+
+Rollout: copy dry-run → copy → deploy PR (readers + normalizer + catalog) → `pnpm ops set-catalog` → trigger `card-normalizer` → verify `cards/30th-001` and `cards/30th-c-001` → `--delete-old --dry-run` → `--delete-old`.
 
 ## Touch list
 

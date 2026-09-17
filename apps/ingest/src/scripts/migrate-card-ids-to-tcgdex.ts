@@ -2,7 +2,8 @@
  * Migration from live-code card/set doc ids to TCGdex card/set doc ids.
  *
  * Two phases so readers never see a half-migrated store:
- *   copy (default)  — upsert new-keyed docs + embeddings blob; old docs stay.
+ *   copy (default)  — create missing new-keyed docs + re-key embeddings blob;
+ *                     old docs stay, existing targets are never overwritten.
  *   --delete-old    — after readers are deployed and verified, delete old docs
  *                     whose new-keyed twin exists. Retryable: the map is derived
  *                     from the still-present old `cards` docs.
@@ -48,18 +49,21 @@ function buildCardMap(
     const docs = yield* readAllDocs(db, "cards");
     const map = new Map<string, string>();
     const counts = emptyCounts();
+    const failures: MigrationMappingError[] = [];
     for (const doc of docs) {
       const planned = yield* planCardIdMigration(doc.id, doc.data()).pipe(Effect.either);
       if (planned._tag === "Left") {
         counts.unmapped++;
-        if (dryRun) return yield* Effect.fail(planned.left);
-        yield* Effect.logWarning(`[migrate] skip cards/${doc.id}: ${planned.left.reason}`);
+        failures.push(planned.left);
+        yield* Effect.logWarning(`[migrate] unmapped cards/${doc.id}: ${planned.left.reason}`);
         continue;
       }
       map.set(doc.id, planned.right);
       if (doc.id === planned.right) counts.skipped++;
       else counts.rewritten++;
     }
+    // Dry-run reports every unmapped doc, then refuses; live runs skip them.
+    if (dryRun && failures.length > 0) return yield* Effect.fail(failures[0]!);
     return { counts, map };
   });
 }
@@ -81,7 +85,7 @@ function commitOps(
           for (const op of chunk) {
             const ref = db.collection(collection).doc(op.docId);
             if (op.type === "delete") batch.delete(ref);
-            else batch.set(ref, op.data, { merge: true });
+            else batch.set(ref, op.data);
           }
           await batch.commit();
         },
