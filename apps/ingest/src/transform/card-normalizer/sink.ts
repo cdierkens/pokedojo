@@ -1,7 +1,7 @@
 /**
  * Card Normalizer Sink — writes normalized card and set documents to Firestore.
  *
- * Collections: `cards` (doc ID: {LIVE_CODE}-{localId}) and `sets` (doc ID: {liveCode})
+ * Collections: `cards` (doc ID: {tcgdexId}-{localId}) and `sets` (doc ID: {tcgdexId})
  * Uses batched writes for efficiency (500 ops per batch max in Firestore).
  */
 import { Context, Effect, Layer } from "effect";

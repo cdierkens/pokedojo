@@ -1,4 +1,4 @@
-import { cardDocId, DEFAULT_PADDING_WIDTH } from "@pokedojo/logic";
+import { cardDocId } from "@pokedojo/logic";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
@@ -82,27 +82,27 @@ function setRow(liveCode: string, paddingWidth?: number): RawItemRow {
 // write side and every reader agree on what a card's docId is.
 describe("card-normalizer docId identity", () => {
   it("matches cardDocId for a numeric localId", async () => {
-    expect(await docIdFor("MEP", "66", 3)).toBe(cardDocId("MEP", "66", 3));
-    expect(await docIdFor("MEP", "66", 3)).toBe("MEP-066");
+    expect(await docIdFor("MEP", "66", 3)).toBe(cardDocId("mep", "66"));
+    expect(await docIdFor("MEP", "66", 3)).toBe("mep-66");
   });
 
   it("matches cardDocId for an already-padded localId", async () => {
-    expect(await docIdFor("SSP", "076", 3)).toBe(cardDocId("SSP", "076", 3));
-    expect(await docIdFor("SSP", "076", 3)).toBe("SSP-076");
+    expect(await docIdFor("SSP", "076", 3)).toBe(cardDocId("ssp", "076"));
+    expect(await docIdFor("SSP", "076", 3)).toBe("ssp-076");
   });
 
   it("matches cardDocId for a non-numeric promo localId", async () => {
-    expect(await docIdFor("SWSH", "PR-SW", 3)).toBe(cardDocId("SWSH", "PR-SW", 3));
-    expect(await docIdFor("SWSH", "PR-SW", 3)).toBe("SWSH-PR-SW");
+    expect(await docIdFor("SWSH", "PR-SW", 3)).toBe(cardDocId("swsh", "PR-SW"));
+    expect(await docIdFor("SWSH", "PR-SW", 3)).toBe("swsh-PR-SW");
   });
 
-  it("honors a non-default set paddingWidth", async () => {
-    expect(await docIdFor("TK4G", "9", 2)).toBe(cardDocId("TK4G", "9", 2));
-    expect(await docIdFor("TK4G", "9", 2)).toBe("TK4G-09");
+  it("ignores paddingWidth when building TCGdex ids", async () => {
+    expect(await docIdFor("TK4G", "9", 2)).toBe(cardDocId("tk4g", "9"));
+    expect(await docIdFor("TK4G", "9", 2)).toBe("tk4g-9");
   });
 
-  it("falls back to DEFAULT_PADDING_WIDTH when the set row omits paddingWidth", async () => {
-    expect(await docIdFor("MEW", "4")).toBe(cardDocId("MEW", "4", DEFAULT_PADDING_WIDTH));
-    expect(await docIdFor("MEW", "4")).toBe("MEW-004");
+  it("keeps localId verbatim when the set row omits paddingWidth", async () => {
+    expect(await docIdFor("MEW", "4")).toBe(cardDocId("mew", "4"));
+    expect(await docIdFor("MEW", "4")).toBe("mew-4");
   });
 });

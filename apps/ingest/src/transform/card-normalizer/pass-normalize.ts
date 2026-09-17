@@ -1,4 +1,4 @@
-import { cardDocId, DEFAULT_PADDING_WIDTH, tokenize } from "@pokedojo/logic";
+import { cardDocId, DEFAULT_PADDING_WIDTH, DuplicateLiveCodeError, tokenize } from "@pokedojo/logic";
 /**
  * Card Normalizer Pass — transforms raw BQ card/set rows into normalized
  * Firestore-ready documents.
@@ -72,6 +72,29 @@ const NormalizedDocSchema = S.Unknown;
 // Metadata extraction (Effect-based, no try/catch, no silent returns)
 // ---------------------------------------------------------------------------
 
+function assertUniquePlayableLiveCodes(
+  sets: readonly NormalizedSetDoc[],
+): Effect.Effect<void, DuplicateLiveCodeError> {
+  return Effect.gen(function* () {
+    const byLiveCode = new Map<string, string[]>();
+    for (const set of sets) {
+      if (set.cardCount <= 0) continue;
+      const ids = byLiveCode.get(set.liveCode) ?? [];
+      ids.push(set.tcgdexId);
+      byLiveCode.set(set.liveCode, ids);
+    }
+    for (const [liveCode, tcgdexIds] of byLiveCode) {
+      if (tcgdexIds.length > 1) {
+        return yield* Effect.fail(new DuplicateLiveCodeError({ liveCode, tcgdexIds: tcgdexIds.sort() }));
+      }
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Search-token construction
+// ---------------------------------------------------------------------------
+
 /** Build searchTokens array from all text fields on a card */
 function buildSearchTokens(meta: Record<string, unknown>): string[] {
   const allTokens: string[] = [];
@@ -92,10 +115,6 @@ function buildSearchTokens(meta: Record<string, unknown>): string[] {
 
   return [...new Set(allTokens)].sort();
 }
-
-// ---------------------------------------------------------------------------
-// Search-token construction
-// ---------------------------------------------------------------------------
 
 /**
  * Extract the metadata object from a row. Fails loudly with
@@ -159,18 +178,17 @@ function extractTextFields(obj: unknown): string[] {
   return texts;
 }
 
+// ---------------------------------------------------------------------------
+// Row-level normalization (Effect-based, typed failures)
+// ---------------------------------------------------------------------------
+
 function getString(meta: Record<string, unknown>, key: string): string | undefined {
   const v = meta[key];
   return typeof v === "string" ? v : undefined;
 }
 
-// ---------------------------------------------------------------------------
-// Row-level normalization (Effect-based, typed failures)
-// ---------------------------------------------------------------------------
-
 function normalizeCard(
   row: RawItemRow,
-  paddingWidthByLiveCode: ReadonlyMap<string, number>,
 ): Effect.Effect<NormalizedCardDoc, IncompleteMetadataError | MalformedMetadataError> {
   return Effect.gen(function* () {
     const meta = yield* extractMetadata(row);
@@ -196,21 +214,13 @@ function normalizeCard(
       );
     }
 
-    const paddingWidth = paddingWidthByLiveCode.get(liveCode);
-    if (paddingWidth === undefined) {
-      missing.push("paddingWidth");
-      return yield* Effect.fail(
-        new IncompleteMetadataError({ missingFields: missing, rowId: row.row_id }),
-      );
-    }
-
     return {
       abilities: Array.isArray(meta.abilities) ? meta.abilities : null,
       attacks: Array.isArray(meta.attacks) ? meta.attacks : null,
       category: getString(meta, "category") ?? null,
       collection: "cards" as const,
       dexId: Array.isArray(meta.dexId) ? meta.dexId.filter((n): n is number => typeof n === "number") : null,
-      docId: cardDocId(liveCode, localId, paddingWidth),
+      docId: cardDocId(setId, localId),
       effect: getString(meta, "effect") ?? null,
       energyType: getString(meta, "energyType") ?? null,
       evolveFrom: getString(meta, "evolveFrom") ?? null,
@@ -260,7 +270,7 @@ function normalizeSet(
     return {
       cardCount: typeof meta.cardCount === "number" ? meta.cardCount : 0,
       collection: "sets" as const,
-      docId: liveCode,
+      docId: tcgdexId,
       era: getString(meta, "era") ?? "unknown",
       liveCode,
       name,
@@ -288,22 +298,21 @@ export const normalizePass: Pass<RawItemRow, NormalizedDoc> = {
     Effect.gen(function* () {
       const results: NormalizedDoc[] = [];
 
-      // First pass: normalize set rows and index each set's paddingWidth by
-      // liveCode so card rows can pad their localId to the set's canonical
-      // width. Card rows do not carry paddingWidth (only set rows do).
-      const paddingWidthByLiveCode = new Map<string, number>();
+      // First pass: normalize set rows, then fail on playable live-code duplicates.
+      const setDocs: NormalizedSetDoc[] = [];
       for (const row of items) {
         if (row.content_type === "set") {
           const setDoc = yield* normalizeSet(row);
-          paddingWidthByLiveCode.set(setDoc.liveCode, setDoc.paddingWidth);
+          setDocs.push(setDoc);
           results.push(setDoc);
         }
       }
+      yield* assertUniquePlayableLiveCodes(setDocs);
 
-      // Second pass: normalize card rows with the resolved paddingWidth.
+      // Second pass: normalize card rows by their TCGdex identity.
       for (const row of items) {
         if (row.content_type === "card") {
-          results.push(yield* normalizeCard(row, paddingWidthByLiveCode));
+          results.push(yield* normalizeCard(row));
         }
         // Rows of other content_types are ignored by design — the input
         // query is expected to constrain to card/set at the BQ boundary.

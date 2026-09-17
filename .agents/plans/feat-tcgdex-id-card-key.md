@@ -675,7 +675,7 @@ pnpm --filter @pokedojo/logic test -- src/set-catalog/build.test.ts && pnpm --fi
 git add scripts/commands/set-catalog.ts && git commit -m "fix(scripts): surface duplicate set catalog live codes" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
-## Task 5: Keying card normalizer output by TCGdex ids
+## Task 5: Keying card normalizer output by TCGdex ids ✅
 **Files:** `apps/ingest/src/transform/card-normalizer/__tests__/pass-normalize.test.ts`, `apps/ingest/src/transform/card-normalizer/pass-normalize.ts`, `apps/ingest/src/transform/card-normalizer/sink.ts`
 
 ### Edit 5.1: Update normalizer test expectations and add duplicate guard coverage
