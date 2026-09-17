@@ -4,6 +4,16 @@ import type { SetCatalogEntry } from "./types.js";
 
 export const SET_CATALOG: readonly SetCatalogEntry[] = [
   {
+    cardCount: 128,
+    era: "me",
+    liveCode: "30C",
+    name: "30th Celebration",
+    paddingWidth: 3,
+    releaseDate: "2026-09-16",
+    selfHosted: false,
+    tcgdexId: "30th",
+  },
+  {
     cardCount: 98,
     era: "xy",
     liveCode: "AOR",

@@ -2,9 +2,11 @@
  * Card ID & Energy Normalizer
  *
  * Provides two key abstractions:
- * 1. cardId() — unique key for a card: "{setCode}-{number}" for regular cards,
- *    "energy-{type}" for basic energy (since energy is identical across printings).
- * 2. buildCardIdMap() — builds card count & name maps keyed by card ID from a parsed decklist.
+ * 1. cardId() — audit-local key for a card: "{setCode}-{number}" (Live ref, NOT a
+ *    Firestore doc id) for regular cards, "energy-{type}" for basic energy.
+ * 2. buildCardIdMap() — builds card count/name/ref maps keyed by audit id from a parsed decklist.
+ * 3. rekeyRoleMap() — maps role classifications fetched by canonical tcgdex doc id
+ *    back onto audit ids so scoring stays keyed by Live refs.
  *
  * Also retains the legacy buildNormalizedCardMap (name-based) for backward compat during migration.
  */
@@ -30,6 +32,8 @@ interface CardIdMapResult {
   readonly cardCounts: Map<string, number>;
   /** Card ID → display name (normalized for energy) */
   readonly cardNames: Map<string, string>;
+  /** Audit id → Live ref for non-energy cards; resolve to doc ids via CardSearch.getByRef. */
+  readonly cardRefs: Map<string, { readonly collectorNumber: string; readonly setCode: string }>;
 }
 
 interface DecklistSection {
@@ -46,6 +50,7 @@ interface DecklistSection {
 export function buildCardIdMap(sections: readonly DecklistSection[]): CardIdMapResult {
   const cardCounts = new Map<string, number>();
   const cardNames = new Map<string, string>();
+  const cardRefs = new Map<string, { readonly collectorNumber: string; readonly setCode: string }>();
 
   for (const section of sections) {
     for (const entry of section.entries) {
@@ -54,10 +59,13 @@ export function buildCardIdMap(sections: readonly DecklistSection[]): CardIdMapR
       if (!cardNames.has(id)) {
         cardNames.set(id, normalizeEnergyName(entry.name));
       }
+      if (!id.startsWith("energy-") && !cardRefs.has(id)) {
+        cardRefs.set(id, { collectorNumber: entry.ref.collectorNumber, setCode: entry.ref.setCode });
+      }
     }
   }
 
-  return { cardCounts, cardNames };
+  return { cardCounts, cardNames, cardRefs };
 }
 
 /**
@@ -115,4 +123,28 @@ export function normalizeEnergyName(name: string): string {
   }
 
   return name;
+}
+
+/**
+ * Re-key classifications fetched by canonical doc id onto audit ids.
+ * Audit ids with no doc id, or whose doc id was not classified, plus any
+ * `passthroughUnclassified` ids (e.g. energy) are reported as unclassified.
+ */
+export function rekeyRoleMap<Roles>(
+  classifiedByDocId: ReadonlyMap<string, Roles>,
+  auditIdToDocId: ReadonlyMap<string, null | string>,
+  passthroughUnclassified: readonly string[] = [],
+): { classified: Map<string, Roles>; unclassified: string[] } {
+  const classified = new Map<string, Roles>();
+  const unclassified: string[] = [];
+  for (const [auditId, docId] of auditIdToDocId) {
+    const roles = docId === null ? undefined : classifiedByDocId.get(docId);
+    if (roles === undefined) {
+      unclassified.push(auditId);
+    } else {
+      classified.set(auditId, roles);
+    }
+  }
+  unclassified.push(...passthroughUnclassified);
+  return { classified, unclassified };
 }

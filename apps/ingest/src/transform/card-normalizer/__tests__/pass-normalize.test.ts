@@ -102,7 +102,7 @@ describe("card-normalizer pass", () => {
     expect(result[0]).toMatchObject({
       cardCount: 252,
       collection: "sets",
-      docId: "SSP",
+      docId: "sv08",
       era: "sv",
       liveCode: "SSP",
       name: "Surging Sparks",
@@ -120,7 +120,7 @@ describe("card-normalizer pass", () => {
     expect(card).toMatchObject({
       attacks: [{ cost: ["Fire", "Fire"], damage: "120", name: "Flamethrower" }],
       collection: "cards",
-      docId: "SSP-076",
+      docId: "sv08-076",
       hp: 180,
       liveCode: "SSP",
       localId: "076",
@@ -326,14 +326,14 @@ describe("card-normalizer pass", () => {
     const card = result.find((r) => r.collection === "cards");
     expect(card).toMatchObject({
       collection: "cards",
-      docId: "SFA-057",
+      docId: "sv06.5-057",
       liveCode: "SFA",
       name: "Munkidori",
       regulationMark: "H",
     });
   });
 
-  it("pads card localId to the set's paddingWidth when building docId", async () => {
+  it("uses tcgdex setId and localId verbatim when building card docId", async () => {
     const items = [
       makeSetRow({
         metadata: {
@@ -367,10 +367,10 @@ describe("card-normalizer pass", () => {
 
     const result = await Effect.runPromise(normalizePass.execute(items, STUB_CTX));
     const card = result.find((r) => r.collection === "cards");
-    expect(card).toMatchObject({ docId: "MEP-066", liveCode: "MEP", localId: "66" });
+    expect(card).toMatchObject({ docId: "mep-66", liveCode: "MEP", localId: "66" });
   });
 
-  it("does not re-pad an already-padded localId (padding-duplicate collapse)", async () => {
+  it("does not collapse distinct TCGdex localIds that differ by padding", async () => {
     const items = [
       makeSetRow({
         metadata: {
@@ -418,7 +418,7 @@ describe("card-normalizer pass", () => {
     const docIds = result
       .filter((r) => r.collection === "cards")
       .map((r) => r.docId);
-    expect(docIds).toEqual(["MEP-066", "MEP-066"]);
+    expect(docIds).toEqual(["mep-66", "mep-066"]);
   });
 
   it("fails loudly on empty setName", async () => {
@@ -504,32 +504,51 @@ describe("card-normalizer pass", () => {
 
     const result = await Effect.runPromise(normalizePass.execute(items, STUB_CTX));
     const docIds = result.filter((r) => r.collection === "cards").map((r) => r.docId);
-    expect(docIds).toEqual(["SWSH-PR-SW", "SWSH-A1"]);
+    expect(docIds).toEqual(["swshp-PR-SW", "swshp-A1"]);
   });
 
-  it("fails loudly when a card's set is missing from the batch (no silent padding default)", async () => {
+  it("fails loudly when unrelated sets share a liveCode", async () => {
     const items = [
-      makeCardRow({
-        metadata: {
-          category: "Pokemon",
-          liveCode: "XYZ",
-          localId: "1",
-          name: "Orphan Card",
-          setId: "xyz",
-          setName: "Missing Set",
-        },
-        row_id: "tcgdex:xyz-1:run1",
-        source_item_id: "xyz-1",
-        title: "Orphan Card",
-      }),
+      makeSetRowFor("SSP", "sv08", "Surging Sparks"),
+      makeSetRowFor("SSP", "sv09", "Not Surging Sparks"),
     ];
 
     const exit = await Effect.runPromiseExit(normalizePass.execute(items, STUB_CTX));
     expect(exit._tag).toBe("Failure");
     if (exit._tag !== "Failure") return;
     const s = JSON.stringify(exit.cause);
-    expect(s).toContain("IncompleteMetadataError");
-    expect(s).toContain("paddingWidth");
+    expect(s).toContain("DuplicateLiveCodeError");
+    expect(s).toContain("SSP");
+    expect(s).toContain("sv09");
+  });
+
+  it("fails when a new set alone in the batch collides with a catalogued set's liveCode", async () => {
+    // Incremental runs only carry changed sets; sv08 (SSP) already exists in the catalog.
+    const exit = await Effect.runPromiseExit(normalizePass.execute([
+      makeSetRowFor("SSP", "zz99", "Impostor Sparks"),
+    ], STUB_CTX));
+    expect(exit._tag).toBe("Failure");
+    if (exit._tag !== "Failure") return;
+    const s = JSON.stringify(exit.cause);
+    expect(s).toContain("DuplicateLiveCodeError");
+    expect(s).toContain("sv08");
+    expect(s).toContain("zz99");
+  });
+
+  it("allows a batch that re-emits a catalogued set under its own liveCode", async () => {
+    const result = await Effect.runPromise(normalizePass.execute([
+      makeSetRowFor("SSP", "sv08", "Surging Sparks"),
+      makeSetRowFor("30C", "30th-c", "30th Anniversary Classic Collection"),
+    ], STUB_CTX));
+    expect(result.filter((r) => r.collection === "sets").map((r) => r.docId)).toEqual(["sv08", "30th-c"]);
+  });
+
+  it("allows a companion set named under its parent to share a liveCode", async () => {
+    const result = await Effect.runPromise(normalizePass.execute([
+      makeSetRowFor("30C", "30th", "30th Anniversary"),
+      makeSetRowFor("30C", "30th-c", "30th Anniversary Classic Collection"),
+    ], STUB_CTX));
+    expect(result.filter((r) => r.collection === "sets").map((r) => r.docId)).toEqual(["30th", "30th-c"]);
   });
 
   it("skips rows with non-card/set content_type", async () => {

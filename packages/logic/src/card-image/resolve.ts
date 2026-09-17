@@ -1,7 +1,7 @@
 import type { CardReference } from "../card-registry/types.js";
 import type { SetCatalogEntry } from "../set-catalog/types.js";
 
-import { padLocalId } from "../card-identity/index.js";
+import { padLocalId, splitCardDocId } from "../card-identity/index.js";
 import { SET_BY_LIVE_CODE, SET_BY_TCGDEX_ID } from "../set-catalog/lookup.js";
 import { parseTcgdexCardId } from "./tcgdex.js";
 import { cardImageUrl } from "./url.js";
@@ -12,8 +12,16 @@ export function cardImageUrlFromRef(ref: CardReference): null | string {
   return set ? cardImageSrc(set, ref.collectorNumber) : null;
 }
 
-/** Image URL for a TCGdex-style card id (e.g. "sv6-092"), or null when unparsable or not in the catalog. */
+/**
+ * Image URL for a card doc id (`30th-c-001`, `sv04.5-091`) or a loose
+ * TCGdex-style id (`sv6-092`); null when unparsable or not in the catalog.
+ */
 export function cardImageUrlFromTcgdexId(cardId: string): null | string {
+  const canonical = splitCardDocId(cardId);
+  if (canonical !== null) {
+    const set = SET_BY_TCGDEX_ID.get(canonical.tcgdexSetId);
+    if (set) return cardImageSrc(set, canonical.localId);
+  }
   const parsed = parseTcgdexCardId(cardId);
   if (parsed === null) return null;
   const set = SET_BY_TCGDEX_ID.get(parsed.setId);

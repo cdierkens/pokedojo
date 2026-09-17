@@ -8,7 +8,7 @@
 import { Effect } from "effect";
 
 import type { RepositoryError } from "./repository.js";
-import type { SetInfo, SetNotFoundError } from "./types.js";
+import type { AmbiguousLiveCodeError, SetInfo, SetNotFoundError } from "./types.js";
 
 import { CardRepository } from "./repository.js";
 
@@ -23,7 +23,7 @@ import { CardRepository } from "./repository.js";
  */
 export function fromLiveCode(
   liveCode: string,
-): Effect.Effect<SetInfo, RepositoryError | SetNotFoundError, CardRepository> {
+): Effect.Effect<SetInfo, AmbiguousLiveCodeError | RepositoryError | SetNotFoundError, CardRepository> {
   return Effect.gen(function* () {
     const repo = yield* CardRepository;
     return yield* repo.getSetByLiveCode(liveCode);

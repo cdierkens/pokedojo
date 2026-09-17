@@ -3,8 +3,8 @@
  * populated by the card-normalizer transformer.
  *
  * Doc IDs:
- * - cards: {LIVE_CODE}-{localId} (e.g., "SSP-076")
- * - sets: {liveCode} (e.g., "SSP")
+ * - cards: {tcgdexSetId}-{localId} (e.g., "sv08-076", "30th-c-001")
+ * - sets: {tcgdexId} (e.g., "sv08"); Live refs resolve via the liveCode field
  *
  * Failure policy (STRICT): infrastructure errors surface as `RepositoryError`.
  * We never `catchAll` to an empty result — callers must handle real failures
@@ -22,10 +22,11 @@ import type {
   SetNotFoundError,
 } from "@pokedojo/logic";
 
-import { cardDocId as canonicalCardDocId, CardRepository as CardRepositoryTag, RepositoryError } from "@pokedojo/logic";
+import { cardDocId, CardRepository as CardRepositoryTag, padLocalId, RepositoryError } from "@pokedojo/logic";
 import { Effect, Layer } from "effect";
 
 import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
+import { resolveSetDocForLiveCode } from "./live-code.js";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -90,18 +91,25 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
 
     getCard: (ref: CardReference) =>
       Effect.gen(function* () {
-        const setDoc = yield* Effect.tryPromise({
-          catch: repoError("getCard.setLookup"),
-          try: () => db.collection(SETS_COLLECTION).doc(ref.setCode).get(),
-        });
+        const setDocs = yield* querySetsByLiveCode(db, ref.setCode, "getCard.setLookup");
+        const setMatch = resolveSetDocForLiveCode(setDocs);
+        if (setMatch._tag === "none") {
+          return yield* Effect.fail({
+            _tag: "CardNotFoundError" as const,
+            message: `Set ${ref.setCode} not found`,
+            ref,
+          } satisfies CardNotFoundError);
+        }
+        if (setMatch._tag === "ambiguous") {
+          return yield* Effect.fail(ambiguousLiveCode(ref.setCode, setMatch.tcgdexIds));
+        }
 
-        const setDataRaw = setDoc.exists ? setDoc.data() : undefined;
-        const paddingWidth =
-          setDataRaw !== undefined && typeof setDataRaw.paddingWidth === "number"
-            ? setDataRaw.paddingWidth
-            : 3;
+        const setDoc = setMatch.doc;
+        const setDataRaw = setDoc.data();
+        const paddingWidth = typeof setDataRaw.paddingWidth === "number" ? setDataRaw.paddingWidth : 3;
+        const tcgdexId = typeof setDataRaw.tcgdexId === "string" ? setDataRaw.tcgdexId : setDoc.id;
 
-        const docId = cardDocId(ref.setCode, ref.collectorNumber, paddingWidth);
+        const docId = cardDocId(tcgdexId, padLocalId(ref.collectorNumber, paddingWidth));
         const cardSnap = yield* Effect.tryPromise({
           catch: repoError("getCard.cardLookup"),
           try: () => db.collection(CARDS_COLLECTION).doc(docId).get(),
@@ -158,15 +166,15 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
           const cards: ResolvedCard[] = [];
           for (const doc of snap.docs) {
             const data = doc.data();
-            const parts = doc.id.split("-");
-            const setCode = parts[0] ?? "";
+            const setCode = typeof data.liveCode === "string" ? data.liveCode : "";
             // Keep the raw localId as a string — parseInt would coerce promos
             // like "TG017"/"SV001" to 0. Strip padding so refs stay canonical.
-            const localId = canonicalCollectorNumber(parts.slice(1).join("-"));
+            const localId = canonicalCollectorNumber(typeof data.localId === "string" ? data.localId : "");
 
             cards.push({
               abilities: projectAbilities(data.abilities),
               attacks: projectAttacks(data.attacks),
+              docId: doc.id,
               effect: typeof data.effect === "string" ? data.effect : undefined,
               legality: {
                 expanded: true,
@@ -195,12 +203,10 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
 
     getSetByLiveCode: (liveCode: string) =>
       Effect.gen(function* () {
-        const snap = yield* Effect.tryPromise({
-          catch: repoError("getSetByLiveCode"),
-          try: () => db.collection(SETS_COLLECTION).doc(liveCode).get(),
-        });
+        const docs = yield* querySetsByLiveCode(db, liveCode, "getSetByLiveCode");
+        const resolved = resolveSetDocForLiveCode(docs);
 
-        if (!snap.exists) {
+        if (resolved._tag === "none") {
           return yield* Effect.fail({
             _tag: "SetNotFoundError" as const,
             message: `Set ${liveCode} not found`,
@@ -208,6 +214,11 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
           } satisfies SetNotFoundError);
         }
 
+        if (resolved._tag === "ambiguous") {
+          return yield* Effect.fail(ambiguousLiveCode(liveCode, resolved.tcgdexIds));
+        }
+
+        const snap = resolved.doc;
         const data = snap.data() ?? {};
         return {
           liveCode,
@@ -231,15 +242,15 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
             const data = doc.data();
             const reg = typeof data.regulationMark === "string" ? data.regulationMark : "";
             if (reg < "H") continue;
-            const parts = doc.id.split("-");
-            const setCode = parts[0] ?? "";
+            const setCode = typeof data.liveCode === "string" ? data.liveCode : "";
             // Keep the raw localId as a string — parseInt would coerce promos
             // like "TG017"/"SV001" to 0. Strip padding so refs stay canonical.
-            const localId = canonicalCollectorNumber(parts.slice(1).join("-"));
+            const localId = canonicalCollectorNumber(typeof data.localId === "string" ? data.localId : "");
 
             cards.push({
               abilities: projectAbilities(data.abilities),
               attacks: projectAttacks(data.attacks),
+              docId: doc.id,
               effect: typeof data.effect === "string" ? data.effect : undefined,
               legality: { expanded: true, standard: true },
               name: typeof data.name === "string" ? data.name : name,
@@ -263,12 +274,22 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
   };
 }
 
-function canonicalCollectorNumber(localId: string): string {
-  return /^\d+$/.test(localId) ? localId.replace(/^0+/, "") || "0" : localId;
+function ambiguousLiveCode(liveCode: string, tcgdexIds: readonly string[]): {
+  readonly _tag: "AmbiguousLiveCodeError";
+  readonly liveCode: string;
+  readonly message: string;
+  readonly tcgdexIds: readonly string[];
+} {
+  return {
+    _tag: "AmbiguousLiveCodeError" as const,
+    liveCode,
+    message: `Set data conflict — TCG Live code ${liveCode} maps to ${tcgdexIds.join(", ")}`,
+    tcgdexIds,
+  };
 }
 
-function cardDocId(setCode: string, collectorNumber: string, paddingWidth: number): string {
-  return canonicalCardDocId(setCode, collectorNumber, paddingWidth);
+function canonicalCollectorNumber(localId: string): string {
+  return /^\d+$/.test(localId) ? localId.replace(/^0+/, "") || "0" : localId;
 }
 
 function mapSupertype(category: null | string | undefined): "Energy" | "Pokémon" | "Trainer" {
@@ -339,6 +360,22 @@ function projectWeaknesses(raw: unknown): readonly CardWeakness[] {
   return out;
 }
 
+function querySetsByLiveCode(
+  db: FirebaseFirestore.Firestore,
+  liveCode: string,
+  operation: string,
+): Effect.Effect<readonly FirebaseFirestore.QueryDocumentSnapshot[], RepositoryError> {
+  return Effect.tryPromise({
+    catch: repoError(operation),
+    try: async () => {
+      const snap = await db.collection(SETS_COLLECTION)
+        .where("liveCode", "==", liveCode)
+        .get();
+      return snap.docs;
+    },
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Layer
 // ---------------------------------------------------------------------------
@@ -354,4 +391,3 @@ export const CardRepositoryLayer = Layer.effect(
 export const CardRepositoryLive = CardRepositoryLayer.pipe(
   Layer.provide(FirestoreClientLive),
 );
-

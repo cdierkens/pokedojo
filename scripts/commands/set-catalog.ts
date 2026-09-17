@@ -100,7 +100,7 @@ export const setCatalogCommand = Command.make("set-catalog", { check: checkFlag,
         concurrency: "unbounded",
       });
       const selfHosted = yield* selfHostedSetIdsFromCoverage(coverageRaw);
-      const fresh = buildSetCatalog(sets, selfHosted);
+      const fresh = yield* buildSetCatalog(sets, selfHosted);
       const diff = diffSetCatalog(SET_CATALOG, fresh);
       const drift = diff.added.length + diff.changed.length + diff.removed.length;
 
@@ -130,7 +130,9 @@ export const setCatalogCommand = Command.make("set-catalog", { check: checkFlag,
       Effect.provide(NodeHttpClient.layer),
       Effect.catchAll((error) =>
         Effect.sync(() => {
-          console.error(error instanceof Error ? error.message : String(error));
+          const message = error instanceof Error ? error.message : String(error);
+          process.stderr.write(`${message}
+`);
           process.exitCode = 1;
         }),
       ),

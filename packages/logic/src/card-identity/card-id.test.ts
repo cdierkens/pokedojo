@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cardDocId, refKeyFromDocId } from "./doc-id.js";
+import { cardDocId, splitCardDocId } from "./doc-id.js";
 import { DEFAULT_PADDING_WIDTH, padLocalId } from "./pad.js";
 
 describe("padLocalId", () => {
@@ -34,35 +34,33 @@ describe("DEFAULT_PADDING_WIDTH", () => {
 });
 
 describe("cardDocId", () => {
-  it("builds {liveCode}-{paddedLocalId}", () => {
-    expect(cardDocId("SSP", "76", 3)).toBe("SSP-076");
-    expect(cardDocId("MEW", "4", 3)).toBe("MEW-004");
+  it("builds {tcgdexSetId}-{localId} without padding", () => {
+    expect(cardDocId("sv08", "076")).toBe("sv08-076");
+    expect(cardDocId("30th-c", "001")).toBe("30th-c-001");
+    expect(cardDocId("me02.5", "1")).toBe("me02.5-1");
   });
 
   it("keeps non-numeric localIds verbatim", () => {
-    expect(cardDocId("SVP", "TG017", 3)).toBe("SVP-TG017");
+    expect(cardDocId("svp", "TG017")).toBe("svp-TG017");
+    expect(cardDocId("swshp", "PR-SW")).toBe("swshp-PR-SW");
   });
 });
 
-describe("refKeyFromDocId", () => {
-  it("recovers the unpadded ref key from a padded docId", () => {
-    expect(refKeyFromDocId("SSP-076")).toBe("SSP-76");
-    expect(refKeyFromDocId("MEW-004")).toBe("MEW-4");
-    expect(refKeyFromDocId("ASC-016")).toBe("ASC-16");
+describe("splitCardDocId", () => {
+  it("splits on the last dash so tcgdex set ids may contain dashes", () => {
+    expect(splitCardDocId("sv08-076")).toEqual({ localId: "076", tcgdexSetId: "sv08" });
+    expect(splitCardDocId("30th-c-001")).toEqual({ localId: "001", tcgdexSetId: "30th-c" });
+    expect(splitCardDocId("swshp-PR-SW")).toEqual({ localId: "SW", tcgdexSetId: "swshp-PR" });
   });
 
-  it("keeps non-numeric collector numbers verbatim", () => {
-    expect(refKeyFromDocId("SVP-TG017")).toBe("SVP-TG017");
-    expect(refKeyFromDocId("SVP-PR-SW")).toBe("SVP-PR-SW");
+  it("preserves dots in set ids", () => {
+    expect(splitCardDocId("me02.5-274")).toEqual({ localId: "274", tcgdexSetId: "me02.5" });
   });
 
-  it("handles per-set padding widths other than 3", () => {
-    expect(refKeyFromDocId("TK4G-09")).toBe("TK4G-9");
-    expect(refKeyFromDocId("B2-07")).toBe("B2-7");
-  });
-
-  it("returns null when the docId has no separator", () => {
-    expect(refKeyFromDocId("nohyphen")).toBeNull();
-    expect(refKeyFromDocId("")).toBeNull();
+  it("returns null when either side of the separator is missing", () => {
+    expect(splitCardDocId("nohyphen")).toBeNull();
+    expect(splitCardDocId("-001")).toBeNull();
+    expect(splitCardDocId("sv08-")).toBeNull();
+    expect(splitCardDocId("")).toBeNull();
   });
 });

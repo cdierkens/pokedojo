@@ -95,7 +95,7 @@ describe("DecklistSourceLive", () => {
     expect(result.deckA).toHaveLength(6); // 3 pokemon + 2 trainer + 1 energy
     expect(result.deckB).toHaveLength(4); // 2 pokemon + 1 trainer + 1 energy
     expect(result.deckA[0]).toEqual({
-      cardId: "TWM-130",
+      cardId: "sv06-130",
       count: 3,
       name: "Dragapult ex",
       set: "TWM",
@@ -208,7 +208,7 @@ describe("DecklistSourceLive", () => {
     }
   });
 
-  it("generates correct cardId format (set-number)", async () => {
+  it("emits canonical tcgdex doc ids as cardId", async () => {
     const run = runWithStandings([hedrickStanding, rutledgeStanding]);
     const result = await run(
       Effect.gen(function* () {
@@ -221,12 +221,10 @@ describe("DecklistSourceLive", () => {
       }),
     );
 
-    // Check all cards have correct cardId format
-    for (const card of result.deckA) {
-      expect(card.cardId).toMatch(/^[A-Z]{2,4}-\d+$/);
-    }
-    for (const card of result.deckB) {
-      expect(card.cardId).toMatch(/^[A-Z]{2,4}-\d+$/);
+    // Known Live codes resolve via the set catalog; never an old `{LIVE}-{n}` key
+    for (const card of [...result.deckA, ...result.deckB]) {
+      expect(card.cardId).toMatch(/^[a-z0-9.-]+-[A-Za-z0-9]+$/);
+      expect(card.cardId).not.toMatch(/^[A-Z]{2,4}-\d+$/);
     }
   });
 });

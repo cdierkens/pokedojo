@@ -8,6 +8,7 @@ describe("selfHostedSetIdsFromCoverage", () => {
     const ids = await Effect.runPromise(
       selfHostedSetIdsFromCoverage({
         imageKeys: {
+          "30th-c-001": "30th-c/001.jpg",
           "me02.5-001": "me02.5/001.jpg",
           "sv08-076": "sv08/076.jpg",
           "sv08-077": "sv08/077.jpg",
@@ -16,7 +17,7 @@ describe("selfHostedSetIdsFromCoverage", () => {
         },
       }),
     );
-    expect([...ids].sort()).toEqual(["me02.5", "sv08", "sv10.5b", "svp"]);
+    expect([...ids].sort()).toEqual(["30th-c", "me02.5", "sv08", "sv10.5b", "svp"]);
   });
 
   it("fails with a typed error on a malformed report", async () => {

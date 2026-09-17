@@ -3,7 +3,7 @@
  */
 export { generateCoaching } from "./coaching.js";
 export { matchArchetype } from "./matcher.js";
-export { buildCardIdMap, buildNormalizedCardMap, cardId, normalizeEnergyName } from "./normalizer.js";
+export { buildCardIdMap, buildNormalizedCardMap, cardId, normalizeEnergyName, rekeyRoleMap } from "./normalizer.js";
 export { detectOrphans } from "./orphans.js";
 export { computeOverlay } from "./overlay.js";
 export type { OverlayCoreCard } from "./overlay.js";

@@ -1,4 +1,8 @@
+import { Data, Effect } from "effect";
+
 import type { SetCatalogEntry } from "./types.js";
+
+import { liveAddressableSets } from "./live-addressable.js";
 
 export interface SetCatalogDiff {
   readonly added: readonly string[];
@@ -9,32 +13,50 @@ export interface SetCatalogDiff {
 /** The Firestore-sourced fields of a catalog entry (everything but selfHosted). */
 export type SetCatalogSource = Omit<SetCatalogEntry, "selfHosted">;
 
+export class DuplicateLiveCodeError extends Data.TaggedError("DuplicateLiveCodeError")<{
+  readonly liveCode: string;
+  readonly tcgdexIds: readonly string[];
+}> {
+  override get message(): string {
+    return `Live set code ${this.liveCode} has no unique parent set: ${this.tcgdexIds.join(", ")}`;
+  }
+}
+
 /** Join Firestore set docs with the self-hosted set ids into catalog entries, sorted by liveCode. */
 export function buildSetCatalog(
   sets: readonly SetCatalogSource[],
   selfHostedSetIds: ReadonlySet<string>,
-): readonly SetCatalogEntry[] {
-  return sets
-    .map((set) => ({
-      cardCount: set.cardCount,
-      era: set.era,
-      liveCode: set.liveCode,
-      name: set.name,
-      paddingWidth: set.paddingWidth,
-      releaseDate: set.releaseDate,
-      selfHosted: selfHostedSetIds.has(set.tcgdexId),
-      tcgdexId: set.tcgdexId,
-    }))
-    .sort((a, b) => a.liveCode.localeCompare(b.liveCode, "en"));
+): Effect.Effect<readonly SetCatalogEntry[], DuplicateLiveCodeError> {
+  return Effect.gen(function* () {
+    // Mid-migration a set exists under both its live-code and tcgdexId key; they are one set.
+    const uniqueSets = [...new Map(sets.map((set) => [set.tcgdexId, set])).values()];
+    const index = liveAddressableSets(uniqueSets);
+    if (index._tag === "ambiguous") {
+      return yield* Effect.fail(new DuplicateLiveCodeError({ liveCode: index.liveCode, tcgdexIds: index.tcgdexIds }));
+    }
+
+    return uniqueSets
+      .map((set) => ({
+        cardCount: set.cardCount,
+        era: set.era,
+        liveCode: set.liveCode,
+        name: set.name,
+        paddingWidth: set.paddingWidth,
+        releaseDate: set.releaseDate,
+        selfHosted: selfHostedSetIds.has(set.tcgdexId),
+        tcgdexId: set.tcgdexId,
+      }))
+      .sort((a, b) => a.liveCode.localeCompare(b.liveCode, "en"));
+  });
 }
 
-/** liveCodes that differ between the committed catalog and a freshly built one. */
+/** tcgdexIds that differ between the committed catalog and a freshly built one. */
 export function diffSetCatalog(
   committed: readonly SetCatalogEntry[],
   fresh: readonly SetCatalogEntry[],
 ): SetCatalogDiff {
-  const before = new Map(committed.map((e) => [e.liveCode, JSON.stringify(e, Object.keys(e).sort())]));
-  const after = new Map(fresh.map((e) => [e.liveCode, JSON.stringify(e, Object.keys(e).sort())]));
+  const before = new Map(committed.map((e) => [e.tcgdexId, JSON.stringify(e, Object.keys(e).sort())]));
+  const after = new Map(fresh.map((e) => [e.tcgdexId, JSON.stringify(e, Object.keys(e).sort())]));
   const added: string[] = [];
   const changed: string[] = [];
   const removed: string[] = [];

@@ -17,8 +17,9 @@ Verify every card claim against the source of truth. Never rely on training data
   - `pnpm ops cards <name>` — fuzzy name lookup (dedupes to latest print)
   - `pnpm ops cards --id <SET-NNN>` — unambiguous printing lookup
   - `CardSearch.getByDocId` / `CardRepository` in code
-- **Card doc ID:** `{LIVE_CODE}-{localId}` (e.g. `SSP-076`, `TEF-157`). Padding varies
-  by era. `CardRepository` resolves padding from the `sets` collection — never hardcode.
+- **Card doc ID:** `{tcgdexSetId}-{localId}` (e.g. `sv08-076`, `30th-c-001`); set ids may
+  contain `-`/`.`, so split on the last dash. Live refs (`SSP 76`) resolve via the set's
+  `liveCode` field and `paddingWidth` from the `sets` collection — never hardcode.
 - **Never** assert a card's effect, damage, ability, or attack from memory or training
   data. If a review or implementation references a card's behavior, the card text
   **must** have been fetched from the registry in this session.

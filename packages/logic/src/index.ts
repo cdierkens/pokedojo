@@ -1,9 +1,9 @@
 /**
  * Logic for PokeDojo
  */
-export * from "./card-dedupe/index.js";
 export * from "./card-function/index.js";
-export { cardDocId, padLocalId, refKeyFromDocId } from "./card-identity/index.js";
+export { cardDocId, cardDocIdFromLiveRef, DEFAULT_PADDING_WIDTH, findMigrationCollisions, MigrationCollisionError, MigrationMappingError, padLocalId, planCardIdMigration, splitCardDocId } from "./card-identity/index.js";
+export type { MigrationCollision } from "./card-identity/index.js";
 export * from "./card-image/index.js";
 export * from "./card-registry/index.js";
 export * from "./deck-audit/index.js";

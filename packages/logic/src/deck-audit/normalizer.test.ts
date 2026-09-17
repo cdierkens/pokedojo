@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildCardIdMap, buildNormalizedCardMap, cardId, normalizeEnergyName } from "./normalizer.js";
+import { buildCardIdMap, buildNormalizedCardMap, cardId, normalizeEnergyName, rekeyRoleMap } from "./normalizer.js";
 
 describe("normalizeEnergyName", () => {
   it("converts TCG Live format to canonical", () => {
@@ -161,5 +161,30 @@ describe("buildNormalizedCardMap", () => {
 
     const map = buildNormalizedCardMap(sections);
     expect(map.get("Ultra Ball")).toBe(4);
+  });
+});
+
+describe("buildCardIdMap cardRefs", () => {
+  it("maps every non-energy audit id back to its Live ref", () => {
+    const { cardRefs } = buildCardIdMap([
+      {
+        entries: [
+          { count: 2, name: "Dragapult ex", ref: { collectorNumber: "130", setCode: "TWM" } },
+          { count: 4, name: "Basic {P} Energy", ref: { collectorNumber: "5", setCode: "SVE" } },
+        ],
+      },
+    ]);
+    expect(cardRefs.get("TWM-130")).toEqual({ collectorNumber: "130", setCode: "TWM" });
+    expect(cardRefs.has("energy-psychic")).toBe(false);
+  });
+});
+
+describe("rekeyRoleMap", () => {
+  it("re-keys canonical doc-id classifications back to audit ids and reports misses", () => {
+    const byDocId = new Map([["sv06-130", [{ axis: "draw-search", strength: 2 }]]]);
+    const auditToDoc = new Map([["TWM-18", "sv06-018"], ["TWM-130", "sv06-130"]]);
+    const { classified, unclassified } = rekeyRoleMap(byDocId, auditToDoc, ["energy-psychic"]);
+    expect(classified.get("TWM-130")).toEqual([{ axis: "draw-search", strength: 2 }]);
+    expect(unclassified).toEqual(["TWM-18", "energy-psychic"]);
   });
 });

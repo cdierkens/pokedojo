@@ -18,6 +18,7 @@ function makeCard(cardId: string): CardSearchResult {
     evolveFrom: null,
     hp: null,
     image: null,
+    liveCode: null,
     localId: null,
     name: "Dark Patch",
     rarity: null,

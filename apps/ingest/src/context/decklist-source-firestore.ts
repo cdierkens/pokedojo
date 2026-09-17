@@ -10,6 +10,7 @@
  * - Fields: name, division, placing, tournamentId, decklist
  * - decklist: { pokemon: [{name, set, number, count}], trainer: [...], energy: [...] }
  */
+import { cardDocIdFromLiveRef } from "@pokedojo/logic";
 import { Context, Effect, Layer } from "effect";
 
 import type { DecklistCard, DecklistSourceApi } from "./context-resolver.js";
@@ -75,7 +76,9 @@ export class FirestoreQueryError extends Error {
 
 function rawToDecklistCards(raw: readonly RawDecklistCard[]): readonly DecklistCard[] {
   return raw.map((card) => ({
-    cardId: `${card.set}-${card.number}`,
+    // Canonical tcgdex doc id so the LLM copies keys the scenario player can render.
+    // Unknown Live codes fall back to a lowercased Live ref (same as decklist-parser).
+    cardId: cardDocIdFromLiveRef(card.set, card.number) ?? `${card.set.toLowerCase()}-${card.number}`,
     count: card.count,
     name: card.name,
     set: card.set,

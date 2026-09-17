@@ -17,7 +17,7 @@
  */
 import { Args, Command, Options } from "@effect/cli";
 import { CardRepositoryLive } from "@pokedojo/db";
-import { cardDocId, CardRepository, extractCardMentions, pickBestPrint } from "@pokedojo/logic";
+import { CardRepository, extractCardMentions, pickBestPrint } from "@pokedojo/logic";
 import { Effect } from "effect";
 import { readFileSync } from "node:fs";
 import { globSync } from "node:fs";
@@ -146,7 +146,7 @@ export const auditKataCommand = Command.make(
               const pick = pickBestPrint(text, prints);
               const stale = prints.length > 0 && pick === null;
               const matchedPrintRef = pick
-                ? cardDocId(pick.print.ref.setCode, pick.print.ref.collectorNumber, 3)
+                ? `${pick.print.ref.setCode}-${pick.print.ref.collectorNumber}`
                 : null;
               return {
                 matchedPrintRef,

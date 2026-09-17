@@ -1,7 +1,7 @@
 /**
  * Classify card roles using Gemini and write to Firestore cache.
  *
- * Accepts card IDs (setCode-collectorNumber) and looks up card text
+ * Accepts card IDs (tcgdexSetId-localId) and looks up card text
  * from the Firestore `cards` collection before classifying.
  *
  * Usage:
@@ -189,8 +189,8 @@ async function main() {
 
   if (cardIds.length === 0) {
     console.error("Usage: npx tsx scripts/classify-cards.ts <cardId1> <cardId2> ...");
-    console.error("   or: echo 'TWM-130\\nASC-264' | npx tsx scripts/classify-cards.ts --stdin");
-    console.error("\nCard IDs are in format: {setCode}-{collectorNumber} (e.g. TWM-130, ASC-264)");
+    console.error("   or: echo 'sv06-130\\nme02.5-264' | npx tsx scripts/classify-cards.ts --stdin");
+    console.error("\nCard IDs are Firestore doc ids in format: {tcgdexSetId}-{localId} (e.g. sv06-130, me02.5-264)");
     process.exit(1);
   }
 

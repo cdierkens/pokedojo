@@ -32,7 +32,7 @@ const HEAL_ENTRY: CardFunctionEntry = {
 const HEAL_CARD = {
   abilities: null, attacks: null, category: "trainer", dexId: null, docId: "SSP-076",
   effect: "Heal 100 damage from your Active Pokémon.", energyType: null, evolveFrom: null,
-  hp: null, image: null, localId: null, name: "Jumbo Ice Cream", rarity: null, regulationMark: "H",
+  hp: null, image: null, liveCode: null, localId: null, name: "Jumbo Ice Cream", rarity: null, regulationMark: "H",
   resistances: null, retreat: null, searchTokens: ["heal", "100", "damage", "active", "pokemon"],
   setId: null, setName: "Surging Sparks", stage: null, subtypes: null, suffix: null, trainerType: "Item",
   types: null, weaknesses: null,

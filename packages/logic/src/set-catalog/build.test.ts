@@ -1,3 +1,4 @@
+import { Effect, Either } from "effect";
 import { describe, expect, it } from "vitest";
 
 import type { SetCatalogEntry } from "./types.js";
@@ -16,17 +17,45 @@ const SSP_DOC = {
 const BS_DOC = { ...SSP_DOC, era: "base", liveCode: "BS", name: "Base Set", releaseDate: null, tcgdexId: "base1" };
 
 describe("buildSetCatalog", () => {
-  it("marks a set self-hosted iff its tcgdexId has images in the coverage report", () => {
-    const catalog = buildSetCatalog([SSP_DOC, BS_DOC], new Set(["sv08"]));
+  it("marks a set self-hosted iff its tcgdexId has images in the coverage report", async () => {
+    const catalog = await Effect.runPromise(buildSetCatalog([SSP_DOC, BS_DOC], new Set(["sv08"])));
     expect(catalog.map((e) => [e.liveCode, e.selfHosted])).toEqual([
       ["BS", false],
       ["SSP", true],
     ]);
   });
 
-  it("carries every Firestore field through unchanged", () => {
-    const [entry] = buildSetCatalog([SSP_DOC], new Set());
+  it("carries every Firestore field through unchanged", async () => {
+    const [entry] = await Effect.runPromise(buildSetCatalog([SSP_DOC], new Set()));
     expect(entry).toEqual({ ...SSP_DOC, selfHosted: false });
+  });
+
+  it("fails when unrelated sets share one live code", async () => {
+    const result = await Effect.runPromise(Effect.either(buildSetCatalog([
+      { ...SSP_DOC, tcgdexId: "sv08" },
+      { ...SSP_DOC, name: "Other", tcgdexId: "sv09" },
+    ], new Set())));
+    expect(Either.isLeft(result)).toBe(true);
+    if (Either.isLeft(result)) {
+      expect(result.left).toMatchObject({
+        _tag: "DuplicateLiveCodeError",
+        liveCode: "SSP",
+        tcgdexIds: ["sv08", "sv09"],
+      });
+    }
+  });
+
+  it("collapses a set present under both its live-code and tcgdexId key mid-migration", async () => {
+    const catalog = await Effect.runPromise(buildSetCatalog([SSP_DOC, { ...SSP_DOC }], new Set()));
+    expect(catalog.map((s) => s.tcgdexId)).toEqual(["sv08"]);
+  });
+
+  it("allows a companion set named under its parent to share a live code", async () => {
+    const catalog = await Effect.runPromise(buildSetCatalog([
+      { ...SSP_DOC, tcgdexId: "30th" },
+      { ...SSP_DOC, cardCount: 0, name: "Classic Collection", tcgdexId: "30th-c" },
+    ], new Set()));
+    expect(catalog.map((s) => s.tcgdexId)).toEqual(["30th", "30th-c"]);
   });
 });
 
@@ -38,8 +67,8 @@ describe("diffSetCatalog", () => {
     expect(diffSetCatalog([ssp, bs], [bs, ssp])).toEqual({ added: [], changed: [], removed: [] });
   });
 
-  it("reports added, removed and changed liveCodes", () => {
+  it("reports added, removed and changed tcgdexIds", () => {
     const diff = diffSetCatalog([ssp, bs], [{ ...ssp, cardCount: 253 }, { ...bs, liveCode: "TEF", tcgdexId: "sv05" }]);
-    expect(diff).toEqual({ added: ["TEF"], changed: ["SSP"], removed: ["BS"] });
+    expect(diff).toEqual({ added: ["sv05"], changed: ["sv08"], removed: ["base1"] });
   });
 });

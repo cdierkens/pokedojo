@@ -1,3 +1,4 @@
+import { splitCardDocId } from "@pokedojo/logic";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
@@ -18,6 +19,7 @@ function makeCard(cardId: string): CardSearchResult {
     evolveFrom: null,
     hp: 30,
     image: null,
+    liveCode: null,
     localId: null,
     name: "Budew",
     rarity: null,
@@ -67,9 +69,10 @@ describe("CARD_FUNCTION_EVAL_CASES", () => {
     expect(verbs.has("draw")).toBe(true);
   });
 
-  it("has well-formed card ids", () => {
+  it("uses canonical tcgdex doc ids, never Live-code keys", () => {
     for (const c of CARD_FUNCTION_EVAL_CASES) {
-      expect(c.cardId).toMatch(/^[A-Z0-9]+-[A-Z0-9]+$/);
+      expect(splitCardDocId(c.cardId)?.tcgdexSetId).toMatch(/^[a-z][a-z0-9.-]*$/);
+      expect(c.cardId).not.toMatch(/^[A-Z]{2,5}-\d{3}$/);
       expect(c.expected.length).toBeGreaterThan(0);
     }
   });
@@ -81,12 +84,12 @@ describe("runCardFunctionEval", () => {
     const results = await Effect.runPromise(runCardFunctionEval(CARD_SEARCH_FAKE, vertex));
 
     const passed = results.filter((r) => r.passed).map((r) => r.cardId).sort();
-    expect(passed).toEqual(["MEG-073", "MEG-114"].sort());
+    expect(passed).toEqual(["me01-073", "me01-114"].sort());
 
     const failed = results.filter((r) => !r.passed).map((r) => r.cardId);
-    expect(failed).toContain("SFA-038"); // Fezandipiti ex: gust is forbidden
-    expect(failed).toContain("MEG-130"); // Switch: needs pivot
-    expect(failed).toContain("TEF-157"); // Prime Catcher: needs gust + pivot
+    expect(failed).toContain("sv06.5-038"); // Fezandipiti ex: gust is forbidden
+    expect(failed).toContain("me01-130"); // Switch: needs pivot
+    expect(failed).toContain("sv05-157"); // Prime Catcher: needs gust + pivot
   });
 
   it("never fails the whole eval on a per-case error", async () => {

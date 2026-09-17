@@ -6,7 +6,7 @@
  * Single-token queries use a direct Firestore index. Multi-token queries use
  * the rarest token for the indexed query and filter remaining tokens client-side.
  */
-import type { CardReference } from "@pokedojo/logic";
+import type { AmbiguousLiveCodeError, CardReference } from "@pokedojo/logic";
 
 import { Context, Effect } from "effect";
 
@@ -36,8 +36,8 @@ export interface CardResistanceSummary {
 
 export interface CardSearch {
   /**
-   * Look up a single card by its Firestore document ID (`<setCode>-<paddedLocalId>`,
-   * e.g. "SSP-076"). Returns null when no card matches.
+   * Look up a single card by its Firestore document ID (`<tcgdexSetId>-<localId>`,
+   * e.g. "sv08-076"). Returns null when no card matches.
    *
    * This is the unambiguous, ID-based lookup — prefer it over name-based search
    * when analyzing decklists, since decklists carry set+number per card.
@@ -91,7 +91,7 @@ export interface CardSearchOptions {
   readonly regMarkMin?: string;
 }
 
-export type CardSearchQueryError = FirestoreInfraError;
+export type CardSearchQueryError = AmbiguousLiveCodeError | FirestoreInfraError;
 
 export interface CardSearchResult {
   readonly abilities: CardAbilitySummary[] | null;
@@ -104,6 +104,7 @@ export interface CardSearchResult {
   readonly evolveFrom: null | string;
   readonly hp: null | number;
   readonly image: null | string;
+  readonly liveCode: null | string;
   readonly localId: null | string;
   readonly name: string;
   readonly rarity: null | string;

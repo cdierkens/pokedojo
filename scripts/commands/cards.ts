@@ -11,7 +11,8 @@
  *   pnpm ops cards "Boss's Orders"
  *   pnpm ops cards Dragapult --all              # include all printings (not just latest)
  *   pnpm ops cards Munkidori --json             # machine-readable
- *   pnpm ops cards --id SSP-076                 # unambiguous lookup by set + number
+ *   pnpm ops cards --id sv08-076                # unambiguous lookup by doc id
+ *   pnpm ops cards --id SSP-076                 # or by TCG Live set code + number
  *   pnpm ops cards --id TEF:114                 # colon or dash both work
  */
 import { Args, Command, Options } from "@effect/cli";
@@ -196,29 +197,16 @@ const CardsLayer = Layer.mergeAll(
 );
 
 /**
- * Parse `--id` values like "SSP-076", "SSP:76", or "ssp-076" into candidate
- * Firestore doc IDs. Try a few padding widths since the collector-number
- * padding is per-set (usually 3, sometimes 2 for older sets).
+ * Parse `--id` as a TCG Live ref ("SSP-076", "SSP:76", "ssp 76") into
+ * `{ setCode, collectorNumber }`. Doc ids are tried verbatim first, so this
+ * only runs when no doc matched.
  */
-function candidateDocIds(raw: string): string[] {
-  const trimmed = raw.trim().toUpperCase();
-  const match = /^([A-Z0-9]+)[-:](\d+[A-Z]?)$/.exec(trimmed);
-  if (match === null) return [trimmed];
-  const [, setCode, localRaw] = match;
-  const numericPart = /^(\d+)([A-Z]?)$/.exec(localRaw!);
-  if (numericPart === null) return [`${setCode}-${localRaw}`];
-  const [, digits, suffix] = numericPart;
-  const asIs = `${setCode}-${digits}${suffix ?? ""}`;
-  const seen = new Set<string>([asIs]);
-  const out = [asIs];
-  for (const width of [3, 2, 4]) {
-    const padded = `${setCode}-${digits!.padStart(width, "0")}${suffix ?? ""}`;
-    if (!seen.has(padded)) {
-      seen.add(padded);
-      out.push(padded);
-    }
-  }
-  return out;
+function parseLiveRef(raw: string): null | { readonly collectorNumber: string; readonly setCode: string } {
+  const match = /^([A-Za-z0-9]+)[-: ](\d+[A-Za-z]?)$/.exec(raw.trim());
+  if (match === null) return null;
+  const [, setCode, local] = match;
+  const collectorNumber = local!.replace(/^0+(?=\d)/, "");
+  return { collectorNumber, setCode: setCode!.toUpperCase() };
 }
 
 export const cardsCommand = Command.make(
@@ -304,18 +292,15 @@ export const cardsCommand = Command.make(
 
       // --- ID-based lookup: unambiguous, resolves a single printing --------
       if (Option.isSome(id)) {
-        const candidates = candidateDocIds(id.value);
-        let found: CardSearchResult | null = null;
-        for (const docId of candidates) {
-          const hit = yield* search.getByDocId(docId);
-          if (hit !== null) {
-            found = hit;
-            break;
-          }
+        let found = yield* search.getByDocId(id.value.trim());
+        const liveRef = found === null ? parseLiveRef(id.value) : null;
+        if (found === null && liveRef !== null) {
+          found = yield* search.getByRef(liveRef);
         }
 
         if (found === null) {
-          console.error(`No card matched --id "${id.value}" (tried: ${candidates.join(", ")}).`);
+          const tried = liveRef === null ? id.value.trim() : `${id.value.trim()} or Live ref ${liveRef.setCode} ${liveRef.collectorNumber}`;
+          console.error(`No card matched --id "${id.value}" (tried doc id ${tried}).`);
           process.exitCode = 1;
           return;
         }

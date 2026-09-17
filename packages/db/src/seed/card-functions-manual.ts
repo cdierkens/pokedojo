@@ -20,57 +20,35 @@ export interface ManualFunctionSeed {
 
 export const MANUAL_FUNCTION_SEED: ReadonlyMap<string, ManualFunctionSeed> = new Map([
   // Hariyama — gust (ability)
-  ["MEG-073", {
+  ["me01-073", {
     classifiedBy: "manual",
     entries: [
       { confidence: 1, function: "gust", primary: true, scope: "bench-to-active", source: "ability", strength: 0.9, target: "opponent-pokemon" },
     ],
   }],
   // Boss's Orders — gust (supporter)
-  ["MEG-114", {
+  ["me01-114", {
     classifiedBy: "manual",
     entries: [
       { confidence: 1, function: "gust", primary: true, scope: "bench-to-active", source: "supporter", strength: 0.95, target: "opponent-pokemon" },
     ],
   }],
   // Switch — pivot (item)
-  ["MEG-130", {
+  ["me01-130", {
     classifiedBy: "manual",
     entries: [
       { confidence: 1, function: "pivot", primary: true, scope: null, source: "item", strength: 0.95, target: "own-pokemon" },
     ],
   }],
   // Air Balloon — pivot (tool)
-  ["MEG-166", {
+  ["me01-166", {
     classifiedBy: "manual",
     entries: [
       { confidence: 1, function: "pivot", primary: true, scope: null, source: "tool", strength: 0.85, target: "own-pokemon" },
     ],
   }],
-  // Dusknoir — snipe (ability)
-  ["SFA-020", {
-    classifiedBy: "manual",
-    entries: [
-      { confidence: 1, function: "snipe", primary: true, scope: "counters", source: "ability", strength: 0.9, target: "opponent-pokemon" },
-    ],
-  }],
-  // Fezandipiti ex — draw (ability) + snipe (attack)
-  ["SFA-038", {
-    classifiedBy: "manual",
-    entries: [
-      { confidence: 1, function: "draw", primary: true, scope: null, source: "ability", strength: 0.9, target: "cards" },
-      { confidence: 1, function: "snipe", primary: false, scope: "damage", source: "attack", strength: 0.7, target: "opponent-bench-pokemon" },
-    ],
-  }],
-  // Latias ex — pivot (ability)
-  ["SSP-076", {
-    classifiedBy: "manual",
-    entries: [
-      { confidence: 1, function: "pivot", primary: true, scope: null, source: "ability", strength: 0.9, target: "own-pokemon" },
-    ],
-  }],
   // Prime Catcher — gust + pivot (item)
-  ["TEF-157", {
+  ["sv05-157", {
     classifiedBy: "manual",
     entries: [
       { confidence: 1, function: "gust", primary: true, scope: "bench-to-active", source: "item", strength: 0.95, target: "opponent-pokemon" },
@@ -78,10 +56,32 @@ export const MANUAL_FUNCTION_SEED: ReadonlyMap<string, ManualFunctionSeed> = new
     ],
   }],
   // Dragapult ex — spread (attack)
-  ["TWM-130", {
+  ["sv06-130", {
     classifiedBy: "manual",
     entries: [
       { confidence: 1, function: "spread", primary: true, scope: "counters", source: "attack", strength: 0.9, target: "opponent-pokemon" },
+    ],
+  }],
+  // Dusknoir — snipe (ability)
+  ["sv06.5-020", {
+    classifiedBy: "manual",
+    entries: [
+      { confidence: 1, function: "snipe", primary: true, scope: "counters", source: "ability", strength: 0.9, target: "opponent-pokemon" },
+    ],
+  }],
+  // Fezandipiti ex — draw (ability) + snipe (attack)
+  ["sv06.5-038", {
+    classifiedBy: "manual",
+    entries: [
+      { confidence: 1, function: "draw", primary: true, scope: null, source: "ability", strength: 0.9, target: "cards" },
+      { confidence: 1, function: "snipe", primary: false, scope: "damage", source: "attack", strength: 0.7, target: "opponent-bench-pokemon" },
+    ],
+  }],
+  // Latias ex — pivot (ability)
+  ["sv08-076", {
+    classifiedBy: "manual",
+    entries: [
+      { confidence: 1, function: "pivot", primary: true, scope: null, source: "ability", strength: 0.9, target: "own-pokemon" },
     ],
   }],
 ]);

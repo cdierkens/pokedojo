@@ -13,6 +13,7 @@
 import { Context, Data, Effect } from "effect";
 
 import type {
+  AmbiguousLiveCodeError,
   CardNotFoundError,
   CardReference,
   ResolvedCard,
@@ -35,7 +36,7 @@ export interface CardRepository {
   /** Look up a single card by its canonical reference */
   readonly getCard: (
     ref: CardReference,
-  ) => Effect.Effect<ResolvedCard, CardNotFoundError | RepositoryError>;
+  ) => Effect.Effect<ResolvedCard, AmbiguousLiveCodeError | CardNotFoundError | RepositoryError>;
 
   /** Find all cards with a given name (for reprint checking) */
   readonly getCardsByName: (
@@ -45,7 +46,7 @@ export interface CardRepository {
   /** Get set info by TCG Live code */
   readonly getSetByLiveCode: (
     liveCode: string,
-  ) => Effect.Effect<SetInfo, RepositoryError | SetNotFoundError>;
+  ) => Effect.Effect<SetInfo, AmbiguousLiveCodeError | RepositoryError | SetNotFoundError>;
 
   /**
    * Find only Standard-legal (regulationMark >= "H") prints of a card.

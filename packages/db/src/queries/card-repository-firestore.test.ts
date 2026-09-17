@@ -12,11 +12,36 @@ function buildMockDb(options: {
   cardDocs?: Record<string, Record<string, unknown>>;
   queryResults?: Record<string, unknown>[];
   setDocs?: Record<string, Record<string, unknown>>;
+  setQueryResults?: Record<string, unknown>[];
 }) {
-  const { cardDocs = {}, queryResults, setDocs = {} } = options;
+  const { cardDocs = {}, queryResults, setDocs = {}, setQueryResults } = options;
 
   const mockCollection = (collectionName: string) => {
     const docs = collectionName === "sets" ? setDocs : cardDocs;
+    const rows = collectionName === "sets"
+      ? (setQueryResults ?? Object.entries(setDocs).map(([docId, data]) => ({ ...data, docId })))
+      : (queryResults ?? []);
+
+    const makeQuery = (
+      filters: readonly { readonly field: string; readonly op: string; readonly value: unknown }[],
+    ): unknown => {
+      const query = {
+        get: vi.fn().mockResolvedValue({
+          docs: rows
+            .filter((data) => matchesFilters(data, filters))
+            .map((data, i) => ({
+              data: () => data,
+              exists: true,
+              id: docIdFromData(data, i),
+            })),
+          empty: rows.filter((data) => matchesFilters(data, filters)).length === 0,
+        }),
+        where: vi.fn().mockImplementation((field: string, op: string, value: unknown) =>
+          makeQuery([...filters, { field, op, value }]),
+        ),
+      };
+      return query;
+    };
 
     return {
       doc: (id: string) => ({
@@ -34,26 +59,35 @@ function buildMockDb(options: {
         })),
         empty: Object.keys(docs).length === 0,
       }),
-      where: vi.fn().mockImplementation(function makeQuery(): unknown {
-        const query = {
-          get: vi.fn().mockResolvedValue({
-            docs: (queryResults ?? []).map((data, i) => ({
-              data: () => data,
-              exists: true,
-              id: (data as any).docId ?? `doc-${i}`,
-            })),
-            empty: (queryResults ?? []).length === 0,
-          }),
-          where: vi.fn().mockImplementation(() => query),
-        };
-        return query;
-      }),
+      where: vi.fn().mockImplementation((field: string, op: string, value: unknown) =>
+        makeQuery([{ field, op, value }]),
+      ),
     };
   };
 
   return {
     collection: vi.fn().mockImplementation(mockCollection),
   } as unknown as FirebaseFirestore.Firestore;
+}
+
+function docIdFromData(data: Record<string, unknown>, index: number): string {
+  return typeof data.docId === "string" ? data.docId : `doc-${index}`;
+}
+
+function matchesFilters(
+  data: Record<string, unknown>,
+  filters: readonly { readonly field: string; readonly op: string; readonly value: unknown }[],
+): boolean {
+  return filters.every(({ field, op, value }) => {
+    const fieldValue = data[field];
+    if (op === "==") return fieldValue === value;
+    if (op === ">") {
+      if (field === "cardCount" && fieldValue === undefined) return true;
+      return typeof fieldValue === "number" && typeof value === "number" && fieldValue > value;
+    }
+    if (op === ">=") return typeof fieldValue === "string" && typeof value === "string" && fieldValue >= value;
+    return true;
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -65,22 +99,21 @@ describe("card-repository-firestore", () => {
     it("resolves a card with set padding", async () => {
       const db = buildMockDb({
         cardDocs: {
-          "SSP-076": {
+          "sv08-076": {
             category: "Pokemon",
             name: "Latias ex",
             rarity: "Double Rare",
             regulationMark: "H",
           },
         },
-        setDocs: {
-          SSP: {
-            liveCode: "SSP",
-            name: "Surging Sparks",
-            paddingWidth: 3,
-            releaseDate: "2024-11-08",
-            tcgdexId: "sv08",
-          },
-        },
+        setQueryResults: [{
+          docId: "sv08",
+          liveCode: "SSP",
+          name: "Surging Sparks",
+          paddingWidth: 3,
+          releaseDate: "2024-11-08",
+          tcgdexId: "sv08",
+        }],
       });
 
       const repo = makeCardRepository(db);
@@ -136,6 +169,38 @@ describe("card-repository-firestore", () => {
       ]);
     });
 
+    it("resolves a shared live code to the parent set, not its companion", async () => {
+      const db = buildMockDb({
+        cardDocs: { "30th-001": { category: "Pokemon", localId: "001", name: "Exeggcute", setId: "30th" } },
+        setQueryResults: [
+          { docId: "30th-c", liveCode: "30C", name: "Classic", paddingWidth: 3, tcgdexId: "30th-c" },
+          { docId: "30th", liveCode: "30C", name: "30th", paddingWidth: 3, tcgdexId: "30th" },
+        ],
+      });
+
+      const repo = makeCardRepository(db);
+      const result = await Effect.runPromise(repo.getCard({ collectorNumber: "1", setCode: "30C" }));
+
+      expect(result.name).toBe("Exeggcute");
+    });
+
+    it("fails with AmbiguousLiveCodeError when unrelated sets share a live code", async () => {
+      const db = buildMockDb({
+        setQueryResults: [
+          { docId: "sv08", liveCode: "SSP", name: "A", paddingWidth: 3, tcgdexId: "sv08" },
+          { docId: "sv09", liveCode: "SSP", name: "B", paddingWidth: 3, tcgdexId: "sv09" },
+        ],
+      });
+
+      const repo = makeCardRepository(db);
+      const exit = await Effect.runPromiseExit(repo.getCard({ collectorNumber: "1", setCode: "SSP" }));
+
+      expect(exit._tag).toBe("Failure");
+      if (exit._tag === "Failure") {
+        expect(JSON.stringify(exit.cause)).toContain("AmbiguousLiveCodeError");
+      }
+    });
+
     it("fails with CardNotFoundError when card doc missing", async () => {
       const db = buildMockDb({
         setDocs: {
@@ -154,10 +219,10 @@ describe("card-repository-firestore", () => {
     it("resolves a non-numeric (promo) collector number to its docId", async () => {
       const db = buildMockDb({
         cardDocs: {
-          "SVP-TG017": { category: "Pokemon", name: "Gengar ex", regulationMark: "H" },
+          "svp-TG017": { category: "Pokemon", name: "Gengar ex", regulationMark: "H" },
         },
         setDocs: {
-          SVP: { liveCode: "SVP", name: "Scarlet & Violet Black Star Promos", paddingWidth: 3 },
+          svp: { liveCode: "SVP", name: "Scarlet & Violet Black Star Promos", paddingWidth: 3, tcgdexId: "svp" },
         },
       });
 
@@ -285,8 +350,8 @@ describe("card-repository-firestore", () => {
     it("returns all matching cards", async () => {
       const db = buildMockDb({
         queryResults: [
-          { category: "Pokemon", docId: "SSP-076", name: "Latias ex", regulationMark: "H", setId: "sv08", setName: "Surging Sparks" },
-          { category: "Pokemon", docId: "TEF-029", name: "Latias ex", regulationMark: "G", setId: "sv05", setName: "Temporal Forces" },
+          { category: "Pokemon", docId: "sv08-076", liveCode: "SSP", localId: "076", name: "Latias ex", regulationMark: "H", setId: "sv08", setName: "Surging Sparks" },
+          { category: "Pokemon", docId: "sv05-029", liveCode: "TEF", localId: "029", name: "Latias ex", regulationMark: "G", setId: "sv05", setName: "Temporal Forces" },
         ],
       });
 
@@ -312,7 +377,9 @@ describe("card-repository-firestore", () => {
         queryResults: [
           {
             category: "Pokemon",
-            docId: "SVP-TG017",
+            docId: "svp-TG017",
+            liveCode: "SVP",
+            localId: "TG017",
             name: "Gengar ex",
             regulationMark: "H",
             setId: "svp",
@@ -330,7 +397,7 @@ describe("card-repository-firestore", () => {
     it("returns unpadded numeric collector numbers so refs match URL params", async () => {
       const db = buildMockDb({
         queryResults: [
-          { category: "Pokemon", docId: "SSP-076", name: "Latias ex", regulationMark: "H" },
+          { category: "Pokemon", docId: "sv08-076", liveCode: "SSP", localId: "076", name: "Latias ex", regulationMark: "H" },
         ],
       });
 
@@ -415,7 +482,9 @@ describe("card-repository-firestore", () => {
         queryResults: [
           {
             category: "Pokemon",
-            docId: "SVP-TG017",
+            docId: "svp-TG017",
+            liveCode: "SVP",
+            localId: "TG017",
             name: "Gengar ex",
             regulationMark: "H",
           },
@@ -431,7 +500,7 @@ describe("card-repository-firestore", () => {
     it("returns unpadded numeric collector numbers so refs match URL params", async () => {
       const db = buildMockDb({
         queryResults: [
-          { category: "Pokemon", docId: "SSP-076", name: "Latias ex", regulationMark: "H" },
+          { category: "Pokemon", docId: "sv08-076", liveCode: "SSP", localId: "076", name: "Latias ex", regulationMark: "H" },
         ],
       });
 
@@ -544,7 +613,7 @@ describe("card-repository-firestore", () => {
     });
 
     it("getCard fails with RepositoryError (not CardNotFoundError) on infra failure", async () => {
-      const repo = makeCardRepository(buildFailingDb("doc.get"));
+      const repo = makeCardRepository(buildFailingDb("where.get"));
       const exit = await Effect.runPromiseExit(
         repo.getCard({ collectorNumber: "76", setCode: "SSP" }),
       );
@@ -557,7 +626,7 @@ describe("card-repository-firestore", () => {
     });
 
     it("getSetByLiveCode fails with RepositoryError on infra failure", async () => {
-      const repo = makeCardRepository(buildFailingDb("doc.get"));
+      const repo = makeCardRepository(buildFailingDb("where.get"));
       const exit = await Effect.runPromiseExit(repo.getSetByLiveCode("SSP"));
 
       expect(exit._tag).toBe("Failure");
