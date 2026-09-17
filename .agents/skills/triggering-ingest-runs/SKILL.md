@@ -26,7 +26,7 @@ Pass `params` to customize behavior per-source:
 ## Trigger Remotely (production)
 
 ```bash
-SERVICE_URL=$(gcloud run services describe pokedojo-ingest --region=us-east4 --project=pokemon-496719 --format='value(status.url)')
+SERVICE_URL=$(gcloud run services describe pokedojo-ingest --region=us-central1 --project=pokemon-496719 --format='value(status.url)')
 TOKEN=$(gcloud auth print-identity-token)
 
 curl -X POST "$SERVICE_URL/dispatch" \

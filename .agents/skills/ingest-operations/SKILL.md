@@ -68,7 +68,7 @@ For other sources, check `infra/ingest.ts` for the full list.
 |----------|---------------|
 | Where is SOURCE's adapter code? | `apps/ingest/src/sources/<source-name>-source.ts` |
 | What schedule does SOURCE run on? | `infra/ingest.ts` — search for the source name |
-| What Cloud Run service runs it? | `pokedojo-ingest` in `us-east4` |
+| What Cloud Run service runs it? | `pokedojo-ingest` in `us-central1` |
 | What are SOURCE's Firestore runs? | `ingest_runs` collection, filter by `source` field |
 | What BQ table does SOURCE write to? | Load `querying-bigquery` skill |
 

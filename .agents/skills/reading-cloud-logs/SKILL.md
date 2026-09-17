@@ -8,7 +8,8 @@ description: Use when checking why a Cloud Run job failed, what errors occurred,
 ## Service Details
 
 - **Project:** `pokemon-496719`
-- **Region:** `us-east4`
+- **Cloud Run region:** `us-central1`
+- **Cloud Scheduler location:** `us-east4`
 - **Service:** `pokedojo-ingest`
 
 ## Query Logs

@@ -2755,7 +2755,7 @@ pnpm --filter @pokedojo/logic test -- src/card-identity/migration.test.ts && pnp
 git add packages/logic/src/card-identity apps/ingest/src/scripts/migrate-card-ids-to-tcgdex.ts packages/logic/src/index.ts && git commit -m "feat(ingest): add tcgdex card id migration" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
-## Task 14: Updating read-path and operations documentation
+## Task 14: Updating read-path and operations documentation ✅
 **Files:** `agent-patterns/reading-data.md`, `.agents/skills/ingest-operations/SKILL.md`, `.agents/skills/reading-cloud-logs/SKILL.md`, `.agents/skills/triggering-ingest-runs/SKILL.md`
 
 ### Edit 14.1: Add TCGdex key note to read data common tasks
