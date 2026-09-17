@@ -1,0 +1,54 @@
+# ADR 0009: TCGdex id as the Firestore key for cards and sets
+
+**Status:** accepted
+**Reverses:** the direction of #326 (dedupe toward `{liveCode}-{localId}` doc ids)
+
+## Context
+
+`cards` and `sets` were keyed by TCG Live set code (`SSP-076`, `SSP`) because a
+decklist ref `{setCode, collectorNumber}` could be turned into a doc id with no
+lookup. The 30th Anniversary release broke the assumption that a live code
+identifies one set: TCGdex reports `abbreviation.official = "30C"` for both
+`30th` (128 official cards) and `30th-c` (Classic Collection, `official: 0`,
+localIds `001…030`). The normalizer silently overwrote `sets/30C` and
+`cards/30C-001…030` on every run. Live itself never collides — companion
+cards carry prefixed numbers (`CEL CC1`) — so the collision is an upstream
+data-quality issue, but the key must not depend on upstream getting it right.
+The image bucket (`{tcgdexId}/{pad3}.jpg`) and replay/scenario `cardId`s
+already use TCGdex ids.
+
+## Decision
+
+- `sets/{tcgdexId}` (e.g. `sv08`, `30th-c`); `cards/{tcgdexId}-{localId}`
+  (e.g. `sv08-076`, `30th-c-001`). `liveCode` becomes a field on the set doc.
+- Live refs resolve through a live Firestore query
+  `sets.where(liveCode ==, cardCount > 0)`, so new sets work without a
+  deploy. Sets with `cardCount === 0` (no Live-numbered cards) are invisible
+  to it. More than one hit is `AmbiguousLiveCodeError`; the normalizer fails
+  the run when two playable sets share a live code — we surface upstream
+  errors rather than rank candidates at read time.
+- One-shot big-bang migration: derive `old → new` from each doc's
+  `liveCode`/`localId` and the set's `tcgdexId`, rewrite `cards`, `sets`,
+  `card_functions`, `card_roles`, and the embeddings blob, deploy readers,
+  then delete old-keyed docs.
+
+## Considered options
+
+- **Composite `{liveCode}-{tcgdexId}-{localId}`** — still needs the set
+  lookup and bakes a mutable code into the key.
+- **Manual override table for collisions (`30C-C`)** — invents codes Live
+  does not use; a maintenance chore for every future companion set.
+- **Read-time tiebreak (prefer `cardCount > 0`, then lexical)** — rejected:
+  Live refs are unique by design, so multiple matches is an error, not a
+  ranking problem.
+- **Dual-key transition** — doubles storage and complicates every reader for
+  a window a solo project does not need.
+
+## Consequences
+
+- Set ids may contain `-` and `.`; nothing may split a card doc id on the
+  first `-`. Card docs carry `setId` and `localId` fields for that reason.
+- Classic Collection cards are browsable by TCGdex id but unreachable from a
+  Live ref until TCGdex normalizes `30th-c` (they already are today).
+- `refKeyFromDocId` is replaced by field reads; `card_functions.cardId` and
+  `card_roles` ids change format.
