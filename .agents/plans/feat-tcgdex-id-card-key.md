@@ -1848,7 +1848,7 @@ pnpm --filter @pokedojo/db test -- src/queries/card-search-firestore.test.ts
 git add packages/db/src/queries/card-search.ts packages/db/src/queries/card-search-firestore.ts packages/db/src/queries/card-search-firestore.test.ts && git commit -m "feat(db): resolve card search refs through set queries" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
-## Task 9: Adding Firestore composite index for playable live-code lookup
+## Task 9: Adding Firestore composite index for playable live-code lookup ✅
 **Files:** `infra/ingest.ts`
 
 ### Edit 9.1: Add sets liveCode/cardCount composite index
