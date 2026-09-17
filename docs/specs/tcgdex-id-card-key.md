@@ -97,7 +97,7 @@ Primary line of defence. After normalising set rows, `liveAddressableSets(setDoc
 
 ## Migration (apps/ingest/src/scripts/migrate-card-ids-to-tcgdex.ts)
 
-Pattern: `dedupe-card-docids.ts` (paged, `--dry-run`, idempotent, batch ≤ 450). Two phases so readers never see a half-migrated store:
+Paged, `--dry-run`, idempotent, batch ≤ 450 (the old `dedupe-card-docids.ts`, which assumed live-code keys, is removed). Two phases so readers never see a half-migrated store:
 
 - **copy** (default): upsert new-keyed `sets`/`cards`/`card_functions`/`card_roles` docs and the embeddings blob. Old docs stay; both old and new readers work. Safe to re-run.
 - **`--delete-old`**: after readers are deployed and verified, delete old-keyed docs whose new-keyed twin exists. The map is derived from the still-present old `cards` docs, so a partial run is retryable.

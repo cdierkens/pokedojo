@@ -45,6 +45,11 @@ describe("buildSetCatalog", () => {
     }
   });
 
+  it("collapses a set present under both its live-code and tcgdexId key mid-migration", async () => {
+    const catalog = await Effect.runPromise(buildSetCatalog([SSP_DOC, { ...SSP_DOC }], new Set()));
+    expect(catalog.map((s) => s.tcgdexId)).toEqual(["sv08"]);
+  });
+
   it("allows a companion set named under its parent to share a live code", async () => {
     const catalog = await Effect.runPromise(buildSetCatalog([
       { ...SSP_DOC, tcgdexId: "30th" },
@@ -62,8 +67,8 @@ describe("diffSetCatalog", () => {
     expect(diffSetCatalog([ssp, bs], [bs, ssp])).toEqual({ added: [], changed: [], removed: [] });
   });
 
-  it("reports added, removed and changed liveCodes", () => {
+  it("reports added, removed and changed tcgdexIds", () => {
     const diff = diffSetCatalog([ssp, bs], [{ ...ssp, cardCount: 253 }, { ...bs, liveCode: "TEF", tcgdexId: "sv05" }]);
-    expect(diff).toEqual({ added: ["TEF"], changed: ["SSP"], removed: ["BS"] });
+    expect(diff).toEqual({ added: ["sv05"], changed: ["sv08"], removed: ["base1"] });
   });
 });

@@ -28,12 +28,14 @@ export function buildSetCatalog(
   selfHostedSetIds: ReadonlySet<string>,
 ): Effect.Effect<readonly SetCatalogEntry[], DuplicateLiveCodeError> {
   return Effect.gen(function* () {
-    const index = liveAddressableSets(sets);
+    // Mid-migration a set exists under both its live-code and tcgdexId key; they are one set.
+    const uniqueSets = [...new Map(sets.map((set) => [set.tcgdexId, set])).values()];
+    const index = liveAddressableSets(uniqueSets);
     if (index._tag === "ambiguous") {
       return yield* Effect.fail(new DuplicateLiveCodeError({ liveCode: index.liveCode, tcgdexIds: index.tcgdexIds }));
     }
 
-    return sets
+    return uniqueSets
       .map((set) => ({
         cardCount: set.cardCount,
         era: set.era,
@@ -48,13 +50,13 @@ export function buildSetCatalog(
   });
 }
 
-/** liveCodes that differ between the committed catalog and a freshly built one. */
+/** tcgdexIds that differ between the committed catalog and a freshly built one. */
 export function diffSetCatalog(
   committed: readonly SetCatalogEntry[],
   fresh: readonly SetCatalogEntry[],
 ): SetCatalogDiff {
-  const before = new Map(committed.map((e) => [e.liveCode, JSON.stringify(e, Object.keys(e).sort())]));
-  const after = new Map(fresh.map((e) => [e.liveCode, JSON.stringify(e, Object.keys(e).sort())]));
+  const before = new Map(committed.map((e) => [e.tcgdexId, JSON.stringify(e, Object.keys(e).sort())]));
+  const after = new Map(fresh.map((e) => [e.tcgdexId, JSON.stringify(e, Object.keys(e).sort())]));
   const added: string[] = [];
   const changed: string[] = [];
   const removed: string[] = [];

@@ -1,4 +1,4 @@
-import { isSourceAllowedForVerb } from "@pokedojo/logic";
+import { isSourceAllowedForVerb, splitCardDocId } from "@pokedojo/logic";
 import { CardFunctionEntrySchema } from "@pokedojo/types";
 import { Schema } from "effect";
 import { Effect } from "effect";
@@ -78,7 +78,7 @@ describe("MANUAL_FUNCTION_SEED", () => {
   it("is non-empty and keyed by card docId", () => {
     expect(MANUAL_FUNCTION_SEED.size).toBeGreaterThan(0);
     for (const docId of MANUAL_FUNCTION_SEED.keys()) {
-      expect(docId).toMatch(/^[A-Z0-9]+-[A-Z0-9]+$/);
+      expect(splitCardDocId(docId)?.tcgdexSetId).toMatch(/^[a-z0-9.]+$/);
     }
   });
 

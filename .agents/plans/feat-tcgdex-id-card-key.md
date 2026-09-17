@@ -2818,44 +2818,46 @@ git add agent-patterns/reading-data.md .agents/skills/ingest-operations/SKILL.md
 
 ## Rollout
 
-The migration is two-phase so old and new readers both work between steps (`--delete-old` is the only destructive step).
+Two-phase: `--delete-old` is the only destructive step and runs last, after the normalizer has re-written both 30th sets and the read path is verified.
 
 1. Infrastructure (index removal; no query needs a composite index anymore):
    ```bash
    cd infra && pnpm typecheck && pulumi up
    ```
-2. Copy-phase dry-run; require zero `unmapped` in `mapping`/`card_functions` before continuing:
+2. Copy-phase dry-run; require zero `unmapped` in `mapping`/`card_functions`:
    ```bash
    pnpm --filter @pokedojo/ingest tsx src/scripts/migrate-card-ids-to-tcgdex.ts --dry-run
    ```
-3. Copy phase (upserts new-keyed docs + embeddings; old docs remain, safe to re-run):
+3. Copy phase (creates missing new-keyed docs + re-keys embeddings; old docs remain; safe to re-run):
    ```bash
    pnpm --filter @pokedojo/ingest tsx src/scripts/migrate-card-ids-to-tcgdex.ts
    ```
-4. Deploy the merged app/ingest readers and verify the read path (step 7) against the new keys.
-4b. Only after verification, delete old-keyed docs (dry-run first; deletes only docs whose new twin exists):
-   ```bash
-   pnpm --filter @pokedojo/ingest tsx src/scripts/migrate-card-ids-to-tcgdex.ts --delete-old --dry-run
-   pnpm --filter @pokedojo/ingest tsx src/scripts/migrate-card-ids-to-tcgdex.ts --delete-old
-   ```
-5. Regenerate and verify the committed set catalog:
-   ```bash
-   pnpm ops set-catalog
-   pnpm ops set-catalog --check
-   ```
-6. Trigger card normalizer in production:
+4. Merge + deploy web/ingest (the catalog in this PR already has `30C → 30th`).
+5. Re-run the normalizer over the window that contains both 30th sets. The scheduled run uses a watermark and the TCGdex source skips unchanged sets, so this **must** be an explicit `since` (a `{}` full backfill fails when a card's set row falls outside the 5000-row window):
    ```bash
    SERVICE_URL=$(gcloud run services describe pokedojo-ingest --region=us-central1 --project=pokemon-496719 --format='value(status.url)')
    TOKEN=$(gcloud auth print-identity-token)
    curl -X POST "$SERVICE_URL/transform/card-normalizer" \
      -H "Authorization: Bearer $TOKEN" \
      -H "Content-Type: application/json" \
-     -d '{}'
+     -d '{"params":{"since":"2026-09-16T00:00:00Z"}}'
    ```
-7. Verify both anniversary cards exist:
+6. Verify both anniversary sets and a Live-ref lookup against the deployed readers:
    ```bash
-   node -e 'const {Firestore}=require("@google-cloud/firestore"); const db=new Firestore({projectId:"pokemon-496719"}); Promise.all([db.collection("cards").doc("30th-001").get(), db.collection("cards").doc("30th-c-001").get()]).then(([a,b])=>{ console.log("cards/30th-001", a.exists); console.log("cards/30th-c-001", b.exists); process.exit(a.exists&&b.exists?0:1); });'
+   node -e 'const {Firestore}=require("@google-cloud/firestore"); const db=new Firestore({projectId:"pokemon-496719"}); Promise.all([db.collection("sets").doc("30th").get(), db.collection("sets").doc("30th-c").get(), db.collection("cards").doc("30th-001").get(), db.collection("cards").doc("30th-c-001").get()]).then((r)=>{ r.forEach((d)=>console.log(d.ref.path, d.exists)); process.exit(r.every((d)=>d.exists)?0:1); });'
+   pnpm ops cards --id 30C-1      # Live ref → 30th-001
+   pnpm ops cards --id 30th-c-001 # doc id
    ```
+7. Regenerate the committed set catalog (now including `30th-c`), commit, and deploy again so image URLs resolve for Classic Collection:
+   ```bash
+   pnpm ops set-catalog && pnpm ops set-catalog --check
+   ```
+8. Only after 6–7 pass, delete old-keyed docs (dry-run first; deletes only docs whose new twin exists):
+   ```bash
+   pnpm --filter @pokedojo/ingest tsx src/scripts/migrate-card-ids-to-tcgdex.ts --delete-old --dry-run
+   pnpm --filter @pokedojo/ingest tsx src/scripts/migrate-card-ids-to-tcgdex.ts --delete-old
+   ```
+9. Re-run `card_functions` manual seeds via the reclassify command so `sv08-076`-style seeds are present (the seeds file was re-keyed in this PR).
 
 ## Self-review
 
