@@ -43,10 +43,10 @@ All sources are triggered by Cloud Scheduler jobs defined in `infra/ingest.ts`.
 
 ```bash
 # List all scheduler jobs and their status
-gcloud scheduler jobs list --project=pokemon-496719 --location=us-east4
+gcloud scheduler jobs list --project=pokemon-496719 --location=us-central1
 
 # Check a specific job's last run
-gcloud scheduler jobs describe pokedojo-<source>-daily --project=pokemon-496719 --location=us-east4
+gcloud scheduler jobs describe pokedojo-<source>-daily --project=pokemon-496719 --location=us-central1
 ```
 
 **Scheduler job naming:** `pokedojo-<descriptive-name>-daily` (e.g., `pokedojo-card-sync-daily`, `pokedojo-decklist-sync-daily`)

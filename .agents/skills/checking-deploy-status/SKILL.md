@@ -19,6 +19,17 @@ Or check a specific run:
 gh run list --workflow=ci.yml --limit=1 --json databaseId -q '.[0].databaseId' | xargs gh run view --json jobs | cat
 ```
 
+## Which Web Service Is Live?
+
+`pokedojo.pro` is served by Cloud Run `pokedojo-web-prod`, which is deployed **only** by `release.yml` when a `v*` tag is pushed. CI on `main` deploys `pokedojo-web-dev`. Merging to `main` does not change what users see — tag a release:
+
+```bash
+git tag v0.X.Y <sha> && git push origin v0.X.Y
+gh run list --workflow=release.yml --limit=1 | cat
+```
+
+Any data migration that the web code must understand needs a prod release *before* the destructive step.
+
 ## Is Main Up to Date Locally?
 
 ```bash
@@ -36,7 +47,7 @@ gh pr view <number> --json state,mergedAt,mergeCommit
 ## Is The Service Healthy?
 
 ```bash
-SERVICE_URL=$(gcloud run services describe pokedojo-ingest --region=us-east4 --project=pokemon-496719 --format='value(status.url)')
+SERVICE_URL=$(gcloud run services describe pokedojo-ingest --region=us-central1 --project=pokemon-496719 --format='value(status.url)')
 curl -s "$SERVICE_URL/health"
 ```
 

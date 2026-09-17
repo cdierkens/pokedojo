@@ -9,7 +9,7 @@ description: Use when checking why a Cloud Run job failed, what errors occurred,
 
 - **Project:** `pokemon-496719`
 - **Cloud Run region:** `us-central1`
-- **Cloud Scheduler location:** `us-east4`
+- **Cloud Scheduler location:** `us-central1`
 - **Service:** `pokedojo-ingest`
 
 ## Query Logs
@@ -58,7 +58,7 @@ gcloud logging read \
 **Check scheduler job execution history:**
 ```bash
 gcloud scheduler jobs describe pokedojo-<job-name>-daily \
-  --project=pokemon-496719 --location=us-east4
+  --project=pokemon-496719 --location=us-central1
 # Look at lastAttemptTime and status fields
 ```
 
