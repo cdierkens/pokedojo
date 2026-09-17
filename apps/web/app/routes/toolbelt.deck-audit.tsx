@@ -1,7 +1,14 @@
 import type { CoachingNote, DeckIdentityResult, OrphanWarning, RadarScore } from "@pokedojo/logic";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
-import { ArchetypeProfileQueries, ArchetypeProfileQueriesLayer, CardClassifier, CardClassifierLive } from "@pokedojo/db";
+import {
+  ArchetypeProfileQueries,
+  ArchetypeProfileQueriesLayer,
+  CardClassifier,
+  CardClassifierLive,
+  CardSearch,
+  CardSearchLive,
+} from "@pokedojo/db";
 import {
   buildCardIdMap,
   computeOverlay,
@@ -9,6 +16,7 @@ import {
   generateCoaching,
   matchArchetype,
   parseDecklist,
+  rekeyRoleMap,
   scoreDeck,
 } from "@pokedojo/logic";
 import { Button, Callout, Field, RadarChart, Textarea } from "@pokedojo/ui";
@@ -53,21 +61,33 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   const program = Effect.gen(function* () {
-    // 1. Build card ID map from parsed decklist
-    const { cardCounts, cardNames } = buildCardIdMap(parsed.sections);
-    const cardIds = [...cardCounts.keys()];
+    // 1. Build audit-id map from parsed decklist (audit ids are Live refs, not doc ids)
+    const { cardCounts, cardNames, cardRefs } = buildCardIdMap(parsed.sections);
+    const energyIds = [...cardCounts.keys()].filter((id) => !cardRefs.has(id));
 
-    // 2. Get cached role classifications (keyed by card ID)
+    // 2. Resolve Live refs to canonical tcgdex doc ids — card_roles is keyed by doc id
+    const cardSearch = yield* CardSearch;
+    const resolvedPairs = yield* Effect.all(
+      [...cardRefs].map(([auditId, ref]) =>
+        cardSearch.getByRef(ref).pipe(Effect.map((card) => [auditId, card?.docId ?? null] as const)),
+      ),
+      { concurrency: 10 },
+    );
+    const auditIdToDocId = new Map<string, null | string>(resolvedPairs);
+    const docIds = resolvedPairs.flatMap(([, docId]) => (docId === null ? [] : [docId]));
+
+    // 3. Get cached role classifications by doc id, then re-key onto audit ids
     const classifier = yield* CardClassifier;
-    const { classified, unclassified } = yield* classifier.getCachedClassifications(cardIds);
+    const { classified: classifiedByDocId } = yield* classifier.getCachedClassifications(docIds);
+    const { classified, unclassified } = rekeyRoleMap(classifiedByDocId, auditIdToDocId, energyIds);
 
-    // 3. Score the deck on 7 axes
+    // 4. Score the deck on 7 axes
     const radar = scoreDeck(parsed, classified);
 
-    // 4. Generate coaching from axis shape
+    // 5. Generate coaching from axis shape
     const coaching = generateCoaching(radar);
 
-    // 5. Check for archetype match → orphans + overlay
+    // 6. Check for archetype match → orphans + overlay
     const profileQueries = yield* ArchetypeProfileQueries;
     const docs = yield* profileQueries.listAll();
     const profiles = docs.map((doc) => ({
@@ -119,6 +139,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const result = await runAction(
     program.pipe(
       Effect.provide(CardClassifierLive),
+      Effect.provide(CardSearchLive),
       Effect.provide(ArchetypeProfileQueriesLayer),
     ),
     { spanName: "action.deck-identity-radar" },
