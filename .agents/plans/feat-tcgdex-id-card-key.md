@@ -2045,7 +2045,7 @@ pnpm --filter web typecheck
 git add 'apps/web/app/routes/articles.$slug.tsx' && git commit -m "fix(web): map article cards from live code fields" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
-## Task 11: Updating scripts for TCGdex card ids
+## Task 11: Updating scripts for TCGdex card ids ✅
 **Files:** `scripts/commands/audit-kata.ts`, `scripts/classify-cards.ts`, `apps/ingest/src/scripts/run-card-normalizer.ts`, `apps/ingest/src/scripts/embed-cards.ts`, `apps/ingest/src/scripts/reorg-card-images.ts`
 
 Checked script behavior:
