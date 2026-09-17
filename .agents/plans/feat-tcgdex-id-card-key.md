@@ -623,7 +623,7 @@ pnpm --filter @pokedojo/logic test -- src/set-catalog/build.test.ts src/set-cata
 git add packages/logic/src/set-catalog && git commit -m "feat(logic): guard playable set live codes" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
-## Task 4: Wiring set catalog command through Effect build failures
+## Task 4: Wiring set catalog command through Effect build failures ✅
 **Files:** `scripts/commands/set-catalog.ts`
 
 ### Edit 4.1: Yield the Effect-based catalog build
