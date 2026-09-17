@@ -12,7 +12,7 @@ export class CoverageReportError extends Data.TaggedError("CoverageReportError")
 /**
  * The tcgdexIds that have at least one image in the coverage report — i.e.
  * the sets whose images are self-hosted. Image keys are `{tcgdexId}-{localId}`;
- * tcgdexIds never contain `-`, so the first separator is the split point.
+ * tcgdexIds may contain `-`, so the last separator is the split point.
  */
 export function selfHostedSetIdsFromCoverage(raw: unknown): Effect.Effect<ReadonlySet<string>, CoverageReportError> {
   return Schema.decodeUnknown(CoverageReportSchema, { onExcessProperty: "ignore" })(raw).pipe(
@@ -25,7 +25,7 @@ export function selfHostedSetIdsFromCoverage(raw: unknown): Effect.Effect<Readon
     Effect.map((report) => {
       const ids = new Set<string>();
       for (const key of Object.keys(report.imageKeys)) {
-        const idx = key.indexOf("-");
+        const idx = key.lastIndexOf("-");
         if (idx > 0) ids.add(key.slice(0, idx));
       }
       return ids;

@@ -237,7 +237,7 @@ pnpm --filter @pokedojo/logic test -- src/card-identity/card-id.test.ts
 git add packages/logic/src/card-identity packages/logic/src/index.ts && git commit -m "feat(logic): key card docs by tcgdex id" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
-## Task 2: Fixing set-id splitting in image coverage
+## Task 2: Fixing set-id splitting in image coverage ✅
 **Files:** `packages/logic/src/set-catalog/coverage.test.ts`, `packages/logic/src/set-catalog/coverage.ts`
 
 Checked `packages/logic/src/card-image/*.ts` and `apps/ingest/src/scripts/card-image-on-disk.ts`: no first-dash split of image keys exists there, so no edit is needed in those files.
