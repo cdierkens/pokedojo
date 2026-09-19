@@ -15,7 +15,6 @@ export type {
   ArchetypeProfile,
   AxisId,
   CardRoleEntry,
-  CardRoles,
   CoachingNote,
   CoreCard,
   DeckIdentityResult,

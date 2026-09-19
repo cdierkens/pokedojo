@@ -1,11 +1,10 @@
+import { NewsletterQueries, NewsletterQueriesLive } from "@pokedojo/db";
 /**
  * One-off script to flip a newsletter edition's status to "approved".
  *
  * Usage: npx tsx src/scripts/approve-newsletter.ts <editionId>
  */
 import { Effect } from "effect";
-
-import { NewsletterQueries, NewsletterQueriesLive } from "@pokedojo/db";
 
 const editionId = process.argv[2];
 

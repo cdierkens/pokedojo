@@ -66,7 +66,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const { cardCounts, cardNames, cardRefs } = buildCardIdMap(parsed.sections);
     const energyIds = [...cardCounts.keys()].filter((id) => !cardRefs.has(id));
 
-    // 2. Resolve Live refs to canonical tcgdex doc ids — card_roles is keyed by doc id
+    // 2. Resolve Live refs to canonical tcgdex doc ids — card_functions is keyed by doc id
     const cardSearch = yield* CardSearch;
     const resolvedPairs = yield* Effect.all(
       [...cardRefs].map(([auditId, ref]) =>

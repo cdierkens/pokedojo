@@ -40,13 +40,6 @@ export interface CardRoleEntry {
   readonly strength: number; // 1-10
 }
 
-/** Role classification stored in the `card_roles` Firestore collection, keyed by card ID */
-export interface CardRoles {
-  readonly classifiedAt: string;
-  readonly classifiedBy: "llm" | "manual";
-  readonly roles: readonly CardRoleEntry[];
-}
-
 // ─── Legacy Types (to be removed after migration) ───────────────────────────
 
 /** A coaching insight about the deck's strategic shape */
