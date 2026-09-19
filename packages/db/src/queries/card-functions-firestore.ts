@@ -73,6 +73,20 @@ export function makeCardFunctionQueries(
         return map;
       }),
 
+    listAll: () =>
+      Effect.gen(function* () {
+        const snapshot = yield* Effect.tryPromise({
+          catch: (err) => classifyFirestoreError("cardFunctions.listAll", err),
+          try: () => db.collection(COLLECTION).get(),
+        });
+        const docs = yield* decodeDocs({
+          collection: COLLECTION,
+          docs: snapshot.docs.map((doc) => ({ data: doc.data(), id: doc.id })),
+          operation: "cardFunctions.listAll",
+        });
+        return new Map(docs.map((doc) => [doc.cardId, doc.entries]));
+      }).pipe(Effect.withSpan("db.cardFunctions.listAll")),
+
     listClassifiedIds: () =>
       Effect.tryPromise({
         catch: (err) => classifyFirestoreError("cardFunctions.listClassifiedIds", err),

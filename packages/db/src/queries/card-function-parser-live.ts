@@ -1,4 +1,4 @@
-import type { ParsedCardFunctionQuery } from "@pokedojo/logic";
+import type { FacetSpec, FunctionSelector, ParsedCardFunctionQuery } from "@pokedojo/logic";
 
 import {
   extractExplicitAttackEnergy,
@@ -41,7 +41,7 @@ const ParserResponseSchema = Schema.Struct({
   tilt: Schema.Literal("none", "dense", "sparse", "structured"),
 });
 
-const VALID_VERBS = new Set<string>(CARD_FUNCTION_VERBS);
+const isVerb = Schema.is(Schema.Literal(...CARD_FUNCTION_VERBS));
 
 export function makeCardFunctionQueryParser(vertex: VertexAiService): CardFunctionQueryParser {
   return {
@@ -66,12 +66,11 @@ export function makeCardFunctionQueryParser(vertex: VertexAiService): CardFuncti
           Effect.mapError((e) => new CardFunctionParseError({ message: `Invalid parser response: ${String(e)}` })),
         );
 
-        const functions = parsed.functions
-          .filter((f) => VALID_VERBS.has(f.function))
-          .map((f) => ({
-            function: f.function,
-            ...(f.target !== undefined ? { target: f.target } : {}),
-          }));
+        const functions = new Set<FunctionSelector>();
+        for (const f of parsed.functions) {
+          if (!isVerb(f.function)) continue;
+          functions.add({ function: f.function, ...(f.target !== undefined ? { target: f.target } : {}) });
+        }
 
         // A user who explicitly names a card kind ("pokemon", "supporter", …) is
         // unambiguous — extract it deterministically rather than trust the LLM.
@@ -96,14 +95,22 @@ export function makeCardFunctionQueryParser(vertex: VertexAiService): CardFuncti
         const attackEnergy = explicitAttackEnergy
           ?? (rawAttackEnergy !== null && rawAttackEnergy !== undefined ? rawAttackEnergy : undefined);
 
-        const attributes: ParsedCardFunctionQuery["attributes"] = {
-          ...(category !== undefined ? { category } : {}),
-          ...(parsed.attributes.stage !== null && parsed.attributes.stage !== undefined ? { stage: parsed.attributes.stage } : {}),
-          ...(type !== undefined ? { type } : {}),
-          ...(attackEnergy !== undefined ? { attackEnergy } : {}),
-          ...(parsed.attributes.hpMin !== null && parsed.attributes.hpMin !== undefined ? { hpMin: parsed.attributes.hpMin } : {}),
-          ...(parsed.attributes.hpMax !== null && parsed.attributes.hpMax !== undefined ? { hpMax: parsed.attributes.hpMax } : {}),
-          ...(parsed.attributes.retreatMax !== null && parsed.attributes.retreatMax !== undefined ? { retreatMax: parsed.attributes.retreatMax } : {}),
+        const canonicalType = normalizeEnergyType(type);
+        const canonicalAttackEnergy = normalizeEnergyType(attackEnergy);
+        const { hpMax, hpMin, retreatMax, stage } = parsed.attributes;
+        const hp = {
+          ...(hpMax !== null && hpMax !== undefined ? { max: hpMax } : {}),
+          ...(hpMin !== null && hpMin !== undefined ? { min: hpMin } : {}),
+        };
+
+        const facets: FacetSpec = {
+          ...(canonicalAttackEnergy !== undefined ? { attackEnergy: new Set([canonicalAttackEnergy]) } : {}),
+          ...(category !== undefined ? { category: new Set([category]) } : {}),
+          ...(functions.size > 0 ? { functions } : {}),
+          ...(Object.keys(hp).length > 0 ? { hp } : {}),
+          ...(retreatMax !== null && retreatMax !== undefined ? { retreat: { max: retreatMax } } : {}),
+          ...(stage !== null && stage !== undefined ? { stage: new Set([stage]) } : {}),
+          ...(canonicalType !== undefined ? { type: new Set([canonicalType]) } : {}),
         };
 
         const freeTextForVector = stripAttackEnergyWords(
@@ -113,9 +120,8 @@ export function makeCardFunctionQueryParser(vertex: VertexAiService): CardFuncti
         );
 
         return {
-          attributes,
+          facets,
           freeTextForVector,
-          functions,
           tilt: parsed.tilt,
         } satisfies ParsedCardFunctionQuery;
       }),

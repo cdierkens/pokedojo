@@ -1,4 +1,6 @@
-import type { CardFunctionEntry } from "@pokedojo/types";
+import type { CardFunctionEntry, CardFunctionVerb } from "@pokedojo/types";
+
+import type { Format } from "../format/format.js";
 
 /** The card's face — everything needed to render it like a physical card. */
 export interface CardFace {
@@ -49,26 +51,13 @@ export interface CardFaceWeakness {
 }
 
 export interface CardFunctionQuery {
-  readonly attributes?: CardFunctionQueryAttributes;
-  readonly dexId?: number;
-  readonly evolveFrom?: string;
-  readonly functions?: readonly { readonly function: string; readonly target?: string }[];
+  readonly facets?: FacetSpec;
+  /** When true, `text` drives dense/sparse retrieval only; the parser is skipped. */
+  readonly facetsMaterialized?: boolean;
+  readonly format: Format;
   readonly limit?: number;
-  readonly regMarkMax?: string;
-  readonly regMarkMin?: string;
   readonly text?: string;
   readonly usageArchetype?: string;
-}
-
-export interface CardFunctionQueryAttributes {
-  /** Attack cost energy type — a card has an attack that costs this energy. Normalized at match time. */
-  readonly attackEnergy?: string;
-  readonly category?: "energy" | "pokemon" | "trainer";
-  readonly hpMax?: number;
-  readonly hpMin?: number;
-  readonly retreatMax?: number;
-  readonly stage?: "basic" | "stage1" | "stage2" | null;
-  readonly type?: string;
 }
 
 export interface CardFunctionResult {
@@ -87,10 +76,55 @@ export interface CardFunctionResult {
   readonly types: null | readonly string[];
 }
 
+export interface CardFunctionSearchResponse {
+  /** Facets the parser extracted from `text` this request; empty when materialized or parse failed. */
+  readonly parsedFacets: FacetSpec;
+  readonly results: readonly CardFunctionResult[];
+  /** Distinct names matching after facets, before `limit`. */
+  readonly totalMatching: number;
+}
+
+/**
+ * Hard, server-side filters on the card pool. Values within one facet OR
+ * together; different facets AND. Empty spec matches everything.
+ * Set values are canonical lower-case (energy types via `normalizeEnergyType`).
+ */
+export interface FacetSpec {
+  /** Card has an attack whose energy-cost count is in range. */
+  readonly attackCostCount?: NumericRange;
+  /** Card has an attack whose cost includes this energy. */
+  readonly attackEnergy?: ReadonlySet<string>;
+  readonly category?: ReadonlySet<"energy" | "pokemon" | "trainer">;
+  readonly energyType?: ReadonlySet<"basic" | "special">;
+  readonly functions?: ReadonlySet<FunctionSelector>;
+  readonly hasAbility?: boolean;
+  readonly hp?: NumericRange;
+  /** Lower-cased `card.suffix` — `ex` today. */
+  readonly mechanic?: ReadonlySet<string>;
+  readonly rarity?: ReadonlySet<string>;
+  readonly resistance?: ReadonlySet<string>;
+  readonly retreat?: NumericRange;
+  readonly setId?: ReadonlySet<string>;
+  readonly stage?: ReadonlySet<"basic" | "stage1" | "stage2">;
+  readonly trainerType?: ReadonlySet<"item" | "stadium" | "supporter" | "tool">;
+  readonly type?: ReadonlySet<string>;
+  readonly weakness?: ReadonlySet<string>;
+}
+
+/** A function verb, optionally narrowed to a target ("lock" vs "lock:item"). */
+export interface FunctionSelector {
+  readonly function: CardFunctionVerb;
+  readonly target?: string;
+}
+
+export interface NumericRange {
+  readonly max?: number;
+  readonly min?: number;
+}
+
 export interface ParsedCardFunctionQuery {
-  readonly attributes: CardFunctionQueryAttributes;
+  readonly facets: FacetSpec;
   readonly freeTextForVector: string;
-  readonly functions: readonly { readonly function: string; readonly target?: string }[];
   readonly tilt: SearchTilt;
 }
 

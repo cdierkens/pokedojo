@@ -34,7 +34,7 @@ import {
   VertexAiLive,
   VertexAiService,
 } from "@pokedojo/db";
-import { FORMATS } from "@pokedojo/logic";
+import { type FacetSpec, FORMATS } from "@pokedojo/logic";
 import { LOW_CONFIDENCE_THRESHOLD } from "@pokedojo/types";
 import { Effect, Layer, Option } from "effect";
 
@@ -86,7 +86,7 @@ const reclassifyFunctionsOption = Options.boolean("reclassify-functions").pipe(
 
 const formatOption = Options.choice("format", FORMATS).pipe(
   Options.withDefault("standard"),
-  Options.withDescription("Format whose legal pool to reclassify (default: standard)"),
+  Options.withDescription("Format whose legal pool to search or reclassify (default: standard)"),
 );
 
 const reclassifyLimitOption = Options.integer("limit").pipe(
@@ -270,9 +270,9 @@ export const cardsCommand = Command.make(
       // --- Function search ---------------------------------------------------
       if (Option.isSome(searchFunctions)) {
         const search = yield* CardFunctionSearch;
-        const results = yield* search.search({ limit: 20, text: searchFunctions.value });
+        const { parsedFacets, results, totalMatching } = yield* search.search({ format, limit: 20, text: searchFunctions.value });
         if (json) {
-          console.log(JSON.stringify({ query: searchFunctions.value, results }, null, 2));
+          console.log(JSON.stringify({ format, parsedFacets: facetsToJson(parsedFacets), query: searchFunctions.value, results, totalMatching }, null, 2));
           return;
         }
         if (results.length === 0) {
@@ -287,6 +287,7 @@ export const cardsCommand = Command.make(
             : "";
           console.log(`${r.name} (${r.cardId}) — score ${r.score.toFixed(3)}${usage}\n  ${badges}`);
         }
+        console.log(`Showing ${results.length} of ${totalMatching} ${format} card(s).`);
         return;
       }
 
@@ -363,3 +364,12 @@ export const cardsCommand = Command.make(
     ),
   ),
 );
+
+/** Sets don't serialize; expand them for --json output. */
+function facetsToJson(facets: FacetSpec): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(facets)) {
+    out[key] = value instanceof Set ? [...value] : value;
+  }
+  return out;
+}
