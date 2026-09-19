@@ -76,6 +76,14 @@ prone to conflation — a classifier or search change must keep them distinct:
   (`CARD_FUNCTION_DEFINITIONS`) — the single source of truth, injected into prompts and
   used for validation.
 
+### Mechanic facets come from `suffix`
+
+The only mechanic marker on our `cards` docs is `suffix` (`ex` / `EX`, lower-cased
+at match time). `subtypes` is `null` on every Standard-legal card today, so never
+derive Mega/Tera/ACE SPEC from it — if a new mechanic appears, it shows up as a
+new `suffix` value first. `energyType` is stored as tcgdex `Normal`/`Special`;
+the `energyType` facet exposes it as `basic`/`special`.
+
 ## 5. Where the domain facts live in code
 
 | Fact | Source of truth |

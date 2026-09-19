@@ -121,8 +121,11 @@ No Firestore emulator required. This is the point of the abstraction.
 | Read a kata | `DojoQueries` |
 | Read a scenario | `ScenarioQueries` |
 | Query meta prevalence / weighted archetypes | **No repo yet.** Ad-hoc BQ via `scripts/lib/meta-bq.ts` is currently the answer. If you need this in the web app, build a `MetaSnapshotQueries` repo + a transformer that projects weighted meta into Firestore. |
-| Search cards by function ("what heals a big ex") | `CardFunctionSearch.search` |
+| Search cards by function ("what heals a big ex") | `CardFunctionSearch.search({ format, text, facets?, facetsMaterialized? })` — `format` is required (pass a `Format`, never a regulation mark); returns `{ results, parsedFacets, totalMatching }` |
+| Hard-filter the card pool (type, stage, HP range, function verb…) | `FacetSpec` on the same call. Values OR within a facet, AND across; `matchesFacets`/`unionFacets` in `@pokedojo/logic` are the pure primitives. Facet queries filter the whole cached legal pool, so a narrow filter never under-fills `limit` |
+| Re-run a search whose facets are already in URL state | pass `facetsMaterialized: true` — skips the Gemini parse; `parsedFacets` comes back `{}` |
 | Look up a card's function classification | `CardFunctionQueries.getForCard` |
+| Read every classification at once (cache it) | `CardFunctionQueries.listAll` |
 | Review low-confidence classifications | `CardFunctionQueries.listLowConfidence` |
 
 ## When the data you need isn't in Firestore
