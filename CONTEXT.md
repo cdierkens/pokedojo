@@ -115,7 +115,8 @@ External APIs ──→ Source ──→ BigQuery (raw_items) ──→ Transfor
 - **Source item ID**: Per-source dedupe key (combined with `source` + `content_type`). Must be stable across runs.
 - **Transformer / Normalizer**: A pipeline that reads BQ raw data and writes app-ready Firestore documents. Multi-pass capable. Examples: `card-normalizer`, `standings-normalizer`, `decision-trainer`.
 - **Firestore read model**: App-facing normalized collections (`cards`, `sets`, `standings`, `scenarios`). Derived from BigQuery — never hand-edited.
-- **Card function**: A card's functional role as a relation `function × target × source × scope` (e.g. heal-damage-item-active), stored in the `card_functions` collection and driving the function-search Toolbelt tool.
+- **Card function**: A card's functional role as a relation `function × target × source × scope` (e.g. heal-damage-item-active), stored in the `card_functions` collection and driving the function-search Toolbelt tool. The single LLM-classified source of truth for what a card *does*.
+- **Card role (axis)**: A coarse strategic bucket (e.g. draw-search, gust-targeting) used by Deck Audit to judge deck coverage. Roles are *derived* from card functions via a partial verb→axis mapping in `packages/logic` — never classified independently. A verb with no evidence-backed axis maps to nothing rather than being forced into a bucket. _Avoid:_ a second LLM prompt for roles; `card_roles` as an independently-written collection.
 - **Work unit**: A single item discovered by a source and processed independently (via Cloud Tasks in prod). Processing MUST be idempotent.
 - **Watermark**: Source-specific cursor/state stored after a completed run. Enables incremental discovery.
 - **Ingest run**: Firestore-tracked lifecycle for one source execution. Has status, counts, metadata, mutex, TTL.
@@ -143,8 +144,9 @@ External APIs ──→ Source ──→ BigQuery (raw_items) ──→ Transfor
 
 ### Pokémon TCG terms (code-relevant)
 
+- **Format**: A top-level legality dimension a player selects (Standard, Expanded, GLC, …). Every card pool, search index, and legality check is parameterized by format via `isLegal(card, format)` in `packages/logic` — never a hardcoded mark threshold at call sites. Deck-level format rules (GLC singleton/one-type/ban list) live in deck tooling, not in card search. Only Standard is populated today. _Avoid:_ "mode", "rotation" (rotation is the *event* that changes Standard's pool).
 - **Standard rotation**: Only cards with certain regulation marks are legal in Standard format. Drives deck checker legality.
-- **Regulation mark**: Letter printed on modern cards (D, E, F, G, H, I) determining format legality. Standard currently allows G+.
+- **Regulation mark**: Letter printed on modern cards (D, E, F, G, H, I, J) determining format legality. Standard currently allows H+. Cards with no mark (e.g. Classic Collection reprints) are never Standard-legal.
 - **Reprint legality**: A card with the same name in a newer legal set makes ALL printings of that name Standard-legal. Key for deck checker correctness.
 - **Card identity vs printing**: "Charizard ex" (gameplay name) ≠ `sv03-006` (specific printing ID). Reprints share identity but have different printing IDs.
 - **Type vs attack energy cost**: A Pokémon's `types` is its *own* type(s); an attack's `cost` is the *energy required to use it*. Both use the same 11 canonical TCG energy names (`Grass, Fire, Water, Lightning, Psychic, Fighting, Darkness, Metal, Fairy, Dragon, Colorless`). Search queries normalize colloquial alternates of the *same* TCG type (dark→Darkness, electric→Lightning, steel→Metal), never game-type→TCG-type mappings. _Avoid:_ treating "dark pokemon" (type) as "dark-energy attack" (cost).
