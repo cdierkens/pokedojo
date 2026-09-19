@@ -287,6 +287,24 @@ where `m=1` means "facets materialized". Loader flow:
 This makes the "parse once" rule a property of the URL, so back/forward, sharing,
 and reload all behave.
 
+### 2.5 Amendments from the PR-2 audit (2026-09-19)
+
+Resolved after PR 1 shipped and the live data / engine were inspected. These
+override §2.1–2.4 where they conflict.
+
+| # | Decision | Evidence / rationale |
+|---|---|---|
+| D8 | **Pool-first only when facets are active.** If `effective` has any facet, enumerate the cached legal pool, `matchesFacets`, then score; dense/sparse scores come from the existing top-200 lists (undefined otherwise → rank by structured + play rate). Unfiltered text queries keep retrieve-then-filter and `MAX_CANDIDATES`. | Fixes the real defect (text + filter under-fills `limit`) without re-tuning fusion for every query. §2.3.3 "remove `MAX_CANDIDATES`" is withdrawn. |
+| D9 | `functions` facet keeps **verb × optional target**: `ReadonlySet<FunctionSelector>` where `FunctionSelector = { function: CardFunctionVerb; target?: string }`; equality on both fields; a selector without target matches any target. Serialized in URLs as `fn=lock:item,draw`. | Targets are a bounded per-verb taxonomy (`taxonomy.ts`), the parser emits them today ("item lock" vs "retreat lock"), and the live `entryMatches` already honors them. Flattening to verbs would regress search. |
+| D10 | `mechanic` derives from `card.suffix` only, lower-cased; `EX`→`ex`. Today the only value is `ex` (535 cards). `subtypes` is `null` on all 3,025 legal cards and is ignored. | Data inspection. The spec's "Mega, Tera, ACE SPEC" list has no source field yet; facet stays `ReadonlySet<string>` so new suffixes appear without a code change. |
+| D11 | `energyType` facet values are `"basic" \| "special"`, mapped from tcgdex `Normal`/`Special` in `matchesFacets`. `stage`/`category`/`trainerType` compare case-insensitively against stored `Basic`/`Stage1`/`Pokemon`/`Supporter`. | Stored casing differs from spec literals; normalize at match time like `matchesAttributes` does now. |
+| D12 | `dexId`, `evolveFrom`, `regMarkMin`, `regMarkMax` are **dropped** from the query; `format` replaces the reg-mark pair. Pool = `legalNamesFor(cards, format)` ∩ `isLegalPrinting`. | Zero callers (web route and `ops cards` pass `text` only). This is the last inline `"H"` site. |
+| D13 | Parser failure with `facetsMaterialized: false` degrades to `parsedFacets: {}` and dense/sparse over raw `text` (as today); it is **not** an error. `FormatNotPopulatedError` and `CardFunctionSearchError` are the only failures. | Keeps search available when Gemini is down; the loader still redirects to `m=1` so the failure is not retried on every reload. |
+
+Callers to update in PR 2: `apps/web/app/routes/toolbelt.card-search.tsx` (loader
+contract §2.4; UI unchanged until PR 3), `scripts/commands/cards.ts` (`--format`
+already exists on the command; pass it).
+
 ---
 
 ## PR 3 — UI
@@ -328,5 +346,5 @@ Rarity, Artist.
 ## Open items for planning (not design)
 
 - Confidence threshold for D6 (start 0.6; tune from review queue).
-- Whether `mechanic` derives from `suffix`, `subtypes`, or both (inspect data).
+- ~~Whether `mechanic` derives from `suffix`, `subtypes`, or both~~ — resolved: D10.
 - Cloud Run memory headroom when the transformer appends to the embedding blob.
