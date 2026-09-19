@@ -53,10 +53,9 @@ export function deriveRoleMap(
   opts?: DeriveRolesOptions,
 ): CardRoleMap {
   const out = new Map<string, readonly CardRoleEntry[]>();
-  for (const [cardId, entries] of functions) {
-    const roles = deriveRoles(entries, opts);
-    if (roles.length > 0) out.set(cardId, roles);
-  }
+  // Classified cards with no mapped axis stay in the map (as []) so callers can
+  // tell "classified, contributes nothing" from "not classified".
+  for (const [cardId, entries] of functions) out.set(cardId, deriveRoles(entries, opts));
   return out;
 }
 

@@ -47,9 +47,10 @@ describe("deriveRoles", () => {
 });
 
 describe("deriveRoleMap", () => {
-  it("maps every card and omits cards with no axis", () => {
+  it("keeps every classified card, with an empty role list when no verb maps to an axis", () => {
     const map = deriveRoleMap(new Map([["A", [entry("heal", 0.3)]], ["B", [entry("prize", 0.3)]]]));
-    expect([...map.keys()]).toEqual(["A"]);
+    expect([...map.keys()]).toEqual(["A", "B"]);
     expect(map.get("A")).toEqual([{ axis: "recovery-tech", strength: 3 }]);
+    expect(map.get("B")).toEqual([]);
   });
 });
