@@ -1,5 +1,6 @@
-/** The regulation mark at which Standard legality begins (H-on). */
-export const STANDARD_REG_MARK = "H";
+import { STANDARD_REG_MARK } from "../format/format.js";
+
+export { STANDARD_REG_MARK };
 
 /**
  * Uppercase and validate a regulation mark. Regulation marks are single
