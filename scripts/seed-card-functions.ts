@@ -15,7 +15,7 @@ import {
   type CardSearchResult,
   getDb,
 } from "@pokedojo/db";
-import { tokenize } from "@pokedojo/logic";
+import { isLegalPrinting, tokenize } from "@pokedojo/logic";
 import { Effect, Layer } from "effect";
 
 type SeedEntry = Omit<CardFunctionEntry, "primary">;
@@ -291,9 +291,7 @@ function applyPrimary(
 function latestStandard(
   matches: readonly CardSearchResult[],
 ): CardSearchResult | null {
-  const std = matches.filter(
-    (m) => m.regulationMark !== null && m.regulationMark >= "H",
-  );
+  const std = matches.filter((m) => isLegalPrinting(m, "standard"));
   if (std.length === 0) return matches[0] ?? null;
   let best: CardSearchResult | null = null;
   for (const cur of std) {
