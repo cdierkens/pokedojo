@@ -72,6 +72,15 @@ export function makeCardFunctionQueries(
         return map;
       }),
 
+    listClassifiedIds: () =>
+      Effect.tryPromise({
+        catch: (err) => classifyFirestoreError("cardFunctions.listClassifiedIds", err),
+        try: async () => {
+          const snapshot = await db.collection(COLLECTION).select().get();
+          return new Set(snapshot.docs.map((d) => d.id));
+        },
+      }),
+
     listLowConfidence: (threshold, limit) =>
       Effect.gen(function* () {
         const snapshot = yield* Effect.tryPromise({

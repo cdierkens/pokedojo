@@ -290,6 +290,7 @@ const CARD_FUNCTIONS: CardFunctionQueries = {
     }
     return Effect.succeed(map);
   },
+  listClassifiedIds: () => Effect.succeed(new Set<string>()),
   listLowConfidence: () => Effect.succeed([]),
 };
 

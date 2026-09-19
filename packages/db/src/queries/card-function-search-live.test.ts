@@ -59,6 +59,7 @@ const FUNCTIONS: CardFunctionQueries = {
   findByFunction: (fn) => Effect.succeed(fn === "heal" ? ["SSP-076"] : []),
   getForCard: () => Effect.succeed(null),
   getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]]])),
+  listClassifiedIds: () => Effect.succeed(new Set<string>()),
   listLowConfidence: () => Effect.succeed([]),
 };
 
@@ -146,6 +147,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed(["SSP-076"]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]]])),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const search = makeCardFunctionSearch({
@@ -176,6 +178,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed(["SSP-076"]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]]])),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
@@ -201,6 +204,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed(["SSP-076"]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]]])),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
@@ -226,6 +230,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed(["SSP-076"]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]]])),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
@@ -254,6 +259,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed(["SSP-076"]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]]])),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
@@ -279,6 +285,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed(["SSP-076"]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]]])),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
@@ -304,6 +311,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed(["SSP-076"]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]]])),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
@@ -336,6 +344,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed(["SSP-076"]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]]])),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
@@ -361,6 +370,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed(["SSP-076"]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]]])),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const parser: CardFunctionQueryParser = {
@@ -391,6 +401,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed([]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map()),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const repository: CardRepository = {
@@ -425,6 +436,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed(["SSP-076", "SSP-077"]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]], ["SSP-077", [HEAL_ENTRY]]])),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
@@ -451,6 +463,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed(["SSP-076", "SSP-077"]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]], ["SSP-077", [HEAL_ENTRY]]])),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
@@ -480,6 +493,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed([]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map()),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const repository: CardRepository = {
@@ -516,6 +530,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed([]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map()),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const repository: CardRepository = {
@@ -550,6 +565,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed(["SSP-076", "SSP-077"]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]], ["SSP-077", [HEAL_ENTRY]]])),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
@@ -576,6 +592,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed(["SSP-076", "SSP-077"]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]], ["SSP-077", [HEAL_ENTRY]]])),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
@@ -602,6 +619,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed(["SSP-076", "SSP-077"]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]], ["SSP-077", [HEAL_ENTRY]]])),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
@@ -631,6 +649,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed([]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map()),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const repository: CardRepository = {
@@ -663,6 +682,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed([]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map()),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const repository: CardRepository = {
@@ -747,6 +767,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed(["SSP-076", "SSP-077"]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]], ["SSP-077", [HEAL_ENTRY]]])),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const search = makeCardFunctionSearch({
@@ -776,6 +797,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed(["SSP-100", "SSP-101"]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map([["SSP-100", [HEAL_ENTRY]], ["SSP-101", [HEAL_ENTRY]]])),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const profiles: ArchetypeProfileQueries = {
@@ -827,6 +849,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed(["SSP-100", "SSP-101"]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map([["SSP-100", [HEAL_ENTRY]], ["SSP-101", [HEAL_ENTRY]]])),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const index: EmbeddingIndex = {
@@ -899,6 +922,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed(["OLD-001"]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map([["OLD-001", [HEAL_ENTRY]]])),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const repository: CardRepository = {
@@ -950,6 +974,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed(["OLD-001", "NEW-001"]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map([["NEW-001", [HEAL_ENTRY]], ["OLD-001", [HEAL_ENTRY]]])),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const repository: CardRepository = {
@@ -986,6 +1011,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed(["SSP-076"]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map([["SSP-076", [lockItemEntry]]])),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const parser: CardFunctionQueryParser = {
@@ -1014,6 +1040,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed(["SSP-076"]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map([["SSP-076", [lockRetreatEntry]]])),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const parser: CardFunctionQueryParser = {
@@ -1042,6 +1069,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed(["SSP-076"]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map([["SSP-076", [lockGenericEntry]]])),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const parser: CardFunctionQueryParser = {
@@ -1070,6 +1098,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed(["SSP-076"]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map([["SSP-076", [lockEntry]]])),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const parser: CardFunctionQueryParser = {
@@ -1089,6 +1118,7 @@ describe("CardFunctionSearch", () => {
       findByFunction: () => Effect.succeed(["SSP-076"]),
       getForCard: () => Effect.succeed(null),
       getForCards: () => Effect.succeed(new Map()),
+      listClassifiedIds: () => Effect.succeed(new Set<string>()),
       listLowConfidence: () => Effect.succeed([]),
     };
     const search = makeCardFunctionSearch({
