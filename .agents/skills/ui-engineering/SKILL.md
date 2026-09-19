@@ -48,6 +48,10 @@ Full spec: `docs/agents/ui-guidelines.md`.
 | `EmptyState` | icon + title + optional action for zero results |
 | `PageSpinner` | full-page/section pending |
 | `Callout` | inline info/warn/error notice |
+| `Dialog` / `ConfirmDialog` | react-aria modal; `Dialog` has header/body/footer slots |
+| `ToggleChipGroup` | multi-select chips, OR within group |
+| `RangeInput` | min/max numeric pair |
+| `FilterChip` / `ResultCount` | active-filter chip with remove; result summary |
 
 ## Do
 
