@@ -230,7 +230,7 @@ skill (`.agents/skills/ui-engineering/`) before writing any UI.
 ## Data Architecture (write vs read)
 
 - **Write side (raw):** sources in `apps/ingest/src/sources/` land raw rows in BigQuery `pokedojo_ingest.raw_items`.
-- **Projection:** transformers in `apps/ingest/src/transform/` read BQ and write normalized docs to Firestore collections (`cards`, `sets`, `card_roles`, `archetype_profiles`, `glossary`, `scenarios`, `belts`, `katas`, …).
+- **Projection:** transformers in `apps/ingest/src/transform/` read BQ and write normalized docs to Firestore collections (`cards`, `sets`, `card_functions`, `archetype_profiles`, `glossary`, `scenarios`, `belts`, `katas`, …).
 - **Read side:** everything else — CLI (`scripts/`), web loaders, downstream transformers, agent tools — consumes Firestore via Effect services from `@pokedojo/db`. **Never `new BigQuery()` in an app path.** See `agent-patterns/reading-data.md`.
 
 ## Workflow

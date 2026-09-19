@@ -47,6 +47,12 @@ Verify every card claim against the source of truth. Never rely on training data
   a legal name is legal — but the search/dedup returns the H-on print (current text).
 - **Regulation marks:** `D`…`J` (letter printed on modern cards). Standard = H-on.
   Older cards have `null` regulationMark.
+- **Legality is a function of format** (`Format` in `@pokedojo/logic`): use
+  `isLegalPrinting(card, format)` / `legalNamesFor(cards, format)`.
+  `FORMAT_RULES.standard.regMarkMin` is the single owner of the Standard floor
+  (currently `"H"`) — never compare `regulationMark` inline. A `null` mark (e.g. 30th
+  Anniversary sets) is never Standard-legal. Only Standard has a populated pool today;
+  other formats fail with `FormatNotPopulatedError`.
 - **Errata:** a reprint with functionally changed text means the old printing must be
   played with the newest wording. Search always surfaces the H-on print, so errata is a
   deck-checker concern, not a search concern — but the *function* must match the current
