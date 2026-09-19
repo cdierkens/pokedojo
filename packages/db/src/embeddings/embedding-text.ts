@@ -7,7 +7,8 @@ export const EmbeddingCardDocSchema = Schema.Struct({
     type: Schema.optional(Schema.String),
   }))),
   attacks: Schema.NullOr(Schema.Array(Schema.Struct({
-    damage: Schema.optional(Schema.String),
+    // Firestore stores tcgdex damage as a number; legacy docs may have strings.
+    damage: Schema.optional(Schema.Union(Schema.String, Schema.Number)),
     effect: Schema.optional(Schema.String),
     name: Schema.optional(Schema.String),
   }))),

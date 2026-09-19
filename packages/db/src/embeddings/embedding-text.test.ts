@@ -1,6 +1,25 @@
+import { Effect } from "effect";
+import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { buildEmbeddingText } from "./embedding-text.js";
+import { buildEmbeddingText, EmbeddingCardDocSchema } from "./embedding-text.js";
+
+describe("EmbeddingCardDocSchema", () => {
+  it("accepts numeric attack damage as stored in Firestore", async () => {
+    const doc = await Effect.runPromise(
+      Schema.decodeUnknown(EmbeddingCardDocSchema, { onExcessProperty: "ignore" })({
+        abilities: null,
+        attacks: [{ damage: 30, effect: "Switch.", name: "Poke" }],
+        category: "Pokemon",
+        docId: "X-001",
+        effect: null,
+        name: "Testmon",
+        stage: "Basic",
+      }),
+    );
+    expect(doc.attacks?.[0]?.damage).toBe(30);
+  });
+});
 
 describe("buildEmbeddingText", () => {
   it("joins name, stage/category, effect, abilities and attacks", () => {
