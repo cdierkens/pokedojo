@@ -10,6 +10,8 @@ export { getDb, Timestamp };
 export type { ScoredCard } from "./embeddings/embedding-index.js";
 export { embeddingsObjectPath, EmbeddingStore, EmbeddingStoreError, EmbeddingStoreLive, makeEmbeddingStore } from "./embeddings/embedding-store.js";
 export type { BlobIO, EmbeddingRow } from "./embeddings/embedding-store.js";
+export { buildEmbeddingText, EmbeddingCardDocSchema } from "./embeddings/embedding-text.js";
+export type { EmbeddingCardDoc } from "./embeddings/embedding-text.js";
 export { FirestoreClient, FirestoreClientLive } from './firestore-client.js';
 export type { FirestoreClient as FirestoreClientType } from './firestore-client.js';
 export { WAITLIST_COLLECTION } from './firestore.js';
