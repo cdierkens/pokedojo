@@ -147,15 +147,26 @@ export default function CardSearchRoute() {
         {[...facetsToParams(facets).entries()].map(([key, value]) => (
           <input key={key} name={key} type="hidden" value={value} />
         ))}
-        <Input
-          className="h-12 text-lg"
-          defaultValue={q}
-          disabled={isSearching}
-          key={q}
-          name="q"
-          placeholder='e.g. "what accelerates energy for three colors", "heal a big ex"'
-          type="text"
-        />
+        <div className="flex min-w-0 flex-1">
+          <Input
+            className="h-12 rounded-r-none border-r-0 text-lg focus-visible:z-10"
+            defaultValue={q}
+            disabled={isSearching}
+            key={q}
+            name="q"
+            placeholder='e.g. "what accelerates energy for three colors", "heal a big ex"'
+            type="text"
+          />
+          <Button
+            aria-label="Search"
+            className="h-12 w-12 shrink-0 rounded-l-none px-0"
+            isLoading={isSearching}
+            size="lg"
+            type="submit"
+          >
+            {isSearching ? null : <Search className="h-5 w-5" />}
+          </Button>
+        </div>
         <div className="flex gap-2">
           <div className="w-36 shrink-0">
             <Select
@@ -179,7 +190,7 @@ export default function CardSearchRoute() {
           </div>
           <Button
             aria-label={chips.length > 0 ? `Filters, ${chips.length} active` : "Filters"}
-            className="h-12 shrink-0 gap-2"
+            className="h-12 flex-1 gap-2 sm:flex-none"
             onClick={() => setFiltersOpen(true)}
             size="lg"
             type="button"
@@ -188,10 +199,6 @@ export default function CardSearchRoute() {
             <SlidersHorizontal className="h-4 w-4" />
             Filters
             {chips.length > 0 ? <Badge variant="brand">{chips.length}</Badge> : null}
-          </Button>
-          <Button className="h-12 shrink-0" isLoading={isSearching} size="lg" type="submit">
-            {isSearching ? null : <Search className="h-4 w-4" />}
-            Search
           </Button>
         </div>
       </Form>
@@ -259,7 +266,7 @@ export default function CardSearchRoute() {
               const secondary = r.matchedEntries.filter((e) => e !== primary);
               return (
                 <li className="rounded-xl border border-border/50 bg-surface-raised p-5" key={r.cardId}>
-                  <CardFace card={r.card} />
+                  <CardFace card={r.card} zoomOnHover />
 
                   <div className="mt-3 flex flex-col items-end gap-1.5">
                     <div className="flex flex-wrap justify-end gap-2">
