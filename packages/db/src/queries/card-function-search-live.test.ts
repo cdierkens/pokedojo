@@ -1,6 +1,6 @@
 import type { CardFunctionEntry } from "@pokedojo/types";
 
-import { CardRepository } from "@pokedojo/logic";
+import { CardRepository, type FacetSpec } from "@pokedojo/logic";
 import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 
@@ -9,6 +9,7 @@ import { VertexAiError, VertexAiService } from "../llm/vertex.js";
 import { type ArchetypeProfileDoc, ArchetypeProfileQueries } from "./archetype-profiles.js";
 import { CardFunctionParseError, CardFunctionQueryParser } from "./card-function-parser.js";
 import {
+  type CardFunctionSearchDeps,
   CardFunctionSearchLayer,
   CardFunctionSearchLive,
   computePlayRates,
@@ -17,7 +18,7 @@ import {
 } from "./card-function-search-live.js";
 import { CardFunctionSearch } from "./card-function-search.js";
 import { CardFunctionQueries } from "./card-functions.js";
-import { CardSearch } from "./card-search.js";
+import { CardSearch, type CardSearchResult } from "./card-search.js";
 
 const HEAL_ENTRY: CardFunctionEntry = {
   confidence: 0.85,
@@ -29,8 +30,8 @@ const HEAL_ENTRY: CardFunctionEntry = {
   target: "damage",
 };
 
-const HEAL_CARD = {
-  abilities: null, attacks: null, category: "trainer", dexId: null, docId: "SSP-076",
+const HEAL_CARD: CardSearchResult = {
+  abilities: null, attacks: null, category: "Trainer", dexId: null, docId: "SSP-076",
   effect: "Heal 100 damage from your Active Pokémon.", energyType: null, evolveFrom: null,
   hp: null, image: null, liveCode: null, localId: null, name: "Jumbo Ice Cream", rarity: null, regulationMark: "H",
   resistances: null, retreat: null, searchTokens: ["heal", "100", "damage", "active", "pokemon"],
@@ -38,51 +39,22 @@ const HEAL_CARD = {
   types: null, weaknesses: null,
 };
 
-const ATTACKER_CARD = {
+const ATTACKER_CARD: CardSearchResult = {
   ...HEAL_CARD,
+  category: "Pokemon",
   docId: "SSP-200",
   effect: null,
+  hp: 120,
   name: "Random Attacker",
   searchTokens: ["random", "attacker"],
+  stage: "Basic",
+  trainerType: null,
+  types: ["Fire"],
 };
 
-const CARD_SEARCH: CardSearch = {
-  getByDocId: (id) => Effect.succeed(id === "SSP-076" ? HEAL_CARD : ATTACKER_CARD),
-  getByRef: () => Effect.succeed(null),
-  getByRefs: () => Effect.succeed([]),
-  listStandard: () => Effect.succeed([]),
-  searchByToken: () => Effect.succeed([]),
-  searchByTokens: () => Effect.succeed([HEAL_CARD]),
-};
+const HEAL_FACETS: FacetSpec = { functions: new Set([{ function: "heal" }]) };
 
-const FUNCTIONS: CardFunctionQueries = {
-  findByFunction: (fn) => Effect.succeed(fn === "heal" ? ["SSP-076"] : []),
-  getForCard: () => Effect.succeed(null),
-  getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]]])),
-  listClassifiedIds: () => Effect.succeed(new Set<string>()),
-  listLowConfidence: () => Effect.succeed([]),
-};
-
-const INDEX: EmbeddingIndex = {
-  getVector: () => Effect.succeed(null),
-  search: () => Effect.succeed([{ cardId: "SSP-200", score: 0.9 }, { cardId: "SSP-076", score: 0.6 }]),
-  searchWithin: () => Effect.succeed([]),
-  size: () => Effect.succeed(2),
-};
-
-const PROFILES: ArchetypeProfileQueries = {
-  listAll: () => Effect.succeed([]),
-};
-
-const PARSER: CardFunctionQueryParser = {
-  parse: () =>
-    Effect.succeed({
-      attributes: {},
-      freeTextForVector: "heal damage",
-      functions: [{ function: "heal" }],
-      tilt: "structured",
-    }),
-};
+const PROFILES: ArchetypeProfileQueries = { listAll: () => Effect.succeed([]) };
 
 const VERTEX: VertexAiService = {
   embedBatch: () => Effect.succeed([]),
@@ -91,1126 +63,346 @@ const VERTEX: VertexAiService = {
   generateJson: () => Effect.succeed({}),
 };
 
-const REPOSITORY: CardRepository = {
-  getAllSets: () => Effect.die("not used"),
-  getAllStandardCardNames: () => Effect.succeed(["Jumbo Ice Cream", "Random Attacker", "Newer Heal"]),
-  getCard: () => Effect.die("not used"),
-  getCardsByName: () => Effect.die("not used"),
-  getSetByLiveCode: () => Effect.die("not used"),
-  getStandardPrintsByName: () => Effect.die("not used"),
-};
+interface Fixture {
+  readonly calls: { embed: number; listAll: number; listStandard: number; parse: number };
+  readonly deps: CardFunctionSearchDeps;
+}
+
+interface FixtureOptions {
+  readonly dense?: readonly { readonly cardId: string; readonly score: number }[];
+  readonly entries?: ReadonlyMap<string, readonly CardFunctionEntry[]>;
+  readonly legalNames?: readonly string[];
+  readonly parsed?: { readonly facets: FacetSpec; readonly freeTextForVector: string; readonly tilt: "dense" | "none" | "sparse" | "structured" };
+  readonly pool?: readonly CardSearchResult[];
+  readonly profiles?: readonly ArchetypeProfileDoc[];
+  readonly sparse?: readonly CardSearchResult[];
+}
+
+function fixture(opts: FixtureOptions = {}): Fixture {
+  const pool = opts.pool ?? [HEAL_CARD, ATTACKER_CARD];
+  const entries = opts.entries ?? new Map([["SSP-076", [HEAL_ENTRY]]]);
+  const legalNames = opts.legalNames ?? pool.map((c) => c.name);
+  const calls = { embed: 0, listAll: 0, listStandard: 0, parse: 0 };
+
+  const cards: CardSearch = {
+    getByDocId: (id) => Effect.succeed(pool.find((c) => c.docId === id) ?? null),
+    getByRef: () => Effect.succeed(null),
+    getByRefs: () => Effect.succeed([]),
+    listStandard: () => Effect.sync(() => { calls.listStandard++; return [...pool]; }),
+    searchByToken: () => Effect.succeed([]),
+    searchByTokens: () => Effect.succeed([...(opts.sparse ?? [HEAL_CARD])]),
+  };
+  const functions: CardFunctionQueries = {
+    findByFunction: () => Effect.succeed([]),
+    getForCard: () => Effect.succeed(null),
+    getForCards: () => Effect.succeed(new Map()),
+    listAll: () => Effect.sync(() => { calls.listAll++; return entries; }),
+    listClassifiedIds: () => Effect.succeed(new Set<string>()),
+    listLowConfidence: () => Effect.succeed([]),
+  };
+  const index: EmbeddingIndex = {
+    getVector: () => Effect.succeed(null),
+    search: () => Effect.succeed(opts.dense ?? [{ cardId: "SSP-200", score: 0.9 }, { cardId: "SSP-076", score: 0.6 }]),
+    searchWithin: () => Effect.succeed([]),
+    size: () => Effect.succeed(2),
+  };
+  const parser: CardFunctionQueryParser = {
+    parse: () => Effect.sync(() => {
+      calls.parse++;
+      return opts.parsed ?? { facets: HEAL_FACETS, freeTextForVector: "heal damage", tilt: "structured" };
+    }),
+  };
+  const vertex: VertexAiService = {
+    ...VERTEX,
+    embedText: () => Effect.sync(() => { calls.embed++; return [1, 0, 0]; }),
+  };
+  const repository: CardRepository = {
+    getAllSets: () => Effect.die("not used"),
+    getAllStandardCardNames: () => Effect.succeed(legalNames),
+    getCard: () => Effect.die("not used"),
+    getCardsByName: () => Effect.die("not used"),
+    getSetByLiveCode: () => Effect.die("not used"),
+    getStandardPrintsByName: () => Effect.die("not used"),
+  };
+  const profiles: ArchetypeProfileQueries = { listAll: () => Effect.succeed(opts.profiles ?? []) };
+
+  return { calls, deps: { cards, functions, index, parser, profiles, repository, vertex } };
+}
+
+const run = (deps: CardFunctionSearchDeps, query: Parameters<CardFunctionSearch["search"]>[0]) =>
+  Effect.runPromise(makeCardFunctionSearch(deps).search(query));
 
 describe("CardFunctionSearch", () => {
-  it("ranks the structured function match above the dense-only match", async () => {
-    const search = makeCardFunctionSearch({
-      cards: CARD_SEARCH,
-      functions: FUNCTIONS,
-      index: INDEX,
-      parser: PARSER,
-      profiles: PROFILES,
-      repository: REPOSITORY,
-      vertex: VERTEX,
-    });
+  it("fails with FormatNotPopulatedError for a format without a pool", async () => {
+    const { deps } = fixture();
+    const exit = await Effect.runPromiseExit(makeCardFunctionSearch(deps).search({ format: "expanded", text: "heal" }));
+    expect(exit._tag).toBe("Failure");
+    if (exit._tag === "Failure") {
+      expect(JSON.stringify(exit.cause)).toContain("FormatNotPopulatedError");
+    }
+  });
 
-    const results = await Effect.runPromise(
-      search.search({ text: "what heals damage" }),
-    );
+  it("ranks the structured function match and drops the dense-only card when a function facet is active", async () => {
+    const { deps } = fixture();
+    const { results, totalMatching } = await run(deps, { format: "standard", text: "what heals damage" });
 
-    expect(results.length).toBeGreaterThanOrEqual(1);
-    expect(results[0]?.cardId).toBe("SSP-076");
+    expect(results.map((r) => r.cardId)).toEqual(["SSP-076"]);
     expect(results[0]?.matchedEntries.map((e) => e.function)).toContain("heal");
+    expect(totalMatching).toBe(1);
   });
 
-  it("filters by attributes", async () => {
-    const search = makeCardFunctionSearch({
-      cards: CARD_SEARCH, functions: FUNCTIONS, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
+  it("returns the parser's facets so the caller can materialize them", async () => {
+    const { deps } = fixture();
+    const { parsedFacets } = await run(deps, { format: "standard", text: "what heals damage" });
+    expect([...(parsedFacets.functions ?? [])]).toEqual([{ function: "heal" }]);
+  });
+
+  it("skips the parser and reports empty parsedFacets when facets are materialized", async () => {
+    const { calls, deps } = fixture();
+    const { parsedFacets, results } = await run(deps, {
+      facets: HEAL_FACETS, facetsMaterialized: true, format: "standard", text: "what heals damage",
     });
-
-    const results = await Effect.runPromise(
-      search.search({ attributes: { category: "energy" } }),
-    );
-
-    expect(results).toHaveLength(0);
+    expect(calls.parse).toBe(0);
+    expect(parsedFacets).toEqual({});
+    expect(results.map((r) => r.cardId)).toEqual(["SSP-076"]);
   });
 
-  it("matches attributes case-insensitively (card data is capitalized)", async () => {
-    const capCard = { ...HEAL_CARD, category: "Trainer", stage: "Basic", types: ["Psychic"] };
-    const cards: CardSearch = {
-      getByDocId: () => Effect.succeed(capCard),
-      getByRef: () => Effect.succeed(null),
-      getByRefs: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([]),
-      searchByToken: () => Effect.succeed([]),
-      searchByTokens: () => Effect.succeed([capCard]),
-    };
-    const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed(["SSP-076"]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]]])),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const search = makeCardFunctionSearch({
-      cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
+  it("unions caller facets with parser facets (OR within a facet)", async () => {
+    const water = { ...ATTACKER_CARD, docId: "W-1", name: "Water Mon", types: ["Water"] };
+    const { deps } = fixture({
+      parsed: { facets: { type: new Set(["water"]) }, freeTextForVector: "mon", tilt: "none" },
+      pool: [HEAL_CARD, ATTACKER_CARD, water],
     });
-
-    const results = await Effect.runPromise(
-      search.search({
-        attributes: { category: "trainer", stage: "basic", type: "psychic" },
-        functions: [{ function: "heal" }],
-      }),
-    );
-
-    expect(results.map((r) => r.cardId)).toEqual(["SSP-076"]);
+    const { results } = await run(deps, { facets: { type: new Set(["fire"]) }, format: "standard", text: "mon" });
+    expect(results.map((r) => r.name).sort()).toEqual(["Random Attacker", "Water Mon"]);
   });
 
-  it("normalizes a colloquial type name against card.types", async () => {
-    const card = { ...HEAL_CARD, category: "pokemon", types: ["Darkness"] };
-    const cards: CardSearch = {
-      getByDocId: () => Effect.succeed(card),
-      getByRef: () => Effect.succeed(null),
-      getByRefs: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([]),
-      searchByToken: () => Effect.succeed([]),
-      searchByTokens: () => Effect.succeed([card]),
-    };
-    const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed(["SSP-076"]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]]])),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
+  it("filters by category, stage and type case-insensitively against stored card data", async () => {
+    const { deps } = fixture({ parsed: { facets: {}, freeTextForVector: "x", tilt: "none" } });
+    const none = await run(deps, { facets: { category: new Set(["energy"]) }, format: "standard" });
+    expect(none.results).toHaveLength(0);
+    expect(none.totalMatching).toBe(0);
 
-    const results = await Effect.runPromise(
-      search.search({ attributes: { type: "dark" }, functions: [{ function: "heal" }] }),
-    );
-
-    expect(results.map((r) => r.cardId)).toEqual(["SSP-076"]);
-  });
-
-  it("normalizes a colloquial attack energy name against attack cost", async () => {
-    const card = { ...HEAL_CARD, attacks: [{ cost: ["Lightning"], damage: "40", name: "Thunder" }], category: "pokemon" };
-    const cards: CardSearch = {
-      getByDocId: () => Effect.succeed(card),
-      getByRef: () => Effect.succeed(null),
-      getByRefs: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([]),
-      searchByToken: () => Effect.succeed([]),
-      searchByTokens: () => Effect.succeed([card]),
-    };
-    const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed(["SSP-076"]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]]])),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
-
-    const results = await Effect.runPromise(
-      search.search({ attributes: { attackEnergy: "electric" }, functions: [{ function: "heal" }] }),
-    );
-
-    expect(results.map((r) => r.cardId)).toEqual(["SSP-076"]);
+    const hit = await run(deps, {
+      facets: { category: new Set(["pokemon"]), stage: new Set(["basic"]), type: new Set(["fire"]) },
+      format: "standard",
+    });
+    expect(hit.results.map((r) => r.cardId)).toEqual(["SSP-200"]);
   });
 
   it("filters attack energy cost independently from the Pokémon's own type", async () => {
-    const waterFire = { ...HEAL_CARD, attacks: [{ cost: ["Fire"], damage: "40", name: "Flame" }], category: "pokemon", types: ["Water"] };
-    const cards: CardSearch = {
-      getByDocId: () => Effect.succeed(waterFire),
-      getByRef: () => Effect.succeed(null),
-      getByRefs: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([]),
-      searchByToken: () => Effect.succeed([]),
-      searchByTokens: () => Effect.succeed([waterFire]),
-    };
-    const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed(["SSP-076"]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]]])),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
-
-    const byType = await Effect.runPromise(search.search({ attributes: { type: "water" }, functions: [{ function: "heal" }] }));
-    expect(byType.map((r) => r.cardId)).toEqual(["SSP-076"]);
-
-    const byWaterCost = await Effect.runPromise(search.search({ attributes: { attackEnergy: "water" }, functions: [{ function: "heal" }] }));
-    expect(byWaterCost).toHaveLength(0);
-
-    const byFireCost = await Effect.runPromise(search.search({ attributes: { attackEnergy: "fire" }, functions: [{ function: "heal" }] }));
-    expect(byFireCost.map((r) => r.cardId)).toEqual(["SSP-076"]);
+    const card = { ...ATTACKER_CARD, attacks: [{ cost: ["Water", "Colorless"], name: "Splash" }], types: ["Water"] };
+    const { deps } = fixture({ pool: [card] });
+    const byWaterCost = await run(deps, { facets: { attackEnergy: new Set(["water"]) }, format: "standard" });
+    const byFireCost = await run(deps, { facets: { attackEnergy: new Set(["fire"]) }, format: "standard" });
+    const byType = await run(deps, { facets: { type: new Set(["water"]) }, format: "standard" });
+    expect(byWaterCost.results).toHaveLength(1);
+    expect(byFireCost.results).toHaveLength(0);
+    expect(byType.results).toHaveLength(1);
   });
 
-  it("rejects an attack energy filter for a card with no attacks", async () => {
-    const trainer = { ...HEAL_CARD, attacks: null, category: "trainer" };
-    const cards: CardSearch = {
-      getByDocId: () => Effect.succeed(trainer),
-      getByRef: () => Effect.succeed(null),
-      getByRefs: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([]),
-      searchByToken: () => Effect.succeed([]),
-      searchByTokens: () => Effect.succeed([trainer]),
-    };
-    const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed(["SSP-076"]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]]])),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
-
-    const results = await Effect.runPromise(
-      search.search({ attributes: { attackEnergy: "water" }, functions: [{ function: "heal" }] }),
-    );
-
-    expect(results).toHaveLength(0);
+  it("answers a facet-only query from the pool without calling the parser or embedder", async () => {
+    const { calls, deps } = fixture();
+    const { results } = await run(deps, { facets: { type: new Set(["fire"]) }, format: "standard" });
+    expect(results.map((r) => r.name)).toEqual(["Random Attacker"]);
+    expect(calls.parse).toBe(0);
+    expect(calls.embed).toBe(0);
   });
 
-  it("rejects a type filter for a card with no types", async () => {
-    const trainer = { ...HEAL_CARD, category: "trainer", types: null };
-    const cards: CardSearch = {
-      getByDocId: () => Effect.succeed(trainer),
-      getByRef: () => Effect.succeed(null),
-      getByRefs: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([]),
-      searchByToken: () => Effect.succeed([]),
-      searchByTokens: () => Effect.succeed([trainer]),
-    };
-    const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed(["SSP-076"]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]]])),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
-
-    const results = await Effect.runPromise(
-      search.search({ attributes: { type: "dark" }, functions: [{ function: "heal" }] }),
-    );
-
-    expect(results).toHaveLength(0);
+  it("orders facet-only results by play rate, then newest printing, then name", async () => {
+    const a = { ...ATTACKER_CARD, docId: "A", name: "Alpha", regulationMark: "H" };
+    const b = { ...ATTACKER_CARD, docId: "B", name: "Beta", regulationMark: "I" };
+    const c = { ...ATTACKER_CARD, docId: "C", name: "Charlie", regulationMark: "H" };
+    const { deps } = fixture({
+      pool: [a, b, c],
+      profiles: [makeProfile({
+        coreCards: [{ avgCopies: 4, category: "pokemon", name: "Charlie", weightedInclusion: 0.9 }],
+      })],
+    });
+    const { results } = await run(deps, { facets: { type: new Set(["fire"]) }, format: "standard" });
+    expect(results.map((r) => r.name)).toEqual(["Charlie", "Beta", "Alpha"]);
   });
 
-  it("matches attack energy against any cost slot, including mixed costs", async () => {
-    const mixed = { ...HEAL_CARD, attacks: [{ cost: ["Water", "Colorless"], damage: "30", name: "Splash" }], category: "pokemon" };
-    const cards: CardSearch = {
-      getByDocId: () => Effect.succeed(mixed),
-      getByRef: () => Effect.succeed(null),
-      getByRefs: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([]),
-      searchByToken: () => Effect.succeed([]),
-      searchByTokens: () => Effect.succeed([mixed]),
-    };
-    const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed(["SSP-076"]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]]])),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
-
-    const results = await Effect.runPromise(
-      search.search({ attributes: { attackEnergy: "water" }, functions: [{ function: "heal" }] }),
-    );
-
-    expect(results.map((r) => r.cardId)).toEqual(["SSP-076"]);
+  it("returns every facet match even when none are in the dense/sparse top-k (no under-fill)", async () => {
+    const fire = (i: number) => ({ ...ATTACKER_CARD, docId: `F-${i}`, name: `Fire ${i}`, searchTokens: [] });
+    const { deps } = fixture({
+      dense: [{ cardId: "SSP-076", score: 0.9 }],
+      parsed: { facets: { type: new Set(["fire"]) }, freeTextForVector: "burn", tilt: "none" },
+      pool: [HEAL_CARD, fire(1), fire(2), fire(3)],
+      sparse: [HEAL_CARD],
+    });
+    const { results, totalMatching } = await run(deps, { format: "standard", text: "fire pokemon burn" });
+    expect(totalMatching).toBe(3);
+    expect(results.map((r) => r.name).sort()).toEqual(["Fire 1", "Fire 2", "Fire 3"]);
   });
 
-  it("matches attack energy when any attack costs that energy", async () => {
-    const twoAttacks = {
-      ...HEAL_CARD,
-      attacks: [
-        { cost: ["Colorless"], damage: "10", name: "Tackle" },
-        { cost: ["Water"], damage: "20", name: "Splash" },
-      ],
-      category: "pokemon",
-    };
-    const cards: CardSearch = {
-      getByDocId: () => Effect.succeed(twoAttacks),
-      getByRef: () => Effect.succeed(null),
-      getByRefs: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([]),
-      searchByToken: () => Effect.succeed([]),
-      searchByTokens: () => Effect.succeed([twoAttacks]),
-    };
-    const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed(["SSP-076"]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]]])),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
-
-    const results = await Effect.runPromise(
-      search.search({ attributes: { attackEnergy: "water" }, functions: [{ function: "heal" }] }),
-    );
-
-    expect(results.map((r) => r.cardId)).toEqual(["SSP-076"]);
+  it("keeps the bounded retrieve-then-score window for an unfiltered text query", async () => {
+    const { deps } = fixture({ parsed: { facets: {}, freeTextForVector: "heal damage", tilt: "none" } });
+    const { results } = await run(deps, { format: "standard", text: "heal damage" });
+    expect(results.map((r) => r.cardId).sort()).toEqual(["SSP-076", "SSP-200"]);
   });
 
-  it("lets explicit query attributes override parser-derived attributes", async () => {
-    const fireCost = { ...HEAL_CARD, attacks: [{ cost: ["Fire"], damage: "40", name: "Flame" }], category: "pokemon" };
-    const cards: CardSearch = {
-      getByDocId: () => Effect.succeed(fireCost),
-      getByRef: () => Effect.succeed(null),
-      getByRefs: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([]),
-      searchByToken: () => Effect.succeed([]),
-      searchByTokens: () => Effect.succeed([fireCost]),
-    };
-    const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed(["SSP-076"]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]]])),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const parser: CardFunctionQueryParser = {
-      parse: () => Effect.succeed({ attributes: { attackEnergy: "water" }, freeTextForVector: "water energy attack", functions: [{ function: "heal" }], tilt: "structured" }),
-    };
-    const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
-
-    // The caller's explicit "fire" wins over the parser's "water" cue.
-    const results = await Effect.runPromise(
-      search.search({ attributes: { attackEnergy: "fire" }, functions: [{ function: "heal" }], text: "water energy attack" }),
-    );
-
-    expect(results.map((r) => r.cardId)).toEqual(["SSP-076"]);
+  it("caches the legal pool and classification map across queries", async () => {
+    const { calls, deps } = fixture();
+    const search = makeCardFunctionSearch(deps);
+    await Effect.runPromise(search.search({ facets: { type: new Set(["fire"]) }, format: "standard" }));
+    await Effect.runPromise(search.search({ facets: { type: new Set(["water"]) }, format: "standard" }));
+    expect(calls.listStandard).toBe(1);
+    expect(calls.listAll).toBe(1);
   });
 
-  it("returns matching cards for an attribute-only query", async () => {
-    const water = { ...HEAL_CARD, category: "pokemon", docId: "WATER-1", name: "Water Locker", types: ["Water"] };
-    const fire = { ...HEAL_CARD, category: "pokemon", docId: "FIRE-1", name: "Fire Flinger", types: ["Fire"] };
-    const cards: CardSearch = {
-      getByDocId: () => Effect.succeed(null),
-      getByRef: () => Effect.succeed(null),
-      getByRefs: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([water, fire]),
-      searchByToken: () => Effect.succeed([]),
-      searchByTokens: () => Effect.succeed([]),
-    };
-    const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed([]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map()),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const repository: CardRepository = {
-      getAllSets: () => Effect.die("not used"),
-      getAllStandardCardNames: () => Effect.succeed(["Water Locker", "Fire Flinger"]),
-      getCard: () => Effect.die("not used"),
-      getCardsByName: () => Effect.die("not used"),
-      getSetByLiveCode: () => Effect.die("not used"),
-      getStandardPrintsByName: () => Effect.die("not used"),
-    };
-    const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository, vertex: VERTEX });
-
-    const results = await Effect.runPromise(
-      search.search({ attributes: { type: "water" } }),
-    );
-
-    expect(results.map((r) => r.name)).toEqual(["Water Locker"]);
-  });
-
-  it("applies regMarkMin as a floor on regulation mark", async () => {
-    const cardH = { ...HEAL_CARD, docId: "SSP-076" };
-    const cardI = { ...HEAL_CARD, docId: "SSP-077", name: "Newer Heal", regulationMark: "I" };
-    const cards: CardSearch = {
-      getByDocId: (id) => Effect.succeed(id === "SSP-076" ? cardH : cardI),
-      getByRef: () => Effect.succeed(null),
-      getByRefs: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([]),
-      searchByToken: () => Effect.succeed([]),
-      searchByTokens: () => Effect.succeed([]),
-    };
-    const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed(["SSP-076", "SSP-077"]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]], ["SSP-077", [HEAL_ENTRY]]])),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
-
-    const results = await Effect.runPromise(
-      search.search({ functions: [{ function: "heal" }], regMarkMin: "I" }),
-    );
-
-    expect(results.map((r) => r.cardId)).toEqual(["SSP-077"]);
-  });
-
-  it("applies regMarkMax as a ceiling on regulation mark", async () => {
-    const cardH = { ...HEAL_CARD, docId: "SSP-076" };
-    const cardJ = { ...HEAL_CARD, docId: "SSP-077", name: "Newer Heal", regulationMark: "J" };
-    const cards: CardSearch = {
-      getByDocId: (id) => Effect.succeed(id === "SSP-076" ? cardH : cardJ),
-      getByRef: () => Effect.succeed(null),
-      getByRefs: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([]),
-      searchByToken: () => Effect.succeed([]),
-      searchByTokens: () => Effect.succeed([]),
-    };
-    const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed(["SSP-076", "SSP-077"]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]], ["SSP-077", [HEAL_ENTRY]]])),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
-
-    const results = await Effect.runPromise(
-      search.search({ functions: [{ function: "heal" }], regMarkMax: "I" }),
-    );
-
-    expect(results.map((r) => r.cardId)).toEqual(["SSP-076"]);
-  });
-
-  it("caches the standard card list across attribute-only queries", async () => {
-    let listStandardCalls = 0;
-    const water = { ...HEAL_CARD, category: "pokemon", docId: "WATER-1", name: "Water Locker", types: ["Water"] };
-    const cards: CardSearch = {
-      getByDocId: () => Effect.succeed(null),
-      getByRef: () => Effect.succeed(null),
-      getByRefs: () => Effect.succeed([]),
-      listStandard: () => {
-        listStandardCalls += 1;
-        return Effect.succeed([water]);
-      },
-      searchByToken: () => Effect.succeed([]),
-      searchByTokens: () => Effect.succeed([]),
-    };
-    const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed([]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map()),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const repository: CardRepository = {
-      getAllSets: () => Effect.die("not used"),
-      getAllStandardCardNames: () => Effect.succeed(["Water Locker"]),
-      getCard: () => Effect.die("not used"),
-      getCardsByName: () => Effect.die("not used"),
-      getSetByLiveCode: () => Effect.die("not used"),
-      getStandardPrintsByName: () => Effect.die("not used"),
-    };
-    const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository, vertex: VERTEX });
-
-    await Effect.runPromise(search.search({ attributes: { type: "water" } }));
-    await Effect.runPromise(search.search({ attributes: { type: "water" } }));
-
-    expect(listStandardCalls).toBe(1);
-  });
-
-  it("pushes the regulation-mark range into listStandard", async () => {
-    const received: { regMarkMax?: string; regMarkMin?: string }[] = [];
-    const water = { ...HEAL_CARD, category: "pokemon", docId: "WATER-1", name: "Water Locker", types: ["Water"] };
-    const cards: CardSearch = {
-      getByDocId: () => Effect.succeed(null),
-      getByRef: () => Effect.succeed(null),
-      getByRefs: () => Effect.succeed([]),
-      listStandard: (opts) => {
-        received.push(opts ?? {});
-        return Effect.succeed([water]);
-      },
-      searchByToken: () => Effect.succeed([]),
-      searchByTokens: () => Effect.succeed([]),
-    };
-    const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed([]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map()),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const repository: CardRepository = {
-      getAllSets: () => Effect.die("not used"),
-      getAllStandardCardNames: () => Effect.succeed(["Water Locker"]),
-      getCard: () => Effect.die("not used"),
-      getCardsByName: () => Effect.die("not used"),
-      getSetByLiveCode: () => Effect.die("not used"),
-      getStandardPrintsByName: () => Effect.die("not used"),
-    };
-    const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository, vertex: VERTEX });
-
-    await Effect.runPromise(
-      search.search({ attributes: { type: "water" }, regMarkMax: "J", regMarkMin: "I" }),
-    );
-
-    expect(received).toEqual([{ regMarkMax: "J", regMarkMin: "I" }]);
-  });
-
-  it("normalizes a lowercase regMarkMin", async () => {
-    const cardH = { ...HEAL_CARD, docId: "SSP-076" };
-    const cardI = { ...HEAL_CARD, docId: "SSP-077", name: "Newer Heal", regulationMark: "I" };
-    const cards: CardSearch = {
-      getByDocId: (id) => Effect.succeed(id === "SSP-076" ? cardH : cardI),
-      getByRef: () => Effect.succeed(null),
-      getByRefs: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([]),
-      searchByToken: () => Effect.succeed([]),
-      searchByTokens: () => Effect.succeed([]),
-    };
-    const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed(["SSP-076", "SSP-077"]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]], ["SSP-077", [HEAL_ENTRY]]])),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
-
-    const results = await Effect.runPromise(
-      search.search({ functions: [{ function: "heal" }], regMarkMin: "i" }),
-    );
-
-    expect(results.map((r) => r.cardId)).toEqual(["SSP-077"]);
-  });
-
-  it("normalizes a lowercase regMarkMax", async () => {
-    const cardH = { ...HEAL_CARD, docId: "SSP-076" };
-    const cardJ = { ...HEAL_CARD, docId: "SSP-077", name: "Newer Heal", regulationMark: "J" };
-    const cards: CardSearch = {
-      getByDocId: (id) => Effect.succeed(id === "SSP-076" ? cardH : cardJ),
-      getByRef: () => Effect.succeed(null),
-      getByRefs: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([]),
-      searchByToken: () => Effect.succeed([]),
-      searchByTokens: () => Effect.succeed([]),
-    };
-    const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed(["SSP-076", "SSP-077"]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]], ["SSP-077", [HEAL_ENTRY]]])),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
-
-    const results = await Effect.runPromise(
-      search.search({ functions: [{ function: "heal" }], regMarkMax: "i" }),
-    );
-
-    expect(results.map((r) => r.cardId)).toEqual(["SSP-076"]);
-  });
-
-  it("clamps regMarkMin below Standard up to H", async () => {
-    const cardG = { ...HEAL_CARD, docId: "SSP-076", regulationMark: "G" };
-    const cardH = { ...HEAL_CARD, docId: "SSP-077", name: "Newer Heal", regulationMark: "H" };
-    const cards: CardSearch = {
-      getByDocId: (id) => Effect.succeed(id === "SSP-076" ? cardG : cardH),
-      getByRef: () => Effect.succeed(null),
-      getByRefs: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([]),
-      searchByToken: () => Effect.succeed([]),
-      searchByTokens: () => Effect.succeed([]),
-    };
-    const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed(["SSP-076", "SSP-077"]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]], ["SSP-077", [HEAL_ENTRY]]])),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX });
-
-    const results = await Effect.runPromise(
-      search.search({ functions: [{ function: "heal" }], regMarkMin: "g" }),
-    );
-
-    expect(results.map((r) => r.cardId)).toEqual(["SSP-077"]);
-  });
-
-  it("caches the standard list per regulation-mark range", async () => {
-    const calls: string[] = [];
-    const water = { ...HEAL_CARD, category: "pokemon", docId: "WATER-1", name: "Water Locker", types: ["Water"] };
-    const cards: CardSearch = {
-      getByDocId: () => Effect.succeed(null),
-      getByRef: () => Effect.succeed(null),
-      getByRefs: () => Effect.succeed([]),
-      listStandard: (opts) => {
-        calls.push(`${opts?.regMarkMin ?? ""}:${opts?.regMarkMax ?? ""}`);
-        return Effect.succeed([water]);
-      },
-      searchByToken: () => Effect.succeed([]),
-      searchByTokens: () => Effect.succeed([]),
-    };
-    const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed([]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map()),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const repository: CardRepository = {
-      getAllSets: () => Effect.die("not used"),
-      getAllStandardCardNames: () => Effect.succeed(["Water Locker"]),
-      getCard: () => Effect.die("not used"),
-      getCardsByName: () => Effect.die("not used"),
-      getSetByLiveCode: () => Effect.die("not used"),
-      getStandardPrintsByName: () => Effect.die("not used"),
-    };
-    const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository, vertex: VERTEX });
-
-    await Effect.runPromise(search.search({ attributes: { type: "water" }, regMarkMax: "I" }));
-    await Effect.runPromise(search.search({ attributes: { type: "water" }, regMarkMax: "J" }));
-
-    expect(calls).toEqual(["H:I", "H:J"]);
-  });
-
-  it("excludes a pre-H printing of a legal name from attribute-only search", async () => {
-    const oldPrint = { ...HEAL_CARD, category: "pokemon", docId: "OLD-1", name: "Water Locker", regulationMark: "E", types: ["Water"] };
-    const cards: CardSearch = {
-      getByDocId: () => Effect.succeed(null),
-      getByRef: () => Effect.succeed(null),
-      getByRefs: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([oldPrint]),
-      searchByToken: () => Effect.succeed([]),
-      searchByTokens: () => Effect.succeed([]),
-    };
-    const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed([]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map()),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const repository: CardRepository = {
-      getAllSets: () => Effect.die("not used"),
-      getAllStandardCardNames: () => Effect.succeed(["Water Locker"]),
-      getCard: () => Effect.die("not used"),
-      getCardsByName: () => Effect.die("not used"),
-      getSetByLiveCode: () => Effect.die("not used"),
-      getStandardPrintsByName: () => Effect.die("not used"),
-    };
-    const search = makeCardFunctionSearch({ cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository, vertex: VERTEX });
-
-    const results = await Effect.runPromise(
-      search.search({ attributes: { type: "water" } }),
-    );
-
-    expect(results).toHaveLength(0);
+  it("excludes names without a legal printing and pre-H printings of legal names", async () => {
+    const old = { ...ATTACKER_CARD, docId: "OLD", name: "Random Attacker", regulationMark: "G" };
+    const rogue = { ...ATTACKER_CARD, docId: "ROGUE", name: "Rogue" };
+    const { deps } = fixture({ legalNames: ["Random Attacker"], pool: [ATTACKER_CARD, old, rogue] });
+    const { results } = await run(deps, { facets: { type: new Set(["fire"]) }, format: "standard" });
+    expect(results.map((r) => r.cardId)).toEqual(["SSP-200"]);
   });
 
   it("degrades gracefully when the dense index fails", async () => {
-    const failingIndex: EmbeddingIndex = {
-      getVector: () => Effect.fail(new EmbeddingIndexError({ message: "blob missing" })),
-      search: () => Effect.fail(new EmbeddingIndexError({ message: "blob missing" })),
-      searchWithin: () => Effect.fail(new EmbeddingIndexError({ message: "blob missing" })),
-      size: () => Effect.fail(new EmbeddingIndexError({ message: "blob missing" })),
+    const { deps } = fixture();
+    const index = {
+      ...deps.index,
+      search: () => Effect.fail(new EmbeddingIndexError({ message: "boom" })),
     };
-    const search = makeCardFunctionSearch({
-      cards: CARD_SEARCH, functions: FUNCTIONS, index: failingIndex, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
-    });
-
-    const results = await Effect.runPromise(
-      search.search({ text: "what heals damage" }),
-    );
-
-    // Dense fails, but sparse + structured still surface the heal card.
-    expect(results.map((r) => r.cardId)).toContain("SSP-076");
+    const { results } = await run({ ...deps, index }, { format: "standard", text: "what heals damage" });
+    expect(results.map((r) => r.cardId)).toEqual(["SSP-076"]);
   });
 
   it("falls back to query text when the parser returns an empty freeTextForVector", async () => {
-    const emptyFreeParser: CardFunctionQueryParser = {
-      parse: () => Effect.succeed({ attributes: {}, freeTextForVector: "", functions: [], tilt: "none" }),
-    };
-    let embedded = "";
-    let searched: string[] = [];
-    const vertex: VertexAiService = {
-      embedBatch: () => Effect.succeed([]),
-      embedText: (t) => {
-        embedded = t;
-        return Effect.succeed([1, 0, 0]);
-      },
-      generateContent: () => Effect.succeed(""),
-      generateJson: () => Effect.succeed({}),
-    };
-    const cards: CardSearch = {
-      ...CARD_SEARCH,
-      searchByTokens: (tokens) => {
-        searched = [...tokens];
-        return Effect.succeed([HEAL_CARD]);
-      },
-    };
-    const search = makeCardFunctionSearch({
-      cards, functions: FUNCTIONS, index: INDEX, parser: emptyFreeParser, profiles: PROFILES, repository: REPOSITORY, vertex,
-    });
-
-    await Effect.runPromise(search.search({ text: "heal active damage" }));
-
-    expect(embedded).toBe("heal active damage");
-    expect(searched).toEqual(["heal", "active", "damage"]);
+    const { calls, deps } = fixture({ parsed: { facets: HEAL_FACETS, freeTextForVector: "", tilt: "none" } });
+    const { results } = await run(deps, { format: "standard", text: "heal" });
+    expect(results).toHaveLength(1);
+    expect(calls.embed).toBe(1);
   });
 
-  it("breaks score ties by regulation mark (newest first)", async () => {
-    const healCardI = { ...HEAL_CARD, docId: "SSP-077", name: "Newer Heal", regulationMark: "I" };
-    const cards: CardSearch = {
-      getByDocId: (id) => Effect.succeed(id === "SSP-076" ? HEAL_CARD : healCardI),
-      getByRef: () => Effect.succeed(null),
-      getByRefs: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([]),
-      searchByToken: () => Effect.succeed([]),
-      searchByTokens: () => Effect.succeed([]),
+  it("degrades to sparse+dense with empty parsedFacets when the parser fails", async () => {
+    const { deps } = fixture();
+    const parser: CardFunctionQueryParser = {
+      parse: () => Effect.fail(new CardFunctionParseError({ message: "llm down" })),
     };
-    const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed(["SSP-076", "SSP-077"]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map([["SSP-076", [HEAL_ENTRY]], ["SSP-077", [HEAL_ENTRY]]])),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const search = makeCardFunctionSearch({
-      cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
-    });
-
-    const results = await Effect.runPromise(
-      search.search({ functions: [{ function: "heal" }] }),
-    );
-
-    // Identical fused scores; the tie-break prefers the newest regulation mark.
-    expect(results.map((r) => r.cardId)).toEqual(["SSP-077", "SSP-076"]);
+    const { parsedFacets, results } = await run({ ...deps, parser }, { format: "standard", text: "heal" });
+    expect(parsedFacets).toEqual({});
+    expect(results.length).toBeGreaterThan(0);
   });
 
   it("breaks equal-relevance ties by play rate (staples above niche)", async () => {
-    const staple = { ...HEAL_CARD, docId: "SSP-100", name: "Staple Heal" };
-    const niche = { ...HEAL_CARD, docId: "SSP-101", name: "Niche Heal" };
-    const cards: CardSearch = {
-      getByDocId: (id) => Effect.succeed(id === "SSP-100" ? staple : niche),
-      getByRef: () => Effect.succeed(null),
-      getByRefs: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([]),
-      searchByToken: () => Effect.succeed([]),
-      searchByTokens: () => Effect.succeed([]),
-    };
-    const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed(["SSP-100", "SSP-101"]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map([["SSP-100", [HEAL_ENTRY]], ["SSP-101", [HEAL_ENTRY]]])),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const profiles: ArchetypeProfileQueries = {
-      listAll: () =>
-        Effect.succeed([
-          makeProfile({
-            coreCards: [{ avgCopies: 4, category: "trainer", name: "Staple Heal", weightedInclusion: 0.5 }],
-            totalWeightedLists: 10,
-            variableCards: [{ avgCopies: 1, inclusion: 0.1, name: "Niche Heal" }],
-          }),
-        ]),
-    };
-    const repository: CardRepository = {
-      getAllSets: () => Effect.die("not used"),
-      getAllStandardCardNames: () => Effect.succeed(["Staple Heal", "Niche Heal"]),
-      getCard: () => Effect.die("not used"),
-      getCardsByName: () => Effect.die("not used"),
-      getSetByLiveCode: () => Effect.die("not used"),
-      getStandardPrintsByName: () => Effect.die("not used"),
-    };
-    const search = makeCardFunctionSearch({
-      cards, functions, index: INDEX, parser: PARSER, profiles, repository, vertex: VERTEX,
+    const a = { ...HEAL_CARD, docId: "A", name: "Niche Heal" };
+    const b = { ...HEAL_CARD, docId: "B", name: "Staple Heal" };
+    const { deps } = fixture({
+      dense: [],
+      entries: new Map([["A", [HEAL_ENTRY]], ["B", [HEAL_ENTRY]]]),
+      pool: [a, b],
+      profiles: [makeProfile({ coreCards: [{ avgCopies: 4, category: "trainer", name: "Staple Heal", weightedInclusion: 0.8 }] })],
+      sparse: [],
     });
-
-    const results = await Effect.runPromise(
-      search.search({ functions: [{ function: "heal" }] }),
-    );
-
+    const { results } = await run(deps, { format: "standard", text: "heal" });
     expect(results.map((r) => r.name)).toEqual(["Staple Heal", "Niche Heal"]);
-    expect(results[0]?.playRate).toBeGreaterThan(results[1]?.playRate ?? 0);
-    expect(results[0]?.card.name).toBe("Staple Heal");
+    expect(results[0]?.playRate).toBeCloseTo(0.8);
   });
 
-  it("surfaces a non-literal function staple above a literal niche card", async () => {
-    // "Repair Directive" matches the heal function but its text does NOT say "heal".
-    const staple = { ...HEAL_CARD, docId: "SSP-100", name: "Repair Directive", searchTokens: ["repair", "damage", "active"] };
-    // "Literal Heal" literally says heal (so the old lexical score would rank it higher).
-    const niche = { ...HEAL_CARD, docId: "SSP-101", name: "Literal Heal", searchTokens: ["heal", "damage", "active"] };
-
-    const cards: CardSearch = {
-      getByDocId: (id) => Effect.succeed(id === "SSP-100" ? staple : niche),
-      getByRef: () => Effect.succeed(null),
-      getByRefs: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([]),
-      searchByToken: () => Effect.succeed([]),
-      searchByTokens: () => Effect.succeed([]),
-    };
-    const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed(["SSP-100", "SSP-101"]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map([["SSP-100", [HEAL_ENTRY]], ["SSP-101", [HEAL_ENTRY]]])),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const index: EmbeddingIndex = {
-      getVector: () => Effect.succeed(null),
-      search: () => Effect.succeed([]),
-      searchWithin: () => Effect.succeed([]),
-      size: () => Effect.succeed(0),
-    };
-    const profiles: ArchetypeProfileQueries = {
-      listAll: () =>
-        Effect.succeed([
-          makeProfile({
-            coreCards: [{ avgCopies: 4, category: "trainer", name: "Repair Directive", weightedInclusion: 0.5 }],
-            totalWeightedLists: 10,
-          }),
-        ]),
-    };
-    const repository: CardRepository = {
-      getAllSets: () => Effect.die("not used"),
-      getAllStandardCardNames: () => Effect.succeed(["Repair Directive", "Literal Heal"]),
-      getCard: () => Effect.die("not used"),
-      getCardsByName: () => Effect.die("not used"),
-      getSetByLiveCode: () => Effect.die("not used"),
-      getStandardPrintsByName: () => Effect.die("not used"),
-    };
-    const search = makeCardFunctionSearch({
-      cards, functions, index, parser: PARSER, profiles, repository, vertex: VERTEX,
+  it("dedupes printings to one result per name and counts totalMatching after dedup", async () => {
+    const reprint = { ...HEAL_CARD, docId: "SSP-999", regulationMark: "I", setName: "Newer Set" };
+    const { deps } = fixture({
+      entries: new Map([["SSP-076", [HEAL_ENTRY]], ["SSP-999", [HEAL_ENTRY]]]),
+      pool: [HEAL_CARD, reprint, ATTACKER_CARD],
     });
-
-    const results = await Effect.runPromise(
-      search.search({ text: "heal damage" }),
-    );
-
-    // Both match the function equally; the play-rate tie-break must surface the
-    // staple ("Repair Directive") above the niche card that literally says heal.
-    expect(results.map((r) => r.name)).toEqual(["Repair Directive", "Literal Heal"]);
+    const { results, totalMatching } = await run(deps, { format: "standard", limit: 1, text: "heal" });
+    expect(results.map((r) => r.cardId)).toEqual(["SSP-999"]);
+    expect(totalMatching).toBe(1);
   });
 
-  it("excludes cards whose name has no Standard-legal printing", async () => {
-    const repository: CardRepository = {
-      getAllSets: () => Effect.die("not used"),
-      getAllStandardCardNames: () => Effect.succeed(["Jumbo Ice Cream"]),
-      getCard: () => Effect.die("not used"),
-      getCardsByName: () => Effect.die("not used"),
-      getSetByLiveCode: () => Effect.die("not used"),
-      getStandardPrintsByName: () => Effect.die("not used"),
-    };
-    const search = makeCardFunctionSearch({
-      cards: CARD_SEARCH, functions: FUNCTIONS, index: INDEX, parser: PARSER, profiles: PROFILES, repository, vertex: VERTEX,
-    });
-
-    const results = await Effect.runPromise(
-      search.search({ text: "what heals damage" }),
-    );
-
-    expect(results.map((r) => r.name)).not.toContain("Random Attacker");
+  it("applies limit after counting totalMatching", async () => {
+    const pool = [1, 2, 3].map((i) => ({ ...ATTACKER_CARD, docId: `F-${i}`, name: `Fire ${i}` }));
+    const { deps } = fixture({ pool });
+    const { results, totalMatching } = await run(deps, { facets: { type: new Set(["fire"]) }, format: "standard", limit: 2 });
+    expect(results).toHaveLength(2);
+    expect(totalMatching).toBe(3);
   });
 
-  it("excludes an old printing of a legal name", async () => {
-    const oldPrint = { ...HEAL_CARD, docId: "OLD-001", name: "Switch", regulationMark: "E", setName: "Battle Styles" };
-    const cards: CardSearch = {
-      getByDocId: () => Effect.succeed(oldPrint),
-      getByRef: () => Effect.succeed(null),
-      getByRefs: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([]),
-      searchByToken: () => Effect.succeed([]),
-      searchByTokens: () => Effect.succeed([oldPrint]),
-    };
-    const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed(["OLD-001"]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map([["OLD-001", [HEAL_ENTRY]]])),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const repository: CardRepository = {
-      getAllSets: () => Effect.die("not used"),
-      getAllStandardCardNames: () => Effect.succeed(["Switch"]), // name IS legal
-      getCard: () => Effect.die("not used"),
-      getCardsByName: () => Effect.die("not used"),
-      getSetByLiveCode: () => Effect.die("not used"),
-      getStandardPrintsByName: () => Effect.die("not used"),
-    };
-    const search = makeCardFunctionSearch({
-      cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository, vertex: VERTEX,
+  describe("function selector targets", () => {
+    const lock = (target: null | string): CardFunctionEntry => ({ ...HEAL_ENTRY, function: "lock", target });
+    const lockQuery = (target: string) => ({
+      facets: { functions: new Set([{ function: "lock" as const, target }]) },
+      format: "standard" as const,
     });
 
-    const results = await Effect.runPromise(
-      search.search({ functions: [{ function: "heal" }] }),
-    );
-
-    expect(results).toHaveLength(0); // legal name, but reg E print → excluded
-  });
-
-  it("degrades to sparse+dense when the parser fails", async () => {
-    const failingParser: CardFunctionQueryParser = {
-      parse: () => Effect.fail(new CardFunctionParseError({ message: "boom" })),
-    };
-    const search = makeCardFunctionSearch({
-      cards: CARD_SEARCH, functions: FUNCTIONS, index: INDEX, parser: failingParser, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
+    it("does not match a lock entry whose target differs", async () => {
+      const { deps } = fixture({ entries: new Map([["SSP-076", [lock("retreat")]]]) });
+      expect((await run(deps, lockQuery("item"))).results).toHaveLength(0);
     });
 
-    const results = await Effect.runPromise(
-      search.search({ text: "heal damage" }),
-    );
-
-    expect(results.map((r) => r.cardId)).toContain("SSP-076");
-  });
-
-  it("dedupes printings to one result per name", async () => {
-    const switchE = { ...HEAL_CARD, docId: "OLD-001", name: "Switch", regulationMark: "E", setName: "Battle Styles" };
-    const switchH = { ...HEAL_CARD, docId: "NEW-001", name: "Switch", regulationMark: "H", setName: "Scarlet & Violet" };
-    const cards: CardSearch = {
-      getByDocId: (id) => Effect.succeed(id === "OLD-001" ? switchE : switchH),
-      getByRef: () => Effect.succeed(null),
-      getByRefs: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([]),
-      searchByToken: () => Effect.succeed([]),
-      searchByTokens: () => Effect.succeed([]),
-    };
-    const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed(["OLD-001", "NEW-001"]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map([["NEW-001", [HEAL_ENTRY]], ["OLD-001", [HEAL_ENTRY]]])),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const repository: CardRepository = {
-      getAllSets: () => Effect.die("not used"),
-      getAllStandardCardNames: () => Effect.succeed(["Switch"]),
-      getCard: () => Effect.die("not used"),
-      getCardsByName: () => Effect.die("not used"),
-      getSetByLiveCode: () => Effect.die("not used"),
-      getStandardPrintsByName: () => Effect.die("not used"),
-    };
-    const search = makeCardFunctionSearch({
-      cards, functions, index: INDEX, parser: PARSER, profiles: PROFILES, repository, vertex: VERTEX,
+    it("matches a lock entry whose target matches, ignoring case", async () => {
+      const { deps } = fixture({ entries: new Map([["SSP-076", [lock("Item")]]]) });
+      expect((await run(deps, lockQuery("item"))).results.map((r) => r.cardId)).toEqual(["SSP-076"]);
     });
 
-    const results = await Effect.runPromise(
-      search.search({ functions: [{ function: "heal" }] }),
-    );
-
-    expect(results).toHaveLength(1);
-    expect(results[0]?.regulationMark).toBe("H");
-  });
-
-  it("does not match a lock entry whose target differs", async () => {
-    const lockItemEntry: CardFunctionEntry = {
-      confidence: 0.9,
-      function: "lock",
-      primary: true,
-      scope: null,
-      source: "attack",
-      strength: 0.9,
-      target: "item",
-    };
-    const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed(["SSP-076"]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map([["SSP-076", [lockItemEntry]]])),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const parser: CardFunctionQueryParser = {
-      parse: () => Effect.succeed({ attributes: {}, freeTextForVector: "retreat lock", functions: [{ function: "lock", target: "retreat" }], tilt: "structured" }),
-    };
-    const search = makeCardFunctionSearch({
-      cards: CARD_SEARCH, functions, index: INDEX, parser, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
+    it("matches a lock entry with a null target (generic fallback)", async () => {
+      const { deps } = fixture({ entries: new Map([["SSP-076", [lock(null)]]]) });
+      expect((await run(deps, lockQuery("item"))).results).toHaveLength(1);
     });
-
-    const results = await Effect.runPromise(search.search({ text: "retreat lock" }));
-
-    expect(results).toHaveLength(0);
-  });
-
-  it("matches a lock entry whose target matches", async () => {
-    const lockRetreatEntry: CardFunctionEntry = {
-      confidence: 0.9,
-      function: "lock",
-      primary: true,
-      scope: null,
-      source: "attack",
-      strength: 0.9,
-      target: "retreat",
-    };
-    const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed(["SSP-076"]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map([["SSP-076", [lockRetreatEntry]]])),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const parser: CardFunctionQueryParser = {
-      parse: () => Effect.succeed({ attributes: {}, freeTextForVector: "retreat lock", functions: [{ function: "lock", target: "retreat" }], tilt: "structured" }),
-    };
-    const search = makeCardFunctionSearch({
-      cards: CARD_SEARCH, functions, index: INDEX, parser, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
-    });
-
-    const results = await Effect.runPromise(search.search({ text: "retreat lock" }));
-
-    expect(results.map((r) => r.cardId)).toEqual(["SSP-076"]);
-  });
-
-  it("matches a lock entry with a null target (generic fallback)", async () => {
-    const lockGenericEntry: CardFunctionEntry = {
-      confidence: 0.9,
-      function: "lock",
-      primary: true,
-      scope: null,
-      source: "attack",
-      strength: 0.9,
-      target: null,
-    };
-    const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed(["SSP-076"]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map([["SSP-076", [lockGenericEntry]]])),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const parser: CardFunctionQueryParser = {
-      parse: () => Effect.succeed({ attributes: {}, freeTextForVector: "item lock", functions: [{ function: "lock", target: "item" }], tilt: "structured" }),
-    };
-    const search = makeCardFunctionSearch({
-      cards: CARD_SEARCH, functions, index: INDEX, parser, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
-    });
-
-    const results = await Effect.runPromise(search.search({ text: "item lock" }));
-
-    expect(results.map((r) => r.cardId)).toEqual(["SSP-076"]);
-  });
-
-  it("matches a lock entry whose target differs only in case", async () => {
-    const lockEntry: CardFunctionEntry = {
-      confidence: 0.9,
-      function: "lock",
-      primary: true,
-      scope: null,
-      source: "attack",
-      strength: 0.9,
-      target: "Item",
-    };
-    const functions: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed(["SSP-076"]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map([["SSP-076", [lockEntry]]])),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const parser: CardFunctionQueryParser = {
-      parse: () => Effect.succeed({ attributes: {}, freeTextForVector: "item lock", functions: [{ function: "lock", target: "item" }], tilt: "structured" }),
-    };
-    const search = makeCardFunctionSearch({
-      cards: CARD_SEARCH, functions, index: INDEX, parser, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
-    });
-
-    const results = await Effect.runPromise(search.search({ text: "item lock" }));
-
-    expect(results.map((r) => r.cardId)).toEqual(["SSP-076"]);
   });
 
   it("yields no structured match for an unclassified candidate (no lazy classification)", async () => {
-    const noEntries: CardFunctionQueries = {
-      findByFunction: () => Effect.succeed(["SSP-076"]),
-      getForCard: () => Effect.succeed(null),
-      getForCards: () => Effect.succeed(new Map()),
-      listClassifiedIds: () => Effect.succeed(new Set<string>()),
-      listLowConfidence: () => Effect.succeed([]),
-    };
-    const search = makeCardFunctionSearch({
-      cards: CARD_SEARCH, functions: noEntries, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
-    });
-
-    const results = await Effect.runPromise(search.search({ text: "what heals damage" }));
-
+    const { deps } = fixture({ entries: new Map() });
+    const { results } = await run(deps, { format: "standard", text: "what heals damage" });
     expect(results).toHaveLength(0);
   });
 
   it("caches the parser and embedding across identical queries", async () => {
-    let parseCalls = 0;
-    let embedCalls = 0;
-    const parser: CardFunctionQueryParser = {
-      parse: (text) => {
-        parseCalls += 1;
-        return Effect.succeed({ attributes: {}, freeTextForVector: text, functions: [{ function: "heal" }], tilt: "structured" });
-      },
-    };
-    const vertex: VertexAiService = {
-      embedBatch: () => Effect.succeed([]),
-      embedText: () => {
-        embedCalls += 1;
-        return Effect.succeed([1, 0, 0]);
-      },
-      generateContent: () => Effect.succeed(""),
-      generateJson: () => Effect.succeed({}),
-    };
-    const search = makeCardFunctionSearch({
-      cards: CARD_SEARCH, functions: FUNCTIONS, index: INDEX, parser, profiles: PROFILES, repository: REPOSITORY, vertex,
-    });
-
-    await Effect.runPromise(search.search({ text: "what heals damage" }));
-    await Effect.runPromise(search.search({ text: "what heals damage" }));
-
-    expect(parseCalls).toBe(1);
-    expect(embedCalls).toBe(1);
+    const { calls, deps } = fixture();
+    const search = makeCardFunctionSearch(deps);
+    await Effect.runPromise(search.search({ format: "standard", text: "heal" }));
+    await Effect.runPromise(search.search({ format: "standard", text: "heal" }));
+    expect(calls.parse).toBe(1);
+    expect(calls.embed).toBe(1);
   });
 
   it("retries a failed parse on the next query instead of caching the failure", async () => {
-    let calls = 0;
+    const { deps } = fixture();
+    let attempts = 0;
     const parser: CardFunctionQueryParser = {
       parse: () => {
-        calls += 1;
-        if (calls === 1) return Effect.fail(new CardFunctionParseError({ message: "transient" }));
-        return Effect.succeed({ attributes: {}, freeTextForVector: "heal damage", functions: [{ function: "heal" }], tilt: "structured" });
+        attempts++;
+        return attempts === 1
+          ? Effect.fail(new CardFunctionParseError({ message: "flaky" }))
+          : Effect.succeed({ facets: HEAL_FACETS, freeTextForVector: "heal", tilt: "structured" });
       },
     };
-    const search = makeCardFunctionSearch({
-      cards: CARD_SEARCH, functions: FUNCTIONS, index: INDEX, parser, profiles: PROFILES, repository: REPOSITORY, vertex: VERTEX,
-    });
-
-    await Effect.runPromise(search.search({ text: "heal damage" }));
-    await Effect.runPromise(search.search({ text: "heal damage" }));
-
-    expect(calls).toBe(2);
+    const search = makeCardFunctionSearch({ ...deps, parser });
+    await Effect.runPromise(search.search({ format: "standard", text: "heal" }));
+    await Effect.runPromise(search.search({ format: "standard", text: "heal" }));
+    expect(attempts).toBe(2);
   });
 
   it("retries a failed embed on the next query instead of caching the failure", async () => {
-    let calls = 0;
+    const { deps } = fixture();
+    let attempts = 0;
     const vertex: VertexAiService = {
-      embedBatch: () => Effect.succeed([]),
+      ...VERTEX,
       embedText: () => {
-        calls += 1;
-        if (calls === 1) return Effect.fail(new VertexAiError({ message: "transient" }));
-        return Effect.succeed([1, 0, 0]);
+        attempts++;
+        return attempts === 1 ? Effect.fail(new VertexAiError({ message: "flaky" })) : Effect.succeed([1, 0, 0]);
       },
-      generateContent: () => Effect.succeed(""),
-      generateJson: () => Effect.succeed({}),
     };
-    const search = makeCardFunctionSearch({
-      cards: CARD_SEARCH, functions: FUNCTIONS, index: INDEX, parser: PARSER, profiles: PROFILES, repository: REPOSITORY, vertex,
-    });
-
-    await Effect.runPromise(search.search({ text: "heal damage" }));
-    await Effect.runPromise(search.search({ text: "heal damage" }));
-
-    expect(calls).toBe(2);
+    const search = makeCardFunctionSearch({ ...deps, vertex });
+    await Effect.runPromise(search.search({ format: "standard", text: "heal" }));
+    await Effect.runPromise(search.search({ format: "standard", text: "heal" }));
+    expect(attempts).toBe(2);
   });
 
   it("memoizes the search service across separate provides", async () => {
-    const deps = Layer.mergeAll(
-      Layer.succeed(CardSearch, CARD_SEARCH),
-      Layer.succeed(CardFunctionQueries, FUNCTIONS),
-      Layer.succeed(EmbeddingIndex, INDEX),
+    const { deps } = fixture();
+    const layer = Layer.mergeAll(
+      Layer.succeed(CardSearch, deps.cards),
+      Layer.succeed(CardFunctionQueries, deps.functions),
+      Layer.succeed(EmbeddingIndex, deps.index),
       Layer.succeed(ArchetypeProfileQueries, PROFILES),
-      Layer.succeed(CardFunctionQueryParser, PARSER),
+      Layer.succeed(CardFunctionQueryParser, deps.parser),
       Layer.succeed(VertexAiService, VERTEX),
-      Layer.succeed(CardRepository, REPOSITORY),
+      Layer.succeed(CardRepository, deps.repository),
     );
-    const live = CardFunctionSearchLayer.pipe(Layer.provide(deps));
+    const live = CardFunctionSearchLayer.pipe(Layer.provide(layer));
 
     const get = () =>
       Effect.runPromise(
@@ -1231,7 +423,6 @@ describe("CardFunctionSearch", () => {
     expect(Layer.isLayer(wired)).toBe(true);
   });
 });
-
 function makeProfile(overrides: Partial<ArchetypeProfileDoc> = {}): ArchetypeProfileDoc {
   return {
     archetype: "Heal",

@@ -290,6 +290,7 @@ const CARD_FUNCTIONS: CardFunctionQueries = {
     }
     return Effect.succeed(map);
   },
+  listAll: () => Effect.succeed(new Map(CORPUS.map((c) => [c.card.docId, c.entries]))),
   listClassifiedIds: () => Effect.succeed(new Set<string>()),
   listLowConfidence: () => Effect.succeed([]),
 };
@@ -361,7 +362,7 @@ function makeSearch() {
 describe("CardFunctionSearch (integration)", () => {
   it("returns only cards matching the parsed function, ranked by fused score", async () => {
     const search = makeSearch();
-    const results = await Effect.runPromise(search.search({ text: "what heals a big ex" }));
+    const { results } = await Effect.runPromise(search.search({ format: "standard", text: "what heals a big ex" }));
 
     // Structured hard-filter: only the two heal cards survive.
     expect(results.map((r) => r.cardId).sort()).toEqual(["HEAL-001", "HEAL-002"]);
@@ -375,8 +376,8 @@ describe("CardFunctionSearch (integration)", () => {
 
   it("attaches usage archetype info to member cards when requested", async () => {
     const search = makeSearch();
-    const results = await Effect.runPromise(
-      search.search({ text: "what heals a big ex", usageArchetype: "Heal" }),
+    const { results } = await Effect.runPromise(
+      search.search({ format: "standard", text: "what heals a big ex", usageArchetype: "Heal" }),
     );
 
     const wallys = results.find((r) => r.cardId === "HEAL-002");
@@ -386,20 +387,24 @@ describe("CardFunctionSearch (integration)", () => {
     expect(iceCream?.matchedArchetypes).toEqual([]);
   });
 
-  it("filters by an explicit attribute", async () => {
+  it("filters by an explicit facet", async () => {
     const search = makeSearch();
-    const results = await Effect.runPromise(
-      search.search({ attributes: { category: "energy" }, functions: [{ function: "heal" }] }),
+    const { results, totalMatching } = await Effect.runPromise(
+      search.search({
+        facets: { category: new Set(["energy"]), functions: new Set([{ function: "heal" }]) },
+        format: "standard",
+      }),
     );
 
-    // Both heal cards are trainers, not energy — attribute filter drops them.
+    // Both heal cards are trainers, not energy — the facet drops them.
     expect(results).toHaveLength(0);
+    expect(totalMatching).toBe(0);
   });
 
   it('surfaces a water-energy attack card for "water energy attack with retreat lock"', async () => {
     const search = makeSearch();
-    const results = await Effect.runPromise(
-      search.search({ text: "water energy attack with retreat lock" }),
+    const { results } = await Effect.runPromise(
+      search.search({ format: "standard", text: "water energy attack with retreat lock" }),
     );
 
     expect(results.map((r) => r.cardId)).toContain("LOCK-001");
@@ -407,8 +412,8 @@ describe("CardFunctionSearch (integration)", () => {
 
   it('surfaces a darkness-type draw card for "dark pokemon with draw"', async () => {
     const search = makeSearch();
-    const results = await Effect.runPromise(
-      search.search({ text: "dark pokemon with draw" }),
+    const { results } = await Effect.runPromise(
+      search.search({ format: "standard", text: "dark pokemon with draw" }),
     );
 
     expect(results.map((r) => r.cardId)).toContain("DARK-001");

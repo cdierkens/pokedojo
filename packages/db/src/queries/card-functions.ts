@@ -24,6 +24,9 @@ export interface CardFunctionQueries {
     cardIds: readonly string[],
   ) => Effect.Effect<ReadonlyMap<string, readonly CardFunctionEntry[]>, FirestoreInfraError>;
 
+  /** Every classification, keyed by cardId. Full collection scan — cache the result. */
+  readonly listAll: () => Effect.Effect<ReadonlyMap<string, readonly CardFunctionEntry[]>, FirestoreInfraError>;
+
   /** Every cardId that has a classification doc (id-only projection; no entries loaded). */
   readonly listClassifiedIds: () => Effect.Effect<ReadonlySet<string>, FirestoreInfraError>;
 
