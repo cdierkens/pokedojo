@@ -325,6 +325,14 @@ v1 facet cut (proposed — trim freely): Card Type, Mechanic, Type, Stage, HP,
 Weakness, Resistance, Has Ability, Set, Function. Defer Attack cost, Retreat,
 Rarity, Artist.
 
+**As shipped (PR 3 amendments):**
+- Dialog sections: Card Type · Trainer Type · Type · Stage · Mechanic · Has Ability · HP · Weakness · Resistance · Function (verbs; targets only via parser). Set deferred with the rest — every facet still renders/removes as a chip when present in the URL.
+- `RangeInput` is a min/max pair (not comparator + number); it maps 1:1 onto `NumericRange` and the `hp=60-120` URL form.
+- New text re-parses: the search `Form` carries facets as hidden inputs and omits `m`, so typed text is parsed and unioned with the current facets (D5). Chip removal / dialog Apply / format change navigate with `m=1`.
+- Live count: the dialog reloads the route loader with `count=1` (`limit: 0`, no redirect) via `useFetcher`, debounced 300 ms.
+- Error `Callout`: 422/500 surface through the existing `RouteErrorBoundary`; no route-local callout.
+- E2E for the modal flow is deferred — the route is behind the `card-search` flag, which the E2E harness does not enable. Verified manually via Playwright against the dev server.
+
 ---
 
 ## Testing

@@ -46,6 +46,11 @@ A control is not done unless, in one place, it sets **all** of:
 | `Badge` | ✅ exists | semantic variants (mirror `Button` variants) — used for tags |
 | `Skeleton` | ✅ exists | shimmer placeholder for loader-backed content |
 | `EmptyState` | ✅ exists | icon + title + optional action — for zero results |
+| `Dialog` / `ConfirmDialog` | ✅ exists | react-aria modal (focus trap, Escape); `Dialog` has header/body/footer slots |
+| `ToggleChipGroup` | ✅ exists | multi-select chips (OR within group), react-aria `ToggleButtonGroup` |
+| `RangeInput` | ✅ exists | labelled min/max numeric pair → `{min?, max?}` |
+| `FilterChip` | ✅ exists | active-filter chip with accessible remove button |
+| `ResultCount` | ✅ exists | `role=status` "Top N of M cards" summary |
 
 If a primitive is missing from this list, **add it to `packages/ui`** (with a
 Storybook story and a test) **before** any route uses that control.

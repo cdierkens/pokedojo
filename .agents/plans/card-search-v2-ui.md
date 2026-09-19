@@ -11,7 +11,7 @@ Builds on #445 (engine contract). Load `ui-engineering` before touching `.tsx`.
 - **Format `Select`:** Standard enabled; Expanded/GLC disabled options.
 - E2E for the modal flow is deferred: the route is behind the `card-search` flag, which the E2E harness does not enable.
 
-## Tasks
+## Tasks (all ✅)
 1. **Adding `Dialog` primitive** — `packages/ui/src/components/Dialog.tsx` (+test, story). RAC `ModalOverlay/Modal/Dialog/Heading`; props `open, onOpenChange, title, description?, footer?, children, size?`.
 2. **Adding `ToggleChipGroup` primitive** — RAC `ToggleButtonGroup selectionMode="multiple"`; `options[{value,label}]`, `value: ReadonlySet<string>`, `onChange(Set)`, `aria-label`. Complete control contract on each chip. (+test, story)
 3. **Adding `RangeInput` primitive** — min/max `Input`s inside a `Field`-style label; `value: {min?,max?}`, `onChange`. (+test, story)
@@ -20,3 +20,8 @@ Builds on #445 (engine contract). Load `ui-engineering` before touching `.tsx`.
 6. **Adding `count=1` mode to the loader** — `limit: 0` when `count=1`; returns same shape. (+ no redirect in count mode)
 7. **Composing the route** — `toolbelt.card-search.tsx`: `Input` + Filters `Button` (active-count `Badge`) + format `Select`; chip row; `FilterDialog` (`features/card-search/FilterDialog.tsx`) with debounced count; `EmptyState` gains "Clear filters"; `ResultCount` for "Top N of M".
 8. **Docs** — `docs/agents/ui-guidelines.md` primitive inventory + `ui-engineering` skill table; spec Testing section note on deferred E2E.
+
+## Deviations
+- Task 5 became `facet-chips.ts` exporting `facetChips`, `removeFacetChip`, `countActiveFacets` and the option lists; the dialog owns the `FacetSpec` draft.
+- Bug found in manual smoke: dialog draft was reset every render because the route re-derived `facets` each render. Fixed with `useMemo` in the route and open-transition reset in `FilterDialog`.
+- Worktrees need `apps/web/.env` + `.env.local` (gitignored) symlinked from the primary checkout or the client bundle throws `auth/invalid-api-key` and never hydrates.
