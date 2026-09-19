@@ -2,6 +2,8 @@ export { cosineSimilarity } from "./cosine.js";
 export { extractExplicitAttackEnergy, extractExplicitType, normalizeEnergyType, renderTypeVocabularyPrompt, stripAttackEnergyWords } from "./energy-type.js";
 export { extractExplicitCategory, normalizeCategory, stripCategoryWords } from "./explicit-category.js";
 export type { ExplicitCategory } from "./explicit-category.js";
+export { hasAnyFacet, matchesFacets, unionFacets } from "./facets.js";
+export type { FacetCardInput } from "./facets.js";
 export { DEFAULT_WEIGHTS, fuseScore, weightsForTilt } from "./fusion.js";
 export type { FusionWeights, ModalityScores } from "./fusion.js";
 export { sparseTokenScore, tokenize } from "./sparse.js";
@@ -14,8 +16,11 @@ export type {
   CardFaceResistance,
   CardFaceWeakness,
   CardFunctionQuery,
-  CardFunctionQueryAttributes,
   CardFunctionResult,
+  CardFunctionSearchResponse,
+  FacetSpec,
+  FunctionSelector,
+  NumericRange,
   ParsedCardFunctionQuery,
   SearchTilt,
 } from "./types.js";
