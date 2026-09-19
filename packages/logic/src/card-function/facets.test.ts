@@ -90,7 +90,8 @@ describe("matchesFacets", () => {
     expect(matchesFacets(SUPPORTER, { hp: { min: 0 } })).toBe(false);
     expect(matchesFacets(POKEMON, { retreat: { max: 2 } })).toBe(true);
     expect(matchesFacets(POKEMON, { retreat: { max: 1 } })).toBe(false);
-    expect(matchesFacets(POKEMON, { attackCostCount: { max: 2 } })).toBe(true);
+    expect(matchesFacets(POKEMON, { attackCostCount: { max: 1 } })).toBe(true);
+    expect(matchesFacets(POKEMON, { attackCostCount: { min: 2 } })).toBe(true);
     expect(matchesFacets(POKEMON, { attackCostCount: { min: 3 } })).toBe(false);
     expect(matchesFacets(SUPPORTER, { attackCostCount: { max: 5 } })).toBe(false);
   });

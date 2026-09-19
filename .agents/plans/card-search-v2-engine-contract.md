@@ -3,7 +3,14 @@
 Spec: `docs/specs/2026-09-18-card-search-v2.md` §2.1–2.5 (D5, D8–D13).
 Branch: `feat/card-search-v2-engine-contract` (worktree off `origin/main`).
 
-**Status: Pass 1 awaiting approval. Pass 2 (exact old_str/new_str edits) not started.**
+**Status: ✅ implemented in #445 (all 9 tasks). Deviations recorded below.**
+
+## Deviations from the task breakdown
+- `attackEnergy` kept as a `FacetSpec` key (Task 3 said drop) — existing tested feature.
+- Classification map read via new `CardFunctionQueries.listAll` and cached with the pool (1h TTL) instead of per-candidate `getForCards`; the engine is fully in-memory after retrieval.
+- Review finding: pool-only candidates score `dense = 0` (not undefined) when dense retrieval ran, so retrieved cards outrank unretrieved ones.
+- `attackCostCount` is "has an attack whose cost count is in range" (`some`), not the card's max.
+- Follow-up #446: parser `tilt` is not carried through `m=1` materialization.
 
 Scope guard: contract + legality + facet-only/pool-first path + loader URL
 contract. No UI changes (PR 3). `MAX_CANDIDATES` stays for unfiltered text

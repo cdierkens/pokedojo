@@ -73,7 +73,7 @@ export function matchesFacets(card: FacetCardInput, spec: FacetSpec): boolean {
 
   if (!inRange(spec.hp, card.hp)) return false;
   if (!inRange(spec.retreat, card.retreat)) return false;
-  if (!inRange(spec.attackCostCount, maxAttackCost(card.attacks))) return false;
+  if (!hasAttackCostIn(spec.attackCostCount, card.attacks)) return false;
 
   if (spec.hasAbility !== undefined && ((card.abilities?.length ?? 0) > 0) !== spec.hasAbility) return false;
 
@@ -141,6 +141,12 @@ function energyTypeLabel(raw: null | string): string | undefined {
   return key === undefined ? undefined : ENERGY_TYPE_LABELS[key];
 }
 
+/** "Has an attack whose cost count is in range" — some(), not the card's max. */
+function hasAttackCostIn(range: NumericRange | undefined, attacks: FacetCardInput["attacks"]): boolean {
+  if (range === undefined || (range.min === undefined && range.max === undefined)) return true;
+  return (attacks ?? []).some((a) => inRange(range, a.cost?.length ?? 0));
+}
+
 function inRange(range: NumericRange | undefined, value: null | number): boolean {
   if (range === undefined || (range.min === undefined && range.max === undefined)) return true;
   if (value === null) return false;
@@ -157,15 +163,9 @@ function lower(value: null | string): string | undefined {
   return value === null ? undefined : value.toLowerCase();
 }
 
-function maxAttackCost(attacks: FacetCardInput["attacks"]): null | number {
-  if (attacks === null || attacks.length === 0) return null;
-  return attacks.reduce((max, a) => Math.max(max, a.cost?.length ?? 0), 0);
-}
-
-function setMatches<T extends string>(facet: ReadonlySet<T> | undefined, value: string | undefined): boolean {
+function setMatches(facet: ReadonlySet<string> | undefined, value: string | undefined): boolean {
   if (facet === undefined || facet.size === 0) return true;
-  if (value === undefined) return false;
-  return [...facet].some((v) => v === value);
+  return value !== undefined && facet.has(value);
 }
 
 function unionSelectors(

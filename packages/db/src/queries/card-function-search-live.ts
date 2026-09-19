@@ -58,6 +58,8 @@ import { CardSearch as CardSearchTag } from "./card-search.js";
 
 const DENSE_TOPK = 200;
 const MAX_CANDIDATES = 500;
+/** Pool + classification caches refresh on this cadence so the daily indexer's output lands without a restart. */
+const POOL_TTL_MS = 60 * 60 * 1000;
 
 export interface CardFunctionSearchDeps {
   readonly cards: CardSearch;
@@ -73,6 +75,14 @@ interface LegalPool {
   readonly byId: ReadonlyMap<string, CardSearchResult>;
   readonly cards: readonly CardSearchResult[];
 }
+
+interface Timed<T> {
+  readonly loadedAt: number;
+  readonly value: T;
+}
+
+const isFresh = <T>(entry: null | Timed<T> | undefined, now: number): entry is Timed<T> =>
+  entry !== null && entry !== undefined && now - entry.loadedAt < POOL_TTL_MS;
 
 interface ScoredCandidate {
   readonly dense: number | undefined;
@@ -115,14 +125,13 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
   const { cards, functions, index, parser, profiles, repository, vertex } = deps;
 
   // The legal pool (~3k docs) and the classification map only change on set
-  // release / the daily indexer, so cache both for the service lifetime. Every
-  // facet filter then runs in memory; dense/sparse retrieval is the only
-  // per-query I/O.
-  const poolCache = new Map<Format, LegalPool>();
+  // release / the daily indexer, so cache both with a TTL. Every facet filter
+  // then runs in memory; dense/sparse retrieval is the only per-query I/O.
+  const poolCache = new Map<Format, Timed<LegalPool>>();
   const getLegalPool = (format: Format): Effect.Effect<LegalPool, CardSearchQueryError | RepositoryError> =>
     Effect.gen(function* () {
       const hit = poolCache.get(format);
-      if (hit !== undefined) return hit;
+      if (isFresh(hit, Date.now())) return hit.value;
       const rules = FORMAT_RULES[format];
       const [all, names] = yield* Effect.all([
         cards.listStandard(rules.regMarkMin === null ? {} : { regMarkMin: rules.regMarkMin }),
@@ -131,16 +140,17 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
       const legalNames = new Set(names);
       const legal = all.filter((c) => legalNames.has(c.name) && isLegalPrinting(c, format));
       const pool: LegalPool = { byId: new Map(legal.map((c) => [c.docId, c])), cards: legal };
-      poolCache.set(format, pool);
+      poolCache.set(format, { loadedAt: Date.now(), value: pool });
       return pool;
     });
 
-  let entriesCache: null | ReadonlyMap<string, readonly CardFunctionEntry[]> = null;
+  let entriesCache: null | Timed<ReadonlyMap<string, readonly CardFunctionEntry[]>> = null;
   const getEntries = (): Effect.Effect<ReadonlyMap<string, readonly CardFunctionEntry[]>, FirestoreInfraError> =>
     Effect.gen(function* () {
-      if (entriesCache !== null) return entriesCache;
-      entriesCache = yield* functions.listAll();
-      return entriesCache;
+      if (isFresh(entriesCache, Date.now())) return entriesCache.value;
+      const value = yield* functions.listAll();
+      entriesCache = { loadedAt: Date.now(), value };
+      return value;
     });
 
   // Play rate (how much each card name is actually played) changes slowly, so
@@ -269,6 +279,11 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         );
 
         const denseMap = new Map(denseScored.map((s) => [s.cardId, s.score]));
+        // Pool-first candidates weren't drawn from retrieval, so a card the
+        // embedder didn't surface must score 0 on dense — leaving it undefined
+        // would drop the modality from the mean and rank it above retrieved cards.
+        const denseFor = (docId: string): number | undefined =>
+          denseMap.get(docId) ?? (facetsActive && denseScored.length > 0 ? 0 : undefined);
         const scored: ScoredCandidate[] = [];
 
         for (const card of candidates) {
@@ -277,7 +292,7 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
           const matchedFnCount = selectors.filter((f) => entries.some((e) => entryMatchesSelector(e, f))).length;
           const structured = selectors.length > 0 ? matchedFnCount / selectors.length : 1;
           const sparse = tokens.length > 0 ? sparseTokenScore(card.searchTokens, tokens) : undefined;
-          const dense = denseMap.get(card.docId);
+          const dense = denseFor(card.docId);
           const usage = usageBoost(card.name, allProfiles, query.usageArchetype);
 
           const score = freeText === "" ? 0 : fuseScore({ dense, sparse, structured, usage }, weights);

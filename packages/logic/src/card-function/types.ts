@@ -90,8 +90,9 @@ export interface CardFunctionSearchResponse {
  * Set values are canonical lower-case (energy types via `normalizeEnergyType`).
  */
 export interface FacetSpec {
-  /** Card has an attack whose cost includes this energy. */
+  /** Card has an attack whose energy-cost count is in range. */
   readonly attackCostCount?: NumericRange;
+  /** Card has an attack whose cost includes this energy. */
   readonly attackEnergy?: ReadonlySet<string>;
   readonly category?: ReadonlySet<"energy" | "pokemon" | "trainer">;
   readonly energyType?: ReadonlySet<"basic" | "special">;

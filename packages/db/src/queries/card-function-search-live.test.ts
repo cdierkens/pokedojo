@@ -236,6 +236,33 @@ describe("CardFunctionSearch", () => {
     expect(results.map((r) => r.name).sort()).toEqual(["Fire 1", "Fire 2", "Fire 3"]);
   });
 
+  it("ranks a dense-retrieved facet match above a pool-only facet match", async () => {
+    const seen = { ...ATTACKER_CARD, docId: "SEEN", name: "Seen Fire", searchTokens: [] };
+    const unseen = { ...ATTACKER_CARD, docId: "UNSEEN", name: "Unseen Fire", searchTokens: [] };
+    const { deps } = fixture({
+      dense: [{ cardId: "SEEN", score: 0.5 }],
+      parsed: { facets: { type: new Set(["fire"]) }, freeTextForVector: "burn", tilt: "none" },
+      pool: [unseen, seen],
+      sparse: [],
+    });
+    const { results } = await run(deps, { format: "standard", text: "fire burn" });
+    expect(results.map((r) => r.cardId)).toEqual(["SEEN", "UNSEEN"]);
+  });
+
+  it("refreshes the pool and classification caches after the TTL", async () => {
+    const { calls, deps } = fixture();
+    const search = makeCardFunctionSearch(deps);
+    const realNow = Date.now;
+    let now = 1_000_000;
+    Date.now = () => now;
+    await Effect.runPromise(search.search({ facets: { type: new Set(["fire"]) }, format: "standard" }));
+    now += 61 * 60 * 1000;
+    await Effect.runPromise(search.search({ facets: { type: new Set(["fire"]) }, format: "standard" }));
+    Date.now = realNow;
+    expect(calls.listStandard).toBe(2);
+    expect(calls.listAll).toBe(2);
+  });
+
   it("keeps the bounded retrieve-then-score window for an unfiltered text query", async () => {
     const { deps } = fixture({ parsed: { facets: {}, freeTextForVector: "heal damage", tilt: "none" } });
     const { results } = await run(deps, { format: "standard", text: "heal damage" });
