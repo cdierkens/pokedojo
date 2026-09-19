@@ -1,14 +1,18 @@
+import type { FacetSpec, Format } from "@pokedojo/logic";
 import type { LoaderFunctionArgs } from "react-router";
 
 import { CardFunctionSearch, CardFunctionSearchLive } from "@pokedojo/db";
-import { hasAnyFacet, unionFacets } from "@pokedojo/logic";
-import { Badge, Button, CardFace, EmptyState, Input, Skeleton } from "@pokedojo/ui";
+import { FORMATS, hasAnyFacet, unionFacets } from "@pokedojo/logic";
+import { Badge, Button, CardFace, EmptyState, FilterChip, Input, ResultCount, Select, Skeleton } from "@pokedojo/ui";
 import { Effect } from "effect";
-import { Loader2, Search } from "lucide-react";
-import { Form, redirect, useLoaderData, useNavigation } from "react-router";
+import { Loader2, Search, SlidersHorizontal } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Form, redirect, useLoaderData, useNavigate, useNavigation } from "react-router";
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
-import { facetsToParams, parseSearchParams } from "~/features/card-search/facet-params";
+import { facetChips, removeFacetChip } from "~/features/card-search/facet-chips";
+import { facetsToParams, parseFacetParams, parseSearchParams } from "~/features/card-search/facet-params";
+import { FilterDialog } from "~/features/card-search/FilterDialog";
 import { requireFlag } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runLoader } from "~/lib/run-effect";
@@ -22,6 +26,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url);
   const state = parseSearchParams(url.searchParams);
   const { facets, format, materialized, q } = state;
+  // `count=1` is the dialog's live footer count: no redirect, no results.
+  const countOnly = url.searchParams.get("count") === "1";
 
   if (q === "" && !hasAnyFacet(facets)) {
     return { facets: facetsToParams(facets).toString(), format, q, results: [], totalMatching: 0 };
@@ -29,7 +35,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   const program = Effect.gen(function* () {
     const search = yield* CardFunctionSearch;
-    return yield* search.search({ facets, facetsMaterialized: materialized, format, limit: 25, text: q });
+    return yield* search.search({
+      facets,
+      facetsMaterialized: materialized || countOnly,
+      format,
+      limit: countOnly ? 0 : 25,
+      text: q,
+    });
   });
 
   const response = await runLoader(program.pipe(Effect.provide(CardFunctionSearchLive)), {
@@ -39,7 +51,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   // Parse once: fold the parser's facets into the URL and mark it materialized
   // so reload/back/share never re-parse (and never re-pay Gemini).
-  if (!materialized && q !== "") {
+  if (!countOnly && !materialized && q !== "") {
     const merged = facetsToParams(unionFacets(facets, response.parsedFacets));
     merged.set("q", q);
     merged.set("format", format);
@@ -84,10 +96,26 @@ const SOURCE_LABEL: Record<string, string> = {
   tool: "Tool",
 };
 
+const FORMAT_LABEL: Record<Format, string> = {
+  expanded: "Expanded",
+  glc: "GLC",
+  standard: "Standard",
+};
+
 export default function CardSearchRoute() {
-  const { q, results, totalMatching } = useLoaderData<typeof loader>();
+  const { facets: facetParams, format, q, results, totalMatching } = useLoaderData<typeof loader>();
+  const facets = useMemo(() => parseFacetParams(new URLSearchParams(facetParams)), [facetParams]);
+  const chips = facetChips(facets);
   const navigation = useNavigation();
-  const isSearching = navigation.state === "loading" && navigation.formMethod === "GET";
+  const navigate = useNavigate();
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const isSearching = navigation.state === "loading" && navigation.location?.pathname === "/toolbelt/card-search";
+  const hasQuery = q !== "" || chips.length > 0;
+
+  const go = (next: FacetSpec, nextFormat: Format = format) => {
+    setFiltersOpen(false);
+    void navigate(searchUrl(next, nextFormat, q, true), { replace: true });
+  };
 
   return (
     <div className="container mx-auto px-6 py-12 max-w-4xl">
@@ -101,7 +129,11 @@ export default function CardSearchRoute() {
         </p>
       </div>
 
-      <Form className="flex gap-2" method="get" replace>
+      <Form className="flex flex-col gap-2 sm:flex-row" method="get" replace>
+        {/* Keep active facets on a new text search; omit `m` so new text is parsed. */}
+        {[...facetsToParams(facets).entries()].map(([key, value]) => (
+          <input key={key} name={key} type="hidden" value={value} />
+        ))}
         <Input
           className="h-12 text-lg"
           defaultValue={q}
@@ -111,11 +143,67 @@ export default function CardSearchRoute() {
           placeholder='e.g. "what accelerates energy for three colors", "heal a big ex"'
           type="text"
         />
-        <Button className="h-12 shrink-0" isLoading={isSearching} size="lg" type="submit">
-          {isSearching ? null : <Search className="h-4 w-4" />}
-          Search
-        </Button>
+        <div className="flex gap-2">
+          <div className="w-36 shrink-0">
+            <Select
+              aria-label="Format"
+              className="h-12"
+              defaultValue={format}
+              disabled={isSearching}
+              key={format}
+              name="format"
+              onChange={(event) => {
+                const next = FORMATS.find((f) => f === event.target.value);
+                if (next !== undefined && hasQuery) go(facets, next);
+              }}
+            >
+              {FORMATS.map((f) => (
+                <option disabled={f !== "standard"} key={f} value={f}>
+                  {FORMAT_LABEL[f]}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <Button
+            aria-label={chips.length > 0 ? `Filters, ${chips.length} active` : "Filters"}
+            className="h-12 shrink-0 gap-2"
+            onClick={() => setFiltersOpen(true)}
+            size="lg"
+            type="button"
+            variant="outline"
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+            Filters
+            {chips.length > 0 ? <Badge variant="brand">{chips.length}</Badge> : null}
+          </Button>
+          <Button className="h-12 shrink-0" isLoading={isSearching} size="lg" type="submit">
+            {isSearching ? null : <Search className="h-4 w-4" />}
+            Search
+          </Button>
+        </div>
       </Form>
+
+      {chips.length > 0 ? (
+        <div aria-label="Active filters" className="mt-3 flex flex-wrap items-center gap-2" role="list">
+          {chips.map((chip) => (
+            <div key={chip.label} role="listitem">
+              <FilterChip label={chip.label} onRemove={() => go(removeFacetChip(facets, chip))} />
+            </div>
+          ))}
+          <Button onClick={() => go({})} size="sm" type="button" variant="ghost">
+            Clear all
+          </Button>
+        </div>
+      ) : null}
+
+      <FilterDialog
+        facets={facets}
+        format={format}
+        onApply={go}
+        onOpenChange={setFiltersOpen}
+        open={filtersOpen}
+        q={q}
+      />
 
       {isSearching ? (
         <div className="mt-8 space-y-3" role="status">
@@ -129,21 +217,29 @@ export default function CardSearchRoute() {
         </div>
       ) : (
         <>
-          {q !== "" && results.length > 0 ? (
-            <p className="mt-8 text-sm text-content-subtle">
-              {totalMatching > results.length ? `Top ${results.length} of ${totalMatching} results` : `${totalMatching} ${totalMatching === 1 ? "result" : "results"}`} for “{q}”
-            </p>
+          {hasQuery && results.length > 0 ? (
+            <ResultCount className="mt-8" shown={results.length} total={totalMatching} />
           ) : null}
 
-          {q !== "" && results.length === 0 ? (
+          {hasQuery && results.length === 0 ? (
             <EmptyState
+              action={
+                chips.length > 0 ? (
+                  <Button onClick={() => go({})} type="button" variant="outline">
+                    Clear filters
+                  </Button>
+                ) : undefined
+              }
               className="py-8"
-              description="Try a different phrasing or a more specific function."
+              description={
+                chips.length > 0
+                  ? "Nothing in the pool matches every filter. Try removing one."
+                  : "Try a different phrasing or a more specific function."
+              }
               icon={<Search className="h-5 w-5" />}
-              title={`No matches for “${q}”`}
+              title={q !== "" ? `No matches for “${q}”` : "No matches for these filters"}
             />
           ) : null}
-
           <ul className={results.length > 0 ? "mt-4 space-y-3" : "space-y-3"}>
             {results.map((r) => {
               const primary = r.matchedEntries.find((e) => e.primary) ?? r.matchedEntries[0];
@@ -189,4 +285,13 @@ export default function CardSearchRoute() {
       )}
     </div>
   );
+}
+
+function searchUrl(facets: FacetSpec, format: Format, q: string, materialized: boolean): string {
+  const params = facetsToParams(facets);
+  if (q !== "") params.set("q", q);
+  params.set("format", format);
+  if (materialized) params.set("m", "1");
+  params.sort();
+  return `/toolbelt/card-search?${params.toString()}`;
 }
