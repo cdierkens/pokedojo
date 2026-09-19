@@ -452,6 +452,31 @@ export function createIngestInfra(args: {
         },
     });
 
+    // --- Cloud Scheduler: card-function indexer (classify + embed new legal cards) ---
+
+    new gcp.cloudscheduler.Job("card-function-indexer-daily", {
+        name: "pokedojo-card-function-indexer-daily",
+        description: "Daily incremental card-function indexer — classifies and embeds newly legal Standard cards (after card-normalizer)",
+        schedule: "0 9 * * *", // 9:00am UTC daily
+        timeZone: "Etc/UTC",
+        region,
+        httpTarget: {
+            uri: pulumi.interpolate`${ingestService.uri}/transform/card-function-indexer`,
+            httpMethod: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: Buffer.from(JSON.stringify({ format: "standard" })).toString("base64"),
+            oidcToken: {
+                serviceAccountEmail: ingestSa.email,
+            },
+        },
+        retryConfig: {
+            retryCount: 1,
+            minBackoffDuration: "300s",
+            maxBackoffDuration: "300s",
+            maxDoublings: 1,
+        },
+    });
+
     // --- Cloud Scheduler: daily tournament sync ---
 
     new gcp.cloudscheduler.Job("tournament-sync-daily", {
