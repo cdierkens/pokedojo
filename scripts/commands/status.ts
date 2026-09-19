@@ -7,8 +7,9 @@
  * - Items processed/failed
  */
 import { Command, Options } from "@effect/cli";
+import { decodeFirestoreDoc, getDb } from "@pokedojo/db";
 import { getStatusSummary, type StatusSummary } from "@pokedojo/ingest-framework";
-import { Effect } from "effect";
+import { Data, Effect, Schema } from "effect";
 
 import { RunTrackerLayer } from "../lib/firestore.js";
 
@@ -90,6 +91,55 @@ const formatTable = (summary: StatusSummary): string => {
   return lines.join("\n");
 };
 
+// --- Indexer report ---
+
+const IndexerCounts = Schema.Struct({
+  added: Schema.Number,
+  before: Schema.Number,
+  failed: Schema.Array(Schema.String),
+});
+const IndexerReportSchema = Schema.Struct({
+  classified: IndexerCounts,
+  durationMs: Schema.Number,
+  embedded: IndexerCounts,
+  format: Schema.String,
+  legalCount: Schema.Number,
+  lowConfidence: Schema.Number,
+  ranAt: Schema.String,
+});
+type IndexerReport = typeof IndexerReportSchema.Type;
+
+class IndexerReportReadError extends Data.TaggedError("IndexerReportReadError")<{
+  readonly cause: unknown;
+}> {}
+
+const readIndexerReport = (
+  format: string,
+): Effect.Effect<IndexerReport | null, IndexerReportReadError> =>
+  Effect.gen(function* () {
+    const snap = yield* Effect.tryPromise({
+      catch: (cause) => new IndexerReportReadError({ cause }),
+      try: () => getDb().collection("indexer_reports").doc(format).get(),
+    });
+    if (!snap.exists) return null;
+    return yield* decodeFirestoreDoc(IndexerReportSchema)({
+      collection: "indexer_reports",
+      docId: format,
+      operation: "status",
+      raw: snap.data(),
+    });
+  });
+
+const formatIndexer = (report: IndexerReport | null): string => {
+  if (report === null) return "card-function-indexer (standard): never run";
+  const gaps = report.legalCount - (report.classified.before + report.classified.added);
+  return [
+    `card-function-indexer (${report.format}): ran ${formatTimeAgo(report.ranAt)} in ${formatDuration(report.durationMs)}`,
+    `  legal ${report.legalCount} · classified +${report.classified.added} (${report.classified.failed.length} failed) · embedded +${report.embedded.added} (${report.embedded.failed.length} failed)`,
+    `  unclassified ${Math.max(0, gaps)} · low-confidence ${report.lowConfidence}`,
+  ].join("\n");
+};
+
 // --- Command Definition ---
 
 const jsonFlag = Options.boolean("json").pipe(
@@ -102,11 +152,18 @@ export const statusCommand = Command.make("status", { json: jsonFlag }).pipe(
   Command.withHandler(({ json }) =>
     Effect.gen(function* () {
       const summary = yield* getStatusSummary;
+      const indexer = yield* Effect.either(readIndexerReport("standard"));
 
       if (json) {
-        yield* Effect.sync(() => console.log(JSON.stringify(summary, null, 2)));
+        const indexerJson = indexer._tag === "Right" ? indexer.right : { error: String(indexer.left.cause) };
+        yield* Effect.sync(() => console.log(JSON.stringify({ ...summary, indexer: indexerJson }, null, 2)));
       } else {
         yield* Effect.sync(() => console.log(formatTable(summary)));
+        const line =
+          indexer._tag === "Right"
+            ? formatIndexer(indexer.right)
+            : `card-function-indexer: report unavailable (${String(indexer.left.cause)})`;
+        yield* Effect.sync(() => console.log(`\n${line}`));
       }
     }).pipe(
       Effect.provide(RunTrackerLayer),
