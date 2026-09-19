@@ -1,6 +1,6 @@
 /**
  * CardFunctionQueryParser — LLM query-understanding pass.
- * Turns free text into { functions, attributes, freeTextForVector, tilt }.
+ * Turns free text into { facets, freeTextForVector, tilt }.
  */
 import type { ParsedCardFunctionQuery } from "@pokedojo/logic";
 

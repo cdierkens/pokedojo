@@ -22,8 +22,8 @@ describe("CardFunctionQueryParser", () => {
   it("parses free text into a structured query", async () => {
     const parser = makeCardFunctionQueryParser(VERTEX_FAKE);
     const result = await Effect.runPromise(parser.parse("what heals a big ex"));
-    expect(result.functions).toEqual([{ function: "heal" }]);
-    expect(result.attributes.category).toBe("trainer");
+    expect([...(result.facets.functions ?? [])]).toEqual([{ function: "heal" }]);
+    expect([...(result.facets.category ?? [])]).toEqual(["trainer"]);
     expect(result.tilt).toBe("structured");
   });
 
@@ -40,7 +40,7 @@ describe("CardFunctionQueryParser", () => {
     };
     const parser = makeCardFunctionQueryParser(vertex);
     const result = await Effect.runPromise(parser.parse("heal"));
-    expect(result.functions).toEqual([{ function: "heal" }]);
+    expect([...(result.facets.functions ?? [])]).toEqual([{ function: "heal" }]);
   });
 
   it("accepts null bounds and null attributes, stripping them", async () => {
@@ -56,12 +56,11 @@ describe("CardFunctionQueryParser", () => {
     };
     const parser = makeCardFunctionQueryParser(vertex);
     const result = await Effect.runPromise(parser.parse("big ex"));
-    expect(result.attributes.hpMin).toBe(300);
-    expect(result.attributes.hpMax).toBeUndefined();
-    expect(result.attributes.retreatMax).toBeUndefined();
-    expect(result.attributes.category).toBeUndefined();
-    expect(result.attributes.stage).toBeUndefined();
-    expect(result.attributes.type).toBeUndefined();
+    expect(result.facets.hp).toEqual({ min: 300 });
+        expect(result.facets.retreat).toBeUndefined();
+    expect(result.facets.category).toBeUndefined();
+    expect(result.facets.stage).toBeUndefined();
+    expect(result.facets.type).toBeUndefined();
   });
 
   it("extracts an explicit category keyword even when the LLM misses it", async () => {
@@ -77,9 +76,9 @@ describe("CardFunctionQueryParser", () => {
     };
     const parser = makeCardFunctionQueryParser(vertex);
     const result = await Effect.runPromise(parser.parse("pokemon card draw"));
-    expect(result.attributes.category).toBe("pokemon");
+    expect([...(result.facets.category ?? [])]).toEqual(["pokemon"]);
     expect(result.freeTextForVector).toBe("card draw");
-    expect(result.functions).toEqual([{ function: "draw" }]);
+    expect([...(result.facets.functions ?? [])]).toEqual([{ function: "draw" }]);
   });
 
   it("keeps the LLM's category when the query has no explicit keyword", async () => {
@@ -95,7 +94,7 @@ describe("CardFunctionQueryParser", () => {
     };
     const parser = makeCardFunctionQueryParser(vertex);
     const result = await Effect.runPromise(parser.parse("accelerate energy"));
-    expect(result.attributes.category).toBe("energy");
+    expect([...(result.facets.category ?? [])]).toEqual(["energy"]);
     expect(result.freeTextForVector).toBe("accelerate energy");
   });
 
@@ -112,7 +111,7 @@ describe("CardFunctionQueryParser", () => {
     };
     const parser = makeCardFunctionQueryParser(vertex);
     const result = await Effect.runPromise(parser.parse("draw cards"));
-    expect(result.attributes.category).toBe("trainer");
+    expect([...(result.facets.category ?? [])]).toEqual(["trainer"]);
   });
 
   it("passes through an LLM-provided attack energy cost", async () => {
@@ -128,7 +127,7 @@ describe("CardFunctionQueryParser", () => {
     };
     const parser = makeCardFunctionQueryParser(vertex);
     const result = await Effect.runPromise(parser.parse("water attack"));
-    expect(result.attributes.attackEnergy).toBe("water");
+    expect([...(result.facets.attackEnergy ?? [])]).toEqual(["water"]);
   });
 
   it("strips a null attack energy cost", async () => {
@@ -144,7 +143,7 @@ describe("CardFunctionQueryParser", () => {
     };
     const parser = makeCardFunctionQueryParser(vertex);
     const result = await Effect.runPromise(parser.parse("big ex"));
-    expect(result.attributes.attackEnergy).toBeUndefined();
+    expect(result.facets.attackEnergy).toBeUndefined();
   });
 
   it("extracts a deterministic attack energy cost and drops a conflicting type", async () => {
@@ -160,8 +159,8 @@ describe("CardFunctionQueryParser", () => {
     };
     const parser = makeCardFunctionQueryParser(vertex);
     const result = await Effect.runPromise(parser.parse("water energy attack with retreat lock"));
-    expect(result.attributes.attackEnergy).toBe("water");
-    expect(result.attributes.type).toBeUndefined();
+    expect([...(result.facets.attackEnergy ?? [])]).toEqual(["water"]);
+    expect(result.facets.type).toBeUndefined();
   });
 
   it("keeps a distinct LLM type when the attack-cost cue fires", async () => {
@@ -177,8 +176,8 @@ describe("CardFunctionQueryParser", () => {
     };
     const parser = makeCardFunctionQueryParser(vertex);
     const result = await Effect.runPromise(parser.parse("fire pokemon with water energy attack"));
-    expect(result.attributes.attackEnergy).toBe("water");
-    expect(result.attributes.type).toBe("fire");
+    expect([...(result.facets.attackEnergy ?? [])]).toEqual(["water"]);
+    expect([...(result.facets.type ?? [])]).toEqual(["fire"]);
   });
 
   it("strips the attack-energy phrase from freeTextForVector", async () => {
@@ -210,7 +209,7 @@ describe("CardFunctionQueryParser", () => {
     };
     const parser = makeCardFunctionQueryParser(vertex);
     const result = await Effect.runPromise(parser.parse("water pokemon with water energy attack"));
-    expect(result.attributes.attackEnergy).toBe("water");
-    expect(result.attributes.type).toBe("water");
+    expect([...(result.facets.attackEnergy ?? [])]).toEqual(["water"]);
+    expect([...(result.facets.type ?? [])]).toEqual(["water"]);
   });
 });
