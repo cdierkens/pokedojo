@@ -3,7 +3,7 @@ import type { ResolvedCard } from "@pokedojo/logic";
 import type { LoaderFunctionArgs } from "react-router";
 
 import { CardRepositoryLive, CardSearch, CardSearchLive } from "@pokedojo/db";
-import { cardDocId, cardHref, CardRepository } from "@pokedojo/logic";
+import { cardDocId, cardHref, CardRepository, isLegalPrinting } from "@pokedojo/logic";
 import { Badge, Callout, CardFace } from "@pokedojo/ui";
 import { Effect, Layer } from "effect";
 import { useLoaderData } from "react-router";
@@ -133,7 +133,10 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<CardDetail
     throw new Response("Card not found", { status: 404 });
   }
 
-  const standard = result.value.card.regulationMark !== null && result.value.card.regulationMark >= "H";
+  const standard = isLegalPrinting(
+    { name: result.value.card.name, regulationMark: result.value.card.regulationMark },
+    "standard",
+  );
   const { card } = result.value;
   const related = result.value.related.filter((r) => r.docId !== card.docId);
 

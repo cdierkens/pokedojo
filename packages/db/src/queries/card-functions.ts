@@ -24,6 +24,9 @@ export interface CardFunctionQueries {
     cardIds: readonly string[],
   ) => Effect.Effect<ReadonlyMap<string, readonly CardFunctionEntry[]>, FirestoreInfraError>;
 
+  /** Every cardId that has a classification doc (id-only projection; no entries loaded). */
+  readonly listClassifiedIds: () => Effect.Effect<ReadonlySet<string>, FirestoreInfraError>;
+
   /** Return every classified doc that has at least one entry below `threshold` confidence. */
   readonly listLowConfidence: (
     threshold: number,

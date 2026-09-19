@@ -8,6 +8,8 @@ import { Storage } from "@google-cloud/storage";
 import { cosineSimilarity } from "@pokedojo/logic";
 import { Context, Data, Effect, Layer, Schema, SynchronizedRef } from "effect";
 
+import { EmbeddingsBlobSchema, embeddingsObjectPath } from "./embedding-store.js";
+
 export interface EmbeddingIndex {
   readonly getVector: (
     cardId: string,
@@ -44,13 +46,6 @@ export const EmbeddingIndex = Context.GenericTag<EmbeddingIndex>("@pokedojo/Embe
 // ---------------------------------------------------------------------------
 // Blob shape
 // ---------------------------------------------------------------------------
-
-const EmbeddingsBlobSchema = Schema.Struct({
-  dimensions: Schema.Number,
-  generatedAt: Schema.String,
-  vectors: Schema.Record({ key: Schema.String, value: Schema.Array(Schema.Number) }),
-  version: Schema.Number,
-});
 
 // ---------------------------------------------------------------------------
 // Factory
@@ -130,7 +125,8 @@ export function makeEmbeddingIndex(
 // ---------------------------------------------------------------------------
 
 const EMBEDDINGS_BUCKET = process.env.EMBEDDINGS_BUCKET;
-const EMBEDDINGS_OBJECT = "card-embeddings/standard.json";
+// Only the Standard pool is embedded today; PR 2 threads `format` through search.
+const EMBEDDINGS_OBJECT = embeddingsObjectPath("standard");
 
 const loadFromGcs = (): Effect.Effect<string, EmbeddingIndexError> =>
   Effect.gen(function* () {

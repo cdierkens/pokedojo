@@ -3,6 +3,7 @@ import { NodeHttpServer } from "@effect/platform-node";
 import { Effect, Layer, Option } from "effect";
 import { createServer } from "node:http";
 
+import { cardFunctionIndexerHandler } from "./handlers/card-function-indexer.js";
 import { dispatchHandler } from "./handlers/dispatch.js";
 import { statusHandler } from "./handlers/status.js";
 import { sweepHandler } from "./handlers/sweep.js";
@@ -42,6 +43,7 @@ const router = HttpRouter.empty.pipe(
   HttpRouter.post("/dispatch", dispatchHandler),
   HttpRouter.post("/sweep", sweepHandler),
   HttpRouter.post("/work", workHandler),
+  HttpRouter.post("/transform/card-function-indexer", cardFunctionIndexerHandler),
   HttpRouter.post("/transform/:pipeline", transformHandler),
 );
 

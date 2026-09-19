@@ -5,7 +5,7 @@ import type { CardFunctionClassifier } from "./card-function-classifier.js";
 
 import { MANUAL_FUNCTION_SEED } from "../seed/card-functions-manual.js";
 import { CardFunctionClassifyError } from "./card-function-classifier.js";
-import { reclassifyStandardPool, type ReclassifyStore } from "./card-function-reclassify.js";
+import { reclassifyPool, type ReclassifyStore } from "./card-function-reclassify.js";
 
 function makeClassifier(reclassified: string[]): CardFunctionClassifier {
   return {
@@ -18,80 +18,45 @@ function makeClassifier(reclassified: string[]): CardFunctionClassifier {
   };
 }
 
-function makeStore(cardIds: readonly string[], initialCursor: null | string = null) {
-  const state: { cursor: null | string; cursorsWritten: string[]; seedUpserts: string[] } = {
-    cursor: initialCursor,
-    cursorsWritten: [],
-    seedUpserts: [],
-  };
+function makeStore(cardIds: readonly string[]) {
+  const state: { formatsRequested: string[]; seedUpserts: string[] } = { formatsRequested: [], seedUpserts: [] };
   const store: ReclassifyStore = {
-    listStandardCardIds: () => Effect.succeed(cardIds),
-    readCursor: () => Effect.succeed(state.cursor),
+    listLegalCardIds: (format) => {
+      state.formatsRequested.push(format);
+      return Effect.succeed(cardIds);
+    },
     upsertSeed: (docId) => {
       state.seedUpserts.push(docId);
-      return Effect.succeed(undefined);
-    },
-    writeCursor: (docId) => {
-      state.cursorsWritten.push(docId);
-      state.cursor = docId;
       return Effect.succeed(undefined);
     },
   };
   return { state, store };
 }
 
-describe("reclassifyStandardPool", () => {
-  it("upserts the manual seed and reclassifies every Standard card", async () => {
-    const cardIds = ["SSP-076", "TWM-130"];
-    const { state, store } = makeStore(cardIds);
+describe("reclassifyPool", () => {
+  it("upserts the manual seed and reclassifies every legal card in the format", async () => {
+    const { state, store } = makeStore(["SSP-076", "TWM-130"]);
     const reclassified: string[] = [];
 
-    const result = await Effect.runPromise(reclassifyStandardPool(store, makeClassifier(reclassified)));
+    const result = await Effect.runPromise(reclassifyPool("standard", store, makeClassifier(reclassified)));
 
     expect(result.processed).toBe(2);
     expect(result.failed).toEqual([]);
     expect(reclassified).toEqual(["SSP-076", "TWM-130"]);
+    expect(state.formatsRequested).toEqual(["standard"]);
     for (const docId of MANUAL_FUNCTION_SEED.keys()) {
       expect(state.seedUpserts).toContain(docId);
     }
   });
 
-  it("persists the cursor after each batch", async () => {
-    const { state, store } = makeStore(["A-001", "B-002", "C-003", "D-004"]);
-
-    const result = await Effect.runPromise(reclassifyStandardPool(store, makeClassifier([]), { concurrency: 2 }));
-
-    expect(result.processed).toBe(4);
-    expect(state.cursorsWritten).toEqual(["B-002", "D-004"]);
-  });
-
-  it("resumes from the persisted cursor when resume is true", async () => {
-    const { store } = makeStore(["A-001", "B-002", "C-003"], "B-002");
-    const reclassified: string[] = [];
-
-    const result = await Effect.runPromise(reclassifyStandardPool(store, makeClassifier(reclassified), { resume: true }));
-
-    expect(reclassified).toEqual(["C-003"]);
-    expect(result.processed).toBe(1);
-  });
-
-  it("starts fresh by default even when a cursor is persisted", async () => {
-    const { store } = makeStore(["A-001", "B-002", "C-003"], "B-002");
-    const reclassified: string[] = [];
-
-    const result = await Effect.runPromise(reclassifyStandardPool(store, makeClassifier(reclassified)));
-
-    expect(reclassified).toEqual(["A-001", "B-002", "C-003"]);
-    expect(result.processed).toBe(3);
-  });
-
   it("honors the limit option and stops after N cards", async () => {
-    const { state, store } = makeStore(["A-001", "B-002", "C-003", "D-004"]);
+    const { store } = makeStore(["A-001", "B-002", "C-003", "D-004"]);
+    const reclassified: string[] = [];
 
-    const result = await Effect.runPromise(reclassifyStandardPool(store, makeClassifier([]), { limit: 2 }));
+    const result = await Effect.runPromise(reclassifyPool("standard", store, makeClassifier(reclassified), { limit: 2 }));
 
     expect(result.processed).toBe(2);
-    expect(state.cursorsWritten).toEqual(["B-002"]);
+    expect(reclassified).toEqual(["A-001", "B-002"]);
   });
 
   it("continues past per-card failures and reports the failed ids", async () => {
@@ -102,9 +67,18 @@ describe("reclassifyStandardPool", () => {
     };
     const { store } = makeStore(["A-001", "B-002", "C-003"]);
 
-    const result = await Effect.runPromise(reclassifyStandardPool(store, classifier));
+    const result = await Effect.runPromise(reclassifyPool("standard", store, classifier));
 
     expect(result.processed).toBe(3);
     expect(result.failed).toEqual(["B-002"]);
+  });
+
+  it("fails with FormatNotPopulatedError for an unpopulated format", async () => {
+    const { store } = makeStore(["A-001"]);
+
+    const result = await Effect.runPromise(reclassifyPool("glc", store, makeClassifier([])).pipe(Effect.either));
+
+    expect(result._tag).toBe("Left");
+    if (result._tag === "Left") expect(result.left._tag).toBe("FormatNotPopulatedError");
   });
 });

@@ -3,11 +3,15 @@ import { Timestamp } from "@google-cloud/firestore";
 import { getDb } from './firestore.js';
 
 export { COLLECTION_SCOPES, isScoped } from './collections.js';
-export { FirestoreDecodeError } from './decode.js';
+export { decodeFirestoreDoc, decodeFirestoreDocOrFail, decodeFirestoreDocs, FirestoreDecodeError } from './decode.js';
 export { EmbeddingIndex } from "./embeddings/embedding-index.js";
 export { EmbeddingIndexError, EmbeddingIndexLive, makeEmbeddingIndex } from "./embeddings/embedding-index.js";
 export { getDb, Timestamp };
 export type { ScoredCard } from "./embeddings/embedding-index.js";
+export { embeddingsObjectPath, EmbeddingStore, EmbeddingStoreError, EmbeddingStoreLive, makeEmbeddingStore } from "./embeddings/embedding-store.js";
+export type { BlobIO, EmbeddingRow } from "./embeddings/embedding-store.js";
+export { buildEmbeddingText, EmbeddingCardDocSchema } from "./embeddings/embedding-text.js";
+export type { EmbeddingCardDoc } from "./embeddings/embedding-text.js";
 export { FirestoreClient, FirestoreClientLive } from './firestore-client.js';
 export type { FirestoreClient as FirestoreClientType } from './firestore-client.js';
 export { WAITLIST_COLLECTION } from './firestore.js';
@@ -24,9 +28,6 @@ export { highlightVerb } from './newsletter-verb.js';
 export { ArchetypeProfileQueriesLayer, ArchetypeProfileQueriesLive } from './queries/archetype-profiles-firestore.js';
 export { ArchetypeProfileQueries } from './queries/archetype-profiles.js';
 export type { ArchetypeProfileDoc, ArchetypeProfileQueryError } from './queries/archetype-profiles.js';
-export { CardClassifierLayer, CardClassifierLive, makeCardClassifier } from './queries/card-classifier-firestore.js';
-export { CardClassifier } from './queries/card-classifier.js';
-export type { CardClassifierError, CardRoleMap, ClassifierError } from './queries/card-classifier.js';
 export { CardFunctionClassifierLive, makeCardFunctionClassifier } from './queries/card-function-classifier-firestore.js';
 export { CardFunctionClassifier, CardFunctionClassifyError } from './queries/card-function-classifier.js';
 export type { CardFunctionClassifierError } from './queries/card-function-classifier.js';
@@ -36,7 +37,7 @@ export { CardFunctionQueryParserLive, makeCardFunctionQueryParser } from "./quer
 export { CardFunctionQueryParser } from "./queries/card-function-parser.js";
 export { CardFunctionParseError } from "./queries/card-function-parser.js";
 export { makeFirestoreReclassifyStore } from './queries/card-function-reclassify-firestore.js';
-export { BulkReclassifyError, reclassifyStandardPool } from './queries/card-function-reclassify.js';
+export { buildSeedDoc, BulkReclassifyError, reclassifyPool } from './queries/card-function-reclassify.js';
 export type { ReclassifyOptions, ReclassifyResult, ReclassifyStore } from './queries/card-function-reclassify.js';
 
 export { CardFunctionSearchLive, makeCardFunctionSearch } from "./queries/card-function-search-live.js";

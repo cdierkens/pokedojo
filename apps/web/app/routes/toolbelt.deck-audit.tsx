@@ -4,14 +4,15 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import {
   ArchetypeProfileQueries,
   ArchetypeProfileQueriesLayer,
-  CardClassifier,
-  CardClassifierLive,
+  CardFunctionQueries,
+  CardFunctionQueriesLayer,
   CardSearch,
   CardSearchLive,
 } from "@pokedojo/db";
 import {
   buildCardIdMap,
   computeOverlay,
+  deriveRoleMap,
   detectOrphans,
   generateCoaching,
   matchArchetype,
@@ -65,7 +66,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const { cardCounts, cardNames, cardRefs } = buildCardIdMap(parsed.sections);
     const energyIds = [...cardCounts.keys()].filter((id) => !cardRefs.has(id));
 
-    // 2. Resolve Live refs to canonical tcgdex doc ids — card_roles is keyed by doc id
+    // 2. Resolve Live refs to canonical tcgdex doc ids — card_functions is keyed by doc id
     const cardSearch = yield* CardSearch;
     const resolvedPairs = yield* Effect.all(
       [...cardRefs].map(([auditId, ref]) =>
@@ -76,9 +77,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const auditIdToDocId = new Map<string, null | string>(resolvedPairs);
     const docIds = resolvedPairs.flatMap(([, docId]) => (docId === null ? [] : [docId]));
 
-    // 3. Get cached role classifications by doc id, then re-key onto audit ids
-    const classifier = yield* CardClassifier;
-    const { classified: classifiedByDocId } = yield* classifier.getCachedClassifications(docIds);
+    // 3. Derive axis roles from card_functions by doc id, then re-key onto audit ids
+    const functionQueries = yield* CardFunctionQueries;
+    const classifiedByDocId = deriveRoleMap(yield* functionQueries.getForCards(docIds));
     const { classified, unclassified } = rekeyRoleMap(classifiedByDocId, auditIdToDocId, energyIds);
 
     // 4. Score the deck on 7 axes
@@ -145,7 +146,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           error: "Set data conflict — a TCG Live set code maps to more than one set.",
         }),
       ),
-      Effect.provide(CardClassifierLive),
+      Effect.provide(CardFunctionQueriesLayer),
       Effect.provide(CardSearchLive),
       Effect.provide(ArchetypeProfileQueriesLayer),
     ),

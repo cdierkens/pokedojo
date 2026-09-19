@@ -29,11 +29,12 @@ import {
   FirestoreClient,
   FirestoreClientLive,
   makeFirestoreReclassifyStore,
-  reclassifyStandardPool,
+  reclassifyPool,
   runCardFunctionEval,
   VertexAiLive,
   VertexAiService,
 } from "@pokedojo/db";
+import { FORMATS } from "@pokedojo/logic";
 import { LOW_CONFIDENCE_THRESHOLD } from "@pokedojo/types";
 import { Effect, Layer, Option } from "effect";
 
@@ -80,17 +81,17 @@ const evalFunctionsOption = Options.boolean("eval-functions").pipe(
 
 const reclassifyFunctionsOption = Options.boolean("reclassify-functions").pipe(
   Options.withDefault(false),
-  Options.withDescription("Bulk reclassify the Standard card pool (overwrites llm tags, skips manual/seed)"),
+  Options.withDescription("Force-reclassify every legal card in --format (overwrites llm tags, skips manual/seed)"),
+);
+
+const formatOption = Options.choice("format", FORMATS).pipe(
+  Options.withDefault("standard"),
+  Options.withDescription("Format whose legal pool to reclassify (default: standard)"),
 );
 
 const reclassifyLimitOption = Options.integer("limit").pipe(
   Options.optional,
   Options.withDescription("Reclassify at most N cards (for --reclassify-functions)"),
-);
-
-const reclassifyResumeOption = Options.boolean("resume").pipe(
-  Options.withDefault(false),
-  Options.withDescription("Resume --reclassify-functions from the persisted cursor"),
 );
 
 const searchFunctionsOption = Options.text("search-functions").pipe(
@@ -211,10 +212,10 @@ function parseLiveRef(raw: string): null | { readonly collectorNumber: string; r
 
 export const cardsCommand = Command.make(
   "cards",
-  { all: allOption, evalFunctions: evalFunctionsOption, exact: exactOption, id: idOption, json: jsonOption, limit: reclassifyLimitOption, name: needleArg, reclassifyFunctions: reclassifyFunctionsOption, resume: reclassifyResumeOption, reviewFunctions: reviewFunctionsOption, searchFunctions: searchFunctionsOption },
+  { all: allOption, evalFunctions: evalFunctionsOption, exact: exactOption, format: formatOption, id: idOption, json: jsonOption, limit: reclassifyLimitOption, name: needleArg, reclassifyFunctions: reclassifyFunctionsOption, reviewFunctions: reviewFunctionsOption, searchFunctions: searchFunctionsOption },
 ).pipe(
   Command.withDescription("Look up printed card text from the Firestore card registry"),
-  Command.withHandler(({ all, evalFunctions, exact, id, json, limit, name, reclassifyFunctions, resume, reviewFunctions, searchFunctions }) =>
+  Command.withHandler(({ all, evalFunctions, exact, format, id, json, limit, name, reclassifyFunctions, reviewFunctions, searchFunctions }) =>
     Effect.gen(function* () {
       const search = yield* CardSearch;
 
@@ -223,11 +224,10 @@ export const cardsCommand = Command.make(
         const { db } = yield* FirestoreClient;
         const classifier = yield* CardFunctionClassifier;
         const store = makeFirestoreReclassifyStore(db);
-        const result = yield* reclassifyStandardPool(store, classifier, {
+        const result = yield* reclassifyPool(format, store, classifier, {
           limit: Option.getOrUndefined(limit),
-          resume,
         });
-        console.log(`Reclassified ${result.processed} card(s) (${result.failed.length} failed).`);
+        console.log(`Reclassified ${result.processed} ${format} card(s) (${result.failed.length} failed).`);
         if (result.failed.length > 0) {
           console.log(`Failed: ${result.failed.join(", ")}`);
         }

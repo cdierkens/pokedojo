@@ -22,7 +22,7 @@ import type {
   SetNotFoundError,
 } from "@pokedojo/logic";
 
-import { cardDocId, CardRepository as CardRepositoryTag, padLocalId, RepositoryError } from "@pokedojo/logic";
+import { cardDocId, CardRepository as CardRepositoryTag, FORMAT_RULES, isLegalPrinting, padLocalId, RepositoryError } from "@pokedojo/logic";
 import { Effect, Layer } from "effect";
 
 import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
@@ -71,11 +71,9 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
       Effect.tryPromise({
         catch: repoError("getAllStandardCardNames"),
         try: async (): Promise<readonly string[]> => {
-          // Standard rotation as of April 2026 dropped reg F+G. Keep in sync
-          // with getStandardPrintsByName's client-side filter below.
           const snap = await db
             .collection(CARDS_COLLECTION)
-            .where("regulationMark", ">=", "H")
+            .where("regulationMark", ">=", FORMAT_RULES.standard.regMarkMin)
             .get();
 
           const names = new Set<string>();
@@ -130,12 +128,7 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
           abilities: projectAbilities(data.abilities),
           attacks: projectAttacks(data.attacks),
           effect: typeof data.effect === "string" ? data.effect : undefined,
-          legality: {
-            expanded: true,
-            standard: typeof data.regulationMark === "string"
-              ? data.regulationMark >= "H"
-              : false,
-          },
+          legality: { expanded: true, standard: standardLegal(data) },
           name: typeof data.name === "string" ? data.name : "",
           rarity: typeof data.rarity === "string" ? data.rarity : undefined,
           ref,
@@ -176,12 +169,7 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
               attacks: projectAttacks(data.attacks),
               docId: doc.id,
               effect: typeof data.effect === "string" ? data.effect : undefined,
-              legality: {
-                expanded: true,
-                standard: typeof data.regulationMark === "string"
-                  ? data.regulationMark >= "H"
-                  : false,
-              },
+              legality: { expanded: true, standard: standardLegal(data) },
               name: typeof data.name === "string" ? data.name : "",
               rarity: typeof data.rarity === "string" ? data.rarity : undefined,
               ref: { collectorNumber: localId, setCode },
@@ -240,8 +228,8 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
           const cards: ResolvedCard[] = [];
           for (const doc of snap.docs) {
             const data = doc.data();
+            if (!standardLegal(data)) continue;
             const reg = typeof data.regulationMark === "string" ? data.regulationMark : "";
-            if (reg < "H") continue;
             const setCode = typeof data.liveCode === "string" ? data.liveCode : "";
             // Keep the raw localId as a string — parseInt would coerce promos
             // like "TG017"/"SV001" to 0. Strip padding so refs stay canonical.
@@ -374,6 +362,16 @@ function querySetsByLiveCode(
       return snap.docs;
     },
   });
+}
+
+function standardLegal(data: FirebaseFirestore.DocumentData): boolean {
+  return isLegalPrinting(
+    {
+      name: typeof data.name === "string" ? data.name : "",
+      regulationMark: typeof data.regulationMark === "string" ? data.regulationMark : null,
+    },
+    "standard",
+  );
 }
 
 // ---------------------------------------------------------------------------
