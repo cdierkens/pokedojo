@@ -78,7 +78,11 @@ export const cardFunctionIndexerHandler = Effect.gen(function* () {
           operation: "cardFunctionIndexer.listLegalCards",
         });
       }),
-    lowConfidenceCount: () => Effect.map(queries.listLowConfidence(LOW_CONFIDENCE_THRESHOLD), (docs) => docs.length),
+    lowConfidenceCount: (legalIds) =>
+      Effect.map(
+        queries.listLowConfidence(LOW_CONFIDENCE_THRESHOLD),
+        (docs) => docs.filter((doc) => legalIds.has(doc.cardId)).length,
+      ),
     writeReport: (report) =>
       Effect.tryPromise({
         catch: (cause) => new IndexerIoError({ cause, operation: "writeReport" }),

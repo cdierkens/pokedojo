@@ -17,15 +17,16 @@ function makeDeps(over: Partial<IndexerDeps> = {}) {
       return Effect.succeed([]);
     },
     embedTexts: (texts) => Effect.succeed(texts.map(() => [1, 0, 0])),
-    listClassifiedIds: () => Effect.succeed(new Set(["A"])),
-    listEmbeddedIds: () => Effect.succeed(new Set(["A", "B"])),
+    // "OLD" is rotated out: present in both stores but not legal.
+    listClassifiedIds: () => Effect.succeed(new Set(["A", "OLD"])),
+    listEmbeddedIds: () => Effect.succeed(new Set(["A", "B", "OLD"])),
     listLegalCards: () =>
       Effect.succeed([
         { abilities: null, attacks: null, category: "Trainer", docId: "A", effect: "x", name: "A", stage: null },
         { abilities: null, attacks: null, category: "Trainer", docId: "B", effect: "y", name: "B", stage: null },
         { abilities: null, attacks: null, category: "Trainer", docId: "C", effect: "z", name: "C", stage: null },
       ]),
-    lowConfidenceCount: () => Effect.succeed(4),
+    lowConfidenceCount: (legalIds) => Effect.succeed(legalIds.has("OLD") ? 99 : 4),
     writeReport: (report) => {
       reports.push(report);
       return Effect.succeed(undefined);

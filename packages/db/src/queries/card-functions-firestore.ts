@@ -15,6 +15,7 @@ import { CardFunctionQueries as CardFunctionQueriesTag } from "./card-functions.
 import { classifyFirestoreError } from "./errors.js";
 
 const COLLECTION = "card_functions";
+const GET_FOR_CARDS_CONCURRENCY = 10;
 
 const decodeDoc = decodeFirestoreDoc(CardFunctionsSchema);
 const decodeDocs = decodeFirestoreDocs(CardFunctionsSchema);
@@ -61,7 +62,7 @@ export function makeCardFunctionQueries(
         if (unique.length === 0) return new Map<string, readonly CardFunctionEntry[]>();
         const docs = yield* Effect.all(
           unique.map((id) => readOne("cardFunctions.getForCards", id)),
-          { concurrency: "unbounded" },
+          { concurrency: GET_FOR_CARDS_CONCURRENCY },
         );
         const map = new Map<string, readonly CardFunctionEntry[]>();
         for (let i = 0; i < unique.length; i++) {

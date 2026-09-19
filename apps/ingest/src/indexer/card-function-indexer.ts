@@ -5,17 +5,11 @@
  */
 import type { EmbeddingCardDoc, EmbeddingRow } from "@pokedojo/db";
 import type { Format } from "@pokedojo/logic";
-import type { CardFunctionEntry } from "@pokedojo/types";
+import type { CardFunctionEntry, IndexerReport } from "@pokedojo/types";
 
 import { buildEmbeddingText } from "@pokedojo/db";
 import { computeIndexerPlan, FormatNotPopulatedError, POPULATED_FORMATS } from "@pokedojo/logic";
 import { Data, Effect } from "effect";
-
-export interface IndexerCounts {
-  readonly added: number;
-  readonly before: number;
-  readonly failed: readonly string[];
-}
 
 /** Effectful seams; wired from `@pokedojo/db` services in the handler. */
 export interface IndexerDeps {
@@ -25,19 +19,11 @@ export interface IndexerDeps {
   readonly listClassifiedIds: () => Effect.Effect<ReadonlySet<string>, unknown>;
   readonly listEmbeddedIds: (format: Format) => Effect.Effect<ReadonlySet<string>, unknown>;
   readonly listLegalCards: (format: Format) => Effect.Effect<readonly EmbeddingCardDoc[], unknown>;
-  readonly lowConfidenceCount: () => Effect.Effect<number, unknown>;
+  readonly lowConfidenceCount: (legalIds: ReadonlySet<string>) => Effect.Effect<number, unknown>;
   readonly writeReport: (report: IndexerReport) => Effect.Effect<void, unknown>;
 }
 
-export interface IndexerReport {
-  readonly classified: IndexerCounts;
-  readonly durationMs: number;
-  readonly embedded: IndexerCounts;
-  readonly format: Format;
-  readonly legalCount: number;
-  readonly lowConfidence: number;
-  readonly ranAt: string;
-}
+export type { IndexerReport } from "@pokedojo/types";
 
 export class IndexerError extends Data.TaggedError("IndexerError")<{
   readonly cause?: unknown;
@@ -68,7 +54,10 @@ export function runCardFunctionIndexer(
     );
 
     const byId = new Map(cards.map((c) => [c.docId, c]));
-    const plan = computeIndexerPlan({ classifiedIds, embeddedIds, legalIds: cards.map((c) => c.docId) });
+    const legalIds = new Set(byId.keys());
+    const plan = computeIndexerPlan({ classifiedIds, embeddedIds, legalIds: [...legalIds] });
+    // Rotated-out cards stay in both stores; report only what's in the legal pool.
+    const countLegal = (ids: ReadonlySet<string>) => [...ids].filter((id) => legalIds.has(id)).length;
 
     // Per-card classification failures are recorded, never fatal.
     const classifyResults = yield* Effect.all(
@@ -101,16 +90,18 @@ export function runCardFunctionIndexer(
       embedAdded += rows.length;
     }
 
-    const lowConfidence = yield* deps.lowConfidenceCount().pipe(Effect.mapError(wrap("lowConfidenceCount")));
+    const lowConfidence = yield* deps
+      .lowConfidenceCount(legalIds)
+      .pipe(Effect.mapError(wrap("lowConfidenceCount")));
 
     const report: IndexerReport = {
       classified: {
         added: plan.toClassify.length - classifyFailed.length,
-        before: classifiedIds.size,
+        before: countLegal(classifiedIds),
         failed: classifyFailed,
       },
       durationMs: Date.now() - startedAt,
-      embedded: { added: embedAdded, before: embeddedIds.size, failed: embedFailed },
+      embedded: { added: embedAdded, before: countLegal(embeddedIds), failed: embedFailed },
       format,
       legalCount: cards.length,
       lowConfidence,

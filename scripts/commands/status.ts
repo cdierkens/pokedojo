@@ -7,9 +7,10 @@
  * - Items processed/failed
  */
 import { Command, Options } from "@effect/cli";
-import { decodeFirestoreDoc, getDb } from "@pokedojo/db";
+import { decodeFirestoreDocOrFail, type FirestoreDecodeError, getDb } from "@pokedojo/db";
 import { getStatusSummary, type StatusSummary } from "@pokedojo/ingest-framework";
-import { Data, Effect, Schema } from "effect";
+import { type IndexerReport, IndexerReportSchema } from "@pokedojo/types";
+import { Data, Effect } from "effect";
 
 import { RunTrackerLayer } from "../lib/firestore.js";
 
@@ -93,42 +94,31 @@ const formatTable = (summary: StatusSummary): string => {
 
 // --- Indexer report ---
 
-const IndexerCounts = Schema.Struct({
-  added: Schema.Number,
-  before: Schema.Number,
-  failed: Schema.Array(Schema.String),
-});
-const IndexerReportSchema = Schema.Struct({
-  classified: IndexerCounts,
-  durationMs: Schema.Number,
-  embedded: IndexerCounts,
-  format: Schema.String,
-  legalCount: Schema.Number,
-  lowConfidence: Schema.Number,
-  ranAt: Schema.String,
-});
-type IndexerReport = typeof IndexerReportSchema.Type;
-
 class IndexerReportReadError extends Data.TaggedError("IndexerReportReadError")<{
   readonly cause: unknown;
 }> {}
 
 const readIndexerReport = (
   format: string,
-): Effect.Effect<IndexerReport | null, IndexerReportReadError> =>
+): Effect.Effect<IndexerReport | null, FirestoreDecodeError | IndexerReportReadError> =>
   Effect.gen(function* () {
     const snap = yield* Effect.tryPromise({
       catch: (cause) => new IndexerReportReadError({ cause }),
       try: () => getDb().collection("indexer_reports").doc(format).get(),
     });
     if (!snap.exists) return null;
-    return yield* decodeFirestoreDoc(IndexerReportSchema)({
+    return yield* decodeFirestoreDocOrFail(IndexerReportSchema)({
       collection: "indexer_reports",
       docId: format,
       operation: "status",
       raw: snap.data(),
     });
   });
+
+const describeIndexerError = (error: FirestoreDecodeError | IndexerReportReadError): string =>
+  error._tag === "FirestoreDecodeError"
+    ? `report malformed (${error.issue})`
+    : `report unavailable (${String(error.cause)})`;
 
 const formatIndexer = (report: IndexerReport | null): string => {
   if (report === null) return "card-function-indexer (standard): never run";
@@ -155,14 +145,14 @@ export const statusCommand = Command.make("status", { json: jsonFlag }).pipe(
       const indexer = yield* Effect.either(readIndexerReport("standard"));
 
       if (json) {
-        const indexerJson = indexer._tag === "Right" ? indexer.right : { error: String(indexer.left.cause) };
+        const indexerJson = indexer._tag === "Right" ? indexer.right : { error: describeIndexerError(indexer.left) };
         yield* Effect.sync(() => console.log(JSON.stringify({ ...summary, indexer: indexerJson }, null, 2)));
       } else {
         yield* Effect.sync(() => console.log(formatTable(summary)));
         const line =
           indexer._tag === "Right"
             ? formatIndexer(indexer.right)
-            : `card-function-indexer: report unavailable (${String(indexer.left.cause)})`;
+            : `card-function-indexer: ${describeIndexerError(indexer.left)}`;
         yield* Effect.sync(() => console.log(`\n${line}`));
       }
     }).pipe(
