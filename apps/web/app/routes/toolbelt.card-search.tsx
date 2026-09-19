@@ -1,12 +1,14 @@
 import type { LoaderFunctionArgs } from "react-router";
 
 import { CardFunctionSearch, CardFunctionSearchLive } from "@pokedojo/db";
+import { hasAnyFacet, unionFacets } from "@pokedojo/logic";
 import { Badge, Button, CardFace, EmptyState, Input, Skeleton } from "@pokedojo/ui";
 import { Effect } from "effect";
 import { Loader2, Search } from "lucide-react";
-import { Form, useLoaderData, useNavigation } from "react-router";
+import { Form, redirect, useLoaderData, useNavigation } from "react-router";
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
+import { facetsToParams, parseSearchParams } from "~/features/card-search/facet-params";
 import { requireFlag } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runLoader } from "~/lib/run-effect";
@@ -18,20 +20,43 @@ export function ErrorBoundary() {
 export async function loader({ request }: LoaderFunctionArgs) {
   await requireFlag("card-search", request);
   const url = new URL(request.url);
-  const q = url.searchParams.get("q")?.trim() ?? "";
+  const state = parseSearchParams(url.searchParams);
+  const { facets, format, materialized, q } = state;
 
-  if (q === "") return { q, results: [] };
+  if (q === "" && !hasAnyFacet(facets)) {
+    return { facets: facetsToParams(facets).toString(), format, q, results: [], totalMatching: 0 };
+  }
 
   const program = Effect.gen(function* () {
     const search = yield* CardFunctionSearch;
-    return yield* search.search({ limit: 25, text: q });
+    return yield* search.search({ facets, facetsMaterialized: materialized, format, limit: 25, text: q });
   });
 
-  const results = await runLoader(program.pipe(Effect.provide(CardFunctionSearchLive)), {
+  const response = await runLoader(program.pipe(Effect.provide(CardFunctionSearchLive)), {
+    errorMap: { FormatNotPopulatedError: 422 },
     spanName: "loader.card-search",
   });
 
-  return { q, results };
+  // Parse once: fold the parser's facets into the URL and mark it materialized
+  // so reload/back/share never re-parse (and never re-pay Gemini).
+  if (!materialized && q !== "") {
+    const merged = facetsToParams(unionFacets(facets, response.parsedFacets));
+    merged.set("q", q);
+    merged.set("format", format);
+    merged.set("m", "1");
+    merged.sort();
+    if (merged.toString() !== sortedParams(url.searchParams)) {
+      return redirect(`${url.pathname}?${merged.toString()}`);
+    }
+  }
+
+  return {
+    facets: facetsToParams(unionFacets(facets, response.parsedFacets)).toString(),
+    format,
+    q,
+    results: response.results,
+    totalMatching: response.totalMatching,
+  };
 }
 
 export function meta() {
@@ -40,6 +65,12 @@ export function meta() {
     title: "Card Search",
     url: `${SITE_URL}/toolbelt/card-search`,
   });
+}
+
+function sortedParams(params: URLSearchParams): string {
+  const copy = new URLSearchParams(params);
+  copy.sort();
+  return copy.toString();
 }
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -54,7 +85,7 @@ const SOURCE_LABEL: Record<string, string> = {
 };
 
 export default function CardSearchRoute() {
-  const { q, results } = useLoaderData<typeof loader>();
+  const { q, results, totalMatching } = useLoaderData<typeof loader>();
   const navigation = useNavigation();
   const isSearching = navigation.state === "loading" && navigation.formMethod === "GET";
 
@@ -100,7 +131,7 @@ export default function CardSearchRoute() {
         <>
           {q !== "" && results.length > 0 ? (
             <p className="mt-8 text-sm text-content-subtle">
-              {results.length} {results.length === 1 ? "result" : "results"} for “{q}”
+              {totalMatching > results.length ? `Top ${results.length} of ${totalMatching} results` : `${totalMatching} ${totalMatching === 1 ? "result" : "results"}`} for “{q}”
             </p>
           ) : null}
 
