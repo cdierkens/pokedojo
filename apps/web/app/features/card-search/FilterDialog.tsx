@@ -42,7 +42,7 @@ const isTrainerType = Schema.is(Schema.Literal("item", "stadium", "supporter", "
  */
 export function FilterDialog({ facets, format, onApply, onOpenChange, open, q }: FilterDialogProps) {
   const [draft, setDraft] = useState<Draft>(facets);
-  const fetcher = useFetcher<{ totalMatching: number }>();
+  const fetcher = useFetcher<{ totalMatching: number | undefined }>();
   const { load } = fetcher;
 
   // Reset the draft from the URL only when the dialog opens, never mid-edit.
@@ -52,17 +52,25 @@ export function FilterDialog({ facets, format, onApply, onOpenChange, open, q }:
     wasOpen.current = open;
   }, [facets, open]);
 
+  // The label is only trustworthy when the last loaded count matches the current draft.
+  const dispatched = useRef<string | undefined>(undefined);
+  const [loaded, setLoaded] = useState<{ key: string; total: number | undefined }>();
+  const countKey = open && !(q === "" && countActiveFacets(draft) === 0) ? countParams(draft, format, q) : undefined;
+
   useEffect(() => {
-    if (!open) return;
-    if (q === "" && countActiveFacets(draft) === 0) return;
-    const params = facetsToParams(draft);
-    params.set("q", q);
-    params.set("format", format);
-    params.set("m", "1");
-    params.set("count", "1");
-    const handle = setTimeout(() => load(`/toolbelt/card-search?${params.toString()}`), COUNT_DEBOUNCE_MS);
+    if (countKey === undefined) return;
+    const handle = setTimeout(() => {
+      dispatched.current = countKey;
+      load(`/toolbelt/card-search?${countKey}`);
+    }, COUNT_DEBOUNCE_MS);
     return () => clearTimeout(handle);
-  }, [draft, format, load, open, q]);
+  }, [countKey, load]);
+
+  useEffect(() => {
+    if (fetcher.state === "idle" && fetcher.data !== undefined && dispatched.current !== undefined) {
+      setLoaded({ key: dispatched.current, total: fetcher.data.totalMatching });
+    }
+  }, [fetcher.data, fetcher.state]);
 
   const setSet = (key: StringSetKey) => (value: ReadonlySet<string>) =>
     setDraft((prev) => {
@@ -108,12 +116,13 @@ export function FilterDialog({ facets, format, onApply, onOpenChange, open, q }:
       return next;
     });
 
-  const idle = countActiveFacets(draft) === 0 && q === "";
-  const counting = fetcher.state !== "idle";
-  const total = fetcher.data?.totalMatching;
-  const applyLabel = idle
+  const idle = countKey === undefined;
+  const settled = loaded !== undefined && loaded.key === countKey;
+  const counting = !idle && !settled;
+  const total = settled ? loaded.total : undefined;
+  const applyLabel = idle || (settled && total === undefined)
     ? "Apply"
-    : counting || total === undefined
+    : counting
       ? "Counting…"
       : `See ${total} ${total === 1 ? "card" : "cards"}`;
 
@@ -128,7 +137,7 @@ export function FilterDialog({ facets, format, onApply, onOpenChange, open, q }:
           <Button onClick={() => onOpenChange(false)} type="button" variant="outline">
             Cancel
           </Button>
-          <Button isLoading={counting && !idle} onClick={() => onApply(draft)} type="button">
+          <Button isLoading={counting} onClick={() => onApply(draft)} type="button">
             {applyLabel}
           </Button>
         </>
@@ -200,6 +209,16 @@ export function FilterDialog({ facets, format, onApply, onOpenChange, open, q }:
       </div>
     </Dialog>
   );
+}
+
+function countParams(draft: FacetSpec, format: Format, q: string): string {
+  const params = facetsToParams(draft);
+  params.set("q", q);
+  params.set("format", format);
+  params.set("m", "1");
+  params.set("count", "1");
+  params.sort();
+  return params.toString();
 }
 
 function Section({ children, label }: { children: React.ReactNode; label: string }) {

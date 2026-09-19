@@ -21,6 +21,8 @@ export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/toolbelt", label: "Back to Toolbelt" }} />;
 }
 
+const NO_COUNT = { parsedFacets: {}, results: [], totalMatching: undefined } as const;
+
 export async function loader({ request }: LoaderFunctionArgs) {
   await requireFlag("card-search", request);
   const url = new URL(request.url);
@@ -44,7 +46,16 @@ export async function loader({ request }: LoaderFunctionArgs) {
     });
   });
 
-  const response = await runLoader(program.pipe(Effect.provide(CardFunctionSearchLive)), {
+  // A background count must never take the page to the error boundary.
+  const guarded = countOnly
+    ? program.pipe(
+        Effect.catchTags({
+          CardFunctionSearchError: (error) => Effect.logWarning("card-search count failed", error).pipe(Effect.as(NO_COUNT)),
+          FormatNotPopulatedError: (error) => Effect.logWarning("card-search count failed", error).pipe(Effect.as(NO_COUNT)),
+        }),
+      )
+    : program;
+  const response = await runLoader(guarded.pipe(Effect.provide(CardFunctionSearchLive)), {
     errorMap: { FormatNotPopulatedError: 422 },
     spanName: "loader.card-search",
   });
@@ -217,7 +228,7 @@ export default function CardSearchRoute() {
         </div>
       ) : (
         <>
-          {hasQuery && results.length > 0 ? (
+          {hasQuery && results.length > 0 && totalMatching !== undefined ? (
             <ResultCount className="mt-8" shown={results.length} total={totalMatching} />
           ) : null}
 
