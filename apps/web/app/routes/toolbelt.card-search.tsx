@@ -21,6 +21,7 @@ export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/toolbelt", label: "Back to Toolbelt" }} />;
 }
 
+const ROUTE_PATH = "/toolbelt/card-search";
 const NO_COUNT = { parsedFacets: {}, results: [], totalMatching: undefined } as const;
 
 export async function loader({ request }: LoaderFunctionArgs) {
@@ -69,7 +70,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     merged.set("m", "1");
     merged.sort();
     if (merged.toString() !== sortedParams(url.searchParams)) {
-      return redirect(`${url.pathname}?${merged.toString()}`);
+      // Not `url.pathname`: under single-fetch it is `/toolbelt/card-search.data`.
+      return redirect(`${ROUTE_PATH}?${merged.toString()}`);
     }
   }
 
@@ -120,7 +122,7 @@ export default function CardSearchRoute() {
   const navigation = useNavigation();
   const navigate = useNavigate();
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const isSearching = navigation.state === "loading" && navigation.location?.pathname === "/toolbelt/card-search";
+  const isSearching = navigation.state === "loading" && navigation.location?.pathname === ROUTE_PATH;
   const hasQuery = q !== "" || chips.length > 0;
 
   const go = (next: FacetSpec, nextFormat: Format = format) => {
@@ -304,5 +306,5 @@ function searchUrl(facets: FacetSpec, format: Format, q: string, materialized: b
   params.set("format", format);
   if (materialized) params.set("m", "1");
   params.sort();
-  return `/toolbelt/card-search?${params.toString()}`;
+  return `${ROUTE_PATH}?${params.toString()}`;
 }
