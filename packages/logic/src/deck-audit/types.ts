@@ -40,7 +40,7 @@ export interface CardRoleEntry {
   readonly strength: number; // 1-10
 }
 
-// ─── Legacy Types (to be removed after migration) ───────────────────────────
+// ─── Coaching ────────────────────────────────────────────────────────────────
 
 /** A coaching insight about the deck's strategic shape */
 export interface CoachingNote {

@@ -1,12 +1,12 @@
 import type { CardFunctionEntry, CardFunctionVerb } from "@pokedojo/types";
 
-import { CARD_FUNCTION_VERBS } from "@pokedojo/types";
+import { CARD_FUNCTION_VERBS, LOW_CONFIDENCE_THRESHOLD } from "@pokedojo/types";
 import { describe, expect, it } from "vitest";
 
 import { deriveRoleMap, deriveRoles, VERB_TO_AXIS } from "./derive-roles.js";
 
-const entry = (fn: CardFunctionVerb, strength: number): CardFunctionEntry => ({
-  confidence: 0.9,
+const entry = (fn: CardFunctionVerb, strength: number, confidence = 0.9): CardFunctionEntry => ({
+  confidence,
   function: fn,
   primary: true,
   scope: null,
@@ -22,27 +22,33 @@ describe("VERB_TO_AXIS", () => {
 });
 
 describe("deriveRoles", () => {
-  it("maps verbs onto axes, taking the max strength per axis", () => {
-    const roles = deriveRoles([entry("draw", 6), entry("tutor", 8), entry("gust", 5)]);
+  it("maps verbs onto axes, scaling 0-1 function strength to 1-10 and taking the max per axis", () => {
+    const roles = deriveRoles([entry("draw", 0.6), entry("tutor", 0.8), entry("gust", 0.5)]);
     expect(roles).toEqual([
       { axis: "draw-search", strength: 8 },
       { axis: "gust-targeting", strength: 5 },
     ]);
   });
 
+  it("ignores entries below the confidence threshold (default LOW_CONFIDENCE_THRESHOLD)", () => {
+    expect(deriveRoles([entry("draw", 0.9, 0.5)])).toEqual([]);
+    expect(deriveRoles([entry("draw", 0.9, LOW_CONFIDENCE_THRESHOLD)])).toEqual([{ axis: "draw-search", strength: 9 }]);
+    expect(deriveRoles([entry("draw", 0.9, 0.5)], { minConfidence: 0.4 })).toEqual([{ axis: "draw-search", strength: 9 }]);
+  });
+
   it("drops unmapped verbs", () => {
-    expect(deriveRoles([entry("snipe", 9), entry("boost", 4)])).toEqual([]);
+    expect(deriveRoles([entry("snipe", 0.9), entry("boost", 0.4)])).toEqual([]);
   });
 
   it("clamps strength to 1-10", () => {
     expect(deriveRoles([entry("accel", 0)])).toEqual([{ axis: "energy-accel", strength: 1 }]);
-    expect(deriveRoles([entry("accel", 12)])).toEqual([{ axis: "energy-accel", strength: 10 }]);
+    expect(deriveRoles([entry("accel", 1.2)])).toEqual([{ axis: "energy-accel", strength: 10 }]);
   });
 });
 
 describe("deriveRoleMap", () => {
   it("maps every card and omits cards with no axis", () => {
-    const map = deriveRoleMap(new Map([["A", [entry("heal", 3)]], ["B", [entry("prize", 3)]]]));
+    const map = deriveRoleMap(new Map([["A", [entry("heal", 0.3)]], ["B", [entry("prize", 0.3)]]]));
     expect([...map.keys()]).toEqual(["A"]);
     expect(map.get("A")).toEqual([{ axis: "recovery-tech", strength: 3 }]);
   });

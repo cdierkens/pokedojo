@@ -5,6 +5,8 @@
  */
 import type { CardFunctionEntry, CardFunctionVerb } from "@pokedojo/types";
 
+import { LOW_CONFIDENCE_THRESHOLD } from "@pokedojo/types";
+
 import type { CardRoleMap } from "./scorer.js";
 import type { AxisId, CardRoleEntry } from "./types.js";
 
@@ -38,23 +40,37 @@ const AXIS_ORDER: readonly AxisId[] = [
   "switching-mobility",
 ];
 
-const clamp = (n: number): number => Math.min(10, Math.max(1, Math.round(n)));
+export interface DeriveRolesOptions {
+  /** Entries with confidence below this are ignored. Defaults to LOW_CONFIDENCE_THRESHOLD. */
+  readonly minConfidence?: number;
+}
 
-export function deriveRoleMap(functions: ReadonlyMap<string, readonly CardFunctionEntry[]>): CardRoleMap {
+/** Function strength is 0-1; deck-audit role strength is 1-10. */
+const toRoleStrength = (n: number): number => Math.min(10, Math.max(1, Math.round(n * 10)));
+
+export function deriveRoleMap(
+  functions: ReadonlyMap<string, readonly CardFunctionEntry[]>,
+  opts?: DeriveRolesOptions,
+): CardRoleMap {
   const out = new Map<string, readonly CardRoleEntry[]>();
   for (const [cardId, entries] of functions) {
-    const roles = deriveRoles(entries);
+    const roles = deriveRoles(entries, opts);
     if (roles.length > 0) out.set(cardId, roles);
   }
   return out;
 }
 
-export function deriveRoles(entries: readonly CardFunctionEntry[]): readonly CardRoleEntry[] {
+export function deriveRoles(
+  entries: readonly CardFunctionEntry[],
+  opts?: DeriveRolesOptions,
+): readonly CardRoleEntry[] {
+  const minConfidence = opts?.minConfidence ?? LOW_CONFIDENCE_THRESHOLD;
   const best = new Map<AxisId, number>();
   for (const e of entries) {
+    if (e.confidence < minConfidence) continue;
     const axis = VERB_TO_AXIS[e.function];
     if (axis === undefined) continue;
-    const strength = clamp(e.strength);
+    const strength = toRoleStrength(e.strength);
     best.set(axis, Math.max(best.get(axis) ?? 0, strength));
   }
   return AXIS_ORDER.flatMap((axis) => {
