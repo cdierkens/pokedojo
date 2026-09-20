@@ -56,6 +56,25 @@ describe("limitless-play-decklists discover", () => {
     vi.unstubAllGlobals();
   });
 
+  it("falls back to title-cased slugs when a tournament has no metagame page", async () => {
+    const fetchMock = vi.fn((url: string) => {
+      if (url.includes("type=online") && url.includes("page=1")) return Promise.resolve({ ok: true, text: () => Promise.resolve(LISTING_HTML) });
+      if (url.includes("type=online") || url.includes("type=irl")) return Promise.resolve({ ok: true, text: () => Promise.resolve(EMPTY_LISTING_HTML) });
+      if (url.endsWith("/metagame")) return Promise.resolve({ ok: false, status: 404, text: () => Promise.resolve("") });
+      if (url.endsWith("/standings")) return Promise.resolve({ ok: true, text: () => Promise.resolve(STANDINGS_HTML) });
+      return Promise.resolve({ ok: false, status: 404, text: () => Promise.resolve("") });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const source = makeLimitlessPlayDecklistSource({ bqIngest });
+    const units = await Effect.runPromise(source.discover({ lastRun: null, params: { delayMs: 0, maxPages: 2 } }));
+
+    expect(units).toHaveLength(1);
+    expect(units[0].metadata).toMatchObject({ archetype: "Dragapult Ex", archetype_slug: "dragapult-ex" });
+
+    vi.unstubAllGlobals();
+  });
+
   it("writes parsed decklists with mergeItems", async () => {
     const decklistHtml = `<div class="decklist"><div class="column"><div class="cards"><div class="heading">Pokémon (60)</div><p><a href="https://limitlesstcg.com/cards/MEG/104">60 Mega Kangaskhan ex (MEG-104)</a></p></div></div></div>`;
     vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ ok: true, text: () => Promise.resolve(decklistHtml) })));

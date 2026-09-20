@@ -93,7 +93,12 @@ export const makeLimitlessPlayDecklistSource = (deps: {
         const units: WorkUnit[] = [];
         for (const tournament of tournaments) {
           if (params.delayMs > 0) yield* Effect.sleep(Duration.millis(params.delayMs));
-          const metagameHtml = yield* fetchText(`${PLAY_BASE}/tournament/${tournament.hexId}/metagame`, "metagame");
+          // Small events have no metagame page (404); fall back to title-cased slugs.
+          const metagameHtml = yield* fetchText(`${PLAY_BASE}/tournament/${tournament.hexId}/metagame`, "metagame").pipe(
+            Effect.catchAll((error) =>
+              Effect.logWarning(`No metagame page for ${tournament.hexId}: ${error.message}`).pipe(Effect.as("")),
+            ),
+          );
           const metagameNames = parseMetagameNames(metagameHtml);
           if (params.delayMs > 0) yield* Effect.sleep(Duration.millis(params.delayMs));
           const standingsHtml = yield* fetchText(`${PLAY_BASE}${tournament.standingsPath}`, "standings");
