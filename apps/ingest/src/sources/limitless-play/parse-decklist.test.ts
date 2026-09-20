@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { EmptyDecklistError, parsePlayDecklist } from "./parse-decklist.js";
+import { parsePlayDecklist } from "./parse-decklist.js";
 
 const DECKLIST_HTML = `
 <div class="decklist">
@@ -26,7 +26,7 @@ describe("parsePlayDecklist", () => {
     });
   });
 
-  it("throws EmptyDecklistError when no cards parse", () => {
-    expect(() => parsePlayDecklist("<div class=\"decklist\"></div>")).toThrow(EmptyDecklistError);
+  it("returns no cards when the decklist block is empty", () => {
+    expect(parsePlayDecklist("<div class=\"decklist\"></div>").cards).toEqual([]);
   });
 });

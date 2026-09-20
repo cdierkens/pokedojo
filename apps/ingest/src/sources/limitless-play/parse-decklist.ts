@@ -1,5 +1,4 @@
 import * as cheerio from "cheerio";
-import { Data } from "effect";
 
 export interface ParsedPlayDecklist {
   readonly cards: readonly PlayDecklistCard[];
@@ -12,10 +11,6 @@ export interface PlayDecklistCard {
   readonly number: string;
   readonly set: string;
 }
-
-export class EmptyDecklistError extends Data.TaggedError("EmptyDecklistError")<{
-  readonly message: string;
-}> {}
 
 export function parsePlayDecklist(html: string): ParsedPlayDecklist {
   const $ = cheerio.load(html);
@@ -42,11 +37,6 @@ export function parsePlayDecklist(html: string): ParsedPlayDecklist {
       });
     });
   });
-
-  if (cards.length === 0) {
-    // eslint-disable-next-line no-restricted-syntax -- Pure parser API throws for invalid markup.
-    throw new EmptyDecklistError({ message: "empty decklist" });
-  }
 
   return { cards };
 }

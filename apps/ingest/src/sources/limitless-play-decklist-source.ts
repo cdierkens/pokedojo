@@ -13,7 +13,7 @@ import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 
 import { stableContentHash } from "../bigquery/schema.js";
-import { EmptyDecklistError, parsePlayDecklist } from "./limitless-play/parse-decklist.js";
+import { parsePlayDecklist } from "./limitless-play/parse-decklist.js";
 import { buildCompletedTournamentsUrl, parseCompletedTournamentListing, PLAY_BASE } from "./limitless-play/parse-listing.js";
 import { parseMetagameNames, parseStandings } from "./limitless-play/parse-standings.js";
 
@@ -140,16 +140,10 @@ export const makeLimitlessPlayDecklistSource = (deps: {
           const html = yield* fetchText(sourceUrl, "decklist").pipe(
             Effect.mapError((cause) => new WorkError(`Failed to fetch decklist ${unit.id}: ${cause.message}`, cause)),
           );
-          const parsed = yield* Effect.try({
-            catch: (cause) => cause,
-            try: () => parsePlayDecklist(html),
-          }).pipe(
-            Effect.mapError((cause) =>
-              cause instanceof EmptyDecklistError
-                ? new WorkError(`Empty decklist ${unit.id}`, cause)
-                : new WorkError(`Failed to parse decklist ${unit.id}: ${String(cause)}`, cause),
-            ),
-          );
+          const parsed = parsePlayDecklist(html);
+          if (parsed.cards.length === 0) {
+            return yield* Effect.fail(new WorkError(`Empty decklist ${unit.id}`));
+          }
           const totalCards = parsed.cards.reduce((sum, card) => sum + card.count, 0);
           const deckData: Record<string, unknown> = {
             ...metadata,
