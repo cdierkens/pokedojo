@@ -2359,7 +2359,7 @@ pnpm --filter web test -- audit-program && pnpm --filter web typecheck
 git add packages/logic/src/deck-audit/types.ts apps/web/app/features/deck-audit/audit-program.ts apps/web/app/features/deck-audit/audit-program.test.ts apps/web/app/routes/toolbelt.deck-audit.tsx apps/web/app/features/workshop/ArchetypeSelect.tsx && git commit -m "feat(web): show archetype sample size" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
-## Task 14: Updating the profiler spec doc
+## ✅ Task 14: Updating the profiler spec doc
 **Files:** `docs/specs/archetype-profiler.md`
 
 ### Edit 14.1: Update input query docs

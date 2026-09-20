@@ -35,7 +35,9 @@ Existing data: 5,700+ decklists from official Pokemon Play events with variant l
 ```
 source: "limitless"
 content_type: "deck_list"
-since: formatStart param (or watermark)
+dedupBySourceItem: true
+limit: 50000
+useWatermark: false
 ```
 
 ### Pass 1: Filter & Weight
@@ -50,7 +52,8 @@ Logic:
 3. Compute recency weight: `2^(-days_since_tournament / halfLife)`
    - `halfLife` default: 60 days (configurable via pipeline params)
 4. Final weight: `placement_weight × recency_weight`
-5. Discard archetypes with < 5 total weighted lists (lowered from 15 for variant granularity)
+5. Discard archetypes with < 10 distinct decklists in the format window (`minDistinctLists`)
+6. Propagate provenance fields (`event_tier`, `platform`, `player_count`, `tournament_id`, `tournament_url`) for downstream sample reporting
 
 **Output enrichment:** Each item gains `weight: number` and passes through.
 
@@ -78,6 +81,8 @@ interface ArchetypeProfile {
   variableCards: VariableCard[];
   formatWindow: string;       // "2025-10-01/2026-08-11"
   lastUpdated: string;        // ISO timestamp
+  sampleSize: number;         // distinct sourceItemId count
+  tierBreakdown: Record<string, number>; // distinct lists by event_tier, null tier counted as official
   totalWeightedLists: number;
 }
 
@@ -113,8 +118,7 @@ Overwrites on each run (profiles are fully recomputed).
 
 ### Watermark
 
-Standard transform watermark in `transformer_runs/archetype-profiler`.
-Tracks `lastWatermark` = newest `ingested_at` processed.
+The pipeline sets `useWatermark: false` because the sink is full-replace and profiles must be recomputed from the full format window on every run. The input query deduplicates by `source_item_id` so repeated raw rows do not inflate profile counts.
 
 ### Schedule
 
@@ -231,7 +235,7 @@ weight = placementWeight × recencyWeight
 |-------|------|---------|-------------|
 | `formatStart` | string (ISO date) | `"2025-09-01"` | Start of current Standard format window |
 | `halfLife` | number (days) | `60` | Recency decay half-life |
-| `minWeightedLists` | number | `20` | Minimum weighted lists for archetype to qualify |
+| `minDistinctLists` | number | `10` | Minimum distinct decklists for archetype and variant groups to qualify |
 | `liftThreshold` | number | `1.5` | Minimum lift for co-occurrence pair to form cluster edge |
 | `coreThreshold` | number | `0.85` | Minimum weighted inclusion for "core" classification |
 | `minInclusion` | number | `0.10` | Minimum inclusion to be considered a "variable" card |
