@@ -2447,3 +2447,20 @@ pnpm --filter @pokedojo/ingest test -- params pass-filter-weight pass-group-vari
 ```bash
 git add docs/specs/archetype-profiler.md && git commit -m "docs(archetype-profiler): document full-window samples" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
+
+## ✅ Task 15: Fixing Limitless meta format detection (amendment)
+
+`meta_snapshot.format` has been `""` since 2026-08-05 because Limitless moved the label into
+`<li data-key="format" data-value="TEF-PBL">`. `parseFormatFromPage` now reads the chip's
+`data-value` first, then falls back to `Format:` (with optional closing tag) for legacy markup.
+Verified against live `/decks` HTML → `TEF-PBL`. Tests in `meta-scraper.test.ts`.
+
+## ✅ Task 16: Deriving the profiler window from rotation dates (amendment)
+
+Dry run showed Gardevoir/Charizard/Gholdengo leaking in: `deriveFormatStart` used set *release*
+dates (TEF = 2024-03-22) and the scheduler posts `{}` so the window defaulted to 2025-09-01.
+Replaced with `FORMAT_ROTATIONS = { SVI: 2025-04-11, TEF: 2026-04-10 }` and
+`resolveFormatWindow`: explicit `formatStart` → rotation for `format`'s oldest set → most recent
+rotation ≤ today (if ≤400 days old) → rolling `windowDays` (90) + `Effect.logWarning`.
+`formatStart` schema default removed. Dry run against prod BQ: 30 profiles, all post-rotation.
+

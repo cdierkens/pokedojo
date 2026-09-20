@@ -32,7 +32,8 @@ no type filter. Widening the filter is a dead end.
 | Profiler read | `useWatermark: false`, `dedupBySourceItem: true`, format window filter in pass 1 | Aggregation must see the whole window; dedup removes append duplicates |
 | Inclusion floor | ≥10 **distinct** decklists in the format window (`minDistinctLists`), replaces `minWeightedLists` | Fringe decks appear fast; `sampleSize` lets UI flag thin profiles |
 | Tier weighting | Equal weight; `event_tier` available for a later multiplier | Downstream knob per product owner |
-| Format starts | Extend `FORMAT_SET_STARTS` with 2026 sets | Table stops at RIV (2025-12); derivation silently falls back |
+| Format window | Replace release-date lookup with `FORMAT_ROTATIONS` (oldest legal set → rotation date, `TEF: 2026-04-10`); fall back to latest known rotation, then rolling 90 days with a warning | Release dates leak pre-rotation lists (TEF released 2024-03); scheduler posts `{}` so the window must resolve without `format` |
+| Meta format detection | Read `data-key="format" data-value="…"` chip on `/decks` | Limitless changed markup; `meta_snapshot.format` has been `""` since 2026-08-05 |
 
 ## Source: `limitless-play-decklists`
 
@@ -120,8 +121,10 @@ treated as `official` by consumers.
 `apps/ingest/src/transform/archetype-profiler/`
 
 - `pipeline.ts`: `useWatermark: false`; `inputQuery` adds `dedupBySourceItem: true`, `limit: 50000`.
-- `params.ts`: `minWeightedLists` → `minDistinctLists` (default 10); add MEG/POR/WHT/BLK/CRI-era 2026
-  entries to `FORMAT_SET_STARTS` (values taken from `sets` collection release dates, not guessed).
+- `params.ts`: `minWeightedLists` → `minDistinctLists` (default 10); `FORMAT_SET_STARTS`/`deriveFormatStart`
+  replaced by `FORMAT_ROTATIONS` + `resolveFormatWindow({ format, formatStart, now, windowDays })`.
+  Add a rotation row each spring; a stale table (>400 days) degrades to a rolling window and warns.
+- `limitless/meta-scraper.ts`: `parseFormatFromPage` reads the selection chip's `data-value` first.
 - `pass-filter-weight.ts`: `DecklistMetadataSchema` gains optional `event_tier`, `platform`,
   `player_count`, `tournament_id`, `tournament_url`. Drop archetypes with `< minDistinctLists`
   **distinct `sourceItemId`**; weighting unchanged (equal across tiers).

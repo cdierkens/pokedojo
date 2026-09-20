@@ -13,7 +13,7 @@ import type { Pass, PassContext } from "../types.js";
 import type { WeightedDecklistItem } from "./types.js";
 
 import { PassExecutionError } from "../errors.js";
-import { DEFAULTS, deriveFormatStart } from "./params.js";
+import { DEFAULTS, resolveFormatWindow } from "./params.js";
 import { combinedWeight, daysBetween } from "./weighting.js";
 
 // ---------------------------------------------------------------------------
@@ -74,11 +74,22 @@ export const filterWeightPass: Pass<RawItemRow, WeightedDecklistItem> = {
       const params = ctx.params;
       const halfLife = typeof params.halfLife === "number" ? params.halfLife : DEFAULTS.halfLife;
       const minDistinctLists = typeof params.minDistinctLists === "number" ? params.minDistinctLists : DEFAULTS.minDistinctLists;
-      const rawFormatStart = typeof params.formatStart === "string" ? params.formatStart : DEFAULTS.formatStart;
-      const formatStart = rawFormatStart === DEFAULTS.formatStart && typeof params.format === "string"
-        ? deriveFormatStart(params.format)
-        : rawFormatStart;
-      const now = new Date().toISOString();
+      const nowDate = new Date();
+      const window = resolveFormatWindow({
+        format: typeof params.format === "string" ? params.format : undefined,
+        formatStart: typeof params.formatStart === "string" ? params.formatStart : undefined,
+        now: nowDate,
+        windowDays: typeof params.windowDays === "number" ? params.windowDays : undefined,
+      });
+      const formatStart = window.start;
+      if (window.basis === "rolling") {
+        yield* Effect.logWarning(
+          `Filter-weight: no rotation date applies — using rolling window from ${formatStart}. Add the new rotation to FORMAT_ROTATIONS.`,
+        );
+      } else {
+        yield* Effect.logInfo(`Filter-weight: format window starts ${formatStart} (${window.basis})`);
+      }
+      const now = nowDate.toISOString();
 
       const weighted: WeightedDecklistItem[] = [];
       let skipped = 0;

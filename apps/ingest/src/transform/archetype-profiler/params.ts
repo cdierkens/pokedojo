@@ -1,46 +1,84 @@
 import * as S from "effect/Schema";
 
-export const FORMAT_SET_STARTS: Record<string, string> = {
-  "30C": "2026-09-16",
-  ASC: "2026-01-30",
-  BLK: "2025-07-17",
-  CRI: "2026-05-22",
-  JTG: "2025-09-12",
-  MEG: "2025-09-26",
-  PBL: "2026-07-17",
-  PFL: "2025-11-14",
-  POR: "2026-03-27",
-  PRE: "2025-01-17",
-  RIV: "2025-12-05",
-  SCR: "2024-09-13",
-  SFA: "2024-08-02",
-  SSP: "2024-11-08",
-  SV5: "2025-03-28",
-  TEF: "2024-03-22",
-  TWM: "2024-06-21",
-  WHT: "2025-07-17",
+/**
+ * Standard-format rotation dates keyed by the oldest set that stayed legal.
+ * A format label like "TEF-PBL" starts at FORMAT_ROTATIONS.TEF, never at the
+ * set's release date. Add a row each spring when the new rotation is announced.
+ */
+export const FORMAT_ROTATIONS: Record<string, string> = {
+  SVI: "2025-04-11",
+  TEF: "2026-04-10",
 };
+
+/** Rotation table is treated as stale once the latest known rotation is older than this. */
+const ROTATION_MAX_AGE_DAYS = 400;
 
 export const ArchetypeProfilerParamsSchema = S.Struct({
   coreThreshold: S.optionalWith(S.Number, { default: () => 0.85 }),
   force: S.optionalWith(S.Boolean, { default: () => false }),
-  formatStart: S.optionalWith(S.String, { default: () => "2025-09-01" }),
+  /** Detected format label, e.g. "TEF-PBL". Resolves the window via FORMAT_ROTATIONS. */
+  format: S.optional(S.String),
+  /** Explicit ISO date override for the window start. */
+  formatStart: S.optional(S.String),
   halfLife: S.optionalWith(S.Number, { default: () => 60 }),
   minDistinctLists: S.optionalWith(S.Number, { default: () => 10 }),
   since: S.optional(S.String),
+  /** Rolling window length used only when no rotation date applies. */
+  windowDays: S.optionalWith(S.Number, { default: () => 90 }),
 });
 
 export type ArchetypeProfilerParams = S.Schema.Type<typeof ArchetypeProfilerParamsSchema>;
 
 export const DEFAULTS = {
   coreThreshold: 0.85,
-  formatStart: "2025-09-01",
   halfLife: 60,
   minDistinctLists: 10,
+  windowDays: 90,
 } as const;
 
-export function deriveFormatStart(format: string): string {
-  const firstSet = format.split("-")[0];
-  if (!firstSet) return DEFAULTS.formatStart;
-  return FORMAT_SET_STARTS[firstSet] ?? DEFAULTS.formatStart;
+export interface FormatWindow {
+  readonly basis: "override" | "rolling" | "rotation";
+  /** ISO date (YYYY-MM-DD); decklists dated before this are excluded. */
+  readonly start: string;
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Resolve the tournament-date window for the current Standard format.
+ * Precedence: explicit override → rotation for the detected format's oldest
+ * set → most recent known rotation → rolling `windowDays` window.
+ */
+export function resolveFormatWindow(opts: {
+  readonly format?: string;
+  readonly formatStart?: string;
+  readonly now: Date;
+  readonly windowDays?: number;
+}): FormatWindow {
+  if (opts.formatStart) return { basis: "override", start: opts.formatStart };
+
+  const firstSet = opts.format?.split("-")[0];
+  const bySet = firstSet ? FORMAT_ROTATIONS[firstSet] : undefined;
+  if (bySet) return { basis: "rotation", start: bySet };
+
+  const latest = latestRotationOnOrBefore(opts.now);
+  if (latest) {
+    const ageDays = (opts.now.getTime() - new Date(latest).getTime()) / DAY_MS;
+    if (ageDays <= ROTATION_MAX_AGE_DAYS) return { basis: "rotation", start: latest };
+  }
+
+  const windowDays = opts.windowDays ?? DEFAULTS.windowDays;
+  return { basis: "rolling", start: isoDate(new Date(opts.now.getTime() - windowDays * DAY_MS)) };
+}
+
+function isoDate(d: Date): string {
+  return d.toISOString().slice(0, 10);
+}
+
+function latestRotationOnOrBefore(now: Date): string | undefined {
+  const today = isoDate(now);
+  return Object.values(FORMAT_ROTATIONS)
+    .filter((date) => date <= today)
+    .sort()
+    .at(-1);
 }

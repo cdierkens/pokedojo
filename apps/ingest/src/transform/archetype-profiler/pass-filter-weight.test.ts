@@ -190,4 +190,19 @@ describe("filterWeightPass", () => {
     expect(result[0].cards).toHaveLength(1);
     expect(result[0].cards[0].name).toBe("Dragapult ex");
   });
+  it("uses the detected format's rotation date when formatStart is absent", async () => {
+    const ctx: PassContext = {
+      ...mockCtx,
+      params: { format: "TEF-PBL", halfLife: 60, minDistinctLists: 1 },
+    };
+    const items = [
+      makeItem({ tournament_date: "2026-04-09" }),
+      makeItem({ tournament_date: "2026-04-10" }),
+      makeItem({ tournament_date: RECENT_DATE }),
+    ];
+
+    const result = await Effect.runPromise(filterWeightPass.execute(items, ctx));
+
+    expect(result.map((r) => r.tournamentDate)).toEqual(["2026-04-10", RECENT_DATE]);
+  });
 });

@@ -47,7 +47,10 @@ useWatermark: false
 
 Logic:
 1. Filter by format boundary: `tournament_date >= formatStart`
-   - `formatStart` is derived from the meta-detected format using a set release date lookup
+   - Window start resolves via `resolveFormatWindow`: explicit `formatStart` → rotation date for the
+     detected `format`'s oldest set (`FORMAT_ROTATIONS`) → most recent known rotation ≤ today →
+     rolling `windowDays` (90) with a warning. Never a set *release* date — TEF released 2024-03 but
+     the TEF-onward format began at the 2026-04-10 rotation.
 2. Compute placement weight: `1 / log2(placement + 1)`
 3. Compute recency weight: `2^(-days_since_tournament / halfLife)`
    - `halfLife` default: 60 days (configurable via pipeline params)
@@ -233,7 +236,9 @@ weight = placementWeight × recencyWeight
 
 | Param | Type | Default | Description |
 |-------|------|---------|-------------|
-| `formatStart` | string (ISO date) | `"2025-09-01"` | Start of current Standard format window |
+| `format` | string | — | Detected format label (e.g. `TEF-PBL`); resolves the window via `FORMAT_ROTATIONS` |
+| `formatStart` | string (ISO date) | — | Explicit override for the window start |
+| `windowDays` | number | `90` | Rolling window used only when no rotation date applies |
 | `halfLife` | number (days) | `60` | Recency decay half-life |
 | `minDistinctLists` | number | `10` | Minimum distinct decklists for archetype and variant groups to qualify |
 | `liftThreshold` | number | `1.5` | Minimum lift for co-occurrence pair to form cluster edge |
