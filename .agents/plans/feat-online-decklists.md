@@ -550,7 +550,7 @@ pnpm --filter @pokedojo/ingest test -- pipeline
 git add apps/ingest/src/transform/archetype-profiler/pipeline.ts apps/ingest/src/transform/archetype-profiler/pipeline.test.ts && git commit -m "fix(archetype-profiler): read full deduped decklist window" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
-## Task 4: Applying the distinct-list floor in pass 1
+## ✅ Task 4: Applying the distinct-list floor in pass 1
 **Files:** `apps/ingest/src/transform/archetype-profiler/pass-filter-weight.ts`, `apps/ingest/src/transform/archetype-profiler/pass-filter-weight.test.ts`
 
 ### Edit 4.1: Add pass 1 RED tests

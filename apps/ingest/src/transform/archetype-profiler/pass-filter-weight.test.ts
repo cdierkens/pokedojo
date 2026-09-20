@@ -16,19 +16,29 @@ const RECENT_DATE = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString()
 function makeItem(overrides: {
   archetype?: string;
   cards?: { category: string; count: number; name: string; number: string; set: string }[];
+  event_tier?: string;
   placement?: number;
+  platform?: string;
+  player_count?: number;
   sourceItemId?: string;
   tournament_date?: string;
+  tournament_id?: string;
+  tournament_url?: string;
 }): RawItemRow {
   const metadata = {
     archetype: overrides.archetype ?? "Dragapult Dusknoir",
     cards: overrides.cards ?? [
       { category: "pokemon", count: 4, name: "Dragapult ex", number: "130", set: "SV6" },
     ],
+    event_tier: overrides.event_tier,
     placement: overrides.placement ?? 1,
+    platform: overrides.platform,
     player: "Test Player",
+    player_count: overrides.player_count,
     tournament_date: overrides.tournament_date ?? RECENT_DATE,
+    tournament_id: overrides.tournament_id,
     tournament_name: "Test Regional",
+    tournament_url: overrides.tournament_url,
   };
 
   return {
@@ -126,6 +136,47 @@ describe("filterWeightPass", () => {
     );
 
     expect(result).toHaveLength(1);
+  });
+
+  it("applies minDistinctLists using distinct source item IDs", async () => {
+    const ctx: PassContext = {
+      ...mockCtx,
+      params: { ...mockCtx.params, minDistinctLists: 2 },
+    };
+
+    const duplicateRows = [
+      makeItem({ sourceItemId: "same-list" }),
+      makeItem({ sourceItemId: "same-list" }),
+    ];
+
+    const result = await Effect.runPromise(
+      filterWeightPass.execute(duplicateRows, ctx),
+    );
+
+    expect(result).toHaveLength(0);
+  });
+
+  it("propagates event provenance fields", async () => {
+    const items = [
+      makeItem({
+        event_tier: "online",
+        platform: "play-limitless",
+        player_count: 105,
+        tournament_id: "6aad6f9ce905c1db687444f5",
+        tournament_url: "https://play.limitlesstcg.com/tournament/6aad6f9ce905c1db687444f5",
+      }),
+    ];
+
+    const result = await Effect.runPromise(
+      filterWeightPass.execute(items, mockCtx),
+    );
+
+    expect(result[0]).toMatchObject({
+      eventTier: "online",
+      platform: "play-limitless",
+      tournamentId: "6aad6f9ce905c1db687444f5",
+      tournamentUrl: "https://play.limitlesstcg.com/tournament/6aad6f9ce905c1db687444f5",
+    });
   });
 
   it("preserves archetype and card data in output", async () => {
