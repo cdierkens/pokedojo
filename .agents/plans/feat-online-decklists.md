@@ -2170,7 +2170,7 @@ pnpm --filter @pokedojo/ingest typecheck && pnpm --filter infra typecheck
 git add apps/ingest/src/main.ts infra/ingest.ts && git commit -m "feat(ingest): schedule Limitless Play decklists" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
-## Task 13: Showing sample size in the web UI
+## ✅ Task 13: Showing sample size in the web UI
 **Files:** `apps/web/app/features/workshop/ArchetypeSelect.tsx`, `apps/web/app/features/deck-audit/audit-program.ts`, `apps/web/app/features/deck-audit/audit-program.test.ts`, `apps/web/app/routes/toolbelt.deck-audit.tsx`
 
 ### Edit 13.1: Add audit sample RED test

@@ -1,6 +1,6 @@
 import type { ArchetypeProfileDoc } from "@pokedojo/db";
 
-import { Button, Input } from "@pokedojo/ui";
+import { Badge, Button, Input } from "@pokedojo/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 interface ArchetypeSelectProps {
@@ -44,6 +44,10 @@ function displayLabel(profile: ArchetypeProfileDoc | undefined, value: string): 
   if (value === "") return "Select archetype...";
   if (!profile) return "Unknown";
   return profileLabel(profile);
+}
+
+function sampleText(profile: ArchetypeProfileDoc): null | string {
+  return profile.sampleSize === undefined ? null : `based on ${String(profile.sampleSize)} lists`;
 }
 
   useEffect(() => {
@@ -132,7 +136,7 @@ function displayLabel(profile: ArchetypeProfileDoc | undefined, value: string): 
               filtered.map((profile, idx) => (
                 <li
                   aria-selected={idx === highlightedIndex}
-                  className={`px-3 py-2 text-sm cursor-pointer ${
+                  className={`flex items-center justify-between gap-2 px-3 py-2 text-sm cursor-pointer ${
                     idx === highlightedIndex
                       ? "bg-brand/10 text-brand"
                       : "hover:bg-surface-sunken"
@@ -143,7 +147,13 @@ function displayLabel(profile: ArchetypeProfileDoc | undefined, value: string): 
                   onMouseEnter={() => setHighlightedIndex(idx)}
                   role="option"
                 >
-                  <span>{profileLabel(profile)}</span>
+                  <span className="flex flex-col gap-1">
+                    <span>{profileLabel(profile)}</span>
+                    {sampleText(profile) && <span className="text-xs text-content-subtle">{sampleText(profile)}</span>}
+                  </span>
+                  {profile.sampleSize !== undefined && profile.sampleSize < 25 && (
+                    <Badge className="ml-2" variant="caution">thin sample</Badge>
+                  )}
                 </li>
               ))
             )}

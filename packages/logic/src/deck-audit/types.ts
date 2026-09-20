@@ -78,6 +78,7 @@ export interface DeckIdentityResult {
     readonly archetype: string;
     readonly confidence: "exact" | "partial";
     readonly radar: readonly RadarScore[];
+    readonly sampleSize?: number;
   };
   readonly coaching: readonly CoachingNote[];
   readonly orphans: readonly OrphanWarning[];
