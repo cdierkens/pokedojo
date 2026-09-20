@@ -79,6 +79,7 @@ export const auditDeck = (
         archetype: match.profile.variantName,
         confidence,
         radar: overlayRadar,
+        sampleSize: match.profile.sampleSize,
       };
     }
 

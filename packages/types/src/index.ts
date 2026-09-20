@@ -4,6 +4,9 @@ import { BoardStateSchema } from "./board.js";
 
 export const PLATFORM_NAME = "PokeDojo";
 
+export { ArchetypeProfileSchema, CoreCardSchema, VariableCardSchema } from "./archetype-profile.js";
+export type { ArchetypeProfile, CoreCard, VariableCard } from "./archetype-profile.js";
+
 export {
   BattleLogSchema,
   MainEntrySchema,

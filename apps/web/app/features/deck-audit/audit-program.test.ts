@@ -76,6 +76,7 @@ const profile: ArchetypeProfileDoc = {
   formatWindow: "standard",
   lastUpdated: "2026-09-19",
   parentArchetype: "Dragapult",
+  sampleSize: 18,
   signatureCards: ["Dragapult ex"],
   totalWeightedLists: 10,
   variableCards: [],
@@ -170,5 +171,11 @@ describe("auditDeck", () => {
     const { result } = await runAudit(decklistWithoutEnergy);
 
     expect(result.archetypeOverlay).toMatchObject({ archetype: "Dragapult ex", confidence: "exact" });
+  });
+
+  it("returns archetype sample size when profile has one", async () => {
+    const { result } = await runAudit(decklistWithoutEnergy);
+
+    expect(result.archetypeOverlay).toMatchObject({ sampleSize: 18 });
   });
 });

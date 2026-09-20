@@ -36,7 +36,7 @@ describe("groupVariantPass", () => {
   it("groups a single archetype into a profile", async () => {
     const items = [makeItem(), makeItem({ placement: 2, sourceItemId: "2" })];
     const result = await Effect.runPromise(
-      groupVariantPass.execute(items, { ...mockCtx, params: { minWeightedLists: 1 } }),
+      groupVariantPass.execute(items, { ...mockCtx, params: { minDistinctLists: 1 } }),
     );
 
     expect(result).toHaveLength(1);
@@ -49,7 +49,7 @@ describe("groupVariantPass", () => {
   it("computes core cards at >= 85% inclusion", async () => {
     const items = [makeItem(), makeItem({ sourceItemId: "2" })];
     const result = await Effect.runPromise(
-      groupVariantPass.execute(items, { ...mockCtx, params: { minWeightedLists: 1 } }),
+      groupVariantPass.execute(items, { ...mockCtx, params: { minDistinctLists: 1 } }),
     );
 
     const coreNames = result[0].coreCards.map((c) => c.name);
@@ -59,10 +59,10 @@ describe("groupVariantPass", () => {
     expect(coreNames).toContain("Psychic Energy");
   });
 
-  it("drops archetypes below minWeightedLists", async () => {
+  it("drops archetypes below minDistinctLists", async () => {
     const items = [makeItem()];
     const result = await Effect.runPromise(
-      groupVariantPass.execute(items, { ...mockCtx, params: { minWeightedLists: 5 } }),
+      groupVariantPass.execute(items, { ...mockCtx, params: { minDistinctLists: 5 } }),
     );
 
     expect(result).toHaveLength(0);
@@ -74,7 +74,7 @@ describe("groupVariantPass", () => {
       makeItem({ sourceItemId: "3", variantName: "Dragapult Blaziken" }),
     ];
     const result = await Effect.runPromise(
-      groupVariantPass.execute(items, { ...mockCtx, params: { minWeightedLists: 1 } }),
+      groupVariantPass.execute(items, { ...mockCtx, params: { minDistinctLists: 1 } }),
     );
 
     expect(result).toHaveLength(2);
@@ -86,7 +86,7 @@ describe("groupVariantPass", () => {
   it("falls back to archetype when variantName is empty", async () => {
     const items = [makeItem({ archetype: "Raging Bolt Ogerpon", variantName: "" })];
     const result = await Effect.runPromise(
-      groupVariantPass.execute(items, { ...mockCtx, params: { minWeightedLists: 1 } }),
+      groupVariantPass.execute(items, { ...mockCtx, params: { minDistinctLists: 1 } }),
     );
 
     expect(result).toHaveLength(1);
@@ -95,13 +95,40 @@ describe("groupVariantPass", () => {
     expect(result[0].parentArchetype).toBe("Raging Bolt Ogerpon");
   });
 
+  it("uses distinct source item IDs for sampleSize and the floor", async () => {
+    const items = [
+      makeItem({ sourceItemId: "same-list" }),
+      makeItem({ sourceItemId: "same-list", weight: 100 }),
+    ];
+    const result = await Effect.runPromise(
+      groupVariantPass.execute(items, { ...mockCtx, params: { minDistinctLists: 2 } }),
+    );
+
+    expect(result).toHaveLength(0);
+  });
+
+  it("emits sample size and tier breakdown from distinct lists", async () => {
+    const items = [
+      makeItem({ eventTier: "online", sourceItemId: "one" }),
+      makeItem({ eventTier: "online", sourceItemId: "one", weight: 0.5 }),
+      makeItem({ eventTier: "regional", sourceItemId: "two" }),
+      makeItem({ eventTier: undefined, sourceItemId: "three" }),
+    ];
+    const result = await Effect.runPromise(
+      groupVariantPass.execute(items, { ...mockCtx, params: { minDistinctLists: 3 } }),
+    );
+
+    expect(result[0].sampleSize).toBe(3);
+    expect(result[0].tierBreakdown).toEqual({ official: 1, online: 1, regional: 1 });
+  });
+
   it("handles multiple archetypes", async () => {
     const items = [
       makeItem(),
       makeItem({ archetype: "Raging Bolt Ogerpon", sourceItemId: "3", variantName: "Raging Bolt Ogerpon" }),
     ];
     const result = await Effect.runPromise(
-      groupVariantPass.execute(items, { ...mockCtx, params: { minWeightedLists: 1 } }),
+      groupVariantPass.execute(items, { ...mockCtx, params: { minDistinctLists: 1 } }),
     );
 
     expect(result).toHaveLength(2);

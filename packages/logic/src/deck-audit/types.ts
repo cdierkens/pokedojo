@@ -18,7 +18,9 @@ export interface ArchetypeProfile {
   readonly formatWindow: string;
   readonly lastUpdated: string;
   readonly parentArchetype: string;
+  readonly sampleSize?: number;
   readonly signatureCards: readonly string[];
+  readonly tierBreakdown?: Readonly<Record<string, number>>;
   readonly totalWeightedLists: number;
   readonly variableCards: VariableCard[];
   readonly variantName: string;
@@ -76,6 +78,7 @@ export interface DeckIdentityResult {
     readonly archetype: string;
     readonly confidence: "exact" | "partial";
     readonly radar: readonly RadarScore[];
+    readonly sampleSize?: number;
   };
   readonly coaching: readonly CoachingNote[];
   readonly orphans: readonly OrphanWarning[];

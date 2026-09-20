@@ -9,8 +9,8 @@ import { makeLimitlessDecklistSource } from "./limitless-decklist-source.js";
 
 // Minimal mock for BigQueryIngest
 const mockBqIngest = { // eslint-disable-line @typescript-eslint/consistent-type-assertions -- partial mock
-  loadItems: vi.fn(() => Effect.succeed({ insertedCount: 1, skippedCount: 0 })),
-} as unknown as BigQueryIngest & { loadItems: ReturnType<typeof vi.fn> };
+  mergeItems: vi.fn(() => Effect.succeed({ mergedCount: 1 })),
+} as unknown as BigQueryIngest & { mergeItems: ReturnType<typeof vi.fn> };
 
 // HTML fixture: tournament standings page with deck list links.
 // Mirrors real Limitless markup: each row carries a coarse data-deck attribute
@@ -93,6 +93,9 @@ describe("limitless-decklists source", () => {
       // Mock fetch: first call returns tournament list, subsequent calls return standings
       const fetchMock = vi.fn()
         .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(TOURNAMENTS_HTML) })
+        .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(TOURNAMENTS_HTML) })
+        .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(TOURNAMENTS_HTML) })
+        .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(TOURNAMENTS_HTML) })
         .mockResolvedValue({ ok: true, text: () => Promise.resolve(STANDINGS_HTML) });
       vi.stubGlobal("fetch", fetchMock);
 
@@ -101,14 +104,23 @@ describe("limitless-decklists source", () => {
         source.discover({ lastRun: null, params: {} })
       );
 
-      // 2 tournaments × 2 deck links each (row 3 has no list link) = 4 units
-      expect(units.length).toBe(4);
+      expect(fetchMock.mock.calls.filter((call) => String(call[0]).includes("/tournaments?type=")).map((call) => call[0])).toEqual([
+        "https://limitlesstcg.com/tournaments?type=worlds&format=standard&time=3months",
+        "https://limitlesstcg.com/tournaments?type=international&format=standard&time=3months",
+        "https://limitlesstcg.com/tournaments?type=regional&format=standard&time=3months",
+        "https://limitlesstcg.com/tournaments?type=special&format=standard&time=3months",
+      ]);
+      expect(units.length).toBe(16);
       expect(units[0].id).toBe("27431");
       expect(units[0].metadata).toMatchObject({
         archetype: "Dragapult Dusknoir",
+        event_tier: "worlds",
         placement: 1,
+        platform: "official",
         player: "Hiromu Sasaki",
+        player_count: 959,
         tournament_id: "550",
+        tournament_url: "https://limitlesstcg.com/tournaments/550",
         variant_id: 3,
         variant_name: "Dragapult Dusknoir",
       });
@@ -141,9 +153,13 @@ describe("limitless-decklists source", () => {
             <td><a href="/tournaments/550">Regional Melbourne</a></td>
           </tr>
         </table></body></html>`;
+      const emptyTourney = "<html><body><table></table></body></html>";
 
       const fetchMock = vi.fn()
         .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(singleTourney) })
+        .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(emptyTourney) })
+        .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(emptyTourney) })
+        .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(emptyTourney) })
         .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(singleRow) });
       vi.stubGlobal("fetch", fetchMock);
 
@@ -206,6 +222,9 @@ describe("limitless-decklists source", () => {
     it("skips tournaments where standings fetch fails", async () => {
       const fetchMock = vi.fn()
         .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(TOURNAMENTS_HTML) })
+        .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve("<html><body><table></table></body></html>") })
+        .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve("<html><body><table></table></body></html>") })
+        .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve("<html><body><table></table></body></html>") })
         // First tournament returns 500
         .mockResolvedValueOnce({ ok: false, status: 500 })
         // Second tournament returns standings
@@ -231,7 +250,7 @@ describe("limitless-decklists source", () => {
         ok: true,
         text: () => Promise.resolve(DECKLIST_HTML),
       }));
-      mockBqIngest.loadItems.mockClear();
+      mockBqIngest.mergeItems.mockClear();
 
       const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
       const result = await Effect.runPromise(
@@ -241,11 +260,15 @@ describe("limitless-decklists source", () => {
             metadata: {
               archetype: "Dragapult",
               country: "JP",
+              event_tier: "regional",
               placement: 1,
+              platform: "official",
               player: "Hiromu Sasaki",
+              player_count: 959,
               tournament_date: "2026-05-23",
               tournament_id: "550",
               tournament_name: "Regional Melbourne",
+              tournament_url: "https://limitlesstcg.com/tournaments/550",
             },
           },
           { runId: "test-run", source: "limitless-decklists" }
@@ -253,7 +276,7 @@ describe("limitless-decklists source", () => {
       );
 
       expect(result.rowsWritten).toBe(1);
-      const loadCall = mockBqIngest.loadItems.mock.calls[0];
+      const loadCall = mockBqIngest.mergeItems.mock.calls[0];
       const row = loadCall[0][0];
       expect(row.content_type).toBe("deck_list");
       expect(row.source).toBe("limitless");
@@ -266,6 +289,10 @@ describe("limitless-decklists source", () => {
       expect(row.metadata.cards[3]).toMatchObject({ category: "energy", count: 3, name: "Fire Energy" });
       expect(row.metadata.total_cards).toBe(14);
       expect(row.metadata.deck_image_url).toBe("https://s3.limitlesstcg.com/decklists/27431.png");
+      expect(row.metadata.event_tier).toBe("regional");
+      expect(row.metadata.platform).toBe("official");
+      expect(row.metadata.player_count).toBe(959);
+      expect(row.metadata.tournament_url).toBe("https://limitlesstcg.com/tournaments/550");
 
       vi.unstubAllGlobals();
     });
@@ -275,7 +302,7 @@ describe("limitless-decklists source", () => {
         ok: true,
         text: () => Promise.resolve(DECKLIST_HTML),
       }));
-      mockBqIngest.loadItems.mockClear();
+      mockBqIngest.mergeItems.mockClear();
 
       const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
       await Effect.runPromise(
@@ -298,7 +325,7 @@ describe("limitless-decklists source", () => {
         )
       );
 
-      const row = mockBqIngest.loadItems.mock.calls[0][0][0];
+      const row = mockBqIngest.mergeItems.mock.calls[0][0][0];
       expect(row.metadata.variant_id).toBe(3);
       expect(row.metadata.variant_name).toBe("Dragapult Dusknoir");
 
@@ -310,7 +337,7 @@ describe("limitless-decklists source", () => {
         ok: true,
         text: () => Promise.resolve(DECKLIST_HTML),
       }));
-      mockBqIngest.loadItems.mockClear();
+      mockBqIngest.mergeItems.mockClear();
 
       const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
       await Effect.runPromise(
@@ -330,7 +357,7 @@ describe("limitless-decklists source", () => {
         )
       );
 
-      const row = mockBqIngest.loadItems.mock.calls[0][0][0];
+      const row = mockBqIngest.mergeItems.mock.calls[0][0][0];
       expect(row.metadata.variant_id).toBeNull();
       expect(row.metadata.variant_name).toBe("Lugia");
 
@@ -359,7 +386,7 @@ describe("limitless-decklists source", () => {
         ok: true,
         text: () => Promise.resolve(DECKLIST_HTML),
       }));
-      mockBqIngest.loadItems.mockClear();
+      mockBqIngest.mergeItems.mockClear();
 
       const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
       await Effect.runPromise(
@@ -380,7 +407,7 @@ describe("limitless-decklists source", () => {
         )
       );
 
-      const loadCall = mockBqIngest.loadItems.mock.calls[0];
+      const loadCall = mockBqIngest.mergeItems.mock.calls[0];
       const row = loadCall[0][0];
       expect(row.title).toBe("Charizard by John Smith (2nd - Regional Charlotte)");
 

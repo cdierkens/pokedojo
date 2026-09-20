@@ -7,7 +7,7 @@ import {
   CardSearchLive,
 } from "@pokedojo/db";
 import { parseDecklist } from "@pokedojo/logic";
-import { Button, Callout, Field, RadarChart, Textarea } from "@pokedojo/ui";
+import { Badge, Button, Callout, Field, RadarChart, Textarea } from "@pokedojo/ui";
 import { Effect } from "effect";
 import { ClipboardPaste } from "lucide-react";
 import { Form, Link, useActionData, useNavigation } from "react-router";
@@ -152,9 +152,15 @@ function RadarResults({ result }: { result: DeckIdentityResult }) {
           <h3 className="font-semibold text-brand">
             Matched: {result.archetypeOverlay.archetype}
           </h3>
-          <p className="text-xs text-content-subtle mt-1">
-            Confidence: {result.archetypeOverlay.confidence}
-          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-content-subtle">
+            <span>Confidence: {result.archetypeOverlay.confidence}</span>
+            {result.archetypeOverlay.sampleSize !== undefined && (
+              <span>based on {result.archetypeOverlay.sampleSize} lists</span>
+            )}
+            {result.archetypeOverlay.sampleSize !== undefined && result.archetypeOverlay.sampleSize < 25 && (
+              <Badge variant="caution">thin sample</Badge>
+            )}
+          </div>
         </div>
       )}
 

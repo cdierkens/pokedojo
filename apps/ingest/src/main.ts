@@ -23,6 +23,7 @@ import { Dispatcher, makeLocalDispatcher } from "./services/dispatcher.js";
 import { makeLimitlessDecklistSource } from "./sources/limitless-decklist-source.js";
 import { makeLimitlessMatchupSource } from "./sources/limitless-matchup-source.js";
 import { makeLimitlessMetaSource } from "./sources/limitless-meta-source.js";
+import { makeLimitlessPlayDecklistSource } from "./sources/limitless-play-decklist-source.js";
 import { makeLimitlessTournamentSource } from "./sources/limitless-tournament-source.js";
 import { makePokeBeachArticleSource } from "./sources/pokebeach-article-source.js";
 import { makePokeGymArticleSource } from "./sources/pokegym-article-source.js";
@@ -91,6 +92,7 @@ const SourceRegistryLayer = Layer.unwrapEffect(
       "limitless-decklists": makeLimitlessDecklistSource({ bqIngest: withDisplayName(bqIngest, "Limitless TCG") }),
       "limitless-matchups": makeLimitlessMatchupSource({ bqIngest: withDisplayName(bqIngest, "Limitless TCG") }),
       "limitless-meta": makeLimitlessMetaSource({ bqIngest: withDisplayName(bqIngest, "Limitless TCG") }),
+      "limitless-play-decklists": makeLimitlessPlayDecklistSource({ bqIngest: withDisplayName(bqIngest, "Limitless Play") }),
       "limitless-tournaments": makeLimitlessTournamentSource({ bqIngest: withDisplayName(bqIngest, "Limitless TCG") }),
       "pokebeach-articles": makePokeBeachArticleSource({ bqIngest: withDisplayName(bqIngest, "PokéBeach"), browserScraper }),
       "pokegym-articles": makePokeGymArticleSource({ bqIngest: withDisplayName(bqIngest, "PokéGym") }),

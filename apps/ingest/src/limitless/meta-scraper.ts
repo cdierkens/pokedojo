@@ -92,8 +92,12 @@ export const fetchMetaSnapshot = (
  * Pure function — no side effects.
  */
 export function parseFormatFromPage(html: string): string {
-  const match = /Format:\s*([A-Z]{3}-[A-Z0-9]+)/.exec(html);
-  return match ? match[1] : "";
+  // Preferred: the active filter chip carries the format as a data attribute.
+  const chip = /data-key="format"\s+data-value="([A-Z0-9]{2,3}-[A-Z0-9]+)"/.exec(html);
+  if (chip) return chip[1];
+  // Fallback: "Format:" label, optionally wrapped in a closing tag before the value.
+  const label = /Format:\s*(?:<\/[a-z]+>)?\s*([A-Z0-9]{2,3}-[A-Z0-9]+)/.exec(html);
+  return label ? label[1] : "";
 }
 
 export function parseMetaTable(html: string, format: string): readonly MetaDeck[] {
