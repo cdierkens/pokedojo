@@ -15,9 +15,11 @@ import { Dispatcher } from "./dispatcher.js";
  * IMPORTANT: Every registered source MUST have an entry here.
  * Unknown sources fail loudly at dispatch time — no silent fallback.
  */
-const SOURCE_TO_QUEUE_KEY: Record<string, string> = {
+export const SOURCE_TO_QUEUE_KEY: Record<string, string> = {
   "limitless-decklists": "QUEUE_LIMITLESS",
+  "limitless-matchups": "QUEUE_LIMITLESS",
   "limitless-meta": "QUEUE_LIMITLESS",
+  "limitless-play-decklists": "QUEUE_LIMITLESS",
   "limitless-tournaments": "QUEUE_LIMITLESS",
   "pokebeach-articles": "QUEUE_POKEBEACH",
   "pokegym-articles": "QUEUE_POKEGYM",
