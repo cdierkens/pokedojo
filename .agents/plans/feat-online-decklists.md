@@ -951,7 +951,7 @@ pnpm --filter @pokedojo/ingest test -- pass-group-variant
 git add apps/ingest/src/transform/archetype-profiler/pass-group-variant.ts apps/ingest/src/transform/archetype-profiler/pass-group-variant.test.ts && git commit -m "fix(archetype-profiler): emit distinct sample metadata" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
-## Task 6: Stamping event tier on the official decklist source
+## ✅ Task 6: Stamping event tier on the official decklist source
 **Files:** `apps/ingest/src/sources/limitless-decklist-source.ts`, `apps/ingest/src/sources/limitless-decklist-source.test.ts`
 
 ### Edit 6.1: Add RED assertions for official provenance

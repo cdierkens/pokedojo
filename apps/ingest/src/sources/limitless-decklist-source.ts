@@ -17,9 +17,7 @@ import { stableContentHash } from "../bigquery/schema.js";
 // --- Constants ---
 
 const OFFICIAL_BASE = "https://limitlesstcg.com";
-const OFFICIAL_EVENT_TYPES = "regional,international,worlds,special";
-const OFFICIAL_TOURNAMENTS_URL =
-  `${OFFICIAL_BASE}/tournaments?type=${encodeURIComponent(OFFICIAL_EVENT_TYPES)}&format=standard&time=3months`;
+const OFFICIAL_EVENT_TYPES = ["worlds", "international", "regional", "special"] as const;
 
 // --- Factory ---
 
@@ -47,25 +45,37 @@ export const makeLimitlessDecklistSource = (deps: {
             source: "limitless-decklists",
           }),
         try: async () => {
-          // Step 1: Fetch tournaments list (same URL as tournament source)
-          const tournamentsRes = await fetch(OFFICIAL_TOURNAMENTS_URL);
-          if (!tournamentsRes.ok) {
-            return Promise.reject(new Error(`HTTP ${tournamentsRes.status} fetching tournaments`));
-          }
-          const tournamentsHtml = await tournamentsRes.text();
-          const $tournaments = cheerio.load(tournamentsHtml);
+          const tournamentIds: { date: string; eventTier: string; id: string; name: string; playerCount: number; tournamentUrl: string }[] = [];
 
-          // Extract tournament IDs
-          const tournamentIds: { date: string; id: string; name: string }[] = [];
-          $tournaments("tr[data-date][data-name]").each((_, row) => {
-            const $row = $tournaments(row);
-            const name = $row.attr("data-name") ?? "";
-            const date = $row.attr("data-date") ?? "";
-            const link = $row.find('a[href^="/tournaments/"]').attr("href") ?? "";
-            const idMatch = /\/tournaments\/(\d+)/.exec(link);
-            const id = idMatch?.[1] ?? "";
-            if (id) tournamentIds.push({ date, id, name });
-          });
+          for (const tier of OFFICIAL_EVENT_TYPES) {
+            const tournamentsUrl = `${OFFICIAL_BASE}/tournaments?type=${tier}&format=standard&time=3months`;
+            const tournamentsRes = await fetch(tournamentsUrl);
+            if (!tournamentsRes.ok) {
+              return Promise.reject(new Error(`HTTP ${tournamentsRes.status} fetching tournaments`));
+            }
+            const tournamentsHtml = await tournamentsRes.text();
+            const $tournaments = cheerio.load(tournamentsHtml);
+
+            $tournaments("tr[data-date][data-name]").each((_, row) => {
+              const $row = $tournaments(row);
+              const name = $row.attr("data-name") ?? "";
+              const date = $row.attr("data-date") ?? "";
+              const players = Number.parseInt($row.attr("data-players") ?? "", 10);
+              const link = $row.find('a[href^="/tournaments/"]').attr("href") ?? "";
+              const idMatch = /\/tournaments\/(\d+)/.exec(link);
+              const id = idMatch?.[1] ?? "";
+              if (id) {
+                tournamentIds.push({
+                  date,
+                  eventTier: tier,
+                  id,
+                  name,
+                  playerCount: Number.isNaN(players) ? 0 : players,
+                  tournamentUrl: `${OFFICIAL_BASE}/tournaments/${id}`,
+                });
+              }
+            });
+          }
 
           // Step 2: For each tournament, fetch standings and extract deck list links
           const units: { id: string; metadata: Record<string, unknown> }[] = [];
@@ -108,11 +118,15 @@ export const makeLimitlessDecklistSource = (deps: {
                 metadata: {
                   archetype,
                   country,
+                  event_tier: tournament.eventTier,
                   placement,
+                  platform: "official",
                   player,
+                  player_count: tournament.playerCount,
                   tournament_date: tournament.date,
                   tournament_id: tournament.id,
                   tournament_name: tournament.name,
+                  tournament_url: tournament.tournamentUrl,
                   variant_id: variantId,
                   variant_name: variantName,
                 },
@@ -197,6 +211,10 @@ export const makeLimitlessDecklistSource = (deps: {
         const tournamentName = typeof meta.tournament_name === "string" ? meta.tournament_name : "";
         const tournamentDate = typeof meta.tournament_date === "string" ? meta.tournament_date : new Date().toISOString().slice(0, 10);
         const country = typeof meta.country === "string" ? meta.country : "";
+        const eventTier = typeof meta.event_tier === "string" ? meta.event_tier : undefined;
+        const platform = typeof meta.platform === "string" ? meta.platform : undefined;
+        const playerCount = typeof meta.player_count === "number" ? meta.player_count : undefined;
+        const tournamentUrl = typeof meta.tournament_url === "string" ? meta.tournament_url : undefined;
         // Variant fields propagated from discover(). Older ingested rows / manual
         // dispatches without variant metadata fall back to null + archetype so
         // downstream consumers can treat variant_name as always-present.
@@ -208,13 +226,17 @@ export const makeLimitlessDecklistSource = (deps: {
           cards,
           country,
           deck_image_url: `https://s3.limitlesstcg.com/decklists/${unit.id}.png`,
+          event_tier: eventTier,
           placement,
+          platform,
           player,
+          player_count: playerCount,
           source_url: url,
           total_cards: totalCards,
           tournament_date: tournamentDate,
           tournament_id: tournamentId,
           tournament_name: tournamentName,
+          tournament_url: tournamentUrl,
           variant_id: variantId,
           variant_name: variantName,
         };
