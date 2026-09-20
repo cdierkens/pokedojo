@@ -251,6 +251,41 @@ describe("card-normalizer pass", () => {
     expect(card).toHaveProperty("searchTokens", expect.arrayContaining(["legacy", "energy", "prize", "knocked", "fewer"]));
   });
 
+  it("keeps single-letter owner tokens from card names", async () => {
+    const items = [
+      makeSetRowFor("JTG", "sv09", "Journey Together"),
+      makeCardRow({
+        metadata: {
+          attacks: [
+            {
+              cost: ["Fire", "Lightning"],
+              damage: "20×",
+              effect: "This attack does 20 damage for each damage counter on this Pokémon.",
+              name: "Powerful Rage",
+            },
+          ],
+          category: "Pokemon",
+          hp: 130,
+          liveCode: "JTG",
+          localId: "116",
+          name: "N's Reshiram",
+          regulationMark: "I",
+          setId: "sv09",
+          setName: "Journey Together",
+          stage: "Basic",
+          types: ["Dragon"],
+        },
+        row_id: "tcgdex:sv09-116:run1",
+        source_item_id: "sv09-116",
+        title: "N's Reshiram",
+      }),
+    ];
+
+    const result = await Effect.runPromise(normalizePass.execute(items, STUB_CTX));
+    const card = result.find((r) => r.collection === "cards");
+    expect(card).toHaveProperty("searchTokens", expect.arrayContaining(["n", "reshiram"]));
+  });
+
   it("handles mixed card and set rows", async () => {
     const items = [makeSetRow(), makeCardRow(), makeCardRow({
       content_hash: "ghi789",

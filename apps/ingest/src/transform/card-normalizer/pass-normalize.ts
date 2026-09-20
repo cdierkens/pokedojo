@@ -97,7 +97,7 @@ function assertUniqueLiveCodes(
 function buildSearchTokens(meta: Record<string, unknown>): string[] {
   const allTokens: string[] = [];
 
-  if (typeof meta.name === "string") allTokens.push(...tokenize(meta.name));
+  if (typeof meta.name === "string") allTokens.push(...tokenize(meta.name), ...tokenizeNameForSearch(meta.name));
   if (typeof meta.effect === "string") allTokens.push(...tokenize(meta.effect));
 
   if (Array.isArray(meta.abilities)) {
@@ -113,6 +113,12 @@ function buildSearchTokens(meta: Record<string, unknown>): string[] {
 
   return [...new Set(allTokens)].sort();
 }
+
+const NAME_STOP_WORDS = new Set([
+  "a", "an", "and", "are", "as", "at", "be", "but", "by", "for", "from",
+  "has", "have", "in", "is", "it", "its", "of", "on", "or", "s", "that",
+  "the", "this", "to", "was", "with", "you", "your",
+]);
 
 /**
  * Extract the metadata object from a row. Fails loudly with
@@ -176,14 +182,14 @@ function extractTextFields(obj: unknown): string[] {
   return texts;
 }
 
-// ---------------------------------------------------------------------------
-// Row-level normalization (Effect-based, typed failures)
-// ---------------------------------------------------------------------------
-
 function getString(meta: Record<string, unknown>, key: string): string | undefined {
   const v = meta[key];
   return typeof v === "string" && v.trim() !== "" ? v : undefined;
 }
+
+// ---------------------------------------------------------------------------
+// Row-level normalization (Effect-based, typed failures)
+// ---------------------------------------------------------------------------
 
 function normalizeCard(
   row: RawItemRow,
@@ -279,6 +285,13 @@ function normalizeSet(
   });
 }
 
+function tokenizeNameForSearch(name: string): string[] {
+  return name
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((token) => token.length > 0 && !NAME_STOP_WORDS.has(token));
+}
+
 function toRecord(value: object): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(value)) {
@@ -334,4 +347,3 @@ export const normalizePass: Pass<RawItemRow, NormalizedDoc> = {
   name: "normalize",
   outputSchema: NormalizedDocSchema,
 };
-
