@@ -46,6 +46,7 @@ useWatermark: false
 **Output:** Weighted decklist items (same shape + `weight` field)
 
 Logic:
+0. Drop lists whose archetype is Limitless's unclassified bucket (`Other`/`Unknown`/empty)
 1. Filter by format boundary: `tournament_date >= formatStart`
    - Window start resolves via `resolveFormatWindow`: explicit `formatStart` → rotation date for the
      detected `format`'s oldest set (`FORMAT_ROTATIONS`) → most recent known rotation ≤ today →

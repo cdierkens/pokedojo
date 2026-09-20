@@ -205,4 +205,15 @@ describe("filterWeightPass", () => {
 
     expect(result.map((r) => r.tournamentDate)).toEqual(["2026-04-10", RECENT_DATE]);
   });
+  it("drops Limitless's unclassified \"Other\" bucket", async () => {
+    const items = [
+      makeItem({ archetype: "Other" }),
+      makeItem({ archetype: "other" }),
+      makeItem({ archetype: "Dragapult" }),
+    ];
+
+    const result = await Effect.runPromise(filterWeightPass.execute(items, mockCtx));
+
+    expect(result.map((r) => r.archetype)).toEqual(["Dragapult"]);
+  });
 });

@@ -64,6 +64,8 @@ const WeightedDecklistItemSchema = Schema.Struct({
   weight: Schema.Number,
 });
 
+const UNCLASSIFIED_ARCHETYPES: ReadonlySet<string> = new Set(["", "other", "unknown"]);
+
 // ---------------------------------------------------------------------------
 // Pass definition
 // ---------------------------------------------------------------------------
@@ -110,6 +112,12 @@ export const filterWeightPass: Pass<RawItemRow, WeightedDecklistItem> = {
         }
 
         const meta = decoded.right;
+
+        // Limitless files unclassified decks under "Other"; not a real archetype.
+        if (UNCLASSIFIED_ARCHETYPES.has(meta.archetype.trim().toLowerCase())) {
+          skipped += 1;
+          continue;
+        }
 
         // Filter by format boundary
         if (meta.tournament_date < formatStart) {
