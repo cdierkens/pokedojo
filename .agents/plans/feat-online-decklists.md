@@ -793,7 +793,7 @@ pnpm --filter @pokedojo/ingest test -- pass-filter-weight
 git add apps/ingest/src/transform/archetype-profiler/pass-filter-weight.ts apps/ingest/src/transform/archetype-profiler/pass-filter-weight.test.ts && git commit -m "fix(archetype-profiler): floor pass one by distinct lists" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
-## Task 5: Applying the floor and emitting sampleSize/tierBreakdown in pass 2
+## ✅ Task 5: Applying the floor and emitting sampleSize/tierBreakdown in pass 2
 **Files:** `apps/ingest/src/transform/archetype-profiler/pass-group-variant.ts`, `apps/ingest/src/transform/archetype-profiler/pass-group-variant.test.ts`
 
 ### Edit 5.1: Add pass 2 RED tests

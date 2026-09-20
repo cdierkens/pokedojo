@@ -44,11 +44,22 @@ const ArchetypeProfileSchema = Schema.Struct({
   formatWindow: Schema.String,
   lastUpdated: Schema.String,
   parentArchetype: Schema.String,
+  sampleSize: Schema.optional(Schema.Number),
   signatureCards: Schema.Array(Schema.String),
+  tierBreakdown: Schema.optional(Schema.Record({ key: Schema.String, value: Schema.Number })),
   totalWeightedLists: Schema.Number,
   variableCards: Schema.Array(VariableCardSchema),
   variantName: Schema.String,
 });
+
+function buildTierBreakdown(items: readonly WeightedDecklistItem[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const item of items) {
+    const tier = item.eventTier ?? "official";
+    counts[tier] = (counts[tier] ?? 0) + 1;
+  }
+  return counts;
+}
 
 function deriveParentArchetype(variantName: string, coarseArchetype: string): string {
   if (variantName === coarseArchetype) return coarseArchetype;
@@ -109,12 +120,20 @@ export const groupVariantPass: Pass<WeightedDecklistItem, ArchetypeProfile> = {
       const profiles: ArchetypeProfile[] = [];
       for (const [, { archetype, coarseArchetype, items }] of groups) {
         const totalWeightedLists = items.reduce((sum, i) => sum + i.weight, 0);
-        if (totalWeightedLists < minDistinctLists) {
+        const distinctItemsById = new Map<string, WeightedDecklistItem>();
+        for (const item of items) {
+          if (!distinctItemsById.has(item.sourceItemId)) {
+            distinctItemsById.set(item.sourceItemId, item);
+          }
+        }
+        const sampleSize = distinctItemsById.size;
+        if (sampleSize < minDistinctLists) {
           yield* Effect.logDebug(
-            `Dropping "${archetype}": totalWeightedLists=${totalWeightedLists.toFixed(1)} < ${minDistinctLists}`,
+            `Dropping "${archetype}": sampleSize=${String(sampleSize)} < ${String(minDistinctLists)}`,
           );
           continue;
         }
+        const tierBreakdown = buildTierBreakdown([...distinctItemsById.values()]);
 
         const cardStats = new Map<string, { category: string; deckCount: number; totalCopies: number; weightedPresence: number; }>();
         for (const item of items) {
@@ -170,7 +189,9 @@ export const groupVariantPass: Pass<WeightedDecklistItem, ArchetypeProfile> = {
           formatWindow,
           lastUpdated: now,
           parentArchetype,
+          sampleSize,
           signatureCards,
+          tierBreakdown,
           totalWeightedLists,
           variableCards,
           variantName: archetype,

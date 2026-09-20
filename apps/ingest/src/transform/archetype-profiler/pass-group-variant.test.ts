@@ -95,6 +95,33 @@ describe("groupVariantPass", () => {
     expect(result[0].parentArchetype).toBe("Raging Bolt Ogerpon");
   });
 
+  it("uses distinct source item IDs for sampleSize and the floor", async () => {
+    const items = [
+      makeItem({ sourceItemId: "same-list" }),
+      makeItem({ sourceItemId: "same-list", weight: 100 }),
+    ];
+    const result = await Effect.runPromise(
+      groupVariantPass.execute(items, { ...mockCtx, params: { minDistinctLists: 2 } }),
+    );
+
+    expect(result).toHaveLength(0);
+  });
+
+  it("emits sample size and tier breakdown from distinct lists", async () => {
+    const items = [
+      makeItem({ eventTier: "online", sourceItemId: "one" }),
+      makeItem({ eventTier: "online", sourceItemId: "one", weight: 0.5 }),
+      makeItem({ eventTier: "regional", sourceItemId: "two" }),
+      makeItem({ eventTier: undefined, sourceItemId: "three" }),
+    ];
+    const result = await Effect.runPromise(
+      groupVariantPass.execute(items, { ...mockCtx, params: { minDistinctLists: 3 } }),
+    );
+
+    expect(result[0].sampleSize).toBe(3);
+    expect(result[0].tierBreakdown).toEqual({ official: 1, online: 1, regional: 1 });
+  });
+
   it("handles multiple archetypes", async () => {
     const items = [
       makeItem(),
