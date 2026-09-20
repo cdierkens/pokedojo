@@ -88,6 +88,11 @@ export const cardFunctionIndexerHandler = Effect.gen(function* () {
         catch: (cause) => new IndexerIoError({ cause, operation: "writeReport" }),
         try: () => db.collection(REPORTS_COLLECTION).doc(report.format).set(report),
       }),
+    zeroEntryCount: (legalIds) =>
+      Effect.map(
+        queries.listAll(),
+        (docs) => [...docs].filter(([cardId, entries]) => legalIds.has(cardId) && entries.length === 0).length,
+      ),
   };
 
   const report = yield* runCardFunctionIndexer(format, deps);

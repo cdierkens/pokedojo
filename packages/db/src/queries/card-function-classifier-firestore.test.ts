@@ -234,9 +234,50 @@ describe("CardFunctionClassifier", () => {
 
     await Effect.runPromise(classifier.classify("SSP-076"));
     expect(systemPrompt).toContain("Force an opponent");
+    expect(systemPrompt).toContain("Pokémon ex");
+    expect(systemPrompt).toContain("retreat cost");
     expect(systemPrompt).toContain("SINGLE targeted");
     expect(systemPrompt).toContain("YOUR OWN Active");
     expect(systemPrompt).toContain("(targets: item, ability, retreat, attack, tool, supporter)");
+  });
+
+  it("keeps stadium retreat-cost reduction as pivot", async () => {
+    const vertex: VertexAiService = {
+      embedBatch: () => Effect.succeed([]),
+      embedText: () => Effect.succeed([]),
+      generateContent: () => Effect.succeed(""),
+      generateJson: () =>
+        Effect.succeed({
+          entries: [
+            { confidence: 0.9, function: "pivot", scope: "retreat-cost", source: "stadium", strength: 0.85, target: "own-pokemon" },
+          ],
+        }),
+    };
+    const classifier = makeCardFunctionClassifier(makeMockDb({}), CARD_SEARCH_FAKE, vertex);
+
+    const result = await Effect.runPromise(classifier.classify("SSP-076"));
+
+    expect(result.map((e) => e.function)).toEqual(["pivot"]);
+  });
+
+  it("normalizes literal null strings from LLM relation fields", async () => {
+    const vertex: VertexAiService = {
+      embedBatch: () => Effect.succeed([]),
+      embedText: () => Effect.succeed([]),
+      generateContent: () => Effect.succeed(""),
+      generateJson: () =>
+        Effect.succeed({
+          entries: [
+            { confidence: 0.9, function: "tutor", scope: "null", source: "supporter", strength: 0.85, target: "null" },
+          ],
+        }),
+    };
+    const classifier = makeCardFunctionClassifier(makeMockDb({}), CARD_SEARCH_FAKE, vertex);
+
+    const result = await Effect.runPromise(classifier.classify("SSP-076"));
+
+    expect(result[0]?.scope).toBeNull();
+    expect(result[0]?.target).toBeNull();
   });
 
   it("reclassify re-classifies a cached llm card and writes back", async () => {

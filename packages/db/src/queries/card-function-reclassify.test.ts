@@ -18,9 +18,13 @@ function makeClassifier(reclassified: string[]): CardFunctionClassifier {
   };
 }
 
-function makeStore(cardIds: readonly string[]) {
+function makeStore(cardIds: readonly string[], emptyCardIds: readonly string[] = []) {
   const state: { formatsRequested: string[]; seedUpserts: string[] } = { formatsRequested: [], seedUpserts: [] };
   const store: ReclassifyStore = {
+    listEmptyLegalCardIds: (format) => {
+      state.formatsRequested.push(`empty:${format}`);
+      return Effect.succeed(emptyCardIds);
+    },
     listLegalCardIds: (format) => {
       state.formatsRequested.push(format);
       return Effect.succeed(cardIds);
@@ -57,6 +61,19 @@ describe("reclassifyPool", () => {
 
     expect(result.processed).toBe(2);
     expect(reclassified).toEqual(["A-001", "B-002"]);
+  });
+
+  it("only reclassifies legal cards with empty function entries when requested", async () => {
+    const { state, store } = makeStore(["A-001", "B-002", "C-003"], ["B-002", "C-003"]);
+    const reclassified: string[] = [];
+
+    const result = await Effect.runPromise(
+      reclassifyPool("standard", store, makeClassifier(reclassified), { onlyEmpty: true }),
+    );
+
+    expect(result.processed).toBe(2);
+    expect(reclassified).toEqual(["B-002", "C-003"]);
+    expect(state.formatsRequested).toEqual(["empty:standard"]);
   });
 
   it("continues past per-card failures and reports the failed ids", async () => {

@@ -9,6 +9,7 @@ export type { FusionWeights, ModalityScores } from "./fusion.js";
 export { sparseTokenScore, tokenize } from "./sparse.js";
 export { CARD_FUNCTION_DEFINITIONS, isSourceAllowedForVerb, isTargetAllowedForVerb, renderTaxonomyPrompt } from "./taxonomy.js";
 export type { CardFunctionDefinition } from "./taxonomy.js";
+export { SEARCH_TILTS } from "./types.js";
 export type {
   CardFace,
   CardFaceAbility,

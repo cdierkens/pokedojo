@@ -7,7 +7,7 @@
  * - Items processed/failed
  */
 import { Command, Options } from "@effect/cli";
-import { decodeFirestoreDocOrFail, type FirestoreDecodeError, getDb } from "@pokedojo/db";
+import { decodeFirestoreDocOrFail, type FirestoreDecodeError, getDb, makeFirestoreReclassifyStore } from "@pokedojo/db";
 import { getStatusSummary, type StatusSummary } from "@pokedojo/ingest-framework";
 import { type IndexerReport, IndexerReportSchema } from "@pokedojo/types";
 import { Data, Effect } from "effect";
@@ -120,13 +120,16 @@ const describeIndexerError = (error: FirestoreDecodeError | IndexerReportReadErr
     ? `report malformed (${error.issue})`
     : `report unavailable (${String(error.cause)})`;
 
-const formatIndexer = (report: IndexerReport | null): string => {
+const readStandardZeroEntryCount = (): Effect.Effect<number, unknown> =>
+  Effect.map(makeFirestoreReclassifyStore(getDb()).listEmptyLegalCardIds("standard"), (ids) => ids.length);
+
+const formatIndexer = (report: IndexerReport | null, zeroEntryClassified: number): string => {
   if (report === null) return "card-function-indexer (standard): never run";
   const gaps = report.legalCount - (report.classified.before + report.classified.added);
   return [
     `card-function-indexer (${report.format}): ran ${formatTimeAgo(report.ranAt)} in ${formatDuration(report.durationMs)}`,
     `  legal ${report.legalCount} · classified +${report.classified.added} (${report.classified.failed.length} failed) · embedded +${report.embedded.added} (${report.embedded.failed.length} failed)`,
-    `  unclassified ${Math.max(0, gaps)} · low-confidence ${report.lowConfidence}`,
+    `  unclassified ${Math.max(0, gaps)} · zero-entry ${zeroEntryClassified} · low-confidence ${report.lowConfidence}`,
   ].join("\n");
 };
 
@@ -143,15 +146,20 @@ export const statusCommand = Command.make("status", { json: jsonFlag }).pipe(
     Effect.gen(function* () {
       const summary = yield* getStatusSummary;
       const indexer = yield* Effect.either(readIndexerReport("standard"));
+      const zeroEntryCount = yield* Effect.either(readStandardZeroEntryCount());
 
       if (json) {
-        const indexerJson = indexer._tag === "Right" ? indexer.right : { error: describeIndexerError(indexer.left) };
+        const indexerJson = indexer._tag === "Right"
+          ? indexer.right === null
+            ? null
+            : { ...indexer.right, zeroEntryClassified: zeroEntryCount._tag === "Right" ? zeroEntryCount.right : indexer.right.zeroEntryClassified }
+          : { error: describeIndexerError(indexer.left) };
         yield* Effect.sync(() => console.log(JSON.stringify({ ...summary, indexer: indexerJson }, null, 2)));
       } else {
         yield* Effect.sync(() => console.log(formatTable(summary)));
         const line =
           indexer._tag === "Right"
-            ? formatIndexer(indexer.right)
+            ? formatIndexer(indexer.right, zeroEntryCount._tag === "Right" ? zeroEntryCount.right : (indexer.right?.zeroEntryClassified ?? 0))
             : `card-function-indexer: ${describeIndexerError(indexer.left)}`;
         yield* Effect.sync(() => console.log(`\n${line}`));
       }

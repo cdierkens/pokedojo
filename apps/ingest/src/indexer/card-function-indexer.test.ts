@@ -31,6 +31,7 @@ function makeDeps(over: Partial<IndexerDeps> = {}) {
       reports.push(report);
       return Effect.succeed(undefined);
     },
+    zeroEntryCount: (legalIds) => Effect.succeed(legalIds.has("OLD") ? 99 : 1),
     ...over,
   };
   return { classified, deps, embedded, reports };
@@ -48,6 +49,7 @@ describe("runCardFunctionIndexer", () => {
     expect(report.embedded).toEqual({ added: 1, before: 2, failed: [] });
     expect(report.legalCount).toBe(3);
     expect(report.lowConfidence).toBe(4);
+    expect(report.zeroEntryClassified).toBe(1);
     expect(reports).toHaveLength(1);
   });
 

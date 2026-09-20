@@ -22,6 +22,8 @@ export const IndexerReportSchema = S.Struct({
   /** Legal cards with at least one entry below LOW_CONFIDENCE_THRESHOLD. */
   lowConfidence: S.Number,
   ranAt: S.String,
+  /** Legal cards whose cached classification has zero function entries. */
+  zeroEntryClassified: S.optional(S.Number).pipe(S.withDecodingDefault(() => 0)),
 });
 
 export type IndexerReport = S.Schema.Type<typeof IndexerReportSchema>;

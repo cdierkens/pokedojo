@@ -84,6 +84,11 @@ const reclassifyFunctionsOption = Options.boolean("reclassify-functions").pipe(
   Options.withDescription("Force-reclassify every legal card in --format (overwrites llm tags, skips manual/seed)"),
 );
 
+const onlyEmptyOption = Options.boolean("only-empty").pipe(
+  Options.withDefault(false),
+  Options.withDescription("With --reclassify-functions, only reclassify legal cards whose cached entries are empty"),
+);
+
 const formatOption = Options.choice("format", FORMATS).pipe(
   Options.withDefault("standard"),
   Options.withDescription("Format whose legal pool to search or reclassify (default: standard)"),
@@ -176,7 +181,7 @@ function tokenize(input: string): string[] {
   return input
     .toLowerCase()
     .split(/[^a-z0-9]+/)
-    .filter((t) => t.length > 0 && !STOP.has(t));
+    .filter((t) => t.length > 1 && !STOP.has(t));
 }
 
 // ---------------------------------------------------------------------------
@@ -212,25 +217,49 @@ function parseLiveRef(raw: string): null | { readonly collectorNumber: string; r
 
 export const cardsCommand = Command.make(
   "cards",
-  { all: allOption, evalFunctions: evalFunctionsOption, exact: exactOption, format: formatOption, id: idOption, json: jsonOption, limit: reclassifyLimitOption, name: needleArg, reclassifyFunctions: reclassifyFunctionsOption, reviewFunctions: reviewFunctionsOption, searchFunctions: searchFunctionsOption },
+  { all: allOption, evalFunctions: evalFunctionsOption, exact: exactOption, format: formatOption, id: idOption, json: jsonOption, limit: reclassifyLimitOption, name: needleArg, onlyEmpty: onlyEmptyOption, reclassifyFunctions: reclassifyFunctionsOption, reviewFunctions: reviewFunctionsOption, searchFunctions: searchFunctionsOption },
 ).pipe(
   Command.withDescription("Look up printed card text from the Firestore card registry"),
-  Command.withHandler(({ all, evalFunctions, exact, format, id, json, limit, name, reclassifyFunctions, reviewFunctions, searchFunctions }) =>
+  Command.withHandler(({ all, evalFunctions, exact, format, id, json, limit, name, onlyEmpty, reclassifyFunctions, reviewFunctions, searchFunctions }) =>
     Effect.gen(function* () {
       const search = yield* CardSearch;
 
       // --- Bulk reclassification --------------------------------------------
       if (reclassifyFunctions) {
-        const { db } = yield* FirestoreClient;
         const classifier = yield* CardFunctionClassifier;
+
+        if (Option.isSome(id)) {
+          const cardId = id.value.trim();
+          if (onlyEmpty) {
+            const queries = yield* CardFunctionQueries;
+            const existing = yield* queries.getForCard(cardId);
+            if (existing === null || existing.entries.length > 0) {
+              console.log(`Skipped ${cardId}: no empty cached function doc.`);
+              return;
+            }
+          }
+          const entries = yield* classifier.reclassify(cardId);
+          console.log(`Reclassified ${cardId}: ${entries.length} entr${entries.length === 1 ? "y" : "ies"}.`);
+          return;
+        }
+
+        const { db } = yield* FirestoreClient;
         const store = makeFirestoreReclassifyStore(db);
         const result = yield* reclassifyPool(format, store, classifier, {
           limit: Option.getOrUndefined(limit),
+          onlyEmpty,
         });
-        console.log(`Reclassified ${result.processed} ${format} card(s) (${result.failed.length} failed).`);
+        const scope = onlyEmpty ? " empty-classified" : "";
+        console.log(`Reclassified ${result.processed}${scope} ${format} card(s) (${result.failed.length} failed).`);
         if (result.failed.length > 0) {
           console.log(`Failed: ${result.failed.join(", ")}`);
         }
+        return;
+      }
+
+      if (onlyEmpty) {
+        console.error("--only-empty requires --reclassify-functions.");
+        process.exitCode = 1;
         return;
       }
 
