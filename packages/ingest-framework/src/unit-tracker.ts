@@ -12,6 +12,9 @@ import {
   UNITS_SUBCOLLECTION,
 } from "./run-tracker-shared.js";
 
+/** Firestore WriteBatch hard limit. */
+const FIRESTORE_BATCH_LIMIT = 500;
+
 export interface UnitTracker {
   readonly claimUnit: (
     runId: string,
@@ -95,14 +98,13 @@ export const UnitTrackerLive = (client: IngestFirestoreClient) =>
         Effect.tryPromise({
           catch: (cause) => classifyFirestoreError(cause, `createUnits(${runId})`),
           try: async () => {
-            const BATCH_LIMIT = 500;
             const unitsCol = client.db
               .collection(INGEST_RUNS_COLLECTION)
               .doc(runId)
               .collection(UNITS_SUBCOLLECTION);
 
-            for (let i = 0; i < units.length; i += BATCH_LIMIT) {
-              const chunk = units.slice(i, i + BATCH_LIMIT);
+            for (let i = 0; i < units.length; i += FIRESTORE_BATCH_LIMIT) {
+              const chunk = units.slice(i, i + FIRESTORE_BATCH_LIMIT);
               const batch = client.db.batch();
               for (const unit of chunk) {
                 const ref = unitsCol.doc(unit.id);
@@ -138,27 +140,28 @@ export const UnitTrackerLive = (client: IngestFirestoreClient) =>
         Effect.tryPromise({
           catch: (cause) => classifyFirestoreError(cause, `markEnqueueFailures(${runId})`),
           try: async () => {
-            const batch = client.db.batch();
             const unitsCol = client.db
               .collection(INGEST_RUNS_COLLECTION)
               .doc(runId)
               .collection(UNITS_SUBCOLLECTION);
 
-            for (const unitId of unitIds) {
-              const ref = unitsCol.doc(unitId);
-              batch.update(ref, {
-                error: "Failed to enqueue to Cloud Tasks",
-                status: "failed",
-                updatedAt: new Date(),
-              });
+            // Firestore batches cap at 500 writes; a failed enqueue can cover thousands of units.
+            for (let i = 0; i < unitIds.length; i += FIRESTORE_BATCH_LIMIT) {
+              const batch = client.db.batch();
+              for (const unitId of unitIds.slice(i, i + FIRESTORE_BATCH_LIMIT)) {
+                batch.update(unitsCol.doc(unitId), {
+                  error: "Failed to enqueue to Cloud Tasks",
+                  status: "failed",
+                  updatedAt: new Date(),
+                });
+              }
+              await batch.commit();
             }
 
             const runRef = client.db.collection(INGEST_RUNS_COLLECTION).doc(runId);
             const runDoc = await runRef.get();
             const currentFailed = Number(runDoc.data()?.itemsFailed ?? 0);
-            batch.update(runRef, { itemsFailed: currentFailed + unitIds.length });
-
-            await batch.commit();
+            await runRef.update({ itemsFailed: currentFailed + unitIds.length });
           },
         }),
       transitionUnit: (runId, unitId, result) =>

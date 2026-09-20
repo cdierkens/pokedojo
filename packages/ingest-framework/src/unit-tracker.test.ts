@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ClaimResult, UnitTransition } from "./unit-record.js";
 
-import { UnitTracker } from "./unit-tracker.js";
+import { UnitTracker, UnitTrackerLive } from "./unit-tracker.js";
 
 describe("UnitTracker — terminal run guards", () => {
   it("claimUnit returns run_terminal when run is in terminal state", async () => {
@@ -56,5 +56,52 @@ describe("UnitTracker — terminal run guards", () => {
     );
 
     expect(result.isComplete).toBe(true);
+  });
+});
+
+describe("UnitTracker — markEnqueueFailures", () => {
+  it("splits unit updates into Firestore-sized batches", async () => {
+    const batchSizes: number[] = [];
+    let runUpdate: Record<string, unknown> | undefined;
+    const docRef = (id: string) => ({
+      get: () => Promise.resolve({ data: () => ({ itemsFailed: 2 }) }),
+      id,
+      update: (data: Record<string, unknown>) => {
+        runUpdate = data;
+        return Promise.resolve();
+      },
+    });
+    const collection = () => ({
+      doc: (id: string) => ({
+        ...docRef(id),
+        collection: () => ({ doc: (unitId: string) => ({ id: unitId }) }),
+      }),
+    });
+    const db = {
+      batch: () => {
+        let count = 0;
+        return {
+          commit: () => {
+            batchSizes.push(count);
+            return Promise.resolve();
+          },
+          update: () => {
+            count += 1;
+          },
+        };
+      },
+      collection,
+      runTransaction: () => Promise.reject(new Error("unused")),
+    };
+
+    const unitIds = Array.from({ length: 1201 }, (_, i) => `unit-${String(i)}`);
+    await Effect.runPromise(
+      Effect.flatMap(UnitTracker, (t) => t.markEnqueueFailures("run-1", unitIds)).pipe(
+        Effect.provide(UnitTrackerLive({ db })),
+      ),
+    );
+
+    expect(batchSizes).toEqual([500, 500, 201]);
+    expect(runUpdate).toEqual({ itemsFailed: 1203 });
   });
 });
