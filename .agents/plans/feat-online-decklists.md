@@ -199,7 +199,7 @@ pnpm --filter @pokedojo/ingest test -- params pass-filter-weight pass-group-vari
 git add apps/ingest/src/transform/archetype-profiler/params.ts apps/ingest/src/transform/archetype-profiler/params.test.ts apps/ingest/src/transform/archetype-profiler/pass-filter-weight.test.ts apps/ingest/src/transform/archetype-profiler/pass-group-variant.test.ts && git commit -m "feat(archetype-profiler): use distinct list floor" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
-## Task 2: Adding sampleSize/tierBreakdown and provenance to profile types
+## ✅ Task 2: Adding sampleSize/tierBreakdown and provenance to profile types
 **Files:** `apps/ingest/src/transform/archetype-profiler/types.ts`, `packages/types/src/archetype-profile.ts`, `packages/types/src/index.ts`, `packages/db/src/queries/archetype-profiles.ts`, `packages/db/src/queries/archetype-profiles-firestore.ts`, `packages/db/src/queries/archetype-profiles-firestore.test.ts`, `packages/logic/src/deck-audit/types.ts`
 
 ### Edit 2.1: Add shared type schema test

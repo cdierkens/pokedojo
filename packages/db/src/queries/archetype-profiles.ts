@@ -10,7 +10,9 @@ export interface ArchetypeProfileDoc {
   readonly formatWindow: string;
   readonly lastUpdated: string;
   readonly parentArchetype: string;
+  readonly sampleSize?: number;
   readonly signatureCards: readonly string[];
+  readonly tierBreakdown?: Readonly<Record<string, number>>;
   readonly totalWeightedLists: number;
   readonly variableCards: readonly VariableCard[];
   readonly variantName: string;

@@ -9,7 +9,9 @@ export interface ArchetypeProfile {
   readonly formatWindow: string;
   readonly lastUpdated: string;
   readonly parentArchetype: string;
+  readonly sampleSize?: number;
   readonly signatureCards: readonly string[];
+  readonly tierBreakdown?: Readonly<Record<string, number>>;
   readonly totalWeightedLists: number;
   readonly variableCards: readonly VariableCard[];
   readonly variantName: string;
@@ -34,11 +36,15 @@ export interface VariableCard {
 export interface WeightedDecklistItem {
   readonly archetype: string;
   readonly cards: readonly { category: "energy" | "pokemon" | "trainer"; count: number; name: string; number: string; set: string }[];
+  readonly eventTier?: string;
   readonly placement: number;
+  readonly platform?: string;
   readonly player: string;
   readonly sourceItemId: string;
   readonly tournamentDate: string;
+  readonly tournamentId?: string;
   readonly tournamentName: string;
+  readonly tournamentUrl?: string;
   readonly variantName: string;
   readonly weight: number;
 }
