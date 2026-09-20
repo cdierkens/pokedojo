@@ -4,7 +4,7 @@
  * Reads raw deck_list items from BQ, parses metadata, computes combined
  * placement×recency weight, and outputs WeightedDecklistItem[].
  *
- * Drops archetypes with fewer than `minWeightedLists` total weight.
+ * Drops archetypes with fewer than `minDistinctLists` distinct source item IDs.
  */
 import { Effect, Either, Schema } from "effect";
 
@@ -64,7 +64,7 @@ export const filterWeightPass: Pass<RawItemRow, WeightedDecklistItem> = {
     Effect.gen(function* () {
       const params = ctx.params;
       const halfLife = typeof params.halfLife === "number" ? params.halfLife : DEFAULTS.halfLife;
-      const minWeightedLists = typeof params.minWeightedLists === "number" ? params.minWeightedLists : DEFAULTS.minWeightedLists;
+      const minDistinctLists = typeof params.minDistinctLists === "number" ? params.minDistinctLists : DEFAULTS.minDistinctLists;
       const rawFormatStart = typeof params.formatStart === "string" ? params.formatStart : DEFAULTS.formatStart;
       const formatStart = rawFormatStart === DEFAULTS.formatStart && typeof params.format === "string"
         ? deriveFormatStart(params.format)
@@ -135,13 +135,13 @@ export const filterWeightPass: Pass<RawItemRow, WeightedDecklistItem> = {
       const qualified: WeightedDecklistItem[] = [];
       const qualifiedArchetypes = new Set<string>();
       for (const [archetype, items] of byArchetype) {
-        const totalWeight = items.reduce((sum, i) => sum + i.weight, 0);
-        if (totalWeight >= minWeightedLists) {
+        const distinctLists = new Set(items.map((i) => i.sourceItemId)).size;
+        if (distinctLists >= minDistinctLists) {
           qualified.push(...items);
           qualifiedArchetypes.add(archetype);
         } else {
           yield* Effect.logDebug(
-            `Dropping archetype "${archetype}": totalWeight=${totalWeight.toFixed(1)} < ${minWeightedLists}`,
+            `Dropping archetype "${archetype}": distinctLists=${String(distinctLists)} < ${String(minDistinctLists)}`,
           );
         }
       }

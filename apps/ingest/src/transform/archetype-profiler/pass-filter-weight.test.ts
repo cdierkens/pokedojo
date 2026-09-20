@@ -53,7 +53,7 @@ const mockCtx: PassContext = {
   params: {
     formatStart: "2025-01-01",
     halfLife: 60,
-    minWeightedLists: 0.1,
+    minDistinctLists: 1,
   },
   passOutputs: {},
   runId: "test-run-1",
@@ -90,10 +90,10 @@ describe("filterWeightPass", () => {
     expect(result[0].tournamentDate).toBe(RECENT_DATE);
   });
 
-  it("drops archetypes below minWeightedLists", async () => {
+  it("drops archetypes below minDistinctLists", async () => {
     const ctx: PassContext = {
       ...mockCtx,
-      params: { ...mockCtx.params, minWeightedLists: 100 },
+      params: { ...mockCtx.params, minDistinctLists: 100 },
     };
 
     const items = [makeItem({}), makeItem({})];

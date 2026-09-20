@@ -36,7 +36,7 @@ describe("groupVariantPass", () => {
   it("groups a single archetype into a profile", async () => {
     const items = [makeItem(), makeItem({ placement: 2, sourceItemId: "2" })];
     const result = await Effect.runPromise(
-      groupVariantPass.execute(items, { ...mockCtx, params: { minWeightedLists: 1 } }),
+      groupVariantPass.execute(items, { ...mockCtx, params: { minDistinctLists: 1 } }),
     );
 
     expect(result).toHaveLength(1);
@@ -49,7 +49,7 @@ describe("groupVariantPass", () => {
   it("computes core cards at >= 85% inclusion", async () => {
     const items = [makeItem(), makeItem({ sourceItemId: "2" })];
     const result = await Effect.runPromise(
-      groupVariantPass.execute(items, { ...mockCtx, params: { minWeightedLists: 1 } }),
+      groupVariantPass.execute(items, { ...mockCtx, params: { minDistinctLists: 1 } }),
     );
 
     const coreNames = result[0].coreCards.map((c) => c.name);
@@ -59,10 +59,10 @@ describe("groupVariantPass", () => {
     expect(coreNames).toContain("Psychic Energy");
   });
 
-  it("drops archetypes below minWeightedLists", async () => {
+  it("drops archetypes below minDistinctLists", async () => {
     const items = [makeItem()];
     const result = await Effect.runPromise(
-      groupVariantPass.execute(items, { ...mockCtx, params: { minWeightedLists: 5 } }),
+      groupVariantPass.execute(items, { ...mockCtx, params: { minDistinctLists: 5 } }),
     );
 
     expect(result).toHaveLength(0);
@@ -74,7 +74,7 @@ describe("groupVariantPass", () => {
       makeItem({ sourceItemId: "3", variantName: "Dragapult Blaziken" }),
     ];
     const result = await Effect.runPromise(
-      groupVariantPass.execute(items, { ...mockCtx, params: { minWeightedLists: 1 } }),
+      groupVariantPass.execute(items, { ...mockCtx, params: { minDistinctLists: 1 } }),
     );
 
     expect(result).toHaveLength(2);
@@ -86,7 +86,7 @@ describe("groupVariantPass", () => {
   it("falls back to archetype when variantName is empty", async () => {
     const items = [makeItem({ archetype: "Raging Bolt Ogerpon", variantName: "" })];
     const result = await Effect.runPromise(
-      groupVariantPass.execute(items, { ...mockCtx, params: { minWeightedLists: 1 } }),
+      groupVariantPass.execute(items, { ...mockCtx, params: { minDistinctLists: 1 } }),
     );
 
     expect(result).toHaveLength(1);
@@ -101,7 +101,7 @@ describe("groupVariantPass", () => {
       makeItem({ archetype: "Raging Bolt Ogerpon", sourceItemId: "3", variantName: "Raging Bolt Ogerpon" }),
     ];
     const result = await Effect.runPromise(
-      groupVariantPass.execute(items, { ...mockCtx, params: { minWeightedLists: 1 } }),
+      groupVariantPass.execute(items, { ...mockCtx, params: { minDistinctLists: 1 } }),
     );
 
     expect(result).toHaveLength(2);

@@ -89,7 +89,7 @@ export const groupVariantPass: Pass<WeightedDecklistItem, ArchetypeProfile> = {
   execute: (input: readonly WeightedDecklistItem[], ctx: PassContext) =>
     Effect.gen(function* () {
       const coreThreshold = typeof ctx.params.coreThreshold === "number" ? ctx.params.coreThreshold : DEFAULTS.coreThreshold;
-      const minWeightedLists = typeof ctx.params.minWeightedLists === "number" ? ctx.params.minWeightedLists : DEFAULTS.minWeightedLists;
+      const minDistinctLists = typeof ctx.params.minDistinctLists === "number" ? ctx.params.minDistinctLists : DEFAULTS.minDistinctLists;
       const now = new Date().toISOString();
 
       const groups = new Map<string, { archetype: string; coarseArchetype: string; items: WeightedDecklistItem[]; }>();
@@ -109,9 +109,9 @@ export const groupVariantPass: Pass<WeightedDecklistItem, ArchetypeProfile> = {
       const profiles: ArchetypeProfile[] = [];
       for (const [, { archetype, coarseArchetype, items }] of groups) {
         const totalWeightedLists = items.reduce((sum, i) => sum + i.weight, 0);
-        if (totalWeightedLists < minWeightedLists) {
+        if (totalWeightedLists < minDistinctLists) {
           yield* Effect.logDebug(
-            `Dropping "${archetype}": totalWeightedLists=${totalWeightedLists.toFixed(1)} < ${minWeightedLists}`,
+            `Dropping "${archetype}": totalWeightedLists=${totalWeightedLists.toFixed(1)} < ${minDistinctLists}`,
           );
           continue;
         }
