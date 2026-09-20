@@ -1827,7 +1827,7 @@ pnpm --filter @pokedojo/ingest test -- limitless-play-decklist-source
 git add apps/ingest/src/sources/limitless-play-decklist-source.ts apps/ingest/src/sources/limitless-play-decklist-source.test.ts && git commit -m "feat(ingest): discover Limitless Play decklists" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
-## Task 11: Assembling the source (work + watermark)
+## ✅ Task 11: Assembling the source (work + watermark)
 **Files:** `apps/ingest/src/sources/limitless-play-decklist-source.ts`, `apps/ingest/src/sources/limitless-play-decklist-source.test.ts`
 
 ### Edit 11.1: Add work and watermark RED tests

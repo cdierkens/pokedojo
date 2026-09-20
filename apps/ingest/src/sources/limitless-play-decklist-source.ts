@@ -1,5 +1,5 @@
 import type { IngestRun, WorkUnit } from "@pokedojo/ingest-framework";
-import type { WorkContext } from "@pokedojo/ingest-framework/src/source.js";
+import type { WatermarkContext, WorkContext } from "@pokedojo/ingest-framework/src/source.js";
 
 import {
   createWatermarkedSource,
@@ -10,7 +10,10 @@ import {
 import { Duration, Effect } from "effect";
 
 import type { BigQueryIngest } from "../bigquery/ingest.js";
+import type { RawItemRow } from "../bigquery/schema.js";
 
+import { stableContentHash } from "../bigquery/schema.js";
+import { EmptyDecklistError, parsePlayDecklist } from "./limitless-play/parse-decklist.js";
 import { buildCompletedTournamentsUrl, parseCompletedTournamentListing, PLAY_BASE } from "./limitless-play/parse-listing.js";
 import { parseMetagameNames, parseStandings } from "./limitless-play/parse-standings.js";
 
@@ -61,7 +64,7 @@ interface TournamentWithTier {
   readonly standingsPath: string;
 }
 
-export const makeLimitlessPlayDecklistSource = (_deps: {
+export const makeLimitlessPlayDecklistSource = (deps: {
   readonly bqIngest: Pick<BigQueryIngest, "mergeItems">;
 }) => {
   const source = createWatermarkedSource<LimitlessPlayDecklistParams>({
@@ -130,14 +133,92 @@ export const makeLimitlessPlayDecklistSource = (_deps: {
       ),
     displayName: "Limitless Play",
     name: "limitless-play-decklists",
-    work: (_unit: WorkUnit, _ctx: WorkContext) => Effect.fail(new WorkError("work not implemented")),
+      work: (unit: WorkUnit, ctx: WorkContext) =>
+        Effect.gen(function* () {
+          const metadata = readMetadata(unit);
+          const sourceUrl = `${PLAY_BASE}${metadata.decklist_path}`;
+          const html = yield* fetchText(sourceUrl, "decklist").pipe(
+            Effect.mapError((cause) => new WorkError(`Failed to fetch decklist ${unit.id}: ${cause.message}`, cause)),
+          );
+          const parsed = yield* Effect.try({
+            catch: (cause) => cause,
+            try: () => parsePlayDecklist(html),
+          }).pipe(
+            Effect.mapError((cause) =>
+              cause instanceof EmptyDecklistError
+                ? new WorkError(`Empty decklist ${unit.id}`, cause)
+                : new WorkError(`Failed to parse decklist ${unit.id}: ${String(cause)}`, cause),
+            ),
+          );
+          const totalCards = parsed.cards.reduce((sum, card) => sum + card.count, 0);
+          const deckData: Record<string, unknown> = {
+            ...metadata,
+            cards: parsed.cards,
+            source_url: sourceUrl,
+            total_cards: totalCards,
+            variant_id: null,
+            variant_name: metadata.archetype,
+          };
+          const row: RawItemRow = {
+            category: "meta-analysis",
+            content_hash: stableContentHash(deckData),
+            content_type: "deck_list",
+            ingested_at: new Date().toISOString(),
+            metadata: deckData,
+            published_at: new Date(metadata.tournament_date).toISOString(),
+            row_id: `limitless:play:${unit.id}:${ctx.runId}`,
+            run_id: ctx.runId,
+            source: "limitless",
+            source_item_id: unit.id,
+            tags: [metadata.archetype_slug],
+            title: `${metadata.archetype} by ${metadata.player} (${String(metadata.placement)} - ${metadata.tournament_name})`,
+          };
+          const result = yield* deps.bqIngest.mergeItems([row], ["source_item_id", "source", "content_type"]).pipe(
+            Effect.mapError((cause) => new WorkError(`BigQuery merge failed: ${cause.message}`, cause)),
+          );
+          return { rowsWritten: result.mergedCount };
+        }),
   });
 
   return {
-    ...source,
-    computeWatermark: () => Effect.succeed({ completedTournamentIds: [], syncedAt: new Date().toISOString() }),
+      ...source,
+      computeWatermark: (ctx: WatermarkContext) => Effect.succeed(computeCompletedTournamentWatermark(ctx.run, ctx.succeededIds)),
   };
 };
+
+function computeCompletedTournamentWatermark(run: IngestRun, succeededIds: readonly string[]): Record<string, unknown> {
+  const now = run.completedAt ?? new Date();
+  const cutoff = new Date(now.getTime() - 35 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const previous = (readWatermark(run).completedTournamentIds ?? []).filter((entry) => entry.date >= cutoff);
+  const byId = new Map(previous.map((entry) => [entry.id, entry]));
+  const today = now.toISOString().slice(0, 10);
+  for (const unitId of succeededIds) {
+    const id = unitId.split(":")[0];
+    if (id !== "") byId.set(id, { date: today, id });
+  }
+  return { completedTournamentIds: [...byId.values()], syncedAt: new Date().toISOString() };
+}
+
+function fallbackMetadata(unitId: string): PlayDecklistMetadata {
+  const tournamentId = unitId.split(":")[0];
+  return {
+    archetype: "Unknown",
+    archetype_slug: "unknown",
+    country: "",
+    decklist_path: "",
+    event_tier: "online",
+    organizer: "",
+    placement: 0,
+    platform: "online",
+    player: "Unknown",
+    player_count: 0,
+    player_slug: "",
+    tournament_date: new Date().toISOString().slice(0, 10),
+    tournament_id: tournamentId,
+    tournament_name: "Unknown",
+    tournament_url: `${PLAY_BASE}/tournament/${tournamentId}`,
+  };
+}
 
 function fetchText(url: string, label: string): Effect.Effect<string, Error> {
   return Effect.gen(function* () {
@@ -165,6 +246,28 @@ function normalizeParams(params: LimitlessPlayDecklistParams): Required<Limitles
 function readCompletedTournamentIds(run: IngestRun | null): ReadonlySet<string> {
   const watermark = readWatermark(run);
   return new Set((watermark.completedTournamentIds ?? []).map((entry) => entry.id));
+}
+
+function readMetadata(unit: WorkUnit): PlayDecklistMetadata {
+  const meta = unit.metadata;
+  if (meta == null) return fallbackMetadata(unit.id);
+  return {
+    archetype: typeof meta.archetype === "string" ? meta.archetype : "Unknown",
+    archetype_slug: typeof meta.archetype_slug === "string" ? meta.archetype_slug : "unknown",
+    country: typeof meta.country === "string" ? meta.country : "",
+    decklist_path: typeof meta.decklist_path === "string" ? meta.decklist_path : "",
+    event_tier: meta.event_tier === "irl" ? "irl" : "online",
+    organizer: typeof meta.organizer === "string" ? meta.organizer : "",
+    placement: typeof meta.placement === "number" ? meta.placement : 0,
+    platform: "online",
+    player: typeof meta.player === "string" ? meta.player : "Unknown",
+    player_count: typeof meta.player_count === "number" ? meta.player_count : 0,
+    player_slug: typeof meta.player_slug === "string" ? meta.player_slug : "",
+    tournament_date: typeof meta.tournament_date === "string" ? meta.tournament_date : new Date().toISOString().slice(0, 10),
+    tournament_id: typeof meta.tournament_id === "string" ? meta.tournament_id : unit.id.split(":")[0],
+    tournament_name: typeof meta.tournament_name === "string" ? meta.tournament_name : "Unknown",
+    tournament_url: typeof meta.tournament_url === "string" ? meta.tournament_url : `${PLAY_BASE}/tournament/${unit.id.split(":")[0]}`,
+  };
 }
 
 function readWatermark(run: IngestRun | null): LimitlessPlayWatermark {

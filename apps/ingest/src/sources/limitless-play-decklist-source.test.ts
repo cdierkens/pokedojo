@@ -55,4 +55,87 @@ describe("limitless-play-decklists discover", () => {
 
     vi.unstubAllGlobals();
   });
+
+  it("writes parsed decklists with mergeItems", async () => {
+    const decklistHtml = `<div class="decklist"><div class="column"><div class="cards"><div class="heading">Pokémon (1)</div><p><a href="https://limitlesstcg.com/cards/MEG/104">1 Mega Kangaskhan ex (MEG-104)</a></p></div></div></div>`;
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ ok: true, text: () => Promise.resolve(decklistHtml) })));
+    bqIngest.mergeItems.mockClear();
+
+    const source = makeLimitlessPlayDecklistSource({ bqIngest });
+    const result = await Effect.runPromise(source.work({
+      id: "6aad6f9ce905c1db687444f5:bubblekai",
+      metadata: {
+        archetype: "Dragapult",
+        archetype_slug: "dragapult-ex",
+        country: "US",
+        decklist_path: "/tournament/6aad6f9ce905c1db687444f5/player/bubblekai/decklist",
+        event_tier: "online",
+        organizer: "MageeTCG Weekly",
+        placement: 1,
+        platform: "online",
+        player: "BubbleKai",
+        player_count: 105,
+        player_slug: "bubblekai",
+        tournament_date: "2026-09-19",
+        tournament_id: "6aad6f9ce905c1db687444f5",
+        tournament_name: "PokeMagee Weekly",
+        tournament_url: "https://play.limitlesstcg.com/tournament/6aad6f9ce905c1db687444f5",
+      },
+    }, { runId: "run-1", source: "limitless-play-decklists" }));
+
+    expect(result.rowsWritten).toBe(1);
+    expect(bqIngest.mergeItems).toHaveBeenCalledWith([
+      expect.objectContaining({
+        category: "meta-analysis",
+        content_type: "deck_list",
+        row_id: "limitless:play:6aad6f9ce905c1db687444f5:bubblekai:run-1",
+        source: "limitless",
+        source_item_id: "6aad6f9ce905c1db687444f5:bubblekai",
+        tags: ["dragapult-ex"],
+      }),
+    ], ["source_item_id", "source", "content_type"]);
+    expect(bqIngest.mergeItems).toHaveBeenCalledWith([
+      expect.objectContaining({
+        metadata: expect.objectContaining({
+          cards: [{ category: "pokemon", count: 1, name: "Mega Kangaskhan ex", number: "104", set: "MEG" }],
+          source_url: "https://play.limitlesstcg.com/tournament/6aad6f9ce905c1db687444f5/player/bubblekai/decklist",
+          total_cards: 1,
+          variant_id: null,
+          variant_name: "Dragapult",
+        }),
+      }),
+    ], ["source_item_id", "source", "content_type"]);
+
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps completed tournament IDs from the last 35 days", async () => {
+    const source = makeLimitlessPlayDecklistSource({ bqIngest });
+    const result = await Effect.runPromise(source.computeWatermark!({
+      params: {},
+      run: {
+        completedAt: new Date("2026-09-20T00:00:00Z"),
+        errors: [],
+        id: "run-1",
+        itemsFailed: 0,
+        itemsProcessed: 1,
+        metadata: {},
+        source: "limitless-play-decklists",
+        startedAt: new Date("2026-09-20T00:00:00Z"),
+        status: "completed",
+        watermark: {
+          completedTournamentIds: [
+            { date: "2026-09-19", id: "recent" },
+            { date: "2026-07-01", id: "old" },
+          ],
+        },
+      },
+      succeededIds: ["6aad6f9ce905c1db687444f5:bubblekai"],
+    }));
+
+    expect(result.completedTournamentIds).toEqual([
+      { date: "2026-09-19", id: "recent" },
+      { date: "2026-09-20", id: "6aad6f9ce905c1db687444f5" },
+    ]);
+  });
 });
