@@ -67,8 +67,8 @@ interface TournamentWithTier {
 export const makeLimitlessPlayDecklistSource = (deps: {
   readonly bqIngest: Pick<BigQueryIngest, "mergeItems">;
 }) => {
-  const source = createWatermarkedSource<LimitlessPlayDecklistParams>({
-    discoverItems: (ctx: WatermarkedDiscoverContext<LimitlessPlayDecklistParams>) =>
+  const source = createWatermarkedSource<unknown>({
+    discoverItems: (ctx: WatermarkedDiscoverContext<unknown>) =>
       Effect.gen(function* () {
         const params = normalizeParams(ctx.params);
         const previousIds = readCompletedTournamentIds(ctx.lastRun);
@@ -234,12 +234,26 @@ function fetchText(url: string, label: string): Effect.Effect<string, Error> {
   });
 }
 
-function normalizeParams(params: LimitlessPlayDecklistParams): Required<LimitlessPlayDecklistParams> {
+function normalizeParams(params: unknown): Required<LimitlessPlayDecklistParams> {
+  if (params == null || typeof params !== "object") {
+    return {
+      delayMs: 250,
+      force: false,
+      maxPages: 20,
+      maxTournaments: 400,
+    };
+  }
+
+  const delayMs = "delayMs" in params && typeof params.delayMs === "number" ? params.delayMs : 250;
+  const force = "force" in params && params.force === true;
+  const maxPages = "maxPages" in params && typeof params.maxPages === "number" ? params.maxPages : 20;
+  const maxTournaments = "maxTournaments" in params && typeof params.maxTournaments === "number" ? params.maxTournaments : 400;
+
   return {
-    delayMs: typeof params.delayMs === "number" ? params.delayMs : 250,
-    force: params.force === true,
-    maxPages: typeof params.maxPages === "number" ? params.maxPages : 20,
-    maxTournaments: typeof params.maxTournaments === "number" ? params.maxTournaments : 400,
+    delayMs,
+    force,
+    maxPages,
+    maxTournaments,
   };
 }
 

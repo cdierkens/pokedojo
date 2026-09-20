@@ -2096,7 +2096,7 @@ pnpm --filter @pokedojo/ingest test -- limitless-play-decklist-source
 git add apps/ingest/src/sources/limitless-play-decklist-source.ts apps/ingest/src/sources/limitless-play-decklist-source.test.ts && git commit -m "feat(ingest): write Limitless Play decklists" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
-## Task 12: Registering the source and scheduler
+## ✅ Task 12: Registering the source and scheduler
 **Files:** `apps/ingest/src/main.ts`, `infra/ingest.ts`
 
 ### Edit 12.1: Add source import

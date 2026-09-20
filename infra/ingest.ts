@@ -527,6 +527,29 @@ export function createIngestInfra(args: {
         },
     });
 
+    new gcp.cloudscheduler.Job("play-decklist-sync-daily", {
+        name: "pokedojo-play-decklist-sync-daily",
+        description: "Daily Limitless Play deck list sync — discovers completed online and community IRL decklists",
+        schedule: "0 8 * * *", // 8:00am UTC daily
+        timeZone: "Etc/UTC",
+        region,
+        httpTarget: {
+            uri: pulumi.interpolate`${ingestService.uri}/dispatch`,
+            httpMethod: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: Buffer.from(JSON.stringify({ source: "limitless-play-decklists", params: {} })).toString("base64"),
+            oidcToken: {
+                serviceAccountEmail: ingestSa.email,
+            },
+        },
+        retryConfig: {
+            retryCount: 5,
+            minBackoffDuration: "60s",
+            maxBackoffDuration: "300s",
+            maxDoublings: 3,
+        },
+    });
+
     new gcp.cloudscheduler.Job("youtube-vods-daily", {
         name: "pokedojo-youtube-vods-daily",
         description: "Daily YouTube VOD sync — tournament match footage from Play! Pokémon and Top Cut",
