@@ -1181,7 +1181,7 @@ pnpm --filter @pokedojo/ingest test -- limitless-decklist-source
 git add apps/ingest/src/sources/limitless-decklist-source.ts apps/ingest/src/sources/limitless-decklist-source.test.ts && git commit -m "feat(ingest): stamp official decklist provenance" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
-## Task 7: Parsing the play.limitlesstcg.com completed-tournaments listing
+## ✅ Task 7: Parsing the play.limitlesstcg.com completed-tournaments listing
 **Files:** `apps/ingest/src/sources/limitless-play/parse-listing.ts`, `apps/ingest/src/sources/limitless-play/parse-listing.test.ts`
 
 ### Edit 7.1: Add listing parser RED test
