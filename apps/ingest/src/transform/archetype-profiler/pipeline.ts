@@ -9,14 +9,15 @@ export function makeArchetypeProfilerPipeline(sink?: PipelineSink): Pipeline {
     description: "Compute archetype profiles from tournament decklists grouped by variant",
     inputQuery: (params) => ({
       contentType: "deck_list",
-      limit: typeof params.limit === "number" ? params.limit : 10000,
-      since: typeof params.since === "string" ? params.since : undefined,
+      dedupBySourceItem: true,
+      limit: typeof params.limit === "number" ? params.limit : 50_000,
       source: "limitless",
     }),
     name: "archetype-profiler",
     passes: [filterWeightPass, groupVariantPass],
     schedule: "0 6 * * 0",
     sink,
+    useWatermark: false,
   };
 }
 

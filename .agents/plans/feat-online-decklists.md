@@ -468,7 +468,7 @@ pnpm --filter @pokedojo/types test -- archetype-profile && pnpm --filter @pokedo
 git add packages/types/src/archetype-profile.ts packages/types/src/archetype-profile.test.ts packages/types/src/index.ts packages/db/src/queries/archetype-profiles.ts packages/db/src/queries/archetype-profiles-firestore.ts packages/db/src/queries/archetype-profiles-firestore.test.ts packages/logic/src/deck-audit/types.ts apps/ingest/src/transform/archetype-profiler/types.ts && git commit -m "feat(archetype-profiler): add profile provenance fields" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
-## Task 3: Switching the profiler to a full-window deduplicated read
+## ✅ Task 3: Switching the profiler to a full-window deduplicated read
 **Files:** `apps/ingest/src/transform/archetype-profiler/pipeline.ts`, `apps/ingest/src/transform/archetype-profiler/pipeline.test.ts`
 
 ### Edit 3.1: Add pipeline RED test
