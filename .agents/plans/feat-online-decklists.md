@@ -1561,7 +1561,7 @@ pnpm --filter @pokedojo/ingest test -- parse-decklist
 git add apps/ingest/src/sources/limitless-play/parse-decklist.ts apps/ingest/src/sources/limitless-play/parse-decklist.test.ts && git commit -m "feat(ingest): parse Limitless Play decklists" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
-## Task 10: Assembling the limitless-play-decklists source (discover)
+## ✅ Task 10: Assembling the limitless-play-decklists source (discover)
 **Files:** `apps/ingest/src/sources/limitless-play-decklist-source.ts`, `apps/ingest/src/sources/limitless-play-decklist-source.test.ts`
 
 ### Edit 10.1: Add discover RED test
