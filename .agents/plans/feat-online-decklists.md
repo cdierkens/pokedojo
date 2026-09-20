@@ -1304,7 +1304,7 @@ pnpm --filter @pokedojo/ingest test -- parse-listing
 git add apps/ingest/src/sources/limitless-play/parse-listing.ts apps/ingest/src/sources/limitless-play/parse-listing.test.ts && git commit -m "feat(ingest): parse Limitless Play listings" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
-## Task 8: Parsing the metagame and standings pages
+## ✅ Task 8: Parsing the metagame and standings pages
 **Files:** `apps/ingest/src/sources/limitless-play/parse-standings.ts`, `apps/ingest/src/sources/limitless-play/parse-standings.test.ts`
 
 ### Edit 8.1: Add standings parser RED tests
