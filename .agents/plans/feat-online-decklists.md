@@ -2464,3 +2464,14 @@ Replaced with `FORMAT_ROTATIONS = { SVI: 2025-04-11, TEF: 2026-04-10 }` and
 rotation ≤ today (if ≤400 days old) → rolling `windowDays` (90) + `Effect.logWarning`.
 `formatStart` schema default removed. Dry run against prod BQ: 30 profiles, all post-rotation.
 
+## ✅ Task 17: Code-review fixes (amendment)
+
+Fresh-reviewer verdict on the branch, all applied:
+- **Critical** — online watermark marked a tournament complete on any succeeded list, permanently
+  skipping failed ones. Now requires every `run.metadata.discoveredIds` entry for the tournament to
+  be in `succeededIds`; incomplete tournaments are re-discovered next run.
+- **Important** — online `work` accepted partial parses; now fails unless total is exactly 60 cards.
+- **Important** — rotation dates cited (Limitless format labels flip SVI→TEF between 2026-04-04 and
+  2026-04-25).
+- **Minor** — official source `loadItems` → `mergeItems` so re-crawls upsert instead of append.
+

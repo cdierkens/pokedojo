@@ -9,8 +9,8 @@ import { makeLimitlessDecklistSource } from "./limitless-decklist-source.js";
 
 // Minimal mock for BigQueryIngest
 const mockBqIngest = { // eslint-disable-line @typescript-eslint/consistent-type-assertions -- partial mock
-  loadItems: vi.fn(() => Effect.succeed({ insertedCount: 1, skippedCount: 0 })),
-} as unknown as BigQueryIngest & { loadItems: ReturnType<typeof vi.fn> };
+  mergeItems: vi.fn(() => Effect.succeed({ mergedCount: 1 })),
+} as unknown as BigQueryIngest & { mergeItems: ReturnType<typeof vi.fn> };
 
 // HTML fixture: tournament standings page with deck list links.
 // Mirrors real Limitless markup: each row carries a coarse data-deck attribute
@@ -250,7 +250,7 @@ describe("limitless-decklists source", () => {
         ok: true,
         text: () => Promise.resolve(DECKLIST_HTML),
       }));
-      mockBqIngest.loadItems.mockClear();
+      mockBqIngest.mergeItems.mockClear();
 
       const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
       const result = await Effect.runPromise(
@@ -276,7 +276,7 @@ describe("limitless-decklists source", () => {
       );
 
       expect(result.rowsWritten).toBe(1);
-      const loadCall = mockBqIngest.loadItems.mock.calls[0];
+      const loadCall = mockBqIngest.mergeItems.mock.calls[0];
       const row = loadCall[0][0];
       expect(row.content_type).toBe("deck_list");
       expect(row.source).toBe("limitless");
@@ -302,7 +302,7 @@ describe("limitless-decklists source", () => {
         ok: true,
         text: () => Promise.resolve(DECKLIST_HTML),
       }));
-      mockBqIngest.loadItems.mockClear();
+      mockBqIngest.mergeItems.mockClear();
 
       const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
       await Effect.runPromise(
@@ -325,7 +325,7 @@ describe("limitless-decklists source", () => {
         )
       );
 
-      const row = mockBqIngest.loadItems.mock.calls[0][0][0];
+      const row = mockBqIngest.mergeItems.mock.calls[0][0][0];
       expect(row.metadata.variant_id).toBe(3);
       expect(row.metadata.variant_name).toBe("Dragapult Dusknoir");
 
@@ -337,7 +337,7 @@ describe("limitless-decklists source", () => {
         ok: true,
         text: () => Promise.resolve(DECKLIST_HTML),
       }));
-      mockBqIngest.loadItems.mockClear();
+      mockBqIngest.mergeItems.mockClear();
 
       const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
       await Effect.runPromise(
@@ -357,7 +357,7 @@ describe("limitless-decklists source", () => {
         )
       );
 
-      const row = mockBqIngest.loadItems.mock.calls[0][0][0];
+      const row = mockBqIngest.mergeItems.mock.calls[0][0][0];
       expect(row.metadata.variant_id).toBeNull();
       expect(row.metadata.variant_name).toBe("Lugia");
 
@@ -386,7 +386,7 @@ describe("limitless-decklists source", () => {
         ok: true,
         text: () => Promise.resolve(DECKLIST_HTML),
       }));
-      mockBqIngest.loadItems.mockClear();
+      mockBqIngest.mergeItems.mockClear();
 
       const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
       await Effect.runPromise(
@@ -407,7 +407,7 @@ describe("limitless-decklists source", () => {
         )
       );
 
-      const loadCall = mockBqIngest.loadItems.mock.calls[0];
+      const loadCall = mockBqIngest.mergeItems.mock.calls[0];
       const row = loadCall[0][0];
       expect(row.title).toBe("Charizard by John Smith (2nd - Regional Charlotte)");
 

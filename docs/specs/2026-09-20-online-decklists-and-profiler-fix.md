@@ -33,6 +33,10 @@ no type filter. Widening the filter is a dead end.
 | Inclusion floor | ≥10 **distinct** decklists in the format window (`minDistinctLists`), replaces `minWeightedLists` | Fringe decks appear fast; `sampleSize` lets UI flag thin profiles |
 | Tier weighting | Equal weight; `event_tier` available for a later multiplier | Downstream knob per product owner |
 | Format window | Replace release-date lookup with `FORMAT_ROTATIONS` (oldest legal set → rotation date, `TEF: 2026-04-10`); fall back to latest known rotation, then rolling 90 days with a warning | Release dates leak pre-rotation lists (TEF released 2024-03); scheduler posts `{}` so the window must resolve without `format` |
+| Rotation dates | `SVI: 2025-04-11`, `TEF: 2026-04-10`. Limitless official-event format labels: SVI-PFL/SVI-ASC through 2026-04-04, TEF-POR from 2026-04-25; 2026-04-10 is the Friday between, matching the 2025 pattern | Hard-coded dates need a cited basis; a wrong date shifts the window by days, not eras |
+| Official source writes | `loadItems` → `mergeItems(["source_item_id","source","content_type"])` | Append semantics produced 29× duplicate rows in BQ; both decklist sources now upsert |
+| Online watermark | A tournament is marked complete only when every discovered list succeeded (`run.metadata.discoveredIds` vs `succeededIds`) | Marking on any success permanently skipped failed lists |
+| Decklist parse gate | Online `work` fails with `WorkError` unless parsed total is exactly 60 | Partial parses (markup drift) must not be written as valid lists |
 | Meta format detection | Read `data-key="format" data-value="…"` chip on `/decks` | Limitless changed markup; `meta_snapshot.format` has been `""` since 2026-08-05 |
 
 ## Source: `limitless-play-decklists`

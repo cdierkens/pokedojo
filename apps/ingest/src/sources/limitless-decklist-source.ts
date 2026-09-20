@@ -258,13 +258,14 @@ export const makeLimitlessDecklistSource = (deps: {
           title: `${archetype} by ${player} (${getOrdinalSuffix(placement)} - ${tournamentName})`,
         };
 
+        // Upsert by list identity so re-crawls of the same tournament don't append duplicates.
         const result = yield* deps.bqIngest
-          .loadItems([row], ctx.runId)
+          .mergeItems([row], ["source_item_id", "source", "content_type"])
           .pipe(
-            Effect.mapError((e) => new WorkError(`BigQuery write failed: ${e.message}`, e))
+            Effect.mapError((e) => new WorkError(`BigQuery merge failed: ${e.message}`, e))
           );
 
-        return { rowsWritten: result.insertedCount };
+        return { rowsWritten: result.mergedCount };
       }),
   });
 

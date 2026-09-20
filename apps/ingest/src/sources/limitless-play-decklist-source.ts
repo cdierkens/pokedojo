@@ -18,6 +18,7 @@ import { buildCompletedTournamentsUrl, parseCompletedTournamentListing, PLAY_BAS
 import { parseMetagameNames, parseStandings } from "./limitless-play/parse-standings.js";
 
 export const LIMITLESS_PLAY_USER_AGENT = "PokeDojoBot/1.0 (+https://pokedojo.pro)";
+const STANDARD_DECK_SIZE = 60;
 
 interface CompletedTournamentWatermarkEntry {
   readonly date: string;
@@ -141,10 +142,13 @@ export const makeLimitlessPlayDecklistSource = (deps: {
             Effect.mapError((cause) => new WorkError(`Failed to fetch decklist ${unit.id}: ${cause.message}`, cause)),
           );
           const parsed = parsePlayDecklist(html);
-          if (parsed.cards.length === 0) {
-            return yield* Effect.fail(new WorkError(`Empty decklist ${unit.id}`));
-          }
           const totalCards = parsed.cards.reduce((sum, card) => sum + card.count, 0);
+          // Standard lists are exactly 60; anything else means the markup changed or the parse is partial.
+          if (totalCards !== STANDARD_DECK_SIZE) {
+            return yield* Effect.fail(
+              new WorkError(`Decklist ${unit.id}: expected ${String(STANDARD_DECK_SIZE)} cards, parsed ${String(totalCards)}`),
+            );
+          }
           const deckData: Record<string, unknown> = {
             ...metadata,
             cards: parsed.cards,
@@ -186,9 +190,17 @@ function computeCompletedTournamentWatermark(run: IngestRun, succeededIds: reado
   const previous = (readWatermark(run).completedTournamentIds ?? []).filter((entry) => entry.date >= cutoff);
   const byId = new Map(previous.map((entry) => [entry.id, entry]));
   const today = now.toISOString().slice(0, 10);
-  for (const unitId of succeededIds) {
-    const id = unitId.split(":")[0];
-    if (id !== "") byId.set(id, { date: today, id });
+  // A tournament is complete only when every list discovered for it succeeded;
+  // otherwise it stays undiscovered so failed lists are retried next run.
+  const discovered = readDiscoveredIds(run);
+  const succeeded = new Set(succeededIds);
+  const incomplete = new Set(
+    discovered.filter((unitId) => !succeeded.has(unitId)).map(tournamentIdOf),
+  );
+  const candidates = discovered.length > 0 ? discovered : succeededIds;
+  for (const unitId of candidates) {
+    const id = tournamentIdOf(unitId);
+    if (id !== "" && !incomplete.has(id)) byId.set(id, { date: today, id });
   }
   return { completedTournamentIds: [...byId.values()], syncedAt: new Date().toISOString() };
 }
@@ -256,6 +268,12 @@ function readCompletedTournamentIds(run: IngestRun | null): ReadonlySet<string> 
   return new Set((watermark.completedTournamentIds ?? []).map((entry) => entry.id));
 }
 
+function readDiscoveredIds(run: IngestRun): readonly string[] {
+  const raw = run.metadata?.discoveredIds;
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((id): id is string => typeof id === "string");
+}
+
 function readMetadata(unit: WorkUnit): PlayDecklistMetadata {
   const meta = unit.metadata;
   if (meta == null) return fallbackMetadata(unit.id);
@@ -298,4 +316,8 @@ function titleCaseSlug(slug: string): string {
     .filter((part) => part.length > 0)
     .map((part) => `${part[0].toUpperCase()}${part.slice(1)}`)
     .join(" ");
+}
+
+function tournamentIdOf(unitId: string): string {
+  return unitId.split(":")[0] ?? "";
 }

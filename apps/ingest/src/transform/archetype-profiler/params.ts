@@ -4,6 +4,8 @@ import * as S from "effect/Schema";
  * Standard-format rotation dates keyed by the oldest set that stayed legal.
  * A format label like "TEF-PBL" starts at FORMAT_ROTATIONS.TEF, never at the
  * set's release date. Add a row each spring when the new rotation is announced.
+ * Evidence: Limitless official-event format labels read SVI-* through 2026-04-04
+ * and TEF-* from 2026-04-25; Play! Pokémon rotates on a Friday (2025-04-11).
  */
 export const FORMAT_ROTATIONS: Record<string, string> = {
   SVI: "2025-04-11",
