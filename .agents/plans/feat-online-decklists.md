@@ -1439,7 +1439,7 @@ pnpm --filter @pokedojo/ingest test -- parse-standings
 git add apps/ingest/src/sources/limitless-play/parse-standings.ts apps/ingest/src/sources/limitless-play/parse-standings.test.ts && git commit -m "feat(ingest): parse Limitless Play standings" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
-## Task 9: Parsing the online decklist page
+## ✅ Task 9: Parsing the online decklist page
 **Files:** `apps/ingest/src/sources/limitless-play/parse-decklist.ts`, `apps/ingest/src/sources/limitless-play/parse-decklist.test.ts`
 
 ### Edit 9.1: Add decklist parser RED test
