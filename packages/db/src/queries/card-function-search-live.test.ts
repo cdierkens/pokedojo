@@ -167,6 +167,25 @@ describe("CardFunctionSearch", () => {
     expect(results.map((r) => r.cardId)).toEqual(["SSP-076"]);
   });
 
+  it("honors materialized structured tilt without reparsing", async () => {
+    const staple = { ...HEAL_CARD, docId: "STAPLE", name: "Staple Heal", searchTokens: [] };
+    const { calls, deps } = fixture({
+      dense: [{ cardId: "SSP-076", score: 1 }, { cardId: "STAPLE", score: 0.1 }],
+      entries: new Map([["SSP-076", [HEAL_ENTRY]], ["STAPLE", [HEAL_ENTRY]]]),
+      pool: [HEAL_CARD, staple],
+      profiles: [makeProfile({ coreCards: [{ avgCopies: 4, category: "trainer", name: "Staple Heal", weightedInclusion: 0.9 }] })],
+    });
+    const { results } = await run(deps, {
+      facets: HEAL_FACETS,
+      facetsMaterialized: true,
+      format: "standard",
+      text: "heal damage",
+      tilt: "structured",
+    });
+    expect(calls.parse).toBe(0);
+    expect(results.map((r) => r.cardId)).toEqual(["STAPLE", "SSP-076"]);
+  });
+
   it("unions caller facets with parser facets (OR within a facet)", async () => {
     const water = { ...ATTACKER_CARD, docId: "W-1", name: "Water Mon", types: ["Water"] };
     const { deps } = fixture({

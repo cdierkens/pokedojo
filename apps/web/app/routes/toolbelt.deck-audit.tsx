@@ -2,30 +2,18 @@ import type { CoachingNote, DeckIdentityResult, OrphanWarning, RadarScore } from
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
 import {
-  ArchetypeProfileQueries,
   ArchetypeProfileQueriesLayer,
-  CardFunctionQueries,
   CardFunctionQueriesLayer,
-  CardSearch,
   CardSearchLive,
 } from "@pokedojo/db";
-import {
-  buildCardIdMap,
-  computeOverlay,
-  deriveRoleMap,
-  detectOrphans,
-  generateCoaching,
-  matchArchetype,
-  parseDecklist,
-  rekeyRoleMap,
-  scoreDeck,
-} from "@pokedojo/logic";
+import { parseDecklist } from "@pokedojo/logic";
 import { Button, Callout, Field, RadarChart, Textarea } from "@pokedojo/ui";
 import { Effect } from "effect";
 import { ClipboardPaste } from "lucide-react";
 import { Form, Link, useActionData, useNavigation } from "react-router";
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
+import { auditDeck } from "~/features/deck-audit/audit-program";
 import { requireFlag } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runAction } from "~/lib/run-effect";
@@ -61,84 +49,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return { error: "Could not parse any sections. Make sure you're using TCG Live export format." };
   }
 
-  const program = Effect.gen(function* () {
-    // 1. Build audit-id map from parsed decklist (audit ids are Live refs, not doc ids)
-    const { cardCounts, cardNames, cardRefs } = buildCardIdMap(parsed.sections);
-    const energyIds = [...cardCounts.keys()].filter((id) => !cardRefs.has(id));
-
-    // 2. Resolve Live refs to canonical tcgdex doc ids — card_functions is keyed by doc id
-    const cardSearch = yield* CardSearch;
-    const resolvedPairs = yield* Effect.all(
-      [...cardRefs].map(([auditId, ref]) =>
-        cardSearch.getByRef(ref).pipe(Effect.map((card) => [auditId, card?.docId ?? null] as const)),
-      ),
-      { concurrency: 10 },
-    );
-    const auditIdToDocId = new Map<string, null | string>(resolvedPairs);
-    const docIds = resolvedPairs.flatMap(([, docId]) => (docId === null ? [] : [docId]));
-
-    // 3. Derive axis roles from card_functions by doc id, then re-key onto audit ids
-    const functionQueries = yield* CardFunctionQueries;
-    const classifiedByDocId = deriveRoleMap(yield* functionQueries.getForCards(docIds));
-    const { classified, unclassified } = rekeyRoleMap(classifiedByDocId, auditIdToDocId, energyIds);
-
-    // 4. Score the deck on 7 axes
-    const radar = scoreDeck(parsed, classified);
-
-    // 5. Generate coaching from axis shape
-    const coaching = generateCoaching(radar);
-
-    // 6. Check for archetype match → orphans + overlay
-    const profileQueries = yield* ArchetypeProfileQueries;
-    const docs = yield* profileQueries.listAll();
-    const profiles = docs.map((doc) => ({
-      ...doc,
-      coreCards: [...doc.coreCards],
-      variableCards: [...doc.variableCards],
-    }));
-
-    const match = matchArchetype(parsed, profiles);
-
-    let archetypeOverlay: DeckIdentityResult["archetypeOverlay"];
-    let orphans: readonly OrphanWarning[] = [];
-
-    if (match) {
-      orphans = detectOrphans(parsed, match.profile);
-
-      const overlayCoreCards = match.profile.coreCards.map((c) => ({
-        avgCopies: c.avgCopies,
-        category: c.category,
-        name: c.name,
-        weightedInclusion: c.weightedInclusion,
-      }));
-      const overlayRadar = computeOverlay(overlayCoreCards, classified);
-
-      const CORE_OVERLAP_EXACT_THRESHOLD = 1;
-      const confidence = match.matchScore >= CORE_OVERLAP_EXACT_THRESHOLD ? "exact" as const : "partial" as const;
-
-      archetypeOverlay = {
-        archetype: match.profile.variantName,
-        confidence,
-        radar: overlayRadar,
-      };
-    }
-
-    // Map unclassified IDs back to display names for UI
-    const unclassifiedNames = unclassified.map((id) => cardNames.get(id) ?? id);
-
-    const result: DeckIdentityResult = {
-      archetypeOverlay,
-      coaching,
-      orphans,
-      radar,
-      unclassifiedCards: unclassifiedNames,
-    };
-
-    return result;
-  });
-
   const actionResult = await runAction(
-    program.pipe(
+    auditDeck(parsed).pipe(
       Effect.map((result) => ({ _tag: "success" as const, result })),
       Effect.catchTag("AmbiguousLiveCodeError", () =>
         Effect.succeed({

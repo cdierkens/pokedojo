@@ -21,6 +21,7 @@ import { MANUAL_FUNCTION_SEED } from "../seed/card-functions-manual.js";
 export interface ReclassifyOptions {
   readonly concurrency?: number;
   readonly limit?: number;
+  readonly onlyEmpty?: boolean;
 }
 
 /** Outcome of a reclassification pass — processed count plus the doc IDs that failed. */
@@ -31,6 +32,7 @@ export interface ReclassifyResult {
 
 /** Minimal Firestore seam so the orchestration is testable without real Firestore. */
 export interface ReclassifyStore {
+  readonly listEmptyLegalCardIds: (format: Format) => Effect.Effect<readonly string[], BulkReclassifyError>;
   readonly listLegalCardIds: (format: Format) => Effect.Effect<readonly string[], BulkReclassifyError>;
   readonly upsertSeed: (docId: string, doc: Record<string, unknown>) => Effect.Effect<void, BulkReclassifyError>;
 }
@@ -57,7 +59,10 @@ export function reclassifyPool(
       { concurrency },
     );
 
-    const cardIds = (yield* store.listLegalCardIds(format)).slice(0, limit);
+    const cardPool = yield* (opts?.onlyEmpty === true
+      ? store.listEmptyLegalCardIds(format)
+      : store.listLegalCardIds(format));
+    const cardIds = cardPool.slice(0, limit);
 
     let processed = 0;
     const failed: string[] = [];

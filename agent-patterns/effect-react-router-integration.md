@@ -181,3 +181,34 @@ export async function action({ request }: ActionFunctionArgs) {
 - **Don't** mix Effect error types with plain `Error` — keep them typed
 - **Don't** use `json()` — return plain objects (deprecated in v7)
 - **Don't** import from `@remix-run/*` — use `"react-router"`
+
+## Testable Action Programs
+
+Keep React Router actions thin: parse the request/form at the route boundary, then
+call an exported Effect program that accepts parsed input and requires services in
+its `R` channel.
+
+```ts
+export const saveThing = (
+  input: SaveThingInput,
+): Effect.Effect<SaveThingResult, SaveThingError, ThingQueries | AuditLog> =>
+  Effect.gen(function* () {
+    const queries = yield* ThingQueries;
+    return yield* queries.save(input);
+  });
+
+export async function action({ request }: ActionFunctionArgs) {
+  const input = decodeForm(await request.formData());
+  return runAction(
+    saveThing(input).pipe(
+      Effect.provide(ThingQueriesLive),
+      Effect.provide(AuditLogLive),
+    ),
+    { spanName: "action.save-thing" },
+  );
+}
+```
+
+Test the exported program with `Layer.succeed` fakes for each service tag. This
+covers action behavior without loading live Firestore clients, and the route keeps
+all live Layer provisioning at the boundary.

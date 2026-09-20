@@ -1,4 +1,4 @@
-import type { FacetSpec, Format } from "@pokedojo/logic";
+import type { FacetSpec, Format, SearchTilt } from "@pokedojo/logic";
 
 import { CARD_FUNCTION_VERBS } from "@pokedojo/types";
 import { Button, Checkbox, Dialog, Label, RangeInput, ToggleChipGroup } from "@pokedojo/ui";
@@ -24,6 +24,8 @@ export interface FilterDialogProps {
   onOpenChange: (open: boolean) => void;
   open: boolean;
   q: string;
+  tilt: SearchTilt;
+  vectorText: string;
 }
 type Draft = { -readonly [K in keyof FacetSpec]?: FacetSpec[K] };
 
@@ -40,7 +42,7 @@ const isTrainerType = Schema.is(Schema.Literal("item", "stadium", "supporter", "
  * Facet editor. Edits a local draft; nothing hits the URL until Apply. The
  * footer count reloads the route loader in count-only mode as the draft changes.
  */
-export function FilterDialog({ facets, format, onApply, onOpenChange, open, q }: FilterDialogProps) {
+export function FilterDialog({ facets, format, onApply, onOpenChange, open, q, tilt, vectorText }: FilterDialogProps) {
   const [draft, setDraft] = useState<Draft>(facets);
   const fetcher = useFetcher<{ totalMatching: number | undefined }>();
   const { load } = fetcher;
@@ -55,7 +57,7 @@ export function FilterDialog({ facets, format, onApply, onOpenChange, open, q }:
   // The label is only trustworthy when the last loaded count matches the current draft.
   const dispatched = useRef<string | undefined>(undefined);
   const [loaded, setLoaded] = useState<{ key: string; total: number | undefined }>();
-  const countKey = open && !(q === "" && countActiveFacets(draft) === 0) ? countParams(draft, format, q) : undefined;
+  const countKey = open && !(q === "" && countActiveFacets(draft) === 0) ? countParams(draft, format, q, tilt, vectorText) : undefined;
 
   useEffect(() => {
     if (countKey === undefined) return;
@@ -211,12 +213,14 @@ export function FilterDialog({ facets, format, onApply, onOpenChange, open, q }:
   );
 }
 
-function countParams(draft: FacetSpec, format: Format, q: string): string {
+function countParams(draft: FacetSpec, format: Format, q: string, tilt: SearchTilt, vectorText: string): string {
   const params = facetsToParams(draft);
   params.set("q", q);
   params.set("format", format);
   params.set("m", "1");
   params.set("count", "1");
+  if (tilt !== "none") params.set("t", tilt);
+  if (vectorText !== "") params.set("v", vectorText);
   params.sort();
   return params.toString();
 }

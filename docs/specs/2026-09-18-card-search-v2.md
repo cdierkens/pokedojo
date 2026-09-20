@@ -332,6 +332,7 @@ Rarity, Artist.
 - Live count: the dialog reloads the route loader with `count=1` (`limit: 0`, no redirect) via `useFetcher`, debounced 300 ms.
 - Error `Callout`: 422/500 surface through the existing `RouteErrorBoundary`; no route-local callout.
 - E2E for the modal flow is deferred — the route is behind the `card-search` flag, which the E2E harness does not enable. Verified manually via Playwright against the dev server.
+- Materialized URLs carry parser ranking state as `t=<tilt>` (`dense`/`sparse`/`structured`; absent or invalid means `none`). When the parser strips vector text to a non-empty value distinct from `q`, the loader also carries it as `v=<freeTextForVector>` so the second `m=1` request embeds the same text as the first parse.
 
 ---
 

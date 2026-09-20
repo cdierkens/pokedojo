@@ -3,24 +3,27 @@
  * state: `?q=heal&format=standard&type=fire,water&fn=lock:item&hp=120-&m=1`.
  * Unknown values are dropped, never errors — a stale link still searches.
  */
-import type { FacetSpec, Format, FunctionSelector, NumericRange } from "@pokedojo/logic";
+import type { FacetSpec, Format, FunctionSelector, NumericRange, SearchTilt } from "@pokedojo/logic";
 
-import { FORMATS, normalizeEnergyType } from "@pokedojo/logic";
+import { FORMATS, normalizeEnergyType, SEARCH_TILTS } from "@pokedojo/logic";
 import { CARD_FUNCTION_VERBS } from "@pokedojo/types";
 import { Schema } from "effect";
 
 export interface CardSearchUrlState {
   readonly facets: FacetSpec;
   readonly format: Format;
+  readonly freeTextForVector: string;
   /** `m=1` — parser facets already merged into the URL; don't parse again. */
   readonly materialized: boolean;
   readonly q: string;
+  readonly tilt: SearchTilt;
 }
 
 const isCategory = Schema.is(Schema.Literal("energy", "pokemon", "trainer"));
 const isEnergyType = Schema.is(Schema.Literal("basic", "special"));
 const isFormat = Schema.is(Schema.Literal(...FORMATS));
 const isStage = Schema.is(Schema.Literal("basic", "stage1", "stage2"));
+const isTilt = Schema.is(Schema.Literal(...SEARCH_TILTS));
 const isTrainerType = Schema.is(Schema.Literal("item", "stadium", "supporter", "tool"));
 const isVerb = Schema.is(Schema.Literal(...CARD_FUNCTION_VERBS));
 
@@ -99,11 +102,14 @@ export function parseFacetParams(params: URLSearchParams): FacetSpec {
 
 export function parseSearchParams(params: URLSearchParams): CardSearchUrlState {
   const rawFormat = params.get("format") ?? "standard";
+  const rawTilt = params.get("t") ?? "none";
   return {
     facets: parseFacetParams(params),
     format: isFormat(rawFormat) ? rawFormat : "standard",
+    freeTextForVector: params.get("v")?.trim() ?? "",
     materialized: params.get("m") === "1",
     q: params.get("q")?.trim() ?? "",
+    tilt: isTilt(rawTilt) ? rawTilt : "none",
   };
 }
 

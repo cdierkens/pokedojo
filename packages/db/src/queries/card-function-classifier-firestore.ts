@@ -240,7 +240,7 @@ export function normalizeEntries(raw: readonly unknown[]): readonly CardFunction
     if (typeof record.function !== "string" || !isVerb(record.function)) continue;
     if (typeof record.source !== "string" || !isSource(record.source)) continue;
     if (!isSourceAllowedForVerb(record.function, record.source)) continue;
-    const target = typeof record.target === "string" ? record.target : null;
+    const target = normalizeNullableText(record.target);
     if (target !== null && !isTargetAllowedForVerb(record.function, target)) continue;
     const strength = typeof record.strength === "number" && Number.isFinite(record.strength)
       ? clamp01(record.strength)
@@ -252,7 +252,7 @@ export function normalizeEntries(raw: readonly unknown[]): readonly CardFunction
       confidence,
       function: record.function,
       primary: false,
-      scope: typeof record.scope === "string" ? record.scope : null,
+      scope: normalizeNullableText(record.scope),
       source: record.source,
       strength,
       target,
@@ -271,6 +271,12 @@ function isSource(value: string): value is FunctionSource {
 
 function isVerb(value: string): value is CardFunctionVerb {
   return VALID_VERBS.has(value);
+}
+
+function normalizeNullableText(value: unknown): null | string {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length === 0 || trimmed.toLowerCase() === "null" ? null : trimmed;
 }
 
 function toRecord(value: object): Record<string, unknown> {

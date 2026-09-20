@@ -1,4 +1,4 @@
-import type { FacetSpec, Format } from "@pokedojo/logic";
+import type { FacetSpec, Format, SearchTilt } from "@pokedojo/logic";
 import type { LoaderFunctionArgs } from "react-router";
 
 import { CardFunctionSearch, CardFunctionSearchLive } from "@pokedojo/db";
@@ -28,12 +28,20 @@ export async function loader({ request }: LoaderFunctionArgs) {
   await requireFlag("card-search", request);
   const url = new URL(request.url);
   const state = parseSearchParams(url.searchParams);
-  const { facets, format, materialized, q } = state;
+  const { facets, format, freeTextForVector, materialized, q, tilt } = state;
   // `count=1` is the dialog's live footer count: no redirect, no results.
   const countOnly = url.searchParams.get("count") === "1";
 
   if (q === "" && !hasAnyFacet(facets)) {
-    return { facets: facetsToParams(facets).toString(), format, q, results: [], totalMatching: 0 };
+    return {
+      facets: facetsToParams(facets).toString(),
+      format,
+      freeTextForVector,
+      q,
+      results: [],
+      tilt,
+      totalMatching: 0,
+    };
   }
 
   const program = Effect.gen(function* () {
@@ -42,6 +50,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       facets,
       facetsMaterialized: materialized || countOnly,
       format,
+      ...(materialized || countOnly ? { freeTextForVector, tilt } : {}),
       limit: countOnly ? 0 : 25,
       text: q,
     });
@@ -65,9 +74,19 @@ export async function loader({ request }: LoaderFunctionArgs) {
   // so reload/back/share never re-parse (and never re-pay Gemini).
   if (!countOnly && !materialized && q !== "") {
     const merged = facetsToParams(unionFacets(facets, response.parsedFacets));
+    const parsedFreeTextForVector = "parsedFreeTextForVector" in response ? response.parsedFreeTextForVector : undefined;
+    const parsedTilt = "parsedTilt" in response ? response.parsedTilt : undefined;
     merged.set("q", q);
     merged.set("format", format);
     merged.set("m", "1");
+    if (parsedTilt !== undefined && parsedTilt !== "none") merged.set("t", parsedTilt);
+    if (
+      parsedFreeTextForVector !== undefined
+      && parsedFreeTextForVector.trim() !== ""
+      && parsedFreeTextForVector.trim() !== q
+    ) {
+      merged.set("v", parsedFreeTextForVector.trim());
+    }
     merged.sort();
     if (merged.toString() !== sortedParams(url.searchParams)) {
       // Not `url.pathname`: under single-fetch it is `/toolbelt/card-search.data`.
@@ -78,8 +97,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
   return {
     facets: facetsToParams(unionFacets(facets, response.parsedFacets)).toString(),
     format,
+    freeTextForVector,
     q,
     results: response.results,
+    tilt,
     totalMatching: response.totalMatching,
   };
 }
@@ -116,7 +137,7 @@ const FORMAT_LABEL: Record<Format, string> = {
 };
 
 export default function CardSearchRoute() {
-  const { facets: facetParams, format, q, results, totalMatching } = useLoaderData<typeof loader>();
+  const { facets: facetParams, format, freeTextForVector, q, results, tilt, totalMatching } = useLoaderData<typeof loader>();
   const facets = useMemo(() => parseFacetParams(new URLSearchParams(facetParams)), [facetParams]);
   const chips = facetChips(facets);
   const navigation = useNavigation();
@@ -127,7 +148,7 @@ export default function CardSearchRoute() {
 
   const go = (next: FacetSpec, nextFormat: Format = format) => {
     setFiltersOpen(false);
-    void navigate(searchUrl(next, nextFormat, q, true), { replace: true });
+    void navigate(searchUrl(next, nextFormat, q, true, tilt, freeTextForVector), { replace: true });
   };
 
   return (
@@ -147,6 +168,8 @@ export default function CardSearchRoute() {
         {[...facetsToParams(facets).entries()].map(([key, value]) => (
           <input key={key} name={key} type="hidden" value={value} />
         ))}
+        {tilt !== "none" ? <input name="t" type="hidden" value={tilt} /> : null}
+        {freeTextForVector !== "" ? <input name="v" type="hidden" value={freeTextForVector} /> : null}
         <div className="flex min-w-0 flex-1">
           <Input
             className="h-12 rounded-r-none border-r-0 text-lg focus-visible:z-10"
@@ -223,6 +246,8 @@ export default function CardSearchRoute() {
         onOpenChange={setFiltersOpen}
         open={filtersOpen}
         q={q}
+        tilt={tilt}
+        vectorText={freeTextForVector}
       />
 
       {isSearching ? (
@@ -307,11 +332,22 @@ export default function CardSearchRoute() {
   );
 }
 
-function searchUrl(facets: FacetSpec, format: Format, q: string, materialized: boolean): string {
+function searchUrl(
+  facets: FacetSpec,
+  format: Format,
+  q: string,
+  materialized: boolean,
+  tilt: SearchTilt = "none",
+  vectorText = "",
+): string {
   const params = facetsToParams(facets);
   if (q !== "") params.set("q", q);
   params.set("format", format);
-  if (materialized) params.set("m", "1");
+  if (materialized) {
+    params.set("m", "1");
+    if (tilt !== "none") params.set("t", tilt);
+    if (vectorText !== "") params.set("v", vectorText);
+  }
   params.sort();
   return `${ROUTE_PATH}?${params.toString()}`;
 }

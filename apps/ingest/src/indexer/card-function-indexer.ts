@@ -21,6 +21,7 @@ export interface IndexerDeps {
   readonly listLegalCards: (format: Format) => Effect.Effect<readonly EmbeddingCardDoc[], unknown>;
   readonly lowConfidenceCount: (legalIds: ReadonlySet<string>) => Effect.Effect<number, unknown>;
   readonly writeReport: (report: IndexerReport) => Effect.Effect<void, unknown>;
+  readonly zeroEntryCount: (legalIds: ReadonlySet<string>) => Effect.Effect<number, unknown>;
 }
 
 export type { IndexerReport } from "@pokedojo/types";
@@ -90,9 +91,13 @@ export function runCardFunctionIndexer(
       embedAdded += rows.length;
     }
 
-    const lowConfidence = yield* deps
-      .lowConfidenceCount(legalIds)
-      .pipe(Effect.mapError(wrap("lowConfidenceCount")));
+    const [lowConfidence, zeroEntryClassified] = yield* Effect.all(
+      [
+        deps.lowConfidenceCount(legalIds).pipe(Effect.mapError(wrap("lowConfidenceCount"))),
+        deps.zeroEntryCount(legalIds).pipe(Effect.mapError(wrap("zeroEntryCount"))),
+      ],
+      { concurrency: 2 },
+    );
 
     const report: IndexerReport = {
       classified: {
@@ -106,6 +111,7 @@ export function runCardFunctionIndexer(
       legalCount: cards.length,
       lowConfidence,
       ranAt: new Date().toISOString(),
+      zeroEntryClassified,
     };
     yield* deps.writeReport(report).pipe(Effect.mapError(wrap("writeReport")));
     return report;
