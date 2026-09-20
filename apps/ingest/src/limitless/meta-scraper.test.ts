@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseMetaTable } from "./meta-scraper.js";
+import { parseFormatFromPage, parseMetaTable } from "./meta-scraper.js";
 
 // --- Sample HTML matching real Limitless structure ---
 
@@ -113,5 +113,26 @@ describe("parseMetaTable", () => {
   it("returns empty array when no table found", () => {
     const result = parseMetaTable(NO_TABLE_HTML, "TEF-POR");
     expect(result).toEqual([]);
+  });
+});
+
+describe("parseFormatFromPage", () => {
+  it("reads the format from the active-options selection markup", () => {
+    const html = `<ul class="selection multi-selection" data-selection>
+      <li data-key="format" data-value="TEF-PBL"><i class="fas fa-times"></i><span class="label">Format:</span> TEF-PBL</li>
+    </ul>`;
+    expect(parseFormatFromPage(html)).toBe("TEF-PBL");
+  });
+
+  it("reads the format when the label span is closed before the value", () => {
+    expect(parseFormatFromPage('<li><span class="label">Format:</span> TEF-POR</li>')).toBe("TEF-POR");
+  });
+
+  it("still reads the legacy inline label", () => {
+    expect(parseFormatFromPage("<div>Format: TEF-POR</div>")).toBe("TEF-POR");
+  });
+
+  it("returns an empty string when no format is present", () => {
+    expect(parseFormatFromPage("<div>Decks</div>")).toBe("");
   });
 });
