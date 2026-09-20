@@ -55,8 +55,12 @@ export interface CardFunctionQuery {
   /** When true, `text` drives dense/sparse retrieval only; the parser is skipped. */
   readonly facetsMaterialized?: boolean;
   readonly format: Format;
+  /** Parser-stripped text to embed for a materialized query. Ignored before materialization. */
+  readonly freeTextForVector?: string;
   readonly limit?: number;
   readonly text?: string;
+  /** Parser ranking tilt for a materialized query. Ignored before materialization. */
+  readonly tilt?: SearchTilt;
   readonly usageArchetype?: string;
 }
 
@@ -79,6 +83,10 @@ export interface CardFunctionResult {
 export interface CardFunctionSearchResponse {
   /** Facets the parser extracted from `text` this request; empty when materialized or parse failed. */
   readonly parsedFacets: FacetSpec;
+  /** Parser-stripped text for dense/sparse retrieval; set only when parsing succeeds. */
+  readonly parsedFreeTextForVector?: string;
+  /** Parser ranking tilt; set only when parsing succeeds. */
+  readonly parsedTilt?: SearchTilt;
   readonly results: readonly CardFunctionResult[];
   /** Distinct names matching after facets, before `limit`. */
   readonly totalMatching: number;
@@ -127,5 +135,7 @@ export interface ParsedCardFunctionQuery {
   readonly freeTextForVector: string;
   readonly tilt: SearchTilt;
 }
+
+export const SEARCH_TILTS = ["dense", "none", "sparse", "structured"] as const;
 
 export type SearchTilt = "dense" | "none" | "sparse" | "structured";

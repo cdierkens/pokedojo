@@ -208,11 +208,12 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         }
         const limit = query.limit ?? 20;
         const text = query.text?.trim() ?? "";
+        const materialized = query.facetsMaterialized === true;
 
         // Parse once: a materialized query already carries its facets in
         // `query.facets`, so `text` only feeds dense/sparse retrieval (D5).
         let parsed: null | ParsedCardFunctionQuery = null;
-        if (text !== "" && query.facetsMaterialized !== true) {
+        if (text !== "" && !materialized) {
           const attempt = yield* cachedParse(text).pipe(Effect.either);
           parsed = attempt._tag === "Right" ? attempt.right : null;
         }
@@ -221,13 +222,14 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         const selectors = [...(effective.functions ?? [])];
         const facetsActive = hasAnyFacet(effective);
 
-        const rawFree = parsed?.freeTextForVector ?? text;
+        const rawFree = materialized ? (query.freeTextForVector ?? text) : (parsed?.freeTextForVector ?? text);
         const freeText = rawFree.trim() === "" ? text : rawFree;
-        const weights = weightsForTilt(parsed?.tilt ?? "none");
+        const effectiveTilt = materialized ? (query.tilt ?? "none") : (parsed?.tilt ?? "none");
+        const weights = weightsForTilt(effectiveTilt);
         const tokens = tokenize(freeText);
 
         yield* Effect.logDebug(
-          `cardSearch parsed: functions=[${selectors.map((f) => f.function).join(", ")}] freeText="${freeText}" tilt=${parsed?.tilt ?? "none"} facetsActive=${facetsActive}`,
+          `cardSearch parsed: functions=[${selectors.map((f) => f.function).join(", ")}] freeText="${freeText}" tilt=${effectiveTilt} facetsActive=${facetsActive}`,
         );
 
         // Phase 1 — retrieval and cached lookups in parallel.
@@ -339,6 +341,7 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         const deduped = keepLatestPerName(scored.map((s) => s.result));
         return {
           parsedFacets,
+          ...(parsed === null ? {} : { parsedFreeTextForVector: parsed.freeTextForVector, parsedTilt: parsed.tilt }),
           results: deduped.slice(0, limit),
           totalMatching: deduped.length,
         } satisfies CardFunctionSearchResponse;

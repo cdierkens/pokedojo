@@ -77,13 +77,25 @@ describe("facetsToParams", () => {
 
 describe("parseSearchParams", () => {
   it("reads q, format, materialized flag and facets", () => {
-    const state = parseSearchParams(new URLSearchParams("q=heal&format=standard&m=1&type=fire"));
-    expect(state).toEqual({ facets: { type: new Set(["fire"]) }, format: "standard", materialized: true, q: "heal" });
+    const state = parseSearchParams(new URLSearchParams("q=heal&format=standard&m=1&type=fire&t=structured&v=card%20draw"));
+    expect(state).toEqual({
+      facets: { type: new Set(["fire"]) },
+      format: "standard",
+      freeTextForVector: "card draw",
+      materialized: true,
+      q: "heal",
+      tilt: "structured",
+    });
   });
 
   it("defaults format to standard and rejects unknown formats", () => {
     expect(parseSearchParams(new URLSearchParams("q=x")).format).toBe("standard");
     expect(parseSearchParams(new URLSearchParams("q=x&format=vintage")).format).toBe("standard");
     expect(parseSearchParams(new URLSearchParams("q=x&format=expanded")).format).toBe("expanded");
+  });
+
+  it("defaults invalid tilt to none", () => {
+    expect(parseSearchParams(new URLSearchParams("q=x&t=sideways")).tilt).toBe("none");
+    expect(parseSearchParams(new URLSearchParams("q=x")).tilt).toBe("none");
   });
 });
