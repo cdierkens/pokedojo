@@ -1,3 +1,4 @@
+import { TRACKED_INGEST_SOURCES } from "@pokedojo/types";
 import { Effect } from "effect";
 
 import type { IngestRun } from "./types.js";
@@ -46,21 +47,7 @@ export interface StatusSummary {
 
 const STALE_THRESHOLD_MS = 48 * 60 * 60 * 1000;
 
-export const KNOWN_SOURCES = [
-  "limitless-decklists",
-  "limitless-matchups",
-  "limitless-meta",
-  "limitless-tournaments",
-  "pokebeach-articles",
-  "pokemon-news",
-  "pokemoncard-articles",
-  "reddit-posts",
-  "tcgdex",
-  "tcgplayer-articles",
-  "twitter",
-  "youtube-community",
-  "youtube-vods",
-] as const;
+export const KNOWN_SOURCES = TRACKED_INGEST_SOURCES;
 
 const classifyHealth = (
   lastRun: IngestRun | null,

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   AUTH_COOKIE_NAME,
   clearAuthCookie,
+  getVerifiedEmailEffect,
   getVerifiedIdentity,
   getVerifiedIdentityStrict,
   IdentityError,
@@ -22,6 +23,7 @@ const failWith = (reason: IdentityError["reason"]) =>
   Effect.fail(new IdentityError({ message: reason, reason }));
 
 // Session cookie value encodes the outcome so tests can steer the verifier.
+// `session:<uid>` has no email; `session:<uid>:<email>` carries one.
 const FakeVerifier = Layer.succeed(IdentityVerifier, {
   createSession: (idToken) =>
     idToken === "good-token"
@@ -29,14 +31,23 @@ const FakeVerifier = Layer.succeed(IdentityVerifier, {
       : idToken === "down-token"
         ? failWith("unavailable")
         : failWith("invalid"),
-  verifySession: (cookie) =>
-    cookie.startsWith("session:")
-      ? Effect.succeed({ isAnonymous: cookie.endsWith(":anon"), uid: cookie.slice("session:".length).replace(/:anon$/, "") })
-      : cookie === "expired"
+  verifySession: (cookie) => {
+    if (!cookie.startsWith("session:")) {
+      return cookie === "expired"
         ? failWith("expired")
         : cookie === "down"
           ? failWith("unavailable")
-          : failWith("invalid"),
+          : failWith("invalid");
+    }
+    const anon = cookie.endsWith(":anon");
+    const body = cookie.slice("session:".length).replace(/:anon$/, "");
+    const [uid, email] = body.split(":");
+    return Effect.succeed({
+      email: anon || email === undefined ? null : email,
+      isAnonymous: anon,
+      uid,
+    });
+  },
 });
 
 const run = <A>(effect: Effect.Effect<A, never, IdentityVerifier>) =>
@@ -75,11 +86,11 @@ describe("auth cookie helpers", () => {
 
 describe("getVerifiedIdentity", () => {
   it("returns the identity for a valid cookie", async () => {
-    expect(await run(getVerifiedIdentity(withCookie("session:alice")))).toEqual(
-      Option.some({ isAnonymous: false, uid: "alice" }),
+    expect(await run(getVerifiedIdentity(withCookie("session:alice:alice@dierkens.dev")))).toEqual(
+      Option.some({ email: "alice@dierkens.dev", isAnonymous: false, uid: "alice" }),
     );
     expect(await run(getVerifiedIdentity(withCookie("session:guest:anon")))).toEqual(
-      Option.some({ isAnonymous: true, uid: "guest" }),
+      Option.some({ email: null, isAnonymous: true, uid: "guest" }),
     );
   });
 
@@ -103,6 +114,23 @@ describe("getVerifiedIdentityStrict", () => {
   it("fails when the verifier is unavailable", async () => {
     const exit = await run(Effect.exit(getVerifiedIdentityStrict(withCookie("down"))));
     expect(exit._tag).toBe("Failure");
+  });
+});
+
+describe("getVerifiedEmailEffect", () => {
+  it("returns the verified email for a cookie that carries one", async () => {
+    expect(await run(getVerifiedEmailEffect(withCookie("session:alice:alice@dierkens.dev")))).toBe("alice@dierkens.dev");
+  });
+
+  it("returns null for a cookie with no email or an anonymous user", async () => {
+    expect(await run(getVerifiedEmailEffect(withCookie("session:alice")))).toBeNull();
+    expect(await run(getVerifiedEmailEffect(withCookie("session:guest:anon")))).toBeNull();
+  });
+
+  it("returns null for absent, tampered and expired cookies", async () => {
+    expect(await run(getVerifiedEmailEffect(withCookie(null)))).toBeNull();
+    expect(await run(getVerifiedEmailEffect(withCookie("garbage")))).toBeNull();
+    expect(await run(getVerifiedEmailEffect(withCookie("expired")))).toBeNull();
   });
 });
 

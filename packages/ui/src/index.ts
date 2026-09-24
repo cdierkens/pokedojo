@@ -7,6 +7,7 @@ export * from "./components/CardFaceBody";
 export * from "./components/CardPreview";
 export * from "./components/Checkbox";
 export * from "./components/ConfirmDialog";
+export * from "./components/CopyButton";
 export * from "./components/Dialog";
 export * from "./components/EmptyState";
 export * from "./components/Field";

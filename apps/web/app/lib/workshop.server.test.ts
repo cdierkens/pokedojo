@@ -11,7 +11,7 @@ const FakeVerifier = Layer.succeed(IdentityVerifier, {
     cookie === "down"
       ? Effect.fail(new IdentityError({ message: "down", reason: "unavailable" }))
       : cookie.startsWith("session:")
-        ? Effect.succeed({ isAnonymous: false, uid: cookie.slice("session:".length) })
+        ? Effect.succeed({ email: null, isAnonymous: false, uid: cookie.slice("session:".length) })
         : Effect.fail(new IdentityError({ message: "bad", reason: "invalid" })),
 });
 

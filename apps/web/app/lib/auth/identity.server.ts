@@ -30,6 +30,8 @@ export interface IdentityVerifierService {
 }
 
 export interface VerifiedIdentity {
+  /** Verified email from the session claims, or null for anonymous/unverified. */
+  readonly email: null | string;
   readonly isAnonymous: boolean;
   readonly uid: string;
 }
@@ -108,6 +110,7 @@ export const makeAdminIdentityVerifier = (): IdentityVerifierService => ({
       try: () => adminAuth().verifySessionCookie(cookie, false),
     }).pipe(
       Effect.map((claims) => ({
+        email: claims.email_verified ? (claims.email ?? null) : null,
         isAnonymous: claims.firebase.sign_in_provider === "anonymous",
         uid: claims.uid,
       })),
@@ -193,6 +196,22 @@ export function getVerifiedUid(request: Request): Promise<null | string> {
       Effect.provide(IdentityVerifierLive),
     ),
     { spanName: "auth.getVerifiedUid" },
+  );
+}
+
+/** Loader/action helper: the verified (email_verified) email, or `null`. */
+export const getVerifiedEmailEffect = (
+  request: Request,
+): Effect.Effect<null | string, never, IdentityVerifier> =>
+  getVerifiedIdentity(request).pipe(
+    Effect.map(Option.flatMap((identity) => Option.fromNullable(identity.email))),
+    Effect.map(Option.getOrNull),
+  );
+
+export function getVerifiedEmail(request: Request): Promise<null | string> {
+  return runLoader(
+    getVerifiedEmailEffect(request).pipe(Effect.provide(IdentityVerifierLive)),
+    { spanName: "auth.getVerifiedEmail" },
   );
 }
 
