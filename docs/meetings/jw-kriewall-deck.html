@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PokeDojo — JW Kriewall · 2026-09-24</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #161a22;
+    --panel-2: #1d2330;
+    --border: #2a3242;
+    --text: #f2f4f8;
+    --muted: #9aa5b5;
+    --brand: #ffce45;
+    --brand-dim: #b3902f;
+    --accent: #4fc3ff;
+    --ok: #37d67a;
+    --warn: #ffb454;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: clamp(16px, 1.55vw, 24px);
+    line-height: 1.45;
+    overflow: hidden;
+  }
+  /* --- slide system --- */
+  .deck { height: 100vh; position: relative; }
+  .slide {
+    position: absolute; inset: 0;
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    padding: clamp(2rem, 5vw, 5rem);
+  }
+  .slide.active { display: flex; animation: fade .25s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .wrap { width: 100%; max-width: 1080px; margin: 0 auto; }
+  .kicker {
+    text-transform: uppercase; letter-spacing: .12em;
+    font-size: .72em; font-weight: 700; color: var(--brand);
+    margin-bottom: .9rem;
+  }
+  h1 { font-size: clamp(2.2rem, 6vw, 4.6rem); line-height: 1.05; font-weight: 800; letter-spacing: -.02em; }
+  h2 { font-size: clamp(1.7rem, 4.2vw, 3rem); font-weight: 800; letter-spacing: -.015em; }
+  h3 { font-size: 1.15em; font-weight: 700; color: var(--accent); margin: 1.4em 0 .5em; }
+  p { color: var(--muted); margin: .8rem 0; max-width: 60ch; }
+  .big { font-size: 1.35em; color: var(--text); font-weight: 600; }
+  ul { list-style: none; margin: 1rem 0; }
+  li { padding: .45rem 0; padding-left: 1.4rem; position: relative; color: var(--muted); max-width: 62ch; }
+  li::before { content: "›"; position: absolute; left: 0; color: var(--brand); font-weight: 700; }
+  li strong { color: var(--text); }
+  /* --- links as big buttons --- */
+  a.btn {
+    display: inline-block; margin: .3rem .4rem .3rem 0;
+    padding: .55rem 1.1rem; border-radius: 999px;
+    background: var(--panel-2); border: 1px solid var(--border);
+    color: var(--text); font-weight: 600; font-size: .9em;
+    text-decoration: none; transition: border-color .15s, transform .1s;
+  }
+  a.btn:hover { border-color: var(--brand); transform: translateY(-1px); }
+  a.btn .u { color: var(--muted); font-weight: 500; }
+  /* --- code --- */
+  .cmd {
+    font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: .7rem 1rem; margin: .6rem 0; display: inline-block;
+    font-size: .92em; color: #c9d6e8; white-space: nowrap; overflow-x: auto; max-width: 100%;
+  }
+  .cmd::before { content: "$ "; color: var(--brand); }
+  /* --- flags --- */
+  .flag { display: inline-flex; align-items: center; gap: .5rem; margin-top: .6rem; font-size: .8em; }
+  .flag .dot { width: .55em; height: .55em; border-radius: 50%; }
+  .ok { color: var(--ok); } .ok .dot { background: var(--ok); }
+  .warn { color: var(--warn); } .warn .dot { background: var(--warn); }
+  /* --- mermaid --- */
+  .diagram { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 1.2rem; margin: 1rem 0; }
+  .diagram .mermaid { display: flex; justify-content: center; }
+  .diagram .mermaid svg { max-width: 100%; max-height: 54vh; height: auto; width: auto; }
+  /* --- meta / timer --- */
+  .timer {
+    position: fixed; top: 1rem; right: 1.4rem; z-index: 20;
+    font-variant-numeric: tabular-nums; font-weight: 700; font-size: .8em;
+    color: var(--brand); background: var(--panel); border: 1px solid var(--border);
+    padding: .35rem .7rem; border-radius: 999px; letter-spacing: .03em;
+  }
+  .dots { position: fixed; bottom: 1.1rem; left: 0; right: 0; z-index: 20; display: flex; justify-content: center; gap: .45rem; }
+  .dot-s { width: 9px; height: 9px; border-radius: 50%; background: var(--border); cursor: pointer; }
+  .dot-s.on { background: var(--brand); }
+  .nav { position: fixed; bottom: 1rem; right: 1.2rem; z-index: 20; color: var(--muted); font-size: .72em; }
+  .quote {
+    border-left: 4px solid var(--brand); background: var(--panel);
+    padding: 1rem 1.2rem; border-radius: 0 10px 10px 0; margin: 1rem 0;
+    font-size: 1.08em; color: var(--text); max-width: 60ch;
+  }
+  .steps { counter-reset: s; }
+  .steps li { counter-increment: s; padding-left: 2.6rem; }
+  .steps li::before { content: counter(s); background: var(--brand); color: #101010; width: 1.5em; height: 1.5em; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: .78em; left: 0; top: .55em; }
+  .center { text-align: center; }
+  .center p { margin-left: auto; margin-right: auto; }
+</style>
+</head>
+<body>
+<div class="timer" id="timer">00:00</div>
+<div class="deck" id="deck">
+
+  <!-- 0 · Title -->
+  <section class="slide active">
+    <div class="wrap center">
+      <div class="kicker">JW Kriewall · Sep 24 · 30 min</div>
+      <h1>PokeDojo</h1>
+      <p class="big" style="max-width:28ch;margin:1.2rem auto;">The data + AI layer under competitive Pokémon&nbsp;TCG.</p>
+      <p>The website is one surface on it.</p>
+      <div class="quote" style="margin-left:auto;margin-right:auto;">"What would you build on top?"</div>
+    </div>
+  </section>
+
+  <!-- 1 · Agenda -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="kicker">Tonight</div>
+      <h2>The beats</h2>
+      <ul>
+        <li><strong>0–2</strong> · Open — Baltimore, Dragapult</li>
+        <li><strong>2–5</strong> · The Oracle — the ingest engine</li>
+        <li><strong>5–9</strong> · POC · Card classifier</li>
+        <li><strong>9–13</strong> · POC · VOD → structured game</li>
+        <li><strong>13–15</strong> · POC · Transcript → VOD index</li>
+        <li><strong>15–18</strong> · POC · Deck guide from data</li>
+        <li><strong>18–20</strong> · The site — search + workshop</li>
+        <li><strong>20–30</strong> · <em style="color:var(--brand)">Your tools</em></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 2 · Open -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="kicker">0–2 · Open</div>
+      <div class="quote">"9–5 at Baltimore in a 3,000+ player field, piloting Dragapult — nice run."</div>
+      <div class="quote">"Let me show you the hard part, then I want to hear what <strong>you'd</strong> build."</div>
+      <a class="btn" href="https://labs.limitlesstcg.com/0072/player/2455">Baltimore result <span class="u">labs.limitlesstcg.com</span></a>
+    </div>
+  </section>
+
+  <!-- 3 · Oracle -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="kicker">2–5 · The Oracle</div>
+      <h2>Everything structured</h2>
+      <div class="diagram">
+        <div class="mermaid">
+flowchart TB
+    subgraph SRC["Sources ~20"]
+        S1["Limitless<br/>tournaments · decklists · matchups"]
+        S2["TCGdex<br/>cards · sets"]
+        S3["YouTube<br/>VODs + transcripts"]
+        S4["PokéBeach · PokéGym · Reddit · RSS"]
+    end
+    SRC -->|raw_items| BQ[("BigQuery<br/>raw warehouse")]
+    BQ --> T1["card-normalizer"]
+    BQ --> T2["standings-normalizer"]
+    BQ --> T3["archetype-profiler"]
+    BQ --> T4["decision-trainer"]
+    BQ --> T5["matchup-baseline"]
+    T1 --> FS[("Firestore<br/>read models")]
+    T2 --> FS
+    T3 --> FS
+    T4 --> FS
+    T5 --> FS
+    FS --> WEB["apps/web<br/>React Router SSR"]
+        </div>
+      </div>
+      <ul>
+        <li>20 sources → BigQuery → multi-pass <strong>LLM transformers</strong> → Firestore</li>
+        <li>Effect-TS, Cloud Tasks, idempotent units</li>
+      </ul>
+      <div class="quote">"The entire competitive game is structured — that's the moat."</div>
+    </div>
+  </section>
+
+  <!-- 4 · Classifier -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="kicker">5–9 · POC 1</div>
+      <h2>Card classifier</h2>
+      <ul>
+        <li>Every card classified by <strong>function × target × source × scope</strong> — not name</li>
+        <li>Taxonomy = <strong>definitions-as-data</strong>, rendered into the LLM prompt</li>
+        <li>Golden eval set = <strong>acceptance gate</strong> for prompt changes</li>
+      </ul>
+      <h3>Live</h3>
+      <a class="btn" href="https://pokedojo.pro/toolbelt/card-search">pokedojo.pro/toolbelt/card-search</a>
+      <p style="color:var(--muted);">type: <em>"gust cards in Standard"</em> → function facets</p>
+      <h3>Terminal</h3>
+      <div class="cmd">pnpm ops cards --eval-functions</div>
+      <a class="btn" href="https://github.com/cdierkens/pokedojo/blob/main/packages/logic/src/card-function/taxonomy.ts">taxonomy.ts <span class="u">GitHub</span></a>
+      <span class="flag warn"><span class="dot"></span>Don't say "every card is LLM-classified" — seed + incremental indexer</span>
+    </div>
+  </section>
+
+  <!-- 5 · VOD -> Game -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="kicker">9–13 · POC 2</div>
+      <h2>VOD → structured game</h2>
+      <div class="diagram">
+        <div class="mermaid">
+flowchart LR
+    VOD["YouTube VOD"] --> TR["Transcript<br/>stealth browser"]
+    TR --> E["Pass 1 · Extraction"]
+    E --> A["Pass 2 · Annotation"]
+    A --> P["Pass 3 · Pro Replay"]
+    P --> SC[("Firestore")]
+    SC --> XP["XState player"]
+        </div>
+      </div>
+      <ul>
+        <li>A real match, reconstructed: <strong>initialBoard · actions · sourceMatch · winnerSide</strong></li>
+        <li>Fixture is a <strong>Dragapult</strong> game — the deck you just played</li>
+      </ul>
+      <div class="cmd">pnpm --filter @pokedojo/ingest dev transform replay.md --output replay.json</div>
+      <a class="btn" href="https://github.com/cdierkens/pokedojo/blob/main/apps/ingest/src/transform/decision-trainer/__tests__/pass-pro-replay.test.ts#L160">Dragapult fixture <span class="u">GitHub</span></a>
+      <div class="quote">"A video became a playable game — the difference between reading a guide and being in the position."</div>
+    </div>
+  </section>
+
+  <!-- 6 · Transcripts -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="kicker">13–15 · POC 3</div>
+      <h2>Transcript → VOD index</h2>
+      <ul>
+        <li>YouTube's InnerTube <strong>blocks datacenter IPs</strong></li>
+        <li>So: <strong>stealth headless browser</strong> from a residential IP pulls captions</li>
+        <li>Idempotent backfill with sentinels → <strong>index of every VOD worth watching</strong></li>
+      </ul>
+      <div class="cmd">pnpm ops transcripts --dry-run --limit 5</div>
+    </div>
+  </section>
+
+  <!-- 7 · Deck guide -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="kicker">15–18 · POC 4</div>
+      <h2>Deck guide from data</h2>
+      <ul>
+        <li>~1,000 tournament lists → <strong>core / signature / variable cards + variants</strong></li>
+        <li>Plus community <strong>matchup win-rates</strong></li>
+      </ul>
+      <div class="quote">"This is the data a deck guide is generated from."</div>
+      <a class="btn" href="https://github.com/cdierkens/pokedojo/blob/main/docs/knowledge-base/archetypes.json#L87">N's Zoroark ex <span class="u">archetypes.json</span></a>
+      <span class="flag warn"><span class="dot"></span>Profile data is real — the prose guide is the next step</span>
+    </div>
+  </section>
+
+  <!-- 8 · Site proof -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="kicker">18–20 · The site</div>
+      <h2>Data layer, surfacing</h2>
+      <p>Two tools, 90 seconds. Not the point — the proof the engine ships.</p>
+      <a class="btn" href="https://pokedojo.pro/toolbelt/card-search">Card Search</a>
+      <a class="btn" href="https://pokedojo.pro/toolbelt/workshop">Workshop</a>
+    </div>
+  </section>
+
+  <!-- 9 · His tools -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="kicker">20–30 · The main event</div>
+      <h2>Your tools</h2>
+      <ol class="steps">
+        <li><strong>Ask:</strong> "You put the call out for developers — what were you thinking of building?" <em style="color:var(--brand)">→ listen</em></li>
+        <li>"Most manual, painful thing in your prep?"</li>
+        <li>"What do players ask for that doesn't exist?"</li>
+        <li>"What would your audience pay for?"</li>
+        <li><strong>Map to engine:</strong> "I ingest that" / "I can prototype that in a week — the data's done."</li>
+        <li><strong>Land:</strong> "Let me build you a working prototype of the #1 thing you named. Follow-up when it's ready."</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- 10 · End -->
+  <section class="slide">
+    <div class="wrap center">
+      <div class="kicker">Done</div>
+      <h1>Prototype this week.</h1>
+      <p class="big">One concrete next step. Not a wave.</p>
+    </div>
+  </section>
+
+</div>
+
+<div class="dots" id="dots"></div>
+<div class="nav">← → to navigate</div>
+
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({
+    startOnLoad: false,
+    theme: "dark",
+    themeVariables: {
+      darkMode: true,
+      fontFamily: "ui-sans-serif, system-ui, sans-serif",
+      primaryColor: "#1d2330",
+      primaryBorderColor: "#3a4557",
+      primaryTextColor: "#f2f4f8",
+      lineColor: "#4fc3ff",
+      nodeBorder: "#2a3242",
+      clusterBkg: "#161a22",
+      clusterBorder: "#2a3242",
+    },
+  });
+
+  const slides = [...document.querySelectorAll(".slide")];
+  const dotsBox = document.getElementById("dots");
+  const timerEl = document.getElementById("timer");
+  let idx = 0;
+  let renderSeq = 0;
+
+  slides.forEach((_, i) => {
+    const d = document.createElement("div");
+    d.className = "dot-s" + (i === 0 ? " on" : "");
+    d.onclick = () => go(i);
+    dotsBox.appendChild(d);
+  });
+  const dots = [...dotsBox.children];
+
+  async function renderDiagrams(slide) {
+    const blocks = slide.querySelectorAll(".mermaid");
+    for (const b of blocks) {
+      if (b.dataset.rendered) continue;
+      const code = b.textContent.trim();
+      try {
+        const { svg } = await mermaid.render("deck-diagram-" + renderSeq++, code);
+        b.innerHTML = svg;
+        b.dataset.rendered = "1";
+      } catch (err) {
+        console.error("mermaid render failed:", err);
+      }
+    }
+  }
+
+  function go(n) {
+    idx = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, i) => s.classList.toggle("active", i === idx));
+    dots.forEach((d, i) => d.classList.toggle("on", i === idx));
+    const slide = slides[idx];
+    requestAnimationFrame(() => { void renderDiagrams(slide); });
+  }
+  function next() { go(idx + 1); }
+  function prev() { go(idx - 1); }
+
+  document.addEventListener("keydown", (e) => {
+    if (["ArrowRight", "ArrowDown", " ", "PageDown"].includes(e.key)) { e.preventDefault(); next(); }
+    else if (["ArrowLeft", "ArrowUp", "PageUp"].includes(e.key)) { e.preventDefault(); prev(); }
+  });
+  let ts = 0, running = false;
+  function tick() {
+    if (running) ts++;
+    const m = String(Math.floor(ts / 60)).padStart(2, "0");
+    const s = String(ts % 60).padStart(2, "0");
+    timerEl.textContent = m + ":" + s;
+  }
+  setInterval(tick, 1000);
+  document.addEventListener("dblclick", () => { running = !running; });
+  // swipe support
+  let x0 = null;
+  document.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  document.addEventListener("touchend", (e) => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0;
+    if (Math.abs(dx) > 40) (dx < 0 ? next() : prev());
+    x0 = null;
+  }, { passive: true });
+</script>
+</body>
+</html>

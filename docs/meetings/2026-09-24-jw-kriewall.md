@@ -2,6 +2,8 @@
 
 > **One line:** "Data + AI layer under competitive Pokémon TCG — the website is one surface on it. What would you build on top?"
 > **He's a solutions engineer → talk engine, not polish.** Deck Check/Audit are rough — don't lead with them.
+>
+> **Screen-share this:** open `docs/meetings/jw-kriewall-deck.html` in a browser (double-click it). Arrow keys / dots to navigate, double-click toggles the timer. This file is the reference notes.
 
 **Timer:** 0–2 Frame · 2–5 Oracle · 5–9 Classifier · 9–13 VOD→Game · 13–15 Transcripts · 15–18 Deck Guide · 18–20 Proof · **20–30 HIS tools**
 
