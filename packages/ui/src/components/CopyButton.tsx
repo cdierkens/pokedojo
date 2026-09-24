@@ -1,0 +1,68 @@
+import { Check, Copy } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+
+import { cn } from "../lib/utils";
+import { Button } from "./Button";
+
+interface CopyButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "children" | "onClick"> {
+  /** Text written to the clipboard on click. */
+  readonly value: string;
+  /** Idle label. Defaults to "Copy". */
+  readonly label?: string;
+  /** Feedback label shown after a successful copy. Defaults to "Copied". */
+  readonly copiedLabel?: string;
+  readonly size?: "sm" | "md";
+  readonly variant?: React.ComponentProps<typeof Button>["variant"];
+}
+
+/**
+ * CopyButton — copies `value` to the clipboard and surfaces a transient
+ * "Copied" confirmation. Composes the Button primitive (pending/disabled and
+ * semantic variants come from it). Silently no-ops when the Clipboard API is
+ * unavailable so a dead button never blocks the page.
+ */
+export const CopyButton = React.forwardRef<HTMLButtonElement, CopyButtonProps>(
+  (
+    { copiedLabel = "Copied", label = "Copy", size = "sm", value, variant = "outline", className, ...props },
+    ref,
+  ) => {
+    const [copied, setCopied] = useState(false);
+    const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    useEffect(
+      () => () => {
+        if (timer.current !== null) clearTimeout(timer.current);
+      },
+      [],
+    );
+
+    const handleCopy = () => {
+      void navigator.clipboard.writeText(value).then(
+        () => {
+          setCopied(true);
+          if (timer.current !== null) clearTimeout(timer.current);
+          timer.current = setTimeout(() => setCopied(false), 2000);
+        },
+        () => undefined,
+      );
+    };
+
+    return (
+      <Button
+        aria-label={copied ? copiedLabel : label}
+        className={cn("gap-1.5", className)}
+        onClick={handleCopy}
+        ref={ref}
+        size={size}
+        type="button"
+        variant={variant}
+        {...props}
+      >
+        {copied ? <Check aria-hidden="true" className="h-4 w-4" /> : <Copy aria-hidden="true" className="h-4 w-4" />}
+        {copied ? copiedLabel : label}
+      </Button>
+    );
+  },
+);
+
+CopyButton.displayName = "CopyButton";

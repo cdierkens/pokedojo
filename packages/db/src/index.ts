@@ -58,11 +58,14 @@ export { BeltNotFoundError, DojoQueries, KataNotFoundError } from './queries/doj
 export type { DojoQueryError } from './queries/dojo.js';
 export { classifyFirestoreError, FirestoreConnectionError, FirestorePermissionError, FirestoreUnknownError } from './queries/errors.js';
 export type { FirestoreInfraError } from './queries/errors.js';
-
 export { GlossaryQueriesLayer, GlossaryQueriesLive } from './queries/glossary-firestore.js';
 export { GlossaryNotFoundError, GlossaryQueries } from './queries/glossary.js';
-
 export type { GlossaryQueryError, GlossaryWriteError, ListOptions, SearchOptions } from './queries/glossary.js';
+
+export { IngestStatusQueriesLayer, IngestStatusQueriesLive, makeIngestStatusQueries, TRACKED_SOURCES } from './queries/ingest-status-firestore.js';
+export { IngestStatusQueries } from './queries/ingest-status.js';
+
+export type { IngestStatusError } from './queries/ingest-status.js';
 export { makeMatchupBaselineQueries, MatchupBaselineQueriesLayer, MatchupBaselineQueriesLive } from './queries/matchup-baselines-firestore.js';
 export { MatchupBaselineQueries } from './queries/matchup-baselines.js';
 export type { MatchupBaselineDoc, MatchupBaselineQueryError } from './queries/matchup-baselines.js';

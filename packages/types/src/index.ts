@@ -94,6 +94,23 @@ export { GameSchema } from "./game.js";
 export type { Game } from "./game.js";
 
 export {
+  SourceActiveRunSchema,
+  SourceCatalogEntrySchema,
+  SourceHealthSchema,
+  SourceRunStatusSchema,
+  SourceRunSummarySchema,
+  SourceStatusSchema,
+} from "./ingest-status.js";
+export type {
+  SourceActiveRun,
+  SourceCatalogEntry,
+  SourceHealth,
+  SourceRunStatus,
+  SourceRunSummary,
+  SourceStatus,
+} from "./ingest-status.js";
+
+export {
   GlossaryCategoryLiteral,
   GlossaryConfidenceLiteral,
   GlossaryDocSchema,
