@@ -94,23 +94,6 @@ export { GameSchema } from "./game.js";
 export type { Game } from "./game.js";
 
 export {
-  SourceActiveRunSchema,
-  SourceCatalogEntrySchema,
-  SourceHealthSchema,
-  SourceRunStatusSchema,
-  SourceRunSummarySchema,
-  SourceStatusSchema,
-} from "./ingest-status.js";
-export type {
-  SourceActiveRun,
-  SourceCatalogEntry,
-  SourceHealth,
-  SourceRunStatus,
-  SourceRunSummary,
-  SourceStatus,
-} from "./ingest-status.js";
-
-export {
   GlossaryCategoryLiteral,
   GlossaryConfidenceLiteral,
   GlossaryDocSchema,
@@ -125,6 +108,9 @@ export type {
 
 export { GlossaryTermSchema, SourceRefSchema } from "./glossary.js";
 export type { GlossaryTerm, SourceRef } from "./glossary.js";
+
+export { IndexerCountsSchema, IndexerReportSchema } from "./indexer-report.js";
+export type { IndexerCounts, IndexerReport } from "./indexer-report.js";
 
 /**
  * Core TCG Card Definition
@@ -141,8 +127,22 @@ export const CardSchema = S.Struct({
 
 export type Card = S.Schema.Type<typeof CardSchema>;
 
-export { IndexerCountsSchema, IndexerReportSchema } from "./indexer-report.js";
-export type { IndexerCounts, IndexerReport } from "./indexer-report.js";
+export {
+  SourceActiveRunSchema,
+  SourceCatalogEntrySchema,
+  SourceHealthSchema,
+  SourceRunStatusSchema,
+  SourceRunSummarySchema,
+  SourceStatusSchema,
+} from "./ingest-status.js";
+export type {
+  SourceActiveRun,
+  SourceCatalogEntry,
+  SourceHealth,
+  SourceRunStatus,
+  SourceRunSummary,
+  SourceStatus,
+} from "./ingest-status.js";
 
 export {
   BeltSchema,

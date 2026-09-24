@@ -5,13 +5,13 @@ import { cn } from "../lib/utils";
 import { Button } from "./Button";
 
 interface CopyButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "children" | "onClick"> {
-  /** Text written to the clipboard on click. */
-  readonly value: string;
-  /** Idle label. Defaults to "Copy". */
-  readonly label?: string;
   /** Feedback label shown after a successful copy. Defaults to "Copied". */
   readonly copiedLabel?: string;
-  readonly size?: "sm" | "md";
+  /** Idle label. Defaults to "Copy". */
+  readonly label?: string;
+  readonly size?: "md" | "sm";
+  /** Text written to the clipboard on click. */
+  readonly value: string;
   readonly variant?: React.ComponentProps<typeof Button>["variant"];
 }
 
@@ -23,11 +23,11 @@ interface CopyButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElem
  */
 export const CopyButton = React.forwardRef<HTMLButtonElement, CopyButtonProps>(
   (
-    { copiedLabel = "Copied", label = "Copy", size = "sm", value, variant = "outline", className, ...props },
+    { className, copiedLabel = "Copied", label = "Copy", size = "sm", value, variant = "outline", ...props },
     ref,
   ) => {
     const [copied, setCopied] = useState(false);
-    const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const timer = useRef<null | ReturnType<typeof setTimeout>>(null);
 
     useEffect(
       () => () => {
