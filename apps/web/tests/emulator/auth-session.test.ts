@@ -71,7 +71,7 @@ describeEmulator("server-verified identity (emulator)", () => {
     expect(cookie.length).toBeGreaterThan(0);
 
     const identity = await identityFor(cookie);
-    expect(identity).toEqual(Option.some({ isAnonymous: true, uid }));
+    expect(identity).toEqual(Option.some({ email: null, isAnonymous: true, uid }));
   });
 
   it("rejects a bogus ID token", async () => {
