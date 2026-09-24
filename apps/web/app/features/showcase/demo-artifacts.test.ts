@@ -1,3 +1,4 @@
+import { TRACKED_SOURCES } from "@pokedojo/db";
 import { parseDecklist } from "@pokedojo/logic";
 import { describe, expect, it } from "vitest";
 
@@ -6,7 +7,9 @@ import { CLI_COMMANDS, DECKLISTS, GAME_LOGS, SEARCH_QUERIES, SOURCE_CATALOG, TAL
 describe("showcase demo artifacts", () => {
   it("catalogs 18 sources with exactly the 13 tracked ones", () => {
     expect(SOURCE_CATALOG).toHaveLength(18);
-    expect(SOURCE_CATALOG.filter((s) => s.tracked)).toHaveLength(13);
+    const trackedIds = SOURCE_CATALOG.filter((s) => s.tracked).map((s) => s.id);
+    expect(trackedIds).toHaveLength(13);
+    expect(trackedIds.sort()).toEqual([...TRACKED_SOURCES].sort());
     expect(SOURCE_CATALOG.every((s) => s.id.length > 0 && s.name.length > 0)).toBe(true);
   });
 

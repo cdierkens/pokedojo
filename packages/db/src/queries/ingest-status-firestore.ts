@@ -1,5 +1,6 @@
-import type { SourceActiveRun, SourceHealth, SourceRunSummary, SourceStatus } from "@pokedojo/types";
+import type { SourceActiveRun, SourceHealth, SourceRunStatus, SourceRunSummary, SourceStatus } from "@pokedojo/types";
 
+import { SourceRunStatusSchema, TRACKED_INGEST_SOURCES } from "@pokedojo/types";
 import { Effect, Layer, Schema } from "effect";
 
 import { decodeFirestoreDoc } from "../decode.js";
@@ -10,28 +11,13 @@ import { IngestStatusQueries } from "./ingest-status.js";
 const INGEST_RUNS_COLLECTION = "ingest_runs";
 
 /** A run is stale when it completed more than 48h ago (mirrors ingest-framework). */
-const STALE_THRESHOLD_MS = 48 * 60 * 60 * 1000;
+export const STALE_THRESHOLD_MS = 48 * 60 * 60 * 1000;
 
 /**
- * Sources tracked by the ingest health dashboard. Mirrors `KNOWN_SOURCES` in
- * `@pokedojo/ingest-framework`; duplicated here (not imported) so `packages/db`
- * — the app-path read layer — never depends on the pipeline framework.
+ * Sources tracked by the ingest health dashboard. Shared with the pipeline
+ * framework via `@pokedojo/types` so the two can never drift.
  */
-export const TRACKED_SOURCES = [
-  "limitless-decklists",
-  "limitless-matchups",
-  "limitless-meta",
-  "limitless-tournaments",
-  "pokebeach-articles",
-  "pokemon-news",
-  "pokemoncard-articles",
-  "reddit-posts",
-  "tcgdex",
-  "tcgplayer-articles",
-  "twitter",
-  "youtube-community",
-  "youtube-vods",
-] as const;
+export const TRACKED_SOURCES = TRACKED_INGEST_SOURCES;
 
 /** Firestore `Timestamp` decodes to a plain `Date`; encodes back to {seconds,nanoseconds}. */
 const FirestoreTimestampSchema = Schema.transform(
@@ -46,15 +32,6 @@ const FirestoreTimestampSchema = Schema.transform(
   },
 );
 
-const RunStatusSchema = Schema.Literal(
-  "completed",
-  "completed_with_errors",
-  "dispatched",
-  "dispatching",
-  "failed",
-  "running",
-);
-
 const IngestRunDocSchema = Schema.Struct({
   completedAt: Schema.optionalWith(Schema.NullOr(FirestoreTimestampSchema), { default: () => null }),
   errors: Schema.optionalWith(Schema.Array(Schema.String), { default: () => [] }),
@@ -62,8 +39,7 @@ const IngestRunDocSchema = Schema.Struct({
   itemsProcessed: Schema.optionalWith(Schema.Number, { default: () => 0 }),
   source: Schema.String,
   startedAt: FirestoreTimestampSchema,
-  status: RunStatusSchema,
-  totalDispatched: Schema.optionalWith(Schema.NullOr(Schema.Number), { default: () => null }),
+  status: SourceRunStatusSchema,
 });
 
 interface IngestRunDoc {
@@ -74,7 +50,7 @@ interface IngestRunDoc {
   readonly itemsProcessed: number;
   readonly source: string;
   readonly startedAt: Date;
-  readonly status: "completed" | "completed_with_errors" | "dispatched" | "dispatching" | "failed" | "running";
+  readonly status: SourceRunStatus;
 }
 
 const decodeRun = decodeFirestoreDoc(IngestRunDocSchema);

@@ -201,7 +201,7 @@ function OracleSection({ statusBySource }: { statusBySource: ReadonlyMap<string,
       </p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {SOURCE_CATALOG.map((source) => {
-          const tracked = statusBySource.get(source.id);
+          const tracked = source.tracked ? statusBySource.get(source.id) : undefined;
           return (
             <Panel className="space-y-2" key={source.id}>
               <div className="flex items-center justify-between gap-2">

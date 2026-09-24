@@ -1,6 +1,27 @@
 import { Schema as S } from "effect";
 
 /**
+ * The canonical set of ingest sources tracked by the health dashboard.
+ * Shared by `@pokedojo/ingest-framework` (the pipeline's own status read) and
+ * `@pokedojo/db` (the app-path read layer) so the two can never drift.
+ */
+export const TRACKED_INGEST_SOURCES = [
+  "limitless-decklists",
+  "limitless-matchups",
+  "limitless-meta",
+  "limitless-tournaments",
+  "pokebeach-articles",
+  "pokemon-news",
+  "pokemoncard-articles",
+  "reddit-posts",
+  "tcgdex",
+  "tcgplayer-articles",
+  "twitter",
+  "youtube-community",
+  "youtube-vods",
+] as const;
+
+/**
  * Ingest source status — the web-facing read model for pipeline health.
  * Produced by `@pokedojo/db`'s IngestStatusQueries; consumed by the /showcase
  * route. Mirrors the health classification of the ingest run tracker.

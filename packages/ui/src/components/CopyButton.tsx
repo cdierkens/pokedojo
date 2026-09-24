@@ -37,7 +37,9 @@ export const CopyButton = React.forwardRef<HTMLButtonElement, CopyButtonProps>(
     );
 
     const handleCopy = () => {
-      void navigator.clipboard.writeText(value).then(
+      const write = navigator.clipboard?.writeText(value);
+      if (write === undefined) return;
+      void write.then(
         () => {
           setCopied(true);
           if (timer.current !== null) clearTimeout(timer.current);

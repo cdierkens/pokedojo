@@ -99,18 +99,20 @@ export {
   GlossaryDocSchema,
   GlossarySourceRefSchema,
 } from "./glossary-doc.js";
+
 export type {
   GlossaryCategory,
   GlossaryConfidence,
   GlossaryDoc,
   GlossarySourceRef,
 } from "./glossary-doc.js";
-
 export { GlossaryTermSchema, SourceRefSchema } from "./glossary.js";
-export type { GlossaryTerm, SourceRef } from "./glossary.js";
 
+export type { GlossaryTerm, SourceRef } from "./glossary.js";
 export { IndexerCountsSchema, IndexerReportSchema } from "./indexer-report.js";
+
 export type { IndexerCounts, IndexerReport } from "./indexer-report.js";
+export { TRACKED_INGEST_SOURCES } from "./ingest-status.js";
 
 /**
  * Core TCG Card Definition

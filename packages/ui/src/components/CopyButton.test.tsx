@@ -33,4 +33,13 @@ describe("CopyButton", () => {
 
     expect(screen.getByRole("button", { name: "Copy" })).toBeInTheDocument();
   });
+
+  it("no-ops without throwing when the Clipboard API is absent", async () => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+    render(<CopyButton value="x" />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Copy" }));
+
+    expect(screen.getByRole("button", { name: "Copy" })).toBeInTheDocument();
+  });
 });
