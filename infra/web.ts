@@ -13,6 +13,11 @@ export function createWebServices(args: {
 }) {
     const { deploySaEmail, embeddingsBucketName, project, region } = args;
 
+    // Owner uid that may view the identity-gated /showcase page. Set via
+    // `pulumi config set showcaseOwnerUid <firebase-uid>`; unset → env omitted.
+    const config = new pulumi.Config();
+    const showcaseOwnerUid = config.get("showcaseOwnerUid");
+
     // --- Cloud Run Services ---
 
     function createCloudRunService(name: string, env: "dev" | "prod") {
@@ -29,6 +34,9 @@ export function createWebServices(args: {
                         { name: "FIRESTORE_DATABASE_ID", value: "(default)" },
                         { name: "POKEDOJO_ENV", value: env },
                         { name: "EMBEDDINGS_BUCKET", value: embeddingsBucketName },
+                        ...(showcaseOwnerUid !== undefined
+                            ? [{ name: "SHOWCASE_OWNER_UID", value: showcaseOwnerUid }]
+                            : []),
                     ],
                     ports: { containerPort: 8080 },
                 }],
