@@ -10,4 +10,4 @@ config:
   pokedojo-infra:googleOauthClientId: 966329529427-8mjv2ccf8tn9pp73u9iqa64ou570uuus.apps.googleusercontent.com
   pokedojo-infra:googleOauthClientSecret:
     secure: v1:O9a/hFSMwvUik82x:Cgac99w4PFYUeYCtKLTq4MhbSX/znA88fqYDrywvc9zlkrxtdn90WB7W37EC2LgTayDi
-  pokedojo-infra:showcaseOwnerUid: j3SADaWdt2eWeOri9ZagTZiCjPe2
+  pokedojo-infra:showcaseOwnerEmail: chris@dierkens.dev

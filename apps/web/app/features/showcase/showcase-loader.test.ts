@@ -3,8 +3,8 @@ import { Effect, Layer } from "effect";
 import { RouterContextProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const getVerifiedUid = vi.fn();
-vi.mock("~/lib/auth/identity.server", () => ({ getVerifiedUid }));
+const getVerifiedEmail = vi.fn();
+vi.mock("~/lib/auth/identity.server", () => ({ getVerifiedEmail }));
 vi.mock("~/lib/firebase.client", () => ({ auth: {}, ensureUser: vi.fn(), resetAuthBootstrap: vi.fn() }));
 
 vi.mock("@pokedojo/db", async (importOriginal) => {
@@ -30,23 +30,23 @@ const loaderArgs = () => ({
 
 describe("/showcase identity gate", () => {
   afterEach(() => {
-    delete process.env.SHOWCASE_OWNER_UID;
+    delete process.env.SHOWCASE_OWNER_EMAIL;
   });
 
-  it("404s when SHOWCASE_OWNER_UID is unset", async () => {
-    getVerifiedUid.mockResolvedValue("owner");
+  it("404s when SHOWCASE_OWNER_EMAIL is unset", async () => {
+    getVerifiedEmail.mockResolvedValue("chris@dierkens.dev");
     await expect(loader(loaderArgs())).rejects.toMatchObject({ status: 404 });
   });
 
-  it("404s when the verified uid does not match the owner", async () => {
-    process.env.SHOWCASE_OWNER_UID = "owner";
-    getVerifiedUid.mockResolvedValue("someone-else");
+  it("404s when the verified email does not match the owner", async () => {
+    process.env.SHOWCASE_OWNER_EMAIL = "chris@dierkens.dev";
+    getVerifiedEmail.mockResolvedValue("someone@else.dev");
     await expect(loader(loaderArgs())).rejects.toMatchObject({ status: 404 });
   });
 
   it("returns live status for the owner", async () => {
-    process.env.SHOWCASE_OWNER_UID = "owner";
-    getVerifiedUid.mockResolvedValue("owner");
+    process.env.SHOWCASE_OWNER_EMAIL = "chris@dierkens.dev";
+    getVerifiedEmail.mockResolvedValue("chris@dierkens.dev");
     const result = await loader(loaderArgs());
     expect(result.status).toHaveLength(1);
     expect(result.status[0]?.source).toBe("tcgdex");

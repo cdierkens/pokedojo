@@ -16,7 +16,7 @@ import {
   SOURCE_CATALOG,
   TALKING_POINTS,
 } from "~/features/showcase/demo-artifacts";
-import { getVerifiedUid } from "~/lib/auth/identity.server";
+import { getVerifiedEmail } from "~/lib/auth/identity.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runLoader } from "~/lib/run-effect";
 
@@ -39,9 +39,9 @@ export function ErrorBoundary() {
 }
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const ownerUid = process.env.SHOWCASE_OWNER_UID;
-  const uid = await getVerifiedUid(request);
-  if (ownerUid === undefined || uid === null || uid !== ownerUid) {
+  const ownerEmail = process.env.SHOWCASE_OWNER_EMAIL;
+  const email = await getVerifiedEmail(request);
+  if (ownerEmail === undefined || email === null || email !== ownerEmail) {
     // eslint-disable-next-line no-restricted-syntax -- React Router requires throwing Response for route-level 404s
     throw new Response("Not found", { status: 404 });
   }

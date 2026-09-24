@@ -194,7 +194,7 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   },
   {
     command: "pnpm ops trigger all --dry-run",
-    note: "Dry-run dispatch of every ingest source through the Cloud Run /dispatch endpoint.",
+    note: "Dry-run dispatch of the 13 health-tracked sources (the full registry also includes 5 untracked ones) through the Cloud Run /dispatch endpoint.",
     title: "Trigger all sources (dry run)",
   },
 ];

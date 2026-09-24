@@ -104,7 +104,7 @@ vi.mock("~/lib/auth/identity.server", async (importOriginal) => {
           return Effect.fail(new actual.IdentityError({ message: "down", reason: "unavailable" }));
         }
         return cookie.startsWith("session:")
-          ? Effect.succeed({ isAnonymous: true, uid: cookie.slice("session:".length) })
+          ? Effect.succeed({ email: null, isAnonymous: true, uid: cookie.slice("session:".length) })
           : Effect.fail(new actual.IdentityError({ message: "bad", reason: "invalid" }));
       },
     }),

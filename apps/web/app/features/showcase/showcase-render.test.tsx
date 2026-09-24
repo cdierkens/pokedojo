@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { createRoutesStub } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("~/lib/auth/identity.server", () => ({ getVerifiedUid: vi.fn() }));
+vi.mock("~/lib/auth/identity.server", () => ({ getVerifiedEmail: vi.fn() }));
 vi.mock("~/lib/firebase.client", () => ({ auth: {}, ensureUser: vi.fn(), resetAuthBootstrap: vi.fn() }));
 
 import ShowcaseRoute from "~/routes/showcase";
