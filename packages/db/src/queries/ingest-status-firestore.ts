@@ -83,17 +83,18 @@ const decodeRuns = (params: {
 
 const latestRun = (db: FirebaseFirestore.Firestore, source: string): Effect.Effect<IngestRunDoc | null, FirestoreInfraError> =>
   Effect.gen(function* () {
+    // Bounded read: backed by the ingest-runs-source-started composite index
+    // (infra/ingest.ts), so a page load never fetches every historical run.
     const snapshot = yield* Effect.tryPromise({
       catch: (err) => classifyFirestoreError(`ingestStatus.latestRun(${source})`, err),
-      try: () => db.collection(INGEST_RUNS_COLLECTION).where("source", "==", source).get(),
+      try: () => db.collection(INGEST_RUNS_COLLECTION).where("source", "==", source).orderBy("startedAt", "desc").limit(1).get(),
     });
     const runs = yield* decodeRuns({
       collection: INGEST_RUNS_COLLECTION,
       docs: snapshot.docs.map((doc) => ({ data: doc.data(), id: doc.id })),
       operation: `ingestStatus.latestRun(${source})`,
     });
-    const sorted = [...runs].sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime());
-    return sorted[0] ?? null;
+    return runs[0] ?? null;
   });
 
 const activeRun = (db: FirebaseFirestore.Firestore, source: string): Effect.Effect<IngestRunDoc | null, FirestoreInfraError> =>

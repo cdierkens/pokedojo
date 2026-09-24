@@ -227,8 +227,7 @@ Trainer: 24
 4 Buddy-Buddy Poffin TWM 223
 2 Jamming Tower TWM 153
 4 Lillie's Determination MEG 119
-2 Night Stretcher SSP 251
-1 Professor Turo's Scenario PRE 121
+3 Night Stretcher SSP 251
 3 Rare Candy MEG 125
 4 Ultra Ball MEG 131
 
@@ -290,42 +289,62 @@ All Prize cards taken. me wins.`,
   },
   {
     body: `Setup
-Izunzun chose tails for the opening coin flip.
-cdierkens won the coin toss.
-cdierkens decided to go first.
-Izunzun drew 7 cards for the opening hand.
+Opponent chose heads for the opening coin flip.
+me won the coin toss.
+me decided to go first.
+me drew 7 cards for the opening hand.
 - 7 drawn cards.
-cdierkens drew 7 cards for the opening hand.
+   • Dreepy, Drakloak, Ultra Ball, Buddy-Buddy Poffin, Boss's Orders, Basic Psychic Energy, Basic Fire Energy
+Opponent drew 7 cards for the opening hand.
 - 7 drawn cards.
-   • Dipplin, Applin, Ultra Ball, Boss's Orders, Festival Grounds, Buddy-Buddy Poffin, Festival Grounds
-Izunzun played Munkidori to the Active Spot.
-cdierkens played Applin to the Active Spot.
+me played Dreepy to the Active Spot.
+Opponent played Munkidori to the Active Spot.
 
-cdierkens's Turn
-cdierkens drew Lillie's Determination.
-cdierkens played Buddy-Buddy Poffin.
-- cdierkens drew 2 cards and played them to the Bench.
-   • Grookey, Grookey
-- cdierkens shuffled their deck.
-cdierkens ended their turn.
+me's Turn
+me drew Basic Psychic Energy.
+me attached Basic Psychic Energy to Dreepy in the Active Spot.
+me played Buddy-Buddy Poffin.
+- me drew 2 cards and played them to the Bench.
+   • Drakloak, Dreepy
+- me shuffled their deck.
+me ended their turn.
 
-Izunzun's Turn
-Izunzun drew a card.
-Izunzun played Secret Box.
-- Izunzun discarded 3 cards.
+Opponent's Turn
+Opponent drew a card.
+Opponent played Secret Box.
+- Opponent discarded 3 cards.
    • Team Rocket's Petrel, Marnie's Grimmsnarl ex, Basic Darkness Energy
-- Izunzun drew 4 cards.
+- Opponent drew 4 cards.
    • Buddy-Buddy Poffin, Air Balloon, Lillie's Determination, Spikemuth Gym
-- Izunzun shuffled their deck.
-Izunzun played Buddy-Buddy Poffin.
-- Izunzun drew 2 cards and played them to the Bench.
-   • Snorunt, Budew
-- Izunzun shuffled their deck.
-Izunzun played Spikemuth Gym to the Stadium spot.
-Izunzun played Marnie's Impidimp to the Bench.
-Izunzun's Budew used Itchy Pollen on cdierkens's Applin for 10 damage.`,
-    name: "cdierkens vs Izunzun",
-    note: "A fuller log — the parser collects every opponent card and detects the opponent's archetype from what they played.",
+- Opponent shuffled their deck.
+Opponent played Marnie's Impidimp to the Bench.
+Opponent's Munkidori used Adrena-Brain on me's Dreepy for 10 damage.
+Opponent ended their turn.
+
+me's Turn
+me drew Drakloak.
+me played Rare Candy.
+me evolved Drakloak to Dragapult ex on the Bench.
+me attached Basic Fire Energy to Dragapult ex on the Bench.
+me's Dragapult ex used Phantom Dive on Opponent's Munkidori for 200 damage.
+Opponent's Munkidori was Knocked Out!
+me took a Prize card.
+A card was added to me's hand.
+me ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent's Budew used Itchy Pollen on me's Dragapult ex for 10 damage.
+Opponent ended their turn.
+
+me's Turn
+me drew Boss's Orders.
+me's Dragapult ex used Phantom Dive on Opponent's Budew for 200 damage.
+Opponent's Budew was Knocked Out!
+me took a Prize card.
+All Prize cards taken. me wins.`,
+    name: "Dragapult Dusknoir vs Toolbox",
+    note: "A fuller Dragapult game: set up Dreepy/Drakloak, evolve to Dragapult ex, KO through the opponent's board. Parses against the game's own log templates.",
   },
 ];
 

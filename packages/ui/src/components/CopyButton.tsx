@@ -27,6 +27,7 @@ export const CopyButton = React.forwardRef<HTMLButtonElement, CopyButtonProps>(
     ref,
   ) => {
     const [copied, setCopied] = useState(false);
+    const [copying, setCopying] = useState(false);
     const timer = useRef<null | ReturnType<typeof setTimeout>>(null);
 
     useEffect(
@@ -39,13 +40,17 @@ export const CopyButton = React.forwardRef<HTMLButtonElement, CopyButtonProps>(
     const handleCopy = () => {
       const write = navigator.clipboard?.writeText(value);
       if (write === undefined) return;
+      setCopying(true);
       void write.then(
         () => {
+          setCopying(false);
           setCopied(true);
           if (timer.current !== null) clearTimeout(timer.current);
           timer.current = setTimeout(() => setCopied(false), 2000);
         },
-        () => undefined,
+        () => {
+          setCopying(false);
+        },
       );
     };
 
@@ -53,6 +58,7 @@ export const CopyButton = React.forwardRef<HTMLButtonElement, CopyButtonProps>(
       <Button
         aria-label={copied ? copiedLabel : label}
         className={cn("gap-1.5", className)}
+        isLoading={copying}
         onClick={handleCopy}
         ref={ref}
         size={size}

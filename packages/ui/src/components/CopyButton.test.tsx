@@ -42,4 +42,23 @@ describe("CopyButton", () => {
 
     expect(screen.getByRole("button", { name: "Copy" })).toBeInTheDocument();
   });
+
+  it("shows a pending state while the write is in flight and is disabled", async () => {
+    const deferred = Promise.withResolvers<void>();
+    const writeText = vi.fn().mockReturnValue(deferred.promise);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    render(<CopyButton value="x" />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Copy" }));
+
+    const pending = screen.getByRole("button", { name: "Copy" });
+    expect(pending).toBeDisabled();
+
+    deferred.resolve();
+    await screen.findByRole("button", { name: "Copied" });
+    expect(screen.getByRole("button", { name: "Copied" })).not.toBeDisabled();
+  });
 });

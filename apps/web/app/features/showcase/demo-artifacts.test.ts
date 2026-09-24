@@ -1,5 +1,6 @@
 import { TRACKED_SOURCES } from "@pokedojo/db";
-import { parseDecklist } from "@pokedojo/logic";
+import { parseBattleLog, parseDecklist } from "@pokedojo/logic";
+import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { CLI_COMMANDS, DECKLISTS, GAME_LOGS, SEARCH_QUERIES, SOURCE_CATALOG, TALKING_POINTS } from "./demo-artifacts";
@@ -28,6 +29,15 @@ describe("showcase demo artifacts", () => {
       expect(log.body.startsWith("Setup")).toBe(true);
       expect(log.body.length).toBeGreaterThan(100);
     }
+  });
+
+  it("the fuller Dragapult log parses against the game's own templates", () => {
+    const log = GAME_LOGS[1];
+    expect(log).toBeDefined();
+    const result = Effect.runSync(
+      parseBattleLog(log.body, { localPlayerName: "me" }).pipe(Effect.either),
+    );
+    expect(result._tag).toBe("Right");
   });
 
   it("exposes copy-ready CLI commands and search queries", () => {

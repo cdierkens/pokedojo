@@ -38,6 +38,7 @@ function buildMockDb(rows: RunRow[]) {
     limit: (n: number) => ({
       get: async () => ({ docs: rows.filter((r) => predicates.every((p) => p(r))).slice(0, n).map(toDoc) }),
     }),
+    orderBy: () => chain(predicates),
     where: (field: string, op: string, value: unknown) =>
       chain([...predicates, op === "in" ? inArr(field as "status", value as readonly string[]) : eq(field as "source" | "status", value as string)]),
   });

@@ -135,7 +135,10 @@ function CardSearchSection() {
       </p>
       <div className="space-y-3">
         {SEARCH_QUERIES.map((q) => (
-          <CopyBlock key={q.query} label="Copy query" value={`${q.query}  →  ${q.result}`} />
+          <div className="space-y-1" key={q.query}>
+            <p className="text-xs text-content-subtle">{q.result}</p>
+            <CopyBlock label="Copy query" value={q.query} />
+          </div>
         ))}
       </div>
     </section>
