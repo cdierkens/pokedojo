@@ -18,7 +18,7 @@
 ## 2–5 · The Oracle
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph SRC["Sources (~20)"]
         S1["Limitless<br/>tournaments · decklists · matchups"]
         S2["TCGdex<br/>cards · sets"]
@@ -58,7 +58,7 @@ flowchart LR
 ## 9–13 · POC 2 — VOD → structured game
 
 ```mermaid
-flowchart LR
+flowchart TB
     VOD["YouTube VOD"] --> TR["Transcript<br/>stealth browser / InnerTube"]
     TR --> E["Pass 1 · Extraction<br/>raw game events"]
     E --> A["Pass 2 · Annotation<br/>board state + decision points"]
