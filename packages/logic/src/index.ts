@@ -14,6 +14,7 @@ export * from "./game-log/detect-archetype.js";
 export * from "./game-log/detect-players.js";
 export * from "./game-log/parse-battle-log.js";
 export * from "./game-log/summary.js";
+export * from "./game-log/template-matcher.js";
 export * from "./glossary.js";
 export * from "./kata-audit/index.js";
 export * from "./scenario-player/index.js";

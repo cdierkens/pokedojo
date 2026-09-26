@@ -6,9 +6,12 @@
  * matches lines against the whole set in specificity order.
  *
  * A "template" is any string with `[placeholderName]` slots. The set
- * that ships with this module is the English `blog_loc_*` bundle
- * observed in PTCG Live's public localization cache — the strings any
- * user sees when they click the in-app "Copy Log" button.
+ * that ships with this module is the `blog_loc_*` bundle for each
+ * supported locale, observed in PTCG Live's public localization cache —
+ * the strings any user sees when they click the in-app "Copy Log"
+ * button. All locales share the same 227 template keys; only the string
+ * values differ. The bundles are re-extractable from the game's
+ * `localization-cache/{datedSnapshot}/{locale}` tables.
  *
  * Specificity: sort by the number of *literal* (non-placeholder)
  * characters, descending. That way `[X] is now in the Active Spot.`
@@ -18,7 +21,25 @@
 
 import { Schema as S } from "effect";
 
-import blogTemplatesJson from "./templates/blog-templates.en.json" with {
+import blogTemplatesDeJson from "./templates/blog-templates.de.json" with {
+  type: "json",
+};
+import blogTemplatesEnJson from "./templates/blog-templates.en.json" with {
+  type: "json",
+};
+import blogTemplatesEsJson from "./templates/blog-templates.es.json" with {
+  type: "json",
+};
+import blogTemplatesEsLaJson from "./templates/blog-templates.es_la.json" with {
+  type: "json",
+};
+import blogTemplatesFrJson from "./templates/blog-templates.fr.json" with {
+  type: "json",
+};
+import blogTemplatesItJson from "./templates/blog-templates.it.json" with {
+  type: "json",
+};
+import blogTemplatesPtbrJson from "./templates/blog-templates.ptbr.json" with {
   type: "json",
 };
 
@@ -129,8 +150,114 @@ function escapeLiteral(text: string): string {
 export const englishBlogTemplates: TemplateBundle = S.decodeUnknownSync(
   TemplateBundleSchema,
   { onExcessProperty: "ignore" },
-)(blogTemplatesJson);
+)(blogTemplatesEnJson);
 
 /** Default matcher backed by the shipped English template bundle. */
 export const defaultTemplateMatcher: TemplateMatcher =
   createTemplateMatcher(englishBlogTemplates);
+
+// --- Locale support ---
+
+/** Locale codes PTCG Live ships battle-log bundles for. */
+export type BlogLocale = "de" | "en" | "es" | "es_la" | "fr" | "it" | "ptbr";
+
+export const ALL_BLOG_LOCALES: readonly BlogLocale[] = [
+  "en",
+  "de",
+  "es",
+  "es_la",
+  "fr",
+  "it",
+  "ptbr",
+] as const;
+
+const BLOG_LOCALE_BUNDLES: Record<BlogLocale, unknown> = {
+  de: blogTemplatesDeJson,
+  en: blogTemplatesEnJson,
+  es: blogTemplatesEsJson,
+  es_la: blogTemplatesEsLaJson,
+  fr: blogTemplatesFrJson,
+  it: blogTemplatesItJson,
+  ptbr: blogTemplatesPtbrJson,
+};
+
+const decodeBundle = (raw: unknown): TemplateBundle =>
+  S.decodeUnknownSync(TemplateBundleSchema, { onExcessProperty: "ignore" })(raw);
+
+/**
+ * Every locale's `blog_loc_*` template bundle. All locales share the
+ * same key set — only the string values differ.
+ */
+export const blogTemplateBundles: Readonly<Record<BlogLocale, TemplateBundle>> =
+  buildTemplateBundleRecord();
+
+/** Precompiled matcher per locale. */
+export const blogTemplateMatchers: Readonly<Record<BlogLocale, TemplateMatcher>> =
+  buildTemplateMatcherRecord(blogTemplateBundles);
+
+/**
+ * Detect which locale a battle-log export is in by scoring each locale's
+ * template matcher against the log's non-blank lines. The locale whose
+ * templates match the most lines wins. Blank lines are ignored.
+ *
+ * Locales that share headers (`es` vs `es_la` both start with
+ * `Preparación`) are disambiguated by the body lines, where the
+ * templates diverge. Unrecognisable logs default to `"en"`.
+ */
+export function detectBattleLogLanguage(log: string): BlogLocale {
+  const lines = log
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+
+  if (lines.length === 0) return "en";
+
+  let best: BlogLocale = "en";
+  let bestScore = -1;
+  for (const locale of ALL_BLOG_LOCALES) {
+    const score = matchScore(locale, lines);
+    if (score > bestScore) {
+      best = locale;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+function buildTemplateBundleRecord(): Record<BlogLocale, TemplateBundle> {
+  const record: Record<BlogLocale, TemplateBundle> = {
+    de: decodeBundle(BLOG_LOCALE_BUNDLES.de),
+    en: decodeBundle(BLOG_LOCALE_BUNDLES.en),
+    es: decodeBundle(BLOG_LOCALE_BUNDLES.es),
+    es_la: decodeBundle(BLOG_LOCALE_BUNDLES.es_la),
+    fr: decodeBundle(BLOG_LOCALE_BUNDLES.fr),
+    it: decodeBundle(BLOG_LOCALE_BUNDLES.it),
+    ptbr: decodeBundle(BLOG_LOCALE_BUNDLES.ptbr),
+  };
+  return record;
+}
+
+function buildTemplateMatcherRecord(
+  bundles: Readonly<Record<BlogLocale, TemplateBundle>>,
+): Record<BlogLocale, TemplateMatcher> {
+  const record: Record<BlogLocale, TemplateMatcher> = {
+    de: createTemplateMatcher(bundles.de),
+    en: createTemplateMatcher(bundles.en),
+    es: createTemplateMatcher(bundles.es),
+    es_la: createTemplateMatcher(bundles.es_la),
+    fr: createTemplateMatcher(bundles.fr),
+    it: createTemplateMatcher(bundles.it),
+    ptbr: createTemplateMatcher(bundles.ptbr),
+  };
+  return record;
+}
+
+/** How many lines of the log match at least one template for the locale. */
+function matchScore(locale: BlogLocale, lines: readonly string[]): number {
+  const matcher = blogTemplateMatchers[locale];
+  let score = 0;
+  for (const line of lines) {
+    if (matcher.match(line) !== null) score += 1;
+  }
+  return score;
+}

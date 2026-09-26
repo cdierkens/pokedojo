@@ -69,3 +69,30 @@ describe("parseBattleLog — golden regression", () => {
     }
   });
 });
+
+describe("parseBattleLog — locale option", () => {
+  it("parses a German log with locale: 'de'", () => {
+    const deLog = [
+      "Vorbereitung",
+      "Wonder_Squid hat den Münzwurf gewonnen.",
+      "Wonder_Squid möchte als Erster dran sein.",
+      "Wonder_Squid hat für die Starthand 7 Karten gezogen.",
+      "Wonder_Squid hat Slowpoke auf die Bank gelegt.",
+      "",
+      "Zug von Wonder_Squid",
+      "Wonder_Squid hat Slowpoke auf die Bank gelegt.",
+    ].join("\n");
+
+    const parsed = Effect.runSync(parseBattleLog(deLog, { locale: "de" }));
+    expect(parsed.phases[0]?.battlePhase).toBe("Setup");
+    expect(parsed.phases[1]?.battlePhase).toBe("Player");
+    expect(parsed.phases[1]?.plainTextPhaseTitle).toBe("Zug von Wonder_Squid");
+    expect(parsed.phases[1]?.mainEntries.length).toBe(1);
+  });
+
+  it("fails on an English line when forced to German", () => {
+    const enLog = "Setup\nWonder_Squid drew 7 cards for the opening hand.\n";
+    const exit = Effect.runSyncExit(parseBattleLog(enLog, { locale: "de" }));
+    expect(exit._tag).toBe("Failure");
+  });
+});

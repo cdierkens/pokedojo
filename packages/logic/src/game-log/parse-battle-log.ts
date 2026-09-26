@@ -44,7 +44,7 @@ import type {
 
 import { Data, Effect } from "effect";
 
-import { defaultTemplateMatcher, type TemplateMatcher } from "./template-matcher.js";
+import { type BlogLocale, blogTemplateMatchers, defaultTemplateMatcher, type TemplateMatcher } from "./template-matcher.js";
 
 const SUB_ENTRY_PREFIX = "- ";
 const SUB_STRING_PREFIX = "   • ";
@@ -55,8 +55,13 @@ const SUB_STRING_PREFIX = "   • ";
  * turns) into `Player` vs `Opponent` phase kinds. If omitted, the first
  * `phase_turn` we see is tagged `Player` — a coarse heuristic that matches
  * the local player going first.
+ *
+ * `locale` selects the template bundle used for matching. Defaults to the
+ * English bundle. Pass the detected locale to parse logs in other
+ * languages; see {@link detectBattleLogLanguage}.
  */
 export interface ParseBattleLogOptions {
+  readonly locale?: BlogLocale;
   readonly localPlayerName?: string;
   readonly matcher?: TemplateMatcher;
 }
@@ -107,7 +112,11 @@ export function parseBattleLog(
   options: ParseBattleLogOptions = {},
 ): Effect.Effect<BattleLog, UnmatchedBattleLogLineError> {
   return Effect.gen(function* () {
-    const matcher = options.matcher ?? defaultTemplateMatcher;
+    const matcher =
+      options.matcher ??
+      (options.locale === undefined
+        ? defaultTemplateMatcher
+        : blogTemplateMatchers[options.locale]);
     const lines = raw.split(/\r?\n/);
     const phases: MutablePhase[] = [];
     let currentPhase: MutablePhase | null = null;
