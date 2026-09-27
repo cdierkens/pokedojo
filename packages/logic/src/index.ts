@@ -10,6 +10,7 @@ export * from "./deck-audit/index.js";
 export * from "./decklist/index.js";
 export * from "./dojo/index.js";
 export * from "./format/index.js";
+export * from "./game-log/analyze-battle-log.js";
 export * from "./game-log/detect-archetype.js";
 export * from "./game-log/detect-players.js";
 export * from "./game-log/parse-battle-log.js";
