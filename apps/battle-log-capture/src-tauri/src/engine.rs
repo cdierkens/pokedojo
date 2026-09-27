@@ -124,13 +124,18 @@ pub fn run(app: AppHandle) {
                 // (~260ms) and can poll fast enough to beat the player's
                 // Continue click. Every FULL_FRAME_SWEEP_EVERY polls we fall
                 // back to a full-frame sweep, so a layout change can never make
-                // us miss the tab permanently.
+                // us miss the tab permanently. The sweep filters matches with
+                // is_results_screen_tab so a "BATTLE LOG" hit from the *drawer's*
+                // own tab (top of the screen) can't trigger a capture.
                 watch_polls = watch_polls.wrapping_add(1);
                 let needles = battle_log_needles();
                 let full_sweep = watch_polls % FULL_FRAME_SWEEP_EVERY == 0;
                 let mut hit: Option<TextMatch> = None;
                 if full_sweep {
-                    hit = text_recognizer.find_text(&frame, &needles).into_iter().next();
+                    hit = text_recognizer
+                        .find_text(&frame, &needles)
+                        .into_iter()
+                        .find(|m| is_results_screen_tab(m, &frame));
                 } else if let Some(crop) = crop_frame(&frame, battle_log_region()) {
                     if let Some(m) = text_recognizer.find_text(&crop.frame, &needles).into_iter().next() {
                         // Map the region-local match back to full-frame pixels.
@@ -365,6 +370,25 @@ fn finish_capture(
     *step_at = None;
 }
 
+/// Whether a "BATTLE LOG" OCR match corresponds to the results-screen tab
+/// (which lives in the bottom band of the window) rather than the Battle Log
+/// drawer's own tab (top-right, when the drawer is already open).
+///
+/// The periodic full-frame sweep scans everything, so without this guard a
+/// full sweep can match the drawer's header tab at the top of the screen and
+/// spuriously re-run the capture flow mid-match. The results-screen tab is a
+/// bottom tab-bar control and always sits low in the window (measured y≈81%),
+/// while the drawer's tab sits at the very top (y≈6%), so a lower-band
+/// threshold cleanly separates the two. Region-based detections are unaffected
+/// (the region is already in the bottom band).
+fn is_results_screen_tab(m: &TextMatch, frame: &Frame) -> bool {
+    if frame.height == 0 {
+        return true;
+    }
+    let center_y = m.y as f32 + m.height as f32 / 2.0;
+    center_y >= frame.height as f32 * 0.40
+}
+
 /// Whether a clipboard outcome means this match's log is in hand — either just
 /// saved, or already saved by an earlier read (the passive clipboard poll often
 /// wins the race with the click flow). An already-captured log is a *success*:
@@ -455,5 +479,24 @@ mod tests {
     #[test]
     fn no_log_is_the_only_failure() {
         assert!(!is_captured(&ClipboardCapture::NoLog));
+    }
+
+    #[test]
+    fn accepts_results_screen_tab_rejects_drawer_tab() {
+        // Real frame from a live capture: 2560x1496.
+        let frame = Frame { width: 2560, height: 1496, rgba: Vec::new() };
+        // Results-screen tab, measured at y=1215 h=19 (bottom band) -> accept.
+        let results = TextMatch { text: "BATTLE LOG".into(), x: 1223, y: 1215, width: 114, height: 18 };
+        assert!(is_results_screen_tab(&results, &frame));
+        // The drawer's own tab, measured at y=92 h=38 (top-right) -> reject.
+        let drawer = TextMatch { text: "BATTLE LOG".into(), x: 2072, y: 92, width: 201, height: 38 };
+        assert!(!is_results_screen_tab(&drawer, &frame));
+    }
+
+    #[test]
+    fn degenerate_frame_accepts_anywhere() {
+        let frame = Frame { width: 2560, height: 0, rgba: Vec::new() };
+        let m = TextMatch { text: "BATTLE LOG".into(), x: 0, y: 0, width: 10, height: 10 };
+        assert!(is_results_screen_tab(&m, &frame));
     }
 }
