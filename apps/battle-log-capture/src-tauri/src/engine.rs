@@ -5,7 +5,7 @@ use tauri::{AppHandle, Emitter};
 use tracing::{debug, error, info, warn};
 
 use crate::buttons::{battle_log_needles, export_needles};
-use crate::coords::{rect_center, window_to_screen, Point};
+use crate::coords::{frame_to_point_scale, rect_center, window_to_screen, Point};
 use crate::dedupe::SeenHashes;
 use crate::events::CaptureStatus;
 use crate::gate::looks_like_battle_log;
@@ -17,7 +17,7 @@ use crate::platform::permission::ScreenRecordingAccess;
 use crate::platform::store::FsLogStore;
 use crate::platform::window::XcapWindowProvider;
 use crate::ports::{
-    ClipboardReader, FrameCapturer, InputController, LogStore, ScreenCaptureAccess, TextMatch,
+    ClipboardReader, Frame, FrameCapturer, InputController, LogStore, ScreenCaptureAccess, TextMatch,
     TextRecognizer, WindowInfo, WindowProvider,
 };
 use crate::settings;
@@ -89,7 +89,7 @@ pub fn run(app: AppHandle) {
                     info!(x = m.x, y = m.y, w = m.width, h = m.height, text = %m.text, "Battle Log button found");
                     let detail = format!("{} at ({},{}) {}x{}", m.text, m.x, m.y, m.width, m.height);
                     advance(&app, &mut state, CaptureEvent::LogTabFound, "Results screen detected", Some(detail));
-                    let (sx, sy) = click_point(&window, &m);
+                    let (sx, sy) = click_point(&window, &frame, &m);
                     if let Err(e) = input.click(sx, sy) {
                         error!("failed to click Battle Log control: {e}");
                     } else {
@@ -104,7 +104,7 @@ pub fn run(app: AppHandle) {
                     info!(x = m.x, y = m.y, w = m.width, h = m.height, text = %m.text, "Export button found");
                     let detail = format!("{} at ({},{}) {}x{}", m.text, m.x, m.y, m.width, m.height);
                     advance(&app, &mut state, CaptureEvent::ExportFound, "Export button found", Some(detail));
-                    let (sx, sy) = click_point(&window, &m);
+                    let (sx, sy) = click_point(&window, &frame, &m);
                     if let Err(e) = input.click(sx, sy) {
                         error!("failed to click Export button: {e}");
                     } else {
@@ -186,8 +186,16 @@ fn advance(app: &AppHandle, state: &mut CaptureState, event: CaptureEvent, messa
     }
 }
 
-fn click_point(window: &WindowInfo, m: &TextMatch) -> (i32, i32) {
-    let center = rect_center(Point { x: m.x as i32, y: m.y as i32 }, (m.width, m.height));
-    let screen = window_to_screen(Point { x: window.x, y: window.y }, center);
+fn click_point(window: &WindowInfo, frame: &Frame, m: &TextMatch) -> (i32, i32) {
+    // OCR coordinates are in captured-frame pixels; window geometry and click
+    // targets are in points. On a Retina capture the frame is 2x, so divide
+    // before offsetting by the window origin.
+    let scale = frame_to_point_scale(frame.width, window.width);
+    let center_px = rect_center(Point { x: m.x as i32, y: m.y as i32 }, (m.width, m.height));
+    let center_pt = Point {
+        x: (center_px.x as f32 / scale).round() as i32,
+        y: (center_px.y as f32 / scale).round() as i32,
+    };
+    let screen = window_to_screen(Point { x: window.x, y: window.y }, center_pt);
     (screen.x, screen.y)
 }

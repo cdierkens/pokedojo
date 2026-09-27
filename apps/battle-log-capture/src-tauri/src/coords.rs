@@ -18,6 +18,19 @@ pub fn rect_center(top_left: Point, size: (u32, u32)) -> Point {
     }
 }
 
+/// Uniform scale from captured-frame pixels to window points. Screen capture on
+/// a Retina display returns 2x pixels while the window geometry (and hence
+/// `window.x`/`window.y` and click targets) is in points, so frame-local pixel
+/// coordinates must be divided by this before being offset by the window origin.
+/// Returns 1.0 when the frame is narrower than the window (defensive).
+pub fn frame_to_point_scale(frame_px: u32, window_pt: u32) -> f32 {
+    if frame_px == 0 || window_pt == 0 || frame_px <= window_pt {
+        1.0
+    } else {
+        frame_px as f32 / window_pt as f32
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -39,5 +52,24 @@ mod tests {
     fn rect_center_with_offset_top_left() {
         let top_left = Point { x: 10, y: 20 };
         assert_eq!(rect_center(top_left, (10, 10)), Point { x: 15, y: 25 });
+    }
+
+    #[test]
+    fn scale_is_one_on_non_retina() {
+        let s = frame_to_point_scale(1280, 1280);
+        assert!((s - 1.0).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn scale_is_two_on_retina_capture() {
+        let s = frame_to_point_scale(2560, 1280);
+        assert!((s - 2.0).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn scale_defensive_defaults_to_one() {
+        assert!((frame_to_point_scale(0, 1280) - 1.0).abs() < f32::EPSILON);
+        assert!((frame_to_point_scale(2560, 0) - 1.0).abs() < f32::EPSILON);
+        assert!((frame_to_point_scale(100, 1280) - 1.0).abs() < f32::EPSILON);
     }
 }
