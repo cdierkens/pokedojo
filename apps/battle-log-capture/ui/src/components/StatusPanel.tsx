@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { labelForState } from "../lib/capture-status";
 import { type CaptureStatusEvent, getCaptureState } from "../lib/tauri";
 
+const POLL_INTERVAL_MS = 2000;
+
 export function StatusPanel() {
   const [currentState, setCurrentState] = useState<null | string>(null);
   const [error, setError] = useState<null | string>(null);
@@ -15,7 +17,7 @@ export function StatusPanel() {
     getCaptureState()
       .then((state) => {
         if (!cancelled) {
-          setCurrentState(state);
+          setCurrentState((prev) => prev ?? state);
         }
       })
       .catch((err: unknown) => setError(String(err)));
@@ -26,8 +28,20 @@ export function StatusPanel() {
       setHistory((prev) => [status, ...prev].slice(0, 50));
     });
     unlisten.catch((err: unknown) => setError(String(err)));
+
+    const pollId = setInterval(() => {
+      getCaptureState()
+        .then((state) => {
+          if (!cancelled) {
+            setCurrentState((prev) => (prev === state ? prev : state));
+          }
+        })
+        .catch(() => undefined);
+    }, POLL_INTERVAL_MS);
+
     return () => {
       cancelled = true;
+      clearInterval(pollId);
       void unlisten.then((fn) => fn());
     };
   }, []);
