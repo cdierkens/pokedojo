@@ -6,6 +6,7 @@ pub mod engine;
 pub mod events;
 pub mod gate;
 pub mod logging;
+pub mod logname;
 pub mod logs;
 pub mod platform;
 pub mod ports;
