@@ -1,20 +1,23 @@
-/// Localized "Battle Log" and "Export" button labels, extracted from PTCG
-/// Live's translation cache (`localization-cache/{monthly}/{locale}`), keys
-/// `blog_loc_battle_log` and `deck_export`. Matching is case-insensitive, so
-/// the mixed casing observed in the source (some locales lowercase) is fine.
+/// Localized button labels for the four-step capture sequence, extracted from
+/// PTCG Live's translation cache (`localization-cache/{monthly}/{locale}`).
+/// Keys: `blog_loc_battle_log`, `deck_export`, `global_confirm`, `global_close`.
+/// Matching is case-insensitive, so the mixed casing observed in the source
+/// (some locales lowercase) is fine.
 pub struct ButtonLabels {
     pub battle_log: &'static str,
     pub export: &'static str,
+    pub confirm: &'static str,
+    pub close: &'static str,
 }
 
 pub const BUTTON_LABELS: &[(&str, ButtonLabels)] = &[
-    ("en",    ButtonLabels { battle_log: "Battle Log", export: "Export" }),
-    ("de",    ButtonLabels { battle_log: "Kampf-Protokoll", export: "Exportieren" }),
-    ("es",    ButtonLabels { battle_log: "registro del combate", export: "Exportar" }),
-    ("es_la", ButtonLabels { battle_log: "registro del combate", export: "Exportar" }),
-    ("fr",    ButtonLabels { battle_log: "Journal de combat", export: "Exporter" }),
-    ("it",    ButtonLabels { battle_log: "registro lotta", export: "Esporta" }),
-    ("ptbr",  ButtonLabels { battle_log: "Registro de Batalha", export: "Exportar" }),
+    ("en",    ButtonLabels { battle_log: "Battle Log",  export: "Export",     confirm: "Confirm",    close: "close" }),
+    ("de",    ButtonLabels { battle_log: "Kampf-Protokoll", export: "Exportieren", confirm: "Bestätigen", close: "Schließen" }),
+    ("es",    ButtonLabels { battle_log: "registro del combate", export: "Exportar", confirm: "confirmar", close: "cerrar" }),
+    ("es_la", ButtonLabels { battle_log: "registro del combate", export: "Exportar", confirm: "confirmar", close: "cerrar" }),
+    ("fr",    ButtonLabels { battle_log: "Journal de combat", export: "Exporter", confirm: "confirmer", close: "fermer" }),
+    ("it",    ButtonLabels { battle_log: "registro lotta", export: "Esporta", confirm: "conferma", close: "chiudi" }),
+    ("ptbr",  ButtonLabels { battle_log: "Registro de Batalha", export: "Exportar", confirm: "confirmar", close: "fechar" }),
 ];
 
 /// Needle set for the "Battle Log" (open-panel) button across all locales.
@@ -25,6 +28,16 @@ pub fn battle_log_needles() -> Vec<String> {
 /// Needle set for the "Export" button across all locales.
 pub fn export_needles() -> Vec<String> {
     BUTTON_LABELS.iter().map(|(_, l)| l.export.to_string()).collect()
+}
+
+/// Needle set for the "Confirm" dialog button across all locales.
+pub fn confirm_needles() -> Vec<String> {
+    BUTTON_LABELS.iter().map(|(_, l)| l.confirm.to_string()).collect()
+}
+
+/// Needle set for the "close" (dismiss) button across all locales.
+pub fn close_needles() -> Vec<String> {
+    BUTTON_LABELS.iter().map(|(_, l)| l.close.to_string()).collect()
 }
 
 #[cfg(test)]
@@ -43,5 +56,33 @@ mod tests {
         let needles = export_needles();
         assert!(needles.iter().any(|n| n == "Export"));
         assert!(needles.iter().any(|n| n == "Exportar"));
+    }
+
+    #[test]
+    fn confirm_needles_cover_english_and_german() {
+        let needles = confirm_needles();
+        assert!(needles.iter().any(|n| n == "Confirm"));
+        assert!(needles.iter().any(|n| n == "Bestätigen"));
+    }
+
+    #[test]
+    fn close_needles_cover_english_and_french() {
+        let needles = close_needles();
+        assert!(needles.iter().any(|n| n == "close"));
+        assert!(needles.iter().any(|n| n == "fermer"));
+    }
+
+    #[test]
+    fn every_locale_has_all_four_labels() {
+        for (locale, labels) in BUTTON_LABELS {
+            for (field, value) in [
+                ("battle_log", labels.battle_log),
+                ("export", labels.export),
+                ("confirm", labels.confirm),
+                ("close", labels.close),
+            ] {
+                assert!(!value.trim().is_empty(), "{locale} {field} must be non-empty");
+            }
+        }
     }
 }

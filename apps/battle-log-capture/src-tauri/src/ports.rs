@@ -31,6 +31,12 @@ pub trait InputController {
     fn click(&self, x: i32, y: i32) -> Result<(), String>;
 }
 
+/// Brings the game process to the foreground so a synthesized click is
+/// delivered to it rather than to whatever app is currently frontmost.
+pub trait WindowActivator {
+    fn activate_game(&self, process_name: &str) -> Result<(), String>;
+}
+
 pub trait ClipboardReader {
     fn read_text(&self) -> Option<String>;
 }

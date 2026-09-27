@@ -1,4 +1,8 @@
 /// Capture engine state machine. Pure — no side effects.
+///
+/// The in-game capture sequence is four steps: open the "Battle Log" tab, click
+/// "Export", confirm the dialog, then dismiss it. Each `*Found` event is an OCR
+/// detection and each `*Clicked` is the synthesized click that follows it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CaptureState {
     Idle,
@@ -8,6 +12,9 @@ pub enum CaptureState {
     PanelOpened,
     ExportDetected,
     ExportPressed,
+    ConfirmDetected,
+    ConfirmPressed,
+    CloseDetected,
     Captured,
 }
 
@@ -20,6 +27,10 @@ pub enum CaptureEvent {
     LogTabClicked,
     ExportFound,
     ExportClicked,
+    ConfirmFound,
+    ConfirmClicked,
+    CloseFound,
+    CloseClicked,
     LogCaptured,
     CooldownElapsed,
 }
@@ -47,8 +58,14 @@ pub fn next(state: CaptureState, event: CaptureEvent) -> CaptureState {
         (PanelOpened, WindowLost) => Idle,
         (ExportDetected, ExportClicked) => ExportPressed,
         (ExportDetected, WindowLost) => Idle,
-        (ExportPressed, LogCaptured) => Captured,
+        (ExportPressed, ConfirmFound) => ConfirmDetected,
         (ExportPressed, WindowLost) => Idle,
+        (ConfirmDetected, ConfirmClicked) => ConfirmPressed,
+        (ConfirmDetected, WindowLost) => Idle,
+        (ConfirmPressed, CloseFound) => CloseDetected,
+        (ConfirmPressed, WindowLost) => Idle,
+        (CloseDetected, CloseClicked) => Captured,
+        (CloseDetected, WindowLost) => Idle,
         (Captured, CooldownElapsed) => Watching,
         (Captured, WindowLost) => Idle,
         _ => state,
@@ -100,8 +117,23 @@ mod tests {
     }
 
     #[test]
-    fn export_pressed_to_captured_on_log_captured() {
-        assert_eq!(next(CaptureState::ExportPressed, CaptureEvent::LogCaptured), CaptureState::Captured);
+    fn export_pressed_to_confirm_detected_on_confirm_found() {
+        assert_eq!(next(CaptureState::ExportPressed, CaptureEvent::ConfirmFound), CaptureState::ConfirmDetected);
+    }
+
+    #[test]
+    fn confirm_detected_to_confirm_pressed_on_click() {
+        assert_eq!(next(CaptureState::ConfirmDetected, CaptureEvent::ConfirmClicked), CaptureState::ConfirmPressed);
+    }
+
+    #[test]
+    fn confirm_pressed_to_close_detected_on_close_found() {
+        assert_eq!(next(CaptureState::ConfirmPressed, CaptureEvent::CloseFound), CaptureState::CloseDetected);
+    }
+
+    #[test]
+    fn close_detected_to_captured_on_click() {
+        assert_eq!(next(CaptureState::CloseDetected, CaptureEvent::CloseClicked), CaptureState::Captured);
     }
 
     #[test]
@@ -111,17 +143,27 @@ mod tests {
 
     #[test]
     fn window_lost_returns_to_idle_from_any_active_state() {
-        assert_eq!(next(CaptureState::Watching, CaptureEvent::WindowLost), CaptureState::Idle);
-        assert_eq!(next(CaptureState::LogTabDetected, CaptureEvent::WindowLost), CaptureState::Idle);
-        assert_eq!(next(CaptureState::PanelOpened, CaptureEvent::WindowLost), CaptureState::Idle);
-        assert_eq!(next(CaptureState::ExportDetected, CaptureEvent::WindowLost), CaptureState::Idle);
-        assert_eq!(next(CaptureState::ExportPressed, CaptureEvent::WindowLost), CaptureState::Idle);
-        assert_eq!(next(CaptureState::Captured, CaptureEvent::WindowLost), CaptureState::Idle);
+        for state in [
+            CaptureState::Watching,
+            CaptureState::LogTabDetected,
+            CaptureState::PanelOpened,
+            CaptureState::ExportDetected,
+            CaptureState::ExportPressed,
+            CaptureState::ConfirmDetected,
+            CaptureState::ConfirmPressed,
+            CaptureState::CloseDetected,
+            CaptureState::Captured,
+        ] {
+            assert_eq!(next(state, CaptureEvent::WindowLost), CaptureState::Idle, "from {state}");
+        }
     }
 
     #[test]
     fn unknown_pairs_are_noops() {
         assert_eq!(next(CaptureState::Idle, CaptureEvent::LogCaptured), CaptureState::Idle);
         assert_eq!(next(CaptureState::Captured, CaptureEvent::LogTabFound), CaptureState::Captured);
+        // Out-of-order detections must not advance the machine.
+        assert_eq!(next(CaptureState::Watching, CaptureEvent::ExportFound), CaptureState::Watching);
+        assert_eq!(next(CaptureState::PanelOpened, CaptureEvent::ConfirmFound), CaptureState::PanelOpened);
     }
 }

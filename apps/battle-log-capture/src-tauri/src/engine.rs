@@ -4,32 +4,39 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
 use tracing::{debug, error, info, warn};
 
-use crate::buttons::{battle_log_needles, export_needles};
+use crate::buttons::{battle_log_needles, close_needles, confirm_needles, export_needles};
 use crate::coords::{frame_to_point_scale, rect_center, window_to_screen, Point};
 use crate::dedupe::SeenHashes;
 use crate::events::CaptureStatus;
 use crate::gate::looks_like_battle_log;
 use crate::platform::clipboard::ArboardClipboard;
 use crate::platform::frame::XcapFrameCapturer;
-use crate::platform::input::EnigoInput;
+use crate::platform::input::{EnigoInput, MacWindowActivator};
 use crate::platform::ocr::VisionTextRecognizer;
 use crate::platform::permission::ScreenRecordingAccess;
 use crate::platform::store::FsLogStore;
 use crate::platform::window::XcapWindowProvider;
 use crate::ports::{
     ClipboardReader, Frame, FrameCapturer, InputController, LogStore, ScreenCaptureAccess, TextMatch,
-    TextRecognizer, WindowInfo, WindowProvider,
+    TextRecognizer, WindowActivator, WindowInfo, WindowProvider,
 };
 use crate::settings;
 use crate::state::{next, CaptureEvent, CaptureState};
 
 /// Cooldown after a successful capture before scanning again.
 const COOLDOWN_SECS: u64 = 30;
-/// How long to wait for the log panel (and its Export button) after clicking
-/// the Battle Log control before giving up and returning to Watching.
-const PANEL_OPEN_TIMEOUT_SECS: u64 = 8;
+/// How long to wait for the next UI element to appear after a click before
+/// giving up on the current step and rescanning.
+const STEP_TIMEOUT_SECS: u64 = 8;
+/// Poll interval between frames. OCR is heavier than template matching, so a
+/// sub-second cadence is enough to feel instant.
+const POLL_MS: u64 = 600;
 /// Tauri event emitted on every state transition.
 const CAPTURE_STATUS_EVENT: &str = "capture-status";
+/// macOS process name of the game window, used to focus it before clicking.
+const GAME_PROCESS_NAME: &str = "Pokemon TCG Live";
+/// Settle time after raising the game window, before the synthesized click.
+const FOCUS_SETTLE_MS: u64 = 250;
 
 /// Background capture loop. Two-stage OCR flow: recognize the localized
 /// "Battle Log" control on the results screen and click it to open the log
@@ -43,6 +50,7 @@ pub fn run(app: AppHandle) {
     let frame_capturer = XcapFrameCapturer;
     let text_recognizer = VisionTextRecognizer;
     let input = EnigoInput;
+    let activator = MacWindowActivator;
     let clipboard = ArboardClipboard;
     let store = FsLogStore::new(output_dir.clone());
     let mut seen = SeenHashes::new();
@@ -51,7 +59,7 @@ pub fn run(app: AppHandle) {
     let mut permission_requested = false;
 
     let mut state = CaptureState::Idle;
-    let mut panel_opened_at: Option<Instant> = None;
+    let mut step_at: Option<Instant> = None;
 
     loop {
         if !screen_access.is_authorized() {
@@ -86,54 +94,121 @@ pub fn run(app: AppHandle) {
         match state {
             CaptureState::Watching => {
                 if let Some(m) = text_recognizer.find_text(&frame, &battle_log_needles()).into_iter().next() {
-                    info!(x = m.x, y = m.y, w = m.width, h = m.height, text = %m.text, "Battle Log button found");
+                    log_match("Battle Log", &m, &window, &frame);
                     let detail = format!("{} at ({},{}) {}x{}", m.text, m.x, m.y, m.width, m.height);
                     advance(&app, &mut state, CaptureEvent::LogTabFound, "Results screen detected", Some(detail));
-                    let (sx, sy) = click_point(&window, &frame, &m);
-                    if let Err(e) = input.click(sx, sy) {
-                        error!("failed to click Battle Log control: {e}");
-                    } else {
-                        advance(&app, &mut state, CaptureEvent::LogTabClicked, "Battle Log clicked", Some(format!("({}, {})", sx, sy)));
-                        panel_opened_at = Some(Instant::now());
+                    if click_with_focus(&activator, &input, &window, &frame, &m).is_ok() {
+                        advance(&app, &mut state, CaptureEvent::LogTabClicked, "Battle Log clicked", Some(format!("({})", click_point(&window, &frame, &m).0)));
+                        step_at = Some(Instant::now());
                         std::thread::sleep(Duration::from_millis(600));
                     }
                 }
             }
             CaptureState::PanelOpened => {
                 if let Some(m) = text_recognizer.find_text(&frame, &export_needles()).into_iter().next() {
-                    info!(x = m.x, y = m.y, w = m.width, h = m.height, text = %m.text, "Export button found");
+                    log_match("Export", &m, &window, &frame);
                     let detail = format!("{} at ({},{}) {}x{}", m.text, m.x, m.y, m.width, m.height);
                     advance(&app, &mut state, CaptureEvent::ExportFound, "Export button found", Some(detail));
-                    let (sx, sy) = click_point(&window, &frame, &m);
-                    if let Err(e) = input.click(sx, sy) {
-                        error!("failed to click Export button: {e}");
-                    } else {
-                        advance(&app, &mut state, CaptureEvent::ExportClicked, "Export clicked", Some(format!("({}, {})", sx, sy)));
+                    if click_with_focus(&activator, &input, &window, &frame, &m).is_ok() {
+                        advance(&app, &mut state, CaptureEvent::ExportClicked, "Export clicked", Some(format!("({})", click_point(&window, &frame, &m).0)));
+                        step_at = Some(Instant::now());
                         std::thread::sleep(Duration::from_millis(800));
+                    }
+                }
+            }
+            CaptureState::ExportPressed => {
+                // Export opens a confirmation dialog before copying to clipboard.
+                if let Some(m) = text_recognizer.find_text(&frame, &confirm_needles()).into_iter().next() {
+                    log_match("Confirm", &m, &window, &frame);
+                    let detail = format!("{} at ({},{}) {}x{}", m.text, m.x, m.y, m.width, m.height);
+                    advance(&app, &mut state, CaptureEvent::ConfirmFound, "Confirm dialog found", Some(detail));
+                    if click_with_focus(&activator, &input, &window, &frame, &m).is_ok() {
+                        advance(&app, &mut state, CaptureEvent::ConfirmClicked, "Confirm clicked", Some(format!("({})", click_point(&window, &frame, &m).0)));
+                        step_at = Some(Instant::now());
+                        std::thread::sleep(Duration::from_millis(800));
+                    }
+                } else if let Some(t) = step_at {
+                    if t.elapsed() > Duration::from_secs(STEP_TIMEOUT_SECS) {
+                        // No confirm dialog — some builds export directly. Fall
+                        // through to capture whatever is on the clipboard.
                         if let Some(path) = capture_clipboard(&clipboard, &store, &mut seen) {
                             advance(&app, &mut state, CaptureEvent::LogCaptured, "Battle log captured and saved", Some(path));
                             std::thread::sleep(Duration::from_secs(COOLDOWN_SECS));
                             advance(&app, &mut state, CaptureEvent::CooldownElapsed, "Cooldown finished", None);
-                            panel_opened_at = None;
-                        } else {
-                            debug!("no new battle log captured after clicking Export; returning to Watching");
-                            state = CaptureState::Watching;
-                            panel_opened_at = None;
                         }
+                        reset_to_watching(&mut state, &mut step_at);
                     }
-                } else if let Some(t) = panel_opened_at {
-                    if t.elapsed() > Duration::from_secs(PANEL_OPEN_TIMEOUT_SECS) {
-                        warn!("log panel did not open in time; returning to Watching");
-                        state = CaptureState::Watching;
-                        panel_opened_at = None;
+                }
+            }
+            CaptureState::ConfirmPressed => {
+                if let Some(m) = text_recognizer.find_text(&frame, &close_needles()).into_iter().next() {
+                    log_match("Close", &m, &window, &frame);
+                    let detail = format!("{} at ({},{}) {}x{}", m.text, m.x, m.y, m.width, m.height);
+                    advance(&app, &mut state, CaptureEvent::CloseFound, "Close button found", Some(detail));
+                    if click_with_focus(&activator, &input, &window, &frame, &m).is_ok() {
+                        advance(&app, &mut state, CaptureEvent::CloseClicked, "Close clicked", Some(format!("({})", click_point(&window, &frame, &m).0)));
+                        if let Some(path) = capture_clipboard(&clipboard, &store, &mut seen) {
+                            advance(&app, &mut state, CaptureEvent::LogCaptured, "Battle log captured and saved", Some(path));
+                            std::thread::sleep(Duration::from_secs(COOLDOWN_SECS));
+                            advance(&app, &mut state, CaptureEvent::CooldownElapsed, "Cooldown finished", None);
+                        }
+                        reset_to_watching(&mut state, &mut step_at);
+                    }
+                } else if let Some(t) = step_at {
+                    if t.elapsed() > Duration::from_secs(STEP_TIMEOUT_SECS) {
+                        // Dialog auto-dismissed; the clipboard is authoritative.
+                        if let Some(path) = capture_clipboard(&clipboard, &store, &mut seen) {
+                            advance(&app, &mut state, CaptureEvent::LogCaptured, "Battle log captured and saved", Some(path));
+                            std::thread::sleep(Duration::from_secs(COOLDOWN_SECS));
+                            advance(&app, &mut state, CaptureEvent::CooldownElapsed, "Cooldown finished", None);
+                        }
+                        reset_to_watching(&mut state, &mut step_at);
                     }
                 }
             }
             _ => {}
         }
 
-        std::thread::sleep(Duration::from_secs(1));
+        // A step that never found its target within the timeout falls back to
+        // scanning for the Battle Log tab again.
+        if let Some(t) = step_at {
+            if t.elapsed() > Duration::from_secs(STEP_TIMEOUT_SECS) {
+                if matches!(state, CaptureState::LogTabDetected | CaptureState::ExportDetected | CaptureState::ConfirmDetected | CaptureState::CloseDetected) {
+                    warn!(state = %state, "capture step timed out; returning to Watching");
+                    reset_to_watching(&mut state, &mut step_at);
+                }
+            }
+        }
+
+        std::thread::sleep(Duration::from_millis(POLL_MS));
     }
+}
+
+fn log_match(label: &str, m: &TextMatch, window: &WindowInfo, frame: &Frame) {
+    let (cx, cy) = click_point(window, frame, m);
+    info!(label, text = %m.text, x = m.x, y = m.y, w = m.width, h = m.height, click_x = cx, click_y = cy, frame_w = frame.width, win_w = window.width, scale = frame_to_point_scale(frame.width, window.width), "button found");
+}
+
+fn reset_to_watching(state: &mut CaptureState, step_at: &mut Option<Instant>) {
+    *state = CaptureState::Watching;
+    *step_at = None;
+}
+
+/// Raise the game window, then synthesize the click so it lands on the game
+/// rather than on whatever app is currently frontmost.
+fn click_with_focus(
+    activator: &MacWindowActivator,
+    input: &EnigoInput,
+    window: &WindowInfo,
+    frame: &Frame,
+    m: &TextMatch,
+) -> Result<(), String> {
+    if let Err(e) = activator.activate_game(GAME_PROCESS_NAME) {
+        warn!("failed to focus game window: {e}");
+    }
+    std::thread::sleep(Duration::from_millis(FOCUS_SETTLE_MS));
+    let (x, y) = click_point(window, frame, m);
+    input.click(x, y)
 }
 
 /// Reads the clipboard, validates it looks like a battle log, dedupes, and
