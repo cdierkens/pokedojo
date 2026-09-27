@@ -163,6 +163,18 @@ pub fn run(app: AppHandle) {
                 // position once the drawer has had a moment to open.
                 if let Some(t) = step_at {
                     if t.elapsed() >= Duration::from_millis(DRAWER_SETTLE_MS) {
+                        // Clear the clipboard *before* Export so that whatever
+                        // lands on it afterwards is unambiguously this match's
+                        // log. Otherwise a leftover log from a previous match
+                        // can sit on the clipboard, and if the Export click
+                        // fails to copy, the engine reads that stale log, sees
+                        // it as "already captured", and falsely reports success
+                        // while saving nothing.
+                        if clipboard.clear() {
+                            info!("cleared clipboard before Export");
+                        } else {
+                            warn!("failed to clear clipboard before Export");
+                        }
                         let (cx, cy) = relative_click(&window, &export_icon());
                         info!(label = "Export icon", click_x = cx, click_y = cy, "clicking fixed-position Export icon");
                         advance(&app, &mut state, CaptureEvent::ExportFound, "Export icon targeted", Some(format!("({}, {})", cx, cy)));
