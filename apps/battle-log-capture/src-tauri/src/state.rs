@@ -18,6 +18,12 @@ pub enum CaptureEvent {
     CooldownElapsed,
 }
 
+impl std::fmt::Display for CaptureState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
 /// Advance the capture state machine. Unknown (state, event) pairs are no-ops.
 pub fn next(state: CaptureState, event: CaptureEvent) -> CaptureState {
     use CaptureEvent::*;

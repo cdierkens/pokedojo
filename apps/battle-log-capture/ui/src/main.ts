@@ -1,9 +1,17 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 
 interface Settings {
   player_name: string;
   output_dir: string;
   reference_width: number;
+}
+
+interface CaptureStatus {
+  state: string;
+  message: string;
+  detail: string | null;
+  ts: number;
 }
 
 const form = document.getElementById("settings-form") as HTMLFormElement;
@@ -12,6 +20,10 @@ const outputDir = document.getElementById("output-dir") as HTMLInputElement;
 const referenceWidth = document.getElementById("reference-width") as HTMLInputElement;
 const captureButton = document.getElementById("capture-reference") as HTMLButtonElement;
 const status = document.getElementById("status") as HTMLParagraphElement;
+const log = document.getElementById("capture-log");
+if (log === null) {
+  throw new Error("#capture-log element not found");
+}
 
 function setStatus(message: string): void {
   status.textContent = message;
@@ -26,6 +38,22 @@ async function loadSettings(): Promise<void> {
   } catch (err) {
     setStatus(`Failed to load settings: ${err}`);
   }
+}
+
+async function initLog(): Promise<void> {
+  await listen<CaptureStatus>("capture-status", (event) => {
+    const line = document.createElement("div");
+    const time = new Date(event.payload.ts).toLocaleTimeString();
+    const detail =
+      event.payload.detail === null || event.payload.detail === ""
+        ? ""
+        : ` — ${event.payload.detail}`;
+    line.textContent = `${time} [${event.payload.state}] ${event.payload.message}${detail}`;
+    log.prepend(line);
+    while (log.children.length > 50) {
+      log.removeChild(log.lastChild);
+    }
+  });
 }
 
 form.addEventListener("submit", async (event) => {
@@ -53,3 +81,4 @@ captureButton.addEventListener("click", async () => {
 });
 
 void loadSettings();
+void initLog();

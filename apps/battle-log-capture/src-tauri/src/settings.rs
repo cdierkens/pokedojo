@@ -28,7 +28,7 @@ fn default_player_name() -> String {
 }
 
 fn default_output_dir() -> String {
-    home_dir().join(".ptcgl-battle-logs").to_string_lossy().to_string()
+    base_dir().to_string_lossy().to_string()
 }
 
 fn default_reference_width() -> u32 {
@@ -36,7 +36,7 @@ fn default_reference_width() -> u32 {
 }
 
 pub fn settings_path() -> PathBuf {
-    home_dir().join(".ptcgl-battle-logs").join("settings.json")
+    base_dir().join("settings.json")
 }
 
 pub fn load() -> Settings {
@@ -56,7 +56,11 @@ pub fn save(settings: &Settings) -> Result<(), String> {
 }
 
 pub fn reference_dir() -> PathBuf {
-    settings_path().parent().unwrap_or(&home_dir()).join("reference")
+    base_dir().join("reference")
+}
+
+pub fn base_dir() -> PathBuf {
+    home_dir().join(".ptcgl-battle-logs")
 }
 
 fn home_dir() -> PathBuf {

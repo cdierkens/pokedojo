@@ -36,5 +36,6 @@ pub trait ClipboardReader {
 }
 
 pub trait LogStore {
-    fn save(&self, text: &str) -> Result<(), String>;
+    /// Save the battle-log text, returning the written file path on success.
+    fn save(&self, text: &str) -> Result<String, String>;
 }
