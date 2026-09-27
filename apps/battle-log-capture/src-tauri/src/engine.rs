@@ -13,9 +13,10 @@ use crate::gate::looks_like_battle_log;
 use crate::platform::clipboard::ArboardClipboard;
 use crate::platform::frame::XcapFrameCapturer;
 use crate::platform::input::EnigoInput;
+use crate::platform::permission::ScreenRecordingAccess;
 use crate::platform::store::FsLogStore;
 use crate::platform::window::XcapWindowProvider;
-use crate::ports::{ClipboardReader, FrameCapturer, InputController, LogStore, WindowProvider};
+use crate::ports::{ClipboardReader, FrameCapturer, InputController, LogStore, ScreenCaptureAccess, WindowProvider};
 use crate::settings;
 use crate::state::{next, CaptureEvent, CaptureState};
 
@@ -41,8 +42,21 @@ pub fn run(app: AppHandle) {
     let template = load_template(&output_dir.join("reference/export_button.png"));
 
     let mut state = CaptureState::Idle;
+    let screen_access = ScreenRecordingAccess;
+    let mut permission_requested = false;
 
     loop {
+        if !screen_access.is_authorized() {
+            if !permission_requested {
+                screen_access.request();
+                permission_requested = true;
+            }
+            advance(&app, &mut state, CaptureEvent::PermissionDenied, "Screen Recording permission required", Some("grant access in System Settings > Privacy & Security > Screen Recording".to_string()));
+            std::thread::sleep(Duration::from_secs(5));
+            continue;
+        }
+        permission_requested = false;
+
         let Some(window) = window_provider.find_game_window() else {
             advance(&app, &mut state, CaptureEvent::WindowLost, "Waiting for game window", None);
             std::thread::sleep(Duration::from_secs(1));
@@ -134,7 +148,7 @@ fn advance(app: &AppHandle, state: &mut CaptureState, event: CaptureEvent, messa
     *state = next_state;
     let status = CaptureStatus::new(next_state, message, detail);
     match event {
-        CaptureEvent::WindowLost => warn!(state = %status.state, "{}", status.message),
+        CaptureEvent::WindowLost | CaptureEvent::PermissionDenied => warn!(state = %status.state, "{}", status.message),
         _ => info!(state = %status.state, detail = status.detail.as_deref().unwrap_or(""), "{}", status.message),
     }
     if let Err(e) = app.emit(CAPTURE_STATUS_EVENT, &status) {

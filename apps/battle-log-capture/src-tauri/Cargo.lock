@@ -393,6 +393,7 @@ dependencies = [
  "enigo",
  "image",
  "imageproc",
+ "objc2-core-graphics",
  "serde",
  "serde_json",
  "sha2",

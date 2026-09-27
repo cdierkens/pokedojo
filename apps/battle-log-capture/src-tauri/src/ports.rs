@@ -39,3 +39,13 @@ pub trait LogStore {
     /// Save the battle-log text, returning the written file path on success.
     fn save(&self, text: &str) -> Result<String, String>;
 }
+
+/// Screen-recording authorization (macOS). On other platforms this is always
+/// authorized, so the concrete implementation reports `true`.
+pub trait ScreenCaptureAccess {
+    /// True if the OS has granted screen-recording access.
+    fn is_authorized(&self) -> bool;
+    /// Request authorization, triggering the OS prompt if undetermined.
+    /// Returns true if authorized after the call.
+    fn request(&self) -> bool;
+}

@@ -6,6 +6,7 @@ pub enum CaptureState {
     Detected,
     Clicked,
     Captured,
+    PermissionRequired,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -16,6 +17,7 @@ pub enum CaptureEvent {
     ButtonClicked,
     LogCaptured,
     CooldownElapsed,
+    PermissionDenied,
 }
 
 impl std::fmt::Display for CaptureState {
@@ -30,6 +32,9 @@ pub fn next(state: CaptureState, event: CaptureEvent) -> CaptureState {
     use CaptureState::*;
     match (state, event) {
         (Idle, WindowFound) => Watching,
+        (Idle, PermissionDenied) => PermissionRequired,
+        (PermissionRequired, WindowFound) => Watching,
+        (PermissionRequired, WindowLost) => Idle,
         (Watching, ResultsScreenDetected) => Detected,
         (Watching, WindowLost) => Idle,
         (Detected, ButtonClicked) => Clicked,
@@ -83,5 +88,20 @@ mod tests {
     fn unknown_pairs_are_noops() {
         assert_eq!(next(CaptureState::Idle, CaptureEvent::LogCaptured), CaptureState::Idle);
         assert_eq!(next(CaptureState::Captured, CaptureEvent::ResultsScreenDetected), CaptureState::Captured);
+    }
+
+    #[test]
+    fn idle_to_permission_required_on_denied() {
+        assert_eq!(next(CaptureState::Idle, CaptureEvent::PermissionDenied), CaptureState::PermissionRequired);
+    }
+
+    #[test]
+    fn permission_required_to_watching_on_window_found() {
+        assert_eq!(next(CaptureState::PermissionRequired, CaptureEvent::WindowFound), CaptureState::Watching);
+    }
+
+    #[test]
+    fn permission_required_to_idle_on_window_lost() {
+        assert_eq!(next(CaptureState::PermissionRequired, CaptureEvent::WindowLost), CaptureState::Idle);
     }
 }
