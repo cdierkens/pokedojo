@@ -13,9 +13,8 @@ use crate::platform::input::EnigoInput;
 use crate::platform::store::FsLogStore;
 use crate::platform::window::XcapWindowProvider;
 use crate::ports::{ClipboardReader, FrameCapturer, InputController, LogStore, WindowProvider};
+use crate::settings;
 
-/// Reference resolution width the button template was captured at.
-const REFERENCE_WIDTH: f32 = 1920.0;
 /// Cooldown after a successful capture before scanning again.
 const COOLDOWN_SECS: u64 = 30;
 
@@ -24,14 +23,18 @@ const COOLDOWN_SECS: u64 = 30;
 /// saves the resulting clipboard battle log. Without a template, it degrades to
 /// clipboard-only capture.
 pub fn run() {
+    let settings = settings::load();
+    let reference_width = settings.reference_width as f32;
+    let output_dir = PathBuf::from(&settings.output_dir);
+
     let window_provider = XcapWindowProvider::new("pokémon");
     let frame_capturer = XcapFrameCapturer;
     let input = EnigoInput;
     let clipboard = ArboardClipboard;
-    let store = FsLogStore::new(home_dir().join(".ptcgl-battle-logs"));
+    let store = FsLogStore::new(output_dir.clone());
     let mut seen = SeenHashes::new();
 
-    let template = load_template(&home_dir().join(".ptcgl-battle-logs/reference/export_button.png"));
+    let template = load_template(&output_dir.join("reference/export_button.png"));
 
     loop {
         let Some(window) = window_provider.find_game_window() else {
@@ -45,7 +48,7 @@ pub fn run() {
                     std::thread::sleep(Duration::from_secs(1));
                     continue;
                 };
-                let scale = frame.width as f32 / REFERENCE_WIDTH;
+                let scale = frame.width as f32 / reference_width;
                 let Some(m) = find_button(&rgba, template, scale) else {
                     std::thread::sleep(Duration::from_secs(1));
                     continue;
@@ -76,10 +79,4 @@ fn capture_clipboard(clipboard: &ArboardClipboard, store: &FsLogStore, seen: &mu
 
 fn load_template(path: &Path) -> Option<RgbaImage> {
     image::open(path).ok().map(|img| img.to_rgba8())
-}
-
-fn home_dir() -> PathBuf {
-    std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("."))
 }
