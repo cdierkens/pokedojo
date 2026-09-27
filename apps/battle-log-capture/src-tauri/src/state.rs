@@ -8,9 +8,6 @@ pub enum CaptureState {
     Idle,
     PermissionRequired,
     Watching,
-    /// The end-of-match result banner rendered. A results screen is imminent but
-    /// the Battle Log tab may not be clickable yet, so we scan faster here.
-    ResultsImminent,
     LogTabDetected,
     PanelOpened,
     ExportDetected,
@@ -42,8 +39,6 @@ pub enum CaptureEvent {
     CooldownElapsed,
     /// The results screen is no longer showing; arm for the next match.
     ResultsScreenDismissed,
-    /// The end-of-match result banner rendered (a capture is imminent).
-    MatchEnded,
 }
 
 impl std::fmt::Display for CaptureState {
@@ -62,10 +57,7 @@ pub fn next(state: CaptureState, event: CaptureEvent) -> CaptureState {
         (PermissionRequired, WindowFound) => Watching,
         (PermissionRequired, WindowLost) => Idle,
         (Watching, LogTabFound) => LogTabDetected,
-        (Watching, MatchEnded) => ResultsImminent,
         (Watching, WindowLost) => Idle,
-        (ResultsImminent, LogTabFound) => LogTabDetected,
-        (ResultsImminent, WindowLost) => Idle,
         (LogTabDetected, LogTabClicked) => PanelOpened,
         (LogTabDetected, WindowLost) => Idle,
         (PanelOpened, ExportFound) => ExportDetected,
@@ -167,23 +159,9 @@ mod tests {
     }
 
     #[test]
-    fn match_end_banner_arms_before_the_battle_log_tab_appears() {
-        assert_eq!(next(CaptureState::Watching, CaptureEvent::MatchEnded), CaptureState::ResultsImminent);
-        // The tab can still be found once it renders.
-        assert_eq!(next(CaptureState::ResultsImminent, CaptureEvent::LogTabFound), CaptureState::LogTabDetected);
-    }
-
-    #[test]
-    fn results_imminent_does_not_capture_on_its_own() {
-        // No capture without seeing the Battle Log tab.
-        assert_eq!(next(CaptureState::ResultsImminent, CaptureEvent::LogTabClicked), CaptureState::ResultsImminent);
-    }
-
-    #[test]
     fn window_lost_returns_to_idle_from_any_active_state() {
         for state in [
             CaptureState::Watching,
-            CaptureState::ResultsImminent,
             CaptureState::LogTabDetected,
             CaptureState::PanelOpened,
             CaptureState::ExportDetected,

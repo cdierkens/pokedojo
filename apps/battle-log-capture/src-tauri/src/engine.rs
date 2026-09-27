@@ -5,10 +5,10 @@ use tauri::{AppHandle, Emitter};
 use tracing::{debug, error, info, warn};
 
 use crate::buttons::{
-    battle_log_needles, close_icon, confirm_needles, export_copied_needles, export_icon,
-    match_end_needles, RelativePoint,
+    battle_log_needles, battle_log_region, close_icon, confirm_needles, export_copied_needles,
+    export_icon, RelativePoint,
 };
-use crate::coords::{frame_to_point_scale, rect_center, window_to_screen, Point};
+use crate::coords::{crop_frame, frame_to_point_scale, rect_center, window_to_screen, Point};
 use crate::dedupe::SeenHashes;
 use crate::events::CaptureStatus;
 use crate::gate::looks_like_battle_log;
@@ -32,11 +32,15 @@ const STEP_TIMEOUT_SECS: u64 = 8;
 /// Poll interval between frames. OCR is heavier than template matching, so a
 /// sub-second cadence is enough to feel instant.
 const POLL_MS: u64 = 600;
-/// Faster poll used once the match-end banner is seen and the results screen is
-/// imminent, so the Battle Log tab is grabbed the instant it is clickable. Also
-/// used while waiting for the short-lived "Export Copied!" toast (measured to
-/// live ~400-600ms), so we sample it several times before it fades.
+/// Faster poll used while watching and while a capture step is transient: the
+/// short-lived "Export Copied!" toast lives ~400-600ms, and while watching we
+/// only OCR a small region (~60ms) so a tight cadence is still cheap. This is
+/// what lets us catch the results screen before the player reaches Continue.
 const POLL_FAST_MS: u64 = 120;
+/// Every Nth watch poll we sweep the whole frame instead of the small region, as
+/// a safety net in case the Battle Log tab ever renders outside its measured
+/// region (different locale layout, resized window).
+const FULL_FRAME_SWEEP_EVERY: u32 = 15;
 /// Tauri event emitted on every state transition.
 const CAPTURE_STATUS_EVENT: &str = "capture-status";
 /// macOS process name of the game window, used to focus it before clicking.
@@ -76,6 +80,7 @@ pub fn run(app: AppHandle) {
     let mut state = CaptureState::Idle;
     let mut step_at: Option<Instant> = None;
     let mut results_clear_polls: u32 = 0;
+    let mut watch_polls: u32 = 0;
 
     loop {
         if !screen_access.is_authorized() {
@@ -108,18 +113,35 @@ pub fn run(app: AppHandle) {
         };
 
         match state {
-            CaptureState::Watching | CaptureState::ResultsImminent => {
-                // Pre-signal: the end-of-match banner ("Opponent conceded",
-                // "Victory", ...) renders before the Battle Log tab is
-                // clickable. Seeing it moves us to ResultsImminent, where we
-                // poll faster so we grab the tab the instant it appears.
-                if matches!(state, CaptureState::Watching) {
-                    if let Some(m) = text_recognizer.find_text_containing(&frame, &match_end_needles()).into_iter().next() {
-                        info!(text = %m.text, "match-end banner seen; results screen imminent");
-                        advance(&app, &mut state, CaptureEvent::MatchEnded, "Match ended (result banner seen)", Some(m.text.clone()));
+            CaptureState::Watching => {
+                // The Battle Log tab is the earliest reliable signal that a
+                // match has ended — every other result string (the reason
+                // lines, the victory/defeat banner) renders on the same results
+                // screen, so there is no usable pre-results signal to arm on.
+                //
+                // The tab renders at a fixed spot on the results screen, so we
+                // OCR only that small region (~60ms) instead of the whole frame
+                // (~260ms) and can poll fast enough to beat the player's
+                // Continue click. Every FULL_FRAME_SWEEP_EVERY polls we fall
+                // back to a full-frame sweep, so a layout change can never make
+                // us miss the tab permanently.
+                watch_polls = watch_polls.wrapping_add(1);
+                let needles = battle_log_needles();
+                let full_sweep = watch_polls % FULL_FRAME_SWEEP_EVERY == 0;
+                let mut hit: Option<TextMatch> = None;
+                if full_sweep {
+                    hit = text_recognizer.find_text(&frame, &needles).into_iter().next();
+                } else if let Some(crop) = crop_frame(&frame, battle_log_region()) {
+                    if let Some(m) = text_recognizer.find_text(&crop.frame, &needles).into_iter().next() {
+                        // Map the region-local match back to full-frame pixels.
+                        hit = Some(TextMatch {
+                            x: m.x + crop.origin_x,
+                            y: m.y + crop.origin_y,
+                            ..m
+                        });
                     }
                 }
-                if let Some(m) = text_recognizer.find_text(&frame, &battle_log_needles()).into_iter().next() {
+                if let Some(m) = hit {
                     log_match("Battle Log", &m, &window, &frame);
                     let detail = format!("{} at ({},{}) {}x{}", m.text, m.x, m.y, m.width, m.height);
                     advance(&app, &mut state, CaptureEvent::LogTabFound, "Results screen detected", Some(detail));
@@ -147,14 +169,18 @@ pub fn run(app: AppHandle) {
                 }
             }
             CaptureState::ExportPressed => {
-                // After Export is clicked, the game shows an "Export Copied!"
-                // toast once the log is on the clipboard. That toast is the
-                // positive signal we capture on. Some builds instead show a
-                // "Confirm" dialog first, so handle both.
-                if let Some(m) = text_recognizer.find_text_containing(&frame, &export_copied_needles()).into_iter().next() {
+                // The clipboard is ground truth and updates the instant Export
+                // is clicked, so read it aggressively (~120ms) rather than
+                // waiting for the short-lived "Export Copied!" toast, which is
+                // easy to miss and previously cost ~18s. The toast and a
+                // possible Confirm dialog are still handled as secondary
+                // signals.
+                if let Some(path) = capture_clipboard(&clipboard, &store, &mut seen) {
+                    advance(&app, &mut state, CaptureEvent::ConfirmFound, "Battle log on clipboard", Some(path.clone()));
+                    finish_capture(&app, &activator, &input, &window, &clipboard, &store, &mut seen, &mut state, &mut step_at, Some(path));
+                } else if let Some(m) = text_recognizer.find_text_containing(&frame, &export_copied_needles()).into_iter().next() {
                     log_match("Export Copied!", &m, &window, &frame);
-                    advance(&app, &mut state, CaptureEvent::ConfirmFound, "Export Copied! confirmation seen", Some(m.text.clone()));
-                    finish_capture(&app, &activator, &input, &window, &clipboard, &store, &mut seen, &mut state, &mut step_at);
+                    finish_capture(&app, &activator, &input, &window, &clipboard, &store, &mut seen, &mut state, &mut step_at, None);
                 } else if let Some(m) = text_recognizer.find_text(&frame, &confirm_needles()).into_iter().next() {
                     log_match("Confirm", &m, &window, &frame);
                     let detail = format!("{} at ({},{}) {}x{}", m.text, m.x, m.y, m.width, m.height);
@@ -165,9 +191,12 @@ pub fn run(app: AppHandle) {
                         step_at = Some(Instant::now());
                     }
                 } else if let Some(t) = step_at {
+                    // Clipboard empty, no toast, no confirm within the step
+                    // timeout — give up on this attempt rather than spin
+                    // forever. The passive clipboard poll at the top of the
+                    // loop still captures the log if it lands late.
                     if t.elapsed() > Duration::from_secs(STEP_TIMEOUT_SECS) {
-                        // Neither a toast nor a confirm dialog — treat the
-                        // clipboard as authoritative via the passive poll.
+                        warn!("export produced no clipboard log, toast, or confirm; resetting to watching");
                         reset_to_watching(&mut state, &mut step_at);
                     }
                 }
@@ -176,7 +205,7 @@ pub fn run(app: AppHandle) {
                 // A real confirm dialog was dismissed; finish the sequence.
                 if let Some(t) = step_at {
                     if t.elapsed() >= Duration::from_millis(DIALOG_SETTLE_MS) {
-                        finish_capture(&app, &activator, &input, &window, &clipboard, &store, &mut seen, &mut state, &mut step_at);
+                        finish_capture(&app, &activator, &input, &window, &clipboard, &store, &mut seen, &mut state, &mut step_at, None);
                     }
                 }
             }
@@ -214,12 +243,13 @@ pub fn run(app: AppHandle) {
             }
         }
 
-        // Poll fast whenever something transient is in flight: the results screen
-        // is imminent, or we are mid-capture waiting for the short-lived
-        // "Export Copied!" toast. Otherwise idle slowly.
+        // Poll fast whenever something transient is in flight, and while
+        // watching (the region-only OCR is cheap enough to poll aggressively so
+        // we catch the results screen before the player clicks Continue).
+        // Otherwise idle slowly.
         let transient = matches!(
             state,
-            CaptureState::ResultsImminent
+            CaptureState::Watching
                 | CaptureState::LogTabDetected
                 | CaptureState::PanelOpened
                 | CaptureState::ExportDetected
@@ -277,6 +307,7 @@ fn finish_capture(
     seen: &mut SeenHashes,
     state: &mut CaptureState,
     step_at: &mut Option<Instant>,
+    saved: Option<String>,
 ) {
     let (cx, cy) = relative_click(window, &close_icon());
     info!(label = "Close icon", click_x = cx, click_y = cy, "dismissing Battle Log drawer");
@@ -284,7 +315,12 @@ fn finish_capture(
         advance(app, state, CaptureEvent::CloseFound, "Close icon targeted", Some(format!("({}, {})", cx, cy)));
         advance(app, state, CaptureEvent::CloseClicked, "Close clicked", Some(format!("({}, {})", cx, cy)));
     }
-    if let Some(path) = capture_clipboard(clipboard, store, seen) {
+    // The log may already have been saved by the caller's clipboard read.
+    let path = match saved {
+        Some(p) => Some(p),
+        None => capture_clipboard(clipboard, store, seen),
+    };
+    if let Some(path) = path {
         advance(app, state, CaptureEvent::LogCaptured, "Battle log captured and saved", Some(path));
         std::thread::sleep(Duration::from_millis(REARM_DELAY_MS));
         // Stay idle on the results screen until the player dismisses it, so we

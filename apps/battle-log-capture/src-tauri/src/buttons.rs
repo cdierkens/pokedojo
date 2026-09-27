@@ -1,32 +1,32 @@
-/// Localized button labels for the four-step capture sequence, extracted from
-/// PTCG Live's translation cache (`localization-cache/{monthly}/{locale}`).
-/// Keys: `blog_loc_battle_log`, `deck_export`, `global_confirm`, `global_close`.
-/// Matching is case-insensitive, so the mixed casing observed in the source
-/// (some locales lowercase) is fine.
+/// Localized button labels for the capture sequence, extracted from PTCG Live's
+/// translation cache (`localization-cache/{monthly}/{locale}`). Keys:
+/// `blog_loc_battle_log`, `deck_export`, `global_confirm`, `global_close`,
+/// `blog_loc_export_copied`. Matching is case-insensitive, so the mixed casing
+/// observed in the source (some locales lowercase) is fine.
+use crate::coords::RelativeRect;
+
 pub struct ButtonLabels {
     pub battle_log: &'static str,
     pub export: &'static str,
     pub confirm: &'static str,
     pub close: &'static str,
     pub export_copied: &'static str,
-    pub victory: &'static str,
-    pub defeat: &'static str,
-    pub opponent_concede: &'static str,
-    pub you_concede: &'static str,
-    pub opponent_prizes: &'static str,
 }
 
 pub const BUTTON_LABELS: &[(&str, ButtonLabels)] = &[
-    ("en",    ButtonLabels { battle_log: "Battle Log",  export: "Export",     confirm: "Confirm",    close: "close",    export_copied: "Export Copied!", victory: "Victory", defeat: "Defeat", opponent_concede: "Opponent conceded", you_concede: "You conceded", opponent_prizes: "Opponent took all of their Prize cards" }),
-    ("de",    ButtonLabels { battle_log: "Kampf-Protokoll", export: "Exportieren", confirm: "Bestätigen", close: "Schließen", export_copied: "Export kopiert!", victory: "Sieg", defeat: "Niederlage", opponent_concede: "Gegner hat aufgegeben", you_concede: "Du hast aufgegeben", opponent_prizes: "Gegner hat alle seine Preiskarten genommen." }),
-    ("es",    ButtonLabels { battle_log: "registro del combate", export: "Exportar", confirm: "confirmar", close: "cerrar", export_copied: "¡Información copiada!", victory: "victoria", defeat: "derrota", opponent_concede: "El rival se ha rendido", you_concede: "Te has rendido", opponent_prizes: "El rival ha cogido todas sus cartas de Premio" }),
-    ("es_la", ButtonLabels { battle_log: "registro del combate", export: "Exportar", confirm: "confirmar", close: "cerrar", export_copied: "¡Información copiada!", victory: "victoria", defeat: "derrota", opponent_concede: "El rival se rindió", you_concede: "Te rendiste", opponent_prizes: "El rival tomó todas sus cartas de Premio" }),
-    ("fr",    ButtonLabels { battle_log: "Journal de combat", export: "Exporter", confirm: "confirmer", close: "fermer", export_copied: "Export copié !", victory: "victoire", defeat: "défaite", opponent_concede: "L’adversaire a concédé la partie", you_concede: "Vous avez concédé la partie", opponent_prizes: "L’adversaire a récupéré toutes ses cartes Récompense" }),
-    ("it",    ButtonLabels { battle_log: "registro lotta", export: "Esporta", confirm: "conferma", close: "chiudi", export_copied: "Esportazione copiata!", victory: "vittoria", defeat: "sconfitta", opponent_concede: "L’avversario ha concesso la vittoria", you_concede: "Hai concesso la vittoria all’avversario", opponent_prizes: "L’avversario ha preso tutte le sue carte Premio" }),
-    ("ptbr",  ButtonLabels { battle_log: "Registro de Batalha", export: "Exportar", confirm: "confirmar", close: "fechar", export_copied: "Exportar copiado!", victory: "vitória", defeat: "derrota", opponent_concede: "O oponente se rendeu", you_concede: "Você se rendeu", opponent_prizes: "O oponente pegou todas as cartas de Prêmio" }),
+    ("en",    ButtonLabels { battle_log: "Battle Log",  export: "Export",     confirm: "Confirm",    close: "close",    export_copied: "Export Copied!" }),
+    ("de",    ButtonLabels { battle_log: "Kampf-Protokoll", export: "Exportieren", confirm: "Bestätigen", close: "Schließen", export_copied: "Export kopiert!" }),
+    ("es",    ButtonLabels { battle_log: "registro del combate", export: "Exportar", confirm: "confirmar", close: "cerrar", export_copied: "¡Información copiada!" }),
+    ("es_la", ButtonLabels { battle_log: "registro del combate", export: "Exportar", confirm: "confirmar", close: "cerrar", export_copied: "¡Información copiada!" }),
+    ("fr",    ButtonLabels { battle_log: "Journal de combat", export: "Exporter", confirm: "confirmer", close: "fermer", export_copied: "Export copié !" }),
+    ("it",    ButtonLabels { battle_log: "registro lotta", export: "Esporta", confirm: "conferma", close: "chiudi", export_copied: "Esportazione copiata!" }),
+    ("ptbr",  ButtonLabels { battle_log: "Registro de Batalha", export: "Exportar", confirm: "confirmar", close: "fechar", export_copied: "Exportar copiado!" }),
 ];
 
-/// Needle set for the "Battle Log" (open-panel) button across all locales.
+/// Needle set for the "Battle Log" (open-panel) button across all locales. This
+/// tab is the earliest reliable signal that a match has ended — the reason lines
+/// ("Opponent conceded", etc.) all render on the same results screen, so there
+/// is no usable pre-results signal.
 pub fn battle_log_needles() -> Vec<String> {
     BUTTON_LABELS.iter().map(|(_, l)| l.battle_log.to_string()).collect()
 }
@@ -46,26 +46,10 @@ pub fn close_needles() -> Vec<String> {
     BUTTON_LABELS.iter().map(|(_, l)| l.close.to_string()).collect()
 }
 
-/// Needle set for the "Export Copied!" toast, the game's own positive
+/// Needle set for the transient "Export Copied!" toast, the game's own positive
 /// confirmation that the battle log reached the clipboard.
 pub fn export_copied_needles() -> Vec<String> {
     BUTTON_LABELS.iter().map(|(_, l)| l.export_copied.to_string()).collect()
-}
-
-/// Needle set for the end-of-match result banner (e.g. "Opponent conceded",
-/// "Victory", "Defeat", "Opponent took all of their Prize cards"). These render on
-/// the results screen as the match concludes, letting the engine arm before the
-/// Battle Log tab becomes available.
-pub fn match_end_needles() -> Vec<String> {
-    let mut out = Vec::new();
-    for (_, l) in BUTTON_LABELS {
-        out.push(l.victory.to_string());
-        out.push(l.defeat.to_string());
-        out.push(l.opponent_concede.to_string());
-        out.push(l.you_concede.to_string());
-        out.push(l.opponent_prizes.to_string());
-    }
-    out
 }
 
 /// A UI element with no text label, located as a fraction of the game window.
@@ -96,6 +80,20 @@ pub fn export_icon() -> RelativePoint {
 /// The drawer Close icon, as a fraction of the game window.
 pub fn close_icon() -> RelativePoint {
     DRAWER_ICONS[1]
+}
+
+/// Region of the results screen where the "Battle Log" tab label renders, as
+/// fractions of the captured frame. Measured from the live client across three
+/// separate matches: the tab's top-left sat at x=1220, y=1213 in the
+/// 2560x1496 capture every time (only its width varied 119..127px with the
+/// localized label length). That is x=0.477, y=0.811, spanning to roughly
+/// x=0.526, y=0.824. This rect pads that box with margin while staying ~1.5% of
+/// the frame, so recognizing it is ~4x cheaper than the full window.
+///
+/// Only the exact "Battle Log" label appears in this strip, and matching is
+/// whole-string, so ordinary board/hand text here cannot produce a false hit.
+pub fn battle_log_region() -> RelativeRect {
+    RelativeRect { x0: 0.43, y0: 0.76, x1: 0.58, y1: 0.86 }
 }
 
 #[cfg(test)]
@@ -138,16 +136,7 @@ mod tests {
     }
 
     #[test]
-    fn match_end_needles_cover_victory_and_concede() {
-        let needles = match_end_needles();
-        assert!(needles.iter().any(|n| n == "Victory"));
-        assert!(needles.iter().any(|n| n == "Opponent conceded"));
-        assert!(needles.iter().any(|n| n == "Sieg"));
-        assert!(needles.iter().any(|n| n == "Gegner hat aufgegeben"));
-    }
-
-    #[test]
-    fn every_locale_has_all_four_labels() {
+    fn every_locale_has_all_labels() {
         for (locale, labels) in BUTTON_LABELS {
             for (field, value) in [
                 ("battle_log", labels.battle_log),
@@ -155,11 +144,6 @@ mod tests {
                 ("confirm", labels.confirm),
                 ("close", labels.close),
                 ("export_copied", labels.export_copied),
-                ("victory", labels.victory),
-                ("defeat", labels.defeat),
-                ("opponent_concede", labels.opponent_concede),
-                ("you_concede", labels.you_concede),
-                ("opponent_prizes", labels.opponent_prizes),
             ] {
                 assert!(!value.trim().is_empty(), "{locale} {field} must be non-empty");
             }
