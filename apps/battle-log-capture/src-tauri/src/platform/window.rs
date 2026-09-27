@@ -14,10 +14,9 @@ impl XcapWindowProvider {
 impl WindowProvider for XcapWindowProvider {
     fn find_game_window(&self) -> Option<WindowInfo> {
         let windows = xcap::Window::all().ok()?;
-        let hint = self.title_hint.to_lowercase();
         for window in windows {
             let title = window.title().unwrap_or_default();
-            if !title.to_lowercase().contains(&hint) {
+            if !crate::title::matches_title(&title, &self.title_hint) {
                 continue;
             }
             if window.is_minimized().unwrap_or(false) {

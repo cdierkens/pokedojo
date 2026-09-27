@@ -11,6 +11,7 @@ pub mod ports;
 pub mod scale;
 pub mod settings;
 pub mod state;
+pub mod title;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {

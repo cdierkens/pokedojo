@@ -32,7 +32,7 @@ pub fn run(app: AppHandle) {
     let reference_width = settings.reference_width as f32;
     let output_dir = PathBuf::from(&settings.output_dir);
 
-    let window_provider = XcapWindowProvider::new("pokémon");
+    let window_provider = XcapWindowProvider::new(crate::title::GAME_TITLE_HINT);
     let frame_capturer = XcapFrameCapturer;
     let input = EnigoInput;
     let clipboard = ArboardClipboard;

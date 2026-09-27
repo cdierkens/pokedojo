@@ -4,7 +4,6 @@ import { listen } from "@tauri-apps/api/event";
 interface Settings {
   player_name: string;
   output_dir: string;
-  reference_width: number;
 }
 
 interface CaptureStatus {
@@ -17,7 +16,6 @@ interface CaptureStatus {
 const form = document.getElementById("settings-form") as HTMLFormElement;
 const playerName = document.getElementById("player-name") as HTMLInputElement;
 const outputDir = document.getElementById("output-dir") as HTMLInputElement;
-const referenceWidth = document.getElementById("reference-width") as HTMLInputElement;
 const captureButton = document.getElementById("capture-reference") as HTMLButtonElement;
 const status = document.getElementById("status") as HTMLParagraphElement;
 const log = document.getElementById("capture-log");
@@ -34,7 +32,6 @@ async function loadSettings(): Promise<void> {
     const s = await invoke<Settings>("get_settings");
     playerName.value = s.player_name;
     outputDir.value = s.output_dir;
-    referenceWidth.value = String(s.reference_width);
   } catch (err) {
     setStatus(`Failed to load settings: ${err}`);
   }
@@ -61,7 +58,6 @@ form.addEventListener("submit", async (event) => {
   const settings: Settings = {
     player_name: playerName.value,
     output_dir: outputDir.value,
-    reference_width: Number(referenceWidth.value) || 1920,
   };
   try {
     await invoke("save_settings", { s: settings });
