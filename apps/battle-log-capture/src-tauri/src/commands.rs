@@ -1,3 +1,10 @@
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
+use tauri::State;
+
+use crate::logs::{self, LogSummary};
 use crate::settings::{self, Settings};
 
 #[tauri::command]
@@ -8,4 +15,24 @@ pub fn get_settings() -> Settings {
 #[tauri::command]
 pub fn save_settings(s: Settings) -> Result<(), String> {
     settings::save(&s)
+}
+
+#[tauri::command]
+pub fn list_logs() -> Result<Vec<LogSummary>, String> {
+    logs::list_logs(&PathBuf::from(&settings::load().output_dir))
+}
+
+#[tauri::command]
+pub fn read_log(file_name: String) -> Result<String, String> {
+    logs::read_log(&PathBuf::from(&settings::load().output_dir), &file_name)
+}
+
+#[tauri::command]
+pub fn get_capture_running(running: State<'_, Arc<AtomicBool>>) -> bool {
+    running.load(Ordering::Relaxed)
+}
+
+#[tauri::command]
+pub fn set_capture_running(running: bool, flag: State<'_, Arc<AtomicBool>>) {
+    flag.store(running, Ordering::Relaxed);
 }

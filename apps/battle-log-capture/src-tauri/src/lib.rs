@@ -24,6 +24,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_settings,
             commands::save_settings,
+            commands::list_logs,
+            commands::read_log,
+            commands::get_capture_running,
+            commands::set_capture_running,
         ])
         .setup(|app| {
             let guard = logging::init();
