@@ -5,7 +5,8 @@ use tauri::{AppHandle, Emitter};
 use tracing::{debug, error, info, warn};
 
 use crate::buttons::{
-    battle_log_needles, close_icon, confirm_needles, export_copied_needles, export_icon, RelativePoint,
+    battle_log_needles, close_icon, confirm_needles, export_copied_needles, export_icon,
+    match_end_needles, RelativePoint,
 };
 use crate::coords::{frame_to_point_scale, rect_center, window_to_screen, Point};
 use crate::dedupe::SeenHashes;
@@ -31,6 +32,11 @@ const STEP_TIMEOUT_SECS: u64 = 8;
 /// Poll interval between frames. OCR is heavier than template matching, so a
 /// sub-second cadence is enough to feel instant.
 const POLL_MS: u64 = 600;
+/// Faster poll used once the match-end banner is seen and the results screen is
+/// imminent, so the Battle Log tab is grabbed the instant it is clickable. Also
+/// used while waiting for the short-lived "Export Copied!" toast (measured to
+/// live ~400-600ms), so we sample it several times before it fades.
+const POLL_FAST_MS: u64 = 120;
 /// Tauri event emitted on every state transition.
 const CAPTURE_STATUS_EVENT: &str = "capture-status";
 /// macOS process name of the game window, used to focus it before clicking.
@@ -102,7 +108,17 @@ pub fn run(app: AppHandle) {
         };
 
         match state {
-            CaptureState::Watching => {
+            CaptureState::Watching | CaptureState::ResultsImminent => {
+                // Pre-signal: the end-of-match banner ("Opponent conceded",
+                // "Victory", ...) renders before the Battle Log tab is
+                // clickable. Seeing it moves us to ResultsImminent, where we
+                // poll faster so we grab the tab the instant it appears.
+                if matches!(state, CaptureState::Watching) {
+                    if let Some(m) = text_recognizer.find_text_containing(&frame, &match_end_needles()).into_iter().next() {
+                        info!(text = %m.text, "match-end banner seen; results screen imminent");
+                        advance(&app, &mut state, CaptureEvent::MatchEnded, "Match ended (result banner seen)", Some(m.text.clone()));
+                    }
+                }
                 if let Some(m) = text_recognizer.find_text(&frame, &battle_log_needles()).into_iter().next() {
                     log_match("Battle Log", &m, &window, &frame);
                     let detail = format!("{} at ({},{}) {}x{}", m.text, m.x, m.y, m.width, m.height);
@@ -198,7 +214,22 @@ pub fn run(app: AppHandle) {
             }
         }
 
-        std::thread::sleep(Duration::from_millis(POLL_MS));
+        // Poll fast whenever something transient is in flight: the results screen
+        // is imminent, or we are mid-capture waiting for the short-lived
+        // "Export Copied!" toast. Otherwise idle slowly.
+        let transient = matches!(
+            state,
+            CaptureState::ResultsImminent
+                | CaptureState::LogTabDetected
+                | CaptureState::PanelOpened
+                | CaptureState::ExportDetected
+                | CaptureState::ExportPressed
+                | CaptureState::ConfirmDetected
+                | CaptureState::ConfirmPressed
+                | CaptureState::CloseDetected
+        );
+        let poll = if transient { POLL_FAST_MS } else { POLL_MS };
+        std::thread::sleep(Duration::from_millis(poll));
     }
 }
 
