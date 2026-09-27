@@ -2,6 +2,7 @@ import { Button, Callout } from "@pokedojo/ui";
 import { useEffect, useState } from "react";
 
 import { LogsBrowser } from "./components/LogsBrowser";
+import { SettingsForm } from "./components/SettingsForm";
 import { StatusPanel } from "./components/StatusPanel";
 import { getCaptureRunning, setCaptureRunning } from "./lib/tauri";
 
@@ -52,6 +53,8 @@ export function App() {
       <StatusPanel />
 
       <LogsBrowser />
+
+      <SettingsForm />
     </main>
   );
 }
