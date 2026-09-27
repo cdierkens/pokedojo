@@ -40,6 +40,36 @@ pub fn close_needles() -> Vec<String> {
     BUTTON_LABELS.iter().map(|(_, l)| l.close.to_string()).collect()
 }
 
+/// A UI element with no text label, located as a fraction of the game window.
+/// The PTCG Live window is fixed-size, so these fractions are stable across
+/// runs and device pixel densities (they are applied to the *window* size, not
+/// the captured frame).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RelativePoint {
+    pub label: &'static str,
+    pub x_frac: f32,
+    pub y_frac: f32,
+}
+
+/// The Export and Close controls in the Battle Log drawer's top-right header are
+/// icon-only (a document-with-arrow and a circle-X), so OCR cannot read them.
+/// Their positions were measured from the live client: Export at ~0.962/0.066,
+/// Close at ~0.987/0.065 of the 1280x748 window.
+pub const DRAWER_ICONS: &[RelativePoint] = &[
+    RelativePoint { label: "Export icon", x_frac: 0.9621, y_frac: 0.0662 },
+    RelativePoint { label: "Close icon", x_frac: 0.9867, y_frac: 0.0648 },
+];
+
+/// The drawer Export icon, as a fraction of the game window.
+pub fn export_icon() -> RelativePoint {
+    DRAWER_ICONS[0]
+}
+
+/// The drawer Close icon, as a fraction of the game window.
+pub fn close_icon() -> RelativePoint {
+    DRAWER_ICONS[1]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
