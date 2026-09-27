@@ -7,6 +7,9 @@ export const PLATFORM_NAME = "PokeDojo";
 export { ArchetypeProfileSchema, CoreCardSchema, VariableCardSchema } from "./archetype-profile.js";
 export type { ArchetypeProfile, CoreCard, VariableCard } from "./archetype-profile.js";
 
+export { ArchetypeDetectionSchema, BattleLogAnalysisSchema } from "./battle-log-analysis.js";
+export type { ArchetypeDetection, BattleLogAnalysis } from "./battle-log-analysis.js";
+
 export {
   BattleLogSchema,
   MainEntrySchema,
