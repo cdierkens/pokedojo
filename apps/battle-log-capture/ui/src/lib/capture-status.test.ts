@@ -10,10 +10,17 @@ describe("labelForState", () => {
     expect(labelForState("Captured").tone).toBe("positive");
   });
   it("maps running/stopped pseudo-states", () => {
-    expect(labelForState("Running").label).toBe("Running");
+    // tone pins the Running entry (fallback tone is "secondary")
+    expect(labelForState("Running").tone).toBe("positive");
     expect(labelForState("Stopped").label).toBe("Stopped");
+    // Stopped's values equal the fallback, so pin the exact shape
+    expect(labelForState("Stopped")).toEqual({ label: "Stopped", tone: "secondary" });
   });
   it("falls back to the raw state for unknown values", () => {
     expect(labelForState("SomethingNew").label).toBe("SomethingNew");
+  });
+  it("falls back for Object.prototype keys", () => {
+    expect(labelForState("toString").label).toBe("toString");
+    expect(labelForState("toString").tone).toBe("secondary");
   });
 });

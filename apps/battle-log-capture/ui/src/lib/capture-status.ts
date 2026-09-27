@@ -23,5 +23,5 @@ const MAP: Record<string, StateLabel> = {
 };
 
 export function labelForState(state: string): StateLabel {
-  return MAP[state] ?? { label: state, tone: "secondary" };
+  return Object.hasOwn(MAP, state) ? MAP[state] : { label: state, tone: "secondary" };
 }
