@@ -172,32 +172,41 @@ pub fn run(app: AppHandle) {
                 // The clipboard is ground truth and updates the instant Export
                 // is clicked, so read it aggressively (~120ms) rather than
                 // waiting for the short-lived "Export Copied!" toast, which is
-                // easy to miss and previously cost ~18s. The toast and a
-                // possible Confirm dialog are still handled as secondary
-                // signals.
-                if let Some(path) = capture_clipboard(&clipboard, &store, &mut seen) {
-                    advance(&app, &mut state, CaptureEvent::ConfirmFound, "Battle log on clipboard", Some(path.clone()));
-                    finish_capture(&app, &activator, &input, &window, &clipboard, &store, &mut seen, &mut state, &mut step_at, Some(path));
-                } else if let Some(m) = text_recognizer.find_text_containing(&frame, &export_copied_needles()).into_iter().next() {
-                    log_match("Export Copied!", &m, &window, &frame);
-                    finish_capture(&app, &activator, &input, &window, &clipboard, &store, &mut seen, &mut state, &mut step_at, None);
-                } else if let Some(m) = text_recognizer.find_text(&frame, &confirm_needles()).into_iter().next() {
-                    log_match("Confirm", &m, &window, &frame);
-                    let detail = format!("{} at ({},{}) {}x{}", m.text, m.x, m.y, m.width, m.height);
-                    advance(&app, &mut state, CaptureEvent::ConfirmFound, "Confirm dialog found", Some(detail));
-                    let (cx, cy) = click_point(&window, &frame, &m);
-                    if click_at(&activator, &input, cx, cy).is_ok() {
-                        advance(&app, &mut state, CaptureEvent::ConfirmClicked, "Confirm clicked", Some(format!("({}, {})", cx, cy)));
-                        step_at = Some(Instant::now());
+                // easy to miss and previously cost ~18s. A log that is already
+                // saved (the passive poll may have grabbed it) counts as
+                // success too. The toast and a possible Confirm dialog are
+                // handled as secondary signals.
+                match capture_clipboard(&clipboard, &store, &mut seen) {
+                    outcome @ (ClipboardCapture::Saved(_) | ClipboardCapture::AlreadyCaptured) => {
+                        if let ClipboardCapture::Saved(path) = &outcome {
+                            advance(&app, &mut state, CaptureEvent::ConfirmFound, "Battle log on clipboard", Some(path.clone()));
+                        }
+                        finish_capture(&app, &activator, &input, &window, &clipboard, &store, &mut seen, &mut state, &mut step_at);
                     }
-                } else if let Some(t) = step_at {
-                    // Clipboard empty, no toast, no confirm within the step
-                    // timeout — give up on this attempt rather than spin
-                    // forever. The passive clipboard poll at the top of the
-                    // loop still captures the log if it lands late.
-                    if t.elapsed() > Duration::from_secs(STEP_TIMEOUT_SECS) {
-                        warn!("export produced no clipboard log, toast, or confirm; resetting to watching");
-                        reset_to_watching(&mut state, &mut step_at);
+                    ClipboardCapture::NoLog => {
+                        if let Some(m) = text_recognizer.find_text_containing(&frame, &export_copied_needles()).into_iter().next() {
+                            log_match("Export Copied!", &m, &window, &frame);
+                            finish_capture(&app, &activator, &input, &window, &clipboard, &store, &mut seen, &mut state, &mut step_at);
+                        } else if let Some(m) = text_recognizer.find_text(&frame, &confirm_needles()).into_iter().next() {
+                            log_match("Confirm", &m, &window, &frame);
+                            let detail = format!("{} at ({},{}) {}x{}", m.text, m.x, m.y, m.width, m.height);
+                            advance(&app, &mut state, CaptureEvent::ConfirmFound, "Confirm dialog found", Some(detail));
+                            let (cx, cy) = click_point(&window, &frame, &m);
+                            if click_at(&activator, &input, cx, cy).is_ok() {
+                                advance(&app, &mut state, CaptureEvent::ConfirmClicked, "Confirm clicked", Some(format!("({}, {})", cx, cy)));
+                                step_at = Some(Instant::now());
+                            }
+                        } else if let Some(t) = step_at {
+                            // No clipboard log, no toast, no confirm within the
+                            // step timeout — give up on this attempt rather than
+                            // spin forever. The passive clipboard poll at the
+                            // top of the loop still captures the log if it
+                            // lands late.
+                            if t.elapsed() > Duration::from_secs(STEP_TIMEOUT_SECS) {
+                                warn!("export produced no clipboard log, toast, or confirm; resetting to watching");
+                                reset_to_watching(&mut state, &mut step_at);
+                            }
+                        }
                     }
                 }
             }
@@ -205,7 +214,7 @@ pub fn run(app: AppHandle) {
                 // A real confirm dialog was dismissed; finish the sequence.
                 if let Some(t) = step_at {
                     if t.elapsed() >= Duration::from_millis(DIALOG_SETTLE_MS) {
-                        finish_capture(&app, &activator, &input, &window, &clipboard, &store, &mut seen, &mut state, &mut step_at, None);
+                        finish_capture(&app, &activator, &input, &window, &clipboard, &store, &mut seen, &mut state, &mut step_at);
                     }
                 }
             }
@@ -294,8 +303,20 @@ fn reset_to_watching(state: &mut CaptureState, step_at: &mut Option<Instant>) {
     *step_at = None;
 }
 
+/// Outcome of inspecting the clipboard for a battle log.
+#[derive(Debug, PartialEq, Eq)]
+enum ClipboardCapture {
+    /// A new battle log was written to disk; holds its path.
+    Saved(String),
+    /// The clipboard holds a battle log we have *already* saved (same match).
+    /// This is a success, not a failure: we already have the log.
+    AlreadyCaptured,
+    /// The clipboard does not currently hold a recognizable battle log.
+    NoLog,
+}
+
 /// Complete the sequence: dismiss the Battle Log drawer via its close icon,
-/// save the log that Export put on the clipboard, then cool down.
+/// ensure the log that Export put on the clipboard is saved, then cool down.
 #[allow(clippy::too_many_arguments)]
 fn finish_capture(
     app: &AppHandle,
@@ -307,7 +328,6 @@ fn finish_capture(
     seen: &mut SeenHashes,
     state: &mut CaptureState,
     step_at: &mut Option<Instant>,
-    saved: Option<String>,
 ) {
     let (cx, cy) = relative_click(window, &close_icon());
     info!(label = "Close icon", click_x = cx, click_y = cy, "dismissing Battle Log drawer");
@@ -315,13 +335,25 @@ fn finish_capture(
         advance(app, state, CaptureEvent::CloseFound, "Close icon targeted", Some(format!("({}, {})", cx, cy)));
         advance(app, state, CaptureEvent::CloseClicked, "Close clicked", Some(format!("({}, {})", cx, cy)));
     }
-    // The log may already have been saved by the caller's clipboard read.
-    let path = match saved {
-        Some(p) => Some(p),
-        None => capture_clipboard(clipboard, store, seen),
-    };
-    if let Some(path) = path {
-        advance(app, state, CaptureEvent::LogCaptured, "Battle log captured and saved", Some(path));
+    // The log may already have been saved by the passive poll or an earlier
+    // step. Both "just saved it" and "we already have it" mean this match is
+    // captured — only "no log at all" is a failure. Treating an
+    // already-captured log as failure is what previously made the engine
+    // reset to Watching and re-click the same results screen forever.
+    let outcome = capture_clipboard(clipboard, store, seen);
+    match &outcome {
+        ClipboardCapture::Saved(path) => {
+            advance(app, state, CaptureEvent::LogCaptured, "Battle log captured and saved", Some(path.clone()));
+        }
+        ClipboardCapture::AlreadyCaptured => {
+            info!("battle log already captured; resting until the results screen is dismissed");
+            advance(app, state, CaptureEvent::LogCaptured, "Battle log already captured", None);
+        }
+        ClipboardCapture::NoLog => {
+            warn!("no battle log on clipboard after export; resetting to watching");
+        }
+    }
+    if is_captured(&outcome) {
         std::thread::sleep(Duration::from_millis(REARM_DELAY_MS));
         // Stay idle on the results screen until the player dismisses it, so we
         // never re-capture the same log or keep yanking the window forward.
@@ -333,34 +365,43 @@ fn finish_capture(
     *step_at = None;
 }
 
+/// Whether a clipboard outcome means this match's log is in hand — either just
+/// saved, or already saved by an earlier read (the passive clipboard poll often
+/// wins the race with the click flow). An already-captured log is a *success*:
+/// resetting to Watching on it is what made the engine re-click the same
+/// results screen forever.
+fn is_captured(outcome: &ClipboardCapture) -> bool {
+    matches!(outcome, ClipboardCapture::Saved(_) | ClipboardCapture::AlreadyCaptured)
+}
+
 /// Reads the clipboard, validates it looks like a battle log, dedupes, and
-/// saves it. Returns the saved file path, or None if nothing was saved.
-fn capture_clipboard(clipboard: &ArboardClipboard, store: &FsLogStore, seen: &mut SeenHashes) -> Option<String> {
+/// saves it.
+fn capture_clipboard(clipboard: &ArboardClipboard, store: &FsLogStore, seen: &mut SeenHashes) -> ClipboardCapture {
     match clipboard.read_text() {
         Some(text) if looks_like_battle_log(&text) => {
             if seen.insert(&text) {
                 match store.save(&text) {
                     Ok(path) => {
                         info!(path = %path, "battle log saved");
-                        Some(path)
+                        ClipboardCapture::Saved(path)
                     }
                     Err(e) => {
                         error!("failed to save battle log: {e}");
-                        None
+                        ClipboardCapture::NoLog
                     }
                 }
             } else {
                 debug!("duplicate battle log ignored");
-                None
+                ClipboardCapture::AlreadyCaptured
             }
         }
         Some(_) => {
             debug!("clipboard text is not a battle log");
-            None
+            ClipboardCapture::NoLog
         }
         None => {
             debug!("clipboard is empty");
-            None
+            ClipboardCapture::NoLog
         }
     }
 }
@@ -395,4 +436,24 @@ fn click_point(window: &WindowInfo, frame: &Frame, m: &TextMatch) -> (i32, i32) 
     };
     let screen = window_to_screen(Point { x: window.x, y: window.y }, center_pt);
     (screen.x, screen.y)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn already_captured_counts_as_success() {
+        // Regression: an already-saved log must be treated as a successful
+        // capture (rest on the results screen), NOT as a failure that resets to
+        // Watching — that mistake made the engine re-click the same results
+        // screen in an infinite loop.
+        assert!(is_captured(&ClipboardCapture::Saved("/tmp/a.txt".into())));
+        assert!(is_captured(&ClipboardCapture::AlreadyCaptured));
+    }
+
+    #[test]
+    fn no_log_is_the_only_failure() {
+        assert!(!is_captured(&ClipboardCapture::NoLog));
+    }
 }
