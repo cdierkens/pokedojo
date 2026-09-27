@@ -6,6 +6,12 @@ use crate::ports::{InputController, WindowActivator};
 /// synthesized click is delivered to the game rather than whatever app happens
 /// to be frontmost (the capture app runs in the background, so the terminal is
 /// usually frontmost and would otherwise swallow the click).
+///
+/// This uses `osascript` (~200ms) rather than native `NSRunningApplication`
+/// activation. Native activation is only fast when it can dispatch to a live
+/// AppKit main run loop; called from the engine's background thread in
+/// isolation it stalled (~1s). `osascript` is a separate process, so it is
+/// robust to the app's main-thread state and keeps each click predictable.
 #[cfg(target_os = "macos")]
 pub struct MacWindowActivator;
 
