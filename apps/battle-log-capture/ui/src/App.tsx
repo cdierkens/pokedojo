@@ -1,6 +1,7 @@
-import { Button, Callout, Panel } from "@pokedojo/ui";
+import { Button, Callout } from "@pokedojo/ui";
 import { useEffect, useState } from "react";
 
+import { LogsBrowser } from "./components/LogsBrowser";
 import { StatusPanel } from "./components/StatusPanel";
 import { getCaptureRunning, setCaptureRunning } from "./lib/tauri";
 
@@ -50,9 +51,7 @@ export function App() {
 
       <StatusPanel />
 
-      <Panel className="p-4 text-sm text-content-secondary">
-        Captured logs and settings land here in the next tasks.
-      </Panel>
+      <LogsBrowser />
     </main>
   );
 }
