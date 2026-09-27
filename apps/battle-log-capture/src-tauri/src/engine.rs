@@ -127,17 +127,6 @@ pub fn run(app: AppHandle) {
                         step_at = Some(Instant::now());
                         std::thread::sleep(Duration::from_millis(800));
                     }
-                } else if let Some(t) = step_at {
-                    if t.elapsed() > Duration::from_secs(STEP_TIMEOUT_SECS) {
-                        // No confirm dialog — some builds export directly. Fall
-                        // through to capture whatever is on the clipboard.
-                        if let Some(path) = capture_clipboard(&clipboard, &store, &mut seen) {
-                            advance(&app, &mut state, CaptureEvent::LogCaptured, "Battle log captured and saved", Some(path));
-                            std::thread::sleep(Duration::from_secs(COOLDOWN_SECS));
-                            advance(&app, &mut state, CaptureEvent::CooldownElapsed, "Cooldown finished", None);
-                        }
-                        reset_to_watching(&mut state, &mut step_at);
-                    }
                 }
             }
             CaptureState::ConfirmPressed => {
@@ -169,14 +158,14 @@ pub fn run(app: AppHandle) {
             _ => {}
         }
 
-        // A step that never found its target within the timeout falls back to
-        // scanning for the Battle Log tab again.
+        // A step that never found its next element within the timeout falls
+        // back to scanning for the Battle Log tab again. This covers both the
+        // transient `*Detected` states (click never landed) and the `*Opened`/
+        // `*Pressed` states (next needle never appeared).
         if let Some(t) = step_at {
             if t.elapsed() > Duration::from_secs(STEP_TIMEOUT_SECS) {
-                if matches!(state, CaptureState::LogTabDetected | CaptureState::ExportDetected | CaptureState::ConfirmDetected | CaptureState::CloseDetected) {
-                    warn!(state = %state, "capture step timed out; returning to Watching");
-                    reset_to_watching(&mut state, &mut step_at);
-                }
+                warn!(state = %state, "capture step timed out; returning to Watching");
+                reset_to_watching(&mut state, &mut step_at);
             }
         }
 
