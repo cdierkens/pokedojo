@@ -16,6 +16,8 @@ pub mod title;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    use std::sync::atomic::AtomicBool;
+    use std::sync::Arc;
     use tauri::Manager;
 
     tauri::Builder::default()
@@ -26,8 +28,10 @@ pub fn run() {
         .setup(|app| {
             let guard = logging::init();
             app.manage(guard);
+            let running = Arc::new(AtomicBool::new(true));
+            app.manage(running.clone());
             let handle = app.handle().clone();
-            std::thread::spawn(move || engine::run(handle));
+            std::thread::spawn(move || engine::run(handle, running));
             Ok(())
         })
         .run(tauri::generate_context!())
