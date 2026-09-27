@@ -8,6 +8,7 @@ import { labelForState } from "../lib/capture-status";
 
 export function StatusPanel() {
   const [current, setCurrent] = useState<CaptureStatusEvent | null>(null);
+  const [error, setError] = useState<null | string>(null);
   const [history, setHistory] = useState<CaptureStatusEvent[]>([]);
 
   useEffect(() => {
@@ -16,6 +17,7 @@ export function StatusPanel() {
       setCurrent(status);
       setHistory((prev) => [status, ...prev].slice(0, 50));
     });
+    unlisten.catch((err: unknown) => setError(String(err)));
     return () => {
       void unlisten.then((fn) => fn());
     };
@@ -33,6 +35,12 @@ export function StatusPanel() {
           <Badge variant={info.tone}>{info.label}</Badge>
         )}
       </div>
+
+      {error !== null ? (
+        <Callout variant="critical">
+          Failed to connect to capture status: {error}
+        </Callout>
+      ) : null}
 
       {current !== null && current.state === "PermissionRequired" ? (
         <Callout variant="critical">
