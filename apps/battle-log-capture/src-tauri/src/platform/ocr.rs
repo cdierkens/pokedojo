@@ -30,6 +30,37 @@ pub struct VisionTextRecognizer;
 #[cfg(target_os = "macos")]
 impl TextRecognizer for VisionTextRecognizer {
     fn find_text(&self, frame: &Frame, needles: &[String]) -> Vec<TextMatch> {
+        self.scan(frame, needles, MatchKind::Exact)
+    }
+
+    fn find_text_containing(&self, frame: &Frame, needles: &[String]) -> Vec<TextMatch> {
+        self.scan(frame, needles, MatchKind::Substring)
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+impl TextRecognizer for VisionTextRecognizer {
+    fn find_text(&self, _frame: &Frame, _needles: &[String]) -> Vec<TextMatch> {
+        Vec::new()
+    }
+
+    fn find_text_containing(&self, _frame: &Frame, _needles: &[String]) -> Vec<TextMatch> {
+        Vec::new()
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[derive(Clone, Copy, PartialEq)]
+enum MatchKind {
+    /// Recognized text must equal a needle (whitespace-trimmed, lowercased).
+    Exact,
+    /// Recognized text must contain a needle as a substring.
+    Substring,
+}
+
+#[cfg(target_os = "macos")]
+impl VisionTextRecognizer {
+    fn scan(&self, frame: &Frame, needles: &[String], kind: MatchKind) -> Vec<TextMatch> {
         // Encode the raw RGBA frame as PNG so Vision can decode it.
         let Some(rgba) = RgbaImage::from_raw(frame.width, frame.height, frame.rgba.clone()) else {
             return Vec::new();
@@ -65,7 +96,11 @@ impl TextRecognizer for VisionTextRecognizer {
                 continue;
             };
             let text = top.string().to_string();
-            if !matches_needle(&text, &normalized_needles) {
+            let hit = match kind {
+                MatchKind::Exact => matches_needle(&text, &normalized_needles),
+                MatchKind::Substring => matches_substring(&text, &normalized_needles),
+            };
+            if !hit {
                 continue;
             }
             // Bounding box is normalized with a bottom-left origin.
@@ -107,6 +142,24 @@ fn matches_needle(text: &str, needles: &[String]) -> bool {
     needles.iter().any(|n| *n == norm)
 }
 
+/// True when `text` *contains* one of the needles as a substring, ignoring
+/// punctuation and whitespace. Used for the transient toast, which Vision often
+/// merges with neighbouring text (e.g. "cdierkens Export Copiedlondro") and
+/// misreads the trailing "!" as a letter. Safe here because the needle is a
+/// distinctive multi-word phrase.
+#[cfg(target_os = "macos")]
+fn matches_substring(text: &str, needles: &[String]) -> bool {
+    let hay = alphanumeric(text);
+    needles.iter().any(|n| hay.contains(&alphanumeric(n)))
+}
+
+/// Lowercase and keep only alphanumeric characters, dropping punctuation and
+/// whitespace so OCR noise (e.g. "!" read as "l") does not break a match.
+#[cfg(target_os = "macos")]
+fn alphanumeric(s: &str) -> String {
+    s.chars().filter(|c| c.is_alphanumeric()).flat_map(|c| c.to_lowercase()).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -140,5 +193,21 @@ mod tests {
         assert!(!matches_needle("INSPECT BOARD", &needles()));
         assert!(!matches_needle("Pokemon TCG Live", &needles()));
         assert!(!matches_needle("", &needles()));
+    }
+
+    #[test]
+    fn substring_matches_merged_toast() {
+        let toast = vec![normalize("Export Copied!")];
+        // Vision merges the toast with adjacent labels and misreads "!" as "l".
+        assert!(matches_substring("cdierkens Export Copiedlondro", &toast));
+        assert!(matches_substring("Export Copiedlondro", &toast));
+        assert!(matches_substring("Export Copied!", &toast));
+    }
+
+    #[test]
+    fn substring_rejects_when_phrase_absent() {
+        let toast = vec![normalize("Export Copied!")];
+        assert!(!matches_substring("BATTLE LOG", &toast));
+        assert!(!matches_substring("cdierkens CONTINUE", &toast));
     }
 }

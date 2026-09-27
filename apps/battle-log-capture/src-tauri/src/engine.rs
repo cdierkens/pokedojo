@@ -4,7 +4,9 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
 use tracing::{debug, error, info, warn};
 
-use crate::buttons::{battle_log_needles, close_icon, confirm_needles, export_icon, RelativePoint};
+use crate::buttons::{
+    battle_log_needles, close_icon, confirm_needles, export_copied_needles, export_icon, RelativePoint,
+};
 use crate::coords::{frame_to_point_scale, rect_center, window_to_screen, Point};
 use crate::dedupe::SeenHashes;
 use crate::events::CaptureStatus;
@@ -125,9 +127,15 @@ pub fn run(app: AppHandle) {
                 }
             }
             CaptureState::ExportPressed => {
-                // Export opens a confirmation dialog (text "Confirm") before
-                // copying to the clipboard.
-                if let Some(m) = text_recognizer.find_text(&frame, &confirm_needles()).into_iter().next() {
+                // After Export is clicked, the game shows an "Export Copied!"
+                // toast once the log is on the clipboard. That toast is the
+                // positive signal we capture on. Some builds instead show a
+                // "Confirm" dialog first, so handle both.
+                if let Some(m) = text_recognizer.find_text_containing(&frame, &export_copied_needles()).into_iter().next() {
+                    log_match("Export Copied!", &m, &window, &frame);
+                    advance(&app, &mut state, CaptureEvent::ConfirmFound, "Export Copied! confirmation seen", Some(m.text.clone()));
+                    finish_capture(&app, &activator, &input, &window, &clipboard, &store, &mut seen, &mut state, &mut step_at);
+                } else if let Some(m) = text_recognizer.find_text(&frame, &confirm_needles()).into_iter().next() {
                     log_match("Confirm", &m, &window, &frame);
                     let detail = format!("{} at ({},{}) {}x{}", m.text, m.x, m.y, m.width, m.height);
                     advance(&app, &mut state, CaptureEvent::ConfirmFound, "Confirm dialog found", Some(detail));
@@ -138,29 +146,17 @@ pub fn run(app: AppHandle) {
                     }
                 } else if let Some(t) = step_at {
                     if t.elapsed() > Duration::from_secs(STEP_TIMEOUT_SECS) {
-                        // No confirm dialog — some builds export directly. The
-                        // passive clipboard poll will pick up the log.
+                        // Neither a toast nor a confirm dialog — treat the
+                        // clipboard as authoritative via the passive poll.
                         reset_to_watching(&mut state, &mut step_at);
                     }
                 }
             }
             CaptureState::ConfirmPressed => {
-                // Close is an icon-only control in the drawer header; click it at
-                // its measured relative position, then read the clipboard.
+                // A real confirm dialog was dismissed; finish the sequence.
                 if let Some(t) = step_at {
                     if t.elapsed() >= Duration::from_millis(DIALOG_SETTLE_MS) {
-                        let (cx, cy) = relative_click(&window, &close_icon());
-                        info!(label = "Close icon", click_x = cx, click_y = cy, "clicking fixed-position Close icon");
-                        if click_at(&activator, &input, cx, cy).is_ok() {
-                            advance(&app, &mut state, CaptureEvent::CloseFound, "Close icon targeted", Some(format!("({}, {})", cx, cy)));
-                            advance(&app, &mut state, CaptureEvent::CloseClicked, "Close clicked", Some(format!("({}, {})", cx, cy)));
-                            if let Some(path) = capture_clipboard(&clipboard, &store, &mut seen) {
-                                advance(&app, &mut state, CaptureEvent::LogCaptured, "Battle log captured and saved", Some(path));
-                                std::thread::sleep(Duration::from_secs(COOLDOWN_SECS));
-                                advance(&app, &mut state, CaptureEvent::CooldownElapsed, "Cooldown finished", None);
-                            }
-                            reset_to_watching(&mut state, &mut step_at);
-                        }
+                        finish_capture(&app, &activator, &input, &window, &clipboard, &store, &mut seen, &mut state, &mut step_at);
                     }
                 }
             }
@@ -211,6 +207,34 @@ fn click_at(activator: &MacWindowActivator, input: &EnigoInput, x: i32, y: i32) 
 fn reset_to_watching(state: &mut CaptureState, step_at: &mut Option<Instant>) {
     *state = CaptureState::Watching;
     *step_at = None;
+}
+
+/// Complete the sequence: dismiss the Battle Log drawer via its close icon,
+/// save the log that Export put on the clipboard, then cool down.
+#[allow(clippy::too_many_arguments)]
+fn finish_capture(
+    app: &AppHandle,
+    activator: &MacWindowActivator,
+    input: &EnigoInput,
+    window: &WindowInfo,
+    clipboard: &ArboardClipboard,
+    store: &FsLogStore,
+    seen: &mut SeenHashes,
+    state: &mut CaptureState,
+    step_at: &mut Option<Instant>,
+) {
+    let (cx, cy) = relative_click(window, &close_icon());
+    info!(label = "Close icon", click_x = cx, click_y = cy, "dismissing Battle Log drawer");
+    if click_at(activator, input, cx, cy).is_ok() {
+        advance(app, state, CaptureEvent::CloseFound, "Close icon targeted", Some(format!("({}, {})", cx, cy)));
+        advance(app, state, CaptureEvent::CloseClicked, "Close clicked", Some(format!("({}, {})", cx, cy)));
+    }
+    if let Some(path) = capture_clipboard(clipboard, store, seen) {
+        advance(app, state, CaptureEvent::LogCaptured, "Battle log captured and saved", Some(path));
+        std::thread::sleep(Duration::from_secs(COOLDOWN_SECS));
+        advance(app, state, CaptureEvent::CooldownElapsed, "Cooldown finished", None);
+    }
+    reset_to_watching(state, step_at);
 }
 
 /// Reads the clipboard, validates it looks like a battle log, dedupes, and

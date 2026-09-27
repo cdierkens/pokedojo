@@ -8,16 +8,17 @@ pub struct ButtonLabels {
     pub export: &'static str,
     pub confirm: &'static str,
     pub close: &'static str,
+    pub export_copied: &'static str,
 }
 
 pub const BUTTON_LABELS: &[(&str, ButtonLabels)] = &[
-    ("en",    ButtonLabels { battle_log: "Battle Log",  export: "Export",     confirm: "Confirm",    close: "close" }),
-    ("de",    ButtonLabels { battle_log: "Kampf-Protokoll", export: "Exportieren", confirm: "Bestätigen", close: "Schließen" }),
-    ("es",    ButtonLabels { battle_log: "registro del combate", export: "Exportar", confirm: "confirmar", close: "cerrar" }),
-    ("es_la", ButtonLabels { battle_log: "registro del combate", export: "Exportar", confirm: "confirmar", close: "cerrar" }),
-    ("fr",    ButtonLabels { battle_log: "Journal de combat", export: "Exporter", confirm: "confirmer", close: "fermer" }),
-    ("it",    ButtonLabels { battle_log: "registro lotta", export: "Esporta", confirm: "conferma", close: "chiudi" }),
-    ("ptbr",  ButtonLabels { battle_log: "Registro de Batalha", export: "Exportar", confirm: "confirmar", close: "fechar" }),
+    ("en",    ButtonLabels { battle_log: "Battle Log",  export: "Export",     confirm: "Confirm",    close: "close",    export_copied: "Export Copied!" }),
+    ("de",    ButtonLabels { battle_log: "Kampf-Protokoll", export: "Exportieren", confirm: "Bestätigen", close: "Schließen", export_copied: "Export kopiert!" }),
+    ("es",    ButtonLabels { battle_log: "registro del combate", export: "Exportar", confirm: "confirmar", close: "cerrar", export_copied: "¡Información copiada!" }),
+    ("es_la", ButtonLabels { battle_log: "registro del combate", export: "Exportar", confirm: "confirmar", close: "cerrar", export_copied: "¡Información copiada!" }),
+    ("fr",    ButtonLabels { battle_log: "Journal de combat", export: "Exporter", confirm: "confirmer", close: "fermer", export_copied: "Export copié !" }),
+    ("it",    ButtonLabels { battle_log: "registro lotta", export: "Esporta", confirm: "conferma", close: "chiudi", export_copied: "Esportazione copiata!" }),
+    ("ptbr",  ButtonLabels { battle_log: "Registro de Batalha", export: "Exportar", confirm: "confirmar", close: "fechar", export_copied: "Exportar copiado!" }),
 ];
 
 /// Needle set for the "Battle Log" (open-panel) button across all locales.
@@ -38,6 +39,12 @@ pub fn confirm_needles() -> Vec<String> {
 /// Needle set for the "close" (dismiss) button across all locales.
 pub fn close_needles() -> Vec<String> {
     BUTTON_LABELS.iter().map(|(_, l)| l.close.to_string()).collect()
+}
+
+/// Needle set for the "Export Copied!" toast, the game's own positive
+/// confirmation that the battle log reached the clipboard.
+pub fn export_copied_needles() -> Vec<String> {
+    BUTTON_LABELS.iter().map(|(_, l)| l.export_copied.to_string()).collect()
 }
 
 /// A UI element with no text label, located as a fraction of the game window.
@@ -103,6 +110,13 @@ mod tests {
     }
 
     #[test]
+    fn export_copied_needles_cover_english_and_german() {
+        let needles = export_copied_needles();
+        assert!(needles.iter().any(|n| n == "Export Copied!"));
+        assert!(needles.iter().any(|n| n == "Export kopiert!"));
+    }
+
+    #[test]
     fn every_locale_has_all_four_labels() {
         for (locale, labels) in BUTTON_LABELS {
             for (field, value) in [
@@ -110,6 +124,7 @@ mod tests {
                 ("export", labels.export),
                 ("confirm", labels.confirm),
                 ("close", labels.close),
+                ("export_copied", labels.export_copied),
             ] {
                 assert!(!value.trim().is_empty(), "{locale} {field} must be non-empty");
             }

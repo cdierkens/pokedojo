@@ -71,4 +71,10 @@ pub trait TextRecognizer {
     /// Recognize text in `frame` and return the matches whose text equals one
     /// of `needles` (case-insensitive, trimmed). Coordinates are frame-local.
     fn find_text(&self, frame: &Frame, needles: &[String]) -> Vec<TextMatch>;
+
+    /// Like `find_text`, but a match is any recognized string that *contains*
+    /// one of `needles` as a substring. Vision frequently merges a small toast
+    /// with neighbouring text (e.g. "Export Copied!" + adjacent label), so this
+    /// is used for the transient confirmation toast.
+    fn find_text_containing(&self, frame: &Frame, needles: &[String]) -> Vec<TextMatch>;
 }
