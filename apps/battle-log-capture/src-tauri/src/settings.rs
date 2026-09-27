@@ -9,8 +9,6 @@ pub struct Settings {
     pub player_name: String,
     #[serde(default = "default_output_dir")]
     pub output_dir: String,
-    #[serde(default = "default_reference_width")]
-    pub reference_width: u32,
 }
 
 impl Default for Settings {
@@ -18,7 +16,6 @@ impl Default for Settings {
         Self {
             player_name: default_player_name(),
             output_dir: default_output_dir(),
-            reference_width: default_reference_width(),
         }
     }
 }
@@ -29,10 +26,6 @@ fn default_player_name() -> String {
 
 fn default_output_dir() -> String {
     base_dir().to_string_lossy().to_string()
-}
-
-fn default_reference_width() -> u32 {
-    1920
 }
 
 pub fn settings_path() -> PathBuf {
@@ -53,10 +46,6 @@ pub fn save(settings: &Settings) -> Result<(), String> {
     }
     let json = serde_json::to_string_pretty(settings).map_err(|e| e.to_string())?;
     fs::write(&path, json).map_err(|e| e.to_string())
-}
-
-pub fn reference_dir() -> PathBuf {
-    base_dir().join("reference")
 }
 
 pub fn base_dir() -> PathBuf {

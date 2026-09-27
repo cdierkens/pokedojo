@@ -16,7 +16,6 @@ interface CaptureStatus {
 const form = document.getElementById("settings-form") as HTMLFormElement;
 const playerName = document.getElementById("player-name") as HTMLInputElement;
 const outputDir = document.getElementById("output-dir") as HTMLInputElement;
-const captureButton = document.getElementById("capture-reference") as HTMLButtonElement;
 const status = document.getElementById("status") as HTMLParagraphElement;
 const log = document.getElementById("capture-log");
 if (log === null) {
@@ -64,15 +63,6 @@ form.addEventListener("submit", async (event) => {
     setStatus("Settings saved.");
   } catch (err) {
     setStatus(`Failed to save settings: ${err}`);
-  }
-});
-
-captureButton.addEventListener("click", async () => {
-  try {
-    const path = await invoke<string>("capture_reference");
-    setStatus(`Saved reference frame to ${path}. Crop it to the Export button.`);
-  } catch (err) {
-    setStatus(`Failed to capture reference: ${err}`);
   }
 });
 

@@ -1,49 +1,57 @@
-use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
-use image::RgbaImage;
 use tauri::{AppHandle, Emitter};
 use tracing::{debug, error, info, warn};
 
+use crate::buttons::{battle_log_needles, export_needles};
 use crate::coords::{rect_center, window_to_screen, Point};
 use crate::dedupe::SeenHashes;
-use crate::detect::find_button;
 use crate::events::CaptureStatus;
 use crate::gate::looks_like_battle_log;
 use crate::platform::clipboard::ArboardClipboard;
 use crate::platform::frame::XcapFrameCapturer;
 use crate::platform::input::EnigoInput;
+use crate::platform::ocr::VisionTextRecognizer;
 use crate::platform::permission::ScreenRecordingAccess;
 use crate::platform::store::FsLogStore;
 use crate::platform::window::XcapWindowProvider;
-use crate::ports::{ClipboardReader, FrameCapturer, InputController, LogStore, ScreenCaptureAccess, WindowProvider};
+use crate::ports::{
+    ClipboardReader, FrameCapturer, InputController, LogStore, ScreenCaptureAccess, TextMatch,
+    TextRecognizer, WindowInfo, WindowProvider,
+};
 use crate::settings;
 use crate::state::{next, CaptureEvent, CaptureState};
 
 /// Cooldown after a successful capture before scanning again.
 const COOLDOWN_SECS: u64 = 30;
+/// How long to wait for the log panel (and its Export button) after clicking
+/// the Battle Log control before giving up and returning to Watching.
+const PANEL_OPEN_TIMEOUT_SECS: u64 = 8;
 /// Tauri event emitted on every state transition.
 const CAPTURE_STATUS_EVENT: &str = "capture-status";
 
-/// Background capture loop. Logs each state transition via `tracing` and emits
-/// a `capture-status` event to the frontend so progress is visible live.
+/// Background capture loop. Two-stage OCR flow: recognize the localized
+/// "Battle Log" control on the results screen and click it to open the log
+/// panel, then recognize the "Export" button in the panel and click it to copy
+/// the log to the clipboard.
 pub fn run(app: AppHandle) {
     let settings = settings::load();
-    let reference_width = settings.reference_width as f32;
     let output_dir = PathBuf::from(&settings.output_dir);
 
     let window_provider = XcapWindowProvider::new(crate::title::GAME_TITLE_HINT);
     let frame_capturer = XcapFrameCapturer;
+    let text_recognizer = VisionTextRecognizer;
     let input = EnigoInput;
     let clipboard = ArboardClipboard;
     let store = FsLogStore::new(output_dir.clone());
     let mut seen = SeenHashes::new();
 
-    let template = load_template(&output_dir.join("reference/export_button.png"));
-
-    let mut state = CaptureState::Idle;
     let screen_access = ScreenRecordingAccess;
     let mut permission_requested = false;
+
+    let mut state = CaptureState::Idle;
+    let mut panel_opened_at: Option<Instant> = None;
 
     loop {
         if !screen_access.is_authorized() {
@@ -65,41 +73,58 @@ pub fn run(app: AppHandle) {
 
         advance(&app, &mut state, CaptureEvent::WindowFound, "Game window found", Some(window.title.clone()));
 
-        match (&template, frame_capturer.capture(&window)) {
-            (Some(template), Some(frame)) => {
-                let Some(rgba) = RgbaImage::from_raw(frame.width, frame.height, frame.rgba.clone()) else {
-                    warn!("captured frame had invalid dimensions {}x{}", frame.width, frame.height);
-                    std::thread::sleep(Duration::from_secs(1));
-                    continue;
-                };
-                let scale = frame.width as f32 / reference_width;
-                match find_button(&rgba, template, scale) {
-                    Some(m) => {
-                        let detail = format!("score={:.4} at ({},{})", m.score, m.x, m.y);
-                        advance(&app, &mut state, CaptureEvent::ResultsScreenDetected, "Results screen detected", Some(detail));
-                        let center = rect_center(Point { x: m.x as i32, y: m.y as i32 }, (m.width, m.height));
-                        let screen = window_to_screen(Point { x: window.x, y: window.y }, center);
-                        match input.click(screen.x, screen.y) {
-                            Ok(()) => {
-                                advance(&app, &mut state, CaptureEvent::ButtonClicked, "Export button clicked", Some(format!("({}, {})", screen.x, screen.y)));
-                                std::thread::sleep(Duration::from_millis(800));
-                                if let Some(path) = capture_clipboard(&clipboard, &store, &mut seen) {
-                                    advance(&app, &mut state, CaptureEvent::LogCaptured, "Battle log captured and saved", Some(path));
-                                    std::thread::sleep(Duration::from_secs(COOLDOWN_SECS));
-                                    advance(&app, &mut state, CaptureEvent::CooldownElapsed, "Cooldown finished", None);
-                                }
-                            }
-                            Err(e) => {
-                                error!("failed to click export button: {e}");
-                            }
-                        }
+        let Some(frame) = frame_capturer.capture(&window) else {
+            std::thread::sleep(Duration::from_secs(1));
+            continue;
+        };
+
+        match state {
+            CaptureState::Watching => {
+                if let Some(m) = text_recognizer.find_text(&frame, &battle_log_needles()).into_iter().next() {
+                    info!(x = m.x, y = m.y, w = m.width, h = m.height, text = %m.text, "Battle Log button found");
+                    let detail = format!("{} at ({},{}) {}x{}", m.text, m.x, m.y, m.width, m.height);
+                    advance(&app, &mut state, CaptureEvent::LogTabFound, "Results screen detected", Some(detail));
+                    let (sx, sy) = click_point(&window, &m);
+                    if let Err(e) = input.click(sx, sy) {
+                        error!("failed to click Battle Log control: {e}");
+                    } else {
+                        advance(&app, &mut state, CaptureEvent::LogTabClicked, "Battle Log clicked", Some(format!("({}, {})", sx, sy)));
+                        panel_opened_at = Some(Instant::now());
+                        std::thread::sleep(Duration::from_millis(600));
                     }
-                    None => {}
                 }
             }
-            _ => {
-                capture_clipboard(&clipboard, &store, &mut seen);
+            CaptureState::PanelOpened => {
+                if let Some(m) = text_recognizer.find_text(&frame, &export_needles()).into_iter().next() {
+                    info!(x = m.x, y = m.y, w = m.width, h = m.height, text = %m.text, "Export button found");
+                    let detail = format!("{} at ({},{}) {}x{}", m.text, m.x, m.y, m.width, m.height);
+                    advance(&app, &mut state, CaptureEvent::ExportFound, "Export button found", Some(detail));
+                    let (sx, sy) = click_point(&window, &m);
+                    if let Err(e) = input.click(sx, sy) {
+                        error!("failed to click Export button: {e}");
+                    } else {
+                        advance(&app, &mut state, CaptureEvent::ExportClicked, "Export clicked", Some(format!("({}, {})", sx, sy)));
+                        std::thread::sleep(Duration::from_millis(800));
+                        if let Some(path) = capture_clipboard(&clipboard, &store, &mut seen) {
+                            advance(&app, &mut state, CaptureEvent::LogCaptured, "Battle log captured and saved", Some(path));
+                            std::thread::sleep(Duration::from_secs(COOLDOWN_SECS));
+                            advance(&app, &mut state, CaptureEvent::CooldownElapsed, "Cooldown finished", None);
+                            panel_opened_at = None;
+                        } else {
+                            debug!("no new battle log captured after clicking Export; returning to Watching");
+                            state = CaptureState::Watching;
+                            panel_opened_at = None;
+                        }
+                    }
+                } else if let Some(t) = panel_opened_at {
+                    if t.elapsed() > Duration::from_secs(PANEL_OPEN_TIMEOUT_SECS) {
+                        warn!("log panel did not open in time; returning to Watching");
+                        state = CaptureState::Watching;
+                        panel_opened_at = None;
+                    }
+                }
             }
+            _ => {}
         }
 
         std::thread::sleep(Duration::from_secs(1));
@@ -156,6 +181,8 @@ fn advance(app: &AppHandle, state: &mut CaptureState, event: CaptureEvent, messa
     }
 }
 
-fn load_template(path: &Path) -> Option<RgbaImage> {
-    image::open(path).ok().map(|img| img.to_rgba8())
+fn click_point(window: &WindowInfo, m: &TextMatch) -> (i32, i32) {
+    let center = rect_center(Point { x: m.x as i32, y: m.y as i32 }, (m.width, m.height));
+    let screen = window_to_screen(Point { x: window.x, y: window.y }, center);
+    (screen.x, screen.y)
 }

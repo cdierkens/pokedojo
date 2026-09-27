@@ -36,9 +36,9 @@ mod tests {
 
     #[test]
     fn serializes_camel_case() {
-        let status = CaptureStatus::new(CaptureState::Detected, "Results screen detected", Some("score=0.9842".to_string()));
+        let status = CaptureStatus::new(CaptureState::LogTabDetected, "Results screen detected", Some("score=0.9842".to_string()));
         let json = serde_json::to_value(status).unwrap();
-        assert_eq!(json["state"], "Detected");
+        assert_eq!(json["state"], "LogTabDetected");
         assert_eq!(json["message"], "Results screen detected");
         assert_eq!(json["detail"], "score=0.9842");
         assert!(json["ts"].is_u64());

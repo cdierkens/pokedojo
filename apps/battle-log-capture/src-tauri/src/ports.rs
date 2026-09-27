@@ -49,3 +49,20 @@ pub trait ScreenCaptureAccess {
     /// Returns true if authorized after the call.
     fn request(&self) -> bool;
 }
+
+/// A recognized text region within a captured frame, in frame-local pixel
+/// coordinates (top-left origin).
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextMatch {
+    pub text: String,
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
+pub trait TextRecognizer {
+    /// Recognize text in `frame` and return the matches whose text equals one
+    /// of `needles` (case-insensitive, trimmed). Coordinates are frame-local.
+    fn find_text(&self, frame: &Frame, needles: &[String]) -> Vec<TextMatch>;
+}
