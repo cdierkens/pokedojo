@@ -65,8 +65,7 @@ impl TextRecognizer for VisionTextRecognizer {
                 continue;
             };
             let text = top.string().to_string();
-            let norm = normalize(&text);
-            if !normalized_needles.iter().any(|n| norm.contains(n.as_str()) || n.contains(norm.as_str())) {
+            if !matches_needle(&text, &normalized_needles) {
                 continue;
             }
             // Bounding box is normalized with a bottom-left origin.
@@ -97,4 +96,49 @@ impl TextRecognizer for VisionTextRecognizer {
 #[cfg(target_os = "macos")]
 fn normalize(s: &str) -> String {
     s.trim().to_lowercase()
+}
+
+/// True when `text` is one of the needles. Matching is whole-string
+/// (case-insensitive) so a stray fragment that happens to appear inside a
+/// needle — e.g. "LO" inside "Battle Log" — cannot be mistaken for the button.
+#[cfg(target_os = "macos")]
+fn matches_needle(text: &str, needles: &[String]) -> bool {
+    let norm = normalize(text);
+    needles.iter().any(|n| *n == norm)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn needles() -> Vec<String> {
+        vec![normalize("Battle Log"), normalize("Export"), normalize("Exportar")]
+    }
+
+    #[test]
+    fn matches_exact_whole_string() {
+        assert!(matches_needle("BATTLE LOG", &needles()));
+        assert!(matches_needle("Export", &needles()));
+        assert!(matches_needle("Exportar", &needles()));
+    }
+
+    #[test]
+    fn matches_with_surrounding_whitespace() {
+        assert!(matches_needle("  Battle Log  ", &needles()));
+    }
+
+    #[test]
+    fn rejects_fragment_inside_a_needle() {
+        // "LO" is a substring of "battle log" but is not the whole label.
+        assert!(!matches_needle("LO", &needles()));
+        assert!(!matches_needle("Log", &needles()));
+        assert!(!matches_needle("Expor", &needles()));
+    }
+
+    #[test]
+    fn rejects_unrelated_text() {
+        assert!(!matches_needle("INSPECT BOARD", &needles()));
+        assert!(!matches_needle("Pokemon TCG Live", &needles()));
+        assert!(!matches_needle("", &needles()));
+    }
 }
