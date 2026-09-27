@@ -1,11 +1,12 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use tauri::State;
 
 use crate::logs::{self, LogSummary};
 use crate::settings::{self, Settings};
+use crate::state::CaptureState;
 
 #[tauri::command]
 pub fn get_settings() -> Settings {
@@ -35,4 +36,12 @@ pub fn get_capture_running(running: State<'_, Arc<AtomicBool>>) -> bool {
 #[tauri::command]
 pub fn set_capture_running(running: bool, flag: State<'_, Arc<AtomicBool>>) {
     flag.store(running, Ordering::Relaxed);
+}
+
+#[tauri::command]
+pub fn get_capture_state(state: State<'_, Arc<Mutex<CaptureState>>>) -> String {
+    match state.lock() {
+        Ok(s) => s.to_string(),
+        Err(_) => "Idle".to_string(),
+    }
 }

@@ -24,3 +24,4 @@ export const listLogs = () => invoke<LogSummary[]>("list_logs");
 export const readLog = (fileName: string) => invoke<string>("read_log", { fileName });
 export const getCaptureRunning = () => invoke<boolean>("get_capture_running");
 export const setCaptureRunning = (running: boolean) => invoke<void>("set_capture_running", { running });
+export const getCaptureState = () => invoke<string>("get_capture_state");

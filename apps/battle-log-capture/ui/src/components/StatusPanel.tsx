@@ -2,28 +2,37 @@ import { Badge, Callout, Panel } from "@pokedojo/ui";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 
-import type { CaptureStatusEvent } from "../lib/tauri";
-
 import { labelForState } from "../lib/capture-status";
+import { type CaptureStatusEvent, getCaptureState } from "../lib/tauri";
 
 export function StatusPanel() {
-  const [current, setCurrent] = useState<CaptureStatusEvent | null>(null);
+  const [currentState, setCurrentState] = useState<null | string>(null);
   const [error, setError] = useState<null | string>(null);
   const [history, setHistory] = useState<CaptureStatusEvent[]>([]);
 
   useEffect(() => {
+    let cancelled = false;
+    getCaptureState()
+      .then((state) => {
+        if (!cancelled) {
+          setCurrentState(state);
+        }
+      })
+      .catch((err: unknown) => setError(String(err)));
+
     const unlisten = listen<CaptureStatusEvent>("capture-status", (event) => {
       const status = event.payload;
-      setCurrent(status);
+      setCurrentState(status.state);
       setHistory((prev) => [status, ...prev].slice(0, 50));
     });
     unlisten.catch((err: unknown) => setError(String(err)));
     return () => {
+      cancelled = true;
       void unlisten.then((fn) => fn());
     };
   }, []);
 
-  const info = current === null ? null : labelForState(current.state);
+  const info = currentState === null ? null : labelForState(currentState);
 
   return (
     <Panel className="space-y-3 p-4">
@@ -42,7 +51,7 @@ export function StatusPanel() {
         </Callout>
       ) : null}
 
-      {current !== null && current.state === "PermissionRequired" ? (
+      {currentState === "PermissionRequired" ? (
         <Callout variant="critical">
           Screen Recording access is required. Grant it in System Settings → Privacy
           &amp; Security → Screen Recording, then restart the app.

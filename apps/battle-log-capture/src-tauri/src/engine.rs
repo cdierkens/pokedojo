@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Emitter};
@@ -68,7 +68,7 @@ const REARM_CLEAR_POLLS: u32 = 3;
 /// "Battle Log" control on the results screen and click it to open the log
 /// panel, then recognize the "Export" button in the panel and click it to copy
 /// the log to the clipboard.
-pub fn run(app: AppHandle, running: Arc<AtomicBool>) {
+pub fn run(app: AppHandle, running: Arc<AtomicBool>, state_cell: Arc<Mutex<CaptureState>>) {
     let settings = settings::load();
     let output_dir = PathBuf::from(&settings.output_dir);
 
@@ -96,6 +96,13 @@ pub fn run(app: AppHandle, running: Arc<AtomicBool>) {
     let mut was_running = running.load(Ordering::Relaxed);
 
     loop {
+        // Publish the current state every iteration so the UI can always fetch
+        // the latest capture state on mount, even if it missed the boot-time
+        // event. Cheap write; does not affect capture timing.
+        if let Ok(mut cell) = state_cell.lock() {
+            *cell = state;
+        }
+
         // Start/stop gate. When stopped, idle: no window lookup, no capture,
         // no focus activation, no clipboard poll. Single long-lived thread, so
         // the timing-sensitive capture path is untouched when running.
