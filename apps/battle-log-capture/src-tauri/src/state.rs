@@ -16,6 +16,10 @@ pub enum CaptureState {
     ConfirmPressed,
     CloseDetected,
     Captured,
+    /// A capture just completed. We stay here, idle, until the results screen
+    /// is dismissed, so we never re-capture (or steal focus) while the user is
+    /// still looking at the screen they just finished.
+    AwaitingNextMatch,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,6 +37,8 @@ pub enum CaptureEvent {
     CloseClicked,
     LogCaptured,
     CooldownElapsed,
+    /// The results screen is no longer showing; arm for the next match.
+    ResultsScreenDismissed,
 }
 
 impl std::fmt::Display for CaptureState {
@@ -66,8 +72,10 @@ pub fn next(state: CaptureState, event: CaptureEvent) -> CaptureState {
         (ConfirmPressed, WindowLost) => Idle,
         (CloseDetected, CloseClicked) => Captured,
         (CloseDetected, WindowLost) => Idle,
-        (Captured, CooldownElapsed) => Watching,
+        (Captured, CooldownElapsed) => AwaitingNextMatch,
         (Captured, WindowLost) => Idle,
+        (AwaitingNextMatch, ResultsScreenDismissed) => Watching,
+        (AwaitingNextMatch, WindowLost) => Idle,
         _ => state,
     }
 }
@@ -137,8 +145,17 @@ mod tests {
     }
 
     #[test]
-    fn captured_back_to_watching_after_cooldown() {
-        assert_eq!(next(CaptureState::Captured, CaptureEvent::CooldownElapsed), CaptureState::Watching);
+    fn captured_waits_for_results_screen_to_clear_before_rearming() {
+        assert_eq!(next(CaptureState::Captured, CaptureEvent::CooldownElapsed), CaptureState::AwaitingNextMatch);
+        assert_eq!(next(CaptureState::AwaitingNextMatch, CaptureEvent::ResultsScreenDismissed), CaptureState::Watching);
+    }
+
+    #[test]
+    fn awaiting_next_match_ignores_repeated_log_tab_detections() {
+        // While the user is still on the results screen we must not re-arm, or
+        // we would re-open the drawer and re-capture the same log.
+        assert_eq!(next(CaptureState::AwaitingNextMatch, CaptureEvent::LogTabFound), CaptureState::AwaitingNextMatch);
+        assert_eq!(next(CaptureState::AwaitingNextMatch, CaptureEvent::LogTabClicked), CaptureState::AwaitingNextMatch);
     }
 
     #[test]
@@ -153,6 +170,7 @@ mod tests {
             CaptureState::ConfirmPressed,
             CaptureState::CloseDetected,
             CaptureState::Captured,
+            CaptureState::AwaitingNextMatch,
         ] {
             assert_eq!(next(state, CaptureEvent::WindowLost), CaptureState::Idle, "from {state}");
         }

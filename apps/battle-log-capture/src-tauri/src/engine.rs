@@ -25,8 +25,6 @@ use crate::ports::{
 use crate::settings;
 use crate::state::{next, CaptureEvent, CaptureState};
 
-/// Cooldown after a successful capture before scanning again.
-const COOLDOWN_SECS: u64 = 30;
 /// How long to wait for the next UI element to appear after a click before
 /// giving up on the current step and rescanning.
 const STEP_TIMEOUT_SECS: u64 = 8;
@@ -43,6 +41,11 @@ const FOCUS_SETTLE_MS: u64 = 250;
 const DRAWER_SETTLE_MS: u64 = 900;
 /// Time to let the confirm dialog settle before dismissing it.
 const DIALOG_SETTLE_MS: u64 = 500;
+/// Grace period after a capture before we start looking for the results screen
+/// to clear, so the drawer dismissal animation is not read as "screen gone".
+const REARM_DELAY_MS: u64 = 1500;
+/// Consecutive polls that must show no Battle Log tab before re-arming.
+const REARM_CLEAR_POLLS: u32 = 3;
 
 /// Background capture loop. Two-stage OCR flow: recognize the localized
 /// "Battle Log" control on the results screen and click it to open the log
@@ -66,6 +69,7 @@ pub fn run(app: AppHandle) {
 
     let mut state = CaptureState::Idle;
     let mut step_at: Option<Instant> = None;
+    let mut results_clear_polls: u32 = 0;
 
     loop {
         if !screen_access.is_authorized() {
@@ -160,17 +164,37 @@ pub fn run(app: AppHandle) {
                     }
                 }
             }
+            CaptureState::AwaitingNextMatch => {
+                // Idle after a capture. Re-arm only once the results screen is
+                // actually gone, so we never re-click the Battle Log tab (or
+                // steal focus) while the player is still looking at it. Require
+                // a few consecutive clear reads so a mid-animation frame can't
+                // re-arm us early.
+                if text_recognizer.find_text(&frame, &battle_log_needles()).is_empty() {
+                    results_clear_polls += 1;
+                    if results_clear_polls >= REARM_CLEAR_POLLS {
+                        results_clear_polls = 0;
+                        advance(&app, &mut state, CaptureEvent::ResultsScreenDismissed, "Results screen dismissed; armed for the next match", None);
+                    }
+                } else {
+                    results_clear_polls = 0;
+                }
+            }
             _ => {}
         }
 
         // A step that never found its next element within the timeout falls
         // back to scanning for the Battle Log tab again. This covers both the
         // transient `*Detected` states (click never landed) and the `*Opened`/
-        // `*Pressed` states (next needle never appeared).
-        if let Some(t) = step_at {
-            if t.elapsed() > Duration::from_secs(STEP_TIMEOUT_SECS) {
-                warn!(state = %state, "capture step timed out; returning to Watching");
-                reset_to_watching(&mut state, &mut step_at);
+        // `*Pressed` states (next needle never appeared). `AwaitingNextMatch`
+        // is deliberately excluded: it is a resting state, not a step in
+        // progress, and must not be reset by a timeout.
+        if !matches!(state, CaptureState::AwaitingNextMatch) {
+            if let Some(t) = step_at {
+                if t.elapsed() > Duration::from_secs(STEP_TIMEOUT_SECS) {
+                    warn!(state = %state, "capture step timed out; returning to Watching");
+                    reset_to_watching(&mut state, &mut step_at);
+                }
             }
         }
 
@@ -231,10 +255,15 @@ fn finish_capture(
     }
     if let Some(path) = capture_clipboard(clipboard, store, seen) {
         advance(app, state, CaptureEvent::LogCaptured, "Battle log captured and saved", Some(path));
-        std::thread::sleep(Duration::from_secs(COOLDOWN_SECS));
-        advance(app, state, CaptureEvent::CooldownElapsed, "Cooldown finished", None);
+        std::thread::sleep(Duration::from_millis(REARM_DELAY_MS));
+        // Stay idle on the results screen until the player dismisses it, so we
+        // never re-capture the same log or keep yanking the window forward.
+        advance(app, state, CaptureEvent::CooldownElapsed, "Waiting for the results screen to be dismissed", None);
+        *state = CaptureState::AwaitingNextMatch;
+    } else {
+        reset_to_watching(state, step_at);
     }
-    reset_to_watching(state, step_at);
+    *step_at = None;
 }
 
 /// Reads the clipboard, validates it looks like a battle log, dedupes, and
