@@ -1,5 +1,6 @@
 pub mod coords;
 pub mod dedupe;
+pub mod detect;
 pub mod engine;
 pub mod gate;
 pub mod platform;

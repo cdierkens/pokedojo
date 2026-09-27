@@ -1,6 +1,6 @@
 /// Platform side-effect ports. The pure core logic depends only on these trait
 /// signatures; concrete implementations (xcap capture, enigo clicks, arboard
-/// clipboard, filesystem save) are wired in a later task so the core stays
+/// clipboard, filesystem save) are wired behind these so the core stays
 /// unit-testable without a live game.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WindowInfo {
@@ -11,12 +11,20 @@ pub struct WindowInfo {
     pub height: u32,
 }
 
+/// A captured frame: raw RGBA bytes plus dimensions.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Frame {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
+
 pub trait WindowProvider {
     fn find_game_window(&self) -> Option<WindowInfo>;
 }
 
 pub trait FrameCapturer {
-    fn capture(&self, window: &WindowInfo) -> Option<Vec<u8>>;
+    fn capture(&self, window: &WindowInfo) -> Option<Frame>;
 }
 
 pub trait InputController {
