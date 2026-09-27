@@ -5,8 +5,8 @@ use tauri::{AppHandle, Emitter};
 use tracing::{debug, error, info, warn};
 
 use crate::buttons::{
-    battle_log_needles, battle_log_region, close_icon, confirm_needles, export_copied_needles,
-    export_icon, RelativePoint,
+    battle_log_needles, battle_log_region, close_icon, confirm_needles, drawer_title_region,
+    export_copied_needles, export_icon, RelativePoint,
 };
 use crate::coords::{crop_frame, frame_to_point_scale, rect_center, window_to_screen, Point};
 use crate::dedupe::SeenHashes;
@@ -47,8 +47,13 @@ const CAPTURE_STATUS_EVENT: &str = "capture-status";
 const GAME_PROCESS_NAME: &str = "Pokemon TCG Live";
 /// Settle time after raising the game window, before the synthesized click.
 const FOCUS_SETTLE_MS: u64 = 250;
-/// Time to let the Battle Log drawer finish opening before clicking its icon.
-const DRAWER_SETTLE_MS: u64 = 900;
+/// If the Battle Log drawer hasn't shown its title this soon after a tab
+/// click, re-click the tab (the first click often lands before the drawer is
+/// interactive).
+const DRAWER_RETRY_MS: u64 = 450;
+/// Give up waiting for the drawer to open after this many re-clicks and click
+/// Export anyway (best effort), so the sequence always makes progress.
+const DRAWER_MAX_RECLICKS: u32 = 5;
 /// Time to let the confirm dialog settle before dismissing it.
 const DIALOG_SETTLE_MS: u64 = 500;
 /// Grace period after a capture before we start looking for the results screen
@@ -81,6 +86,10 @@ pub fn run(app: AppHandle) {
     let mut step_at: Option<Instant> = None;
     let mut results_clear_polls: u32 = 0;
     let mut watch_polls: u32 = 0;
+    // Screen coords of the Battle Log tab click, kept so we can re-click it
+    // while waiting for the drawer to open.
+    let mut tab_click: Option<(i32, i32)> = None;
+    let mut tab_reclicks: u32 = 0;
 
     loop {
         if !screen_access.is_authorized() {
@@ -151,6 +160,8 @@ pub fn run(app: AppHandle) {
                     let detail = format!("{} at ({},{}) {}x{}", m.text, m.x, m.y, m.width, m.height);
                     advance(&app, &mut state, CaptureEvent::LogTabFound, "Results screen detected", Some(detail));
                     let (cx, cy) = click_point(&window, &frame, &m);
+                    tab_click = Some((cx, cy));
+                    tab_reclicks = 0;
                     if click_at(&activator, &input, cx, cy).is_ok() {
                         advance(&app, &mut state, CaptureEvent::LogTabClicked, "Battle Log clicked", Some(format!("({}, {})", cx, cy)));
                         step_at = Some(Instant::now());
@@ -158,30 +169,53 @@ pub fn run(app: AppHandle) {
                 }
             }
             CaptureState::PanelOpened => {
-                // Export is an icon-only control, so it cannot be found by OCR.
-                // The window is fixed-size, so click it at its measured relative
-                // position once the drawer has had a moment to open.
-                if let Some(t) = step_at {
-                    if t.elapsed() >= Duration::from_millis(DRAWER_SETTLE_MS) {
-                        // Clear the clipboard *before* Export so that whatever
-                        // lands on it afterwards is unambiguously this match's
-                        // log. Otherwise a leftover log from a previous match
-                        // can sit on the clipboard, and if the Export click
-                        // fails to copy, the engine reads that stale log, sees
-                        // it as "already captured", and falsely reports success
-                        // while saving nothing.
-                        if clipboard.clear() {
-                            info!("cleared clipboard before Export");
-                        } else {
-                            warn!("failed to clear clipboard before Export");
-                        }
-                        let (cx, cy) = relative_click(&window, &export_icon());
-                        info!(label = "Export icon", click_x = cx, click_y = cy, "clicking fixed-position Export icon");
-                        advance(&app, &mut state, CaptureEvent::ExportFound, "Export icon targeted", Some(format!("({}, {})", cx, cy)));
-                        if click_at(&activator, &input, cx, cy).is_ok() {
-                            advance(&app, &mut state, CaptureEvent::ExportClicked, "Export clicked", Some(format!("({}, {})", cx, cy)));
-                            step_at = Some(Instant::now());
-                        }
+                // Wait for the drawer to actually open instead of a fixed delay.
+                // Opening the drawer reveals its own "Battle Log" title at the
+                // top of the window (a different label from the results-screen
+                // tab at the bottom, which is what we clicked). If that title
+                // hasn't appeared yet, re-click the tab: the first click often
+                // lands before the drawer is interactive, which is why the
+                // export used to need a second full attempt.
+                let open = crop_frame(&frame, drawer_title_region())
+                    .map(|c| !text_recognizer.find_text(&c.frame, &battle_log_needles()).is_empty())
+                    .unwrap_or(false);
+                let out_of_retries = tab_reclicks >= DRAWER_MAX_RECLICKS;
+                if open || out_of_retries {
+                    if !open {
+                        warn!(reclicks = tab_reclicks, "drawer never confirmed open; clicking Export anyway");
+                    } else {
+                        info!("Battle Log drawer open (title detected)");
+                    }
+                    // Clear the clipboard *before* Export so that whatever
+                    // lands on it afterwards is unambiguously this match's
+                    // log. Otherwise a leftover log from a previous match can
+                    // sit on the clipboard, and if the Export click fails to
+                    // copy, the engine reads that stale log, sees it as
+                    // "already captured", and falsely reports success while
+                    // saving nothing.
+                    if clipboard.clear() {
+                        info!("cleared clipboard before Export");
+                    } else {
+                        warn!("failed to clear clipboard before Export");
+                    }
+                    let (cx, cy) = relative_click(&window, &export_icon());
+                    info!(label = "Export icon", click_x = cx, click_y = cy, "clicking fixed-position Export icon");
+                    advance(&app, &mut state, CaptureEvent::ExportFound, "Export icon targeted", Some(format!("({}, {})", cx, cy)));
+                    tab_click = None;
+                    if click_at(&activator, &input, cx, cy).is_ok() {
+                        advance(&app, &mut state, CaptureEvent::ExportClicked, "Export clicked", Some(format!("({}, {})", cx, cy)));
+                        step_at = Some(Instant::now());
+                    }
+                } else if let (Some(t), Some((tx, ty))) = (step_at, tab_click) {
+                    // Only re-click when the drawer is *believed closed* (its
+                    // title is absent). The Battle Log tab is a toggle — a
+                    // blind re-click would close an already-open drawer — so we
+                    // gate every tab click on the drawer being closed.
+                    if t.elapsed() >= Duration::from_millis(DRAWER_RETRY_MS) {
+                        tab_reclicks += 1;
+                        info!(attempt = tab_reclicks, "drawer closed; clicking Battle Log tab to open it");
+                        let _ = click_at(&activator, &input, tx, ty);
+                        step_at = Some(Instant::now());
                     }
                 }
             }

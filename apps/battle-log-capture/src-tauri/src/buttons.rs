@@ -96,6 +96,16 @@ pub fn battle_log_region() -> RelativeRect {
     RelativeRect { x0: 0.43, y0: 0.76, x1: 0.58, y1: 0.86 }
 }
 
+/// Region at the top of the window where the Battle Log drawer's own "Battle Log"
+/// title appears once the drawer is open. This is a *different* "BATTLE LOG"
+/// label from the results-screen tab in `battle_log_region` (which sits at the
+/// bottom): the tab is present when the drawer is closed and opens it, while
+/// this title is only present while the drawer is open. Detecting it confirms
+/// the drawer actually opened, replacing a fixed post-click wait.
+pub fn drawer_title_region() -> RelativeRect {
+    RelativeRect { x0: 0.0, y0: 0.0, x1: 1.0, y1: 0.25 }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
