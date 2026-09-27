@@ -37,7 +37,7 @@ mod tests {
 
     #[test]
     fn fresh_text_is_new() {
-        let mut seen = SeenHashes::new();
+        let seen = SeenHashes::new();
         assert!(seen.is_new("Setup\ncdierkens's Turn\n"));
     }
 
