@@ -65,6 +65,11 @@ pub fn run(app: AppHandle) {
         }
         permission_requested = false;
 
+        // Passive safety net: if a battle log is sitting on the clipboard — the
+        // user clicked Export manually, or the OCR click flow missed — capture
+        // it here regardless of state. Hash dedupe makes repeats no-ops.
+        capture_clipboard(&clipboard, &store, &mut seen);
+
         let Some(window) = window_provider.find_game_window() else {
             advance(&app, &mut state, CaptureEvent::WindowLost, "Waiting for game window", None);
             std::thread::sleep(Duration::from_secs(1));

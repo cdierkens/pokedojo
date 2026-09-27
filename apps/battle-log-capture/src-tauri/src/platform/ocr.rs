@@ -65,7 +65,8 @@ impl TextRecognizer for VisionTextRecognizer {
                 continue;
             };
             let text = top.string().to_string();
-            if !normalized_needles.iter().any(|n| *n == normalize(&text)) {
+            let norm = normalize(&text);
+            if !normalized_needles.iter().any(|n| norm.contains(n.as_str()) || n.contains(norm.as_str())) {
                 continue;
             }
             // Bounding box is normalized with a bottom-left origin.
