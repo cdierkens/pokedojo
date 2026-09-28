@@ -77,7 +77,8 @@ describe("CardFunctionQueryParser", () => {
     const parser = makeCardFunctionQueryParser(vertex);
     const result = await Effect.runPromise(parser.parse("pokemon card draw"));
     expect([...(result.facets.category ?? [])]).toEqual(["pokemon"]);
-    expect(result.freeTextForVector).toBe("card draw");
+    // Stripping is the engine's job — the parser hands back what the LLM said.
+    expect(result.freeTextForVector).toBe("pokemon card draw");
     expect([...(result.facets.functions ?? [])]).toEqual([{ function: "draw" }]);
   });
 
@@ -180,7 +181,7 @@ describe("CardFunctionQueryParser", () => {
     expect([...(result.facets.type ?? [])]).toEqual(["fire"]);
   });
 
-  it("strips the attack-energy phrase from freeTextForVector", async () => {
+  it("hands back the attack-energy phrase for the engine to strip", async () => {
     const vertex: VertexAiService = {
       ...VERTEX_FAKE,
       generateJson: () =>
@@ -193,7 +194,7 @@ describe("CardFunctionQueryParser", () => {
     };
     const parser = makeCardFunctionQueryParser(vertex);
     const result = await Effect.runPromise(parser.parse("water energy attack with retreat lock"));
-    expect(result.freeTextForVector).toBe("with retreat lock");
+    expect(result.freeTextForVector).toBe("water energy attack with retreat lock");
   });
 
   it("keeps a Pokémon type asserted alongside the attack-cost cue", async () => {

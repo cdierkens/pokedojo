@@ -1,8 +1,8 @@
-import type { FacetSpec, Format, SearchTilt } from "@pokedojo/logic";
+import type { FacetKey, FacetSpec, Format, SearchTilt } from "@pokedojo/logic";
 import type { LoaderFunctionArgs } from "react-router";
 
 import { CardFunctionSearch, CardFunctionSearchLive } from "@pokedojo/db";
-import { FORMATS, hasAnyFacet, unionFacets } from "@pokedojo/logic";
+import { FORMATS, hasAnyFacet, shadowedKeys } from "@pokedojo/logic";
 import { Badge, Button, CardFace, EmptyState, FilterChip, Input, ResultCount, Select, Skeleton } from "@pokedojo/ui";
 import { Effect } from "effect";
 import { Loader2, Search, SlidersHorizontal } from "lucide-react";
@@ -11,7 +11,7 @@ import { Form, redirect, useLoaderData, useNavigate, useNavigation } from "react
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { facetChips, removeFacetChip } from "~/features/card-search/facet-chips";
-import { facetsToParams, parseFacetParams, parseSearchParams } from "~/features/card-search/facet-params";
+import { facetsToParams, parseFacetParams, parseSearchParams, TEXT_PREFIX } from "~/features/card-search/facet-params";
 import { FilterDialog } from "~/features/card-search/FilterDialog";
 import { requireFlag } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
@@ -22,23 +22,24 @@ export function ErrorBoundary() {
 }
 
 const ROUTE_PATH = "/toolbelt/card-search";
-const NO_COUNT = { parsedFacets: {}, results: [], totalMatching: undefined } as const;
+const NO_COUNT = { results: [], textFacets: {}, totalMatching: undefined } as const;
 
 export async function loader({ request }: LoaderFunctionArgs) {
   await requireFlag("card-search", request);
   const url = new URL(request.url);
   const state = parseSearchParams(url.searchParams);
-  const { facets, format, freeTextForVector, materialized, q, tilt } = state;
+  const { facets, format, freeTextForVector, materialized, q, textFacets, tilt } = state;
   // `count=1` is the dialog's live footer count: no redirect, no results.
   const countOnly = url.searchParams.get("count") === "1";
 
-  if (q === "" && !hasAnyFacet(facets)) {
+  if (q === "" && !hasAnyFacet(facets) && !hasAnyFacet(textFacets)) {
     return {
       facets: facetsToParams(facets).toString(),
       format,
       freeTextForVector,
       q,
       results: [],
+      textFacets: facetsToParams(textFacets, TEXT_PREFIX).toString(),
       tilt,
       totalMatching: 0,
     };
@@ -53,6 +54,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       ...(materialized || countOnly ? { freeTextForVector, tilt } : {}),
       limit: countOnly ? 0 : 25,
       text: q,
+      textFacets,
     });
   });
 
@@ -70,24 +72,22 @@ export async function loader({ request }: LoaderFunctionArgs) {
     spanName: "loader.card-search",
   });
 
-  // Parse once: fold the parser's facets into the URL and mark it materialized
-  // so reload/back/share never re-parse (and never re-pay Gemini).
+  // Parse once: fold the query's facets into the URL under the `p` namespace and
+  // mark it materialized, so reload/back/share never re-parse (and never re-pay
+  // Gemini). They stay separate from the clicked facets because a new query must
+  // drop them while keeping the clicks.
   if (!countOnly && !materialized && q !== "") {
-    const merged = facetsToParams(unionFacets(facets, response.parsedFacets));
-    const parsedFreeTextForVector = "parsedFreeTextForVector" in response ? response.parsedFreeTextForVector : undefined;
-    const parsedTilt = "parsedTilt" in response ? response.parsedTilt : undefined;
-    merged.set("q", q);
-    merged.set("format", format);
-    merged.set("m", "1");
-    if (parsedTilt !== undefined && parsedTilt !== "none") merged.set("t", parsedTilt);
-    if (
-      parsedFreeTextForVector !== undefined
-      && parsedFreeTextForVector.trim() !== ""
-      && parsedFreeTextForVector.trim() !== q
-    ) {
-      merged.set("v", parsedFreeTextForVector.trim());
-    }
-    merged.sort();
+    const parsedTilt = "parsedTilt" in response ? response.parsedTilt : "none";
+    const parsedVector = "parsedFreeTextForVector" in response ? (response.parsedFreeTextForVector ?? "").trim() : "";
+    const merged = searchUrl(
+      facets,
+      format,
+      q,
+      true,
+      parsedTilt,
+      parsedVector === q ? "" : parsedVector,
+      response.textFacets,
+    );
     if (merged.toString() !== sortedParams(url.searchParams)) {
       // Not `url.pathname`: under single-fetch it is `/toolbelt/card-search.data`.
       return redirect(`${ROUTE_PATH}?${merged.toString()}`);
@@ -95,11 +95,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
 
   return {
-    facets: facetsToParams(unionFacets(facets, response.parsedFacets)).toString(),
+    facets: facetsToParams(facets).toString(),
     format,
     freeTextForVector,
     q,
     results: response.results,
+    textFacets: facetsToParams(response.textFacets, TEXT_PREFIX).toString(),
     tilt,
     totalMatching: response.totalMatching,
   };
@@ -137,9 +138,28 @@ const FORMAT_LABEL: Record<Format, string> = {
 };
 
 export default function CardSearchRoute() {
-  const { facets: facetParams, format, freeTextForVector, q, results, tilt, totalMatching } = useLoaderData<typeof loader>();
+  const {
+    facets: facetParams,
+    format,
+    freeTextForVector,
+    q,
+    results,
+    textFacets: textParams,
+    tilt,
+    totalMatching,
+  } = useLoaderData<typeof loader>();
   const facets = useMemo(() => parseFacetParams(new URLSearchParams(facetParams)), [facetParams]);
-  const chips = facetChips(facets);
+  const textFacets = useMemo(() => parseFacetParams(new URLSearchParams(textParams), TEXT_PREFIX), [textParams]);
+  // Where the query and a click name the same filter, the query wins — so the
+  // click is not shown as active. It stays in the URL and comes back if a later
+  // query is silent about that key.
+  const shadowed = useMemo(() => new Set(shadowedKeys(facets, textFacets)), [facets, textFacets]);
+  const queryChips = useMemo(() => facetChips(textFacets), [textFacets]);
+  const clickedChips = useMemo(
+    () => facetChips(omitKeys(facets, shadowed)),
+    [facets, shadowed],
+  );
+  const chips = [...queryChips, ...clickedChips];
   const navigation = useNavigation();
   const navigate = useNavigate();
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -148,7 +168,22 @@ export default function CardSearchRoute() {
 
   const go = (next: FacetSpec, nextFormat: Format = format) => {
     setFiltersOpen(false);
-    void navigate(searchUrl(next, nextFormat, q, true, tilt, freeTextForVector), { replace: true });
+    void navigate(toHref(searchUrl(next, nextFormat, q, true, tilt, freeTextForVector, textFacets)), { replace: true });
+  };
+
+  /**
+   * The escape hatch from the query. Clearing the words drops the query's facets
+   * *and* the ranking they carried, which revoking one filter could not do — the
+   * word would still be the strongest ordering signal. Clicked filters survive.
+   */
+  const clearSearch = () => {
+    setFiltersOpen(false);
+    void navigate(toHref(searchUrl(facets, format, "", true)), { replace: true });
+  };
+
+  const clearAll = () => {
+    setFiltersOpen(false);
+    void navigate(toHref(searchUrl({}, format, q, true, tilt, freeTextForVector, textFacets)), { replace: true });
   };
 
   return (
@@ -164,12 +199,12 @@ export default function CardSearchRoute() {
       </div>
 
       <Form className="flex flex-col gap-2 sm:flex-row" method="get" replace>
-        {/* Keep active facets on a new text search; omit `m` so new text is parsed. */}
+        {/* Only the clicked filters ride along. The query's own facets are dropped
+            so a new search re-reads the new text, and `m`/`t`/`v` are left off
+            because all three describe the parse we are about to redo. */}
         {[...facetsToParams(facets).entries()].map(([key, value]) => (
           <input key={key} name={key} type="hidden" value={value} />
         ))}
-        {tilt !== "none" ? <input name="t" type="hidden" value={tilt} /> : null}
-        {freeTextForVector !== "" ? <input name="v" type="hidden" value={freeTextForVector} /> : null}
         <div className="flex min-w-0 flex-1">
           <Input
             className="h-12 rounded-r-none border-r-0 text-lg focus-visible:z-10"
@@ -228,12 +263,26 @@ export default function CardSearchRoute() {
 
       {chips.length > 0 ? (
         <div aria-label="Active filters" className="mt-3 flex flex-wrap items-center gap-2" role="list">
-          {chips.map((chip) => (
-            <div key={chip.label} role="listitem">
+          {/* Query chips carry no ×: dropping one would mean dropping the whole
+              query, so they are badges and the escape hatch is stated once. */}
+          {queryChips.map((chip) => (
+            <div key={`q-${chip.label}`} role="listitem">
+              <Badge title="From your search text" variant="secondary">
+                {chip.label}
+              </Badge>
+            </div>
+          ))}
+          {clickedChips.map((chip) => (
+            <div key={`c-${chip.label}`} role="listitem">
               <FilterChip label={chip.label} onRemove={() => go(removeFacetChip(facets, chip))} />
             </div>
           ))}
-          <Button onClick={() => go({})} size="sm" type="button" variant="ghost">
+          {q !== "" ? (
+            <Button aria-label="Clear search text" onClick={clearSearch} size="sm" type="button" variant="ghost">
+              Clear search
+            </Button>
+          ) : null}
+          <Button onClick={clearAll} size="sm" type="button" variant="ghost">
             Clear all
           </Button>
         </div>
@@ -243,9 +292,11 @@ export default function CardSearchRoute() {
         facets={facets}
         format={format}
         onApply={go}
+        onClearSearch={clearSearch}
         onOpenChange={setFiltersOpen}
         open={filtersOpen}
         q={q}
+        textFacets={textFacets}
         tilt={tilt}
         vectorText={freeTextForVector}
       />
@@ -270,7 +321,7 @@ export default function CardSearchRoute() {
             <EmptyState
               action={
                 chips.length > 0 ? (
-                  <Button onClick={() => go({})} type="button" variant="outline">
+                  <Button onClick={clearAll} type="button" variant="outline">
                     Clear filters
                   </Button>
                 ) : undefined
@@ -332,6 +383,13 @@ export default function CardSearchRoute() {
   );
 }
 
+/** The clicked spec minus the keys the query overrode — those are not active. */
+function omitKeys(spec: FacetSpec, keys: ReadonlySet<FacetKey>): FacetSpec {
+  const out: { -readonly [K in keyof FacetSpec]?: FacetSpec[K] } = { ...spec };
+  for (const key of keys) delete out[key];
+  return out;
+}
+
 function searchUrl(
   facets: FacetSpec,
   format: Format,
@@ -339,8 +397,10 @@ function searchUrl(
   materialized: boolean,
   tilt: SearchTilt = "none",
   vectorText = "",
-): string {
+  textFacets: FacetSpec = {},
+): URLSearchParams {
   const params = facetsToParams(facets);
+  for (const [key, value] of facetsToParams(textFacets, TEXT_PREFIX)) params.set(key, value);
   if (q !== "") params.set("q", q);
   params.set("format", format);
   if (materialized) {
@@ -349,5 +409,9 @@ function searchUrl(
     if (vectorText !== "") params.set("v", vectorText);
   }
   params.sort();
+  return params;
+}
+
+function toHref(params: URLSearchParams): string {
   return `${ROUTE_PATH}?${params.toString()}`;
 }

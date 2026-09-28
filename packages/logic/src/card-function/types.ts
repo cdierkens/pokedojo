@@ -51,6 +51,7 @@ export interface CardFaceWeakness {
 }
 
 export interface CardFunctionQuery {
+  /** Filters the user clicked. A key `textFacets` also asserts is overridden. */
   readonly facets?: FacetSpec;
   /** When true, `text` drives dense/sparse retrieval only; the parser is skipped. */
   readonly facetsMaterialized?: boolean;
@@ -59,6 +60,12 @@ export interface CardFunctionQuery {
   readonly freeTextForVector?: string;
   readonly limit?: number;
   readonly text?: string;
+  /**
+   * Facets the parser read out of `text`. Authoritative per key: a clicked
+   * facet for the same key is retained but inactive. Ignored before
+   * materialization, when the parser re-derives them.
+   */
+  readonly textFacets?: FacetSpec;
   /** Parser ranking tilt for a materialized query. Ignored before materialization. */
   readonly tilt?: SearchTilt;
   readonly usageArchetype?: string;
@@ -81,13 +88,16 @@ export interface CardFunctionResult {
 }
 
 export interface CardFunctionSearchResponse {
-  /** Facets the parser extracted from `text` this request; empty when materialized or parse failed. */
-  readonly parsedFacets: FacetSpec;
   /** Parser-stripped text for dense/sparse retrieval; set only when parsing succeeds. */
   readonly parsedFreeTextForVector?: string;
   /** Parser ranking tilt; set only when parsing succeeds. */
   readonly parsedTilt?: SearchTilt;
   readonly results: readonly CardFunctionResult[];
+  /**
+   * The query's own facets as actually applied, after the user's revocations.
+   * Empty when there is no query, or when the parse failed.
+   */
+  readonly textFacets: FacetSpec;
   /** Distinct names matching after facets, before `limit`. */
   readonly totalMatching: number;
 }

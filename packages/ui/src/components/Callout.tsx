@@ -1,9 +1,11 @@
-import { AlertCircle, AlertTriangle, CheckCircle2, Info } from "lucide-react";
+import { AlertCircle, AlertTriangle, CheckCircle, Info } from "lucide-react";
 import React from "react";
 
 import { cn } from "../lib/utils";
 
 interface CalloutProps extends React.HTMLAttributes<HTMLDivElement> {
+  /** Trailing control, e.g. the one action that resolves the callout. */
+  actions?: React.ReactNode;
   icon?: React.ReactNode;
   title?: string;
   variant?: "caution" | "critical" | "info" | "positive";
@@ -13,7 +15,7 @@ const icons = {
   caution: <AlertTriangle className="h-5 w-5 text-status-caution" />,
   critical: <AlertCircle className="h-5 w-5 text-status-critical" />,
   info: <Info className="h-5 w-5 text-status-info" />,
-  positive: <CheckCircle2 className="h-5 w-5 text-status-positive" />,
+  positive: <CheckCircle className="h-5 w-5 text-status-positive" />,
 };
 
 const variants = {
@@ -24,6 +26,7 @@ const variants = {
 };
 
 export const Callout = ({
+  actions,
   children,
   className,
   icon,
@@ -31,6 +34,35 @@ export const Callout = ({
   variant = "info",
   ...props
 }: CalloutProps) => {
+  const glyph = icon ?? icons[variant];
+
+  // With an action the body becomes a column beside it — the title stays above
+  // the text, and the trailing control never squeezes the message into a
+  // one-word-per-line ribbon.
+  if (actions !== undefined) {
+    return (
+      <div
+        className={cn(
+          "flex w-full items-start gap-3 rounded-lg border p-4",
+          variants[variant],
+          className
+        )}
+        {...props}
+      >
+        <span className="mt-0.5 shrink-0">{glyph}</span>
+        <div className="min-w-0 flex-1">
+          {title && (
+            <h5 className="mb-1 font-bold leading-none tracking-tight">
+              {title}
+            </h5>
+          )}
+          <div className="text-sm opacity-90">{children}</div>
+        </div>
+        <div className="shrink-0">{actions}</div>
+      </div>
+    );
+  }
+
   return (
     <div
       className={cn(
@@ -40,7 +72,7 @@ export const Callout = ({
       )}
       {...props}
     >
-      {icon ?? icons[variant]}
+      {glyph}
       {title && (
         <h5 className="mb-1 font-bold leading-none tracking-tight">
           {title}

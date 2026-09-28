@@ -151,49 +151,10 @@ describe("CardFunctionSearch", () => {
     expect(totalMatching).toBe(1);
   });
 
-  it("returns the parser's facets so the caller can materialize them", async () => {
+  it("returns the query's facets so the caller can materialize them", async () => {
     const { deps } = fixture();
-    const { parsedFacets } = await run(deps, { format: "standard", text: "what heals damage" });
-    expect([...(parsedFacets.functions ?? [])]).toEqual([{ function: "heal" }]);
-  });
-
-  it("skips the parser and reports empty parsedFacets when facets are materialized", async () => {
-    const { calls, deps } = fixture();
-    const { parsedFacets, results } = await run(deps, {
-      facets: HEAL_FACETS, facetsMaterialized: true, format: "standard", text: "what heals damage",
-    });
-    expect(calls.parse).toBe(0);
-    expect(parsedFacets).toEqual({});
-    expect(results.map((r) => r.cardId)).toEqual(["SSP-076"]);
-  });
-
-  it("honors materialized structured tilt without reparsing", async () => {
-    const staple = { ...HEAL_CARD, docId: "STAPLE", name: "Staple Heal", searchTokens: [] };
-    const { calls, deps } = fixture({
-      dense: [{ cardId: "SSP-076", score: 1 }, { cardId: "STAPLE", score: 0.1 }],
-      entries: new Map([["SSP-076", [HEAL_ENTRY]], ["STAPLE", [HEAL_ENTRY]]]),
-      pool: [HEAL_CARD, staple],
-      profiles: [makeProfile({ coreCards: [{ avgCopies: 4, category: "trainer", name: "Staple Heal", weightedInclusion: 0.9 }] })],
-    });
-    const { results } = await run(deps, {
-      facets: HEAL_FACETS,
-      facetsMaterialized: true,
-      format: "standard",
-      text: "heal damage",
-      tilt: "structured",
-    });
-    expect(calls.parse).toBe(0);
-    expect(results.map((r) => r.cardId)).toEqual(["STAPLE", "SSP-076"]);
-  });
-
-  it("unions caller facets with parser facets (OR within a facet)", async () => {
-    const water = { ...ATTACKER_CARD, docId: "W-1", name: "Water Mon", types: ["Water"] };
-    const { deps } = fixture({
-      parsed: { facets: { type: new Set(["water"]) }, freeTextForVector: "mon", tilt: "none" },
-      pool: [HEAL_CARD, ATTACKER_CARD, water],
-    });
-    const { results } = await run(deps, { facets: { type: new Set(["fire"]) }, format: "standard", text: "mon" });
-    expect(results.map((r) => r.name).sort()).toEqual(["Random Attacker", "Water Mon"]);
+    const { textFacets } = await run(deps, { format: "standard", text: "what heals damage" });
+    expect([...(textFacets.functions ?? [])]).toEqual([{ function: "heal" }]);
   });
 
   it("filters by category, stage and type case-insensitively against stored card data", async () => {
@@ -322,13 +283,13 @@ describe("CardFunctionSearch", () => {
     expect(calls.embed).toBe(1);
   });
 
-  it("degrades to sparse+dense with empty parsedFacets when the parser fails", async () => {
+  it("degrades to sparse+dense with no text facets when the parser fails", async () => {
     const { deps } = fixture();
     const parser: CardFunctionQueryParser = {
       parse: () => Effect.fail(new CardFunctionParseError({ message: "llm down" })),
     };
-    const { parsedFacets, results } = await run({ ...deps, parser }, { format: "standard", text: "heal" });
-    expect(parsedFacets).toEqual({});
+    const { results, textFacets } = await run({ ...deps, parser }, { format: "standard", text: "heal" });
+    expect(textFacets).toEqual({});
     expect(results.length).toBeGreaterThan(0);
   });
 

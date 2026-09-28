@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import type { FacetCardInput } from "./facets.js";
 
-import { hasAnyFacet, matchesFacets, unionFacets } from "./facets.js";
+import { hasAnyFacet, matchesFacets } from "./facets.js";
 
 const HEAL: CardFunctionEntry = {
   confidence: 0.9, function: "heal", primary: true, scope: null, source: "attack", strength: 0.8, target: "damage",
@@ -113,24 +113,6 @@ describe("matchesFacets", () => {
     expect(matchesFacets({ ...POKEMON, entries: [LOCK_ANY] }, { functions: new Set([{ function: "lock", target: "retreat" }]) })).toBe(true);
     expect(matchesFacets(POKEMON, { functions: new Set([{ function: "draw" }, { function: "heal" }]) })).toBe(true);
     expect(matchesFacets(SUPPORTER, { functions: new Set([{ function: "heal" }]) })).toBe(false);
-  });
-});
-
-describe("unionFacets", () => {
-  it("unions sets, widens ranges and lets the right side win on hasAbility", () => {
-    const merged = unionFacets(
-      { functions: new Set([{ function: "heal" }]), hasAbility: true, hp: { min: 100 }, type: new Set(["fire"]) },
-      { functions: new Set([{ function: "draw" }, { function: "heal" }]), hasAbility: false, hp: { max: 200, min: 120 }, type: new Set(["water"]) },
-    );
-    expect([...(merged.type ?? [])].sort()).toEqual(["fire", "water"]);
-    expect([...(merged.functions ?? [])].map((f) => f.function).sort()).toEqual(["draw", "heal"]);
-    expect(merged.hp).toEqual({ max: 200, min: 100 });
-    expect(merged.hasAbility).toBe(false);
-  });
-
-  it("omits keys absent on both sides", () => {
-    expect(unionFacets({}, {})).toEqual({});
-    expect(Object.keys(unionFacets({ type: new Set(["fire"]) }, {}))).toEqual(["type"]);
   });
 });
 

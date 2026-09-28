@@ -5,6 +5,8 @@ import { cn } from "../lib/utils";
 export interface ToggleChipGroupProps {
   "aria-label": string;
   className?: string;
+  /** Locks every chip. Use when something else already owns this choice. */
+  isDisabled?: boolean;
   onChange: (value: ReadonlySet<string>) => void;
   options: readonly ToggleChipOption[];
   value: ReadonlySet<string>;
@@ -20,11 +22,12 @@ export interface ToggleChipOption {
  * `ToggleButtonGroup` for roving focus and pressed-state ARIA. Each chip
  * carries the complete control contract via `data-selected` variants.
  */
-export function ToggleChipGroup({ "aria-label": ariaLabel, className, onChange, options, value }: ToggleChipGroupProps) {
+export function ToggleChipGroup({ "aria-label": ariaLabel, className, isDisabled, onChange, options, value }: ToggleChipGroupProps) {
   return (
     <ToggleButtonGroup
       aria-label={ariaLabel}
       className={cn("flex flex-wrap gap-2", className)}
+      isDisabled={isDisabled}
       onSelectionChange={(keys) => onChange(new Set([...keys].map(String)))}
       selectedKeys={value}
       selectionMode="multiple"

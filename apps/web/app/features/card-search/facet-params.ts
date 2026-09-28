@@ -2,6 +2,12 @@
  * URL ⇄ FacetSpec codec. The URL is the source of truth for card-search
  * state: `?q=heal&format=standard&type=fire,water&fn=lock:item&hp=120-&m=1`.
  * Unknown values are dropped, never errors — a stale link still searches.
+ *
+ * Two namespaces, because a search has two independent sets of hard filters:
+ * bare keys are what the user clicked, `p`-prefixed keys are what the parser
+ * read out of `q`. The query is authoritative per key, so the split is what
+ * lets a new search keep the clicks and drop the parse without a second source
+ * of truth — and it keeps a shared link self-describing.
  */
 import type { FacetSpec, Format, FunctionSelector, NumericRange, SearchTilt } from "@pokedojo/logic";
 
@@ -10,13 +16,31 @@ import { CARD_FUNCTION_VERBS } from "@pokedojo/types";
 import { Schema } from "effect";
 
 export interface CardSearchUrlState {
+  /** Filters the user clicked. They survive a new query. */
   readonly facets: FacetSpec;
   readonly format: Format;
   readonly freeTextForVector: string;
-  /** `m=1` — parser facets already merged into the URL; don't parse again. */
+  /** `m=1` — the query's facets are already in the URL; don't re-parse. */
   readonly materialized: boolean;
   readonly q: string;
+  /** Facets the parser read out of `q`. Authoritative per key over `facets`. */
+  readonly textFacets: FacetSpec;
   readonly tilt: SearchTilt;
+}
+
+/** Namespace prefix for facets that belong to the query rather than to a click. */
+export const TEXT_PREFIX = "p";
+
+/** Param holding the query-derived facets the user has explicitly revoked. */
+export const EXCLUSION_PARAM = "x";
+
+export function exclusionsToParam(exclusions: ReadonlySet<string>): string {
+  return [...exclusions].sort().join(",");
+}
+
+export function parseExclusions(params: URLSearchParams): ReadonlySet<string> {
+  const ids = (params.get(EXCLUSION_PARAM) ?? "").split(",").map((v) => v.trim()).filter((v) => v !== "");
+  return ids.length > 0 ? new Set(ids) : new Set();
 }
 
 const isCategory = Schema.is(Schema.Literal("energy", "pokemon", "trainer"));
@@ -31,14 +55,14 @@ const RANGE_PATTERN = /^(\d*)-(\d*)$/;
 
 type MutableFacets = { -readonly [K in keyof FacetSpec]?: FacetSpec[K] };
 
-export function facetsToParams(spec: FacetSpec): URLSearchParams {
+export function facetsToParams(spec: FacetSpec, prefix = ""): URLSearchParams {
   const params = new URLSearchParams();
   const set = (key: string, values: ReadonlySet<string> | undefined) => {
-    if (values !== undefined && values.size > 0) params.set(key, [...values].join(","));
+    if (values !== undefined && values.size > 0) params.set(prefix + key, [...values].join(","));
   };
   const range = (key: string, value: NumericRange | undefined) => {
     if (value === undefined || (value.min === undefined && value.max === undefined)) return;
-    params.set(key, `${value.min ?? ""}-${value.max ?? ""}`);
+    params.set(prefix + key, `${value.min ?? ""}-${value.max ?? ""}`);
   };
 
   set("cat", spec.category);
@@ -55,16 +79,16 @@ export function facetsToParams(spec: FacetSpec): URLSearchParams {
   range("hp", spec.hp);
   range("retreat", spec.retreat);
   range("cost", spec.attackCostCount);
-  if (spec.hasAbility !== undefined) params.set("ability", spec.hasAbility ? "1" : "0");
+  if (spec.hasAbility !== undefined) params.set(prefix + "ability", spec.hasAbility ? "1" : "0");
   if (spec.functions !== undefined && spec.functions.size > 0) {
-    params.set("fn", [...spec.functions].map((f) => (f.target === undefined ? f.function : `${f.function}:${f.target}`)).join(","));
+    params.set(prefix + "fn", [...spec.functions].map((f) => (f.target === undefined ? f.function : `${f.function}:${f.target}`)).join(","));
   }
   return params;
 }
 
-export function parseFacetParams(params: URLSearchParams): FacetSpec {
+export function parseFacetParams(params: URLSearchParams, prefix = ""): FacetSpec {
   const list = (key: string): string[] =>
-    (params.get(key) ?? "").split(",").map((v) => v.trim()).filter((v) => v !== "");
+    (params.get(prefix + key) ?? "").split(",").map((v) => v.trim()).filter((v) => v !== "");
   const guarded = <T extends string>(key: string, guard: (v: string) => v is T, map: (v: string) => string = (v) => v): ReadonlySet<T> | undefined => {
     const values = list(key).map((v) => map(v)).filter(guard);
     return values.length > 0 ? new Set(values) : undefined;
@@ -79,19 +103,19 @@ export function parseFacetParams(params: URLSearchParams): FacetSpec {
   };
   const lower = (v: string) => v.toLowerCase();
 
-  const ability = params.get("ability");
+  const ability = params.get(prefix + "ability");
   const out: MutableFacets = {};
-  assign(out, "attackCostCount", parseRange(params.get("cost")));
+  assign(out, "attackCostCount", parseRange(params.get(prefix + "cost")));
   assign(out, "attackEnergy", energy("ae"));
   assign(out, "category", guarded("cat", isCategory, lower));
   assign(out, "energyType", guarded("et", isEnergyType, lower));
   assign(out, "functions", parseFunctions(list("fn")));
   if (ability === "1" || ability === "0") out.hasAbility = ability === "1";
-  assign(out, "hp", parseRange(params.get("hp")));
+  assign(out, "hp", parseRange(params.get(prefix + "hp")));
   assign(out, "mechanic", guarded("mech", isAnyString, lower));
   assign(out, "rarity", plain("rarity"));
   assign(out, "resistance", energy("res"));
-  assign(out, "retreat", parseRange(params.get("retreat")));
+  assign(out, "retreat", parseRange(params.get(prefix + "retreat")));
   assign(out, "setId", plain("set"));
   assign(out, "stage", guarded("stage", isStage, lower));
   assign(out, "trainerType", guarded("tt", isTrainerType, lower));
@@ -109,6 +133,7 @@ export function parseSearchParams(params: URLSearchParams): CardSearchUrlState {
     freeTextForVector: params.get("v")?.trim() ?? "",
     materialized: params.get("m") === "1",
     q: params.get("q")?.trim() ?? "",
+    textFacets: parseFacetParams(params, TEXT_PREFIX),
     tilt: isTilt(rawTilt) ? rawTilt : "none",
   };
 }

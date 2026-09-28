@@ -6,6 +6,8 @@ import { Label } from "./Label";
 
 export interface RangeInputProps {
   className?: string;
+  /** Locks both bounds. Use when something else already owns this range. */
+  isDisabled?: boolean;
   label: string;
   onChange: (value: RangeValue) => void;
   value: RangeValue;
@@ -20,7 +22,7 @@ export interface RangeValue {
  * Inclusive numeric range as a labelled min/max pair. Empty bounds are
  * omitted from the emitted value so `{}` means "no constraint".
  */
-export function RangeInput({ className, label, onChange, value }: RangeInputProps) {
+export function RangeInput({ className, isDisabled, label, onChange, value }: RangeInputProps) {
   const id = useId();
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
@@ -28,6 +30,7 @@ export function RangeInput({ className, label, onChange, value }: RangeInputProp
       <div aria-labelledby={`${id}-label`} className="flex items-center gap-2" role="group">
         <Input
           aria-label={`${label} minimum`}
+          disabled={isDisabled}
           inputMode="numeric"
           min={0}
           onChange={(event) => onChange(withBound(value, "min", parseBound(event.target.value)))}
@@ -38,6 +41,7 @@ export function RangeInput({ className, label, onChange, value }: RangeInputProp
         <span className="text-sm text-content-subtle">–</span>
         <Input
           aria-label={`${label} maximum`}
+          disabled={isDisabled}
           inputMode="numeric"
           min={0}
           onChange={(event) => onChange(withBound(value, "max", parseBound(event.target.value)))}

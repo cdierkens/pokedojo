@@ -8,8 +8,6 @@ import {
   normalizeEnergyType,
   renderTaxonomyPrompt,
   renderTypeVocabularyPrompt,
-  stripAttackEnergyWords,
-  stripCategoryWords,
 } from "@pokedojo/logic";
 import { CARD_FUNCTION_VERBS } from "@pokedojo/types";
 import { Effect, Layer, Schema } from "effect";
@@ -113,15 +111,12 @@ export function makeCardFunctionQueryParser(vertex: VertexAiService): CardFuncti
           ...(canonicalType !== undefined ? { type: new Set([canonicalType]) } : {}),
         };
 
-        const freeTextForVector = stripAttackEnergyWords(
-          explicitCategory !== undefined
-            ? stripCategoryWords(parsed.freeTextForVector, explicitCategory)
-            : parsed.freeTextForVector,
-        );
-
+        // The absorbed words are stripped downstream, deterministically, from the
+        // facets this call accepted — see `stripAbsorbedFacets`. Doing it here
+        // too would mean two vocabularies deciding what counts as spent.
         return {
           facets,
-          freeTextForVector,
+          freeTextForVector: parsed.freeTextForVector,
           tilt: parsed.tilt,
         } satisfies ParsedCardFunctionQuery;
       }),

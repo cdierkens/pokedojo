@@ -84,8 +84,23 @@ describe("parseSearchParams", () => {
       freeTextForVector: "card draw",
       materialized: true,
       q: "heal",
+      textFacets: {},
       tilt: "structured",
     });
+  });
+
+  it("separates clicked facets from the ones the query asserted", () => {
+    const state = parseSearchParams(new URLSearchParams("q=water+mon&type=fire&ptype=water&pcat=pokemon&pfn=draw&php=300-"));
+    expect([...(state.facets.type ?? [])]).toEqual(["fire"]);
+    expect([...(state.textFacets.type ?? [])]).toEqual(["water"]);
+    expect([...(state.textFacets.category ?? [])]).toEqual(["pokemon"]);
+    expect([...(state.textFacets.functions ?? [])]).toEqual([{ function: "draw" }]);
+    expect(state.textFacets.hp).toEqual({ min: 300 });
+  });
+
+  it("keeps the two namespaces independent when only one is present", () => {
+    expect(parseSearchParams(new URLSearchParams("q=x&ptype=water")).facets).toEqual({});
+    expect(parseSearchParams(new URLSearchParams("q=x&type=fire")).textFacets).toEqual({});
   });
 
   it("defaults format to standard and rejects unknown formats", () => {
