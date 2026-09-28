@@ -11,6 +11,7 @@ import { RouteErrorBoundary } from '~/components/route-error-boundary';
 import { QuizPlayer } from '~/features/dojo/QuizPlayer.js';
 import { SequencingPlayer } from '~/features/dojo/SequencingPlayer.js';
 import { TrueFalsePlayer } from '~/features/dojo/TrueFalsePlayer.js';
+import { useSessionRecovery } from '~/features/workshop/useSessionRecovery';
 import { useWorkspaceSession } from '~/features/workshop/useWorkspaceSession';
 import { IdentityVerifierLive } from '~/lib/auth/identity.server';
 import { getProgressUid, identifyProgressWriter, KataLockedError, loadProgressFor } from '~/lib/dojo-progress.server';
@@ -56,7 +57,7 @@ export async function action({ params, request }: ActionFunctionArgs) {
 
 export function ErrorBoundary() {
   // A fresh device can hit the lock 403 before its auth cookie exists; re-run the loader once the session lands.
-  useWorkspaceSession(null);
+  useSessionRecovery();
   return <RouteErrorBoundary backTo={{ href: "/dojo", label: "Back to Dojo" }} />;
 }
 

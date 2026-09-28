@@ -9,6 +9,7 @@ import { useFetcher, useLoaderData } from 'react-router';
 
 import { RouteErrorBoundary } from '~/components/route-error-boundary';
 import { GymLeaderPlayer } from '~/features/dojo/GymLeaderPlayer.js';
+import { useSessionRecovery } from '~/features/workshop/useSessionRecovery';
 import { useWorkspaceSession } from '~/features/workshop/useWorkspaceSession';
 import { IdentityVerifierLive } from '~/lib/auth/identity.server';
 import { getProgressUid, GymLeaderLockedError, GymLeaderMissingError, identifyProgressWriter, loadProgressFor } from '~/lib/dojo-progress.server';
@@ -46,7 +47,7 @@ export async function action({ params, request }: ActionFunctionArgs) {
 
 export function ErrorBoundary() {
   // A fresh device can hit the lock 403 before its auth cookie exists; re-run the loader once the session lands.
-  useWorkspaceSession(null);
+  useSessionRecovery();
   return <RouteErrorBoundary backTo={{ href: "/dojo", label: "Back to Dojo" }} />;
 }
 
