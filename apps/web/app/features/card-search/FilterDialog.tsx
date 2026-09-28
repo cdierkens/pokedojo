@@ -1,9 +1,11 @@
-import type { FacetSpec, Format, SearchTilt } from "@pokedojo/logic";
+import type { FacetKey, FacetSpec, Format, SearchTilt } from "@pokedojo/logic";
 
+import { FACET_KEYS, facetValueText } from "@pokedojo/logic";
 import { CARD_FUNCTION_VERBS } from "@pokedojo/types";
 import { Button, Checkbox, Dialog, Label, RangeInput, ToggleChipGroup } from "@pokedojo/ui";
 import { Schema } from "effect";
-import React, { useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 
 import {
@@ -24,6 +26,8 @@ export interface FilterDialogProps {
   format: Format;
   onApply: (facets: FacetSpec) => void;
   onOpenChange: (open: boolean) => void;
+  /** Hand the facet key back to the user by revoking what the query asserted. */
+  onRevokeQueryFacet: (key: FacetKey) => void;
   open: boolean;
   q: string;
   /** Facets the query asserted. The dialog edits clicks only, but the count it
@@ -36,8 +40,30 @@ type Draft = { -readonly [K in keyof FacetSpec]?: FacetSpec[K] };
 
 type StringSetKey = "mechanic" | "resistance" | "type" | "weakness";
 
+/** Does the query assert this key? An empty set is not an assertion. */
+function asserts(value: FacetSpec[FacetKey] | undefined): boolean {
+  if (value === undefined) return false;
+  return !(value instanceof Set) || value.size > 0;
+}
+
+/** "Water", "Pokémon", "300 or more" — what the locked note tells the user. */
+function describeFacet(value: FacetSpec[FacetKey] | undefined): string | undefined {
+  return value === undefined ? undefined : facetValueText(value);
+}
+
+/** A locked control still shows what it is locked to, so the draft is not a lie. */
+function mergedSet<T>(
+  draft: ReadonlySet<T> | undefined,
+  fromQuery: ReadonlySet<T> | undefined,
+  locked: boolean,
+): ReadonlySet<T> {
+  if (!locked || fromQuery === undefined) return draft ?? EMPTY;
+  return new Set<T>([...fromQuery, ...(draft ?? [])]);
+}
+
 const COUNT_DEBOUNCE_MS = 300;
-const EMPTY: ReadonlySet<string> = new Set();
+/** `never` makes it assignable to a `ReadonlySet<T>` for any T. */
+const EMPTY: ReadonlySet<never> = new Set();
 const isVerb = Schema.is(Schema.Literal(...CARD_FUNCTION_VERBS));
 const isCategory = Schema.is(Schema.Literal("energy", "pokemon", "trainer"));
 const isStage = Schema.is(Schema.Literal("basic", "stage1", "stage2"));
@@ -47,7 +73,7 @@ const isTrainerType = Schema.is(Schema.Literal("item", "stadium", "supporter", "
  * Facet editor. Edits a local draft; nothing hits the URL until Apply. The
  * footer count reloads the route loader in count-only mode as the draft changes.
  */
-export function FilterDialog({ exclusions, facets, format, onApply, onOpenChange, open, q, textFacets, tilt, vectorText }: FilterDialogProps) {
+export function FilterDialog({ exclusions, facets, format, onApply, onOpenChange, onRevokeQueryFacet, open, q, textFacets, tilt, vectorText }: FilterDialogProps) {
   const [draft, setDraft] = useState<Draft>(facets);
   const fetcher = useFetcher<{ totalMatching: number | undefined }>();
   const { load } = fetcher;
@@ -125,6 +151,11 @@ export function FilterDialog({ exclusions, facets, format, onApply, onOpenChange
       return next;
     });
 
+  // The query is authoritative per key, so a key it has spoken about is not
+  // offered for editing. It stays visible, greyed, with the reason and a way out.
+  const lockedKeys = useMemo(() => new Set(FACET_KEYS.filter((key) => asserts(textFacets[key]))), [textFacets]);
+  const locked = (key: FacetKey) => lockedKeys.has(key);
+
   const idle = countKey === undefined;
   const settled = loaded !== undefined && loaded.key === countKey;
   const counting = !idle && !settled;
@@ -157,25 +188,86 @@ export function FilterDialog({ exclusions, facets, format, onApply, onOpenChange
       title="Filters"
     >
       <div className="space-y-6">
-        <Section label="Card type">
-          <ToggleChipGroup aria-label="Card type" onChange={setCategory} options={CATEGORY_OPTIONS} value={draft.category ?? EMPTY} />
+        <Section
+          label="Card type"
+          locked={locked("category")}
+          onUnlock={() => onRevokeQueryFacet("category")}
+          queryLabel={describeFacet(textFacets.category)}
+        >
+          <ToggleChipGroup
+            aria-label="Card type"
+            isDisabled={locked("category")}
+            onChange={setCategory}
+            options={CATEGORY_OPTIONS}
+            value={mergedSet(draft.category, textFacets.category, locked("category"))}
+          />
         </Section>
-        <Section label="Trainer type">
-          <ToggleChipGroup aria-label="Trainer type" onChange={setTrainerType} options={TRAINER_TYPE_OPTIONS} value={draft.trainerType ?? EMPTY} />
+        <Section
+          label="Trainer type"
+          locked={locked("trainerType")}
+          onUnlock={() => onRevokeQueryFacet("trainerType")}
+          queryLabel={describeFacet(textFacets.trainerType)}
+        >
+          <ToggleChipGroup
+            aria-label="Trainer type"
+            isDisabled={locked("trainerType")}
+            onChange={setTrainerType}
+            options={TRAINER_TYPE_OPTIONS}
+            value={mergedSet(draft.trainerType, textFacets.trainerType, locked("trainerType"))}
+          />
         </Section>
-        <Section label="Type">
-          <ToggleChipGroup aria-label="Type" onChange={setSet("type")} options={ENERGY_TYPE_OPTIONS} value={draft.type ?? EMPTY} />
+        <Section
+          label="Type"
+          locked={locked("type")}
+          onUnlock={() => onRevokeQueryFacet("type")}
+          queryLabel={describeFacet(textFacets.type)}
+        >
+          <ToggleChipGroup
+            aria-label="Type"
+            isDisabled={locked("type")}
+            onChange={setSet("type")}
+            options={ENERGY_TYPE_OPTIONS}
+            value={mergedSet(draft.type, textFacets.type, locked("type"))}
+          />
         </Section>
-        <Section label="Stage">
-          <ToggleChipGroup aria-label="Stage" onChange={setStage} options={STAGE_OPTIONS} value={draft.stage ?? EMPTY} />
+        <Section
+          label="Stage"
+          locked={locked("stage")}
+          onUnlock={() => onRevokeQueryFacet("stage")}
+          queryLabel={describeFacet(textFacets.stage)}
+        >
+          <ToggleChipGroup
+            aria-label="Stage"
+            isDisabled={locked("stage")}
+            onChange={setStage}
+            options={STAGE_OPTIONS}
+            value={mergedSet(draft.stage, textFacets.stage, locked("stage"))}
+          />
         </Section>
         <div className="grid gap-6 sm:grid-cols-2">
-          <Section label="Mechanic">
-            <ToggleChipGroup aria-label="Mechanic" onChange={setSet("mechanic")} options={MECHANIC_OPTIONS} value={draft.mechanic ?? EMPTY} />
+          <Section
+            label="Mechanic"
+            locked={locked("mechanic")}
+            onUnlock={() => onRevokeQueryFacet("mechanic")}
+            queryLabel={describeFacet(textFacets.mechanic)}
+          >
+            <ToggleChipGroup
+              aria-label="Mechanic"
+              isDisabled={locked("mechanic")}
+              onChange={setSet("mechanic")}
+              options={MECHANIC_OPTIONS}
+              value={mergedSet(draft.mechanic, textFacets.mechanic, locked("mechanic"))}
+            />
           </Section>
-          <Section label="Ability">
+          <Section
+            label="Ability"
+            locked={locked("hasAbility")}
+            onUnlock={() => onRevokeQueryFacet("hasAbility")}
+            queryLabel={describeFacet(textFacets.hasAbility)}
+          >
             <Checkbox
-              isSelected={draft.hasAbility === true}
+              isDisabled={locked("hasAbility")}
+              isSelected={draft.hasAbility === true || (locked("hasAbility") && textFacets.hasAbility === true)}
               onChange={(selected) =>
                 setDraft((prev) => {
                   const next: Draft = { ...prev };
@@ -189,9 +281,13 @@ export function FilterDialog({ exclusions, facets, format, onApply, onOpenChange
             </Checkbox>
           </Section>
         </div>
-        <RangeInput
-          label="HP"
-          onChange={(range) =>
+        {/* RangeInput carries its own label, so the lock note sits beside it
+            rather than inside a Section that would label it twice. */}
+        <div className="flex flex-col gap-2">
+          <RangeInput
+            isDisabled={locked("hp")}
+            label="HP"
+            onChange={(range) =>
             setDraft((prev) => {
               const next: Draft = { ...prev };
               if (range.min === undefined && range.max === undefined) delete next.hp;
@@ -199,20 +295,55 @@ export function FilterDialog({ exclusions, facets, format, onApply, onOpenChange
               return next;
             })
           }
-          value={draft.hp ?? {}}
-        />
-        <Section label="Weak to">
-          <ToggleChipGroup aria-label="Weak to" onChange={setSet("weakness")} options={ENERGY_TYPE_OPTIONS} value={draft.weakness ?? EMPTY} />
+            value={locked("hp") && textFacets.hp !== undefined ? textFacets.hp : draft.hp ?? {}}
+          />
+          <QueryLockNote
+            label="HP"
+            locked={locked("hp")}
+            onUnlock={() => onRevokeQueryFacet("hp")}
+            queryLabel={describeFacet(textFacets.hp)}
+          />
+        </div>
+        <Section
+          label="Weak to"
+          locked={locked("weakness")}
+          onUnlock={() => onRevokeQueryFacet("weakness")}
+          queryLabel={describeFacet(textFacets.weakness)}
+        >
+          <ToggleChipGroup
+            aria-label="Weak to"
+            isDisabled={locked("weakness")}
+            onChange={setSet("weakness")}
+            options={ENERGY_TYPE_OPTIONS}
+            value={mergedSet(draft.weakness, textFacets.weakness, locked("weakness"))}
+          />
         </Section>
-        <Section label="Resists">
-          <ToggleChipGroup aria-label="Resists" onChange={setSet("resistance")} options={ENERGY_TYPE_OPTIONS} value={draft.resistance ?? EMPTY} />
+        <Section
+          label="Resists"
+          locked={locked("resistance")}
+          onUnlock={() => onRevokeQueryFacet("resistance")}
+          queryLabel={describeFacet(textFacets.resistance)}
+        >
+          <ToggleChipGroup
+            aria-label="Resists"
+            isDisabled={locked("resistance")}
+            onChange={setSet("resistance")}
+            options={ENERGY_TYPE_OPTIONS}
+            value={mergedSet(draft.resistance, textFacets.resistance, locked("resistance"))}
+          />
         </Section>
-        <Section label="Function">
+        <Section
+          label="Function"
+          locked={locked("functions")}
+          onUnlock={() => onRevokeQueryFacet("functions")}
+          queryLabel={describeFacet(textFacets.functions)}
+        >
           <ToggleChipGroup
             aria-label="Function"
+            isDisabled={locked("functions")}
             onChange={toggleFunction}
             options={FUNCTION_OPTIONS}
-            value={new Set([...(draft.functions ?? [])].map((s) => s.function))}
+            value={new Set([...(locked("functions") ? textFacets.functions ?? [] : draft.functions ?? [])].map((s) => s.function))}
           />
         </Section>
       </div>
@@ -243,11 +374,65 @@ function countParams(
   return params.toString();
 }
 
-function Section({ children, label }: { children: React.ReactNode; label: string }) {
+/**
+ * Why a control is greyed out, and the one click that undoes it. A disabled
+ * control with no explanation reads as broken, so the reason and the escape
+ * hatch are part of the locked state rather than an addition to it.
+ */
+function QueryLockNote({
+  label,
+  locked,
+  onUnlock,
+  queryLabel,
+}: {
+  label: string;
+  locked: boolean;
+  onUnlock: () => void;
+  queryLabel: string | undefined;
+}) {
+  if (!locked || queryLabel === undefined) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-content-subtle">
+      <span>
+        Your search text says <span className="font-semibold text-content-primary">{queryLabel}</span>.
+      </span>
+      <Button
+        aria-label={`Stop filtering on ${label.toLowerCase()} from your search text`}
+        className="h-6 px-2 text-xs"
+        onClick={onUnlock}
+        type="button"
+        variant="ghost"
+      >
+        <X className="h-3 w-3" />
+        Stop filtering
+      </Button>
+    </p>
+  );
+}
+
+/**
+ * One facet group. When `locked`, the control is disabled and an inline note
+ * says why — a greyed-out control with no explanation reads as broken, so the
+ * reason and the escape hatch are part of the locked state, not an extra.
+ */
+function Section({
+  children,
+  label,
+  locked,
+  onUnlock,
+  queryLabel,
+}: {
+  children: React.ReactNode;
+  label: string;
+  locked: boolean;
+  onUnlock: () => void;
+  queryLabel: string | undefined;
+}) {
   return (
     <div className="flex flex-col gap-2">
       <Label>{label}</Label>
       {children}
+      <QueryLockNote label={label} locked={locked} onUnlock={onUnlock} queryLabel={queryLabel} />
     </div>
   );
 }

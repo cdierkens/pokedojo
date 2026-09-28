@@ -47,6 +47,18 @@ export function facetExclusionId(key: FacetKey, value: string): string {
   return `${key}:${value}`;
 }
 
+/**
+ * Every exclusion id needed to revoke one facet key outright — the escape hatch
+ * the filter dialog offers when the query has already claimed that key.
+ */
+export function facetExclusionIds(spec: FacetSpec, key: FacetKey): ReadonlySet<string> {
+  const facet = spec[key];
+  if (facet === undefined) return new Set();
+  if (isFacetRange(facet) || typeof facet === "boolean") return new Set([facetExclusionId(key, facetValueText(facet))]);
+  const ids = [...facet].map((member) => facetExclusionId(key, facetMemberText(member)));
+  return new Set(ids);
+}
+
 function isRevoked(key: FacetKey, exclusions: ReadonlySet<string>): (value: unknown) => boolean {
   return (value) => exclusions.has(facetExclusionId(key, facetMemberText(value)));
 }

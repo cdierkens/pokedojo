@@ -93,9 +93,26 @@ export interface CardFunctionQuery {
   water even if the parser would disagree today.
 - The parser prompt. It still returns attributes; it is simply no longer trusted
   to strip them.
-- No visual distinction between a query chip and a clicked chip beyond a `title`
-  tooltip. Which affordance to show for a *conflicting* click (reject / show as
-  overridden / rewrite the query) is still open — see below.
+
+## How a locked facet reads
+
+For `q=water pokemon that draw`, the dialog greys out exactly the three keys the
+query spoke about and leaves the other seven alone:
+
+```
+Card type    [Pokémon]  [Trainer] [Energy]      ← disabled
+             Your search text says pokemon.  ✕ Stop filtering
+Type         [Grass] [Fire] [Water] …           ← disabled
+             Your search text says water.  ✕ Stop filtering
+Function     [Heal] [Draw] …                    ← disabled
+Trainer type [Supporter] [Item] [Tool] [Stadium]   ← editable
+Stage        [Basic] [Stage 1] [Stage 2]          ← editable
+```
+
+The disabled control still shows the value it is locked to, so the draft is not
+lying about the current state. "Stop filtering" adds the key's values to `x` and
+the section becomes editable in place.
+| T7 | A facet key the query has asserted is **locked** in the filter dialog: the control is disabled, an inline note names what the query said, and a "Stop filtering" button revokes it | Making the query authoritative is a rule the user has to be able to see and undo. A silent conflict — the click is accepted, stored, and quietly ignored — is indistinguishable from a click that never registered, which was the gap this closes. Pre-empting beats rejecting or showing an "overridden" chip: nothing has to be resolved after the fact, and the Filters badge count stays truthful because no phantom chip exists |
 
 ## Open risk
 

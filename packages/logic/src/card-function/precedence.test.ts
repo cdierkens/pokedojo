@@ -2,13 +2,39 @@ import { describe, expect, it } from "vitest";
 
 import type { FacetSpec } from "./types.js";
 
-import { excludeFacets, facetExclusionId } from "./exclusions.js";
+import { excludeFacets, facetExclusionId, facetExclusionIds } from "./exclusions.js";
 import { resolveFacets, shadowedKeys } from "./precedence.js";
 
 describe("facetExclusionId", () => {
   it("names a value within its key", () => {
     expect(facetExclusionId("type", "water")).toBe("type:water");
     expect(facetExclusionId("functions", "lock:item")).toBe("functions:lock:item");
+  });
+});
+
+describe("facetExclusionIds", () => {
+  it("names every value of a set facet", () => {
+    expect([...facetExclusionIds({ type: new Set(["fire", "water"]) }, "type")].sort()).toEqual([
+      "type:fire",
+      "type:water",
+    ]);
+  });
+
+  it("names a range by its rendered bounds", () => {
+    expect([...facetExclusionIds({ hp: { min: 300 } }, "hp")]).toEqual(["hp:300-"]);
+  });
+
+  it("names a boolean facet", () => {
+    expect([...facetExclusionIds({ hasAbility: true }, "hasAbility")]).toEqual(["hasAbility:true"]);
+  });
+
+  it("is empty for a key the query did not assert", () => {
+    expect([...facetExclusionIds({}, "type")]).toEqual([]);
+  });
+
+  it("revokes the whole key when applied", () => {
+    const ids = facetExclusionIds({ type: new Set(["fire", "water"]) }, "type");
+    expect(excludeFacets({ type: new Set(["fire", "water"]) }, new Set(ids))).toEqual({});
   });
 });
 

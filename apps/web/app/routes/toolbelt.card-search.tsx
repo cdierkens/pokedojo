@@ -2,7 +2,7 @@ import type { FacetKey, FacetSpec, Format, SearchTilt } from "@pokedojo/logic";
 import type { LoaderFunctionArgs } from "react-router";
 
 import { CardFunctionSearch, CardFunctionSearchLive } from "@pokedojo/db";
-import { facetExclusionId, facetValueText, FORMATS, hasAnyFacet, shadowedKeys } from "@pokedojo/logic";
+import { facetExclusionId, facetExclusionIds, facetValueText, FORMATS, hasAnyFacet, shadowedKeys } from "@pokedojo/logic";
 import { Badge, Button, CardFace, EmptyState, FilterChip, Input, ResultCount, Select, Skeleton } from "@pokedojo/ui";
 import { Effect } from "effect";
 import { Loader2, Search, SlidersHorizontal } from "lucide-react";
@@ -199,6 +199,15 @@ export default function CardSearchRoute() {
     });
   };
 
+  /** Give a facet key back to the user by revoking whatever the query asserted. */
+  const revokeQueryFacet = (key: FacetKey) => {
+    const next = new Set(exclusions);
+    for (const id of facetExclusionIds(textFacets, key)) next.add(id);
+    void navigate(toHref(searchUrl(facets, format, q, true, tilt, freeTextForVector, textFacets, next)), {
+      replace: true,
+    });
+  };
+
   const clearAll = () => {
     setFiltersOpen(false);
     void navigate(toHref(searchUrl({}, format, q, true, tilt, freeTextForVector, textFacets)), { replace: true });
@@ -308,6 +317,7 @@ export default function CardSearchRoute() {
         format={format}
         onApply={go}
         onOpenChange={setFiltersOpen}
+        onRevokeQueryFacet={revokeQueryFacet}
         open={filtersOpen}
         q={q}
         textFacets={textFacets}
