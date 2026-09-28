@@ -17,7 +17,6 @@ import type { CardFunctionEntry } from "@pokedojo/types";
 import {
   CardRepository as CardRepositoryTag,
   entryMatchesSelector,
-  excludeFacets,
   FORMAT_RULES,
   FormatNotPopulatedError,
   fuseScore,
@@ -222,8 +221,7 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         // Where the query and a clicked filter name the same facet, the query
         // wins outright — never a union, which would widen a range the user
         // deliberately narrowed.
-        const asserted: FacetSpec = materialized ? (query.textFacets ?? {}) : (parsed?.facets ?? {});
-        const textFacets = excludeFacets(asserted, query.textExclusions ?? new Set());
+        const textFacets: FacetSpec = materialized ? (query.textFacets ?? {}) : (parsed?.facets ?? {});
         const effective = resolveFacets(query.facets ?? {}, textFacets);
         const selectors = [...(effective.functions ?? [])];
         const facetsActive = hasAnyFacet(effective);

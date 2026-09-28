@@ -2,25 +2,16 @@ import type { FacetKey, FacetSpec, Format, SearchTilt } from "@pokedojo/logic";
 import type { LoaderFunctionArgs } from "react-router";
 
 import { CardFunctionSearch, CardFunctionSearchLive } from "@pokedojo/db";
-import { facetExclusionId, facetExclusionIds, facetValueText, FORMATS, hasAnyFacet, shadowedKeys } from "@pokedojo/logic";
+import { FORMATS, hasAnyFacet, shadowedKeys } from "@pokedojo/logic";
 import { Badge, Button, CardFace, EmptyState, FilterChip, Input, ResultCount, Select, Skeleton } from "@pokedojo/ui";
 import { Effect } from "effect";
 import { Loader2, Search, SlidersHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Form, redirect, useLoaderData, useNavigate, useNavigation } from "react-router";
 
-import type { FacetChip } from "~/features/card-search/facet-chips";
-
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { facetChips, removeFacetChip } from "~/features/card-search/facet-chips";
-import {
-  EXCLUSION_PARAM,
-  exclusionsToParam,
-  facetsToParams,
-  parseFacetParams,
-  parseSearchParams,
-  TEXT_PREFIX,
-} from "~/features/card-search/facet-params";
+import { facetsToParams, parseFacetParams, parseSearchParams, TEXT_PREFIX } from "~/features/card-search/facet-params";
 import { FilterDialog } from "~/features/card-search/FilterDialog";
 import { requireFlag } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
@@ -37,13 +28,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
   await requireFlag("card-search", request);
   const url = new URL(request.url);
   const state = parseSearchParams(url.searchParams);
-  const { exclusions, facets, format, freeTextForVector, materialized, q, textFacets, tilt } = state;
+  const { facets, format, freeTextForVector, materialized, q, textFacets, tilt } = state;
   // `count=1` is the dialog's live footer count: no redirect, no results.
   const countOnly = url.searchParams.get("count") === "1";
 
   if (q === "" && !hasAnyFacet(facets) && !hasAnyFacet(textFacets)) {
     return {
-      exclusions: exclusionsToParam(exclusions),
       facets: facetsToParams(facets).toString(),
       format,
       freeTextForVector,
@@ -64,7 +54,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
       ...(materialized || countOnly ? { freeTextForVector, tilt } : {}),
       limit: countOnly ? 0 : 25,
       text: q,
-      textExclusions: exclusions,
       textFacets,
     });
   });
@@ -98,7 +87,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
       parsedTilt,
       parsedVector === q ? "" : parsedVector,
       response.textFacets,
-      exclusions,
     );
     if (merged.toString() !== sortedParams(url.searchParams)) {
       // Not `url.pathname`: under single-fetch it is `/toolbelt/card-search.data`.
@@ -107,7 +95,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
 
   return {
-    exclusions: exclusionsToParam(exclusions),
     facets: facetsToParams(facets).toString(),
     format,
     freeTextForVector,
@@ -152,7 +139,6 @@ const FORMAT_LABEL: Record<Format, string> = {
 
 export default function CardSearchRoute() {
   const {
-    exclusions: exclusionParam,
     facets: facetParams,
     format,
     freeTextForVector,
@@ -164,7 +150,6 @@ export default function CardSearchRoute() {
   } = useLoaderData<typeof loader>();
   const facets = useMemo(() => parseFacetParams(new URLSearchParams(facetParams)), [facetParams]);
   const textFacets = useMemo(() => parseFacetParams(new URLSearchParams(textParams), TEXT_PREFIX), [textParams]);
-  const exclusions = useMemo(() => new Set(exclusionParam.split(",").filter((id) => id !== "")), [exclusionParam]);
   // Where the query and a click name the same filter, the query wins — so the
   // click is not shown as active. It stays in the URL and comes back if a later
   // query is silent about that key.
@@ -183,29 +168,17 @@ export default function CardSearchRoute() {
 
   const go = (next: FacetSpec, nextFormat: Format = format) => {
     setFiltersOpen(false);
-    void navigate(toHref(searchUrl(next, nextFormat, q, true, tilt, freeTextForVector, textFacets, exclusions)), {
-      replace: true,
-    });
+    void navigate(toHref(searchUrl(next, nextFormat, q, true, tilt, freeTextForVector, textFacets)), { replace: true });
   };
 
-  /** Revoke one filter the query asserted, without touching the query text. */
-  const revoke = (chip: FacetChip) => {
-    const value = chipExclusionValue(textFacets, chip);
-    if (value === undefined) return;
-    const next = new Set(exclusions);
-    next.add(facetExclusionId(chip.key, value));
-    void navigate(toHref(searchUrl(facets, format, q, true, tilt, freeTextForVector, textFacets, next)), {
-      replace: true,
-    });
-  };
-
-  /** Give a facet key back to the user by revoking whatever the query asserted. */
-  const revokeQueryFacet = (key: FacetKey) => {
-    const next = new Set(exclusions);
-    for (const id of facetExclusionIds(textFacets, key)) next.add(id);
-    void navigate(toHref(searchUrl(facets, format, q, true, tilt, freeTextForVector, textFacets, next)), {
-      replace: true,
-    });
+  /**
+   * The escape hatch from the query. Clearing the words drops the query's facets
+   * *and* the ranking they carried, which revoking one filter could not do — the
+   * word would still be the strongest ordering signal. Clicked filters survive.
+   */
+  const clearSearch = () => {
+    setFiltersOpen(false);
+    void navigate(toHref(searchUrl(facets, format, "", true)), { replace: true });
   };
 
   const clearAll = () => {
@@ -232,7 +205,6 @@ export default function CardSearchRoute() {
         {[...facetsToParams(facets).entries()].map(([key, value]) => (
           <input key={key} name={key} type="hidden" value={value} />
         ))}
-        {exclusions.size > 0 ? <input name={EXCLUSION_PARAM} type="hidden" value={exclusionsToParam(exclusions)} /> : null}
         <div className="flex min-w-0 flex-1">
           <Input
             className="h-12 rounded-r-none border-r-0 text-lg focus-visible:z-10"
@@ -291,13 +263,13 @@ export default function CardSearchRoute() {
 
       {chips.length > 0 ? (
         <div aria-label="Active filters" className="mt-3 flex flex-wrap items-center gap-2" role="list">
+          {/* Query chips carry no ×: dropping one would mean dropping the whole
+              query, so they are badges and the escape hatch is stated once. */}
           {queryChips.map((chip) => (
             <div key={`q-${chip.label}`} role="listitem">
-              <FilterChip
-                label={chip.label}
-                onRemove={() => revoke(chip)}
-                title="From your search text — remove to stop filtering on it"
-              />
+              <Badge title="From your search text" variant="secondary">
+                {chip.label}
+              </Badge>
             </div>
           ))}
           {clickedChips.map((chip) => (
@@ -305,6 +277,11 @@ export default function CardSearchRoute() {
               <FilterChip label={chip.label} onRemove={() => go(removeFacetChip(facets, chip))} />
             </div>
           ))}
+          {q !== "" ? (
+            <Button aria-label="Clear search text" onClick={clearSearch} size="sm" type="button" variant="ghost">
+              Clear search
+            </Button>
+          ) : null}
           <Button onClick={clearAll} size="sm" type="button" variant="ghost">
             Clear all
           </Button>
@@ -312,12 +289,11 @@ export default function CardSearchRoute() {
       ) : null}
 
       <FilterDialog
-        exclusions={exclusions}
         facets={facets}
         format={format}
         onApply={go}
+        onClearSearch={clearSearch}
         onOpenChange={setFiltersOpen}
-        onRevokeQueryFacet={revokeQueryFacet}
         open={filtersOpen}
         q={q}
         textFacets={textFacets}
@@ -407,16 +383,6 @@ export default function CardSearchRoute() {
   );
 }
 
-/**
- * The value a chip revokes. A set chip names one member; a range or boolean chip
- * stands for the whole facet. `undefined` when the chip's facet has gone.
- */
-function chipExclusionValue(spec: FacetSpec, chip: FacetChip): string | undefined {
-  if ("value" in chip) return chip.value;
-  const facet = spec[chip.key];
-  return facet === undefined ? undefined : facetValueText(facet);
-}
-
 /** The clicked spec minus the keys the query overrode — those are not active. */
 function omitKeys(spec: FacetSpec, keys: ReadonlySet<FacetKey>): FacetSpec {
   const out: { -readonly [K in keyof FacetSpec]?: FacetSpec[K] } = { ...spec };
@@ -432,14 +398,11 @@ function searchUrl(
   tilt: SearchTilt = "none",
   vectorText = "",
   textFacets: FacetSpec = {},
-  exclusions: ReadonlySet<string> = new Set(),
 ): URLSearchParams {
   const params = facetsToParams(facets);
   for (const [key, value] of facetsToParams(textFacets, TEXT_PREFIX)) params.set(key, value);
   if (q !== "") params.set("q", q);
   params.set("format", format);
-  const excluded = exclusionsToParam(exclusions);
-  if (excluded !== "") params.set(EXCLUSION_PARAM, excluded);
   if (materialized) {
     params.set("m", "1");
     if (tilt !== "none") params.set("t", tilt);

@@ -1,10 +1,9 @@
 import type { FacetKey, FacetSpec, Format, SearchTilt } from "@pokedojo/logic";
 
-import { FACET_KEYS, facetValueText } from "@pokedojo/logic";
+import { FACET_KEYS } from "@pokedojo/logic";
 import { CARD_FUNCTION_VERBS } from "@pokedojo/types";
-import { Button, Checkbox, Dialog, Label, RangeInput, ToggleChipGroup } from "@pokedojo/ui";
+import { Button, Callout, Checkbox, Dialog, Label, RangeInput, ToggleChipGroup } from "@pokedojo/ui";
 import { Schema } from "effect";
-import { X } from "lucide-react";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 
@@ -12,22 +11,21 @@ import {
   CATEGORY_OPTIONS,
   countActiveFacets,
   ENERGY_TYPE_OPTIONS,
+  facetChips,
   FUNCTION_OPTIONS,
   MECHANIC_OPTIONS,
   STAGE_OPTIONS,
   TRAINER_TYPE_OPTIONS,
 } from "./facet-chips";
-import { EXCLUSION_PARAM, exclusionsToParam, facetsToParams, TEXT_PREFIX } from "./facet-params";
+import { facetsToParams, TEXT_PREFIX } from "./facet-params";
 
 export interface FilterDialogProps {
-  /** Query-derived facets the user has revoked, as `key:value` ids. */
-  exclusions: ReadonlySet<string>;
   facets: FacetSpec;
   format: Format;
   onApply: (facets: FacetSpec) => void;
+  /** Drop the query text, and with it the filters the query set. */
+  onClearSearch: () => void;
   onOpenChange: (open: boolean) => void;
-  /** Hand the facet key back to the user by revoking what the query asserted. */
-  onRevokeQueryFacet: (key: FacetKey) => void;
   open: boolean;
   q: string;
   /** Facets the query asserted. The dialog edits clicks only, but the count it
@@ -40,30 +38,9 @@ type Draft = { -readonly [K in keyof FacetSpec]?: FacetSpec[K] };
 
 type StringSetKey = "mechanic" | "resistance" | "type" | "weakness";
 
-/** Does the query assert this key? An empty set is not an assertion. */
-function asserts(value: FacetSpec[FacetKey] | undefined): boolean {
-  if (value === undefined) return false;
-  return !(value instanceof Set) || value.size > 0;
-}
-
-/** "Water", "Pokémon", "300 or more" — what the locked note tells the user. */
-function describeFacet(value: FacetSpec[FacetKey] | undefined): string | undefined {
-  return value === undefined ? undefined : facetValueText(value);
-}
-
-/** A locked control still shows what it is locked to, so the draft is not a lie. */
-function mergedSet<T>(
-  draft: ReadonlySet<T> | undefined,
-  fromQuery: ReadonlySet<T> | undefined,
-  locked: boolean,
-): ReadonlySet<T> {
-  if (!locked || fromQuery === undefined) return draft ?? EMPTY;
-  return new Set<T>([...fromQuery, ...(draft ?? [])]);
-}
-
-const COUNT_DEBOUNCE_MS = 300;
 /** `never` makes it assignable to a `ReadonlySet<T>` for any T. */
 const EMPTY: ReadonlySet<never> = new Set();
+const COUNT_DEBOUNCE_MS = 300;
 const isVerb = Schema.is(Schema.Literal(...CARD_FUNCTION_VERBS));
 const isCategory = Schema.is(Schema.Literal("energy", "pokemon", "trainer"));
 const isStage = Schema.is(Schema.Literal("basic", "stage1", "stage2"));
@@ -72,8 +49,12 @@ const isTrainerType = Schema.is(Schema.Literal("item", "stadium", "supporter", "
 /**
  * Facet editor. Edits a local draft; nothing hits the URL until Apply. The
  * footer count reloads the route loader in count-only mode as the draft changes.
+ *
+ * A facet key the query has spoken about is not offered for editing — the query
+ * is authoritative per key. The reason and the single way out are stated once at
+ * the top rather than repeated under every locked section.
  */
-export function FilterDialog({ exclusions, facets, format, onApply, onOpenChange, onRevokeQueryFacet, open, q, textFacets, tilt, vectorText }: FilterDialogProps) {
+export function FilterDialog({ facets, format, onApply, onClearSearch, onOpenChange, open, q, textFacets, tilt, vectorText }: FilterDialogProps) {
   const [draft, setDraft] = useState<Draft>(facets);
   const fetcher = useFetcher<{ totalMatching: number | undefined }>();
   const { load } = fetcher;
@@ -89,7 +70,7 @@ export function FilterDialog({ exclusions, facets, format, onApply, onOpenChange
   const dispatched = useRef<string | undefined>(undefined);
   const [loaded, setLoaded] = useState<{ key: string; total: number | undefined }>();
   const countKey = open && !(q === "" && countActiveFacets(draft) === 0)
-    ? countParams(draft, format, q, tilt, vectorText, textFacets, exclusions)
+    ? countParams(draft, format, q, tilt, vectorText, textFacets)
     : undefined;
 
   useEffect(() => {
@@ -106,6 +87,10 @@ export function FilterDialog({ exclusions, facets, format, onApply, onOpenChange
       setLoaded({ key: dispatched.current, total: fetcher.data.totalMatching });
     }
   }, [fetcher.data, fetcher.state]);
+
+  const lockedKeys = useMemo(() => new Set(FACET_KEYS.filter((key) => asserts(textFacets[key]))), [textFacets]);
+  const queryChips = useMemo(() => facetChips(textFacets), [textFacets]);
+  const locked = (key: FacetKey) => lockedKeys.has(key);
 
   const setSet = (key: StringSetKey) => (value: ReadonlySet<string>) =>
     setDraft((prev) => {
@@ -151,11 +136,6 @@ export function FilterDialog({ exclusions, facets, format, onApply, onOpenChange
       return next;
     });
 
-  // The query is authoritative per key, so a key it has spoken about is not
-  // offered for editing. It stays visible, greyed, with the reason and a way out.
-  const lockedKeys = useMemo(() => new Set(FACET_KEYS.filter((key) => asserts(textFacets[key]))), [textFacets]);
-  const locked = (key: FacetKey) => lockedKeys.has(key);
-
   const idle = countKey === undefined;
   const settled = loaded !== undefined && loaded.key === countKey;
   const counting = !idle && !settled;
@@ -188,12 +168,9 @@ export function FilterDialog({ exclusions, facets, format, onApply, onOpenChange
       title="Filters"
     >
       <div className="space-y-6">
-        <Section
-          label="Card type"
-          locked={locked("category")}
-          onUnlock={() => onRevokeQueryFacet("category")}
-          queryLabel={describeFacet(textFacets.category)}
-        >
+        <QueryLockNote lockedKeys={lockedKeys} onClearSearch={onClearSearch} queryChips={queryChips} />
+
+        <Section label="Card type">
           <ToggleChipGroup
             aria-label="Card type"
             isDisabled={locked("category")}
@@ -202,12 +179,7 @@ export function FilterDialog({ exclusions, facets, format, onApply, onOpenChange
             value={mergedSet(draft.category, textFacets.category, locked("category"))}
           />
         </Section>
-        <Section
-          label="Trainer type"
-          locked={locked("trainerType")}
-          onUnlock={() => onRevokeQueryFacet("trainerType")}
-          queryLabel={describeFacet(textFacets.trainerType)}
-        >
+        <Section label="Trainer type">
           <ToggleChipGroup
             aria-label="Trainer type"
             isDisabled={locked("trainerType")}
@@ -216,12 +188,7 @@ export function FilterDialog({ exclusions, facets, format, onApply, onOpenChange
             value={mergedSet(draft.trainerType, textFacets.trainerType, locked("trainerType"))}
           />
         </Section>
-        <Section
-          label="Type"
-          locked={locked("type")}
-          onUnlock={() => onRevokeQueryFacet("type")}
-          queryLabel={describeFacet(textFacets.type)}
-        >
+        <Section label="Type">
           <ToggleChipGroup
             aria-label="Type"
             isDisabled={locked("type")}
@@ -230,12 +197,7 @@ export function FilterDialog({ exclusions, facets, format, onApply, onOpenChange
             value={mergedSet(draft.type, textFacets.type, locked("type"))}
           />
         </Section>
-        <Section
-          label="Stage"
-          locked={locked("stage")}
-          onUnlock={() => onRevokeQueryFacet("stage")}
-          queryLabel={describeFacet(textFacets.stage)}
-        >
+        <Section label="Stage">
           <ToggleChipGroup
             aria-label="Stage"
             isDisabled={locked("stage")}
@@ -245,12 +207,7 @@ export function FilterDialog({ exclusions, facets, format, onApply, onOpenChange
           />
         </Section>
         <div className="grid gap-6 sm:grid-cols-2">
-          <Section
-            label="Mechanic"
-            locked={locked("mechanic")}
-            onUnlock={() => onRevokeQueryFacet("mechanic")}
-            queryLabel={describeFacet(textFacets.mechanic)}
-          >
+          <Section label="Mechanic">
             <ToggleChipGroup
               aria-label="Mechanic"
               isDisabled={locked("mechanic")}
@@ -259,15 +216,10 @@ export function FilterDialog({ exclusions, facets, format, onApply, onOpenChange
               value={mergedSet(draft.mechanic, textFacets.mechanic, locked("mechanic"))}
             />
           </Section>
-          <Section
-            label="Ability"
-            locked={locked("hasAbility")}
-            onUnlock={() => onRevokeQueryFacet("hasAbility")}
-            queryLabel={describeFacet(textFacets.hasAbility)}
-          >
+          <Section label="Ability">
             <Checkbox
               isDisabled={locked("hasAbility")}
-              isSelected={draft.hasAbility === true || (locked("hasAbility") && textFacets.hasAbility === true)}
+              isSelected={locked("hasAbility") ? textFacets.hasAbility === true : draft.hasAbility === true}
               onChange={(selected) =>
                 setDraft((prev) => {
                   const next: Draft = { ...prev };
@@ -281,13 +233,11 @@ export function FilterDialog({ exclusions, facets, format, onApply, onOpenChange
             </Checkbox>
           </Section>
         </div>
-        {/* RangeInput carries its own label, so the lock note sits beside it
-            rather than inside a Section that would label it twice. */}
-        <div className="flex flex-col gap-2">
-          <RangeInput
-            isDisabled={locked("hp")}
-            label="HP"
-            onChange={(range) =>
+        {/* RangeInput carries its own label, so it is not wrapped in a Section. */}
+        <RangeInput
+          isDisabled={locked("hp")}
+          label="HP"
+          onChange={(range) =>
             setDraft((prev) => {
               const next: Draft = { ...prev };
               if (range.min === undefined && range.max === undefined) delete next.hp;
@@ -295,21 +245,9 @@ export function FilterDialog({ exclusions, facets, format, onApply, onOpenChange
               return next;
             })
           }
-            value={locked("hp") && textFacets.hp !== undefined ? textFacets.hp : draft.hp ?? {}}
-          />
-          <QueryLockNote
-            label="HP"
-            locked={locked("hp")}
-            onUnlock={() => onRevokeQueryFacet("hp")}
-            queryLabel={describeFacet(textFacets.hp)}
-          />
-        </div>
-        <Section
-          label="Weak to"
-          locked={locked("weakness")}
-          onUnlock={() => onRevokeQueryFacet("weakness")}
-          queryLabel={describeFacet(textFacets.weakness)}
-        >
+          value={locked("hp") && textFacets.hp !== undefined ? textFacets.hp : draft.hp ?? {}}
+        />
+        <Section label="Weak to">
           <ToggleChipGroup
             aria-label="Weak to"
             isDisabled={locked("weakness")}
@@ -318,12 +256,7 @@ export function FilterDialog({ exclusions, facets, format, onApply, onOpenChange
             value={mergedSet(draft.weakness, textFacets.weakness, locked("weakness"))}
           />
         </Section>
-        <Section
-          label="Resists"
-          locked={locked("resistance")}
-          onUnlock={() => onRevokeQueryFacet("resistance")}
-          queryLabel={describeFacet(textFacets.resistance)}
-        >
+        <Section label="Resists">
           <ToggleChipGroup
             aria-label="Resists"
             isDisabled={locked("resistance")}
@@ -332,12 +265,7 @@ export function FilterDialog({ exclusions, facets, format, onApply, onOpenChange
             value={mergedSet(draft.resistance, textFacets.resistance, locked("resistance"))}
           />
         </Section>
-        <Section
-          label="Function"
-          locked={locked("functions")}
-          onUnlock={() => onRevokeQueryFacet("functions")}
-          queryLabel={describeFacet(textFacets.functions)}
-        >
+        <Section label="Function">
           <ToggleChipGroup
             aria-label="Function"
             isDisabled={locked("functions")}
@@ -351,6 +279,12 @@ export function FilterDialog({ exclusions, facets, format, onApply, onOpenChange
   );
 }
 
+/** Does the query assert this key? An empty set is not an assertion. */
+function asserts(value: FacetSpec[FacetKey] | undefined): boolean {
+  if (value === undefined) return false;
+  return !(value instanceof Set) || value.size > 0;
+}
+
 function countParams(
   draft: FacetSpec,
   format: Format,
@@ -358,7 +292,6 @@ function countParams(
   tilt: SearchTilt,
   vectorText: string,
   textFacets: FacetSpec,
-  exclusions: ReadonlySet<string>,
 ): string {
   const params = facetsToParams(draft);
   for (const [key, value] of facetsToParams(textFacets, TEXT_PREFIX)) params.set(key, value);
@@ -366,73 +299,58 @@ function countParams(
   params.set("format", format);
   params.set("m", "1");
   params.set("count", "1");
-  const excluded = exclusionsToParam(exclusions);
-  if (excluded !== "") params.set(EXCLUSION_PARAM, excluded);
   if (tilt !== "none") params.set("t", tilt);
   if (vectorText !== "") params.set("v", vectorText);
   params.sort();
   return params.toString();
 }
 
-/**
- * Why a control is greyed out, and the one click that undoes it. A disabled
- * control with no explanation reads as broken, so the reason and the escape
- * hatch are part of the locked state rather than an addition to it.
- */
-function QueryLockNote({
-  label,
-  locked,
-  onUnlock,
-  queryLabel,
-}: {
-  label: string;
-  locked: boolean;
-  onUnlock: () => void;
-  queryLabel: string | undefined;
-}) {
-  if (!locked || queryLabel === undefined) return null;
-  return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-content-subtle">
-      <span>
-        Your search text says <span className="font-semibold text-content-primary">{queryLabel}</span>.
-      </span>
-      <Button
-        aria-label={`Stop filtering on ${label.toLowerCase()} from your search text`}
-        className="h-6 px-2 text-xs"
-        onClick={onUnlock}
-        type="button"
-        variant="ghost"
-      >
-        <X className="h-3 w-3" />
-        Stop filtering
-      </Button>
-    </p>
-  );
+/** A locked control still shows what it is locked to, so the draft is not a lie. */
+function mergedSet<T>(
+  draft: ReadonlySet<T> | undefined,
+  fromQuery: ReadonlySet<T> | undefined,
+  locked: boolean,
+): ReadonlySet<T> {
+  if (!locked || fromQuery === undefined) return draft ?? EMPTY;
+  return new Set<T>([...fromQuery, ...(draft ?? [])]);
 }
 
 /**
- * One facet group. When `locked`, the control is disabled and an inline note
- * says why — a greyed-out control with no explanation reads as broken, so the
- * reason and the escape hatch are part of the locked state, not an extra.
+ * One statement of the rule plus the single way out. Repeating this under each
+ * locked section made three copies of one explanation; a greyed-out control
+ * with no explanation at all reads as broken, so it is stated once, here.
  */
-function Section({
-  children,
-  label,
-  locked,
-  onUnlock,
-  queryLabel,
+function QueryLockNote({
+  lockedKeys,
+  onClearSearch,
+  queryChips,
 }: {
-  children: React.ReactNode;
-  label: string;
-  locked: boolean;
-  onUnlock: () => void;
-  queryLabel: string | undefined;
+  lockedKeys: ReadonlySet<FacetKey>;
+  onClearSearch: () => void;
+  queryChips: readonly { readonly label: string }[];
 }) {
+  if (lockedKeys.size === 0) return null;
+  return (
+    <Callout
+      actions={
+        <Button aria-label="Clear search text" onClick={onClearSearch} size="sm" type="button" variant="outline">
+          Clear search
+        </Button>
+      }
+      title="Your search text is setting these filters"
+      variant="info"
+    >
+      {queryChips.map((chip) => chip.label).join(", ")}. Clear the search to choose your own — the filters you
+      pick below are kept.
+    </Callout>
+  );
+}
+
+function Section({ children, label }: { children: React.ReactNode; label: string }) {
   return (
     <div className="flex flex-col gap-2">
       <Label>{label}</Label>
       {children}
-      <QueryLockNote label={label} locked={locked} onUnlock={onUnlock} queryLabel={queryLabel} />
     </div>
   );
 }

@@ -60,8 +60,6 @@ export interface CardFunctionQuery {
   readonly freeTextForVector?: string;
   readonly limit?: number;
   readonly text?: string;
-  /** `key:value` ids within `textFacets` the user has revoked. */
-  readonly textExclusions?: ReadonlySet<string>;
   /**
    * Facets the parser read out of `text`. Authoritative per key: a clicked
    * facet for the same key is retained but inactive. Ignored before

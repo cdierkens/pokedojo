@@ -2,7 +2,6 @@ export { facetWords, rangeText, stripAbsorbedFacets, stripFacetWords } from "./a
 export { cosineSimilarity } from "./cosine.js";
 export { extractExplicitAttackEnergy, extractExplicitType, normalizeEnergyType, renderTypeVocabularyPrompt, stripAttackEnergyWords } from "./energy-type.js";
 export { energyTypeWords } from "./energy-type.js";
-export { excludeFacets, facetExclusionId, facetExclusionIds } from "./exclusions.js";
 export { extractExplicitCategory, normalizeCategory, stripCategoryWords } from "./explicit-category.js";
 export type { ExplicitCategory } from "./explicit-category.js";
 export { entryMatchesSelector, hasAnyFacet, matchesFacets } from "./facets.js";

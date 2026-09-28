@@ -16,8 +16,6 @@ import { CARD_FUNCTION_VERBS } from "@pokedojo/types";
 import { Schema } from "effect";
 
 export interface CardSearchUrlState {
-  /** `key:value` ids of query-derived facets the user has revoked. */
-  readonly exclusions: ReadonlySet<string>;
   /** Filters the user clicked. They survive a new query. */
   readonly facets: FacetSpec;
   readonly format: Format;
@@ -130,7 +128,6 @@ export function parseSearchParams(params: URLSearchParams): CardSearchUrlState {
   const rawFormat = params.get("format") ?? "standard";
   const rawTilt = params.get("t") ?? "none";
   return {
-    exclusions: parseExclusions(params),
     facets: parseFacetParams(params),
     format: isFormat(rawFormat) ? rawFormat : "standard",
     freeTextForVector: params.get("v")?.trim() ?? "",
