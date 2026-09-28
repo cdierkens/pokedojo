@@ -17,6 +17,7 @@ import type { CardFunctionEntry } from "@pokedojo/types";
 import {
   CardRepository as CardRepositoryTag,
   entryMatchesSelector,
+  excludeFacets,
   FORMAT_RULES,
   FormatNotPopulatedError,
   fuseScore,
@@ -26,9 +27,10 @@ import {
   matchesFacets,
   POPULATED_FORMATS,
   RepositoryError,
+  resolveFacets,
   sparseTokenScore,
+  stripAbsorbedFacets,
   tokenize,
-  unionFacets,
   weightsForTilt,
 } from "@pokedojo/logic";
 import { Effect, Layer } from "effect";
@@ -210,20 +212,26 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         const text = query.text?.trim() ?? "";
         const materialized = query.facetsMaterialized === true;
 
-        // Parse once: a materialized query already carries its facets in
-        // `query.facets`, so `text` only feeds dense/sparse retrieval (D5).
+        // Parse once: a materialized query already carries its text facets in
+        // `query.textFacets`, so `text` only feeds dense/sparse retrieval.
         let parsed: null | ParsedCardFunctionQuery = null;
         if (text !== "" && !materialized) {
           const attempt = yield* cachedParse(text).pipe(Effect.either);
           parsed = attempt._tag === "Right" ? attempt.right : null;
         }
-        const parsedFacets: FacetSpec = parsed?.facets ?? {};
-        const effective = unionFacets(parsedFacets, query.facets ?? {});
+        // Where the query and a clicked filter name the same facet, the query
+        // wins outright — never a union, which would widen a range the user
+        // deliberately narrowed.
+        const asserted: FacetSpec = materialized ? (query.textFacets ?? {}) : (parsed?.facets ?? {});
+        const textFacets = excludeFacets(asserted, query.textExclusions ?? new Set());
+        const effective = resolveFacets(query.facets ?? {}, textFacets);
         const selectors = [...(effective.functions ?? [])];
         const facetsActive = hasAnyFacet(effective);
 
-        const rawFree = materialized ? (query.freeTextForVector ?? text) : (parsed?.freeTextForVector ?? text);
-        const freeText = rawFree.trim() === "" ? text : rawFree;
+        // The words the query spent to become hard filters must not also steer
+        // dense/sparse retrieval, or dropping a filter would not widen results.
+        const base = materialized ? (query.freeTextForVector ?? text) : (parsed?.freeTextForVector ?? text);
+        const freeText = stripAbsorbedFacets(base, textFacets) || base || text;
         const effectiveTilt = materialized ? (query.tilt ?? "none") : (parsed?.tilt ?? "none");
         const weights = weightsForTilt(effectiveTilt);
         const tokens = tokenize(freeText);
@@ -340,9 +348,9 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
 
         const deduped = keepLatestPerName(scored.map((s) => s.result));
         return {
-          parsedFacets,
           ...(parsed === null ? {} : { parsedFreeTextForVector: parsed.freeTextForVector, parsedTilt: parsed.tilt }),
           results: deduped.slice(0, limit),
+          textFacets,
           totalMatching: deduped.length,
         } satisfies CardFunctionSearchResponse;
       }).pipe(

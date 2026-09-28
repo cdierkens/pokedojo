@@ -15,15 +15,20 @@ import {
   STAGE_OPTIONS,
   TRAINER_TYPE_OPTIONS,
 } from "./facet-chips";
-import { facetsToParams } from "./facet-params";
+import { EXCLUSION_PARAM, exclusionsToParam, facetsToParams, TEXT_PREFIX } from "./facet-params";
 
 export interface FilterDialogProps {
+  /** Query-derived facets the user has revoked, as `key:value` ids. */
+  exclusions: ReadonlySet<string>;
   facets: FacetSpec;
   format: Format;
   onApply: (facets: FacetSpec) => void;
   onOpenChange: (open: boolean) => void;
   open: boolean;
   q: string;
+  /** Facets the query asserted. The dialog edits clicks only, but the count it
+   *  shows has to be computed with the query's filters still applied. */
+  textFacets: FacetSpec;
   tilt: SearchTilt;
   vectorText: string;
 }
@@ -42,7 +47,7 @@ const isTrainerType = Schema.is(Schema.Literal("item", "stadium", "supporter", "
  * Facet editor. Edits a local draft; nothing hits the URL until Apply. The
  * footer count reloads the route loader in count-only mode as the draft changes.
  */
-export function FilterDialog({ facets, format, onApply, onOpenChange, open, q, tilt, vectorText }: FilterDialogProps) {
+export function FilterDialog({ exclusions, facets, format, onApply, onOpenChange, open, q, textFacets, tilt, vectorText }: FilterDialogProps) {
   const [draft, setDraft] = useState<Draft>(facets);
   const fetcher = useFetcher<{ totalMatching: number | undefined }>();
   const { load } = fetcher;
@@ -57,7 +62,9 @@ export function FilterDialog({ facets, format, onApply, onOpenChange, open, q, t
   // The label is only trustworthy when the last loaded count matches the current draft.
   const dispatched = useRef<string | undefined>(undefined);
   const [loaded, setLoaded] = useState<{ key: string; total: number | undefined }>();
-  const countKey = open && !(q === "" && countActiveFacets(draft) === 0) ? countParams(draft, format, q, tilt, vectorText) : undefined;
+  const countKey = open && !(q === "" && countActiveFacets(draft) === 0)
+    ? countParams(draft, format, q, tilt, vectorText, textFacets, exclusions)
+    : undefined;
 
   useEffect(() => {
     if (countKey === undefined) return;
@@ -213,12 +220,23 @@ export function FilterDialog({ facets, format, onApply, onOpenChange, open, q, t
   );
 }
 
-function countParams(draft: FacetSpec, format: Format, q: string, tilt: SearchTilt, vectorText: string): string {
+function countParams(
+  draft: FacetSpec,
+  format: Format,
+  q: string,
+  tilt: SearchTilt,
+  vectorText: string,
+  textFacets: FacetSpec,
+  exclusions: ReadonlySet<string>,
+): string {
   const params = facetsToParams(draft);
+  for (const [key, value] of facetsToParams(textFacets, TEXT_PREFIX)) params.set(key, value);
   params.set("q", q);
   params.set("format", format);
   params.set("m", "1");
   params.set("count", "1");
+  const excluded = exclusionsToParam(exclusions);
+  if (excluded !== "") params.set(EXCLUSION_PARAM, excluded);
   if (tilt !== "none") params.set("t", tilt);
   if (vectorText !== "") params.set("v", vectorText);
   params.sort();

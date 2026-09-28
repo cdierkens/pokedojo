@@ -79,13 +79,39 @@ describe("parseSearchParams", () => {
   it("reads q, format, materialized flag and facets", () => {
     const state = parseSearchParams(new URLSearchParams("q=heal&format=standard&m=1&type=fire&t=structured&v=card%20draw"));
     expect(state).toEqual({
+      exclusions: new Set(),
       facets: { type: new Set(["fire"]) },
       format: "standard",
       freeTextForVector: "card draw",
       materialized: true,
       q: "heal",
+      textFacets: {},
       tilt: "structured",
     });
+  });
+
+  it("separates clicked facets from the ones the query asserted", () => {
+    const state = parseSearchParams(new URLSearchParams("q=water+mon&type=fire&ptype=water&pcat=pokemon&pfn=draw&php=300-"));
+    expect([...(state.facets.type ?? [])]).toEqual(["fire"]);
+    expect([...(state.textFacets.type ?? [])]).toEqual(["water"]);
+    expect([...(state.textFacets.category ?? [])]).toEqual(["pokemon"]);
+    expect([...(state.textFacets.functions ?? [])]).toEqual([{ function: "draw" }]);
+    expect(state.textFacets.hp).toEqual({ min: 300 });
+  });
+
+  it("reads revoked query facets from x", () => {
+    const state = parseSearchParams(new URLSearchParams("q=water+mon&ptype=water&x=type%3Awater%2Cfn%3Adraw"));
+    expect([...state.exclusions].sort()).toEqual(["fn:draw", "type:water"]);
+  });
+
+  it("has no exclusions when x is absent or empty", () => {
+    expect(parseSearchParams(new URLSearchParams("q=x")).exclusions.size).toBe(0);
+    expect(parseSearchParams(new URLSearchParams("q=x&x=")).exclusions.size).toBe(0);
+  });
+
+  it("keeps the two namespaces independent when only one is present", () => {
+    expect(parseSearchParams(new URLSearchParams("q=x&ptype=water")).facets).toEqual({});
+    expect(parseSearchParams(new URLSearchParams("q=x&type=fire")).textFacets).toEqual({});
   });
 
   it("defaults format to standard and rejects unknown formats", () => {

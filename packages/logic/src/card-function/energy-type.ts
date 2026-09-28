@@ -66,6 +66,18 @@ const TYPE_CLAIM_PATTERN = new RegExp(
 );
 
 /**
+ * Every word that means `canonical` — its own name plus its colloquial aliases.
+ * Derived from `TYPE_ALIASES`, so the two vocabularies cannot drift.
+ */
+export function energyTypeWords(canonical: string): readonly string[] {
+  const words: string[] = [];
+  for (const [alias, target] of TYPE_ALIASES) {
+    if (target === canonical) words.push(alias);
+  }
+  return words;
+}
+
+/**
  * Detect an explicitly-named attack energy cost ("water energy attack",
  * "attack that costs lightning energy") and return the canonical type name.
  * Returns `undefined` when the query doesn't name an attack's energy cost.

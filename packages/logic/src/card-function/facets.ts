@@ -33,8 +33,6 @@ const ENERGY_TYPE_LABELS: Readonly<Record<string, "basic" | "special">> = {
   special: "special",
 };
 
-type MergedFacets = { readonly [K in keyof Required<FacetSpec>]: Required<FacetSpec>[K] | undefined };
-
 export function entryMatchesSelector(entry: CardFunctionEntry, selector: FunctionSelector): boolean {
   if (entry.function !== selector.function) return false;
   if (selector.target === undefined) return true;
@@ -91,46 +89,6 @@ export function matchesFacets(card: FacetCardInput, spec: FacetSpec): boolean {
   return true;
 }
 
-/** Per-key merge: sets union, ranges widen, `hasAbility` takes the right side. */
-export function unionFacets(a: FacetSpec, b: FacetSpec): FacetSpec {
-  const merged: MergedFacets = {
-    attackCostCount: widenRange(a.attackCostCount, b.attackCostCount),
-    attackEnergy: unionSet(a.attackEnergy, b.attackEnergy),
-    category: unionSet(a.category, b.category),
-    energyType: unionSet(a.energyType, b.energyType),
-    functions: unionSelectors(a.functions, b.functions),
-    hasAbility: b.hasAbility ?? a.hasAbility,
-    hp: widenRange(a.hp, b.hp),
-    mechanic: unionSet(a.mechanic, b.mechanic),
-    rarity: unionSet(a.rarity, b.rarity),
-    resistance: unionSet(a.resistance, b.resistance),
-    retreat: widenRange(a.retreat, b.retreat),
-    setId: unionSet(a.setId, b.setId),
-    stage: unionSet(a.stage, b.stage),
-    trainerType: unionSet(a.trainerType, b.trainerType),
-    type: unionSet(a.type, b.type),
-    weakness: unionSet(a.weakness, b.weakness),
-  };
-  return {
-    ...(merged.attackCostCount !== undefined ? { attackCostCount: merged.attackCostCount } : {}),
-    ...(merged.attackEnergy !== undefined ? { attackEnergy: merged.attackEnergy } : {}),
-    ...(merged.category !== undefined ? { category: merged.category } : {}),
-    ...(merged.energyType !== undefined ? { energyType: merged.energyType } : {}),
-    ...(merged.functions !== undefined ? { functions: merged.functions } : {}),
-    ...(merged.hasAbility !== undefined ? { hasAbility: merged.hasAbility } : {}),
-    ...(merged.hp !== undefined ? { hp: merged.hp } : {}),
-    ...(merged.mechanic !== undefined ? { mechanic: merged.mechanic } : {}),
-    ...(merged.rarity !== undefined ? { rarity: merged.rarity } : {}),
-    ...(merged.resistance !== undefined ? { resistance: merged.resistance } : {}),
-    ...(merged.retreat !== undefined ? { retreat: merged.retreat } : {}),
-    ...(merged.setId !== undefined ? { setId: merged.setId } : {}),
-    ...(merged.stage !== undefined ? { stage: merged.stage } : {}),
-    ...(merged.trainerType !== undefined ? { trainerType: merged.trainerType } : {}),
-    ...(merged.type !== undefined ? { type: merged.type } : {}),
-    ...(merged.weakness !== undefined ? { weakness: merged.weakness } : {}),
-  };
-}
-
 function anyMatches(facet: ReadonlySet<string> | undefined, values: readonly (string | undefined)[]): boolean {
   if (facet === undefined || facet.size === 0) return true;
   return values.some((v) => v !== undefined && facet.has(v));
@@ -168,29 +126,4 @@ function setMatches(facet: ReadonlySet<string> | undefined, value: string | unde
   return value !== undefined && facet.has(value);
 }
 
-function unionSelectors(
-  a: ReadonlySet<FunctionSelector> | undefined,
-  b: ReadonlySet<FunctionSelector> | undefined,
-): ReadonlySet<FunctionSelector> | undefined {
-  if (a === undefined && b === undefined) return undefined;
-  const byKey = new Map<string, FunctionSelector>();
-  for (const s of [...(a ?? []), ...(b ?? [])]) {
-    byKey.set(`${s.function}:${s.target?.toLowerCase() ?? ""}`, s);
-  }
-  return new Set(byKey.values());
-}
 
-function unionSet<T>(a: ReadonlySet<T> | undefined, b: ReadonlySet<T> | undefined): ReadonlySet<T> | undefined {
-  if (a === undefined && b === undefined) return undefined;
-  return new Set([...(a ?? []), ...(b ?? [])]);
-}
-
-function widenRange(a: NumericRange | undefined, b: NumericRange | undefined): NumericRange | undefined {
-  if (a === undefined && b === undefined) return undefined;
-  const mins = [a?.min, b?.min].filter((v): v is number => v !== undefined);
-  const maxs = [a?.max, b?.max].filter((v): v is number => v !== undefined);
-  return {
-    ...(maxs.length > 0 ? { max: Math.max(...maxs) } : {}),
-    ...(mins.length > 0 ? { min: Math.min(...mins) } : {}),
-  };
-}
