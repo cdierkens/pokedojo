@@ -1,5 +1,5 @@
-import { act, render, screen } from "@testing-library/react";
-import { createRoutesStub } from "react-router";
+import { render, screen } from "@testing-library/react";
+import { createRoutesStub, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { notifySessionSynced, resetSessionSyncState } from "~/features/auth/session-signal";
@@ -8,6 +8,10 @@ import { notifySessionSynced, resetSessionSyncState } from "~/features/auth/sess
  * A fresh device can hit a lock 403 before its auth cookie exists. The kata
  * and gym-leader ErrorBoundaries must re-run the loader once the session
  * lands so the page recovers without a manual reload.
+ *
+ * The signal fires outside act() on purpose: that is how the real
+ * onIdTokenChanged callback delivers it, and act() hides the bug by flushing
+ * React Router's intermediate "loading" render.
  */
 
 vi.mock("~/lib/firebase.client", () => ({
@@ -32,19 +36,24 @@ function renderLocked(ErrorBoundary: () => React.ReactElement) {
   });
   const Stub = createRoutesStub([
     {
-      Component: () => <div>Unlocked content</div>,
+      Component: Unlocked,
       ErrorBoundary,
       loader,
       path: "/dojo/white/target",
     },
   ]);
-  render(<Stub initialEntries={["/dojo/white/target"]} />);
+  render(<Stub initialEntries={["/dojo/white/target?from=belt"]} />);
   return {
     loader,
     unlock: () => {
       unlocked = true;
     },
   };
+}
+
+function Unlocked() {
+  const location = useLocation();
+  return <div>Unlocked content at {location.pathname + location.search}</div>;
 }
 
 describe.each([
@@ -57,22 +66,25 @@ describe.each([
     expect(loader).toHaveBeenCalledTimes(1);
 
     unlock();
-    act(() => notifySessionSynced("alice"));
+    notifySessionSynced("alice");
 
-    await screen.findByText("Unlocked content");
-    expect(loader).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(loader).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText("Unlocked content at /dojo/white/target?from=belt")).toBeTruthy();
+    expect(screen.queryByText("Back to Dojo")).toBeNull();
   });
 
-  it("revalidates only once when the lock is genuine", async () => {
+  it("re-runs the loader only once when the lock is genuine", async () => {
     const { loader } = renderLocked(ErrorBoundary);
     await screen.findByText("Back to Dojo");
 
-    act(() => notifySessionSynced("alice"));
+    notifySessionSynced("alice");
     await vi.waitFor(() => expect(loader).toHaveBeenCalledTimes(2));
 
-    // Let any further revalidation settle; the count must stay at two.
-    await act(() => screen.findByText("Back to Dojo"));
-    await vi.waitFor(() => expect(loader).toHaveBeenCalledTimes(2), { interval: 5, timeout: 50 });
+    // Give a runaway recovery loop time to show itself; the count must stay at two.
+    await expect(
+      vi.waitFor(() => expect(loader).toHaveBeenCalledTimes(3), { interval: 5, timeout: 100 }),
+    ).rejects.toThrow();
+    expect(loader).toHaveBeenCalledTimes(2);
     expect(screen.getByText("Back to Dojo")).toBeTruthy();
   });
 });
