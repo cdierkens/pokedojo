@@ -75,6 +75,44 @@ describe("limitless-play-decklists discover", () => {
     vi.unstubAllGlobals();
   });
 
+  it("skips tournaments below the 100-player floor without fetching their pages", async () => {
+    const smallListing = `<table><tr data-date="2026-09-19T18:00:00.000Z" data-name="Tiny Local" data-organizer="Local LGS" data-format="4" data-players="16"><td><a href="/tournament/6aad6f9ce905c1db687444f5/standings">Standings</a></td></tr></table>`;
+    const fetchMock = vi.fn((url: string) => {
+      if (url.includes("type=online") && url.includes("page=1")) return Promise.resolve({ ok: true, text: () => Promise.resolve(smallListing) });
+      if (url.includes("type=online") || url.includes("type=irl")) return Promise.resolve({ ok: true, text: () => Promise.resolve(EMPTY_LISTING_HTML) });
+      return Promise.resolve({ ok: false, status: 404, text: () => Promise.resolve("") });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const source = makeLimitlessPlayDecklistSource({ bqIngest });
+    const units = await Effect.runPromise(source.discover({ lastRun: null, params: { delayMs: 0, maxPages: 2 } }));
+
+    expect(units).toEqual([]);
+    expect(fetchMock.mock.calls.some(([url]) => url.includes("/metagame") || url.includes("/standings"))).toBe(false);
+
+    vi.unstubAllGlobals();
+  });
+
+  it("ingests tournaments at or above the 100-player floor", async () => {
+    const twoRowListing = `<table><tr data-date="2026-09-19T18:00:00.000Z" data-name="Borderline 99" data-organizer="X" data-format="4" data-players="99"><td><a href="/tournament/99aaaaaaaaaaaaaaaaaaaaaaaa/standings">Standings</a></td></tr><tr data-date="2026-09-19T18:00:00.000Z" data-name="Qualifying 100" data-organizer="Y" data-format="4" data-players="100"><td><a href="/tournament/100aaaaaaaaaaaaaaaaaaaaaaa/standings">Standings</a></td></tr></table>`;
+    const fetchMock = vi.fn((url: string) => {
+      if (url.includes("type=online") && url.includes("page=1")) return Promise.resolve({ ok: true, text: () => Promise.resolve(twoRowListing) });
+      if (url.includes("type=online") || url.includes("type=irl")) return Promise.resolve({ ok: true, text: () => Promise.resolve(EMPTY_LISTING_HTML) });
+      if (url.endsWith("/metagame")) return Promise.resolve({ ok: true, text: () => Promise.resolve(METAGAME_HTML) });
+      if (url.endsWith("/standings")) return Promise.resolve({ ok: true, text: () => Promise.resolve(STANDINGS_HTML) });
+      return Promise.resolve({ ok: false, status: 404, text: () => Promise.resolve("") });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const source = makeLimitlessPlayDecklistSource({ bqIngest });
+    const units = await Effect.runPromise(source.discover({ lastRun: null, params: { delayMs: 0, maxPages: 2 } }));
+
+    expect(units).toHaveLength(1);
+    expect(units[0].id).toBe("100aaaaaaaaaaaaaaaaaaaaaaa:bubblekai");
+
+    vi.unstubAllGlobals();
+  });
+
   it("writes parsed decklists with mergeItems", async () => {
     const decklistHtml = `<div class="decklist"><div class="column"><div class="cards"><div class="heading">Pokémon (60)</div><p><a href="https://limitlesstcg.com/cards/MEG/104">60 Mega Kangaskhan ex (MEG-104)</a></p></div></div></div>`;
     vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ ok: true, text: () => Promise.resolve(decklistHtml) })));

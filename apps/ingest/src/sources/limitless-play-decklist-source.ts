@@ -30,6 +30,7 @@ interface LimitlessPlayDecklistParams {
   readonly force?: boolean;
   readonly maxPages?: number;
   readonly maxTournaments?: number;
+  readonly minPlayers?: number;
 }
 
 interface LimitlessPlayWatermark {
@@ -82,6 +83,7 @@ export const makeLimitlessPlayDecklistSource = (deps: {
             if (pageRows.length === 0) break;
             for (const row of pageRows) {
               if (!params.force && previousIds.has(row.hexId)) continue;
+              if (row.playerCount < params.minPlayers) continue;
               tournaments.push({ ...row, eventTier: type });
               if (tournaments.length >= params.maxTournaments) break;
             }
@@ -252,6 +254,7 @@ function normalizeParams(params: unknown): Required<LimitlessPlayDecklistParams>
       force: false,
       maxPages: 20,
       maxTournaments: 400,
+      minPlayers: 100,
     };
   }
 
@@ -259,12 +262,14 @@ function normalizeParams(params: unknown): Required<LimitlessPlayDecklistParams>
   const force = "force" in params && params.force === true;
   const maxPages = "maxPages" in params && typeof params.maxPages === "number" ? params.maxPages : 20;
   const maxTournaments = "maxTournaments" in params && typeof params.maxTournaments === "number" ? params.maxTournaments : 400;
+  const minPlayers = "minPlayers" in params && typeof params.minPlayers === "number" ? params.minPlayers : 100;
 
   return {
     delayMs,
     force,
     maxPages,
     maxTournaments,
+    minPlayers,
   };
 }
 

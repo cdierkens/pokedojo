@@ -38,7 +38,7 @@ IRL: 34 events, avg 16 players (max 40). Online: 332 events, avg 73 players (max
 | Player-count floor | Ingest only tournaments with `player_count ≥ 100` (`minPlayers`, default 100) | Only large competitive events; excludes all IRL locals (max 40) and small online events. Reverses the 2026-09-20 "no floor" decision now that the filter is understood as a cost + quality lever |
 | Filter location | `discoverItems` skips listing rows with `data-players < minPlayers` before any metagame/standings fetch | `player_count` is already parsed from the listing; zero extra fetches for skipped events |
 | Filter vs `force` | Filter always applies, even when `params.force` | Force re-runs a discovery, not a policy bypass; tiny events stay excluded |
-| Skipped tournaments | Watermark below-threshold tournaments as completed (with their listing `date`) | Keeps them out of every future discovery scan via `previousIds`; prunes on the existing 35-day retention |
+| Skipped tournaments | Not watermarked — re-checked (cheaply) each run | Skipping happens before any metagame/standings/decklist fetch, so re-scanning is free; watermarking would need a cross-request state channel (`computeWatermark` runs in a different `/work` request/instance than `discover`) and would bloat the watermark with thousands of tiny-tournament entries |
 | Threshold configurability | Hardcoded default in `normalizeParams` (no scheduler param) | Avoids an accidental empty/malformed param from the scheduler; change is a one-line edit + deploy when tuning is needed |
 | Queue concurrency | `maxConcurrentDispatches: 3 → 20` on `pokedojo-ingest-limitless` | Work latency, not dispatch rate, is the bottleneck; 20 concurrent × ~60s ≈ 20/min (4× today) |
 
@@ -48,12 +48,8 @@ IRL: 34 events, avg 16 players (max 40). Online: 332 events, avg 73 players (max
 
 1. `LimitlessPlayDecklistParams` gains `minPlayers: number`; `normalizeParams` defaults it to `100`.
 2. In `discoverItems`, after the existing `previousIds.has(row.hexId)` dedup, `continue` when
-   `row.playerCount < params.minPlayers`. Track skipped tournaments as
-   `CompletedTournamentWatermarkEntry[]` (`{ date: row.date, id: row.hexId }`) in a closure variable
-   (same pattern as the factory's `lastDiscoveredIds`), reset at the start of `discoverItems`.
-3. `computeCompletedTournamentWatermark` writes skipped entries into `completedTournamentIds`
-   (`byId.set(id, entry)`) alongside the existing discovered-and-succeeded loop. Skipped tournaments
-   generate no units, so they cannot collide with the "incomplete → retry" logic.
+   `row.playerCount < params.minPlayers`. No watermarking: skipped tournaments are re-checked each
+   run, but the check is free (they're skipped before any metagame/standings/decklist fetch).
 
 Work step is unchanged: a filtered-in tournament still emits one unit per player with a decklist, and
 still fails a list that does not total exactly 60 cards.
@@ -73,8 +69,8 @@ slots). Apply via `pulumi up` only — no gcloud mutations.
 - Source change rides the existing `Deploy Ingest` CI job on merge to `main`.
 - Queue change applies via `pulumi up`.
 - After deploy: already-watermarked tournaments (including any small ones ingested before the
-  filter) are unaffected. The next daily run skips new below-threshold tournaments (watermarking them
-  as done) and ingests only new ≥100-player tournaments, draining at ~20/min.
+  filter) are unaffected. The next daily run skips new below-threshold tournaments and ingests only
+  new ≥100-player tournaments, draining at ~20/min.
 
 ## Out of scope
 
@@ -84,10 +80,8 @@ slots). Apply via `pulumi up` only — no gcloud mutations.
 
 ## Test plan
 
-- `limitless-play-decklist-source.test.ts`: a listing row below `minPlayers` yields zero units and
-  appears in the computed watermark; a `≥ minPlayers` row yields units; `normalizeParams` default
-  `minPlayers === 100`.
-- `computeCompletedTournamentWatermark` test: skipped tournament ids are merged into
-  `completedTournamentIds` with their listing date and survive the 35-day cutoff.
+- `limitless-play-decklist-source.test.ts`: a listing row below `minPlayers` yields zero units (and
+  triggers no metagame/standings fetch); a `≥ minPlayers` row yields units; the 99/100 boundary pins
+  `normalizeParams` default `minPlayers === 100`.
 - Existing parser tests unchanged.
 - Infra: `pulumi preview` shows only the `maxConcurrentDispatches` diff on the limitless queue.
