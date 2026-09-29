@@ -66,7 +66,11 @@ export function createIngestInfra(args: {
         location: region,
         rateLimits: {
             maxDispatchesPerSecond: 2,
-            maxConcurrentDispatches: 3,
+            // Decklist work units take 30–120s each (Limitless fetch + BQ merge +
+            // Firestore transaction), so concurrency — not dispatch rate — is the
+            // bottleneck. 20 concurrent (vs 3) drains a 12k-unit run ~6× faster,
+            // while staying polite to Limitless. Service headroom: maxScale 5.
+            maxConcurrentDispatches: 20,
         },
         retryConfig: {
             maxAttempts: 3,
