@@ -403,12 +403,32 @@ fn run_discover(
     frame_capturer: &impl FrameCapturer,
     text_recognizer: &impl TextRecognizer,
 ) {
+    let screen_access = ScreenRecordingAccess;
+    let mut permission_requested = false;
     let mut discovered = false;
     loop {
         if !running.load(Ordering::Relaxed) {
             std::thread::sleep(Duration::from_millis(250));
             continue;
         }
+        // Discover mode reads the screen too, so it needs the same Screen
+        // Recording grant as capture mode. Without it, frame capture silently
+        // fails and the template can never be snapped.
+        if !screen_access.is_authorized() {
+            if !permission_requested {
+                screen_access.request();
+                permission_requested = true;
+            }
+            emit_status(
+                app,
+                "PermissionRequired",
+                "Screen Recording permission required",
+                Some("grant access in System Settings > Privacy & Security > Screen Recording".to_string()),
+            );
+            std::thread::sleep(Duration::from_secs(5));
+            continue;
+        }
+        permission_requested = false;
         let Some(window) = window_provider.find_game_window() else {
             std::thread::sleep(Duration::from_secs(1));
             continue;
