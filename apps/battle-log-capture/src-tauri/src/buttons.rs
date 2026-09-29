@@ -82,6 +82,29 @@ pub fn close_icon() -> RelativePoint {
     DRAWER_ICONS[1]
 }
 
+/// A window-fraction box centered on the Export icon, used as the seed crop
+/// region when discovering the Export-icon reference template. The icon is
+/// icon-only, so OCR cannot find it; this box bounds its known header position
+/// and whatever lands in it at discover time becomes the calibrated template.
+pub fn export_icon_region() -> RelativeRect {
+    let p = export_icon();
+    RelativeRect {
+        x0: (p.x_frac - 0.04).max(0.0),
+        y0: (p.y_frac - 0.04).max(0.0),
+        x1: (p.x_frac + 0.04).min(1.0),
+        y1: (p.y_frac + 0.04).min(1.0),
+    }
+}
+
+/// Search window for template-matching the Export icon at run time. Rightmost
+/// 30% of the top quarter, where the drawer's Export/Close icons live. Generous
+/// on purpose so a template captured at a slightly different resolution or
+/// window layout still finds its match; the template is the anchor, this is
+/// only the search window.
+pub fn export_icon_search_region() -> RelativeRect {
+    RelativeRect { x0: 0.70, y0: 0.0, x1: 1.0, y1: 0.25 }
+}
+
 /// Region of the results screen where the "Battle Log" tab label renders, as
 /// fractions of the captured frame. Measured from the live client across three
 /// separate matches: the tab's top-left sat at x=1220, y=1213 in the
@@ -158,5 +181,21 @@ mod tests {
                 assert!(!value.trim().is_empty(), "{locale} {field} must be non-empty");
             }
         }
+    }
+
+    #[test]
+    fn export_icon_region_contains_the_export_icon() {
+        let region = export_icon_region();
+        let p = export_icon();
+        assert!(region.x0 <= p.x_frac && p.x_frac <= region.x1);
+        assert!(region.y0 <= p.y_frac && p.y_frac <= region.y1);
+    }
+
+    #[test]
+    fn export_icon_search_region_contains_the_export_icon() {
+        let region = export_icon_search_region();
+        let p = export_icon();
+        assert!(region.x0 <= p.x_frac && p.x_frac <= region.x1);
+        assert!(region.y0 <= p.y_frac && p.y_frac <= region.y1);
     }
 }
