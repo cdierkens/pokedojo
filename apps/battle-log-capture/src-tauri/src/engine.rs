@@ -65,8 +65,11 @@ const DIALOG_SETTLE_MS: u64 = 500;
 /// Grace period after a capture before we start looking for the results screen
 /// to clear, so the drawer dismissal animation is not read as "screen gone".
 const REARM_DELAY_MS: u64 = 1500;
-/// Consecutive polls that must show no Battle Log tab before re-arming.
+/// Consecutive polls that must show no Continue button before re-arming.
 const REARM_CLEAR_POLLS: u32 = 3;
+/// Grace between Continue clicks while auto-dismissing the results screen, so a
+/// missed click is retried without double-clicking the button in transition.
+const CONTINUE_CLICK_GAP_MS: u64 = 1000;
 
 /// Background capture loop. Two-stage OCR flow: recognize the localized
 /// "Battle Log" control on the results screen and click it to open the log
@@ -101,6 +104,8 @@ pub fn run(app: AppHandle, running: Arc<AtomicBool>, state_cell: Arc<Mutex<Captu
     let mut step_at: Option<Instant> = None;
     let mut results_clear_polls: u32 = 0;
     let mut watch_polls: u32 = 0;
+    // When we last clicked Continue to auto-dismiss the results screen.
+    let mut last_continue_click: Option<Instant> = None;
     // Screen coords of the Battle Log tab click, kept so we can re-click it
     // while waiting for the drawer to open.
     let mut tab_click: Option<(i32, i32)> = None;
@@ -341,20 +346,32 @@ pub fn run(app: AppHandle, running: Arc<AtomicBool>, state_cell: Arc<Mutex<Captu
                 }
             }
             CaptureState::AwaitingNextMatch => {
-                // Idle after a capture. Re-arm only once the results screen is
-                // actually gone — its Continue button (the player's way to take
-                // back over) is no longer visible — so we never re-click the
-                // Battle Log tab (or steal focus) while the player is still on
-                // the results screen. Require a few consecutive clear reads so
-                // a mid-animation frame can't re-arm us early.
-                if text_recognizer.find_text(&frame, &continue_needles()).is_empty() {
+                // Capture is done. Click the results screen's Continue button
+                // for the player so they never have to — and can't click it too
+                // early out of habit before the export lands. Re-click on a gap
+                // in case a click misses, then re-arm once the results screen
+                // is gone (Continue no longer visible).
+                let continue_matches = text_recognizer.find_text(&frame, &continue_needles());
+                if continue_matches.is_empty() {
                     results_clear_polls += 1;
                     if results_clear_polls >= REARM_CLEAR_POLLS {
                         results_clear_polls = 0;
-                        advance(&app, &mut state, CaptureEvent::ResultsScreenDismissed, "Continue pressed; armed for the next match", None);
+                        advance(&app, &mut state, CaptureEvent::ResultsScreenDismissed, "Continue clicked; armed for the next match", None);
                     }
                 } else {
                     results_clear_polls = 0;
+                    let due = match last_continue_click {
+                        None => true,
+                        Some(t) => t.elapsed() >= Duration::from_millis(CONTINUE_CLICK_GAP_MS),
+                    };
+                    if due {
+                        let m = &continue_matches[0];
+                        let (cx, cy) = click_point(&window, &frame, m);
+                        info!(label = "Continue", click_x = cx, click_y = cy, "clicking Continue for the player");
+                        if click_at(&activator, &input, cx, cy).is_ok() {
+                            last_continue_click = Some(Instant::now());
+                        }
+                    }
                 }
             }
             _ => {}

@@ -121,10 +121,11 @@ Add `get_mode() -> Mode` and `set_mode(mode: Mode) -> Result<(), String>`.
   (frame→point via the existing `click_point` math) in one step, skipping the
   OCR-title confirmation. On a miss or when uncalibrated, fall back to the
   existing OCR-title + fixed-fraction path unchanged.
-- **Slice A — re-arm on Continue:** `AwaitingNextMatch` now re-arms when the
-  localized "Continue" button is no longer visible (the player took back over),
-  replacing the previous "Battle Log tab disappeared" check. Adds
-  `continue_label` to `ButtonLabels` (values sourced from PTCG Live's
+- **Slice A — auto-click Continue:** after a capture, `AwaitingNextMatch` now
+  clicks the localized "Continue" button itself (re-clicked on a 1s gap if a
+  click misses) so the player never has to — and can't click it too early out
+  of habit before the export lands — then re-arms once the button is gone.
+  Adds `continue_label` to `ButtonLabels` (values sourced from PTCG Live's
   `localization-cache`, key `global_continue`) and `continue_needles()`.
 
 ## Test cases
