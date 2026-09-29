@@ -15,9 +15,9 @@ click). The net effect the user reports: **clicking "Continue" too early out of
 habit races the auto-export and the log is never copied**, so the passive
 clipboard safety-net has nothing to save.
 
-Two fixes, of which this spec covers the first (the calibration + template
-anchor). The second — re-arming on the localized "Continue" button instead of
-"Battle Log tab disappeared" — is a follow-up slice.
+Two fixes, both covered here. The first is the calibration + template anchor
+(the bulk of this spec). The second — re-arming on the localized "Continue"
+button instead of "Battle Log tab disappeared" — is Slice A below.
 
 ## Decisions
 
@@ -121,6 +121,11 @@ Add `get_mode() -> Mode` and `set_mode(mode: Mode) -> Result<(), String>`.
   (frame→point via the existing `click_point` math) in one step, skipping the
   OCR-title confirmation. On a miss or when uncalibrated, fall back to the
   existing OCR-title + fixed-fraction path unchanged.
+- **Slice A — re-arm on Continue:** `AwaitingNextMatch` now re-arms when the
+  localized "Continue" button is no longer visible (the player took back over),
+  replacing the previous "Battle Log tab disappeared" check. Adds
+  `continue_label` to `ButtonLabels` (values sourced from PTCG Live's
+  `localization-cache`, key `global_continue`) and `continue_needles()`.
 
 ## Test cases
 
@@ -137,10 +142,12 @@ Add `get_mode() -> Mode` and `set_mode(mode: Mode) -> Result<(), String>`.
 - `PanelOpened` action is the template-matched click point when the match exceeds
   threshold, and the fixed-fraction fallback when the match misses or no template
   is loaded (fake `TemplateMatcher`, fake `WindowInfo`).
+- `continue_needles()` covers all 7 locales and includes English "Continue" and
+  German "Fortfahren" (sourced from the `localization-cache`, key
+  `global_continue`).
 
 ## Out of scope
 
-- Re-arm on the localized "Continue" button (follow-up slice).
 - Close-icon template match (keeps its fraction for now).
 - Calibration of the "Battle Log" tab (still OCR, location-seeded).
 - Multi-resolution re-calibration UI and React `SettingsForm`/status-label

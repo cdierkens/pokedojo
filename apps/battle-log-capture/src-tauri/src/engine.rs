@@ -7,8 +7,9 @@ use tauri::{AppHandle, Emitter};
 use tracing::{debug, error, info, warn};
 
 use crate::buttons::{
-    battle_log_needles, battle_log_region, close_icon, confirm_needles, drawer_title_region,
-    export_copied_needles, export_icon, export_icon_search_region, RelativePoint,
+    battle_log_needles, battle_log_region, close_icon, confirm_needles, continue_needles,
+    drawer_title_region, export_copied_needles, export_icon, export_icon_search_region,
+    RelativePoint,
 };
 use crate::calibration;
 use crate::coords::{crop_frame, frame_to_point_scale, rect_center, window_to_screen, Point};
@@ -341,15 +342,16 @@ pub fn run(app: AppHandle, running: Arc<AtomicBool>, state_cell: Arc<Mutex<Captu
             }
             CaptureState::AwaitingNextMatch => {
                 // Idle after a capture. Re-arm only once the results screen is
-                // actually gone, so we never re-click the Battle Log tab (or
-                // steal focus) while the player is still looking at it. Require
-                // a few consecutive clear reads so a mid-animation frame can't
-                // re-arm us early.
-                if text_recognizer.find_text(&frame, &battle_log_needles()).is_empty() {
+                // actually gone — its Continue button (the player's way to take
+                // back over) is no longer visible — so we never re-click the
+                // Battle Log tab (or steal focus) while the player is still on
+                // the results screen. Require a few consecutive clear reads so
+                // a mid-animation frame can't re-arm us early.
+                if text_recognizer.find_text(&frame, &continue_needles()).is_empty() {
                     results_clear_polls += 1;
                     if results_clear_polls >= REARM_CLEAR_POLLS {
                         results_clear_polls = 0;
-                        advance(&app, &mut state, CaptureEvent::ResultsScreenDismissed, "Results screen dismissed; armed for the next match", None);
+                        advance(&app, &mut state, CaptureEvent::ResultsScreenDismissed, "Continue pressed; armed for the next match", None);
                     }
                 } else {
                     results_clear_polls = 0;

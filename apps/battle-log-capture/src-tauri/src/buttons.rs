@@ -11,16 +11,17 @@ pub struct ButtonLabels {
     pub confirm: &'static str,
     pub close: &'static str,
     pub export_copied: &'static str,
+    pub continue_label: &'static str,
 }
 
 pub const BUTTON_LABELS: &[(&str, ButtonLabels)] = &[
-    ("en",    ButtonLabels { battle_log: "Battle Log",  export: "Export",     confirm: "Confirm",    close: "close",    export_copied: "Export Copied!" }),
-    ("de",    ButtonLabels { battle_log: "Kampf-Protokoll", export: "Exportieren", confirm: "Bestätigen", close: "Schließen", export_copied: "Export kopiert!" }),
-    ("es",    ButtonLabels { battle_log: "registro del combate", export: "Exportar", confirm: "confirmar", close: "cerrar", export_copied: "¡Información copiada!" }),
-    ("es_la", ButtonLabels { battle_log: "registro del combate", export: "Exportar", confirm: "confirmar", close: "cerrar", export_copied: "¡Información copiada!" }),
-    ("fr",    ButtonLabels { battle_log: "Journal de combat", export: "Exporter", confirm: "confirmer", close: "fermer", export_copied: "Export copié !" }),
-    ("it",    ButtonLabels { battle_log: "registro lotta", export: "Esporta", confirm: "conferma", close: "chiudi", export_copied: "Esportazione copiata!" }),
-    ("ptbr",  ButtonLabels { battle_log: "Registro de Batalha", export: "Exportar", confirm: "confirmar", close: "fechar", export_copied: "Exportar copiado!" }),
+    ("en",    ButtonLabels { battle_log: "Battle Log",  export: "Export",     confirm: "Confirm",    close: "close",    export_copied: "Export Copied!",     continue_label: "Continue" }),
+    ("de",    ButtonLabels { battle_log: "Kampf-Protokoll", export: "Exportieren", confirm: "Bestätigen", close: "Schließen", export_copied: "Export kopiert!", continue_label: "Fortfahren" }),
+    ("es",    ButtonLabels { battle_log: "registro del combate", export: "Exportar", confirm: "confirmar", close: "cerrar", export_copied: "¡Información copiada!", continue_label: "Continuar" }),
+    ("es_la", ButtonLabels { battle_log: "registro del combate", export: "Exportar", confirm: "confirmar", close: "cerrar", export_copied: "¡Información copiada!", continue_label: "Continuar" }),
+    ("fr",    ButtonLabels { battle_log: "Journal de combat", export: "Exporter", confirm: "confirmer", close: "fermer", export_copied: "Export copié !", continue_label: "Continuer" }),
+    ("it",    ButtonLabels { battle_log: "registro lotta", export: "Esporta", confirm: "conferma", close: "chiudi", export_copied: "Esportazione copiata!", continue_label: "Continua" }),
+    ("ptbr",  ButtonLabels { battle_log: "Registro de Batalha", export: "Exportar", confirm: "confirmar", close: "fechar", export_copied: "Exportar copiado!", continue_label: "Continuar" }),
 ];
 
 /// Needle set for the "Battle Log" (open-panel) button across all locales. This
@@ -50,6 +51,14 @@ pub fn close_needles() -> Vec<String> {
 /// confirmation that the battle log reached the clipboard.
 pub fn export_copied_needles() -> Vec<String> {
     BUTTON_LABELS.iter().map(|(_, l)| l.export_copied.to_string()).collect()
+}
+
+/// Needle set for the "Continue" button across all locales. It is the results
+/// screen's primary CTA — after a capture, its absence is the signal that the
+/// player has taken back over (the results screen is dismissed), so the engine
+/// can safely re-arm for the next match.
+pub fn continue_needles() -> Vec<String> {
+    BUTTON_LABELS.iter().map(|(_, l)| l.continue_label.to_string()).collect()
 }
 
 /// A UI element with no text label, located as a fraction of the game window.
@@ -167,6 +176,13 @@ mod tests {
     }
 
     #[test]
+    fn continue_needles_cover_english_and_german() {
+        let needles = continue_needles();
+        assert!(needles.iter().any(|n| n == "Continue"));
+        assert!(needles.iter().any(|n| n == "Fortfahren"));
+    }
+
+    #[test]
     fn every_locale_has_all_labels() {
         for (locale, labels) in BUTTON_LABELS {
             for (field, value) in [
@@ -175,6 +191,7 @@ mod tests {
                 ("confirm", labels.confirm),
                 ("close", labels.close),
                 ("export_copied", labels.export_copied),
+                ("continue", labels.continue_label),
             ] {
                 assert!(!value.trim().is_empty(), "{locale} {field} must be non-empty");
             }
