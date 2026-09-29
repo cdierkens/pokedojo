@@ -96,13 +96,11 @@ pub fn export_icon_region() -> RelativeRect {
     }
 }
 
-/// Search window for template-matching the Export icon at run time. Rightmost
-/// 30% of the top quarter, where the drawer's Export/Close icons live. Generous
-/// on purpose so a template captured at a slightly different resolution or
-/// window layout still finds its match; the template is the anchor, this is
-/// only the search window.
+/// Search window for template-matching the Export icon at run time. Tight band
+/// around the drawer's Export icon (x 0.90..1.0, y 0.01..0.15) so the NCC scan
+/// stays cheap; the template is the anchor, this is only the search window.
 pub fn export_icon_search_region() -> RelativeRect {
-    RelativeRect { x0: 0.70, y0: 0.0, x1: 1.0, y1: 0.25 }
+    RelativeRect { x0: 0.90, y0: 0.01, x1: 1.0, y1: 0.15 }
 }
 
 /// Region of the results screen where the "Battle Log" tab label renders, as

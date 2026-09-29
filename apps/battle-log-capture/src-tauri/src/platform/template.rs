@@ -50,24 +50,47 @@ impl TemplateMatcher for ImageprocTemplateMatcher {
             return None;
         }
 
+        // Naive NCC is O(W*H*w*h); at full resolution these sizes stall the
+        // capture loop for seconds. Downscale both by 2 (16x fewer ops) and map
+        // the coarse peak back to full-frame pixels. A +/-2px error is fine for
+        // a click target.
+        let ds = 2u32;
+        let (small_frame, small_template) = downsample(&frame_gray, &template_gray, ds);
+        if small_template.width() < 2
+            || small_template.height() < 2
+            || small_template.width() >= small_frame.width()
+            || small_template.height() >= small_frame.height()
+        {
+            return None;
+        }
+
         let heatmap = match_template(
-            &frame_gray,
-            &template_gray,
+            &small_frame,
+            &small_template,
             MatchTemplateMethod::CrossCorrelationNormalized,
         );
         let extremes = find_extremes(&heatmap);
         let center = center_from(
             extremes.max_value,
             extremes.max_value_location,
-            template_gray.width(),
-            template_gray.height(),
+            small_template.width(),
+            small_template.height(),
             SCORE_THRESHOLD,
         )?;
         Some(Point {
-            x: center.x + origin_x as i32,
-            y: center.y + origin_y as i32,
+            x: center.x * ds as i32 + origin_x as i32,
+            y: center.y * ds as i32 + origin_y as i32,
         })
     }
+}
+
+/// Uniform downscale of both the search image and the template by `ds`, so the
+/// correlation runs over ~`ds^2` fewer pixels.
+fn downsample(img: &GrayImage, template: &GrayImage, ds: u32) -> (GrayImage, GrayImage) {
+    (
+        imageops::resize(img, img.width() / ds, img.height() / ds, FilterType::Triangle),
+        imageops::resize(template, template.width() / ds, template.height() / ds, FilterType::Triangle),
+    )
 }
 
 /// Decide a click point from a match score. The score must reach `threshold` to
