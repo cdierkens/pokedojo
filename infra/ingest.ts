@@ -222,6 +222,13 @@ export function createIngestInfra(args: {
                     { name: "YOUTUBE_API_KEY", value: config.requireSecret("youtubeApiKey") },
                     { name: "BROWSER_CONTEXT_BUCKET", valueSource: undefined, value: pulumi.interpolate`${contextBucket.name}` },
                     { name: "EMBEDDINGS_BUCKET", valueSource: undefined, value: embeddingsBucketName },
+                    // BigQuery permits max 2 concurrent mutating DML statements per table
+                    // and queues 20; past that a MERGE fails with "Too many DML statements
+                    // outstanding ... limit is 20". maxInstanceCount x this value must stay
+                    // at or below that ceiling. At maxScale 5, 3 x 5 = 15 leaves headroom for
+                    // concurrent CLI scripts and transient overshoot. See ADR 0010 and
+                    // apps/ingest/src/bigquery/ingest.ts.
+                    { name: "BQ_MAX_CONCURRENT_DML", value: "3" },
                 ],
                 ports: { containerPort: 8080 },
                 resources: {
@@ -231,6 +238,9 @@ export function createIngestInfra(args: {
             }],
             scaling: {
                 minInstanceCount: 0,
+                // Keep this in step with BQ_MAX_CONCURRENT_DML above: the
+                // product of the two must stay at or below BigQuery's
+                // 20-outstanding-statement per-table ceiling.
                 maxInstanceCount: 5,
             },
             timeout: "300s",

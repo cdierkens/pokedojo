@@ -67,13 +67,6 @@ const BQ_RETRY_SCHEDULE = bqMergeRetrySchedule();
 export const MERGE_KEYS = ["source_item_id", "source", "content_type"] as const;
 
 /**
- * Max concurrent DML statements per Cloud Run instance.
- *
- * MAX_INSTANCES x this must stay at or below BigQuery's 20-statement per-table
- * queue. The ingest service runs at maxScale 5, so 5 x 4 = 20.
- * Override with BQ_MAX_CONCURRENT_DML if maxScale changes.
- */
-/**
  * Resolve the per-instance DML permit count, or `null` if the configured value
  * is unusable.
  *
@@ -81,6 +74,12 @@ export const MERGE_KEYS = ["source_item_id", "source", "content_type"] as const;
  * never block (every comparison against NaN is false), which would re-open
  * exactly the ceiling this exists to enforce; zero or a negative value makes
  * every write wait forever.
+ *
+ * MAX_INSTANCES x the result must stay at or below BigQuery's 20-statement
+ * per-table queue. The ingest service runs at maxScale 5; production sets
+ * BQ_MAX_CONCURRENT_DML=3 (see infra/ingest.ts) for 5 x 3 = 15, leaving
+ * headroom. The unset default is 4, i.e. 5 x 4 = 20, which is exactly the
+ * ceiling and so has none.
  */
 export function parseMaxConcurrentDml(raw: string | undefined): null | number {
   if (raw === undefined || raw.trim() === "") return 4;
@@ -104,6 +103,24 @@ if (configuredDmlPermits === null) {
 }
 
 export const MAX_CONCURRENT_DML_PER_INSTANCE: number = configuredDmlPermits ?? 4;
+
+/**
+ * Admission control for DML against `raw_items`.
+ *
+ * BigQuery runs at most 2 mutating DML statements concurrently PER TABLE and
+ * queues up to 20; past that a statement fails with "Resources exceeded during
+ * query execution: Too many DML statements outstanding ... limit is 20". Every
+ * source competes for that one queue, so an unbounded writer can exceed it from
+ * Cloud Run's instances alone.
+ *
+ * This lives at MODULE SCOPE on purpose. If it were built inside a Layer, a
+ * future refactor that wrapped BigQueryIngestLive in a per-request
+ * `Effect.provide` would hand every request its own permits and silently
+ * restore the unbounded behaviour this exists to prevent. Module scope is
+ * process-global, so it holds for the HTTP server and for the scripts/* entry
+ * points that build BigQueryIngestLive themselves.
+ */
+const dmlSemaphore = Effect.runSync(Effect.makeSemaphore(MAX_CONCURRENT_DML_PER_INSTANCE));
 
 // --- Service interface ---
 
@@ -135,6 +152,30 @@ export const BigQueryIngest = Context.GenericTag<BigQueryIngest>(
   "@pokedojo/BigQueryIngest",
 );
 
+/** Fully-qualified `project.dataset.table`, used to build MERGE targets. */
+export interface BigQueryIngestDeps {
+  readonly fullTable: string;
+  /**
+   * Run one MERGE statement. Injected so tests can observe real concurrency
+   * without standing up a BigQueryClient, which is tagged as the full
+   * ~35-member BigQuery class and therefore not cleanly doubleable here.
+   */
+  readonly runStatement: RunMergeStatement;
+  /**
+   * Legacy streaming-insert path, retired as the primary write by ADR 0010.
+   * Takes rows already shaped for insert; the caller owns insertId hashing.
+   */
+  readonly streamInsert: (rows: readonly Record<string, unknown>[]) => Promise<void>;
+}
+
+// --- Live implementation ---
+
+/** Executes one MERGE statement and reports how many rows it affected. */
+export type RunMergeStatement = (
+  query: string,
+  items: readonly RawItemRow[],
+) => Promise<MergeResult>;
+
 /**
  * Wrap a BigQueryIngest to automatically inject `sourceDisplayName` into
  * every row's metadata. Makes BQ rows self-describing for downstream consumers.
@@ -158,27 +199,22 @@ export function withDisplayName(
   };
 }
 
-// --- Live implementation ---
+const runMergeOnClient = async (
+  client: BigQueryClient,
+  query: string,
+  items: readonly RawItemRow[],
+): Promise<MergeResult> => {
+  const [job] = await client.instance.createQueryJob({ query });
+  await job.getQueryResults();
 
-export const BigQueryIngestLive = Layer.effect(
-  BigQueryIngest,
-  Effect.map(BigQueryClient, (client) => {
-    /**
-     * Admission control for DML against `raw_items`.
-     *
-     * BigQuery runs at most 2 mutating DML statements concurrently PER TABLE
-     * and queues up to 20; past that a statement fails with "Resources exceeded
-     * during query execution: Too many DML statements outstanding ... limit is
-     * 20". Every source competes for that one queue, so an unbounded writer can
-     * exceed it from Cloud Run's instances alone.
-     *
-     * The ingest service runs at maxScale 5, so this bound keeps total in-flight
-     * DML at 5 x MAX_CONCURRENT_DML_PER_INSTANCE, inside the ceiling. The bound
-     * lives here, in the single write service, rather than being repeated across
-     * the 18 call sites. See MAX_CONCURRENT_DML_PER_INSTANCE.
-     */
-    const dmlSemaphore = Effect.runSync(Effect.makeSemaphore(MAX_CONCURRENT_DML_PER_INSTANCE));
+  // BQ MERGE reports numDmlAffectedRows in the job metadata.
+  const stats = job.metadata?.statistics?.query?.dmlStats;
+  const inserted = Number(stats?.insertedRowCount ?? items.length);
+  const updated = Number(stats?.updatedRowCount ?? 0);
+  return { insertedCount: inserted, mergedCount: inserted + updated, updatedCount: updated };
+};
 
+export const makeBigQueryIngest = (deps: BigQueryIngestDeps): BigQueryIngest => {
     /**
      * Execute exactly one MERGE statement for a pre-sized batch of rows.
      * `mergeItems` below splits, dedupes and loops; this builds and runs the SQL.
@@ -198,23 +234,8 @@ export const BigQueryIngestLive = Layer.effect(
             message: `BigQuery MERGE failed: ${String(e)}`,
           }),
         try: async () => {
-          const fullTable = `\`${client.instance.projectId}.${client.dataset}.${client.table}\``;
-          const mergeQuery = buildMergeQuery(items, mergeKeys, fullTable);
-
-          const [job] = await client.instance.createQueryJob({ query: mergeQuery });
-          await job.getQueryResults();
-
-          // BQ MERGE returns numDmlAffectedRows in the job metadata
-          const metadata = job.metadata;
-          const stats = metadata?.statistics?.query?.dmlStats;
-          const inserted = Number(stats?.insertedRowCount ?? items.length);
-          const updated = Number(stats?.updatedRowCount ?? 0);
-
-          return {
-            insertedCount: inserted,
-            mergedCount: inserted + updated,
-            updatedCount: updated,
-          };
+          const mergeQuery = buildMergeQuery(items, mergeKeys, deps.fullTable);
+          return await deps.runStatement(mergeQuery, items);
         },
       }).pipe(
         Effect.tap((r) =>
@@ -295,25 +316,17 @@ export const BigQueryIngestLive = Layer.effect(
           });
         },
         try: async () => {
-          const table = client.instance
-            .dataset(client.dataset)
-            .table(client.table);
-
           // BigQuery JSON columns require metadata as a JSON string for streaming inserts
           const rows = unique.map((item) => ({
             ...item,
-            metadata:
-              item.metadata != null
-                ? JSON.stringify(item.metadata)
-                : null,
+            metadata: item.metadata != null ? JSON.stringify(item.metadata) : null,
           }));
 
-          await table.insert(
+          await deps.streamInsert(
             rows.map((row) => ({
               insertId: createHash("sha256").update(row.row_id).digest("hex").slice(0, 64),
               json: row,
             })),
-            { ignoreUnknownValues: false, raw: true, skipInvalidRows: false },
           );
 
           return { insertedCount: unique.length, skippedCount: skipped };
@@ -382,7 +395,23 @@ export const BigQueryIngestLive = Layer.effect(
         })
       );
     },
-    };
+  };
+};
+
+export const BigQueryIngestLive = Layer.effect(
+  BigQueryIngest,
+  Effect.gen(function* () {
+    const client = yield* BigQueryClient;
+    return makeBigQueryIngest({
+      fullTable: `\`${client.instance.projectId}.${client.dataset}.${client.table}\``,
+      runStatement: (query, items) => runMergeOnClient(client, query, items),
+      streamInsert: async (rows) => {
+        await client.instance
+          .dataset(client.dataset)
+          .table(client.table)
+          .insert(rows, { ignoreUnknownValues: false, raw: true, skipInvalidRows: false });
+      },
+    });
   }),
 );
 

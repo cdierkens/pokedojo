@@ -1,7 +1,7 @@
 import type { IngestRun } from "@pokedojo/ingest-framework";
 
 import { Effect } from "effect";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 
@@ -101,6 +101,12 @@ const SECOND_DECK = {
 };
 
 describe("limitless-decklists source", () => {
+  afterEach(() => {
+    // Belt-and-braces: an assertion that throws mid-test must not leak a
+    // stubbed global into the tests that follow it.
+    vi.unstubAllGlobals();
+  });
+
   describe("metadata", () => {
     it("has correct source name", () => {
       const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });

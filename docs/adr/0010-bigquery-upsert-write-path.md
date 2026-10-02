@@ -150,13 +150,21 @@ validated, because a non-numeric value silently disables the bound (`NaN`
 comparisons are always false) and a zero or negative value deadlocks every
 write.
 
-**Load-bearing invariant:** the semaphore only bounds DML if ONE `BigQueryIngest`
-is materialized per process. That holds because `main.ts` builds `BigQueryStack`
-once at module scope and `Layer.launch` materializes it for the process
-lifetime, with the HTTP server inside the launched layer. If a future refactor
-moves `Effect.provide(BigQueryStack)` into a per-request handler, every request
-would get its own 4-permit semaphore and the bound would silently become
-ineffective. Nothing tests this; it is documented here deliberately.
+**Load-bearing invariant:** the semaphore only bounds DML if ONE semaphore exists
+per process. It is therefore declared at **module scope** in `ingest.ts`, not
+inside a Layer. A Layer-built semaphore would be safe today — `main.ts` builds
+`BigQueryStack` once and `Layer.launch` materializes it for the process lifetime
+— but a future refactor moving `Effect.provide(BigQueryStack)` into a
+per-request handler would hand every request its own permits and silently
+restore the unbounded behaviour. Module scope is immune to that, and also covers
+the `scripts/*` entry points that construct `BigQueryIngestLive` themselves.
+
+**Sizing.** Production sets `BQ_MAX_CONCURRENT_DML=3` (see `infra/ingest.ts`),
+so maxScale 5 gives 5 x 3 = 15 and leaves headroom under the ceiling for
+concurrent CLI scripts and transient overshoot. The in-code default is 4, i.e.
+5 x 4 = 20, exactly the ceiling with none. `dml-admission.test.ts` asserts the
+deployed product stays strictly below 20, so bumping `maxInstanceCount` without
+reconsidering this value fails the build.
 
 ## Consequences
 
