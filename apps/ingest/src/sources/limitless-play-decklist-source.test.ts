@@ -46,7 +46,7 @@ function tournamentUnit(standings: string) {
   };
 }
 
-describe("limitless-play-decklists discover", () => {
+describe("limitless-play-decklists", () => {
   it("discovers online and irl tournament decklist units with metadata", async () => {
     const fetchMock = vi.fn((url: string) => {
       if (url.includes("type=online") && url.includes("page=1")) return Promise.resolve({ ok: true, text: () => Promise.resolve(LISTING_HTML) });
@@ -306,5 +306,42 @@ describe("limitless-play-decklists discover", () => {
     }));
 
     expect(result.completedTournamentIds).toEqual([{ date: "2026-09-20", id: "bbb" }]);
+  });
+
+  describe("discovery de-duplication", () => {
+    it("collapses a player slug listed twice on one standings page", async () => {
+      // The same player slug can appear on more than one standings row. After
+      // tournament-level batching those duplicates live inside a unit's players
+      // array, so dedupeUnits (keyed on unit.id) does not cover them.
+      const duplicated = `<table>
+        <tr data-placing="1" data-name="BubbleKai" data-country="US"><td><a href="/tournament/6aad6f9ce905c1db687444f5/player/bubblekai">BubbleKai</a></td><td><a href="/tournament/6aad6f9ce905c1db687444f5/metagame/dragapult-ex">Dragapult</a></td><td><a href="/tournament/6aad6f9ce905c1db687444f5/player/bubblekai/decklist">Decklist</a></td></tr>
+        <tr data-placing="5" data-name="BubbleKai" data-country="US"><td><a href="/tournament/6aad6f9ce905c1db687444f5/player/bubblekai">BubbleKai</a></td><td><a href="/tournament/6aad6f9ce905c1db687444f5/metagame/dragapult-ex">Dragapult</a></td><td><a href="/tournament/6aad6f9ce905c1db687444f5/player/bubblekai/decklist">Decklist</a></td></tr>
+      </table>`;
+
+      const fetchMock = vi.fn((url: string) => {
+        if (url.includes("type=online") && url.includes("page=1")) return Promise.resolve({ ok: true, text: () => Promise.resolve(LISTING_HTML) });
+        if (url.includes("type=online") || url.includes("type=irl")) return Promise.resolve({ ok: true, text: () => Promise.resolve(EMPTY_LISTING_HTML) });
+        if (url.endsWith("/metagame")) return Promise.resolve({ ok: true, text: () => Promise.resolve(METAGAME_HTML) });
+        if (url.endsWith("/standings")) return Promise.resolve({ ok: true, text: () => Promise.resolve(duplicated) });
+        return Promise.resolve({ ok: false, status: 404, text: () => Promise.resolve("") });
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const source = makeLimitlessPlayDecklistSource({ bqIngest });
+      const units = await Effect.runPromise(source.discover({ lastRun: null, params: { delayMs: 0, maxPages: 2 } }));
+
+      const metadata = units[0]?.metadata ?? {};
+      const players = Array.isArray(metadata.players) ? metadata.players : [];
+      const slugs = players.map((pl) => {
+        if (pl == null || typeof pl !== "object") return "";
+        const record: Record<string, unknown> = { ...pl };
+        return typeof record.player_slug === "string" ? record.player_slug : "";
+      });
+      // Two standings rows for one player collapse to a single entry, so the
+      // batched MERGE is never handed duplicate identities.
+      expect(slugs).toEqual(["bubblekai"]);
+
+      vi.unstubAllGlobals();
+    });
   });
 });
