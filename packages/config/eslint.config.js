@@ -148,20 +148,18 @@ export default tseslint.config(
   //   pokemon-rules          n/a
   //   pokemoncard-article    8
   //   reddit-posts           4.6
-  //   rss-feeds              37   (podcast episodes)
   //   tcgdex-card            n/a  (21k cards, but very infrequent runs)
   //   tcgplayer-article      1.3
   //   twitter                9
-  //   youtube-community      75
   //   youtube-creators       n/a
   //
   // At ~20s of fixed DML overhead per job, 9 rows per run costs a fraction of a
   // cent. Forcing these through a chunking layer would add shared mutable state
   // and flush lifecycle for no measurable saving, so they upsert one row per job.
   //
-  // If a source's rows-per-run grows materially, remove it from this list and
-  // batch it — that is how youtube-community (75/run) and rss-feeds (37/run) are
-  // handled today.
+  // youtube-community (~75/run) and rss-feeds (~37/run) were originally on this
+  // list and have since been batched, so they are no longer exempt. If a source's
+  // rows-per-run grows materially, remove it from this list and batch it.
   {
     basePath: "../../",
     files: [
@@ -174,11 +172,9 @@ export default tseslint.config(
       "apps/ingest/src/sources/pokemon-rules-source.ts",
       "apps/ingest/src/sources/pokemoncard-article-source.ts",
       "apps/ingest/src/sources/reddit-posts-source.ts",
-      "apps/ingest/src/sources/rss-feeds-source.ts",
       "apps/ingest/src/sources/tcgdex-card-source.ts",
       "apps/ingest/src/sources/tcgplayer-article-source.ts",
       "apps/ingest/src/sources/twitter-source.ts",
-      "apps/ingest/src/sources/youtube-community-source.ts",
       "apps/ingest/src/sources/youtube-creators-source.ts",
     ],
     rules: {

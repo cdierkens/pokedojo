@@ -21,7 +21,7 @@ import { Effect } from "effect";
 
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
-import type { TranscriptEntry, TranscriptService, YouTubeApiClient } from "../youtube/index.js";
+import type { TranscriptService, YouTubeApiClient } from "../youtube/index.js";
 
 import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { stableContentHash } from "../bigquery/schema.js";
@@ -49,6 +49,27 @@ interface CommunityWatermark {
 
 const DEFAULT_REFRESH_DAYS = 7;
 const MAX_SEARCH_RESULTS = 25;
+/** Videos per work unit. One DML MERGE job covers the whole chunk. */
+const VOD_BATCH_SIZE = 25;
+/** Concurrent transcript fetches within one chunk. */
+const TRANSCRIPT_FETCH_CONCURRENCY = 5;
+
+interface ChunkVideo extends Record<string, unknown> {
+  readonly isRefresh?: boolean;
+  readonly videoId: string;
+}
+
+/** Read the chunk of videos carried by a work unit. */
+function readChunk(unit: WorkUnit): readonly ChunkVideo[] {
+  const raw = unit.metadata;
+  const record: Record<string, unknown> = raw != null && typeof raw === "object" ? { ...raw } : {};
+  const videos = Array.isArray(record.videos) ? record.videos : [];
+  return videos.filter((v): v is ChunkVideo => {
+    if (v == null || typeof v !== "object") return false;
+    const r: Record<string, unknown> = { ...v };
+    return typeof r.videoId === "string" && r.videoId !== "";
+  });
+}
 
 // --- Module-level state ---
 
@@ -119,7 +140,7 @@ export const makeYouTubeCommunitySource = (deps: {
       const watermark = ctx.lastRun?.watermark as CommunityWatermark | undefined; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- opaque watermark
 
       const seenIds = new Set<string>();
-      const allUnits: WorkUnit[] = [];
+      const candidates: Record<string, unknown>[] = [];
 
       // 1. Search for new videos
       const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
@@ -142,15 +163,10 @@ export const makeYouTubeCommunitySource = (deps: {
           if (seenIds.has(item.videoId)) continue;
           seenIds.add(item.videoId);
 
-          allUnits.push({
-            id: item.videoId,
-            metadata: {
-              channelId: item.channelId,
-              channelTitle: item.channelTitle,
-              isRefresh: false,
-              publishedAt: item.publishedAt,
-              title: item.title,
-            },
+          candidates.push({
+            isRefresh: false,
+            publishedAt: item.publishedAt,
+            videoId: item.videoId,
           });
         }
       }
@@ -165,19 +181,25 @@ export const makeYouTubeCommunitySource = (deps: {
           if (seenIds.has(entry.videoId)) continue;
           seenIds.add(entry.videoId);
 
-          allUnits.push({
-            id: entry.videoId,
-            metadata: { isRefresh: true },
-          });
+          candidates.push({ isRefresh: true, videoId: entry.videoId });
         }
       }
 
-      lastDiscoveredIds = allUnits
-        .filter((u) => {
-          const m = u.metadata as Record<string, unknown> | undefined; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- narrowed
-          return m?.isRefresh !== true;
-        })
-        .map((u) => u.id);
+      lastDiscoveredIds = candidates
+        .filter((c) => c.isRefresh !== true)
+        .map((c) => String(c.videoId));
+
+      // One work unit per CHUNK of videos, not per video. Each unit writes its
+      // whole chunk in a single batched MERGE — one DML job per video meant ~20s
+      // of scheduling overhead per row at ~75 videos per run.
+      // See docs/adr/0010-bigquery-upsert-write-path.md
+      const allUnits: WorkUnit[] = [];
+      for (let i = 0; i < candidates.length; i += VOD_BATCH_SIZE) {
+        allUnits.push({
+          id: `batch-${String(i)}`,
+          metadata: { videos: candidates.slice(i, i + VOD_BATCH_SIZE) },
+        });
+      }
 
       return allUnits;
     }),
@@ -189,82 +211,87 @@ export const makeYouTubeCommunitySource = (deps: {
 
   work: (unit: WorkUnit, ctx: WorkContext): Effect.Effect<WorkResult, WorkError> =>
     Effect.gen(function* () {
-      const meta =
-        unit.metadata != null && typeof unit.metadata === "object"
-          ? (unit.metadata as Record<string, unknown>) // eslint-disable-line @typescript-eslint/consistent-type-assertions -- narrowed via typeof
-          : {};
+      const candidates = readChunk(unit);
+      const videoIds = candidates.map((c) => c.videoId);
 
-      const videoId = unit.id;
-      const isRefresh = meta.isRefresh === true;
-
-      // 1. Fetch video details (always — we need fresh stats)
+      // One batched API call for the whole chunk.
       const details = yield* Effect.mapError(
-        deps.youtube.getVideoDetails([videoId]),
-        (e) => new WorkError(`Failed to get video details for ${videoId}: ${e.message}`, e),
+        deps.youtube.getVideoDetails(videoIds),
+        (e) => new WorkError(`Failed to get video details for ${unit.id}: ${e.message}`, e),
       );
-      const video = details[0];
-      if (!video) {
-        return yield* Effect.fail(new WorkError(`No video details returned for ${videoId}`));
-      }
+      const byId = new Map(details.map((video) => [video.videoId ?? "", video]));
 
-      // Topic filter — skip off-topic content
-      const topicCheck = isOnTopic(video.title);
-      if (!topicCheck.pass) {
-        yield* Effect.logInfo(`Blocked off-topic video: "${video.title}" (reason: ${topicCheck.reason})`);
-        return { rowsWritten: 0, skipped: "off-topic" };
-      }
+      // Transcripts are the slow part (browser fetch), so fan out with a cap.
+      // Refresh-only candidates already have a transcript and skip the fetch.
+      const transcripts = yield* Effect.all(
+        candidates.filter((c) => c.isRefresh !== true).map((c) =>
+          deps.transcript.getTranscript(c.videoId).pipe(
+            Effect.map((entries) => ({ entries, videoId: c.videoId })),
+            Effect.mapError(
+              (e) => new WorkError(`Transcript fetch failed for ${c.videoId}: ${e.message}`, e),
+            ),
+          ),
+        ),
+        { concurrency: TRANSCRIPT_FETCH_CONCURRENCY },
+      );
+      const transcriptById = new Map(transcripts.map((t) => [t.videoId, t.entries]));
 
-      // 2. Fetch transcript (skip for refresh-only — already have it)
-      let transcriptEntries: null | readonly TranscriptEntry[] = null;
-      if (!isRefresh) {
-        transcriptEntries = yield* Effect.mapError(
-          deps.transcript.getTranscript(videoId),
-          (e) => new WorkError(`Transcript fetch failed for ${videoId}: ${e.message}`, e),
-        );
-      }
-
-      // 3. Build metadata
       const now = new Date().toISOString();
-      const durationSeconds = parseDuration(video.durationIso);
+      const rows: RawItemRow[] = [];
 
-      const communityMetadata = {
-        channel_id: video.channelId,
-        channel_name: video.channelTitle,
-        comment_count: video.commentCount,
-        discovered_at: typeof meta.publishedAt === "string" ? now : now,
-        duration_seconds: durationSeconds,
-        last_refreshed_at: now,
-        like_count: video.likeCount,
-        thumbnail_url: video.thumbnailUrl,
-        transcript_entries: transcriptEntries,
-        transcript_text: transcriptEntries ? flattenTranscript(transcriptEntries) : null,
-        video_id: videoId,
-        view_count: video.viewCount,
-      };
+      for (const candidate of candidates) {
+        const video = byId.get(candidate.videoId);
+        if (!video) continue;
 
-      const hash = stableContentHash(communityMetadata);
+        // Topic filter — skip off-topic content
+        const topicCheck = isOnTopic(video.title);
+        if (!topicCheck.pass) {
+          yield* Effect.logInfo(`Blocked off-topic video: "${video.title}" (reason: ${topicCheck.reason})`);
+          continue;
+        }
 
-      const row: RawItemRow = {
-        category: "video",
-        content_hash: hash,
-        content_type: "community_video",
-        ingested_at: now,
-        metadata: communityMetadata,
-        published_at: video.publishedAt,
-        row_id: `youtube:community:${videoId}`,
-        run_id: ctx.runId,
-        source: "youtube",
-        source_item_id: videoId,
-        tags: [slugify(video.channelTitle)],
-        title: video.title,
-      };
+        const transcriptEntries = candidate.isRefresh === true ? null : transcriptById.get(candidate.videoId) ?? null;
+        const communityMetadata = {
+          channel_id: video.channelId,
+          channel_name: video.channelTitle,
+          comment_count: video.commentCount,
+          discovered_at: now,
+          duration_seconds: parseDuration(video.durationIso),
+          last_refreshed_at: now,
+          like_count: video.likeCount,
+          thumbnail_url: video.thumbnailUrl,
+          transcript_entries: transcriptEntries,
+          transcript_text: transcriptEntries ? flattenTranscript(transcriptEntries) : null,
+          video_id: candidate.videoId,
+          view_count: video.viewCount,
+        };
 
-      // 4. Upsert via MERGE
+        rows.push({
+          category: "video",
+          content_hash: stableContentHash(communityMetadata),
+          content_type: "community_video",
+          ingested_at: now,
+          metadata: communityMetadata,
+          published_at: video.publishedAt,
+          row_id: `youtube:community:${candidate.videoId}`,
+          run_id: ctx.runId,
+          source: "youtube",
+          source_item_id: candidate.videoId,
+          tags: [slugify(video.channelTitle)],
+          title: video.title,
+        });
+      }
+
+      if (rows.length === 0) {
+        return { rowsWritten: 0 };
+      }
+
+      // One DML MERGE job for the whole chunk instead of one per video.
       const result = yield* Effect.mapError(
-        deps.bqIngest.mergeItems([row], MERGE_KEYS),
-        (e) => new WorkError(`BQ merge failed for community video ${videoId}: ${String(e)}`, e),
+        deps.bqIngest.mergeItems(rows, MERGE_KEYS),
+        (e) => new WorkError(`BQ merge failed for community video batch ${unit.id}: ${String(e)}`, e),
       );
 
-      return { rowsWritten: result.mergedCount };
+      return { rowsWritten: result.mergedCount ?? rows.length };
     }),
 });

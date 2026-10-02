@@ -81,7 +81,9 @@ a batch, never with a single-element array. This rule is a cost rule, not a
 correctness rule, and the threshold is measured rather than guessed: over 14 days
 of production traffic, distinct items per run were ~75 for `youtube-community`,
 ~37 for `rss-feeds` podcast, ~16 for `limitless-meta`, ~9 for `twitter`, and
-~10 or fewer for every other source. At ~20s of fixed overhead per job, 9 rows
+~10 or fewer for every other source. The two highest-volume sources,
+`youtube-community` and `rss-feeds`, are now batched and are not on the
+exemption list. At ~20s of fixed overhead per job, 9 rows
 per run costs a fraction of a cent; batching it would add shared mutable state
 and a flush lifecycle for no measurable saving. The exemption list lives beside
 the rule in `packages/config/eslint.config.js`.
