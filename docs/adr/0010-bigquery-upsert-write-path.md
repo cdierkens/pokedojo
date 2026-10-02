@@ -145,7 +145,18 @@ So the write path is consolidated into ONE authoritative service:
 
 The admission bound is `5 instances x 4 = 20`, at or below BigQuery's queue
 ceiling, and lives in the write service rather than being repeated per source.
-Override with `BQ_MAX_CONCURRENT_DML` if maxScale changes.
+Override with `BQ_MAX_CONCURRENT_DML` if maxScale changes; the value is
+validated, because a non-numeric value silently disables the bound (`NaN`
+comparisons are always false) and a zero or negative value deadlocks every
+write.
+
+**Load-bearing invariant:** the semaphore only bounds DML if ONE `BigQueryIngest`
+is materialized per process. That holds because `main.ts` builds `BigQueryStack`
+once at module scope and `Layer.launch` materializes it for the process
+lifetime, with the HTTP server inside the launched layer. If a future refactor
+moves `Effect.provide(BigQueryStack)` into a per-request handler, every request
+would get its own 4-permit semaphore and the bound would silently become
+ineffective. Nothing tests this; it is documented here deliberately.
 
 ## Consequences
 

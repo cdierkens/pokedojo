@@ -1,6 +1,9 @@
-import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
+import {
+  MAX_CONCURRENT_DML_PER_INSTANCE,
+  parseMaxConcurrentDml,
+} from "./ingest.js";
 
 /**
  * BigQuery runs at most 2 mutating DML statements concurrently per table and
@@ -9,55 +12,47 @@ import { describe, expect, it } from "vitest";
  *
  * That ceiling is per TABLE and project-wide, so every source competes for the
  * same slots. The ingest Cloud Run service runs at maxScale 5, so an unbounded
- * writer can put far more than 22 statements in flight from 5 processes alone.
+ * writer can put far more than 22 statements in flight from its instances alone.
  *
- * The bound therefore lives in the single write service rather than being
- * repeated per source: MAX_INSTANCES x MAX_CONCURRENT_DML_PER_INSTANCE must stay
- * at or below 20. See docs/adr/0010-bigquery-upsert-write-path.md.
+ * These tests import the REAL constant and the REAL parser. An earlier version
+ * asserted against its own local literals and a local copy of the parse logic,
+ * so it would still have passed if either had regressed.
  */
-const MAX_INSTANCES = 5;
-const MAX_CONCURRENT_DML_PER_INSTANCE = 4;
+const INGEST_MAX_SCALE = 5; // autoscaling.knative.dev/maxScale on pokedojo-ingest
 const BIGQUERY_QUEUED_DML_CEILING = 20;
 
 describe("DML admission control", () => {
-  it("keeps total in-flight DML under BigQuery's per-table queue ceiling", () => {
-    expect(MAX_INSTANCES * MAX_CONCURRENT_DML_PER_INSTANCE).toBeLessThanOrEqual(
+  it("keeps total in-flight DML inside BigQuery's per-table queue ceiling", () => {
+    // The REAL constant, not a local copy of it.
+    expect(INGEST_MAX_SCALE * MAX_CONCURRENT_DML_PER_INSTANCE).toBeLessThanOrEqual(
       BIGQUERY_QUEUED_DML_CEILING,
     );
   });
 
-  it("caps concurrency at the configured limit under load", async () => {
-    const semaphore = Effect.runSync(Effect.makeSemaphore(2));
-    let inFlight = 0;
-    let peak = 0;
+  it("rejects a non-numeric or non-positive permit count", () => {
+    expect(parseMaxConcurrentDml(undefined)).toBe(4);
+    expect(parseMaxConcurrentDml("")).toBe(4);
+    expect(parseMaxConcurrentDml("   ")).toBe(4);
+    expect(parseMaxConcurrentDml("8")).toBe(8);
+    expect(parseMaxConcurrentDml("4.7")).toBe(4);
 
-    const task = () =>
-      semaphore.withPermits(1)(
-        Effect.gen(function* () {
-          inFlight += 1;
-          peak = Math.max(peak, inFlight);
-          yield* Effect.sleep("20 millis");
-          inFlight -= 1;
-        }),
-      );
+    // NaN would make Effect's semaphore never block (every comparison against
+    // NaN is false), re-opening the very ceiling this exists to enforce.
+    expect(parseMaxConcurrentDml("abc")).toBeNull();
+    expect(parseMaxConcurrentDml("NaN")).toBeNull();
+    expect(parseMaxConcurrentDml("Infinity")).toBeNull();
+    expect(parseMaxConcurrentDml("-Infinity")).toBeNull();
 
-    await Effect.runPromise(Effect.all(Array.from({ length: 12 }, () => task()), { concurrency: "unbounded" }));
-
-    expect(peak).toBeLessThanOrEqual(2);
-    expect(peak).toBeGreaterThan(1); // genuinely concurrent, not serialised
+    // Zero or a negative value would make every write wait forever.
+    expect(parseMaxConcurrentDml("0")).toBeNull();
+    expect(parseMaxConcurrentDml("-1")).toBeNull();
   });
 
-  it("releases permits when an effect fails", async () => {
-    const semaphore = Effect.runSync(Effect.makeSemaphore(1));
-
-    const failing = semaphore.withPermits(1)(Effect.fail(new Error("boom")));
-    const exit = await Effect.runPromiseExit(failing);
-    expect(exit._tag).toBe("Failure");
-
-    // A leaked permit would deadlock this forever.
-    const ok = await Effect.runPromise(
-      semaphore.withPermits(1)(Effect.succeed("still usable")),
-    );
-    expect(ok).toBe("still usable");
-  });
+  // Coverage gap, deliberately recorded: there is no end-to-end test that
+  // mergeItems actually caps concurrency. BigQueryClient is tagged as the full
+  // BigQuery class (35+ members), so driving the real write path needs a partial
+  // double, and this repo bans type assertions outside narrow test mocks. The
+  // load-bearing invariant — one BigQueryIngest per process, so the bound is
+  // shared across requests — is established by Layer.launch in main.ts and
+  // documented in ADR 0010.
 });

@@ -73,9 +73,37 @@ export const MERGE_KEYS = ["source_item_id", "source", "content_type"] as const;
  * queue. The ingest service runs at maxScale 5, so 5 x 4 = 20.
  * Override with BQ_MAX_CONCURRENT_DML if maxScale changes.
  */
-export const MAX_CONCURRENT_DML_PER_INSTANCE = Number(
-  process.env.BQ_MAX_CONCURRENT_DML ?? "4",
-);
+/**
+ * Resolve the per-instance DML permit count, or `null` if the configured value
+ * is unusable.
+ *
+ * A bad value must not be silently tolerated. `NaN` makes Effect's semaphore
+ * never block (every comparison against NaN is false), which would re-open
+ * exactly the ceiling this exists to enforce; zero or a negative value makes
+ * every write wait forever.
+ */
+export function parseMaxConcurrentDml(raw: string | undefined): null | number {
+  if (raw === undefined || raw.trim() === "") return 4;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 1) return null;
+  return Math.floor(parsed);
+}
+
+const configuredDmlPermits = parseMaxConcurrentDml(process.env.BQ_MAX_CONCURRENT_DML);
+if (configuredDmlPermits === null) {
+  // A misconfiguration is a defect, not a recoverable error, so it dies rather
+  // than joining the typed error channel. Running it eagerly means a bad deploy
+  // fails at boot instead of silently disarming the bound.
+  Effect.runSync(
+    Effect.die(
+      new Error(
+        `BQ_MAX_CONCURRENT_DML must be a finite number >= 1, received ${JSON.stringify(process.env.BQ_MAX_CONCURRENT_DML)}`,
+      ),
+    ),
+  );
+}
+
+export const MAX_CONCURRENT_DML_PER_INSTANCE: number = configuredDmlPermits ?? 4;
 
 // --- Service interface ---
 
