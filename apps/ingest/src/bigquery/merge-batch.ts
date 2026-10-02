@@ -1,0 +1,209 @@
+import { sqlString } from "./sql-string.js";
+/**
+ * Helpers for safely batching rows into BigQuery DML MERGE statements.
+ *
+ * ADR 0010 batched the MERGE so one job carries many upserts. Production
+ * verification surfaced two limits that batching alone does not respect, both
+ * in a single World Championship tournament (~800 decklists):
+ *
+ * 1. "The query is too large (1826.47K characters, 821731 characters over the
+ *    limit)." BigQuery caps a standard SQL statement at 1,024K characters, and
+ *    each decklist row carries ~2.3KB of JSON card metadata.
+ * 2. "Scalar subquery produced more than one element." A MERGE whose UNNEST
+ *    source contains two rows sharing a key cannot resolve a single target row.
+ *
+ * See docs/adr/0010-bigquery-upsert-write-path.md.
+ */
+
+/** Identity of a `raw_items` row. Must stay in sync with MERGE_KEYS. */
+export type MergeKey = readonly (keyof RawItemRowShape)[];
+
+// Structural subset so this module does not depend on the full row schema.
+interface RawItemRowShape {
+  readonly category: string;
+  readonly content_hash: string;
+  readonly content_type: string;
+  readonly ingested_at: string;
+  readonly metadata: unknown;
+  readonly published_at: null | string;
+  readonly row_id: string;
+  readonly run_id: string;
+  readonly source: string;
+  readonly source_item_id: string;
+  readonly tags: readonly string[];
+  readonly title: string;
+}
+
+/**
+ * Target ceiling for one generated MERGE statement.
+ *
+ * BigQuery's documented maximum standard SQL statement length is 1024K characters
+ * (1,048,576 bytes). This sits below it so that the estimator's error cannot push
+ * a real statement over the platform limit. `estimateRowBytes` currently
+ * OVER-estimates by ~1.8x for the decklist rows that triggered the production
+ * overflow, so the effective margin is roughly 2x. Keep this at or below the
+ * platform limit if the estimator is ever re-tuned.
+ */
+export const MAX_MERGE_STATEMENT_BYTES = 900 * 1024;
+
+/**
+ * Collapse rows that share a merge key, keeping the LAST occurrence.
+ *
+ * Later rows win because a re-crawl of the same item produces fresher data, and
+ * a batch may legitimately contain two observations of one identity (e.g. the
+ * same deck in two sets). Keeping both makes the MERGE fail outright.
+ */
+export interface DedupeResult<T> {
+  /** Number of rows discarded as duplicate identities within the batch. */
+  readonly droppedCount: number;
+  /** Surviving rows, last observation wins for each identity. */
+  readonly rows: T[];
+}
+
+/**
+ * Split rows into groups whose generated MERGE statement stays under
+ * `maxBytes`, measured on the rendered SQL rather than a row count.
+ *
+ * A row-count heuristic is not enough here: decklist rows are ~2.3KB of JSON
+ * while an article row is a few hundred bytes, so 500 of one and 500 of the
+ * other differ by an order of magnitude in statement size.
+ */
+export function chunkRowsForMerge<T extends RawItemRowShape>(
+  rows: readonly T[],
+  maxBytes: number,
+  mergeKeys: readonly string[],
+): T[][] {
+  const chunks: T[][] = [];
+  let current: T[] = [];
+  let currentBytes = 0;
+
+  for (const row of rows) {
+    const size = estimateRowBytes(row, mergeKeys);
+    // A single row over the limit still gets its own statement rather than
+    // spinning forever trying to fit it.
+    if (current.length > 0 && currentBytes + size > maxBytes) {
+      chunks.push(current);
+      current = [];
+      currentBytes = 0;
+    }
+    current.push(row);
+    currentBytes += size;
+  }
+  if (current.length > 0) chunks.push(current);
+  return chunks;
+}
+
+/**
+ * Collapse rows sharing a merge key, keeping the LAST occurrence, and report how
+ * many rows were discarded.
+ *
+ * The dropped count is returned rather than logged here because this is a pure
+ * function: the caller emits the warning through the Effect channel so row loss
+ * in a data pipeline is never silent.
+ */
+export function dedupeRowsByMergeKey<T extends RawItemRowShape>(
+  rows: readonly T[],
+  mergeKeys: readonly string[],
+): DedupeResult<T> {
+  const byKey = new Map<string, T>();
+  for (const row of rows) byKey.set(keyOf(row, mergeKeys), row);
+  const deduped = [...byKey.values()];
+  return { droppedCount: rows.length - deduped.length, rows: deduped };
+}
+
+/**
+ * Whether a failed MERGE is worth retrying.
+ *
+ * Two distinct BigQuery contention errors were observed in production:
+ * the serialization race, and the concurrent-DML ceiling - batching made writes
+ * larger and faster, so more statements were in flight at once.
+ */
+export function isConcurrencyError(err: { readonly message: string }): boolean {
+  return (
+    err.message.includes("Could not serialize access") ||
+    err.message.includes("Too many DML statements outstanding")
+  );
+}
+
+/** Approximate the rendered SQL contribution of one row. */
+function estimateRowBytes(row: RawItemRowShape, mergeKeys: readonly string[]): number {
+  let bytes = 0;
+  for (const k of mergeKeys) {
+    const v = Reflect.get(row, k);
+    bytes += 24 + (v == null ? 0 : String(v).length * 2); // SQL string escaping
+  }
+  const meta = row.metadata == null ? "{}" : JSON.stringify(row.metadata);
+  bytes += meta.length * 2 + 24; // sqlString + PARSE_JSON
+  bytes += (row.title.length + row.row_id.length + row.content_hash.length) * 2;
+  return bytes + 160; // fixed column scaffolding
+}
+
+/**
+ * Build a collision-free identity string for a row.
+ *
+ * `JSON.stringify` over the ordered values is used rather than a delimiter join:
+ * a delimiter can appear inside a value, which would silently merge two distinct
+ * rows into one dedup key, and a control-character delimiter renders the source
+ * file as binary to git, diff tools and editors.
+ */
+function keyOf(row: RawItemRowShape, mergeKeys: readonly string[]): string {
+  return JSON.stringify(mergeKeys.map((k) => Reflect.get(row, k) ?? null));
+}
+/** BigQuery's documented maximum standard SQL statement length, in characters. */
+export const BIGQUERY_MAX_STATEMENT_CHARS = 1024 * 1024;
+
+/**
+ * Render one `MERGE ... USING UNNEST([...])` statement for a batch of rows.
+ *
+ * Extracted as a pure function so the statement that is actually sent can be
+ * measured in tests. The previous guard only asserted that the chunker returned
+ * more than one chunk, which would not catch a change that inflates the real SQL.
+ */
+export function buildMergeQuery(
+  items: readonly RawItemRowShape[],
+  mergeKeys: readonly string[],
+  fullTable: string,
+): string {
+  const onCondition = mergeKeys.map((key) => `target.${key} = source.${key}`).join(" AND ");
+  const allColumns = [
+    "row_id", "source", "source_item_id", "content_type", "category",
+    "title", "published_at", "ingested_at", "content_hash", "run_id",
+    "metadata", "tags",
+  ];
+  const updateSet = allColumns
+    .filter((c) => !mergeKeys.includes(c))
+    .map((col) => `target.${col} = source.${col}`)
+    .join(", ");
+  const insertColumns = allColumns.join(", ");
+  const insertValues = allColumns.map((col) => `source.${col}`).join(", ");
+
+  const sourceRows = items.map((item) => {
+    const meta = item.metadata == null ? "{}" : JSON.stringify(item.metadata);
+    const tags = JSON.stringify(item.tags ?? []);
+    return `STRUCT(
+      ${sqlString(item.row_id)} AS row_id,
+      ${sqlString(item.source)} AS source,
+      ${sqlString(item.source_item_id)} AS source_item_id,
+      ${sqlString(item.content_type)} AS content_type,
+      ${sqlString(item.category)} AS category,
+      ${sqlString(item.title)} AS title,
+      TIMESTAMP(${sqlString(item.published_at)}) AS published_at,
+      TIMESTAMP(${sqlString(item.ingested_at)}) AS ingested_at,
+      ${sqlString(item.content_hash)} AS content_hash,
+      ${sqlString(item.run_id)} AS run_id,
+      PARSE_JSON(${sqlString(meta)}) AS metadata,
+      JSON_VALUE_ARRAY(${sqlString(tags)}) AS tags
+    )`;
+  });
+
+  return `
+    MERGE ${fullTable} AS target
+    USING UNNEST([${sourceRows.join(",\n")}]) AS source
+    ON ${onCondition}
+    WHEN MATCHED THEN
+      UPDATE SET ${updateSet}
+    WHEN NOT MATCHED THEN
+      INSERT (${insertColumns})
+      VALUES (${insertValues})
+  `;
+}
