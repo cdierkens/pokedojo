@@ -1,3 +1,4 @@
+import type { WorkUnit } from "@pokedojo/ingest-framework";
 /**
  * TCGDex Card source — full Pokémon TCG card database sync from api.tcgdex.net.
  *
@@ -20,6 +21,7 @@ import { dedupeUnits, DiscoverError, WorkError } from "@pokedojo/ingest-framewor
 import { Effect } from "effect";
 
 import type { BigQueryIngest } from "../bigquery/ingest.js";
+import type { RawItemRow } from "../bigquery/schema.js";
 
 import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { stableContentHash } from "../bigquery/schema.js";
@@ -102,6 +104,23 @@ interface TcgdexWatermark {
 }
 
 // --- Source Config ---
+
+/** Units per work unit. One DML MERGE job covers the whole chunk. */
+const TCGDEX_BATCH_SIZE = 50;
+/** Concurrent TCGdex API fetches while building a chunk's rows. */
+const CARD_FETCH_CONCURRENCY = 10;
+
+/** Read the chunk of units carried by a work unit. */
+function readChunk(unit: WorkUnit): readonly WorkUnit[] {
+  const raw = unit.metadata;
+  const record: Record<string, unknown> = raw != null && typeof raw === "object" ? { ...raw } : {};
+  const batch = Array.isArray(record.batch) ? record.batch : [];
+  return batch.filter((u): u is WorkUnit => {
+    if (u == null || typeof u !== "object") return false;
+    const record: Record<string, unknown> = { ...u };
+    return typeof record.id === "string";
+  });
+}
 
 const TCGDEX_BASE_URL = "https://api.tcgdex.net/v2/en";
 
@@ -293,7 +312,15 @@ export const makeTcgdexCardSource = (deps: {
         // A card belongs to many sets, so the same card.id is pushed once per set.
         // Without dedup each occurrence became its own fetch and its own ~20s
         // BQ MERGE job. See docs/adr/0010-bigquery-upsert-write-path.md
-        return dedupeUnits(workUnits);
+        const deduped = dedupeUnits(workUnits);
+        const units: WorkUnit[] = [];
+        for (let i = 0; i < deduped.length; i += TCGDEX_BATCH_SIZE) {
+          units.push({
+            id: `batch-${String(i)}`,
+            metadata: { batch: deduped.slice(i, i + TCGDEX_BATCH_SIZE) },
+          });
+        }
+        return units;
       },
     }),
 
@@ -302,8 +329,40 @@ export const makeTcgdexCardSource = (deps: {
   getDiscoveryMetadata: () => ({ ...lastDiscoveryMetadata }),
   name: "tcgdex",
 
-  work: (unit, ctx: WorkContext) =>
+  /**
+   * Process one chunk of units: build a row per unit, then write the whole
+   * chunk in a single batched MERGE.
+   */
+  work: (unit: WorkUnit, ctx: WorkContext) =>
     Effect.gen(function* () {
+      const units = readChunk(unit);
+      // Row-building fetches card details from the TCGdex API, so cap fan-out.
+      const rows = yield* Effect.all(
+        units.map((candidate) => buildRowFor(candidate, ctx)),
+        { concurrency: CARD_FETCH_CONCURRENCY },
+      );
+
+      if (rows.length === 0) {
+        return { rowsWritten: 0 };
+      }
+
+      // One DML MERGE job for the whole chunk instead of one per card.
+      const result = yield* deps.bqIngest
+        .mergeItems(rows, MERGE_KEYS)
+        .pipe(Effect.mapError((e) => new WorkError(`BigQuery write failed: ${e.message}`, e)));
+
+      return { rowsWritten: result.mergedCount ?? rows.length };
+    }),
+});
+
+// tcgdex is low-frequency but high-volume: one production run dispatched 20,632
+// rows. At ~20s of DML scheduling overhead per single-row MERGE that is ~113
+// hours of Cloud Run instance time for one run, so rows are batched per chunk.
+// See docs/adr/0010-bigquery-upsert-write-path.md
+
+/** Build one row for a single unit (no write — `work` batches the write). */
+function buildRowFor(unit: WorkUnit, ctx: WorkContext): Effect.Effect<RawItemRow, WorkError> {
+  return Effect.gen(function* () {
       // Extract metadata safely
       const rawMeta =
         unit.metadata != null && typeof unit.metadata === "object"
@@ -341,13 +400,7 @@ export const makeTcgdexCardSource = (deps: {
           title: typeof rawMeta.name === "string" ? rawMeta.name : unit.id,
         };
 
-        const result = yield* deps.bqIngest
-          .mergeItems([row], MERGE_KEYS)
-          .pipe(
-            Effect.mapError((e) => new WorkError(`BigQuery write failed: ${e.message}`, e))
-          );
-
-        return { rowsWritten: result.mergedCount };
+        return row;
       }
 
       // --- Card work units: fetch full data from TCGdex API ---
@@ -436,13 +489,6 @@ export const makeTcgdexCardSource = (deps: {
         title: card.name,
       };
 
-      // Write to BigQuery — map BQ errors to WorkError
-      const result = yield* deps.bqIngest
-        .mergeItems([row], MERGE_KEYS)
-        .pipe(
-          Effect.mapError((e) => new WorkError(`BigQuery write failed: ${e.message}`, e))
-        );
-
-      return { rowsWritten: result.mergedCount };
-    }),
-});
+      return row;
+  });
+}

@@ -81,6 +81,14 @@ not belong in the row's identity.
 
 ### Rule 3 — DML `MERGE` must be batched above low volume
 
+**Measure the largest run, never an average.** Cost scales with peak dispatch,
+not mean dispatch: a source that no-ops on most days and dispatches 20k once
+costs far more than one that writes 200 every day. tcgdex was briefly exempted on
+an average-rows-per-run metric that reported ~16 rows/run by averaging across
+frequent no-op runs, when a single production run dispatched **20,632 rows** —
+roughly $36 and ~113 hours of Cloud Run instance time from one run alone. It is
+batched. Any exemption decision must be re-derived from max rows per run.
+
 `mergeItems` is the correct write path. Above low volume it must be called with
 a batch, never with a single-element array. This rule is a cost rule, not a
 correctness rule, and the threshold is measured rather than guessed: over 14 days

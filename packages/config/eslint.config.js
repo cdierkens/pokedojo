@@ -141,32 +141,31 @@ export default tseslint.config(
   // Rule 1 (no streaming insert) is absolute and has NO exemptions — it is a
   // correctness rule and every source now complies.
   //
-  // Rule 3 (batch the MERGE) is a COST rule, and cost only exists at volume.
-  // These sources were measured over 14 days of production traffic
-  // (distinct source_item_id per run, not row count, so duplicates do not
-  // inflate the figures):
+  // Rule 3 (batch the MERGE) is a COST rule, and cost scales with the LARGEST
+  // run, not the average. Measure max rows per run, never a mean: a source that
+  // no-ops on most days and dispatches 20k once is far more expensive than one
+  // that writes 200 every day.
   //
-  //   limitless-matchup      n/a  (1 unit per dispatch)
-  //   limitless-meta         16
-  //   limitless-tournament    1
-  //   pokebeach-article       2
-  //   pokegym-article        0.7
-  //   pokemon-news           2.6
-  //   pokemon-rules          n/a
-  //   pokemoncard-article    8
-  //   reddit-posts           4.6
-  //   tcgdex-card            n/a  (21k cards, but very infrequent runs)
-  //   tcgplayer-article      1.3
-  //   twitter                9
-  //   youtube-creators       n/a
+  // Measured from BigQuery run history (max rows in any single run):
   //
-  // At ~20s of fixed DML overhead per job, 9 rows per run costs a fraction of a
-  // cent. Forcing these through a chunking layer would add shared mutable state
-  // and flush lifecycle for no measurable saving, so they upsert one row per job.
+  //   tcgdex             20,632   4 runs/3mo   <- the outlier; now batched
+  //   limitless          10,680  51 runs      <- batched (per tournament)
+  //   youtube            1,218 171 runs      <- batched (per 25-video chunk)
+  //   rss                  531   4 runs      <- batched (per 25-item chunk)
+  //   reddit                24  45 runs      <- exempt
+  //   pokebeach/twitter     15               <- exempt
+  //   pokemon-com           13               <- exempt
+  //   tcgplayer/pokegym      9-10            <- exempt
+  //   pokemoncard            8               <- exempt
   //
-  // youtube-community (~75/run) and rss-feeds (~37/run) were originally on this
-  // list and have since been batched, so they are no longer exempt. If a source's
-  // rows-per-run grows materially, remove it from this list and batch it.
+  // At ~20s of fixed DML overhead per job, 24 rows in a run costs a fraction of
+  // a cent. Chunking those sources would add shared mutable buffer state and a
+  // flush lifecycle for no measurable saving, so they upsert one row per job.
+  //
+  // tcgdex was previously exempt on an AVERAGE-rows-per-run metric, which hid
+  // the spike: averaging across frequent no-op runs reported ~16 rows/run when
+  // a single run dispatched 20,632 — about $36 and ~113 hours of instance time
+  // on its own. It is batched now. Re-measure by MAX before removing any entry.
   {
     basePath: "../../",
     files: [
@@ -179,7 +178,6 @@ export default tseslint.config(
       "apps/ingest/src/sources/pokemon-rules-source.ts",
       "apps/ingest/src/sources/pokemoncard-article-source.ts",
       "apps/ingest/src/sources/reddit-posts-source.ts",
-      "apps/ingest/src/sources/tcgdex-card-source.ts",
       "apps/ingest/src/sources/tcgplayer-article-source.ts",
       "apps/ingest/src/sources/twitter-source.ts",
       "apps/ingest/src/sources/youtube-creators-source.ts",
