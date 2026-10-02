@@ -21,6 +21,7 @@ import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 import type { BrowserScraper } from "../browser-scrape.js";
 
+import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { parseTweets } from "../twitter/scraper.js";
 
@@ -119,7 +120,7 @@ export const makeTwitterSource = (deps: {
           ingested_at: new Date().toISOString(),
           metadata: rowMetadata,
           published_at: new Date(publishedAt).toISOString(),
-          row_id: `twitter:tweet:${unit.id}:${ctx.runId}`,
+          row_id: `twitter:tweet:${unit.id}`,
           run_id: ctx.runId,
           source: "twitter",
           source_item_id: unit.id,
@@ -128,11 +129,11 @@ export const makeTwitterSource = (deps: {
         };
 
         const result = yield* deps.bqIngest
-          .loadItems([row], ctx.runId)
+          .mergeItems([row], MERGE_KEYS)
           .pipe(
             Effect.mapError((e) => new WorkError(`BigQuery write failed: ${e.message}`, e)),
           );
 
-        return { rowsWritten: result.insertedCount };
+        return { rowsWritten: result.mergedCount };
       }),
   });

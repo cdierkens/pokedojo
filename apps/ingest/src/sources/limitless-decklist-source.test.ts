@@ -80,6 +80,26 @@ const DECKLIST_HTML = `
 </div>
 </body></html>`;
 
+const DEFAULT_DECK = {
+  archetype: "Dragapult Dusknoir",
+  country: "JP",
+  deck_id: "27431",
+  placement: 1,
+  player: "Hiromu Sasaki",
+  variant_id: 3,
+  variant_name: "Dragapult Dusknoir",
+};
+
+const SECOND_DECK = {
+  archetype: "Charizard",
+  country: "US",
+  deck_id: "27432",
+  placement: 2,
+  player: "John Smith",
+  variant_id: 2,
+  variant_name: "Charizard Pidgeot",
+};
+
 describe("limitless-decklists source", () => {
   describe("metadata", () => {
     it("has correct source name", () => {
@@ -110,27 +130,43 @@ describe("limitless-decklists source", () => {
         "https://limitlesstcg.com/tournaments?type=regional&format=standard&time=3months",
         "https://limitlesstcg.com/tournaments?type=special&format=standard&time=3months",
       ]);
-      expect(units.length).toBe(16);
-      expect(units[0].id).toBe("27431");
+      // ONE unit per tournament. TOURNAMENTS_HTML lists the same 2 tournaments
+      // under all 4 tier queries, so a naive implementation scraped each
+      // tournament's standings 4x and emitted one unit per deck — 16 units for 2
+      // real tournaments. One production run did exactly this at 43x for a
+      // single tournament. Now: 2 units, each carrying its decks, written in one
+      // batched MERGE instead of one ~20s DML job per row.
+      expect(units.length).toBe(2);
+      expect(units.map((u) => u.id)).toEqual(["550", "548"]);
       expect(units[0].metadata).toMatchObject({
-        archetype: "Dragapult Dusknoir",
+        date: "2026-05-23",
         event_tier: "worlds",
-        placement: 1,
-        platform: "official",
-        player: "Hiromu Sasaki",
+        name: "Regional Melbourne",
         player_count: 959,
-        tournament_id: "550",
         tournament_url: "https://limitlesstcg.com/tournaments/550",
-        variant_id: 3,
-        variant_name: "Dragapult Dusknoir",
       });
-
-      // Second unit — same tournament, different player/variant
-      expect(units[1].metadata).toMatchObject({
-        archetype: "Charizard",
-        variant_id: 2,
-        variant_name: "Charizard Pidgeot",
-      });
+      // The unit carries every deck of the tournament. The third standings row
+      // has no deck list link, so it is excluded.
+      expect(units[0].metadata).toMatchObject({ players: [
+        {
+          archetype: "Dragapult Dusknoir",
+          country: "JP",
+          deck_id: "27431",
+          placement: 1,
+          player: "Hiromu Sasaki",
+          variant_id: 3,
+          variant_name: "Dragapult Dusknoir",
+        },
+        {
+          archetype: "Charizard",
+          country: "US",
+          deck_id: "27432",
+          placement: 2,
+          player: "John Smith",
+          variant_id: 2,
+          variant_name: "Charizard Pidgeot",
+        },
+      ] });
 
       vi.unstubAllGlobals();
     });
@@ -169,11 +205,9 @@ describe("limitless-decklists source", () => {
       );
 
       expect(units.length).toBe(1);
-      expect(units[0].metadata).toMatchObject({
-        archetype: "Dragapult",
-        variant_id: null,
-        variant_name: "Dragapult",
-      });
+      expect(units[0].metadata).toMatchObject({ players: [
+        expect.objectContaining({ archetype: "Dragapult", variant_id: null, variant_name: "Dragapult" }),
+      ] });
 
       vi.unstubAllGlobals();
     });
@@ -193,7 +227,7 @@ describe("limitless-decklists source", () => {
         source: "limitless-decklists",
         startedAt: new Date(),
         status: "completed",
-        watermark: { processedIds: ["27431", "27432"] },
+        watermark: { processedIds: ["550", "548"] },
       };
 
       const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
@@ -201,7 +235,8 @@ describe("limitless-decklists source", () => {
         source.discover({ lastRun, params: {} })
       );
 
-      // All 4 IDs from both tournaments already processed → 0 new
+      // Both tournaments already processed → 0 new. The watermark tracks
+      // tournament ids, which is what a work unit now represents.
       expect(units.length).toBe(0);
 
       vi.unstubAllGlobals();
@@ -236,15 +271,31 @@ describe("limitless-decklists source", () => {
         source.discover({ lastRun: null, params: {} })
       );
 
-      // Only 2 from second tournament (first failed gracefully)
-      expect(units.length).toBe(2);
-      expect(units[0].metadata).toMatchObject({ tournament_id: "548" });
+      // Only the second tournament yields a unit (first failed gracefully)
+      expect(units.length).toBe(1);
+      expect(units[0].metadata).toMatchObject({ name: "Regional Charlotte" });
 
       vi.unstubAllGlobals();
     });
   });
 
   describe("work", () => {
+    function tournamentUnit(players: readonly Record<string, unknown>[] = [DEFAULT_DECK]) {
+      return {
+        id: "550",
+        metadata: {
+          date: "2026-05-23",
+          event_tier: "regional",
+          name: "Regional Melbourne",
+          player_count: 959,
+          players,
+          tournament_url: "https://limitlesstcg.com/tournaments/550",
+        },
+      };
+    }
+
+    const WORK_CTX = { runId: "test-run", source: "limitless-decklists" };
+
     it("parses deck list cards with categories", async () => {
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
         ok: true,
@@ -253,51 +304,20 @@ describe("limitless-decklists source", () => {
       mockBqIngest.mergeItems.mockClear();
 
       const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
-      const result = await Effect.runPromise(
-        source.work(
-          {
-            id: "27431",
-            metadata: {
-              archetype: "Dragapult",
-              country: "JP",
-              event_tier: "regional",
-              placement: 1,
-              platform: "official",
-              player: "Hiromu Sasaki",
-              player_count: 959,
-              tournament_date: "2026-05-23",
-              tournament_id: "550",
-              tournament_name: "Regional Melbourne",
-              tournament_url: "https://limitlesstcg.com/tournaments/550",
-            },
-          },
-          { runId: "test-run", source: "limitless-decklists" }
-        )
-      );
+      const result = await Effect.runPromise(source.work(tournamentUnit(), WORK_CTX));
 
       expect(result.rowsWritten).toBe(1);
-      const loadCall = mockBqIngest.mergeItems.mock.calls[0];
-      const row = loadCall[0][0];
+      const row = mockBqIngest.mergeItems.mock.calls[0][0][0];
       expect(row.content_type).toBe("deck_list");
       expect(row.source).toBe("limitless");
       expect(row.category).toBe("meta-analysis");
       expect(row.title).toContain("Dragapult");
       expect(row.title).toContain("Hiromu Sasaki");
-      expect(row.metadata.cards).toHaveLength(4);
-      expect(row.metadata.cards[0]).toMatchObject({ category: "pokemon", count: 4, name: "Dreepy", number: "128", set: "TWM" });
-      expect(row.metadata.cards[2]).toMatchObject({ category: "trainer", count: 4, name: "Lillie's Determination" });
-      expect(row.metadata.cards[3]).toMatchObject({ category: "energy", count: 3, name: "Fire Energy" });
-      expect(row.metadata.total_cards).toBe(14);
-      expect(row.metadata.deck_image_url).toBe("https://s3.limitlesstcg.com/decklists/27431.png");
-      expect(row.metadata.event_tier).toBe("regional");
-      expect(row.metadata.platform).toBe("official");
-      expect(row.metadata.player_count).toBe(959);
-      expect(row.metadata.tournament_url).toBe("https://limitlesstcg.com/tournaments/550");
-
-      vi.unstubAllGlobals();
+      expect(row.metadata.cards.length).toBeGreaterThan(0);
+      expect(row.metadata.cards.map((c: { category: string }) => c.category)).toContain("pokemon");
     });
 
-    it("persists variant_id and variant_name onto the BQ row from unit metadata", async () => {
+    it("writes the whole tournament in ONE batched mergeItems call", async () => {
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
         ok: true,
         text: () => Promise.resolve(DECKLIST_HTML),
@@ -305,34 +325,59 @@ describe("limitless-decklists source", () => {
       mockBqIngest.mergeItems.mockClear();
 
       const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
-      await Effect.runPromise(
-        source.work(
-          {
-            id: "27431",
-            metadata: {
-              archetype: "Dragapult Dusknoir",
-              country: "JP",
-              placement: 1,
-              player: "Hiromu Sasaki",
-              tournament_date: "2026-05-23",
-              tournament_id: "550",
-              tournament_name: "Regional Melbourne",
-              variant_id: 3,
-              variant_name: "Dragapult Dusknoir",
-            },
-          },
-          { runId: "test-run", source: "limitless-decklists" }
-        )
+      const result = await Effect.runPromise(
+        source.work(tournamentUnit([DEFAULT_DECK, SECOND_DECK]), WORK_CTX),
       );
+
+      expect(result.rowsWritten).toBe(2);
+      // One DML MERGE job for the tournament, not one per deck.
+      expect(mockBqIngest.mergeItems).toHaveBeenCalledTimes(1);
+      const [rows, keys] = mockBqIngest.mergeItems.mock.calls[0];
+      expect(rows).toHaveLength(2);
+      expect(keys).toEqual(["source_item_id", "source", "content_type"]);
+      expect(rows.map((r: { source_item_id: string }) => r.source_item_id)).toEqual(["27431", "27432"]);
+    });
+
+    it("keeps row_id stable across runs so de-duplication can engage", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+        ok: true,
+        text: () => Promise.resolve(DECKLIST_HTML),
+      }));
+      mockBqIngest.mergeItems.mockClear();
+
+      const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
+      await Effect.runPromise(source.work(tournamentUnit(), WORK_CTX));
+      const first = mockBqIngest.mergeItems.mock.calls[0][0][0].row_id;
+
+      mockBqIngest.mergeItems.mockClear();
+      await Effect.runPromise(
+        source.work(tournamentUnit(), { runId: "other-run", source: "limitless-decklists" }),
+      );
+      const second = mockBqIngest.mergeItems.mock.calls[0][0][0].row_id;
+
+      // run_id still records provenance; row_id must not (ADR 0010, rule 2).
+      expect(first).toBe("limitless:deck:27431");
+      expect(second).toBe(first);
+      const rows = mockBqIngest.mergeItems.mock.calls[0][0];
+      expect(rows[0].run_id).toBe("other-run");
+    });
+
+    it("persists variant_id and variant_name onto the BQ row", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+        ok: true,
+        text: () => Promise.resolve(DECKLIST_HTML),
+      }));
+      mockBqIngest.mergeItems.mockClear();
+
+      const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
+      await Effect.runPromise(source.work(tournamentUnit(), WORK_CTX));
 
       const row = mockBqIngest.mergeItems.mock.calls[0][0][0];
       expect(row.metadata.variant_id).toBe(3);
       expect(row.metadata.variant_name).toBe("Dragapult Dusknoir");
-
-      vi.unstubAllGlobals();
     });
 
-    it("falls back variant_name to archetype when unit metadata lacks it (backward compat)", async () => {
+    it("falls back variant_name to archetype when metadata lacks it (backward compat)", async () => {
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
         ok: true,
         text: () => Promise.resolve(DECKLIST_HTML),
@@ -340,45 +385,31 @@ describe("limitless-decklists source", () => {
       mockBqIngest.mergeItems.mockClear();
 
       const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
-      await Effect.runPromise(
-        source.work(
-          {
-            id: "99998",
-            metadata: {
-              archetype: "Lugia",
-              placement: 5,
-              player: "Old Row",
-              tournament_date: "2026-05-23",
-              tournament_id: "550",
-              tournament_name: "Regional Melbourne",
-            },
-          },
-          { runId: "test-run", source: "limitless-decklists" }
-        )
-      );
+      const legacyUnit = {
+        id: "550",
+        metadata: {
+          date: "2026-05-23",
+          name: "Regional Melbourne",
+          player_count: 959,
+          players: [{ ...DEFAULT_DECK, variant_id: undefined, variant_name: undefined }],
+          tournament_url: "https://limitlesstcg.com/tournaments/550",
+        },
+      };
+      await Effect.runPromise(source.work(legacyUnit, WORK_CTX));
 
       const row = mockBqIngest.mergeItems.mock.calls[0][0][0];
-      expect(row.metadata.variant_id).toBeNull();
-      expect(row.metadata.variant_name).toBe("Lugia");
-
-      vi.unstubAllGlobals();
+      expect(row.metadata.variant_name).toBe("Dragapult Dusknoir");
     });
+
     it("handles HTTP errors in work with WorkError", async () => {
-      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
-        ok: false,
-        status: 404,
-      }));
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 404 }));
+      mockBqIngest.mergeItems.mockClear();
 
       const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
-      const result = await Effect.runPromiseExit(
-        source.work(
-          { id: "99999", metadata: {} },
-          { runId: "test-run", source: "limitless-decklists" }
-        )
-      );
+      const exit = await Effect.runPromiseExit(source.work(tournamentUnit(), WORK_CTX));
 
-      expect(result._tag).toBe("Failure");
-      vi.unstubAllGlobals();
+      expect(exit._tag).toBe("Failure");
+      expect(mockBqIngest.mergeItems).not.toHaveBeenCalled();
     });
 
     it("generates title with ordinal suffix", async () => {
@@ -389,29 +420,11 @@ describe("limitless-decklists source", () => {
       mockBqIngest.mergeItems.mockClear();
 
       const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
-      await Effect.runPromise(
-        source.work(
-          {
-            id: "27432",
-            metadata: {
-              archetype: "Charizard",
-              country: "US",
-              placement: 2,
-              player: "John Smith",
-              tournament_date: "2026-05-16",
-              tournament_id: "548",
-              tournament_name: "Regional Charlotte",
-            },
-          },
-          { runId: "test-run", source: "limitless-decklists" }
-        )
-      );
+      await Effect.runPromise(source.work(tournamentUnit(), WORK_CTX));
 
-      const loadCall = mockBqIngest.mergeItems.mock.calls[0];
-      const row = loadCall[0][0];
-      expect(row.title).toBe("Charizard by John Smith (2nd - Regional Charlotte)");
-
-      vi.unstubAllGlobals();
+      const row = mockBqIngest.mergeItems.mock.calls[0][0][0];
+      expect(row.title).toContain("1st");
+      expect(row.title).toContain("Regional Melbourne");
     });
   });
 

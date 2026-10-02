@@ -5,13 +5,14 @@ import type {
   WorkContext,
 } from "@pokedojo/ingest-framework/src/source.js";
 
-import { DiscoverError, WorkError } from "@pokedojo/ingest-framework";
+import { dedupeUnits, DiscoverError, WorkError } from "@pokedojo/ingest-framework";
 import * as cheerio from "cheerio";
 import { Effect } from "effect";
 
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 
+import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { stableContentHash } from "../bigquery/schema.js";
 
 // --- Watermark shape ---
@@ -106,7 +107,7 @@ export const makeLimitlessTournamentSource = (deps: {
         });
 
         lastDiscoveredIds = units.map((u) => u.id);
-        return units;
+        return dedupeUnits(units);
       },
     }),
 
@@ -194,7 +195,7 @@ export const makeLimitlessTournamentSource = (deps: {
         ingested_at: new Date().toISOString(),
         metadata: tournamentData,
         published_at: new Date(date).toISOString(),
-        row_id: `limitless:tournament:${unit.id}:${ctx.runId}`,
+        row_id: `limitless:tournament:${unit.id}`,
         run_id: ctx.runId,
         source: "limitless",
         source_item_id: unit.id,
@@ -203,12 +204,12 @@ export const makeLimitlessTournamentSource = (deps: {
       };
 
       const result = yield* deps.bqIngest
-        .loadItems([row], ctx.runId)
+        .mergeItems([row], MERGE_KEYS)
         .pipe(
           Effect.mapError((e) => new WorkError(`BigQuery write failed: ${e.message}`, e))
         );
 
-      return { rowsWritten: result.insertedCount };
+      return { rowsWritten: result.mergedCount };
     }),
 });
 

@@ -8,7 +8,7 @@ import { makeTcgdexCardSource } from "./tcgdex-card-source.js";
 // --- Mocks ---
 
 const mockBqIngest = {
-  loadItems: vi.fn(() => Effect.succeed({ insertedCount: 1, skippedCount: 0 })),
+  mergeItems: vi.fn(() => Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 })),
 };
 
 // Mock fetch globally
@@ -27,6 +27,11 @@ afterEach(() => {
 
 const LIVE_SET_ID = "sv08"; // Has abbreviation.official
 const NON_LIVE_SET_ID = "base1"; // No abbreviation.official (old set)
+
+/** A work unit is now a chunk of units, written in one batched MERGE. */
+function chunkUnit(...units: readonly { readonly id: string; readonly metadata?: Record<string, unknown> }[]) {
+  return { id: "batch-0", metadata: { batch: units } };
+}
 
 /** Create a set details response with card stubs and optional abbreviation */
 function makeSetDetailsResponse(
@@ -47,6 +52,14 @@ function makeSetsResponse(sets: { cardCount: number; id: string; name: string; }
 
 function runDiscover(source: ReturnType<typeof makeTcgdexCardSource>, ctx: Parameters<typeof source.discover>[0]) {
   return Effect.runPromise(source.discover(ctx));
+}
+
+/** Units now arrive in chunk units; flatten them back for assertions. */
+function unitsOf(chunkUnits: readonly { readonly id: string; readonly metadata?: Record<string, unknown> }[]) {
+  return chunkUnits.flatMap((u) => {
+    const m = u.metadata;
+    return Array.isArray(m?.batch) ? m.batch : [u];
+  });
 }
 
 // --- Tests ---
@@ -99,16 +112,16 @@ describe("tcgdex-card-source discover", () => {
         status: 200,
       });
 
-      const units = await runDiscover(source, {
+      const rawUnits = await runDiscover(source, {
         lastRun: null, // First run — no watermark
         params: {},
       });
 
       // Only sv08 cards + set (base1 skipped — no abbreviation)
-      expect(units).toHaveLength(3);
-      expect(units[0]).toMatchObject({ id: "set:sv08", metadata: { contentType: "set", liveCode: "SSP" } });
-      expect(units[1]).toMatchObject({ id: "sv08-1", metadata: { liveCode: "SSP", setId: LIVE_SET_ID } });
-      expect(units[2]).toMatchObject({ id: "sv08-2", metadata: { liveCode: "SSP", setId: LIVE_SET_ID } });
+      expect(unitsOf(rawUnits)).toHaveLength(3);
+      expect(unitsOf(rawUnits)[0]).toMatchObject({ id: "set:sv08", metadata: { contentType: "set", liveCode: "SSP" } });
+      expect(unitsOf(rawUnits)[1]).toMatchObject({ id: "sv08-1", metadata: { liveCode: "SSP", setId: LIVE_SET_ID } });
+      expect(unitsOf(rawUnits)[2]).toMatchObject({ id: "sv08-2", metadata: { liveCode: "SSP", setId: LIVE_SET_ID } });
 
       // Fetched details for BOTH sets (to discover abbreviations)
       expect(mockFetch).toHaveBeenCalledTimes(3); // /sets + /sets/sv08 + /sets/base1
@@ -116,6 +129,67 @@ describe("tcgdex-card-source discover", () => {
   });
 
   describe("304 Not Modified (catalog unchanged)", () => {
+    it("collapses a card that appears in many sets to a single work unit", async () => {
+      // A card belongs to many sets, so discovery pushes the same card.id once
+      // per set. Undeduped, one popular card became dozens of work units —
+      // each its own fetch and its own ~20s BQ MERGE job, and its own duplicate
+      // row. This is the same duplication multiplier as the tournament listing.
+      const setsPayload = makeSetsResponse([
+        { cardCount: 3, id: "s1", name: "Set One" },
+        { cardCount: 3, id: "s2", name: "Set Two" },
+      ]);
+
+      mockFetch.mockResolvedValueOnce({
+        headers: new Headers({ etag: 'W/"dup"' }),
+        json: () => Promise.resolve(setsPayload),
+        ok: true,
+        status: 200,
+      });
+      // The same shared card id appears in both sets.
+      mockFetch.mockResolvedValueOnce({
+        json: () =>
+          Promise.resolve(
+            makeSetDetailsResponse(
+              [
+                { id: "shared-card", localId: "1", name: "Pikachu" },
+                { id: "only-s1", localId: "2", name: "Bulbasaur" },
+              ],
+              { official: "S1" },
+            ),
+          ),
+        ok: true,
+        status: 200,
+      });
+      mockFetch.mockResolvedValueOnce({
+        json: () =>
+          Promise.resolve(
+            makeSetDetailsResponse(
+              [
+                { id: "shared-card", localId: "1", name: "Pikachu" },
+                { id: "only-s2", localId: "3", name: "Squirtle" },
+              ],
+              { official: "S2" },
+            ),
+          ),
+        ok: true,
+        status: 200,
+      });
+
+      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- mock satisfies at call boundary
+      const source = makeTcgdexCardSource({ bqIngest: mockBqIngest as never });
+
+      const rawUnits = await Effect.runPromise(
+        source.discover({ lastRun: null, params: {} }),
+      );
+
+      const ids = unitsOf(rawUnits).map((u) => u.id);
+      // 2 set units + 3 distinct cards, not 2 sets + 4 pushes
+      expect(ids).toHaveLength(new Set(ids).size);
+      expect(ids.filter((i) => i === "shared-card")).toHaveLength(1);
+      expect(ids).toContain("only-s1");
+      expect(ids).toContain("only-s2");
+    });
+
     it("returns empty array when ETag matches", async () => {
       mockFetch.mockResolvedValueOnce({
         headers: new Headers(),
@@ -123,7 +197,7 @@ describe("tcgdex-card-source discover", () => {
         status: 304,
       });
 
-      const units = await runDiscover(source, {
+      const rawUnits = await runDiscover(source, {
         lastRun: {
           completedAt: new Date(),
           errors: [],
@@ -143,7 +217,7 @@ describe("tcgdex-card-source discover", () => {
         params: {},
       });
 
-      expect(units).toHaveLength(0);
+      expect(unitsOf(rawUnits)).toHaveLength(0);
       expect(mockFetch).toHaveBeenCalledTimes(1);
       // Verify If-None-Match header was sent
       expect(mockFetch).toHaveBeenCalledWith(
@@ -183,7 +257,7 @@ describe("tcgdex-card-source discover", () => {
         status: 200,
       });
 
-      const units = await runDiscover(source, {
+      const rawUnits = await runDiscover(source, {
         lastRun: {
           completedAt: new Date(),
           errors: [],
@@ -204,9 +278,9 @@ describe("tcgdex-card-source discover", () => {
       });
 
       // Only the new set's cards + set unit
-      expect(units).toHaveLength(2);
-      expect(units[0]).toMatchObject({ id: "set:me04", metadata: { contentType: "set", liveCode: "CRI" } });
-      expect(units[1]).toMatchObject({ id: "me04-1", metadata: { liveCode: "CRI", setId: "me04" } });
+      expect(unitsOf(rawUnits)).toHaveLength(2);
+      expect(unitsOf(rawUnits)[0]).toMatchObject({ id: "set:me04", metadata: { contentType: "set", liveCode: "CRI" } });
+      expect(unitsOf(rawUnits)[1]).toMatchObject({ id: "me04-1", metadata: { liveCode: "CRI", setId: "me04" } });
 
       // /sets + /sets/me04 (NOT /sets/sv08 since it's unchanged and already cached)
       expect(mockFetch).toHaveBeenCalledTimes(2);
@@ -238,7 +312,7 @@ describe("tcgdex-card-source discover", () => {
         status: 200,
       });
 
-      const units = await runDiscover(source, {
+      const rawUnits = await runDiscover(source, {
         lastRun: {
           completedAt: new Date(),
           errors: [],
@@ -259,9 +333,9 @@ describe("tcgdex-card-source discover", () => {
       });
 
       // Force bypasses both ETag and card count delta
-      expect(units).toHaveLength(2);
-      expect(units[0]).toMatchObject({ id: "set:sv08", metadata: { contentType: "set", liveCode: "SSP" } });
-      expect(units[1]).toMatchObject({ metadata: { liveCode: "SSP" } });
+      expect(unitsOf(rawUnits)).toHaveLength(2);
+      expect(unitsOf(rawUnits)[0]).toMatchObject({ id: "set:sv08", metadata: { contentType: "set", liveCode: "SSP" } });
+      expect(unitsOf(rawUnits)[1]).toMatchObject({ metadata: { liveCode: "SSP" } });
 
       // Should NOT have sent If-None-Match
       const fetchCall = mockFetch.mock.calls[0];
@@ -296,15 +370,15 @@ describe("tcgdex-card-source discover", () => {
         status: 200,
       });
 
-      const units = await runDiscover(source, {
+      const rawUnits = await runDiscover(source, {
         lastRun: null,
         params: { setLimit: 1 }, // Only 1 set
       });
 
       // Only first set processed (1 set unit + 1 card)
-      expect(units).toHaveLength(2);
-      expect(units[0]).toMatchObject({ id: "set:sv08", metadata: { contentType: "set", liveCode: "SSP" } });
-      expect(units[1]).toMatchObject({ metadata: { liveCode: "SSP", setId: LIVE_SET_ID } });
+      expect(unitsOf(rawUnits)).toHaveLength(2);
+      expect(unitsOf(rawUnits)[0]).toMatchObject({ id: "set:sv08", metadata: { contentType: "set", liveCode: "SSP" } });
+      expect(unitsOf(rawUnits)[1]).toMatchObject({ metadata: { liveCode: "SSP", setId: LIVE_SET_ID } });
 
       // /sets + /sets/sv08 only (not me04)
       expect(mockFetch).toHaveBeenCalledTimes(2);
@@ -316,12 +390,11 @@ describe("tcgdex-card-source discover", () => {
       let writtenMetadata: unknown;
 
       const bqIngest: BigQueryIngest = {
-        loadItems: (items) => {
+        loadItems: () => Effect.succeed({ insertedCount: 1, skippedCount: 0 }),
+        mergeItems: (items) => {
           writtenMetadata = items[0]?.metadata ?? null;
-          return Effect.succeed({ insertedCount: 1, skippedCount: 0 });
+          return Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 });
         },
-        mergeItems: () =>
-          Effect.succeed({ insertedCount: 0, mergedCount: 0, updatedCount: 0 }),
       };
       const capturingSource = makeTcgdexCardSource({ bqIngest });
 
@@ -350,10 +423,10 @@ describe("tcgdex-card-source discover", () => {
 
       const result = await Effect.runPromise(
         capturingSource.work(
-          {
+          chunkUnit({
             id: "me02.5-274",
             metadata: { contentType: "card", liveCode: "ASC", setId: "me02.5", setName: "Ascended Heroes" },
-          },
+          }),
           { runId: "run-test", source: "tcgdex" },
         ),
       );
@@ -366,6 +439,47 @@ describe("tcgdex-card-source discover", () => {
         suffix: "ex",
         weaknesses: [{ type: "Lightning", value: "×2" }],
       });
+    });
+
+    it("writes a whole chunk in ONE batched mergeItems call", async () => {
+      const calls: unknown[][] = [];
+      const bqIngest = {
+        loadItems: () => Effect.succeed({ insertedCount: 0, skippedCount: 0 }),
+        mergeItems: (rows: unknown[]) => {
+          calls.push(rows);
+          return Effect.succeed({ insertedCount: 0, mergedCount: rows.length, updatedCount: 0 });
+        },
+      };
+
+      const cardJson = (id: string) => ({
+        attacks: null, category: "Pokemon", dexId: [1], evolveFrom: null, hp: 70, id,
+        localId: "1", name: `Card ${id}`, regulationMark: "J", resistances: null,
+        retreat: 1, stage: null, suffix: null, types: ["Water"], weaknesses: null,
+      });
+      mockFetch
+        .mockResolvedValueOnce({ json: () => Promise.resolve(cardJson("c1")), ok: true, status: 200 })
+        .mockResolvedValueOnce({ json: () => Promise.resolve(cardJson("c2")), ok: true, status: 200 })
+        .mockResolvedValueOnce({ json: () => Promise.resolve(cardJson("c3")), ok: true, status: 200 });
+
+      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- mock satisfies at call boundary
+      const source = makeTcgdexCardSource({ bqIngest: bqIngest as never });
+      const result = await Effect.runPromise(
+        source.work(
+          chunkUnit(
+            { id: "c1", metadata: { contentType: "card", liveCode: "A", setId: "s1", setName: "S1" } },
+            { id: "c2", metadata: { contentType: "card", liveCode: "A", setId: "s1", setName: "S1" } },
+            { id: "c3", metadata: { contentType: "card", liveCode: "A", setId: "s1", setName: "S1" } },
+          ),
+          { runId: "run-batch", source: "tcgdex" },
+        ),
+      );
+
+      expect(result.rowsWritten).toBe(3);
+      // One DML MERGE job for the chunk, not one per card. tcgdex dispatched
+      // 20,632 rows in a single production run, so this is the difference
+      // between one job and 20,632.
+      expect(calls).toHaveLength(1);
+      expect(calls[0]).toHaveLength(3);
     });
   });
 });

@@ -11,7 +11,7 @@ import { makePokeBeachArticleSource } from "./pokebeach-article-source.js";
 
 const mockBqIngest: BigQueryIngest = {
   loadItems: vi.fn(() => Effect.succeed({ insertedCount: 1, skippedCount: 0 })),
-  mergeItems: vi.fn(() => Effect.succeed({ insertedCount: 1, mergedCount: 1, updatedCount: 0 })),
+  mergeItems: vi.fn(() => Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 })),
 };
 
 const HOMEPAGE_HTML = `
@@ -150,7 +150,7 @@ describe("makePokeBeachArticleSource", () => {
         "pokebeach",
         "https://www.pokebeach.com/2026/05/test-article",
       );
-      expect(mockBqIngest.loadItems).toHaveBeenCalledWith(
+      expect(mockBqIngest.mergeItems).toHaveBeenCalledWith(
         expect.arrayContaining([
           expect.objectContaining({
             category: "strategy",
@@ -160,7 +160,7 @@ describe("makePokeBeachArticleSource", () => {
             title: "Test Article Title",
           }),
         ]),
-        expect.any(String),
+        ["source_item_id", "source", "content_type"],
       );
     });
   });

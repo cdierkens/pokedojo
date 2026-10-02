@@ -65,6 +65,32 @@ interface StandardWatermark {
   readonly syncedAt: string;
 }
 
+/**
+ * Drop duplicate `unit.id` values from a discovery batch, keeping the first
+ * occurrence and preserving discovery order.
+ *
+ * A source that scrapes a listing can legitimately emit the same id many times:
+ * a tournament occupying several listing rows, or a card that belongs to many
+ * sets. Each duplicate becomes its own work unit — its own fetch, its own ~20s
+ * BigQuery MERGE job, and its own duplicate row — so this scales every
+ * downstream cost by the duplication factor.
+ *
+ * `createWatermarkedSource` applies this automatically. Sources that implement
+ * `Source` directly must call it themselves.
+ *
+ * See docs/adr/0010-bigquery-upsert-write-path.md
+ */
+export function dedupeUnits<T extends { readonly id: string }>(units: readonly T[]): T[] {
+  const seen = new Set<string>();
+  const result: T[] = [];
+  for (const unit of units) {
+    if (seen.has(unit.id)) continue;
+    seen.add(unit.id);
+    result.push(unit);
+  }
+  return result;
+}
+
 // --- Factory ---
 
 const DEFAULT_MAX_WATERMARK_IDS = 1000;
@@ -120,8 +146,8 @@ export function createWatermarkedSource<TParams = unknown>(
           const prevWatermark = readWatermark(ctx.lastRun);
           const processedIds = new Set(prevWatermark.processedIds);
 
-          // Filter out already-processed units
-          const newUnits = units.filter((u) => !processedIds.has(u.id));
+          // Drop duplicates within the batch, then already-processed units
+          const newUnits = dedupeUnits(units.filter((u) => !processedIds.has(u.id)));
 
           // Capture discovered IDs in closure (safe: one discover per dispatch)
           lastDiscoveredIds = newUnits.map((u) => u.id);

@@ -76,3 +76,4 @@ export type { ClaimResult, UnitRecord, UnitStatus, UnitTransition } from "./unit
 export { UnitTracker, UnitTrackerLive } from "./unit-tracker.js";
 export { createWatermarkedSource } from "./watermarked-source.js";
 export type { WatermarkedDiscoverContext, WatermarkedSourceConfig } from "./watermarked-source.js";
+export { dedupeUnits } from "./watermarked-source.js";

@@ -75,7 +75,7 @@ export const annotationPass: Pass<VodExtraction, VodAnnotation> = {
           key_decision_points: parsed.key_decision_points,
           match_metadata: extraction.match_metadata,
           prompt_hash: hash,
-          row_id: `${extraction.source_item_id}:annotation:${ctx.runId}`,
+          row_id: `${extraction.source_item_id}:annotation`,
           run_id: ctx.runId,
           source_item_id: extraction.source_item_id,
         });

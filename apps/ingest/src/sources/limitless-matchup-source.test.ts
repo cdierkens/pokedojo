@@ -6,7 +6,7 @@ import { makeLimitlessMatchupSource } from "./limitless-matchup-source.js";
 function makeMockBqIngest() {
   return {
     loadItems: vi.fn().mockReturnValue(Effect.succeed({ insertedCount: 1, skippedCount: 0 })),
-    mergeItems: vi.fn().mockReturnValue(Effect.succeed({ insertedCount: 1, mergedCount: 1, updatedCount: 0 })),
+    mergeItems: vi.fn().mockReturnValue(Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 })),
   };
 }
 
@@ -64,12 +64,12 @@ describe("limitless-matchups source", () => {
     ));
 
     expect(result.rowsWritten).toBe(1);
-    expect(bqIngest.loadItems).toHaveBeenCalledTimes(1);
-    const row = bqIngest.loadItems.mock.calls[0][0][0];
+    expect(bqIngest.mergeItems).toHaveBeenCalledTimes(1);
+    const row = bqIngest.mergeItems.mock.calls[0][0][0];
     expect(row).toMatchObject({
       category: "meta-analysis",
       content_type: "matchup_baseline",
-      row_id: "limitless:matchups:dragapult-dusknoir:run-123",
+      row_id: "limitless:matchups:dragapult-dusknoir",
       source: "limitless",
       source_item_id: "matchups:dragapult-dusknoir",
       title: "Matchups for dragapult-dusknoir",

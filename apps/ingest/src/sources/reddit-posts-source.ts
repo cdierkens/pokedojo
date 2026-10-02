@@ -21,6 +21,7 @@ import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 import type { BrowserScraper } from "../browser-scrape.js";
 
+import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { isOnTopic } from "../content-filter.js";
 import { fetchRedditPosts, getPostContent } from "../reddit/scraper.js";
@@ -138,7 +139,7 @@ export const makeRedditPostsSource = (deps: {
           ingested_at: new Date().toISOString(),
           metadata: rowMetadata,
           published_at: new Date(publishedAt).toISOString(),
-          row_id: `reddit:post:${unit.id}:${ctx.runId}`,
+          row_id: `reddit:post:${unit.id}`,
           run_id: ctx.runId,
           source: "reddit",
           source_item_id: unit.id,
@@ -147,12 +148,12 @@ export const makeRedditPostsSource = (deps: {
         };
 
         const result = yield* deps.bqIngest
-          .loadItems([row], ctx.runId)
+          .mergeItems([row], MERGE_KEYS)
           .pipe(
             Effect.mapError((e) => new WorkError(`BigQuery write failed: ${e.message}`, e)),
           );
 
-        return { rowsWritten: result.insertedCount };
+        return { rowsWritten: result.mergedCount };
       }),
   });
 

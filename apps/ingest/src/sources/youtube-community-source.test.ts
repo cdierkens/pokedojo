@@ -28,6 +28,11 @@ const config = {
   refreshWindowDays: 7,
 };
 
+/** A work unit is now a chunk of videos, written in one batched MERGE. */
+function chunkUnit(...videos: readonly { isRefresh?: boolean; videoId: string }[]) {
+  return { id: "batch-0", metadata: { videos } };
+}
+
 describe("youtube-community-source", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -65,11 +70,12 @@ describe("youtube-community-source", () => {
 
       // Called once per query
       expect(vi.mocked(mockYouTube.searchVideos)).toHaveBeenCalledTimes(2);
-      // Deduplicates across queries
+      // Deduplicates across queries, then chunks into one unit per batch
       expect(units.length).toBeGreaterThanOrEqual(1);
-      expect(units[0].id).toBe("comm1");
-      const meta = units[0].metadata!;
-      expect(meta.isRefresh).toBe(false);
+      expect(units[0].id).toBe("batch-0");
+      expect(units[0].metadata).toMatchObject({
+        videos: [expect.objectContaining({ isRefresh: false, videoId: "comm1" })],
+      });
     });
 
     it("includes refresh candidates from watermark", async () => {
@@ -107,12 +113,19 @@ describe("youtube-community-source", () => {
         source.discover({ lastRun, params: {} }),
       );
 
-      const refreshUnits = units.filter((u) => {
+      // Refresh candidates travel inside the chunk unit's videos array.
+      const videos = units.flatMap((u) => {
         const m = u.metadata as Record<string, unknown> | undefined; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- test access
-        return m?.isRefresh === true;
+        return Array.isArray(m?.videos) ? m.videos : [];
       });
-      expect(refreshUnits).toHaveLength(1);
-      expect(refreshUnits[0].id).toBe("refresh1");
+      const refreshVideoIds = videos
+        .map((v) => {
+          if (v == null || typeof v !== "object") return null;
+          const r: Record<string, unknown> = { ...v };
+          return r.isRefresh === true && typeof r.videoId === "string" ? r.videoId : null;
+        })
+        .filter((id): id is string => id !== null);
+      expect(refreshVideoIds).toEqual(["refresh1"]);
     });
   });
 
@@ -144,8 +157,8 @@ describe("youtube-community-source", () => {
         ]),
       );
 
-      vi.mocked(mockBq.loadItems).mockReturnValue(
-        Effect.succeed({ insertedCount: 1, skippedCount: 0 }),
+      vi.mocked(mockBq.mergeItems).mockReturnValue(
+        Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 }),
       );
 
       const source = makeYouTubeCommunitySource({
@@ -156,28 +169,19 @@ describe("youtube-community-source", () => {
       });
 
       const result = await Effect.runPromise(
-        source.work(
-          {
-            id: "comm1",
-            metadata: {
-              channelId: "UC-creator",
-              channelTitle: "TCG Creator",
-              isRefresh: false,
-              publishedAt: "2026-06-10T12:00:00Z",
-              title: "Best Charizard Deck Profile 2026",
-            },
-          },
-          { runId: "run-789", source: "youtube-community" },
-        ),
+        source.work(chunkUnit({ isRefresh: false, videoId: "comm1" }), {
+          runId: "run-789",
+          source: "youtube-community",
+        }),
       );
 
       expect(result.rowsWritten).toBe(1);
 
-      const mergeCall = vi.mocked(mockBq.loadItems).mock.calls[0];
+      const mergeCall = vi.mocked(mockBq.mergeItems).mock.calls[0];
       const row = mergeCall[0][0];
       expect(row.content_type).toBe("community_video");
       expect(row.source).toBe("youtube");
-      expect(row.row_id).toBe("youtube:community:comm1:run-789");
+      expect(row.row_id).toBe("youtube:community:comm1");
 
       const meta = row.metadata as Record<string, unknown>; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- test access
       expect(meta.transcript_text).toBe("Today we're looking at Charizard ex");
@@ -189,7 +193,7 @@ describe("youtube-community-source", () => {
       expect(meta.duration_seconds).toBe(765);
 
       // Verify merge keys
-      expect(mergeCall[1]).toEqual(expect.any(String));
+      expect(mergeCall[1]).toEqual(["source_item_id", "source", "content_type"]);
     });
 
     it("skips transcript for refresh-only videos", async () => {
@@ -212,8 +216,68 @@ describe("youtube-community-source", () => {
         ]),
       );
 
-      vi.mocked(mockBq.loadItems).mockReturnValue(
-        Effect.succeed({ insertedCount: 1, skippedCount: 0 }),
+      vi.mocked(mockBq.mergeItems).mockReturnValue(
+        Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 }),
+      );
+
+      const source = makeYouTubeCommunitySource({
+        bqIngest: mockBq,
+        config,
+        transcript: mockTranscript,
+        youtube: mockYouTube,
+      });
+
+      const result = await Effect.runPromise(
+        source.work(chunkUnit({ isRefresh: true, videoId: "refresh1" }), {
+          runId: "run-999",
+          source: "youtube-community",
+        }),
+      );
+
+      expect(result.rowsWritten).toBe(1);
+      // Transcript should NOT have been called for refresh
+      expect(vi.mocked(mockTranscript.getTranscript)).not.toHaveBeenCalled();
+
+      const row = vi.mocked(mockBq.mergeItems).mock.calls[0][0][0];
+      const meta = row.metadata as Record<string, unknown>; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- test access
+      expect(meta.transcript_text).toBeNull();
+    });
+
+    it("writes a whole chunk in ONE batched mergeItems call", async () => {
+      vi.mocked(mockYouTube.getVideoDetails).mockReturnValue(
+        Effect.succeed([
+          {
+            channelId: "UC-creator",
+            channelTitle: "TCG Creator",
+            commentCount: 1,
+            description: "",
+            durationIso: "PT5M",
+            likeCount: 10,
+            publishedAt: "2026-06-10T12:00:00Z",
+            tags: [],
+            thumbnailUrl: "",
+            title: "Best Charizard Deck Profile 2026",
+            videoId: "comm1",
+            viewCount: 100,
+          },
+          {
+            channelId: "UC-creator",
+            channelTitle: "TCG Creator",
+            commentCount: 2,
+            description: "",
+            durationIso: "PT6M",
+            likeCount: 11,
+            publishedAt: "2026-06-11T12:00:00Z",
+            tags: [],
+            thumbnailUrl: "",
+            title: "Dragapult Deck Profile 2026",
+            videoId: "comm2",
+            viewCount: 200,
+          },
+        ]),
+      );
+      vi.mocked(mockBq.mergeItems).mockReturnValue(
+        Effect.succeed({ insertedCount: 0, mergedCount: 2, updatedCount: 0 }),
       );
 
       const source = makeYouTubeCommunitySource({
@@ -225,18 +289,23 @@ describe("youtube-community-source", () => {
 
       const result = await Effect.runPromise(
         source.work(
-          { id: "refresh1", metadata: { isRefresh: true } },
-          { runId: "run-999", source: "youtube-community" },
+          chunkUnit({ isRefresh: false, videoId: "comm1" }, { isRefresh: false, videoId: "comm2" }),
+          { runId: "run-batch", source: "youtube-community" },
         ),
       );
 
-      expect(result.rowsWritten).toBe(1);
-      // Transcript should NOT have been called for refresh
-      expect(vi.mocked(mockTranscript.getTranscript)).not.toHaveBeenCalled();
-
-      const row = vi.mocked(mockBq.loadItems).mock.calls[0][0][0];
-      const meta = row.metadata as Record<string, unknown>; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- test access
-      expect(meta.transcript_text).toBeNull();
+      expect(result.rowsWritten).toBe(2);
+      // One batched API call for details, and ONE DML MERGE job for the chunk.
+      expect(vi.mocked(mockYouTube.getVideoDetails)).toHaveBeenCalledWith(["comm1", "comm2"]);
+      expect(mockBq.mergeItems).toHaveBeenCalledOnce();
+      const [rows, keys] = vi.mocked(mockBq.mergeItems).mock.calls[0];
+      expect(rows).toHaveLength(2);
+      expect(keys).toEqual(["source_item_id", "source", "content_type"]);
+      expect(rows.map((r: { source_item_id: string }) => r.source_item_id)).toEqual(["comm1", "comm2"]);
+      expect(rows.map((r: { row_id: string }) => r.row_id)).toEqual([
+        "youtube:community:comm1",
+        "youtube:community:comm2",
+      ]);
     });
   });
 });

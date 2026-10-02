@@ -119,7 +119,7 @@ export const scenarioPass: Pass<VodAnnotation, DecisionScenario> = {
               b: annotation.match_metadata.player_b,
             },
             prompt_hash: hash,
-            row_id: `${ctx.runId}:scenario:${scenarioId}`,
+            row_id: `scenario:${scenarioId}`,
             run_id: ctx.runId,
             scenario_id: scenarioId,
             source_item_id: annotation.source_item_id,

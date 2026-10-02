@@ -219,7 +219,7 @@ describe("youtube-creators-source", () => {
         { duration: 3000, lang: "en", offset: 0, text: "Turn one," },
         { duration: 2000, lang: "en", offset: 3000, text: "I draw into..." },
       ]));
-      vi.mocked(mockBq.loadItems).mockReturnValue(Effect.succeed({ insertedCount: 1, skippedCount: 0 }));
+      vi.mocked(mockBq.mergeItems).mockReturnValue(Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 }));
 
       const source = makeYouTubeCreatorsSource({
         bqIngest: mockBq,
@@ -245,11 +245,11 @@ describe("youtube-creators-source", () => {
 
       expect(result.rowsWritten).toBe(1);
 
-      const row = vi.mocked(mockBq.loadItems).mock.calls[0][0][0];
+      const row = vi.mocked(mockBq.mergeItems).mock.calls[0][0][0];
       expect(row.content_type).toBe("community_video");
       expect(row.source).toBe("youtube");
       expect(row.category).toBe("video");
-      expect(row.row_id).toBe("youtube:creator:azul1:run-42");
+      expect(row.row_id).toBe("youtube:creator:azul1");
       expect(row.tags).toEqual(["azulgg"]);
 
       const meta = row.metadata as Record<string, unknown>; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- test access
@@ -291,7 +291,7 @@ describe("youtube-creators-source", () => {
       );
 
       expect(result.rowsWritten).toBe(0);
-      expect(vi.mocked(mockBq.loadItems)).not.toHaveBeenCalled();
+      expect(vi.mocked(mockBq.mergeItems)).not.toHaveBeenCalled();
     });
   });
 });

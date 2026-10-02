@@ -19,6 +19,8 @@ import { parseMetagameNames, parseStandings } from "./limitless-play/parse-stand
 
 export const LIMITLESS_PLAY_USER_AGENT = "PokeDojoBot/1.0 (+https://pokedojo.pro)";
 const STANDARD_DECK_SIZE = 60;
+/** Concurrent decklist fetches within one tournament unit. */
+const DECKLIST_FETCH_CONCURRENCY = 20;
 
 interface CompletedTournamentWatermarkEntry {
   readonly date: string;
@@ -38,22 +40,29 @@ interface LimitlessPlayWatermark {
   readonly syncedAt?: string;
 }
 
-interface PlayDecklistMetadata extends Record<string, unknown> {
+/**
+ * One work unit per tournament. Discovery already scrapes standings
+ * tournament-by-tournament, so the whole tournament's decklists travel together
+ * and are written in a single batched MERGE.
+ */
+interface PlayTournamentMetadata extends Record<string, unknown> {
+  readonly date: string;
+  readonly event_tier: "irl" | "online";
+  readonly hex_id: string;
+  readonly name: string;
+  readonly organizer: string;
+  readonly player_count: number;
+  readonly players: readonly TournamentPlayer[];
+}
+
+interface TournamentPlayer extends Record<string, unknown> {
   readonly archetype: string;
   readonly archetype_slug: string;
   readonly country: string;
   readonly decklist_path: string;
-  readonly event_tier: "irl" | "online";
-  readonly organizer: string;
-  readonly placement: number;
-  readonly platform: "online";
+  readonly placing: number;
   readonly player: string;
-  readonly player_count: number;
   readonly player_slug: string;
-  readonly tournament_date: string;
-  readonly tournament_id: string;
-  readonly tournament_name: string;
-  readonly tournament_url: string;
 }
 
 interface TournamentWithTier {
@@ -105,28 +114,32 @@ export const makeLimitlessPlayDecklistSource = (deps: {
           if (params.delayMs > 0) yield* Effect.sleep(Duration.millis(params.delayMs));
           const standingsHtml = yield* fetchText(`${PLAY_BASE}${tournament.standingsPath}`, "standings");
           const standings = parseStandings(standingsHtml);
+          if (standings.length === 0) continue;
 
-          for (const row of standings) {
-            const archetype = metagameNames.get(row.archetypeSlug) ?? titleCaseSlug(row.archetypeSlug);
-            const metadata: PlayDecklistMetadata = {
-              archetype,
-              archetype_slug: row.archetypeSlug,
-              country: row.country,
-              decklist_path: row.decklistPath,
+          // One work unit per TOURNAMENT, not per decklist. Each unit fans out its
+          // own decklists and writes them in a single batched MERGE. Emitting one
+          // unit per decklist instead meant one ~20s DML MERGE job per row — the
+          // dominant driver of ingest cost. See docs/adr/0010-bigquery-upsert-write-path.md
+          units.push({
+            id: tournament.hexId,
+            metadata: {
+              date: tournament.date,
               event_tier: tournament.eventTier,
+              hex_id: tournament.hexId,
+              name: tournament.name,
               organizer: tournament.organizer,
-              placement: row.placing,
-              platform: "online",
-              player: row.player,
               player_count: tournament.playerCount,
-              player_slug: row.playerSlug,
-              tournament_date: tournament.date,
-              tournament_id: tournament.hexId,
-              tournament_name: tournament.name,
-              tournament_url: `${PLAY_BASE}/tournament/${tournament.hexId}`,
-            };
-            units.push({ id: `${tournament.hexId}:${row.playerSlug}`, metadata });
-          }
+              players: standings.map((row) => ({
+                archetype: metagameNames.get(row.archetypeSlug) ?? titleCaseSlug(row.archetypeSlug),
+                archetype_slug: row.archetypeSlug,
+                country: row.country,
+                decklist_path: row.decklistPath,
+                placing: row.placing,
+                player: row.player,
+                player_slug: row.playerSlug,
+              })),
+            } satisfies PlayTournamentMetadata,
+          });
         }
 
         return units;
@@ -143,45 +156,102 @@ export const makeLimitlessPlayDecklistSource = (deps: {
     name: "limitless-play-decklists",
       work: (unit: WorkUnit, ctx: WorkContext) =>
         Effect.gen(function* () {
-          const metadata = readMetadata(unit);
-          const sourceUrl = `${PLAY_BASE}${metadata.decklist_path}`;
-          const html = yield* fetchText(sourceUrl, "decklist").pipe(
-            Effect.mapError((cause) => new WorkError(`Failed to fetch decklist ${unit.id}: ${cause.message}`, cause)),
+          const tournament = readTournamentMetadata(unit);
+          const tournamentUrl = `${PLAY_BASE}/tournament/${tournament.hex_id}`;
+
+          // Fetch every decklist in this tournament concurrently, then write them
+          // all in ONE batched MERGE. Concurrency keeps a large tournament well
+          // inside the Cloud Run request timeout.
+          const outcomes = yield* Effect.all(
+            tournament.players.map((player) =>
+              fetchText(`${PLAY_BASE}${player.decklist_path}`, "decklist").pipe(
+                Effect.map((html) => ({ html, player })),
+                Effect.catchAll((cause) =>
+                  Effect.succeed({ error: `Failed to fetch decklist for ${player.player_slug}: ${cause.message}`, player }),
+                ),
+              ),
+            ),
+            { concurrency: DECKLIST_FETCH_CONCURRENCY },
           );
-          const parsed = parsePlayDecklist(html);
-          const totalCards = parsed.cards.reduce((sum, card) => sum + card.count, 0);
-          // Standard lists are exactly 60; anything else means the markup changed or the parse is partial.
-          if (totalCards !== STANDARD_DECK_SIZE) {
+
+          const failures = outcomes.filter((o) => "error" in o);
+          const rows: RawItemRow[] = [];
+
+          for (const outcome of outcomes) {
+            if ("error" in outcome) continue;
+            const { html, player } = outcome;
+            const parsed = parsePlayDecklist(html);
+            const totalCards = parsed.cards.reduce((sum, card) => sum + card.count, 0);
+            // Standard lists are exactly 60; anything else means the markup
+            // changed or the parse is partial. Skip the bad list rather than
+            // failing the unit — one malformed deck must not discard the
+            // hundreds of good lists batched alongside it.
+            if (totalCards !== STANDARD_DECK_SIZE) {
+              yield* Effect.logWarning(
+                `Decklist ${tournament.hex_id}/${player.player_slug}: expected ${String(STANDARD_DECK_SIZE)} cards, parsed ${String(totalCards)}`,
+              );
+              continue;
+            }
+            const deckData: Record<string, unknown> = {
+              archetype: player.archetype,
+              archetype_slug: player.archetype_slug,
+              cards: parsed.cards,
+              country: player.country,
+              decklist_path: player.decklist_path,
+              event_tier: tournament.event_tier,
+              organizer: tournament.organizer,
+              placement: player.placing,
+              platform: "online",
+              player: player.player,
+              player_count: tournament.player_count,
+              player_slug: player.player_slug,
+              source_url: `${PLAY_BASE}${player.decklist_path}`,
+              total_cards: totalCards,
+              tournament_date: tournament.date,
+              tournament_id: tournament.hex_id,
+              tournament_name: tournament.name,
+              tournament_url: tournamentUrl,
+              variant_id: null,
+              variant_name: player.archetype,
+            };
+            rows.push({
+              category: "meta-analysis",
+              content_hash: stableContentHash(deckData),
+              content_type: "deck_list",
+              ingested_at: new Date().toISOString(),
+              metadata: deckData,
+              published_at: new Date(tournament.date).toISOString(),
+              // Identity must stay stable across runs — run-scoped row_id defeats
+              // de-duplication entirely (ADR 0010, rule 2).
+              row_id: `limitless:play:${tournament.hex_id}:${player.player_slug}`,
+              run_id: ctx.runId,
+              source: "limitless",
+              source_item_id: `${tournament.hex_id}:${player.player_slug}`,
+              tags: [player.archetype_slug],
+              title: `${player.archetype} by ${player.player} (${String(player.placing)} - ${tournament.name})`,
+            });
+          }
+
+          if (rows.length > 0) {
+            yield* deps.bqIngest
+              .mergeItems(rows, ["source_item_id", "source", "content_type"])
+              .pipe(Effect.mapError((cause) => new WorkError(`BigQuery merge failed: ${cause.message}`, cause)));
+          }
+
+          // Any fetch failure fails the unit so the tournament is retried. Rows
+          // already merged are upserted, not duplicated, so the retry is safe.
+          if (failures.length > 0) {
             return yield* Effect.fail(
-              new WorkError(`Decklist ${unit.id}: expected ${String(STANDARD_DECK_SIZE)} cards, parsed ${String(totalCards)}`),
+              new WorkError(
+                `Tournament ${tournament.hex_id}: ${String(failures.length)}/${String(tournament.players.length)} decklist fetches failed (${failures
+                  .map((f) => ("error" in f ? f.error : ""))
+                  .slice(0, 3)
+                  .join("; ")})`,
+              ),
             );
           }
-          const deckData: Record<string, unknown> = {
-            ...metadata,
-            cards: parsed.cards,
-            source_url: sourceUrl,
-            total_cards: totalCards,
-            variant_id: null,
-            variant_name: metadata.archetype,
-          };
-          const row: RawItemRow = {
-            category: "meta-analysis",
-            content_hash: stableContentHash(deckData),
-            content_type: "deck_list",
-            ingested_at: new Date().toISOString(),
-            metadata: deckData,
-            published_at: new Date(metadata.tournament_date).toISOString(),
-            row_id: `limitless:play:${unit.id}:${ctx.runId}`,
-            run_id: ctx.runId,
-            source: "limitless",
-            source_item_id: unit.id,
-            tags: [metadata.archetype_slug],
-            title: `${metadata.archetype} by ${metadata.player} (${String(metadata.placement)} - ${metadata.tournament_name})`,
-          };
-          const result = yield* deps.bqIngest.mergeItems([row], ["source_item_id", "source", "content_type"]).pipe(
-            Effect.mapError((cause) => new WorkError(`BigQuery merge failed: ${cause.message}`, cause)),
-          );
-          return { rowsWritten: result.mergedCount };
+
+          return { rowsWritten: rows.length };
         }),
   });
 
@@ -212,27 +282,6 @@ function computeCompletedTournamentWatermark(run: IngestRun, succeededIds: reado
   return { completedTournamentIds: [...byId.values()], syncedAt: new Date().toISOString() };
 }
 
-function fallbackMetadata(unitId: string): PlayDecklistMetadata {
-  const tournamentId = unitId.split(":")[0];
-  return {
-    archetype: "Unknown",
-    archetype_slug: "unknown",
-    country: "",
-    decklist_path: "",
-    event_tier: "online",
-    organizer: "",
-    placement: 0,
-    platform: "online",
-    player: "Unknown",
-    player_count: 0,
-    player_slug: "",
-    tournament_date: new Date().toISOString().slice(0, 10),
-    tournament_id: tournamentId,
-    tournament_name: "Unknown",
-    tournament_url: `${PLAY_BASE}/tournament/${tournamentId}`,
-  };
-}
-
 function fetchText(url: string, label: string): Effect.Effect<string, Error> {
   return Effect.gen(function* () {
     const res = yield* Effect.tryPromise({
@@ -245,6 +294,16 @@ function fetchText(url: string, label: string): Effect.Effect<string, Error> {
       try: () => res.text(),
     });
   });
+}
+
+function isTournamentPlayer(value: unknown): value is TournamentPlayer {
+  if (value == null || typeof value !== "object") return false;
+  const record: Record<string, unknown> = { ...value };
+  return (
+    typeof record.decklist_path === "string" &&
+    typeof record.player_slug === "string" &&
+    typeof record.archetype_slug === "string"
+  );
 }
 
 function normalizeParams(params: unknown): Required<LimitlessPlayDecklistParams> {
@@ -284,27 +343,37 @@ function readDiscoveredIds(run: IngestRun): readonly string[] {
   return raw.filter((id): id is string => typeof id === "string");
 }
 
-function readMetadata(unit: WorkUnit): PlayDecklistMetadata {
-  const meta = unit.metadata;
-  if (meta == null) return fallbackMetadata(unit.id);
+function readTournamentMetadata(unit: WorkUnit): PlayTournamentMetadata {
+  const raw = unit.metadata;
+  if (raw != null && typeof raw === "object") {
+    const record: Record<string, unknown> = { ...raw };
+    const players = record.players;
+    if (Array.isArray(players)) {
+      const parsedPlayers = players.filter(isTournamentPlayer);
+      if (parsedPlayers.length > 0) {
+        return {
+          date: typeof record.date === "string" ? record.date : new Date().toISOString().slice(0, 10),
+          event_tier: record.event_tier === "irl" ? "irl" : "online",
+          hex_id: typeof record.hex_id === "string" ? record.hex_id : unit.id,
+          name: typeof record.name === "string" ? record.name : "Unknown",
+          organizer: typeof record.organizer === "string" ? record.organizer : "",
+          player_count: typeof record.player_count === "number" ? record.player_count : parsedPlayers.length,
+          players: parsedPlayers,
+        };
+      }
+    }
+  }
   return {
-    archetype: typeof meta.archetype === "string" ? meta.archetype : "Unknown",
-    archetype_slug: typeof meta.archetype_slug === "string" ? meta.archetype_slug : "unknown",
-    country: typeof meta.country === "string" ? meta.country : "",
-    decklist_path: typeof meta.decklist_path === "string" ? meta.decklist_path : "",
-    event_tier: meta.event_tier === "irl" ? "irl" : "online",
-    organizer: typeof meta.organizer === "string" ? meta.organizer : "",
-    placement: typeof meta.placement === "number" ? meta.placement : 0,
-    platform: "online",
-    player: typeof meta.player === "string" ? meta.player : "Unknown",
-    player_count: typeof meta.player_count === "number" ? meta.player_count : 0,
-    player_slug: typeof meta.player_slug === "string" ? meta.player_slug : "",
-    tournament_date: typeof meta.tournament_date === "string" ? meta.tournament_date : new Date().toISOString().slice(0, 10),
-    tournament_id: typeof meta.tournament_id === "string" ? meta.tournament_id : unit.id.split(":")[0],
-    tournament_name: typeof meta.tournament_name === "string" ? meta.tournament_name : "Unknown",
-    tournament_url: typeof meta.tournament_url === "string" ? meta.tournament_url : `${PLAY_BASE}/tournament/${unit.id.split(":")[0]}`,
+    date: new Date().toISOString().slice(0, 10),
+    event_tier: "online",
+    hex_id: unit.id,
+    name: "Unknown",
+    organizer: "",
+    player_count: 0,
+    players: [],
   };
 }
+
 
 function readWatermark(run: IngestRun | null): LimitlessPlayWatermark {
   if (run?.watermark == null) return {};

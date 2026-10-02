@@ -31,6 +31,30 @@ const config = {
   ],
 };
 
+const VID1 = {
+  channelId: "UC123",
+  channelTitle: "Play! Pokémon",
+  publishedAt: "2026-05-16T12:00:00Z",
+  title: "Player A vs Player B - Pokémon TCG Finals | 2026 Utrecht Regional Championships",
+  videoId: "vid1",
+};
+
+const VID2 = {
+  channelId: "UC123",
+  channelTitle: "Play! Pokémon",
+  publishedAt: "2026-05-16T13:00:00Z",
+  title: "Pokémon TCG Match",
+  videoId: "vid2",
+};
+
+/** A work unit is now a chunk of videos, written in one batched MERGE. */
+function batchUnit(...videos: readonly Record<string, unknown>[]) {
+  return {
+    id: "pl1:0",
+    metadata: { playlistId: "pl1", videos },
+  };
+}
+
 describe("youtube-vod-source", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -75,11 +99,21 @@ describe("youtube-vod-source", () => {
         source.discover({ lastRun: null, params: {} }),
       );
 
+      // ONE unit per chunk of videos, not per video — a chunk writes in a single
+      // batched MERGE instead of one ~20s DML job per video.
       expect(units).toHaveLength(1);
-      expect(units[0].id).toBe("vid1");
+      expect(units[0].metadata).toMatchObject({
+        playlistId: config.playlistIds[0],
+        videos: [
+          expect.objectContaining({
+            title: "Player A vs Player B - Pokémon TCG Finals | 2026 Utrecht Regional Championships",
+            videoId: "vid1",
+          }),
+        ],
+      });
     });
 
-    it("skips previously processed video IDs", async () => {
+    it("skips chunks already recorded in the watermark", async () => {
       vi.mocked(mockYouTube.getPlaylistItems).mockReturnValue(
         Effect.succeed({
           items: [
@@ -114,7 +148,7 @@ describe("youtube-vod-source", () => {
         source: "youtube-vods",
         startedAt: new Date(),
         status: "completed" as const,
-        watermark: { processedVideoIds: ["vid1"], syncedAt: "2026-05-15T00:00:00Z" },
+        watermark: { processedIds: [`${config.playlistIds[0]}:0`], syncedAt: "2026-05-15T00:00:00Z" },
       };
 
       const units = await Effect.runPromise(
@@ -165,18 +199,7 @@ describe("youtube-vod-source", () => {
       });
 
       const result = await Effect.runPromise(
-        source.work(
-          {
-            id: "vid1",
-            metadata: {
-              channelId: "UC123",
-              channelTitle: "Play! Pokémon",
-              publishedAt: "2026-05-16T12:00:00Z",
-              title: "Player A vs Player B - Pokémon TCG Finals | 2026 Utrecht Regional Championships",
-            },
-          },
-          { runId: "run-123", source: "youtube-vods" },
-        ),
+        source.work(batchUnit(VID1), { runId: "run-123", source: "youtube-vods" }),
       );
 
       expect(result.rowsWritten).toBe(1);
@@ -241,21 +264,11 @@ describe("youtube-vod-source", () => {
       });
 
       await Effect.runPromise(
-        source.work(
-          {
-            id: "vid1",
-            metadata: {
-              channelId: "UC123",
-              channelTitle: "Play! Pokémon",
-              publishedAt: "2026-05-16T12:00:00Z",
-              title: "Player A vs Player B - Pokémon TCG Finals | 2026 Utrecht Regional Championships",
-            },
-          },
-          { runId: "run-123", source: "youtube-vods" },
-        ),
+        source.work(batchUnit(VID1), { runId: "run-123", source: "youtube-vods" }),
       );
 
       expect(mockBq.mergeItems).toHaveBeenCalledOnce();
+      // streaming insert is banned: it is not an upsert (ADR 0010, rule 1)
       expect(mockBq.loadItems).not.toHaveBeenCalled();
 
       const mergeCall = vi.mocked(mockBq.mergeItems).mock.calls[0];
@@ -263,6 +276,70 @@ describe("youtube-vod-source", () => {
       expect(mergeKeys).toContain("source");
       expect(mergeKeys).toContain("source_item_id");
       expect(mergeKeys).toContain("content_type");
+    });
+
+    it("writes a whole chunk of videos in ONE batched mergeItems call", async () => {
+      vi.mocked(mockYouTube.getVideoDetails).mockReturnValue(
+        Effect.succeed([
+          {
+            channelId: "UC123",
+            channelTitle: "Play! Pokémon",
+            commentCount: 0,
+            description: "",
+            durationIso: "PT5M",
+            likeCount: 10,
+            publishedAt: "2026-05-16T12:00:00Z",
+            tags: [],
+            thumbnailUrl: "",
+            title: "Pokémon TCG Finals",
+            videoId: "vid1",
+            viewCount: 100,
+          },
+          {
+            channelId: "UC123",
+            channelTitle: "Play! Pokémon",
+            commentCount: 0,
+            description: "",
+            durationIso: "PT6M",
+            likeCount: 11,
+            publishedAt: "2026-05-16T13:00:00Z",
+            tags: [],
+            thumbnailUrl: "",
+            title: "Pokémon TCG Match",
+            videoId: "vid2",
+            viewCount: 200,
+          },
+        ]),
+      );
+      vi.mocked(mockTranscript.getTranscript).mockReturnValue(Effect.succeed(null));
+      vi.mocked(mockBq.mergeItems).mockReturnValue(
+        Effect.succeed({ insertedCount: 2, mergedCount: 2, updatedCount: 0 }),
+      );
+
+      const source = makeYouTubeVodSource({
+        bqIngest: mockBq,
+        config,
+        transcript: mockTranscript,
+        youtube: mockYouTube,
+      });
+
+      const result = await Effect.runPromise(
+        source.work(batchUnit(VID1, VID2), { runId: "run-batch", source: "youtube-vods" }),
+      );
+
+      expect(result.rowsWritten).toBe(2);
+      // One batched API call for details, and ONE DML MERGE job for the chunk.
+      expect(mockYouTube.getVideoDetails).toHaveBeenCalledWith(["vid1", "vid2"]);
+      expect(mockBq.mergeItems).toHaveBeenCalledOnce();
+      const [rows, keys] = vi.mocked(mockBq.mergeItems).mock.calls[0];
+      expect(rows).toHaveLength(2);
+      expect(keys).toEqual(["source", "source_item_id", "content_type"]);
+      expect(rows.map((r: { source_item_id: string }) => r.source_item_id)).toEqual(["vid1", "vid2"]);
+      // row_id must stay stable across runs (ADR 0010, rule 2).
+      expect(rows.map((r: { row_id: string }) => r.row_id)).toEqual([
+        "youtube:vod:vid1",
+        "youtube:vod:vid2",
+      ]);
     });
 
     it("handles missing transcript gracefully", async () => {
@@ -298,10 +375,7 @@ describe("youtube-vod-source", () => {
       });
 
       const result = await Effect.runPromise(
-        source.work(
-          { id: "vid2", metadata: { title: "Pokémon TCG Match" } },
-          { runId: "run-456", source: "youtube-vods" },
-        ),
+        source.work(batchUnit(VID2), { runId: "run-456", source: "youtube-vods" }),
       );
 
       expect(result.rowsWritten).toBe(1);

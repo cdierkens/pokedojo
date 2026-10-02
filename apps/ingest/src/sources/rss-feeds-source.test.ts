@@ -59,6 +59,11 @@ const mockBq: BigQueryIngest = {
   mergeItems: vi.fn(),
 };
 
+/** A work unit is now a chunk of feed items, written in one batched MERGE. */
+function chunkUnit(...items: readonly Record<string, unknown>[]) {
+  return { id: "chunk-1", metadata: { items } };
+}
+
 describe("rss-feeds-source", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -80,12 +85,16 @@ describe("rss-feeds-source", () => {
       const units = await Effect.runPromise(source.discover({ lastRun: null, params: {} }));
 
       expect(fetchFn).toHaveBeenCalledTimes(2);
-      expect(units).toHaveLength(2);
+      // Items are chunked: both fixtures fit in one batch unit.
+      expect(units).toHaveLength(1);
       // Unit id must be a Firestore-safe hash — raw URLs contain "//", which
       // is invalid in Firestore document paths
       expect(units[0].id).toMatch(/^[a-f0-9]{64}$/);
       expect(units[0].metadata).toMatchObject({
-        itemId: "https://celiosnetwork.substack.com/p/post-rotation-primer",
+        items: [
+          expect.objectContaining({ itemId: "https://celiosnetwork.substack.com/p/post-rotation-primer" }),
+          expect.objectContaining({ itemId: "https://podcasters.spotify.com/pod/show/metapodtcg/episodes/294" }),
+        ],
       });
     });
 
@@ -105,37 +114,34 @@ describe("rss-feeds-source", () => {
 
   describe("work", () => {
     it("writes a substack article row with body text", async () => {
-      vi.mocked(mockBq.loadItems).mockReturnValue(Effect.succeed({ insertedCount: 1, skippedCount: 0 }));
+      vi.mocked(mockBq.mergeItems).mockReturnValue(Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 }));
 
       const source = makeRssFeedsSource({ bqIngest: mockBq, config });
 
       const result = await Effect.runPromise(
         source.work(
-          {
-            id: "https://celiosnetwork.substack.com/p/post-rotation-primer",
-            metadata: {
-              author: "Luke Morsa",
-              contentHtml: "<p>Rotation changes the format.</p>",
-              enclosureUrl: null,
-              feedKey: "celios-network",
-              feedName: "Celio's Network",
-              itemId: "https://celiosnetwork.substack.com/p/post-rotation-primer",
-              link: "https://celiosnetwork.substack.com/p/post-rotation-primer",
-              publishedAt: "2026-09-05T04:00:00.000Z",
-              title: "Post Rotation Primer",
-            },
-          },
+          chunkUnit({
+            author: "Luke Morsa",
+            contentHtml: "<p>Rotation changes the format.</p>",
+            enclosureUrl: null,
+            feedKey: "celios-network",
+            feedName: "Celio's Network",
+            itemId: "https://celiosnetwork.substack.com/p/post-rotation-primer",
+            link: "https://celiosnetwork.substack.com/p/post-rotation-primer",
+            publishedAt: "2026-09-05T04:00:00.000Z",
+            title: "Post Rotation Primer",
+          }),
           { runId: "run-1", source: "rss-feeds" },
         ),
       );
 
       expect(result.rowsWritten).toBe(1);
 
-      const row = vi.mocked(mockBq.loadItems).mock.calls[0][0][0];
+      const row = vi.mocked(mockBq.mergeItems).mock.calls[0][0][0];
       expect(row.source).toBe("rss");
       expect(row.content_type).toBe("article");
       expect(row.category).toBe("strategy");
-      expect(row.row_id).toBe("rss:https://celiosnetwork.substack.com/p/post-rotation-primer:run-1");
+      expect(row.row_id).toBe("rss:https://celiosnetwork.substack.com/p/post-rotation-primer");
       expect(row.source_item_id).toBe("https://celiosnetwork.substack.com/p/post-rotation-primer");
 
       const meta = row.metadata as Record<string, unknown>; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- test access
@@ -145,39 +151,85 @@ describe("rss-feeds-source", () => {
     });
 
     it("writes a podcast row with enclosure url", async () => {
-      vi.mocked(mockBq.loadItems).mockReturnValue(Effect.succeed({ insertedCount: 1, skippedCount: 0 }));
+      vi.mocked(mockBq.mergeItems).mockReturnValue(Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 }));
 
       const source = makeRssFeedsSource({ bqIngest: mockBq, config });
 
       const result = await Effect.runPromise(
         source.work(
-          {
-            id: "https://podcasters.spotify.com/pod/show/metapodtcg/episodes/294",
-            metadata: {
-              author: null,
-              contentHtml: "<p>This week we break down Worlds.</p>",
-              enclosureUrl: "https://anchor.fm/s/238c39d0/podcast/play/audio.mp3",
-              feedKey: "metapod",
-              feedName: "Meta Pod",
-              itemId: "https://podcasters.spotify.com/pod/show/metapodtcg/episodes/294",
-              link: "https://podcasters.spotify.com/pod/show/metapodtcg/episodes/294",
-              publishedAt: "2026-09-02T08:00:00.000Z",
-              title: "Worlds of Doom",
-            },
-          },
+          chunkUnit({
+            author: null,
+            contentHtml: "<p>This week we break down Worlds.</p>",
+            enclosureUrl: "https://anchor.fm/s/238c39d0/podcast/play/audio.mp3",
+            feedKey: "metapod",
+            feedName: "Meta Pod",
+            itemId: "https://podcasters.spotify.com/pod/show/metapodtcg/episodes/294",
+            link: "https://podcasters.spotify.com/pod/show/metapodtcg/episodes/294",
+            publishedAt: "2026-09-02T08:00:00.000Z",
+            title: "Worlds of Doom",
+          }),
           { runId: "run-2", source: "rss-feeds" },
         ),
       );
 
       expect(result.rowsWritten).toBe(1);
 
-      const row = vi.mocked(mockBq.loadItems).mock.calls[0][0][0];
+      const row = vi.mocked(mockBq.mergeItems).mock.calls[0][0][0];
       expect(row.content_type).toBe("podcast");
       expect(row.category).toBe("meta-analysis");
       expect(row.source_item_id).toBe("https://podcasters.spotify.com/pod/show/metapodtcg/episodes/294");
 
       const meta = row.metadata as Record<string, unknown>; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- test access
       expect(meta.enclosure_url).toBe("https://anchor.fm/s/238c39d0/podcast/play/audio.mp3");
+    });
+
+    it("writes a whole chunk in ONE batched mergeItems call", async () => {
+      vi.mocked(mockBq.mergeItems).mockReturnValue(
+        Effect.succeed({ insertedCount: 0, mergedCount: 2, updatedCount: 0 }),
+      );
+
+      const source = makeRssFeedsSource({ bqIngest: mockBq, config });
+
+      const result = await Effect.runPromise(
+        source.work(
+          chunkUnit(
+            {
+              author: "Luke Morsa",
+              contentHtml: "<p>Rotation changes the format.</p>",
+              enclosureUrl: null,
+              feedKey: "celios-network",
+              feedName: "Celio's Network",
+              itemId: "item-a",
+              link: "https://celiosnetwork.substack.com/p/post-rotation-primer",
+              publishedAt: "2026-09-05T04:00:00.000Z",
+              title: "Post Rotation Primer",
+            },
+            {
+              author: null,
+              contentHtml: "<p>This week we break down Worlds.</p>",
+              enclosureUrl: "https://anchor.fm/s/238c39d0/podcast/play/audio.mp3",
+              feedKey: "metapod",
+              feedName: "Meta Pod",
+              itemId: "item-b",
+              link: "https://podcasters.spotify.com/pod/show/metapodtcg/episodes/294",
+              publishedAt: "2026-09-02T08:00:00.000Z",
+              title: "Worlds of Doom",
+            },
+          ),
+          { runId: "run-batch", source: "rss-feeds" },
+        ),
+      );
+
+      expect(result.rowsWritten).toBe(2);
+      // One DML MERGE job for the chunk, not one per feed item.
+      expect(mockBq.mergeItems).toHaveBeenCalledOnce();
+      const [rows, keys] = vi.mocked(mockBq.mergeItems).mock.calls[0];
+      expect(rows).toHaveLength(2);
+      expect(keys).toEqual(["source_item_id", "source", "content_type"]);
+      expect(rows.map((r: { source_item_id: string }) => r.source_item_id)).toEqual(["item-a", "item-b"]);
+      expect(rows.map((r: { row_id: string }) => r.row_id)).toEqual(["rss:item-a", "rss:item-b"]);
+      // Each item keeps its own feed's category/content_type.
+      expect(rows.map((r: { content_type: string }) => r.content_type)).toEqual(["article", "podcast"]);
     });
   });
 });

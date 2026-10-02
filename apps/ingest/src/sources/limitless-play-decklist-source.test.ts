@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 
 import { makeLimitlessPlayDecklistSource } from "./limitless-play-decklist-source.js";
+import { parseStandings } from "./limitless-play/parse-standings.js";
 
 const bqIngest = {
   mergeItems: vi.fn(() => Effect.succeed({ insertedCount: 1, mergedCount: 1, updatedCount: 0 })),
@@ -14,6 +15,36 @@ const LISTING_HTML = `
 const EMPTY_LISTING_HTML = "<table></table>";
 const METAGAME_HTML = `<table><tr><td></td><td>14</td><td>Dragapult</td><td>13.33%</td><td><a href="/tournament/6aad6f9ce905c1db687444f5/metagame/dragapult-ex">View</a></td></tr></table>`;
 const STANDINGS_HTML = `<table><tr data-placing="1" data-name="BubbleKai" data-country="US"><td><a href="/tournament/6aad6f9ce905c1db687444f5/player/bubblekai">BubbleKai</a></td><td><a href="/tournament/6aad6f9ce905c1db687444f5/metagame/dragapult-ex">Dragapult</a></td><td><a href="/tournament/6aad6f9ce905c1db687444f5/player/bubblekai/decklist">Decklist</a></td></tr></table>`;
+
+const TWO_PLAYER_STANDINGS = `<table>
+  <tr data-placing="1" data-name="BubbleKai" data-country="US"><td><a href="/tournament/6aad6f9ce905c1db687444f5/player/bubblekai">BubbleKai</a></td><td><a href="/tournament/6aad6f9ce905c1db687444f5/metagame/dragapult-ex">Dragapult</a></td><td><a href="/tournament/6aad6f9ce905c1db687444f5/player/bubblekai/decklist">Decklist</a></td></tr>
+  <tr data-placing="2" data-name="SecondPlayer" data-country="JP"><td><a href="/tournament/6aad6f9ce905c1db687444f5/player/second">SecondPlayer</a></td><td><a href="/tournament/6aad6f9ce905c1db687444f5/metagame/dragapult-ex">Dragapult</a></td><td><a href="/tournament/6aad6f9ce905c1db687444f5/player/second/decklist">Decklist</a></td></tr>
+</table>`;
+
+const GOOD_DECKLIST_HTML = `<div class="decklist"><div class="column"><div class="cards"><div class="heading">Pokémon (60)</div><p><a href="https://limitlesstcg.com/cards/MEG/104">60 Mega Kangaskhan ex (MEG-104)</a></p></div></div></div>`;
+
+function tournamentUnit(standings: string) {
+  return {
+    id: "6aad6f9ce905c1db687444f5",
+    metadata: {
+      date: "2026-09-19",
+      event_tier: "online",
+      hex_id: "6aad6f9ce905c1db687444f5",
+      name: "PokeMagee Weekly",
+      organizer: "MageeTCG Weekly",
+      player_count: 105,
+      players: parseStandings(standings).map((row) => ({
+        archetype: "Dragapult",
+        archetype_slug: row.archetypeSlug,
+        country: row.country,
+        decklist_path: row.decklistPath,
+        placing: row.placing,
+        player: row.player,
+        player_slug: row.playerSlug,
+      })),
+    },
+  };
+}
 
 describe("limitless-play-decklists discover", () => {
   it("discovers online and irl tournament decklist units with metadata", async () => {
@@ -30,25 +61,29 @@ describe("limitless-play-decklists discover", () => {
     const source = makeLimitlessPlayDecklistSource({ bqIngest });
     const units = await Effect.runPromise(source.discover({ lastRun: null, params: { delayMs: 0, maxPages: 2 } }));
 
+    // ONE unit per tournament, carrying every decklist. Emitting one unit per
+    // decklist meant one ~20s DML MERGE job per row.
     expect(units).toEqual([
       {
-        id: "6aad6f9ce905c1db687444f5:bubblekai",
+        id: "6aad6f9ce905c1db687444f5",
         metadata: {
-          archetype: "Dragapult",
-          archetype_slug: "dragapult-ex",
-          country: "US",
-          decklist_path: "/tournament/6aad6f9ce905c1db687444f5/player/bubblekai/decklist",
+          date: "2026-09-19",
           event_tier: "online",
+          hex_id: "6aad6f9ce905c1db687444f5",
+          name: "PokeMagee Weekly",
           organizer: "MageeTCG Weekly",
-          placement: 1,
-          platform: "online",
-          player: "BubbleKai",
           player_count: 105,
-          player_slug: "bubblekai",
-          tournament_date: "2026-09-19",
-          tournament_id: "6aad6f9ce905c1db687444f5",
-          tournament_name: "PokeMagee Weekly",
-          tournament_url: "https://play.limitlesstcg.com/tournament/6aad6f9ce905c1db687444f5",
+          players: [
+            {
+              archetype: "Dragapult",
+              archetype_slug: "dragapult-ex",
+              country: "US",
+              decklist_path: "/tournament/6aad6f9ce905c1db687444f5/player/bubblekai/decklist",
+              placing: 1,
+              player: "BubbleKai",
+              player_slug: "bubblekai",
+            },
+          ],
         },
       },
     ]);
@@ -70,7 +105,9 @@ describe("limitless-play-decklists discover", () => {
     const units = await Effect.runPromise(source.discover({ lastRun: null, params: { delayMs: 0, maxPages: 2 } }));
 
     expect(units).toHaveLength(1);
-    expect(units[0].metadata).toMatchObject({ archetype: "Dragapult Ex", archetype_slug: "dragapult-ex" });
+    expect(units[0].metadata).toMatchObject({
+      players: [expect.objectContaining({ archetype: "Dragapult Ex", archetype_slug: "dragapult-ex" })],
+    });
 
     vi.unstubAllGlobals();
   });
@@ -108,78 +145,113 @@ describe("limitless-play-decklists discover", () => {
     const units = await Effect.runPromise(source.discover({ lastRun: null, params: { delayMs: 0, maxPages: 2 } }));
 
     expect(units).toHaveLength(1);
-    expect(units[0].id).toBe("100aaaaaaaaaaaaaaaaaaaaaaa:bubblekai");
+    expect(units[0].id).toBe("100aaaaaaaaaaaaaaaaaaaaaaa");
 
     vi.unstubAllGlobals();
   });
 
-  it("writes parsed decklists with mergeItems", async () => {
+  it("writes a whole tournament in ONE batched mergeItems call", async () => {
+    const twoDecklists = `<table>
+      <tr data-placing="1" data-name="BubbleKai" data-country="US"><td><a href="/tournament/6aad6f9ce905c1db687444f5/player/bubblekai">BubbleKai</a></td><td><a href="/tournament/6aad6f9ce905c1db687444f5/metagame/dragapult-ex">Dragapult</a></td><td><a href="/tournament/6aad6f9ce905c1db687444f5/player/bubblekai/decklist">Decklist</a></td></tr>
+      <tr data-placing="2" data-name="SecondPlayer" data-country="JP"><td><a href="/tournament/6aad6f9ce905c1db687444f5/player/second">SecondPlayer</a></td><td><a href="/tournament/6aad6f9ce905c1db687444f5/metagame/dragapult-ex">Dragapult</a></td><td><a href="/tournament/6aad6f9ce905c1db687444f5/player/second/decklist">Decklist</a></td></tr>
+    </table>`;
     const decklistHtml = `<div class="decklist"><div class="column"><div class="cards"><div class="heading">Pokémon (60)</div><p><a href="https://limitlesstcg.com/cards/MEG/104">60 Mega Kangaskhan ex (MEG-104)</a></p></div></div></div>`;
     vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ ok: true, text: () => Promise.resolve(decklistHtml) })));
     bqIngest.mergeItems.mockClear();
 
     const source = makeLimitlessPlayDecklistSource({ bqIngest });
-    const result = await Effect.runPromise(source.work({
-      id: "6aad6f9ce905c1db687444f5:bubblekai",
-      metadata: {
-        archetype: "Dragapult",
-        archetype_slug: "dragapult-ex",
-        country: "US",
-        decklist_path: "/tournament/6aad6f9ce905c1db687444f5/player/bubblekai/decklist",
-        event_tier: "online",
-        organizer: "MageeTCG Weekly",
-        placement: 1,
-        platform: "online",
-        player: "BubbleKai",
-        player_count: 105,
-        player_slug: "bubblekai",
-        tournament_date: "2026-09-19",
-        tournament_id: "6aad6f9ce905c1db687444f5",
-        tournament_name: "PokeMagee Weekly",
-        tournament_url: "https://play.limitlesstcg.com/tournament/6aad6f9ce905c1db687444f5",
-      },
-    }, { runId: "run-1", source: "limitless-play-decklists" }));
+    const result = await Effect.runPromise(source.work(tournamentUnit(twoDecklists), {
+      runId: "run-1",
+      source: "limitless-play-decklists",
+    }));
 
-    expect(result.rowsWritten).toBe(1);
-    expect(bqIngest.mergeItems).toHaveBeenCalledWith([
-      expect.objectContaining({
-        category: "meta-analysis",
-        content_type: "deck_list",
-        row_id: "limitless:play:6aad6f9ce905c1db687444f5:bubblekai:run-1",
-        source: "limitless",
-        source_item_id: "6aad6f9ce905c1db687444f5:bubblekai",
-        tags: ["dragapult-ex"],
-      }),
-    ], ["source_item_id", "source", "content_type"]);
-    expect(bqIngest.mergeItems).toHaveBeenCalledWith([
-      expect.objectContaining({
-        metadata: expect.objectContaining({
-          cards: [{ category: "pokemon", count: 60, name: "Mega Kangaskhan ex", number: "104", set: "MEG" }],
-          source_url: "https://play.limitlesstcg.com/tournament/6aad6f9ce905c1db687444f5/player/bubblekai/decklist",
-          total_cards: 60,
-          variant_id: null,
-          variant_name: "Dragapult",
+    expect(result.rowsWritten).toBe(2);
+    // One call, two rows — not two calls.
+    expect(bqIngest.mergeItems).toHaveBeenCalledTimes(1);
+    expect(bqIngest.mergeItems).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          category: "meta-analysis",
+          content_type: "deck_list",
+          // row_id must NOT embed runId, or de-duplication never engages (ADR 0010).
+          row_id: "limitless:play:6aad6f9ce905c1db687444f5:bubblekai",
+          source: "limitless",
+          source_item_id: "6aad6f9ce905c1db687444f5:bubblekai",
+          tags: ["dragapult-ex"],
         }),
-      }),
-    ], ["source_item_id", "source", "content_type"]);
+        expect.objectContaining({
+          row_id: "limitless:play:6aad6f9ce905c1db687444f5:second",
+          source_item_id: "6aad6f9ce905c1db687444f5:second",
+        }),
+      ],
+      ["source_item_id", "source", "content_type"],
+    );
+    // Both rows travel in the single call; each keeps its own parsed cards.
+    expect(bqIngest.mergeItems).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          metadata: expect.objectContaining({
+            cards: [{ category: "pokemon", count: 60, name: "Mega Kangaskhan ex", number: "104", set: "MEG" }],
+            source_url: "https://play.limitlesstcg.com/tournament/6aad6f9ce905c1db687444f5/player/bubblekai/decklist",
+            total_cards: 60,
+            variant_id: null,
+            variant_name: "Dragapult",
+          }),
+        }),
+        expect.objectContaining({
+          metadata: expect.objectContaining({
+            placement: 2,
+            source_url: "https://play.limitlesstcg.com/tournament/6aad6f9ce905c1db687444f5/player/second/decklist",
+          }),
+        }),
+      ],
+      ["source_item_id", "source", "content_type"],
+    );
 
     vi.unstubAllGlobals();
   });
 
-  it("fails a partially parsed decklist instead of writing it", async () => {
-    const partialHtml = `<div class="decklist"><div class="column"><div class="cards"><div class="heading">Pokémon (1)</div><p><a href="https://limitlesstcg.com/cards/MEG/104">1 Mega Kangaskhan ex (MEG-104)</a></p></div></div></div>`;
-    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ ok: true, text: () => Promise.resolve(partialHtml) })));
+  it("skips a malformed decklist without discarding the rest of the tournament", async () => {
+    // One bad list must not discard the hundreds of good lists batched with it.
+    const decklistHtml = (url: string) =>
+      url.includes("/second/")
+        ? `<div class="decklist"><div class="column"><div class="cards"><div class="heading">Pokémon (1)</div><p><a href="https://limitlesstcg.com/cards/MEG/104">1 Mega Kangaskhan ex (MEG-104)</a></p></div></div></div>`
+        : `<div class="decklist"><div class="column"><div class="cards"><div class="heading">Pokémon (60)</div><p><a href="https://limitlesstcg.com/cards/MEG/104">60 Mega Kangaskhan ex (MEG-104)</a></p></div></div></div>`;
+    vi.stubGlobal("fetch", vi.fn((url: string) => Promise.resolve({ ok: true, text: () => Promise.resolve(decklistHtml(url)) })));
     bqIngest.mergeItems.mockClear();
 
     const source = makeLimitlessPlayDecklistSource({ bqIngest });
-    const exit = await Effect.runPromiseExit(source.work({
-      id: "6aad6f9ce905c1db687444f5:bubblekai",
-      metadata: { decklist_path: "/tournament/6aad6f9ce905c1db687444f5/player/bubblekai/decklist" },
-    }, { runId: "run-1", source: "limitless-play-decklists" }));
+    const result = await Effect.runPromise(source.work(tournamentUnit(TWO_PLAYER_STANDINGS), {
+      runId: "run-1",
+      source: "limitless-play-decklists",
+    }));
+
+    expect(result.rowsWritten).toBe(1);
+    expect(bqIngest.mergeItems).toHaveBeenCalledWith(
+      [expect.objectContaining({ source_item_id: "6aad6f9ce905c1db687444f5:bubblekai" })],
+      ["source_item_id", "source", "content_type"],
+    );
+
+    vi.unstubAllGlobals();
+  });
+
+  it("fails the tournament unit when a decklist fetch fails, after merging what succeeded", async () => {
+    vi.stubGlobal("fetch", vi.fn((url: string) =>
+      url.includes("/second/")
+        ? Promise.resolve({ ok: false, status: 500, text: () => Promise.resolve("") })
+        : Promise.resolve({ ok: true, text: () => Promise.resolve(GOOD_DECKLIST_HTML) }),
+    ));
+    bqIngest.mergeItems.mockClear();
+
+    const source = makeLimitlessPlayDecklistSource({ bqIngest });
+    const exit = await Effect.runPromiseExit(source.work(tournamentUnit(TWO_PLAYER_STANDINGS), {
+      runId: "run-1",
+      source: "limitless-play-decklists",
+    }));
 
     expect(exit._tag).toBe("Failure");
-    expect(String(exit)).toContain("expected 60 cards, parsed 1");
-    expect(bqIngest.mergeItems).not.toHaveBeenCalled();
+    // Already-fetched rows are merged; MERGE upserts so the retry is safe.
+    expect(bqIngest.mergeItems).toHaveBeenCalledTimes(1);
 
     vi.unstubAllGlobals();
   });

@@ -6,7 +6,7 @@
  * Scheduler:   pokedojo-youtube-creators-daily
  * Discovery:   Resolves each channel's uploads playlist via the channels
  *              endpoint (forHandle), then paginates playlist items.
- * Work:        Fetches video details + transcript, writes to BQ via loadItems.
+ * Work:        Fetches video details + transcript, writes to BQ via a batched MERGE upsert.
  */
 import type {
   Source,
@@ -26,6 +26,7 @@ import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 import type { TranscriptEntry, TranscriptService, YouTubeApiClient } from "../youtube/index.js";
 
+import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { isOnTopic } from "../content-filter.js";
 import { flattenTranscript } from "../youtube/index.js";
@@ -198,7 +199,7 @@ export const makeYouTubeCreatorsSource = (deps: {
           ingested_at: now,
           metadata: creatorMetadata,
           published_at: video.publishedAt,
-          row_id: `youtube:creator:${videoId}:${ctx.runId}`,
+          row_id: `youtube:creator:${videoId}`,
           run_id: ctx.runId,
           source: "youtube",
           source_item_id: videoId,
@@ -208,10 +209,10 @@ export const makeYouTubeCreatorsSource = (deps: {
 
         // 5. Write to BQ
         const result = yield* Effect.mapError(
-          deps.bqIngest.loadItems([row], ctx.runId),
+          deps.bqIngest.mergeItems([row], MERGE_KEYS),
           (e) => new WorkError(`BQ write failed for creator video ${videoId}: ${String(e)}`, e),
         );
 
-        return { rowsWritten: result.insertedCount };
+        return { rowsWritten: result.mergedCount };
       }),
   });

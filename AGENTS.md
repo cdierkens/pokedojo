@@ -233,6 +233,44 @@ skill (`.agents/skills/ui-engineering/`) before writing any UI.
 - **Projection:** transformers in `apps/ingest/src/transform/` read BQ and write normalized docs to Firestore collections (`cards`, `sets`, `card_functions`, `archetype_profiles`, `glossary`, `scenarios`, `belts`, `katas`, …).
 - **Read side:** everything else — CLI (`scripts/`), web loaders, downstream transformers, agent tools — consumes Firestore via Effect services from `@pokedojo/db`. **Never `new BigQuery()` in an app path.** See `agent-patterns/reading-data.md`.
 
+## Writing to BigQuery (`raw_items`) — Non-Negotiable
+
+Full rationale and evidence: `docs/adr/0010-bigquery-upsert-write-path.md`.
+
+1. **Never use `loadItems` (streaming insert) in a source.** BigQuery's `insertId`
+   de-duplication window is **one minute** and Google documents it as
+   "best effort […] should not be relied upon as a mechanism to guarantee the
+   absence of duplicates." Our sources re-run daily, so every re-run lands
+   ~86,400x outside that window and *will* duplicate. Streaming insert is a
+   transport, not an upsert. This is what caused the #141 Reddit and VOD
+   duplicate-row incidents.
+2. **Never put `runId` in `row_id`.** Row identity is
+   `(source_item_id, source, content_type)` — stable across runs. `run_id` and
+   `ingested_at` already carry provenance. A run-scoped `row_id` (as in
+   `bigquery/schema.ts:181` and several sources) also guarantees the `insertId`
+   changes every run, so dedup can never engage even inside the 1-minute window.
+3. **Never call `mergeItems` with a one-element array — unless the source is
+   low-volume.** Each DML `MERGE` job costs ~20s of scheduling overhead for
+   ~250 slot-seconds of real work — 41,171 such jobs at 20.2s average is what
+   drove ingest to ~`$335/mo`. Batch many rows per `MERGE ... USING UNNEST([...])`
+   call for any source that writes more than a handful of rows per run. Sources
+   measured at ~10 rows/run or fewer are exempt (see the documented allowlist in
+   `packages/config/eslint.config.js`), because batching them would add shared
+   mutable state and a flush lifecycle for a fraction of a cent.
+4. **Never emit a discovered id twice.** De-duplicate `unit.id` in
+   `discoverItems` before returning. A missing `Set` guard here multiplies every
+   downstream cost — fetch, `MERGE`, and duplicate rows all scale with it.
+
+ESLint enforces (1) absolutely, (2) repo-wide via
+`ingest/no-run-id-in-row-identity`, and (3) everywhere except the low-volume
+allowlist. Do not relax those entries to make a source compile; fix the source.
+
+5. **Deduplicate discovered ids in every source.** `createWatermarkedSource`
+   applies `dedupeUnits` automatically. Sources that implement `Source` directly
+   must call `dedupeUnits` on their discovery output themselves — a card belongs
+   to many sets, a metagame page lists an archetype twice, and a params array can
+   repeat an entry. Every duplicate is another fetch and another MERGE job.
+
 ## Workflow
 
 **The agent checks for relevant skills before any task. These are mandatory workflows, not suggestions.**

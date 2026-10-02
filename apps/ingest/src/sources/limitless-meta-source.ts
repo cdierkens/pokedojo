@@ -15,12 +15,13 @@ import type {
   WorkContext,
 } from "@pokedojo/ingest-framework/src/source.js";
 
-import { DiscoverError, WorkError } from "@pokedojo/ingest-framework";
+import { dedupeUnits, DiscoverError, WorkError } from "@pokedojo/ingest-framework";
 import { Effect } from "effect";
 
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 
+import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { fetchMetaSnapshot } from "../limitless/meta-scraper.js";
 
@@ -37,7 +38,8 @@ export const makeLimitlessMetaSource = (deps: {
   discover: (_ctx: DiscoverContext<unknown>) =>
     fetchMetaSnapshot().pipe(
       Effect.map(({ decks, detectedFormat }) =>
-        decks.map((deck) => ({
+        // A format's metagame page can list the same archetype more than once.
+        dedupeUnits(decks.map((deck) => ({
           id: deck.deckId,
           metadata: {
             deckId: deck.deckId,
@@ -48,7 +50,7 @@ export const makeLimitlessMetaSource = (deps: {
             rank: deck.rank,
             sharePct: deck.sharePct,
           },
-        })),
+        }))),
       ),
       Effect.mapError(
         (cause) =>
@@ -98,7 +100,7 @@ export const makeLimitlessMetaSource = (deps: {
         ingested_at: new Date().toISOString(),
         metadata: rowMetadata,
         published_at: new Date().toISOString(),
-        row_id: `limitless:meta:${deckId}:${ctx.runId}`,
+        row_id: `limitless:meta:${deckId}`,
         run_id: ctx.runId,
         source: "limitless",
         source_item_id: deckId,
@@ -107,11 +109,11 @@ export const makeLimitlessMetaSource = (deps: {
       };
 
       const result = yield* deps.bqIngest
-        .loadItems([row], ctx.runId)
+        .mergeItems([row], MERGE_KEYS)
         .pipe(
           Effect.mapError((e) => new WorkError(`BigQuery write failed: ${e.message}`, e)),
         );
 
-      return { rowsWritten: result.insertedCount };
+      return { rowsWritten: result.mergedCount };
     }),
 });
