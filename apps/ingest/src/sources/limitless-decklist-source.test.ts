@@ -428,6 +428,48 @@ describe("limitless-decklists source", () => {
     });
   });
 
+    it("collapses a deck listed twice in the same standings page to one unit", async () => {
+      // Real Limitless behaviour: the same deck id appears on more than one
+      // standings row (a player registering an identical list for two classes).
+      // Without dedup each duplicate became its own fetch, its own row, and — in
+      // a batched tournament unit — a row the MERGE had to collapse again.
+      // Production logged "collapsed 124 duplicate row(s)" for a single batch
+      // before this was fixed.
+      const duplicatedDeck = `
+        <html><body><table>
+          <tr data-rank="1" data-name="First Entry" data-country="JP" data-deck="Dragapult Dusknoir">
+            <td><a href="/decks/list/27431">List</a></td>
+          </tr>
+          <tr data-rank="7" data-name="Same Deck Again" data-country="JP" data-deck="Dragapult Dusknoir">
+            <td><a href="/decks/list/27431">List</a></td>
+          </tr>
+          <tr data-rank="2" data-name="Different Deck" data-country="US" data-deck="Charizard">
+            <td><a href="/decks/list/27432">List</a></td>
+          </tr>
+        </table></body></html>`;
+
+      const fetchMock = vi.fn()
+        .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(TOURNAMENTS_HTML) })
+        .mockResolvedValue({ ok: true, text: () => Promise.resolve(duplicatedDeck) });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
+      const units = await Effect.runPromise(source.discover({ lastRun: null, params: {} }));
+
+      // players live inside the unit metadata, so assert on the shape rather than cast
+      const metadata = units[0]?.metadata ?? {};
+      const players = Array.isArray(metadata.players) ? metadata.players : [];
+      const deckIds = players.map((p) => {
+        if (p == null || typeof p !== "object") return "";
+        const record: Record<string, unknown> = { ...p };
+        return typeof record.deck_id === "string" ? record.deck_id : "";
+      });
+      // 3 standings rows -> 2 distinct decks
+      expect(deckIds).toEqual(["27431", "27432"]);
+
+      vi.unstubAllGlobals();
+    });
+
   describe("computeWatermark", () => {
     it("accumulates processed IDs from discovery metadata", () => {
       const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
