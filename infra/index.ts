@@ -3,6 +3,7 @@ import * as gcp from "@pulumi/gcp";
 
 import { createAnalytics } from "./analytics";
 import { createAuth } from "./auth";
+import { createBillingInfra } from "./billing";
 import { createCiCd } from "./cicd";
 import { createImageCdn } from "./cdn";
 import { createIngestInfra } from "./ingest";
@@ -133,6 +134,15 @@ const { ingestService } = createIngestInfra({
 
 const { dataset: analyticsDataset } = createAnalytics({ project, region });
 
+// --- Billing / Cost Visibility ---
+
+// No cost number could be read for this project, so ingest work was optimised
+// without ever confirming the bill fell. See infra/billing.ts.
+const { billingExportDatasetId, budgetName } = createBillingInfra({
+    billingAccountId: new pulumi.Config("pokedojo-infra").require("billingAccountId"),
+    project,
+});
+
 // --- Ingest Monitoring ---
 
 createIngestMonitoring({ project });
@@ -151,6 +161,8 @@ export const wifProviderName = wifProvider.name;
 export const deployServiceAccount = deploySa.email;
 export const ingestServiceUrl = ingestService.uri;
 export const analyticsDatasetId = analyticsDataset.datasetId;
+export const billingDatasetId = billingExportDatasetId;
+export const billingBudgetName = budgetName;
 export const firebaseApiKey = webAppConfig.apply((c) => c.apiKey);
 export const firebaseAppId = webApp.appId;
 export const firebaseAuthDomain = webAppConfig.apply((c) => c.authDomain);
