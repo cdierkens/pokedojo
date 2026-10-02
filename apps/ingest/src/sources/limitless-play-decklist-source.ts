@@ -12,7 +12,9 @@ import { Duration, Effect } from "effect";
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 
+import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { stableContentHash } from "../bigquery/schema.js";
+import { dedupeBy } from "./dedupe-by.js";
 import { parsePlayDecklist } from "./limitless-play/parse-decklist.js";
 import { buildCompletedTournamentsUrl, parseCompletedTournamentListing, PLAY_BASE } from "./limitless-play/parse-listing.js";
 import { parseMetagameNames, parseStandings } from "./limitless-play/parse-standings.js";
@@ -129,15 +131,18 @@ export const makeLimitlessPlayDecklistSource = (deps: {
               name: tournament.name,
               organizer: tournament.organizer,
               player_count: tournament.playerCount,
-              players: standings.map((row) => ({
+              players: dedupeBy(
+                standings.map((row) => ({
                 archetype: metagameNames.get(row.archetypeSlug) ?? titleCaseSlug(row.archetypeSlug),
                 archetype_slug: row.archetypeSlug,
                 country: row.country,
                 decklist_path: row.decklistPath,
                 placing: row.placing,
                 player: row.player,
-                player_slug: row.playerSlug,
-              })),
+                  player_slug: row.playerSlug,
+                })),
+                (player) => player.player_slug,
+              ),
             } satisfies PlayTournamentMetadata,
           });
         }
@@ -234,7 +239,7 @@ export const makeLimitlessPlayDecklistSource = (deps: {
 
           if (rows.length > 0) {
             yield* deps.bqIngest
-              .mergeItems(rows, ["source_item_id", "source", "content_type"])
+              .mergeItems(rows, MERGE_KEYS)
               .pipe(Effect.mapError((cause) => new WorkError(`BigQuery merge failed: ${cause.message}`, cause)));
           }
 

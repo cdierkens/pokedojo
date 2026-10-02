@@ -13,7 +13,9 @@ import { Effect } from "effect";
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 
+import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { stableContentHash } from "../bigquery/schema.js";
+import { dedupeBy } from "./dedupe-by.js";
 
 // --- Constants ---
 
@@ -170,7 +172,15 @@ export const makeLimitlessDecklistSource = (deps: {
               });
             });
 
-            if (players.length === 0) continue;
+            // The same deck id can appear on more than one standings row (a
+            // player registering an identical list for two classes). Each
+            // duplicate became its own fetch, its own row, and in a batched
+            // tournament unit a row the MERGE had to collapse again.
+            // Keep the first occurrence in standings order.
+            // See docs/adr/0010-bigquery-upsert-write-path.md
+            const distinctDecks = dedupeBy(players, (player) => String(player.deck_id));
+
+            if (distinctDecks.length === 0) continue;
 
             units.push({
               id: tournament.id,
@@ -179,7 +189,7 @@ export const makeLimitlessDecklistSource = (deps: {
                 event_tier: tournament.eventTier,
                 name: tournament.name,
                 player_count: tournament.playerCount,
-                players,
+                players: distinctDecks,
                 tournament_url: tournament.tournamentUrl,
               },
             });
@@ -264,7 +274,7 @@ export const makeLimitlessDecklistSource = (deps: {
 
         if (rows.length > 0) {
           yield* deps.bqIngest
-            .mergeItems(rows, ["source_item_id", "source", "content_type"])
+            .mergeItems(rows, MERGE_KEYS)
             .pipe(
               Effect.mapError((cause) => new WorkError(`BigQuery merge failed: ${cause.message}`, cause)),
             );

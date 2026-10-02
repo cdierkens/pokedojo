@@ -5,6 +5,7 @@ import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { YouTubeApiClient } from "../youtube/index.js";
 import type { TranscriptService } from "../youtube/index.js";
 
+import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { makeYouTubeVodSource } from "./youtube-vod-source.js";
 
 const mockYouTube: YouTubeApiClient = {
@@ -333,7 +334,7 @@ describe("youtube-vod-source", () => {
       expect(mockBq.mergeItems).toHaveBeenCalledOnce();
       const [rows, keys] = vi.mocked(mockBq.mergeItems).mock.calls[0];
       expect(rows).toHaveLength(2);
-      expect(keys).toEqual(["source", "source_item_id", "content_type"]);
+      expect(keys).toEqual(MERGE_KEYS);
       expect(rows.map((r: { source_item_id: string }) => r.source_item_id)).toEqual(["vid1", "vid2"]);
       // row_id must stay stable across runs (ADR 0010, rule 2).
       expect(rows.map((r: { row_id: string }) => r.row_id)).toEqual([

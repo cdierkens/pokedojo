@@ -119,6 +119,60 @@ and `dedupBySourceItem` both collapse with
 That tolerance is a safety net for historical residue, **not** permission to
 write duplicates.
 
+## One write service
+
+Every incident in this ADR shared one root cause: **concurrent DML**, not MERGE
+being the wrong statement. BigQuery runs at most 2 mutating DML statements
+concurrently *per table* and queues up to 20; past that a statement fails with
+"Resources exceeded during query execution: Too many DML statements outstanding
+... limit is 20". Every source competes for that one queue on `raw_items`.
+
+Before this ADR the write path had 18 independent `mergeItems` call sites: 16 of
+them inlined the same identity tuple (14 one way, 2 another) instead of sharing
+`MERGE_KEYS`, 4 invented their own batch size, and the `BigQueryIngest` service
+exposed only two pass-through methods with no policy of its own. Eighteen authors
+of write policy and no owner.
+
+So the write path is consolidated into ONE authoritative service:
+
+| concern | owner |
+|---|---|
+| row identity | `MERGE_KEYS`, shared by all 18 call sites |
+| DML admission control | `MAX_CONCURRENT_DML_PER_INSTANCE` semaphore in `BigQueryIngest` |
+| intra-batch dedup | `dedupeRowsByMergeKey`, with the dropped count logged |
+| statement size | `chunkRowsForMerge`, on rendered SQL size |
+| contention retry | `bqMergeRetrySchedule`, jittered |
+
+The admission bound is `5 instances x 4 = 20`, at or below BigQuery's queue
+ceiling, and lives in the write service rather than being repeated per source.
+Override with `BQ_MAX_CONCURRENT_DML` if maxScale changes; the value is
+validated, because a non-numeric value silently disables the bound (`NaN`
+comparisons are always false) and a zero or negative value deadlocks every
+write.
+
+**Load-bearing invariant:** the semaphore only bounds DML if ONE semaphore exists
+per process. It is therefore declared at **module scope** in `ingest.ts`, not
+inside a Layer. A Layer-built semaphore would be safe today — `main.ts` builds
+`BigQueryStack` once and `Layer.launch` materializes it for the process lifetime
+— but a future refactor moving `Effect.provide(BigQueryStack)` into a
+per-request handler would hand every request its own permits and silently
+restore the unbounded behaviour. Module scope is immune to that, and also covers
+the `scripts/*` entry points that construct `BigQueryIngestLive` themselves.
+
+**Sizing.** Production sets `BQ_MAX_CONCURRENT_DML=3` (see `infra/ingest.ts`),
+so maxScale 5 gives 5 x 3 = 15 and leaves headroom under the ceiling for
+concurrent CLI scripts and transient overshoot. The in-code default is 4, i.e.
+5 x 4 = 20, exactly the ceiling with none. `dml-admission.test.ts` asserts the
+deployed product stays strictly below 20. The test parses `infra/ingest.ts`
+directly, so bumping `maxInstanceCount` there without setting
+`BQ_MAX_CONCURRENT_DML` fails it.
+
+**Known coverage gap:** whether a permit is held across a *retry*. Observing it
+needs more concurrent callers than permits with one statement mid-retry, and that
+shape did not trigger `Effect.retry` in practice. The production behaviour is
+correct — `withPermits` wraps the effect containing `.retry()` — but nothing
+pins it.
+
 ## Consequences
 
 - Cloud Run cost falls from ~`$335/mo` toward the free tier by removing the
