@@ -76,6 +76,45 @@ describe("RunCompletion.markRunComplete — watermark fallback", () => {
     expect(captured.update?.status).toBe("completed_with_errors");
   });
 
+  it("excludes array-valued metadata fields from the promoted watermark", async () => {
+    const meta = { discoveredIds: Array.from({ length: 10684 }, (_, i) => `id-${i}`), setsEtag: "abc" };
+    const { captured, client } = makeFakeClient({
+      itemsFailed: 0,
+      metadata: meta,
+      status: "dispatched",
+    });
+    const layer = RunCompletionLive(client);
+
+    await Effect.runPromise(
+      Effect.flatMap(RunCompletion, (rc) => rc.markRunComplete("run-2b")).pipe(
+        Effect.provide(layer)
+      )
+    );
+
+    expect(captured.update?.watermark).toEqual({ setsEtag: "abc" });
+    expect(captured.update?.watermark).not.toHaveProperty("discoveredIds");
+    expect(captured.update?.status).toBe("completed");
+  });
+
+  it("does not set a watermark when metadata contains only array fields", async () => {
+    const meta = { discoveredIds: ["a", "b", "c"] };
+    const { captured, client } = makeFakeClient({
+      itemsFailed: 0,
+      metadata: meta,
+      status: "dispatched",
+    });
+    const layer = RunCompletionLive(client);
+
+    await Effect.runPromise(
+      Effect.flatMap(RunCompletion, (rc) => rc.markRunComplete("run-2c")).pipe(
+        Effect.provide(layer)
+      )
+    );
+
+    expect(captured.update?.watermark).toBeUndefined();
+    expect(captured.update?.status).toBe("completed");
+  });
+
   it("does not set watermark when neither watermark nor metadata is available", async () => {
     const { captured, client } = makeFakeClient({
       itemsFailed: 0,

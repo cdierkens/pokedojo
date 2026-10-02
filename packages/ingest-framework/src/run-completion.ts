@@ -77,7 +77,21 @@ export const RunCompletionLive = (client: IngestFirestoreClient) =>
               if (watermark) {
                 update.watermark = watermark;
               } else if (data.metadata != null && typeof data.metadata === "object") {
-                update.watermark = data.metadata;
+                // Promote only non-array metadata fields. Discovery metadata
+                // like `discoveredIds` can hold tens of thousands of entries
+                // (e.g. limitless-play-decklists discovers ~10k decklists in a
+                // single run). Re-persisting that array under a new `watermark`
+                // field doubles the document's index entries and blows past
+                // Firestore's 40k index-entry-per-document limit, which fails
+                // the whole completion transaction. Sources read `discoveredIds`
+                // from `metadata`, not `watermark`, so excluding arrays is safe.
+                const promoted: Record<string, unknown> = {};
+                for (const [key, value] of Object.entries(data.metadata)) {
+                  if (!Array.isArray(value)) promoted[key] = value;
+                }
+                if (Object.keys(promoted).length > 0) {
+                  update.watermark = promoted;
+                }
               }
               tx.update(runRef, update);
             });
