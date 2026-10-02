@@ -906,7 +906,12 @@ export function createIngestInfra(args: {
     new gcp.cloudscheduler.Job("stale-unit-sweep", {
         name: "pokedojo-stale-unit-sweep",
         description: "Sweeps stale processing units (exhausted Cloud Tasks retries) and completes stuck runs",
-        schedule: "*/15 * * * *", // Every 15 minutes
+        // Hourly, not every 15 minutes. A stale run self-heals via the
+        // source-mutex TTL, so the sweeper only matters for units whose Cloud
+        // Tasks retries are exhausted — a rare, hours-scale event. At 15 min
+        // this was ~680 invocations/week, almost all no-ops, each a cold start
+        // on the 2 vCPU / 4 Gi ingest service.
+        schedule: "0 * * * *", // Hourly
         timeZone: "Etc/UTC",
         region,
         httpTarget: {
