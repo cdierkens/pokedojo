@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { RawItemRow } from "./schema.js";
 
 import {
+  BIGQUERY_MAX_STATEMENT_CHARS,
+  buildMergeQuery,
   chunkRowsForMerge,
   dedupeRowsByMergeKey,
   isConcurrencyError,
@@ -35,13 +37,15 @@ describe("dedupeRowsByMergeKey", () => {
     const a = row("a");
     const b = { ...row("a"), title: "newer" };
     const out = dedupeRowsByMergeKey([a, row("b"), b], KEY);
-    expect(out).toHaveLength(2);
-    expect(out[0]?.title).toBe("newer");
+    expect(out.rows).toHaveLength(2);
+    expect(out.rows[0]?.title).toBe("newer");
+    expect(out.droppedCount).toBe(1);
   });
 
   it("is a no-op when every key is distinct", () => {
     const out = dedupeRowsByMergeKey([row("a"), row("b"), row("c")], KEY);
-    expect(out).toHaveLength(3);
+    expect(out.rows).toHaveLength(3);
+    expect(out.droppedCount).toBe(0);
   });
 
   it("treats content_type as part of identity", () => {
@@ -49,7 +53,8 @@ describe("dedupeRowsByMergeKey", () => {
       [row("a"), { ...row("a"), content_type: "meta_snapshot" }],
       KEY,
     );
-    expect(out).toHaveLength(2);
+    expect(out.rows).toHaveLength(2);
+    expect(out.droppedCount).toBe(0);
   });
 });
 
@@ -89,8 +94,7 @@ describe("chunkRowsForMerge — the real production failure", () => {
 
     expect(chunks.length).toBeGreaterThan(1);
     expect(chunks.flat()).toHaveLength(800);
-    // Every chunk must fit, and order must be preserved so retries are stable.
-    expect(chunks.map((c) => c.length)).toEqual([...chunks.map((c) => c.length)]);
+    // Order must be preserved so retries are stable.
     expect(chunks.flat().map((r) => r.source_item_id)).toEqual(
       tournament.map((r) => r.source_item_id),
     );
@@ -99,6 +103,33 @@ describe("chunkRowsForMerge — the real production failure", () => {
   it("keeps a whole tournament in one statement when rows are small", () => {
     const articles = Array.from({ length: 400 }, (_, i) => row(`art-${String(i)}`, 0));
     expect(chunkRowsForMerge(articles, MAX_MERGE_STATEMENT_BYTES, KEY)).toHaveLength(1);
+  });
+});
+
+describe("rendered SQL stays under BigQuery's statement limit", () => {
+  it("keeps every generated statement within 1024K characters", () => {
+    // This is the regression the production failure needed: the previous version
+    // of this test only checked that chunkRowsForMerge returned more than one
+    // chunk, which says nothing about the SQL actually produced.
+    const tournament = Array.from({ length: 800 }, (_, i) =>
+      row(`deck-${String(i)}`, 2_300),
+    );
+    const chunks = chunkRowsForMerge(tournament, MAX_MERGE_STATEMENT_BYTES, KEY);
+
+    expect(chunks.length).toBeGreaterThan(1);
+    for (const chunk of chunks) {
+      const sql = buildMergeQuery(chunk, KEY, "p.d.raw_items");
+      expect(sql.length).toBeLessThanOrEqual(BIGQUERY_MAX_STATEMENT_CHARS);
+    }
+  });
+
+  it("a single row larger than the limit still yields exactly one chunk, not an infinite loop", () => {
+    // A row that cannot fit is emitted on its own rather than spinning forever.
+    // That statement will be rejected by BigQuery, which is the honest outcome:
+    // silently dropping the row would lose data.
+    const chunks = chunkRowsForMerge([row("huge", 50_000)], 1, KEY);
+    expect(chunks).toHaveLength(1);
+    expect(chunks[0]).toHaveLength(1);
   });
 });
 

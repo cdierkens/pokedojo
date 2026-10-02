@@ -11,12 +11,12 @@ import type { RawItemRow } from "./schema.js";
 import { BigQueryClient } from "./client.js";
 import { BigQueryAuthError, BigQueryWriteError } from "./errors.js";
 import {
+  buildMergeQuery,
   chunkRowsForMerge,
   dedupeRowsByMergeKey,
   MAX_MERGE_STATEMENT_BYTES,
   isConcurrencyError as sharedIsConcurrencyError,
 } from "./merge-batch.js";
-import { sqlString } from "./sql-string.js";
 
 // --- Retry policy for BQ concurrency errors ---
 
@@ -144,57 +144,7 @@ export const BigQueryIngestLive = Layer.effect(
           }),
         try: async () => {
           const fullTable = `\`${client.instance.projectId}.${client.dataset}.${client.table}\``;
-
-          // Build MERGE condition from mergeKeys
-          const onCondition = mergeKeys
-            .map((key) => `target.${key} = source.${key}`)
-            .join(" AND ");
-
-          // All columns except the merge keys for the UPDATE SET clause
-          const allColumns = [
-            "row_id", "source", "source_item_id", "content_type", "category",
-            "title", "published_at", "ingested_at", "content_hash", "run_id",
-            "metadata", "tags",
-          ];
-          const updateColumns = allColumns.filter((c) => !mergeKeys.includes(c));
-
-          const updateSet = updateColumns
-            .map((col) => `target.${col} = source.${col}`)
-            .join(", ");
-
-          const insertColumns = allColumns.join(", ");
-          const insertValues = allColumns.map((col) => `source.${col}`).join(", ");
-
-          // Build the source rows as a STRUCT array
-          const sourceRows = items.map((item) => {
-            const meta = item.metadata != null ? JSON.stringify(item.metadata) : null;
-            const tags = item.tags != null ? JSON.stringify(item.tags) : "[]";
-            return `STRUCT(
-              ${sqlString(item.row_id)} AS row_id,
-              ${sqlString(item.source)} AS source,
-              ${sqlString(item.source_item_id)} AS source_item_id,
-              ${sqlString(item.content_type)} AS content_type,
-              ${sqlString(item.category)} AS category,
-              ${sqlString(item.title)} AS title,
-              TIMESTAMP(${sqlString(item.published_at)}) AS published_at,
-              TIMESTAMP(${sqlString(item.ingested_at)}) AS ingested_at,
-              ${sqlString(item.content_hash)} AS content_hash,
-              ${sqlString(item.run_id)} AS run_id,
-              PARSE_JSON(${sqlString(meta ?? "{}")}) AS metadata,
-              JSON_VALUE_ARRAY(${sqlString(tags)}) AS tags
-            )`;
-          });
-
-          const mergeQuery = `
-            MERGE ${fullTable} AS target
-            USING UNNEST([${sourceRows.join(",\n")}]) AS source
-            ON ${onCondition}
-            WHEN MATCHED THEN
-              UPDATE SET ${updateSet}
-            WHEN NOT MATCHED THEN
-              INSERT (${insertColumns})
-              VALUES (${insertValues})
-          `;
+          const mergeQuery = buildMergeQuery(items, mergeKeys, fullTable);
 
           const [job] = await client.instance.createQueryJob({ query: mergeQuery });
           await job.getQueryResults();
@@ -332,7 +282,7 @@ export const BigQueryIngestLive = Layer.effect(
       // a single target row ("Scalar subquery produced more than one element"),
       // so collapse by identity first. Later rows win: they hold the fresher
       // observation of the same item.
-      const deduped = dedupeRowsByMergeKey(items, mergeKeys);
+      const { droppedCount, rows: deduped } = dedupeRowsByMergeKey(items, mergeKeys);
 
       // Split into statements that fit BigQuery's 1,024K statement limit. Row
       // count is not a safe proxy — a decklist row carries ~2.3KB of JSON card
@@ -341,6 +291,14 @@ export const BigQueryIngestLive = Layer.effect(
       const batches = chunkRowsForMerge(deduped, MAX_MERGE_STATEMENT_BYTES, mergeKeys);
 
       return Effect.gen(function* () {
+        // Row loss must be observable. A silently dropped row is invisible until
+        // someone notices missing data downstream.
+        if (droppedCount > 0) {
+          yield* Effect.logWarning(
+            `bq.merge: collapsed ${String(droppedCount)} duplicate row(s) by ${mergeKeys.join(",")} in one batch; the last observation of each identity was kept.`,
+          );
+        }
+
         let inserted = 0;
         let updated = 0;
         for (const batch of batches) {
@@ -350,10 +308,14 @@ export const BigQueryIngestLive = Layer.effect(
         }
         return { insertedCount: inserted, mergedCount: inserted + updated, updatedCount: updated };
       }).pipe(
-        Effect.retry({ schedule: BQ_RETRY_SCHEDULE, while: isConcurrencyError }),
+        // No outer retry: mergeOneBatch already retries per statement. Retrying
+        // the outer loop would re-issue already-committed statements against the
+        // table, which is exactly what triggers "Too many DML statements
+        // outstanding" in the first place.
         Effect.withSpan("bqWrite.merge", {
           attributes: {
             batchCount: batches.length,
+            droppedRowCount: droppedCount,
             itemCount: items.length,
             mergeKeys: mergeKeys.join(","),
           },
