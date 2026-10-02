@@ -98,7 +98,7 @@ export const extractionPass: Pass<ExtractionInput, VodExtraction> = {
           extracted_at: new Date().toISOString(),
           match_metadata: parsed.match_metadata,
           prompt_hash: hash,
-          row_id: `${item.source_item_id}:${ctx.runId}`,
+          row_id: `${item.source_item_id}`,
           run_id: ctx.runId,
           source_item_id: item.source_item_id,
           turn_count: normalizedTurns.length,

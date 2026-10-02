@@ -54,7 +54,12 @@ Our sources re-run on daily/weekly schedules. A daily re-run lands roughly
 86,400x outside the de-duplication window, so a duplicate row is *guaranteed*,
 not merely possible. Streaming insert is a transport, not an upsert.
 
-### Rule 2 — `row_id` must never embed `runId`
+### Rule 2 — row identity must never embed a run-scoped value
+
+Enforced repo-wide by `ingest/no-run-id-in-row-identity`, which covers both
+`row_id` and `source_item_id` (together the identity used by `MERGE`), and
+catches run ids interpolated into template literals, concatenated, or assigned
+directly. It deliberately does not flag `run_id`, which should carry the run.
 
 `row_id` is currently built as a run-scoped value in several sources:
 

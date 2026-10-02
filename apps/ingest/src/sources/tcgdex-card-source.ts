@@ -16,7 +16,7 @@ import type {
   WorkContext,
 } from "@pokedojo/ingest-framework/src/source.js";
 
-import { DiscoverError, WorkError } from "@pokedojo/ingest-framework";
+import { dedupeUnits, DiscoverError, WorkError } from "@pokedojo/ingest-framework";
 import { Effect } from "effect";
 
 import type { BigQueryIngest } from "../bigquery/ingest.js";
@@ -290,7 +290,10 @@ export const makeTcgdexCardSource = (deps: {
 
         lastDiscoveryMetadata = { cardCounts, setMappings, setsEtag: newEtag };
 
-        return workUnits;
+        // A card belongs to many sets, so the same card.id is pushed once per set.
+        // Without dedup each occurrence became its own fetch and its own ~20s
+        // BQ MERGE job. See docs/adr/0010-bigquery-upsert-write-path.md
+        return dedupeUnits(workUnits);
       },
     }),
 

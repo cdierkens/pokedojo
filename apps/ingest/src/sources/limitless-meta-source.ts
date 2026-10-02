@@ -15,7 +15,7 @@ import type {
   WorkContext,
 } from "@pokedojo/ingest-framework/src/source.js";
 
-import { DiscoverError, WorkError } from "@pokedojo/ingest-framework";
+import { dedupeUnits, DiscoverError, WorkError } from "@pokedojo/ingest-framework";
 import { Effect } from "effect";
 
 import type { BigQueryIngest } from "../bigquery/ingest.js";
@@ -38,7 +38,8 @@ export const makeLimitlessMetaSource = (deps: {
   discover: (_ctx: DiscoverContext<unknown>) =>
     fetchMetaSnapshot().pipe(
       Effect.map(({ decks, detectedFormat }) =>
-        decks.map((deck) => ({
+        // A format's metagame page can list the same archetype more than once.
+        dedupeUnits(decks.map((deck) => ({
           id: deck.deckId,
           metadata: {
             deckId: deck.deckId,
@@ -49,7 +50,7 @@ export const makeLimitlessMetaSource = (deps: {
             rank: deck.rank,
             sharePct: deck.sharePct,
           },
-        })),
+        }))),
       ),
       Effect.mapError(
         (cause) =>

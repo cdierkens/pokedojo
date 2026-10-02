@@ -116,6 +116,67 @@ describe("tcgdex-card-source discover", () => {
   });
 
   describe("304 Not Modified (catalog unchanged)", () => {
+    it("collapses a card that appears in many sets to a single work unit", async () => {
+      // A card belongs to many sets, so discovery pushes the same card.id once
+      // per set. Undeduped, one popular card became dozens of work units —
+      // each its own fetch and its own ~20s BQ MERGE job, and its own duplicate
+      // row. This is the same duplication multiplier as the tournament listing.
+      const setsPayload = makeSetsResponse([
+        { cardCount: 3, id: "s1", name: "Set One" },
+        { cardCount: 3, id: "s2", name: "Set Two" },
+      ]);
+
+      mockFetch.mockResolvedValueOnce({
+        headers: new Headers({ etag: 'W/"dup"' }),
+        json: () => Promise.resolve(setsPayload),
+        ok: true,
+        status: 200,
+      });
+      // The same shared card id appears in both sets.
+      mockFetch.mockResolvedValueOnce({
+        json: () =>
+          Promise.resolve(
+            makeSetDetailsResponse(
+              [
+                { id: "shared-card", localId: "1", name: "Pikachu" },
+                { id: "only-s1", localId: "2", name: "Bulbasaur" },
+              ],
+              { official: "S1" },
+            ),
+          ),
+        ok: true,
+        status: 200,
+      });
+      mockFetch.mockResolvedValueOnce({
+        json: () =>
+          Promise.resolve(
+            makeSetDetailsResponse(
+              [
+                { id: "shared-card", localId: "1", name: "Pikachu" },
+                { id: "only-s2", localId: "3", name: "Squirtle" },
+              ],
+              { official: "S2" },
+            ),
+          ),
+        ok: true,
+        status: 200,
+      });
+
+      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- mock satisfies at call boundary
+      const source = makeTcgdexCardSource({ bqIngest: mockBqIngest as never });
+
+      const units = await Effect.runPromise(
+        source.discover({ lastRun: null, params: {} }),
+      );
+
+      const ids = units.map((u) => u.id);
+      // 2 set units + 3 distinct cards, not 2 sets + 4 pushes
+      expect(ids).toHaveLength(new Set(ids).size);
+      expect(ids.filter((i) => i === "shared-card")).toHaveLength(1);
+      expect(ids).toContain("only-s1");
+      expect(ids).toContain("only-s2");
+    });
+
     it("returns empty array when ETag matches", async () => {
       mockFetch.mockResolvedValueOnce({
         headers: new Headers(),

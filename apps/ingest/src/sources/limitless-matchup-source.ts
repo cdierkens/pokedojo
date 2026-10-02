@@ -1,6 +1,6 @@
 import type { DiscoverContext, Source, WatermarkContext, WorkContext } from "@pokedojo/ingest-framework/src/source.js";
 
-import { DiscoverError, WorkError } from "@pokedojo/ingest-framework";
+import { dedupeUnits, DiscoverError, WorkError } from "@pokedojo/ingest-framework";
 import * as cheerio from "cheerio";
 import { Effect } from "effect";
 
@@ -23,7 +23,9 @@ export const makeLimitlessMatchupSource = (deps: { bqIngest: BigQueryIngest }): 
           source: "limitless-matchups",
         }));
       }
-      return archetypes.map((archetype) => ({ id: archetype, metadata: { archetype } }));
+      // Params may repeat an archetype; each duplicate would become its own fetch
+      // and its own ~20s BQ MERGE job.
+      return dedupeUnits(archetypes.map((archetype) => ({ id: archetype, metadata: { archetype } })));
     }),
 
   displayName: "Limitless TCG",

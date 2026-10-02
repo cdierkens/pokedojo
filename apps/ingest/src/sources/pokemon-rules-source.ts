@@ -17,7 +17,7 @@ import type {
   WorkContext,
 } from "@pokedojo/ingest-framework/src/source.js";
 
-import { DiscoverError, WorkError } from "@pokedojo/ingest-framework";
+import { dedupeUnits, DiscoverError, WorkError } from "@pokedojo/ingest-framework";
 import { Effect } from "effect";
 
 import type { BigQueryIngest } from "../bigquery/ingest.js";
@@ -114,7 +114,7 @@ export const makePokemonRulesSource = (deps: {
       }));
 
       lastDiscoveredSlugs = units.map((u) => u.id);
-      return units;
+      return dedupeUnits(units);
     }),
 
   displayName: "Pokémon Rules",

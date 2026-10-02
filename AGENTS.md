@@ -261,8 +261,15 @@ Full rationale and evidence: `docs/adr/0010-bigquery-upsert-write-path.md`.
    `discoverItems` before returning. A missing `Set` guard here multiplies every
    downstream cost — fetch, `MERGE`, and duplicate rows all scale with it.
 
-ESLint enforces (1) absolutely and (3) everywhere except the low-volume
+ESLint enforces (1) absolutely, (2) repo-wide via
+`ingest/no-run-id-in-row-identity`, and (3) everywhere except the low-volume
 allowlist. Do not relax those entries to make a source compile; fix the source.
+
+5. **Deduplicate discovered ids in every source.** `createWatermarkedSource`
+   applies `dedupeUnits` automatically. Sources that implement `Source` directly
+   must call `dedupeUnits` on their discovery output themselves — a card belongs
+   to many sets, a metagame page lists an archetype twice, and a params array can
+   repeat an entry. Every duplicate is another fetch and another MERGE job.
 
 ## Workflow
 

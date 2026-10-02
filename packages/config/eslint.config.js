@@ -1,6 +1,7 @@
 import perfectionist from "eslint-plugin-perfectionist";
 import tseslint from "typescript-eslint";
 
+import { noRunIdInRowIdentity } from "./eslint-rules/no-run-id-in-row-identity.js";
 import { noSingleRowBqMerge } from "./eslint-rules/no-single-row-bq-merge.js";
 
 export default tseslint.config(
@@ -103,9 +104,15 @@ export default tseslint.config(
   // cannot count ArrayExpression elements.
   {
     plugins: {
-      ingest: { rules: { "no-single-row-bq-merge": noSingleRowBqMerge } },
+      ingest: {
+        rules: {
+          "no-run-id-in-row-identity": noRunIdInRowIdentity,
+          "no-single-row-bq-merge": noSingleRowBqMerge,
+        },
+      },
     },
     rules: {
+      "ingest/no-run-id-in-row-identity": "error",
       "ingest/no-single-row-bq-merge": "error",
     },
   },

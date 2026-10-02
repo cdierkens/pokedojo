@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { IngestRun, WorkUnit } from "./types.js";
 
-import { createWatermarkedSource } from "./watermarked-source.js";
+import { createWatermarkedSource, dedupeUnits } from "./watermarked-source.js";
 
 function discoverCtx(lastRun: IngestRun | null = null) {
   return { lastRun, params: undefined };
@@ -83,5 +83,35 @@ describe("createWatermarkedSource discovery dedup", () => {
     const discovered = await Effect.runPromise(source.discover(discoverCtx()));
 
     expect(discovered).toHaveLength(1);
+  });
+});
+
+describe("dedupeUnits", () => {
+  it("collapses duplicate ids keeping the first occurrence", () => {
+    const result = dedupeUnits([
+      { id: "a", n: 1 },
+      { id: "b", n: 1 },
+      { id: "a", n: 2 },
+    ]);
+    expect(result).toEqual([{ id: "a", n: 1 }, { id: "b", n: 1 }]);
+  });
+
+  it("preserves discovery order", () => {
+    const result = dedupeUnits([{ id: "z" }, { id: "m" }, { id: "z" }, { id: "a" }]);
+    expect(result.map((u) => u.id)).toEqual(["z", "m", "a"]);
+  });
+
+  it("returns an empty array for empty input", () => {
+    expect(dedupeUnits([])).toEqual([]);
+  });
+
+  it("collapses a card that appears in many sets", () => {
+    // tcgdex pushes one unit per (set, card) pair, so a card in N sets is
+    // pushed N times.
+    const pushed = ["set:a", "set:b", "set:c"].flatMap((s) => [
+      { id: s },
+      { id: "shared" },
+    ]);
+    expect(dedupeUnits(pushed).map((u) => u.id)).toEqual(["set:a", "shared", "set:b", "set:c"]);
   });
 });

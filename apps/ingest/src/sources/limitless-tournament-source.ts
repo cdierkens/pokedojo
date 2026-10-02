@@ -5,7 +5,7 @@ import type {
   WorkContext,
 } from "@pokedojo/ingest-framework/src/source.js";
 
-import { DiscoverError, WorkError } from "@pokedojo/ingest-framework";
+import { dedupeUnits, DiscoverError, WorkError } from "@pokedojo/ingest-framework";
 import * as cheerio from "cheerio";
 import { Effect } from "effect";
 
@@ -107,7 +107,7 @@ export const makeLimitlessTournamentSource = (deps: {
         });
 
         lastDiscoveredIds = units.map((u) => u.id);
-        return units;
+        return dedupeUnits(units);
       },
     }),
 

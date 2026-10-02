@@ -178,7 +178,7 @@ export function toRawItemRow(
       views: item.views ?? null,
     },
     published_at: item.publishedAt ? new Date(item.publishedAt).toISOString() : null,
-    row_id: `${source}:${item.sourceItemId}:${runId}`,
+    row_id: `${source}:${item.sourceItemId}`,
     run_id: runId,
     source,
     source_item_id: item.sourceItemId,

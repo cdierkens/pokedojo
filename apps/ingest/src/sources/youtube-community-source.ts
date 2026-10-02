@@ -16,7 +16,7 @@ import type {
 } from "@pokedojo/ingest-framework/src/source.js";
 import type { WorkUnit } from "@pokedojo/ingest-framework/src/types.js";
 
-import { DiscoverError, WorkError } from "@pokedojo/ingest-framework";
+import { dedupeUnits, DiscoverError, WorkError } from "@pokedojo/ingest-framework";
 import { Effect } from "effect";
 
 import type { BigQueryIngest } from "../bigquery/ingest.js";
@@ -201,7 +201,7 @@ export const makeYouTubeCommunitySource = (deps: {
         });
       }
 
-      return allUnits;
+      return dedupeUnits(allUnits);
     }),
 
   displayName: "YouTube",
