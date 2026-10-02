@@ -120,8 +120,20 @@ export function createWatermarkedSource<TParams = unknown>(
           const prevWatermark = readWatermark(ctx.lastRun);
           const processedIds = new Set(prevWatermark.processedIds);
 
-          // Filter out already-processed units
-          const newUnits = units.filter((u) => !processedIds.has(u.id));
+          // Dedup within the batch first. A source that scrapes a listing can
+          // legitimately emit the same id many times (e.g. one tournament
+          // occupying several listing rows). Those duplicates would each become
+          // their own work unit — their own fetch, their own BQ MERGE job
+          // (~20s of scheduling overhead each), and their own duplicate row.
+          // See docs/adr/0010-bigquery-upsert-write-path.md.
+          const seen = new Set<string>();
+          // Filter out already-processed and duplicate units
+          const newUnits = units.filter((u) => {
+            if (seen.has(u.id)) return false;
+            if (processedIds.has(u.id)) return false;
+            seen.add(u.id);
+            return true;
+          });
 
           // Capture discovered IDs in closure (safe: one discover per dispatch)
           lastDiscoveredIds = newUnits.map((u) => u.id);
