@@ -21,6 +21,7 @@ import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 import type { BrowserScraper } from "../browser-scrape.js";
 
+import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { isOnTopic } from "../content-filter.js";
 import { extractArticleBody, parseArticleListing } from "../tcgplayer/scraper.js";
@@ -127,7 +128,7 @@ export const makeTcgplayerArticleSource = (deps: {
           ingested_at: new Date().toISOString(),
           metadata: articleMetadata,
           published_at: new Date(publishedAt).toISOString(),
-          row_id: `tcgplayer:article:${unit.id}:${ctx.runId}`,
+          row_id: `tcgplayer:article:${unit.id}`,
           run_id: ctx.runId,
           source: "tcgplayer",
           source_item_id: unit.id,
@@ -136,12 +137,12 @@ export const makeTcgplayerArticleSource = (deps: {
         };
 
         const result = yield* deps.bqIngest
-          .loadItems([row], ctx.runId)
+          .mergeItems([row], MERGE_KEYS)
           .pipe(
             Effect.mapError((e) => new WorkError(`BigQuery write failed: ${e.message}`, e)),
           );
 
-        return { rowsWritten: result.insertedCount };
+        return { rowsWritten: result.mergedCount };
       }),
   });
 

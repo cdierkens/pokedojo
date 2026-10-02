@@ -20,6 +20,15 @@ const BQ_RETRY_SCHEDULE = Schedule.intersect(
   Schedule.exponential("2 seconds"),
 );
 
+/**
+ * Upsert identity for `raw_items`.
+ *
+ * Row identity is `(source_item_id, source, content_type)` and must stay stable
+ * across runs. `run_id` and `ingested_at` record provenance per observation but
+ * are deliberately NOT part of identity — see docs/adr/0010-bigquery-upsert-write-path.md
+ */
+export const MERGE_KEYS = ["source_item_id", "source", "content_type"] as const;
+
 // --- Service interface ---
 
 export interface BigQueryIngest {

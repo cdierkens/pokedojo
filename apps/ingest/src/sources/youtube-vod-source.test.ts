@@ -268,6 +268,7 @@ describe("youtube-vod-source", () => {
       );
 
       expect(mockBq.mergeItems).toHaveBeenCalledOnce();
+      // streaming insert is banned: it is not an upsert (ADR 0010, rule 1)
       expect(mockBq.loadItems).not.toHaveBeenCalled();
 
       const mergeCall = vi.mocked(mockBq.mergeItems).mock.calls[0];

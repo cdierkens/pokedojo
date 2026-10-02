@@ -105,7 +105,7 @@ describe("rss-feeds-source", () => {
 
   describe("work", () => {
     it("writes a substack article row with body text", async () => {
-      vi.mocked(mockBq.loadItems).mockReturnValue(Effect.succeed({ insertedCount: 1, skippedCount: 0 }));
+      vi.mocked(mockBq.mergeItems).mockReturnValue(Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 }));
 
       const source = makeRssFeedsSource({ bqIngest: mockBq, config });
 
@@ -131,11 +131,11 @@ describe("rss-feeds-source", () => {
 
       expect(result.rowsWritten).toBe(1);
 
-      const row = vi.mocked(mockBq.loadItems).mock.calls[0][0][0];
+      const row = vi.mocked(mockBq.mergeItems).mock.calls[0][0][0];
       expect(row.source).toBe("rss");
       expect(row.content_type).toBe("article");
       expect(row.category).toBe("strategy");
-      expect(row.row_id).toBe("rss:https://celiosnetwork.substack.com/p/post-rotation-primer:run-1");
+      expect(row.row_id).toBe("rss:https://celiosnetwork.substack.com/p/post-rotation-primer");
       expect(row.source_item_id).toBe("https://celiosnetwork.substack.com/p/post-rotation-primer");
 
       const meta = row.metadata as Record<string, unknown>; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- test access
@@ -145,7 +145,7 @@ describe("rss-feeds-source", () => {
     });
 
     it("writes a podcast row with enclosure url", async () => {
-      vi.mocked(mockBq.loadItems).mockReturnValue(Effect.succeed({ insertedCount: 1, skippedCount: 0 }));
+      vi.mocked(mockBq.mergeItems).mockReturnValue(Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 }));
 
       const source = makeRssFeedsSource({ bqIngest: mockBq, config });
 
@@ -171,7 +171,7 @@ describe("rss-feeds-source", () => {
 
       expect(result.rowsWritten).toBe(1);
 
-      const row = vi.mocked(mockBq.loadItems).mock.calls[0][0][0];
+      const row = vi.mocked(mockBq.mergeItems).mock.calls[0][0][0];
       expect(row.content_type).toBe("podcast");
       expect(row.category).toBe("meta-analysis");
       expect(row.source_item_id).toBe("https://podcasters.spotify.com/pod/show/metapodtcg/episodes/294");

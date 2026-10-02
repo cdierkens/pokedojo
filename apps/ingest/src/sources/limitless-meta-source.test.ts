@@ -7,8 +7,8 @@ import { makeLimitlessMetaSource } from "./limitless-meta-source.js";
 
 function makeMockBqIngest() {
   return {
-    loadItems: vi.fn().mockReturnValue(Effect.succeed({ insertedCount: 1 })),
-    mergeItems: vi.fn().mockReturnValue(Effect.succeed({ insertedCount: 1, mergedCount: 1, updatedCount: 0 })),
+    loadItems: vi.fn().mockReturnValue(Effect.succeed({ insertedCount: 1, skippedCount: 0 })),
+    mergeItems: vi.fn().mockReturnValue(Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 })),
   };
 }
 
@@ -95,13 +95,13 @@ describe("limitless-meta source", () => {
       source.work(unit, { runId: "run-123", source: "limitless-meta" }),
     );
 
-    expect(bqIngest.loadItems).toHaveBeenCalledTimes(1);
-    const rows = bqIngest.loadItems.mock.calls[0][0];
+    expect(bqIngest.mergeItems).toHaveBeenCalledTimes(1);
+    const rows = bqIngest.mergeItems.mock.calls[0][0];
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       category: "meta-analysis",
       content_type: "meta_snapshot",
-      row_id: "limitless:meta:284:run-123",
+      row_id: "limitless:meta:284",
       source: "limitless",
       source_item_id: "284",
       tags: ["dragapult"],

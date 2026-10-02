@@ -38,7 +38,7 @@ const LISTING_HTML = `
 
 const mockBqIngest: BigQueryIngest = {
   loadItems: vi.fn(() => Effect.succeed({ insertedCount: 1, skippedCount: 0 })),
-  mergeItems: vi.fn(() => Effect.succeed({ insertedCount: 1, mergedCount: 1, updatedCount: 0 })),
+  mergeItems: vi.fn(() => Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 })),
 };
 
 const mockBrowserScraper: BrowserScraper = {
@@ -155,7 +155,7 @@ describe("makePokemonNewsSource", () => {
       );
 
       expect(result).toEqual({ rowsWritten: 1 });
-      expect(mockBqIngest.loadItems).toHaveBeenCalledWith(
+      expect(mockBqIngest.mergeItems).toHaveBeenCalledWith(
         expect.arrayContaining([
           expect.objectContaining({
             category: "set-reveal",
@@ -165,7 +165,7 @@ describe("makePokemonNewsSource", () => {
             title: "New Expansion Announced for Pokémon TCG",
           }),
         ]),
-        expect.any(String),
+        ["source_item_id", "source", "content_type"],
       );
     });
   });

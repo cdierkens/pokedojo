@@ -74,10 +74,17 @@ incidents in #141 (Reddit) and the VOD source.
 `run_id` and `ingested_at` already record provenance per observation. They do
 not belong in the row's identity.
 
-### Rule 3 — DML `MERGE` must be batched; never one row per job
+### Rule 3 — DML `MERGE` must be batched above low volume
 
-`mergeItems` is the correct write path. It must be called with a batch, never
-with a single-element array.
+`mergeItems` is the correct write path. Above low volume it must be called with
+a batch, never with a single-element array. This rule is a cost rule, not a
+correctness rule, and the threshold is measured rather than guessed: over 14 days
+of production traffic, distinct items per run were ~75 for `youtube-community`,
+~37 for `rss-feeds` podcast, ~16 for `limitless-meta`, ~9 for `twitter`, and
+~10 or fewer for every other source. At ~20s of fixed overhead per job, 9 rows
+per run costs a fraction of a cent; batching it would add shared mutable state
+and a flush lifecycle for no measurable saving. The exemption list lives beside
+the rule in `packages/config/eslint.config.js`.
 
 The current callers pass exactly one row, paying ~20s of job overhead per row:
 
@@ -106,8 +113,9 @@ write duplicates.
   `limitless/deck_list` 70,549, `youtube/community_video` 28,582 over 158 runs.
   `youtube/vod_transcript`, the one source moved back to `mergeItems`, has
   **0 duplicates** — direct evidence that `MERGE` upserts correctly.
-- Sources still on `loadItems` must be migrated to batched `MERGE`. They are
-  correct only while they never re-ingest, which none of ours can promise.
+- All 15 previously-streaming sources have been migrated to `mergeItems`. Rule 1
+  now has no exemptions; the batching exemption is limited to low-volume
+  sources.
 
 ## Open follow-up (separate from this ADR)
 

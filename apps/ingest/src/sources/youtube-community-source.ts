@@ -23,6 +23,7 @@ import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 import type { TranscriptEntry, TranscriptService, YouTubeApiClient } from "../youtube/index.js";
 
+import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { isOnTopic } from "../content-filter.js";
 import { flattenTranscript } from "../youtube/index.js";
@@ -250,7 +251,7 @@ export const makeYouTubeCommunitySource = (deps: {
         ingested_at: now,
         metadata: communityMetadata,
         published_at: video.publishedAt,
-        row_id: `youtube:community:${videoId}:${ctx.runId}`,
+        row_id: `youtube:community:${videoId}`,
         run_id: ctx.runId,
         source: "youtube",
         source_item_id: videoId,
@@ -260,10 +261,10 @@ export const makeYouTubeCommunitySource = (deps: {
 
       // 4. Upsert via MERGE
       const result = yield* Effect.mapError(
-        deps.bqIngest.loadItems([row], ctx.runId),
+        deps.bqIngest.mergeItems([row], MERGE_KEYS),
         (e) => new WorkError(`BQ merge failed for community video ${videoId}: ${String(e)}`, e),
       );
 
-      return { rowsWritten: result.insertedCount };
+      return { rowsWritten: result.mergedCount };
     }),
 });

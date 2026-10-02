@@ -9,7 +9,7 @@ import { makePokeGymArticleSource } from "./pokegym-article-source.js";
 
 const mockBqIngest: BigQueryIngest = {
   loadItems: vi.fn(() => Effect.succeed({ insertedCount: 1, skippedCount: 0 })),
-  mergeItems: vi.fn(() => Effect.succeed({ insertedCount: 1, mergedCount: 1, updatedCount: 0 })),
+  mergeItems: vi.fn(() => Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 })),
 };
 
 // Mock the discovery fetch
@@ -116,9 +116,9 @@ describe("makePokeGymArticleSource", () => {
       );
 
       expect(result).toEqual({ rowsWritten: 1 });
-      expect(mockBqIngest.loadItems).toHaveBeenCalled();
+      expect(mockBqIngest.mergeItems).toHaveBeenCalled();
 
-      const [rows] = vi.mocked(mockBqIngest.loadItems).mock.calls.at(-1) ?? [];
+      const [rows] = vi.mocked(mockBqIngest.mergeItems).mock.calls.at(-1) ?? [];
       expect(rows?.[0]).toMatchObject({
         category: "rules-update",
         content_type: "article",

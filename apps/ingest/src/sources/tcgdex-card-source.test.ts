@@ -8,7 +8,7 @@ import { makeTcgdexCardSource } from "./tcgdex-card-source.js";
 // --- Mocks ---
 
 const mockBqIngest = {
-  loadItems: vi.fn(() => Effect.succeed({ insertedCount: 1, skippedCount: 0 })),
+  mergeItems: vi.fn(() => Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 })),
 };
 
 // Mock fetch globally
@@ -316,12 +316,11 @@ describe("tcgdex-card-source discover", () => {
       let writtenMetadata: unknown;
 
       const bqIngest: BigQueryIngest = {
-        loadItems: (items) => {
+        loadItems: () => Effect.succeed({ insertedCount: 1, skippedCount: 0 }),
+        mergeItems: (items) => {
           writtenMetadata = items[0]?.metadata ?? null;
-          return Effect.succeed({ insertedCount: 1, skippedCount: 0 });
+          return Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 });
         },
-        mergeItems: () =>
-          Effect.succeed({ insertedCount: 0, mergedCount: 0, updatedCount: 0 }),
       };
       const capturingSource = makeTcgdexCardSource({ bqIngest });
 

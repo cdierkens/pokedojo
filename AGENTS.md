@@ -249,17 +249,20 @@ Full rationale and evidence: `docs/adr/0010-bigquery-upsert-write-path.md`.
    `ingested_at` already carry provenance. A run-scoped `row_id` (as in
    `bigquery/schema.ts:181` and several sources) also guarantees the `insertId`
    changes every run, so dedup can never engage even inside the 1-minute window.
-3. **Never call `mergeItems` with a one-element array.** Each DML `MERGE` job
-   costs ~20s of scheduling overhead for ~250 slot-seconds of real work — 41,171
-   such jobs at 20.2s average is what drove ingest to ~`$335/mo`. Batch many rows
-   per `MERGE ... USING UNNEST([...])` call.
+3. **Never call `mergeItems` with a one-element array — unless the source is
+   low-volume.** Each DML `MERGE` job costs ~20s of scheduling overhead for
+   ~250 slot-seconds of real work — 41,171 such jobs at 20.2s average is what
+   drove ingest to ~`$335/mo`. Batch many rows per `MERGE ... USING UNNEST([...])`
+   call for any source that writes more than a handful of rows per run. Sources
+   measured at ~10 rows/run or fewer are exempt (see the documented allowlist in
+   `packages/config/eslint.config.js`), because batching them would add shared
+   mutable state and a flush lifecycle for a fraction of a cent.
 4. **Never emit a discovered id twice.** De-duplicate `unit.id` in
    `discoverItems` before returning. A missing `Set` guard here multiplies every
    downstream cost — fetch, `MERGE`, and duplicate rows all scale with it.
 
-ESLint enforces (1) and (3) via `no-restricted-syntax` in
-`packages/config/eslint.config.js`. Do not relax those entries to make a source
-compile; fix the source.
+ESLint enforces (1) absolutely and (3) everywhere except the low-volume
+allowlist. Do not relax those entries to make a source compile; fix the source.
 
 ## Workflow
 

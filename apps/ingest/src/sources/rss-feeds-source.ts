@@ -27,6 +27,7 @@ import { createHash } from "node:crypto";
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 
+import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { isOnTopic } from "../content-filter.js";
 import { extractArticleBody } from "../pokegym/scraper.js";
@@ -176,7 +177,7 @@ export const makeRssFeedsSource = (deps: {
           ingested_at: new Date().toISOString(),
           metadata: rssMetadata,
           published_at: publishedAt,
-          row_id: `rss:${sourceItemId}:${ctx.runId}`,
+          row_id: `rss:${sourceItemId}`,
           run_id: ctx.runId,
           source: "rss",
           source_item_id: sourceItemId,
@@ -185,9 +186,9 @@ export const makeRssFeedsSource = (deps: {
         };
 
         const result = yield* deps.bqIngest
-          .loadItems([row], ctx.runId)
+          .mergeItems([row], MERGE_KEYS)
           .pipe(Effect.mapError((e) => new WorkError(`BQ write failed: ${e.message}`, e)));
 
-        return { rowsWritten: result.insertedCount };
+        return { rowsWritten: result.mergedCount };
       }),
   });

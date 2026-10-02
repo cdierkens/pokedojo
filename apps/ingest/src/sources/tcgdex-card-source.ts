@@ -21,6 +21,7 @@ import { Effect } from "effect";
 
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 
+import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { stableContentHash } from "../bigquery/schema.js";
 
 // --- Watermark Shape ---
@@ -329,7 +330,7 @@ export const makeTcgdexCardSource = (deps: {
           published_at: typeof rawMeta.releaseDate === "string"
             ? (rawMeta.releaseDate.includes("T") ? rawMeta.releaseDate : `${rawMeta.releaseDate}T00:00:00Z`)
             : null,
-          row_id: `tcgdex:${unit.id}:${ctx.runId}`,
+          row_id: `tcgdex:${unit.id}`,
           run_id: ctx.runId,
           source: "tcgdex" as const,
           source_item_id: unit.id,
@@ -338,12 +339,12 @@ export const makeTcgdexCardSource = (deps: {
         };
 
         const result = yield* deps.bqIngest
-          .loadItems([row], ctx.runId)
+          .mergeItems([row], MERGE_KEYS)
           .pipe(
             Effect.mapError((e) => new WorkError(`BigQuery write failed: ${e.message}`, e))
           );
 
-        return { rowsWritten: result.insertedCount };
+        return { rowsWritten: result.mergedCount };
       }
 
       // --- Card work units: fetch full data from TCGdex API ---
@@ -424,7 +425,7 @@ export const makeTcgdexCardSource = (deps: {
           setName: meta.setName,
         },
         published_at: null,
-        row_id: `tcgdex:${unit.id}:${ctx.runId}`,
+        row_id: `tcgdex:${unit.id}`,
         run_id: ctx.runId,
         source: "tcgdex" as const,
         source_item_id: unit.id,
@@ -434,11 +435,11 @@ export const makeTcgdexCardSource = (deps: {
 
       // Write to BigQuery — map BQ errors to WorkError
       const result = yield* deps.bqIngest
-        .loadItems([row], ctx.runId)
+        .mergeItems([row], MERGE_KEYS)
         .pipe(
           Effect.mapError((e) => new WorkError(`BigQuery write failed: ${e.message}`, e))
         );
 
-      return { rowsWritten: result.insertedCount };
+      return { rowsWritten: result.mergedCount };
     }),
 });

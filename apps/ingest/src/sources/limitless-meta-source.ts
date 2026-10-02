@@ -21,6 +21,7 @@ import { Effect } from "effect";
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 
+import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { fetchMetaSnapshot } from "../limitless/meta-scraper.js";
 
@@ -98,7 +99,7 @@ export const makeLimitlessMetaSource = (deps: {
         ingested_at: new Date().toISOString(),
         metadata: rowMetadata,
         published_at: new Date().toISOString(),
-        row_id: `limitless:meta:${deckId}:${ctx.runId}`,
+        row_id: `limitless:meta:${deckId}`,
         run_id: ctx.runId,
         source: "limitless",
         source_item_id: deckId,
@@ -107,11 +108,11 @@ export const makeLimitlessMetaSource = (deps: {
       };
 
       const result = yield* deps.bqIngest
-        .loadItems([row], ctx.runId)
+        .mergeItems([row], MERGE_KEYS)
         .pipe(
           Effect.mapError((e) => new WorkError(`BigQuery write failed: ${e.message}`, e)),
         );
 
-      return { rowsWritten: result.insertedCount };
+      return { rowsWritten: result.mergedCount };
     }),
 });

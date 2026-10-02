@@ -21,8 +21,8 @@ function makeLastRun(overrides: Record<string, unknown> = {}) {
 
 function makeMockBqIngest() {
   return {
-    loadItems: vi.fn().mockReturnValue(Effect.succeed({ insertedCount: 1 })),
-    mergeItems: vi.fn().mockReturnValue(Effect.succeed({ insertedCount: 1, mergedCount: 1, updatedCount: 0 })),
+    loadItems: vi.fn().mockReturnValue(Effect.succeed({ insertedCount: 1, skippedCount: 0 })),
+    mergeItems: vi.fn().mockReturnValue(Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 })),
   };
 }
 
@@ -157,16 +157,16 @@ describe("makeTwitterSource", () => {
       );
 
       expect(result).toEqual({ rowsWritten: 1 });
-      expect(bqIngest.loadItems).toHaveBeenCalledTimes(1);
+      expect(bqIngest.mergeItems).toHaveBeenCalledTimes(1);
 
-      const rows = bqIngest.loadItems.mock.calls[0][0];
+      const rows = bqIngest.mergeItems.mock.calls[0][0];
       expect(rows).toHaveLength(1);
       expect(rows[0].source).toBe("twitter");
       expect(rows[0].content_type).toBe("tweet");
       expect(rows[0].category).toBe("community");
       expect(rows[0].title).toBe("@TordReklev: Testing my new deck #PokemonTCG");
       expect(rows[0].tags).toEqual(["pokemontcg"]);
-      expect(rows[0].row_id).toBe("twitter:tweet:111222333:run-001");
+      expect(rows[0].row_id).toBe("twitter:tweet:111222333");
     });
 
     it("truncates long tweet text in title", async () => {
@@ -189,7 +189,7 @@ describe("makeTwitterSource", () => {
         ),
       );
 
-      const rows = bqIngest.loadItems.mock.calls[0][0];
+      const rows = bqIngest.mergeItems.mock.calls[0][0];
       expect(rows[0].title).toContain("…");
       expect(rows[0].title.length).toBeLessThan(120);
     });

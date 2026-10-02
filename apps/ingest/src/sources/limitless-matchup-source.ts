@@ -7,6 +7,7 @@ import { Effect } from "effect";
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 
+import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { stableContentHash } from "../bigquery/schema.js";
 
 const PLAY_BASE = "https://play.limitlesstcg.com";
@@ -62,7 +63,7 @@ export const makeLimitlessMatchupSource = (deps: { bqIngest: BigQueryIngest }): 
         ingested_at: new Date().toISOString(),
         metadata,
         published_at: new Date().toISOString(),
-        row_id: `limitless:matchups:${archetype}:${ctx.runId}`,
+        row_id: `limitless:matchups:${archetype}`,
         run_id: ctx.runId,
         source: "limitless",
         source_item_id: `matchups:${archetype}`,
@@ -70,10 +71,10 @@ export const makeLimitlessMatchupSource = (deps: { bqIngest: BigQueryIngest }): 
         title: `Matchups for ${archetype}`,
       };
 
-      const result = yield* deps.bqIngest.loadItems([row], ctx.runId).pipe(
+      const result = yield* deps.bqIngest.mergeItems([row], MERGE_KEYS).pipe(
         Effect.mapError((error) => new WorkError(`BigQuery write failed: ${error.message}`, error)),
       );
-      return { rowsWritten: result.insertedCount };
+      return { rowsWritten: result.mergedCount };
     }),
 });
 
