@@ -119,6 +119,34 @@ and `dedupBySourceItem` both collapse with
 That tolerance is a safety net for historical residue, **not** permission to
 write duplicates.
 
+## One write service
+
+Every incident in this ADR shared one root cause: **concurrent DML**, not MERGE
+being the wrong statement. BigQuery runs at most 2 mutating DML statements
+concurrently *per table* and queues up to 20; past that a statement fails with
+"Resources exceeded during query execution: Too many DML statements outstanding
+... limit is 20". Every source competes for that one queue on `raw_items`.
+
+Before this ADR the write path had 18 independent `mergeItems` call sites: 16 of
+them inlined the same identity tuple (14 one way, 2 another) instead of sharing
+`MERGE_KEYS`, 4 invented their own batch size, and the `BigQueryIngest` service
+exposed only two pass-through methods with no policy of its own. Eighteen authors
+of write policy and no owner.
+
+So the write path is consolidated into ONE authoritative service:
+
+| concern | owner |
+|---|---|
+| row identity | `MERGE_KEYS`, shared by all 18 call sites |
+| DML admission control | `MAX_CONCURRENT_DML_PER_INSTANCE` semaphore in `BigQueryIngest` |
+| intra-batch dedup | `dedupeRowsByMergeKey`, with the dropped count logged |
+| statement size | `chunkRowsForMerge`, on rendered SQL size |
+| contention retry | `bqMergeRetrySchedule`, jittered |
+
+The admission bound is `5 instances x 4 = 20`, at or below BigQuery's queue
+ceiling, and lives in the write service rather than being repeated per source.
+Override with `BQ_MAX_CONCURRENT_DML` if maxScale changes.
+
 ## Consequences
 
 - Cloud Run cost falls from ~`$335/mo` toward the free tier by removing the

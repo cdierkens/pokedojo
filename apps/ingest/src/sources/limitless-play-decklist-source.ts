@@ -12,6 +12,7 @@ import { Duration, Effect } from "effect";
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 
+import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { dedupeBy } from "./dedupe-by.js";
 import { parsePlayDecklist } from "./limitless-play/parse-decklist.js";
@@ -238,7 +239,7 @@ export const makeLimitlessPlayDecklistSource = (deps: {
 
           if (rows.length > 0) {
             yield* deps.bqIngest
-              .mergeItems(rows, ["source_item_id", "source", "content_type"])
+              .mergeItems(rows, MERGE_KEYS)
               .pipe(Effect.mapError((cause) => new WorkError(`BigQuery merge failed: ${cause.message}`, cause)));
           }
 

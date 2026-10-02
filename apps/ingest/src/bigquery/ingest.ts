@@ -66,6 +66,17 @@ const BQ_RETRY_SCHEDULE = bqMergeRetrySchedule();
  */
 export const MERGE_KEYS = ["source_item_id", "source", "content_type"] as const;
 
+/**
+ * Max concurrent DML statements per Cloud Run instance.
+ *
+ * MAX_INSTANCES x this must stay at or below BigQuery's 20-statement per-table
+ * queue. The ingest service runs at maxScale 5, so 5 x 4 = 20.
+ * Override with BQ_MAX_CONCURRENT_DML if maxScale changes.
+ */
+export const MAX_CONCURRENT_DML_PER_INSTANCE = Number(
+  process.env.BQ_MAX_CONCURRENT_DML ?? "4",
+);
+
 // --- Service interface ---
 
 export interface BigQueryIngest {
@@ -125,6 +136,22 @@ export const BigQueryIngestLive = Layer.effect(
   BigQueryIngest,
   Effect.map(BigQueryClient, (client) => {
     /**
+     * Admission control for DML against `raw_items`.
+     *
+     * BigQuery runs at most 2 mutating DML statements concurrently PER TABLE
+     * and queues up to 20; past that a statement fails with "Resources exceeded
+     * during query execution: Too many DML statements outstanding ... limit is
+     * 20". Every source competes for that one queue, so an unbounded writer can
+     * exceed it from Cloud Run's instances alone.
+     *
+     * The ingest service runs at maxScale 5, so this bound keeps total in-flight
+     * DML at 5 x MAX_CONCURRENT_DML_PER_INSTANCE, inside the ceiling. The bound
+     * lives here, in the single write service, rather than being repeated across
+     * the 18 call sites. See MAX_CONCURRENT_DML_PER_INSTANCE.
+     */
+    const dmlSemaphore = Effect.runSync(Effect.makeSemaphore(MAX_CONCURRENT_DML_PER_INSTANCE));
+
+    /**
      * Execute exactly one MERGE statement for a pre-sized batch of rows.
      * `mergeItems` below splits, dedupes and loops; this builds and runs the SQL.
      */
@@ -136,7 +163,7 @@ export const BigQueryIngestLive = Layer.effect(
         return Effect.succeed({ insertedCount: 0, mergedCount: 0, updatedCount: 0 });
       }
 
-      return Effect.tryPromise({
+      const statement = Effect.tryPromise({
         catch: (e) =>
           new BigQueryWriteError({
             failedRows: items.length,
@@ -177,6 +204,11 @@ export const BigQueryIngestLive = Layer.effect(
           attributes: { itemCount: items.length, mergeKeys: mergeKeys.join(",") },
         })
       );
+
+      // Hold one permit for the whole statement, retries included, so that
+      // MAX_INSTANCES x MAX_CONCURRENT_DML_PER_INSTANCE stays inside BigQuery's
+      // per-table queue ceiling.
+      return dmlSemaphore.withPermits(1)(statement);
     };
 
     return {

@@ -27,6 +27,7 @@ import type { RawItemRow } from "../bigquery/schema.js";
 import type { TournamentRef, YouTubeApiClient } from "../youtube/index.js";
 import type { TranscriptService } from "../youtube/index.js";
 
+import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { isOnTopic } from "../content-filter.js";
 import { flattenTranscript, matchVideoToTournament } from "../youtube/index.js";
@@ -273,7 +274,7 @@ export const makeYouTubeVodSource = (deps: {
 
         // One DML MERGE job for the whole chunk instead of one per video.
         const result = yield* Effect.mapError(
-          deps.bqIngest.mergeItems(rows, ["source", "source_item_id", "content_type"]),
+          deps.bqIngest.mergeItems(rows, MERGE_KEYS),
           (e) => new WorkError(`BQ write failed for VOD batch ${unit.id}: ${String(e)}`, e),
         );
 
