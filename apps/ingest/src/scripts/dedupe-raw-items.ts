@@ -46,7 +46,7 @@
  *   pnpm --filter @pokedojo/ingest tsx src/scripts/dedupe-raw-items.ts
  *   pnpm --filter @pokedojo/ingest tsx src/scripts/dedupe-raw-items.ts --execute
  *   pnpm --filter @pokedojo/ingest tsx src/scripts/dedupe-raw-items.ts --skip-backup
- *   pnpm --filter @pokedojo/ingest tsx src/scripts/dedupe-raw-items.ts --drop-backup
+ *   pnpm --filter @pokedojo/ingest tsx src/scripts/dedupe-raw-items.ts --drop-backup --backup-table raw_items_backup_20261002054726
  */
 import { BigQuery } from "@google-cloud/bigquery";
 import { Cause, Effect, Exit } from "effect";
@@ -55,6 +55,12 @@ const args = process.argv.slice(2);
 const execute = args.includes("--execute");
 const skipBackup = args.includes("--skip-backup");
 const dropBackup = args.includes("--drop-backup");
+const backupFlag = args.indexOf("--backup-table");
+/**
+ * A previous run's backup name cannot be recomputed — it embeds that run's
+ * timestamp — so dropping one requires being told which table.
+ */
+const backupOverride = backupFlag >= 0 ? args[backupFlag + 1] : undefined;
 
 const PROJECT = process.env.GOOGLE_CLOUD_PROJECT ?? "pokemon-496719";
 const DATASET = process.env.BIGQUERY_DATASET ?? "pokedojo_ingest";
@@ -141,20 +147,22 @@ const program = Effect.gen(function* () {
     );
   }
 
-  if (toRemove === 0) {
-    yield* Effect.log("No duplicates. Nothing to do.");
+  if (dropBackup) {
+    const target = backupOverride ?? BACKUP_TABLE;
+    if (!execute) {
+      yield* Effect.log("");
+      yield* Effect.log(`Dry run — would drop ${target}. Re-run with --execute to confirm.`);
+      return;
+    }
+    const name = target.includes(".") ? target.split(".").pop() ?? target : target;
+    yield* Effect.log(`Dropping backup table ${DATASET}.${name} ...`);
+    yield* Effect.promise(() => bq.dataset(DATASET).table(name).delete());
+    yield* Effect.log("Backup dropped.");
     return;
   }
 
-  if (dropBackup) {
-    if (!execute) {
-      yield* Effect.log("");
-      yield* Effect.log("Dry run — no changes made. Re-run with --execute to drop the backup.");
-      return;
-    }
-    yield* Effect.log(`Dropping backup table ${BACKUP_TABLE} ...`);
-    yield* Effect.promise(() => bq.dataset(DATASET).table(BACKUP_TABLE.split(".").pop() ?? "").delete());
-    yield* Effect.log("Backup dropped.");
+  if (toRemove === 0) {
+    yield* Effect.log("No duplicates. Nothing to do.");
     return;
   }
 
@@ -169,8 +177,10 @@ const program = Effect.gen(function* () {
     yield* Effect.log("WARNING: --skip-backup given; the old rows will be unrecoverable.");
   } else {
     yield* Effect.log(`Backing up to ${BACKUP_TABLE} ...`);
+    // `bq.query` awaits DDL completion; `bq.createQueryJob` is fire-and-forget
+    // and would let the verification below race the table creation.
     yield* Effect.promise(() =>
-      bq.createQueryJob({
+      bq.query({
         query: `CREATE OR REPLACE TABLE \`${BACKUP_TABLE}\` ${PARTITION_BY} ${CLUSTER_BY} AS SELECT * FROM ${FULL_TABLE}`,
       }),
     );
@@ -191,7 +201,7 @@ const program = Effect.gen(function* () {
   // --- Rewrite ------------------------------------------------------------
   yield* Effect.log("Rewriting raw_items, keeping the latest row per identity ...");
   yield* Effect.promise(() =>
-    bq.createQueryJob({
+    bq.query({
       query: `
         CREATE OR REPLACE TABLE ${FULL_TABLE} ${PARTITION_BY} ${CLUSTER_BY}
         AS
