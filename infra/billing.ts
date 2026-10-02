@@ -19,15 +19,30 @@ import * as gcp from "@pulumi/gcp";
  *   module provisions the destination and the permissions it needs.
  */
 
-/** Monthly alarm budget. Sized to catch a repeat of the ~$335/mo ingest incident. */
-const MONTHLY_BUDGET_USD = 500;
+/**
+ * Monthly ceiling. Steady-state for this project is ~$10/mo, so this is set
+ * where a regression is unambiguously worth waking someone for, not at a round
+ * number that would never fire.
+ *
+ * The reference point is the ~$335/mo ingest incident: the cost was 94% DML
+ * job overhead, and nothing caught it. A $20 cap fails loudly long before a
+ * return to that regime.
+ */
+const MONTHLY_BUDGET_USD = 20;
+
+/**
+ * Fraction-of-budget alert thresholds. At $20 these fire at $12, $16 and $20.
+ *
+ * The $12 tier deliberately sits just above the ~$10 baseline: it is the early
+ * warning that catches drift while it is still cheap to diagnose, rather than
+ * discovering it on the invoice. Raise it if normal spend proves noisier than
+ * the signal is worth.
+ */
+const ALERT_THRESHOLDS = [0.6, 0.8, 1.0];
 
 /** Must match the datasetId below, and the region set in the billing export config. */
 const BILLING_DATASET_ID = "billing";
 const BILLING_DATASET_LOCATION = "us-central1";
-
-/** Fraction of the budget that fires an alert. */
-const ALERT_THRESHOLDS = [0.5, 0.8, 0.95];
 
 export interface BillingInfra {
     readonly billingExportDatasetId: string;
@@ -52,7 +67,7 @@ export function createBillingInfra(config: {
     // somebody has to remember to go and look at.
     new gcp.billing.Budget("pokedojo-monthly-budget", {
         billingAccount: billingAccountId,
-        displayName: "PokeDojo monthly budget",
+        displayName: "PokeDojo monthly budget ($20 cap)",
         amount: { specifiedAmount: { units: String(MONTHLY_BUDGET_USD), currencyCode: "USD" } },
         budgetFilter: {
             // Projects without a filter attribute are billed to the account, so
@@ -106,6 +121,6 @@ export function createBillingInfra(config: {
 
     return {
         billingExportDatasetId: BILLING_DATASET_ID,
-        budgetName: "PokeDojo monthly budget",
+        budgetName: "PokeDojo monthly budget ($20 cap)",
     };
 }
