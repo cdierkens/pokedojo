@@ -1,0 +1,120 @@
+# ADR 0010: BigQuery upsert write path for `raw_items`
+
+- **Status:** Accepted
+- **Date:** 2026-10-02
+- **Supersedes:** the streaming-insert default introduced in #241
+
+## Context
+
+`raw_items` is written on every ingest `work` unit. Between 2026-09-25 and
+2026-10-01 the pipeline executed **41,171 `MERGE` DML jobs averaging 20.2s
+each** (max 206s):
+
+```sql
+SELECT COUNT(*) AS jobs,
+       AVG(TIMESTAMP_DIFF(end_time, start_time, MILLISECOND))/1000 AS avg_s
+FROM `region-us`.INFORMATION_SCHEMA.JOBS
+WHERE creation_time >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 7 DAY)
+  AND statement_type = 'MERGE';
+-- 41,171 jobs | 20.2s avg | all targeting pokedojo_ingest.raw_items
+```
+
+Each job used only ~250 slot-seconds of real compute. The cost was per-job
+scheduling overhead, not data volume. Because every work unit held the Cloud
+Run instance open for ~20s, ingest cost was ~`$335/mo` against ~62x the free
+tier.
+
+The obvious fix — swap DML `MERGE` for streaming inserts — had already been
+tried in #241 and rolled back for causing duplicate rows.
+
+## Decision
+
+Three rules, in priority order. The first is non-negotiable; the second and
+third are performance rules with correctness preconditions.
+
+### Rule 1 — Streaming inserts are banned for `raw_items`
+
+`loadItems` (streaming insert) must not be used by any source that can
+re-ingest an item it has already seen.
+
+BigQuery's `insertId` de-duplication window is **one minute**, and Google
+documents it as unreliable:
+
+> When you supply `insertId` for an inserted row, BigQuery uses this ID to
+> support best effort de-duplication **for up to one minute**. […]
+> De-duplication offered by BigQuery is best effort, and it should not be
+> relied upon as a mechanism to guarantee the absence of duplicates in your
+> data.
+
+> `insertId` — Insertion ID for best-effort deduplication. **This feature is
+> not recommended**, and users seeking stronger insertion semantics are
+> encouraged to use other mechanisms such as the BigQuery Write API.
+
+Our sources re-run on daily/weekly schedules. A daily re-run lands roughly
+86,400x outside the de-duplication window, so a duplicate row is *guaranteed*,
+not merely possible. Streaming insert is a transport, not an upsert.
+
+### Rule 2 — `row_id` must never embed `runId`
+
+`row_id` is currently built as a run-scoped value in several sources:
+
+```
+row_id: `limitless:deck:${unit.id}:${ctx.runId}`      // limitless-decklist-source.ts:253
+row_id: `limitless:play:${unit.id}:${ctx.runId}`      // limitless-play-decklist-source.ts:172
+row_id: `reddit:post:${unit.id}:${ctx.runId}`         // reddit-posts-source.ts:141
+row_id: `youtube:vod:${videoId}:${ctx.runId}`         // youtube-vod-source.ts:224
+row_id: `${source}:${item.sourceItemId}:${runId}`     // bigquery/schema.ts:181
+```
+
+Because `row_id` changes every run, the streaming-insert `insertId` changes
+every run, so de-duplication can never engage even inside the one-minute
+window. This is the specific mechanism behind the historical duplicate-row
+incidents in #141 (Reddit) and the VOD source.
+
+`run_id` and `ingested_at` already record provenance per observation. They do
+not belong in the row's identity.
+
+### Rule 3 — DML `MERGE` must be batched; never one row per job
+
+`mergeItems` is the correct write path. It must be called with a batch, never
+with a single-element array.
+
+The current callers pass exactly one row, paying ~20s of job overhead per row:
+
+```ts
+.mergeItems([row], ["source_item_id", "source", "content_type"])  // limitless-decklist-source.ts:263
+.mergeItems([row], ["source_item_id", "source", "content_type"])  // limitless-play-decklist-source.ts:179
+.mergeItems([row], ["source", "source_item_id", "content_type"])  // youtube-vod-source.ts:234
+```
+
+Batching N rows per `MERGE ... USING UNNEST([...])` amortises the ~20s fixed
+cost across N rows. The dedup semantics are unchanged, because upsert identity
+is `(source_item_id, source, content_type)` and not per-row.
+
+The read path already tolerates duplicate observations — `queryLatestPerItem`
+and `dedupBySourceItem` both collapse with
+`ROW_NUMBER() OVER (PARTITION BY source_item_id ORDER BY ingested_at DESC)`.
+That tolerance is a safety net for historical residue, **not** permission to
+write duplicates.
+
+## Consequences
+
+- Cloud Run cost falls from ~`$335/mo` toward the free tier by removing the
+  ~20s per-unit hold. This does not require the Cloud Run Jobs migration.
+- `raw_items` stops accumulating duplicate rows. Measured residue to clean up
+  at time of writing: `tcgdex/card` 100,803 duplicates over 15 runs,
+  `limitless/deck_list` 70,549, `youtube/community_video` 28,582 over 158 runs.
+  `youtube/vod_transcript`, the one source moved back to `mergeItems`, has
+  **0 duplicates** — direct evidence that `MERGE` upserts correctly.
+- Sources still on `loadItems` must be migrated to batched `MERGE`. They are
+  correct only while they never re-ingest, which none of ours can promise.
+
+## Open follow-up (separate from this ADR)
+
+Discovery does not de-duplicate the ids it emits. `limitless-decklist-source.ts`
+accumulates `tournamentIds` across four `type=` tier queries with no `Set`
+guard, so a tournament listed under more than one tier is scraped repeatedly.
+On 2026-10-02 this produced **43 byte-identical rows** for deck `28250` in a
+single run (`limitless-decklists-1790843401393`) — 43 duplicate work units,
+43 duplicate fetches, 43 racing single-row `MERGE`s, 43 rows. Fixing this
+multiplier is a prerequisite for the batching work in Rule 3 to pay off.

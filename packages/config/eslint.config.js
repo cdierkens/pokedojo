@@ -1,6 +1,8 @@
 import perfectionist from "eslint-plugin-perfectionist";
 import tseslint from "typescript-eslint";
 
+import { noSingleRowBqMerge } from "./eslint-rules/no-single-row-bq-merge.js";
+
 export default tseslint.config(
   {
     ignores: [
@@ -93,6 +95,67 @@ export default tseslint.config(
             "CallExpression[callee.object.name='Effect'][callee.property.name='orElseSucceed']",
         },
       ],
+    },
+  },
+  // ─── BigQuery upsert write path (ADR 0010) ──────────────────────────────
+  // Streaming inserts are banned in sources and single-row MERGEs are banned
+  // everywhere. `noSingleRowBqMerge` is a custom rule because esquery selectors
+  // cannot count ArrayExpression elements.
+  {
+    plugins: {
+      ingest: { rules: { "no-single-row-bq-merge": noSingleRowBqMerge } },
+    },
+    rules: {
+      "ingest/no-single-row-bq-merge": "error",
+    },
+  },
+  // ─── Streaming-insert ban for re-ingestable sources (ADR 0010) ───────────
+  // BigQuery's insertId dedup window is ONE MINUTE and Google documents it as
+  // best-effort, explicitly "not recommended" as a duplicate guarantee. Sources
+  // re-run daily, so a re-run lands ~86,400x outside that window and will
+  // duplicate. `loadItems` is therefore banned in `sources/**`.
+  {
+    basePath: "../../",
+    files: ["apps/ingest/src/sources/**/*.ts"],
+    ignores: ["**/*.test.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          message:
+            "`loadItems` (streaming insert) is banned in sources. BigQuery's insertId dedup window is one minute and best-effort, so re-running a source duplicates rows (the #141 Reddit / VOD incidents). Use a BATCHED `mergeItems([...rows], [...keys])` upsert instead. See docs/adr/0010-bigquery-upsert-write-path.md",
+          selector:
+            "CallExpression[callee.property.name='loadItems']",
+        },
+      ],
+    },
+  },
+  // ─── Grandfathered streaming-insert debt (ADR 0010 open follow-up) ───────
+  // These files still stream. They are the only exceptions allowed to, and the
+  // list is deliberately exhaustive so the remaining debt is greppable:
+  //   grep -rn "loadItems" apps/ingest/src/sources
+  // Remove an entry as you migrate that source to a batched MERGE upsert.
+  {
+    basePath: "../../",
+    files: [
+      "apps/ingest/src/sources/limitless-matchup-source.ts",
+      "apps/ingest/src/sources/limitless-meta-source.ts",
+      "apps/ingest/src/sources/limitless-tournament-source.ts",
+      "apps/ingest/src/sources/pokebeach-article-source.ts",
+      "apps/ingest/src/sources/pokegym-article-source.ts",
+      "apps/ingest/src/sources/pokemon-news-source.ts",
+      "apps/ingest/src/sources/pokemon-rules-source.ts",
+      "apps/ingest/src/sources/pokemoncard-article-source.ts",
+      "apps/ingest/src/sources/reddit-posts-source.ts",
+      "apps/ingest/src/sources/rss-feeds-source.ts",
+      "apps/ingest/src/sources/tcgdex-card-source.ts",
+      "apps/ingest/src/sources/tcgplayer-article-source.ts",
+      "apps/ingest/src/sources/twitter-source.ts",
+      "apps/ingest/src/sources/youtube-community-source.ts",
+      "apps/ingest/src/sources/youtube-creators-source.ts",
+    ],
+    rules: {
+      "no-restricted-syntax": "off",
     },
   },
 );
