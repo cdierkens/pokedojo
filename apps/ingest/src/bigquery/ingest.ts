@@ -1,6 +1,8 @@
 /**
  * BigQueryIngest — writes enriched items to the raw_items table via streaming inserts.
  */
+import type { Duration } from "effect";
+
 import { Context, Effect, Layer, Schedule } from "effect";
 import { createHash } from "node:crypto";
 
@@ -15,10 +17,28 @@ import { sqlString } from "./sql-string.js";
 const isConcurrencyError = (err: BigQueryWriteError): boolean =>
   err.message.includes("Could not serialize access");
 
-const BQ_RETRY_SCHEDULE = Schedule.intersect(
-  Schedule.recurs(3),
-  Schedule.exponential("2 seconds"),
-);
+/** Attempts allowed for a MERGE that lost a BigQuery concurrency race. */
+export const BQ_MERGE_MAX_ATTEMPTS = 6;
+
+/**
+ * Backoff for a lost DML race on `raw_items`.
+ *
+ * Batching the MERGE (ADR 0010) made writes larger and much faster, which
+ * raised concurrent DML pressure — a production tcgdex run of 20,772 rows in
+ * 416 batched MERGEs lost one unit to "Could not serialize access ... due to
+ * concurrent update" after the previous 3-attempt budget was exhausted.
+ *
+ * Attempts go to 6, and jitter matters as much as the count: writers that
+ * collide on the same table must not retry in lockstep or they simply collide
+ * again. `Schedule.jittered` randomises each delay within its own range.
+ */
+export const bqMergeRetrySchedule = (base: Duration.DurationInput = "500 millis") =>
+  Schedule.intersect(
+    Schedule.recurs(BQ_MERGE_MAX_ATTEMPTS - 1),
+    Schedule.jittered(Schedule.exponential(base)),
+  );
+
+const BQ_RETRY_SCHEDULE = bqMergeRetrySchedule();
 
 /**
  * Upsert identity for `raw_items`.
