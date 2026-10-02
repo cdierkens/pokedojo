@@ -163,8 +163,15 @@ the `scripts/*` entry points that construct `BigQueryIngestLive` themselves.
 so maxScale 5 gives 5 x 3 = 15 and leaves headroom under the ceiling for
 concurrent CLI scripts and transient overshoot. The in-code default is 4, i.e.
 5 x 4 = 20, exactly the ceiling with none. `dml-admission.test.ts` asserts the
-deployed product stays strictly below 20, so bumping `maxInstanceCount` without
-reconsidering this value fails the build.
+deployed product stays strictly below 20. The test parses `infra/ingest.ts`
+directly, so bumping `maxInstanceCount` there without setting
+`BQ_MAX_CONCURRENT_DML` fails it.
+
+**Known coverage gap:** whether a permit is held across a *retry*. Observing it
+needs more concurrent callers than permits with one statement mid-retry, and that
+shape did not trigger `Effect.retry` in practice. The production behaviour is
+correct — `withPermits` wraps the effect containing `.retry()` — but nothing
+pins it.
 
 ## Consequences
 

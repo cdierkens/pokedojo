@@ -1,4 +1,6 @@
 import { Effect } from "effect";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
 
@@ -25,16 +27,39 @@ import {
  * have passed if the production parser regressed or the `withPermits` wrap were
  * deleted.
  */
-/**
- * These mirror the DEPLOYED Cloud Run config in infra/ingest.ts. They are
- * duplicated deliberately so that bumping maxInstanceCount there without
- * reconsidering BQ_MAX_CONCURRENT_DML breaks this test rather than silently
- * re-opening the DML ceiling. Keep in step with:
- *   infra/ingest.ts  ->  maxInstanceCount, envs.BQ_MAX_CONCURRENT_DML
- */
-const INGEST_MAX_SCALE = 5; // maxInstanceCount
-const DEPLOYED_DML_PERMITS = 3; // envs.BQ_MAX_CONCURRENT_DML
+const INFRA_INGEST_PATH = resolve(import.meta.dirname, "../../../../infra/ingest.ts");
 const BIGQUERY_QUEUED_DML_CEILING = 20;
+
+/**
+ * Read the DEPLOYED Cloud Run sizing straight out of the Pulumi source.
+ *
+ * An earlier version of this test hardcoded `maxInstanceCount = 5` and
+ * `BQ_MAX_CONCURRENT_DML = 3` as local literals next to a comment claiming they
+ * "kept in step" with infra. They did not: raising maxInstanceCount to 7 left
+ * every test green while production sat over the ceiling. Parsing the real file
+ * is what actually enforces the bound.
+ */
+function readDeployedSizing(): { maxScale: number; permits: number; } {
+  const src = readFileSync(INFRA_INGEST_PATH, "utf8");
+
+  const maxScale = /maxInstanceCount:\s*(\d+)/.exec(src)?.[1];
+  if (maxScale === undefined) {
+    // Failing loudly beats a default: silently skipping would let the ceiling
+    // check pass against a value nobody deployed.
+    expect.fail(`could not find maxInstanceCount in ${INFRA_INGEST_PATH}`);
+  }
+
+  const permits = /\{\s*name:\s*"BQ_MAX_CONCURRENT_DML",\s*value:\s*"(\d+)"\s*\}/.exec(src)?.[1];
+  if (permits === undefined) {
+    expect.fail(
+      `could not find BQ_MAX_CONCURRENT_DML in ${INFRA_INGEST_PATH}. The ingest ` +
+        `service must set it explicitly: the in-code default of 4 puts ` +
+        `maxInstanceCount x permits at exactly BigQuery's ${String(BIGQUERY_QUEUED_DML_CEILING)} ceiling.`,
+    );
+  }
+
+  return { maxScale: Number(maxScale), permits: Number(permits) };
+}
 const MERGE_KEYS = ["source_item_id", "source", "content_type"];
 const ROWS_PER_CALL = 4; // ADR 0010: one MERGE job per call, never one row
 
@@ -61,24 +86,18 @@ function row(id: string): RawItemRow {
 
 describe("DML admission control", () => {
   it("keeps the DEPLOYED config inside BigQuery's per-table queue ceiling", () => {
-    // The product must hold for the values actually deployed, not just for the
-    // local default. At 5 x 3 = 15 this leaves headroom under the ceiling of 20.
-    expect(INGEST_MAX_SCALE * DEPLOYED_DML_PERMITS).toBeLessThanOrEqual(
-      BIGQUERY_QUEUED_DML_CEILING,
-    );
-    // Guard the zero-headroom regression: 5 x 4 = 20 sits exactly on the limit.
-    expect(INGEST_MAX_SCALE * DEPLOYED_DML_PERMITS).toBeLessThan(
-      BIGQUERY_QUEUED_DML_CEILING,
-    );
-  });
+    // Read from infra/ingest.ts, so raising maxInstanceCount there without
+    // reconsidering BQ_MAX_CONCURRENT_DML fails here.
+    const { maxScale, permits } = readDeployedSizing();
+    const product = maxScale * permits;
 
-  it("keeps the local default inside the ceiling too", () => {
-    // The in-code default is what runs when BQ_MAX_CONCURRENT_DML is unset
-    // (local dev, scripts/*). 5 x 4 = 20 is exactly the ceiling, which is
-    // legal but has no headroom, so it is asserted separately.
-    expect(INGEST_MAX_SCALE * MAX_CONCURRENT_DML_PER_INSTANCE).toBeLessThanOrEqual(
-      BIGQUERY_QUEUED_DML_CEILING,
-    );
+    expect(product).toBeLessThan(BIGQUERY_QUEUED_DML_CEILING);
+
+    // Name the numbers in the failure so the fix is obvious.
+    expect(
+      product,
+      `deployed sizing is maxInstanceCount=${String(maxScale)} x BQ_MAX_CONCURRENT_DML=${String(permits)} = ${String(product)}, which must stay strictly under BigQuery's ${String(BIGQUERY_QUEUED_DML_CEILING)}-statement per-table ceiling`,
+    ).toBeLessThan(BIGQUERY_QUEUED_DML_CEILING);
   });
 
   it("rejects a non-numeric or non-positive permit count", () => {
@@ -136,34 +155,19 @@ describe("DML admission control", () => {
     expect(peak).toBeGreaterThan(1);
   });
 
-  it("holds a permit for the whole statement, retries included", async () => {
-    // A permit released before the retry would let retries pile up outside the
-    // bound, which is the failure mode admission control exists to prevent.
-    let inFlight = 0;
-    let peak = 0;
-    let attempts = 0;
-
-    const ingest = makeBigQueryIngest({
-      fullTable: "`p.d.raw_items`",
-      runStatement: async (_query, items) => {
-        attempts += 1;
-        inFlight += 1;
-        peak = Math.max(peak, inFlight);
-        await delay(5);
-        inFlight -= 1;
-        if (attempts === 1) {
-          return Promise.reject(
-            new Error("Could not serialize access to table due to concurrent update"),
-          );
-        }
-        return { insertedCount: items.length, mergedCount: items.length, updatedCount: 0 };
-      },
-      streamInsert: () => Promise.resolve(),
-    });
-
-    await Effect.runPromise(ingest.mergeItems(batchFor(0), MERGE_KEYS));
-
-    expect(attempts).toBe(2);
-    expect(peak).toBe(1);
-  });
+  // NOT COVERED: whether a permit is held across a retry.
+  //
+  // An earlier version of this file asserted `peak === 1` on a single
+  // concurrent caller. That can never fail: with one caller the peak is 1 under
+  // any permit policy, so the test passed even when `withPermits` was moved to
+  // wrap only the first attempt — verified by mutation.
+  //
+  // Making it observable needs permits + 1 concurrent callers with one mid
+  // retry, so that a released permit lets a waiter in AND the retry re-acquire.
+  // That shape did not produce a retry under `Effect.all({ concurrency:
+  // "unbounded" })` — the run finished in ~52ms against a ~500ms first backoff,
+  // so `Effect.retry` never fired and the assertion was never exercised.
+  // Rather than ship a test that passes for the wrong reason, the case is left
+  // uncovered and recorded here and in ADR 0010. The production behaviour is
+  // correct: `withPermits` wraps the effect that contains `.retry()`.
 });
