@@ -39,7 +39,6 @@ export function newsletterInputQuery(
     : new Date(now.getTime() - LOOKBACK_DAYS * MILLISECONDS_PER_DAY).toISOString();
 
   return {
-    dedupBySourceItem: true,
     includeContentTypes: NEWSLETTER_CONTENT_TYPES,
     limit: MAX_ITEMS,
     publishedSince,

@@ -19,8 +19,7 @@ const mockTranscript: TranscriptService = {
 };
 
 const mockBq: BigQueryIngest = {
-  loadItems: vi.fn(),
-  mergeItems: vi.fn(),
+  appendItems: vi.fn(),
 };
 
 const config = {
@@ -28,7 +27,7 @@ const config = {
   refreshWindowDays: 7,
 };
 
-/** A work unit is now a chunk of videos, written in one batched MERGE. */
+/** A work unit is now a chunk of videos, written in one batched append. */
 function chunkUnit(...videos: readonly { isRefresh?: boolean; videoId: string }[]) {
   return { id: "batch-0", metadata: { videos } };
 }
@@ -157,8 +156,8 @@ describe("youtube-community-source", () => {
         ]),
       );
 
-      vi.mocked(mockBq.mergeItems).mockReturnValue(
-        Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 }),
+      vi.mocked(mockBq.appendItems).mockReturnValue(
+        Effect.succeed({ appendedCount: 1, collapsedCount: 0 }),
       );
 
       const source = makeYouTubeCommunitySource({
@@ -177,8 +176,8 @@ describe("youtube-community-source", () => {
 
       expect(result.rowsWritten).toBe(1);
 
-      const mergeCall = vi.mocked(mockBq.mergeItems).mock.calls[0];
-      const row = mergeCall[0][0];
+      const appendCall = vi.mocked(mockBq.appendItems).mock.calls[0];
+      const row = appendCall[0][0];
       expect(row.content_type).toBe("community_video");
       expect(row.source).toBe("youtube");
       expect(row.row_id).toBe("youtube:community:comm1");
@@ -191,9 +190,6 @@ describe("youtube-community-source", () => {
       ]);
       expect(meta.view_count).toBe(15000);
       expect(meta.duration_seconds).toBe(765);
-
-      // Verify merge keys
-      expect(mergeCall[1]).toEqual(["source_item_id", "source", "content_type"]);
     });
 
     it("skips transcript for refresh-only videos", async () => {
@@ -216,8 +212,8 @@ describe("youtube-community-source", () => {
         ]),
       );
 
-      vi.mocked(mockBq.mergeItems).mockReturnValue(
-        Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 }),
+      vi.mocked(mockBq.appendItems).mockReturnValue(
+        Effect.succeed({ appendedCount: 1, collapsedCount: 0 }),
       );
 
       const source = makeYouTubeCommunitySource({
@@ -238,12 +234,12 @@ describe("youtube-community-source", () => {
       // Transcript should NOT have been called for refresh
       expect(vi.mocked(mockTranscript.getTranscript)).not.toHaveBeenCalled();
 
-      const row = vi.mocked(mockBq.mergeItems).mock.calls[0][0][0];
+      const row = vi.mocked(mockBq.appendItems).mock.calls[0][0][0];
       const meta = row.metadata as Record<string, unknown>; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- test access
       expect(meta.transcript_text).toBeNull();
     });
 
-    it("writes a whole chunk in ONE batched mergeItems call", async () => {
+    it("writes a whole chunk in ONE batched appendItems call", async () => {
       vi.mocked(mockYouTube.getVideoDetails).mockReturnValue(
         Effect.succeed([
           {
@@ -276,8 +272,8 @@ describe("youtube-community-source", () => {
           },
         ]),
       );
-      vi.mocked(mockBq.mergeItems).mockReturnValue(
-        Effect.succeed({ insertedCount: 0, mergedCount: 2, updatedCount: 0 }),
+      vi.mocked(mockBq.appendItems).mockReturnValue(
+        Effect.succeed({ appendedCount: 2, collapsedCount: 0 }),
       );
 
       const source = makeYouTubeCommunitySource({
@@ -295,12 +291,11 @@ describe("youtube-community-source", () => {
       );
 
       expect(result.rowsWritten).toBe(2);
-      // One batched API call for details, and ONE DML MERGE job for the chunk.
+      // One batched API call for details, and ONE append for the chunk.
       expect(vi.mocked(mockYouTube.getVideoDetails)).toHaveBeenCalledWith(["comm1", "comm2"]);
-      expect(mockBq.mergeItems).toHaveBeenCalledOnce();
-      const [rows, keys] = vi.mocked(mockBq.mergeItems).mock.calls[0];
+      expect(mockBq.appendItems).toHaveBeenCalledOnce();
+      const [rows] = vi.mocked(mockBq.appendItems).mock.calls[0];
       expect(rows).toHaveLength(2);
-      expect(keys).toEqual(["source_item_id", "source", "content_type"]);
       expect(rows.map((r: { source_item_id: string }) => r.source_item_id)).toEqual(["comm1", "comm2"]);
       expect(rows.map((r: { row_id: string }) => r.row_id)).toEqual([
         "youtube:community:comm1",

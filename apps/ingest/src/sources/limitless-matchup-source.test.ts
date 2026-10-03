@@ -5,8 +5,7 @@ import { makeLimitlessMatchupSource } from "./limitless-matchup-source.js";
 
 function makeMockBqIngest() {
   return {
-    loadItems: vi.fn().mockReturnValue(Effect.succeed({ insertedCount: 1, skippedCount: 0 })),
-    mergeItems: vi.fn().mockReturnValue(Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 })),
+    appendItems: vi.fn().mockReturnValue(Effect.succeed({ appendedCount: 1, collapsedCount: 0 })),
   };
 }
 
@@ -64,8 +63,8 @@ describe("limitless-matchups source", () => {
     ));
 
     expect(result.rowsWritten).toBe(1);
-    expect(bqIngest.mergeItems).toHaveBeenCalledTimes(1);
-    const row = bqIngest.mergeItems.mock.calls[0][0][0];
+    expect(bqIngest.appendItems).toHaveBeenCalledTimes(1);
+    const row = bqIngest.appendItems.mock.calls[0][0][0];
     expect(row).toMatchObject({
       category: "meta-analysis",
       content_type: "matchup_baseline",

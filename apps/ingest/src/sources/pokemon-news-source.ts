@@ -22,7 +22,6 @@ import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 import type { BrowserScraper } from "../browser-scrape.js";
 
-import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { isOnTopic } from "../content-filter.js";
 import { parseNewsPage, POKEMON_DISCOVERY_URLS } from "../pokemon-com/scraper.js";
@@ -129,12 +128,12 @@ export const makePokemonNewsSource = (deps: {
         };
 
         const result = yield* deps.bqIngest
-          .mergeItems([row], MERGE_KEYS)
+          .appendItems([row])
           .pipe(
             Effect.mapError((e) => new WorkError(`BigQuery write failed: ${e.message}`, e)),
           );
 
-        return { rowsWritten: result.mergedCount };
+        return { rowsWritten: result.appendedCount };
       }),
   });
 

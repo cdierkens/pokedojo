@@ -10,7 +10,7 @@ You need to crawl a new external site and store its data. **Do NOT save files to
 Cloud Scheduler → POST /dispatch {source}
   → source.discover() returns DispatchUnit[]
   → POST /work per unit
-  → source.work(unit) writes to BigQuery via bqIngest.mergeItems()
+  → source.work(unit) appends to BigQuery via bqIngest.appendItems()
 ```
 
 ## Steps to Add a New Source
@@ -38,9 +38,9 @@ export const makeMySource = (deps: {
 
   work: (unit, ctx: WorkContext) =>
     Effect.gen(function* () {
-      // Fetch full content for this unit, write to BQ
+      // Fetch full content for this unit, append to BQ (one call per unit)
       const row: RawItemRow = { /* ... */ };
-      yield* deps.bqIngest.mergeItems([row], ["source_item_id", "source", "content_type"]);
+      yield* deps.bqIngest.appendItems([row]);
       return { rowsWritten: 1 };
     }),
 
@@ -93,14 +93,17 @@ Add the source to the table in `docs/agents/data-sources.md` under "Registered S
 | Field | Description |
 |-------|-------------|
 | `source` | Logical source name (e.g. `"pokemon-com"`, `"reddit"`) |
-| `source_item_id` | Unique ID within the source (used for dedup via MERGE) |
+| `source_item_id` | Unique ID within the source. With `source` + `content_type` it is the row identity: reads keep the newest row per identity and compaction deletes the rest |
 | `category` | Content classification: `strategy`, `news`, `meta-analysis`, `tournament-results`, etc. |
-| `content_type` | MIME-like: `article`, `decklist`, `card`, `video`, `post` |
+| `content_type` | `ContentTypeLiteral` in `bigquery/schema.ts`, e.g. `article`, `deck_list`, `card`, `set`, `tournament_result`, `vod_transcript` |
+| `row_id` | Run-stable item ID (e.g. `{source}:{source_item_id}`); never includes `run_id` |
 | `title` | Human-readable title |
-| `content` | Full content body (JSON or text) |
-| `metadata` | JSON blob of source-specific fields |
+| `metadata` | JSON object of source-specific fields, including the content body |
+| `tags` | String tags |
+| `content_hash` | SHA-256 of semantic content, for change detection |
+| `run_id` | Run that wrote this version (provenance only) |
 | `published_at` | Original publication date (ISO 8601) |
-| `ingested_at` | When we ingested it |
+| `ingested_at` | When this version was appended; the newest wins |
 
 ### Browser vs Native Fetch
 
@@ -134,7 +137,7 @@ export const makeSixPrizesSource = (deps: { bqIngest: BigQueryIngest }): Source 
   work: (unit, ctx) =>
     Effect.gen(function* () {
       const meta = unit.metadata as Record<string, unknown>;
-      yield* deps.bqIngest.mergeItems([{
+      yield* deps.bqIngest.appendItems([{
         source: "sixprizes",
         source_item_id: unit.id,
         category: "strategy",
@@ -144,11 +147,11 @@ export const makeSixPrizesSource = (deps: { bqIngest: BigQueryIngest }): Source 
         ingested_at: new Date().toISOString(),
         published_at: String(meta.publishedAt),
         metadata: meta,
-        row_id: `sixprizes:${unit.id}:${ctx.runId}`,
+        row_id: `sixprizes:${unit.id}`, // run-stable: never include runId
         run_id: ctx.runId,
         content_hash: stableContentHash(meta),
         tags: ["strategy"],
-      }], ["source_item_id", "source", "content_type"]);
+      }]);
       return { rowsWritten: 1 };
     }),
 
@@ -160,7 +163,7 @@ export const makeSixPrizesSource = (deps: { bqIngest: BigQueryIngest }): Source 
 
 | ❌ Don't | ✅ Do |
 |----------|-------|
-| Save HTML/text to `data/` directory | Write to BQ via `bqIngest.mergeItems()` |
+| Save HTML/text to `data/` directory | Append to BQ via `bqIngest.appendItems()` |
 | Use `web_fetch` or `fetch:url` for production data | Use BrowserScraper or native fetch in a Source |
 | Skip the discover/work split | Keep discovery cheap, work per-unit |
 | Hardcode URLs in work() | Pass them via unit metadata from discover() |

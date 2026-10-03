@@ -13,12 +13,12 @@
  * Prerequisites:
  *   - GCP credentials (for BigQuery writes unless --dry-run)
  */
-import { BigQuery } from "@google-cloud/bigquery";
-import { Effect, Layer } from "effect";
+import { Effect } from "effect";
 
-import { BigQueryClient } from "../bigquery/client.js";
-import { BigQueryIngest, BigQueryIngestLive } from "../bigquery/ingest.js";
+import type { BigQueryIngest } from "../bigquery/ingest.js";
+
 import { makeLimitlessMetaSource } from "../sources/limitless-meta-source.js";
+import { disposeLiveBigQueryIngest, liveBigQueryIngest } from "./live-bq-ingest.js";
 
 const dryRun = process.argv.includes("--dry-run");
 const verbose = process.argv.includes("--verbose");
@@ -30,25 +30,13 @@ async function main() {
   let bqIngest: BigQueryIngest;
   if (dryRun) {
     bqIngest = {
-      loadItems: (rows) => {
-        console.log(`[DRY RUN] Would insert ${rows.length} rows to BigQuery`);
-        for (const row of rows) {
-          const meta = row.metadata as Record<string, unknown>; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- e2e script
-          console.log(`  - #${meta.rank} ${row.title}: ${meta.share_pct}% (${meta.points} pts)`);
-        }
-        return Effect.succeed({ insertedCount: rows.length, skippedCount: 0 });
-      },
-      mergeItems: (rows, _mergeKeys) => {
-        console.log(`[DRY RUN] Would merge ${rows.length} rows`);
-        return Effect.succeed({ insertedCount: 0, mergedCount: rows.length, updatedCount: 0 });
+      appendItems: (rows) => {
+        console.log(`[DRY RUN] Would append ${rows.length} rows`);
+        return Effect.succeed({ appendedCount: rows.length, collapsedCount: 0 });
       },
     };
   } else {
-    const bq = new BigQuery();
-    const layer = Layer.succeed(BigQueryClient, { dataset: "pokedojo", instance: bq, table: "raw_items" });
-    bqIngest = await Effect.runPromise(
-      BigQueryIngest.pipe(Effect.provide(BigQueryIngestLive), Effect.provide(layer)),
-    );
+    bqIngest = await liveBigQueryIngest();
   }
 
   const source = makeLimitlessMetaSource({ bqIngest });
@@ -100,7 +88,7 @@ async function main() {
   console.log(`  Run ID: ${runId}\n`);
 }
 
-main().catch((err) => {
+main().finally(disposeLiveBigQueryIngest).catch((err) => {
   console.error("Fatal error:", err);
   process.exit(1);
 });

@@ -85,9 +85,8 @@ const program = Effect.gen(function* () {
       yield* Effect.log(`  … +${failures.length - 20} more`);
     }
   }
-  const project = process.env.GOOGLE_CLOUD_PROJECT ?? "<project>";
   yield* Effect.log(
-    `\nVerify with:\n  bq query --use_legacy_sql=false 'SELECT COUNT(*) AS total, COUNTIF(JSON_VALUE(metadata, "$.variant_name") IS NOT NULL) AS with_variant FROM \`${project}.pokedojo_ingest.raw_items\` WHERE source = "limitless" AND content_type = "deck_list" AND ingested_at >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 90 DAY)'`,
+    "\nVerify with: pnpm ops meta (reads the latest row per identity, so the appended rows supersede older ones).",
   );
 });
 

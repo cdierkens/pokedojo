@@ -27,7 +27,6 @@ import type { RawItemRow } from "../bigquery/schema.js";
 import type { TournamentRef, YouTubeApiClient } from "../youtube/index.js";
 import type { TranscriptService } from "../youtube/index.js";
 
-import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { isOnTopic } from "../content-filter.js";
 import { flattenTranscript, matchVideoToTournament } from "../youtube/index.js";
@@ -45,7 +44,7 @@ export interface YouTubeVodConfig {
 
 const TCG_TITLE_FILTER = /pok[eé]mon\s+tcg/i;
 const VS_FILTER = /\bvs\.?\b/i;
-/** Videos per work unit. One DML MERGE job covers the whole chunk. */
+/** Videos per work unit. One append covers the whole chunk. */
 const VOD_BATCH_SIZE = 25;
 /** Concurrent transcript fetches within one chunk. */
 const TRANSCRIPT_FETCH_CONCURRENCY = 5;
@@ -173,8 +172,7 @@ export const makeYouTubeVodSource = (deps: {
           } while (pageToken && pages < maxPages);
 
           // One work unit per CHUNK of videos, not per video. Each unit writes its
-          // whole chunk in a single batched MERGE — one DML job per video meant
-          // ~20s of scheduling overhead per row. See docs/adr/0010-bigquery-upsert-write-path.md
+          // whole chunk in a single batched append.
           for (let i = 0; i < playlistVideos.length; i += VOD_BATCH_SIZE) {
             const videos = playlistVideos.slice(i, i + VOD_BATCH_SIZE);
             allUnits.push({
@@ -272,12 +270,12 @@ export const makeYouTubeVodSource = (deps: {
           return { rowsWritten: 0 };
         }
 
-        // One DML MERGE job for the whole chunk instead of one per video.
+        // One append for the whole chunk instead of one per video.
         const result = yield* Effect.mapError(
-          deps.bqIngest.mergeItems(rows, MERGE_KEYS),
+          deps.bqIngest.appendItems(rows),
           (e) => new WorkError(`BQ write failed for VOD batch ${unit.id}: ${String(e)}`, e),
         );
 
-        return { rowsWritten: result.mergedCount ?? rows.length };
+        return { rowsWritten: result.appendedCount };
       }),
   });

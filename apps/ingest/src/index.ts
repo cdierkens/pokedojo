@@ -4,10 +4,10 @@ import { Cause, Effect } from "effect";
 import * as fs from "fs";
 import * as path from "path";
 
-import type { RawItemRow } from "./bigquery/schema.js";
 import type { PassContext } from "./transform/types.js";
 
 import { BigQueryClient, BigQueryClientLive } from "./bigquery/client.js";
+import { readLatestRawItems } from "./bigquery/reader.js";
 import { Crawler } from "./crawler.js";
 import { FirestoreClientLive } from "./firestore-client.js";
 import { GlossaryExtractService, GlossaryExtractServiceLive } from "./glossary-extract.js";
@@ -354,20 +354,13 @@ program
       const since = options.since ?? new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
       writeStdout(`Querying BQ for items since ${since}...`);
 
-      const query = `
-        SELECT * FROM \`${bq.dataset}.${bq.table}\`
-        WHERE ingested_at >= @since
-          AND content_type NOT IN ('card', 'deck_list', 'set', 'vod_transcript')
-        ORDER BY published_at DESC
-      `;
-
-      const [rows] = yield* Effect.tryPromise({
-        catch: (e) => new PassExecutionError({
-          message: `BigQuery query failed: ${e instanceof Error ? e.message : String(e)}`,
-          pass: "bq-query",
-        }),
-        try: () => bq.instance.query({ params: { since }, query }),
-      });
+      const rows = yield* readLatestRawItems(bq, {
+        limit: 50_000,
+        orderBy: "published_at",
+        slice: { excludeContentTypes: ["card", "deck_list", "set", "vod_transcript"], ingestedSince: since },
+      }).pipe(
+        Effect.mapError((e) => new PassExecutionError({ message: `BigQuery query failed: ${e.message}`, pass: "bq-query" })),
+      );
 
       writeStdout(`Found ${rows.length} items from BQ`);
       return rows;
@@ -378,17 +371,15 @@ program
       exitWithCause("BigQuery query failed:", queryResult.cause);
     }
     // TypeScript doesn't narrow after never-returning function
-    const rows = (queryResult._tag === "Success") ? queryResult.value : undefined;
-    if (!rows) return;
+    const rawItems = (queryResult._tag === "Success") ? queryResult.value : undefined;
+    if (!rawItems) return;
 
-    if (rows.length === 0) {
+    if (rawItems.length === 0) {
       writeStdout("No items found. Try a wider --since date.");
       return;
     }
 
     // 2. Run pipeline — cluster pass handles RawItemRow→NewsletterItem conversion internally
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- BQ rows match RawItemRow shape
-    const rawItems = rows as unknown as RawItemRow[];
     writeStdout(`${rawItems.length} items ready for pipeline`);
 
     const runId = `newsletter-${Date.now()}`;
