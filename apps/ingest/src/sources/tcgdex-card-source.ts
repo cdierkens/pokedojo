@@ -23,7 +23,6 @@ import { Effect } from "effect";
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 
-import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { stableContentHash } from "../bigquery/schema.js";
 
 // --- Watermark Shape ---
@@ -105,7 +104,7 @@ interface TcgdexWatermark {
 
 // --- Source Config ---
 
-/** Units per work unit. One DML MERGE job covers the whole chunk. */
+/** Units per work unit. One append covers the whole chunk. */
 const TCGDEX_BATCH_SIZE = 50;
 /** Concurrent TCGdex API fetches while building a chunk's rows. */
 const CARD_FETCH_CONCURRENCY = 10;
@@ -310,8 +309,8 @@ export const makeTcgdexCardSource = (deps: {
         lastDiscoveryMetadata = { cardCounts, setMappings, setsEtag: newEtag };
 
         // A card belongs to many sets, so the same card.id is pushed once per set.
-        // Without dedup each occurrence became its own fetch and its own ~20s
-        // BQ MERGE job. See docs/adr/0010-bigquery-upsert-write-path.md
+        // Without dedup each occurrence became its own fetch and its own
+        // duplicate row.
         const deduped = dedupeUnits(workUnits);
         const units: WorkUnit[] = [];
         for (let i = 0; i < deduped.length; i += TCGDEX_BATCH_SIZE) {
@@ -331,7 +330,7 @@ export const makeTcgdexCardSource = (deps: {
 
   /**
    * Process one chunk of units: build a row per unit, then write the whole
-   * chunk in a single batched MERGE.
+   * chunk in a single batched append.
    */
   work: (unit: WorkUnit, ctx: WorkContext) =>
     Effect.gen(function* () {
@@ -346,19 +345,17 @@ export const makeTcgdexCardSource = (deps: {
         return { rowsWritten: 0 };
       }
 
-      // One DML MERGE job for the whole chunk instead of one per card.
+      // One append for the whole chunk instead of one per card.
       const result = yield* deps.bqIngest
-        .mergeItems(rows, MERGE_KEYS)
+        .appendItems(rows)
         .pipe(Effect.mapError((e) => new WorkError(`BigQuery write failed: ${e.message}`, e)));
 
-      return { rowsWritten: result.mergedCount ?? rows.length };
+      return { rowsWritten: result.appendedCount };
     }),
 });
 
 // tcgdex is low-frequency but high-volume: one production run dispatched 20,632
-// rows. At ~20s of DML scheduling overhead per single-row MERGE that is ~113
-// hours of Cloud Run instance time for one run, so rows are batched per chunk.
-// See docs/adr/0010-bigquery-upsert-write-path.md
+// rows, so rows are batched per chunk rather than written one at a time.
 
 /** Build one row for a single unit (no write — `work` batches the write). */
 function buildRowFor(unit: WorkUnit, ctx: WorkContext): Effect.Effect<RawItemRow, WorkError> {

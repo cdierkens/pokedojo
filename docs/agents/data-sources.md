@@ -46,15 +46,35 @@ Newsletter / Grounding Context / Training Data / etc.
 ## How to Access Data
 
 ### BigQuery (`pokedojo_ingest.raw_items`)
-```bash
-# See what sources and categories exist
-bq query --use_legacy_sql=false \
-  "SELECT source, category, COUNT(*) as cnt FROM pokedojo_ingest.raw_items GROUP BY 1,2 ORDER BY 1,2"
 
-# Query a specific source
-bq query --use_legacy_sql=false \
-  "SELECT title, url, category FROM pokedojo_ingest.raw_items WHERE source = 'pokemon-com' LIMIT 20"
+`raw_items` is append-only (ADR 0011): until the daily compaction runs it can
+hold several versions of an item. Ad-hoc counts are approximate unless you keep
+the newest row per `(source_item_id, source, content_type)` with `QUALIFY
+ROW_NUMBER() OVER (PARTITION BY ... ORDER BY ingested_at DESC) = 1`. Code must
+read via `readLatestRawItems`, never a raw query.
+
+```bash
+# Latest-version counts by source and category
+bq query --use_legacy_sql=false "
+SELECT source, category, COUNT(*) AS cnt FROM (
+  SELECT * FROM pokedojo_ingest.raw_items
+  QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY source_item_id, source, content_type ORDER BY ingested_at DESC) = 1)
+GROUP BY 1, 2 ORDER BY 1, 2"
+
+# Latest rows for one source (the source filter is an identity column, so it can sit inside)
+bq query --use_legacy_sql=false "
+SELECT title, category, JSON_VALUE(metadata, '\$.source_url') AS url
+FROM pokedojo_ingest.raw_items
+WHERE source = 'pokemon-com'
+QUALIFY ROW_NUMBER() OVER (
+  PARTITION BY source_item_id, source, content_type ORDER BY ingested_at DESC) = 1
+LIMIT 20"
 ```
+
+Only identity columns (`source_item_id`, `source`, `content_type`) may be
+filtered before the `QUALIFY`; filtering on anything else first can surface a
+superseded version.
 
 ### Firestore
 The web app reads from Firestore collections (`cards`, `sets`, `scenarios`, `glossary`, etc.). Seeded from `packages/db`.

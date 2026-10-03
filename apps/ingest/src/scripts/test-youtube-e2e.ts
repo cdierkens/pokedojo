@@ -6,14 +6,12 @@
  * Usage:
  *   YOUTUBE_API_KEY=... tsx src/scripts/test-youtube-e2e.ts [community|vod]
  */
-import { BigQuery } from "@google-cloud/bigquery";
-import { Effect, Layer } from "effect";
+import { Effect } from "effect";
 
-import { BigQueryClient } from "../bigquery/client.js";
-import { BigQueryIngest, BigQueryIngestLive } from "../bigquery/ingest.js";
 import { makeYouTubeCommunitySource } from "../sources/youtube-community-source.js";
 import { makeYouTubeVodSource } from "../sources/youtube-vod-source.js";
 import { makeTranscriptService, makeYouTubeApiClient } from "../youtube/index.js";
+import { disposeLiveBigQueryIngest, liveBigQueryIngest } from "./live-bq-ingest.js";
 
 const apiKey = process.env.YOUTUBE_API_KEY;
 if (!apiKey) {
@@ -29,15 +27,7 @@ async function main() {
   const transcript = makeTranscriptService();
 
   // Build bqIngest from Effect layers
-  const clientLayer = Layer.succeed(BigQueryClient, {
-    dataset: "pokedojo_ingest",
-    instance: new BigQuery({ projectId: "pokemon-496719" }),
-    table: "raw_items",
-  });
-  const ingestLayer = Layer.provide(BigQueryIngestLive, clientLayer);
-  const bqIngest = await Effect.runPromise(
-    Effect.provide(Effect.map(BigQueryIngest, (s) => s), ingestLayer)
-  );
+  const bqIngest = await liveBigQueryIngest();
 
   const source =
     sourceArg === "vod"
@@ -102,7 +92,7 @@ async function main() {
   console.log("\n--- DONE ---");
 }
 
-main().catch((err) => {
+main().finally(disposeLiveBigQueryIngest).catch((err) => {
   console.error("Unhandled error:", err);
   process.exit(1);
 });

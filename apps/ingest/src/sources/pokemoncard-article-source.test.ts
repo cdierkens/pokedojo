@@ -9,8 +9,7 @@ import { makePokemonCardArticleSource } from "./pokemoncard-article-source.js";
 // --- Mocks ---
 
 const mockBqIngest: BigQueryIngest = {
-  loadItems: vi.fn(() => Effect.succeed({ insertedCount: 1, skippedCount: 0 })),
-  mergeItems: vi.fn(() => Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 })),
+  appendItems: vi.fn(() => Effect.succeed({ appendedCount: 1, collapsedCount: 0 })),
 };
 
 const LISTING_HTML = `
@@ -145,7 +144,7 @@ describe("makePokemonCardArticleSource", () => {
         "https://pokemoncard.io/article/pokemon-monthly-meta-report-may-2026",
         { waitForSelector: "article, .article-body, .article-content" },
       );
-      expect(mockBqIngest.mergeItems).toHaveBeenCalledWith(
+      expect(mockBqIngest.appendItems).toHaveBeenCalledWith(
         expect.arrayContaining([
           expect.objectContaining({
             category: "meta-analysis",
@@ -155,7 +154,6 @@ describe("makePokemonCardArticleSource", () => {
             title: "Pokémon Monthly Meta Report - May 2026",
           }),
         ]),
-        ["source_item_id", "source", "content_type"],
       );
     });
   });

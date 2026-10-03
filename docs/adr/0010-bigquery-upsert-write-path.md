@@ -1,6 +1,9 @@
 # ADR 0010: BigQuery upsert write path for `raw_items`
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR 0011 (`0011-append-only-raw-items-write-path.md`).
+  The MERGE path, DML admission control, and `BQ_MAX_CONCURRENT_DML` described
+  below were removed. Rules on run-stable row identity and discovery dedupe
+  still hold.
 - **Date:** 2026-10-02
 - **Supersedes:** the streaming-insert default introduced in #241
 

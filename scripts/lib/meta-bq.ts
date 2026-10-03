@@ -9,8 +9,7 @@ import { BigQuery } from "@google-cloud/bigquery";
 
 import type { Decklist } from "../../apps/ingest/src/scripts/meta-analysis.js";
 
-const DATASET = process.env.BIGQUERY_DATASET ?? "pokedojo_ingest";
-const TABLE = process.env.BIGQUERY_TABLE ?? "raw_items";
+import { latestRawItems, rawItemsTableFromEnv } from "../../apps/ingest/src/bigquery/raw-items.js";
 
 export interface FetchDecklistOpts {
   archetype?: string;
@@ -26,18 +25,34 @@ export interface FetchDecklistResult {
 
 /**
  * Fetches decklists in the given window and hydrates each with the parent
- * tournament's `event_type`. Dedupes on `source_item_id` (keeps the latest
- * `ingested_at`) so re-ingested rows don't inflate scores.
+ * tournament's `event_type`. Reads the latest row per identity so re-ingested
+ * rows don't inflate scores.
  */
 export async function fetchDecklists(
   opts: FetchDecklistOpts,
 ): Promise<FetchDecklistResult> {
   const bq = new BigQuery();
-  const params: Record<string, unknown> = { windowDays: opts.windowDays };
+  const table = rawItemsTableFromEnv();
+  const decks = latestRawItems(
+    table,
+    {
+      contentTypes: ["deck_list"],
+      ingestedSince: new Date(Date.now() - opts.windowDays * 24 * 60 * 60 * 1000),
+      sources: ["limitless"],
+    },
+    { paramPrefix: "d" },
+  );
+  const tourneys = latestRawItems(
+    table,
+    { contentTypes: ["tournament_result"], sources: ["limitless"] },
+    { paramPrefix: "t" },
+  );
+  const params: Record<string, unknown> = { ...decks.params, ...tourneys.params };
+  // Applied after dedupe so a stale archetype on an old row can't leak through.
   const archetypeFilter =
     opts.archetype === undefined
       ? ""
-      : "AND LOWER(JSON_VALUE(d.metadata, \"$.archetype\")) = LOWER(@archetype)";
+      : "WHERE LOWER(JSON_VALUE(d.metadata, \"$.archetype\")) = LOWER(@archetype)";
   if (opts.archetype !== undefined) params.archetype = opts.archetype;
 
   const sql = `
@@ -53,26 +68,15 @@ export async function fetchDecklists(
         JSON_VALUE(d.metadata, "$.variant_name") AS variant_name,
         SAFE_CAST(JSON_VALUE(d.metadata, "$.variant_id") AS INT64) AS variant_id,
         SAFE_CAST(JSON_VALUE(d.metadata, "$.placement") AS INT64) AS placement,
-        JSON_QUERY(d.metadata, "$.cards") AS cards_json,
-        ROW_NUMBER() OVER (
-          PARTITION BY d.source_item_id ORDER BY d.ingested_at DESC
-        ) AS rn
-      FROM \`${DATASET}.${TABLE}\` d
-      WHERE d.source = 'limitless'
-        AND d.content_type = 'deck_list'
-        AND d.ingested_at >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL @windowDays DAY)
-        ${archetypeFilter}
+        JSON_QUERY(d.metadata, "$.cards") AS cards_json
+      FROM ${decks.sql} d
+      ${archetypeFilter}
     ),
     latest_tourneys AS (
       SELECT
         t.source_item_id AS tournament_id,
-        JSON_VALUE(t.metadata, "$.event_type") AS event_type,
-        ROW_NUMBER() OVER (
-          PARTITION BY t.source_item_id ORDER BY t.ingested_at DESC
-        ) AS rn
-      FROM \`${DATASET}.${TABLE}\` t
-      WHERE t.source = 'limitless'
-        AND t.content_type = 'tournament_result'
+        JSON_VALUE(t.metadata, "$.event_type") AS event_type
+      FROM ${tourneys.sql} t
     )
     SELECT
       d.source_item_id,
@@ -88,8 +92,7 @@ export async function fetchDecklists(
       t.event_type
     FROM latest_decks d
     LEFT JOIN latest_tourneys t
-      ON t.tournament_id = d.tournament_id AND t.rn = 1
-    WHERE d.rn = 1
+      ON t.tournament_id = d.tournament_id
   `;
 
   const [rows] = await bq.query({ params, query: sql });

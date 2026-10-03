@@ -14,16 +14,15 @@
  *   - Browser context captured: pnpm context:capture pokemon
  *   - GCP credentials (for BigQuery writes unless --dry-run)
  */
-import { BigQuery } from "@google-cloud/bigquery";
-import { Effect, Layer } from "effect";
+import { Effect } from "effect";
 
+import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { GeminiServiceApi } from "../summarize/gemini.js";
 
-import { BigQueryClient } from "../bigquery/client.js";
-import { BigQueryIngest, BigQueryIngestLive } from "../bigquery/ingest.js";
 import { BrowserScraper, BrowserScraperLive } from "../browser-scrape.js";
 import { makePokemonRulesSource } from "../sources/pokemon-rules-source.js";
 import { GeminiService, GeminiServiceLive } from "../summarize/gemini.js";
+import { disposeLiveBigQueryIngest, liveBigQueryIngest } from "./live-bq-ingest.js";
 
 const dryRun = process.argv.includes("--dry-run");
 const useGemini = process.argv.includes("--with-gemini") || !dryRun;
@@ -43,22 +42,10 @@ async function main() {
   let bqIngest: BigQueryIngest;
   if (dryRun) {
     bqIngest = {
-      loadItems: () => Effect.succeed({ insertedCount: 0, skippedCount: 0, updatedCount: 0 }),
-      mergeItems: () => Effect.succeed({ insertedCount: 0, mergedCount: 0, updatedCount: 0 }),
+      appendItems: () => Effect.succeed({ appendedCount: 0, collapsedCount: 0 }),
     };
   } else {
-    const bqClient = new BigQuery();
-    const BigQueryClientLive = Layer.succeed(BigQueryClient, {
-      dataset: "pokedojo",
-      instance: bqClient,
-      table: "raw_items",
-    });
-    bqIngest = await Effect.runPromise(
-      Effect.provide(
-        Effect.map(BigQueryIngest, (s) => s),
-        BigQueryIngestLive.pipe(Layer.provide(BigQueryClientLive)),
-      ),
-    );
+    bqIngest = await liveBigQueryIngest();
   }
 
   // Build Gemini service (for PDF structuring)
@@ -129,7 +116,7 @@ async function main() {
   console.log("\n✅ Done\n");
 }
 
-main();
+void main().finally(disposeLiveBigQueryIngest);
 
 async function resolveGemini(): Promise<GeminiServiceApi> {
   return Effect.runPromise(

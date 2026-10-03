@@ -12,7 +12,6 @@ import { Duration, Effect } from "effect";
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 
-import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { dedupeBy } from "./dedupe-by.js";
 import { parsePlayDecklist } from "./limitless-play/parse-decklist.js";
@@ -45,7 +44,7 @@ interface LimitlessPlayWatermark {
 /**
  * One work unit per tournament. Discovery already scrapes standings
  * tournament-by-tournament, so the whole tournament's decklists travel together
- * and are written in a single batched MERGE.
+ * and are written in a single batched append.
  */
 interface PlayTournamentMetadata extends Record<string, unknown> {
   readonly date: string;
@@ -78,7 +77,7 @@ interface TournamentWithTier {
 }
 
 export const makeLimitlessPlayDecklistSource = (deps: {
-  readonly bqIngest: Pick<BigQueryIngest, "mergeItems">;
+  readonly bqIngest: Pick<BigQueryIngest, "appendItems">;
 }) => {
   const source = createWatermarkedSource<unknown>({
     discoverItems: (ctx: WatermarkedDiscoverContext<unknown>) =>
@@ -119,9 +118,8 @@ export const makeLimitlessPlayDecklistSource = (deps: {
           if (standings.length === 0) continue;
 
           // One work unit per TOURNAMENT, not per decklist. Each unit fans out its
-          // own decklists and writes them in a single batched MERGE. Emitting one
-          // unit per decklist instead meant one ~20s DML MERGE job per row — the
-          // dominant driver of ingest cost. See docs/adr/0010-bigquery-upsert-write-path.md
+          // own decklists and writes them in a single batched append. Emitting one
+          // unit per decklist instead meant one write per row.
           units.push({
             id: tournament.hexId,
             metadata: {
@@ -165,14 +163,16 @@ export const makeLimitlessPlayDecklistSource = (deps: {
           const tournamentUrl = `${PLAY_BASE}/tournament/${tournament.hex_id}`;
 
           // Fetch every decklist in this tournament concurrently, then write them
-          // all in ONE batched MERGE. Concurrency keeps a large tournament well
+          // all in ONE batched append. Concurrency keeps a large tournament well
           // inside the Cloud Run request timeout.
           const outcomes = yield* Effect.all(
             tournament.players.map((player) =>
               fetchText(`${PLAY_BASE}${player.decklist_path}`, "decklist").pipe(
-                Effect.map((html) => ({ html, player })),
-                Effect.catchAll((cause) =>
-                  Effect.succeed({ error: `Failed to fetch decklist for ${player.player_slug}: ${cause.message}`, player }),
+                Effect.either,
+                Effect.map((result) =>
+                  result._tag === "Right"
+                    ? { html: result.right, player }
+                    : { error: `Failed to fetch decklist for ${player.player_slug}: ${result.left.message}`, player },
                 ),
               ),
             ),
@@ -239,12 +239,12 @@ export const makeLimitlessPlayDecklistSource = (deps: {
 
           if (rows.length > 0) {
             yield* deps.bqIngest
-              .mergeItems(rows, MERGE_KEYS)
+              .appendItems(rows)
               .pipe(Effect.mapError((cause) => new WorkError(`BigQuery merge failed: ${cause.message}`, cause)));
           }
 
           // Any fetch failure fails the unit so the tournament is retried. Rows
-          // already merged are upserted, not duplicated, so the retry is safe.
+          // already appended are superseded on read, so the retry is safe.
           if (failures.length > 0) {
             return yield* Effect.fail(
               new WorkError(

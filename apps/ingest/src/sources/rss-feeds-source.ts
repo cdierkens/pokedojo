@@ -27,7 +27,6 @@ import { createHash } from "node:crypto";
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 
-import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { isOnTopic } from "../content-filter.js";
 import { extractArticleBody } from "../pokegym/scraper.js";
@@ -61,7 +60,7 @@ function hashUnitId(id: string): string {
 
 // --- Factory ---
 
-/** Items per work unit. One DML MERGE job covers the whole chunk. */
+/** Items per work unit. One append covers the whole chunk. */
 const RSS_BATCH_SIZE = 25;
 
 /** Read the chunk of feed items carried by a work unit. */
@@ -128,9 +127,7 @@ export const makeRssFeedsSource = (deps: {
         }
 
         // One work unit per CHUNK of items, not per item. Each unit writes its
-        // whole chunk in a single batched MERGE — one DML job per item meant
-        // ~20s of scheduling overhead per row at ~37 items per run.
-        // See docs/adr/0010-bigquery-upsert-write-path.md
+        // whole chunk in a single batched append.
         const allUnits: WorkUnit[] = [];
         for (let i = 0; i < candidates.length; i += RSS_BATCH_SIZE) {
           const items = candidates.slice(i, i + RSS_BATCH_SIZE);
@@ -212,11 +209,11 @@ export const makeRssFeedsSource = (deps: {
           return { rowsWritten: 0 };
         }
 
-        // One DML MERGE job for the whole chunk instead of one per item.
+        // One append for the whole chunk instead of one per item.
         const result = yield* deps.bqIngest
-          .mergeItems(rows, MERGE_KEYS)
+          .appendItems(rows)
           .pipe(Effect.mapError((e) => new WorkError(`BQ write failed: ${e.message}`, e)));
 
-        return { rowsWritten: result.mergedCount ?? rows.length };
+        return { rowsWritten: result.appendedCount };
       }),
   });

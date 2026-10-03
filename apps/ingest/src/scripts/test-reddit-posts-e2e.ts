@@ -13,13 +13,13 @@
  * Prerequisites:
  *   - GCP credentials (for BigQuery writes unless --dry-run)
  */
-import { BigQuery } from "@google-cloud/bigquery";
-import { Effect, Layer } from "effect";
+import { Effect } from "effect";
 
-import { BigQueryClient } from "../bigquery/client.js";
-import { BigQueryIngest, BigQueryIngestLive } from "../bigquery/ingest.js";
+import type { BigQueryIngest } from "../bigquery/ingest.js";
+
 import { BrowserScraper, BrowserScraperLive } from "../browser-scrape.js";
 import { makeRedditPostsSource } from "../sources/reddit-posts-source.js";
+import { disposeLiveBigQueryIngest, liveBigQueryIngest } from "./live-bq-ingest.js";
 
 const dryRun = process.argv.includes("--dry-run");
 const verbose = process.argv.includes("--verbose");
@@ -31,28 +31,13 @@ async function main() {
   let bqIngest: BigQueryIngest;
   if (dryRun) {
     bqIngest = {
-      loadItems: (rows) => {
-        console.log(`[DRY RUN] Would insert ${rows.length} rows to BigQuery`);
-        for (const row of rows.slice(0, 5)) {
-          console.log(`  - ${row.source_item_id}: "${row.title}" (${row.category})`);
-        }
-        return Effect.succeed({ insertedCount: rows.length, skippedCount: 0 });
-      },
-      mergeItems: (rows) => {
-        console.log(`[DRY RUN] Would merge ${rows.length} rows to BigQuery`);
-        return Effect.succeed({ insertedCount: rows.length, mergedCount: 0, updatedCount: 0 });
+      appendItems: (rows) => {
+        console.log(`[DRY RUN] Would append ${rows.length} rows to BigQuery`);
+        return Effect.succeed({ appendedCount: 0, collapsedCount: 0 });
       },
     };
   } else {
-    const clientLayer = Layer.succeed(BigQueryClient, {
-      dataset: "pokedojo_ingest",
-      instance: new BigQuery({ projectId: "pokemon-496719" }),
-      table: "raw_items",
-    });
-    const ingestLayer = Layer.provide(BigQueryIngestLive, clientLayer);
-    bqIngest = await Effect.runPromise(
-      Effect.provide(Effect.map(BigQueryIngest, (s) => s), ingestLayer),
-    );
+    bqIngest = await liveBigQueryIngest();
   }
 
   const browserScraper = await Effect.runPromise(
@@ -107,7 +92,7 @@ async function main() {
   console.log("\n--- DONE ---");
 }
 
-main().catch((err) => {
+main().finally(disposeLiveBigQueryIngest).catch((err) => {
   console.error("Unhandled error:", err);
   process.exit(1);
 });

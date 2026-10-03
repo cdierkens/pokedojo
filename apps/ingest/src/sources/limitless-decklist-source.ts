@@ -13,7 +13,6 @@ import { Effect } from "effect";
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 
-import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { dedupeBy } from "./dedupe-by.js";
 
@@ -45,7 +44,7 @@ interface TournamentDeck extends Record<string, unknown> {
 /**
  * One work unit per tournament. Discovery already scrapes standings
  * tournament-by-tournament, so the whole tournament's decks travel together and
- * are written in a single batched MERGE.
+ * are written in a single batched append.
  */
 interface TournamentMetadata extends Record<string, unknown> {
   readonly date: string;
@@ -86,8 +85,8 @@ export const makeLimitlessDecklistSource = (deps: {
           // The listing renders one row per tournament-day, and the same tournament
           // can appear under several event tiers. Without this guard a single
           // tournament was scraped once per listing row — one production run
-          // emitted 43 units for the same deck, causing 43 fetches, 43 ~20s BQ
-          // MERGE jobs and 43 duplicate rows. See docs/adr/0010-bigquery-upsert-write-path.md
+          // emitted 43 units for the same deck, causing 43 fetches and 43
+          // duplicate rows.
           const seenTournamentIds = new Set<string>();
 
           for (const tier of OFFICIAL_EVENT_TYPES) {
@@ -122,9 +121,8 @@ export const makeLimitlessDecklistSource = (deps: {
           }
 
           // One work unit per TOURNAMENT, not per decklist. Each unit fetches its
-          // own decks and writes them in a single batched MERGE — emitting one
-          // unit per decklist meant one ~20s DML MERGE job per row, the dominant
-          // driver of ingest cost.
+          // own decks and writes them in a single batched append — emitting one
+          // unit per decklist meant one write per row.
           const units: { id: string; metadata: Record<string, unknown> }[] = [];
 
           for (const tournament of tournamentIds) {
@@ -174,10 +172,8 @@ export const makeLimitlessDecklistSource = (deps: {
 
             // The same deck id can appear on more than one standings row (a
             // player registering an identical list for two classes). Each
-            // duplicate became its own fetch, its own row, and in a batched
-            // tournament unit a row the MERGE had to collapse again.
+            // duplicate became its own fetch and its own row.
             // Keep the first occurrence in standings order.
-            // See docs/adr/0010-bigquery-upsert-write-path.md
             const distinctDecks = dedupeBy(players, (player) => String(player.deck_id));
 
             if (distinctDecks.length === 0) continue;
@@ -207,14 +203,16 @@ export const makeLimitlessDecklistSource = (deps: {
         const tournament = readTournamentMetadata(unit);
 
         // Fetch every deck in this tournament concurrently, then write them all in
-        // ONE batched MERGE. Concurrency keeps a large tournament inside the Cloud
+        // ONE batched append. Concurrency keeps a large tournament inside the Cloud
         // Run request timeout.
         const outcomes = yield* Effect.all(
           tournament.players.map((player) =>
             fetchDecklist(player.deck_id).pipe(
-              Effect.map((html) => ({ html, player })),
-              Effect.catchAll((cause) =>
-                Effect.succeed({ error: `Failed to fetch deck list ${player.deck_id}: ${cause.message}`, player }),
+              Effect.either,
+              Effect.map((result) =>
+                result._tag === "Right"
+                  ? { html: result.right, player }
+                  : { error: `Failed to fetch deck list ${player.deck_id}: ${result.left.message}`, player },
               ),
             ),
           ),
@@ -274,14 +272,14 @@ export const makeLimitlessDecklistSource = (deps: {
 
         if (rows.length > 0) {
           yield* deps.bqIngest
-            .mergeItems(rows, MERGE_KEYS)
+            .appendItems(rows)
             .pipe(
               Effect.mapError((cause) => new WorkError(`BigQuery merge failed: ${cause.message}`, cause)),
             );
         }
 
         // Any fetch failure fails the unit so the tournament is retried. Rows
-        // already merged are upserted, not duplicated, so the retry is safe.
+        // already appended are superseded on read, so the retry is safe.
         if (failures.length > 0) {
           return yield* Effect.fail(
             new WorkError(
