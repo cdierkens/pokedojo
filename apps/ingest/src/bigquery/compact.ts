@@ -23,12 +23,22 @@ export interface CompactionDeps {
 export interface CompactionResult {
   readonly deletedRows: number;
   readonly distinctIdentities: number;
+  /** Superseded rows still present: compaction did not do its job. */
   readonly duplicatesRemaining: number;
+  /** Byte-identical versions no DELETE can separate; harmless to readers. */
+  readonly exactTwinRows: number;
   readonly totalRows: number;
 }
 
+/**
+ * Rows are stamped client-side before an append that can take minutes across
+ * timeouts and retries, so one stamped just before the DELETE can commit after
+ * its snapshot. The report ignores that window rather than flag it as a leftover.
+ */
+export const REPORT_SETTLE_MS = 10 * 60 * 1000;
+
 const Count = Schema.Union(Schema.Number, Schema.NumberFromString);
-const ReportRows = Schema.Tuple(Schema.Struct({ distinct_identities: Count, total_rows: Count }));
+const ReportRows = Schema.Tuple(Schema.Struct({ distinct_identities: Count, superseded_rows: Count, total_rows: Count }));
 const decodeReport = Schema.decodeUnknown(ReportRows, { onExcessProperty: "ignore" });
 
 export const compactRawItems = (
@@ -38,21 +48,27 @@ export const compactRawItems = (
   Effect.gen(function* () {
     const startedAt = (deps.now ?? (() => new Date()))();
     const deletedRows = yield* deps.runDml(compactRawItemsStatement(table));
-    const rows = yield* deps.runQuery(rawItemsDuplicateReportQuery(table, { asOf: startedAt }));
+    const asOf = new Date(startedAt.getTime() - REPORT_SETTLE_MS);
+    const rows = yield* deps.runQuery(rawItemsDuplicateReportQuery(table, { asOf }));
     const [report] = yield* decodeReport(rows).pipe(
       Effect.mapError((e) => new BigQueryDecodeError({ message: `Bad duplicate report: ${e.message}`, row: rows })),
     );
     const result: CompactionResult = {
       deletedRows,
       distinctIdentities: report.distinct_identities,
-      duplicatesRemaining: report.total_rows - report.distinct_identities,
+      duplicatesRemaining: report.superseded_rows,
+      exactTwinRows: report.total_rows - report.distinct_identities - report.superseded_rows,
       totalRows: report.total_rows,
     };
     const annotations = {
       deleted_rows: result.deletedRows,
       duplicates_remaining: result.duplicatesRemaining,
+      exact_twin_rows: result.exactTwinRows,
       total_rows: result.totalRows,
     };
+    if (result.exactTwinRows > 0) {
+      yield* Effect.logWarning("Compaction found exact-twin rows").pipe(Effect.annotateLogs(annotations));
+    }
     // The absence alert keys on "Compaction complete"; leftovers must not emit it.
     if (result.duplicatesRemaining === 0) {
       yield* Effect.logInfo("Compaction complete").pipe(Effect.annotateLogs(annotations));

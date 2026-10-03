@@ -133,21 +133,27 @@ describe("compactRawItemsStatement", () => {
 });
 
 describe("rawItemsDuplicateReportQuery", () => {
-  it("counts total rows against distinct identities", () => {
+  it("counts total rows, distinct identities, and rows a newer version supersedes", () => {
     const { params, sql } = rawItemsDuplicateReportQuery(table);
     const s = normalize(sql);
     expect(s).toContain("COUNT(*) AS total_rows");
     expect(s).toContain(
-      "COUNT(DISTINCT TO_JSON_STRING(STRUCT(source_item_id, source, content_type))) AS distinct_identities",
+      "COUNT(DISTINCT TO_JSON_STRING(STRUCT(t.source_item_id, t.source, t.content_type))) AS distinct_identities",
     );
-    expect(s).toContain("FROM `proj.ds.tbl` WHERE TRUE");
+    // Same precedence as compaction, so a row counted here is exactly one the DELETE targets.
+    expect(s).toContain(
+      "COUNTIF(EXISTS ( SELECT 1 FROM `proj.ds.tbl` n WHERE n.source_item_id = t.source_item_id AND n.source = t.source AND n.content_type = t.content_type AND TRUE AND ((n.ingested_at > t.ingested_at) OR (n.ingested_at = t.ingested_at AND n.content_hash > t.content_hash) OR (n.ingested_at = t.ingested_at AND n.content_hash = t.content_hash AND n.run_id > t.run_id)) )) AS superseded_rows",
+    );
+    expect(s).toContain("FROM `proj.ds.tbl` t WHERE TRUE");
     expect(params).toEqual({});
   });
 
-  it("can ignore rows appended after a point in time", () => {
+  it("ignores rows appended after a point in time on both sides of the comparison", () => {
     const asOf = new Date("2026-10-03T03:00:00.000Z");
     const { params, sql } = rawItemsDuplicateReportQuery(table, { asOf });
-    expect(normalize(sql)).toContain("WHERE ingested_at < @asOf");
+    const s = normalize(sql);
+    expect(s).toContain("AND n.ingested_at < @asOf AND");
+    expect(s).toMatch(/FROM `proj\.ds\.tbl` t WHERE t\.ingested_at < @asOf$/);
     expect(params).toEqual({ asOf: "2026-10-03T03:00:00.000Z" });
   });
 });

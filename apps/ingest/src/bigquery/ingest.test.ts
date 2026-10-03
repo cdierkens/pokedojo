@@ -1,4 +1,4 @@
-import { Effect, Schedule } from "effect";
+import { Cause, Effect, Exit, Option, Schedule } from "effect";
 import { describe, expect, it } from "vitest";
 
 import type { AppendRowsFn, JsonRow } from "./ingest.js";
@@ -101,6 +101,41 @@ describe("makeBigQueryIngest.appendItems", () => {
       expect(JSON.stringify(call).length).toBeLessThanOrEqual(10_000);
     }
     expect(calls.flat()).toHaveLength(10);
+  });
+
+  it("budgets requests in UTF-8 bytes, so multi-byte text cannot overflow the cap", async () => {
+    const { appendRows, calls } = recorder();
+    // 3 UTF-8 bytes per char: ~4.5 KB per row by bytes, ~1.5 K by string length.
+    const jp = "ポ".repeat(1500);
+    const rows = Array.from({ length: 10 }, (_, i) => row({ metadata: { jp }, source_item_id: String(i) }));
+    const ingest = makeBigQueryIngest({ appendRows, maxRequestBytes: 10_000, now: clock(), retrySchedule: noDelay });
+    await Effect.runPromise(ingest.appendItems(rows));
+    expect(calls.flat()).toHaveLength(10);
+    for (const call of calls) {
+      expect(Buffer.byteLength(JSON.stringify(call), "utf8")).toBeLessThanOrEqual(10_000);
+    }
+  });
+
+  it("fails a row larger than the request budget without retrying or writing anything", async () => {
+    const { appendRows, calls } = recorder();
+    const ingest = makeBigQueryIngest({ appendRows, maxRequestBytes: 10_000, now: clock(), retrySchedule: noDelay });
+    const exit = await Effect.runPromiseExit(
+      ingest.appendItems([row({ source_item_id: "ok" }), row({ metadata: { big: "x".repeat(20_000) }, row_id: "huge", source_item_id: "huge" })]),
+    );
+    expect(calls).toHaveLength(0);
+    expect(exit).toMatchObject({ _tag: "Failure" });
+    const error = Exit.isFailure(exit) ? Cause.failureOption(exit.cause) : Option.none();
+    expect(Option.getOrUndefined(error)).toMatchObject({ details: [{ row_id: "huge" }], retryable: false });
+  });
+
+  it("stamps strictly increasing ingested_at even when the clock does not advance", async () => {
+    const { appendRows, calls } = recorder();
+    const frozen = () => new Date("2026-10-03T00:00:00.000Z");
+    const ingest = makeBigQueryIngest({ appendRows, now: frozen, retrySchedule: noDelay });
+    await Effect.runPromise(ingest.appendItems([row()]));
+    await Effect.runPromise(ingest.appendItems([row()]));
+    const [a, b] = calls.map((c) => c[0]?.ingested_at.getTime() ?? 0);
+    expect(b).toBeGreaterThan(a ?? Infinity);
   });
 
   it("retries a retryable failure with a fresh ingested_at so the retry supersedes any partial write", async () => {

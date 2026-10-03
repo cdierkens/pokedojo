@@ -100,9 +100,10 @@ const toJsonRow = (item: RawItemRow, ingestedAt: Date): JsonRow => ({
   title: item.title,
 });
 
+// UTF-8 bytes of the JSON encoding: an upper-bound proxy for the protobuf payload.
+const sizeOf = (item: RawItemRow): number => Buffer.byteLength(JSON.stringify(toJsonRow(item, new Date(0))), "utf8") + 1;
+
 function chunkByBytes(items: readonly RawItemRow[], maxBytes: number): RawItemRow[][] {
-  // Sized on the JSON encoding as an upper-bound proxy for the protobuf payload.
-  const sizeOf = (item: RawItemRow): number => JSON.stringify(toJsonRow(item, new Date(0))).length + 1;
   const chunks: RawItemRow[][] = [];
   let current: RawItemRow[] = [];
   let bytes = 2;
@@ -125,12 +126,17 @@ export const makeBigQueryIngest = (deps: BigQueryIngestDeps): BigQueryIngest => 
   const maxBytes = deps.maxRequestBytes ?? DEFAULT_MAX_REQUEST_BYTES;
   const retrySchedule = deps.retrySchedule ?? DEFAULT_RETRY_SCHEDULE;
 
-  // ingested_at is stamped per attempt: if a timed-out attempt actually landed,
-  // the retry is strictly newer, so readers and compaction treat it as the
-  // current version instead of an indistinguishable twin.
+  // ingested_at is stamped per attempt and strictly increases per writer: a
+  // retry of a timed-out attempt that actually landed, or a second append of
+  // the same item, is always newer, so compaction never meets an exact twin.
+  let lastStamp = 0;
+  const nextStamp = (): Date => {
+    lastStamp = Math.max(now().getTime(), lastStamp + 1);
+    return new Date(lastStamp);
+  };
   const appendChunk = (chunk: readonly RawItemRow[]) =>
     Effect.suspend(() => {
-      const stamp = now();
+      const stamp = nextStamp();
       return deps.appendRows(chunk.map((item) => toJsonRow(item, stamp)));
     }).pipe(Effect.retry({ schedule: retrySchedule, while: (e) => e.retryable === true }));
 
@@ -139,6 +145,23 @@ export const makeBigQueryIngest = (deps: BigQueryIngestDeps): BigQueryIngest => 
       if (items.length === 0) return Effect.succeed({ appendedCount: 0, collapsedCount: 0 });
       const rows = collapseByIdentity(items);
       const collapsedCount = items.length - rows.length;
+      const oversized = rows.filter((row) => sizeOf(row) + 2 > maxBytes);
+      if (oversized.length > 0) {
+        // No request can carry these, so retrying is pointless; fail before writing anything.
+        return Effect.fail(
+          new BigQueryWriteError({
+            details: oversized.slice(0, 10).map((row) => ({
+              message: `${String(sizeOf(row))} bytes exceeds the ${String(maxBytes)}-byte request budget`,
+              reason: "row too large",
+              row_id: row.row_id,
+            })),
+            failedRows: oversized.length,
+            message: `bq.append: ${String(oversized.length)} row(s) exceed the append request budget`,
+            retryable: false,
+            totalFailedRows: oversized.length,
+          }),
+        );
+      }
       const chunks = chunkByBytes(rows, maxBytes);
       return Effect.gen(function* () {
         if (collapsedCount > 0) {

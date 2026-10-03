@@ -1,7 +1,7 @@
 import { Effect, Exit } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { type CompactionDeps, compactRawItems } from "./compact.js";
+import { type CompactionDeps, compactRawItems, REPORT_SETTLE_MS } from "./compact.js";
 import { BigQueryReadError, BigQueryWriteError } from "./errors.js";
 import { compactRawItemsStatement } from "./raw-items.js";
 
@@ -26,23 +26,33 @@ function fakeDeps(report: unknown[], overrides: Partial<CompactionDeps> = {}) {
 }
 
 describe("compactRawItems", () => {
-  it("runs the compaction DELETE, then reports duplicates as of the start time", async () => {
-    const { calls, deps } = fakeDeps([{ distinct_identities: 100, total_rows: 100 }]);
+  it("runs the compaction DELETE, then reports duplicates as of the start time minus the settle window", async () => {
+    const { calls, deps } = fakeDeps([{ distinct_identities: 100, superseded_rows: 0, total_rows: 100 }]);
 
     const result = await Effect.runPromise(compactRawItems(table, deps));
 
     expect(calls.dml).toEqual([compactRawItemsStatement(table)]);
     expect(calls.queries).toHaveLength(1);
-    expect(calls.queries[0].params).toEqual({ asOf: NOW.toISOString() });
-    expect(result).toEqual({ deletedRows: 42, distinctIdentities: 100, duplicatesRemaining: 0, totalRows: 100 });
+    expect(calls.queries[0].params).toEqual({ asOf: new Date(NOW.getTime() - REPORT_SETTLE_MS).toISOString() });
+    expect(result).toEqual({ deletedRows: 42, distinctIdentities: 100, duplicatesRemaining: 0, exactTwinRows: 0, totalRows: 100 });
   });
 
-  it("reports leftover duplicates instead of hiding them", async () => {
-    const { deps } = fakeDeps([{ distinct_identities: "90", total_rows: "100" }]);
+  it("reports leftover superseded rows instead of hiding them", async () => {
+    const { deps } = fakeDeps([{ distinct_identities: "90", superseded_rows: "10", total_rows: "100" }]);
 
     const result = await Effect.runPromise(compactRawItems(table, deps));
 
     expect(result.duplicatesRemaining).toBe(10);
+    expect(result.exactTwinRows).toBe(0);
+  });
+
+  it("does not treat exact twins as a failed compaction", async () => {
+    const { deps } = fakeDeps([{ distinct_identities: 98, superseded_rows: 0, total_rows: 100 }]);
+
+    const result = await Effect.runPromise(compactRawItems(table, deps));
+
+    expect(result.duplicatesRemaining).toBe(0);
+    expect(result.exactTwinRows).toBe(2);
   });
 
   it("does not run the report when the DELETE fails", async () => {

@@ -32,10 +32,13 @@ Partitioned by `ingested_at` (DAY), clustered on `source, category`.
 | `category` | Content classification (meta-analysis, news, strategy, etc.) |
 | `content_type` | MIME-like type (article, decklist, card, video, etc.) |
 | `title` | Human-readable title |
-| `content` | Full content body (JSON or text) |
-| `url` | Original source URL |
-| `ingested_at` | Timestamp of ingest |
-| `metadata` | JSON blob of source-specific fields |
+| `tags` | Repeated string tags |
+| `metadata` | JSON blob of source-specific fields (body, `source_url`, …) |
+| `content_hash` | Hash of the content; second tie-breaker after `ingested_at` |
+| `published_at` | Source publish time, if known |
+| `ingested_at` | Append time; partition column and the "newest wins" key |
+| `run_id` | Run that appended the row (provenance, never identity) |
+| `row_id` | Stable `source:source_item_id` label (not the dedupe key; never run-scoped) |
 
 ### Firestore Collections (written by specific sources/transforms)
 

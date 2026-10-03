@@ -76,17 +76,19 @@ const toIso = (value: Date | string): string => (typeof value === "string" ? val
  * `latestRawItems`, so the row readers pick is never the one removed.
  */
 export function compactRawItemsStatement(table: RawItemsTable): string {
-  // Plain equality: BigQuery needs it to plan the semi-join, and identity columns are never null on write.
-  const sameIdentity = RAW_ITEM_IDENTITY.map((c) => `n.${c} = t.${c}`).join("\n        AND ");
   return `
     DELETE FROM ${tableRef(table)} t
     WHERE EXISTS (
       SELECT 1 FROM ${tableRef(table)} n
-      WHERE ${sameIdentity}
+      WHERE ${sameIdentity("n", "t")}
         AND (${outranks("n", "t")})
     )
   `;
 }
+
+// Plain equality: BigQuery needs it to plan the semi-join, and identity columns are never null on write.
+const sameIdentity = (n: string, t: string): string =>
+  RAW_ITEM_IDENTITY.map((c) => `${n}.${c} = ${t}.${c}`).join(" AND ");
 
 /** Newest row per identity within the slice. */
 export function latestRawItems(
@@ -138,7 +140,9 @@ export function latestRawItems(
 }
 
 /**
- * Total rows vs distinct identities — the gap is outstanding duplicates.
+ * Post-compaction health. `superseded_rows` are rows compaction should have
+ * deleted (the actionable leftovers). Rows beyond that and `distinct_identities`
+ * are exact twins, which no DELETE can tell apart; readers still pick one.
  * `asOf` ignores rows appended after it, so appends racing a compaction
  * aren't reported as leftovers.
  */
@@ -147,12 +151,17 @@ export function rawItemsDuplicateReportQuery(
   options: { readonly asOf?: Date } = {},
 ): RawItemsRelation {
   const params: Record<string, unknown> = options.asOf ? { asOf: options.asOf.toISOString() } : {};
+  const before = (alias: string) => (options.asOf ? `${alias}.ingested_at < @asOf` : "TRUE");
   const sql = `
     SELECT
       COUNT(*) AS total_rows,
-      COUNT(DISTINCT TO_JSON_STRING(STRUCT(${RAW_ITEM_IDENTITY.join(", ")}))) AS distinct_identities
-    FROM ${tableRef(table)}
-    WHERE ${options.asOf ? "ingested_at < @asOf" : "TRUE"}
+      COUNT(DISTINCT TO_JSON_STRING(STRUCT(${RAW_ITEM_IDENTITY.map((c) => `t.${c}`).join(", ")}))) AS distinct_identities,
+      COUNTIF(EXISTS (
+        SELECT 1 FROM ${tableRef(table)} n
+        WHERE ${sameIdentity("n", "t")} AND ${before("n")} AND (${outranks("n", "t")})
+      )) AS superseded_rows
+    FROM ${tableRef(table)} t
+    WHERE ${before("t")}
   `;
   return { params, sql };
 }
