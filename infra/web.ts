@@ -1,5 +1,6 @@
 import * as gcp from "@pulumi/gcp";
 import * as pulumi from "@pulumi/pulumi";
+import { deployedImage } from "./deployed-image";
 
 /**
  * Web infrastructure: Cloud Run services for dev + prod.
@@ -28,7 +29,7 @@ export function createWebServices(args: {
             template: {
                 serviceAccount: deploySaEmail,
                 containers: [{
-                    image: "us-docker.pkg.dev/cloudrun/container/hello",
+                    image: deployedImage({ name, location: region, project }),
                     envs: [
                         { name: "GOOGLE_CLOUD_PROJECT", value: project },
                         { name: "FIRESTORE_DATABASE_ID", value: "(default)" },
@@ -41,8 +42,6 @@ export function createWebServices(args: {
                     ports: { containerPort: 8080 },
                 }],
             },
-        }, {
-            ignoreChanges: ["template.containers[0].image"],
         });
 
         new gcp.cloudrunv2.ServiceIamMember(`${name}-noauth`, {

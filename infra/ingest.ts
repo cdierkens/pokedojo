@@ -1,5 +1,6 @@
 import * as gcp from "@pulumi/gcp";
 import * as pulumi from "@pulumi/pulumi";
+import { deployedImage } from "./deployed-image";
 
 /**
  * Ingest infrastructure: Cloud Run ingest service, Cloud Tasks queue, ingest SA.
@@ -205,7 +206,7 @@ export function createIngestInfra(args: {
         template: {
             serviceAccount: ingestSa.email,
             containers: [{
-                image: "us-docker.pkg.dev/cloudrun/container/hello",
+                image: deployedImage({ name: "pokedojo-ingest", location: region, project }),
                 envs: [
                     { name: "GOOGLE_CLOUD_PROJECT", value: project },
                     { name: "FIRESTORE_DATABASE_ID", value: "(default)" },
@@ -241,9 +242,6 @@ export function createIngestInfra(args: {
         scaling: {
             maxInstanceCount: 5,
         },
-    }, {
-        // CI owns the container image via `gcloud run services update`
-        ignoreChanges: ["template.containers[0].image"],
     });
 
     // IAM: deploy SA can deploy to this service
