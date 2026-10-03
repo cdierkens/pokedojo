@@ -1,8 +1,8 @@
 # ADR 0011: Append-only `raw_items` writes via the Storage Write API
 
-- **Status:** Proposed — needs approval before implementation
+- **Status:** Accepted (2026-10-03)
 - **Date:** 2026-10-02
-- **Would amend:** [ADR 0010](0010-bigquery-upsert-write-path.md) Rule 1 and Rule 3
+- **Amends:** [ADR 0010](0010-bigquery-upsert-write-path.md) Rule 1 and Rule 3
 
 ## Context
 
@@ -69,35 +69,77 @@ upsert in ~10–50 ms. But `bq-reader-live.ts` filters on JSON metadata, and the
 analysis scripts use SQL, so both would need rewriting or an export pipeline.
 That is the largest migration.
 
-## Proposed decision
+## Decision
 
-Adopt **B**.
+Adopt **B**, with the following refinements from prototyping against a scratch
+copy of `raw_items` (2026-10-03):
 
-1. Add `appendRows` to `BigQueryIngest` behind the existing
-   `makeBigQueryIngest` seam; `mergeItems` keeps its signature and delegates.
-2. Create `raw_items_since` (Pulumi `gcp.bigquery.Routine`, table-valued
-   function) and `raw_items_latest` (`gcp.bigquery.Table` with `view`), both
-   keyed on the full identity. Today `dedupBySourceItem` is opt-in and
-   partitions on `source_item_id` only. Point watermarked readers in
-   `bigquery/reader.ts` and `transform/bq-reader-live.ts` at the function and
-   full reads at the view, then delete the opt-in flag. Verify pruning with a
-   dry run (`totalBytesProcessed`) before and after.
-3. Add a daily compaction job (Cloud Scheduler → ingest `/compact`) running the
-   cutoff-bounded `DELETE`.
-4. Amend ADR 0010: Rule 1 becomes "no legacy `insertAll`; appends must go
-   through the Storage Write API and be read through `raw_items_since` /
-   `raw_items_latest`". Rule 3
-   (batch `MERGE`) and the `BQ_MAX_CONCURRENT_DML` semaphore are retired.
-5. Retire `ingest/no-single-row-bq-merge`; add a lint rule banning
-   reads of `raw_items` outside the function and view.
+- **Measured:** after a ~0.5 s connection setup (once per instance), an
+  append of 200 rows takes **~60 ms**. That compares with ~3–5 s per `MERGE`.
+  JSON `metadata`, `tags` and timestamps round-trip unchanged.
+- **Append everything.** The writer does not check whether content changed.
+  Re-ingesting an unchanged item writes a new row, just as `MERGE` re-stamped
+  `ingested_at`, so transformer watermark behaviour is unchanged. Skipping
+  unchanged rows via `content_hash` can be added later as an optimisation.
+
+### One write path
+
+`BigQueryIngest.appendItems(rows)` is the only way rows reach `raw_items`.
+`loadItems` (legacy `insertAll`), `mergeItems`, `MERGE_KEYS`, the DML semaphore
+and `BQ_MAX_CONCURRENT_DML` are removed. Within one call, rows that share an
+identity are collapsed (last wins), so a single append never ties with itself.
+
+### One read path
+
+Every read goes through `latestRawItems()` in `apps/ingest/src/bigquery/raw-items.ts`.
+It returns a relation (a subquery plus parameters) that holds only the newest
+row per identity `(source_item_id, source, content_type)`. Its options are
+restricted to filters that are safe to apply before deduplication: `ingested_at`
+bounds, which keep partition pruning, plus `source` and `content_type`, which
+are identity columns. Callers put every other filter (metadata, `published_at`,
+`category`) in their own outer `WHERE`. The type of the options makes it
+impossible to filter content before deduplicating, which would return a stale
+version. A lower bound on `ingested_at` is exact: any newer version of an
+identity also falls inside the slice.
+
+This replaces the `dedupBySourceItem` opt-in, and fixes `queryLatestPerItem`,
+which deduplicated by `source_item_id` alone and so collapsed different sources
+that share an ID. It also covers the readers that did not deduplicate at all:
+`queryItems`, the non-opt-in transformer path, the `newsletter` CLI and the
+scripts.
+
+### Compaction
+
+`POST /compact`, run daily by Cloud Scheduler, executes one `DELETE` of every
+row that has a newer version of the same identity. It needs no cutoff:
+
+- Storage Write API (gRPC) rows can be modified by DML straight away; this was
+  verified on fresh appends.
+- The `DELETE` only removes rows that are already superseded, so an append
+  running concurrently can only add more superseded rows. It cannot cause a
+  current row to be lost.
+
+`CREATE OR REPLACE TABLE … AS SELECT` is ruled out for the reasons in option B.
+After the `DELETE`, the endpoint logs the remaining rows and duplicates. An
+alert fires if no successful compaction is logged for 2 days. Readers
+deduplicate anyway, so a missed run costs storage, not correctness.
+
+### Enforcement
+
+ESLint `ingest/raw-items-access` (typed) reports any `raw_items` string,
+`BIGQUERY_TABLE` lookup, or `BigQueryClient.table` access outside
+`bigquery/raw-items.ts`, `bigquery/ingest.ts` and `bigquery/client.ts`.
+`ingest/no-single-row-bq-merge` is retired along with its allowlist. ADR 0010
+Rule 2 (no `run_id` in identity) and Rule 4 (deduplicate discovered IDs) still
+apply; Rules 1 and 3 are superseded by this ADR.
 
 ## Open questions
 
-- Watermarked readers filter `ingested_at > @since`. A re-ingested, unchanged
-  item gets a new `ingested_at` under both A and B. Should the writer skip rows
-  whose `content_hash` already matches, to cut downstream re-transform work?
-- Does `dedupeBy` first-wins vs latest-`ingested_at`-wins matter for any
-  consumer? The function and view would make latest-wins the single rule.
+- Does any consumer depend on `dedupeBy` keeping the first observation, now that
+  reads always take the latest by `ingested_at`? No consumer is known to.
+- The live table's columns are all NULLABLE, while Pulumi declares several
+  REQUIRED. An earlier CTAS dedupe probably caused this drift. Reconcile it
+  separately.
 
 ## Guardrails (shipped independently)
 
