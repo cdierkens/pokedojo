@@ -124,12 +124,13 @@ export function createBillingInfra(config: {
     // The export *configuration* is console-only (Billing -> Billing export).
     // It writes via a Google-managed SA that is granted on this dataset
     // automatically, so no service account or IAM is provisioned here.
+    // Created by the console export setup before this stack ran, so adopt it
+    // rather than create it. It holds the export tables: never delete contents.
     new gcp.bigquery.Dataset("billing-export", {
         datasetId: BILLING_DATASET_ID,
         location: BILLING_DATASET_LOCATION,
-        description: "Cloud Billing export. Populated by the billing export config, not by this stack.",
         deleteContentsOnDestroy: false,
-    });
+    }, { import: `projects/${project}/datasets/${BILLING_DATASET_ID}`, protect: true });
 
     // BUDGET BOOTSTRAP (once, by a billing admin), then set
     // `pokedojo-infra:budgetEnabled: true`:
