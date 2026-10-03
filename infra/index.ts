@@ -134,18 +134,19 @@ const { ingestService } = createIngestInfra({
 
 const { dataset: analyticsDataset } = createAnalytics({ project, region });
 
-// --- Billing / Cost Visibility ---
-
-// No cost number could be read for this project, so ingest work was optimised
-// without ever confirming the bill fell. See infra/billing.ts.
-const { billingExportDatasetId, budgetName } = createBillingInfra({
-    billingAccountId: new pulumi.Config("pokedojo-infra").require("billingAccountId"),
-    project,
-});
-
 // --- Ingest Monitoring ---
 
-createIngestMonitoring({ project });
+const { emailChannel } = createIngestMonitoring({ project });
+
+// --- Cost Guardrails ---
+
+const infraConfig = new pulumi.Config("pokedojo-infra");
+const { billingExportDatasetId, budgetName } = createBillingInfra({
+    billingAccountId: infraConfig.require("billingAccountId"),
+    budgetEnabled: infraConfig.getBoolean("budgetEnabled") ?? false,
+    notificationChannel: emailChannel.name,
+    project,
+});
 
 // --- Auth (Firebase / Identity Platform) ---
 
@@ -162,7 +163,7 @@ export const deployServiceAccount = deploySa.email;
 export const ingestServiceUrl = ingestService.uri;
 export const analyticsDatasetId = analyticsDataset.datasetId;
 export const billingDatasetId = billingExportDatasetId;
-export const billingBudgetName = budgetName;
+export const billingBudgetName = budgetName ?? "disabled (see infra/billing.ts BUDGET BOOTSTRAP)";
 export const firebaseApiKey = webAppConfig.apply((c) => c.apiKey);
 export const firebaseAppId = webApp.appId;
 export const firebaseAuthDomain = webAppConfig.apply((c) => c.authDomain);

@@ -1,126 +1,165 @@
 import * as gcp from "@pulumi/gcp";
+import * as pulumi from "@pulumi/pulumi";
 
 /**
- * Cost visibility.
+ * Cost guardrails. Target: the whole project under 10 USD/mo.
  *
- * This module exists because ingest work was optimised for many commits without
- * anyone being able to check whether the bill actually came down. The project
- * had no budget and no usable billing export, so "did this help?" had no query
- * that could answer it. Treat a missing number here as the problem to fix, not
- * as good news.
+ * Usage alerts are the primary guard: they need only roles/monitoring.admin
+ * (which the deploy SA has), react within a day, and name the resource that
+ * moved. The budget is a backstop for spend no usage alert covers, gated by
+ * `budgetEnabled` because it needs a one-time bootstrap the deploy SA cannot
+ * do for itself (see BUDGET BOOTSTRAP).
  *
- * Two pieces:
- * - A budget with alert thresholds, so a regression is visible before the
- *   invoice rather than after. See KNOWN GAP below for the one console step
- *   needed to make the alert actually reach anyone.
- * - The service account and dataset that the Cloud Billing export writes into.
- *   NOTE: the export *configuration* is not a Pulumi resource — it is enabled
- *   once in the Cloud Console (Billing -> Export) or via the Billing API. This
- *   module provisions the destination and the permissions it needs.
+ * Measured baselines (2026-09-26 .. 2026-10-02), from Cloud Monitoring:
+ * - Cloud Run billable instance time: ~24 instance-hours/day while ingest
+ *   writes queued 20-30s per MERGE (one 2 vCPU/4 GiB instance pinned 24/7,
+ *   ~150 USD/mo). ~1 instance-hour/day after batching shipped.
+ * - BigQuery on-demand bytes billed: 31-84 GiB/day before batching, ~15 after.
+ *   Billing is by bytes scanned, not slot time.
  */
 
-/**
- * Monthly ceiling. Steady-state for this project is ~$10/mo, so this is set
- * where a regression is unambiguously worth waking someone for, not at a round
- * number that would never fire.
- *
- * The reference point is the ~$335/mo ingest incident: the cost was 94% DML
- * job overhead, and nothing caught it. A $20 cap fails loudly long before a
- * return to that regime.
- */
-const MONTHLY_BUDGET_USD = 20;
+const MONTHLY_BUDGET_USD = 10;
 
-/**
- * Fraction-of-budget alert thresholds. At $20 these fire at $12, $16 and $20.
- *
- * The $12 tier deliberately sits just above the ~$10 baseline: it is the early
- * warning that catches drift while it is still cheap to diagnose, rather than
- * discovering it on the invoice. Raise it if normal spend proves noisier than
- * the signal is worth.
- */
-const ALERT_THRESHOLDS = [0.6, 0.8, 1.0];
+/** The unbatched-MERGE regime sat at 24 h/day. ~2 h/day (2 vCPU/4 GiB) is ~7 USD/mo past the free tier. */
+const CLOUD_RUN_INSTANCE_SECONDS_PER_DAY = 2 * 3600;
 
-/** Must match the datasetId below, and the region set in the billing export config. */
+/** The 1 TiB/mo on-demand free tier is ~34 GiB/day; above that BigQuery bills. */
+const BIGQUERY_BILLED_BYTES_PER_DAY = 34 * 2 ** 30;
+
+/** Max alignment for threshold alerts is ~25 h minus metric ingestion delay. */
+const ONE_DAY = "86400s";
+
 const BILLING_DATASET_ID = "billing";
 const BILLING_DATASET_LOCATION = "us-central1";
+const BUDGET_DISPLAY_NAME = `PokeDojo monthly budget (${MONTHLY_BUDGET_USD} USD)`;
 
 export interface BillingInfra {
     readonly billingExportDatasetId: string;
-    readonly budgetName: string;
+    readonly budgetName: string | undefined;
 }
 
 export function createBillingInfra(config: {
     readonly billingAccountId: string;
+    readonly budgetEnabled: boolean;
+    readonly notificationChannel: pulumi.Input<string>;
     readonly project: string;
 }): BillingInfra {
-    const { billingAccountId, project } = config;
+    const { billingAccountId, budgetEnabled, notificationChannel, project } = config;
 
-    // --- Budget with alerts -------------------------------------------------
-
-    // KNOWN GAP: the budget is created without a notification channel. The
-    // @pulumi/gcp Budget resource does not expose `pubsubNotifications` or a
-    // monitoring channel, so it cannot be wired to the alert email the way
-    // infra/ingest-monitoring.ts does. Until someone attaches a channel in the
-    // Cloud Console (Billing -> Budgets -> pokejo-monthly-budget -> Edit ->
-    // Notifications), crossing a threshold records the alert but emails nobody.
-    // That single console step is required for this to be more than a number
-    // somebody has to remember to go and look at.
-    new gcp.billing.Budget("pokedojo-monthly-budget", {
-        billingAccount: billingAccountId,
-        displayName: "PokeDojo monthly budget ($20 cap)",
-        amount: { specifiedAmount: { units: String(MONTHLY_BUDGET_USD), currencyCode: "USD" } },
-        budgetFilter: {
-            // Projects without a filter attribute are billed to the account, so
-            // filter explicitly to this project rather than every project that
-            // happens to share the account.
-            projects: [`projects/${project}`],
+    new gcp.monitoring.AlertPolicy("cost-cloud-run-instance-time", {
+        displayName: "Cost: Cloud Run billable instance time > 2 h/day",
+        combiner: "OR",
+        conditions: [{
+            displayName: "Billable instance time per service, rolling 24h",
+            conditionThreshold: {
+                filter: 'metric.type = "run.googleapis.com/container/billable_instance_time" AND resource.type = "cloud_run_revision"',
+                comparison: "COMPARISON_GT",
+                thresholdValue: CLOUD_RUN_INSTANCE_SECONDS_PER_DAY,
+                duration: "0s",
+                aggregations: [{
+                    alignmentPeriod: ONE_DAY,
+                    perSeriesAligner: "ALIGN_SUM",
+                    crossSeriesReducer: "REDUCE_SUM",
+                    groupByFields: ["resource.label.service_name"],
+                }],
+            },
+        }],
+        notificationChannels: [notificationChannel],
+        alertStrategy: { autoClose: "86400s" },
+        documentation: {
+            mimeType: "text/markdown",
+            content: [
+                "A Cloud Run service was billed for more than 2 instance-hours in the last 24h.",
+                "",
+                "The ingest service is request-billed (`cpuIdle: true`), so instance time grows when requests",
+                "sit open — historically waiting on queued BigQuery MERGE jobs. Check MERGE queue time:",
+                "```sql",
+                "SELECT TIMESTAMP_TRUNC(creation_time, HOUR) h, COUNT(*) jobs,",
+                "  AVG(TIMESTAMP_DIFF(start_time, creation_time, MILLISECOND)) queue_ms",
+                "FROM `region-us`.INFORMATION_SCHEMA.JOBS",
+                "WHERE statement_type = 'MERGE' AND creation_time > TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 1 DAY)",
+                "GROUP BY h ORDER BY h",
+                "```",
+                "See docs/adr/0010-bigquery-upsert-write-path.md.",
+            ].join("\n"),
         },
-        thresholdRules: ALERT_THRESHOLDS.map((fraction) => ({
-            thresholdPercent: fraction,
-            // CURRENT_SPEND alerts as soon as the threshold is crossed;
-            // FORECASTED_SPEND waits until it predicts an overrun.
-            spendBasis: "CURRENT_SPEND",
-        })),
     });
 
-    // --- Billing export destination ----------------------------------------
+    new gcp.monitoring.AlertPolicy("cost-bigquery-bytes-billed", {
+        displayName: "Cost: BigQuery bytes billed > 34 GiB/day",
+        combiner: "OR",
+        conditions: [{
+            displayName: "On-demand bytes billed, rolling 24h",
+            conditionThreshold: {
+                filter: 'metric.type = "bigquery.googleapis.com/query/statement_scanned_bytes_billed" AND resource.type = "bigquery_project"',
+                comparison: "COMPARISON_GT",
+                thresholdValue: BIGQUERY_BILLED_BYTES_PER_DAY,
+                duration: "0s",
+                aggregations: [{
+                    alignmentPeriod: ONE_DAY,
+                    perSeriesAligner: "ALIGN_SUM",
+                    crossSeriesReducer: "REDUCE_SUM",
+                }],
+            },
+        }],
+        notificationChannels: [notificationChannel],
+        alertStrategy: { autoClose: "86400s" },
+        documentation: {
+            mimeType: "text/markdown",
+            content: [
+                "BigQuery billed more than the free-tier daily rate (1 TiB/mo ≈ 34 GiB/day).",
+                "",
+                "Every DML statement bills at least 10 MB per referenced table, so many small MERGEs add up.",
+                "```sql",
+                "SELECT user_email, statement_type, COUNT(*) jobs,",
+                "  ROUND(SUM(total_bytes_billed) / POW(1024, 3), 1) gib",
+                "FROM `region-us`.INFORMATION_SCHEMA.JOBS",
+                "WHERE creation_time > TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 1 DAY)",
+                "GROUP BY 1, 2 ORDER BY gib DESC",
+                "```",
+            ].join("\n"),
+        },
+    });
 
-    // Must match the region configured in the Cloud Billing export settings.
-    const billingExportDataset = new gcp.bigquery.Dataset("billing-export", {
+    // The export *configuration* is console-only (Billing -> Billing export).
+    // It writes via a Google-managed SA that is granted on this dataset
+    // automatically, so no service account or IAM is provisioned here.
+    new gcp.bigquery.Dataset("billing-export", {
         datasetId: BILLING_DATASET_ID,
         location: BILLING_DATASET_LOCATION,
         description: "Cloud Billing export. Populated by the billing export config, not by this stack.",
         deleteContentsOnDestroy: false,
     });
 
-    const exportSa = new gcp.serviceaccount.Account("billing-export", {
-        accountId: "pokedojo-billing-export",
-        displayName: "PokeDojo billing export",
+    // BUDGET BOOTSTRAP (once, by a billing admin), then set
+    // `pokedojo-infra:budgetEnabled: true`:
+    //   gcloud services enable billingbudgets.googleapis.com --project <project>
+    //   gcloud billing accounts add-iam-policy-binding <account> \
+    //     --member=serviceAccount:github-deploy@<project>.iam.gserviceaccount.com \
+    //     --role=roles/billing.costsManager
+    // Without it `pulumi up` in CI fails with 403 on the budget.
+    if (!budgetEnabled) {
+        return { billingExportDatasetId: BILLING_DATASET_ID, budgetName: undefined };
+    }
+
+    const projectNumber = gcp.organizations.getProjectOutput({ projectId: project }).number;
+
+    new gcp.billing.Budget("pokedojo-monthly-budget", {
+        billingAccount: billingAccountId,
+        displayName: BUDGET_DISPLAY_NAME,
+        amount: { specifiedAmount: { units: String(MONTHLY_BUDGET_USD), currencyCode: "USD" } },
+        // The API normalises to the project number; an ID would diff every run.
+        budgetFilter: { projects: [pulumi.interpolate`projects/${projectNumber}`] },
+        thresholdRules: [
+            { thresholdPercent: 0.5, spendBasis: "CURRENT_SPEND" },
+            { thresholdPercent: 0.9, spendBasis: "CURRENT_SPEND" },
+            // Fires early in the month if the run rate projects past the cap.
+            { thresholdPercent: 1.0, spendBasis: "FORECASTED_SPEND" },
+        ],
+        allUpdatesRule: {
+            monitoringNotificationChannels: [notificationChannel],
+        },
     });
 
-    // The export writer needs read access to billing data at the ACCOUNT level,
-    // not the project level. Without this the export silently produces nothing —
-    // which is exactly the failure mode that left this project blind.
-    new gcp.billing.AccountIamBinding("billing-export-data-viewer", {
-        billingAccountId,
-        role: "roles/billing.dataViewer",
-        members: [exportSa.email.apply((e) => `serviceAccount:${e}`)],
-    });
-
-    new gcp.billing.AccountIamBinding("billing-export-cost-manager", {
-        billingAccountId,
-        role: "roles/costmanager",
-        members: [exportSa.email.apply((e) => `serviceAccount:${e}`)],
-    });
-
-    new gcp.bigquery.DatasetIamMember("billing-export-jobuser", {
-        datasetId: BILLING_DATASET_ID,
-        role: "roles/bigquery.jobUser",
-        member: exportSa.email.apply((e) => `serviceAccount:${e}`),
-    });
-
-    return {
-        billingExportDatasetId: BILLING_DATASET_ID,
-        budgetName: "PokeDojo monthly budget ($20 cap)",
-    };
+    return { billingExportDatasetId: BILLING_DATASET_ID, budgetName: BUDGET_DISPLAY_NAME };
 }

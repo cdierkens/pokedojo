@@ -42,12 +42,14 @@ const BIGQUERY_QUEUED_DML_CEILING = 20;
 function readDeployedSizing(): { maxScale: number; permits: number; } {
   const src = readFileSync(INFRA_INGEST_PATH, "utf8");
 
-  const maxScale = /maxInstanceCount:\s*(\d+)/.exec(src)?.[1];
-  if (maxScale === undefined) {
+  // Template and service-level caps both appear; the larger one bounds DML.
+  const caps = [...src.matchAll(/maxInstanceCount:\s*(\d+)/g)].map((m) => Number(m[1]));
+  if (caps.length === 0) {
     // Failing loudly beats a default: silently skipping would let the ceiling
     // check pass against a value nobody deployed.
     expect.fail(`could not find maxInstanceCount in ${INFRA_INGEST_PATH}`);
   }
+  const maxScale = Math.max(...caps);
 
   const permits = /\{\s*name:\s*"BQ_MAX_CONCURRENT_DML",\s*value:\s*"(\d+)"\s*\}/.exec(src)?.[1];
   if (permits === undefined) {
@@ -58,7 +60,7 @@ function readDeployedSizing(): { maxScale: number; permits: number; } {
     );
   }
 
-  return { maxScale: Number(maxScale), permits: Number(permits) };
+  return { maxScale, permits: Number(permits) };
 }
 const MERGE_KEYS = ["source_item_id", "source", "content_type"];
 const ROWS_PER_CALL = 4; // ADR 0010: one MERGE job per call, never one row

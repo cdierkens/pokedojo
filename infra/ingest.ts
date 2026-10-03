@@ -245,6 +245,12 @@ export function createIngestInfra(args: {
             },
             timeout: "300s",
         },
+        // Service-level cap. Cloud Run enforces the lower of this and the
+        // template's maxInstanceCount; an out-of-band gcloud deploy left this
+        // at 20, so pin it to the same bound.
+        scaling: {
+            maxInstanceCount: 5,
+        },
     }, {
         // CI owns the container image via `gcloud run services update`
         ignoreChanges: ["template.containers[0].image"],
