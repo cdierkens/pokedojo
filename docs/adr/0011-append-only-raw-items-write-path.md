@@ -121,8 +121,9 @@ row that has a newer version of the same identity. It needs no cutoff:
 
 `CREATE OR REPLACE TABLE … AS SELECT` is ruled out for the reasons in option B.
 After the `DELETE`, the endpoint logs the remaining rows and duplicates. An
-alert fires after ~36 hours with no successful compaction (a 24h sliding
-window plus 12h of absence; Cloud Monitoring caps absence at 23h30m). Readers
+alert fires after ~25 hours with no successful compaction, i.e. one missed
+daily run (Cloud Monitoring caps an absence condition's duration plus
+alignment period at 25h). Readers
 deduplicate anyway, so a missed run costs storage, not correctness.
 
 ### Enforcement
