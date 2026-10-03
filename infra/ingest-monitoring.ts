@@ -177,12 +177,13 @@ export function createIngestMonitoring(args: {
         displayName: "raw_items compaction missing — duplicates may be accumulating",
         combiner: "OR",
         conditions: [{
-            displayName: "No clean raw_items compaction in 36 hours",
+            displayName: "No clean raw_items compaction in ~25 hours",
             conditionAbsent: {
                 filter: pulumi.interpolate`metric.type = "logging.googleapis.com/user/${compactionMetric.name}" AND resource.type = "cloud_run_revision"`,
-                // Absence caps at 23h30m and alignment at 25h, so a 24h sliding
-                // window plus 12h of absence gives ~36h with no compaction.
-                duration: "43200s",
+                // Monitoring caps duration + alignment at 25h. A 24h sliding window
+                // plus 50m absence fires once a daily run is missed (normal gap is
+                // ~24h plus up to ~15m of scheduler retries).
+                duration: "3000s",
                 aggregations: [{
                     alignmentPeriod: "86400s",
                     perSeriesAligner: "ALIGN_SUM",
@@ -195,7 +196,7 @@ export function createIngestMonitoring(args: {
             autoClose: "86400s",
         },
         documentation: {
-            content: "The daily raw_items compaction has not completed cleanly in 36 hours. raw_items is append-only (ADR 0011), so without compaction superseded rows accumulate (reads still dedupe, but storage and scan bytes grow).\n\nCheck Cloud Logging:\n```\nresource.labels.service_name = \"pokedojo-ingest\"\njsonPayload.mode = \"compact\"\n```\n\nAlso check the `pokedojo-raw-items-compaction` Cloud Scheduler job. Re-run by forcing the scheduler job.",
+            content: "The daily raw_items compaction has not completed cleanly in ~25 hours (a run was missed). raw_items is append-only (ADR 0011), so without compaction superseded rows accumulate (reads still dedupe, but storage and scan bytes grow).\n\nCheck Cloud Logging:\n```\nresource.labels.service_name = \"pokedojo-ingest\"\njsonPayload.mode = \"compact\"\n```\n\nAlso check the `pokedojo-raw-items-compaction` Cloud Scheduler job. Re-run by forcing the scheduler job.",
             mimeType: "text/markdown",
         },
     });
