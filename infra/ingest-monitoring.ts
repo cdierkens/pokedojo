@@ -180,9 +180,11 @@ export function createIngestMonitoring(args: {
             displayName: "No clean raw_items compaction in 36 hours",
             conditionAbsent: {
                 filter: pulumi.interpolate`metric.type = "logging.googleapis.com/user/${compactionMetric.name}" AND resource.type = "cloud_run_revision"`,
-                duration: "129600s",
+                // Absence caps at 23h30m and alignment at 25h, so a 24h sliding
+                // window plus 12h of absence gives ~36h with no compaction.
+                duration: "43200s",
                 aggregations: [{
-                    alignmentPeriod: "3600s",
+                    alignmentPeriod: "86400s",
                     perSeriesAligner: "ALIGN_SUM",
                     crossSeriesReducer: "REDUCE_SUM",
                 }],

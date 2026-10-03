@@ -14,12 +14,32 @@ export function createCiCd(args: {
 
     // Artifact Registry for Docker images. Every merge to main pushes a ~440 MB
     // ingest and ~140 MB web image; with no cleanup that reached ~94 GB.
-    // Cleanup policies need deploy-sa-ar-admin live first (IAM propagates in
-    // minutes, so dependsOn is not enough); they land in the next deploy.
+    // KEEP rules take precedence over DELETE. Updating them needs
+    // deploy-sa-ar-admin, granted in an earlier deploy.
     const repository = new gcp.artifactregistry.Repository("pokedojo-repo", {
         location: region,
         repositoryId: "pokedojo",
         format: "DOCKER",
+        cleanupPolicyDryRun: false,
+        cleanupPolicies: [
+            {
+                id: "delete-older-than-1d",
+                action: "DELETE",
+                condition: { tagState: "ANY", olderThan: "86400s" },
+            },
+            {
+                // Rollback window for SHA-tagged ingest and web-dev deploys.
+                id: "keep-5-most-recent",
+                action: "KEEP",
+                mostRecentVersions: { keepCount: 5 },
+            },
+            {
+                // web-prod runs a release tag that can be far older than 5 deploys.
+                id: "keep-release-tags",
+                action: "KEEP",
+                condition: { tagState: "TAGGED", tagPrefixes: ["v"] },
+            },
+        ],
     });
 
     // --- Workload Identity Federation (GitHub Actions → GCP) ---
