@@ -12,3 +12,4 @@ config:
   pokedojo-infra:googleOauthClientSecret:
     secure: v1:O9a/hFSMwvUik82x:Cgac99w4PFYUeYCtKLTq4MhbSX/znA88fqYDrywvc9zlkrxtdn90WB7W37EC2LgTayDi
   pokedojo-infra:showcaseOwnerEmail: chris@dierkens.dev
+  pokedojo-infra:budgetEnabled: "true"
