@@ -1,5 +1,5 @@
 import { Storage } from "@google-cloud/storage";
-import { Context, Duration, Effect, Layer } from "effect";
+import { Context, Data, Duration, Effect, Layer } from "effect";
 /**
  * Effect service for browser-based scraping using playwright-extra + stealth.
  *
@@ -28,35 +28,47 @@ export interface ScrapeResult {
   readonly url: string;
 }
 
-export class BrowserLaunchError {
-  readonly _tag = "BrowserLaunchError";
-  constructor(readonly reason: unknown) {}
+const describeReason = (reason: unknown): string =>
+  reason instanceof Error ? reason.message : String(reason);
+
+// Data.TaggedError makes these real Errors with a message, so callers that
+// format `cause.message` / `String(cause)` log the reason, not [object Object].
+export class BrowserLaunchError extends Data.TaggedError("BrowserLaunchError")<{
+  readonly reason: unknown;
+}> {
+  override get message(): string {
+    return `Browser launch failed: ${describeReason(this.reason)}`;
+  }
 }
 
-export class ContextNotFoundError {
-  readonly _tag = "ContextNotFoundError";
-  constructor(
-    readonly site: string,
-    readonly path: string,
-  ) {}
+export class ContextNotFoundError extends Data.TaggedError("ContextNotFoundError")<{
+  readonly path: string;
+  readonly site: string;
+}> {
+  override get message(): string {
+    return `Browser context for ${this.site} not found at ${this.path}`;
+  }
 }
 
-export class NavigationError {
-  readonly _tag = "NavigationError";
-  constructor(
-    readonly url: string,
-    readonly reason: unknown,
-  ) {}
+export class NavigationError extends Data.TaggedError("NavigationError")<{
+  /** Snapshot of the page when navigation failed (url, title, body text). */
+  readonly page?: string;
+  readonly reason: unknown;
+  readonly url: string;
+}> {
+  override get message(): string {
+    const page = this.page ? ` [page: ${this.page}]` : "";
+    return `Navigation to ${this.url} failed: ${describeReason(this.reason)}${page}`;
+  }
 }
 
-// --- Types ---
-
-export class StaleContextError {
-  readonly _tag = "StaleContextError";
-  constructor(
-    readonly site: string,
-    readonly statusCode: number,
-  ) {}
+export class StaleContextError extends Data.TaggedError("StaleContextError")<{
+  readonly site: string;
+  readonly statusCode: number;
+}> {
+  override get message(): string {
+    return `Browser context for ${this.site} is stale (HTTP ${this.statusCode} challenge page)`;
+  }
 }
 
 // --- Constants ---
@@ -75,6 +87,11 @@ const PAGE_LOAD_WAIT_MS = 12_000;
 
 /** Time for SPA content to hydrate after initial load */
 const HYDRATION_WAIT_MS = 3000;
+
+/** Body text captured into a NavigationError when a page fails to load */
+const PAGE_SNAPSHOT_CHARS = 300;
+
+const PAGE_SNAPSHOT_TIMEOUT = Duration.seconds(5);
 
 // --- Service Interface ---
 
@@ -132,7 +149,7 @@ function assertContextExists(
   // Local filesystem fallback (dev mode)
   return Effect.gen(function* () {
     yield* Effect.tryPromise({
-      catch: () => new ContextNotFoundError(site, ctxPath),
+      catch: () => new ContextNotFoundError({ path: ctxPath, site }),
       try: () => access(ctxPath),
     });
     return ctxPath;
@@ -149,7 +166,7 @@ function downloadContextFromGcs(
   const localPath = getContextPath(site);
   const gcsKey = `contexts/${site}.json`;
   return Effect.tryPromise({
-    catch: () => new ContextNotFoundError(site, `gs://${CONTEXT_BUCKET}/${gcsKey}`),
+    catch: () => new ContextNotFoundError({ path: `gs://${CONTEXT_BUCKET}/${gcsKey}`, site }),
     try: async () => {
       const storage = getGcsStorage();
        
@@ -173,7 +190,7 @@ function extractPageContent(
   options?: ScrapeOptions,
 ): Effect.Effect<{ html: string; statusCode: number }, BrowserLaunchError | NavigationError | StaleContextError> {
   const acquire = Effect.tryPromise({
-    catch: (err) => new BrowserLaunchError(err),
+    catch: (err) => new BrowserLaunchError({ reason: err }),
     try: () =>
       chromium.launch({
         args: [
@@ -193,7 +210,7 @@ function extractPageContent(
     (browser) =>
       Effect.gen(function* () {
         const { context, page } = yield* Effect.tryPromise({
-          catch: (err) => new NavigationError(url, err),
+          catch: (err) => new NavigationError({ reason: err, url }),
           try: async () => {
             const ctx = await browser.newContext({
               userAgent:
@@ -216,7 +233,7 @@ function extractPageContent(
         });
 
         yield* Effect.tryPromise({
-          catch: (err) => new NavigationError(url, err),
+          catch: (err) => new NavigationError({ reason: err, url }),
           try: async () => {
             await page.goto(url, { timeout: 30000, waitUntil: "domcontentloaded" });
 
@@ -232,10 +249,27 @@ function extractPageContent(
             await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
             await page.waitForTimeout(HYDRATION_WAIT_MS);
           },
-        });
+        }).pipe(
+          // Attach what the browser actually saw, so a block page or empty
+          // render is visible in the logged error.
+          Effect.catchTag("NavigationError", (error) =>
+            Effect.tryPromise({
+              catch: () => "unavailable",
+              try: async () => {
+                const body = await page.evaluate(() => document.body?.innerText ?? "");
+                return `url=${page.url()} title=${await page.title()} body=${body.replace(/\s+/g, " ").slice(0, PAGE_SNAPSHOT_CHARS)}`;
+              },
+            }).pipe(
+              // evaluate/title have no Playwright timeout; a stuck renderer would block release.
+              Effect.timeoutFail({ duration: PAGE_SNAPSHOT_TIMEOUT, onTimeout: () => "unavailable (snapshot timed out)" }),
+              Effect.merge,
+              Effect.flatMap((snapshot) => Effect.fail(new NavigationError({ page: snapshot, reason: error.reason, url }))),
+            ),
+          ),
+        );
 
         const html = yield* Effect.tryPromise({
-          catch: (err) => new NavigationError(url, err),
+          catch: (err) => new NavigationError({ reason: err, url }),
           try: async () => {
             const content = await page.content();
 
@@ -249,7 +283,7 @@ function extractPageContent(
 
         // Detect Imperva block (small HTML with challenge script only)
         if (html.length < 2000 && html.includes("_Incapsula_Resource")) {
-          return yield* Effect.fail(new StaleContextError(site, 403));
+          return yield* Effect.fail(new StaleContextError({ site, statusCode: 403 }));
         }
 
         return { html, statusCode: 200 };
