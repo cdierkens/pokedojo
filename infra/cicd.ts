@@ -62,6 +62,14 @@ export function createCiCd(args: {
         member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
     });
 
+    // IAM: deploy SA can update repository config (cleanup policies).
+    // Granted one deploy ahead of the policies: IAM takes minutes to propagate.
+    new gcp.projects.IAMMember("deploy-sa-ar-admin", {
+        project,
+        role: "roles/artifactregistry.admin",
+        member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
+    });
+
     // IAM: deploy SA can act as itself (needed for Cloud Run deploy)
     new gcp.projects.IAMMember("deploy-sa-act-as", {
         project,

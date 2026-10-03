@@ -3,6 +3,7 @@ import * as gcp from "@pulumi/gcp";
 
 import { createAnalytics } from "./analytics";
 import { createAuth } from "./auth";
+import { createBillingInfra } from "./billing";
 import { createCiCd } from "./cicd";
 import { createImageCdn } from "./cdn";
 import { createIngestInfra } from "./ingest";
@@ -135,7 +136,17 @@ const { dataset: analyticsDataset } = createAnalytics({ project, region });
 
 // --- Ingest Monitoring ---
 
-createIngestMonitoring({ project });
+const { emailChannel } = createIngestMonitoring({ project });
+
+// --- Cost Guardrails ---
+
+const infraConfig = new pulumi.Config("pokedojo-infra");
+const { billingExportDatasetId, budgetName } = createBillingInfra({
+    billingAccountId: infraConfig.require("billingAccountId"),
+    budgetEnabled: infraConfig.getBoolean("budgetEnabled") ?? false,
+    notificationChannel: emailChannel.name,
+    project,
+});
 
 // --- Auth (Firebase / Identity Platform) ---
 
@@ -151,6 +162,8 @@ export const wifProviderName = wifProvider.name;
 export const deployServiceAccount = deploySa.email;
 export const ingestServiceUrl = ingestService.uri;
 export const analyticsDatasetId = analyticsDataset.datasetId;
+export const billingDatasetId = billingExportDatasetId;
+export const billingBudgetName = budgetName ?? "disabled (see infra/billing.ts BUDGET BOOTSTRAP)";
 export const firebaseApiKey = webAppConfig.apply((c) => c.apiKey);
 export const firebaseAppId = webApp.appId;
 export const firebaseAuthDomain = webAppConfig.apply((c) => c.authDomain);
