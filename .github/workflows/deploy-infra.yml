@@ -29,6 +29,9 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v2
       - name: Install Pulumi CLI
         run: curl -fsSL https://get.pulumi.com | sh && echo "$HOME/.pulumi/bin" >> $GITHUB_PATH
+      - name: Record live Cloud Run images
+        id: images-before
+        run: scripts/cloud-run-images.sh > /tmp/images-before.txt && cat /tmp/images-before.txt
       - name: Pulumi up
         working-directory: infra
         run: |
@@ -36,3 +39,12 @@ jobs:
           pulumi up --yes --stack dev
         env:
           PULUMI_CONFIG_PASSPHRASE: ${{ secrets.PULUMI_CONFIG_PASSPHRASE }}
+      # Infra deploys must never change a running image (CI owns images).
+      - name: Verify Cloud Run images unchanged
+        if: always() && steps.images-before.outcome == 'success'
+        run: |
+          scripts/cloud-run-images.sh > /tmp/images-after.txt
+          if ! diff -u /tmp/images-before.txt /tmp/images-after.txt; then
+            echo "::error::A Cloud Run image changed during pulumi up: a rollback (check infra/deployed-image.ts) or a concurrent image deploy. Confirm the live image is the intended one."
+            exit 1
+          fi
