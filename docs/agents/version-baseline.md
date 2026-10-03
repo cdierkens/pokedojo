@@ -83,6 +83,7 @@ This document is the single source of truth for dependency versions in this repo
 | `@pulumi/pulumi` | **3.242.0+** | Stable | Used in `infra/` |
 | `@pulumi/gcp` | **9.23.0+** | Stable | Used in `infra/` |
 | `commander` | **14.0.3+** | Stable | Used in `apps/ingest` for CLI |
+| Google Chrome (`google-chrome-stable`) | **154.0.8037.97** | Pinned | `CHROME_VERSION` in `apps/ingest/Dockerfile`; Google's deb pool keeps ~11 majors, so bump before it 404s |
 
 ## Testing & Storybook
 
