@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { Pipeline } from "../types.js";
 
 import { BigQueryClientTest } from "../../bigquery/client.js";
-import { TransformerBQReaderLive } from "../bq-reader-live.js";
+import { toPipelineReadQuery, TransformerBQReaderLive } from "../bq-reader-live.js";
 import { TransformerBQReader } from "../transformer-runner.js";
 
 /** Simulates BQ SDK BigQueryTimestamp object */
@@ -105,11 +105,11 @@ describe("TransformerBQReaderLive", () => {
   it("filters on ingested_at when a watermark is provided", async () => {
     const { params, query } = await runQuery(makePipeline(), "2026-05-20T00:00:00Z");
 
-    expect(query).toContain("ingested_at > @since");
-    expect(params?.since).toBe("2026-05-20T00:00:00Z");
+    expect(query).toContain("ingested_at > @ri_ingestedAfter");
+    expect(params?.ri_ingestedAfter).toBe("2026-05-20T00:00:00Z");
   });
 
-  it("filters on published_at (falling back to ingested_at) when publishedSince is set", async () => {
+  it("filters on published_at (falling back to ingested_at) after deduplication", async () => {
     const pipeline: Pipeline = {
       ...makePipeline(),
       inputQuery: () => ({ publishedSince: "2026-05-21T00:00:00Z" }),
@@ -117,27 +117,17 @@ describe("TransformerBQReaderLive", () => {
 
     const { params, query } = await runQuery(pipeline);
 
-    expect(query).toContain("COALESCE(published_at, ingested_at) >= @publishedSince");
-    expect(query).not.toContain("@since");
+    expect(query).toMatch(/QUALIFY[\s\S]*\) WHERE COALESCE\(published_at, ingested_at\) >= @publishedSince/);
+    expect(query).not.toContain("ingested_at >");
     expect(params?.publishedSince).toBe("2026-05-21T00:00:00Z");
   });
 
-  it("dedups by source_item_id when dedupBySourceItem is set", async () => {
-    const pipeline: Pipeline = {
-      ...makePipeline(),
-      inputQuery: () => ({ dedupBySourceItem: true }),
-    };
-
-    const { query } = await runQuery(pipeline);
-
-    expect(query).toContain("ROW_NUMBER() OVER (PARTITION BY source_item_id ORDER BY ingested_at DESC)");
-    expect(query).toContain("WHERE rn = 1");
-  });
-
-  it("does not dedup by default", async () => {
+  it("always reads the latest row per identity", async () => {
     const { query } = await runQuery(makePipeline());
 
-    expect(query).not.toContain("ROW_NUMBER()");
+    expect(query).toContain(
+      "QUALIFY ROW_NUMBER() OVER (PARTITION BY source_item_id, source, content_type ORDER BY ingested_at DESC, content_hash DESC, run_id DESC) = 1",
+    );
   });
 
   it("passes the pipeline limit through (default 100)", async () => {
@@ -157,7 +147,38 @@ describe("TransformerBQReaderLive", () => {
 
     const { params, query } = await runQuery(pipeline);
 
-    expect(query).toContain("content_type IN UNNEST(@includeContentTypes)");
-    expect(params?.includeContentTypes).toEqual(["article", "post"]);
+    expect(query).toContain("content_type IN UNNEST(@ri_contentTypes)");
+    expect(params?.ri_contentTypes).toEqual(["article", "post"]);
+  });
+
+  it("intersects contentType with the includeContentTypes allowlist", () => {
+    expect(toPipelineReadQuery({ contentType: "post", includeContentTypes: ["article", "post"] }, null).slice?.contentTypes)
+      .toEqual(["post"]);
+    expect(toPipelineReadQuery({ contentType: "vod", includeContentTypes: ["article"] }, null).slice?.contentTypes)
+      .toEqual([]);
+    expect(toPipelineReadQuery({ contentType: "vod" }, null).slice?.contentTypes).toEqual(["vod"]);
+  });
+
+  it("reads nothing when contentType is outside the includeContentTypes allowlist", async () => {
+    const pipeline: Pipeline = {
+      ...makePipeline(),
+      inputQuery: () => ({ contentType: "vod_transcript", includeContentTypes: ["article"] }),
+    };
+
+    const { query } = await runQuery(pipeline);
+
+    expect(query).toMatch(/WHERE[^Q]*FALSE[^Q]*QUALIFY/s);
+    expect(query).not.toContain("content_type IN UNNEST");
+  });
+
+  it("applies metadata filters after deduplication", () => {
+    const read = toPipelineReadQuery(
+      { metadataFilters: [{ field: "duration_seconds", op: "lt", value: 3600 }] },
+      null,
+    );
+    expect(read.where).toEqual([
+      "SAFE_CAST(JSON_VALUE(metadata, '$.duration_seconds') AS FLOAT64) < @meta_duration_seconds",
+    ]);
+    expect(read.params).toEqual({ meta_duration_seconds: 3600 });
   });
 });

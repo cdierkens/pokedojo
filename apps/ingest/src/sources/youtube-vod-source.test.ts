@@ -5,7 +5,6 @@ import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { YouTubeApiClient } from "../youtube/index.js";
 import type { TranscriptService } from "../youtube/index.js";
 
-import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { makeYouTubeVodSource } from "./youtube-vod-source.js";
 
 const mockYouTube: YouTubeApiClient = {
@@ -20,8 +19,7 @@ const mockTranscript: TranscriptService = {
 };
 
 const mockBq: BigQueryIngest = {
-  loadItems: vi.fn(),
-  mergeItems: vi.fn(),
+  appendItems: vi.fn(),
 };
 
 const config = {
@@ -48,7 +46,7 @@ const VID2 = {
   videoId: "vid2",
 };
 
-/** A work unit is now a chunk of videos, written in one batched MERGE. */
+/** A work unit is now a chunk of videos, written in one batched append. */
 function batchUnit(...videos: readonly Record<string, unknown>[]) {
   return {
     id: "pl1:0",
@@ -101,7 +99,7 @@ describe("youtube-vod-source", () => {
       );
 
       // ONE unit per chunk of videos, not per video — a chunk writes in a single
-      // batched MERGE instead of one ~20s DML job per video.
+      // batched append instead of one write per video.
       expect(units).toHaveLength(1);
       expect(units[0].metadata).toMatchObject({
         playlistId: config.playlistIds[0],
@@ -188,8 +186,8 @@ describe("youtube-vod-source", () => {
         ]),
       );
 
-      vi.mocked(mockBq.mergeItems).mockReturnValue(
-        Effect.succeed({ insertedCount: 1, mergedCount: 1, updatedCount: 0 }),
+      vi.mocked(mockBq.appendItems).mockReturnValue(
+        Effect.succeed({ appendedCount: 1, collapsedCount: 0 }),
       );
 
       const source = makeYouTubeVodSource({
@@ -206,8 +204,8 @@ describe("youtube-vod-source", () => {
       expect(result.rowsWritten).toBe(1);
 
       // Verify BQ was called with correct shape
-      const mergeCall = vi.mocked(mockBq.mergeItems).mock.calls[0];
-      const row = mergeCall[0][0];
+      const appendCall = vi.mocked(mockBq.appendItems).mock.calls[0];
+      const row = appendCall[0][0];
       expect(row.content_type).toBe("vod_transcript");
       expect(row.source).toBe("youtube");
       expect(row.category).toBe("video");
@@ -226,7 +224,7 @@ describe("youtube-vod-source", () => {
       expect(meta.duration_seconds).toBe(930);
     });
 
-    it("uses mergeItems with stable keys to prevent duplicate rows across runs", async () => {
+    it("writes rows with a run-independent identity", async () => {
       vi.mocked(mockYouTube.getVideoDetails).mockReturnValue(
         Effect.succeed([
           {
@@ -253,8 +251,8 @@ describe("youtube-vod-source", () => {
         ]),
       );
 
-      vi.mocked(mockBq.mergeItems).mockReturnValue(
-        Effect.succeed({ insertedCount: 1, mergedCount: 1, updatedCount: 0 }),
+      vi.mocked(mockBq.appendItems).mockReturnValue(
+        Effect.succeed({ appendedCount: 1, collapsedCount: 0 }),
       );
 
       const source = makeYouTubeVodSource({
@@ -268,18 +266,13 @@ describe("youtube-vod-source", () => {
         source.work(batchUnit(VID1), { runId: "run-123", source: "youtube-vods" }),
       );
 
-      expect(mockBq.mergeItems).toHaveBeenCalledOnce();
-      // streaming insert is banned: it is not an upsert (ADR 0010, rule 1)
-      expect(mockBq.loadItems).not.toHaveBeenCalled();
-
-      const mergeCall = vi.mocked(mockBq.mergeItems).mock.calls[0];
-      const mergeKeys = mergeCall[1];
-      expect(mergeKeys).toContain("source");
-      expect(mergeKeys).toContain("source_item_id");
-      expect(mergeKeys).toContain("content_type");
+      expect(mockBq.appendItems).toHaveBeenCalledOnce();
+      const row = vi.mocked(mockBq.appendItems).mock.calls[0][0][0];
+      expect(row).toMatchObject({ content_type: "vod_transcript", source: "youtube", source_item_id: "vid1" });
+      expect(row.row_id).toBe("youtube:vod:vid1");
     });
 
-    it("writes a whole chunk of videos in ONE batched mergeItems call", async () => {
+    it("writes a whole chunk of videos in ONE batched appendItems call", async () => {
       vi.mocked(mockYouTube.getVideoDetails).mockReturnValue(
         Effect.succeed([
           {
@@ -313,8 +306,8 @@ describe("youtube-vod-source", () => {
         ]),
       );
       vi.mocked(mockTranscript.getTranscript).mockReturnValue(Effect.succeed(null));
-      vi.mocked(mockBq.mergeItems).mockReturnValue(
-        Effect.succeed({ insertedCount: 2, mergedCount: 2, updatedCount: 0 }),
+      vi.mocked(mockBq.appendItems).mockReturnValue(
+        Effect.succeed({ appendedCount: 2, collapsedCount: 0 }),
       );
 
       const source = makeYouTubeVodSource({
@@ -329,12 +322,11 @@ describe("youtube-vod-source", () => {
       );
 
       expect(result.rowsWritten).toBe(2);
-      // One batched API call for details, and ONE DML MERGE job for the chunk.
+      // One batched API call for details, and ONE append for the chunk.
       expect(mockYouTube.getVideoDetails).toHaveBeenCalledWith(["vid1", "vid2"]);
-      expect(mockBq.mergeItems).toHaveBeenCalledOnce();
-      const [rows, keys] = vi.mocked(mockBq.mergeItems).mock.calls[0];
+      expect(mockBq.appendItems).toHaveBeenCalledOnce();
+      const [rows] = vi.mocked(mockBq.appendItems).mock.calls[0];
       expect(rows).toHaveLength(2);
-      expect(keys).toEqual(MERGE_KEYS);
       expect(rows.map((r: { source_item_id: string }) => r.source_item_id)).toEqual(["vid1", "vid2"]);
       // row_id must stay stable across runs (ADR 0010, rule 2).
       expect(rows.map((r: { row_id: string }) => r.row_id)).toEqual([
@@ -364,8 +356,8 @@ describe("youtube-vod-source", () => {
       );
 
       vi.mocked(mockTranscript.getTranscript).mockReturnValue(Effect.succeed(null));
-      vi.mocked(mockBq.mergeItems).mockReturnValue(
-        Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 }),
+      vi.mocked(mockBq.appendItems).mockReturnValue(
+        Effect.succeed({ appendedCount: 1, collapsedCount: 0 }),
       );
 
       const source = makeYouTubeVodSource({
@@ -380,7 +372,7 @@ describe("youtube-vod-source", () => {
       );
 
       expect(result.rowsWritten).toBe(1);
-      const row = vi.mocked(mockBq.mergeItems).mock.calls[0][0][0];
+      const row = vi.mocked(mockBq.appendItems).mock.calls[0][0][0];
       const meta = row.metadata as Record<string, unknown>; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- test access
       expect(meta.transcript_text).toBeNull();
     });

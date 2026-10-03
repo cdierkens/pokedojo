@@ -1,14 +1,11 @@
 /**
  * no-run-id-in-row-identity — forbid run-scoped values in a row's identity.
  *
- * A BigQuery row's identity is `row_id` plus the MERGE key
- * `(source_item_id, source, content_type)`. All of those must be stable across
- * runs. If any of them embeds the run id, every run produces a *different*
- * identity for the same logical item, so:
- *
- *   - DML MERGE treats each run as a brand new row and appends duplicates.
- *   - Streaming insert's `insertId` changes every run, so BigQuery's
- *     best-effort dedup can never engage even inside its one-minute window.
+ * A raw_items row's identity is `(source_item_id, source, content_type)`, and
+ * `row_id` is derived from it. All of those must be stable across runs. If any
+ * embeds the run id, every run produces a *different* identity for the same
+ * logical item, so `latestRawItems` and the daily compaction can never collapse
+ * re-ingested versions and duplicates accumulate forever.
  *
  * `run_id` and `ingested_at` already record provenance per observation; they
  * belong in the row as data, not in its identity.
@@ -17,7 +14,7 @@
  * whether it is interpolated into a template literal, concatenated, or assigned
  * directly. It deliberately does NOT flag `run_id`, which should carry the run.
  *
- * Rationale and evidence: docs/adr/0010-bigquery-upsert-write-path.md
+ * Rationale: docs/adr/0011-append-only-raw-items-write-path.md
  */
 
 /** Property names that form a row's identity and must therefore be run-stable. */
@@ -38,7 +35,7 @@ export const noRunIdInRowIdentity = {
     schema: [],
     messages: {
       runScoped:
-        "`{{key}}` must be stable across runs, but this value is built from {{ref}}. Every run would produce a different identity for the same item, so MERGE would append duplicates and streaming-insert dedup could never engage. Use the stable item identity instead and keep the run id in `run_id`, which already records provenance. See docs/adr/0010-bigquery-upsert-write-path.md",    },
+        "`{{key}}` must be stable across runs, but this value is built from {{ref}}. Every run would produce a different identity for the same item, so reads and compaction could never collapse re-ingested versions and duplicates would accumulate. Use the stable item identity instead and keep the run id in `run_id`, which already records provenance. See docs/adr/0011-append-only-raw-items-write-path.md",    },
   },
 
   create(context) {

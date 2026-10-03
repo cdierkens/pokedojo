@@ -5,7 +5,7 @@
  * Destination: BQ (source='youtube', category='video'|'strategy'|etc, content_type='vod_transcript')
  * Scheduler:   pokedojo-youtube-community-daily (ENABLED)
  * Discovery:   Searches YouTube for recent TCG content + refreshes last 7 days.
- * Work:        Fetches transcript + video details, upserts to BQ via MERGE.
+ * Work:        Fetches transcript + video details, appends to BQ.
  */
 import type {
   DiscoverContext,
@@ -23,7 +23,6 @@ import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 import type { TranscriptService, YouTubeApiClient } from "../youtube/index.js";
 
-import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { isOnTopic } from "../content-filter.js";
 import { flattenTranscript } from "../youtube/index.js";
@@ -49,7 +48,7 @@ interface CommunityWatermark {
 
 const DEFAULT_REFRESH_DAYS = 7;
 const MAX_SEARCH_RESULTS = 25;
-/** Videos per work unit. One DML MERGE job covers the whole chunk. */
+/** Videos per work unit. One append covers the whole chunk. */
 const VOD_BATCH_SIZE = 25;
 /** Concurrent transcript fetches within one chunk. */
 const TRANSCRIPT_FETCH_CONCURRENCY = 5;
@@ -190,9 +189,7 @@ export const makeYouTubeCommunitySource = (deps: {
         .map((c) => String(c.videoId));
 
       // One work unit per CHUNK of videos, not per video. Each unit writes its
-      // whole chunk in a single batched MERGE — one DML job per video meant ~20s
-      // of scheduling overhead per row at ~75 videos per run.
-      // See docs/adr/0010-bigquery-upsert-write-path.md
+      // whole chunk in a single batched append.
       const allUnits: WorkUnit[] = [];
       for (let i = 0; i < candidates.length; i += VOD_BATCH_SIZE) {
         allUnits.push({
@@ -286,12 +283,12 @@ export const makeYouTubeCommunitySource = (deps: {
         return { rowsWritten: 0 };
       }
 
-      // One DML MERGE job for the whole chunk instead of one per video.
+      // One append for the whole chunk instead of one per video.
       const result = yield* Effect.mapError(
-        deps.bqIngest.mergeItems(rows, MERGE_KEYS),
+        deps.bqIngest.appendItems(rows),
         (e) => new WorkError(`BQ merge failed for community video batch ${unit.id}: ${String(e)}`, e),
       );
 
-      return { rowsWritten: result.mergedCount ?? rows.length };
+      return { rowsWritten: result.appendedCount };
     }),
 });

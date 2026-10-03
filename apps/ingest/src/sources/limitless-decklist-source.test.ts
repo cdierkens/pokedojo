@@ -9,8 +9,8 @@ import { makeLimitlessDecklistSource } from "./limitless-decklist-source.js";
 
 // Minimal mock for BigQueryIngest
 const mockBqIngest = { // eslint-disable-line @typescript-eslint/consistent-type-assertions -- partial mock
-  mergeItems: vi.fn(() => Effect.succeed({ mergedCount: 1 })),
-} as unknown as BigQueryIngest & { mergeItems: ReturnType<typeof vi.fn> };
+  appendItems: vi.fn(() => Effect.succeed({ appendedCount: 1, collapsedCount: 0 })),
+} as unknown as BigQueryIngest & { appendItems: ReturnType<typeof vi.fn> };
 
 // HTML fixture: tournament standings page with deck list links.
 // Mirrors real Limitless markup: each row carries a coarse data-deck attribute
@@ -141,7 +141,7 @@ describe("limitless-decklists source", () => {
       // tournament's standings 4x and emitted one unit per deck — 16 units for 2
       // real tournaments. One production run did exactly this at 43x for a
       // single tournament. Now: 2 units, each carrying its decks, written in one
-      // batched MERGE instead of one ~20s DML job per row.
+      // batched append instead of one write per row.
       expect(units.length).toBe(2);
       expect(units.map((u) => u.id)).toEqual(["550", "548"]);
       expect(units[0].metadata).toMatchObject({
@@ -307,13 +307,13 @@ describe("limitless-decklists source", () => {
         ok: true,
         text: () => Promise.resolve(DECKLIST_HTML),
       }));
-      mockBqIngest.mergeItems.mockClear();
+      mockBqIngest.appendItems.mockClear();
 
       const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
       const result = await Effect.runPromise(source.work(tournamentUnit(), WORK_CTX));
 
       expect(result.rowsWritten).toBe(1);
-      const row = mockBqIngest.mergeItems.mock.calls[0][0][0];
+      const row = mockBqIngest.appendItems.mock.calls[0][0][0];
       expect(row.content_type).toBe("deck_list");
       expect(row.source).toBe("limitless");
       expect(row.category).toBe("meta-analysis");
@@ -323,12 +323,12 @@ describe("limitless-decklists source", () => {
       expect(row.metadata.cards.map((c: { category: string }) => c.category)).toContain("pokemon");
     });
 
-    it("writes the whole tournament in ONE batched mergeItems call", async () => {
+    it("writes the whole tournament in ONE batched appendItems call", async () => {
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
         ok: true,
         text: () => Promise.resolve(DECKLIST_HTML),
       }));
-      mockBqIngest.mergeItems.mockClear();
+      mockBqIngest.appendItems.mockClear();
 
       const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
       const result = await Effect.runPromise(
@@ -336,11 +336,10 @@ describe("limitless-decklists source", () => {
       );
 
       expect(result.rowsWritten).toBe(2);
-      // One DML MERGE job for the tournament, not one per deck.
-      expect(mockBqIngest.mergeItems).toHaveBeenCalledTimes(1);
-      const [rows, keys] = mockBqIngest.mergeItems.mock.calls[0];
+      // One append for the tournament, not one per deck.
+      expect(mockBqIngest.appendItems).toHaveBeenCalledTimes(1);
+      const [rows] = mockBqIngest.appendItems.mock.calls[0];
       expect(rows).toHaveLength(2);
-      expect(keys).toEqual(["source_item_id", "source", "content_type"]);
       expect(rows.map((r: { source_item_id: string }) => r.source_item_id)).toEqual(["27431", "27432"]);
     });
 
@@ -349,22 +348,22 @@ describe("limitless-decklists source", () => {
         ok: true,
         text: () => Promise.resolve(DECKLIST_HTML),
       }));
-      mockBqIngest.mergeItems.mockClear();
+      mockBqIngest.appendItems.mockClear();
 
       const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
       await Effect.runPromise(source.work(tournamentUnit(), WORK_CTX));
-      const first = mockBqIngest.mergeItems.mock.calls[0][0][0].row_id;
+      const first = mockBqIngest.appendItems.mock.calls[0][0][0].row_id;
 
-      mockBqIngest.mergeItems.mockClear();
+      mockBqIngest.appendItems.mockClear();
       await Effect.runPromise(
         source.work(tournamentUnit(), { runId: "other-run", source: "limitless-decklists" }),
       );
-      const second = mockBqIngest.mergeItems.mock.calls[0][0][0].row_id;
+      const second = mockBqIngest.appendItems.mock.calls[0][0][0].row_id;
 
       // run_id still records provenance; row_id must not (ADR 0010, rule 2).
       expect(first).toBe("limitless:deck:27431");
       expect(second).toBe(first);
-      const rows = mockBqIngest.mergeItems.mock.calls[0][0];
+      const rows = mockBqIngest.appendItems.mock.calls[0][0];
       expect(rows[0].run_id).toBe("other-run");
     });
 
@@ -373,12 +372,12 @@ describe("limitless-decklists source", () => {
         ok: true,
         text: () => Promise.resolve(DECKLIST_HTML),
       }));
-      mockBqIngest.mergeItems.mockClear();
+      mockBqIngest.appendItems.mockClear();
 
       const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
       await Effect.runPromise(source.work(tournamentUnit(), WORK_CTX));
 
-      const row = mockBqIngest.mergeItems.mock.calls[0][0][0];
+      const row = mockBqIngest.appendItems.mock.calls[0][0][0];
       expect(row.metadata.variant_id).toBe(3);
       expect(row.metadata.variant_name).toBe("Dragapult Dusknoir");
     });
@@ -388,7 +387,7 @@ describe("limitless-decklists source", () => {
         ok: true,
         text: () => Promise.resolve(DECKLIST_HTML),
       }));
-      mockBqIngest.mergeItems.mockClear();
+      mockBqIngest.appendItems.mockClear();
 
       const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
       const legacyUnit = {
@@ -403,19 +402,19 @@ describe("limitless-decklists source", () => {
       };
       await Effect.runPromise(source.work(legacyUnit, WORK_CTX));
 
-      const row = mockBqIngest.mergeItems.mock.calls[0][0][0];
+      const row = mockBqIngest.appendItems.mock.calls[0][0][0];
       expect(row.metadata.variant_name).toBe("Dragapult Dusknoir");
     });
 
     it("handles HTTP errors in work with WorkError", async () => {
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 404 }));
-      mockBqIngest.mergeItems.mockClear();
+      mockBqIngest.appendItems.mockClear();
 
       const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
       const exit = await Effect.runPromiseExit(source.work(tournamentUnit(), WORK_CTX));
 
       expect(exit._tag).toBe("Failure");
-      expect(mockBqIngest.mergeItems).not.toHaveBeenCalled();
+      expect(mockBqIngest.appendItems).not.toHaveBeenCalled();
     });
 
     it("generates title with ordinal suffix", async () => {
@@ -423,12 +422,12 @@ describe("limitless-decklists source", () => {
         ok: true,
         text: () => Promise.resolve(DECKLIST_HTML),
       }));
-      mockBqIngest.mergeItems.mockClear();
+      mockBqIngest.appendItems.mockClear();
 
       const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
       await Effect.runPromise(source.work(tournamentUnit(), WORK_CTX));
 
-      const row = mockBqIngest.mergeItems.mock.calls[0][0][0];
+      const row = mockBqIngest.appendItems.mock.calls[0][0][0];
       expect(row.title).toContain("1st");
       expect(row.title).toContain("Regional Melbourne");
     });
@@ -437,8 +436,7 @@ describe("limitless-decklists source", () => {
     it("collapses a deck listed twice in the same standings page to one unit", async () => {
       // Real Limitless behaviour: the same deck id appears on more than one
       // standings row (a player registering an identical list for two classes).
-      // Without dedup each duplicate became its own fetch, its own row, and — in
-      // a batched tournament unit — a row the MERGE had to collapse again.
+      // Without dedup each duplicate became its own fetch and its own row.
       // Production logged "collapsed 124 duplicate row(s)" for a single batch
       // before this was fixed.
       const duplicatedDeck = `

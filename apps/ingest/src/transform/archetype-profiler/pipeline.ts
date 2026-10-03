@@ -9,7 +9,6 @@ export function makeArchetypeProfilerPipeline(sink?: PipelineSink): Pipeline {
     description: "Compute archetype profiles from tournament decklists grouped by variant",
     inputQuery: (params) => ({
       contentType: "deck_list",
-      dedupBySourceItem: true,
       limit: typeof params.limit === "number" ? params.limit : 50_000,
       source: "limitless",
     }),

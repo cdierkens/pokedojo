@@ -233,43 +233,37 @@ skill (`.agents/skills/ui-engineering/`) before writing any UI.
 - **Projection:** transformers in `apps/ingest/src/transform/` read BQ and write normalized docs to Firestore collections (`cards`, `sets`, `card_functions`, `archetype_profiles`, `glossary`, `scenarios`, `belts`, `katas`, …).
 - **Read side:** everything else — CLI (`scripts/`), web loaders, downstream transformers, agent tools — consumes Firestore via Effect services from `@pokedojo/db`. **Never `new BigQuery()` in an app path.** See `agent-patterns/reading-data.md`.
 
-## Writing to BigQuery (`raw_items`) — Non-Negotiable
+## BigQuery `raw_items` — Non-Negotiable
 
-Full rationale and evidence: `docs/adr/0010-bigquery-upsert-write-path.md`.
+Full rationale and evidence: `docs/adr/0011-append-only-raw-items-write-path.md`
+(supersedes the MERGE path in `docs/adr/0010-bigquery-upsert-write-path.md`).
 
-1. **Never use `loadItems` (streaming insert) in a source.** BigQuery's `insertId`
-   de-duplication window is **one minute** and Google documents it as
-   "best effort […] should not be relied upon as a mechanism to guarantee the
-   absence of duplicates." Our sources re-run daily, so every re-run lands
-   ~86,400x outside that window and *will* duplicate. Streaming insert is a
-   transport, not an upsert. This is what caused the #141 Reddit and VOD
-   duplicate-row incidents.
-2. **Never put `runId` in `row_id`.** Row identity is
-   `(source_item_id, source, content_type)` — stable across runs. `run_id` and
-   `ingested_at` already carry provenance. A run-scoped `row_id` (as in
-   `bigquery/schema.ts:181` and several sources) also guarantees the `insertId`
-   changes every run, so dedup can never engage even inside the 1-minute window.
-3. **Never call `mergeItems` with a one-element array — unless the source is
-   low-volume.** Each DML `MERGE` job costs ~20s of scheduling overhead for
-   ~250 slot-seconds of real work — 41,171 such jobs at 20.2s average is what
-   drove ingest to ~`$335/mo`. Batch many rows per `MERGE ... USING UNNEST([...])`
-   call for any source that writes more than a handful of rows per run. Sources
-   measured at ~10 rows/run or fewer are exempt (see the documented allowlist in
-   `packages/config/eslint.config.js`), because batching them would add shared
-   mutable state and a flush lifecycle for a fraction of a cent.
-4. **Never emit a discovered id twice.** De-duplicate `unit.id` in
-   `discoverItems` before returning. A missing `Set` guard here multiplies every
-   downstream cost — fetch, `MERGE`, and duplicate rows all scale with it.
+`raw_items` is **append-only**. A re-ingested item lands as a new row; the
+newest row per identity `(source_item_id, source, content_type)` wins, and a
+daily compaction job (`POST /compact`, 03:00 UTC) deletes superseded rows.
 
-ESLint enforces (1) absolutely, (2) repo-wide via
-`ingest/no-run-id-in-row-identity`, and (3) everywhere except the low-volume
-allowlist. Do not relax those entries to make a source compile; fix the source.
-
-5. **Deduplicate discovered ids in every source.** `createWatermarkedSource`
+1. **Write only via `BigQueryIngest.appendItems(rows)`** (Storage Write API,
+   ~ms per append, no DML jobs). Never `MERGE`, `INSERT`, streaming insert, or
+   `bq.dataset().table()` against the table. Batch a work unit's rows into one
+   `appendItems` call.
+2. **Read only via `latestRawItems` / `readLatestRawItems`**
+   (`apps/ingest/src/bigquery/raw-items.ts`, `reader.ts`). Until compaction
+   runs, the table holds superseded versions, so any other query sees
+   duplicates. Put only identity columns and `ingested_at` bounds in the
+   `slice`; filter everything else in `where` (applied after dedupe), or a stale
+   version can surface when the newest one no longer matches.
+3. **Never put `runId` in `row_id`.** Identity must be run-stable or dedupe and
+   compaction can never collapse re-ingested rows. `run_id` and `ingested_at`
+   already carry provenance.
+4. **Deduplicate discovered ids in every source.** `createWatermarkedSource`
    applies `dedupeUnits` automatically. Sources that implement `Source` directly
-   must call `dedupeUnits` on their discovery output themselves — a card belongs
-   to many sets, a metagame page lists an archetype twice, and a params array can
-   repeat an entry. Every duplicate is another fetch and another MERGE job.
+   must call `dedupeUnits` themselves — a card belongs to many sets, a metagame
+   page lists an archetype twice. Every duplicate is another fetch and row.
+
+ESLint enforces (1) and (2) via `ingest/raw-items-access` (only `raw-items.ts`
+and `ingest.ts` may name the table) and (3) via
+`ingest/no-run-id-in-row-identity`. Do not allowlist a file to make it compile;
+route it through the shared builder/writer.
 
 ## Workflow
 

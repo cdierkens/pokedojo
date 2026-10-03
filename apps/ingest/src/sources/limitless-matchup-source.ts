@@ -7,7 +7,6 @@ import { Effect } from "effect";
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 
-import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { stableContentHash } from "../bigquery/schema.js";
 
 const PLAY_BASE = "https://play.limitlesstcg.com";
@@ -24,7 +23,7 @@ export const makeLimitlessMatchupSource = (deps: { bqIngest: BigQueryIngest }): 
         }));
       }
       // Params may repeat an archetype; each duplicate would become its own fetch
-      // and its own ~20s BQ MERGE job.
+      // and its own duplicate row.
       return dedupeUnits(archetypes.map((archetype) => ({ id: archetype, metadata: { archetype } })));
     }),
 
@@ -73,10 +72,10 @@ export const makeLimitlessMatchupSource = (deps: { bqIngest: BigQueryIngest }): 
         title: `Matchups for ${archetype}`,
       };
 
-      const result = yield* deps.bqIngest.mergeItems([row], MERGE_KEYS).pipe(
+      const result = yield* deps.bqIngest.appendItems([row]).pipe(
         Effect.mapError((error) => new WorkError(`BigQuery write failed: ${error.message}`, error)),
       );
-      return { rowsWritten: result.mergedCount };
+      return { rowsWritten: result.appendedCount };
     }),
 });
 

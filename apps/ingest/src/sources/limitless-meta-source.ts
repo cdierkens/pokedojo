@@ -21,7 +21,6 @@ import { Effect } from "effect";
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 
-import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { fetchMetaSnapshot } from "../limitless/meta-scraper.js";
 
@@ -109,11 +108,11 @@ export const makeLimitlessMetaSource = (deps: {
       };
 
       const result = yield* deps.bqIngest
-        .mergeItems([row], MERGE_KEYS)
+        .appendItems([row])
         .pipe(
           Effect.mapError((e) => new WorkError(`BigQuery write failed: ${e.message}`, e)),
         );
 
-      return { rowsWritten: result.mergedCount };
+      return { rowsWritten: result.appendedCount };
     }),
 });

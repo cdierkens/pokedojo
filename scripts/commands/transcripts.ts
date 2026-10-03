@@ -6,14 +6,21 @@
  * the Cloud Run pipeline but lack transcript text.
  */
 import { Command, Options } from "@effect/cli";
-import { Duration, Effect } from "effect";
+import { Duration, Effect, Layer } from "effect";
+import { randomUUID } from "node:crypto";
 
+import type { RawItemRow } from "../../apps/ingest/src/bigquery/schema.js";
+
+import { BigQueryClientLive } from "../../apps/ingest/src/bigquery/client.js";
+import { BigQueryIngest, BigQueryIngestLive } from "../../apps/ingest/src/bigquery/ingest.js";
 import { makeTranscriptService } from "../../apps/ingest/src/youtube/index.js";
 import {
   type BackfillSummary,
   discoverMissingTranscripts,
-  updateTranscript,
-} from "../lib/transcript-bq.js";
+  withTranscript,
+} from "../../apps/ingest/src/youtube/transcript-backfill.js";
+
+const BigQueryLayer = BigQueryIngestLive.pipe(Layer.provideMerge(BigQueryClientLive));
 
 // --- Options ---
 
@@ -30,7 +37,7 @@ const batchOption = Options.integer("batch").pipe(
 
 const concurrencyOption = Options.integer("concurrency").pipe(
   Options.withDefault(2),
-  Options.withDescription("Concurrent transcript fetches (default: 2, BQ DML limit)"),
+  Options.withDescription("Concurrent transcript fetches (default: 2)"),
 );
 
 const delayOption = Options.integer("delay").pipe(
@@ -88,10 +95,7 @@ export const transcriptsCommand = Command.make(
       const limitValue = limit._tag === "Some" ? limit.value : undefined;
 
       yield* Effect.log("Discovering videos needing transcripts...");
-      const candidates = yield* Effect.tryPromise({
-        catch: (err) => new Error(`Discovery query failed: ${String(err)}`),
-        try: () => discoverMissingTranscripts({ limit: limitValue }),
-      });
+      const candidates = yield* discoverMissingTranscripts({ limit: limitValue });
 
       if (candidates.length === 0) {
         yield* Effect.log("No videos found with missing transcripts.");
@@ -102,13 +106,15 @@ export const transcriptsCommand = Command.make(
 
       if (dryRun) {
         for (const c of candidates) {
-          yield* Effect.log(`  ${c.sourceItemId} — ${c.title}`);
+          yield* Effect.log(`  ${c.source_item_id} — ${c.title}`);
         }
         return;
       }
 
       // Process in batches with controlled concurrency
       const transcript = makeTranscriptService();
+      const ingest = yield* BigQueryIngest;
+      const runId = `transcripts-backfill-${randomUUID()}`;
       const errors: { error: string; videoId: string; }[] = [];
       let fetched = 0;
       let unavailable = 0;
@@ -122,36 +128,39 @@ export const transcriptsCommand = Command.make(
 
         // Process chunk with limited concurrency
         type BatchResult =
-          | { readonly chars: number; readonly unavailable: boolean; readonly videoId: string }
+          | { readonly chars: number; readonly row: RawItemRow; readonly unavailable: boolean; readonly videoId: string }
           | { readonly error: string; readonly videoId: string };
 
-        const results: readonly BatchResult[] = yield* Effect.all(
-          chunk.map((candidate): Effect.Effect<BatchResult, never, never> =>
-            Effect.gen(function* () {
-              const entries = yield* transcript.getTranscript(candidate.sourceItemId);
-
-              yield* Effect.tryPromise({
-                catch: (err) => new Error(`BQ update failed: ${String(err)}`),
-                try: () => updateTranscript(candidate.sourceItemId, entries),
-              });
-
-              return {
-                chars: entries ? entries.reduce((n, e) => n + e.text.length, 0) : 0,
-                unavailable: entries === null,
-                videoId: candidate.sourceItemId,
-              };
-            }).pipe(
+        const fetchedResults: readonly BatchResult[] = yield* Effect.all(
+          chunk.map((candidate): Effect.Effect<BatchResult> =>
+            transcript.getTranscript(candidate.source_item_id).pipe(
               Effect.either,
-              Effect.map(
-                (either): BatchResult =>
-                  either._tag === "Left"
-                    ? { error: either.left.message, videoId: candidate.sourceItemId }
-                    : either.right,
+              Effect.map((result): BatchResult =>
+                result._tag === "Left"
+                  ? { error: result.left.message, videoId: candidate.source_item_id }
+                  : {
+                    chars: result.right ? result.right.reduce((n, e) => n + e.text.length, 0) : 0,
+                    row: withTranscript(candidate, result.right, runId),
+                    unavailable: result.right === null,
+                    videoId: candidate.source_item_id,
+                  },
               ),
             ),
           ),
           { concurrency },
         );
+
+        // One append per batch; a failed append marks every row in it as an error.
+        const rows = fetchedResults.flatMap((r) => ("row" in r ? [r.row] : []));
+        const appendError = rows.length === 0
+          ? null
+          : yield* ingest.appendItems(rows).pipe(
+            Effect.either,
+            Effect.map((result) => (result._tag === "Right" ? null : `BQ append failed: ${result.left.message}`)),
+          );
+        const results: readonly BatchResult[] = appendError === null
+          ? fetchedResults
+          : fetchedResults.map((r) => ("row" in r ? { error: appendError, videoId: r.videoId } : r));
 
         // Tally results
         for (const r of results) {
@@ -185,7 +194,7 @@ export const transcriptsCommand = Command.make(
       } else {
         yield* Effect.log(formatSummary(summary));
       }
-    }),
+    }).pipe(Effect.provide(BigQueryLayer)),
 ).pipe(
   Command.withDescription("Fetch missing YouTube transcripts from a residential IP"),
 );

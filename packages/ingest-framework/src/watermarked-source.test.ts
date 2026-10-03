@@ -30,7 +30,7 @@ describe("createWatermarkedSource discovery dedup", () => {
   it("collapses duplicate ids within a single discovery batch", async () => {
     // A listing page that renders the same tournament across several rows makes
     // discoverItems emit the same id many times. Each duplicate would otherwise
-    // become its own work unit: its own fetch, its own BQ MERGE job (~20s each),
+    // become its own work unit: its own fetch
     // and its own duplicate row.
     const source = sourceReturning([unit("a"), unit("b"), unit("a"), unit("a"), unit("b")]);
 

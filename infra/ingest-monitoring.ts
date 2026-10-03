@@ -103,6 +103,22 @@ export function createIngestMonitoring(args: {
         },
     });
 
+    // Successful raw_items compactions. Only emitted when no duplicates remain,
+    // so both "didn't run" and "left duplicates" surface as absence.
+    const compactionMetric = new gcp.logging.Metric("raw-items-compactions", {
+        name: "pokedojo/raw_items_compactions",
+        description: "Count of raw_items compactions that left zero duplicates",
+        filter: [
+            'resource.type = "cloud_run_revision"',
+            'resource.labels.service_name = "pokedojo-ingest"',
+            'jsonPayload.message =~ "Compaction complete"',
+        ].join("\n AND "),
+        metricDescriptor: {
+            metricKind: "DELTA",
+            valueType: "INT64",
+        },
+    });
+
     // --- Alert Policies ---
 
     const errorSpikeAlert = new gcp.monitoring.AlertPolicy("ingest-error-spike", {
@@ -153,6 +169,31 @@ export function createIngestMonitoring(args: {
         },
         documentation: {
             content: "No ingest dispatch completions detected in the past 24 hours.\n\nThis means Cloud Scheduler jobs may be failing silently, or the ingest service is down.\n\nCheck:\n1. Cloud Scheduler job history in GCP Console\n2. Cloud Run service status for pokedojo-ingest\n3. Cloud Tasks queue for stuck/failed tasks",
+            mimeType: "text/markdown",
+        },
+    });
+
+    new gcp.monitoring.AlertPolicy("raw-items-compaction-missing", {
+        displayName: "raw_items compaction missing — duplicates may be accumulating",
+        combiner: "OR",
+        conditions: [{
+            displayName: "No clean raw_items compaction in 36 hours",
+            conditionAbsent: {
+                filter: pulumi.interpolate`metric.type = "logging.googleapis.com/user/${compactionMetric.name}" AND resource.type = "cloud_run_revision"`,
+                duration: "129600s",
+                aggregations: [{
+                    alignmentPeriod: "3600s",
+                    perSeriesAligner: "ALIGN_SUM",
+                    crossSeriesReducer: "REDUCE_SUM",
+                }],
+            },
+        }],
+        notificationChannels: [emailChannel.name],
+        alertStrategy: {
+            autoClose: "86400s",
+        },
+        documentation: {
+            content: "The daily raw_items compaction has not completed cleanly in 36 hours. raw_items is append-only (ADR 0011), so without compaction superseded rows accumulate (reads still dedupe, but storage and scan bytes grow).\n\nCheck Cloud Logging:\n```\nresource.labels.service_name = \"pokedojo-ingest\"\njsonPayload.mode = \"compact\"\n```\n\nAlso check the `pokedojo-raw-items-compaction` Cloud Scheduler job. Re-run by forcing the scheduler job.",
             mimeType: "text/markdown",
         },
     });

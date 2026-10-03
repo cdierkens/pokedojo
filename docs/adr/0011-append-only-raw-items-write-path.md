@@ -121,14 +121,15 @@ row that has a newer version of the same identity. It needs no cutoff:
 
 `CREATE OR REPLACE TABLE … AS SELECT` is ruled out for the reasons in option B.
 After the `DELETE`, the endpoint logs the remaining rows and duplicates. An
-alert fires if no successful compaction is logged for 2 days. Readers
+alert fires if no successful compaction is logged for 36 hours. Readers
 deduplicate anyway, so a missed run costs storage, not correctness.
 
 ### Enforcement
 
-ESLint `ingest/raw-items-access` (typed) reports any `raw_items` string,
-`BIGQUERY_TABLE` lookup, or `BigQueryClient.table` access outside
-`bigquery/raw-items.ts`, `bigquery/ingest.ts` and `bigquery/client.ts`.
+ESLint `ingest/raw-items-access` (AST-only, no type information) reports any
+statically resolvable `raw_items` string, `BIGQUERY_TABLE` lookup, or
+`.table(...)` call with a non-static name outside `bigquery/raw-items.ts`,
+`bigquery/ingest.ts` and test files.
 `ingest/no-single-row-bq-merge` is retired along with its allowlist. ADR 0010
 Rule 2 (no `run_id` in identity) and Rule 4 (deduplicate discovered IDs) still
 apply; Rules 1 and 3 are superseded by this ADR.

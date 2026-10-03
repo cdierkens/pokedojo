@@ -7,8 +7,7 @@ import { makeLimitlessMetaSource } from "./limitless-meta-source.js";
 
 function makeMockBqIngest() {
   return {
-    loadItems: vi.fn().mockReturnValue(Effect.succeed({ insertedCount: 1, skippedCount: 0 })),
-    mergeItems: vi.fn().mockReturnValue(Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 })),
+    appendItems: vi.fn().mockReturnValue(Effect.succeed({ appendedCount: 1, collapsedCount: 0 })),
   };
 }
 
@@ -95,8 +94,8 @@ describe("limitless-meta source", () => {
       source.work(unit, { runId: "run-123", source: "limitless-meta" }),
     );
 
-    expect(bqIngest.mergeItems).toHaveBeenCalledTimes(1);
-    const rows = bqIngest.mergeItems.mock.calls[0][0];
+    expect(bqIngest.appendItems).toHaveBeenCalledTimes(1);
+    const rows = bqIngest.appendItems.mock.calls[0][0];
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       category: "meta-analysis",

@@ -6,7 +6,7 @@
  * Scheduler:   pokedojo-youtube-creators-daily
  * Discovery:   Resolves each channel's uploads playlist via the channels
  *              endpoint (forHandle), then paginates playlist items.
- * Work:        Fetches video details + transcript, writes to BQ via a batched MERGE upsert.
+ * Work:        Fetches video details + transcript, writes to BQ via a batched append.
  */
 import type {
   Source,
@@ -26,7 +26,6 @@ import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 import type { TranscriptEntry, TranscriptService, YouTubeApiClient } from "../youtube/index.js";
 
-import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { isOnTopic } from "../content-filter.js";
 import { flattenTranscript } from "../youtube/index.js";
@@ -209,10 +208,10 @@ export const makeYouTubeCreatorsSource = (deps: {
 
         // 5. Write to BQ
         const result = yield* Effect.mapError(
-          deps.bqIngest.mergeItems([row], MERGE_KEYS),
+          deps.bqIngest.appendItems([row]),
           (e) => new WorkError(`BQ write failed for creator video ${videoId}: ${String(e)}`, e),
         );
 
-        return { rowsWritten: result.mergedCount };
+        return { rowsWritten: result.appendedCount };
       }),
   });

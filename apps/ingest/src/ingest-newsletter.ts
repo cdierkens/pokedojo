@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 /**
  * Ingest job entrypoint: collects items from all adapters and writes to BigQuery.
  *
@@ -64,16 +64,15 @@ const program = Effect.gen(function* () {
 
   // Write to BigQuery
   const ingest = yield* BigQueryIngest;
-  const result = yield* ingest.loadItems(rows, runId);
+  const result = yield* ingest.appendItems(rows);
   yield* Effect.logInfo(
-    `Ingest complete: ${result.insertedCount} inserted, ${result.skippedCount} skipped (dedup)`,
+    `Ingest complete: ${result.appendedCount} appended, ${result.collapsedCount} collapsed (duplicate identity)`,
   );
 });
 
 // --- Run ---
 const runnable = program.pipe(
-  Effect.provide(BigQueryIngestLive),
-  Effect.provide(BigQueryClientLive),
+  Effect.provide(BigQueryIngestLive.pipe(Layer.provide(BigQueryClientLive))),
 );
 
 Effect.runPromise(runnable).catch((err) => {

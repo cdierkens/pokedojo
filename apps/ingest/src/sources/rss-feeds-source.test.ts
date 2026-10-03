@@ -55,11 +55,10 @@ const config = {
 };
 
 const mockBq: BigQueryIngest = {
-  loadItems: vi.fn(),
-  mergeItems: vi.fn(),
+  appendItems: vi.fn(),
 };
 
-/** A work unit is now a chunk of feed items, written in one batched MERGE. */
+/** A work unit is now a chunk of feed items, written in one batched append. */
 function chunkUnit(...items: readonly Record<string, unknown>[]) {
   return { id: "chunk-1", metadata: { items } };
 }
@@ -114,7 +113,7 @@ describe("rss-feeds-source", () => {
 
   describe("work", () => {
     it("writes a substack article row with body text", async () => {
-      vi.mocked(mockBq.mergeItems).mockReturnValue(Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 }));
+      vi.mocked(mockBq.appendItems).mockReturnValue(Effect.succeed({ appendedCount: 1, collapsedCount: 0 }));
 
       const source = makeRssFeedsSource({ bqIngest: mockBq, config });
 
@@ -137,7 +136,7 @@ describe("rss-feeds-source", () => {
 
       expect(result.rowsWritten).toBe(1);
 
-      const row = vi.mocked(mockBq.mergeItems).mock.calls[0][0][0];
+      const row = vi.mocked(mockBq.appendItems).mock.calls[0][0][0];
       expect(row.source).toBe("rss");
       expect(row.content_type).toBe("article");
       expect(row.category).toBe("strategy");
@@ -151,7 +150,7 @@ describe("rss-feeds-source", () => {
     });
 
     it("writes a podcast row with enclosure url", async () => {
-      vi.mocked(mockBq.mergeItems).mockReturnValue(Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 }));
+      vi.mocked(mockBq.appendItems).mockReturnValue(Effect.succeed({ appendedCount: 1, collapsedCount: 0 }));
 
       const source = makeRssFeedsSource({ bqIngest: mockBq, config });
 
@@ -174,7 +173,7 @@ describe("rss-feeds-source", () => {
 
       expect(result.rowsWritten).toBe(1);
 
-      const row = vi.mocked(mockBq.mergeItems).mock.calls[0][0][0];
+      const row = vi.mocked(mockBq.appendItems).mock.calls[0][0][0];
       expect(row.content_type).toBe("podcast");
       expect(row.category).toBe("meta-analysis");
       expect(row.source_item_id).toBe("https://podcasters.spotify.com/pod/show/metapodtcg/episodes/294");
@@ -183,9 +182,9 @@ describe("rss-feeds-source", () => {
       expect(meta.enclosure_url).toBe("https://anchor.fm/s/238c39d0/podcast/play/audio.mp3");
     });
 
-    it("writes a whole chunk in ONE batched mergeItems call", async () => {
-      vi.mocked(mockBq.mergeItems).mockReturnValue(
-        Effect.succeed({ insertedCount: 0, mergedCount: 2, updatedCount: 0 }),
+    it("writes a whole chunk in ONE batched appendItems call", async () => {
+      vi.mocked(mockBq.appendItems).mockReturnValue(
+        Effect.succeed({ appendedCount: 2, collapsedCount: 0 }),
       );
 
       const source = makeRssFeedsSource({ bqIngest: mockBq, config });
@@ -221,11 +220,10 @@ describe("rss-feeds-source", () => {
       );
 
       expect(result.rowsWritten).toBe(2);
-      // One DML MERGE job for the chunk, not one per feed item.
-      expect(mockBq.mergeItems).toHaveBeenCalledOnce();
-      const [rows, keys] = vi.mocked(mockBq.mergeItems).mock.calls[0];
+      // One append for the chunk, not one per feed item.
+      expect(mockBq.appendItems).toHaveBeenCalledOnce();
+      const [rows] = vi.mocked(mockBq.appendItems).mock.calls[0];
       expect(rows).toHaveLength(2);
-      expect(keys).toEqual(["source_item_id", "source", "content_type"]);
       expect(rows.map((r: { source_item_id: string }) => r.source_item_id)).toEqual(["item-a", "item-b"]);
       expect(rows.map((r: { row_id: string }) => r.row_id)).toEqual(["rss:item-a", "rss:item-b"]);
       // Each item keeps its own feed's category/content_type.

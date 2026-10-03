@@ -222,13 +222,6 @@ export function createIngestInfra(args: {
                     { name: "YOUTUBE_API_KEY", value: config.requireSecret("youtubeApiKey") },
                     { name: "BROWSER_CONTEXT_BUCKET", valueSource: undefined, value: pulumi.interpolate`${contextBucket.name}` },
                     { name: "EMBEDDINGS_BUCKET", valueSource: undefined, value: embeddingsBucketName },
-                    // BigQuery permits max 2 concurrent mutating DML statements per table
-                    // and queues 20; past that a MERGE fails with "Too many DML statements
-                    // outstanding ... limit is 20". maxInstanceCount x this value must stay
-                    // at or below that ceiling. At maxScale 5, 3 x 5 = 15 leaves headroom for
-                    // concurrent CLI scripts and transient overshoot. See ADR 0010 and
-                    // apps/ingest/src/bigquery/ingest.ts.
-                    { name: "BQ_MAX_CONCURRENT_DML", value: "3" },
                 ],
                 ports: { containerPort: 8080 },
                 resources: {
@@ -238,9 +231,6 @@ export function createIngestInfra(args: {
             }],
             scaling: {
                 minInstanceCount: 0,
-                // Keep this in step with BQ_MAX_CONCURRENT_DML above: the
-                // product of the two must stay at or below BigQuery's
-                // 20-outstanding-statement per-table ceiling.
                 maxInstanceCount: 5,
             },
             timeout: "300s",
@@ -386,6 +376,8 @@ export function createIngestInfra(args: {
         clusterings: ["source", "category"],
         deletionProtection: false,
         schema: JSON.stringify([
+            // row_id is run-stable ({source}:{source_item_id}), never run-scoped. The description below is stale but left
+            // as-is: the live table is all NULLABLE, so any schema update here would fail on NULLABLE -> REQUIRED.
             { name: "row_id", type: "STRING", mode: "REQUIRED", description: "Unique observation ID: {source}:{source_item_id}:{run_id}" },
             { name: "source_item_id", type: "STRING", mode: "REQUIRED", description: "Native ID from source platform" },
             { name: "content_hash", type: "STRING", mode: "REQUIRED", description: "SHA-256 of semantic content fields" },
@@ -943,6 +935,35 @@ export function createIngestInfra(args: {
             retryCount: 2,
             minBackoffDuration: "30s",
             maxBackoffDuration: "120s",
+            maxDoublings: 1,
+        },
+    });
+
+    // --- Cloud Scheduler: raw_items compaction ---
+
+    // raw_items is append-only (ADR 0011); this deletes superseded versions so
+    // duplicates never accumulate. One DML job per day. 03:00 UTC is clear of
+    // every ingest schedule. The absence alert lives in ingest-monitoring.ts.
+    new gcp.cloudscheduler.Job("raw-items-compaction", {
+        name: "pokedojo-raw-items-compaction",
+        description: "Deletes superseded raw_items versions (append-only write path)",
+        schedule: "0 3 * * *", // 03:00 UTC daily
+        timeZone: "Etc/UTC",
+        region,
+        attemptDeadline: "320s",
+        httpTarget: {
+            uri: pulumi.interpolate`${ingestService.uri}/compact`,
+            httpMethod: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: Buffer.from(JSON.stringify({})).toString("base64"),
+            oidcToken: {
+                serviceAccountEmail: ingestSa.email,
+            },
+        },
+        retryConfig: {
+            retryCount: 2,
+            minBackoffDuration: "300s",
+            maxBackoffDuration: "600s",
             maxDoublings: 1,
         },
     });

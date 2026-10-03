@@ -13,9 +13,9 @@
  * preserving order.
  *
  * First-wins is deliberate: entries arrive in standings order, so the first
- * occurrence is deterministic and stable across re-scrapes. The write-layer
- * dedupe in `bigquery/merge-batch.ts` is last-wins and acts as the backstop for
- * re-crawls, where the later row genuinely is the fresher one.
+ * occurrence is deterministic and stable across re-scrapes. Across runs the
+ * newest appended row wins on read and in compaction, where the later row
+ * genuinely is the fresher one.
  */
 export function dedupeBy<T>(entries: readonly T[], keyOf: (entry: T) => string): T[] {
   const seen = new Set<string>();

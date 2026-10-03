@@ -8,7 +8,7 @@ import { makeTcgdexCardSource } from "./tcgdex-card-source.js";
 // --- Mocks ---
 
 const mockBqIngest = {
-  mergeItems: vi.fn(() => Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 })),
+  appendItems: vi.fn(() => Effect.succeed({ appendedCount: 1, collapsedCount: 0 })),
 };
 
 // Mock fetch globally
@@ -28,7 +28,7 @@ afterEach(() => {
 const LIVE_SET_ID = "sv08"; // Has abbreviation.official
 const NON_LIVE_SET_ID = "base1"; // No abbreviation.official (old set)
 
-/** A work unit is now a chunk of units, written in one batched MERGE. */
+/** A work unit is now a chunk of units, written in one batched append. */
 function chunkUnit(...units: readonly { readonly id: string; readonly metadata?: Record<string, unknown> }[]) {
   return { id: "batch-0", metadata: { batch: units } };
 }
@@ -132,7 +132,7 @@ describe("tcgdex-card-source discover", () => {
     it("collapses a card that appears in many sets to a single work unit", async () => {
       // A card belongs to many sets, so discovery pushes the same card.id once
       // per set. Undeduped, one popular card became dozens of work units —
-      // each its own fetch and its own ~20s BQ MERGE job, and its own duplicate
+      // each its own fetch and its own duplicate
       // row. This is the same duplication multiplier as the tournament listing.
       const setsPayload = makeSetsResponse([
         { cardCount: 3, id: "s1", name: "Set One" },
@@ -390,10 +390,9 @@ describe("tcgdex-card-source discover", () => {
       let writtenMetadata: unknown;
 
       const bqIngest: BigQueryIngest = {
-        loadItems: () => Effect.succeed({ insertedCount: 1, skippedCount: 0 }),
-        mergeItems: (items) => {
+        appendItems: (items) => {
           writtenMetadata = items[0]?.metadata ?? null;
-          return Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 });
+          return Effect.succeed({ appendedCount: 1, collapsedCount: 0 });
         },
       };
       const capturingSource = makeTcgdexCardSource({ bqIngest });
@@ -441,13 +440,12 @@ describe("tcgdex-card-source discover", () => {
       });
     });
 
-    it("writes a whole chunk in ONE batched mergeItems call", async () => {
+    it("writes a whole chunk in ONE batched appendItems call", async () => {
       const calls: unknown[][] = [];
       const bqIngest = {
-        loadItems: () => Effect.succeed({ insertedCount: 0, skippedCount: 0 }),
-        mergeItems: (rows: unknown[]) => {
+        appendItems: (rows: unknown[]) => {
           calls.push(rows);
-          return Effect.succeed({ insertedCount: 0, mergedCount: rows.length, updatedCount: 0 });
+          return Effect.succeed({ appendedCount: rows.length, collapsedCount: 0 });
         },
       };
 
@@ -475,7 +473,7 @@ describe("tcgdex-card-source discover", () => {
       );
 
       expect(result.rowsWritten).toBe(3);
-      // One DML MERGE job for the chunk, not one per card. tcgdex dispatched
+      // One append for the chunk, not one per card. tcgdex dispatched
       // 20,632 rows in a single production run, so this is the difference
       // between one job and 20,632.
       expect(calls).toHaveLength(1);
