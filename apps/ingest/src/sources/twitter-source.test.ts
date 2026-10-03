@@ -21,8 +21,7 @@ function makeLastRun(overrides: Record<string, unknown> = {}) {
 
 function makeMockBqIngest() {
   return {
-    loadItems: vi.fn().mockReturnValue(Effect.succeed({ insertedCount: 1, skippedCount: 0 })),
-    mergeItems: vi.fn().mockReturnValue(Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 })),
+    appendItems: vi.fn().mockReturnValue(Effect.succeed({ appendedCount: 1, collapsedCount: 0 })),
   };
 }
 
@@ -157,9 +156,9 @@ describe("makeTwitterSource", () => {
       );
 
       expect(result).toEqual({ rowsWritten: 1 });
-      expect(bqIngest.mergeItems).toHaveBeenCalledTimes(1);
+      expect(bqIngest.appendItems).toHaveBeenCalledTimes(1);
 
-      const rows = bqIngest.mergeItems.mock.calls[0][0];
+      const rows = bqIngest.appendItems.mock.calls[0][0];
       expect(rows).toHaveLength(1);
       expect(rows[0].source).toBe("twitter");
       expect(rows[0].content_type).toBe("tweet");
@@ -189,7 +188,7 @@ describe("makeTwitterSource", () => {
         ),
       );
 
-      const rows = bqIngest.mergeItems.mock.calls[0][0];
+      const rows = bqIngest.appendItems.mock.calls[0][0];
       expect(rows[0].title).toContain("…");
       expect(rows[0].title.length).toBeLessThan(120);
     });

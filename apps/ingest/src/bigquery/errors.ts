@@ -36,5 +36,7 @@ export class BigQueryWriteError extends Data.TaggedError("BigQueryWriteError")<{
   readonly details?: readonly BqRowError[];
   readonly failedRows?: number;
   readonly message: string;
+  /** True when the same rows may be re-sent: transport/connection failures, not row rejections. */
+  readonly retryable?: boolean;
   readonly totalFailedRows?: number;
 }> {}

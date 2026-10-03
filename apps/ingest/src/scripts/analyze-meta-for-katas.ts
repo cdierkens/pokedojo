@@ -2,7 +2,7 @@
 /**
  * Meta Analysis for Kata Authoring.
  *
- * Reads BigQuery `pokedojo_ingest.raw_items` (source=limitless, content_type=deck_list)
+ * Reads the latest limitless deck_list rows from BigQuery
  * and Firestore `archetype_profiles` to produce a ranked markdown report identifying
  * universal staples, tech pieces, and archetype signatures for hand-authoring Katas.
  *
@@ -17,6 +17,7 @@ import { dirname, join, resolve } from "node:path";
 
 import type { ArchetypeProfile, DeckCard, Decklist } from "./meta-analysis.js";
 
+import { latestRawItems, rawItemsTableFromEnv } from "../bigquery/raw-items.js";
 import {
   computeTechPieces,
   computeUniversalStaples,
@@ -83,14 +84,16 @@ async function main(): Promise<void> {
   const firestore = new Firestore();
 
   console.log(`  Fetching decklists from BigQuery...`);
+  const decks = latestRawItems(rawItemsTableFromEnv(), {
+    contentTypes: ["deck_list"],
+    ingestedSince: new Date(Date.now() - since * 24 * 60 * 60 * 1000),
+    sources: ["limitless"],
+  });
   const [rows] = await bq.query({
-    params: { since },
+    params: decks.params,
     query: `
       SELECT metadata, ingested_at, JSON_VALUE(metadata, "$.tournament_name") AS tournament_name
-      FROM \`pokedojo_ingest.raw_items\`
-      WHERE source = 'limitless'
-        AND content_type = 'deck_list'
-        AND ingested_at >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL @since DAY)
+      FROM ${decks.sql}
     `,
   });
   console.log(`    → ${rows.length} rows`);

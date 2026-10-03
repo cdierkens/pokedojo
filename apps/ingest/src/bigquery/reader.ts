@@ -1,20 +1,59 @@
 /**
- * BigQueryReader — queries raw_items for the curation pipeline.
+ * Reads of `raw_items`. Every query runs over `latestRawItems`, so callers only
+ * ever see the newest row per identity.
  */
 import { Context, Effect, Layer, Schema } from "effect";
 
+import type { RawItemsSlice } from "./raw-items.js";
 import type { RawItemRow } from "./schema.js";
 
 import { BigQueryClient } from "./client.js";
 import { BigQueryDecodeError, BigQueryReadError } from "./errors.js";
+import { latestRawItems } from "./raw-items.js";
 import { RawItemRowSchema } from "./schema.js";
 
-// --- Service interface ---
+export interface LatestRawItemsQuery {
+  readonly limit?: number;
+  /** Defaults to ingested_at. */
+  readonly orderBy?: "ingested_at" | "published_at";
+  /** Bind values for `where`. Keys must not start with `ri_`. */
+  readonly params?: Record<string, unknown>;
+  /** Pre-dedupe slice: identity columns and ingested_at bounds only. */
+  readonly slice?: RawItemsSlice;
+  /** Conditions on the deduplicated rows (metadata, published_at, category, ...). */
+  readonly where?: readonly string[];
+}
+
+const decodeRows = Schema.decodeUnknown(Schema.Array(RawItemRowSchema), { onExcessProperty: "ignore" });
+
+/** Newest row per identity matching the query, most recently ingested first. */
+export const readLatestRawItems = (
+  client: BigQueryClient,
+  query: LatestRawItemsQuery,
+): Effect.Effect<readonly RawItemRow[], BigQueryDecodeError | BigQueryReadError> => {
+  const relation = latestRawItems(client, query.slice);
+  const where = query.where && query.where.length > 0 ? query.where.join(" AND ") : "TRUE";
+  const sql = `SELECT * FROM ${relation.sql} WHERE ${where} ORDER BY ${query.orderBy ?? "ingested_at"} DESC LIMIT @limit`;
+  const params = { ...query.params, ...relation.params, limit: query.limit ?? 1000 };
+
+  return Effect.tryPromise({
+    catch: (e) => new BigQueryReadError({ message: `BigQuery query failed: ${String(e)}` }),
+    try: async () => {
+      const [rows] = await client.instance.query({ params, query: sql });
+      return rows;
+    },
+  }).pipe(
+    Effect.flatMap((rows) =>
+      decodeRows(rows).pipe(
+        Effect.mapError((e) => new BigQueryDecodeError({ message: `Failed to decode rows: ${e.message}` })),
+      ),
+    ),
+  );
+};
+
+// --- Curation reader service ---
 
 export interface BigQueryReader {
-  readonly queryItems: (
-    params: QueryParams,
-  ) => Effect.Effect<readonly RawItemRow[], BigQueryDecodeError | BigQueryReadError>;
   readonly queryLatestPerItem: (
     params: QueryParams,
   ) => Effect.Effect<readonly RawItemRow[], BigQueryDecodeError | BigQueryReadError>;
@@ -31,135 +70,39 @@ export interface QueryParams {
   readonly until?: Date;
 }
 
-export const BigQueryReader = Context.GenericTag<BigQueryReader>(
-  "@pokedojo/BigQueryReader",
-);
+export const BigQueryReader = Context.GenericTag<BigQueryReader>("@pokedojo/BigQueryReader");
 
-// --- Live implementation ---
+export function toLatestRawItemsQuery(params: QueryParams): LatestRawItemsQuery {
+  const where: string[] = [];
+  const bind: Record<string, unknown> = {};
+  if (params.publishedSince) {
+    where.push("published_at >= @publishedSince");
+    bind.publishedSince = params.publishedSince.toISOString();
+  }
+  if (params.publishedUntil) {
+    where.push("published_at < @publishedUntil");
+    bind.publishedUntil = params.publishedUntil.toISOString();
+  }
+  if (params.category) {
+    where.push("category = @category");
+    bind.category = params.category;
+  }
+  return {
+    limit: params.limit,
+    params: bind,
+    slice: {
+      contentTypes: params.includeContentTypes && params.includeContentTypes.length > 0 ? params.includeContentTypes : undefined,
+      ingestedBefore: params.until,
+      ingestedSince: params.since,
+      sources: params.source ? [params.source] : undefined,
+    },
+    where,
+  };
+}
 
 export const BigQueryReaderLive = Layer.effect(
   BigQueryReader,
-  Effect.map(BigQueryClient, (client) => {
-    const fullTableId = `${client.dataset}.${client.table}`;
-
-    function buildWhereClause(params: QueryParams): { clause: string; queryParams: Record<string, unknown> } {
-      const conditions: string[] = [];
-      const queryParams: Record<string, unknown> = {};
-
-      if (params.since) {
-        conditions.push("ingested_at >= @since");
-        queryParams.since = params.since.toISOString();
-      }
-      if (params.until) {
-        conditions.push("ingested_at < @until");
-        queryParams.until = params.until.toISOString();
-      }
-      if (params.publishedSince) {
-        conditions.push("published_at >= @publishedSince");
-        queryParams.publishedSince = params.publishedSince.toISOString();
-      }
-      if (params.publishedUntil) {
-        conditions.push("published_at < @publishedUntil");
-        queryParams.publishedUntil = params.publishedUntil.toISOString();
-      }
-      if (params.source) {
-        conditions.push("source = @source");
-        queryParams.source = params.source;
-      }
-      if (params.category) {
-        conditions.push("category = @category");
-        queryParams.category = params.category;
-      }
-      if (params.includeContentTypes && params.includeContentTypes.length > 0) {
-        conditions.push("content_type IN UNNEST(@includeContentTypes)");
-        queryParams.includeContentTypes = [...params.includeContentTypes];
-      }
-
-      const clause = conditions.length > 0 ? conditions.join(" AND ") : "TRUE";
-      return { clause, queryParams };
-    }
-
-    return {
-      queryItems: (
-        params: QueryParams,
-      ): Effect.Effect<readonly RawItemRow[], BigQueryDecodeError | BigQueryReadError> => {
-        const { clause, queryParams } = buildWhereClause(params);
-        const limit = params.limit ?? 1000;
-        const sql = `SELECT * FROM \`${fullTableId}\` WHERE ${clause} ORDER BY ingested_at DESC LIMIT @limit`;
-
-        return Effect.tryPromise({
-          catch: (e) =>
-            new BigQueryReadError({
-              message: `BigQuery query failed: ${String(e)}`,
-            }),
-          try: async () => {
-            const [rows] = await client.instance.query({
-              params: { ...queryParams, limit },
-              query: sql,
-            });
-            return rows;
-          },
-        }).pipe(
-          Effect.flatMap((rows) => decodeRows(rows)),
-        );
-      },
-
-      queryLatestPerItem: (
-        params: QueryParams,
-      ): Effect.Effect<readonly RawItemRow[], BigQueryDecodeError | BigQueryReadError> => {
-        const { clause, queryParams } = buildWhereClause(params);
-        const limit = params.limit ?? 1000;
-        // Dedup: keep the most recent observation per source_item_id
-        const sql = `
-          SELECT * FROM (
-            SELECT *, ROW_NUMBER() OVER (
-              PARTITION BY source_item_id
-              ORDER BY ingested_at DESC
-            ) AS rn
-            FROM \`${fullTableId}\`
-            WHERE ${clause}
-          )
-          WHERE rn = 1
-          ORDER BY ingested_at DESC
-          LIMIT @limit
-        `;
-
-        return Effect.tryPromise({
-          catch: (e) =>
-            new BigQueryReadError({
-              message: `BigQuery dedup query failed: ${String(e)}`,
-            }),
-          try: async () => {
-            const [rows] = await client.instance.query({
-              params: { ...queryParams, limit },
-              query: sql,
-            });
-            return rows;
-          },
-        }).pipe(
-          Effect.flatMap((rows) => decodeRows(rows)),
-        );
-      },
-    };
-  }),
+  Effect.map(BigQueryClient, (client) => ({
+    queryLatestPerItem: (params: QueryParams) => readLatestRawItems(client, toLatestRawItemsQuery(params)),
+  })),
 );
-
-// --- Internal ---
-
-function decodeRows(
-  rows: unknown[],
-): Effect.Effect<readonly RawItemRow[], BigQueryDecodeError> {
-  return Effect.try({
-    catch: (e) =>
-      new BigQueryDecodeError({
-        message: `Failed to decode BigQuery rows: ${String(e)}`,
-      }),
-    try: () =>
-      rows.map((row) => {
-        const decoded = Schema.decodeUnknownSync(RawItemRowSchema, {
-          onExcessProperty: "ignore",
-        })(row);
-        return decoded;
-      }),
-  });
-}

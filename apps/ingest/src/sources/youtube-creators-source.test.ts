@@ -18,8 +18,7 @@ const mockTranscript: TranscriptService = {
 };
 
 const mockBq: BigQueryIngest = {
-  loadItems: vi.fn(),
-  mergeItems: vi.fn(),
+  appendItems: vi.fn(),
 };
 
 const config = {
@@ -219,7 +218,7 @@ describe("youtube-creators-source", () => {
         { duration: 3000, lang: "en", offset: 0, text: "Turn one," },
         { duration: 2000, lang: "en", offset: 3000, text: "I draw into..." },
       ]));
-      vi.mocked(mockBq.mergeItems).mockReturnValue(Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 }));
+      vi.mocked(mockBq.appendItems).mockReturnValue(Effect.succeed({ appendedCount: 1, collapsedCount: 0 }));
 
       const source = makeYouTubeCreatorsSource({
         bqIngest: mockBq,
@@ -245,7 +244,7 @@ describe("youtube-creators-source", () => {
 
       expect(result.rowsWritten).toBe(1);
 
-      const row = vi.mocked(mockBq.mergeItems).mock.calls[0][0][0];
+      const row = vi.mocked(mockBq.appendItems).mock.calls[0][0][0];
       expect(row.content_type).toBe("community_video");
       expect(row.source).toBe("youtube");
       expect(row.category).toBe("video");
@@ -291,7 +290,7 @@ describe("youtube-creators-source", () => {
       );
 
       expect(result.rowsWritten).toBe(0);
-      expect(vi.mocked(mockBq.mergeItems)).not.toHaveBeenCalled();
+      expect(vi.mocked(mockBq.appendItems)).not.toHaveBeenCalled();
     });
   });
 });

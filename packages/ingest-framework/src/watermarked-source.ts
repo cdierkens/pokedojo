@@ -71,14 +71,11 @@ interface StandardWatermark {
  *
  * A source that scrapes a listing can legitimately emit the same id many times:
  * a tournament occupying several listing rows, or a card that belongs to many
- * sets. Each duplicate becomes its own work unit — its own fetch, its own ~20s
- * BigQuery MERGE job, and its own duplicate row — so this scales every
- * downstream cost by the duplication factor.
+ * sets. Each duplicate becomes its own work unit — its own fetch and its own
+ * duplicate row — so this scales every downstream cost by the duplication factor.
  *
  * `createWatermarkedSource` applies this automatically. Sources that implement
  * `Source` directly must call it themselves.
- *
- * See docs/adr/0010-bigquery-upsert-write-path.md
  */
 export function dedupeUnits<T extends { readonly id: string }>(units: readonly T[]): T[] {
   const seen = new Set<string>();

@@ -85,8 +85,6 @@ export interface PipelineInputQuery {
   /** Filter by category values */
   readonly categories?: readonly string[];
   readonly contentType?: string;
-  /** Keep only the most recent row per source_item_id */
-  readonly dedupBySourceItem?: boolean;
   /** Exclude specific content types */
   readonly excludeContentTypes?: readonly string[];
   /** Allowlist of content types */

@@ -9,6 +9,9 @@
     "./tailwind.config": "./tailwind.config.ts",
     "./eslint": "./eslint.config.js"
   },
+  "scripts": {
+    "test": "node --test 'eslint-rules/*.test.js'"
+  },
   "devDependencies": {
     "tailwindcss": "catalog:",
     "typescript": "catalog:"

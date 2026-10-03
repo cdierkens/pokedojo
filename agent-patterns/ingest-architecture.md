@@ -19,20 +19,26 @@ Cloud Scheduler → POST /dispatch {source} → Discover units → POST /work pe
 
 ### BigQuery: `pokedojo_ingest.raw_items`
 
-The primary data lake. ALL sources write here via `BigQueryIngest.mergeItems()`.
+The primary data lake. Append-only: ALL sources write via `BigQueryIngest.appendItems()`
+(Storage Write API) and ALL reads go through `latestRawItems` / `readLatestRawItems`,
+which keep the newest row per identity. A daily `POST /compact` deletes superseded
+rows. Enforced by `ingest/raw-items-access`; see ADR 0011.
 Partitioned by `ingested_at` (DAY), clustered on `source, category`.
 
 | Column | Description |
 |--------|-------------|
 | `source` | Logical source name (see table below) |
-| `source_item_id` | Dedupe key — MERGE uses this + source + content_type |
+| `source_item_id` | Identity key, with `source` + `content_type` — newest `ingested_at` wins |
 | `category` | Content classification (meta-analysis, news, strategy, etc.) |
 | `content_type` | MIME-like type (article, decklist, card, video, etc.) |
 | `title` | Human-readable title |
-| `content` | Full content body (JSON or text) |
-| `url` | Original source URL |
-| `ingested_at` | Timestamp of ingest |
-| `metadata` | JSON blob of source-specific fields |
+| `tags` | Repeated string tags |
+| `metadata` | JSON blob of source-specific fields (body, `source_url`, …) |
+| `content_hash` | Hash of the content; second tie-breaker after `ingested_at` |
+| `published_at` | Source publish time, if known |
+| `ingested_at` | Append time; partition column and the "newest wins" key |
+| `run_id` | Run that appended the row (provenance, never identity) |
+| `row_id` | Stable `source:source_item_id` label (not the dedupe key; never run-scoped) |
 
 ### Firestore Collections (written by specific sources/transforms)
 
@@ -218,7 +224,9 @@ Before passes run, resolves:
 | `apps/ingest/src/orchestration/work-orchestrator.ts` | Orchestrates unit processing + completion |
 | `apps/ingest/src/sources/registry.ts` | Source registry (DI via Effect Layer) |
 | `apps/ingest/src/sources/*.ts` | Individual source implementations |
-| `apps/ingest/src/bigquery/ingest.ts` | BigQuery MERGE writer |
+| `apps/ingest/src/bigquery/ingest.ts` | Append-only Storage Write API writer |
+| `apps/ingest/src/bigquery/raw-items.ts` | The only module naming the table: dedupe read builder, compaction SQL |
+| `apps/ingest/src/bigquery/compact.ts` | Daily compaction (`POST /compact`) |
 | `apps/ingest/src/services/dispatcher.ts` | Cloud Tasks / local dispatcher |
 | `packages/ingest-framework/src/run-tracker.ts` | Run lifecycle, mutex, TTL |
 | `packages/ingest-framework/src/types.ts` | IngestRun, DispatchUnit types |

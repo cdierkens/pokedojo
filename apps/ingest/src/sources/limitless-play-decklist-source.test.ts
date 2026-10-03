@@ -7,8 +7,8 @@ import { makeLimitlessPlayDecklistSource } from "./limitless-play-decklist-sourc
 import { parseStandings } from "./limitless-play/parse-standings.js";
 
 const bqIngest = {
-  mergeItems: vi.fn(() => Effect.succeed({ insertedCount: 1, mergedCount: 1, updatedCount: 0 })),
-} satisfies Pick<BigQueryIngest, "mergeItems">;
+  appendItems: vi.fn(() => Effect.succeed({ appendedCount: 1, collapsedCount: 0 })),
+} satisfies Pick<BigQueryIngest, "appendItems">;
 
 const LISTING_HTML = `
 <table><tr data-date="2026-09-19T18:00:00.000Z" data-name="PokeMagee Weekly" data-organizer="MageeTCG Weekly" data-format="4" data-players="105" data-winner="Winner"><td><a href="/tournament/6aad6f9ce905c1db687444f5/standings">Standings</a></td></tr></table>`;
@@ -62,7 +62,7 @@ describe("limitless-play-decklists", () => {
     const units = await Effect.runPromise(source.discover({ lastRun: null, params: { delayMs: 0, maxPages: 2 } }));
 
     // ONE unit per tournament, carrying every decklist. Emitting one unit per
-    // decklist meant one ~20s DML MERGE job per row.
+    // decklist meant one write per row.
     expect(units).toEqual([
       {
         id: "6aad6f9ce905c1db687444f5",
@@ -150,14 +150,14 @@ describe("limitless-play-decklists", () => {
     vi.unstubAllGlobals();
   });
 
-  it("writes a whole tournament in ONE batched mergeItems call", async () => {
+  it("writes a whole tournament in ONE batched appendItems call", async () => {
     const twoDecklists = `<table>
       <tr data-placing="1" data-name="BubbleKai" data-country="US"><td><a href="/tournament/6aad6f9ce905c1db687444f5/player/bubblekai">BubbleKai</a></td><td><a href="/tournament/6aad6f9ce905c1db687444f5/metagame/dragapult-ex">Dragapult</a></td><td><a href="/tournament/6aad6f9ce905c1db687444f5/player/bubblekai/decklist">Decklist</a></td></tr>
       <tr data-placing="2" data-name="SecondPlayer" data-country="JP"><td><a href="/tournament/6aad6f9ce905c1db687444f5/player/second">SecondPlayer</a></td><td><a href="/tournament/6aad6f9ce905c1db687444f5/metagame/dragapult-ex">Dragapult</a></td><td><a href="/tournament/6aad6f9ce905c1db687444f5/player/second/decklist">Decklist</a></td></tr>
     </table>`;
     const decklistHtml = `<div class="decklist"><div class="column"><div class="cards"><div class="heading">Pokémon (60)</div><p><a href="https://limitlesstcg.com/cards/MEG/104">60 Mega Kangaskhan ex (MEG-104)</a></p></div></div></div>`;
     vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ ok: true, text: () => Promise.resolve(decklistHtml) })));
-    bqIngest.mergeItems.mockClear();
+    bqIngest.appendItems.mockClear();
 
     const source = makeLimitlessPlayDecklistSource({ bqIngest });
     const result = await Effect.runPromise(source.work(tournamentUnit(twoDecklists), {
@@ -167,8 +167,8 @@ describe("limitless-play-decklists", () => {
 
     expect(result.rowsWritten).toBe(2);
     // One call, two rows — not two calls.
-    expect(bqIngest.mergeItems).toHaveBeenCalledTimes(1);
-    expect(bqIngest.mergeItems).toHaveBeenCalledWith(
+    expect(bqIngest.appendItems).toHaveBeenCalledTimes(1);
+    expect(bqIngest.appendItems).toHaveBeenCalledWith(
       [
         expect.objectContaining({
           category: "meta-analysis",
@@ -184,10 +184,9 @@ describe("limitless-play-decklists", () => {
           source_item_id: "6aad6f9ce905c1db687444f5:second",
         }),
       ],
-      ["source_item_id", "source", "content_type"],
     );
     // Both rows travel in the single call; each keeps its own parsed cards.
-    expect(bqIngest.mergeItems).toHaveBeenCalledWith(
+    expect(bqIngest.appendItems).toHaveBeenCalledWith(
       [
         expect.objectContaining({
           metadata: expect.objectContaining({
@@ -205,7 +204,6 @@ describe("limitless-play-decklists", () => {
           }),
         }),
       ],
-      ["source_item_id", "source", "content_type"],
     );
 
     vi.unstubAllGlobals();
@@ -218,7 +216,7 @@ describe("limitless-play-decklists", () => {
         ? `<div class="decklist"><div class="column"><div class="cards"><div class="heading">Pokémon (1)</div><p><a href="https://limitlesstcg.com/cards/MEG/104">1 Mega Kangaskhan ex (MEG-104)</a></p></div></div></div>`
         : `<div class="decklist"><div class="column"><div class="cards"><div class="heading">Pokémon (60)</div><p><a href="https://limitlesstcg.com/cards/MEG/104">60 Mega Kangaskhan ex (MEG-104)</a></p></div></div></div>`;
     vi.stubGlobal("fetch", vi.fn((url: string) => Promise.resolve({ ok: true, text: () => Promise.resolve(decklistHtml(url)) })));
-    bqIngest.mergeItems.mockClear();
+    bqIngest.appendItems.mockClear();
 
     const source = makeLimitlessPlayDecklistSource({ bqIngest });
     const result = await Effect.runPromise(source.work(tournamentUnit(TWO_PLAYER_STANDINGS), {
@@ -227,9 +225,8 @@ describe("limitless-play-decklists", () => {
     }));
 
     expect(result.rowsWritten).toBe(1);
-    expect(bqIngest.mergeItems).toHaveBeenCalledWith(
+    expect(bqIngest.appendItems).toHaveBeenCalledWith(
       [expect.objectContaining({ source_item_id: "6aad6f9ce905c1db687444f5:bubblekai" })],
-      ["source_item_id", "source", "content_type"],
     );
 
     vi.unstubAllGlobals();
@@ -241,7 +238,7 @@ describe("limitless-play-decklists", () => {
         ? Promise.resolve({ ok: false, status: 500, text: () => Promise.resolve("") })
         : Promise.resolve({ ok: true, text: () => Promise.resolve(GOOD_DECKLIST_HTML) }),
     ));
-    bqIngest.mergeItems.mockClear();
+    bqIngest.appendItems.mockClear();
 
     const source = makeLimitlessPlayDecklistSource({ bqIngest });
     const exit = await Effect.runPromiseExit(source.work(tournamentUnit(TWO_PLAYER_STANDINGS), {
@@ -250,8 +247,8 @@ describe("limitless-play-decklists", () => {
     }));
 
     expect(exit._tag).toBe("Failure");
-    // Already-fetched rows are merged; MERGE upserts so the retry is safe.
-    expect(bqIngest.mergeItems).toHaveBeenCalledTimes(1);
+    // Already-fetched rows are appended; reads keep the newest version, so the retry is safe.
+    expect(bqIngest.appendItems).toHaveBeenCalledTimes(1);
 
     vi.unstubAllGlobals();
   });
@@ -338,7 +335,7 @@ describe("limitless-play-decklists", () => {
         return typeof record.player_slug === "string" ? record.player_slug : "";
       });
       // Two standings rows for one player collapse to a single entry, so the
-      // batched MERGE is never handed duplicate identities.
+      // batched append is never handed duplicate identities.
       expect(slugs).toEqual(["bubblekai"]);
 
       vi.unstubAllGlobals();

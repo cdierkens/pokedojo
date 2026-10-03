@@ -17,6 +17,7 @@ import { Effect, Schema } from "effect";
 
 import type { PassContext } from "../transform/types.js";
 
+import { latestRawItems, rawItemsTableFromEnv } from "../bigquery/raw-items.js";
 import { RawItemRowSchema } from "../bigquery/schema.js";
 import { normalizePass } from "../transform/card-normalizer/pass-normalize.js";
 import { createCardNormalizerSink } from "../transform/card-normalizer/sink.js";
@@ -26,32 +27,17 @@ const dryRun = args.includes("--dry-run");
 const sinceFlag = args.indexOf("--since");
 const since = sinceFlag >= 0 ? args[sinceFlag + 1] : undefined;
 
-const DATASET = process.env.BIGQUERY_DATASET ?? "pokedojo_ingest";
-const TABLE = process.env.BIGQUERY_TABLE ?? "raw_items";
 const PROJECT_ID = process.env.GCLOUD_PROJECT ?? process.env.GOOGLE_CLOUD_PROJECT ?? "pokemon-496719";
 
-/** Fetch the latest row per source_item_id from tcgdex, for cards + sets. */
+/** Fetch the latest tcgdex card + set rows. */
 async function fetchRows(): Promise<unknown[]> {
   const bq = new BigQuery({ projectId: PROJECT_ID });
-  const params: Record<string, unknown> = {};
-  const conditions = [`source = "tcgdex"`, `content_type IN ("card", "set")`];
-  if (since !== undefined) {
-    conditions.push("ingested_at > @since");
-    params.since = since;
-  }
-  const sql = `
-    WITH ranked AS (
-      SELECT
-        *,
-        ROW_NUMBER() OVER (
-          PARTITION BY source_item_id
-          ORDER BY ingested_at DESC
-        ) AS rn
-      FROM \`${DATASET}.${TABLE}\`
-      WHERE ${conditions.join(" AND ")}
-    )
-    SELECT * EXCEPT(rn) FROM ranked WHERE rn = 1
-  `;
+  const latest = latestRawItems(
+    { ...rawItemsTableFromEnv(), projectId: PROJECT_ID },
+    { contentTypes: ["card", "set"], ingestedAfter: since, sources: ["tcgdex"] },
+  );
+  const params = latest.params;
+  const sql = `SELECT * FROM ${latest.sql}`;
   // eslint-disable-next-line no-console
   console.log(`[run-card-normalizer] Querying BQ (since=${since ?? "all"})…`);
   const [rows] = await bq.query({ params, query: sql });

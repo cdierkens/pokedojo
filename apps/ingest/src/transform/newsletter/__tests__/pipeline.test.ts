@@ -19,9 +19,8 @@ describe("newsletterPipeline input", () => {
     expect(query.publishedSince).toBe("2026-08-01T00:00:00Z");
   });
 
-  it("dedups per source item and reads the full week (not the default 100)", () => {
+  it("reads the full week (not the default 100)", () => {
     const query = newsletterInputQuery({}, NOW);
-    expect(query.dedupBySourceItem).toBe(true);
     expect(query.limit).toBe(1000);
   });
 

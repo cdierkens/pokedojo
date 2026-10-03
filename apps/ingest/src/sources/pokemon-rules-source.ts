@@ -26,7 +26,6 @@ import type { BrowserScraper } from "../browser-scrape.js";
 import type { RulesCategory } from "../pokemon-com/rules-parser.js";
 import type { GeminiServiceApi } from "../summarize/gemini.js";
 
-import { MERGE_KEYS } from "../bigquery/ingest.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { fetchAndExtractPdf } from "../pokemon-com/pdf-fetcher.js";
 import { normalizeRulesDocument } from "../pokemon-com/rules-normalizer.js";
@@ -221,7 +220,7 @@ export const makePokemonRulesSource = (deps: {
       };
 
       const result = yield* deps.bqIngest
-        .mergeItems([row], MERGE_KEYS)
+        .appendItems([row])
         .pipe(
           Effect.mapError(
             (e) => new WorkError(`BigQuery write failed: ${e.message}`, e),
@@ -244,7 +243,7 @@ export const makePokemonRulesSource = (deps: {
         }),
       );
 
-      return { rowsWritten: result.mergedCount };
+      return { rowsWritten: result.appendedCount };
     }),
 });
 

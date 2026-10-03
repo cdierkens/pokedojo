@@ -10,8 +10,7 @@ import { makePokeBeachArticleSource } from "./pokebeach-article-source.js";
 // --- Mocks ---
 
 const mockBqIngest: BigQueryIngest = {
-  loadItems: vi.fn(() => Effect.succeed({ insertedCount: 1, skippedCount: 0 })),
-  mergeItems: vi.fn(() => Effect.succeed({ insertedCount: 0, mergedCount: 1, updatedCount: 1 })),
+  appendItems: vi.fn(() => Effect.succeed({ appendedCount: 1, collapsedCount: 0 })),
 };
 
 const HOMEPAGE_HTML = `
@@ -150,7 +149,7 @@ describe("makePokeBeachArticleSource", () => {
         "pokebeach",
         "https://www.pokebeach.com/2026/05/test-article",
       );
-      expect(mockBqIngest.mergeItems).toHaveBeenCalledWith(
+      expect(mockBqIngest.appendItems).toHaveBeenCalledWith(
         expect.arrayContaining([
           expect.objectContaining({
             category: "strategy",
@@ -160,7 +159,6 @@ describe("makePokeBeachArticleSource", () => {
             title: "Test Article Title",
           }),
         ]),
-        ["source_item_id", "source", "content_type"],
       );
     });
   });
