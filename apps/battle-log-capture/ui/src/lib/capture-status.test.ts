@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { labelForState } from "./capture-status";
+import { historyText, labelForState } from "./capture-status";
 
 describe("labelForState", () => {
   it("maps overlay states to friendly labels", () => {
@@ -20,5 +20,16 @@ describe("labelForState", () => {
   it("falls back for Object.prototype keys", () => {
     expect(labelForState("toString").label).toBe("toString");
     expect(labelForState("toString").tone).toBe("secondary");
+  });
+});
+
+describe("historyText", () => {
+  it("appends the detail when present", () => {
+    expect(historyText({ detail: "overlay window `capture-tab` is unavailable", message: "Overlay window error" })).toBe(
+      "Overlay window error — overlay window `capture-tab` is unavailable",
+    );
+  });
+  it("is just the message without a detail", () => {
+    expect(historyText({ detail: null, message: "Battle log saved" })).toBe("Battle log saved");
   });
 });

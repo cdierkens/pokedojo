@@ -2,7 +2,7 @@ import { Badge, Callout, Panel } from "@pokedojo/ui";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 
-import { labelForState } from "../lib/capture-status";
+import { historyText, labelForState } from "../lib/capture-status";
 import { type CaptureStatusEvent, getCaptureState } from "../lib/tauri";
 
 const POLL_INTERVAL_MS = 2000;
@@ -79,7 +79,7 @@ export function StatusPanel() {
           history.map((h, i) => (
             <p className="text-content-secondary" key={`${h.ts}-${i}`}>
               {new Date(h.ts).toLocaleTimeString()} [{labelForState(h.state).label}]{" "}
-              {h.message}
+              {historyText(h)}
             </p>
           ))
         )}
