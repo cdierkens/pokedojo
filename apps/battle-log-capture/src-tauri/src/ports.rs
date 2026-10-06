@@ -5,6 +5,7 @@
 use image::RgbaImage;
 
 use crate::coords::{Point, RelativeRect};
+use crate::overlay_geometry::{ScreenRect, TabAnchor};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WindowInfo {
@@ -48,6 +49,25 @@ pub trait ClipboardReader {
 pub trait LogStore {
     /// Save the battle-log text, returning the written file path on success.
     fn save(&self, text: &str) -> Result<String, String>;
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum OverlayError {
+    #[error("overlay window `{label}` is unavailable")]
+    WindowUnavailable { label: &'static str },
+    #[error("overlay window `{label}` failed: {reason}")]
+    Window { label: &'static str, reason: String },
+}
+
+/// Shows, moves, and hides the capture tab and Continue shield windows.
+pub trait OverlayPresenter: Send + Sync {
+    fn show_tab(&self, game: &WindowInfo, anchor: TabAnchor) -> Result<(), OverlayError>;
+    /// Resize the tab for its expanded/collapsed content at its current anchor.
+    fn set_tab_expanded(&self, expanded: bool) -> Result<(), OverlayError>;
+    fn hide_tab(&self) -> Result<(), OverlayError>;
+    /// `local` is window-local; the presenter offsets it by the game origin.
+    fn show_shield(&self, game: &WindowInfo, local: ScreenRect) -> Result<(), OverlayError>;
+    fn hide_shield(&self) -> Result<(), OverlayError>;
 }
 
 /// Screen-recording authorization (macOS). On other platforms this is always
