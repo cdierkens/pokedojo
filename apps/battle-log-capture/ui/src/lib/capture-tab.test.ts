@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { initialTab, isBlank, tabReducer } from "./capture-tab";
+import { actionForOutcome, ALREADY_SAVED_MESSAGE, initialTab, isBlank, tabReducer } from "./capture-tab";
 
 const expanded = tabReducer(initialTab, { type: "expand" });
 
@@ -41,5 +41,18 @@ describe("isBlank", () => {
   it("treats whitespace as blank", () => {
     expect(isBlank("  \n")).toBe(true);
     expect(isBlank("Setup")).toBe(false);
+  });
+});
+
+describe("actionForOutcome", () => {
+  it("treats a new save as saved", () => {
+    expect(actionForOutcome({ kind: "saved", path: "/x" }, "Results")).toEqual({ type: "saved" });
+  });
+  it("rejects a re-pasted log while this match is unsaved", () => {
+    expect(actionForOutcome({ kind: "alreadySaved" }, "Results")).toEqual({ message: ALREADY_SAVED_MESSAGE, type: "failed" });
+    expect(actionForOutcome({ kind: "alreadySaved" }, "InMatch")).toEqual({ message: ALREADY_SAVED_MESSAGE, type: "failed" });
+  });
+  it("accepts a re-paste once this match is saved", () => {
+    expect(actionForOutcome({ kind: "alreadySaved" }, "Saved")).toEqual({ type: "saved" });
   });
 });

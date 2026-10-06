@@ -2,7 +2,7 @@ import { Button, Callout, Field, Textarea } from "@pokedojo/ui";
 import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
-import { initialTab, isBlank, tabReducer } from "../lib/capture-tab";
+import { actionForOutcome, initialTab, isBlank, tabReducer } from "../lib/capture-tab";
 import {
   getCaptureState,
   OVERLAY_STATE_EVENT,
@@ -51,7 +51,7 @@ export function CaptureTab() {
     dispatch({ type: "submit" });
     if (isBlank(model.text)) return;
     submitBattleLog(model.text)
-      .then(() => dispatch({ type: "saved" }))
+      .then((outcome) => dispatch(actionForOutcome(outcome, overlayState)))
       .catch((err: unknown) => dispatch({ message: String(err), type: "failed" }));
   };
 

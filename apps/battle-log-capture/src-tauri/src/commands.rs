@@ -56,9 +56,19 @@ pub fn submit_battle_log(
     events: State<'_, Sender<OverlayEvent>>,
 ) -> Result<SubmitOutcome, SubmitError> {
     let outcome = sink.submit(&text)?;
-    // A closed channel means the engine thread has exited; the log is saved regardless.
-    let _ = events.send(OverlayEvent::LogSaved);
+    if let Some(event) = shield_event(&outcome) {
+        // A closed channel means the engine thread has exited; the log is saved regardless.
+        let _ = events.send(event);
+    }
     Ok(outcome)
+}
+
+/// Which overlay event a submit outcome should raise.
+fn shield_event(outcome: &SubmitOutcome) -> Option<OverlayEvent> {
+    match outcome {
+        SubmitOutcome::Saved { .. } => Some(OverlayEvent::LogSaved),
+        SubmitOutcome::AlreadySaved => None,
+    }
 }
 
 #[tauri::command]
@@ -69,4 +79,16 @@ pub fn dismiss_shield(events: State<'_, Sender<OverlayEvent>>) {
 #[tauri::command]
 pub fn set_tab_expanded(expanded: bool, presenter: State<'_, Arc<dyn OverlayPresenter>>) -> Result<(), String> {
     presenter.set_tab_expanded(expanded).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_new_save_lowers_the_shield() {
+        assert_eq!(shield_event(&SubmitOutcome::Saved { path: "/x".into() }), Some(OverlayEvent::LogSaved));
+        // A re-paste (e.g. the previous match's log still on the clipboard) must not.
+        assert_eq!(shield_event(&SubmitOutcome::AlreadySaved), None);
+    }
 }

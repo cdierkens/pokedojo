@@ -1,3 +1,5 @@
+import type { SubmitOutcome } from "./tauri";
+
 export type TabAction =
   | { message: string; type: "failed" }
   | { text: string; type: "edit" }
@@ -37,4 +39,14 @@ export function tabReducer(model: TabModel, action: TabAction): TabModel {
         ? { ...model, error: "Paste your battle log first." }
         : { ...model, error: null, phase: "submitting" };
   }
+}
+
+export const ALREADY_SAVED_MESSAGE = "That log was already saved. Export this match's battle log and paste it.";
+
+/** A re-paste only counts as success once this match's log is saved. */
+export function actionForOutcome(outcome: SubmitOutcome, overlayState: null | string): TabAction {
+  if (outcome.kind === "alreadySaved" && overlayState !== "Saved") {
+    return { message: ALREADY_SAVED_MESSAGE, type: "failed" };
+  }
+  return { type: "saved" };
 }
