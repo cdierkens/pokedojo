@@ -97,8 +97,13 @@ OCR sits behind a `ResultsProbe` port (`detection.rs`) so the engine is testable
 - Save → `Button isLoading` → `submit_battle_log`:
   - blank → inline field error, no call.
   - not a battle log (`looks_like_battle_log`) → inline field error, stays expanded.
-  - duplicate (`SeenHashes`, by trimmed text) → success.
+  - duplicate (`SeenHashes`, by trimmed text) → success only if this match is already `Saved`;
+    otherwise an inline "already saved — export this match's log" error and the shield stays
+    up (a stale clipboard from the previous match must not drop it).
   - saved → collapse; engine receives `LogSaved` (shield lowers, tab tucks).
+  - **Known limitation:** any *unseen* valid battle log (e.g. an older match never saved this
+    session) is accepted and drops the shield. There is no read-only way to tie a pasted log to
+    the current match.
   - store failure → inline field error with the message, stays expanded.
 - Close or Esc **only collapses the tab**. It never dismisses the shield (the player may close
   the tab to go click Export).
@@ -212,8 +217,13 @@ per `docs/agents/ui-guidelines.md`.
 
 ## Error Handling
 
-- Overlay window failures (`OverlayError`) are logged and surfaced in the main window's
-  `StatusPanel`; detection keeps running.
+- Overlay window failures (`OverlayError`) are logged once per distinct error and surfaced in
+  the main window's `StatusPanel` history ("Overlay window error" / "Overlay windows
+  recovered"); detection keeps running.
+- Overlays are ordered front with `orderFrontRegardless` (never `makeKeyAndOrderFront`) so the
+  game keeps keyboard focus; the shield window is non-focusable.
+- Closing the main window exits the app (hidden overlay windows would otherwise keep it alive).
+- While Continue is unlocated, full-frame Continue OCR runs every 4th poll, not every poll.
 - Screen Recording not granted → main window shows the existing permission prompt; overlays
   stay hidden (no detection, so no shield).
 - OCR miss → no shield; the corner tab is still always available, so a log can be pasted.

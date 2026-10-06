@@ -2563,6 +2563,13 @@ git add docs/research/ptcgl-battle-data-capture.md && git commit -m "docs(captur
 
 ---
 
+## Review fixes (after Tasks 1–14)
+
+Independent review verdict applied (TDD where testable):
+- `fix(capture): throttle Continue OCR and surface overlay window errors` — `CONTINUE_LOOKUP_EVERY = 4`; `EngineCtx::overlay_error` + `publish_error` (tests: `continue_lookup_is_throttled_until_found`, `overlay_errors_are_recorded_then_cleared`).
+- `fix(capture): keep the shield up when a stale log is re-pasted` — `commands::shield_event` (Saved only) + UI `actionForOutcome` (tests in `commands.rs`, `capture-tab.test.ts`).
+- `fix(capture): show overlays without stealing focus and exit when the main window closes` — `orderFrontRegardless`, non-focusable shield, `on_window_event` exit. **Verify in Task 15.**
+
 ## Task 15: Verifying manually against the live game
 
 Run `cd apps/battle-log-capture && pnpm --filter ./ui build && cd src-tauri && cargo tauri dev`
@@ -2582,3 +2589,8 @@ Run `cd apps/battle-log-capture && pnpm --filter ./ui build && cd src-tauri && c
    quit the game → overlays hide. Fullscreen game → overlays float above it. Second monitor →
    overlays follow.
 5. **Permissions.** Only Screen Recording is requested; no Accessibility prompt.
+6. **Focus.** When the shield/tab appear or move, the game keeps keyboard focus. Clicking the
+   tab focuses its textarea (⌘V works); clicking Skip on the non-focusable shield still works.
+7. **Stale paste.** With the previous match's log still on the clipboard, paste on a new results
+   screen → "already saved" message; shield stays up.
+8. **Quit.** Closing the main window quits the app (overlays disappear).
