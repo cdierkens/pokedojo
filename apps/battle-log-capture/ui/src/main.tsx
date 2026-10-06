@@ -1,8 +1,29 @@
-import { StrictMode } from "react";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { type ReactNode, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "@pokedojo/ui/src/globals.css";
 
 import { App } from "./App";
+import { CaptureTab } from "./overlay/CaptureTab";
+import { ContinueShield } from "./overlay/ContinueShield";
+
+function rootFor(label: string): ReactNode {
+  switch (label) {
+    case "capture-tab":
+      return <CaptureTab />;
+    case "continue-shield":
+      return <ContinueShield />;
+    default:
+      return <App />;
+  }
+}
+
+const label = getCurrentWebviewWindow().label;
+if (label !== "main") {
+  // Overlay windows are transparent; only their content should paint.
+  document.documentElement.classList.add("bg-transparent");
+  document.body.classList.add("bg-transparent");
+}
 
 const rootEl = document.getElementById("root");
 if (rootEl === null) {
@@ -10,8 +31,4 @@ if (rootEl === null) {
   throw new Error("#root element not found");
 }
 
-createRoot(rootEl).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+createRoot(rootEl).render(<StrictMode>{rootFor(label)}</StrictMode>);
