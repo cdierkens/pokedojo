@@ -1,5 +1,9 @@
 //! Read-only results-screen detection.
 
+use crate::buttons::{battle_log_needles, battle_log_region, continue_needles, drawer_title_region};
+use crate::coords::crop_frame;
+use crate::ports::{Frame, TextMatch, TextRecognizer};
+
 /// Consecutive polls with neither signal before results count as gone.
 pub const RESULTS_CLEAR_POLLS: u32 = 3;
 
@@ -54,9 +58,128 @@ impl ResultsTracker {
     }
 }
 
+/// What the engine needs to know about one captured frame.
+pub trait ResultsProbe {
+    /// The results-screen Battle Log tab is visible.
+    fn tab_visible(&self, frame: &Frame, full_sweep: bool) -> bool;
+    /// The Battle Log drawer is open (its title shows at the top).
+    fn drawer_open(&self, frame: &Frame) -> bool;
+    /// The results screen's Continue label, in frame pixels.
+    fn find_continue(&self, frame: &Frame) -> Option<TextMatch>;
+}
+
+/// `ResultsProbe` backed by OCR on cropped regions of the frame.
+pub struct OcrResultsProbe<T: TextRecognizer> {
+    ocr: T,
+}
+
+impl<T: TextRecognizer> OcrResultsProbe<T> {
+    pub fn new(ocr: T) -> Self {
+        Self { ocr }
+    }
+
+    fn region_has_battle_log(&self, frame: &Frame, region: crate::coords::RelativeRect) -> bool {
+        crop_frame(frame, region)
+            .map(|crop| !self.ocr.find_text(&crop.frame, &battle_log_needles()).is_empty())
+            .unwrap_or(false)
+    }
+}
+
+impl<T: TextRecognizer> ResultsProbe for OcrResultsProbe<T> {
+    fn tab_visible(&self, frame: &Frame, full_sweep: bool) -> bool {
+        if full_sweep {
+            // Safety net in case the tab ever renders outside its measured region.
+            return self
+                .ocr
+                .find_text(frame, &battle_log_needles())
+                .iter()
+                .any(|m| is_results_screen_tab(m, frame));
+        }
+        self.region_has_battle_log(frame, battle_log_region())
+    }
+
+    fn drawer_open(&self, frame: &Frame) -> bool {
+        self.region_has_battle_log(frame, drawer_title_region())
+    }
+
+    fn find_continue(&self, frame: &Frame) -> Option<TextMatch> {
+        self.ocr.find_text(frame, &continue_needles()).into_iter().next()
+    }
+}
+
+/// Whether a "BATTLE LOG" match is the results-screen tab (bottom band, y≈81%)
+/// rather than the open drawer's own header tab (top, y≈6%).
+pub fn is_results_screen_tab(m: &TextMatch, frame: &Frame) -> bool {
+    if frame.height == 0 {
+        return true;
+    }
+    let center_y = m.y as f32 + m.height as f32 / 2.0;
+    center_y >= frame.height as f32 * 0.40
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    struct FixedOcr(Vec<TextMatch>);
+
+    impl TextRecognizer for FixedOcr {
+        fn find_text(&self, _frame: &Frame, _needles: &[String]) -> Vec<TextMatch> {
+            self.0.clone()
+        }
+
+        fn find_text_containing(&self, _frame: &Frame, _needles: &[String]) -> Vec<TextMatch> {
+            Vec::new()
+        }
+    }
+
+    fn frame() -> Frame {
+        Frame { width: 256, height: 150, rgba: vec![0u8; 256 * 150 * 4] }
+    }
+
+    fn label(text: &str, y: u32) -> TextMatch {
+        TextMatch { text: text.into(), x: 100, y, width: 20, height: 4 }
+    }
+
+    #[test]
+    fn region_hit_means_tab_visible() {
+        assert!(OcrResultsProbe::new(FixedOcr(vec![label("Battle Log", 3)])).tab_visible(&frame(), false));
+        assert!(!OcrResultsProbe::new(FixedOcr(Vec::new())).tab_visible(&frame(), false));
+    }
+
+    #[test]
+    fn full_sweep_rejects_the_drawer_header_tab() {
+        assert!(!OcrResultsProbe::new(FixedOcr(vec![label("Battle Log", 5)])).tab_visible(&frame(), true));
+        assert!(OcrResultsProbe::new(FixedOcr(vec![label("Battle Log", 120)])).tab_visible(&frame(), true));
+    }
+
+    #[test]
+    fn drawer_title_means_drawer_open() {
+        assert!(OcrResultsProbe::new(FixedOcr(vec![label("Battle Log", 3)])).drawer_open(&frame()));
+        assert!(!OcrResultsProbe::new(FixedOcr(Vec::new())).drawer_open(&frame()));
+    }
+
+    #[test]
+    fn find_continue_returns_the_first_match() {
+        let probe = OcrResultsProbe::new(FixedOcr(vec![label("Continue", 130), label("Continue", 10)]));
+        assert_eq!(probe.find_continue(&frame()).map(|m| m.y), Some(130));
+    }
+
+    #[test]
+    fn accepts_results_screen_tab_rejects_drawer_tab() {
+        let frame = Frame { width: 2560, height: 1496, rgba: Vec::new() };
+        let results = TextMatch { text: "BATTLE LOG".into(), x: 1223, y: 1215, width: 114, height: 18 };
+        assert!(is_results_screen_tab(&results, &frame));
+        let drawer = TextMatch { text: "BATTLE LOG".into(), x: 2072, y: 92, width: 201, height: 38 };
+        assert!(!is_results_screen_tab(&drawer, &frame));
+    }
+
+    #[test]
+    fn degenerate_frame_accepts_anywhere() {
+        let frame = Frame { width: 2560, height: 0, rgba: Vec::new() };
+        let m = TextMatch { text: "BATTLE LOG".into(), x: 0, y: 0, width: 10, height: 10 };
+        assert!(is_results_screen_tab(&m, &frame));
+    }
 
     #[test]
     fn tab_makes_results_appear_once() {
