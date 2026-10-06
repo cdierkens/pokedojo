@@ -27,6 +27,8 @@ const POLL_IDLE_MS: u64 = 1000;
 const POLL_PERMISSION_MS: u64 = 5000;
 /// Every Nth poll sweeps the whole frame for the results tab instead of its region.
 const FULL_FRAME_SWEEP_EVERY: u32 = 15;
+/// Full-frame Continue OCR is expensive; retry it every Nth poll until found.
+const CONTINUE_LOOKUP_EVERY: u32 = 4;
 const CAPTURE_STATUS_EVENT: &str = "capture-status";
 pub const OVERLAY_STATE_EVENT: &str = "overlay://state";
 
@@ -42,13 +44,20 @@ pub struct EngineCtx {
     pub state: OverlayState,
     tracker: ResultsTracker,
     polls: u32,
+    continue_polls: u32,
+    overlay_error: Option<String>,
     rendered_tab: Option<(WindowInfo, TabAnchor)>,
     rendered_shield: Option<(WindowInfo, ScreenRect)>,
 }
 
 impl EngineCtx {
     pub fn new(state: OverlayState) -> Self {
-        Self { state, tracker: ResultsTracker::new(), polls: 0, rendered_tab: None, rendered_shield: None }
+        Self { state, tracker: ResultsTracker::new(), polls: 0, continue_polls: 0, overlay_error: None, rendered_tab: None, rendered_shield: None }
+    }
+
+    /// The last overlay window failure, cleared once rendering succeeds.
+    pub fn overlay_error(&self) -> Option<&str> {
+        self.overlay_error.as_deref()
     }
 
     pub fn apply(&mut self, event: OverlayEvent) {
@@ -77,14 +86,20 @@ impl EngineCtx {
             // Only pay for the drawer OCR when it can matter.
             let drawer_open = !tab_visible && self.tracker.is_present() && probe.drawer_open(&frame);
             match self.tracker.observe(tab_visible, drawer_open) {
-                ResultsChange::Appeared => self.apply(OverlayEvent::ResultsDetected),
+                ResultsChange::Appeared => {
+                    self.continue_polls = 0;
+                    self.apply(OverlayEvent::ResultsDetected);
+                }
                 ResultsChange::Gone => self.apply(OverlayEvent::ResultsGone),
                 ResultsChange::Unchanged => {}
             }
             if self.needs_continue() {
-                if let Some(m) = probe.find_continue(&frame) {
-                    self.apply(OverlayEvent::ContinueLocated(shield_rect(&window, &frame, &m)));
+                if self.continue_polls % CONTINUE_LOOKUP_EVERY == 0 {
+                    if let Some(m) = probe.find_continue(&frame) {
+                        self.apply(OverlayEvent::ContinueLocated(shield_rect(&window, &frame, &m)));
+                    }
                 }
+                self.continue_polls = self.continue_polls.wrapping_add(1);
             }
         }
         self.render(Some(&window), presenter);
@@ -96,6 +111,7 @@ impl EngineCtx {
     }
 
     pub fn render<P: OverlayPresenter + ?Sized>(&mut self, window: Option<&WindowInfo>, presenter: &P) {
+        let mut error: Option<String> = None;
         let tab = window.zip(self.state.tab_anchor()).map(|(w, a)| (w.clone(), a));
         if tab != self.rendered_tab {
             let result = match &tab {
@@ -104,7 +120,7 @@ impl EngineCtx {
             };
             match result {
                 Ok(()) => self.rendered_tab = tab,
-                Err(e) => warn!("capture tab: {e}"),
+                Err(e) => error = Some(e.to_string()),
             }
         }
         let shield = window.zip(self.state.shield_rect()).map(|(w, r)| (w.clone(), r));
@@ -115,8 +131,15 @@ impl EngineCtx {
             };
             match result {
                 Ok(()) => self.rendered_shield = shield,
-                Err(e) => warn!("continue shield: {e}"),
+                Err(e) => error = Some(e.to_string()),
             }
+        }
+        // Failed calls retry every poll; only log when the error changes.
+        if error != self.overlay_error {
+            if let Some(e) = &error {
+                warn!("overlay window: {e}");
+            }
+            self.overlay_error = error;
         }
     }
 }
@@ -136,6 +159,7 @@ pub fn run(
     let mut permission_requested = false;
     let mut ctx = EngineCtx::new(OverlayState::Stopped);
     let mut published: Option<OverlayState> = None;
+    let mut published_error: Option<String> = None;
 
     loop {
         while let Ok(event) = inbox.try_recv() {
@@ -160,6 +184,7 @@ pub fn run(
             }
         }
         publish(&app, &state_cell, &mut published, ctx.state);
+        publish_error(&app, &mut published_error, ctx.state, ctx.overlay_error());
         let sleep_ms = if window_present {
             POLL_FAST_MS
         } else if ctx.state == OverlayState::PermissionRequired {
@@ -186,6 +211,21 @@ fn publish(app: &AppHandle, state_cell: &Mutex<OverlayState>, published: &mut Op
     }
     if let Err(e) = app.emit(OVERLAY_STATE_EVENT, OverlayStatePayload { state: state.name().to_string() }) {
         warn!("failed to emit overlay state: {e}");
+    }
+}
+
+/// Surfaces overlay window failures (and recovery) in the main window's status history.
+fn publish_error(app: &AppHandle, published: &mut Option<String>, state: OverlayState, error: Option<&str>) {
+    if published.as_deref() == error {
+        return;
+    }
+    *published = error.map(str::to_string);
+    let status = match error {
+        Some(e) => CaptureStatus::new(state, "Overlay window error", Some(e.to_string())),
+        None => CaptureStatus::new(state, "Overlay windows recovered", None),
+    };
+    if let Err(e) = app.emit(CAPTURE_STATUS_EVENT, &status) {
+        warn!("failed to emit capture status: {e}");
     }
 }
 
@@ -229,6 +269,7 @@ mod tests {
         tab: Cell<bool>,
         drawer: Cell<bool>,
         continue_label: Option<TextMatch>,
+        continue_calls: Cell<u32>,
     }
 
     impl ResultsProbe for ScriptedProbe {
@@ -241,6 +282,7 @@ mod tests {
         }
 
         fn find_continue(&self, _frame: &Frame) -> Option<TextMatch> {
+            self.continue_calls.set(self.continue_calls.get() + 1);
             self.continue_label.clone()
         }
     }
@@ -384,5 +426,64 @@ mod tests {
         assert!(!ctx.poll(&FixedWindow(None), &BlankFrames, &results_screen(), &presenter));
         assert_eq!(ctx.state, OverlayState::NoWindow);
         assert_eq!(presenter.calls()[2..], ["hide_tab", "hide_shield"]);
+    }
+
+    #[test]
+    fn continue_lookup_is_throttled_until_found() {
+        let presenter = RecordingPresenter::default();
+        let probe = ScriptedProbe::default();
+        probe.tab.set(true);
+        let mut ctx = EngineCtx::new(OverlayState::NoWindow);
+        for _ in 0..8 {
+            ctx.poll(&FixedWindow(Some(game())), &BlankFrames, &probe, &presenter);
+        }
+        assert_eq!(probe.continue_calls.get(), 2);
+    }
+
+    struct FlakyPresenter {
+        failing: std::sync::atomic::AtomicBool,
+    }
+
+    impl FlakyPresenter {
+        fn result(&self) -> Result<(), OverlayError> {
+            if self.failing.load(Ordering::Relaxed) {
+                Err(OverlayError::WindowUnavailable { label: "capture-tab" })
+            } else {
+                Ok(())
+            }
+        }
+    }
+
+    impl OverlayPresenter for FlakyPresenter {
+        fn show_tab(&self, _game: &WindowInfo, _anchor: TabAnchor) -> Result<(), OverlayError> {
+            self.result()
+        }
+
+        fn set_tab_expanded(&self, _expanded: bool) -> Result<(), OverlayError> {
+            self.result()
+        }
+
+        fn hide_tab(&self) -> Result<(), OverlayError> {
+            self.result()
+        }
+
+        fn show_shield(&self, _game: &WindowInfo, _local: ScreenRect) -> Result<(), OverlayError> {
+            self.result()
+        }
+
+        fn hide_shield(&self) -> Result<(), OverlayError> {
+            self.result()
+        }
+    }
+
+    #[test]
+    fn overlay_errors_are_recorded_then_cleared() {
+        let presenter = FlakyPresenter { failing: AtomicBool::new(true) };
+        let mut ctx = EngineCtx::new(OverlayState::NoWindow);
+        ctx.poll(&FixedWindow(Some(game())), &BlankFrames, &ScriptedProbe::default(), &presenter);
+        assert_eq!(ctx.overlay_error(), Some("overlay window `capture-tab` is unavailable"));
+        presenter.failing.store(false, Ordering::Relaxed);
+        ctx.poll(&FixedWindow(Some(game())), &BlankFrames, &ScriptedProbe::default(), &presenter);
+        assert_eq!(ctx.overlay_error(), None);
     }
 }
