@@ -37,7 +37,7 @@ impl TauriOverlayPresenter {
         if window.is_visible().map_err(fail)? {
             return Ok(());
         }
-        order_front(&window, label)
+        raise(&window, label)
     }
 
     fn hide(&self, label: &'static str) -> Result<(), OverlayError> {
@@ -80,7 +80,7 @@ impl OverlayPresenter for TauriOverlayPresenter {
 }
 
 fn build_overlay(app: &AppHandle, label: &'static str, focusable: bool) -> Result<(), OverlayError> {
-    let window = WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
+    WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
         .title(label)
         .decorations(false)
         .transparent(true)
@@ -94,59 +94,48 @@ fn build_overlay(app: &AppHandle, label: &'static str, focusable: bool) -> Resul
         .visible_on_all_workspaces(true)
         .visible(false)
         .build()
-        .map_err(|e| OverlayError::Window { label, reason: e.to_string() })?;
-    float_over_fullscreen(&window, label)
+        .map(|_| ())
+        .map_err(|e| OverlayError::Window { label, reason: e.to_string() })
 }
 
-/// Raise above a fullscreen game: status-bar level, joins every Space, allowed
-/// alongside fullscreen windows.
+/// How long to wait for the main thread to run an AppKit call.
 #[cfg(target_os = "macos")]
-fn float_over_fullscreen(window: &WebviewWindow, label: &'static str) -> Result<(), OverlayError> {
+const MAIN_THREAD_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// Float above a fullscreen game (status-bar level, every Space, fullscreen
+/// auxiliary) and show without making the window key, so the game keeps
+/// keyboard focus (Tauri's `show()` is `makeKeyAndOrderFront` on macOS).
+/// Waits for the main thread so failures reach the engine and are retried.
+#[cfg(target_os = "macos")]
+fn raise(window: &WebviewWindow, label: &'static str) -> Result<(), OverlayError> {
     use objc2_app_kit::{NSStatusWindowLevel, NSWindow, NSWindowCollectionBehavior};
 
+    let (done, result) = std::sync::mpsc::sync_channel::<Result<(), String>>(1);
     let target = window.clone();
+    // Tauri runs this inline when already on the main thread, so waiting cannot deadlock.
     window
         .run_on_main_thread(move || {
-            let Ok(ptr) = target.ns_window() else {
-                return;
-            };
-            // SAFETY: Tauri returns this window's live NSWindow, and we are on the main thread.
-            let ns_window: &NSWindow = unsafe { &*ptr.cast::<NSWindow>() };
-            ns_window.setLevel(NSStatusWindowLevel);
-            ns_window.setCollectionBehavior(
-                ns_window.collectionBehavior()
-                    | NSWindowCollectionBehavior::CanJoinAllSpaces
-                    | NSWindowCollectionBehavior::FullScreenAuxiliary,
-            );
+            let outcome = target.ns_window().map_err(|e| e.to_string()).map(|ptr| {
+                // SAFETY: Tauri returns this window's live NSWindow, and we are on the main thread.
+                let ns_window: &NSWindow = unsafe { &*ptr.cast::<NSWindow>() };
+                ns_window.setLevel(NSStatusWindowLevel);
+                ns_window.setCollectionBehavior(
+                    ns_window.collectionBehavior()
+                        | NSWindowCollectionBehavior::CanJoinAllSpaces
+                        | NSWindowCollectionBehavior::FullScreenAuxiliary,
+                );
+                ns_window.orderFrontRegardless();
+            });
+            let _ = done.send(outcome);
         })
-        .map_err(|e| OverlayError::Window { label, reason: e.to_string() })
-}
-
-/// Show without making the window key, so the game keeps keyboard focus
-/// (Tauri's `show()` is `makeKeyAndOrderFront` on macOS).
-#[cfg(target_os = "macos")]
-fn order_front(window: &WebviewWindow, label: &'static str) -> Result<(), OverlayError> {
-    use objc2_app_kit::NSWindow;
-
-    let target = window.clone();
-    window
-        .run_on_main_thread(move || {
-            let Ok(ptr) = target.ns_window() else {
-                return;
-            };
-            // SAFETY: Tauri returns this window's live NSWindow, and we are on the main thread.
-            let ns_window: &NSWindow = unsafe { &*ptr.cast::<NSWindow>() };
-            ns_window.orderFrontRegardless();
-        })
-        .map_err(|e| OverlayError::Window { label, reason: e.to_string() })
+        .map_err(|e| OverlayError::Window { label, reason: e.to_string() })?;
+    match result.recv_timeout(MAIN_THREAD_TIMEOUT) {
+        Ok(outcome) => outcome.map_err(|reason| OverlayError::Window { label, reason }),
+        Err(_) => Err(OverlayError::Window { label, reason: "timed out waiting for the main thread".into() }),
+    }
 }
 
 #[cfg(not(target_os = "macos"))]
-fn order_front(window: &WebviewWindow, label: &'static str) -> Result<(), OverlayError> {
+fn raise(window: &WebviewWindow, label: &'static str) -> Result<(), OverlayError> {
     window.show().map_err(|e| OverlayError::Window { label, reason: e.to_string() })
-}
-
-#[cfg(not(target_os = "macos"))]
-fn float_over_fullscreen(_window: &WebviewWindow, _label: &'static str) -> Result<(), OverlayError> {
-    Ok(())
 }
