@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { historyText, labelForState } from "./capture-status";
+import { historyText, labelForState, logSavedState } from "./capture-status";
 
 describe("labelForState", () => {
   it("maps overlay states to friendly labels", () => {
@@ -31,5 +31,13 @@ describe("historyText", () => {
   });
   it("is just the message without a detail", () => {
     expect(historyText({ detail: null, message: "Battle log saved" })).toBe("Battle log saved");
+  });
+});
+
+describe("logSavedState", () => {
+  it("is true only for the saved overlay state", () => {
+    expect(logSavedState("Saved")).toBe(true);
+    expect(logSavedState("Results")).toBe(false);
+    expect(logSavedState("InMatch")).toBe(false);
   });
 });

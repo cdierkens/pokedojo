@@ -18,6 +18,9 @@ export function CaptureTab() {
   const [overlayState, setOverlayState] = useState<null | string>(null);
   const [bridgeError, setBridgeError] = useState<null | string>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // Classify submit outcomes against the state when the response arrives, not when Save was clicked.
+  const overlayStateRef = useRef<null | string>(null);
+  overlayStateRef.current = overlayState;
   const expanded = model.phase !== "collapsed";
 
   useEffect(() => {
@@ -51,7 +54,7 @@ export function CaptureTab() {
     dispatch({ type: "submit" });
     if (isBlank(model.text)) return;
     submitBattleLog(model.text)
-      .then((outcome) => dispatch(actionForOutcome(outcome, overlayState)))
+      .then((outcome) => dispatch(actionForOutcome(outcome, overlayStateRef.current)))
       .catch((err: unknown) => dispatch({ message: String(err), type: "failed" }));
   };
 

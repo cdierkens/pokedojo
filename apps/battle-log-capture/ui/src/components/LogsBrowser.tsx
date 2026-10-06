@@ -1,7 +1,9 @@
 import { Button, Callout, CopyButton, EmptyState, Panel, Skeleton } from "@pokedojo/ui";
+import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef, useState } from "react";
 
-import { listLogs, type LogSummary, readLog } from "../lib/tauri";
+import { logSavedState } from "../lib/capture-status";
+import { listLogs, type LogSummary, OVERLAY_STATE_EVENT, type OverlayStateEvent, readLog } from "../lib/tauri";
 
 export function LogsBrowser() {
   const [logs, setLogs] = useState<LogSummary[] | null>(null);
@@ -23,6 +25,17 @@ export function LogsBrowser() {
   };
 
   useEffect(refresh, []);
+
+  // A log saved from the capture tab should appear without a manual refresh.
+  useEffect(() => {
+    const unlisten = listen<OverlayStateEvent>(OVERLAY_STATE_EVENT, (event) => {
+      if (logSavedState(event.payload.state)) refresh();
+    });
+    unlisten.catch((err: unknown) => setError(String(err)));
+    return () => {
+      void unlisten.then((fn) => fn());
+    };
+  }, []);
 
   const open = (log: LogSummary) => {
     const id = ++reqId.current;
@@ -63,7 +76,7 @@ export function LogsBrowser() {
         </div>
       ) : logs.length === 0 ? (
         <EmptyState
-          description="Play a match — the log is saved automatically when a match ends."
+          description="After a match, export the battle log in the game and paste it into the Save battle log tab."
           title="No captured logs yet"
         />
       ) : (

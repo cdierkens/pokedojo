@@ -23,3 +23,8 @@ export function historyText(event: { detail: null | string; message: string }): 
 export function labelForState(state: string): StateLabel {
   return Object.hasOwn(MAP, state) ? MAP[state] : { label: state, tone: "secondary" };
 }
+
+/** The overlay state a successful tab save produces. */
+export function logSavedState(state: string): boolean {
+  return state === "Saved";
+}
