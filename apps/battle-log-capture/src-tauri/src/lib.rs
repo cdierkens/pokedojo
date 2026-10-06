@@ -10,6 +10,7 @@ pub mod logging;
 pub mod logname;
 pub mod logs;
 pub mod mode;
+pub mod overlay_geometry;
 pub mod platform;
 pub mod ports;
 pub mod settings;
