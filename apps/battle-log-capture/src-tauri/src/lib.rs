@@ -3,6 +3,7 @@ pub mod calibration;
 pub mod commands;
 pub mod coords;
 pub mod dedupe;
+pub mod detection;
 pub mod engine;
 pub mod events;
 pub mod gate;
