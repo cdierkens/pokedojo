@@ -18,20 +18,20 @@ Baseline (fresh worktree): Rust 90 passing; UI 4 passing; typecheck + lint clean
 
 | # | Task | Status |
 |---|---|---|
-| 1 | Adding overlay geometry | ⬜ |
-| 2 | Adding the overlay state machine | ⬜ |
-| 3 | Adding results tracking | ⬜ |
-| 4 | Adding the OCR results probe | ⬜ |
-| 5 | Adding the log sink | ⬜ |
-| 6 | Adding the OverlayPresenter port | ⬜ |
-| 7 | Implementing the Tauri overlay presenter | ⬜ |
-| 8 | Rewriting the engine as detect-only and wiring commands | ⬜ |
-| 9 | Removing the auto-pilot | ⬜ |
-| 10 | Adding overlay bindings and state labels to the UI | ⬜ |
-| 11 | Adding the capture-tab reducer | ⬜ |
-| 12 | Building the capture tab | ⬜ |
-| 13 | Building the Continue shield and routing windows | ⬜ |
-| 14 | Updating the research doc | ⬜ |
+| 1 | Adding overlay geometry | ✅ |
+| 2 | Adding the overlay state machine | ✅ |
+| 3 | Adding results tracking | ✅ |
+| 4 | Adding the OCR results probe | ✅ |
+| 5 | Adding the log sink | ✅ |
+| 6 | Adding the OverlayPresenter port | ✅ |
+| 7 | Implementing the Tauri overlay presenter | ✅ |
+| 8 | Rewriting the engine as detect-only and wiring commands | ✅ |
+| 9 | Removing the auto-pilot | ✅ |
+| 10 | Adding overlay bindings and state labels to the UI | ✅ |
+| 11 | Adding the capture-tab reducer | ✅ |
+| 12 | Building the capture tab | ✅ |
+| 13 | Building the Continue shield and routing windows | ✅ |
+| 14 | Updating the research doc | ✅ |
 | 15 | Verifying manually against the live game | ⬜ |
 
 ---
