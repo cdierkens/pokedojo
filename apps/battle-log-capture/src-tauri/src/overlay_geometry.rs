@@ -2,6 +2,7 @@
 //! given game window. All values are in points (window geometry units), never
 //! captured-frame pixels.
 
+use crate::buttons::battle_log_region;
 use crate::coords::frame_to_point_scale;
 use crate::ports::{Frame, TextMatch, WindowInfo};
 
@@ -42,6 +43,11 @@ pub fn tab_rect(game: &WindowInfo, anchor: TabAnchor, expanded: bool) -> ScreenR
     };
     let bottom = gy + gh;
     let center_x = gx + (gw - width) / 2.0;
+    if expanded && anchor != TabAnchor::Corner {
+        // Expanded on the results screen: sit above the Battle Log tab so it stays clickable.
+        let clear_bottom = gy + gh * f64::from(battle_log_region().y0) - TAB_INSET_PT;
+        return ScreenRect { x: center_x, y: (clear_bottom - height).max(gy), width, height };
+    }
     match anchor {
         TabAnchor::Corner => ScreenRect {
             x: gx + gw - TAB_INSET_PT - width,
@@ -106,6 +112,23 @@ mod tests {
         assert_eq!(r.x, 680.0);
         let top_frac = (r.y - f64::from(g.y)) / f64::from(g.height);
         assert!(top_frac > f64::from(crate::buttons::battle_log_region().y1), "tab top {top_frac} must be below the Battle Log tab");
+    }
+
+    #[test]
+    fn expanded_center_tabs_sit_above_the_battle_log_region() {
+        let g = game();
+        let region_top = f64::from(g.y) + f64::from(g.height) * f64::from(crate::buttons::battle_log_region().y0);
+        for anchor in [TabAnchor::Center, TabAnchor::CenterTucked] {
+            let r = tab_rect(&g, anchor, true);
+            assert_eq!((r.x, r.width, r.height), (560.0, 360.0, 220.0));
+            assert!(r.y + r.height <= region_top, "{anchor:?} bottom {} must clear the Battle Log tab at {region_top}", r.y + r.height);
+        }
+    }
+
+    #[test]
+    fn expanded_center_tab_stays_inside_a_short_window() {
+        let g = WindowInfo { title: "x".into(), x: 0, y: 40, width: 800, height: 300 };
+        assert_eq!(tab_rect(&g, TabAnchor::Center, true).y, 40.0);
     }
 
     #[test]
