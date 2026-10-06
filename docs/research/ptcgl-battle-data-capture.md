@@ -47,8 +47,9 @@ evidence from decompiled code, not a first-party statement · **[unverified]** =
   **[verified — decompiled]**
 - **Two capture paths exist, with different audiences.** (1) The game's own
   Export→clipboard flow observed by a sidecar app — the only path suitable to ship to
-  players. Hardening upgrades: a **passive pasteboard listener** (no OCR, no clicks) and
-  **parser templates regenerated from the 227 `blog_loc_*` keys in the localization cache**.
+  players. It now ships as a player-driven overlay — a paste tab plus a Continue shield, with
+  no game automation (ADR 0013) — alongside **parser templates regenerated from the 227
+  `blog_loc_*` keys in the localization cache**.
   (2) Local wire capture — complete and automatic, but requires a user-trusted root CA plus
   an approved network extension, and intercepting game traffic is likely a ToS problem.
   Suitable for personal/research use, not for distribution.
@@ -237,12 +238,12 @@ maintenance burden. **[verified — codesign + attach attempt + strings]**
 1. **Keep the Export→clipboard capture as the shipped path.** It is the only player-shareable
    source of battle logs on the macOS client, and it is already the least-invasive design
    (sidecar app, no game-file contact, no system trust changes).
-2. **Hardening path A — passive pasteboard listener.** The current engine
-   (`apps/battle-log-capture/src-tauri/src/engine.rs`) OCR-scans for the Battle Log tab, clicks
-   Export, then polls the clipboard in a timing-sensitive state machine. A global
-   `NSPasteboard` change-count listener catches the log the instant the user presses Export —
-   no OCR, no clicks, no accessibility grants beyond pasteboard access, and trivial to reason
-   about. Keep the OCR path as an optional auto-pilot.
+2. **Player-driven capture overlay (supersedes the pasteboard-listener idea).** The app no
+   longer clicks anything in the game (ToS §3(iii)). A capture tab anchored to the game window
+   takes a pasted log, and a Continue shield — raised by read-only OCR of the results screen —
+   covers Continue until the log is saved or skipped. See
+   `docs/specs/battle-log-capture-overlay.md` and
+   `docs/adr/0013-battle-log-capture-overlay-no-automation.md`.
 3. **Hardening path B — template grounding.** Extract the 227 shipped `blog_loc_*` keys from
    `localization-cache/` into a template bundle for `parse-battle-log.ts`, so locale additions
    and patch re-phrasings are verified against game-shipped data instead of hand-maintained
