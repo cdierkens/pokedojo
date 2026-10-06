@@ -145,25 +145,16 @@ External APIs ──→ Source ──→ BigQuery (raw_items) ──→ Transfor
 
 ### Pokémon TCG terms (code-relevant)
 
-- **Battle log**: The per-match play-by-play text PTCG Live's client renders from an in-memory
-  `BattleLog { Phase[] { MainEntry[] { SubEntry[] } } }` tree and ships to the system clipboard
-  via its Export button. It exists only in-memory and in the user's clipboard — never on disk,
-  never on the wire. `packages/logic/src/game-log/parse-battle-log.ts` inverts the exporter.
-  _Avoid:_ "replay", "match history" (PTCG Live has neither).
-- **Battle-log capture**: Obtaining a battle log for analysis. The macOS client offers exactly
-  one player-safe source: the game's own Export→clipboard flow, which the player triggers and
-  pastes into the **capture tab** (`apps/battle-log-capture`). The app never clicks or
-  automates anything in the game. Wire capture is possible for personal/research use only
-  (`mitmdump --mode local` + a user-trusted root CA — likely a ToS issue, and not shippable);
-  in-process attach/modding is closed on macOS (hardened runtime). _Avoid:_ treating the wire
-  or the process as capture sources for shipped features. See
-  `docs/research/ptcgl-battle-data-capture.md`.
-- **Capture tab**: The small always-on-top tab anchored to the PTCG Live window that the player
-  expands to paste and save a battle log. It peeks from the window's bottom-right corner during
-  a match and moves to bottom-center on the results screen. _Avoid:_ "widget", "popup".
-- **Continue shield**: The overlay that covers the results screen's Continue button until the
-  current match's battle log is saved or the player dismisses it. It is raised only by
-  read-only detection of the results screen. _Avoid:_ "blocker", "lock".
+- **Battle log**: The per-match play-by-play text PTCG Live renders on the player's machine and
+  copies to the clipboard when they click Export; it is never stored on disk or sent over the
+  network. _Avoid:_ "replay", "match history" (PTCG Live has neither).
+- **Battle-log capture**: Saving a battle log for analysis by having the player export it and
+  paste it into the **capture tab**; nothing in the game is clicked or automated for them.
+  _Avoid:_ treating network interception or game modding as capture sources for shipped features.
+- **Capture tab**: The small tab anchored to the PTCG Live window where the player pastes and
+  saves a battle log. _Avoid:_ "widget", "popup".
+- **Continue shield**: The overlay that covers the results screen's Continue button until a
+  battle log is saved or the player skips it. _Avoid:_ "blocker", "lock".
 - **Format**: A top-level legality dimension a player selects (Standard, Expanded, GLC, …). Every card pool, search index, and legality check is parameterized by format via `isLegal(card, format)` in `packages/logic` — never a hardcoded mark threshold at call sites. Deck-level format rules (GLC singleton/one-type/ban list) live in deck tooling, not in card search. Only Standard is populated today. _Avoid:_ "mode", "rotation" (rotation is the *event* that changes Standard's pool).
 - **Standard rotation**: Only cards with certain regulation marks are legal in Standard format. Drives deck checker legality.
 - **Regulation mark**: Letter printed on modern cards (D, E, F, G, H, I, J) determining format legality. Standard currently allows H+. Cards with no mark (e.g. Classic Collection reprints) are never Standard-legal.

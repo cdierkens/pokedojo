@@ -9,7 +9,7 @@ which the Pokémon Terms of Use §3(iii) forbids for unauthorized third-party so
 (https://www.pokemon.com/us/legal/terms-of-use; §1(iv) names PTCGL explicitly). Instead,
 the player exports the log themselves and pastes it into a **capture tab** anchored to the
 game window; a **Continue shield**, raised by read-only detection of the results screen,
-covers Continue until the log is saved or the player dismisses it. The app reads pixels but
+covers Continue until a battle log is saved or the player dismisses it. The app reads pixels but
 never sends input to the game. This replaces 0012's "passive pasteboard listener" hardening
 item: an explicit paste is simpler and needs no clipboard polling.
 

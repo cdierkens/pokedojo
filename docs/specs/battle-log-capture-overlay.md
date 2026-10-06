@@ -1,6 +1,7 @@
 # Battle-log Capture Overlay (Capture Tab + Continue Shield)
 
-> **Status:** Approved design — not yet planned
+> **Status:** Implemented (plan Tasks 1–14 + review fixes); live-game verification (Task 15) pending
+> **Plan:** `.agents/plans/feat-capture-overlay.md`
 > **ADR:** `docs/adr/0013-battle-log-capture-overlay-no-automation.md`
 > **Glossary:** **Capture tab**, **Continue shield**, **Battle-log capture** in `CONTEXT.md`
 
@@ -17,8 +18,8 @@ game, which the Pokémon Terms of Use §3(iii) forbids.
 
 - **Player-driven.** The player clicks Export in-game and pastes into the **capture tab**. The
   app never sends input to the game and never polls the clipboard.
-- **Forcing function.** On the results screen, a **Continue shield** covers Continue until the
-  log is saved or the player dismisses it.
+- **Forcing function.** On the results screen, a **Continue shield** covers Continue until a
+  battle log is saved or the player dismisses it (see the stale-paste limitation below).
 - **Read-only detection.** The existing results-screen OCR is kept *only* to raise/lower the
   shield and move the tab. Screen Recording is the only permission.
 - **Local save in v1.** Submit validates and writes the log via the existing `FsLogStore`.
@@ -79,7 +80,7 @@ OCR sits behind a `ResultsProbe` port (`detection.rs`) so the engine is testable
   also be opened mid-match — but it keeps them present, because opening the drawer to Export
   can hide the results-screen tab.
 - **Results gone** = neither signal for 3 consecutive polls.
-- **Continue location**: while `Results { Up, None }`, each poll runs full-frame OCR for
+- **Continue location**: while `Results { Up, None }`, every 4th poll runs full-frame OCR for
   `continue_needles()`; the first match becomes a **window-local** shield rect (frame px →
   points, padded, enforced minimum size, centered on the label), so it follows window moves.
 
@@ -90,7 +91,9 @@ OCR sits behind a `ResultsProbe` port (`detection.rs`) so the engine is testable
   shows.
   - **Corner:** bottom-right of the game window, inset 12pt.
   - **Center:** bottom-center, inset 12pt; collapsed it sits below `battle_log_region` (y > 0.86
-    of the window), so it never covers the results-screen Battle Log tab.
+    of the window), and expanded it sits above it (bottom edge 12pt above y = 0.76, clamped to
+    the window top), so it never covers the results-screen Battle Log tab. The same applies
+    when the tucked tab is expanded.
   - **CenterTucked:** a sliver flush with the bottom edge.
 - Collapsed: a labelled tab ("Save battle log"; a bare positive-tone sliver when tucked). Click
   → expands to `Field` + `Textarea` + Save + Close.
@@ -121,10 +124,13 @@ OCR sits behind a `ResultsProbe` port (`detection.rs`) so the engine is testable
   (window bounds, anchor/rect) pair changes. Overlays hide when the game window is not found.
 - Both overlay windows: `decorations(false)`, `transparent(true)`, `always_on_top(true)`,
   `skip_taskbar(true)`, `shadow(false)`, `resizable(false)`, `focused(false)`,
-  `accept_first_mouse(true)`, `visible_on_all_workspaces(true)`, created hidden; requires the
-  `macos-private-api` tauri feature and `app.macOSPrivateApi: true`. On macOS the NSWindow
-  level is raised to `NSStatusWindowLevel` and the collection behaviour gains
-  `CanJoinAllSpaces | FullScreenAuxiliary`, so overlays float over a fullscreen game.
+  `accept_first_mouse(true)`, `visible_on_all_workspaces(true)`, created hidden; the tab is
+  focusable (it takes ⌘V), the shield is `focusable(false)`. Requires the `macos-private-api`
+  tauri feature and `app.macOSPrivateApi: true`.
+- Showing an overlay is one main-thread AppKit call that the presenter waits on: level
+  `NSStatusWindowLevel`, collection behaviour `CanJoinAllSpaces | FullScreenAuxiliary` (floats
+  over a fullscreen game), then `orderFrontRegardless` (never `makeKeyAndOrderFront`, so the
+  game keeps focus). A failure returns an `OverlayError`, so the engine retries and surfaces it.
 
 ## Interfaces
 
@@ -218,10 +224,9 @@ per `docs/agents/ui-guidelines.md`.
 ## Error Handling
 
 - Overlay window failures (`OverlayError`) are logged once per distinct error and surfaced in
-  the main window's `StatusPanel` history ("Overlay window error" / "Overlay windows
-  recovered"); detection keeps running.
-- Overlays are ordered front with `orderFrontRegardless` (never `makeKeyAndOrderFront`) so the
-  game keeps keyboard focus; the shield window is non-focusable.
+  the main window's `StatusPanel` history as "Overlay window error — <reason>" (then "Overlay
+  windows recovered"); detection keeps running.
+- The main window's logs browser refreshes when the overlay state becomes `Saved`.
 - Closing the main window exits the app (hidden overlay windows would otherwise keep it alive).
 - While Continue is unlocated, full-frame Continue OCR runs every 4th poll, not every poll.
 - Screen Recording not granted → main window shows the existing permission prompt; overlays
