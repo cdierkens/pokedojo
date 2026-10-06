@@ -2570,6 +2570,13 @@ Independent review verdict applied (TDD where testable):
 - `fix(capture): keep the shield up when a stale log is re-pasted` — `commands::shield_event` (Saved only) + UI `actionForOutcome` (tests in `commands.rs`, `capture-tab.test.ts`).
 - `fix(capture): show overlays without stealing focus and exit when the main window closes` — `orderFrontRegardless`, non-focusable shield, `on_window_event` exit. **Verify in Task 15.**
 
+Review round 2 (lenses: ticket-trace, break-it, skill-authoring + fix-commit review; 0 critical):
+- `fix(capture): keep the expanded results tab clear of the Battle Log tab` — expanded Center/CenterTucked tab sits above `battle_log_region` (tests in `overlay_geometry.rs`).
+- `fix(capture): report overlay AppKit failures so the engine retries and surfaces them` — single blocking `raise()` (level + Spaces + `orderFrontRegardless`).
+- `fix(capture-ui): show status details such as overlay error reasons` — `historyText`.
+- `fix(capture-ui): refresh logs after a tab save and judge outcomes against current state` — `logSavedState`, `overlayStateRef`, new empty-state copy.
+- `docs(capture): trim glossary entries and align the spec with the reviewed code`.
+
 ## Task 15: Verifying manually against the live game
 
 Run `cd apps/battle-log-capture && pnpm --filter ./ui build && cd src-tauri && cargo tauri dev`
@@ -2594,3 +2601,4 @@ Run `cd apps/battle-log-capture && pnpm --filter ./ui build && cd src-tauri && c
 7. **Stale paste.** With the previous match's log still on the clipboard, paste on a new results
    screen → "already saved" message; shield stays up.
 8. **Quit.** Closing the main window quits the app (overlays disappear).
+9. **Expanded tab.** On the results screen, expanding the tab leaves the Battle Log tab and Continue shield visible and clickable.
