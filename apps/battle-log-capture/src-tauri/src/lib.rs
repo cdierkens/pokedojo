@@ -43,6 +43,12 @@ pub fn run() {
             commands::dismiss_shield,
             commands::set_tab_expanded,
         ])
+        // Hidden overlay windows would otherwise keep the app alive with no way back in.
+        .on_window_event(|window, event| {
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::CloseRequested { .. }) {
+                window.app_handle().exit(0);
+            }
+        })
         .setup(|app| {
             let guard = logging::init();
             app.manage(guard);

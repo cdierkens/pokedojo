@@ -19,8 +19,9 @@ pub struct TauriOverlayPresenter {
 impl TauriOverlayPresenter {
     /// Creates both overlay windows, hidden. Call from Tauri `setup`.
     pub fn new(app: &AppHandle) -> Result<Self, OverlayError> {
-        build_overlay(app, TAB_LABEL)?;
-        build_overlay(app, SHIELD_LABEL)?;
+        // The tab takes keyboard focus when clicked (paste); the shield never needs it.
+        build_overlay(app, TAB_LABEL, true)?;
+        build_overlay(app, SHIELD_LABEL, false)?;
         Ok(Self { app: app.clone(), tab_layout: Mutex::new(None), expanded: Mutex::new(false) })
     }
 
@@ -33,7 +34,10 @@ impl TauriOverlayPresenter {
         let fail = |e: tauri::Error| OverlayError::Window { label, reason: e.to_string() };
         window.set_size(LogicalSize::new(rect.width, rect.height)).map_err(fail)?;
         window.set_position(LogicalPosition::new(rect.x, rect.y)).map_err(fail)?;
-        window.show().map_err(fail)
+        if window.is_visible().map_err(fail)? {
+            return Ok(());
+        }
+        order_front(&window, label)
     }
 
     fn hide(&self, label: &'static str) -> Result<(), OverlayError> {
@@ -75,7 +79,7 @@ impl OverlayPresenter for TauriOverlayPresenter {
     }
 }
 
-fn build_overlay(app: &AppHandle, label: &'static str) -> Result<(), OverlayError> {
+fn build_overlay(app: &AppHandle, label: &'static str, focusable: bool) -> Result<(), OverlayError> {
     let window = WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
         .title(label)
         .decorations(false)
@@ -85,6 +89,7 @@ fn build_overlay(app: &AppHandle, label: &'static str) -> Result<(), OverlayErro
         .shadow(false)
         .resizable(false)
         .focused(false)
+        .focusable(focusable)
         .accept_first_mouse(true)
         .visible_on_all_workspaces(true)
         .visible(false)
@@ -115,6 +120,30 @@ fn float_over_fullscreen(window: &WebviewWindow, label: &'static str) -> Result<
             );
         })
         .map_err(|e| OverlayError::Window { label, reason: e.to_string() })
+}
+
+/// Show without making the window key, so the game keeps keyboard focus
+/// (Tauri's `show()` is `makeKeyAndOrderFront` on macOS).
+#[cfg(target_os = "macos")]
+fn order_front(window: &WebviewWindow, label: &'static str) -> Result<(), OverlayError> {
+    use objc2_app_kit::NSWindow;
+
+    let target = window.clone();
+    window
+        .run_on_main_thread(move || {
+            let Ok(ptr) = target.ns_window() else {
+                return;
+            };
+            // SAFETY: Tauri returns this window's live NSWindow, and we are on the main thread.
+            let ns_window: &NSWindow = unsafe { &*ptr.cast::<NSWindow>() };
+            ns_window.orderFrontRegardless();
+        })
+        .map_err(|e| OverlayError::Window { label, reason: e.to_string() })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn order_front(window: &WebviewWindow, label: &'static str) -> Result<(), OverlayError> {
+    window.show().map_err(|e| OverlayError::Window { label, reason: e.to_string() })
 }
 
 #[cfg(not(target_os = "macos"))]
