@@ -16,6 +16,7 @@ pub mod overlay_state;
 pub mod platform;
 pub mod ports;
 pub mod settings;
+pub mod sink;
 pub mod state;
 pub mod title;
 
