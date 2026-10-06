@@ -43,151 +43,172 @@ Kept: `XcapWindowProvider`, the frame capturer, OCR (`platform/ocr.rs`), `coords
 ### Overlay state machine (pure, in `overlay_state.rs`)
 
 ```
-Stopped ──start──▶ NoWindow ◀──window lost── (any running state)
-NoWindow ──window found──▶ InMatch
-InMatch ──results detected──▶ Results { shield: Up }
-Results{Up} ──log saved──▶ Results { shield: Saved }
-Results{Up} ──shield X / tab X──▶ Results { shield: Dismissed }
-Results{*} ──results gone (REARM_CLEAR_POLLS)──▶ InMatch
+Stopped ──Started──▶ NoWindow
+(any but Stopped) ──PermissionDenied──▶ PermissionRequired
+PermissionRequired | NoWindow ──WindowFound──▶ InMatch
+PermissionRequired | InMatch | Results ──WindowLost──▶ NoWindow
+InMatch ──ResultsDetected──▶ Results { Up, continue_rect: None }
+Results { s, _ } ──ContinueLocated(r)──▶ Results { s, Some(r) }
+Results { Up | Dismissed } ──LogSaved──▶ Results { Saved }
+Results { Up } ──Dismissed──▶ Results { Dismissed }
+Results ──ResultsGone──▶ InMatch
+(any) ──Stopped──▶ Stopped
 ```
 
-```rust
-pub enum ShieldStatus { Up, Saved, Dismissed }
+Every other (state, event) pair is a no-op. Display names (status events and
+`get_capture_state`): `Stopped`, `PermissionRequired`, `NoWindow`, `InMatch`, `Results`,
+`Saved`, `Dismissed`.
 
-pub enum OverlayState {
-    Stopped,
-    NoWindow,
-    InMatch,
-    Results { shield: ShieldStatus, continue_rect: Option<ScreenRect> },
-}
-
-pub enum OverlayEvent {
-    Started,
-    Stopped,
-    WindowFound(WindowInfo),
-    WindowLost,
-    ResultsDetected { continue_rect: Option<ScreenRect> },
-    ResultsGone,
-    LogSaved,
-    Dismissed,
-}
-
-/// Pure transition; no I/O. Unit-tested exhaustively.
-pub fn transition(state: &OverlayState, event: &OverlayEvent) -> OverlayState;
-```
+| State | Capture tab | Continue shield |
+|---|---|---|
+| Stopped / PermissionRequired / NoWindow | hidden | hidden |
+| InMatch | `Corner` | hidden |
+| Results { Up } | `Center` | shown once `continue_rect` is located |
+| Results { Dismissed } | `Center` | hidden |
+| Results { Saved } | `CenterTucked` | hidden |
 
 ### Detection (engine loop, read-only)
 
-- Poll every `POLL_FAST_MS` (120ms) while a game window exists; `POLL_MS` (600ms) otherwise.
-- **Results present** = the results-screen Battle Log tab is found in `battle_log_region`
-  (existing region OCR + periodic full-frame sweep filtered by `is_results_screen_tab`),
-  **or** the drawer title is found in `drawer_title_region`. The drawer check matters: opening
-  the Battle Log drawer to Export can hide the results-screen tab, and that must not read as
-  "results gone" mid-export.
-- **Results gone** = neither signal for `REARM_CLEAR_POLLS` (3) consecutive polls.
-- **Continue location**: on `ResultsDetected`, one full-frame OCR for `continue_needles()`;
-  the text box is converted frame-px → screen points (`frame_to_point_scale`, window origin)
-  and padded by `SHIELD_PAD_X_PT` / `SHIELD_PAD_Y_PT`. If Continue is not found, retry on each
-  poll; until located the shield is not shown (tab still moves to bottom-center).
+OCR sits behind a `ResultsProbe` port (`detection.rs`) so the engine is testable with fakes.
+
+- Poll every 120ms while a game window exists; 1s otherwise; 5s while permission is missing.
+- **Results appear** only when the results-screen Battle Log tab is found (`battle_log_region`
+  crop; every 15th poll a full-frame sweep filtered by `is_results_screen_tab`).
+- **Results stay present** while the tab *or* the Battle Log drawer title
+  (`drawer_title_region`) is visible. The drawer alone never makes results appear — it can
+  also be opened mid-match — but it keeps them present, because opening the drawer to Export
+  can hide the results-screen tab.
+- **Results gone** = neither signal for 3 consecutive polls.
+- **Continue location**: while `Results { Up, None }`, each poll runs full-frame OCR for
+  `continue_needles()`; the first match becomes a **window-local** shield rect (frame px →
+  points, padded, enforced minimum size, centered on the label), so it follows window moves.
 
 ### Capture tab
 
-- A frameless, transparent, always-on-top, non-resizable Tauri webview window (label
-  `capture-tab`), sized in points, positioned relative to the game window:
-  - **InMatch:** peeks from the game window's **bottom-right corner** (inset
-    `TAB_CORNER_INSET_PT`).
-  - **Results:** **bottom-center**, below `battle_log_region` (y > 0.86 of the window) so it
-    never covers the results-screen Battle Log tab the player must click.
-  - **Results{Saved}:** tucked deeper (only a sliver visible) at the same anchor.
-- Collapsed: a small labelled tab. Click → expands to a `Textarea` + Submit + X.
-- Submit → `Button isLoading` spinner → `submit_battle_log` command:
-  - text fails `looks_like_battle_log` → inline field error, stays expanded.
-  - already-saved text (`SeenHashes`) → treated as success.
-  - saved → collapse, emit `LogSaved`, tab tucks deeper.
-  - store failure → inline `Callout` error with the message, stays expanded.
-- X or Esc collapses; on the results screen it also emits `Dismissed` (escape hatch).
+- Frameless, transparent, always-on-top webview window `capture-tab`, sized to its content and
+  resized on expand/collapse (`set_tab_expanded`) so it never covers more of the game than it
+  shows.
+  - **Corner:** bottom-right of the game window, inset 12pt.
+  - **Center:** bottom-center, inset 12pt; collapsed it sits below `battle_log_region` (y > 0.86
+    of the window), so it never covers the results-screen Battle Log tab.
+  - **CenterTucked:** a sliver flush with the bottom edge.
+- Collapsed: a labelled tab ("Save battle log"; a bare positive-tone sliver when tucked). Click
+  → expands to `Field` + `Textarea` + Save + Close.
+- Save → `Button isLoading` → `submit_battle_log`:
+  - blank → inline field error, no call.
+  - not a battle log (`looks_like_battle_log`) → inline field error, stays expanded.
+  - duplicate (`SeenHashes`, by trimmed text) → success.
+  - saved → collapse; engine receives `LogSaved` (shield lowers, tab tucks).
+  - store failure → inline field error with the message, stays expanded.
+- Close or Esc **only collapses the tab**. It never dismisses the shield (the player may close
+  the tab to go click Export).
 
 ### Continue shield
 
-- A separate small window (label `continue-shield`) placed exactly over `continue_rect`.
-  Slightly opaque (macOS passes clicks through fully transparent pixels) with the text
-  "Export your battle log first" and its own X (→ `Dismissed`).
-- Visible only in `Results { shield: Up, continue_rect: Some(_) }`.
+- Opaque window `continue-shield` over the Continue button (macOS passes clicks through
+  transparent pixels, so it must be opaque). Text "Save your battle log first" plus a **Skip**
+  button → `dismiss_shield` → `Dismissed` (the escape hatch).
+- Minimum size 240×44pt, centered on the located Continue label; padding 16×10pt.
 
 ### Window anchoring
 
-- `WindowTracker` re-reads the game window bounds every poll; overlay windows are repositioned
-  only when bounds change. Hidden when the game window is not found or minimized.
+- The engine re-reads game window bounds every poll and calls the presenter only when the
+  (window bounds, anchor/rect) pair changes. Overlays hide when the game window is not found.
 - Both overlay windows: `decorations(false)`, `transparent(true)`, `always_on_top(true)`,
   `skip_taskbar(true)`, `shadow(false)`, `resizable(false)`, `focused(false)`,
-  `visible_on_all_workspaces(true)`; requires `app.macOSPrivateApi: true` in
-  `tauri.conf.json`. For a fullscreen game, the NSWindow collection behaviour adds
-  `fullScreenAuxiliary` and the level is raised above the game (via `objc2`).
+  `accept_first_mouse(true)`, `visible_on_all_workspaces(true)`, created hidden; requires the
+  `macos-private-api` tauri feature and `app.macOSPrivateApi: true`. On macOS the NSWindow
+  level is raised to `NSStatusWindowLevel` and the collection behaviour gains
+  `CanJoinAllSpaces | FullScreenAuxiliary`, so overlays float over a fullscreen game.
 
 ## Interfaces
 
 Errors derive `thiserror::Error` (new dependency; the crate uses `String` errors today).
 
-Starting constants (points), verified against a live screenshot in the first plan task:
-`SHIELD_PAD_X_PT = 16`, `SHIELD_PAD_Y_PT = 10`, `TAB_CORNER_INSET_PT = 12`,
-collapsed tab `120×28`, expanded tab `360×220`, tucked sliver `120×8`.
-
 ```rust
-/// A rectangle in global screen points.
+// overlay_geometry.rs
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ScreenRect { pub x: f64, pub y: f64, pub width: f64, pub height: f64 }
-
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TabAnchor { Corner, Center, CenterTucked }
+pub fn tab_rect(game: &WindowInfo, anchor: TabAnchor, expanded: bool) -> ScreenRect;
+/// Window-local shield rect for an OCR'd Continue label.
+pub fn shield_rect(game: &WindowInfo, frame: &Frame, m: &TextMatch) -> ScreenRect;
+pub fn to_screen(game: &WindowInfo, local: ScreenRect) -> ScreenRect;
 
-#[derive(Debug, thiserror::Error)]
-pub enum OverlayError {
-    #[error("overlay window `{label}` unavailable: {reason}")]
-    WindowUnavailable { label: &'static str, reason: String },
-    #[error("failed to position overlay `{label}`: {reason}")]
-    Position { label: &'static str, reason: String },
+// overlay_state.rs
+pub enum ShieldStatus { Up, Saved, Dismissed }
+pub enum OverlayState {
+    Stopped, PermissionRequired, NoWindow, InMatch,
+    Results { shield: ShieldStatus, continue_rect: Option<ScreenRect> },
+}
+pub enum OverlayEvent {
+    Started, Stopped, PermissionDenied, WindowFound, WindowLost,
+    ResultsDetected, ContinueLocated(ScreenRect), ResultsGone, LogSaved, Dismissed,
+}
+pub fn transition(state: OverlayState, event: OverlayEvent) -> OverlayState;
+impl OverlayState {
+    pub fn tab_anchor(&self) -> Option<TabAnchor>;
+    pub fn shield_rect(&self) -> Option<ScreenRect>;
+    pub fn name(&self) -> &'static str;
 }
 
-/// Side-effect port for the two overlay windows; Tauri-backed in prod, fake in tests.
-pub trait OverlayPresenter {
+// detection.rs
+pub enum ResultsChange { Appeared, Gone, Unchanged }
+pub struct ResultsTracker { /* present, clear_polls */ }
+impl ResultsTracker {
+    pub fn observe(&mut self, tab_visible: bool, drawer_open: bool) -> ResultsChange;
+    pub fn is_present(&self) -> bool;
+    pub fn reset(&mut self);
+}
+pub trait ResultsProbe {
+    fn tab_visible(&self, frame: &Frame, full_sweep: bool) -> bool;
+    fn drawer_open(&self, frame: &Frame) -> bool;
+    fn find_continue(&self, frame: &Frame) -> Option<TextMatch>;
+}
+pub struct OcrResultsProbe<T: TextRecognizer>;
+
+// ports.rs
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum OverlayError {
+    #[error("overlay window `{label}` is unavailable")]
+    WindowUnavailable { label: &'static str },
+    #[error("overlay window `{label}` failed: {reason}")]
+    Window { label: &'static str, reason: String },
+}
+pub trait OverlayPresenter: Send + Sync {
     fn show_tab(&self, game: &WindowInfo, anchor: TabAnchor) -> Result<(), OverlayError>;
+    fn set_tab_expanded(&self, expanded: bool) -> Result<(), OverlayError>;
     fn hide_tab(&self) -> Result<(), OverlayError>;
-    fn show_shield(&self, rect: ScreenRect) -> Result<(), OverlayError>;
+    fn show_shield(&self, game: &WindowInfo, local: ScreenRect) -> Result<(), OverlayError>;
     fn hide_shield(&self) -> Result<(), OverlayError>;
 }
 
-/// Pure: where the tab goes for a given game window + anchor.
-pub fn tab_rect(game: &WindowInfo, anchor: TabAnchor) -> ScreenRect;
-
-/// Pure: padded shield rect from a frame-space OCR match.
-pub fn shield_rect(game: &WindowInfo, frame: &Frame, m: &TextMatch) -> ScreenRect;
-
-#[derive(Debug, thiserror::Error, serde::Serialize)]
-pub enum SubmitError {
-    #[error("that doesn't look like a PTCG Live battle log")]
-    NotABattleLog,
-    #[error("couldn't save the log: {0}")]
-    Store(String),
-}
-
+// sink.rs
+#[derive(Serialize)] #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum SubmitOutcome { Saved { path: String }, AlreadySaved }
-
-/// Port so v2 can add upload behind the same command.
-pub trait LogSink {
+#[derive(thiserror::Error)] // serialized to the UI as its display string
+pub enum SubmitError { NotABattleLog, Store(String) }
+pub trait LogSink: Send + Sync {
     fn submit(&self, text: &str) -> Result<SubmitOutcome, SubmitError>;
 }
+pub struct StoreLogSink<S: LogStore>;
 
-/// Tauri command invoked by the capture tab.
-#[tauri::command]
-fn submit_battle_log(text: String) -> Result<SubmitOutcome, SubmitError>;
-
-/// Tauri command for the tab/shield X.
-#[tauri::command]
-fn dismiss_shield();
+// commands.rs
+#[tauri::command] fn submit_battle_log(text: String) -> Result<SubmitOutcome, SubmitError>;
+#[tauri::command] fn dismiss_shield();
+#[tauri::command] fn set_tab_expanded(expanded: bool) -> Result<(), String>;
 ```
 
-UI (`apps/battle-log-capture/ui`): a `CaptureTab` route rendered in the `capture-tab` window
-and a `ContinueShield` route in the `continue-shield` window, both composed from `@pokedojo/ui`
-primitives (`Button isLoading`, `Textarea`, `Callout`) per `docs/agents/ui-guidelines.md`.
-The engine emits `overlay://state` events; both windows render from that state.
+Engine → UI events: `capture-status` (existing, main window) and `overlay://state`
+(`{ state: <display name> }`, overlay windows). UI → engine: `LogSaved` / `Dismissed` over an
+`mpsc` channel drained at the top of each poll.
+
+UI (`apps/battle-log-capture/ui`): `main.tsx` renders by window label — `main` → `App`,
+`capture-tab` → `CaptureTab`, `continue-shield` → `ContinueShield` (overlay windows get a
+transparent body). The tab's interaction state is a pure reducer (`lib/capture-tab.ts`, vitest);
+components compose `@pokedojo/ui` primitives (`Button isLoading`, `Field`, `Textarea`, `Callout`)
+per `docs/agents/ui-guidelines.md`.
 
 ## Error Handling
 
@@ -199,14 +220,18 @@ The engine emits `overlay://state` events; both windows render from that state.
 
 ## Testing
 
-- `overlay_state::transition` — every (state, event) pair, incl. drawer-open not ending results.
-- `tab_rect` / `shield_rect` — Retina (2x) and 1x, window origin offsets, center tab below
-  `battle_log_region`.
-- `LogSink` — not-a-log, duplicate, save failure, success (temp dir).
-- Engine loop with fake `WindowProvider`/`FrameCapturer`/`TextRecognizer`/`OverlayPresenter`:
-  results appear → shield up; drawer open → shield stays; save → shield down; results gone →
-  tab back to corner.
-- Manual: windowed + fullscreen game, multi-monitor, window moved mid-match.
+- `overlay_state::transition` — every documented transition plus no-op pairs.
+- `ResultsTracker` — the drawer alone never raises results but keeps them present.
+- `OcrResultsProbe` — region hit, full-sweep drawer-tab rejection, Continue lookup.
+- `tab_rect` / `shield_rect` — Retina (2x) and 1x, window origin offsets, minimum shield size,
+  collapsed center tab below `battle_log_region`.
+- `StoreLogSink` — not-a-log, duplicate, save failure, success (fake `LogStore`).
+- `EngineCtx::poll` with fake `WindowProvider`/`FrameCapturer`/`ResultsProbe`/`OverlayPresenter`:
+  results appear → center tab + shield; drawer open → shield stays; save → shield down + tuck;
+  results gone → corner; window lost → all hidden; no redundant presenter calls.
+- UI: `tabReducer` transitions (vitest).
+- Manual: measure anchors against a live results screen; windowed + fullscreen game,
+  multi-monitor, window moved mid-match, ⌘V paste into the tab.
 
 ## Out of Scope (v1)
 
