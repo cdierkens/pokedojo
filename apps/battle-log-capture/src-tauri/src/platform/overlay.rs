@@ -1,28 +1,28 @@
-//! Tauri-backed overlay windows: the capture tab and the Continue shield.
+//! Tauri-backed overlay windows: the capture drawer and the Continue shield.
 
 use std::sync::Mutex;
 
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-use crate::overlay_geometry::{tab_rect, to_screen, ScreenRect, TabAnchor};
+use crate::overlay_geometry::{drawer_rect, to_screen, ScreenRect};
 use crate::ports::{OverlayError, OverlayPresenter, WindowInfo};
 
-pub const TAB_LABEL: &str = "capture-tab";
+pub const DRAWER_LABEL: &str = "capture-drawer";
 pub const SHIELD_LABEL: &str = "continue-shield";
 
 pub struct TauriOverlayPresenter {
     app: AppHandle,
-    tab_layout: Mutex<Option<(WindowInfo, TabAnchor)>>,
-    expanded: Mutex<bool>,
+    drawer_game: Mutex<Option<WindowInfo>>,
+    open: Mutex<bool>,
 }
 
 impl TauriOverlayPresenter {
     /// Creates both overlay windows, hidden. Call from Tauri `setup`.
     pub fn new(app: &AppHandle) -> Result<Self, OverlayError> {
-        // The tab takes keyboard focus when clicked (paste); the shield never needs it.
-        build_overlay(app, TAB_LABEL, true)?;
+        // The drawer takes keyboard focus when clicked (paste); the shield never needs it.
+        build_overlay(app, DRAWER_LABEL, true)?;
         build_overlay(app, SHIELD_LABEL, false)?;
-        Ok(Self { app: app.clone(), tab_layout: Mutex::new(None), expanded: Mutex::new(false) })
+        Ok(Self { app: app.clone(), drawer_game: Mutex::new(None), open: Mutex::new(false) })
     }
 
     fn window(&self, label: &'static str) -> Result<WebviewWindow, OverlayError> {
@@ -50,24 +50,24 @@ fn poisoned(label: &'static str) -> OverlayError {
 }
 
 impl OverlayPresenter for TauriOverlayPresenter {
-    fn show_tab(&self, game: &WindowInfo, anchor: TabAnchor) -> Result<(), OverlayError> {
-        let expanded = *self.expanded.lock().map_err(|_| poisoned(TAB_LABEL))?;
-        *self.tab_layout.lock().map_err(|_| poisoned(TAB_LABEL))? = Some((game.clone(), anchor));
-        self.place(TAB_LABEL, tab_rect(game, anchor, expanded))
+    fn show_drawer(&self, game: &WindowInfo) -> Result<(), OverlayError> {
+        let open = *self.open.lock().map_err(|_| poisoned(DRAWER_LABEL))?;
+        *self.drawer_game.lock().map_err(|_| poisoned(DRAWER_LABEL))? = Some(game.clone());
+        self.place(DRAWER_LABEL, drawer_rect(game, open))
     }
 
-    fn set_tab_expanded(&self, expanded: bool) -> Result<(), OverlayError> {
-        *self.expanded.lock().map_err(|_| poisoned(TAB_LABEL))? = expanded;
-        let layout = self.tab_layout.lock().map_err(|_| poisoned(TAB_LABEL))?.clone();
-        match layout {
-            Some((game, anchor)) => self.place(TAB_LABEL, tab_rect(&game, anchor, expanded)),
+    fn set_drawer_open(&self, open: bool) -> Result<(), OverlayError> {
+        *self.open.lock().map_err(|_| poisoned(DRAWER_LABEL))? = open;
+        let game = self.drawer_game.lock().map_err(|_| poisoned(DRAWER_LABEL))?.clone();
+        match game {
+            Some(game) => self.place(DRAWER_LABEL, drawer_rect(&game, open)),
             None => Ok(()),
         }
     }
 
-    fn hide_tab(&self) -> Result<(), OverlayError> {
-        *self.tab_layout.lock().map_err(|_| poisoned(TAB_LABEL))? = None;
-        self.hide(TAB_LABEL)
+    fn hide_drawer(&self) -> Result<(), OverlayError> {
+        *self.drawer_game.lock().map_err(|_| poisoned(DRAWER_LABEL))? = None;
+        self.hide(DRAWER_LABEL)
     }
 
     fn show_shield(&self, game: &WindowInfo, local: ScreenRect) -> Result<(), OverlayError> {

@@ -1,6 +1,6 @@
 //! Overlay state machine. Pure — no side effects.
 
-use crate::overlay_geometry::{ScreenRect, TabAnchor};
+use crate::overlay_geometry::ScreenRect;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShieldStatus {
@@ -58,14 +58,9 @@ pub fn transition(state: OverlayState, event: OverlayEvent) -> OverlayState {
 }
 
 impl OverlayState {
-    /// Where the capture tab goes, or `None` when it is hidden.
-    pub fn tab_anchor(&self) -> Option<TabAnchor> {
-        match self {
-            OverlayState::InMatch => Some(TabAnchor::Corner),
-            OverlayState::Results { shield: ShieldStatus::Saved, .. } => Some(TabAnchor::CenterTucked),
-            OverlayState::Results { .. } => Some(TabAnchor::Center),
-            _ => None,
-        }
+    /// Whether the capture drawer (handle or open drawer) shows over the game.
+    pub fn drawer_visible(&self) -> bool {
+        matches!(self, OverlayState::InMatch | OverlayState::Results { .. })
     }
 
     /// The window-local shield rect, or `None` when the shield is hidden.
@@ -175,14 +170,15 @@ mod tests {
     }
 
     #[test]
-    fn anchors_and_shield_follow_the_state() {
-        assert_eq!(S::NoWindow.tab_anchor(), None);
-        assert_eq!(S::InMatch.tab_anchor(), Some(TabAnchor::Corner));
-        assert_eq!(UP.tab_anchor(), Some(TabAnchor::Center));
+    fn drawer_and_shield_follow_the_state() {
+        assert!(!S::Stopped.drawer_visible());
+        assert!(!S::NoWindow.drawer_visible());
+        assert!(S::InMatch.drawer_visible());
+        assert!(UP.drawer_visible());
         assert_eq!(UP.shield_rect(), None);
         assert_eq!(UP_LOCATED.shield_rect(), Some(RECT));
         let saved = transition(UP_LOCATED, E::LogSaved);
-        assert_eq!(saved.tab_anchor(), Some(TabAnchor::CenterTucked));
+        assert!(saved.drawer_visible());
         assert_eq!(saved.shield_rect(), None);
         assert_eq!(transition(UP_LOCATED, E::Dismissed).shield_rect(), None);
     }

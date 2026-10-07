@@ -7,7 +7,7 @@ import {
   getCaptureState,
   OVERLAY_STATE_EVENT,
   type OverlayStateEvent,
-  setTabExpanded,
+  setDrawerOpen,
   submitBattleLog,
 } from "../lib/tauri";
 
@@ -35,7 +35,7 @@ export function CaptureTab() {
   }, []);
 
   useEffect(() => {
-    setTabExpanded(expanded).catch((err: unknown) => setBridgeError(String(err)));
+    setDrawerOpen(expanded).catch((err: unknown) => setBridgeError(String(err)));
     if (expanded) textareaRef.current?.focus();
   }, [expanded]);
 

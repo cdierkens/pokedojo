@@ -35,4 +35,4 @@ export const setCaptureRunning = (running: boolean) => invoke<void>("set_capture
 export const getCaptureState = () => invoke<string>("get_capture_state");
 export const submitBattleLog = (text: string) => invoke<SubmitOutcome>("submit_battle_log", { text });
 export const dismissShield = () => invoke<void>("dismiss_shield");
-export const setTabExpanded = (expanded: boolean) => invoke<void>("set_tab_expanded", { expanded });
+export const setDrawerOpen = (open: boolean) => invoke<void>("set_drawer_open", { open });

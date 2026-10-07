@@ -77,8 +77,8 @@ pub fn dismiss_shield(events: State<'_, Sender<OverlayEvent>>) {
 }
 
 #[tauri::command]
-pub fn set_tab_expanded(expanded: bool, presenter: State<'_, Arc<dyn OverlayPresenter>>) -> Result<(), String> {
-    presenter.set_tab_expanded(expanded).map_err(|e| e.to_string())
+pub fn set_drawer_open(open: bool, presenter: State<'_, Arc<dyn OverlayPresenter>>) -> Result<(), String> {
+    presenter.set_drawer_open(open).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

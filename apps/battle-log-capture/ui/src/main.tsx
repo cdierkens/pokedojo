@@ -9,7 +9,7 @@ import { ContinueShield } from "./overlay/ContinueShield";
 
 function rootFor(label: string): ReactNode {
   switch (label) {
-    case "capture-tab":
+    case "capture-drawer":
       return <CaptureTab />;
     case "continue-shield":
       return <ContinueShield />;

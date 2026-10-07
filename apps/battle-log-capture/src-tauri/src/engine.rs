@@ -1,5 +1,5 @@
 //! Overlay engine: watches the game window read-only and drives the capture
-//! tab and Continue shield. It never sends input to the game.
+//! drawer and Continue shield. It never sends input to the game.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Receiver;
@@ -12,23 +12,22 @@ use tracing::{info, warn};
 
 use crate::detection::{OcrResultsProbe, ResultsChange, ResultsProbe, ResultsTracker};
 use crate::events::CaptureStatus;
-use crate::overlay_geometry::{shield_rect, ScreenRect, TabAnchor};
+use crate::focus::{FocusProbe, FocusTracker};
+use crate::overlay_geometry::{shield_rect, ScreenRect};
 use crate::overlay_state::{transition, OverlayEvent, OverlayState, ShieldStatus};
-use crate::platform::frame::XcapFrameCapturer;
+use crate::platform::focus::WorkspaceFocusProbe;
 use crate::platform::ocr::VisionTextRecognizer;
 use crate::platform::permission::ScreenRecordingAccess;
-use crate::platform::window::XcapWindowProvider;
+use crate::platform::window::XcapGame;
 use crate::ports::{FrameCapturer, OverlayPresenter, ScreenCaptureAccess, WindowInfo, WindowProvider};
 
-/// Poll cadence while the game window exists; fast enough to raise the shield
-/// before the player reaches Continue.
-const POLL_FAST_MS: u64 = 120;
+/// Sleep between polls while the game window exists. A release-build poll does
+/// ~100ms of find + capture + region OCR, so results show ~150ms after the label.
+const POLL_FAST_MS: u64 = 50;
 const POLL_IDLE_MS: u64 = 1000;
 const POLL_PERMISSION_MS: u64 = 5000;
 /// Every Nth poll sweeps the whole frame for the results tab instead of its region.
 const FULL_FRAME_SWEEP_EVERY: u32 = 15;
-/// Full-frame Continue OCR is expensive; retry it every Nth poll until found.
-const CONTINUE_LOOKUP_EVERY: u32 = 4;
 const CAPTURE_STATUS_EVENT: &str = "capture-status";
 pub const OVERLAY_STATE_EVENT: &str = "overlay://state";
 
@@ -38,21 +37,31 @@ pub struct OverlayStatePayload {
 }
 
 /// Engine state between polls. Rendering is diffed so the presenter is only
-/// called when the window, anchor, or shield rect actually changes.
+/// called when the window, visibility, or shield rect actually changes.
 #[derive(Debug)]
 pub struct EngineCtx {
     pub state: OverlayState,
     tracker: ResultsTracker,
+    focus: FocusTracker,
+    own_pid: u32,
     polls: u32,
-    continue_polls: u32,
     overlay_error: Option<String>,
-    rendered_tab: Option<(WindowInfo, TabAnchor)>,
+    rendered_drawer: Option<WindowInfo>,
     rendered_shield: Option<(WindowInfo, ScreenRect)>,
 }
 
 impl EngineCtx {
-    pub fn new(state: OverlayState) -> Self {
-        Self { state, tracker: ResultsTracker::new(), polls: 0, continue_polls: 0, overlay_error: None, rendered_tab: None, rendered_shield: None }
+    pub fn new(state: OverlayState, own_pid: u32) -> Self {
+        Self {
+            state,
+            tracker: ResultsTracker::new(),
+            focus: FocusTracker::new(),
+            own_pid,
+            polls: 0,
+            overlay_error: None,
+            rendered_drawer: None,
+            rendered_shield: None,
+        }
     }
 
     /// The last overlay window failure, cleared once rendering succeeds.
@@ -70,6 +79,7 @@ impl EngineCtx {
         windows: &impl WindowProvider,
         frames: &impl FrameCapturer,
         probe: &impl ResultsProbe,
+        focus: &impl FocusProbe,
         presenter: &P,
     ) -> bool {
         let Some(window) = windows.find_game_window() else {
@@ -79,6 +89,9 @@ impl EngineCtx {
             return false;
         };
         self.apply(OverlayEvent::WindowFound);
+        // Detection keeps running while another app is active; only rendering is gated.
+        let visible = self.focus.observe(focus.active_pid(), window.pid, self.own_pid);
+        let shown = visible.then_some(&window);
         if let Some(frame) = frames.capture(&window) {
             self.polls = self.polls.wrapping_add(1);
             let full_sweep = self.polls % FULL_FRAME_SWEEP_EVERY == 0;
@@ -87,22 +100,21 @@ impl EngineCtx {
             let drawer_open = !tab_visible && self.tracker.is_present() && probe.drawer_open(&frame);
             match self.tracker.observe(tab_visible, drawer_open) {
                 ResultsChange::Appeared => {
-                    self.continue_polls = 0;
                     self.apply(OverlayEvent::ResultsDetected);
+                    // Show the drawer now; the Continue lookup waits for the next poll.
+                    self.render(shown, presenter);
+                    return true;
                 }
                 ResultsChange::Gone => self.apply(OverlayEvent::ResultsGone),
                 ResultsChange::Unchanged => {}
             }
             if self.needs_continue() {
-                if self.continue_polls % CONTINUE_LOOKUP_EVERY == 0 {
-                    if let Some(m) = probe.find_continue(&frame) {
-                        self.apply(OverlayEvent::ContinueLocated(shield_rect(&window, &frame, &m)));
-                    }
+                if let Some(m) = probe.find_continue(&frame) {
+                    self.apply(OverlayEvent::ContinueLocated(shield_rect(&window, &frame, &m)));
                 }
-                self.continue_polls = self.continue_polls.wrapping_add(1);
             }
         }
-        self.render(Some(&window), presenter);
+        self.render(shown, presenter);
         true
     }
 
@@ -112,14 +124,15 @@ impl EngineCtx {
 
     pub fn render<P: OverlayPresenter + ?Sized>(&mut self, window: Option<&WindowInfo>, presenter: &P) {
         let mut error: Option<String> = None;
-        let tab = window.zip(self.state.tab_anchor()).map(|(w, a)| (w.clone(), a));
-        if tab != self.rendered_tab {
-            let result = match &tab {
-                Some((w, anchor)) => presenter.show_tab(w, *anchor),
-                None => presenter.hide_tab(),
+        let drawer_visible = self.state.drawer_visible();
+        let drawer = window.filter(|_| drawer_visible).cloned();
+        if drawer != self.rendered_drawer {
+            let result = match &drawer {
+                Some(w) => presenter.show_drawer(w),
+                None => presenter.hide_drawer(),
             };
             match result {
-                Ok(()) => self.rendered_tab = tab,
+                Ok(()) => self.rendered_drawer = drawer,
                 Err(e) => error = Some(e.to_string()),
             }
         }
@@ -152,12 +165,12 @@ pub fn run(
     presenter: Arc<dyn OverlayPresenter>,
     inbox: Receiver<OverlayEvent>,
 ) {
-    let windows = XcapWindowProvider::new(crate::title::GAME_TITLE_HINT);
-    let frames = XcapFrameCapturer;
+    let game = XcapGame::new(crate::title::GAME_TITLE_HINT);
     let probe = OcrResultsProbe::new(VisionTextRecognizer);
+    let focus = WorkspaceFocusProbe;
     let screen_access = ScreenRecordingAccess;
     let mut permission_requested = false;
-    let mut ctx = EngineCtx::new(OverlayState::Stopped);
+    let mut ctx = EngineCtx::new(OverlayState::Stopped, std::process::id());
     let mut published: Option<OverlayState> = None;
     let mut published_error: Option<String> = None;
 
@@ -173,7 +186,7 @@ pub fn run(
             ctx.apply(OverlayEvent::Started);
             if screen_access.is_authorized() {
                 permission_requested = false;
-                window_present = ctx.poll(&windows, &frames, &probe, presenter.as_ref());
+                window_present = ctx.poll(&game, &game, &probe, &focus, presenter.as_ref());
             } else {
                 if !permission_requested {
                     screen_access.request();
@@ -248,6 +261,10 @@ mod tests {
     use super::*;
     use crate::ports::{Frame, OverlayError, TextMatch};
 
+    const GAME_PID: u32 = 4242;
+    const OWN_PID: u32 = 7;
+    const OTHER_PID: u32 = 999;
+
     struct FixedWindow(Option<WindowInfo>);
 
     impl WindowProvider for FixedWindow {
@@ -262,6 +279,18 @@ mod tests {
         fn capture(&self, _window: &WindowInfo) -> Option<Frame> {
             Some(Frame { width: 2560, height: 1496, rgba: Vec::new() })
         }
+    }
+
+    struct FixedFocus(Cell<Option<u32>>);
+
+    impl FocusProbe for FixedFocus {
+        fn active_pid(&self) -> Option<u32> {
+            self.0.get()
+        }
+    }
+
+    fn active(pid: u32) -> FixedFocus {
+        FixedFocus(Cell::new(Some(pid)))
     }
 
     #[derive(Default)]
@@ -304,16 +333,16 @@ mod tests {
     }
 
     impl OverlayPresenter for RecordingPresenter {
-        fn show_tab(&self, _game: &WindowInfo, anchor: TabAnchor) -> Result<(), OverlayError> {
-            self.record(format!("show_tab {anchor:?}"))
+        fn show_drawer(&self, _game: &WindowInfo) -> Result<(), OverlayError> {
+            self.record("show_drawer".into())
         }
 
-        fn set_tab_expanded(&self, expanded: bool) -> Result<(), OverlayError> {
-            self.record(format!("expanded {expanded}"))
+        fn set_drawer_open(&self, open: bool) -> Result<(), OverlayError> {
+            self.record(format!("open {open}"))
         }
 
-        fn hide_tab(&self) -> Result<(), OverlayError> {
-            self.record("hide_tab".into())
+        fn hide_drawer(&self) -> Result<(), OverlayError> {
+            self.record("hide_drawer".into())
         }
 
         fn show_shield(&self, _game: &WindowInfo, local: ScreenRect) -> Result<(), OverlayError> {
@@ -326,128 +355,170 @@ mod tests {
     }
 
     fn game() -> WindowInfo {
-        WindowInfo { title: "Pokemon TCG Live".into(), pid: 4242, x: 0, y: 0, width: 1280, height: 748 }
+        WindowInfo { title: "Pokemon TCG Live".into(), pid: GAME_PID, x: 0, y: 0, width: 1280, height: 748 }
     }
 
-    fn continue_label() -> Option<TextMatch> {
-        Some(TextMatch { text: "Continue".into(), x: 2000, y: 1300, width: 200, height: 40 })
+    fn ctx() -> EngineCtx {
+        EngineCtx::new(OverlayState::NoWindow, OWN_PID)
+    }
+
+    fn poll<P: OverlayPresenter>(ctx: &mut EngineCtx, probe: &ScriptedProbe, focus: &FixedFocus, presenter: &P) -> bool {
+        ctx.poll(&FixedWindow(Some(game())), &BlankFrames, probe, focus, presenter)
     }
 
     fn results_screen() -> ScriptedProbe {
-        let probe = ScriptedProbe { continue_label: continue_label(), ..ScriptedProbe::default() };
+        let continue_label = Some(TextMatch { text: "Continue".into(), x: 2000, y: 1300, width: 200, height: 40 });
+        let probe = ScriptedProbe { continue_label, ..ScriptedProbe::default() };
         probe.tab.set(true);
         probe
     }
 
     #[test]
-    fn match_shows_the_corner_tab() {
+    fn match_shows_the_drawer_handle() {
         let presenter = RecordingPresenter::default();
-        let mut ctx = EngineCtx::new(OverlayState::NoWindow);
-        assert!(ctx.poll(&FixedWindow(Some(game())), &BlankFrames, &ScriptedProbe::default(), &presenter));
+        let mut ctx = ctx();
+        assert!(poll(&mut ctx, &ScriptedProbe::default(), &active(GAME_PID), &presenter));
         assert_eq!(ctx.state, OverlayState::InMatch);
-        assert_eq!(presenter.calls(), vec!["show_tab Corner"]);
+        assert_eq!(presenter.calls(), vec!["show_drawer"]);
     }
 
     #[test]
-    fn results_raise_the_center_tab_and_shield() {
+    fn results_show_the_drawer_before_any_continue_lookup() {
         let presenter = RecordingPresenter::default();
-        let mut ctx = EngineCtx::new(OverlayState::NoWindow);
-        ctx.poll(&FixedWindow(Some(game())), &BlankFrames, &results_screen(), &presenter);
+        let probe = results_screen();
+        let mut ctx = ctx();
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
         assert_eq!(ctx.state.name(), "Results");
-        assert_eq!(presenter.calls(), vec!["show_tab Center", "show_shield 930,638"]);
+        assert_eq!(presenter.calls(), vec!["show_drawer"]);
+        assert_eq!(probe.continue_calls.get(), 0);
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        assert_eq!(presenter.calls(), vec!["show_drawer", "show_shield 930,638"]);
+        assert_eq!(probe.continue_calls.get(), 1);
     }
 
     #[test]
     fn repeated_polls_do_not_re_render() {
         let presenter = RecordingPresenter::default();
         let probe = results_screen();
-        let mut ctx = EngineCtx::new(OverlayState::NoWindow);
+        let mut ctx = ctx();
         for _ in 0..5 {
-            ctx.poll(&FixedWindow(Some(game())), &BlankFrames, &probe, &presenter);
+            poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
         }
         assert_eq!(presenter.calls().len(), 2);
     }
 
     #[test]
-    fn open_drawer_keeps_the_shield_up() {
+    fn open_battle_log_drawer_keeps_the_shield_up() {
         let presenter = RecordingPresenter::default();
         let probe = results_screen();
-        let mut ctx = EngineCtx::new(OverlayState::NoWindow);
-        ctx.poll(&FixedWindow(Some(game())), &BlankFrames, &probe, &presenter);
+        let mut ctx = ctx();
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
         probe.tab.set(false);
         probe.drawer.set(true);
         for _ in 0..5 {
-            ctx.poll(&FixedWindow(Some(game())), &BlankFrames, &probe, &presenter);
+            poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
         }
         assert_eq!(ctx.state.name(), "Results");
         assert!(ctx.state.shield_rect().is_some());
     }
 
     #[test]
-    fn saving_lowers_the_shield_and_tucks_the_tab() {
+    fn saving_lowers_the_shield_and_keeps_the_drawer() {
         let presenter = RecordingPresenter::default();
         let probe = results_screen();
-        let mut ctx = EngineCtx::new(OverlayState::NoWindow);
-        ctx.poll(&FixedWindow(Some(game())), &BlankFrames, &probe, &presenter);
+        let mut ctx = ctx();
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
         ctx.apply(OverlayEvent::LogSaved);
-        ctx.poll(&FixedWindow(Some(game())), &BlankFrames, &probe, &presenter);
-        assert_eq!(presenter.calls()[2..], ["show_tab CenterTucked", "hide_shield"]);
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        assert_eq!(presenter.calls()[2..], ["hide_shield"]);
     }
 
     #[test]
-    fn results_gone_returns_the_tab_to_the_corner() {
+    fn results_gone_hides_the_shield() {
         let presenter = RecordingPresenter::default();
         let probe = results_screen();
-        let mut ctx = EngineCtx::new(OverlayState::NoWindow);
-        ctx.poll(&FixedWindow(Some(game())), &BlankFrames, &probe, &presenter);
+        let mut ctx = ctx();
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
         probe.tab.set(false);
         for _ in 0..3 {
-            ctx.poll(&FixedWindow(Some(game())), &BlankFrames, &probe, &presenter);
+            poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
         }
         assert_eq!(ctx.state, OverlayState::InMatch);
-        assert_eq!(presenter.calls()[2..], ["show_tab Corner", "hide_shield"]);
+        assert_eq!(presenter.calls()[2..], ["hide_shield"]);
     }
 
     #[test]
-    fn unlocated_continue_shows_the_tab_without_a_shield() {
+    fn unlocated_continue_shows_only_the_drawer() {
         let presenter = RecordingPresenter::default();
         let probe = ScriptedProbe::default();
         probe.tab.set(true);
-        let mut ctx = EngineCtx::new(OverlayState::NoWindow);
-        ctx.poll(&FixedWindow(Some(game())), &BlankFrames, &probe, &presenter);
-        assert_eq!(presenter.calls(), vec!["show_tab Center"]);
+        let mut ctx = ctx();
+        for _ in 0..3 {
+            poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        }
+        assert_eq!(presenter.calls(), vec!["show_drawer"]);
     }
 
     #[test]
     fn window_lost_hides_everything() {
         let presenter = RecordingPresenter::default();
-        let mut ctx = EngineCtx::new(OverlayState::NoWindow);
-        ctx.poll(&FixedWindow(Some(game())), &BlankFrames, &results_screen(), &presenter);
-        assert!(!ctx.poll(&FixedWindow(None), &BlankFrames, &results_screen(), &presenter));
+        let probe = results_screen();
+        let mut ctx = ctx();
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        assert!(!ctx.poll(&FixedWindow(None), &BlankFrames, &probe, &active(GAME_PID), &presenter));
         assert_eq!(ctx.state, OverlayState::NoWindow);
-        assert_eq!(presenter.calls()[2..], ["hide_tab", "hide_shield"]);
+        assert_eq!(presenter.calls()[2..], ["hide_drawer", "hide_shield"]);
     }
 
     #[test]
-    fn continue_lookup_is_throttled_until_found() {
+    fn another_active_app_hides_the_overlays_but_detection_continues() {
         let presenter = RecordingPresenter::default();
-        let probe = ScriptedProbe::default();
-        probe.tab.set(true);
-        let mut ctx = EngineCtx::new(OverlayState::NoWindow);
-        for _ in 0..8 {
-            ctx.poll(&FixedWindow(Some(game())), &BlankFrames, &probe, &presenter);
-        }
-        assert_eq!(probe.continue_calls.get(), 2);
+        let probe = results_screen();
+        let focus = active(OTHER_PID);
+        let mut ctx = ctx();
+        poll(&mut ctx, &probe, &focus, &presenter);
+        poll(&mut ctx, &probe, &focus, &presenter);
+        assert!(ctx.state.shield_rect().is_some());
+        assert!(presenter.calls().is_empty());
+        focus.0.set(Some(GAME_PID));
+        poll(&mut ctx, &probe, &focus, &presenter);
+        assert_eq!(presenter.calls(), vec!["show_drawer", "show_shield 930,638"]);
+    }
+
+    #[test]
+    fn clicking_into_our_overlay_keeps_it_visible() {
+        let presenter = RecordingPresenter::default();
+        let focus = active(GAME_PID);
+        let mut ctx = ctx();
+        poll(&mut ctx, &ScriptedProbe::default(), &focus, &presenter);
+        focus.0.set(Some(OWN_PID));
+        poll(&mut ctx, &ScriptedProbe::default(), &focus, &presenter);
+        assert_eq!(presenter.calls(), vec!["show_drawer"]);
+    }
+
+    #[test]
+    fn switching_to_another_app_hides_the_overlays() {
+        let presenter = RecordingPresenter::default();
+        let focus = active(GAME_PID);
+        let mut ctx = ctx();
+        poll(&mut ctx, &ScriptedProbe::default(), &focus, &presenter);
+        focus.0.set(Some(OTHER_PID));
+        poll(&mut ctx, &ScriptedProbe::default(), &focus, &presenter);
+        assert_eq!(presenter.calls(), vec!["show_drawer", "hide_drawer"]);
     }
 
     struct FlakyPresenter {
-        failing: std::sync::atomic::AtomicBool,
+        failing: AtomicBool,
     }
 
     impl FlakyPresenter {
         fn result(&self) -> Result<(), OverlayError> {
             if self.failing.load(Ordering::Relaxed) {
-                Err(OverlayError::WindowUnavailable { label: "capture-tab" })
+                Err(OverlayError::WindowUnavailable { label: "capture-drawer" })
             } else {
                 Ok(())
             }
@@ -455,15 +526,15 @@ mod tests {
     }
 
     impl OverlayPresenter for FlakyPresenter {
-        fn show_tab(&self, _game: &WindowInfo, _anchor: TabAnchor) -> Result<(), OverlayError> {
+        fn show_drawer(&self, _game: &WindowInfo) -> Result<(), OverlayError> {
             self.result()
         }
 
-        fn set_tab_expanded(&self, _expanded: bool) -> Result<(), OverlayError> {
+        fn set_drawer_open(&self, _open: bool) -> Result<(), OverlayError> {
             self.result()
         }
 
-        fn hide_tab(&self) -> Result<(), OverlayError> {
+        fn hide_drawer(&self) -> Result<(), OverlayError> {
             self.result()
         }
 
@@ -479,11 +550,11 @@ mod tests {
     #[test]
     fn overlay_errors_are_recorded_then_cleared() {
         let presenter = FlakyPresenter { failing: AtomicBool::new(true) };
-        let mut ctx = EngineCtx::new(OverlayState::NoWindow);
-        ctx.poll(&FixedWindow(Some(game())), &BlankFrames, &ScriptedProbe::default(), &presenter);
-        assert_eq!(ctx.overlay_error(), Some("overlay window `capture-tab` is unavailable"));
+        let mut ctx = ctx();
+        poll(&mut ctx, &ScriptedProbe::default(), &active(GAME_PID), &presenter);
+        assert_eq!(ctx.overlay_error(), Some("overlay window `capture-drawer` is unavailable"));
         presenter.failing.store(false, Ordering::Relaxed);
-        ctx.poll(&FixedWindow(Some(game())), &BlankFrames, &ScriptedProbe::default(), &presenter);
+        poll(&mut ctx, &ScriptedProbe::default(), &active(GAME_PID), &presenter);
         assert_eq!(ctx.overlay_error(), None);
     }
 }

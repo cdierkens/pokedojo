@@ -42,7 +42,7 @@ pub fn run() {
             commands::get_capture_state,
             commands::submit_battle_log,
             commands::dismiss_shield,
-            commands::set_tab_expanded,
+            commands::set_drawer_open,
         ])
         // Hidden overlay windows would otherwise keep the app alive with no way back in.
         .on_window_event(|window, event| {

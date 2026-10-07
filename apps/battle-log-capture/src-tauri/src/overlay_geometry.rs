@@ -1,8 +1,7 @@
-//! Pure overlay geometry: where the capture tab and Continue shield sit for a
-//! given game window. All values are in points (window geometry units), never
+//! Pure overlay geometry: where the capture drawer and Continue shield sit for
+//! a given game window. All values are in points (window geometry units), never
 //! captured-frame pixels.
 
-use crate::buttons::battle_log_region;
 use crate::coords::frame_to_point_scale;
 use crate::ports::{Frame, TextMatch, WindowInfo};
 
@@ -16,53 +15,13 @@ pub struct ScreenRect {
     pub height: f64,
 }
 
-/// Where the capture tab is anchored on the game window.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TabAnchor {
-    Corner,
-    Center,
-    CenterTucked,
-}
-
-pub const TAB_INSET_PT: f64 = 12.0;
-pub const TAB_COLLAPSED_PT: (f64, f64) = (120.0, 28.0);
-pub const TAB_EXPANDED_PT: (f64, f64) = (360.0, 220.0);
-pub const TAB_TUCKED_PT: (f64, f64) = (120.0, 8.0);
-pub const SHIELD_PAD_PT: (f64, f64) = (16.0, 10.0);
-/// Big enough for the shield's message and Skip button, whatever the label width.
-pub const SHIELD_MIN_PT: (f64, f64) = (240.0, 44.0);
-
-/// Screen rect for the capture tab.
-pub fn tab_rect(game: &WindowInfo, anchor: TabAnchor, expanded: bool) -> ScreenRect {
-    let (gx, gy) = (f64::from(game.x), f64::from(game.y));
-    let (gw, gh) = (f64::from(game.width), f64::from(game.height));
-    let (width, height) = match (anchor, expanded) {
-        (_, true) => TAB_EXPANDED_PT,
-        (TabAnchor::CenterTucked, false) => TAB_TUCKED_PT,
-        (_, false) => TAB_COLLAPSED_PT,
-    };
-    let bottom = gy + gh;
-    let center_x = gx + (gw - width) / 2.0;
-    if expanded && anchor != TabAnchor::Corner {
-        // Expanded on the results screen: sit above the Battle Log tab so it stays clickable.
-        let clear_bottom = gy + gh * f64::from(battle_log_region().y0) - TAB_INSET_PT;
-        return ScreenRect { x: center_x, y: (clear_bottom - height).max(gy), width, height };
-    }
-    match anchor {
-        TabAnchor::Corner => ScreenRect {
-            x: gx + gw - TAB_INSET_PT - width,
-            y: bottom - TAB_INSET_PT - height,
-            width,
-            height,
-        },
-        TabAnchor::Center => ScreenRect { x: center_x, y: bottom - TAB_INSET_PT - height, width, height },
-        TabAnchor::CenterTucked => ScreenRect { x: center_x, y: bottom - height, width, height },
-    }
-}
-
+pub const INSET_PT: f64 = 12.0;
 pub const HANDLE_PT: (f64, f64) = (140.0, 32.0);
 pub const DRAWER_MAX_WIDTH_PT: f64 = 380.0;
 pub const DRAWER_MAX_WIDTH_FRAC: f64 = 0.4;
+pub const SHIELD_PAD_PT: (f64, f64) = (16.0, 10.0);
+/// Big enough for the shield's message and Skip button, whatever the label width.
+pub const SHIELD_MIN_PT: (f64, f64) = (240.0, 44.0);
 
 /// Screen rect for the capture drawer window: the handle at the game's
 /// bottom-left when closed, a full-height left-edge drawer when open.
@@ -74,7 +33,7 @@ pub fn drawer_rect(game: &WindowInfo, open: bool) -> ScreenRect {
         return ScreenRect { x: gx, y: gy, width, height: gh };
     }
     let (width, height) = HANDLE_PT;
-    ScreenRect { x: gx + TAB_INSET_PT, y: gy + gh - TAB_INSET_PT - height, width, height }
+    ScreenRect { x: gx + INSET_PT, y: gy + gh - INSET_PT - height, width, height }
 }
 
 /// Window-local shield rect for an OCR'd Continue label: padded, at least
@@ -104,54 +63,6 @@ mod tests {
 
     fn game() -> WindowInfo {
         WindowInfo { title: "Pokemon TCG Live".into(), pid: 4242, x: 100, y: 50, width: 1280, height: 748 }
-    }
-
-    #[test]
-    fn corner_tab_sits_inset_from_bottom_right() {
-        let r = tab_rect(&game(), TabAnchor::Corner, false);
-        assert_eq!(r, ScreenRect { x: 1248.0, y: 758.0, width: 120.0, height: 28.0 });
-    }
-
-    #[test]
-    fn expanded_corner_tab_grows_up_and_left() {
-        let collapsed = tab_rect(&game(), TabAnchor::Corner, false);
-        let expanded = tab_rect(&game(), TabAnchor::Corner, true);
-        assert_eq!(expanded.width, 360.0);
-        assert_eq!(expanded.height, 220.0);
-        assert_eq!(expanded.x + expanded.width, collapsed.x + collapsed.width);
-        assert_eq!(expanded.y + expanded.height, collapsed.y + collapsed.height);
-    }
-
-    #[test]
-    fn collapsed_center_tab_sits_below_the_battle_log_region() {
-        let g = game();
-        let r = tab_rect(&g, TabAnchor::Center, false);
-        assert_eq!(r.x, 680.0);
-        let top_frac = (r.y - f64::from(g.y)) / f64::from(g.height);
-        assert!(top_frac > f64::from(crate::buttons::battle_log_region().y1), "tab top {top_frac} must be below the Battle Log tab");
-    }
-
-    #[test]
-    fn expanded_center_tabs_sit_above_the_battle_log_region() {
-        let g = game();
-        let region_top = f64::from(g.y) + f64::from(g.height) * f64::from(crate::buttons::battle_log_region().y0);
-        for anchor in [TabAnchor::Center, TabAnchor::CenterTucked] {
-            let r = tab_rect(&g, anchor, true);
-            assert_eq!((r.x, r.width, r.height), (560.0, 360.0, 220.0));
-            assert!(r.y + r.height <= region_top, "{anchor:?} bottom {} must clear the Battle Log tab at {region_top}", r.y + r.height);
-        }
-    }
-
-    #[test]
-    fn expanded_center_tab_stays_inside_a_short_window() {
-        let g = WindowInfo { title: "x".into(), pid: 4242, x: 0, y: 40, width: 800, height: 300 };
-        assert_eq!(tab_rect(&g, TabAnchor::Center, true).y, 40.0);
-    }
-
-    #[test]
-    fn tucked_tab_is_a_sliver_flush_with_the_bottom() {
-        let r = tab_rect(&game(), TabAnchor::CenterTucked, false);
-        assert_eq!(r, ScreenRect { x: 680.0, y: 790.0, width: 120.0, height: 8.0 });
     }
 
     #[test]

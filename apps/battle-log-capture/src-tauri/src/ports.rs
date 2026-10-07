@@ -2,7 +2,7 @@
 /// signatures; concrete implementations (xcap window lookup and capture, Vision
 /// OCR, filesystem save, Tauri overlay windows) are wired behind these so the
 /// core stays unit-testable without a live game.
-use crate::overlay_geometry::{ScreenRect, TabAnchor};
+use crate::overlay_geometry::ScreenRect;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WindowInfo {
@@ -44,12 +44,12 @@ pub enum OverlayError {
     Window { label: &'static str, reason: String },
 }
 
-/// Shows, moves, and hides the capture tab and Continue shield windows.
+/// Shows, moves, and hides the capture drawer and Continue shield windows.
 pub trait OverlayPresenter: Send + Sync {
-    fn show_tab(&self, game: &WindowInfo, anchor: TabAnchor) -> Result<(), OverlayError>;
-    /// Resize the tab for its expanded/collapsed content at its current anchor.
-    fn set_tab_expanded(&self, expanded: bool) -> Result<(), OverlayError>;
-    fn hide_tab(&self) -> Result<(), OverlayError>;
+    fn show_drawer(&self, game: &WindowInfo) -> Result<(), OverlayError>;
+    /// Resize the drawer window for the handle (closed) or the drawer (open).
+    fn set_drawer_open(&self, open: bool) -> Result<(), OverlayError>;
+    fn hide_drawer(&self) -> Result<(), OverlayError>;
     /// `local` is window-local; the presenter offsets it by the game origin.
     fn show_shield(&self, game: &WindowInfo, local: ScreenRect) -> Result<(), OverlayError>;
     fn hide_shield(&self) -> Result<(), OverlayError>;
