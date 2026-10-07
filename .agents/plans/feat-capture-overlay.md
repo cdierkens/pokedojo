@@ -2626,7 +2626,7 @@ OCR ~2.1s. Continue measured at x 0.470–0.531, y 0.939–0.961.
 | 25 | Adding the paste box to App | ⬜ |
 | 26 | Building the slide-out drawer | ⬜ |
 
-## Task 16: Adding focus tracking
+## Task 16: Adding focus tracking ✅
 
 **Files:** `RS/src/focus.rs` (new), `RS/src/lib.rs`
 
@@ -2734,7 +2734,7 @@ git add -A apps/battle-log-capture && git commit -m "feat(capture): add focus tr
 
 ---
 
-## Task 17: Adding the game pid to WindowInfo
+## Task 17: Adding the game pid to WindowInfo ✅
 
 **Files:** `RS/src/ports.rs`, `RS/src/platform/window.rs`, `RS/src/overlay_geometry.rs`, `RS/src/engine.rs`
 
@@ -2813,7 +2813,7 @@ git add -A apps/battle-log-capture && git commit -m "feat(capture): record the g
 
 ---
 
-## Task 18: Enumerating windows once per poll
+## Task 18: Enumerating windows once per poll ✅
 
 **Files:** `RS/src/platform/window.rs` (replace)
 
@@ -2910,7 +2910,7 @@ git add -A apps/battle-log-capture && git commit -m "perf(capture): find and cap
 
 ---
 
-## Task 19: Cropping the Continue lookup
+## Task 19: Cropping the Continue lookup ✅
 
 **Files:** `RS/src/buttons.rs`, `RS/src/detection.rs`
 
@@ -3001,7 +3001,7 @@ git add -A apps/battle-log-capture && git commit -m "perf(capture): OCR only the
 
 ---
 
-## Task 20: Adding drawer geometry
+## Task 20: Adding drawer geometry ✅
 
 **Files:** `RS/src/overlay_geometry.rs`
 
@@ -3091,7 +3091,7 @@ git add -A apps/battle-log-capture && git commit -m "feat(capture): add bottom-l
 
 ---
 
-## Task 21: Reading the active app on macOS
+## Task 21: Reading the active app on macOS ✅
 
 **Files:** `RS/src/platform/focus.rs` (new), `RS/src/platform/mod.rs`, `RS/Cargo.toml`
 
@@ -3169,7 +3169,7 @@ git add -A apps/battle-log-capture && git commit -m "feat(capture): read the act
 
 ---
 
-## Task 22: Replacing the tab with the drawer in a faster, focus-gated engine
+## Task 22: Replacing the tab with the drawer in a faster, focus-gated engine ✅
 
 **Files:** `RS/src/overlay_geometry.rs` (replace), `RS/src/engine.rs` (replace), `RS/src/overlay_state.rs`,
 `RS/src/ports.rs`, `RS/src/platform/overlay.rs`, `RS/src/commands.rs`, `RS/src/lib.rs`,
@@ -4160,7 +4160,7 @@ git add -A apps/battle-log-capture && git commit -m "feat(capture): drive a focu
 
 ---
 
-## Task 23: Making the main window optional
+## Task 23: Making the main window optional ✅
 
 **Files:** `RS/tauri.conf.json`, `RS/src/lib.rs`
 
@@ -4280,7 +4280,7 @@ git add -A apps/battle-log-capture && git commit -m "feat(capture): hide the mai
 
 ---
 
-## Task 24: Adding the paste and drawer reducers
+## Task 24: Adding the paste and drawer reducers ✅
 
 **Files:** `UI/src/lib/paste-box.test.ts` (new), `UI/src/lib/paste-box.ts` (new),
 `UI/src/lib/capture-drawer.test.ts` (new), `UI/src/lib/capture-drawer.ts` (new)
@@ -4450,7 +4450,7 @@ git add -A apps/battle-log-capture && git commit -m "feat(capture-ui): add paste
 
 ---
 
-## Task 25: Adding the paste box to App
+## Task 25: Adding the paste box to App ✅
 
 **Files:** `UI/src/lib/use-overlay-state.ts` (new), `UI/src/components/PasteBox.tsx` (new), `UI/src/App.tsx`
 
@@ -4584,7 +4584,7 @@ git add -A apps/battle-log-capture && git commit -m "feat(capture-ui): put the p
 
 ---
 
-## Task 26: Building the slide-out drawer
+## Task 26: Building the slide-out drawer ✅
 
 **Files:** `UI/src/overlay/CaptureDrawer.tsx` (new), `UI/src/main.tsx`; delete
 `UI/src/overlay/CaptureTab.tsx`, `UI/src/lib/capture-tab.ts`, `UI/src/lib/capture-tab.test.ts`
