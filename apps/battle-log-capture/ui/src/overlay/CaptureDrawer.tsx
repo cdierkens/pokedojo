@@ -5,12 +5,14 @@ import { App } from "../App";
 import { nextDrawerOpen } from "../lib/capture-drawer";
 import { setDrawerOpen } from "../lib/tauri";
 import { useOverlayState } from "../lib/use-overlay-state";
+import { useSettings } from "../lib/use-settings";
 
 /** Matches the panel's `duration-200` slide. */
 const SLIDE_MS = 200;
 
 export function CaptureDrawer() {
   const { error: bridgeError, state } = useOverlayState();
+  const prompts = useSettings().settings?.prompt_after_match ?? true;
   const [open, setOpen] = useState(false);
   // `mounted` renders the panel and `shown` slides it in. The window grows before the
   // slide-in and shrinks after the slide-out, so no transparent area blocks the game.
@@ -23,8 +25,8 @@ export function CaptureDrawer() {
     if (state === null) return;
     const previous = previousState.current;
     previousState.current = state;
-    setOpen((current) => nextDrawerOpen(previous, state, current));
-  }, [state]);
+    setOpen((current) => nextDrawerOpen(previous, state, current, prompts));
+  }, [prompts, state]);
 
   useEffect(() => {
     if (open) {

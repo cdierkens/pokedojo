@@ -19,6 +19,7 @@ use crate::platform::ocr::VisionTextRecognizer;
 use crate::platform::permission::ScreenRecordingAccess;
 use crate::platform::window::XcapGame;
 use crate::ports::{FrameCapturer, OverlayPresenter, ScreenCaptureAccess, WindowInfo, WindowProvider};
+use crate::settings::{self, SharedSettings};
 
 /// Sleep between polls while the game window exists. A release-build poll does
 /// ~100ms of find + capture + region OCR, so results show ~150ms after the label.
@@ -44,6 +45,8 @@ pub struct EngineCtx {
     focus: FocusTracker,
     own_pid: u32,
     polls: u32,
+    /// `prompt_after_match`: the shield (and its Continue lookup) only run when on.
+    prompts: bool,
     overlay_error: Option<String>,
     rendered_drawer: Option<WindowInfo>,
     rendered_shield: Option<(WindowInfo, ScreenRect)>,
@@ -57,6 +60,7 @@ impl EngineCtx {
             focus: FocusTracker::new(),
             own_pid,
             polls: 0,
+            prompts: true,
             overlay_error: None,
             rendered_drawer: None,
             rendered_shield: None,
@@ -66,6 +70,10 @@ impl EngineCtx {
     /// The last overlay window failure, cleared once rendering succeeds.
     pub fn overlay_error(&self) -> Option<&str> {
         self.overlay_error.as_deref()
+    }
+
+    pub fn set_prompts(&mut self, on: bool) {
+        self.prompts = on;
     }
 
     pub fn apply(&mut self, event: OverlayEvent) {
@@ -126,7 +134,7 @@ impl EngineCtx {
     }
 
     fn needs_continue(&self) -> bool {
-        matches!(self.state, OverlayState::Results { shield: ShieldStatus::Up, continue_rect: None })
+        self.prompts && matches!(self.state, OverlayState::Results { shield: ShieldStatus::Up, continue_rect: None })
     }
 
     pub fn render<P: OverlayPresenter + ?Sized>(&mut self, window: Option<&WindowInfo>, presenter: &P) {
@@ -143,7 +151,7 @@ impl EngineCtx {
                 Err(e) => error = Some(e.to_string()),
             }
         }
-        let shield = window.zip(self.state.shield_rect(true)).map(|(w, r)| (w.clone(), r));
+        let shield = window.zip(self.state.shield_rect(self.prompts)).map(|(w, r)| (w.clone(), r));
         if shield != self.rendered_shield {
             let result = match &shield {
                 Some((w, rect)) => presenter.show_shield(w, *rect),
@@ -170,6 +178,7 @@ pub fn run(
     state_cell: Arc<Mutex<OverlayState>>,
     presenter: Arc<dyn OverlayPresenter>,
     inbox: Receiver<OverlayEvent>,
+    settings: SharedSettings,
 ) {
     let game = XcapGame::new(crate::title::GAME_TITLE_HINT);
     let probe = OcrResultsProbe::new(VisionTextRecognizer);
@@ -184,6 +193,7 @@ pub fn run(
         while let Ok(event) = inbox.try_recv() {
             ctx.apply(event);
         }
+        ctx.set_prompts(settings::current(&settings).prompt_after_match);
         let mut window_present = false;
         if screen_access.is_authorized() {
             permission_requested = false;
@@ -430,6 +440,32 @@ mod tests {
         poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
         poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
         ctx.apply(OverlayEvent::LogSaved);
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        assert_eq!(presenter.calls()[2..], ["hide_shield"]);
+    }
+
+    #[test]
+    fn prompts_off_skip_the_shield_and_the_continue_lookup() {
+        let presenter = RecordingPresenter::default();
+        let probe = results_screen();
+        let mut ctx = ctx();
+        ctx.set_prompts(false);
+        for _ in 0..3 {
+            poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        }
+        assert_eq!(ctx.state.name(), "Results");
+        assert_eq!(presenter.calls(), vec!["show_drawer"]);
+        assert_eq!(probe.continue_calls.get(), 0);
+    }
+
+    #[test]
+    fn turning_prompts_off_lowers_a_raised_shield() {
+        let presenter = RecordingPresenter::default();
+        let probe = results_screen();
+        let mut ctx = ctx();
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        ctx.set_prompts(false);
         poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
         assert_eq!(presenter.calls()[2..], ["hide_shield"]);
     }

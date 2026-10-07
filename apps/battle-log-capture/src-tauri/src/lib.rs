@@ -68,7 +68,7 @@ pub fn run() {
             let (events, inbox) = mpsc::channel();
             app.manage(events);
             let handle = app.handle().clone();
-            std::thread::spawn(move || engine::run(handle, state_cell, presenter, inbox));
+            std::thread::spawn(move || engine::run(handle, state_cell, presenter, inbox, shared));
             Ok(())
         })
         .build(tauri::generate_context!())
