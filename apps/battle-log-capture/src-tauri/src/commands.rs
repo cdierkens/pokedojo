@@ -17,6 +17,11 @@ use crate::settings::{self, Settings, SharedSettings};
 use crate::sink::{LogSink, SubmitError, SubmitOutcome};
 use crate::tray::TrayHandles;
 
+#[tauri::command]
+pub fn is_first_run() -> bool {
+    !settings::exists()
+}
+
 /// Broadcast so every window and the tray reflect the latest settings.
 pub const SETTINGS_CHANGED_EVENT: &str = "settings://changed";
 

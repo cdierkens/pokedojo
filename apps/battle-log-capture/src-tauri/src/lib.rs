@@ -52,6 +52,7 @@ pub fn run() {
             commands::reveal_log,
             commands::pick_output_dir,
             commands::get_diagnostics,
+            commands::is_first_run,
             commands::set_drawer_open,
         ])
         // The drawer is the everyday UI; closing the main window only hides it (⌘Q quits).
@@ -70,7 +71,7 @@ pub fn run() {
             app.manage(state_cell.clone());
             let presenter: Arc<dyn OverlayPresenter> = Arc::new(TauriOverlayPresenter::new(app.handle())?);
             app.manage(presenter.clone());
-            if !ScreenRecordingAccess.is_authorized() {
+            if !settings::exists() || !ScreenRecordingAccess.is_authorized() {
                 show_main(app.handle());
             }
             let shared: SharedSettings = Arc::new(RwLock::new(settings::load()));

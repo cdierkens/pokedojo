@@ -64,6 +64,11 @@ pub fn settings_path() -> PathBuf {
     base_dir().join("settings.json")
 }
 
+/// No settings file yet means first-run setup hasn't finished.
+pub fn exists() -> bool {
+    settings_path().exists()
+}
+
 pub fn load() -> Settings {
     fs::read_to_string(settings_path())
         .ok()

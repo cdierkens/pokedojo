@@ -48,4 +48,5 @@ export const undoLastSave = (path: string) => invoke<void>("undo_last_save", { p
 export const revealLog = (fileName: string) => invoke<void>("reveal_log", { fileName });
 export const pickOutputDir = () => invoke<null | string>("pick_output_dir");
 export const getDiagnostics = () => invoke<string>("get_diagnostics");
+export const isFirstRun = () => invoke<boolean>("is_first_run");
 export const setDrawerOpen = (open: boolean) => invoke<void>("set_drawer_open", { open });
