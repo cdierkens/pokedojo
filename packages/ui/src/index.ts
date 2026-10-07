@@ -26,6 +26,7 @@ export * from "./components/ResultCount";
 export * from "./components/Select";
 export * from "./components/Skeleton";
 export * from "./components/Switch";
+export * from "./components/Tabs";
 export * from "./components/Textarea";
 export * from "./components/ToggleChipGroup";
 export * from "./components/Typography";
