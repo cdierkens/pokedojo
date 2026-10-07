@@ -36,5 +36,9 @@ export const readLog = (fileName: string) => invoke<string>("read_log", { fileNa
 
 export const getCaptureState = () => invoke<string>("get_capture_state");
 export const submitBattleLog = (text: string) => invoke<SubmitOutcome>("submit_battle_log", { text });
+export type ClipboardAccess = "allowed" | "ask" | "default" | "denied";
+
 export const dismissShield = () => invoke<void>("dismiss_shield");
+export const getClipboardAccess = () => invoke<ClipboardAccess>("get_clipboard_access");
+export const requestClipboardAccess = () => invoke<ClipboardAccess>("request_clipboard_access");
 export const setDrawerOpen = (open: boolean) => invoke<void>("set_drawer_open", { open });

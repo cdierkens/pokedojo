@@ -4,7 +4,9 @@ use std::sync::{Arc, Mutex};
 
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::clipboard::{ClipboardAccess, ClipboardProbe};
 use crate::logs::{self, LogSummary};
+use crate::platform::clipboard::SystemClipboard;
 use crate::overlay_state::{OverlayEvent, OverlayState};
 use crate::ports::OverlayPresenter;
 use crate::settings::{self, Settings, SharedSettings};
@@ -75,6 +77,19 @@ fn shield_event(outcome: &SubmitOutcome) -> Option<OverlayEvent> {
         SubmitOutcome::Saved { .. } => Some(OverlayEvent::LogSaved),
         SubmitOutcome::AlreadySaved => None,
     }
+}
+
+#[tauri::command]
+pub fn get_clipboard_access() -> ClipboardAccess {
+    SystemClipboard.access()
+}
+
+/// Reads once, discarding the text, so macOS shows its paste alert now — while the player is
+/// turning the setting on — instead of mid-match. Async: off the main thread while it waits.
+#[tauri::command]
+pub async fn request_clipboard_access() -> ClipboardAccess {
+    let _ = SystemClipboard.read_text();
+    SystemClipboard.access()
 }
 
 #[tauri::command]

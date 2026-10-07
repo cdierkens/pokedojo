@@ -41,6 +41,8 @@ pub fn run() {
             commands::get_capture_state,
             commands::submit_battle_log,
             commands::dismiss_shield,
+            commands::get_clipboard_access,
+            commands::request_clipboard_access,
             commands::set_drawer_open,
         ])
         // The drawer is the everyday UI; closing the main window only hides it (⌘Q quits).

@@ -1,3 +1,4 @@
+pub mod clipboard;
 pub mod focus;
 pub mod frame;
 pub mod ocr;
