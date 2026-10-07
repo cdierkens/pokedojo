@@ -1,9 +1,11 @@
-# Battle-log Capture Overlay (Capture Tab + Continue Shield)
+# Battle-log Capture Overlay (Capture Drawer + Continue Shield)
 
-> **Status:** Implemented (plan Tasks 1–14 + review fixes); live-game verification (Task 15) pending
+> **Status:** Revision 2 (live-test feedback, 2026-10-06): tab → bottom-left capture drawer
+> holding the whole UI, shown only while the game is active; detection latency fixes.
+> Revision 1 implemented (plan Tasks 1–14 + review fixes).
 > **Plan:** `.agents/plans/feat-capture-overlay.md`
 > **ADR:** `docs/adr/0013-battle-log-capture-overlay-no-automation.md`
-> **Glossary:** **Capture tab**, **Continue shield**, **Battle-log capture** in `CONTEXT.md`
+> **Glossary:** **Capture drawer**, **Continue shield**, **Battle-log capture** in `CONTEXT.md`
 
 ## Problem
 
@@ -16,12 +18,17 @@ game, which the Pokémon Terms of Use §3(iii) forbids.
 
 ## Decision Summary
 
-- **Player-driven.** The player clicks Export in-game and pastes into the **capture tab**. The
-  app never sends input to the game and never polls the clipboard.
+- **Player-driven.** The player clicks Export in-game and pastes into the **capture drawer**.
+  The app never sends input to the game and never polls the clipboard.
+- **One UI, two hosts.** The drawer slides out from the bottom-left of the game window and holds
+  the whole app (paste box, start/stop, status, logs, settings). The main window renders the same
+  UI, is hidden at launch, and opens from the Dock icon.
+- **Only over the active game.** Drawer and shield show only while PTCGL is the active app (or
+  our own overlay is, having come from the game).
 - **Forcing function.** On the results screen, a **Continue shield** covers Continue until a
   battle log is saved or the player dismisses it (see the stale-paste limitation below).
 - **Read-only detection.** The existing results-screen OCR is kept *only* to raise/lower the
-  shield and move the tab. Screen Recording is the only permission.
+  shield and auto-open the drawer. Screen Recording is the only permission.
 - **Local save in v1.** Submit validates and writes the log via the existing `FsLogStore`.
   The submit path is a port so upload can be added later without UI changes.
 
@@ -60,56 +67,75 @@ Every other (state, event) pair is a no-op. Display names (status events and
 `get_capture_state`): `Stopped`, `PermissionRequired`, `NoWindow`, `InMatch`, `Results`,
 `Saved`, `Dismissed`.
 
-| State | Capture tab | Continue shield |
+| State | Drawer handle | Continue shield |
 |---|---|---|
 | Stopped / PermissionRequired / NoWindow | hidden | hidden |
-| InMatch | `Corner` | hidden |
-| Results { Up } | `Center` | shown once `continue_rect` is located |
-| Results { Dismissed } | `Center` | hidden |
-| Results { Saved } | `CenterTucked` | hidden |
+| InMatch | shown | hidden |
+| Results { Up } | shown; drawer auto-opens once on entry | shown once `continue_rect` is located |
+| Results { Dismissed } / Results { Saved } | shown | hidden |
+
+Every "shown" above additionally requires **game focus** (see Visibility).
+
+### Visibility (game focus)
+
+- The engine reads the active application's process id each poll via
+  `NSWorkspace.activeApplication` (real-time from a background thread; `frontmostApplication`
+  goes stale off the main run loop) and compares it with the game window's pid and our own pid.
+- Pure `FocusTracker` (`focus.rs`): overlays are visible when the active pid is the game's, or is
+  ours *and* the last non-us active pid was the game's (so clicking into the drawer to paste
+  keeps it up). Any other active app hides the handle, drawer, and shield. Detection keeps
+  running while hidden.
+- No new permission: the active app's pid needs none.
 
 ### Detection (engine loop, read-only)
 
 OCR sits behind a `ResultsProbe` port (`detection.rs`) so the engine is testable with fakes.
 
-- Poll every 120ms while a game window exists; 1s otherwise; 5s while permission is missing.
+- Poll every **50ms** while a game window exists; 1s otherwise; 5s while permission is missing.
+  Each poll enumerates windows **once**: a single `XcapGame` both finds the game window and
+  captures it from the cached handle.
 - **Results appear** only when the results-screen Battle Log tab is found (`battle_log_region`
   crop; every 15th poll a full-frame sweep filtered by `is_results_screen_tab`).
+- **Render first.** On the poll where results appear, the engine renders immediately and returns;
+  the Continue lookup starts on the next poll, so OCR never delays the drawer opening.
 - **Results stay present** while the tab *or* the Battle Log drawer title
   (`drawer_title_region`) is visible. The drawer alone never makes results appear — it can
   also be opened mid-match — but it keeps them present, because opening the drawer to Export
   can hide the results-screen tab.
 - **Results gone** = neither signal for 3 consecutive polls.
-- **Continue location**: while `Results { Up, None }`, every 4th poll runs full-frame OCR for
-  `continue_needles()`; the first match becomes a **window-local** shield rect (frame px →
-  points, padded, enforced minimum size, centered on the label), so it follows window moves.
+- **Continue location**: while `Results { Up, None }`, every poll OCRs only `continue_region`
+  (window fractions x 0.40–0.60, y 0.90–1.00; measured live: label at x 0.470–0.531,
+  y 0.939–0.961) and maps the match back to frame coordinates; it becomes a **window-local**
+  shield rect (frame px → points, padded, minimum size, centered on the label).
+- Measured cost per poll (release, 2560×1496 Retina): find ~25ms, capture ~40ms, region OCR
+  ~40ms. Debug builds are ~4× slower on capture and ~8× on full-frame OCR — test with release.
 
-### Capture tab
+### Capture drawer
 
-- Frameless, transparent, always-on-top webview window `capture-tab`, sized to its content and
-  resized on expand/collapse (`set_tab_expanded`) so it never covers more of the game than it
-  shows.
-  - **Corner:** bottom-right of the game window, inset 12pt.
-  - **Center:** bottom-center, inset 12pt; collapsed it sits below `battle_log_region` (y > 0.86
-    of the window), and expanded it sits above it (bottom edge 12pt above y = 0.76, clamped to
-    the window top), so it never covers the results-screen Battle Log tab. The same applies
-    when the tucked tab is expanded.
-  - **CenterTucked:** a sliver flush with the bottom edge.
-- Collapsed: a labelled tab ("Save battle log"; a bare positive-tone sliver when tucked). Click
-  → expands to `Field` + `Textarea` + Save + Close.
-- Save → `Button isLoading` → `submit_battle_log`:
+- Frameless, transparent, always-on-top webview window `capture-drawer`, sized to what it shows
+  (a transparent webview still swallows clicks): the **handle** when closed, the **drawer** when
+  open (`set_drawer_open`).
+  - **Handle:** 140×32pt at the game window's bottom-left, inset 12pt.
+  - **Drawer:** flush with the game window's left edge, full window height,
+    width `min(380pt, 40% of the window width)`.
+  - Open: the window grows to the drawer rect, then the panel slides in from the left (CSS
+    transform, 200ms). Close: slide out, then shrink to the handle.
+- Contents (same `App` as the main window): the paste box on top, then start/stop, status,
+  logs, settings; a Close button in the drawer header. Esc closes it.
+- **Auto-open:** on entering `Results`, the drawer opens to the paste box once, without taking
+  focus (the player clicks the box, then ⌘V). If they close it while the shield is up it stays
+  closed until the next results screen. After a save it closes.
+- Paste box behaviour (unchanged from revision 1):
   - blank → inline field error, no call.
-  - not a battle log (`looks_like_battle_log`) → inline field error, stays expanded.
+  - not a battle log (`looks_like_battle_log`) → inline field error.
   - duplicate (`SeenHashes`, by trimmed text) → success only if this match is already `Saved`;
-    otherwise an inline "already saved — export this match's log" error and the shield stays
-    up (a stale clipboard from the previous match must not drop it).
-  - saved → collapse; engine receives `LogSaved` (shield lowers, tab tucks).
+    otherwise an inline "already saved — export this match's log" error and the shield stays up.
+  - saved → engine receives `LogSaved` (shield lowers), drawer closes, handle shows a saved tone.
   - **Known limitation:** any *unseen* valid battle log (e.g. an older match never saved this
     session) is accepted and drops the shield. There is no read-only way to tie a pasted log to
     the current match.
-  - store failure → inline field error with the message, stays expanded.
-- Close or Esc **only collapses the tab**. It never dismisses the shield (the player may close
-  the tab to go click Export).
+  - store failure → inline field error with the message.
+- Closing the drawer never dismisses the shield (the player may close it to go click Export).
 
 ### Continue shield
 
@@ -118,13 +144,20 @@ OCR sits behind a `ResultsProbe` port (`detection.rs`) so the engine is testable
   button → `dismiss_shield` → `Dismissed` (the escape hatch).
 - Minimum size 240×44pt, centered on the located Continue label; padding 16×10pt.
 
+### Main window
+
+- Renders the same `App`. Hidden at launch (`visible: false`), except when Screen Recording is
+  not yet granted (it must explain the permission). Clicking the Dock icon (`RunEvent::Reopen`)
+  shows it. Closing it **hides** it; the app quits from ⌘Q / the Dock.
+
 ### Window anchoring
 
 - The engine re-reads game window bounds every poll and calls the presenter only when the
-  (window bounds, anchor/rect) pair changes. Overlays hide when the game window is not found.
+  (window bounds, visibility, rect) pair changes. Overlays hide when the game window is not
+  found or not focused.
 - Both overlay windows: `decorations(false)`, `transparent(true)`, `always_on_top(true)`,
   `skip_taskbar(true)`, `shadow(false)`, `resizable(false)`, `focused(false)`,
-  `accept_first_mouse(true)`, `visible_on_all_workspaces(true)`, created hidden; the tab is
+  `accept_first_mouse(true)`, `visible_on_all_workspaces(true)`, created hidden; the drawer is
   focusable (it takes ⌘V), the shield is `focusable(false)`. Requires the `macos-private-api`
   tauri feature and `app.macOSPrivateApi: true`.
 - Showing an overlay is one main-thread AppKit call that the presenter waits on: level
@@ -134,15 +167,15 @@ OCR sits behind a `ResultsProbe` port (`detection.rs`) so the engine is testable
 
 ## Interfaces
 
-Errors derive `thiserror::Error` (new dependency; the crate uses `String` errors today).
+Errors derive `thiserror::Error`. `WindowInfo` gains `pid: u32` (the game process, for focus).
 
 ```rust
 // overlay_geometry.rs
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ScreenRect { pub x: f64, pub y: f64, pub width: f64, pub height: f64 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TabAnchor { Corner, Center, CenterTucked }
-pub fn tab_rect(game: &WindowInfo, anchor: TabAnchor, expanded: bool) -> ScreenRect;
+/// Handle at bottom-left when closed; full-height left-edge drawer when open.
+pub fn drawer_rect(game: &WindowInfo, open: bool) -> ScreenRect;
 /// Window-local shield rect for an OCR'd Continue label.
 pub fn shield_rect(game: &WindowInfo, frame: &Frame, m: &TextMatch) -> ScreenRect;
 pub fn to_screen(game: &WindowInfo, local: ScreenRect) -> ScreenRect;
@@ -159,7 +192,7 @@ pub enum OverlayEvent {
 }
 pub fn transition(state: OverlayState, event: OverlayEvent) -> OverlayState;
 impl OverlayState {
-    pub fn tab_anchor(&self) -> Option<TabAnchor>;
+    pub fn drawer_visible(&self) -> bool;
     pub fn shield_rect(&self) -> Option<ScreenRect>;
     pub fn name(&self) -> &'static str;
 }
@@ -177,7 +210,15 @@ pub trait ResultsProbe {
     fn drawer_open(&self, frame: &Frame) -> bool;
     fn find_continue(&self, frame: &Frame) -> Option<TextMatch>;
 }
-pub struct OcrResultsProbe<T: TextRecognizer>;
+pub struct OcrResultsProbe<T: TextRecognizer>; // find_continue OCRs only continue_region
+
+// focus.rs
+pub trait FocusProbe { fn active_pid(&self) -> Option<u32>; }
+pub struct FocusTracker { /* last_external: Option<u32> */ }
+impl FocusTracker {
+    /// Visible when the game is active, or we are and the game was active before us.
+    pub fn observe(&mut self, active: Option<u32>, game_pid: u32, own_pid: u32) -> bool;
+}
 
 // ports.rs
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -188,9 +229,9 @@ pub enum OverlayError {
     Window { label: &'static str, reason: String },
 }
 pub trait OverlayPresenter: Send + Sync {
-    fn show_tab(&self, game: &WindowInfo, anchor: TabAnchor) -> Result<(), OverlayError>;
-    fn set_tab_expanded(&self, expanded: bool) -> Result<(), OverlayError>;
-    fn hide_tab(&self) -> Result<(), OverlayError>;
+    fn show_drawer(&self, game: &WindowInfo) -> Result<(), OverlayError>;
+    fn set_drawer_open(&self, open: bool) -> Result<(), OverlayError>;
+    fn hide_drawer(&self) -> Result<(), OverlayError>;
     fn show_shield(&self, game: &WindowInfo, local: ScreenRect) -> Result<(), OverlayError>;
     fn hide_shield(&self) -> Result<(), OverlayError>;
 }
@@ -208,7 +249,7 @@ pub struct StoreLogSink<S: LogStore>;
 // commands.rs
 #[tauri::command] fn submit_battle_log(text: String) -> Result<SubmitOutcome, SubmitError>;
 #[tauri::command] fn dismiss_shield();
-#[tauri::command] fn set_tab_expanded(expanded: bool) -> Result<(), String>;
+#[tauri::command] fn set_drawer_open(open: bool) -> Result<(), String>;
 ```
 
 Engine → UI events: `capture-status` (existing, main window) and `overlay://state`
@@ -216,8 +257,9 @@ Engine → UI events: `capture-status` (existing, main window) and `overlay://st
 `mpsc` channel drained at the top of each poll.
 
 UI (`apps/battle-log-capture/ui`): `main.tsx` renders by window label — `main` → `App`,
-`capture-tab` → `CaptureTab`, `continue-shield` → `ContinueShield` (overlay windows get a
-transparent body). The tab's interaction state is a pure reducer (`lib/capture-tab.ts`, vitest);
+`capture-drawer` → `CaptureDrawer` (handle + sliding panel around `App`), `continue-shield` →
+`ContinueShield` (overlay windows get a transparent body). `App` gains the `PasteBox` on top.
+The paste/drawer interaction state is a pure reducer (`lib/capture-drawer.ts`, vitest);
 components compose `@pokedojo/ui` primitives (`Button isLoading`, `Field`, `Textarea`, `Callout`)
 per `docs/agents/ui-guidelines.md`.
 
@@ -227,26 +269,31 @@ per `docs/agents/ui-guidelines.md`.
   the main window's `StatusPanel` history as "Overlay window error — <reason>" (then "Overlay
   windows recovered"); detection keeps running.
 - The main window's logs browser refreshes when the overlay state becomes `Saved`.
-- Closing the main window exits the app (hidden overlay windows would otherwise keep it alive).
-- While Continue is unlocated, full-frame Continue OCR runs every 4th poll, not every poll.
-- Screen Recording not granted → main window shows the existing permission prompt; overlays
-  stay hidden (no detection, so no shield).
-- OCR miss → no shield; the corner tab is still always available, so a log can be pasted.
+- Closing the main window hides it; ⌘Q / Dock quits.
+- Screen Recording not granted → the main window is shown at launch with the existing
+  permission prompt; overlays stay hidden (no detection, so no shield).
+- OCR miss → no shield and no auto-open; the bottom-left handle is still available, so a log can
+  be pasted.
 
 ## Testing
 
 - `overlay_state::transition` — every documented transition plus no-op pairs.
 - `ResultsTracker` — the drawer alone never raises results but keeps them present.
 - `OcrResultsProbe` — region hit, full-sweep drawer-tab rejection, Continue lookup.
-- `tab_rect` / `shield_rect` — Retina (2x) and 1x, window origin offsets, minimum shield size,
-  collapsed center tab below `battle_log_region`.
+- `drawer_rect` / `shield_rect` — handle at bottom-left inset, drawer full-height with the
+  width cap, Retina (2x) and 1x, window origin offsets, minimum shield size.
+- `FocusTracker` — game active, us active after the game, us active after another app, other app.
+- `OcrResultsProbe::find_continue` — crops `continue_region` and maps matches back to frame px.
 - `StoreLogSink` — not-a-log, duplicate, save failure, success (fake `LogStore`).
 - `EngineCtx::poll` with fake `WindowProvider`/`FrameCapturer`/`ResultsProbe`/`OverlayPresenter`:
-  results appear → center tab + shield; drawer open → shield stays; save → shield down + tuck;
-  results gone → corner; window lost → all hidden; no redundant presenter calls.
-- UI: `tabReducer` transitions (vitest).
-- Manual: measure anchors against a live results screen; windowed + fullscreen game,
-  multi-monitor, window moved mid-match, ⌘V paste into the tab.
+  results appear → drawer shown and rendered before any Continue OCR; next poll → shield;
+  drawer open → shield stays; save → shield down; results gone → shield hidden; window lost or
+  game unfocused → all hidden; no redundant presenter calls.
+- UI: drawer reducer (auto-open once per results entry, close/saved) and outcome classification
+  (vitest).
+- Manual (release build): detection delay after the Battle Log label appears; drawer handle and
+  slide; focus gating when switching apps and when clicking into the drawer; Dock reopen;
+  windowed + fullscreen, multi-monitor, window moved mid-match, ⌘V into the paste box.
 
 ## Out of Scope (v1)
 
