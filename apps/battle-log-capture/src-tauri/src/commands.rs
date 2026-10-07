@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
 
 use crate::logs::{self, LogSummary};
 use crate::overlay_state::{OverlayEvent, OverlayState};
@@ -36,9 +36,13 @@ pub fn get_capture_running(running: State<'_, Arc<AtomicBool>>) -> bool {
     running.load(Ordering::Relaxed)
 }
 
+/// Broadcast so every window's Start/Stop control (main window and drawer) stays in sync.
+pub const CAPTURE_RUNNING_EVENT: &str = "capture://running";
+
 #[tauri::command]
-pub fn set_capture_running(running: bool, flag: State<'_, Arc<AtomicBool>>) {
+pub fn set_capture_running(running: bool, flag: State<'_, Arc<AtomicBool>>, app: AppHandle) -> Result<(), String> {
     flag.store(running, Ordering::Relaxed);
+    app.emit(CAPTURE_RUNNING_EVENT, running).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

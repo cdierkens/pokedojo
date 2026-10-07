@@ -1,11 +1,12 @@
 import { Button, Callout } from "@pokedojo/ui";
+import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 
 import { LogsBrowser } from "./components/LogsBrowser";
 import { PasteBox } from "./components/PasteBox";
 import { SettingsForm } from "./components/SettingsForm";
 import { StatusPanel } from "./components/StatusPanel";
-import { getCaptureRunning, setCaptureRunning } from "./lib/tauri";
+import { CAPTURE_RUNNING_EVENT, getCaptureRunning, setCaptureRunning } from "./lib/tauri";
 
 export function App() {
   const [error, setError] = useState<null | string>(null);
@@ -16,6 +17,12 @@ export function App() {
     void getCaptureRunning()
       .then(setRunning)
       .catch((err: unknown) => setError(String(err)));
+    // The other window (main or drawer) may toggle capture.
+    const unlisten = listen<boolean>(CAPTURE_RUNNING_EVENT, (event) => setRunning(event.payload));
+    unlisten.catch((err: unknown) => setError(String(err)));
+    return () => {
+      void unlisten.then((fn) => fn());
+    };
   }, []);
 
   const toggle = () => {

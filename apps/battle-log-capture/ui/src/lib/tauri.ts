@@ -24,6 +24,7 @@ export interface Settings {
 
 export type SubmitOutcome = { kind: "alreadySaved" } | { kind: "saved"; path: string };
 
+export const CAPTURE_RUNNING_EVENT = "capture://running";
 export const OVERLAY_STATE_EVENT = "overlay://state";
 
 export const getSettings = () => invoke<Settings>("get_settings");
