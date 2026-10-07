@@ -14,6 +14,8 @@ export interface LogSummary {
 }
 
 export interface OverlayStateEvent {
+  autosaved: boolean;
+  path: null | string;
   state: string;
 }
 

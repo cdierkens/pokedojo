@@ -9,17 +9,20 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 use tracing::{info, warn};
 
+use crate::clipboard::{ClipboardAccess, ClipboardError, ClipboardProbe, ClipboardWatch};
 use crate::detection::{OcrResultsProbe, ResultsChange, ResultsProbe, ResultsTracker};
 use crate::events::CaptureStatus;
 use crate::focus::{FocusProbe, FocusTracker};
 use crate::overlay_geometry::{shield_rect, ScreenRect};
 use crate::overlay_state::{transition, OverlayEvent, OverlayState, ShieldStatus};
+use crate::platform::clipboard::SystemClipboard;
 use crate::platform::focus::WorkspaceFocusProbe;
 use crate::platform::ocr::VisionTextRecognizer;
 use crate::platform::permission::ScreenRecordingAccess;
 use crate::platform::window::XcapGame;
 use crate::ports::{FrameCapturer, OverlayPresenter, ScreenCaptureAccess, WindowInfo, WindowProvider};
 use crate::settings::{self, SharedSettings};
+use crate::sink::{LogSink, SubmitError, SubmitOutcome};
 
 /// Sleep between polls while the game window exists. A release-build poll does
 /// ~100ms of find + capture + region OCR, so results show ~150ms after the label.
@@ -34,6 +37,9 @@ pub const OVERLAY_STATE_EVENT: &str = "overlay://state";
 #[derive(Debug, Clone, Serialize)]
 pub struct OverlayStatePayload {
     pub state: String,
+    /// The shield went down because of a clipboard auto-save; `path` backs its Undo.
+    pub autosaved: bool,
+    pub path: Option<String>,
 }
 
 /// Engine state between polls. Rendering is diffed so the presenter is only
@@ -49,6 +55,13 @@ pub struct EngineCtx {
     polls: u32,
     /// `prompt_after_match`: the shield (and its Continue lookup) only run when on.
     prompts: bool,
+    autosave: bool,
+    /// A failed or denied read; auto-save stays paused until the setting is turned back on.
+    autosave_error: Option<String>,
+    clipboard: ClipboardWatch,
+    /// Cleared once the shield leaves `Saved` (Undo, next match).
+    last_autosave: Option<String>,
+    game_focused: bool,
     overlay_error: Option<String>,
     rendered_drawer: Option<WindowInfo>,
     rendered_shield: Option<(WindowInfo, ScreenRect)>,
@@ -64,6 +77,11 @@ impl EngineCtx {
             own_pid,
             polls: 0,
             prompts: true,
+            autosave: false,
+            autosave_error: None,
+            clipboard: ClipboardWatch::new(),
+            last_autosave: None,
+            game_focused: false,
             overlay_error: None,
             rendered_drawer: None,
             rendered_shield: None,
@@ -77,6 +95,73 @@ impl EngineCtx {
 
     pub fn set_prompts(&mut self, on: bool) {
         self.prompts = on;
+    }
+
+    /// Turning the setting back on clears a paused session.
+    pub fn set_autosave(&mut self, on: bool) {
+        if on && !self.autosave {
+            self.autosave_error = None;
+        }
+        self.autosave = on;
+    }
+
+    pub fn autosave_error(&self) -> Option<&str> {
+        self.autosave_error.as_deref()
+    }
+
+    pub fn last_autosave(&self) -> Option<&str> {
+        self.last_autosave.as_deref()
+    }
+
+    /// Saves a battle log copied after the results screen appeared; returns the saved path.
+    pub fn autosave(&mut self, clipboard: &impl ClipboardProbe, sink: &dyn LogSink) -> Option<String> {
+        let shield = match self.state {
+            OverlayState::Results { shield, .. } => Some(shield),
+            _ => None,
+        };
+        if shield != Some(ShieldStatus::Saved) {
+            self.last_autosave = None;
+        }
+        if !self.autosave || self.autosave_error.is_some() || shield.is_none() {
+            self.clipboard.disarm();
+            return None;
+        }
+        let count = clipboard.change_count();
+        // Baseline on entering results; re-baseline while unfocused so other apps' copies are never read.
+        if !self.clipboard.is_armed() || !self.game_focused {
+            self.clipboard.arm(count);
+            return None;
+        }
+        if !self.clipboard.changed(count) || shield == Some(ShieldStatus::Saved) {
+            return None;
+        }
+        if clipboard.access() == ClipboardAccess::Denied {
+            self.autosave_error = Some(ClipboardError::Denied.to_string());
+            return None;
+        }
+        match clipboard.read_text() {
+            Ok(Some(text)) => self.submit_copied(&text, sink),
+            Ok(None) => None,
+            Err(e) => {
+                self.autosave_error = Some(e.to_string());
+                None
+            }
+        }
+    }
+
+    fn submit_copied(&mut self, text: &str, sink: &dyn LogSink) -> Option<String> {
+        match sink.submit(text) {
+            Ok(SubmitOutcome::Saved { path }) => {
+                self.apply(OverlayEvent::LogSaved);
+                self.last_autosave = Some(path.clone());
+                Some(path)
+            }
+            Ok(SubmitOutcome::AlreadySaved) | Err(SubmitError::NotABattleLog) => None,
+            Err(SubmitError::Store(e)) => {
+                warn!("clipboard auto-save couldn't store the log: {e}");
+                None
+            }
+        }
     }
 
     pub fn apply(&mut self, event: OverlayEvent) {
@@ -107,6 +192,7 @@ impl EngineCtx {
         let settled = self.last_bounds.is_none_or(|last| last == bounds);
         self.last_bounds = Some(bounds);
         let visible = focused && settled;
+        self.game_focused = focused;
         let shown = visible.then_some(&window);
         if let Some(frame) = frames.capture(&window) {
             self.polls = self.polls.wrapping_add(1);
@@ -188,21 +274,26 @@ pub fn run(
     presenter: Arc<dyn OverlayPresenter>,
     inbox: Receiver<OverlayEvent>,
     settings: SharedSettings,
+    sink: Arc<dyn LogSink>,
 ) {
     let game = XcapGame::new(crate::title::GAME_TITLE_HINT);
     let probe = OcrResultsProbe::new(VisionTextRecognizer);
     let focus = WorkspaceFocusProbe;
+    let clipboard = SystemClipboard;
     let screen_access = ScreenRecordingAccess;
     let mut permission_requested = false;
     let mut ctx = EngineCtx::new(OverlayState::NoWindow, std::process::id());
-    let mut published: Option<OverlayState> = None;
+    let mut published: Option<(OverlayState, Option<String>)> = None;
     let mut published_error: Option<String> = None;
+    let mut published_clipboard: Option<String> = None;
 
     loop {
         while let Ok(event) = inbox.try_recv() {
             ctx.apply(event);
         }
-        ctx.set_prompts(settings::current(&settings).prompt_after_match);
+        let current = settings::current(&settings);
+        ctx.set_prompts(current.prompt_after_match);
+        ctx.set_autosave(current.clipboard_autosave);
         let mut window_present = false;
         if screen_access.is_authorized() {
             permission_requested = false;
@@ -214,8 +305,10 @@ pub fn run(
             }
             ctx.pause(OverlayEvent::PermissionDenied, presenter.as_ref());
         }
-        publish(&app, &state_cell, &mut published, ctx.state);
+        ctx.autosave(&clipboard, sink.as_ref());
+        publish(&app, &state_cell, &mut published, ctx.state, ctx.last_autosave());
         publish_error(&app, &mut published_error, ctx.state, ctx.overlay_error());
+        publish_clipboard_error(&app, &mut published_clipboard, ctx.state, ctx.autosave_error());
         let sleep_ms = if window_present {
             POLL_FAST_MS
         } else if ctx.state == OverlayState::PermissionRequired {
@@ -227,20 +320,34 @@ pub fn run(
     }
 }
 
-fn publish(app: &AppHandle, state_cell: &Mutex<OverlayState>, published: &mut Option<OverlayState>, state: OverlayState) {
+fn publish(
+    app: &AppHandle,
+    state_cell: &Mutex<OverlayState>,
+    published: &mut Option<(OverlayState, Option<String>)>,
+    state: OverlayState,
+    autosaved: Option<&str>,
+) {
     if let Ok(mut cell) = state_cell.lock() {
         *cell = state;
     }
-    if *published == Some(state) {
+    if published.as_ref().is_some_and(|(s, p)| *s == state && p.as_deref() == autosaved) {
         return;
     }
-    *published = Some(state);
-    let status = CaptureStatus::new(state, status_message(state), None);
-    info!(state = %status.state, "{}", status.message);
-    if let Err(e) = app.emit(CAPTURE_STATUS_EVENT, &status) {
-        warn!("failed to emit capture status: {e}");
+    let state_changed = published.as_ref().is_none_or(|(s, _)| *s != state);
+    *published = Some((state, autosaved.map(str::to_string)));
+    if state_changed {
+        let status = CaptureStatus::new(state, status_message(state), None);
+        info!(state = %status.state, "{}", status.message);
+        if let Err(e) = app.emit(CAPTURE_STATUS_EVENT, &status) {
+            warn!("failed to emit capture status: {e}");
+        }
     }
-    if let Err(e) = app.emit(OVERLAY_STATE_EVENT, OverlayStatePayload { state: state.name().to_string() }) {
+    let payload = OverlayStatePayload {
+        state: state.name().to_string(),
+        autosaved: autosaved.is_some(),
+        path: autosaved.map(str::to_string),
+    };
+    if let Err(e) = app.emit(OVERLAY_STATE_EVENT, payload) {
         warn!("failed to emit overlay state: {e}");
     }
 }
@@ -254,6 +361,21 @@ fn publish_error(app: &AppHandle, published: &mut Option<String>, state: Overlay
     let status = match error {
         Some(e) => CaptureStatus::new(state, "Overlay window error", Some(e.to_string())),
         None => CaptureStatus::new(state, "Overlay windows recovered", None),
+    };
+    if let Err(e) = app.emit(CAPTURE_STATUS_EVENT, &status) {
+        warn!("failed to emit capture status: {e}");
+    }
+}
+
+/// Surfaces a paused clipboard auto-save (read failed or access denied) in the Help tab history.
+fn publish_clipboard_error(app: &AppHandle, published: &mut Option<String>, state: OverlayState, error: Option<&str>) {
+    if published.as_deref() == error {
+        return;
+    }
+    *published = error.map(str::to_string);
+    let status = match error {
+        Some(e) => CaptureStatus::new(state, "Clipboard auto-save paused", Some(e.to_string())),
+        None => CaptureStatus::new(state, "Clipboard auto-save resumed", None),
     };
     if let Err(e) = app.emit(CAPTURE_STATUS_EVENT, &status) {
         warn!("failed to emit capture status: {e}");
@@ -382,6 +504,192 @@ mod tests {
 
     fn poll<P: OverlayPresenter>(ctx: &mut EngineCtx, probe: &ScriptedProbe, focus: &FixedFocus, presenter: &P) -> bool {
         ctx.poll(&FixedWindow(Some(game())), &BlankFrames, probe, focus, presenter)
+    }
+
+    use std::cell::RefCell;
+
+    use crate::clipboard::{ClipboardAccess, ClipboardError, ClipboardProbe};
+    use crate::ports::LogStore;
+    use crate::sink::StoreLogSink;
+
+    const COPIED_LOG: &str =
+        "Setup\ncdierkens drew 7 cards for the opening hand.\n- 7 drawn cards.\n\ncdierkens's Turn\ncdierkens drew a card.\n";
+
+    struct FakeClipboard {
+        count: Cell<u64>,
+        contents: RefCell<Result<Option<String>, ClipboardError>>,
+        access: Cell<ClipboardAccess>,
+        reads: Cell<u32>,
+    }
+
+    impl FakeClipboard {
+        /// Already holds a battle log, as if copied during an earlier match.
+        fn holding_a_log() -> Self {
+            Self {
+                count: Cell::new(1),
+                contents: RefCell::new(Ok(Some(COPIED_LOG.to_string()))),
+                access: Cell::new(ClipboardAccess::Allowed),
+                reads: Cell::new(0),
+            }
+        }
+
+        fn set(&self, contents: Result<Option<String>, ClipboardError>) {
+            self.count.set(self.count.get() + 1);
+            *self.contents.borrow_mut() = contents;
+        }
+
+        fn copy(&self, text: &str) {
+            self.set(Ok(Some(text.to_string())));
+        }
+    }
+
+    impl ClipboardProbe for FakeClipboard {
+        fn change_count(&self) -> u64 {
+            self.count.get()
+        }
+
+        fn access(&self) -> ClipboardAccess {
+            self.access.get()
+        }
+
+        fn read_text(&self) -> Result<Option<String>, ClipboardError> {
+            self.reads.set(self.reads.get() + 1);
+            self.contents.borrow().clone()
+        }
+    }
+
+    #[derive(Default)]
+    struct MemStore {
+        saved: Mutex<Vec<String>>,
+    }
+
+    impl LogStore for MemStore {
+        fn save(&self, text: &str) -> Result<String, String> {
+            let mut saved = self.saved.lock().unwrap();
+            saved.push(text.to_string());
+            Ok(format!("/logs/{}.txt", saved.len()))
+        }
+    }
+
+    fn sink() -> StoreLogSink<MemStore> {
+        StoreLogSink::new(MemStore::default())
+    }
+
+    /// On the results screen, auto-save on, game focused.
+    fn autosave_ctx() -> EngineCtx {
+        let mut ctx = ctx();
+        ctx.set_autosave(true);
+        poll(&mut ctx, &results_screen(), &active(GAME_PID), &RecordingPresenter::default());
+        ctx
+    }
+
+    fn shield(ctx: &EngineCtx) -> Option<ShieldStatus> {
+        match ctx.state {
+            OverlayState::Results { shield, .. } => Some(shield),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn a_log_already_on_the_clipboard_is_never_saved() {
+        let (clip, sink, mut ctx) = (FakeClipboard::holding_a_log(), sink(), autosave_ctx());
+        assert_eq!(ctx.autosave(&clip, &sink), None);
+        assert_eq!(ctx.autosave(&clip, &sink), None);
+        assert_eq!(clip.reads.get(), 0);
+        assert_eq!(shield(&ctx), Some(ShieldStatus::Up));
+    }
+
+    #[test]
+    fn a_log_copied_on_the_results_screen_is_saved_once() {
+        let (clip, sink, mut ctx) = (FakeClipboard::holding_a_log(), sink(), autosave_ctx());
+        ctx.autosave(&clip, &sink);
+        clip.copy(COPIED_LOG);
+        assert_eq!(ctx.autosave(&clip, &sink), Some("/logs/1.txt".to_string()));
+        assert_eq!(shield(&ctx), Some(ShieldStatus::Saved));
+        assert_eq!(ctx.last_autosave(), Some("/logs/1.txt"));
+        clip.copy(COPIED_LOG);
+        assert_eq!(ctx.autosave(&clip, &sink), None, "nothing to save once the shield is down");
+        assert_eq!(clip.reads.get(), 1);
+    }
+
+    #[test]
+    fn non_text_and_non_log_copies_are_ignored() {
+        let (clip, sink, mut ctx) = (FakeClipboard::holding_a_log(), sink(), autosave_ctx());
+        ctx.autosave(&clip, &sink);
+        clip.set(Ok(None));
+        assert_eq!(ctx.autosave(&clip, &sink), None);
+        clip.copy("hello");
+        assert_eq!(ctx.autosave(&clip, &sink), None);
+        assert_eq!(clip.reads.get(), 2);
+        assert_eq!(ctx.autosave_error(), None);
+        assert_eq!(shield(&ctx), Some(ShieldStatus::Up));
+    }
+
+    #[test]
+    fn the_setting_off_never_reads() {
+        let (clip, sink, mut ctx) = (FakeClipboard::holding_a_log(), sink(), autosave_ctx());
+        ctx.set_autosave(false);
+        ctx.autosave(&clip, &sink);
+        clip.copy(COPIED_LOG);
+        assert_eq!(ctx.autosave(&clip, &sink), None);
+        assert_eq!(clip.reads.get(), 0);
+    }
+
+    #[test]
+    fn copies_made_in_another_app_are_never_read() {
+        let (clip, sink, mut ctx) = (FakeClipboard::holding_a_log(), sink(), autosave_ctx());
+        let presenter = RecordingPresenter::default();
+        ctx.autosave(&clip, &sink);
+        poll(&mut ctx, &results_screen(), &active(OTHER_PID), &presenter);
+        clip.copy(COPIED_LOG);
+        assert_eq!(ctx.autosave(&clip, &sink), None);
+        poll(&mut ctx, &results_screen(), &active(GAME_PID), &presenter);
+        assert_eq!(ctx.autosave(&clip, &sink), None, "the other app's copy became the baseline");
+        assert_eq!(clip.reads.get(), 0);
+        clip.copy(COPIED_LOG);
+        assert_eq!(ctx.autosave(&clip, &sink), Some("/logs/1.txt".to_string()));
+    }
+
+    #[test]
+    fn a_failed_read_pauses_auto_save_until_it_is_turned_back_on() {
+        let (clip, sink, mut ctx) = (FakeClipboard::holding_a_log(), sink(), autosave_ctx());
+        ctx.autosave(&clip, &sink);
+        clip.set(Err(ClipboardError::Unavailable("pasteboard busy".into())));
+        assert_eq!(ctx.autosave(&clip, &sink), None);
+        assert!(ctx.autosave_error().is_some());
+        clip.copy(COPIED_LOG);
+        assert_eq!(ctx.autosave(&clip, &sink), None);
+        assert_eq!(clip.reads.get(), 1);
+        ctx.set_autosave(false);
+        ctx.set_autosave(true);
+        assert_eq!(ctx.autosave_error(), None);
+        ctx.autosave(&clip, &sink);
+        clip.copy(COPIED_LOG);
+        assert_eq!(ctx.autosave(&clip, &sink), Some("/logs/1.txt".to_string()));
+    }
+
+    #[test]
+    fn denied_access_never_reads() {
+        let (clip, sink, mut ctx) = (FakeClipboard::holding_a_log(), sink(), autosave_ctx());
+        clip.access.set(ClipboardAccess::Denied);
+        ctx.autosave(&clip, &sink);
+        clip.copy(COPIED_LOG);
+        assert_eq!(ctx.autosave(&clip, &sink), None);
+        assert_eq!(clip.reads.get(), 0);
+        assert_eq!(ctx.autosave_error(), Some(ClipboardError::Denied.to_string().as_str()));
+    }
+
+    #[test]
+    fn undo_clears_the_autosaved_path_without_resaving() {
+        let (clip, sink, mut ctx) = (FakeClipboard::holding_a_log(), sink(), autosave_ctx());
+        ctx.autosave(&clip, &sink);
+        clip.copy(COPIED_LOG);
+        ctx.autosave(&clip, &sink);
+        ctx.apply(OverlayEvent::SaveUndone);
+        assert_eq!(ctx.autosave(&clip, &sink), None);
+        assert_eq!(ctx.last_autosave(), None);
+        assert_eq!(shield(&ctx), Some(ShieldStatus::Up));
+        assert_eq!(clip.reads.get(), 1);
     }
 
     fn results_screen() -> ScriptedProbe {

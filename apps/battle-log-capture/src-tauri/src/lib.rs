@@ -67,11 +67,11 @@ pub fn run() {
             let shared: SharedSettings = Arc::new(RwLock::new(settings::load()));
             app.manage(shared.clone());
             let sink: Arc<dyn LogSink> = Arc::new(StoreLogSink::new(FsLogStore::new(shared.clone())));
-            app.manage(sink);
+            app.manage(sink.clone());
             let (events, inbox) = mpsc::channel();
             app.manage(events);
             let handle = app.handle().clone();
-            std::thread::spawn(move || engine::run(handle, state_cell, presenter, inbox, shared));
+            std::thread::spawn(move || engine::run(handle, state_cell, presenter, inbox, shared, sink));
             Ok(())
         })
         .build(tauri::generate_context!())
