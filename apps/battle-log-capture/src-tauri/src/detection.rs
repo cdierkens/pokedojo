@@ -1,6 +1,6 @@
 //! Read-only results-screen detection.
 
-use crate::buttons::{battle_log_needles, battle_log_region, continue_needles, drawer_title_region};
+use crate::buttons::{battle_log_needles, battle_log_region, continue_needles, continue_region, drawer_title_region};
 use crate::coords::crop_frame;
 use crate::ports::{Frame, TextMatch, TextRecognizer};
 
@@ -103,7 +103,9 @@ impl<T: TextRecognizer> ResultsProbe for OcrResultsProbe<T> {
     }
 
     fn find_continue(&self, frame: &Frame) -> Option<TextMatch> {
-        self.ocr.find_text(frame, &continue_needles()).into_iter().next()
+        let crop = crop_frame(frame, continue_region())?;
+        let m = self.ocr.find_text(&crop.frame, &continue_needles()).into_iter().next()?;
+        Some(TextMatch { x: m.x + crop.origin_x, y: m.y + crop.origin_y, ..m })
     }
 }
 
@@ -160,9 +162,16 @@ mod tests {
     }
 
     #[test]
-    fn find_continue_returns_the_first_match() {
-        let probe = OcrResultsProbe::new(FixedOcr(vec![label("Continue", 130), label("Continue", 10)]));
-        assert_eq!(probe.find_continue(&frame()).map(|m| m.y), Some(130));
+    fn find_continue_maps_the_cropped_match_back_to_the_frame() {
+        // 256x150 frame: continue_region starts at (round(0.40*256), round(0.90*150)) = (102, 135).
+        let probe = OcrResultsProbe::new(FixedOcr(vec![label("Continue", 3), label("Continue", 9)]));
+        let m = probe.find_continue(&frame()).unwrap();
+        assert_eq!((m.x, m.y), (100 + 102, 3 + 135));
+    }
+
+    #[test]
+    fn find_continue_is_none_without_a_match() {
+        assert!(OcrResultsProbe::new(FixedOcr(Vec::new())).find_continue(&frame()).is_none());
     }
 
     #[test]

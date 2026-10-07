@@ -40,6 +40,13 @@ pub fn battle_log_region() -> RelativeRect {
     RelativeRect { x0: 0.43, y0: 0.76, x1: 0.58, y1: 0.86 }
 }
 
+/// Region of the results screen where the Continue button label renders, as
+/// fractions of the captured frame. Measured live: "CONTINUE" at x 0.470–0.531,
+/// y 0.939–0.961 of a 2560x1496 capture; padded so localized labels still fit.
+pub fn continue_region() -> RelativeRect {
+    RelativeRect { x0: 0.40, y0: 0.90, x1: 0.60, y1: 1.0 }
+}
+
 /// Region at the top of the window where the open Battle Log drawer shows its
 /// own "Battle Log" title. Seeing it keeps the results screen "present" while
 /// the drawer covers the results-screen tab.
