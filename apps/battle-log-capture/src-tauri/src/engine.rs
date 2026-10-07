@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use tracing::{info, warn};
 
 use crate::clipboard::{ClipboardAccess, ClipboardError, ClipboardProbe, ClipboardWatch};
@@ -23,6 +23,7 @@ use crate::platform::window::XcapGame;
 use crate::ports::{FrameCapturer, OverlayPresenter, ScreenCaptureAccess, WindowInfo, WindowProvider};
 use crate::settings::{self, SharedSettings};
 use crate::sink::{LogSink, SubmitError, SubmitOutcome};
+use crate::tray::TrayHandles;
 
 /// Sleep between polls while the game window exists. A release-build poll does
 /// ~100ms of find + capture + region OCR, so results show ~150ms after the label.
@@ -338,6 +339,9 @@ fn publish(
     if state_changed {
         let status = CaptureStatus::new(state, status_message(state), None);
         info!(state = %status.state, "{}", status.message);
+        if let Some(tray) = app.try_state::<TrayHandles>() {
+            tray.set_status(state);
+        }
         if let Err(e) = app.emit(CAPTURE_STATUS_EVENT, &status) {
             warn!("failed to emit capture status: {e}");
         }
