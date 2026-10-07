@@ -4756,3 +4756,40 @@ git add -A apps/battle-log-capture && git commit -m "feat(capture-ui): replace t
 5. Main window: hidden at launch; Dock icon opens it; closing hides; ⌘Q quits.
 6. Shield: Skip works on the non-focusable shield; stale re-paste keeps it up.
 7. Window moves, fullscreen, second monitor: overlays follow.
+
+---
+
+# Revision 3 — Task Breakdown (Pass 1)
+
+Spec: `docs/specs/battle-log-capture-overlay.md` § Revision 3. Tasks continue numbering.
+
+### Primitives
+- **Task 27: Adding a `Tabs` primitive** — `packages/ui/src/components/Tabs.tsx` (+ test, story, index export). Roving-focus tablist (ARIA `tablist`/`tab`/`tabpanel`, ←/→/Home/End). Depends: none.
+- **Task 28: Adding a `Menu` primitive** — `packages/ui/src/components/Menu.tsx` (+ test, story, export). Overflow trigger + `menu`/`menuitem`, Esc/↑/↓, closes on select/outside click. Depends: none.
+
+### Engine (Rust)
+- **Task 29: Removing Start/Stop** — `overlay_state.rs`, `engine.rs`, `commands.rs`, `lib.rs`, `ui/src/lib/tauri.ts`, `ui/src/App.tsx`, `capture-status.ts`. Drop `Stopped`/`Started`, the running flag and its commands/event; initial state `NoWindow`. Depends: none.
+- **Task 30: Adding `SaveUndone` and prompt-gated shield** — `overlay_state.rs`. `Results{Saved}→Results{Up}`; `shield_rect(prompts)`. Depends: 29.
+- **Task 31: Adding prompt and clipboard settings** — `settings.rs`, `commands.rs` (`save_settings` emits `settings://changed`), shared `Arc<RwLock<Settings>>` in `lib.rs`. Old files load with defaults. Depends: 29.
+- **Task 32: Gating auto-open and the shield on `prompt_after_match`** — `engine.rs`, `ui/src/lib/capture-drawer.ts`. Depends: 30, 31.
+- **Task 33: Hiding overlays while the game window moves** — `engine.rs` (bounds changed on consecutive polls → hidden until stable). Depends: 29.
+- **Task 34: Adding the `ClipboardProbe` port and `ClipboardWatch`** — new `clipboard.rs` (pure watch + trait + error), unit tests. Depends: none.
+- **Task 35: Implementing the macOS clipboard probe** — new `platform/clipboard.rs` (`changeCount`, concealed/transient types, `accessBehavior`), `Cargo.toml` features. Manual check that `changeCount` doesn't prompt. Depends: 34.
+- **Task 36: Wiring clipboard auto-save into the engine** — `engine.rs`, `events.rs` (`overlay://state` gains `autosaved`/`path`), fake-probe engine tests (stale clipboard ignored, concealed ignored, setting off never reads, unfocused never reads). Depends: 31, 34.
+- **Task 37: Adding undo, delete, and reveal** — `dedupe.rs` (`forget`), `logs.rs` (`trash_log`, `reveal_log` via `trash` crate / `open -R`), `sink.rs` (remember last auto-save), `commands.rs` (`undo_last_save`, `delete_log`, `reveal_log`). Depends: 30, 36.
+- **Task 38: Adding the folder picker and diagnostics commands** — `tauri-plugin-dialog`, `commands.rs` (`pick_output_dir`, `copy_diagnostics`), capabilities. Depends: 31.
+- **Task 39: Adding the tray** — `lib.rs` + new `tray.rs` (status line, two checkboxes synced via `settings://changed`, Open, Open logs folder, Quit), `tray-icon` feature. Depends: 31.
+- **Task 40: Detecting first run** — `settings.rs` (`exists()`), `lib.rs` (show main when no settings file), `commands.rs` (`is_first_run`). Depends: 31.
+
+### UI
+- **Task 41: Deriving match rows** — add `@pokedojo/logic` dep; new `ui/src/lib/match-row.ts` (+ test): W/L/—, opponent, prizes, relative time, unparseable/missing-name fallback. Depends: none.
+- **Task 42: Building the Matches tab** — `components/MatchList.tsx` replaces `LogsBrowser.tsx`: rows, detail with "View raw log", `Menu` actions (Copy Battle Log, Show in Finder, Delete… with `ConfirmDialog`), empty/loading/error states. Depends: 28, 37, 41.
+- **Task 43: Building the Settings tab** — `components/SettingsTab.tsx` replaces `SettingsForm.tsx`: player name, folder picker + Show in Finder, two `Switch`es, clipboard privacy note, macOS access-state messaging. Depends: 31, 35, 38.
+- **Task 44: Building the Help tab** — `components/HelpTab.tsx` from `StatusPanel.tsx`: permission + Open System Settings, detection health, event history, Copy diagnostic report, attention dot source. Depends: 38.
+- **Task 45: Building the match card** — `components/MatchCard.tsx` from `PasteBox.tsx`: results-only; clipboard vs paste copy; Saved · vs opp · Undo (8s); ⌘↵. Depends: 36, 37, 41.
+- **Task 46: Assembling the hub** — new `Hub.tsx` (header + status chip + match card + `Tabs`) replaces `App.tsx`; `main.tsx` routing; `CaptureDrawer` renders `Hub`. Depends: 27, 42–45.
+- **Task 47: Restyling the handle and shield** — `overlay/CaptureDrawer.tsx` (labels per state, one pulse, reduced motion, click focuses paste box, a11y labels), `overlay/ContinueShield.tsx` ("Save your Battle Log first" / "Continue without saving"), `capture-status.ts` labels. Depends: 32.
+- **Task 48: Building first-run setup** — `components/SetupFlow.tsx` (permission → player name → clipboard opt-in → done), `main.tsx` gate. Depends: 40, 43.
+
+### Verification
+- **Task 49: Verifying against the live game (release build)** — spec manual checklist incl. Revision 3 items; record PTCGL's fullscreen modes on macOS (Windows recorded when that port is built). Depends: all.

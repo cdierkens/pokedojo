@@ -110,10 +110,17 @@ window, so this steals nothing). Auto-open (below) never focuses.
   the clipboard is never auto-saved (narrows the revision 2 stale-paste limitation for this path).
 - **Undo** moves the saved file to the Trash, forgets its hash, and sends `SaveUndone` →
   `Results { Up }` (shield returns if still applicable).
-- Clipboard text is never logged. If a read fails or the OS blocks it (e.g. a future macOS
-  pasteboard-privacy prompt), the engine disables auto-save for the session, surfaces a Help-tab
-  note, and manual paste keeps working. Verify current macOS pasteboard-privacy behaviour during
-  planning.
+- Clipboard text is never logged. If a read fails or the OS blocks it, the engine disables
+  auto-save for the session, surfaces a Help-tab note, and manual paste keeps working.
+- **macOS pasteboard privacy (15.4+):** programmatic reads of the general pasteboard raise a
+  system "allow paste" alert by default; after the first alert the user picks Ask / Always Allow /
+  Always Deny in System Settings (`NSPasteboard.accessBehavior`). Reading `changeCount` is
+  metadata and is expected not to prompt (verified in the macOS clipboard task). So: turning the setting on performs one read immediately (the
+  alert appears then, in context, with our privacy note beside it — never mid-match); while
+  enabled, `accessBehavior == .alwaysDeny` turns auto-save off with "Clipboard access is denied
+  in System Settings → Privacy & Security"; `.ask` keeps working but
+  warns that macOS will prompt on each save and suggests Always Allow. Manual ⌘V is user-
+  initiated and never prompts.
 
 ### Hub layout (drawer and main window)
 
