@@ -46,4 +46,6 @@ export const requestClipboardAccess = () => invoke<ClipboardAccess>("request_cli
 export const deleteLog = (fileName: string) => invoke<void>("delete_log", { fileName });
 export const undoLastSave = (path: string) => invoke<void>("undo_last_save", { path });
 export const revealLog = (fileName: string) => invoke<void>("reveal_log", { fileName });
+export const pickOutputDir = () => invoke<null | string>("pick_output_dir");
+export const getDiagnostics = () => invoke<string>("get_diagnostics");
 export const setDrawerOpen = (open: boolean) => invoke<void>("set_drawer_open", { open });

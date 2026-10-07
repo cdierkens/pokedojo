@@ -3,6 +3,7 @@ pub mod clipboard;
 pub mod commands;
 pub mod coords;
 pub mod dedupe;
+pub mod diagnostics;
 pub mod detection;
 pub mod engine;
 pub mod events;
@@ -34,6 +35,7 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             commands::get_settings,
             commands::save_settings,
@@ -47,6 +49,8 @@ pub fn run() {
             commands::delete_log,
             commands::undo_last_save,
             commands::reveal_log,
+            commands::pick_output_dir,
+            commands::get_diagnostics,
             commands::set_drawer_open,
         ])
         // The drawer is the everyday UI; closing the main window only hides it (⌘Q quits).

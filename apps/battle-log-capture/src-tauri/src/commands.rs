@@ -3,13 +3,16 @@ use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
 use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::clipboard::{ClipboardAccess, ClipboardProbe};
 use crate::logs::{self, LogSummary};
 use crate::platform::clipboard::SystemClipboard;
 use crate::overlay_state::{OverlayEvent, OverlayState};
-use crate::ports::OverlayPresenter;
+use crate::diagnostics::Diagnostics;
+use crate::platform::permission::ScreenRecordingAccess;
+use crate::ports::{OverlayPresenter, ScreenCaptureAccess};
 use crate::settings::{self, Settings, SharedSettings};
 use crate::sink::{LogSink, SubmitError, SubmitOutcome};
 
@@ -131,6 +134,39 @@ pub fn undo_last_save(
 pub fn reveal_log(file_name: String, settings: State<'_, SharedSettings>, app: AppHandle) -> Result<(), String> {
     let path = logs::resolve_log_path(&output_dir(&settings), &file_name)?;
     app.opener().reveal_item_in_dir(path).map_err(|e| e.to_string())
+}
+
+/// Native folder picker starting at the current folder; `None` when cancelled. The UI saves the
+/// choice through `save_settings`. Async so the blocking dialog waits off the main thread.
+#[tauri::command]
+pub async fn pick_output_dir(app: AppHandle) -> Option<String> {
+    let current = settings::current(&app.state::<SharedSettings>()).output_dir;
+    app.dialog()
+        .file()
+        .set_directory(current)
+        .blocking_pick_folder()
+        .and_then(|picked| picked.into_path().ok())
+        .map(|path| path.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub fn get_diagnostics(
+    app: AppHandle,
+    state: State<'_, Arc<Mutex<OverlayState>>>,
+    settings: State<'_, SharedSettings>,
+) -> String {
+    let current = settings::current(&settings);
+    Diagnostics {
+        version: app.package_info().version.to_string(),
+        os: format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),
+        state: state.lock().map(|s| s.name().to_string()).unwrap_or_else(|_| "unknown".into()),
+        screen_recording: ScreenRecordingAccess.is_authorized(),
+        clipboard_access: SystemClipboard.access(),
+        prompt_after_match: current.prompt_after_match,
+        clipboard_autosave: current.clipboard_autosave,
+        saved_logs: logs::list_logs(&PathBuf::from(&current.output_dir)).map(|logs| logs.len()),
+    }
+    .report()
 }
 
 #[tauri::command]
