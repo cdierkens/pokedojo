@@ -124,7 +124,8 @@ OCR sits behind a `ResultsProbe` port (`detection.rs`) so the engine is testable
   logs, settings; a Close button in the drawer header. Esc closes it.
 - **Auto-open:** on entering `Results`, the drawer opens to the paste box once, without taking
   focus (the player clicks the box, then ⌘V). If they close it while the shield is up it stays
-  closed until the next results screen. After a save it closes.
+  closed until the next results screen. It closes after a save, and on leaving the results
+  screen (e.g. after Skip → Continue) so it never covers the next match.
 - Paste box behaviour (unchanged from revision 1):
   - blank → inline field error, no call.
   - not a battle log (`looks_like_battle_log`) → inline field error.

@@ -15,6 +15,12 @@ describe("nextDrawerOpen", () => {
   it("closes after a save", () => {
     expect(nextDrawerOpen("Results", "Saved", true)).toBe(false);
   });
+  it("closes on leaving the results screen", () => {
+    expect(nextDrawerOpen("Dismissed", "InMatch", true)).toBe(false);
+    expect(nextDrawerOpen("Results", "NoWindow", true)).toBe(false);
+    expect(nextDrawerOpen("Dismissed", "NoWindow", true)).toBe(false);
+    expect(nextDrawerOpen("Saved", "InMatch", true)).toBe(false);
+  });
   it("keeps the player's choice otherwise", () => {
     expect(nextDrawerOpen("Results", "Dismissed", true)).toBe(true);
     expect(nextDrawerOpen("Saved", "InMatch", false)).toBe(false);
