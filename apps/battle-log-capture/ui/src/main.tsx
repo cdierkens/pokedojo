@@ -4,13 +4,13 @@ import { createRoot } from "react-dom/client";
 import "@pokedojo/ui/src/globals.css";
 
 import { App } from "./App";
-import { CaptureTab } from "./overlay/CaptureTab";
+import { CaptureDrawer } from "./overlay/CaptureDrawer";
 import { ContinueShield } from "./overlay/ContinueShield";
 
 function rootFor(label: string): ReactNode {
   switch (label) {
     case "capture-drawer":
-      return <CaptureTab />;
+      return <CaptureDrawer />;
     case "continue-shield":
       return <ContinueShield />;
     default:

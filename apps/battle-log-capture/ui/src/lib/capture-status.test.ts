@@ -25,8 +25,8 @@ describe("labelForState", () => {
 
 describe("historyText", () => {
   it("appends the detail when present", () => {
-    expect(historyText({ detail: "overlay window `capture-tab` is unavailable", message: "Overlay window error" })).toBe(
-      "Overlay window error — overlay window `capture-tab` is unavailable",
+    expect(historyText({ detail: "overlay window `capture-drawer` is unavailable", message: "Overlay window error" })).toBe(
+      "Overlay window error — overlay window `capture-drawer` is unavailable",
     );
   });
   it("is just the message without a detail", () => {
