@@ -27,8 +27,9 @@ pub fn run() {
 
     use crate::overlay_state::OverlayState;
     use crate::platform::overlay::TauriOverlayPresenter;
+    use crate::platform::permission::ScreenRecordingAccess;
     use crate::platform::store::FsLogStore;
-    use crate::ports::OverlayPresenter;
+    use crate::ports::{OverlayPresenter, ScreenCaptureAccess};
     use crate::sink::{LogSink, StoreLogSink};
 
     tauri::Builder::default()
@@ -44,10 +45,13 @@ pub fn run() {
             commands::dismiss_shield,
             commands::set_drawer_open,
         ])
-        // Hidden overlay windows would otherwise keep the app alive with no way back in.
+        // The drawer is the everyday UI; closing the main window only hides it (⌘Q quits).
         .on_window_event(|window, event| {
-            if window.label() == "main" && matches!(event, tauri::WindowEvent::CloseRequested { .. }) {
-                window.app_handle().exit(0);
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "main" {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
             }
         })
         .setup(|app| {
@@ -59,6 +63,9 @@ pub fn run() {
             app.manage(state_cell.clone());
             let presenter: Arc<dyn OverlayPresenter> = Arc::new(TauriOverlayPresenter::new(app.handle())?);
             app.manage(presenter.clone());
+            if !ScreenRecordingAccess.is_authorized() {
+                show_main(app.handle());
+            }
             let output_dir = PathBuf::from(settings::load().output_dir);
             let sink: Arc<dyn LogSink> = Arc::new(StoreLogSink::new(FsLogStore::new(output_dir)));
             app.manage(sink);
@@ -68,6 +75,21 @@ pub fn run() {
             std::thread::spawn(move || engine::run(handle, running, state_cell, presenter, inbox));
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|_app, _event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _event {
+                show_main(_app);
+            }
+        });
+}
+
+fn show_main(app: &tauri::AppHandle) {
+    use tauri::Manager;
+
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.show();
+        let _ = main.set_focus();
+    }
 }
