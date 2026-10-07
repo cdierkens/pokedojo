@@ -32,6 +32,7 @@ export function CaptureDrawer() {
       setMounted(true);
       setDrawerOpen(true)
         .then(() => {
+          setResizeError(null);
           if (!cancelled) requestAnimationFrame(() => setShown(true));
         })
         .catch((err: unknown) => setResizeError(String(err)));
@@ -42,7 +43,9 @@ export function CaptureDrawer() {
     setShown(false);
     const timer = window.setTimeout(() => {
       setMounted(false);
-      setDrawerOpen(false).catch((err: unknown) => setResizeError(String(err)));
+      setDrawerOpen(false)
+        .then(() => setResizeError(null))
+        .catch((err: unknown) => setResizeError(String(err)));
     }, SLIDE_MS);
     return () => window.clearTimeout(timer);
   }, [open]);

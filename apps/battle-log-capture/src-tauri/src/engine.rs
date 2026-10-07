@@ -118,6 +118,14 @@ impl EngineCtx {
         true
     }
 
+    /// Stop watching (capture stopped, permission missing) and hide the overlays.
+    pub fn pause<P: OverlayPresenter + ?Sized>(&mut self, event: OverlayEvent, presenter: &P) {
+        self.apply(event);
+        // Results seen before the pause must be detected afresh on resume.
+        self.tracker.reset();
+        self.render(None, presenter);
+    }
+
     fn needs_continue(&self) -> bool {
         matches!(self.state, OverlayState::Results { shield: ShieldStatus::Up, continue_rect: None })
     }
@@ -180,8 +188,7 @@ pub fn run(
         }
         let mut window_present = false;
         if !running.load(Ordering::Relaxed) {
-            ctx.apply(OverlayEvent::Stopped);
-            ctx.render(None, presenter.as_ref());
+            ctx.pause(OverlayEvent::Stopped, presenter.as_ref());
         } else {
             ctx.apply(OverlayEvent::Started);
             if screen_access.is_authorized() {
@@ -192,8 +199,7 @@ pub fn run(
                     screen_access.request();
                     permission_requested = true;
                 }
-                ctx.apply(OverlayEvent::PermissionDenied);
-                ctx.render(None, presenter.as_ref());
+                ctx.pause(OverlayEvent::PermissionDenied, presenter.as_ref());
             }
         }
         publish(&app, &state_cell, &mut published, ctx.state);
@@ -509,6 +515,18 @@ mod tests {
         focus.0.set(Some(OTHER_PID));
         poll(&mut ctx, &ScriptedProbe::default(), &focus, &presenter);
         assert_eq!(presenter.calls(), vec!["show_drawer", "hide_drawer"]);
+    }
+
+    #[test]
+    fn restarting_on_the_results_screen_raises_the_shield_again() {
+        let presenter = RecordingPresenter::default();
+        let probe = results_screen();
+        let mut ctx = ctx();
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        ctx.pause(OverlayEvent::Stopped, &presenter);
+        ctx.apply(OverlayEvent::Started);
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        assert_eq!(ctx.state.name(), "Results");
     }
 
     struct FlakyPresenter {
