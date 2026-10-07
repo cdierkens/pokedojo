@@ -60,6 +60,23 @@ pub fn tab_rect(game: &WindowInfo, anchor: TabAnchor, expanded: bool) -> ScreenR
     }
 }
 
+pub const HANDLE_PT: (f64, f64) = (140.0, 32.0);
+pub const DRAWER_MAX_WIDTH_PT: f64 = 380.0;
+pub const DRAWER_MAX_WIDTH_FRAC: f64 = 0.4;
+
+/// Screen rect for the capture drawer window: the handle at the game's
+/// bottom-left when closed, a full-height left-edge drawer when open.
+pub fn drawer_rect(game: &WindowInfo, open: bool) -> ScreenRect {
+    let (gx, gy) = (f64::from(game.x), f64::from(game.y));
+    let (gw, gh) = (f64::from(game.width), f64::from(game.height));
+    if open {
+        let width = DRAWER_MAX_WIDTH_PT.min(gw * DRAWER_MAX_WIDTH_FRAC);
+        return ScreenRect { x: gx, y: gy, width, height: gh };
+    }
+    let (width, height) = HANDLE_PT;
+    ScreenRect { x: gx + TAB_INSET_PT, y: gy + gh - TAB_INSET_PT - height, width, height }
+}
+
 /// Window-local shield rect for an OCR'd Continue label: padded, at least
 /// `SHIELD_MIN_PT`, centered on the label.
 pub fn shield_rect(game: &WindowInfo, frame: &Frame, m: &TextMatch) -> ScreenRect {
@@ -135,6 +152,22 @@ mod tests {
     fn tucked_tab_is_a_sliver_flush_with_the_bottom() {
         let r = tab_rect(&game(), TabAnchor::CenterTucked, false);
         assert_eq!(r, ScreenRect { x: 680.0, y: 790.0, width: 120.0, height: 8.0 });
+    }
+
+    #[test]
+    fn closed_drawer_is_a_handle_at_the_bottom_left() {
+        assert_eq!(drawer_rect(&game(), false), ScreenRect { x: 112.0, y: 754.0, width: 140.0, height: 32.0 });
+    }
+
+    #[test]
+    fn open_drawer_is_full_height_on_the_left_edge() {
+        assert_eq!(drawer_rect(&game(), true), ScreenRect { x: 100.0, y: 50.0, width: 380.0, height: 748.0 });
+    }
+
+    #[test]
+    fn open_drawer_width_is_capped_by_the_window() {
+        let g = WindowInfo { title: "x".into(), pid: 1, x: 0, y: 0, width: 800, height: 500 };
+        assert_eq!(drawer_rect(&g, true).width, 320.0);
     }
 
     #[test]
