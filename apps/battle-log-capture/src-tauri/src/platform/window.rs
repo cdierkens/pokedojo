@@ -1,4 +1,7 @@
 use std::cell::RefCell;
+use std::sync::Once;
+
+use tracing::warn;
 
 use crate::ports::{Frame, FrameCapturer, WindowInfo, WindowProvider};
 
@@ -59,9 +62,14 @@ fn find(title_hint: &str) -> Option<(xcap::Window, WindowInfo)> {
         if window.is_minimized().unwrap_or(false) {
             continue;
         }
+        let pid = window.pid().ok();
+        if pid.is_none() {
+            static WARNED: Once = Once::new();
+            WARNED.call_once(|| warn!("game window pid unavailable; overlays show regardless of focus"));
+        }
         let info = WindowInfo {
             title,
-            pid: window.pid().unwrap_or(0),
+            pid,
             x: window.x().unwrap_or(0),
             y: window.y().unwrap_or(0),
             width: window.width().unwrap_or(0),

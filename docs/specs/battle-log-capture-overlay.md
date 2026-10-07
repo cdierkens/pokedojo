@@ -84,7 +84,8 @@ Every "shown" above additionally requires **game focus** (see Visibility).
 - Pure `FocusTracker` (`focus.rs`): overlays are visible when the active pid is the game's, or is
   ours *and* the last non-us active pid was the game's (so clicking into the drawer to paste
   keeps it up). Any other active app hides the handle, drawer, and shield. Detection keeps
-  running while hidden.
+  running while hidden. If the OS doesn't report the game's pid, the tracker fails open
+  (overlays show regardless of focus) and the engine logs a warning once.
 - No new permission: the active app's pid needs none.
 
 ### Detection (engine loop, read-only)
@@ -168,7 +169,7 @@ OCR sits behind a `ResultsProbe` port (`detection.rs`) so the engine is testable
 
 ## Interfaces
 
-Errors derive `thiserror::Error`. `WindowInfo` gains `pid: u32` (the game process, for focus).
+Errors derive `thiserror::Error`. `WindowInfo` gains `pid: Option<u32>` (the game process, for focus).
 
 ```rust
 // overlay_geometry.rs
@@ -218,7 +219,7 @@ pub trait FocusProbe { fn active_pid(&self) -> Option<u32>; }
 pub struct FocusTracker { /* last_external: Option<u32> */ }
 impl FocusTracker {
     /// Visible when the game is active, or we are and the game was active before us.
-    pub fn observe(&mut self, active: Option<u32>, game_pid: u32, own_pid: u32) -> bool;
+    pub fn observe(&mut self, active: Option<u32>, game_pid: Option<u32>, own_pid: u32) -> bool;
 }
 
 // ports.rs

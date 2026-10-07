@@ -62,7 +62,7 @@ mod tests {
     use super::*;
 
     fn game() -> WindowInfo {
-        WindowInfo { title: "Pokemon TCG Live".into(), pid: 4242, x: 100, y: 50, width: 1280, height: 748 }
+        WindowInfo { title: "Pokemon TCG Live".into(), pid: Some(4242), x: 100, y: 50, width: 1280, height: 748 }
     }
 
     #[test]
@@ -77,7 +77,7 @@ mod tests {
 
     #[test]
     fn open_drawer_width_is_capped_by_the_window() {
-        let g = WindowInfo { title: "x".into(), pid: 1, x: 0, y: 0, width: 800, height: 500 };
+        let g = WindowInfo { title: "x".into(), pid: Some(1), x: 0, y: 0, width: 800, height: 500 };
         assert_eq!(drawer_rect(&g, true).width, 320.0);
     }
 

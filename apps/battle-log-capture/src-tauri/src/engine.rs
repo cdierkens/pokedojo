@@ -355,7 +355,7 @@ mod tests {
     }
 
     fn game() -> WindowInfo {
-        WindowInfo { title: "Pokemon TCG Live".into(), pid: GAME_PID, x: 0, y: 0, width: 1280, height: 748 }
+        WindowInfo { title: "Pokemon TCG Live".into(), pid: Some(GAME_PID), x: 0, y: 0, width: 1280, height: 748 }
     }
 
     fn ctx() -> EngineCtx {

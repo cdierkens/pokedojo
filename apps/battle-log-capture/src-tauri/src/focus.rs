@@ -17,12 +17,16 @@ impl FocusTracker {
         Self::default()
     }
 
-    pub fn observe(&mut self, active: Option<u32>, game_pid: u32, own_pid: u32) -> bool {
+    /// An unknown game pid fails open: overlays show regardless of focus.
+    pub fn observe(&mut self, active: Option<u32>, game_pid: Option<u32>, own_pid: u32) -> bool {
+        if game_pid.is_none() {
+            return true;
+        }
         match active {
-            Some(pid) if pid == own_pid => self.last_external == Some(game_pid),
+            Some(pid) if pid == own_pid => self.last_external.is_some() && self.last_external == game_pid,
             other => {
                 self.last_external = other;
-                other == Some(game_pid)
+                other.is_some() && other == game_pid
             }
         }
     }
@@ -38,36 +42,43 @@ mod tests {
 
     #[test]
     fn visible_while_the_game_is_active() {
-        assert!(FocusTracker::new().observe(Some(GAME), GAME, US));
+        assert!(FocusTracker::new().observe(Some(GAME), Some(GAME), US));
     }
 
     #[test]
     fn stays_visible_when_we_become_active_from_the_game() {
         let mut f = FocusTracker::new();
-        f.observe(Some(GAME), GAME, US);
-        assert!(f.observe(Some(US), GAME, US));
+        f.observe(Some(GAME), Some(GAME), US);
+        assert!(f.observe(Some(US), Some(GAME), US));
     }
 
     #[test]
     fn hidden_when_we_become_active_from_another_app() {
         let mut f = FocusTracker::new();
-        f.observe(Some(OTHER), GAME, US);
-        assert!(!f.observe(Some(US), GAME, US));
+        f.observe(Some(OTHER), Some(GAME), US);
+        assert!(!f.observe(Some(US), Some(GAME), US));
     }
 
     #[test]
     fn hidden_while_another_app_is_active() {
         let mut f = FocusTracker::new();
-        f.observe(Some(GAME), GAME, US);
-        assert!(!f.observe(Some(OTHER), GAME, US));
-        assert!(!f.observe(Some(US), GAME, US));
+        f.observe(Some(GAME), Some(GAME), US);
+        assert!(!f.observe(Some(OTHER), Some(GAME), US));
+        assert!(!f.observe(Some(US), Some(GAME), US));
+    }
+
+    #[test]
+    fn visible_when_the_game_pid_is_unknown() {
+        let mut f = FocusTracker::new();
+        assert!(f.observe(Some(OTHER), None, US));
+        assert!(f.observe(None, None, US));
     }
 
     #[test]
     fn hidden_when_the_active_app_is_unknown() {
         let mut f = FocusTracker::new();
-        f.observe(Some(GAME), GAME, US);
-        assert!(!f.observe(None, GAME, US));
-        assert!(!f.observe(Some(US), GAME, US));
+        f.observe(Some(GAME), Some(GAME), US);
+        assert!(!f.observe(None, Some(GAME), US));
+        assert!(!f.observe(Some(US), Some(GAME), US));
     }
 }

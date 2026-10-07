@@ -8,7 +8,8 @@ use crate::overlay_geometry::ScreenRect;
 pub struct WindowInfo {
     pub title: String,
     /// The owning process, used to tell whether the game is the active app.
-    pub pid: u32,
+    /// `None` when the OS didn't report it.
+    pub pid: Option<u32>,
     pub x: i32,
     pub y: i32,
     pub width: u32,
