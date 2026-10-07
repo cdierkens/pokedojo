@@ -40,9 +40,12 @@ pub fn get_capture_running(running: State<'_, Arc<AtomicBool>>) -> bool {
 pub const CAPTURE_RUNNING_EVENT: &str = "capture://running";
 
 #[tauri::command]
-pub fn set_capture_running(running: bool, flag: State<'_, Arc<AtomicBool>>, app: AppHandle) -> Result<(), String> {
+pub fn set_capture_running(running: bool, flag: State<'_, Arc<AtomicBool>>, app: AppHandle) {
     flag.store(running, Ordering::Relaxed);
-    app.emit(CAPTURE_RUNNING_EVENT, running).map_err(|e| e.to_string())
+    // The flag changed regardless; an error here would make the caller roll back its label.
+    if let Err(e) = app.emit(CAPTURE_RUNNING_EVENT, running) {
+        tracing::warn!("failed to emit capture running: {e}");
+    }
 }
 
 #[tauri::command]

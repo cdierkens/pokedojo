@@ -15,7 +15,8 @@ export function App() {
 
   useEffect(() => {
     void getCaptureRunning()
-      .then(setRunning)
+      // An event may already have delivered a newer value.
+      .then((initial) => setRunning((current) => current ?? initial))
       .catch((err: unknown) => setError(String(err)));
     // The other window (main or drawer) may toggle capture.
     const unlisten = listen<boolean>(CAPTURE_RUNNING_EVENT, (event) => setRunning(event.payload));
