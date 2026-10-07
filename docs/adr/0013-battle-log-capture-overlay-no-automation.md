@@ -19,3 +19,14 @@ item: an explicit paste is simpler and needs no clipboard polling.
   ToS-problematic automation would still ship.
 - **No detection, tab only** — rejected: a reminder without a forcing function doesn't fix
   missed logs.
+
+## Amendment (2026-10-07): opt-in clipboard auto-save
+
+Clipboard reading returns, narrowly: an **opt-in** setting (off by default) lets the app save the
+log the player just exported. It reads clipboard contents only when the change count moves
+*after* the results screen appeared, while the game is focused; skips concealed/transient
+(password-manager) content; and never logs text. Each auto-save offers Undo. This is still
+player-driven — the player clicks Export; the app sends no input to the game — so the ToU
+reasoning above stands. It differs from 0012's always-on pasteboard listener in scope (results
+screen only), default (off), and in tying a log to the current match (a stale clipboard is never
+saved). Explicit paste remains the default path.
