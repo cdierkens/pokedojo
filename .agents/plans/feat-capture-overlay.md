@@ -4778,7 +4778,7 @@ Spec: `docs/specs/battle-log-capture-overlay.md` § Revision 3. Tasks continue n
 - **Task 36: Wiring clipboard auto-save into the engine** — `engine.rs`, `events.rs` (`overlay://state` gains `autosaved`/`path`), fake-probe engine tests (stale clipboard ignored, concealed ignored, setting off never reads, unfocused never reads). Depends: 31, 34.
 - **Task 37: Adding undo, delete, and reveal** — `dedupe.rs` (`forget`), `logs.rs` (`trash_log`, `reveal_log` via `trash` crate / `open -R`), `sink.rs` (remember last auto-save), `commands.rs` (`undo_last_save`, `delete_log`, `reveal_log`). Depends: 30, 36.
 - **Task 38: Adding the folder picker and diagnostics commands** — `tauri-plugin-dialog`, `commands.rs` (`pick_output_dir`, `copy_diagnostics`), capabilities. Depends: 31.
-- **Task 39: Adding the tray** — `lib.rs` + new `tray.rs` (status line, two checkboxes synced via `settings://changed`, Open, Open logs folder, Quit), `tray-icon` feature. Depends: 31.
+- **Task 39: Adding the tray** — **Dropped during implementation (reverted):** the drawer handle is the single entry point; see the spec's "No tray". Original scope: `lib.rs` + new `tray.rs` (status line, two checkboxes synced via `settings://changed`, Open, Open logs folder, Quit), `tray-icon` feature. Depends: 31.
 - **Task 40: Detecting first run** — `settings.rs` (`exists()`), `lib.rs` (show main when no settings file), `commands.rs` (`is_first_run`). Depends: 31.
 
 ### UI
@@ -7943,6 +7943,9 @@ git add -A apps/battle-log-capture Cargo.lock && git commit -m "feat(capture): a
 
 ## Task 39: Adding the menu-bar tray
 
+> **Dropped (reverted after implementation).** The drawer handle is the single entry point, and macOS
+> hid the tray behind the notch in testing. The edits below are kept for the record only; skip them.
+
 ### Edit 39.1: new file `RS/src/tray.rs` (test included)
 ```rust
 //! Menu-bar tray: status line, the two capture toggles, and quick actions.
@@ -8325,7 +8328,7 @@ Then do a manual pass on macOS 15.4+ (`pnpm tauri dev` against PTCG Live). Recor
 here and fix the spec if anything disagrees:
 
 1. **`changeCount` never prompts.** Turn clipboard auto-save on in a fresh state where Settings
-   shows `default`. Only the one deliberate read from `request_clipboard_access` / the tray may
+   shows `default`. Only the one deliberate read from `request_clipboard_access` may
    alert. Play a match without copying, and confirm no alert appears.
 2. **Read on the engine thread.** Set access to Ask. On the results screen, press the game's
    copy button. Note whether the alert blocks the engine loop (overlays freeze until answered)
@@ -8340,6 +8343,6 @@ here and fix the spec if anything disagrees:
    off and on resumes it.
 5. **Other apps.** On the results screen, switch to another app, copy a battle log there, and
    switch back. It must not auto-save.
-6. **Tray, delete, reveal, and folder picker** work as described in their tasks.
+6. **Delete, reveal, and folder picker** work as described in their tasks (exercise from the devtools console until PR 2 adds the UI).
 
 Then open PR 1 (Tasks 27–40) using `.github/pull_request_template.md`.

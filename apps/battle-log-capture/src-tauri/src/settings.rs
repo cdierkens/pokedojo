@@ -29,7 +29,7 @@ impl Default for Settings {
     }
 }
 
-/// Settings shared by commands, the engine, and the tray.
+/// Settings shared by commands and the engine.
 pub type SharedSettings = Arc<RwLock<Settings>>;
 
 /// A snapshot. A poisoned lock still holds the last written value.

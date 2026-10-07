@@ -1,7 +1,7 @@
 # Battle-log Capture Overlay (Capture Drawer + Continue Shield)
 
 > **Status:** Revision 3 (UX pass, 2026-10-07): the drawer becomes a tabbed in-game hub with a
-> results-only match card; Start/Stop → a "Prompt to save after each match" setting and a tray;
+> results-only match card; Start/Stop → a "Prompt to save after each match" setting;
 > opt-in clipboard auto-save with Undo; parsed match rows; handle states; Windows anchoring design.
 > Revision 3 sections supersede anything they contradict below.
 > Revision 2 (live-test feedback, 2026-10-06): tab → bottom-left capture drawer
@@ -69,7 +69,7 @@ Log", "Battle Log saved", "Continue without saving", "In the game: Battle Log �
 Same 140×32pt rect as revision 2. The handle is the always-available entry to the hub (past
 matches, settings): it shows in **every** state while the game window is found and is the active
 app — mid-match, on results, after saving. It hides only when another app is active or no game
-window exists (nothing to anchor to); the Dock and tray open the same hub then. Not to be
+window exists (nothing to anchor to); the Dock icon opens the same hub then. Not to be
 confused with the match card, which is a section *inside* the drawer.
 
 | Overlay state | Label | Look |
@@ -88,14 +88,14 @@ window, so this steals nothing). Auto-open (below) never focuses.
   `Stopped`/`Started` state/event are removed. Detection runs whenever the app runs; quitting is
   the off switch.
 - New persisted setting **`prompt_after_match: bool`** (default `true`), shown as "Prompt to save
-  after each match" in Settings and the tray. When `false`: no auto-open and no Continue shield;
+  after each match" in Settings. When `false`: no auto-open and no Continue shield;
   detection and the handle's results states still work.
 - Auto-open (revision 2 rules) and the shield are both gated on it.
 
 ### Clipboard auto-save (opt-in)
 
 - New persisted setting **`clipboard_autosave: bool`** (default `false`), "Save Battle Logs from
-  the clipboard automatically", in Settings and the tray. Turning it on shows a one-line privacy
+  the clipboard automatically", in Settings. Turning it on shows a one-line privacy
   note: the app looks at the clipboard only on the results screen, only when it changes, and never
   stores anything that isn't a battle log.
 - On entering `Results`, the engine records the clipboard change count as a baseline. While
@@ -156,12 +156,11 @@ The drawer and the main window render the same hub (`Hub`), replacing today's si
 - "Copy name" is removed. Archetypes and per-log upload status are added when upload ships
   (rows reserve a trailing slot for a status chip).
 
-### Tray / menu bar
+### No tray
 
-A tray icon (Tauri `tray-icon`) with: status line (disabled item, mirrors the status chip) ·
-☑ Prompt to save after each match · ☐ Save Battle Logs from the clipboard automatically ·
-Open Battle Log Capture · Open logs folder · Quit. Checkbox changes persist to settings and sync
-to every window.
+There is no menu-bar icon. The drawer handle is the single entry point while the game is open;
+the Dock icon opens the same hub otherwise. A tray duplicated the handle, and on notched Macs with
+a full menu bar macOS hides it behind the notch (seen in testing), so it can't be relied on.
 
 ### First run
 
@@ -187,7 +186,7 @@ pulse and the slide.
   and come back on the first stable poll.
 - Overlays never take focus except when the player clicks into the drawer.
 - Supported game modes: windowed and borderless fullscreen. If an exclusive-fullscreen mode
-  exists and overlays can't draw over it, the tray status reads "Switch PTCG Live to windowed or
+  exists and overlays can't draw over it, the hub's status chip reads "Switch PTCG Live to windowed or
   borderless to see prompts" (clipboard auto-save still works — it needs no overlay). Verify
   which modes PTCGL offers on each OS during planning.
 
@@ -317,8 +316,8 @@ OCR sits behind a `ResultsProbe` port (`detection.rs`) so the engine is testable
 
 - Renders the same hub as the drawer (no close button). Hidden at launch (`visible: false`),
   except on first run (no settings file → the setup flow) or when Screen Recording is not yet
-  granted. The Dock icon (`RunEvent::Reopen`) or the tray's "Open Battle Log Capture" shows it.
-  Closing it **hides** it; the app quits from ⌘Q, the Dock, or the tray.
+  granted. The Dock icon (`RunEvent::Reopen`) shows it.
+  Closing it **hides** it; the app quits from ⌘Q or the Dock.
 
 ### Window anchoring
 
@@ -461,9 +460,8 @@ pub fn reveal_log(dir: &Path, file_name: &str) -> Result<(), LogFileError>;
 // removed: get_capture_running, set_capture_running
 ```
 
-Revision 3 events: `settings://changed` (`Settings`, every window + tray), `overlay://state`
-gains `{ autosaved: bool, path: Option<String> }` on `Saved`. The tray is built in `lib.rs`
-from the same settings and calls the same save path as the Settings tab.
+Revision 3 events: `settings://changed` (`Settings`, every window), `overlay://state`
+gains `{ autosaved: bool, path: Option<String> }` on `Saved`.
 
 Revision 3 UI: `Hub` (header + `MatchCard` + `Tabs`) replaces `App`; `StatusPanel` moves into
 the Help tab; `LogsBrowser` becomes `MatchList` (rows derived in `lib/match-row.ts`, a pure
@@ -489,9 +487,9 @@ per `docs/agents/ui-guidelines.md`.
   the Help tab's event history as "Overlay window error — <reason>" (then "Overlay windows
   recovered"), with an attention dot on the Help tab; detection keeps running.
 - Match rows and the match card refresh when the overlay state becomes `Saved`.
-- Closing the main window hides it; ⌘Q / Dock / tray quits.
+- Closing the main window hides it; ⌘Q / Dock quits.
 - Screen Recording not granted → the main window is shown at launch on the permission step;
-  overlays stay hidden (no detection, so no shield). The status chip and tray read
+  overlays stay hidden (no detection, so no shield). The status chip reads
   "Permission needed".
 - OCR miss → no shield and no auto-open; the bottom-left handle is still available, so a log can
   be pasted.
@@ -528,7 +526,7 @@ per `docs/agents/ui-guidelines.md`.
 - Manual (release build): detection delay after the Battle Log label appears; drawer handle and
   slide; focus gating when switching apps and when clicking into the drawer; Dock reopen;
   windowed + fullscreen, multi-monitor, window moved mid-match, ⌘V into the paste box.
-  Revision 3: Export → auto-save → Undo; tray toggles sync with Settings; first-run flow from a
+  Revision 3: Export → auto-save → Undo; Settings toggles sync across the drawer and main window; first-run flow from a
   fresh settings file; reduced motion; VoiceOver labels on the handle and shield.
 
 ## Out of Scope (v1)

@@ -15,14 +15,13 @@ use crate::platform::permission::ScreenRecordingAccess;
 use crate::ports::{OverlayPresenter, ScreenCaptureAccess};
 use crate::settings::{self, Settings, SharedSettings};
 use crate::sink::{LogSink, SubmitError, SubmitOutcome};
-use crate::tray::TrayHandles;
 
 #[tauri::command]
 pub fn is_first_run() -> bool {
     !settings::exists()
 }
 
-/// Broadcast so every window and the tray reflect the latest settings.
+/// Broadcast so every window reflects the latest settings.
 pub const SETTINGS_CHANGED_EVENT: &str = "settings://changed";
 
 #[tauri::command]
@@ -35,13 +34,10 @@ pub fn save_settings(s: Settings, app: AppHandle) -> Result<(), String> {
     apply_settings(&app, s)
 }
 
-/// The one write path for settings (Settings tab, setup flow, tray): persist, share, broadcast.
+/// The one write path for settings (Settings tab, setup flow): persist, share, broadcast.
 pub fn apply_settings(app: &AppHandle, next: Settings) -> Result<(), String> {
     settings::save(&next)?;
     settings::replace(&app.state::<SharedSettings>(), next.clone());
-    if let Some(tray) = app.try_state::<TrayHandles>() {
-        tray.sync_settings(&next);
-    }
     if let Err(e) = app.emit(SETTINGS_CHANGED_EVENT, &next) {
         tracing::warn!("failed to emit settings changed: {e}");
     }

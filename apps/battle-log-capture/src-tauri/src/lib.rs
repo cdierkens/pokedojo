@@ -19,7 +19,6 @@ pub mod ports;
 pub mod settings;
 pub mod sink;
 pub mod title;
-pub mod tray;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -76,7 +75,6 @@ pub fn run() {
             }
             let shared: SharedSettings = Arc::new(RwLock::new(settings::load()));
             app.manage(shared.clone());
-            tray::build(app.handle())?;
             let sink: Arc<dyn LogSink> = Arc::new(StoreLogSink::new(FsLogStore::new(shared.clone())));
             app.manage(sink.clone());
             let (events, inbox) = mpsc::channel();
@@ -95,7 +93,7 @@ pub fn run() {
         });
 }
 
-pub(crate) fn show_main(app: &tauri::AppHandle) {
+fn show_main(app: &tauri::AppHandle) {
     use tauri::Manager;
 
     if let Some(main) = app.get_webview_window("main") {

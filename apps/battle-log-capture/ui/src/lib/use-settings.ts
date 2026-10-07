@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 
 import { getSettings, type Settings, SETTINGS_CHANGED_EVENT } from "./tauri";
 
-/** Live settings: loaded once, then kept in sync with `settings://changed` (any window or the tray). */
+/** Live settings: loaded once, then kept in sync with `settings://changed` from any window. */
 export function useSettings(): { error: null | string; settings: null | Settings } {
   const [settings, setSettings] = useState<null | Settings>(null);
   const [error, setError] = useState<null | string>(null);
