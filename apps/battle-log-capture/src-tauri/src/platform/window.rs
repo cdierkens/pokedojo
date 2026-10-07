@@ -24,6 +24,7 @@ impl WindowProvider for XcapWindowProvider {
             }
             return Some(WindowInfo {
                 title,
+                pid: window.pid().unwrap_or(0),
                 x: window.x().unwrap_or(0),
                 y: window.y().unwrap_or(0),
                 width: window.width().unwrap_or(0),

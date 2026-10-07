@@ -86,7 +86,7 @@ mod tests {
     use super::*;
 
     fn game() -> WindowInfo {
-        WindowInfo { title: "Pokemon TCG Live".into(), x: 100, y: 50, width: 1280, height: 748 }
+        WindowInfo { title: "Pokemon TCG Live".into(), pid: 4242, x: 100, y: 50, width: 1280, height: 748 }
     }
 
     #[test]
@@ -127,7 +127,7 @@ mod tests {
 
     #[test]
     fn expanded_center_tab_stays_inside_a_short_window() {
-        let g = WindowInfo { title: "x".into(), x: 0, y: 40, width: 800, height: 300 };
+        let g = WindowInfo { title: "x".into(), pid: 4242, x: 0, y: 40, width: 800, height: 300 };
         assert_eq!(tab_rect(&g, TabAnchor::Center, true).y, 40.0);
     }
 

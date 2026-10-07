@@ -326,7 +326,7 @@ mod tests {
     }
 
     fn game() -> WindowInfo {
-        WindowInfo { title: "Pokemon TCG Live".into(), x: 0, y: 0, width: 1280, height: 748 }
+        WindowInfo { title: "Pokemon TCG Live".into(), pid: 4242, x: 0, y: 0, width: 1280, height: 748 }
     }
 
     fn continue_label() -> Option<TextMatch> {
