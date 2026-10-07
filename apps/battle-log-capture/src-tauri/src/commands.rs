@@ -1,9 +1,8 @@
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
-use tauri::{AppHandle, Emitter, State};
+use tauri::State;
 
 use crate::logs::{self, LogSummary};
 use crate::overlay_state::{OverlayEvent, OverlayState};
@@ -32,27 +31,10 @@ pub fn read_log(file_name: String) -> Result<String, String> {
 }
 
 #[tauri::command]
-pub fn get_capture_running(running: State<'_, Arc<AtomicBool>>) -> bool {
-    running.load(Ordering::Relaxed)
-}
-
-/// Broadcast so every window's Start/Stop control (main window and drawer) stays in sync.
-pub const CAPTURE_RUNNING_EVENT: &str = "capture://running";
-
-#[tauri::command]
-pub fn set_capture_running(running: bool, flag: State<'_, Arc<AtomicBool>>, app: AppHandle) {
-    flag.store(running, Ordering::Relaxed);
-    // The flag changed regardless; an error here would make the caller roll back its label.
-    if let Err(e) = app.emit(CAPTURE_RUNNING_EVENT, running) {
-        tracing::warn!("failed to emit capture running: {e}");
-    }
-}
-
-#[tauri::command]
 pub fn get_capture_state(state: State<'_, Arc<Mutex<OverlayState>>>) -> String {
     match state.lock() {
         Ok(s) => s.name().to_string(),
-        Err(_) => OverlayState::Stopped.name().to_string(),
+        Err(_) => OverlayState::NoWindow.name().to_string(),
     }
 }
 

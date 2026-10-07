@@ -9,8 +9,7 @@ describe("labelForState", () => {
     expect(labelForState("Saved")).toEqual({ label: "Battle log saved", tone: "positive" });
     expect(labelForState("PermissionRequired").tone).toBe("critical");
   });
-  it("maps stopped and waiting states", () => {
-    expect(labelForState("Stopped")).toEqual({ label: "Stopped", tone: "secondary" });
+  it("maps waiting states", () => {
     expect(labelForState("NoWindow").label).toBe("Waiting for the game");
     expect(labelForState("Dismissed").tone).toBe("caution");
   });

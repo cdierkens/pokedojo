@@ -1,7 +1,6 @@
 //! Overlay engine: watches the game window read-only and drives the capture
 //! drawer and Continue shield. It never sends input to the game.
 
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -118,7 +117,7 @@ impl EngineCtx {
         true
     }
 
-    /// Stop watching (capture stopped, permission missing) and hide the overlays.
+    /// Stop watching (permission missing) and hide the overlays.
     pub fn pause<P: OverlayPresenter + ?Sized>(&mut self, event: OverlayEvent, presenter: &P) {
         self.apply(event);
         // Results seen before the pause must be detected afresh on resume.
@@ -168,7 +167,6 @@ impl EngineCtx {
 /// Background loop. `inbox` carries `LogSaved` / `Dismissed` from commands.
 pub fn run(
     app: AppHandle,
-    running: Arc<AtomicBool>,
     state_cell: Arc<Mutex<OverlayState>>,
     presenter: Arc<dyn OverlayPresenter>,
     inbox: Receiver<OverlayEvent>,
@@ -178,7 +176,7 @@ pub fn run(
     let focus = WorkspaceFocusProbe;
     let screen_access = ScreenRecordingAccess;
     let mut permission_requested = false;
-    let mut ctx = EngineCtx::new(OverlayState::Stopped, std::process::id());
+    let mut ctx = EngineCtx::new(OverlayState::NoWindow, std::process::id());
     let mut published: Option<OverlayState> = None;
     let mut published_error: Option<String> = None;
 
@@ -187,20 +185,15 @@ pub fn run(
             ctx.apply(event);
         }
         let mut window_present = false;
-        if !running.load(Ordering::Relaxed) {
-            ctx.pause(OverlayEvent::Stopped, presenter.as_ref());
+        if screen_access.is_authorized() {
+            permission_requested = false;
+            window_present = ctx.poll(&game, &game, &probe, &focus, presenter.as_ref());
         } else {
-            ctx.apply(OverlayEvent::Started);
-            if screen_access.is_authorized() {
-                permission_requested = false;
-                window_present = ctx.poll(&game, &game, &probe, &focus, presenter.as_ref());
-            } else {
-                if !permission_requested {
-                    screen_access.request();
-                    permission_requested = true;
-                }
-                ctx.pause(OverlayEvent::PermissionDenied, presenter.as_ref());
+            if !permission_requested {
+                screen_access.request();
+                permission_requested = true;
             }
+            ctx.pause(OverlayEvent::PermissionDenied, presenter.as_ref());
         }
         publish(&app, &state_cell, &mut published, ctx.state);
         publish_error(&app, &mut published_error, ctx.state, ctx.overlay_error());
@@ -250,7 +243,6 @@ fn publish_error(app: &AppHandle, published: &mut Option<String>, state: Overlay
 
 fn status_message(state: OverlayState) -> &'static str {
     match state {
-        OverlayState::Stopped => "Capture stopped",
         OverlayState::PermissionRequired => "Screen Recording permission required",
         OverlayState::NoWindow => "Waiting for the game window",
         OverlayState::InMatch => "Watching for the results screen",
@@ -263,6 +255,7 @@ fn status_message(state: OverlayState) -> &'static str {
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
+    use std::sync::atomic::{AtomicBool, Ordering};
 
     use super::*;
     use crate::ports::{Frame, OverlayError, TextMatch};
@@ -518,13 +511,14 @@ mod tests {
     }
 
     #[test]
-    fn restarting_on_the_results_screen_raises_the_shield_again() {
+    fn regaining_permission_on_the_results_screen_raises_the_shield_again() {
         let presenter = RecordingPresenter::default();
         let probe = results_screen();
         let mut ctx = ctx();
         poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
-        ctx.pause(OverlayEvent::Stopped, &presenter);
-        ctx.apply(OverlayEvent::Started);
+        ctx.pause(OverlayEvent::PermissionDenied, &presenter);
+        assert_eq!(ctx.state, OverlayState::PermissionRequired);
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
         poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
         assert_eq!(ctx.state.name(), "Results");
     }

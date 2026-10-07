@@ -12,7 +12,6 @@ const MAP: Record<string, StateLabel> = {
   PermissionRequired: { label: "Screen recording permission needed", tone: "critical" },
   Results: { label: "Results screen — save your battle log", tone: "brand" },
   Saved: { label: "Battle log saved", tone: "positive" },
-  Stopped: { label: "Stopped", tone: "secondary" },
 };
 
 /** One status-history line: the message, plus its detail (e.g. an overlay error reason). */

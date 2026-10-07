@@ -11,7 +11,6 @@ pub enum ShieldStatus {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum OverlayState {
-    Stopped,
     PermissionRequired,
     NoWindow,
     InMatch,
@@ -21,8 +20,6 @@ pub enum OverlayState {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum OverlayEvent {
-    Started,
-    Stopped,
     PermissionDenied,
     WindowFound,
     WindowLost,
@@ -38,9 +35,6 @@ pub fn transition(state: OverlayState, event: OverlayEvent) -> OverlayState {
     use OverlayEvent as E;
     use OverlayState as S;
     match (state, event) {
-        (_, E::Stopped) => S::Stopped,
-        (S::Stopped, E::Started) => S::NoWindow,
-        (S::Stopped, _) => S::Stopped,
         (_, E::PermissionDenied) => S::PermissionRequired,
         (S::PermissionRequired | S::NoWindow, E::WindowFound) => S::InMatch,
         (S::PermissionRequired | S::InMatch | S::Results { .. }, E::WindowLost) => S::NoWindow,
@@ -74,7 +68,6 @@ impl OverlayState {
     /// Stable name shared with the UI (`capture-status`, `overlay://state`, `get_capture_state`).
     pub fn name(&self) -> &'static str {
         match self {
-            OverlayState::Stopped => "Stopped",
             OverlayState::PermissionRequired => "PermissionRequired",
             OverlayState::NoWindow => "NoWindow",
             OverlayState::InMatch => "InMatch",
@@ -102,26 +95,7 @@ mod tests {
     const UP_LOCATED: S = S::Results { shield: ShieldStatus::Up, continue_rect: Some(RECT) };
 
     #[test]
-    fn starts_into_no_window() {
-        assert_eq!(transition(S::Stopped, E::Started), S::NoWindow);
-    }
-
-    #[test]
-    fn stopped_ignores_everything_but_started() {
-        for e in [E::WindowFound, E::ResultsDetected, E::LogSaved, E::PermissionDenied] {
-            assert_eq!(transition(S::Stopped, e), S::Stopped);
-        }
-    }
-
-    #[test]
-    fn stop_wins_from_any_state() {
-        for s in [S::NoWindow, S::InMatch, UP_LOCATED, S::PermissionRequired] {
-            assert_eq!(transition(s, E::Stopped), S::Stopped);
-        }
-    }
-
-    #[test]
-    fn permission_denied_from_any_running_state() {
+    fn permission_denied_from_any_state() {
         for s in [S::NoWindow, S::InMatch, UP_LOCATED] {
             assert_eq!(transition(s, E::PermissionDenied), S::PermissionRequired);
         }
@@ -171,7 +145,7 @@ mod tests {
 
     #[test]
     fn drawer_and_shield_follow_the_state() {
-        assert!(!S::Stopped.drawer_visible());
+        assert!(!S::PermissionRequired.drawer_visible());
         assert!(!S::NoWindow.drawer_visible());
         assert!(S::InMatch.drawer_visible());
         assert!(UP.drawer_visible());

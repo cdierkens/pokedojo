@@ -21,7 +21,6 @@ pub mod title;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     use std::path::PathBuf;
-    use std::sync::atomic::AtomicBool;
     use std::sync::{mpsc, Arc, Mutex};
     use tauri::Manager;
 
@@ -38,8 +37,6 @@ pub fn run() {
             commands::save_settings,
             commands::list_logs,
             commands::read_log,
-            commands::get_capture_running,
-            commands::set_capture_running,
             commands::get_capture_state,
             commands::submit_battle_log,
             commands::dismiss_shield,
@@ -57,9 +54,7 @@ pub fn run() {
         .setup(|app| {
             let guard = logging::init();
             app.manage(guard);
-            let running = Arc::new(AtomicBool::new(true));
-            app.manage(running.clone());
-            let state_cell = Arc::new(Mutex::new(OverlayState::Stopped));
+            let state_cell = Arc::new(Mutex::new(OverlayState::NoWindow));
             app.manage(state_cell.clone());
             let presenter: Arc<dyn OverlayPresenter> = Arc::new(TauriOverlayPresenter::new(app.handle())?);
             app.manage(presenter.clone());
@@ -72,7 +67,7 @@ pub fn run() {
             let (events, inbox) = mpsc::channel();
             app.manage(events);
             let handle = app.handle().clone();
-            std::thread::spawn(move || engine::run(handle, running, state_cell, presenter, inbox));
+            std::thread::spawn(move || engine::run(handle, state_cell, presenter, inbox));
             Ok(())
         })
         .build(tauri::generate_context!())
