@@ -5,6 +5,7 @@ pub mod dedupe;
 pub mod detection;
 pub mod engine;
 pub mod events;
+pub mod focus;
 pub mod gate;
 pub mod logging;
 pub mod logname;
