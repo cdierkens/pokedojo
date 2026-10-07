@@ -2,6 +2,7 @@ import { Button, Callout } from "@pokedojo/ui";
 import { useEffect, useState } from "react";
 
 import { LogsBrowser } from "./components/LogsBrowser";
+import { PasteBox } from "./components/PasteBox";
 import { SettingsForm } from "./components/SettingsForm";
 import { StatusPanel } from "./components/StatusPanel";
 import { getCaptureRunning, setCaptureRunning } from "./lib/tauri";
@@ -49,6 +50,8 @@ export function App() {
       {error !== null ? (
         <Callout variant="critical">Capture failed: {error}</Callout>
       ) : null}
+
+      <PasteBox />
 
       <StatusPanel />
 
