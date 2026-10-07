@@ -3,22 +3,31 @@ import { useEffect, useState } from "react";
 
 import { getCaptureState, OVERLAY_STATE_EVENT, type OverlayStateEvent } from "./tauri";
 
-/** The engine's overlay state name, kept live from `overlay://state`. */
-export function useOverlayState(): { error: null | string; state: null | string } {
-  const [state, setState] = useState<null | string>(null);
+export interface OverlayStateView {
+  /** True when the latest save came from the clipboard watcher. */
+  autosaved: boolean;
+  error: null | string;
+  /** The auto-saved file, while `autosaved`. */
+  path: null | string;
+  state: null | string;
+}
+
+/** The engine's overlay state, kept live from `overlay://state`. */
+export function useOverlayState(): OverlayStateView {
+  const [event, setEvent] = useState<null | OverlayStateEvent>(null);
   const [error, setError] = useState<null | string>(null);
 
   useEffect(() => {
     getCaptureState()
       // An event may already have delivered a newer state.
-      .then((initial) => setState((current) => current ?? initial))
+      .then((initial) => setEvent((current) => current ?? { autosaved: false, path: null, state: initial }))
       .catch((err: unknown) => setError(String(err)));
-    const unlisten = listen<OverlayStateEvent>(OVERLAY_STATE_EVENT, (event) => setState(event.payload.state));
+    const unlisten = listen<OverlayStateEvent>(OVERLAY_STATE_EVENT, (next) => setEvent(next.payload));
     unlisten.catch((err: unknown) => setError(String(err)));
     return () => {
       void unlisten.then((fn) => fn());
     };
   }, []);
 
-  return { error, state };
+  return { autosaved: event?.autosaved ?? false, error, path: event?.path ?? null, state: event?.state ?? null };
 }

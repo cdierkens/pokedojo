@@ -30,4 +30,8 @@ describe("nextDrawerOpen", () => {
     expect(nextDrawerOpen("InMatch", "Results", false, false)).toBe(false);
     expect(nextDrawerOpen("InMatch", "Results", true, false)).toBe(true);
   });
+  it("stays open after a clipboard auto-save so Undo is reachable", () => {
+    expect(nextDrawerOpen("Results", "Saved", true, true, true)).toBe(true);
+    expect(nextDrawerOpen("Results", "Saved", false, true, true)).toBe(false);
+  });
 });

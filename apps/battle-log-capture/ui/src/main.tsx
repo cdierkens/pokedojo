@@ -3,7 +3,7 @@ import { type ReactNode, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "@pokedojo/ui/src/globals.css";
 
-import { App } from "./App";
+import { MainWindow } from "./MainWindow";
 import { CaptureDrawer } from "./overlay/CaptureDrawer";
 import { ContinueShield } from "./overlay/ContinueShield";
 
@@ -14,7 +14,7 @@ function rootFor(label: string): ReactNode {
     case "continue-shield":
       return <ContinueShield />;
     default:
-      return <App />;
+      return <MainWindow />;
   }
 }
 

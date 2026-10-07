@@ -10,7 +10,7 @@ describe("pasteReducer", () => {
   });
   it("refuses to submit blank text", () => {
     expect(pasteReducer(initialPaste, { type: "submit" })).toEqual({
-      error: "Paste your battle log first.",
+      error: "Paste your Battle Log first.",
       submitting: false,
       text: "",
     });

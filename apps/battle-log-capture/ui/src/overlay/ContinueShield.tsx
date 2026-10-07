@@ -19,10 +19,10 @@ export function ContinueShield() {
       {error !== null ? (
         <Callout variant="critical">{error}</Callout>
       ) : (
-        <p className="text-xs font-semibold text-content-primary">Save your battle log first</p>
+        <p className="text-xs font-semibold text-content-primary">Save your Battle Log first</p>
       )}
       <Button isLoading={skipping} onClick={skip} size="sm" variant="ghost">
-        Skip
+        Continue without saving
       </Button>
     </div>
   );

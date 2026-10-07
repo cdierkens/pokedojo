@@ -12,7 +12,7 @@ export interface PasteModel {
   text: string;
 }
 
-export const ALREADY_SAVED_MESSAGE = "That log was already saved. Export this match's battle log and paste it.";
+export const ALREADY_SAVED_MESSAGE = "That Battle Log was already saved. Export this match's Battle Log and paste it.";
 
 export const initialPaste: PasteModel = { error: null, submitting: false, text: "" };
 
@@ -38,7 +38,7 @@ export function pasteReducer(model: PasteModel, action: PasteAction): PasteModel
       return initialPaste;
     case "submit":
       return isBlank(model.text)
-        ? { ...model, error: "Paste your battle log first." }
+        ? { ...model, error: "Paste your Battle Log first." }
         : { ...model, error: null, submitting: true };
   }
 }

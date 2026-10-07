@@ -50,3 +50,7 @@ export const pickOutputDir = () => invoke<null | string>("pick_output_dir");
 export const getDiagnostics = () => invoke<string>("get_diagnostics");
 export const isFirstRun = () => invoke<boolean>("is_first_run");
 export const setDrawerOpen = (open: boolean) => invoke<void>("set_drawer_open", { open });
+export const openLogsFolder = () => invoke<void>("open_logs_folder");
+export const openScreenRecordingSettings = () => invoke<void>("open_screen_recording_settings");
+export const relaunchApp = () => invoke<void>("relaunch_app");
+export const CAPTURE_STATUS_EVENT = "capture-status";

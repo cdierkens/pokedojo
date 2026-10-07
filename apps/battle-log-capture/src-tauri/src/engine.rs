@@ -387,8 +387,8 @@ fn status_message(state: OverlayState) -> &'static str {
         OverlayState::PermissionRequired => "Screen Recording permission required",
         OverlayState::NoWindow => "Waiting for the game window",
         OverlayState::InMatch => "Watching for the results screen",
-        OverlayState::Results { shield: ShieldStatus::Up, .. } => "Results screen: save your battle log",
-        OverlayState::Results { shield: ShieldStatus::Saved, .. } => "Battle log saved",
+        OverlayState::Results { shield: ShieldStatus::Up, .. } => "Results screen: save your Battle Log",
+        OverlayState::Results { shield: ShieldStatus::Saved, .. } => "Battle Log saved",
         OverlayState::Results { shield: ShieldStatus::Dismissed, .. } => "Shield skipped",
     }
 }
