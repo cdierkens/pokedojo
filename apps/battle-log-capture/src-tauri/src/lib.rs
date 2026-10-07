@@ -20,8 +20,7 @@ pub mod title;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    use std::path::PathBuf;
-    use std::sync::{mpsc, Arc, Mutex};
+    use std::sync::{mpsc, Arc, Mutex, RwLock};
     use tauri::Manager;
 
     use crate::overlay_state::OverlayState;
@@ -29,6 +28,7 @@ pub fn run() {
     use crate::platform::permission::ScreenRecordingAccess;
     use crate::platform::store::FsLogStore;
     use crate::ports::{OverlayPresenter, ScreenCaptureAccess};
+    use crate::settings::SharedSettings;
     use crate::sink::{LogSink, StoreLogSink};
 
     tauri::Builder::default()
@@ -61,8 +61,9 @@ pub fn run() {
             if !ScreenRecordingAccess.is_authorized() {
                 show_main(app.handle());
             }
-            let output_dir = PathBuf::from(settings::load().output_dir);
-            let sink: Arc<dyn LogSink> = Arc::new(StoreLogSink::new(FsLogStore::new(output_dir)));
+            let shared: SharedSettings = Arc::new(RwLock::new(settings::load()));
+            app.manage(shared.clone());
+            let sink: Arc<dyn LogSink> = Arc::new(StoreLogSink::new(FsLogStore::new(shared.clone())));
             app.manage(sink);
             let (events, inbox) = mpsc::channel();
             app.manage(events);

@@ -2,32 +2,49 @@ use std::path::PathBuf;
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
-use tauri::State;
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::logs::{self, LogSummary};
 use crate::overlay_state::{OverlayEvent, OverlayState};
 use crate::ports::OverlayPresenter;
-use crate::settings::{self, Settings};
+use crate::settings::{self, Settings, SharedSettings};
 use crate::sink::{LogSink, SubmitError, SubmitOutcome};
 
+/// Broadcast so every window and the tray reflect the latest settings.
+pub const SETTINGS_CHANGED_EVENT: &str = "settings://changed";
+
 #[tauri::command]
-pub fn get_settings() -> Settings {
-    settings::load()
+pub fn get_settings(settings: State<'_, SharedSettings>) -> Settings {
+    settings::current(&settings)
 }
 
 #[tauri::command]
-pub fn save_settings(s: Settings) -> Result<(), String> {
-    settings::save(&s)
+pub fn save_settings(s: Settings, app: AppHandle) -> Result<(), String> {
+    apply_settings(&app, s)
+}
+
+/// The one write path for settings (Settings tab, setup flow, tray): persist, share, broadcast.
+pub fn apply_settings(app: &AppHandle, next: Settings) -> Result<(), String> {
+    settings::save(&next)?;
+    settings::replace(&app.state::<SharedSettings>(), next.clone());
+    if let Err(e) = app.emit(SETTINGS_CHANGED_EVENT, &next) {
+        tracing::warn!("failed to emit settings changed: {e}");
+    }
+    Ok(())
+}
+
+fn output_dir(settings: &SharedSettings) -> PathBuf {
+    PathBuf::from(settings::current(settings).output_dir)
 }
 
 #[tauri::command]
-pub fn list_logs() -> Result<Vec<LogSummary>, String> {
-    logs::list_logs(&PathBuf::from(&settings::load().output_dir))
+pub fn list_logs(settings: State<'_, SharedSettings>) -> Result<Vec<LogSummary>, String> {
+    logs::list_logs(&output_dir(&settings))
 }
 
 #[tauri::command]
-pub fn read_log(file_name: String) -> Result<String, String> {
-    logs::read_log(&PathBuf::from(&settings::load().output_dir), &file_name)
+pub fn read_log(file_name: String, settings: State<'_, SharedSettings>) -> Result<String, String> {
+    logs::read_log(&output_dir(&settings), &file_name)
 }
 
 #[tauri::command]

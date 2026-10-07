@@ -18,13 +18,16 @@ export interface OverlayStateEvent {
 }
 
 export interface Settings {
+  clipboard_autosave: boolean;
   output_dir: string;
   player_name: string;
+  prompt_after_match: boolean;
 }
 
 export type SubmitOutcome = { kind: "alreadySaved" } | { kind: "saved"; path: string };
 
 export const OVERLAY_STATE_EVENT = "overlay://state";
+export const SETTINGS_CHANGED_EVENT = "settings://changed";
 
 export const getSettings = () => invoke<Settings>("get_settings");
 export const saveSettings = (s: Settings) => invoke<void>("save_settings", { s });
