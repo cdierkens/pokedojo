@@ -1,4 +1,5 @@
 pub mod buttons;
+pub mod clipboard;
 pub mod commands;
 pub mod coords;
 pub mod dedupe;
