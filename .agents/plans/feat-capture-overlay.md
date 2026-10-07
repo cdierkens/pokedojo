@@ -4793,3 +4793,3553 @@ Spec: `docs/specs/battle-log-capture-overlay.md` § Revision 3. Tasks continue n
 
 ### Verification
 - **Task 49: Verifying against the live game (release build)** — spec manual checklist incl. Revision 3 items; record PTCGL's fullscreen modes on macOS (Windows recorded when that port is built). Depends: all.
+
+
+---
+
+# Revision 3 — Pass 2, PR 1 (Tasks 27–40): primitives + engine
+
+`PUI` = `packages/ui`. `RS` / `UI` as above. Each task is TDD: write the test edits first, run
+them red, then the implementation edits, then the Test block green.
+
+Deviations from the spec's sketch, decided while reading the code:
+- `logs.rs` keeps `Result<_, String>` (every existing command maps errors to `String`); no
+  `LogFileError` enum.
+- `undo_last_save(path)` takes the saved path from `overlay://state` instead of tracking it
+  engine-side; the path is reduced to a bare file name and resolved inside the output dir, so it
+  is exactly as safe as `delete_log`.
+- `copy_diagnostics` becomes `get_diagnostics`: Rust returns the system half (version, OS,
+  state, permission, clipboard access, toggles, log count); the Help tab appends its event
+  history and copies the result.
+- Reveal / open folder use `tauri-plugin-opener` (cross-platform `reveal_item_in_dir`,
+  `open_path`) instead of shelling out to `open -R`. Pinned `~2.5`: 2.6+ needs rustc
+  1.90 and the toolchain is 1.86. `trash` 5.2.9 needs 1.85.
+- `ClipboardProbe` also reports `access()` (macOS `accessBehavior`), so a denied clipboard is
+  detected without a read.
+
+---
+
+## Task 27: Adding a `Tabs` primitive
+
+Thin styled wrappers over react-aria-components (roving focus, ←/→/Home/End, ARIA roles).
+
+### Edit 27.1: new file `PUI/src/components/Tabs.test.tsx`
+```tsx
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+
+import { Tab, TabList, TabPanel, Tabs } from "./Tabs";
+
+function Demo() {
+  return (
+    <Tabs>
+      <TabList aria-label="Sections">
+        <Tab id="matches">Matches</Tab>
+        <Tab id="settings">Settings</Tab>
+      </TabList>
+      <TabPanel id="matches">Match rows</TabPanel>
+      <TabPanel id="settings">Settings form</TabPanel>
+    </Tabs>
+  );
+}
+
+describe("Tabs", () => {
+  it("selects the first tab and shows its panel", () => {
+    render(<Demo />);
+    expect(screen.getByRole("tab", { name: "Matches" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel")).toHaveTextContent("Match rows");
+  });
+
+  it("moves selection with the arrow keys", async () => {
+    render(<Demo />);
+    await userEvent.click(screen.getByRole("tab", { name: "Matches" }));
+    await userEvent.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Settings" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel")).toHaveTextContent("Settings form");
+  });
+
+  it("uses semantic text tokens", () => {
+    render(<Demo />);
+    expect(screen.getByRole("tab", { name: "Settings" }).className).toMatch(/text-content-secondary/);
+  });
+});
+```
+
+### Edit 27.2: new file `PUI/src/components/Tabs.tsx`
+```tsx
+import {
+  Tab as RACTab,
+  TabList as RACTabList,
+  type TabListProps as RACTabListProps,
+  TabPanel as RACTabPanel,
+  type TabPanelProps as RACTabPanelProps,
+  type TabProps as RACTabProps,
+  Tabs as RACTabs,
+  type TabsProps as RACTabsProps,
+} from "react-aria-components";
+
+import { cn } from "../lib/utils";
+
+type WithClassName<P> = Omit<P, "className"> & { className?: string };
+
+export type TabsProps = WithClassName<RACTabsProps>;
+export type TabListProps<T extends object> = WithClassName<RACTabListProps<T>>;
+export type TabProps = WithClassName<RACTabProps>;
+export type TabPanelProps = WithClassName<RACTabPanelProps>;
+
+/** Accessible tabs built on react-aria-components. Compose `TabList` › `Tab`, then `TabPanel`s. */
+export function Tabs({ className, ...props }: TabsProps) {
+  return <RACTabs className={cn("flex min-h-0 flex-col", className)} {...props} />;
+}
+
+export function TabList<T extends object>({ className, ...props }: TabListProps<T>) {
+  return <RACTabList className={cn("flex gap-1 border-b border-border px-2", className)} {...props} />;
+}
+
+export function Tab({ className, ...props }: TabProps) {
+  return (
+    <RACTab
+      className={cn(
+        "relative -mb-px flex cursor-default items-center gap-1.5 border-b-2 border-transparent px-3 py-2 text-sm font-medium text-content-secondary outline-none transition-colors",
+        "hover:text-content-primary data-[selected]:border-brand data-[selected]:text-content-primary",
+        "data-[focus-visible]:rounded-sm data-[focus-visible]:ring-2 data-[focus-visible]:ring-ring data-[disabled]:opacity-50",
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
+export function TabPanel({ className, ...props }: TabPanelProps) {
+  return (
+    <RACTabPanel
+      className={cn("min-h-0 flex-1 overflow-y-auto outline-none data-[focus-visible]:ring-2 data-[focus-visible]:ring-ring", className)}
+      {...props}
+    />
+  );
+}
+```
+
+### Edit 27.3: new file `PUI/src/components/Tabs.stories.tsx`
+```tsx
+import type { Meta, StoryObj } from "@storybook/react";
+
+import { Tab, TabList, TabPanel, Tabs } from "./Tabs";
+
+const meta: Meta<typeof Tabs> = {
+  component: Tabs,
+  parameters: { layout: "centered" },
+  tags: ["autodocs"],
+  title: "Atoms/Tabs",
+};
+
+export default meta;
+type Story = StoryObj<typeof Tabs>;
+
+export const Default: Story = {
+  render: () => (
+    <Tabs className="w-80">
+      <TabList aria-label="Sections">
+        <Tab id="matches">Matches</Tab>
+        <Tab id="settings">Settings</Tab>
+        <Tab id="help">
+          Help <span aria-label="Needs attention" className="h-1.5 w-1.5 rounded-full bg-status-critical" />
+        </Tab>
+      </TabList>
+      <TabPanel className="p-3 text-sm text-content-secondary" id="matches">Match rows</TabPanel>
+      <TabPanel className="p-3 text-sm text-content-secondary" id="settings">Settings form</TabPanel>
+      <TabPanel className="p-3 text-sm text-content-secondary" id="help">Help</TabPanel>
+    </Tabs>
+  ),
+};
+```
+
+### Edit 27.4: export
+**File:** `PUI/src/index.ts`
+old_str:
+```
+export * from "./components/Switch";
+```
+new_str:
+```
+export * from "./components/Switch";
+export * from "./components/Tabs";
+```
+
+### Test
+```bash
+cd packages/ui && pnpm vitest run src/components/Tabs.test.tsx && pnpm typecheck && pnpm lint
+```
+
+### Commit
+```bash
+git add -A packages/ui && git commit -m "feat(ui): add a Tabs primitive"
+```
+
+---
+
+## Task 28: Adding a `Menu` primitive
+
+An overflow (⋯) menu: react-aria `MenuTrigger` + `Popover` + `Menu`. The trigger is a RAC
+`Button` (a plain `<button>` can't receive RAC press events) styled like `Button` ghost/sm.
+
+### Edit 28.1: new file `PUI/src/components/Menu.test.tsx`
+```tsx
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import { Menu, MenuItem } from "./Menu";
+
+describe("Menu", () => {
+  it("opens from its labelled trigger and runs the chosen action", async () => {
+    const onCopy = vi.fn();
+    render(
+      <Menu label="Match actions">
+        <MenuItem onAction={onCopy}>Copy Battle Log</MenuItem>
+        <MenuItem tone="critical">Delete…</MenuItem>
+      </Menu>,
+    );
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Match actions" }));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("menuitem", { name: "Copy Battle Log" }));
+    expect(onCopy).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("marks destructive items with the critical token", async () => {
+    render(
+      <Menu label="Match actions">
+        <MenuItem tone="critical">Delete…</MenuItem>
+      </Menu>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Match actions" }));
+    expect(screen.getByRole("menuitem", { name: "Delete…" }).className).toMatch(/text-status-critical/);
+  });
+});
+```
+
+### Edit 28.2: new file `PUI/src/components/Menu.tsx`
+```tsx
+import { MoreHorizontal } from "lucide-react";
+import React from "react";
+import {
+  Button as RACButton,
+  Menu as RACMenu,
+  MenuItem as RACMenuItem,
+  type MenuItemProps as RACMenuItemProps,
+  MenuTrigger,
+  Popover,
+} from "react-aria-components";
+
+import { cn } from "../lib/utils";
+
+export interface MenuProps {
+  children: React.ReactNode;
+  className?: string;
+  /** Accessible name for the icon-only trigger, e.g. "Match actions". */
+  label: string;
+  placement?: "bottom end" | "bottom start" | "top end" | "top start";
+}
+
+/** Overflow (⋯) menu: keyboard navigable, closes on select, Esc, or outside click. */
+export function Menu({ children, className, label, placement = "bottom end" }: MenuProps) {
+  return (
+    <MenuTrigger>
+      <RACButton
+        aria-label={label}
+        className={cn(
+          "inline-flex h-8 w-8 items-center justify-center rounded-md text-content-secondary transition-colors outline-none",
+          "hover:bg-accent hover:text-accent-foreground data-[focus-visible]:ring-2 data-[focus-visible]:ring-ring data-[disabled]:opacity-50",
+          className
+        )}
+      >
+        <MoreHorizontal aria-hidden className="h-4 w-4" />
+      </RACButton>
+      <Popover
+        className="min-w-44 rounded-lg border border-border bg-surface-raised p-1 shadow-lg outline-none"
+        placement={placement}
+      >
+        <RACMenu className="outline-none">{children}</RACMenu>
+      </Popover>
+    </MenuTrigger>
+  );
+}
+
+export interface MenuItemProps extends Omit<RACMenuItemProps, "className"> {
+  className?: string;
+  tone?: "critical" | "default";
+}
+
+export function MenuItem({ className, tone = "default", ...props }: MenuItemProps) {
+  return (
+    <RACMenuItem
+      className={cn(
+        "flex cursor-default items-center gap-2 rounded-md px-3 py-1.5 text-sm outline-none",
+        tone === "critical" ? "text-status-critical" : "text-content-primary",
+        "data-[focused]:bg-surface-sunken data-[disabled]:opacity-50",
+        className
+      )}
+      {...props}
+    />
+  );
+}
+```
+
+### Edit 28.3: new file `PUI/src/components/Menu.stories.tsx`
+```tsx
+import type { Meta, StoryObj } from "@storybook/react";
+
+import { Menu, MenuItem } from "./Menu";
+
+const meta: Meta<typeof Menu> = {
+  component: Menu,
+  parameters: { layout: "centered" },
+  tags: ["autodocs"],
+  title: "Atoms/Menu",
+};
+
+export default meta;
+type Story = StoryObj<typeof Menu>;
+
+export const Overflow: Story = {
+  render: () => (
+    <Menu label="Match actions">
+      <MenuItem>Copy Battle Log</MenuItem>
+      <MenuItem>Show in Finder</MenuItem>
+      <MenuItem tone="critical">Delete…</MenuItem>
+    </Menu>
+  ),
+};
+```
+
+### Edit 28.4: export
+**File:** `PUI/src/index.ts`
+old_str:
+```
+export * from "./components/Label";
+```
+new_str:
+```
+export * from "./components/Label";
+export * from "./components/Menu";
+```
+
+### Test
+```bash
+cd packages/ui && pnpm vitest run src/components/Menu.test.tsx && pnpm typecheck && pnpm lint
+```
+
+### Commit
+```bash
+git add -A packages/ui && git commit -m "feat(ui): add an overflow Menu primitive"
+```
+
+---
+
+## Task 29: Removing Start/Stop
+
+Detection runs whenever the app runs; quitting is the off switch. The initial state is `NoWindow`.
+
+### Edit 29.1: state enum
+**File:** `RS/src/overlay_state.rs`
+old_str:
+```
+pub enum OverlayState {
+    Stopped,
+    PermissionRequired,
+```
+new_str:
+```
+pub enum OverlayState {
+    PermissionRequired,
+```
+
+### Edit 29.2: event enum
+**File:** `RS/src/overlay_state.rs`
+old_str:
+```
+pub enum OverlayEvent {
+    Started,
+    Stopped,
+    PermissionDenied,
+```
+new_str:
+```
+pub enum OverlayEvent {
+    PermissionDenied,
+```
+
+### Edit 29.3: transitions
+**File:** `RS/src/overlay_state.rs`
+old_str:
+```
+        (_, E::Stopped) => S::Stopped,
+        (S::Stopped, E::Started) => S::NoWindow,
+        (S::Stopped, _) => S::Stopped,
+        (_, E::PermissionDenied) => S::PermissionRequired,
+```
+new_str:
+```
+        (_, E::PermissionDenied) => S::PermissionRequired,
+```
+
+### Edit 29.4: name
+**File:** `RS/src/overlay_state.rs`
+old_str:
+```
+            OverlayState::Stopped => "Stopped",
+            OverlayState::PermissionRequired => "PermissionRequired",
+```
+new_str:
+```
+            OverlayState::PermissionRequired => "PermissionRequired",
+```
+
+### Edit 29.5: tests — drop the Start/Stop cases
+**File:** `RS/src/overlay_state.rs`
+old_str:
+```
+    #[test]
+    fn starts_into_no_window() {
+        assert_eq!(transition(S::Stopped, E::Started), S::NoWindow);
+    }
+
+    #[test]
+    fn stopped_ignores_everything_but_started() {
+        for e in [E::WindowFound, E::ResultsDetected, E::LogSaved, E::PermissionDenied] {
+            assert_eq!(transition(S::Stopped, e), S::Stopped);
+        }
+    }
+
+    #[test]
+    fn stop_wins_from_any_state() {
+        for s in [S::NoWindow, S::InMatch, UP_LOCATED, S::PermissionRequired] {
+            assert_eq!(transition(s, E::Stopped), S::Stopped);
+        }
+    }
+
+    #[test]
+    fn permission_denied_from_any_running_state() {
+```
+new_str:
+```
+    #[test]
+    fn permission_denied_from_any_state() {
+```
+
+### Edit 29.6: tests — drawer visibility
+**File:** `RS/src/overlay_state.rs`
+old_str:
+```
+        assert!(!S::Stopped.drawer_visible());
+        assert!(!S::NoWindow.drawer_visible());
+```
+new_str:
+```
+        assert!(!S::PermissionRequired.drawer_visible());
+        assert!(!S::NoWindow.drawer_visible());
+```
+
+### Edit 29.7: engine imports
+**File:** `RS/src/engine.rs`
+old_str:
+```
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::Receiver;
+```
+new_str:
+```
+use std::sync::mpsc::Receiver;
+```
+
+### Edit 29.8: pause doc
+**File:** `RS/src/engine.rs`
+old_str:
+```
+    /// Stop watching (capture stopped, permission missing) and hide the overlays.
+```
+new_str:
+```
+    /// Stop watching (permission missing) and hide the overlays.
+```
+
+### Edit 29.9: run signature and loop
+**File:** `RS/src/engine.rs`
+old_str:
+```
+pub fn run(
+    app: AppHandle,
+    running: Arc<AtomicBool>,
+    state_cell: Arc<Mutex<OverlayState>>,
+```
+new_str:
+```
+pub fn run(
+    app: AppHandle,
+    state_cell: Arc<Mutex<OverlayState>>,
+```
+
+### Edit 29.10: initial state
+**File:** `RS/src/engine.rs`
+old_str:
+```
+    let mut ctx = EngineCtx::new(OverlayState::Stopped, std::process::id());
+```
+new_str:
+```
+    let mut ctx = EngineCtx::new(OverlayState::NoWindow, std::process::id());
+```
+
+### Edit 29.11: loop body
+**File:** `RS/src/engine.rs`
+old_str:
+```
+        let mut window_present = false;
+        if !running.load(Ordering::Relaxed) {
+            ctx.pause(OverlayEvent::Stopped, presenter.as_ref());
+        } else {
+            ctx.apply(OverlayEvent::Started);
+            if screen_access.is_authorized() {
+                permission_requested = false;
+                window_present = ctx.poll(&game, &game, &probe, &focus, presenter.as_ref());
+            } else {
+                if !permission_requested {
+                    screen_access.request();
+                    permission_requested = true;
+                }
+                ctx.pause(OverlayEvent::PermissionDenied, presenter.as_ref());
+            }
+        }
+```
+new_str:
+```
+        let mut window_present = false;
+        if screen_access.is_authorized() {
+            permission_requested = false;
+            window_present = ctx.poll(&game, &game, &probe, &focus, presenter.as_ref());
+        } else {
+            if !permission_requested {
+                screen_access.request();
+                permission_requested = true;
+            }
+            ctx.pause(OverlayEvent::PermissionDenied, presenter.as_ref());
+        }
+```
+
+### Edit 29.12: status messages
+**File:** `RS/src/engine.rs`
+old_str:
+```
+        OverlayState::Stopped => "Capture stopped",
+        OverlayState::PermissionRequired => "Screen Recording permission required",
+```
+new_str:
+```
+        OverlayState::PermissionRequired => "Screen Recording permission required",
+```
+
+### Edit 29.13: engine test imports
+**File:** `RS/src/engine.rs`
+old_str:
+```
+    use std::cell::Cell;
+
+    use super::*;
+```
+new_str:
+```
+    use std::cell::Cell;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    use super::*;
+```
+
+### Edit 29.14: engine test — resume after permission instead of restart
+**File:** `RS/src/engine.rs`
+old_str:
+```
+    fn restarting_on_the_results_screen_raises_the_shield_again() {
+        let presenter = RecordingPresenter::default();
+        let probe = results_screen();
+        let mut ctx = ctx();
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        ctx.pause(OverlayEvent::Stopped, &presenter);
+        ctx.apply(OverlayEvent::Started);
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+```
+new_str:
+```
+    fn regaining_permission_on_the_results_screen_raises_the_shield_again() {
+        let presenter = RecordingPresenter::default();
+        let probe = results_screen();
+        let mut ctx = ctx();
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        ctx.pause(OverlayEvent::PermissionDenied, &presenter);
+        assert_eq!(ctx.state, OverlayState::PermissionRequired);
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+```
+(The first poll after permission returns is `PermissionRequired → InMatch`; the tracker was
+reset, so the second sees the tab appear afresh.)
+
+### Edit 29.15: commands imports
+**File:** `RS/src/commands.rs`
+old_str:
+```
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex};
+
+use tauri::{AppHandle, Emitter, State};
+```
+new_str:
+```
+use std::path::PathBuf;
+use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex};
+
+use tauri::State;
+```
+
+### Edit 29.16: drop the running commands
+**File:** `RS/src/commands.rs`
+old_str:
+```
+#[tauri::command]
+pub fn get_capture_running(running: State<'_, Arc<AtomicBool>>) -> bool {
+    running.load(Ordering::Relaxed)
+}
+
+/// Broadcast so every window's Start/Stop control (main window and drawer) stays in sync.
+pub const CAPTURE_RUNNING_EVENT: &str = "capture://running";
+
+#[tauri::command]
+pub fn set_capture_running(running: bool, flag: State<'_, Arc<AtomicBool>>, app: AppHandle) {
+    flag.store(running, Ordering::Relaxed);
+    // The flag changed regardless; an error here would make the caller roll back its label.
+    if let Err(e) = app.emit(CAPTURE_RUNNING_EVENT, running) {
+        tracing::warn!("failed to emit capture running: {e}");
+    }
+}
+
+#[tauri::command]
+pub fn get_capture_state(state: State<'_, Arc<Mutex<OverlayState>>>) -> String {
+    match state.lock() {
+        Ok(s) => s.name().to_string(),
+        Err(_) => OverlayState::Stopped.name().to_string(),
+    }
+}
+```
+new_str:
+```
+#[tauri::command]
+pub fn get_capture_state(state: State<'_, Arc<Mutex<OverlayState>>>) -> String {
+    match state.lock() {
+        Ok(s) => s.name().to_string(),
+        Err(_) => OverlayState::NoWindow.name().to_string(),
+    }
+}
+```
+
+### Edit 29.17: lib.rs handlers
+**File:** `RS/src/lib.rs`
+old_str:
+```
+            commands::read_log,
+            commands::get_capture_running,
+            commands::set_capture_running,
+            commands::get_capture_state,
+```
+new_str:
+```
+            commands::read_log,
+            commands::get_capture_state,
+```
+
+### Edit 29.18: lib.rs imports
+**File:** `RS/src/lib.rs`
+old_str:
+```
+    use std::path::PathBuf;
+    use std::sync::atomic::AtomicBool;
+    use std::sync::{mpsc, Arc, Mutex};
+```
+new_str:
+```
+    use std::path::PathBuf;
+    use std::sync::{mpsc, Arc, Mutex};
+```
+
+### Edit 29.19: lib.rs setup
+**File:** `RS/src/lib.rs`
+old_str:
+```
+            let running = Arc::new(AtomicBool::new(true));
+            app.manage(running.clone());
+            let state_cell = Arc::new(Mutex::new(OverlayState::Stopped));
+```
+new_str:
+```
+            let state_cell = Arc::new(Mutex::new(OverlayState::NoWindow));
+```
+
+### Edit 29.20: lib.rs engine spawn
+**File:** `RS/src/lib.rs`
+old_str:
+```
+            std::thread::spawn(move || engine::run(handle, running, state_cell, presenter, inbox));
+```
+new_str:
+```
+            std::thread::spawn(move || engine::run(handle, state_cell, presenter, inbox));
+```
+
+### Edit 29.21: UI bindings
+**File:** `UI/src/lib/tauri.ts`
+old_str:
+```
+export const CAPTURE_RUNNING_EVENT = "capture://running";
+export const OVERLAY_STATE_EVENT = "overlay://state";
+```
+new_str:
+```
+export const OVERLAY_STATE_EVENT = "overlay://state";
+```
+
+### Edit 29.22: UI bindings
+**File:** `UI/src/lib/tauri.ts`
+old_str:
+```
+export const getCaptureRunning = () => invoke<boolean>("get_capture_running");
+export const setCaptureRunning = (running: boolean) => invoke<void>("set_capture_running", { running });
+```
+new_str:
+```
+```
+
+### Edit 29.23: replace `UI/src/App.tsx` entirely (until the Hub replaces it in Task 46)
+```tsx
+import { LogsBrowser } from "./components/LogsBrowser";
+import { PasteBox } from "./components/PasteBox";
+import { SettingsForm } from "./components/SettingsForm";
+import { StatusPanel } from "./components/StatusPanel";
+
+export function App() {
+  return (
+    <main className="mx-auto max-w-3xl space-y-4 p-6">
+      <header>
+        <h1 className="text-lg font-semibold text-content-primary">Battle Log Capture</h1>
+      </header>
+
+      <PasteBox />
+
+      <StatusPanel />
+
+      <LogsBrowser />
+
+      <SettingsForm />
+    </main>
+  );
+}
+```
+
+### Edit 29.24: status labels
+**File:** `UI/src/lib/capture-status.ts`
+old_str:
+```
+  Saved: { label: "Battle log saved", tone: "positive" },
+  Stopped: { label: "Stopped", tone: "secondary" },
+};
+```
+new_str:
+```
+  Saved: { label: "Battle log saved", tone: "positive" },
+};
+```
+
+### Edit 29.25: status label test
+**File:** `UI/src/lib/capture-status.test.ts`
+old_str:
+```
+  it("maps stopped and waiting states", () => {
+    expect(labelForState("Stopped")).toEqual({ label: "Stopped", tone: "secondary" });
+    expect(labelForState("NoWindow").label).toBe("Waiting for the game");
+```
+new_str:
+```
+  it("maps waiting states", () => {
+    expect(labelForState("NoWindow").label).toBe("Waiting for the game");
+```
+
+### Test
+```bash
+cd apps/battle-log-capture/src-tauri && cargo test --quiet
+cd ../ui && pnpm test && pnpm typecheck && pnpm lint
+grep -rn "Stopped\|capture_running\|CAPTURE_RUNNING" ../src-tauri/src src
+# Expected: tests pass; grep finds nothing
+```
+
+### Commit
+```bash
+git add -A apps/battle-log-capture && git commit -m "refactor(capture): remove start/stop; detection runs while the app runs"
+```
+
+---
+
+## Task 30: Adding `SaveUndone` and a prompt-gated shield
+
+### Edit 30.1: tests first
+**File:** `RS/src/overlay_state.rs`
+old_str:
+```
+    #[test]
+    fn results_gone_returns_to_the_match() {
+```
+new_str:
+```
+    #[test]
+    fn undoing_a_save_raises_the_shield_again() {
+        let saved = transition(UP_LOCATED, E::LogSaved);
+        assert_eq!(transition(saved, E::SaveUndone), UP_LOCATED);
+        assert_eq!(transition(UP_LOCATED, E::SaveUndone), UP_LOCATED);
+        assert_eq!(transition(S::InMatch, E::SaveUndone), S::InMatch);
+    }
+
+    #[test]
+    fn prompts_off_hides_the_shield() {
+        assert_eq!(UP_LOCATED.shield_rect(true), Some(RECT));
+        assert_eq!(UP_LOCATED.shield_rect(false), None);
+    }
+
+    #[test]
+    fn results_gone_returns_to_the_match() {
+```
+
+### Edit 30.2: existing test call sites
+**File:** `RS/src/overlay_state.rs`
+old_str:
+```
+        assert_eq!(UP.shield_rect(), None);
+        assert_eq!(UP_LOCATED.shield_rect(), Some(RECT));
+        let saved = transition(UP_LOCATED, E::LogSaved);
+        assert!(saved.drawer_visible());
+        assert_eq!(saved.shield_rect(), None);
+        assert_eq!(transition(UP_LOCATED, E::Dismissed).shield_rect(), None);
+```
+new_str:
+```
+        assert_eq!(UP.shield_rect(true), None);
+        assert_eq!(UP_LOCATED.shield_rect(true), Some(RECT));
+        let saved = transition(UP_LOCATED, E::LogSaved);
+        assert!(saved.drawer_visible());
+        assert_eq!(saved.shield_rect(true), None);
+        assert_eq!(transition(UP_LOCATED, E::Dismissed).shield_rect(true), None);
+```
+
+### Edit 30.3: event
+**File:** `RS/src/overlay_state.rs`
+old_str:
+```
+    LogSaved,
+    Dismissed,
+}
+```
+new_str:
+```
+    LogSaved,
+    /// The auto-saved log was undone (moved to the Trash).
+    SaveUndone,
+    Dismissed,
+}
+```
+
+### Edit 30.4: transition
+**File:** `RS/src/overlay_state.rs`
+old_str:
+```
+        (S::Results { shield: ShieldStatus::Up, continue_rect }, E::Dismissed) => {
+```
+new_str:
+```
+        (S::Results { shield: ShieldStatus::Saved, continue_rect }, E::SaveUndone) => {
+            S::Results { shield: ShieldStatus::Up, continue_rect }
+        }
+        (S::Results { shield: ShieldStatus::Up, continue_rect }, E::Dismissed) => {
+```
+
+### Edit 30.5: gated shield rect
+**File:** `RS/src/overlay_state.rs`
+old_str:
+```
+    /// The window-local shield rect, or `None` when the shield is hidden.
+    pub fn shield_rect(&self) -> Option<ScreenRect> {
+        match self {
+            OverlayState::Results { shield: ShieldStatus::Up, continue_rect: Some(rect) } => Some(*rect),
+```
+new_str:
+```
+    /// The window-local shield rect, or `None` when the shield is hidden or prompts are off.
+    pub fn shield_rect(&self, prompts: bool) -> Option<ScreenRect> {
+        match self {
+            OverlayState::Results { shield: ShieldStatus::Up, continue_rect: Some(rect) } if prompts => Some(*rect),
+```
+
+### Edit 30.6: engine call site (Task 32 replaces `true` with the setting)
+**File:** `RS/src/engine.rs`
+old_str:
+```
+        let shield = window.zip(self.state.shield_rect()).map(|(w, r)| (w.clone(), r));
+```
+new_str:
+```
+        let shield = window.zip(self.state.shield_rect(true)).map(|(w, r)| (w.clone(), r));
+```
+
+### Edit 30.7: engine test call sites
+**File:** `RS/src/engine.rs` — replace both occurrences of `ctx.state.shield_rect().is_some()`
+with `ctx.state.shield_rect(true).is_some()` (in `open_battle_log_drawer_keeps_the_shield_up`
+and `another_active_app_hides_the_overlays_but_detection_continues`).
+
+### Test
+```bash
+cd apps/battle-log-capture/src-tauri && cargo test --quiet
+```
+
+### Commit
+```bash
+git add -A apps/battle-log-capture && git commit -m "feat(capture): add SaveUndone and gate the shield on prompts"
+```
+
+
+---
+
+## Task 31: Adding prompt and clipboard settings
+
+Settings become shared state (`Arc<RwLock<Settings>>`) so the engine, tray, and every window read
+one value; `apply_settings` is the single write path and broadcasts `settings://changed`. The
+log store reads the output dir per save, so picking a new folder takes effect without a restart.
+
+### Edit 31.1: replace `RS/src/settings.rs` entirely
+```rust
+use std::fs;
+use std::path::PathBuf;
+use std::sync::{Arc, RwLock};
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Settings {
+    #[serde(default = "default_player_name")]
+    pub player_name: String,
+    #[serde(default = "default_output_dir")]
+    pub output_dir: String,
+    /// Auto-open the drawer and raise the Continue shield on the results screen.
+    #[serde(default = "default_true")]
+    pub prompt_after_match: bool,
+    /// Save a battle log copied to the clipboard while the results screen is up.
+    #[serde(default)]
+    pub clipboard_autosave: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            player_name: default_player_name(),
+            output_dir: default_output_dir(),
+            prompt_after_match: true,
+            clipboard_autosave: false,
+        }
+    }
+}
+
+/// Settings shared by commands, the engine, and the tray.
+pub type SharedSettings = Arc<RwLock<Settings>>;
+
+/// A snapshot. A poisoned lock still holds the last written value.
+pub fn current(shared: &SharedSettings) -> Settings {
+    match shared.read() {
+        Ok(s) => s.clone(),
+        Err(poisoned) => poisoned.into_inner().clone(),
+    }
+}
+
+pub fn replace(shared: &SharedSettings, next: Settings) {
+    let mut guard = match shared.write() {
+        Ok(g) => g,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    *guard = next;
+}
+
+fn default_player_name() -> String {
+    "cdierkens".to_string()
+}
+
+fn default_output_dir() -> String {
+    base_dir().to_string_lossy().to_string()
+}
+
+fn default_true() -> bool {
+    true
+}
+
+pub fn settings_path() -> PathBuf {
+    base_dir().join("settings.json")
+}
+
+pub fn load() -> Settings {
+    fs::read_to_string(settings_path())
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+pub fn save(settings: &Settings) -> Result<(), String> {
+    let path = settings_path();
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let json = serde_json::to_string_pretty(settings).map_err(|e| e.to_string())?;
+    fs::write(&path, json).map_err(|e| e.to_string())
+}
+
+pub fn base_dir() -> PathBuf {
+    home_dir().join(".ptcgl-battle-logs")
+}
+
+fn home_dir() -> PathBuf {
+    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn old_settings_files_load_with_the_new_defaults() {
+        let s: Settings = serde_json::from_str(r#"{"player_name":"ash","output_dir":"/logs"}"#).unwrap();
+        assert_eq!(s.player_name, "ash");
+        assert_eq!(s.output_dir, "/logs");
+        assert!(s.prompt_after_match);
+        assert!(!s.clipboard_autosave);
+    }
+
+    #[test]
+    fn toggles_round_trip() {
+        let s = Settings { prompt_after_match: false, clipboard_autosave: true, ..Settings::default() };
+        let back: Settings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(back, s);
+    }
+
+    #[test]
+    fn replace_then_current() {
+        let shared: SharedSettings = Arc::new(RwLock::new(Settings::default()));
+        replace(&shared, Settings { clipboard_autosave: true, ..Settings::default() });
+        assert!(current(&shared).clipboard_autosave);
+    }
+}
+```
+
+### Edit 31.2: commands imports
+**File:** `RS/src/commands.rs`
+old_str:
+```
+use tauri::State;
+
+use crate::logs::{self, LogSummary};
+use crate::overlay_state::{OverlayEvent, OverlayState};
+use crate::ports::OverlayPresenter;
+use crate::settings::{self, Settings};
+```
+new_str:
+```
+use tauri::{AppHandle, Emitter, Manager, State};
+
+use crate::logs::{self, LogSummary};
+use crate::overlay_state::{OverlayEvent, OverlayState};
+use crate::ports::OverlayPresenter;
+use crate::settings::{self, Settings, SharedSettings};
+```
+
+### Edit 31.3: settings commands and the shared write path
+**File:** `RS/src/commands.rs`
+old_str:
+```
+#[tauri::command]
+pub fn get_settings() -> Settings {
+    settings::load()
+}
+
+#[tauri::command]
+pub fn save_settings(s: Settings) -> Result<(), String> {
+    settings::save(&s)
+}
+
+#[tauri::command]
+pub fn list_logs() -> Result<Vec<LogSummary>, String> {
+    logs::list_logs(&PathBuf::from(&settings::load().output_dir))
+}
+
+#[tauri::command]
+pub fn read_log(file_name: String) -> Result<String, String> {
+    logs::read_log(&PathBuf::from(&settings::load().output_dir), &file_name)
+}
+```
+new_str:
+```
+/// Broadcast so every window and the tray reflect the latest settings.
+pub const SETTINGS_CHANGED_EVENT: &str = "settings://changed";
+
+#[tauri::command]
+pub fn get_settings(settings: State<'_, SharedSettings>) -> Settings {
+    settings::current(&settings)
+}
+
+#[tauri::command]
+pub fn save_settings(s: Settings, app: AppHandle) -> Result<(), String> {
+    apply_settings(&app, s)
+}
+
+/// The one write path for settings (Settings tab, setup flow, tray): persist, share, broadcast.
+pub fn apply_settings(app: &AppHandle, next: Settings) -> Result<(), String> {
+    settings::save(&next)?;
+    settings::replace(&app.state::<SharedSettings>(), next.clone());
+    if let Err(e) = app.emit(SETTINGS_CHANGED_EVENT, &next) {
+        tracing::warn!("failed to emit settings changed: {e}");
+    }
+    Ok(())
+}
+
+fn output_dir(settings: &SharedSettings) -> PathBuf {
+    PathBuf::from(settings::current(settings).output_dir)
+}
+
+#[tauri::command]
+pub fn list_logs(settings: State<'_, SharedSettings>) -> Result<Vec<LogSummary>, String> {
+    logs::list_logs(&output_dir(&settings))
+}
+
+#[tauri::command]
+pub fn read_log(file_name: String, settings: State<'_, SharedSettings>) -> Result<String, String> {
+    logs::read_log(&output_dir(&settings), &file_name)
+}
+```
+
+### Edit 31.4: replace `RS/src/platform/store.rs` entirely
+```rust
+use std::fs;
+use std::path::PathBuf;
+
+use crate::logname::log_file_name;
+use crate::ports::LogStore;
+use crate::settings::{self, SharedSettings};
+
+/// Saves battle-log text to a timestamped `.txt` file in the configured output directory,
+/// read per save so a newly picked folder applies immediately.
+pub struct FsLogStore {
+    settings: SharedSettings,
+}
+
+impl FsLogStore {
+    pub fn new(settings: SharedSettings) -> Self {
+        Self { settings }
+    }
+}
+
+impl LogStore for FsLogStore {
+    fn save(&self, text: &str) -> Result<String, String> {
+        let dir = PathBuf::from(settings::current(&self.settings).output_dir);
+        fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos() as u64)
+            .unwrap_or(0);
+        let path = dir.join(log_file_name(nanos));
+        fs::write(&path, text).map_err(|e| e.to_string())?;
+        Ok(path.to_string_lossy().to_string())
+    }
+}
+```
+
+### Edit 31.5: lib.rs imports
+**File:** `RS/src/lib.rs`
+old_str:
+```
+    use std::path::PathBuf;
+    use std::sync::{mpsc, Arc, Mutex};
+```
+new_str:
+```
+    use std::sync::{mpsc, Arc, Mutex, RwLock};
+```
+
+### Edit 31.6: lib.rs imports
+**File:** `RS/src/lib.rs`
+old_str:
+```
+    use crate::ports::{OverlayPresenter, ScreenCaptureAccess};
+```
+new_str:
+```
+    use crate::ports::{OverlayPresenter, ScreenCaptureAccess};
+    use crate::settings::SharedSettings;
+```
+
+### Edit 31.7: lib.rs shared settings and sink
+**File:** `RS/src/lib.rs`
+old_str:
+```
+            let output_dir = PathBuf::from(settings::load().output_dir);
+            let sink: Arc<dyn LogSink> = Arc::new(StoreLogSink::new(FsLogStore::new(output_dir)));
+```
+new_str:
+```
+            let shared: SharedSettings = Arc::new(RwLock::new(settings::load()));
+            app.manage(shared.clone());
+            let sink: Arc<dyn LogSink> = Arc::new(StoreLogSink::new(FsLogStore::new(shared.clone())));
+```
+
+### Edit 31.8: UI types and event
+**File:** `UI/src/lib/tauri.ts`
+old_str:
+```
+export interface Settings {
+  output_dir: string;
+  player_name: string;
+}
+```
+new_str:
+```
+export interface Settings {
+  clipboard_autosave: boolean;
+  output_dir: string;
+  player_name: string;
+  prompt_after_match: boolean;
+}
+```
+
+### Edit 31.9
+**File:** `UI/src/lib/tauri.ts`
+old_str:
+```
+export const OVERLAY_STATE_EVENT = "overlay://state";
+```
+new_str:
+```
+export const OVERLAY_STATE_EVENT = "overlay://state";
+export const SETTINGS_CHANGED_EVENT = "settings://changed";
+```
+
+### Edit 31.10: new file `UI/src/lib/use-settings.ts`
+```ts
+import { listen } from "@tauri-apps/api/event";
+import { useEffect, useState } from "react";
+
+import { getSettings, type Settings, SETTINGS_CHANGED_EVENT } from "./tauri";
+
+/** Live settings: loaded once, then kept in sync with `settings://changed` (any window or the tray). */
+export function useSettings(): { error: null | string; settings: null | Settings } {
+  const [settings, setSettings] = useState<null | Settings>(null);
+  const [error, setError] = useState<null | string>(null);
+
+  useEffect(() => {
+    getSettings()
+      // An event may already have delivered newer settings.
+      .then((initial) => setSettings((current) => current ?? initial))
+      .catch((err: unknown) => setError(String(err)));
+    const unlisten = listen<Settings>(SETTINGS_CHANGED_EVENT, (event) => setSettings(event.payload));
+    unlisten.catch((err: unknown) => setError(String(err)));
+    return () => {
+      void unlisten.then((fn) => fn());
+    };
+  }, []);
+
+  return { error, settings };
+}
+```
+
+### Edit 31.11: replace `UI/src/components/SettingsForm.tsx` entirely
+Saving must not reset toggles the form doesn't show (Task 43 replaces this form).
+```tsx
+import { Button, Callout, Field, Input, Panel } from "@pokedojo/ui";
+import { useEffect, useState } from "react";
+
+import { saveSettings } from "../lib/tauri";
+import { useSettings } from "../lib/use-settings";
+
+export function SettingsForm() {
+  const { error: loadError, settings } = useSettings();
+  const [playerName, setPlayerName] = useState("");
+  const [outputDir, setOutputDir] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<null | string>(null);
+  const [error, setError] = useState<null | string>(null);
+
+  useEffect(() => {
+    if (settings === null || loaded) return;
+    setPlayerName(settings.player_name);
+    setOutputDir(settings.output_dir);
+    setLoaded(true);
+  }, [loaded, settings]);
+
+  const save = () => {
+    if (settings === null) return;
+    setSaving(true);
+    setMessage(null);
+    setError(null);
+    void saveSettings({ ...settings, output_dir: outputDir, player_name: playerName })
+      .then(() => setMessage("Settings saved."))
+      .catch((err: unknown) => setError(String(err)))
+      .finally(() => setSaving(false));
+  };
+
+  const shownError = error ?? loadError;
+  return (
+    <Panel className="space-y-3 p-4">
+      <h2 className="text-sm font-semibold text-content-secondary">Settings</h2>
+      {shownError !== null ? <Callout variant="critical">{shownError}</Callout> : null}
+      {message !== null ? <Callout variant="positive">{message}</Callout> : null}
+      <Field htmlFor="player-name" label="Player name">
+        <Input id="player-name" onChange={(e) => setPlayerName(e.target.value)} value={playerName} />
+      </Field>
+      <Field htmlFor="output-dir" label="Output directory">
+        <Input id="output-dir" onChange={(e) => setOutputDir(e.target.value)} value={outputDir} />
+      </Field>
+      <Button disabled={settings === null} isLoading={saving} onClick={save}>
+        Save settings
+      </Button>
+    </Panel>
+  );
+}
+```
+
+### Test
+```bash
+cd apps/battle-log-capture/src-tauri && cargo test --quiet settings && cargo build --quiet
+cd ../ui && pnpm test && pnpm typecheck && pnpm lint
+```
+
+### Commit
+```bash
+git add -A apps/battle-log-capture && git commit -m "feat(capture): add prompt and clipboard settings shared across windows"
+```
+
+---
+
+## Task 32: Gating auto-open and the shield on `prompt_after_match`
+
+### Edit 32.1: engine tests first
+**File:** `RS/src/engine.rs`
+old_str:
+```
+    #[test]
+    fn results_gone_hides_the_shield() {
+```
+new_str:
+```
+    #[test]
+    fn prompts_off_skip_the_shield_and_the_continue_lookup() {
+        let presenter = RecordingPresenter::default();
+        let probe = results_screen();
+        let mut ctx = ctx();
+        ctx.set_prompts(false);
+        for _ in 0..3 {
+            poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        }
+        assert_eq!(ctx.state.name(), "Results");
+        assert_eq!(presenter.calls(), vec!["show_drawer"]);
+        assert_eq!(probe.continue_calls.get(), 0);
+    }
+
+    #[test]
+    fn turning_prompts_off_lowers_a_raised_shield() {
+        let presenter = RecordingPresenter::default();
+        let probe = results_screen();
+        let mut ctx = ctx();
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        ctx.set_prompts(false);
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        assert_eq!(presenter.calls()[2..], ["hide_shield"]);
+    }
+
+    #[test]
+    fn results_gone_hides_the_shield() {
+```
+
+### Edit 32.2: ctx field
+**File:** `RS/src/engine.rs`
+old_str:
+```
+    own_pid: u32,
+    polls: u32,
+    overlay_error: Option<String>,
+```
+new_str:
+```
+    own_pid: u32,
+    polls: u32,
+    /// `prompt_after_match`: the shield (and its Continue lookup) only run when on.
+    prompts: bool,
+    overlay_error: Option<String>,
+```
+
+### Edit 32.3: ctx init
+**File:** `RS/src/engine.rs`
+old_str:
+```
+            own_pid,
+            polls: 0,
+            overlay_error: None,
+```
+new_str:
+```
+            own_pid,
+            polls: 0,
+            prompts: true,
+            overlay_error: None,
+```
+
+### Edit 32.4: setter
+**File:** `RS/src/engine.rs`
+old_str:
+```
+    pub fn apply(&mut self, event: OverlayEvent) {
+```
+new_str:
+```
+    pub fn set_prompts(&mut self, on: bool) {
+        self.prompts = on;
+    }
+
+    pub fn apply(&mut self, event: OverlayEvent) {
+```
+
+### Edit 32.5: Continue lookup gated
+**File:** `RS/src/engine.rs`
+old_str:
+```
+    fn needs_continue(&self) -> bool {
+        matches!(self.state, OverlayState::Results { shield: ShieldStatus::Up, continue_rect: None })
+```
+new_str:
+```
+    fn needs_continue(&self) -> bool {
+        self.prompts && matches!(self.state, OverlayState::Results { shield: ShieldStatus::Up, continue_rect: None })
+```
+
+### Edit 32.6: shield gated
+**File:** `RS/src/engine.rs`
+old_str:
+```
+        let shield = window.zip(self.state.shield_rect(true)).map(|(w, r)| (w.clone(), r));
+```
+new_str:
+```
+        let shield = window.zip(self.state.shield_rect(self.prompts)).map(|(w, r)| (w.clone(), r));
+```
+
+### Edit 32.7: engine imports
+**File:** `RS/src/engine.rs`
+old_str:
+```
+use crate::ports::{FrameCapturer, OverlayPresenter, ScreenCaptureAccess, WindowInfo, WindowProvider};
+```
+new_str:
+```
+use crate::ports::{FrameCapturer, OverlayPresenter, ScreenCaptureAccess, WindowInfo, WindowProvider};
+use crate::settings::{self, SharedSettings};
+```
+
+### Edit 32.8: run reads settings each poll
+**File:** `RS/src/engine.rs`
+old_str:
+```
+    state_cell: Arc<Mutex<OverlayState>>,
+    presenter: Arc<dyn OverlayPresenter>,
+    inbox: Receiver<OverlayEvent>,
+) {
+```
+new_str:
+```
+    state_cell: Arc<Mutex<OverlayState>>,
+    presenter: Arc<dyn OverlayPresenter>,
+    inbox: Receiver<OverlayEvent>,
+    settings: SharedSettings,
+) {
+```
+
+### Edit 32.9
+**File:** `RS/src/engine.rs`
+old_str:
+```
+        while let Ok(event) = inbox.try_recv() {
+            ctx.apply(event);
+        }
+```
+new_str:
+```
+        while let Ok(event) = inbox.try_recv() {
+            ctx.apply(event);
+        }
+        ctx.set_prompts(settings::current(&settings).prompt_after_match);
+```
+
+### Edit 32.10: lib.rs passes settings
+**File:** `RS/src/lib.rs`
+old_str:
+```
+            std::thread::spawn(move || engine::run(handle, state_cell, presenter, inbox));
+```
+new_str:
+```
+            std::thread::spawn(move || engine::run(handle, state_cell, presenter, inbox, shared));
+```
+
+### Edit 32.11: drawer reducer tests
+**File:** `UI/src/lib/capture-drawer.test.ts` — append `, true` as the 4th argument to every
+existing `nextDrawerOpen(...)` call, then add before the final `});`:
+```ts
+  it("does not auto-open when prompts are off", () => {
+    expect(nextDrawerOpen("InMatch", "Results", false, false)).toBe(false);
+    expect(nextDrawerOpen("InMatch", "Results", true, false)).toBe(true);
+  });
+```
+
+### Edit 32.12: drawer reducer
+**File:** `UI/src/lib/capture-drawer.ts`
+old_str:
+```
+ * results screen; otherwise the player's choice stands.
+ */
+export function nextDrawerOpen(previousState: null | string, nextState: string, open: boolean): boolean {
+  if (nextState === previousState) return open;
+  if (nextState === "Results") return true;
+```
+new_str:
+```
+ * results screen; otherwise the player's choice stands. With `prompts` off it never auto-opens.
+ */
+export function nextDrawerOpen(previousState: null | string, nextState: string, open: boolean, prompts: boolean): boolean {
+  if (nextState === previousState) return open;
+  if (nextState === "Results") return prompts || open;
+```
+
+### Edit 32.13: drawer passes the setting
+**File:** `UI/src/overlay/CaptureDrawer.tsx`
+old_str:
+```
+import { useOverlayState } from "../lib/use-overlay-state";
+```
+new_str:
+```
+import { useOverlayState } from "../lib/use-overlay-state";
+import { useSettings } from "../lib/use-settings";
+```
+
+### Edit 32.14
+**File:** `UI/src/overlay/CaptureDrawer.tsx`
+old_str:
+```
+  const { error: bridgeError, state } = useOverlayState();
+```
+new_str:
+```
+  const { error: bridgeError, state } = useOverlayState();
+  const prompts = useSettings().settings?.prompt_after_match ?? true;
+```
+
+### Edit 32.15
+**File:** `UI/src/overlay/CaptureDrawer.tsx`
+old_str:
+```
+    setOpen((current) => nextDrawerOpen(previous, state, current));
+  }, [state]);
+```
+new_str:
+```
+    setOpen((current) => nextDrawerOpen(previous, state, current, prompts));
+  }, [prompts, state]);
+```
+(A `prompts` change re-runs with `previous === state`, which keeps `open` as is.)
+
+### Test
+```bash
+cd apps/battle-log-capture/src-tauri && cargo test --quiet
+cd ../ui && pnpm test && pnpm typecheck && pnpm lint
+```
+
+### Commit
+```bash
+git add -A apps/battle-log-capture && git commit -m "feat(capture): gate auto-open and the shield on the prompt setting"
+```
+
+---
+
+## Task 33: Hiding overlays while the game window moves
+
+### Edit 33.1: test first
+**File:** `RS/src/engine.rs`
+old_str:
+```
+    #[test]
+    fn clicking_into_our_overlay_keeps_it_visible() {
+```
+new_str:
+```
+    #[test]
+    fn moving_the_game_window_hides_the_overlays_until_it_settles() {
+        let presenter = RecordingPresenter::default();
+        let probe = ScriptedProbe::default();
+        let focus = active(GAME_PID);
+        let moved = WindowInfo { x: 40, ..game() };
+        let mut ctx = ctx();
+        ctx.poll(&FixedWindow(Some(game())), &BlankFrames, &probe, &focus, &presenter);
+        ctx.poll(&FixedWindow(Some(moved.clone())), &BlankFrames, &probe, &focus, &presenter);
+        assert_eq!(ctx.state, OverlayState::InMatch);
+        ctx.poll(&FixedWindow(Some(moved)), &BlankFrames, &probe, &focus, &presenter);
+        assert_eq!(presenter.calls(), vec!["show_drawer", "hide_drawer", "show_drawer"]);
+    }
+
+    #[test]
+    fn clicking_into_our_overlay_keeps_it_visible() {
+```
+
+### Edit 33.2: ctx field
+**File:** `RS/src/engine.rs`
+old_str:
+```
+    focus: FocusTracker,
+    own_pid: u32,
+```
+new_str:
+```
+    focus: FocusTracker,
+    /// Game window bounds at the previous poll; a change means it is being dragged or resized.
+    last_bounds: Option<(i32, i32, u32, u32)>,
+    own_pid: u32,
+```
+
+### Edit 33.3: ctx init
+**File:** `RS/src/engine.rs`
+old_str:
+```
+            focus: FocusTracker::new(),
+            own_pid,
+```
+new_str:
+```
+            focus: FocusTracker::new(),
+            last_bounds: None,
+            own_pid,
+```
+
+### Edit 33.4: poll
+**File:** `RS/src/engine.rs`
+old_str:
+```
+            self.apply(OverlayEvent::WindowLost);
+            self.tracker.reset();
+            self.render(None, presenter);
+            return false;
+        };
+        self.apply(OverlayEvent::WindowFound);
+        // Detection keeps running while another app is active; only rendering is gated.
+        let visible = self.focus.observe(focus.active_pid(), window.pid, self.own_pid);
+```
+new_str:
+```
+            self.apply(OverlayEvent::WindowLost);
+            self.tracker.reset();
+            self.last_bounds = None;
+            self.render(None, presenter);
+            return false;
+        };
+        self.apply(OverlayEvent::WindowFound);
+        // Detection keeps running while another app is active; only rendering is gated.
+        let focused = self.focus.observe(focus.active_pid(), window.pid, self.own_pid);
+        // Hide instead of chasing a dragged or resized window; show on the first stable poll.
+        let bounds = (window.x, window.y, window.width, window.height);
+        let settled = self.last_bounds.is_none_or(|last| last == bounds);
+        self.last_bounds = Some(bounds);
+        let visible = focused && settled;
+```
+
+### Test
+```bash
+cd apps/battle-log-capture/src-tauri && cargo test --quiet engine
+```
+
+### Commit
+```bash
+git add -A apps/battle-log-capture && git commit -m "feat(capture): hide overlays while the game window is moving"
+```
+
+---
+
+## Task 34: Adding the `ClipboardProbe` port and `ClipboardWatch`
+
+### Edit 34.1: new file `RS/src/clipboard.rs`
+```rust
+//! Opt-in clipboard auto-save: the probe port and a pure change watcher.
+
+use serde::Serialize;
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ClipboardError {
+    #[error("clipboard unavailable: {0}")]
+    Unavailable(String),
+    #[error("clipboard access is denied in System Settings → Privacy & Security")]
+    Denied,
+}
+
+/// The OS's per-app clipboard permission (macOS 15.4+ `NSPasteboard.accessBehavior`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ClipboardAccess {
+    /// Never prompted yet; the first programmatic read shows the system alert.
+    Default,
+    /// The system alerts on every programmatic read.
+    Ask,
+    Allowed,
+    Denied,
+}
+
+pub trait ClipboardProbe {
+    /// Cheap change counter; reading it never shows a privacy alert.
+    fn change_count(&self) -> u64;
+    fn access(&self) -> ClipboardAccess;
+    /// `Ok(None)` when the content is concealed/transient (password managers) or not text.
+    fn read_text(&self) -> Result<Option<String>, ClipboardError>;
+}
+
+/// Armed with a baseline count on entering the results screen; reports each later change once,
+/// so a log already on the clipboard before the results screen is never picked up.
+#[derive(Debug, Default)]
+pub struct ClipboardWatch {
+    baseline: Option<u64>,
+}
+
+impl ClipboardWatch {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn arm(&mut self, count: u64) {
+        self.baseline = Some(count);
+    }
+
+    pub fn disarm(&mut self) {
+        self.baseline = None;
+    }
+
+    pub fn is_armed(&self) -> bool {
+        self.baseline.is_some()
+    }
+
+    /// True once per change since arming; the new count becomes the baseline.
+    pub fn changed(&mut self, count: u64) -> bool {
+        match self.baseline {
+            Some(baseline) if baseline != count => {
+                self.baseline = Some(count);
+                true
+            }
+            _ => false,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unarmed_never_reports() {
+        let mut w = ClipboardWatch::new();
+        assert!(!w.changed(1));
+        assert!(!w.is_armed());
+    }
+
+    #[test]
+    fn reports_each_change_after_arming_once() {
+        let mut w = ClipboardWatch::new();
+        w.arm(5);
+        assert!(!w.changed(5));
+        assert!(w.changed(6));
+        assert!(!w.changed(6));
+        assert!(w.changed(7));
+    }
+
+    #[test]
+    fn rearming_moves_the_baseline() {
+        let mut w = ClipboardWatch::new();
+        w.arm(5);
+        w.arm(9);
+        assert!(!w.changed(9));
+    }
+
+    #[test]
+    fn disarm_stops_reporting() {
+        let mut w = ClipboardWatch::new();
+        w.arm(5);
+        w.disarm();
+        assert!(!w.changed(6));
+    }
+
+    #[test]
+    fn access_serializes_for_the_ui() {
+        assert_eq!(serde_json::to_value(ClipboardAccess::Denied).unwrap(), serde_json::json!("denied"));
+    }
+}
+```
+
+### Edit 34.2: module
+**File:** `RS/src/lib.rs`
+old_str:
+```
+pub mod buttons;
+pub mod commands;
+```
+new_str:
+```
+pub mod buttons;
+pub mod clipboard;
+pub mod commands;
+```
+
+### Test
+```bash
+cd apps/battle-log-capture/src-tauri && cargo test --quiet clipboard
+```
+
+### Commit
+```bash
+git add -A apps/battle-log-capture && git commit -m "feat(capture): add the clipboard probe port and change watcher"
+```
+
+---
+
+## Task 35: Implementing the macOS clipboard probe
+
+### Edit 35.1: AppKit feature
+**File:** `RS/Cargo.toml`
+old_str:
+```
+features = ["std", "NSResponder", "NSWindow", "NSWorkspace"] }
+```
+new_str:
+```
+features = ["std", "NSPasteboard", "NSResponder", "NSWindow", "NSWorkspace"] }
+```
+
+### Edit 35.2: new file `RS/src/platform/clipboard.rs`
+```rust
+//! The general pasteboard, via AppKit.
+
+use crate::clipboard::{ClipboardAccess, ClipboardError, ClipboardProbe};
+
+pub struct SystemClipboard;
+
+/// Password managers mark secrets with these (nspasteboard.org); never read them.
+#[cfg(target_os = "macos")]
+const SKIPPED_TYPES: [&str; 2] = ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType"];
+
+#[cfg(target_os = "macos")]
+impl ClipboardProbe for SystemClipboard {
+    fn change_count(&self) -> u64 {
+        objc2_app_kit::NSPasteboard::generalPasteboard().changeCount() as u64
+    }
+
+    fn access(&self) -> ClipboardAccess {
+        use objc2::runtime::NSObjectProtocol;
+        use objc2::sel;
+        use objc2_app_kit::{NSPasteboard, NSPasteboardAccessBehavior};
+
+        let pasteboard = NSPasteboard::generalPasteboard();
+        // `accessBehavior` is macOS 15.4+; older systems never alert.
+        if !pasteboard.respondsToSelector(sel!(accessBehavior)) {
+            return ClipboardAccess::Allowed;
+        }
+        match pasteboard.accessBehavior() {
+            NSPasteboardAccessBehavior::Ask => ClipboardAccess::Ask,
+            NSPasteboardAccessBehavior::AlwaysAllow => ClipboardAccess::Allowed,
+            NSPasteboardAccessBehavior::AlwaysDeny => ClipboardAccess::Denied,
+            _ => ClipboardAccess::Default,
+        }
+    }
+
+    fn read_text(&self) -> Result<Option<String>, ClipboardError> {
+        use objc2_app_kit::{NSPasteboard, NSPasteboardTypeString};
+
+        if self.access() == ClipboardAccess::Denied {
+            return Err(ClipboardError::Denied);
+        }
+        let pasteboard = NSPasteboard::generalPasteboard();
+        let concealed = pasteboard
+            .types()
+            .is_some_and(|types| types.iter().any(|t| SKIPPED_TYPES.contains(&t.to_string().as_str())));
+        if concealed {
+            return Ok(None);
+        }
+        // SAFETY: an immutable AppKit constant.
+        let string_type = unsafe { NSPasteboardTypeString };
+        Ok(pasteboard.stringForType(string_type).map(|s| s.to_string()))
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+impl ClipboardProbe for SystemClipboard {
+    fn change_count(&self) -> u64 {
+        0
+    }
+
+    fn access(&self) -> ClipboardAccess {
+        ClipboardAccess::Allowed
+    }
+
+    fn read_text(&self) -> Result<Option<String>, ClipboardError> {
+        Ok(None)
+    }
+}
+```
+
+### Edit 35.3: module
+**File:** `RS/src/platform/mod.rs`
+old_str:
+```
+pub mod focus;
+```
+new_str:
+```
+pub mod clipboard;
+pub mod focus;
+```
+
+### Edit 35.4: access commands
+**File:** `RS/src/commands.rs`
+old_str:
+```
+#[tauri::command]
+pub fn dismiss_shield(
+```
+new_str:
+```
+#[tauri::command]
+pub fn get_clipboard_access() -> ClipboardAccess {
+    SystemClipboard.access()
+}
+
+/// Reads once, discarding the text, so macOS shows its paste alert now — while the player is
+/// turning the setting on — instead of mid-match. Async: off the main thread while it waits.
+#[tauri::command]
+pub async fn request_clipboard_access() -> ClipboardAccess {
+    let _ = SystemClipboard.read_text();
+    SystemClipboard.access()
+}
+
+#[tauri::command]
+pub fn dismiss_shield(
+```
+
+### Edit 35.5: imports
+**File:** `RS/src/commands.rs`
+old_str:
+```
+use crate::logs::{self, LogSummary};
+```
+new_str:
+```
+use crate::clipboard::{ClipboardAccess, ClipboardProbe};
+use crate::logs::{self, LogSummary};
+use crate::platform::clipboard::SystemClipboard;
+```
+
+### Edit 35.6: handlers
+**File:** `RS/src/lib.rs`
+old_str:
+```
+            commands::dismiss_shield,
+```
+new_str:
+```
+            commands::dismiss_shield,
+            commands::get_clipboard_access,
+            commands::request_clipboard_access,
+```
+
+### Edit 35.7: UI bindings
+**File:** `UI/src/lib/tauri.ts`
+old_str:
+```
+export const dismissShield = () => invoke<void>("dismiss_shield");
+```
+new_str:
+```
+export type ClipboardAccess = "allowed" | "ask" | "default" | "denied";
+
+export const dismissShield = () => invoke<void>("dismiss_shield");
+export const getClipboardAccess = () => invoke<ClipboardAccess>("get_clipboard_access");
+export const requestClipboardAccess = () => invoke<ClipboardAccess>("request_clipboard_access");
+```
+
+### Test
+```bash
+cd apps/battle-log-capture/src-tauri && cargo build --quiet && cargo test --quiet
+cd ../ui && pnpm typecheck && pnpm lint
+```
+Manual (dev build, macOS 15.4+): in the devtools console of the main window run
+`await window.__TAURI_INTERNALS__.invoke("get_clipboard_access")` → `"default"` on a fresh
+install and **no** alert; then `invoke("request_clipboard_access")` → the system paste alert
+appears once. Record the observed alert behaviour (and whether the read blocked until answered)
+in the "After Task 40" notes. If `changeCount` itself alerts, stop and revisit the design.
+
+### Commit
+```bash
+git add -A apps/battle-log-capture && git commit -m "feat(capture): read the macOS clipboard, skipping concealed content"
+```
+
+## Task 36: Auto-saving a battle log copied on the results screen
+
+`EngineCtx::autosave` runs once per loop after `poll`. It never reads the clipboard unless the
+setting is on, the screen is `Results { Up | Dismissed }`, the game is focused, the change
+count moved since the results screen appeared, and access isn't denied.
+
+### Edit 36.1: engine tests first
+**File:** `RS/src/engine.rs`
+old_str:
+```
+    fn results_screen() -> ScriptedProbe {
+```
+new_str:
+```
+    use std::cell::RefCell;
+
+    use crate::clipboard::{ClipboardAccess, ClipboardError, ClipboardProbe};
+    use crate::ports::LogStore;
+    use crate::sink::StoreLogSink;
+
+    const COPIED_LOG: &str =
+        "Setup\ncdierkens drew 7 cards for the opening hand.\n- 7 drawn cards.\n\ncdierkens's Turn\ncdierkens drew a card.\n";
+
+    struct FakeClipboard {
+        count: Cell<u64>,
+        contents: RefCell<Result<Option<String>, ClipboardError>>,
+        access: Cell<ClipboardAccess>,
+        reads: Cell<u32>,
+    }
+
+    impl FakeClipboard {
+        /// Already holds a battle log, as if copied during an earlier match.
+        fn holding_a_log() -> Self {
+            Self {
+                count: Cell::new(1),
+                contents: RefCell::new(Ok(Some(COPIED_LOG.to_string()))),
+                access: Cell::new(ClipboardAccess::Allowed),
+                reads: Cell::new(0),
+            }
+        }
+
+        fn set(&self, contents: Result<Option<String>, ClipboardError>) {
+            self.count.set(self.count.get() + 1);
+            *self.contents.borrow_mut() = contents;
+        }
+
+        fn copy(&self, text: &str) {
+            self.set(Ok(Some(text.to_string())));
+        }
+    }
+
+    impl ClipboardProbe for FakeClipboard {
+        fn change_count(&self) -> u64 {
+            self.count.get()
+        }
+
+        fn access(&self) -> ClipboardAccess {
+            self.access.get()
+        }
+
+        fn read_text(&self) -> Result<Option<String>, ClipboardError> {
+            self.reads.set(self.reads.get() + 1);
+            self.contents.borrow().clone()
+        }
+    }
+
+    #[derive(Default)]
+    struct MemStore {
+        saved: Mutex<Vec<String>>,
+    }
+
+    impl LogStore for MemStore {
+        fn save(&self, text: &str) -> Result<String, String> {
+            let mut saved = self.saved.lock().unwrap();
+            saved.push(text.to_string());
+            Ok(format!("/logs/{}.txt", saved.len()))
+        }
+    }
+
+    fn sink() -> StoreLogSink<MemStore> {
+        StoreLogSink::new(MemStore::default())
+    }
+
+    /// On the results screen, auto-save on, game focused.
+    fn autosave_ctx() -> EngineCtx {
+        let mut ctx = ctx();
+        ctx.set_autosave(true);
+        poll(&mut ctx, &results_screen(), &active(GAME_PID), &RecordingPresenter::default());
+        ctx
+    }
+
+    fn shield(ctx: &EngineCtx) -> Option<ShieldStatus> {
+        match ctx.state {
+            OverlayState::Results { shield, .. } => Some(shield),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn a_log_already_on_the_clipboard_is_never_saved() {
+        let (clip, sink, mut ctx) = (FakeClipboard::holding_a_log(), sink(), autosave_ctx());
+        assert_eq!(ctx.autosave(&clip, &sink), None);
+        assert_eq!(ctx.autosave(&clip, &sink), None);
+        assert_eq!(clip.reads.get(), 0);
+        assert_eq!(shield(&ctx), Some(ShieldStatus::Up));
+    }
+
+    #[test]
+    fn a_log_copied_on_the_results_screen_is_saved_once() {
+        let (clip, sink, mut ctx) = (FakeClipboard::holding_a_log(), sink(), autosave_ctx());
+        ctx.autosave(&clip, &sink);
+        clip.copy(COPIED_LOG);
+        assert_eq!(ctx.autosave(&clip, &sink), Some("/logs/1.txt".to_string()));
+        assert_eq!(shield(&ctx), Some(ShieldStatus::Saved));
+        assert_eq!(ctx.last_autosave(), Some("/logs/1.txt"));
+        clip.copy(COPIED_LOG);
+        assert_eq!(ctx.autosave(&clip, &sink), None, "nothing to save once the shield is down");
+        assert_eq!(clip.reads.get(), 1);
+    }
+
+    #[test]
+    fn non_text_and_non_log_copies_are_ignored() {
+        let (clip, sink, mut ctx) = (FakeClipboard::holding_a_log(), sink(), autosave_ctx());
+        ctx.autosave(&clip, &sink);
+        clip.set(Ok(None));
+        assert_eq!(ctx.autosave(&clip, &sink), None);
+        clip.copy("hello");
+        assert_eq!(ctx.autosave(&clip, &sink), None);
+        assert_eq!(clip.reads.get(), 2);
+        assert_eq!(ctx.autosave_error(), None);
+        assert_eq!(shield(&ctx), Some(ShieldStatus::Up));
+    }
+
+    #[test]
+    fn the_setting_off_never_reads() {
+        let (clip, sink, mut ctx) = (FakeClipboard::holding_a_log(), sink(), autosave_ctx());
+        ctx.set_autosave(false);
+        ctx.autosave(&clip, &sink);
+        clip.copy(COPIED_LOG);
+        assert_eq!(ctx.autosave(&clip, &sink), None);
+        assert_eq!(clip.reads.get(), 0);
+    }
+
+    #[test]
+    fn copies_made_in_another_app_are_never_read() {
+        let (clip, sink, mut ctx) = (FakeClipboard::holding_a_log(), sink(), autosave_ctx());
+        let presenter = RecordingPresenter::default();
+        ctx.autosave(&clip, &sink);
+        poll(&mut ctx, &results_screen(), &active(OTHER_PID), &presenter);
+        clip.copy(COPIED_LOG);
+        assert_eq!(ctx.autosave(&clip, &sink), None);
+        poll(&mut ctx, &results_screen(), &active(GAME_PID), &presenter);
+        assert_eq!(ctx.autosave(&clip, &sink), None, "the other app's copy became the baseline");
+        assert_eq!(clip.reads.get(), 0);
+        clip.copy(COPIED_LOG);
+        assert_eq!(ctx.autosave(&clip, &sink), Some("/logs/1.txt".to_string()));
+    }
+
+    #[test]
+    fn a_failed_read_pauses_auto_save_until_it_is_turned_back_on() {
+        let (clip, sink, mut ctx) = (FakeClipboard::holding_a_log(), sink(), autosave_ctx());
+        ctx.autosave(&clip, &sink);
+        clip.set(Err(ClipboardError::Unavailable("pasteboard busy".into())));
+        assert_eq!(ctx.autosave(&clip, &sink), None);
+        assert!(ctx.autosave_error().is_some());
+        clip.copy(COPIED_LOG);
+        assert_eq!(ctx.autosave(&clip, &sink), None);
+        assert_eq!(clip.reads.get(), 1);
+        ctx.set_autosave(false);
+        ctx.set_autosave(true);
+        assert_eq!(ctx.autosave_error(), None);
+        ctx.autosave(&clip, &sink);
+        clip.copy(COPIED_LOG);
+        assert_eq!(ctx.autosave(&clip, &sink), Some("/logs/1.txt".to_string()));
+    }
+
+    #[test]
+    fn denied_access_never_reads() {
+        let (clip, sink, mut ctx) = (FakeClipboard::holding_a_log(), sink(), autosave_ctx());
+        clip.access.set(ClipboardAccess::Denied);
+        ctx.autosave(&clip, &sink);
+        clip.copy(COPIED_LOG);
+        assert_eq!(ctx.autosave(&clip, &sink), None);
+        assert_eq!(clip.reads.get(), 0);
+        assert_eq!(ctx.autosave_error(), Some(ClipboardError::Denied.to_string().as_str()));
+    }
+
+    #[test]
+    fn undo_clears_the_autosaved_path_without_resaving() {
+        let (clip, sink, mut ctx) = (FakeClipboard::holding_a_log(), sink(), autosave_ctx());
+        ctx.autosave(&clip, &sink);
+        clip.copy(COPIED_LOG);
+        ctx.autosave(&clip, &sink);
+        ctx.apply(OverlayEvent::SaveUndone);
+        assert_eq!(ctx.autosave(&clip, &sink), None);
+        assert_eq!(ctx.last_autosave(), None);
+        assert_eq!(shield(&ctx), Some(ShieldStatus::Up));
+        assert_eq!(clip.reads.get(), 1);
+    }
+
+    fn results_screen() -> ScriptedProbe {
+```
+Run `cargo test --quiet engine` — red (no `set_autosave` / `autosave`).
+
+### Edit 36.2: engine imports
+**File:** `RS/src/engine.rs`
+old_str:
+```
+use crate::detection::{OcrResultsProbe, ResultsChange, ResultsProbe, ResultsTracker};
+```
+new_str:
+```
+use crate::clipboard::{ClipboardAccess, ClipboardError, ClipboardProbe, ClipboardWatch};
+use crate::detection::{OcrResultsProbe, ResultsChange, ResultsProbe, ResultsTracker};
+```
+
+### Edit 36.3
+**File:** `RS/src/engine.rs`
+old_str:
+```
+use crate::platform::focus::WorkspaceFocusProbe;
+```
+new_str:
+```
+use crate::platform::clipboard::SystemClipboard;
+use crate::platform::focus::WorkspaceFocusProbe;
+```
+
+### Edit 36.4
+**File:** `RS/src/engine.rs`
+old_str:
+```
+use crate::settings::{self, SharedSettings};
+```
+new_str:
+```
+use crate::settings::{self, SharedSettings};
+use crate::sink::{LogSink, SubmitError, SubmitOutcome};
+```
+
+### Edit 36.5: payload
+**File:** `RS/src/engine.rs`
+old_str:
+```
+pub struct OverlayStatePayload {
+    pub state: String,
+}
+```
+new_str:
+```
+pub struct OverlayStatePayload {
+    pub state: String,
+    /// The shield went down because of a clipboard auto-save; `path` backs its Undo.
+    pub autosaved: bool,
+    pub path: Option<String>,
+}
+```
+
+### Edit 36.6: ctx fields
+**File:** `RS/src/engine.rs`
+old_str:
+```
+    prompts: bool,
+    overlay_error: Option<String>,
+```
+new_str:
+```
+    prompts: bool,
+    autosave: bool,
+    /// A failed or denied read; auto-save stays paused until the setting is turned back on.
+    autosave_error: Option<String>,
+    clipboard: ClipboardWatch,
+    /// Cleared once the shield leaves `Saved` (Undo, next match).
+    last_autosave: Option<String>,
+    game_focused: bool,
+    overlay_error: Option<String>,
+```
+
+### Edit 36.7: ctx init
+**File:** `RS/src/engine.rs`
+old_str:
+```
+            prompts: true,
+            overlay_error: None,
+```
+new_str:
+```
+            prompts: true,
+            autosave: false,
+            autosave_error: None,
+            clipboard: ClipboardWatch::new(),
+            last_autosave: None,
+            game_focused: false,
+            overlay_error: None,
+```
+
+### Edit 36.8: remember focus
+**File:** `RS/src/engine.rs`
+old_str:
+```
+        let visible = focused && settled;
+```
+new_str:
+```
+        let visible = focused && settled;
+        self.game_focused = focused;
+```
+
+### Edit 36.9: autosave
+**File:** `RS/src/engine.rs`
+old_str:
+```
+    pub fn set_prompts(&mut self, on: bool) {
+        self.prompts = on;
+    }
+```
+new_str:
+```
+    pub fn set_prompts(&mut self, on: bool) {
+        self.prompts = on;
+    }
+
+    /// Turning the setting back on clears a paused session.
+    pub fn set_autosave(&mut self, on: bool) {
+        if on && !self.autosave {
+            self.autosave_error = None;
+        }
+        self.autosave = on;
+    }
+
+    pub fn autosave_error(&self) -> Option<&str> {
+        self.autosave_error.as_deref()
+    }
+
+    pub fn last_autosave(&self) -> Option<&str> {
+        self.last_autosave.as_deref()
+    }
+
+    /// Saves a battle log copied after the results screen appeared; returns the saved path.
+    pub fn autosave(&mut self, clipboard: &impl ClipboardProbe, sink: &dyn LogSink) -> Option<String> {
+        let shield = match self.state {
+            OverlayState::Results { shield, .. } => Some(shield),
+            _ => None,
+        };
+        if shield != Some(ShieldStatus::Saved) {
+            self.last_autosave = None;
+        }
+        if !self.autosave || self.autosave_error.is_some() || shield.is_none() {
+            self.clipboard.disarm();
+            return None;
+        }
+        let count = clipboard.change_count();
+        // Baseline on entering results; re-baseline while unfocused so other apps' copies are never read.
+        if !self.clipboard.is_armed() || !self.game_focused {
+            self.clipboard.arm(count);
+            return None;
+        }
+        if !self.clipboard.changed(count) || shield == Some(ShieldStatus::Saved) {
+            return None;
+        }
+        if clipboard.access() == ClipboardAccess::Denied {
+            self.autosave_error = Some(ClipboardError::Denied.to_string());
+            return None;
+        }
+        match clipboard.read_text() {
+            Ok(Some(text)) => self.submit_copied(&text, sink),
+            Ok(None) => None,
+            Err(e) => {
+                self.autosave_error = Some(e.to_string());
+                None
+            }
+        }
+    }
+
+    fn submit_copied(&mut self, text: &str, sink: &dyn LogSink) -> Option<String> {
+        match sink.submit(text) {
+            Ok(SubmitOutcome::Saved { path }) => {
+                self.apply(OverlayEvent::LogSaved);
+                self.last_autosave = Some(path.clone());
+                Some(path)
+            }
+            Ok(SubmitOutcome::AlreadySaved) | Err(SubmitError::NotABattleLog) => None,
+            Err(SubmitError::Store(e)) => {
+                warn!("clipboard auto-save couldn't store the log: {e}");
+                None
+            }
+        }
+    }
+```
+
+### Edit 36.10: run takes the sink
+**File:** `RS/src/engine.rs`
+old_str:
+```
+    inbox: Receiver<OverlayEvent>,
+    settings: SharedSettings,
+) {
+```
+new_str:
+```
+    inbox: Receiver<OverlayEvent>,
+    settings: SharedSettings,
+    sink: Arc<dyn LogSink>,
+) {
+```
+
+### Edit 36.11
+**File:** `RS/src/engine.rs`
+old_str:
+```
+    let focus = WorkspaceFocusProbe;
+```
+new_str:
+```
+    let focus = WorkspaceFocusProbe;
+    let clipboard = SystemClipboard;
+```
+
+### Edit 36.12
+**File:** `RS/src/engine.rs`
+old_str:
+```
+    let mut published: Option<OverlayState> = None;
+    let mut published_error: Option<String> = None;
+```
+new_str:
+```
+    let mut published: Option<(OverlayState, Option<String>)> = None;
+    let mut published_error: Option<String> = None;
+    let mut published_clipboard: Option<String> = None;
+```
+
+### Edit 36.13
+**File:** `RS/src/engine.rs`
+old_str:
+```
+        ctx.set_prompts(settings::current(&settings).prompt_after_match);
+```
+new_str:
+```
+        let current = settings::current(&settings);
+        ctx.set_prompts(current.prompt_after_match);
+        ctx.set_autosave(current.clipboard_autosave);
+```
+
+### Edit 36.14
+**File:** `RS/src/engine.rs`
+old_str:
+```
+        publish(&app, &state_cell, &mut published, ctx.state);
+        publish_error(&app, &mut published_error, ctx.state, ctx.overlay_error());
+```
+new_str:
+```
+        ctx.autosave(&clipboard, sink.as_ref());
+        publish(&app, &state_cell, &mut published, ctx.state, ctx.last_autosave());
+        publish_error(&app, &mut published_error, ctx.state, ctx.overlay_error());
+        publish_clipboard_error(&app, &mut published_clipboard, ctx.state, ctx.autosave_error());
+```
+
+### Edit 36.15: publish carries the autosave
+**File:** `RS/src/engine.rs`
+old_str:
+```
+fn publish(app: &AppHandle, state_cell: &Mutex<OverlayState>, published: &mut Option<OverlayState>, state: OverlayState) {
+    if let Ok(mut cell) = state_cell.lock() {
+        *cell = state;
+    }
+    if *published == Some(state) {
+        return;
+    }
+    *published = Some(state);
+    let status = CaptureStatus::new(state, status_message(state), None);
+    info!(state = %status.state, "{}", status.message);
+    if let Err(e) = app.emit(CAPTURE_STATUS_EVENT, &status) {
+        warn!("failed to emit capture status: {e}");
+    }
+    if let Err(e) = app.emit(OVERLAY_STATE_EVENT, OverlayStatePayload { state: state.name().to_string() }) {
+        warn!("failed to emit overlay state: {e}");
+    }
+}
+```
+new_str:
+```
+fn publish(
+    app: &AppHandle,
+    state_cell: &Mutex<OverlayState>,
+    published: &mut Option<(OverlayState, Option<String>)>,
+    state: OverlayState,
+    autosaved: Option<&str>,
+) {
+    if let Ok(mut cell) = state_cell.lock() {
+        *cell = state;
+    }
+    if published.as_ref().is_some_and(|(s, p)| *s == state && p.as_deref() == autosaved) {
+        return;
+    }
+    let state_changed = published.as_ref().is_none_or(|(s, _)| *s != state);
+    *published = Some((state, autosaved.map(str::to_string)));
+    if state_changed {
+        let status = CaptureStatus::new(state, status_message(state), None);
+        info!(state = %status.state, "{}", status.message);
+        if let Err(e) = app.emit(CAPTURE_STATUS_EVENT, &status) {
+            warn!("failed to emit capture status: {e}");
+        }
+    }
+    let payload = OverlayStatePayload {
+        state: state.name().to_string(),
+        autosaved: autosaved.is_some(),
+        path: autosaved.map(str::to_string),
+    };
+    if let Err(e) = app.emit(OVERLAY_STATE_EVENT, payload) {
+        warn!("failed to emit overlay state: {e}");
+    }
+}
+```
+
+### Edit 36.16: clipboard pause in the event history
+**File:** `RS/src/engine.rs`
+old_str:
+```
+fn status_message(state: OverlayState) -> &'static str {
+```
+new_str:
+```
+/// Surfaces a paused clipboard auto-save (read failed or access denied) in the Help tab history.
+fn publish_clipboard_error(app: &AppHandle, published: &mut Option<String>, state: OverlayState, error: Option<&str>) {
+    if published.as_deref() == error {
+        return;
+    }
+    *published = error.map(str::to_string);
+    let status = match error {
+        Some(e) => CaptureStatus::new(state, "Clipboard auto-save paused", Some(e.to_string())),
+        None => CaptureStatus::new(state, "Clipboard auto-save resumed", None),
+    };
+    if let Err(e) = app.emit(CAPTURE_STATUS_EVENT, &status) {
+        warn!("failed to emit capture status: {e}");
+    }
+}
+
+fn status_message(state: OverlayState) -> &'static str {
+```
+
+### Edit 36.17: lib.rs keeps a sink handle for the engine
+**File:** `RS/src/lib.rs`
+old_str:
+```
+            app.manage(sink);
+```
+new_str:
+```
+            app.manage(sink.clone());
+```
+
+### Edit 36.18
+**File:** `RS/src/lib.rs`
+old_str:
+```
+            std::thread::spawn(move || engine::run(handle, state_cell, presenter, inbox, shared));
+```
+new_str:
+```
+            std::thread::spawn(move || engine::run(handle, state_cell, presenter, inbox, shared, sink));
+```
+
+### Edit 36.19: UI event type
+**File:** `UI/src/lib/tauri.ts`
+old_str:
+```
+export interface OverlayStateEvent {
+  state: string;
+}
+```
+new_str:
+```
+export interface OverlayStateEvent {
+  autosaved: boolean;
+  path: null | string;
+  state: string;
+}
+```
+
+### Test
+```bash
+cd apps/battle-log-capture/src-tauri && cargo test --quiet && cargo clippy --quiet -- -D warnings
+cd ../ui && pnpm typecheck
+```
+
+### Commit
+```bash
+git add -A apps/battle-log-capture && git commit -m "feat(capture): auto-save battle logs copied on the results screen"
+```
+
+---
+
+## Task 37: Undo, delete, and reveal for saved logs
+
+### Edit 37.1: dedupe test first
+**File:** `RS/src/dedupe.rs`
+old_str:
+```
+    #[test]
+    fn insert_then_not_new() {
+```
+new_str:
+```
+    #[test]
+    fn forget_makes_text_new_again() {
+        let mut seen = SeenHashes::new();
+        seen.insert("log one");
+        assert!(seen.forget("log one"));
+        assert!(seen.is_new("log one"));
+        assert!(!seen.forget("log one"));
+    }
+
+    #[test]
+    fn insert_then_not_new() {
+```
+
+### Edit 37.2: forget
+**File:** `RS/src/dedupe.rs`
+old_str:
+```
+    pub fn insert(&mut self, text: &str) -> bool {
+        self.seen.insert(hash(text))
+    }
+```
+new_str:
+```
+    pub fn insert(&mut self, text: &str) -> bool {
+        self.seen.insert(hash(text))
+    }
+
+    /// Drop `text` after Undo/Delete so the same log can be saved again. True if it was present.
+    pub fn forget(&mut self, text: &str) -> bool {
+        self.seen.remove(&hash(text))
+    }
+```
+
+### Edit 37.3: sink test first
+**File:** `RS/src/sink.rs`
+old_str:
+```
+    #[test]
+    fn a_repeat_paste_is_already_saved() {
+```
+new_str:
+```
+    #[test]
+    fn a_forgotten_log_saves_again() {
+        let sink = StoreLogSink::new(MemStore::default());
+        sink.submit(LOG).unwrap();
+        sink.forget(&format!("\n{LOG}  "));
+        assert!(matches!(sink.submit(LOG), Ok(SubmitOutcome::Saved { .. })));
+        assert_eq!(sink.store.saved.lock().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn a_repeat_paste_is_already_saved() {
+```
+
+### Edit 37.4: sink trait
+**File:** `RS/src/sink.rs`
+old_str:
+```
+pub trait LogSink: Send + Sync {
+    fn submit(&self, text: &str) -> Result<SubmitOutcome, SubmitError>;
+}
+```
+new_str:
+```
+pub trait LogSink: Send + Sync {
+    fn submit(&self, text: &str) -> Result<SubmitOutcome, SubmitError>;
+    /// The log's file was trashed; let the same text save again.
+    fn forget(&self, text: &str);
+}
+```
+
+### Edit 37.5: sink impl
+**File:** `RS/src/sink.rs`
+old_str:
+```
+        let path = self.store.save(text).map_err(SubmitError::Store)?;
+        seen.insert(key);
+        Ok(SubmitOutcome::Saved { path })
+    }
+```
+new_str:
+```
+        let path = self.store.save(text).map_err(SubmitError::Store)?;
+        seen.insert(key);
+        Ok(SubmitOutcome::Saved { path })
+    }
+
+    fn forget(&self, text: &str) {
+        if let Ok(mut seen) = self.seen.lock() {
+            seen.forget(text.trim());
+        }
+    }
+```
+
+### Edit 37.6: logs tests first
+**File:** `RS/src/logs.rs`
+old_str:
+```
+    #[test]
+    fn parses_created_ms_from_ptcgl_name() {
+```
+new_str:
+```
+    #[test]
+    fn file_name_of_keeps_only_the_last_component() {
+        assert_eq!(file_name_of("/Users/me/logs/ptcgl-1.txt"), Ok("ptcgl-1.txt".to_string()));
+        assert!(file_name_of("/").is_err());
+        assert!(file_name_of("").is_err());
+    }
+
+    // Successful trashing touches the real Trash, so it's covered by the manual check instead.
+    #[test]
+    fn trash_log_refuses_before_touching_anything() {
+        let dir = TempDir::new("trash");
+        assert!(trash_log(dir.path(), "../secret.txt").is_err());
+        assert!(trash_log(dir.path(), "ptcgl-1700000000000000000.txt").is_err(), "missing file");
+    }
+
+    #[test]
+    fn parses_created_ms_from_ptcgl_name() {
+```
+
+### Edit 37.7: trash and file name helpers
+**File:** `RS/src/logs.rs`
+old_str:
+```
+/// Open a file without following symlinks. On Unix this is atomic via
+```
+new_str:
+```
+/// Move one captured log to the Trash. Returns its text so the session dedupe can forget it.
+pub fn trash_log(dir: &Path, file_name: &str) -> Result<String, String> {
+    let text = read_log(dir, file_name)?;
+    let path = resolve_log_path(dir, file_name)?;
+    move_to_trash(&path).map_err(|e| format!("couldn't move the log to the Trash: {e}"))?;
+    Ok(text)
+}
+
+fn move_to_trash(path: &Path) -> Result<(), trash::Error> {
+    #[allow(unused_mut)]
+    let mut trash = trash::TrashContext::default();
+    // The default Finder method needs Automation permission and plays a sound.
+    #[cfg(target_os = "macos")]
+    {
+        use trash::macos::{DeleteMethod, TrashContextExtMacos};
+        trash.set_delete_method(DeleteMethod::NsFileManager);
+    }
+    trash.delete(path)
+}
+
+/// The bare file name of a saved path (e.g. from `overlay://state`), for `resolve_log_path`.
+pub fn file_name_of(path: &str) -> Result<String, String> {
+    Path::new(path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .map(str::to_string)
+        .ok_or_else(|| format!("invalid log path: {path}"))
+}
+
+/// Open a file without following symlinks. On Unix this is atomic via
+```
+
+### Edit 37.8: crates
+**File:** `RS/Cargo.toml`
+old_str:
+```
+unicode-normalization = "0.1"
+```
+new_str:
+```
+unicode-normalization = "0.1"
+trash = "5"
+# 2.6+ needs rustc 1.90; the toolchain is 1.86.
+tauri-plugin-opener = "~2.5"
+```
+
+### Edit 37.9: commands imports
+**File:** `RS/src/commands.rs`
+old_str:
+```
+use tauri::{AppHandle, Emitter, Manager, State};
+```
+new_str:
+```
+use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_opener::OpenerExt;
+```
+
+### Edit 37.10: commands
+**File:** `RS/src/commands.rs`
+old_str:
+```
+#[tauri::command]
+pub fn set_drawer_open(
+```
+new_str:
+```
+fn trash_and_forget(settings: &SharedSettings, sink: &dyn LogSink, file_name: &str) -> Result<(), String> {
+    let text = logs::trash_log(&output_dir(settings), file_name)?;
+    sink.forget(&text);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn delete_log(
+    file_name: String,
+    settings: State<'_, SharedSettings>,
+    sink: State<'_, Arc<dyn LogSink>>,
+) -> Result<(), String> {
+    trash_and_forget(settings.inner(), sink.inner().as_ref(), &file_name)
+}
+
+/// Undo the latest save: trash it, forget it, and put the shield back up.
+#[tauri::command]
+pub fn undo_last_save(
+    path: String,
+    settings: State<'_, SharedSettings>,
+    sink: State<'_, Arc<dyn LogSink>>,
+    events: State<'_, Sender<OverlayEvent>>,
+) -> Result<(), String> {
+    let file_name = logs::file_name_of(&path)?;
+    trash_and_forget(settings.inner(), sink.inner().as_ref(), &file_name)?;
+    let _ = events.send(OverlayEvent::SaveUndone);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn reveal_log(file_name: String, settings: State<'_, SharedSettings>, app: AppHandle) -> Result<(), String> {
+    let path = logs::resolve_log_path(&output_dir(&settings), &file_name)?;
+    app.opener().reveal_item_in_dir(path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn set_drawer_open(
+```
+
+### Edit 37.11: plugin
+**File:** `RS/src/lib.rs`
+old_str:
+```
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![
+```
+new_str:
+```
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![
+```
+
+### Edit 37.12: handlers
+**File:** `RS/src/lib.rs`
+old_str:
+```
+            commands::request_clipboard_access,
+```
+new_str:
+```
+            commands::request_clipboard_access,
+            commands::delete_log,
+            commands::undo_last_save,
+            commands::reveal_log,
+```
+
+### Edit 37.13: UI bindings
+**File:** `UI/src/lib/tauri.ts`
+old_str:
+```
+export const requestClipboardAccess = () => invoke<ClipboardAccess>("request_clipboard_access");
+```
+new_str:
+```
+export const requestClipboardAccess = () => invoke<ClipboardAccess>("request_clipboard_access");
+export const deleteLog = (fileName: string) => invoke<void>("delete_log", { fileName });
+export const undoLastSave = (path: string) => invoke<void>("undo_last_save", { path });
+export const revealLog = (fileName: string) => invoke<void>("reveal_log", { fileName });
+```
+
+### Test
+```bash
+cd apps/battle-log-capture/src-tauri && cargo test --quiet && cargo clippy --quiet -- -D warnings
+cd ../ui && pnpm typecheck
+```
+
+### Commit
+```bash
+git add -A apps/battle-log-capture Cargo.lock && git commit -m "feat(capture): add undo, delete, and reveal for saved logs"
+```
+(`Cargo.lock` is wherever `cargo` wrote it — `git status` first.)
+
+---
+
+## Task 38: Adding the folder picker and diagnostics
+
+### Edit 38.1: new file `RS/src/diagnostics.rs` (test included)
+```rust
+//! The system half of "Copy diagnostics"; the Help tab appends its event history.
+
+use crate::clipboard::ClipboardAccess;
+
+/// No paths or player name: diagnostics get pasted into public bug reports.
+#[derive(Debug, Clone)]
+pub struct Diagnostics {
+    pub version: String,
+    pub os: String,
+    pub state: String,
+    pub screen_recording: bool,
+    pub clipboard_access: ClipboardAccess,
+    pub prompt_after_match: bool,
+    pub clipboard_autosave: bool,
+    pub saved_logs: Result<usize, String>,
+}
+
+impl Diagnostics {
+    pub fn report(&self) -> String {
+        let on = |b: bool| if b { "on" } else { "off" };
+        let saved_logs = match &self.saved_logs {
+            Ok(n) => n.to_string(),
+            Err(e) => format!("unavailable ({e})"),
+        };
+        [
+            format!("Battle Log Capture {}", self.version),
+            format!("OS: {}", self.os),
+            format!("State: {}", self.state),
+            format!("Screen Recording: {}", if self.screen_recording { "granted" } else { "not granted" }),
+            format!("Clipboard access: {}", clipboard_label(self.clipboard_access)),
+            format!("Prompt to save after each match: {}", on(self.prompt_after_match)),
+            format!("Clipboard auto-save: {}", on(self.clipboard_autosave)),
+            format!("Saved logs: {saved_logs}"),
+        ]
+        .join("\n")
+    }
+}
+
+fn clipboard_label(access: ClipboardAccess) -> &'static str {
+    match access {
+        ClipboardAccess::Default => "not asked yet",
+        ClipboardAccess::Ask => "ask each time",
+        ClipboardAccess::Allowed => "allowed",
+        ClipboardAccess::Denied => "denied",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn report_lists_every_field() {
+        let d = Diagnostics {
+            version: "0.1.0".into(),
+            os: "macos aarch64".into(),
+            state: "Results".into(),
+            screen_recording: true,
+            clipboard_access: ClipboardAccess::Ask,
+            prompt_after_match: true,
+            clipboard_autosave: false,
+            saved_logs: Ok(12),
+        };
+        assert_eq!(
+            d.report(),
+            "Battle Log Capture 0.1.0\nOS: macos aarch64\nState: Results\nScreen Recording: granted\n\
+             Clipboard access: ask each time\nPrompt to save after each match: on\n\
+             Clipboard auto-save: off\nSaved logs: 12"
+        );
+    }
+
+    #[test]
+    fn an_unreadable_folder_is_reported_not_fatal() {
+        let d = Diagnostics {
+            version: "0.1.0".into(),
+            os: "macos".into(),
+            state: "NoWindow".into(),
+            screen_recording: false,
+            clipboard_access: ClipboardAccess::Default,
+            prompt_after_match: false,
+            clipboard_autosave: false,
+            saved_logs: Err("permission denied".into()),
+        };
+        assert!(d.report().ends_with("Saved logs: unavailable (permission denied)"));
+    }
+}
+```
+
+### Edit 38.2: module
+**File:** `RS/src/lib.rs`
+old_str:
+```
+pub mod dedupe;
+```
+new_str:
+```
+pub mod dedupe;
+pub mod diagnostics;
+```
+Run `cargo test --quiet diagnostics` — green (pure); the commands below are the untested shell.
+
+### Edit 38.3: crate
+**File:** `RS/Cargo.toml`
+old_str:
+```
+tauri-plugin-opener = "~2.5"
+```
+new_str:
+```
+tauri-plugin-opener = "~2.5"
+tauri-plugin-dialog = "2"
+```
+
+### Edit 38.4: plugin
+**File:** `RS/src/lib.rs`
+old_str:
+```
+        .plugin(tauri_plugin_opener::init())
+```
+new_str:
+```
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+```
+
+### Edit 38.5: commands imports
+**File:** `RS/src/commands.rs`
+old_str:
+```
+use tauri_plugin_opener::OpenerExt;
+```
+new_str:
+```
+use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_opener::OpenerExt;
+```
+
+### Edit 38.6
+**File:** `RS/src/commands.rs`
+old_str:
+```
+use crate::ports::OverlayPresenter;
+```
+new_str:
+```
+use crate::diagnostics::Diagnostics;
+use crate::platform::permission::ScreenRecordingAccess;
+use crate::ports::{OverlayPresenter, ScreenCaptureAccess};
+```
+
+### Edit 38.7: commands
+**File:** `RS/src/commands.rs`
+old_str:
+```
+#[tauri::command]
+pub fn set_drawer_open(
+```
+new_str:
+```
+/// Native folder picker starting at the current folder; `None` when cancelled. The UI saves the
+/// choice through `save_settings`. Async so the blocking dialog waits off the main thread.
+#[tauri::command]
+pub async fn pick_output_dir(app: AppHandle) -> Option<String> {
+    let current = settings::current(&app.state::<SharedSettings>()).output_dir;
+    app.dialog()
+        .file()
+        .set_directory(current)
+        .blocking_pick_folder()
+        .and_then(|picked| picked.into_path().ok())
+        .map(|path| path.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub fn get_diagnostics(
+    app: AppHandle,
+    state: State<'_, Arc<Mutex<OverlayState>>>,
+    settings: State<'_, SharedSettings>,
+) -> String {
+    let current = settings::current(&settings);
+    Diagnostics {
+        version: app.package_info().version.to_string(),
+        os: format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),
+        state: state.lock().map(|s| s.name().to_string()).unwrap_or_else(|_| "unknown".into()),
+        screen_recording: ScreenRecordingAccess.is_authorized(),
+        clipboard_access: SystemClipboard.access(),
+        prompt_after_match: current.prompt_after_match,
+        clipboard_autosave: current.clipboard_autosave,
+        saved_logs: logs::list_logs(&PathBuf::from(&current.output_dir)).map(|logs| logs.len()),
+    }
+    .report()
+}
+
+#[tauri::command]
+pub fn set_drawer_open(
+```
+
+### Edit 38.8: handlers
+**File:** `RS/src/lib.rs`
+old_str:
+```
+            commands::reveal_log,
+```
+new_str:
+```
+            commands::reveal_log,
+            commands::pick_output_dir,
+            commands::get_diagnostics,
+```
+
+### Edit 38.9: UI bindings
+**File:** `UI/src/lib/tauri.ts`
+old_str:
+```
+export const revealLog = (fileName: string) => invoke<void>("reveal_log", { fileName });
+```
+new_str:
+```
+export const revealLog = (fileName: string) => invoke<void>("reveal_log", { fileName });
+export const pickOutputDir = () => invoke<null | string>("pick_output_dir");
+export const getDiagnostics = () => invoke<string>("get_diagnostics");
+```
+
+### Test
+```bash
+cd apps/battle-log-capture/src-tauri && cargo test --quiet && cargo clippy --quiet -- -D warnings
+cd ../ui && pnpm typecheck
+```
+
+### Commit
+```bash
+git add -A apps/battle-log-capture Cargo.lock && git commit -m "feat(capture): add the output folder picker and diagnostics report"
+```
+
+---
+
+## Task 39: Adding the menu-bar tray
+
+### Edit 39.1: new file `RS/src/tray.rs` (test included)
+```rust
+//! Menu-bar tray: status line, the two capture toggles, and quick actions.
+
+use tauri::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
+use tauri::tray::TrayIconBuilder;
+use tauri::{AppHandle, Manager, Wry};
+use tauri_plugin_opener::OpenerExt;
+use tracing::warn;
+
+use crate::clipboard::{ClipboardAccess, ClipboardProbe};
+use crate::commands::apply_settings;
+use crate::overlay_state::{OverlayState, ShieldStatus};
+use crate::platform::clipboard::SystemClipboard;
+use crate::settings::{self, Settings, SharedSettings};
+
+const PROMPTS_ID: &str = "prompts";
+const CLIPBOARD_ID: &str = "clipboard";
+const OPEN_ID: &str = "open";
+const FOLDER_ID: &str = "folder";
+const QUIT_ID: &str = "quit";
+
+/// Kept in app state so settings changes and engine state updates reach the menu.
+pub struct TrayHandles {
+    status: MenuItem<Wry>,
+    prompts: CheckMenuItem<Wry>,
+    clipboard: CheckMenuItem<Wry>,
+}
+
+impl TrayHandles {
+    pub fn sync_settings(&self, s: &Settings) {
+        let _ = self.prompts.set_checked(s.prompt_after_match);
+        let _ = self.clipboard.set_checked(s.clipboard_autosave);
+    }
+
+    pub fn set_status(&self, state: OverlayState) {
+        let _ = self.status.set_text(status_line(state));
+    }
+}
+
+/// Mirrors the hub's status chip.
+pub fn status_line(state: OverlayState) -> &'static str {
+    match state {
+        OverlayState::PermissionRequired => "Permission needed",
+        OverlayState::NoWindow => "Waiting for the game",
+        OverlayState::InMatch => "Watching",
+        OverlayState::Results { shield: ShieldStatus::Saved, .. } => "Saved",
+        OverlayState::Results { .. } => "Ready to save",
+    }
+}
+
+pub fn build(app: &AppHandle) -> tauri::Result<()> {
+    let current = settings::current(&app.state::<SharedSettings>());
+    let status = MenuItem::with_id(app, "status", status_line(OverlayState::NoWindow), false, None::<&str>)?;
+    let prompts = CheckMenuItem::with_id(
+        app,
+        PROMPTS_ID,
+        "Prompt to save after each match",
+        true,
+        current.prompt_after_match,
+        None::<&str>,
+    )?;
+    let clipboard = CheckMenuItem::with_id(
+        app,
+        CLIPBOARD_ID,
+        "Save Battle Logs from the clipboard automatically",
+        true,
+        current.clipboard_autosave,
+        None::<&str>,
+    )?;
+    let open = MenuItem::with_id(app, OPEN_ID, "Open Battle Log Capture", true, None::<&str>)?;
+    let folder = MenuItem::with_id(app, FOLDER_ID, "Open logs folder", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, QUIT_ID, "Quit", true, None::<&str>)?;
+    let menu = Menu::with_items(
+        app,
+        &[
+            &status,
+            &PredefinedMenuItem::separator(app)?,
+            &prompts,
+            &clipboard,
+            &PredefinedMenuItem::separator(app)?,
+            &open,
+            &folder,
+            &PredefinedMenuItem::separator(app)?,
+            &quit,
+        ],
+    )?;
+    let mut tray = TrayIconBuilder::with_id("main")
+        .menu(&menu)
+        .tooltip("Battle Log Capture")
+        .on_menu_event(on_menu_event);
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone());
+    }
+    tray.build(app)?;
+    app.manage(TrayHandles { status, prompts, clipboard });
+    Ok(())
+}
+
+fn on_menu_event(app: &AppHandle, event: MenuEvent) {
+    match event.id().as_ref() {
+        PROMPTS_ID => toggle(app, PROMPTS_ID),
+        CLIPBOARD_ID => toggle(app, CLIPBOARD_ID),
+        OPEN_ID => crate::show_main(app),
+        FOLDER_ID => open_logs_folder(app),
+        QUIT_ID => app.exit(0),
+        _ => {}
+    }
+}
+
+/// The check item has already flipped itself; persist its new value through the shared path.
+fn toggle(app: &AppHandle, id: &str) {
+    let Some(handles) = app.try_state::<TrayHandles>() else { return };
+    let shared = app.state::<SharedSettings>();
+    let before = settings::current(&shared);
+    let item = if id == PROMPTS_ID { &handles.prompts } else { &handles.clipboard };
+    let Ok(on) = item.is_checked() else { return };
+    let mut next = before.clone();
+    if id == PROMPTS_ID {
+        next.prompt_after_match = on;
+    } else {
+        next.clipboard_autosave = on;
+    }
+    if let Err(e) = apply_settings(app, next) {
+        warn!("tray couldn't save settings: {e}");
+        handles.sync_settings(&before);
+        return;
+    }
+    if id == CLIPBOARD_ID && on && !before.clipboard_autosave && SystemClipboard.access() == ClipboardAccess::Default {
+        // Show macOS's paste alert now, from the menu, not mid-match.
+        std::thread::spawn(|| {
+            let _ = SystemClipboard.read_text();
+        });
+    }
+}
+
+fn open_logs_folder(app: &AppHandle) {
+    let dir = settings::current(&app.state::<SharedSettings>()).output_dir;
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        warn!("couldn't create the logs folder: {e}");
+        return;
+    }
+    if let Err(e) = app.opener().open_path(dir, None::<&str>) {
+        warn!("couldn't open the logs folder: {e}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::overlay_geometry::ScreenRect;
+
+    #[test]
+    fn status_line_follows_the_state() {
+        let rect = Some(ScreenRect { x: 0.0, y: 0.0, width: 1.0, height: 1.0 });
+        assert_eq!(status_line(OverlayState::NoWindow), "Waiting for the game");
+        assert_eq!(status_line(OverlayState::InMatch), "Watching");
+        assert_eq!(status_line(OverlayState::PermissionRequired), "Permission needed");
+        assert_eq!(status_line(OverlayState::Results { shield: ShieldStatus::Up, continue_rect: rect }), "Ready to save");
+        assert_eq!(status_line(OverlayState::Results { shield: ShieldStatus::Dismissed, continue_rect: None }), "Ready to save");
+        assert_eq!(status_line(OverlayState::Results { shield: ShieldStatus::Saved, continue_rect: None }), "Saved");
+    }
+}
+```
+### Edit 39.2: module
+**File:** `RS/src/lib.rs`
+old_str:
+```
+pub mod title;
+```
+new_str:
+```
+pub mod title;
+pub mod tray;
+```
+
+### Edit 39.3: tray feature
+**File:** `RS/Cargo.toml`
+old_str:
+```
+tauri = { version = "2", features = ["macos-private-api"] }
+```
+new_str:
+```
+tauri = { version = "2", features = ["macos-private-api", "tray-icon"] }
+```
+
+### Edit 39.4: build the tray after settings are shared
+**File:** `RS/src/lib.rs`
+old_str:
+```
+            app.manage(shared.clone());
+```
+new_str:
+```
+            app.manage(shared.clone());
+            tray::build(app.handle())?;
+```
+
+### Edit 39.5: the tray opens the main window
+**File:** `RS/src/lib.rs`
+old_str:
+```
+fn show_main(app: &tauri::AppHandle) {
+```
+new_str:
+```
+pub(crate) fn show_main(app: &tauri::AppHandle) {
+```
+
+### Edit 39.6: settings changes sync the tray
+**File:** `RS/src/commands.rs`
+old_str:
+```
+    settings::replace(&app.state::<SharedSettings>(), next.clone());
+```
+new_str:
+```
+    settings::replace(&app.state::<SharedSettings>(), next.clone());
+    if let Some(tray) = app.try_state::<TrayHandles>() {
+        tray.sync_settings(&next);
+    }
+```
+
+### Edit 39.7
+**File:** `RS/src/commands.rs`
+old_str:
+```
+use crate::sink::{LogSink, SubmitError, SubmitOutcome};
+```
+new_str:
+```
+use crate::sink::{LogSink, SubmitError, SubmitOutcome};
+use crate::tray::TrayHandles;
+```
+
+### Edit 39.8: state changes update the status line
+**File:** `RS/src/engine.rs`
+old_str:
+```
+        info!(state = %status.state, "{}", status.message);
+```
+new_str:
+```
+        info!(state = %status.state, "{}", status.message);
+        if let Some(tray) = app.try_state::<TrayHandles>() {
+            tray.set_status(state);
+        }
+```
+
+### Edit 39.9
+**File:** `RS/src/engine.rs`
+old_str:
+```
+use tauri::{AppHandle, Emitter};
+```
+new_str:
+```
+use tauri::{AppHandle, Emitter, Manager};
+```
+
+### Edit 39.10
+**File:** `RS/src/engine.rs`
+old_str:
+```
+use crate::sink::{LogSink, SubmitError, SubmitOutcome};
+```
+new_str:
+```
+use crate::sink::{LogSink, SubmitError, SubmitOutcome};
+use crate::tray::TrayHandles;
+```
+
+### Test
+```bash
+cd apps/battle-log-capture/src-tauri && cargo test --quiet && cargo clippy --quiet -- -D warnings
+```
+Manual (`pnpm tauri dev`): the tray shows the status line, which follows the game (Waiting →
+Watching → Ready to save → Saved). Toggling either checkbox updates Settings in the open
+window, and the reverse also works. "Open logs folder" opens Finder. Quit exits.
+
+### Commit
+```bash
+git add -A apps/battle-log-capture && git commit -m "feat(capture): add a menu-bar tray with status and capture toggles"
+```
+
+---
+
+## Task 40: Detecting first run
+
+There's no unit test: `exists` is a one-line filesystem check. It's covered by the manual step below.
+
+### Edit 40.1
+**File:** `RS/src/settings.rs`
+old_str:
+```
+pub fn load() -> Settings {
+```
+new_str:
+```
+/// No settings file yet means first-run setup hasn't finished.
+pub fn exists() -> bool {
+    settings_path().exists()
+}
+
+pub fn load() -> Settings {
+```
+
+### Edit 40.2: command (live, so it flips once setup saves)
+**File:** `RS/src/commands.rs`
+old_str:
+```
+/// Broadcast so every window and the tray reflect the latest settings.
+```
+new_str:
+```
+#[tauri::command]
+pub fn is_first_run() -> bool {
+    !settings::exists()
+}
+
+/// Broadcast so every window and the tray reflect the latest settings.
+```
+
+### Edit 40.3: show the main window for setup
+**File:** `RS/src/lib.rs`
+old_str:
+```
+            if !ScreenRecordingAccess.is_authorized() {
+```
+new_str:
+```
+            if !settings::exists() || !ScreenRecordingAccess.is_authorized() {
+```
+
+### Edit 40.4: handler
+**File:** `RS/src/lib.rs`
+old_str:
+```
+            commands::get_diagnostics,
+```
+new_str:
+```
+            commands::get_diagnostics,
+            commands::is_first_run,
+```
+
+### Edit 40.5: UI binding
+**File:** `UI/src/lib/tauri.ts`
+old_str:
+```
+export const getDiagnostics = () => invoke<string>("get_diagnostics");
+```
+new_str:
+```
+export const getDiagnostics = () => invoke<string>("get_diagnostics");
+export const isFirstRun = () => invoke<boolean>("is_first_run");
+```
+
+### Test
+```bash
+cd apps/battle-log-capture/src-tauri && cargo test --quiet && cargo clippy --quiet -- -D warnings
+cd ../ui && pnpm test && pnpm typecheck && pnpm lint
+```
+Manual: move `settings.json` aside (path: `settings::settings_path()`) and launch. The main window
+opens and `isFirstRun()` returns `true`. Save settings once and it returns `false` without
+relaunching. Restore the file.
+
+### Commit
+```bash
+git add -A apps/battle-log-capture && git commit -m "feat(capture): detect first run and open the main window for setup"
+```
+
+---
+
+## After Task 40 (before opening PR 1)
+
+Run the whole set once: `cargo test`, `cargo clippy -- -D warnings`, and `pnpm test && pnpm typecheck && pnpm lint` in `UI` and `PUI`.
+Then do a manual pass on macOS 15.4+ (`pnpm tauri dev` against PTCG Live). Record the results
+here and fix the spec if anything disagrees:
+
+1. **`changeCount` never prompts.** Turn clipboard auto-save on in a fresh state where Settings
+   shows `default`. Only the one deliberate read from `request_clipboard_access` / the tray may
+   alert. Play a match without copying, and confirm no alert appears.
+2. **Read on the engine thread.** Set access to Ask. On the results screen, press the game's
+   copy button. Note whether the alert blocks the engine loop (overlays freeze until answered)
+   and whether the read returns the text after Allow. If it blocks, move the read onto a worker
+   thread in a follow-up task.
+3. **Auto-save end to end.** Copy on the results screen → shield drops, `overlay://state` has
+   `autosaved: true` + a path, file exists. Then `undoLastSave(path)` from the devtools console →
+   the file is in the Trash with Put Back available, the shield returns, and pasting the same log
+   saves again.
+4. **Denied.** Set access to Always Deny in System Settings, then copy on the results screen →
+   the Help history shows "Clipboard auto-save paused" and nothing is read. Turning the setting
+   off and on resumes it.
+5. **Other apps.** On the results screen, switch to another app, copy a battle log there, and
+   switch back. It must not auto-save.
+6. **Tray, delete, reveal, and folder picker** work as described in their tasks.
+
+Then open PR 1 (Tasks 27–40) using `.github/pull_request_template.md`.
