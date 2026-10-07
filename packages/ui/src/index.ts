@@ -17,6 +17,7 @@ export * from "./components/Image";
 export * from "./components/Input";
 export * from "./components/Label";
 export * from "./components/LogicNode";
+export * from "./components/Menu";
 export * from "./components/NavigationProgressBar";
 export * from "./components/PageSpinner";
 export * from "./components/Panel";
