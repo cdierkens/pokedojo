@@ -143,7 +143,7 @@ impl EngineCtx {
                 Err(e) => error = Some(e.to_string()),
             }
         }
-        let shield = window.zip(self.state.shield_rect()).map(|(w, r)| (w.clone(), r));
+        let shield = window.zip(self.state.shield_rect(true)).map(|(w, r)| (w.clone(), r));
         if shield != self.rendered_shield {
             let result = match &shield {
                 Some((w, rect)) => presenter.show_shield(w, *rect),
@@ -419,7 +419,7 @@ mod tests {
             poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
         }
         assert_eq!(ctx.state.name(), "Results");
-        assert!(ctx.state.shield_rect().is_some());
+        assert!(ctx.state.shield_rect(true).is_some());
     }
 
     #[test]
@@ -481,7 +481,7 @@ mod tests {
         let mut ctx = ctx();
         poll(&mut ctx, &probe, &focus, &presenter);
         poll(&mut ctx, &probe, &focus, &presenter);
-        assert!(ctx.state.shield_rect().is_some());
+        assert!(ctx.state.shield_rect(true).is_some());
         assert!(presenter.calls().is_empty());
         focus.0.set(Some(GAME_PID));
         poll(&mut ctx, &probe, &focus, &presenter);

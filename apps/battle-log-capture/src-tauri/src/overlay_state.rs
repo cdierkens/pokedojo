@@ -27,6 +27,8 @@ pub enum OverlayEvent {
     ContinueLocated(ScreenRect),
     ResultsGone,
     LogSaved,
+    /// The auto-saved log was undone (moved to the Trash).
+    SaveUndone,
     Dismissed,
 }
 
@@ -43,6 +45,9 @@ pub fn transition(state: OverlayState, event: OverlayEvent) -> OverlayState {
         (S::Results { shield: ShieldStatus::Up | ShieldStatus::Dismissed, continue_rect }, E::LogSaved) => {
             S::Results { shield: ShieldStatus::Saved, continue_rect }
         }
+        (S::Results { shield: ShieldStatus::Saved, continue_rect }, E::SaveUndone) => {
+            S::Results { shield: ShieldStatus::Up, continue_rect }
+        }
         (S::Results { shield: ShieldStatus::Up, continue_rect }, E::Dismissed) => {
             S::Results { shield: ShieldStatus::Dismissed, continue_rect }
         }
@@ -57,10 +62,10 @@ impl OverlayState {
         matches!(self, OverlayState::InMatch | OverlayState::Results { .. })
     }
 
-    /// The window-local shield rect, or `None` when the shield is hidden.
-    pub fn shield_rect(&self) -> Option<ScreenRect> {
+    /// The window-local shield rect, or `None` when the shield is hidden or prompts are off.
+    pub fn shield_rect(&self, prompts: bool) -> Option<ScreenRect> {
         match self {
-            OverlayState::Results { shield: ShieldStatus::Up, continue_rect: Some(rect) } => Some(*rect),
+            OverlayState::Results { shield: ShieldStatus::Up, continue_rect: Some(rect) } if prompts => Some(*rect),
             _ => None,
         }
     }
@@ -133,6 +138,20 @@ mod tests {
     }
 
     #[test]
+    fn undoing_a_save_raises_the_shield_again() {
+        let saved = transition(UP_LOCATED, E::LogSaved);
+        assert_eq!(transition(saved, E::SaveUndone), UP_LOCATED);
+        assert_eq!(transition(UP_LOCATED, E::SaveUndone), UP_LOCATED);
+        assert_eq!(transition(S::InMatch, E::SaveUndone), S::InMatch);
+    }
+
+    #[test]
+    fn prompts_off_hides_the_shield() {
+        assert_eq!(UP_LOCATED.shield_rect(true), Some(RECT));
+        assert_eq!(UP_LOCATED.shield_rect(false), None);
+    }
+
+    #[test]
     fn results_gone_returns_to_the_match() {
         assert_eq!(transition(UP_LOCATED, E::ResultsGone), S::InMatch);
     }
@@ -149,12 +168,12 @@ mod tests {
         assert!(!S::NoWindow.drawer_visible());
         assert!(S::InMatch.drawer_visible());
         assert!(UP.drawer_visible());
-        assert_eq!(UP.shield_rect(), None);
-        assert_eq!(UP_LOCATED.shield_rect(), Some(RECT));
+        assert_eq!(UP.shield_rect(true), None);
+        assert_eq!(UP_LOCATED.shield_rect(true), Some(RECT));
         let saved = transition(UP_LOCATED, E::LogSaved);
         assert!(saved.drawer_visible());
-        assert_eq!(saved.shield_rect(), None);
-        assert_eq!(transition(UP_LOCATED, E::Dismissed).shield_rect(), None);
+        assert_eq!(saved.shield_rect(true), None);
+        assert_eq!(transition(UP_LOCATED, E::Dismissed).shield_rect(true), None);
     }
 
     #[test]
