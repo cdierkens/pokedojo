@@ -145,6 +145,18 @@ External APIs ──→ Source ──→ BigQuery (raw_items) ──→ Transfor
 
 ### Pokémon TCG terms (code-relevant)
 
+- **Battle log**: The per-match play-by-play text PTCG Live renders on the player's machine and
+  copies to the clipboard when they click Export; it is never stored on disk or sent over the
+  network. _Avoid:_ "replay", "match history" (PTCG Live has neither).
+- **Battle-log capture**: Saving a battle log for analysis by having the player export it and
+  paste it into the **capture drawer**; nothing in the game is clicked or automated for them.
+  _Avoid:_ treating network interception or game modding as capture sources for shipped features.
+- **Capture drawer**: The app's in-game hub: a drawer that slides out from the bottom-left of the
+  PTCG Live window, shown only while the game is the active window. It holds everything the app
+  does (saving this match's battle log, past matches, settings); on the results screen, saving
+  comes first. _Avoid:_ "capture tab", "widget", "popup".
+- **Continue shield**: The overlay that covers the results screen's Continue button until a
+  battle log is saved or the player skips it. _Avoid:_ "blocker", "lock".
 - **Format**: A top-level legality dimension a player selects (Standard, Expanded, GLC, …). Every card pool, search index, and legality check is parameterized by format via `isLegal(card, format)` in `packages/logic` — never a hardcoded mark threshold at call sites. Deck-level format rules (GLC singleton/one-type/ban list) live in deck tooling, not in card search. Only Standard is populated today. _Avoid:_ "mode", "rotation" (rotation is the *event* that changes Standard's pool).
 - **Standard rotation**: Only cards with certain regulation marks are legal in Standard format. Drives deck checker legality.
 - **Regulation mark**: Letter printed on modern cards (D, E, F, G, H, I, J) determining format legality. Standard currently allows H+. Cards with no mark (e.g. Classic Collection reprints) are never Standard-legal.
