@@ -2602,3 +2602,2145 @@ Run `cd apps/battle-log-capture && pnpm --filter ./ui build && cd src-tauri && c
    screen → "already saved" message; shield stays up.
 8. **Quit.** Closing the main window quits the app (overlays disappear).
 9. **Expanded tab.** On the results screen, expanding the tab leaves the Battle Log tab and Continue shield visible and clickable.
+
+---
+
+# Revision 2 — capture drawer, focus gating, detection latency
+
+Spec: `docs/specs/battle-log-capture-overlay.md` (Revision 2). Live test findings (2026-10-06): the
+tab floated over other apps; detection felt slow. Measured per poll (2560×1496): release find
+~25ms / capture ~40ms / region OCR ~40ms / full-frame OCR ~250ms; debug capture ~170ms, full-frame
+OCR ~2.1s. Continue measured at x 0.470–0.531, y 0.939–0.961.
+
+| # | Task | Status |
+|---|---|---|
+| 16 | Adding focus tracking | ⬜ |
+| 17 | Adding the game pid to WindowInfo | ⬜ |
+| 18 | Enumerating windows once per poll | ⬜ |
+| 19 | Cropping the Continue lookup | ⬜ |
+| 20 | Adding drawer geometry | ⬜ |
+| 21 | Reading the active app on macOS | ⬜ |
+| 22 | Replacing the tab with the drawer in a faster, focus-gated engine | ⬜ |
+| 23 | Making the main window optional | ⬜ |
+| 24 | Adding the paste and drawer reducers | ⬜ |
+| 25 | Adding the paste box to App | ⬜ |
+| 26 | Building the slide-out drawer | ⬜ |
+
+## Task 16: Adding focus tracking
+
+**Files:** `RS/src/focus.rs` (new), `RS/src/lib.rs`
+
+### Edit 16.1: register the module
+**File:** `RS/src/lib.rs`
+old_str:
+```
+pub mod events;
+pub mod gate;
+```
+new_str:
+```
+pub mod events;
+pub mod focus;
+pub mod gate;
+```
+
+### Edit 16.2: new file `RS/src/focus.rs`
+```rust
+//! Whether the overlays may show: only over the active game. Pure.
+
+/// The process id of the active (frontmost) application.
+pub trait FocusProbe {
+    fn active_pid(&self) -> Option<u32>;
+}
+
+/// Remembers the last active app that wasn't us, so clicking into our own
+/// overlay (to paste) keeps it visible when the player came from the game.
+#[derive(Debug, Default)]
+pub struct FocusTracker {
+    last_external: Option<u32>,
+}
+
+impl FocusTracker {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn observe(&mut self, active: Option<u32>, game_pid: u32, own_pid: u32) -> bool {
+        match active {
+            Some(pid) if pid == own_pid => self.last_external == Some(game_pid),
+            other => {
+                self.last_external = other;
+                other == Some(game_pid)
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const GAME: u32 = 4242;
+    const US: u32 = 7;
+    const OTHER: u32 = 999;
+
+    #[test]
+    fn visible_while_the_game_is_active() {
+        assert!(FocusTracker::new().observe(Some(GAME), GAME, US));
+    }
+
+    #[test]
+    fn stays_visible_when_we_become_active_from_the_game() {
+        let mut f = FocusTracker::new();
+        f.observe(Some(GAME), GAME, US);
+        assert!(f.observe(Some(US), GAME, US));
+    }
+
+    #[test]
+    fn hidden_when_we_become_active_from_another_app() {
+        let mut f = FocusTracker::new();
+        f.observe(Some(OTHER), GAME, US);
+        assert!(!f.observe(Some(US), GAME, US));
+    }
+
+    #[test]
+    fn hidden_while_another_app_is_active() {
+        let mut f = FocusTracker::new();
+        f.observe(Some(GAME), GAME, US);
+        assert!(!f.observe(Some(OTHER), GAME, US));
+        assert!(!f.observe(Some(US), GAME, US));
+    }
+
+    #[test]
+    fn hidden_when_the_active_app_is_unknown() {
+        let mut f = FocusTracker::new();
+        f.observe(Some(GAME), GAME, US);
+        assert!(!f.observe(None, GAME, US));
+        assert!(!f.observe(Some(US), GAME, US));
+    }
+}
+```
+
+### Test
+```bash
+cd apps/battle-log-capture/src-tauri && cargo test --quiet focus
+# Expected: 5 passed
+```
+
+### Commit
+```bash
+git add -A apps/battle-log-capture && git commit -m "feat(capture): add focus tracking so overlays show only over the active game"
+```
+
+---
+
+## Task 17: Adding the game pid to WindowInfo
+
+**Files:** `RS/src/ports.rs`, `RS/src/platform/window.rs`, `RS/src/overlay_geometry.rs`, `RS/src/engine.rs`
+
+### Edit 17.1: field
+**File:** `RS/src/ports.rs`
+old_str:
+```
+pub struct WindowInfo {
+    pub title: String,
+```
+new_str:
+```
+pub struct WindowInfo {
+    pub title: String,
+    /// The owning process, used to tell whether the game is the active app.
+    pub pid: u32,
+```
+
+### Edit 17.2: provider fills it
+**File:** `RS/src/platform/window.rs`
+old_str:
+```
+            return Some(WindowInfo {
+                title,
+```
+new_str:
+```
+            return Some(WindowInfo {
+                title,
+                pid: window.pid().unwrap_or(0),
+```
+
+### Edit 17.3: geometry test window
+**File:** `RS/src/overlay_geometry.rs`
+old_str:
+```
+        WindowInfo { title: "Pokemon TCG Live".into(), x: 100, y: 50, width: 1280, height: 748 }
+```
+new_str:
+```
+        WindowInfo { title: "Pokemon TCG Live".into(), pid: 4242, x: 100, y: 50, width: 1280, height: 748 }
+```
+
+### Edit 17.4: geometry short-window test
+**File:** `RS/src/overlay_geometry.rs`
+old_str:
+```
+        let g = WindowInfo { title: "x".into(), x: 0, y: 40, width: 800, height: 300 };
+```
+new_str:
+```
+        let g = WindowInfo { title: "x".into(), pid: 4242, x: 0, y: 40, width: 800, height: 300 };
+```
+
+### Edit 17.5: engine test window
+**File:** `RS/src/engine.rs`
+old_str:
+```
+        WindowInfo { title: "Pokemon TCG Live".into(), x: 0, y: 0, width: 1280, height: 748 }
+```
+new_str:
+```
+        WindowInfo { title: "Pokemon TCG Live".into(), pid: 4242, x: 0, y: 0, width: 1280, height: 748 }
+```
+
+### Test
+```bash
+cd apps/battle-log-capture/src-tauri && cargo test --quiet && cargo build --quiet --examples
+# Expected: all pass (compile-only change)
+```
+
+### Commit
+```bash
+git add -A apps/battle-log-capture && git commit -m "feat(capture): record the game window's process id"
+```
+
+---
+
+## Task 18: Enumerating windows once per poll
+
+**Files:** `RS/src/platform/window.rs` (replace)
+
+`XcapWindowProvider` stays (the `bench_region` example uses it); the engine switches to
+`XcapGame` in Task 22.
+
+### Edit 18.1: replace `RS/src/platform/window.rs` entirely
+```rust
+use std::cell::RefCell;
+
+use crate::ports::{Frame, FrameCapturer, WindowInfo, WindowProvider};
+
+/// Finds the PTCG Live window by title, using `xcap`.
+pub struct XcapWindowProvider {
+    title_hint: String,
+}
+
+impl XcapWindowProvider {
+    pub fn new(title_hint: impl Into<String>) -> Self {
+        Self { title_hint: title_hint.into() }
+    }
+}
+
+impl WindowProvider for XcapWindowProvider {
+    fn find_game_window(&self) -> Option<WindowInfo> {
+        find(&self.title_hint).map(|(_, info)| info)
+    }
+}
+
+/// Finds the game window and captures it from the same handle, so each poll
+/// enumerates windows once. Single-threaded (engine loop only).
+pub struct XcapGame {
+    title_hint: String,
+    found: RefCell<Option<xcap::Window>>,
+}
+
+impl XcapGame {
+    pub fn new(title_hint: impl Into<String>) -> Self {
+        Self { title_hint: title_hint.into(), found: RefCell::new(None) }
+    }
+}
+
+impl WindowProvider for XcapGame {
+    fn find_game_window(&self) -> Option<WindowInfo> {
+        let hit = find(&self.title_hint);
+        let info = hit.as_ref().map(|(_, info)| info.clone());
+        *self.found.borrow_mut() = hit.map(|(window, _)| window);
+        info
+    }
+}
+
+impl FrameCapturer for XcapGame {
+    fn capture(&self, _window: &WindowInfo) -> Option<Frame> {
+        let found = self.found.borrow();
+        let img = found.as_ref()?.capture_image().ok()?;
+        Some(Frame { width: img.width(), height: img.height(), rgba: img.into_raw() })
+    }
+}
+
+fn find(title_hint: &str) -> Option<(xcap::Window, WindowInfo)> {
+    let windows = xcap::Window::all().ok()?;
+    for window in windows {
+        let title = window.title().unwrap_or_default();
+        if !crate::title::matches_title(&title, title_hint) {
+            continue;
+        }
+        if window.is_minimized().unwrap_or(false) {
+            continue;
+        }
+        let info = WindowInfo {
+            title,
+            pid: window.pid().unwrap_or(0),
+            x: window.x().unwrap_or(0),
+            y: window.y().unwrap_or(0),
+            width: window.width().unwrap_or(0),
+            height: window.height().unwrap_or(0),
+        };
+        return Some((window, info));
+    }
+    None
+}
+```
+
+### Test
+```bash
+cd apps/battle-log-capture/src-tauri && cargo test --quiet && cargo build --quiet --examples
+# Expected: all pass (platform glue; verified live in Task 15)
+```
+
+### Commit
+```bash
+git add -A apps/battle-log-capture && git commit -m "perf(capture): find and capture the game window from one enumeration"
+```
+
+---
+
+## Task 19: Cropping the Continue lookup
+
+**Files:** `RS/src/buttons.rs`, `RS/src/detection.rs`
+
+### Edit 19.1: the measured region
+**File:** `RS/src/buttons.rs`
+old_str:
+```
+/// Region at the top of the window where the open Battle Log drawer shows its
+```
+new_str:
+```
+/// Region of the results screen where the Continue button label renders, as
+/// fractions of the captured frame. Measured live: "CONTINUE" at x 0.470–0.531,
+/// y 0.939–0.961 of a 2560x1496 capture; padded so localized labels still fit.
+pub fn continue_region() -> RelativeRect {
+    RelativeRect { x0: 0.40, y0: 0.90, x1: 0.60, y1: 1.0 }
+}
+
+/// Region at the top of the window where the open Battle Log drawer shows its
+```
+
+### Edit 19.2: crop import
+**File:** `RS/src/detection.rs`
+old_str:
+```
+use crate::buttons::{battle_log_needles, battle_log_region, continue_needles, drawer_title_region};
+```
+new_str:
+```
+use crate::buttons::{battle_log_needles, battle_log_region, continue_needles, continue_region, drawer_title_region};
+```
+
+### Edit 19.3 (RED): test the crop + mapping
+**File:** `RS/src/detection.rs`
+old_str:
+```
+    #[test]
+    fn find_continue_returns_the_first_match() {
+        let probe = OcrResultsProbe::new(FixedOcr(vec![label("Continue", 130), label("Continue", 10)]));
+        assert_eq!(probe.find_continue(&frame()).map(|m| m.y), Some(130));
+    }
+```
+new_str:
+```
+    #[test]
+    fn find_continue_maps_the_cropped_match_back_to_the_frame() {
+        // 256x150 frame: continue_region starts at (round(0.40*256), round(0.90*150)) = (102, 135).
+        let probe = OcrResultsProbe::new(FixedOcr(vec![label("Continue", 3), label("Continue", 9)]));
+        let m = probe.find_continue(&frame()).unwrap();
+        assert_eq!((m.x, m.y), (100 + 102, 3 + 135));
+    }
+
+    #[test]
+    fn find_continue_is_none_without_a_match() {
+        assert!(OcrResultsProbe::new(FixedOcr(Vec::new())).find_continue(&frame()).is_none());
+    }
+```
+
+Run `cargo test --quiet detection` → **expect FAIL** (`find_continue_maps…`: full-frame coordinates are returned unmapped).
+
+### Edit 19.4 (GREEN): crop to the region
+**File:** `RS/src/detection.rs`
+old_str:
+```
+    fn find_continue(&self, frame: &Frame) -> Option<TextMatch> {
+        self.ocr.find_text(frame, &continue_needles()).into_iter().next()
+    }
+```
+new_str:
+```
+    fn find_continue(&self, frame: &Frame) -> Option<TextMatch> {
+        let crop = crop_frame(frame, continue_region())?;
+        let m = self.ocr.find_text(&crop.frame, &continue_needles()).into_iter().next()?;
+        Some(TextMatch { x: m.x + crop.origin_x, y: m.y + crop.origin_y, ..m })
+    }
+```
+
+### Test
+```bash
+cd apps/battle-log-capture/src-tauri && cargo test --quiet detection
+# Expected: all detection tests pass
+```
+
+### Commit
+```bash
+git add -A apps/battle-log-capture && git commit -m "perf(capture): OCR only the measured Continue region"
+```
+
+---
+
+## Task 20: Adding drawer geometry
+
+**Files:** `RS/src/overlay_geometry.rs`
+
+### Edit 20.1 (RED): tests
+**File:** `RS/src/overlay_geometry.rs`
+old_str:
+```
+    #[test]
+    fn shield_divides_retina_scale_and_enforces_minimum() {
+```
+new_str:
+```
+    #[test]
+    fn closed_drawer_is_a_handle_at_the_bottom_left() {
+        assert_eq!(drawer_rect(&game(), false), ScreenRect { x: 112.0, y: 754.0, width: 140.0, height: 32.0 });
+    }
+
+    #[test]
+    fn open_drawer_is_full_height_on_the_left_edge() {
+        assert_eq!(drawer_rect(&game(), true), ScreenRect { x: 100.0, y: 50.0, width: 380.0, height: 748.0 });
+    }
+
+    #[test]
+    fn open_drawer_width_is_capped_by_the_window() {
+        let g = WindowInfo { title: "x".into(), pid: 1, x: 0, y: 0, width: 800, height: 500 };
+        assert_eq!(drawer_rect(&g, true).width, 320.0);
+    }
+
+    #[test]
+    fn shield_divides_retina_scale_and_enforces_minimum() {
+```
+
+### Edit 20.1b: stub so the tests compile and fail
+**File:** `RS/src/overlay_geometry.rs`
+old_str:
+```
+/// Window-local shield rect for an OCR'd Continue label: padded, at least
+```
+new_str:
+```
+pub fn drawer_rect(_game: &WindowInfo, _open: bool) -> ScreenRect {
+    todo!()
+}
+
+/// Window-local shield rect for an OCR'd Continue label: padded, at least
+```
+Run `cargo test --quiet overlay_geometry` → **expect FAIL** (3 panics).
+
+### Edit 20.2 (GREEN): implementation
+**File:** `RS/src/overlay_geometry.rs`
+old_str:
+```
+pub fn drawer_rect(_game: &WindowInfo, _open: bool) -> ScreenRect {
+    todo!()
+}
+```
+new_str:
+```
+pub const HANDLE_PT: (f64, f64) = (140.0, 32.0);
+pub const DRAWER_MAX_WIDTH_PT: f64 = 380.0;
+pub const DRAWER_MAX_WIDTH_FRAC: f64 = 0.4;
+
+/// Screen rect for the capture drawer window: the handle at the game's
+/// bottom-left when closed, a full-height left-edge drawer when open.
+pub fn drawer_rect(game: &WindowInfo, open: bool) -> ScreenRect {
+    let (gx, gy) = (f64::from(game.x), f64::from(game.y));
+    let (gw, gh) = (f64::from(game.width), f64::from(game.height));
+    if open {
+        let width = DRAWER_MAX_WIDTH_PT.min(gw * DRAWER_MAX_WIDTH_FRAC);
+        return ScreenRect { x: gx, y: gy, width, height: gh };
+    }
+    let (width, height) = HANDLE_PT;
+    ScreenRect { x: gx + TAB_INSET_PT, y: gy + gh - TAB_INSET_PT - height, width, height }
+}
+```
+
+### Test
+```bash
+cd apps/battle-log-capture/src-tauri && cargo test --quiet overlay_geometry
+# Expected: all pass
+```
+
+### Commit
+```bash
+git add -A apps/battle-log-capture && git commit -m "feat(capture): add bottom-left drawer geometry"
+```
+
+---
+
+## Task 21: Reading the active app on macOS
+
+**Files:** `RS/src/platform/focus.rs` (new), `RS/src/platform/mod.rs`, `RS/Cargo.toml`
+
+Platform glue: compile-checked here, verified live.
+
+### Edit 21.1: AppKit feature
+**File:** `RS/Cargo.toml`
+old_str:
+```
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSResponder", "NSWindow"] }
+```
+new_str:
+```
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSResponder", "NSWindow", "NSWorkspace"] }
+```
+
+### Edit 21.2: register the module
+**File:** `RS/src/platform/mod.rs`
+old_str:
+```
+pub mod frame;
+pub mod ocr;
+```
+new_str:
+```
+pub mod focus;
+pub mod frame;
+pub mod ocr;
+```
+
+### Edit 21.3: new file `RS/src/platform/focus.rs`
+```rust
+//! The active application's process id, via AppKit.
+
+use crate::focus::FocusProbe;
+
+pub struct WorkspaceFocusProbe;
+
+#[cfg(target_os = "macos")]
+impl FocusProbe for WorkspaceFocusProbe {
+    fn active_pid(&self) -> Option<u32> {
+        use objc2_app_kit::NSWorkspace;
+        use objc2_foundation::{NSNumber, NSString};
+
+        let pid_key = NSString::from_str("NSApplicationProcessIdentifier");
+        // `frontmostApplication` goes stale off the main run loop (this runs on the
+        // engine thread); the deprecated `activeApplication` is real-time.
+        #[allow(deprecated)]
+        let active = NSWorkspace::sharedWorkspace().activeApplication();
+        active
+            .and_then(|dict| dict.valueForKey(&pid_key))
+            .and_then(|pid| pid.downcast::<NSNumber>().ok())
+            .map(|pid| pid.intValue() as u32)
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+impl FocusProbe for WorkspaceFocusProbe {
+    fn active_pid(&self) -> Option<u32> {
+        None
+    }
+}
+```
+
+### Test
+```bash
+cd apps/battle-log-capture/src-tauri && cargo test --quiet
+# Expected: all pass (compile check)
+```
+
+### Commit
+```bash
+git add -A apps/battle-log-capture && git commit -m "feat(capture): read the active app's process id from AppKit"
+```
+
+---
+
+## Task 22: Replacing the tab with the drawer in a faster, focus-gated engine
+
+**Files:** `RS/src/overlay_geometry.rs` (replace), `RS/src/engine.rs` (replace), `RS/src/overlay_state.rs`,
+`RS/src/ports.rs`, `RS/src/platform/overlay.rs`, `RS/src/commands.rs`, `RS/src/lib.rs`,
+`RS/capabilities/default.json`, `UI/src/lib/tauri.ts`, `UI/src/overlay/CaptureTab.tsx`, `UI/src/main.tsx`
+
+RED: apply with `--stub` (engine/geometry bodies become `todo!()`), confirm the new engine tests
+fail, then apply for real.
+
+### Edit 22.1: replace `RS/src/overlay_geometry.rs` entirely
+```rust
+//! Pure overlay geometry: where the capture drawer and Continue shield sit for
+//! a given game window. All values are in points (window geometry units), never
+//! captured-frame pixels.
+
+use crate::coords::frame_to_point_scale;
+use crate::ports::{Frame, TextMatch, WindowInfo};
+
+/// A rectangle in points, top-left origin. Screen-global or window-local
+/// depending on the function that produced it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ScreenRect {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+pub const INSET_PT: f64 = 12.0;
+pub const HANDLE_PT: (f64, f64) = (140.0, 32.0);
+pub const DRAWER_MAX_WIDTH_PT: f64 = 380.0;
+pub const DRAWER_MAX_WIDTH_FRAC: f64 = 0.4;
+pub const SHIELD_PAD_PT: (f64, f64) = (16.0, 10.0);
+/// Big enough for the shield's message and Skip button, whatever the label width.
+pub const SHIELD_MIN_PT: (f64, f64) = (240.0, 44.0);
+
+/// Screen rect for the capture drawer window: the handle at the game's
+/// bottom-left when closed, a full-height left-edge drawer when open.
+pub fn drawer_rect(game: &WindowInfo, open: bool) -> ScreenRect {
+    let (gx, gy) = (f64::from(game.x), f64::from(game.y));
+    let (gw, gh) = (f64::from(game.width), f64::from(game.height));
+    if open {
+        let width = DRAWER_MAX_WIDTH_PT.min(gw * DRAWER_MAX_WIDTH_FRAC);
+        return ScreenRect { x: gx, y: gy, width, height: gh };
+    }
+    let (width, height) = HANDLE_PT;
+    ScreenRect { x: gx + INSET_PT, y: gy + gh - INSET_PT - height, width, height }
+}
+
+/// Window-local shield rect for an OCR'd Continue label: padded, at least
+/// `SHIELD_MIN_PT`, centered on the label.
+pub fn shield_rect(game: &WindowInfo, frame: &Frame, m: &TextMatch) -> ScreenRect {
+    let scale = f64::from(frame_to_point_scale(frame.width, game.width));
+    let (lx, ly) = (f64::from(m.x) / scale, f64::from(m.y) / scale);
+    let (lw, lh) = (f64::from(m.width) / scale, f64::from(m.height) / scale);
+    let width = (lw + 2.0 * SHIELD_PAD_PT.0).max(SHIELD_MIN_PT.0);
+    let height = (lh + 2.0 * SHIELD_PAD_PT.1).max(SHIELD_MIN_PT.1);
+    ScreenRect {
+        x: lx + lw / 2.0 - width / 2.0,
+        y: ly + lh / 2.0 - height / 2.0,
+        width,
+        height,
+    }
+}
+
+/// Offset a window-local rect by the game window origin.
+pub fn to_screen(game: &WindowInfo, local: ScreenRect) -> ScreenRect {
+    ScreenRect { x: local.x + f64::from(game.x), y: local.y + f64::from(game.y), ..local }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn game() -> WindowInfo {
+        WindowInfo { title: "Pokemon TCG Live".into(), pid: 4242, x: 100, y: 50, width: 1280, height: 748 }
+    }
+
+    #[test]
+    fn closed_drawer_is_a_handle_at_the_bottom_left() {
+        assert_eq!(drawer_rect(&game(), false), ScreenRect { x: 112.0, y: 754.0, width: 140.0, height: 32.0 });
+    }
+
+    #[test]
+    fn open_drawer_is_full_height_on_the_left_edge() {
+        assert_eq!(drawer_rect(&game(), true), ScreenRect { x: 100.0, y: 50.0, width: 380.0, height: 748.0 });
+    }
+
+    #[test]
+    fn open_drawer_width_is_capped_by_the_window() {
+        let g = WindowInfo { title: "x".into(), pid: 1, x: 0, y: 0, width: 800, height: 500 };
+        assert_eq!(drawer_rect(&g, true).width, 320.0);
+    }
+
+    #[test]
+    fn shield_divides_retina_scale_and_enforces_minimum() {
+        let frame = Frame { width: 2560, height: 1496, rgba: Vec::new() };
+        let m = TextMatch { text: "Continue".into(), x: 2000, y: 1300, width: 200, height: 40 };
+        assert_eq!(shield_rect(&game(), &frame, &m), ScreenRect { x: 930.0, y: 638.0, width: 240.0, height: 44.0 });
+    }
+
+    #[test]
+    fn shield_is_identical_at_1x() {
+        let frame = Frame { width: 1280, height: 748, rgba: Vec::new() };
+        let m = TextMatch { text: "Continue".into(), x: 1000, y: 650, width: 100, height: 20 };
+        assert_eq!(shield_rect(&game(), &frame, &m), ScreenRect { x: 930.0, y: 638.0, width: 240.0, height: 44.0 });
+    }
+
+    #[test]
+    fn shield_pads_a_wide_label_beyond_the_minimum() {
+        let frame = Frame { width: 1280, height: 748, rgba: Vec::new() };
+        let m = TextMatch { text: "Fortfahren".into(), x: 1000, y: 650, width: 300, height: 30 };
+        assert_eq!(shield_rect(&game(), &frame, &m), ScreenRect { x: 984.0, y: 640.0, width: 332.0, height: 50.0 });
+    }
+
+    #[test]
+    fn to_screen_adds_the_window_origin() {
+        let local = ScreenRect { x: 10.0, y: 20.0, width: 30.0, height: 40.0 };
+        assert_eq!(to_screen(&game(), local), ScreenRect { x: 110.0, y: 70.0, width: 30.0, height: 40.0 });
+    }
+}
+```
+
+### Edit 22.2: state imports
+**File:** `RS/src/overlay_state.rs`
+old_str:
+```
+use crate::overlay_geometry::{ScreenRect, TabAnchor};
+```
+new_str:
+```
+use crate::overlay_geometry::ScreenRect;
+```
+
+### Edit 22.3: drawer visibility
+**File:** `RS/src/overlay_state.rs`
+old_str:
+```
+    /// Where the capture tab goes, or `None` when it is hidden.
+    pub fn tab_anchor(&self) -> Option<TabAnchor> {
+        match self {
+            OverlayState::InMatch => Some(TabAnchor::Corner),
+            OverlayState::Results { shield: ShieldStatus::Saved, .. } => Some(TabAnchor::CenterTucked),
+            OverlayState::Results { .. } => Some(TabAnchor::Center),
+            _ => None,
+        }
+    }
+```
+new_str:
+```
+    /// Whether the capture drawer (handle or open drawer) shows over the game.
+    pub fn drawer_visible(&self) -> bool {
+        matches!(self, OverlayState::InMatch | OverlayState::Results { .. })
+    }
+```
+
+### Edit 22.4: state test
+**File:** `RS/src/overlay_state.rs`
+old_str:
+```
+    #[test]
+    fn anchors_and_shield_follow_the_state() {
+        assert_eq!(S::NoWindow.tab_anchor(), None);
+        assert_eq!(S::InMatch.tab_anchor(), Some(TabAnchor::Corner));
+        assert_eq!(UP.tab_anchor(), Some(TabAnchor::Center));
+        assert_eq!(UP.shield_rect(), None);
+        assert_eq!(UP_LOCATED.shield_rect(), Some(RECT));
+        let saved = transition(UP_LOCATED, E::LogSaved);
+        assert_eq!(saved.tab_anchor(), Some(TabAnchor::CenterTucked));
+        assert_eq!(saved.shield_rect(), None);
+        assert_eq!(transition(UP_LOCATED, E::Dismissed).shield_rect(), None);
+    }
+```
+new_str:
+```
+    #[test]
+    fn drawer_and_shield_follow_the_state() {
+        assert!(!S::Stopped.drawer_visible());
+        assert!(!S::NoWindow.drawer_visible());
+        assert!(S::InMatch.drawer_visible());
+        assert!(UP.drawer_visible());
+        assert_eq!(UP.shield_rect(), None);
+        assert_eq!(UP_LOCATED.shield_rect(), Some(RECT));
+        let saved = transition(UP_LOCATED, E::LogSaved);
+        assert!(saved.drawer_visible());
+        assert_eq!(saved.shield_rect(), None);
+        assert_eq!(transition(UP_LOCATED, E::Dismissed).shield_rect(), None);
+    }
+```
+
+### Edit 22.5: port imports
+**File:** `RS/src/ports.rs`
+old_str:
+```
+use crate::overlay_geometry::{ScreenRect, TabAnchor};
+```
+new_str:
+```
+use crate::overlay_geometry::ScreenRect;
+```
+
+### Edit 22.6: presenter port
+**File:** `RS/src/ports.rs`
+old_str:
+```
+/// Shows, moves, and hides the capture tab and Continue shield windows.
+pub trait OverlayPresenter: Send + Sync {
+    fn show_tab(&self, game: &WindowInfo, anchor: TabAnchor) -> Result<(), OverlayError>;
+    /// Resize the tab for its expanded/collapsed content at its current anchor.
+    fn set_tab_expanded(&self, expanded: bool) -> Result<(), OverlayError>;
+    fn hide_tab(&self) -> Result<(), OverlayError>;
+```
+new_str:
+```
+/// Shows, moves, and hides the capture drawer and Continue shield windows.
+pub trait OverlayPresenter: Send + Sync {
+    fn show_drawer(&self, game: &WindowInfo) -> Result<(), OverlayError>;
+    /// Resize the drawer window for the handle (closed) or the drawer (open).
+    fn set_drawer_open(&self, open: bool) -> Result<(), OverlayError>;
+    fn hide_drawer(&self) -> Result<(), OverlayError>;
+```
+
+### Edit 22.7: presenter header
+**File:** `RS/src/platform/overlay.rs`
+old_str:
+```
+//! Tauri-backed overlay windows: the capture tab and the Continue shield.
+
+use std::sync::Mutex;
+
+use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+
+use crate::overlay_geometry::{tab_rect, to_screen, ScreenRect, TabAnchor};
+use crate::ports::{OverlayError, OverlayPresenter, WindowInfo};
+
+pub const TAB_LABEL: &str = "capture-tab";
+pub const SHIELD_LABEL: &str = "continue-shield";
+
+pub struct TauriOverlayPresenter {
+    app: AppHandle,
+    tab_layout: Mutex<Option<(WindowInfo, TabAnchor)>>,
+    expanded: Mutex<bool>,
+}
+
+impl TauriOverlayPresenter {
+    /// Creates both overlay windows, hidden. Call from Tauri `setup`.
+    pub fn new(app: &AppHandle) -> Result<Self, OverlayError> {
+        // The tab takes keyboard focus when clicked (paste); the shield never needs it.
+        build_overlay(app, TAB_LABEL, true)?;
+        build_overlay(app, SHIELD_LABEL, false)?;
+        Ok(Self { app: app.clone(), tab_layout: Mutex::new(None), expanded: Mutex::new(false) })
+    }
+```
+new_str:
+```
+//! Tauri-backed overlay windows: the capture drawer and the Continue shield.
+
+use std::sync::Mutex;
+
+use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+
+use crate::overlay_geometry::{drawer_rect, to_screen, ScreenRect};
+use crate::ports::{OverlayError, OverlayPresenter, WindowInfo};
+
+pub const DRAWER_LABEL: &str = "capture-drawer";
+pub const SHIELD_LABEL: &str = "continue-shield";
+
+pub struct TauriOverlayPresenter {
+    app: AppHandle,
+    drawer_game: Mutex<Option<WindowInfo>>,
+    open: Mutex<bool>,
+}
+
+impl TauriOverlayPresenter {
+    /// Creates both overlay windows, hidden. Call from Tauri `setup`.
+    pub fn new(app: &AppHandle) -> Result<Self, OverlayError> {
+        // The drawer takes keyboard focus when clicked (paste); the shield never needs it.
+        build_overlay(app, DRAWER_LABEL, true)?;
+        build_overlay(app, SHIELD_LABEL, false)?;
+        Ok(Self { app: app.clone(), drawer_game: Mutex::new(None), open: Mutex::new(false) })
+    }
+```
+
+### Edit 22.8: presenter drawer methods
+**File:** `RS/src/platform/overlay.rs`
+old_str:
+```
+    fn show_tab(&self, game: &WindowInfo, anchor: TabAnchor) -> Result<(), OverlayError> {
+        let expanded = *self.expanded.lock().map_err(|_| poisoned(TAB_LABEL))?;
+        *self.tab_layout.lock().map_err(|_| poisoned(TAB_LABEL))? = Some((game.clone(), anchor));
+        self.place(TAB_LABEL, tab_rect(game, anchor, expanded))
+    }
+
+    fn set_tab_expanded(&self, expanded: bool) -> Result<(), OverlayError> {
+        *self.expanded.lock().map_err(|_| poisoned(TAB_LABEL))? = expanded;
+        let layout = self.tab_layout.lock().map_err(|_| poisoned(TAB_LABEL))?.clone();
+        match layout {
+            Some((game, anchor)) => self.place(TAB_LABEL, tab_rect(&game, anchor, expanded)),
+            None => Ok(()),
+        }
+    }
+
+    fn hide_tab(&self) -> Result<(), OverlayError> {
+        *self.tab_layout.lock().map_err(|_| poisoned(TAB_LABEL))? = None;
+        self.hide(TAB_LABEL)
+    }
+```
+new_str:
+```
+    fn show_drawer(&self, game: &WindowInfo) -> Result<(), OverlayError> {
+        let open = *self.open.lock().map_err(|_| poisoned(DRAWER_LABEL))?;
+        *self.drawer_game.lock().map_err(|_| poisoned(DRAWER_LABEL))? = Some(game.clone());
+        self.place(DRAWER_LABEL, drawer_rect(game, open))
+    }
+
+    fn set_drawer_open(&self, open: bool) -> Result<(), OverlayError> {
+        *self.open.lock().map_err(|_| poisoned(DRAWER_LABEL))? = open;
+        let game = self.drawer_game.lock().map_err(|_| poisoned(DRAWER_LABEL))?.clone();
+        match game {
+            Some(game) => self.place(DRAWER_LABEL, drawer_rect(&game, open)),
+            None => Ok(()),
+        }
+    }
+
+    fn hide_drawer(&self) -> Result<(), OverlayError> {
+        *self.drawer_game.lock().map_err(|_| poisoned(DRAWER_LABEL))? = None;
+        self.hide(DRAWER_LABEL)
+    }
+```
+
+### Edit 22.9: command
+**File:** `RS/src/commands.rs`
+old_str:
+```
+pub fn set_tab_expanded(expanded: bool, presenter: State<'_, Arc<dyn OverlayPresenter>>) -> Result<(), String> {
+    presenter.set_tab_expanded(expanded).map_err(|e| e.to_string())
+}
+```
+new_str:
+```
+pub fn set_drawer_open(open: bool, presenter: State<'_, Arc<dyn OverlayPresenter>>) -> Result<(), String> {
+    presenter.set_drawer_open(open).map_err(|e| e.to_string())
+}
+```
+
+### Edit 22.10: command registration
+**File:** `RS/src/lib.rs`
+old_str:
+```
+            commands::set_tab_expanded,
+```
+new_str:
+```
+            commands::set_drawer_open,
+```
+
+### Edit 22.11: capability window label
+**File:** `RS/capabilities/default.json`
+old_str:
+```
+  "windows": ["main", "capture-tab", "continue-shield"],
+```
+new_str:
+```
+  "windows": ["main", "capture-drawer", "continue-shield"],
+```
+
+### Edit 22.12: UI binding
+**File:** `UI/src/lib/tauri.ts`
+old_str:
+```
+export const setTabExpanded = (expanded: boolean) => invoke<void>("set_tab_expanded", { expanded });
+```
+new_str:
+```
+export const setDrawerOpen = (open: boolean) => invoke<void>("set_drawer_open", { open });
+```
+
+### Edit 22.13: interim tab import (replaced in Task 26)
+**File:** `UI/src/overlay/CaptureTab.tsx`
+old_str:
+```
+  setTabExpanded,
+  submitBattleLog,
+```
+new_str:
+```
+  setDrawerOpen,
+  submitBattleLog,
+```
+
+### Edit 22.14: interim tab call
+**File:** `UI/src/overlay/CaptureTab.tsx`
+old_str:
+```
+    setTabExpanded(expanded).catch((err: unknown) => setBridgeError(String(err)));
+```
+new_str:
+```
+    setDrawerOpen(expanded).catch((err: unknown) => setBridgeError(String(err)));
+```
+
+### Edit 22.15: window label route
+**File:** `UI/src/main.tsx`
+old_str:
+```
+    case "capture-tab":
+```
+new_str:
+```
+    case "capture-drawer":
+```
+
+### Edit 22.16: replace `RS/src/engine.rs` entirely
+```rust
+//! Overlay engine: watches the game window read-only and drives the capture
+//! drawer and Continue shield. It never sends input to the game.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::Receiver;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use serde::Serialize;
+use tauri::{AppHandle, Emitter};
+use tracing::{info, warn};
+
+use crate::detection::{OcrResultsProbe, ResultsChange, ResultsProbe, ResultsTracker};
+use crate::events::CaptureStatus;
+use crate::focus::{FocusProbe, FocusTracker};
+use crate::overlay_geometry::{shield_rect, ScreenRect};
+use crate::overlay_state::{transition, OverlayEvent, OverlayState, ShieldStatus};
+use crate::platform::focus::WorkspaceFocusProbe;
+use crate::platform::ocr::VisionTextRecognizer;
+use crate::platform::permission::ScreenRecordingAccess;
+use crate::platform::window::XcapGame;
+use crate::ports::{FrameCapturer, OverlayPresenter, ScreenCaptureAccess, WindowInfo, WindowProvider};
+
+/// Sleep between polls while the game window exists. A release-build poll does
+/// ~100ms of find + capture + region OCR, so results show ~150ms after the label.
+const POLL_FAST_MS: u64 = 50;
+const POLL_IDLE_MS: u64 = 1000;
+const POLL_PERMISSION_MS: u64 = 5000;
+/// Every Nth poll sweeps the whole frame for the results tab instead of its region.
+const FULL_FRAME_SWEEP_EVERY: u32 = 15;
+const CAPTURE_STATUS_EVENT: &str = "capture-status";
+pub const OVERLAY_STATE_EVENT: &str = "overlay://state";
+
+#[derive(Debug, Clone, Serialize)]
+pub struct OverlayStatePayload {
+    pub state: String,
+}
+
+/// Engine state between polls. Rendering is diffed so the presenter is only
+/// called when the window, visibility, or shield rect actually changes.
+#[derive(Debug)]
+pub struct EngineCtx {
+    pub state: OverlayState,
+    tracker: ResultsTracker,
+    focus: FocusTracker,
+    own_pid: u32,
+    polls: u32,
+    overlay_error: Option<String>,
+    rendered_drawer: Option<WindowInfo>,
+    rendered_shield: Option<(WindowInfo, ScreenRect)>,
+}
+
+impl EngineCtx {
+    pub fn new(state: OverlayState, own_pid: u32) -> Self {
+        Self {
+            state,
+            tracker: ResultsTracker::new(),
+            focus: FocusTracker::new(),
+            own_pid,
+            polls: 0,
+            overlay_error: None,
+            rendered_drawer: None,
+            rendered_shield: None,
+        }
+    }
+
+    /// The last overlay window failure, cleared once rendering succeeds.
+    pub fn overlay_error(&self) -> Option<&str> {
+        self.overlay_error.as_deref()
+    }
+
+    pub fn apply(&mut self, event: OverlayEvent) {
+        self.state = transition(self.state, event);
+    }
+
+    /// One read-only poll. Returns whether the game window was found.
+    pub fn poll<P: OverlayPresenter + ?Sized>(
+        &mut self,
+        windows: &impl WindowProvider,
+        frames: &impl FrameCapturer,
+        probe: &impl ResultsProbe,
+        focus: &impl FocusProbe,
+        presenter: &P,
+    ) -> bool {
+        let Some(window) = windows.find_game_window() else {
+            self.apply(OverlayEvent::WindowLost);
+            self.tracker.reset();
+            self.render(None, presenter);
+            return false;
+        };
+        self.apply(OverlayEvent::WindowFound);
+        // Detection keeps running while another app is active; only rendering is gated.
+        let visible = self.focus.observe(focus.active_pid(), window.pid, self.own_pid);
+        let shown = visible.then_some(&window);
+        if let Some(frame) = frames.capture(&window) {
+            self.polls = self.polls.wrapping_add(1);
+            let full_sweep = self.polls % FULL_FRAME_SWEEP_EVERY == 0;
+            let tab_visible = probe.tab_visible(&frame, full_sweep);
+            // Only pay for the drawer OCR when it can matter.
+            let drawer_open = !tab_visible && self.tracker.is_present() && probe.drawer_open(&frame);
+            match self.tracker.observe(tab_visible, drawer_open) {
+                ResultsChange::Appeared => {
+                    self.apply(OverlayEvent::ResultsDetected);
+                    // Show the drawer now; the Continue lookup waits for the next poll.
+                    self.render(shown, presenter);
+                    return true;
+                }
+                ResultsChange::Gone => self.apply(OverlayEvent::ResultsGone),
+                ResultsChange::Unchanged => {}
+            }
+            if self.needs_continue() {
+                if let Some(m) = probe.find_continue(&frame) {
+                    self.apply(OverlayEvent::ContinueLocated(shield_rect(&window, &frame, &m)));
+                }
+            }
+        }
+        self.render(shown, presenter);
+        true
+    }
+
+    fn needs_continue(&self) -> bool {
+        matches!(self.state, OverlayState::Results { shield: ShieldStatus::Up, continue_rect: None })
+    }
+
+    pub fn render<P: OverlayPresenter + ?Sized>(&mut self, window: Option<&WindowInfo>, presenter: &P) {
+        let mut error: Option<String> = None;
+        let drawer_visible = self.state.drawer_visible();
+        let drawer = window.filter(|_| drawer_visible).cloned();
+        if drawer != self.rendered_drawer {
+            let result = match &drawer {
+                Some(w) => presenter.show_drawer(w),
+                None => presenter.hide_drawer(),
+            };
+            match result {
+                Ok(()) => self.rendered_drawer = drawer,
+                Err(e) => error = Some(e.to_string()),
+            }
+        }
+        let shield = window.zip(self.state.shield_rect()).map(|(w, r)| (w.clone(), r));
+        if shield != self.rendered_shield {
+            let result = match &shield {
+                Some((w, rect)) => presenter.show_shield(w, *rect),
+                None => presenter.hide_shield(),
+            };
+            match result {
+                Ok(()) => self.rendered_shield = shield,
+                Err(e) => error = Some(e.to_string()),
+            }
+        }
+        // Failed calls retry every poll; only log when the error changes.
+        if error != self.overlay_error {
+            if let Some(e) = &error {
+                warn!("overlay window: {e}");
+            }
+            self.overlay_error = error;
+        }
+    }
+}
+
+/// Background loop. `inbox` carries `LogSaved` / `Dismissed` from commands.
+pub fn run(
+    app: AppHandle,
+    running: Arc<AtomicBool>,
+    state_cell: Arc<Mutex<OverlayState>>,
+    presenter: Arc<dyn OverlayPresenter>,
+    inbox: Receiver<OverlayEvent>,
+) {
+    let game = XcapGame::new(crate::title::GAME_TITLE_HINT);
+    let probe = OcrResultsProbe::new(VisionTextRecognizer);
+    let focus = WorkspaceFocusProbe;
+    let screen_access = ScreenRecordingAccess;
+    let mut permission_requested = false;
+    let mut ctx = EngineCtx::new(OverlayState::Stopped, std::process::id());
+    let mut published: Option<OverlayState> = None;
+    let mut published_error: Option<String> = None;
+
+    loop {
+        while let Ok(event) = inbox.try_recv() {
+            ctx.apply(event);
+        }
+        let mut window_present = false;
+        if !running.load(Ordering::Relaxed) {
+            ctx.apply(OverlayEvent::Stopped);
+            ctx.render(None, presenter.as_ref());
+        } else {
+            ctx.apply(OverlayEvent::Started);
+            if screen_access.is_authorized() {
+                permission_requested = false;
+                window_present = ctx.poll(&game, &game, &probe, &focus, presenter.as_ref());
+            } else {
+                if !permission_requested {
+                    screen_access.request();
+                    permission_requested = true;
+                }
+                ctx.apply(OverlayEvent::PermissionDenied);
+                ctx.render(None, presenter.as_ref());
+            }
+        }
+        publish(&app, &state_cell, &mut published, ctx.state);
+        publish_error(&app, &mut published_error, ctx.state, ctx.overlay_error());
+        let sleep_ms = if window_present {
+            POLL_FAST_MS
+        } else if ctx.state == OverlayState::PermissionRequired {
+            POLL_PERMISSION_MS
+        } else {
+            POLL_IDLE_MS
+        };
+        std::thread::sleep(Duration::from_millis(sleep_ms));
+    }
+}
+
+fn publish(app: &AppHandle, state_cell: &Mutex<OverlayState>, published: &mut Option<OverlayState>, state: OverlayState) {
+    if let Ok(mut cell) = state_cell.lock() {
+        *cell = state;
+    }
+    if *published == Some(state) {
+        return;
+    }
+    *published = Some(state);
+    let status = CaptureStatus::new(state, status_message(state), None);
+    info!(state = %status.state, "{}", status.message);
+    if let Err(e) = app.emit(CAPTURE_STATUS_EVENT, &status) {
+        warn!("failed to emit capture status: {e}");
+    }
+    if let Err(e) = app.emit(OVERLAY_STATE_EVENT, OverlayStatePayload { state: state.name().to_string() }) {
+        warn!("failed to emit overlay state: {e}");
+    }
+}
+
+/// Surfaces overlay window failures (and recovery) in the main window's status history.
+fn publish_error(app: &AppHandle, published: &mut Option<String>, state: OverlayState, error: Option<&str>) {
+    if published.as_deref() == error {
+        return;
+    }
+    *published = error.map(str::to_string);
+    let status = match error {
+        Some(e) => CaptureStatus::new(state, "Overlay window error", Some(e.to_string())),
+        None => CaptureStatus::new(state, "Overlay windows recovered", None),
+    };
+    if let Err(e) = app.emit(CAPTURE_STATUS_EVENT, &status) {
+        warn!("failed to emit capture status: {e}");
+    }
+}
+
+fn status_message(state: OverlayState) -> &'static str {
+    match state {
+        OverlayState::Stopped => "Capture stopped",
+        OverlayState::PermissionRequired => "Screen Recording permission required",
+        OverlayState::NoWindow => "Waiting for the game window",
+        OverlayState::InMatch => "Watching for the results screen",
+        OverlayState::Results { shield: ShieldStatus::Up, .. } => "Results screen: save your battle log",
+        OverlayState::Results { shield: ShieldStatus::Saved, .. } => "Battle log saved",
+        OverlayState::Results { shield: ShieldStatus::Dismissed, .. } => "Shield skipped",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use super::*;
+    use crate::ports::{Frame, OverlayError, TextMatch};
+
+    const GAME_PID: u32 = 4242;
+    const OWN_PID: u32 = 7;
+    const OTHER_PID: u32 = 999;
+
+    struct FixedWindow(Option<WindowInfo>);
+
+    impl WindowProvider for FixedWindow {
+        fn find_game_window(&self) -> Option<WindowInfo> {
+            self.0.clone()
+        }
+    }
+
+    struct BlankFrames;
+
+    impl FrameCapturer for BlankFrames {
+        fn capture(&self, _window: &WindowInfo) -> Option<Frame> {
+            Some(Frame { width: 2560, height: 1496, rgba: Vec::new() })
+        }
+    }
+
+    struct FixedFocus(Cell<Option<u32>>);
+
+    impl FocusProbe for FixedFocus {
+        fn active_pid(&self) -> Option<u32> {
+            self.0.get()
+        }
+    }
+
+    fn active(pid: u32) -> FixedFocus {
+        FixedFocus(Cell::new(Some(pid)))
+    }
+
+    #[derive(Default)]
+    struct ScriptedProbe {
+        tab: Cell<bool>,
+        drawer: Cell<bool>,
+        continue_label: Option<TextMatch>,
+        continue_calls: Cell<u32>,
+    }
+
+    impl ResultsProbe for ScriptedProbe {
+        fn tab_visible(&self, _frame: &Frame, _full_sweep: bool) -> bool {
+            self.tab.get()
+        }
+
+        fn drawer_open(&self, _frame: &Frame) -> bool {
+            self.drawer.get()
+        }
+
+        fn find_continue(&self, _frame: &Frame) -> Option<TextMatch> {
+            self.continue_calls.set(self.continue_calls.get() + 1);
+            self.continue_label.clone()
+        }
+    }
+
+    #[derive(Default)]
+    struct RecordingPresenter {
+        calls: Mutex<Vec<String>>,
+    }
+
+    impl RecordingPresenter {
+        fn record(&self, call: String) -> Result<(), OverlayError> {
+            self.calls.lock().unwrap().push(call);
+            Ok(())
+        }
+
+        fn calls(&self) -> Vec<String> {
+            self.calls.lock().unwrap().clone()
+        }
+    }
+
+    impl OverlayPresenter for RecordingPresenter {
+        fn show_drawer(&self, _game: &WindowInfo) -> Result<(), OverlayError> {
+            self.record("show_drawer".into())
+        }
+
+        fn set_drawer_open(&self, open: bool) -> Result<(), OverlayError> {
+            self.record(format!("open {open}"))
+        }
+
+        fn hide_drawer(&self) -> Result<(), OverlayError> {
+            self.record("hide_drawer".into())
+        }
+
+        fn show_shield(&self, _game: &WindowInfo, local: ScreenRect) -> Result<(), OverlayError> {
+            self.record(format!("show_shield {},{}", local.x, local.y))
+        }
+
+        fn hide_shield(&self) -> Result<(), OverlayError> {
+            self.record("hide_shield".into())
+        }
+    }
+
+    fn game() -> WindowInfo {
+        WindowInfo { title: "Pokemon TCG Live".into(), pid: GAME_PID, x: 0, y: 0, width: 1280, height: 748 }
+    }
+
+    fn ctx() -> EngineCtx {
+        EngineCtx::new(OverlayState::NoWindow, OWN_PID)
+    }
+
+    fn poll<P: OverlayPresenter>(ctx: &mut EngineCtx, probe: &ScriptedProbe, focus: &FixedFocus, presenter: &P) -> bool {
+        ctx.poll(&FixedWindow(Some(game())), &BlankFrames, probe, focus, presenter)
+    }
+
+    fn results_screen() -> ScriptedProbe {
+        let continue_label = Some(TextMatch { text: "Continue".into(), x: 2000, y: 1300, width: 200, height: 40 });
+        let probe = ScriptedProbe { continue_label, ..ScriptedProbe::default() };
+        probe.tab.set(true);
+        probe
+    }
+
+    #[test]
+    fn match_shows_the_drawer_handle() {
+        let presenter = RecordingPresenter::default();
+        let mut ctx = ctx();
+        assert!(poll(&mut ctx, &ScriptedProbe::default(), &active(GAME_PID), &presenter));
+        assert_eq!(ctx.state, OverlayState::InMatch);
+        assert_eq!(presenter.calls(), vec!["show_drawer"]);
+    }
+
+    #[test]
+    fn results_show_the_drawer_before_any_continue_lookup() {
+        let presenter = RecordingPresenter::default();
+        let probe = results_screen();
+        let mut ctx = ctx();
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        assert_eq!(ctx.state.name(), "Results");
+        assert_eq!(presenter.calls(), vec!["show_drawer"]);
+        assert_eq!(probe.continue_calls.get(), 0);
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        assert_eq!(presenter.calls(), vec!["show_drawer", "show_shield 930,638"]);
+        assert_eq!(probe.continue_calls.get(), 1);
+    }
+
+    #[test]
+    fn repeated_polls_do_not_re_render() {
+        let presenter = RecordingPresenter::default();
+        let probe = results_screen();
+        let mut ctx = ctx();
+        for _ in 0..5 {
+            poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        }
+        assert_eq!(presenter.calls().len(), 2);
+    }
+
+    #[test]
+    fn open_battle_log_drawer_keeps_the_shield_up() {
+        let presenter = RecordingPresenter::default();
+        let probe = results_screen();
+        let mut ctx = ctx();
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        probe.tab.set(false);
+        probe.drawer.set(true);
+        for _ in 0..5 {
+            poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        }
+        assert_eq!(ctx.state.name(), "Results");
+        assert!(ctx.state.shield_rect().is_some());
+    }
+
+    #[test]
+    fn saving_lowers_the_shield_and_keeps_the_drawer() {
+        let presenter = RecordingPresenter::default();
+        let probe = results_screen();
+        let mut ctx = ctx();
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        ctx.apply(OverlayEvent::LogSaved);
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        assert_eq!(presenter.calls()[2..], ["hide_shield"]);
+    }
+
+    #[test]
+    fn results_gone_hides_the_shield() {
+        let presenter = RecordingPresenter::default();
+        let probe = results_screen();
+        let mut ctx = ctx();
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        probe.tab.set(false);
+        for _ in 0..3 {
+            poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        }
+        assert_eq!(ctx.state, OverlayState::InMatch);
+        assert_eq!(presenter.calls()[2..], ["hide_shield"]);
+    }
+
+    #[test]
+    fn unlocated_continue_shows_only_the_drawer() {
+        let presenter = RecordingPresenter::default();
+        let probe = ScriptedProbe::default();
+        probe.tab.set(true);
+        let mut ctx = ctx();
+        for _ in 0..3 {
+            poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        }
+        assert_eq!(presenter.calls(), vec!["show_drawer"]);
+    }
+
+    #[test]
+    fn window_lost_hides_everything() {
+        let presenter = RecordingPresenter::default();
+        let probe = results_screen();
+        let mut ctx = ctx();
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        poll(&mut ctx, &probe, &active(GAME_PID), &presenter);
+        assert!(!ctx.poll(&FixedWindow(None), &BlankFrames, &probe, &active(GAME_PID), &presenter));
+        assert_eq!(ctx.state, OverlayState::NoWindow);
+        assert_eq!(presenter.calls()[2..], ["hide_drawer", "hide_shield"]);
+    }
+
+    #[test]
+    fn another_active_app_hides_the_overlays_but_detection_continues() {
+        let presenter = RecordingPresenter::default();
+        let probe = results_screen();
+        let focus = active(OTHER_PID);
+        let mut ctx = ctx();
+        poll(&mut ctx, &probe, &focus, &presenter);
+        poll(&mut ctx, &probe, &focus, &presenter);
+        assert!(ctx.state.shield_rect().is_some());
+        assert!(presenter.calls().is_empty());
+        focus.0.set(Some(GAME_PID));
+        poll(&mut ctx, &probe, &focus, &presenter);
+        assert_eq!(presenter.calls(), vec!["show_drawer", "show_shield 930,638"]);
+    }
+
+    #[test]
+    fn clicking_into_our_overlay_keeps_it_visible() {
+        let presenter = RecordingPresenter::default();
+        let focus = active(GAME_PID);
+        let mut ctx = ctx();
+        poll(&mut ctx, &ScriptedProbe::default(), &focus, &presenter);
+        focus.0.set(Some(OWN_PID));
+        poll(&mut ctx, &ScriptedProbe::default(), &focus, &presenter);
+        assert_eq!(presenter.calls(), vec!["show_drawer"]);
+    }
+
+    #[test]
+    fn switching_to_another_app_hides_the_overlays() {
+        let presenter = RecordingPresenter::default();
+        let focus = active(GAME_PID);
+        let mut ctx = ctx();
+        poll(&mut ctx, &ScriptedProbe::default(), &focus, &presenter);
+        focus.0.set(Some(OTHER_PID));
+        poll(&mut ctx, &ScriptedProbe::default(), &focus, &presenter);
+        assert_eq!(presenter.calls(), vec!["show_drawer", "hide_drawer"]);
+    }
+
+    struct FlakyPresenter {
+        failing: AtomicBool,
+    }
+
+    impl FlakyPresenter {
+        fn result(&self) -> Result<(), OverlayError> {
+            if self.failing.load(Ordering::Relaxed) {
+                Err(OverlayError::WindowUnavailable { label: "capture-drawer" })
+            } else {
+                Ok(())
+            }
+        }
+    }
+
+    impl OverlayPresenter for FlakyPresenter {
+        fn show_drawer(&self, _game: &WindowInfo) -> Result<(), OverlayError> {
+            self.result()
+        }
+
+        fn set_drawer_open(&self, _open: bool) -> Result<(), OverlayError> {
+            self.result()
+        }
+
+        fn hide_drawer(&self) -> Result<(), OverlayError> {
+            self.result()
+        }
+
+        fn show_shield(&self, _game: &WindowInfo, _local: ScreenRect) -> Result<(), OverlayError> {
+            self.result()
+        }
+
+        fn hide_shield(&self) -> Result<(), OverlayError> {
+            self.result()
+        }
+    }
+
+    #[test]
+    fn overlay_errors_are_recorded_then_cleared() {
+        let presenter = FlakyPresenter { failing: AtomicBool::new(true) };
+        let mut ctx = ctx();
+        poll(&mut ctx, &ScriptedProbe::default(), &active(GAME_PID), &presenter);
+        assert_eq!(ctx.overlay_error(), Some("overlay window `capture-drawer` is unavailable"));
+        presenter.failing.store(false, Ordering::Relaxed);
+        poll(&mut ctx, &ScriptedProbe::default(), &active(GAME_PID), &presenter);
+        assert_eq!(ctx.overlay_error(), None);
+    }
+}
+```
+
+### Test
+```bash
+cd apps/battle-log-capture/src-tauri && cargo test --quiet && cargo build --quiet --examples
+cd ../ui && pnpm test && pnpm typecheck && pnpm lint
+# Expected: all pass, incl. 12 engine tests
+```
+
+### Commit
+```bash
+git add -A apps/battle-log-capture && git commit -m "feat(capture): drive a focus-gated bottom-left drawer and show it before the Continue lookup"
+```
+
+---
+
+## Task 23: Making the main window optional
+
+**Files:** `RS/tauri.conf.json`, `RS/src/lib.rs`
+
+Window lifecycle glue: compile-checked here, verified live (Dock reopen, close hides, ⌘Q quits,
+shown at launch without Screen Recording).
+
+### Edit 23.1: hidden at launch
+**File:** `RS/tauri.conf.json`
+old_str:
+```
+        "label": "main",
+        "title": "PTCGL Tracker",
+```
+new_str:
+```
+        "label": "main",
+        "title": "PTCGL Tracker",
+        "visible": false,
+```
+
+### Edit 23.2: imports
+**File:** `RS/src/lib.rs`
+old_str:
+```
+    use crate::platform::overlay::TauriOverlayPresenter;
+    use crate::platform::store::FsLogStore;
+    use crate::ports::OverlayPresenter;
+```
+new_str:
+```
+    use crate::platform::overlay::TauriOverlayPresenter;
+    use crate::platform::permission::ScreenRecordingAccess;
+    use crate::platform::store::FsLogStore;
+    use crate::ports::{OverlayPresenter, ScreenCaptureAccess};
+```
+
+### Edit 23.3: closing hides
+**File:** `RS/src/lib.rs`
+old_str:
+```
+        // Hidden overlay windows would otherwise keep the app alive with no way back in.
+        .on_window_event(|window, event| {
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::CloseRequested { .. }) {
+                window.app_handle().exit(0);
+            }
+        })
+```
+new_str:
+```
+        // The drawer is the everyday UI; closing the main window only hides it (⌘Q quits).
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "main" {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+        })
+```
+
+### Edit 23.4: shown at launch only to explain a missing permission
+**File:** `RS/src/lib.rs`
+old_str:
+```
+            let presenter: Arc<dyn OverlayPresenter> = Arc::new(TauriOverlayPresenter::new(app.handle())?);
+            app.manage(presenter.clone());
+```
+new_str:
+```
+            let presenter: Arc<dyn OverlayPresenter> = Arc::new(TauriOverlayPresenter::new(app.handle())?);
+            app.manage(presenter.clone());
+            if !ScreenRecordingAccess.is_authorized() {
+                show_main(app.handle());
+            }
+```
+
+### Edit 23.5: Dock icon reopens it
+**File:** `RS/src/lib.rs`
+old_str:
+```
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
+```
+new_str:
+```
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|_app, _event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _event {
+                show_main(_app);
+            }
+        });
+}
+
+fn show_main(app: &tauri::AppHandle) {
+    use tauri::Manager;
+
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.show();
+        let _ = main.set_focus();
+    }
+}
+```
+
+### Test
+```bash
+cd apps/battle-log-capture/src-tauri && cargo test --quiet && cargo build --quiet
+# Expected: all pass, no warnings
+```
+
+### Commit
+```bash
+git add -A apps/battle-log-capture && git commit -m "feat(capture): hide the main window by default and reopen it from the Dock"
+```
+
+---
+
+## Task 24: Adding the paste and drawer reducers
+
+**Files:** `UI/src/lib/paste-box.test.ts` (new), `UI/src/lib/paste-box.ts` (new),
+`UI/src/lib/capture-drawer.test.ts` (new), `UI/src/lib/capture-drawer.ts` (new)
+
+RED: write both test files, run `pnpm test` (module-not-found), then add the modules.
+
+### Edit 24.1: new file `UI/src/lib/paste-box.test.ts`
+```ts
+import { describe, expect, it } from "vitest";
+
+import { actionForOutcome, ALREADY_SAVED_MESSAGE, initialPaste, isBlank, pasteReducer } from "./paste-box";
+
+const filled = pasteReducer(initialPaste, { text: "Setup", type: "edit" });
+
+describe("pasteReducer", () => {
+  it("edits the text", () => {
+    expect(filled.text).toBe("Setup");
+  });
+  it("refuses to submit blank text", () => {
+    expect(pasteReducer(initialPaste, { type: "submit" })).toEqual({
+      error: "Paste your battle log first.",
+      submitting: false,
+      text: "",
+    });
+  });
+  it("submits non-blank text", () => {
+    expect(pasteReducer(filled, { type: "submit" })).toEqual({ error: null, submitting: true, text: "Setup" });
+  });
+  it("shows a failure inline and keeps the text", () => {
+    const submitting = pasteReducer(filled, { type: "submit" });
+    expect(pasteReducer(submitting, { message: "nope", type: "failed" })).toEqual({
+      error: "nope",
+      submitting: false,
+      text: "Setup",
+    });
+  });
+  it("resets after a save", () => {
+    expect(pasteReducer(pasteReducer(filled, { type: "submit" }), { type: "saved" })).toEqual(initialPaste);
+  });
+  it("editing clears the error", () => {
+    const errored = pasteReducer(initialPaste, { type: "submit" });
+    expect(pasteReducer(errored, { text: "a", type: "edit" }).error).toBeNull();
+  });
+});
+
+describe("isBlank", () => {
+  it("treats whitespace as blank", () => {
+    expect(isBlank("  \n")).toBe(true);
+    expect(isBlank("Setup")).toBe(false);
+  });
+});
+
+describe("actionForOutcome", () => {
+  it("treats a new save as saved", () => {
+    expect(actionForOutcome({ kind: "saved", path: "/x" }, "Results")).toEqual({ type: "saved" });
+  });
+  it("rejects a re-pasted log while this match is unsaved", () => {
+    expect(actionForOutcome({ kind: "alreadySaved" }, "Results")).toEqual({ message: ALREADY_SAVED_MESSAGE, type: "failed" });
+    expect(actionForOutcome({ kind: "alreadySaved" }, "InMatch")).toEqual({ message: ALREADY_SAVED_MESSAGE, type: "failed" });
+  });
+  it("accepts a re-paste once this match is saved", () => {
+    expect(actionForOutcome({ kind: "alreadySaved" }, "Saved")).toEqual({ type: "saved" });
+  });
+});
+```
+
+### Edit 24.2: new file `UI/src/lib/capture-drawer.test.ts`
+```ts
+import { describe, expect, it } from "vitest";
+
+import { nextDrawerOpen } from "./capture-drawer";
+
+describe("nextDrawerOpen", () => {
+  it("opens on entering the results screen", () => {
+    expect(nextDrawerOpen("InMatch", "Results", false)).toBe(true);
+  });
+  it("opens when the app starts on the results screen", () => {
+    expect(nextDrawerOpen(null, "Results", false)).toBe(true);
+  });
+  it("stays closed if the player closed it on the same results screen", () => {
+    expect(nextDrawerOpen("Results", "Results", false)).toBe(false);
+  });
+  it("closes after a save", () => {
+    expect(nextDrawerOpen("Results", "Saved", true)).toBe(false);
+  });
+  it("keeps the player's choice otherwise", () => {
+    expect(nextDrawerOpen("Results", "Dismissed", true)).toBe(true);
+    expect(nextDrawerOpen("Saved", "InMatch", false)).toBe(false);
+    expect(nextDrawerOpen("InMatch", "InMatch", true)).toBe(true);
+  });
+});
+```
+
+### Edit 24.3: new file `UI/src/lib/paste-box.ts`
+```ts
+import type { SubmitOutcome } from "./tauri";
+
+export type PasteAction =
+  | { message: string; type: "failed" }
+  | { text: string; type: "edit" }
+  | { type: "saved" }
+  | { type: "submit" };
+
+export interface PasteModel {
+  error: null | string;
+  submitting: boolean;
+  text: string;
+}
+
+export const ALREADY_SAVED_MESSAGE = "That log was already saved. Export this match's battle log and paste it.";
+
+export const initialPaste: PasteModel = { error: null, submitting: false, text: "" };
+
+/** A re-paste only counts as success once this match's log is saved. */
+export function actionForOutcome(outcome: SubmitOutcome, overlayState: null | string): PasteAction {
+  if (outcome.kind === "alreadySaved" && overlayState !== "Saved") {
+    return { message: ALREADY_SAVED_MESSAGE, type: "failed" };
+  }
+  return { type: "saved" };
+}
+
+export function isBlank(text: string): boolean {
+  return text.trim() === "";
+}
+
+export function pasteReducer(model: PasteModel, action: PasteAction): PasteModel {
+  switch (action.type) {
+    case "edit":
+      return { ...model, error: null, text: action.text };
+    case "failed":
+      return { ...model, error: action.message, submitting: false };
+    case "saved":
+      return initialPaste;
+    case "submit":
+      return isBlank(model.text)
+        ? { ...model, error: "Paste your battle log first." }
+        : { ...model, error: null, submitting: true };
+  }
+}
+```
+
+### Edit 24.4: new file `UI/src/lib/capture-drawer.ts`
+```ts
+/**
+ * Whether the drawer should be open after the overlay state changes: it opens
+ * once on entering the results screen and closes after a save; otherwise the
+ * player's choice stands.
+ */
+export function nextDrawerOpen(previousState: null | string, nextState: string, open: boolean): boolean {
+  if (nextState === previousState) return open;
+  if (nextState === "Results") return true;
+  if (nextState === "Saved") return false;
+  return open;
+}
+```
+
+### Test
+```bash
+cd apps/battle-log-capture/ui && pnpm test && pnpm typecheck && pnpm lint
+# Expected: all pass (run `npx eslint --fix src` first if perfectionist ordering complains)
+```
+
+### Commit
+```bash
+git add -A apps/battle-log-capture && git commit -m "feat(capture-ui): add paste-box and drawer-open reducers"
+```
+
+---
+
+## Task 25: Adding the paste box to App
+
+**Files:** `UI/src/lib/use-overlay-state.ts` (new), `UI/src/components/PasteBox.tsx` (new), `UI/src/App.tsx`
+
+### Edit 25.1: new file `UI/src/lib/use-overlay-state.ts`
+```ts
+import { listen } from "@tauri-apps/api/event";
+import { useEffect, useState } from "react";
+
+import { getCaptureState, OVERLAY_STATE_EVENT, type OverlayStateEvent } from "./tauri";
+
+/** The engine's overlay state name, kept live from `overlay://state`. */
+export function useOverlayState(): { error: null | string; state: null | string } {
+  const [state, setState] = useState<null | string>(null);
+  const [error, setError] = useState<null | string>(null);
+
+  useEffect(() => {
+    getCaptureState()
+      // An event may already have delivered a newer state.
+      .then((initial) => setState((current) => current ?? initial))
+      .catch((err: unknown) => setError(String(err)));
+    const unlisten = listen<OverlayStateEvent>(OVERLAY_STATE_EVENT, (event) => setState(event.payload.state));
+    unlisten.catch((err: unknown) => setError(String(err)));
+    return () => {
+      void unlisten.then((fn) => fn());
+    };
+  }, []);
+
+  return { error, state };
+}
+```
+
+### Edit 25.2: new file `UI/src/components/PasteBox.tsx`
+```tsx
+import { Button, Callout, Field, Panel, Textarea } from "@pokedojo/ui";
+import { useReducer, useRef } from "react";
+
+import { actionForOutcome, initialPaste, isBlank, pasteReducer } from "../lib/paste-box";
+import { submitBattleLog } from "../lib/tauri";
+import { useOverlayState } from "../lib/use-overlay-state";
+
+const TEXTAREA_ID = "battle-log";
+
+export function PasteBox() {
+  const [model, dispatch] = useReducer(pasteReducer, initialPaste);
+  const { error: bridgeError, state } = useOverlayState();
+  // Classify outcomes against the state when the response arrives, not when Save was clicked.
+  const stateRef = useRef<null | string>(null);
+  stateRef.current = state;
+
+  const submit = () => {
+    dispatch({ type: "submit" });
+    if (isBlank(model.text)) return;
+    submitBattleLog(model.text)
+      .then((outcome) => dispatch(actionForOutcome(outcome, stateRef.current)))
+      .catch((err: unknown) => dispatch({ message: String(err), type: "failed" }));
+  };
+
+  return (
+    <Panel className="p-4">
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit();
+        }}
+      >
+        <Field
+          description="In the game: Battle Log → Export, then paste here (⌘V)."
+          error={model.error}
+          htmlFor={TEXTAREA_ID}
+          label="Save battle log"
+        >
+          <Textarea
+            className="h-32 font-mono text-xs"
+            disabled={model.submitting}
+            id={TEXTAREA_ID}
+            onChange={(event) => dispatch({ text: event.target.value, type: "edit" })}
+            placeholder="Paste the exported battle log"
+            value={model.text}
+          />
+        </Field>
+        {bridgeError !== null ? <Callout variant="critical">{bridgeError}</Callout> : null}
+        <Button isLoading={model.submitting} size="sm" type="submit">
+          Save
+        </Button>
+      </form>
+    </Panel>
+  );
+}
+```
+
+### Edit 25.3: import
+**File:** `UI/src/App.tsx`
+old_str:
+```
+import { LogsBrowser } from "./components/LogsBrowser";
+```
+new_str:
+```
+import { LogsBrowser } from "./components/LogsBrowser";
+import { PasteBox } from "./components/PasteBox";
+```
+
+### Edit 25.4: paste box first
+**File:** `UI/src/App.tsx`
+old_str:
+```
+      <StatusPanel />
+
+      <LogsBrowser />
+```
+new_str:
+```
+      <PasteBox />
+
+      <StatusPanel />
+
+      <LogsBrowser />
+```
+
+### Test
+```bash
+cd apps/battle-log-capture/ui && pnpm test && pnpm typecheck && pnpm lint && pnpm build
+# Expected: all pass
+```
+
+### Commit
+```bash
+git add -A apps/battle-log-capture && git commit -m "feat(capture-ui): put the paste box at the top of the app UI"
+```
+
+---
+
+## Task 26: Building the slide-out drawer
+
+**Files:** `UI/src/overlay/CaptureDrawer.tsx` (new), `UI/src/main.tsx`; delete
+`UI/src/overlay/CaptureTab.tsx`, `UI/src/lib/capture-tab.ts`, `UI/src/lib/capture-tab.test.ts`
+
+### Edit 26.1: new file `UI/src/overlay/CaptureDrawer.tsx`
+```tsx
+import { Button, Callout, cn } from "@pokedojo/ui";
+import { useEffect, useRef, useState } from "react";
+
+import { App } from "../App";
+import { nextDrawerOpen } from "../lib/capture-drawer";
+import { setDrawerOpen } from "../lib/tauri";
+import { useOverlayState } from "../lib/use-overlay-state";
+
+/** Matches the panel's `duration-200` slide. */
+const SLIDE_MS = 200;
+
+export function CaptureDrawer() {
+  const { error: bridgeError, state } = useOverlayState();
+  const [open, setOpen] = useState(false);
+  // `mounted` renders the panel and `shown` slides it in. The window grows before the
+  // slide-in and shrinks after the slide-out, so no transparent area blocks the game.
+  const [mounted, setMounted] = useState(false);
+  const [shown, setShown] = useState(false);
+  const [resizeError, setResizeError] = useState<null | string>(null);
+  const previousState = useRef<null | string>(null);
+
+  useEffect(() => {
+    if (state === null) return;
+    const previous = previousState.current;
+    previousState.current = state;
+    setOpen((current) => nextDrawerOpen(previous, state, current));
+  }, [state]);
+
+  useEffect(() => {
+    if (open) {
+      let cancelled = false;
+      setMounted(true);
+      setDrawerOpen(true)
+        .then(() => {
+          if (!cancelled) requestAnimationFrame(() => setShown(true));
+        })
+        .catch((err: unknown) => setResizeError(String(err)));
+      return () => {
+        cancelled = true;
+      };
+    }
+    setShown(false);
+    const timer = window.setTimeout(() => {
+      setMounted(false);
+      setDrawerOpen(false).catch((err: unknown) => setResizeError(String(err)));
+    }, SLIDE_MS);
+    return () => window.clearTimeout(timer);
+  }, [open]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  if (!mounted) {
+    const saved = state === "Saved";
+    return (
+      <div className="flex h-screen w-screen">
+        <Button className="h-full w-full" onClick={() => setOpen(true)} size="sm" variant={saved ? "positive" : "brand"}>
+          {saved ? "Battle log saved" : "Battle log"}
+        </Button>
+      </div>
+    );
+  }
+
+  const error = resizeError ?? bridgeError;
+  return (
+    <aside
+      className={cn(
+        "flex h-screen w-screen flex-col border-r border-border bg-background transition-transform duration-200",
+        shown ? "translate-x-0" : "-translate-x-full",
+      )}
+    >
+      <div className="flex items-center justify-end border-b border-border p-2">
+        <Button onClick={() => setOpen(false)} size="sm" variant="ghost">
+          Close
+        </Button>
+      </div>
+      {error !== null ? <Callout variant="critical">{error}</Callout> : null}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <App />
+      </div>
+    </aside>
+  );
+}
+```
+
+### Edit 26.2: route import
+**File:** `UI/src/main.tsx`
+old_str:
+```
+import { CaptureTab } from "./overlay/CaptureTab";
+```
+new_str:
+```
+import { CaptureDrawer } from "./overlay/CaptureDrawer";
+```
+
+### Edit 26.3: route
+**File:** `UI/src/main.tsx`
+old_str:
+```
+      return <CaptureTab />;
+```
+new_str:
+```
+      return <CaptureDrawer />;
+```
+
+### Edit 26.4: delete the tab
+```bash
+cd apps/battle-log-capture/ui/src && git rm -q overlay/CaptureTab.tsx lib/capture-tab.ts lib/capture-tab.test.ts
+```
+
+### Test
+```bash
+cd apps/battle-log-capture/ui && pnpm test && pnpm typecheck && pnpm lint && pnpm build
+cd ../src-tauri && cargo build --quiet
+# Expected: all pass
+```
+
+### Commit
+```bash
+git add -A apps/battle-log-capture && git commit -m "feat(capture-ui): replace the tab with a slide-out drawer holding the whole app"
+```
+
+---
+
+## After Task 26
+
+1. Mark tasks 16–26 ✅ above; commit `docs(capture): mark revision 2 tasks done`.
+2. Review loop (code-review skill, AUTHORSHIP=self): fresh sub-agent verdict over
+   `git diff fe0cf4f6..HEAD`; fix Critical/Important (TDD where testable); repeat until a round
+   returns none.
+3. Launch for the user's live test with a **release** build:
+   `cd apps/battle-log-capture/ui && pnpm build && cd ../src-tauri && cargo run --release`.
+
+### Revised manual checklist (Task 15)
+
+1. Detection delay: the drawer opens ~0.1–0.2s after the results screen's Battle Log label
+   appears; the shield follows one poll later.
+2. Handle sits at the game's bottom-left; open/close slides; Esc and Close close it.
+3. Focus: switch to another app → handle, drawer, shield hide; back to the game → they return;
+   click into the drawer → they stay.
+4. Auto-open on results without stealing focus; click the paste box, ⌘V, Save → shield drops,
+   drawer closes, handle shows "Battle log saved". Closing the drawer early leaves it closed
+   until the next results screen.
+5. Main window: hidden at launch; Dock icon opens it; closing hides; ⌘Q quits.
+6. Shield: Skip works on the non-focusable shield; stale re-paste keeps it up.
+7. Window moves, fullscreen, second monitor: overlays follow.
