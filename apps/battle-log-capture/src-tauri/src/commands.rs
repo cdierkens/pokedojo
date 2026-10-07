@@ -141,6 +141,27 @@ pub fn reveal_log(file_name: String, settings: State<'_, SharedSettings>, app: A
     app.opener().reveal_item_in_dir(path).map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+pub fn open_logs_folder(settings: State<'_, SharedSettings>, app: AppHandle) -> Result<(), String> {
+    let dir = output_dir(&settings);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    app.opener().open_path(dir.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
+}
+
+const SCREEN_RECORDING_SETTINGS_URL: &str =
+    "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture";
+
+#[tauri::command]
+pub fn open_screen_recording_settings(app: AppHandle) -> Result<(), String> {
+    app.opener().open_url(SCREEN_RECORDING_SETTINGS_URL, None::<&str>).map_err(|e| e.to_string())
+}
+
+/// macOS applies a new Screen Recording grant only after a relaunch.
+#[tauri::command]
+pub fn relaunch_app(app: AppHandle) {
+    app.restart();
+}
+
 /// Native folder picker starting at the current folder; `None` when cancelled. The UI saves the
 /// choice through `save_settings`. Async so the blocking dialog waits off the main thread.
 #[tauri::command]
