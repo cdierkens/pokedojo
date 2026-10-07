@@ -4731,6 +4731,18 @@ git add -A apps/battle-log-capture && git commit -m "feat(capture-ui): replace t
 3. Launch for the user's live test with a **release** build:
    `cd apps/battle-log-capture/ui && pnpm build && cd ../src-tauri && cargo run --release`.
 
+### Revision 2 review log
+
+- Round 1 (verdict sub-agent): drawer stayed open after leaving results unsaved → closes on leaving
+  results (cfb2a5f5); Start/Stop stale across main window and drawer → `capture://running` event
+  (0fd94dec); unknown game pid disabled overlays → `pid: Option<u32>`, fail open, warn once
+  (f0ada645). Deferred to live test: `place` resize/move flicker.
+- Round 2: emit failure rolled back the toggle label; initial load could overwrite a newer event
+  (cf16d413).
+- Round 3: stopping on the results screen left the tracker present, so resuming never re-raised
+  Results → `EngineCtx::pause` resets it; drawer resize error now clears (208edf96).
+- Round 4: clean (no Critical/Important/Minor).
+
 ### Revised manual checklist (Task 15)
 
 1. Detection delay: the drawer opens ~0.1–0.2s after the results screen's Battle Log label
