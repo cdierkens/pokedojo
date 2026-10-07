@@ -32,6 +32,8 @@ impl Serialize for SubmitError {
 
 pub trait LogSink: Send + Sync {
     fn submit(&self, text: &str) -> Result<SubmitOutcome, SubmitError>;
+    /// The log's file was trashed; let the same text save again.
+    fn forget(&self, text: &str);
 }
 
 /// Saves through a `LogStore`, skipping logs already saved this session.
@@ -59,6 +61,12 @@ impl<S: LogStore + Send + Sync> LogSink for StoreLogSink<S> {
         let path = self.store.save(text).map_err(SubmitError::Store)?;
         seen.insert(key);
         Ok(SubmitOutcome::Saved { path })
+    }
+
+    fn forget(&self, text: &str) {
+        if let Ok(mut seen) = self.seen.lock() {
+            seen.forget(text.trim());
+        }
     }
 }
 
@@ -95,6 +103,15 @@ mod tests {
     fn saves_a_new_log() {
         let sink = StoreLogSink::new(MemStore::default());
         assert_eq!(sink.submit(LOG), Ok(SubmitOutcome::Saved { path: "/logs/1.txt".into() }));
+    }
+
+    #[test]
+    fn a_forgotten_log_saves_again() {
+        let sink = StoreLogSink::new(MemStore::default());
+        sink.submit(LOG).unwrap();
+        sink.forget(&format!("\n{LOG}  "));
+        assert!(matches!(sink.submit(LOG), Ok(SubmitOutcome::Saved { .. })));
+        assert_eq!(sink.store.saved.lock().unwrap().len(), 2);
     }
 
     #[test]

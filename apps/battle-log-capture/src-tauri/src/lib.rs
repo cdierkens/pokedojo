@@ -33,6 +33,7 @@ pub fn run() {
     use crate::sink::{LogSink, StoreLogSink};
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             commands::get_settings,
             commands::save_settings,
@@ -43,6 +44,9 @@ pub fn run() {
             commands::dismiss_shield,
             commands::get_clipboard_access,
             commands::request_clipboard_access,
+            commands::delete_log,
+            commands::undo_last_save,
+            commands::reveal_log,
             commands::set_drawer_open,
         ])
         // The drawer is the everyday UI; closing the main window only hides it (⌘Q quits).

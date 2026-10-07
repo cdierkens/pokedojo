@@ -3,6 +3,7 @@ use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
 use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_opener::OpenerExt;
 
 use crate::clipboard::{ClipboardAccess, ClipboardProbe};
 use crate::logs::{self, LogSummary};
@@ -95,6 +96,41 @@ pub async fn request_clipboard_access() -> ClipboardAccess {
 #[tauri::command]
 pub fn dismiss_shield(events: State<'_, Sender<OverlayEvent>>) {
     let _ = events.send(OverlayEvent::Dismissed);
+}
+
+fn trash_and_forget(settings: &SharedSettings, sink: &dyn LogSink, file_name: &str) -> Result<(), String> {
+    let text = logs::trash_log(&output_dir(settings), file_name)?;
+    sink.forget(&text);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn delete_log(
+    file_name: String,
+    settings: State<'_, SharedSettings>,
+    sink: State<'_, Arc<dyn LogSink>>,
+) -> Result<(), String> {
+    trash_and_forget(settings.inner(), sink.inner().as_ref(), &file_name)
+}
+
+/// Undo the latest save: trash it, forget it, and put the shield back up.
+#[tauri::command]
+pub fn undo_last_save(
+    path: String,
+    settings: State<'_, SharedSettings>,
+    sink: State<'_, Arc<dyn LogSink>>,
+    events: State<'_, Sender<OverlayEvent>>,
+) -> Result<(), String> {
+    let file_name = logs::file_name_of(&path)?;
+    trash_and_forget(settings.inner(), sink.inner().as_ref(), &file_name)?;
+    let _ = events.send(OverlayEvent::SaveUndone);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn reveal_log(file_name: String, settings: State<'_, SharedSettings>, app: AppHandle) -> Result<(), String> {
+    let path = logs::resolve_log_path(&output_dir(&settings), &file_name)?;
+    app.opener().reveal_item_in_dir(path).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

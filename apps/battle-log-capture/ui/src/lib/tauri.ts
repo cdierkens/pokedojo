@@ -43,4 +43,7 @@ export type ClipboardAccess = "allowed" | "ask" | "default" | "denied";
 export const dismissShield = () => invoke<void>("dismiss_shield");
 export const getClipboardAccess = () => invoke<ClipboardAccess>("get_clipboard_access");
 export const requestClipboardAccess = () => invoke<ClipboardAccess>("request_clipboard_access");
+export const deleteLog = (fileName: string) => invoke<void>("delete_log", { fileName });
+export const undoLastSave = (path: string) => invoke<void>("undo_last_save", { path });
+export const revealLog = (fileName: string) => invoke<void>("reveal_log", { fileName });
 export const setDrawerOpen = (open: boolean) => invoke<void>("set_drawer_open", { open });
