@@ -43,6 +43,8 @@ pub struct EngineCtx {
     pub state: OverlayState,
     tracker: ResultsTracker,
     focus: FocusTracker,
+    /// Game window bounds at the previous poll; a change means it is being dragged or resized.
+    last_bounds: Option<(i32, i32, u32, u32)>,
     own_pid: u32,
     polls: u32,
     /// `prompt_after_match`: the shield (and its Continue lookup) only run when on.
@@ -58,6 +60,7 @@ impl EngineCtx {
             state,
             tracker: ResultsTracker::new(),
             focus: FocusTracker::new(),
+            last_bounds: None,
             own_pid,
             polls: 0,
             prompts: true,
@@ -92,12 +95,18 @@ impl EngineCtx {
         let Some(window) = windows.find_game_window() else {
             self.apply(OverlayEvent::WindowLost);
             self.tracker.reset();
+            self.last_bounds = None;
             self.render(None, presenter);
             return false;
         };
         self.apply(OverlayEvent::WindowFound);
         // Detection keeps running while another app is active; only rendering is gated.
-        let visible = self.focus.observe(focus.active_pid(), window.pid, self.own_pid);
+        let focused = self.focus.observe(focus.active_pid(), window.pid, self.own_pid);
+        // Hide instead of chasing a dragged or resized window; show on the first stable poll.
+        let bounds = (window.x, window.y, window.width, window.height);
+        let settled = self.last_bounds.is_none_or(|last| last == bounds);
+        self.last_bounds = Some(bounds);
+        let visible = focused && settled;
         let shown = visible.then_some(&window);
         if let Some(frame) = frames.capture(&window) {
             self.polls = self.polls.wrapping_add(1);
@@ -522,6 +531,20 @@ mod tests {
         focus.0.set(Some(GAME_PID));
         poll(&mut ctx, &probe, &focus, &presenter);
         assert_eq!(presenter.calls(), vec!["show_drawer", "show_shield 930,638"]);
+    }
+
+    #[test]
+    fn moving_the_game_window_hides_the_overlays_until_it_settles() {
+        let presenter = RecordingPresenter::default();
+        let probe = ScriptedProbe::default();
+        let focus = active(GAME_PID);
+        let moved = WindowInfo { x: 40, ..game() };
+        let mut ctx = ctx();
+        ctx.poll(&FixedWindow(Some(game())), &BlankFrames, &probe, &focus, &presenter);
+        ctx.poll(&FixedWindow(Some(moved.clone())), &BlankFrames, &probe, &focus, &presenter);
+        assert_eq!(ctx.state, OverlayState::InMatch);
+        ctx.poll(&FixedWindow(Some(moved)), &BlankFrames, &probe, &focus, &presenter);
+        assert_eq!(presenter.calls(), vec!["show_drawer", "hide_drawer", "show_drawer"]);
     }
 
     #[test]
