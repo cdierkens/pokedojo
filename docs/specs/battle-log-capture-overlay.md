@@ -66,7 +66,11 @@ Log", "Battle Log saved", "Continue without saving", "In the game: Battle Log �
 
 ### Handle
 
-Same 140×32pt rect as revision 2. Visible whenever overlays are visible (mid-match included).
+Same 140×32pt rect as revision 2. The handle is the always-available entry to the hub (past
+matches, settings): it shows in **every** state while the game window is found and is the active
+app — mid-match, on results, after saving. It hides only when another app is active or no game
+window exists (nothing to anchor to); the Dock and tray open the same hub then. Not to be
+confused with the match card, which is a section *inside* the drawer.
 
 | Overlay state | Label | Look |
 |---|---|---|
@@ -117,7 +121,7 @@ The drawer and the main window render the same hub (`Hub`), replacing today's si
 
 - **Header:** "Battle Log Capture" · status chip · close (drawer only; × and Esc).
   Status chip: Waiting for the game / Watching / Ready to save / Saved / Permission needed.
-- **Match card** — pinned above the tabs only in `Results`:
+- **Match card** — a section inside the drawer, pinned above the tabs only in `Results`:
   - `Up`/`Dismissed`: "In the game: Battle Log → Export", then either "…we'll save it
     automatically" (clipboard on) or the paste box + **Save** (⌘↵).
   - `Saved`: "Saved · vs <opponent> · <W/L>" (+ **Undo** when it came from the clipboard).
