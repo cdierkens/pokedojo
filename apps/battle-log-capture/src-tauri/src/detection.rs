@@ -183,7 +183,9 @@ mod tests {
     }
 
     #[test]
-    fn a_degenerate_frame_is_not_swept_as_present() {
+    fn sweeping_a_zero_sized_frame_is_false() {
+        // `crop_frame` rejects zero-sized frames, so the sweep reports nothing
+        // rather than treating the frame as showing the tab.
         let empty = Frame { width: 0, height: 0, rgba: Vec::new() };
         assert!(!OcrResultsProbe::new(FixedOcr(vec![label("Battle Log", 5)])).tab_visible(&empty, true));
     }

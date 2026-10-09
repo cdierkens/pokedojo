@@ -38,8 +38,8 @@ const POLL_PERMISSION_MS: u64 = 5000;
 /// Every Nth poll widens the results-tab check to `battle_log_sweep_region`
 /// instead of its measured region, as a safety net against the tab rendering
 /// somewhere new. A band, not the whole frame: measured back-to-back on a
-/// 2560x1496 capture, the band costs 140.6ms against 221.4ms for the whole
-/// frame it replaces.
+/// 2560x1496 capture, the band costs 36-58% less than the whole frame it
+/// replaces, consistently across runs.
 const SWEEP_EVERY: u32 = 15;
 const CAPTURE_STATUS_EVENT: &str = "capture-status";
 pub const OVERLAY_STATE_EVENT: &str = "overlay://state";

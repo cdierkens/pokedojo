@@ -15,7 +15,8 @@ const BPP: u32 = 32;
 ///
 /// Alpha is forced opaque because a screen capture can carry `alpha == 0`,
 /// which Vision may read as a fully transparent image and match nothing.
-/// Returns `None` for a degenerate (zero-sized) frame.
+/// Returns `None` for a degenerate (zero-sized) frame or a buffer too short to
+/// hold `width * height` pixels.
 pub fn encode_bmp(frame: &Frame) -> Option<Vec<u8>> {
     if frame.width == 0 || frame.height == 0 {
         return None;
@@ -23,6 +24,11 @@ pub fn encode_bmp(frame: &Frame) -> Option<Vec<u8>> {
     // width * 4 is always 4-byte aligned at 32bpp, so no row padding is needed.
     let row_bytes = frame.width as usize * 4;
     let pixel_bytes = row_bytes * frame.height as usize;
+    // A short buffer would panic below and take the detection thread with it.
+    // The PNG path this replaced returned no matches instead; keep that.
+    if frame.rgba.len() < pixel_bytes {
+        return None;
+    }
     let mut out = Vec::with_capacity(HEADER_LEN + pixel_bytes);
 
     out.extend_from_slice(b"BM");
@@ -112,6 +118,16 @@ mod tests {
         assert_eq!(alphas, vec![0xFF, 0xFF]);
         // The colour channels must survive the rewrite untouched.
         assert_eq!(&bmp[HEADER_LEN..HEADER_LEN + 3], &[30, 20, 10]);
+    }
+
+    #[test]
+    fn a_short_buffer_is_none() {
+        // The PNG path this replaced went through `RgbaImage::from_raw`, which
+        // returned None on a length mismatch and made the OCR scan report no
+        // matches. Indexing the buffer directly would panic instead, and a
+        // panic on the detection thread stops the engine silently.
+        assert!(encode_bmp(&frame(2, 2, vec![0u8; 8])).is_none());
+        assert!(encode_bmp(&frame(4, 4, Vec::new())).is_none());
     }
 
     #[test]

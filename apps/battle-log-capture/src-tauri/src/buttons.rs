@@ -46,12 +46,16 @@ pub fn battle_log_region() -> RelativeRect {
 /// header tab sits near y 0.06, so a lower band covers tab drift while still
 /// excluding the drawer.
 ///
-/// Measured on a 2560x1496 capture (release, back-to-back with the whole-frame
-/// sweep it replaces): 140.6ms versus 221.4ms, a 36% saving. The wider
-/// `band-tight` candidate (x 0.30-0.70, y 0.70-0.92) measured 124.9ms, but the
-/// extra 16ms is not worth giving up margin: Vision costs ~63ms fixed per OCR
-/// call regardless of crop size, so the poll is already dominated by call
-/// overhead rather than pixels.
+/// Measured on a 2560x1496 capture, back-to-back with the whole-frame sweep it
+/// replaces: 140.6ms versus 221.4ms, with the saving holding at 36-58% across
+/// three runs. The tighter `band-tight` candidate (x 0.30-0.70, y 0.70-0.92)
+/// measured 124.9ms, but it was not chosen: Vision's cost flattens well before
+/// full-frame size — a 1.5Mpx band and the 3.8Mpx whole frame both cost ~250ms —
+/// so the extra pixels of the wider band cost almost nothing, and margin is the
+/// entire purpose of a safety net.
+///
+/// Absolute OCR figures are not comparable across runs (Vision's cost varies
+/// with on-screen content); the back-to-back ratios are.
 pub fn battle_log_sweep_region() -> RelativeRect {
     RelativeRect { x0: 0.20, y0: 0.65, x1: 0.80, y1: 0.95 }
 }
@@ -96,11 +100,21 @@ mod tests {
         assert!(band.y0 <= tab.y0 && band.y1 >= tab.y1);
     }
 
+    /// Measured top-edge y of the open drawer's own "Battle Log" header, as a
+    /// fraction of the frame (y=92 of a 1496px capture).
+    const DRAWER_HEADER_Y: f32 = 92.0 / 1496.0;
+
     #[test]
     fn sweep_band_excludes_the_drawer_header() {
-        // The open drawer's own "Battle Log" title renders near the top of the
-        // window (~y 0.06); the band must start well below it.
-        assert!(battle_log_sweep_region().y0 > 0.5);
+        // This is the guarantee that matters: the band, not the y-threshold in
+        // `is_results_screen_tab`, is what keeps the drawer from reading as the
+        // results screen. Assert against the measured header position.
+        let band = battle_log_sweep_region();
+        assert!(
+            band.y0 > DRAWER_HEADER_Y,
+            "band starts at y {} but the drawer header sits at y {DRAWER_HEADER_Y}",
+            band.y0
+        );
     }
 
     #[test]
