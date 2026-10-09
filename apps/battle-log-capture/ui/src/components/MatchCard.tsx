@@ -31,8 +31,6 @@ export function MatchCard({ clipboardOn, focusPaste, latestFileName, overlay, pl
     <section aria-label="This match" className="border-b border-border bg-surface-raised p-4">
       {overlay.state === "Saved" ? (
         <SavedLine autosaved={overlay.autosaved} path={savedPath} playerName={playerName} />
-      ) : clipboardOn ? (
-        <SavingLine />
       ) : (
         <PasteForm clipboardOn={clipboardOn} focusPaste={focusPaste} onSaved={setManualPath} state={overlay.state} />
       )}
@@ -80,6 +78,7 @@ function PasteForm({
         submit();
       }}
     >
+      {clipboardOn ? <SavingLine /> : null}
       <Field
         description={
           clipboardOn
@@ -152,16 +151,17 @@ function SavedLine({ autosaved, path, playerName }: { autosaved: boolean; path: 
 }
 
 /**
- * The clipboard watcher is working. The drawer shows this, then closes itself the
- * moment the log lands, so the wait reads as progress rather than a stalled panel.
+ * The clipboard watcher is working. Shown beside the paste form rather than in
+ * place of it: the watcher legitimately doesn't fire when the log was already on
+ * the clipboard, when the copy isn't recognised as a battle log, or when the game
+ * wasn't focused, so the manual path has to stay reachable. The drawer closes the
+ * moment the log lands, so this is the whole of the waiting.
  */
 function SavingLine() {
   return (
-    <div className="flex items-center gap-2">
+    <p className="flex items-center gap-2 text-xs text-content-subtle" role="status">
       <Spinner label="" size="sm" />
-      <p className="text-sm text-content-primary" role="status">
-        Saving your Battle Log…
-      </p>
-    </div>
+      Saving your Battle Log as soon as you Export…
+    </p>
   );
 }

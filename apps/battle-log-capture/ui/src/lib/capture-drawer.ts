@@ -1,48 +1,30 @@
-import { isResultsState, logSavedState } from "./capture-status";
-
-/** What the auto-close needs to know about the drawer right now. */
-export interface AutoCloseInput {
-  /** The latest save came from the clipboard watcher. A manual save already closes the drawer. */
-  autosaved: boolean;
-  /** The player has touched the drawer since it opened. */
-  engaged: boolean;
-  open: boolean;
-  state: null | string;
-}
+import { isResultsState } from "./capture-status";
 
 /**
  * Whether the drawer should be open after the overlay state changes: it opens
- * once on entering the results screen and closes after a save or on leaving the
- * results screen; otherwise the player's choice stands. With `prompts` off it never
- * auto-opens. After a clipboard auto-save it stays as it was so Undo is reachable.
+ * once on entering the results screen and closes as soon as the log is saved —
+ * by hand or from the clipboard — or on leaving the results screen; otherwise the
+ * player's choice stands. With `prompts` off it never auto-opens.
+ *
+ * The close belongs here, on the state transition, rather than in a predicate
+ * over whether the drawer is currently open: a predicate also fires when the
+ * player reopens the drawer on the same saved screen, which made the handle
+ * unusable for the rest of the match.
+ *
+ * Note the `undo_last_save` Tauri command and the `SaveUndone` transition remain
+ * registered in Rust but have no caller: the Undo button that used them was
+ * removed, since a saved log can always be deleted from the matches list. Kept
+ * rather than deleted so re-adding Undo is a UI-only change.
  */
 export function nextDrawerOpen(
   previousState: null | string,
   nextState: string,
   open: boolean,
   prompts: boolean,
-  autosaved = false,
 ): boolean {
   if (nextState === previousState) return open;
   if (nextState === "Results") return prompts || open;
-  if (nextState === "Saved") return autosaved && open;
+  if (nextState === "Saved") return false;
   if (isResultsState(previousState) && !isResultsState(nextState)) return false;
   return open;
-}
-
-/**
- * Whether the drawer should close itself now that the save is done.
- *
- * The drawer shows a saving state while the clipboard watcher works, then gets
- * out of the way the moment the log lands — no grace period. Nothing is lost by
- * closing immediately: a saved log can always be deleted from the matches list,
- * so the old time-boxed Undo button was protecting a capability that already
- * exists permanently, at the cost of the drawer covering the board.
- *
- * A manual save already closes the drawer through `nextDrawerOpen`, so only the
- * clipboard path needs this.
- */
-export function shouldAutoClose(input: AutoCloseInput): boolean {
-  const { autosaved, open, state } = input;
-  return open && autosaved && logSavedState(state);
 }

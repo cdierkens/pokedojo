@@ -2,7 +2,7 @@ import { Button, Callout, cn } from "@pokedojo/ui";
 import { useEffect, useRef, useState } from "react";
 
 import { Hub } from "../components/Hub";
-import { nextDrawerOpen, shouldAutoClose } from "../lib/capture-drawer";
+import { nextDrawerOpen } from "../lib/capture-drawer";
 import { handleForState, isResultsState } from "../lib/capture-status";
 import { setDrawerOpen } from "../lib/tauri";
 import { useOverlayState } from "../lib/use-overlay-state";
@@ -13,7 +13,7 @@ import { useStatusHistory } from "../lib/use-status-history";
 const SLIDE_MS = 200;
 
 export function CaptureDrawer() {
-  const { autosaved, error: bridgeError, state } = useOverlayState();
+  const { error: bridgeError, state } = useOverlayState();
   const prompts = useSettings().settings?.prompt_after_match ?? true;
   const { error: historyError, history } = useStatusHistory();
   const [open, setOpen] = useState(false);
@@ -29,19 +29,12 @@ export function CaptureDrawer() {
     if (state === null) return;
     const previous = previousState.current;
     previousState.current = state;
-    setOpen((current) => nextDrawerOpen(previous, state, current, prompts, autosaved));
-  }, [autosaved, prompts, state]);
+    setOpen((current) => nextDrawerOpen(previous, state, current, prompts));
+  }, [prompts, state]);
 
   useEffect(() => {
     if (!open) setFocusPaste(false);
   }, [open]);
-
-  // Close the moment a clipboard auto-save lands. This used to wait 8s behind a
-  // latching `engaged` flag, which the results screen's auto-focused paste box
-  // set on the first keystroke — so it never fired at all.
-  useEffect(() => {
-    if (shouldAutoClose({ autosaved, engaged: false, open, state })) setOpen(false);
-  }, [autosaved, open, state]);
 
   useEffect(() => {
     if (open) {

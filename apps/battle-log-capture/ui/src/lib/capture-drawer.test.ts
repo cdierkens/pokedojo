@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { nextDrawerOpen, shouldAutoClose } from "./capture-drawer";
+import { nextDrawerOpen } from "./capture-drawer";
 
 describe("nextDrawerOpen", () => {
   it("opens on entering the results screen", () => {
@@ -30,31 +30,18 @@ describe("nextDrawerOpen", () => {
     expect(nextDrawerOpen("InMatch", "Results", false, false)).toBe(false);
     expect(nextDrawerOpen("InMatch", "Results", true, false)).toBe(true);
   });
-  it("stays open after a clipboard auto-save so Undo is reachable", () => {
-    expect(nextDrawerOpen("Results", "Saved", true, true, true)).toBe(true);
-    expect(nextDrawerOpen("Results", "Saved", false, true, true)).toBe(false);
+  it("closes on save whether it came from the clipboard or a paste", () => {
+    // A saved log can always be deleted from the matches list, so nothing needs
+    // holding the drawer open, and the wait only kept it over the board.
+    expect(nextDrawerOpen("Results", "Saved", true, true)).toBe(false);
+  });
+  it("can be reopened after a save", () => {
+    // The close fires on the state transition, so a player who reopens the
+    // drawer on the same saved screen keeps it open. A predicate over `open`
+    // would slam it shut again immediately.
+    expect(nextDrawerOpen("Saved", "Saved", false, true)).toBe(false);
+    expect(nextDrawerOpen("Saved", "Saved", true, true)).toBe(true);
   });
 });
 
-describe("shouldAutoClose", () => {
-  const HELD = { autosaved: true, engaged: false, open: true, state: "Saved" };
 
-  it("closes as soon as a clipboard auto-save lands", () => {
-    expect(shouldAutoClose(HELD)).toBe(true);
-  });
-  it("does not close without a clipboard auto-save", () => {
-    // A manual save already closes the drawer via nextDrawerOpen.
-    expect(shouldAutoClose({ ...HELD, autosaved: false })).toBe(false);
-  });
-  it("does not close when the drawer is shut", () => {
-    expect(shouldAutoClose({ ...HELD, open: false })).toBe(false);
-  });
-  it("closes even while the player is mid-paste", () => {
-    // Nothing here needs protecting: a saved log can always be deleted from the
-    // matches list, so an interaction must not delay the close.
-    expect(shouldAutoClose({ ...HELD, engaged: true })).toBe(true);
-  });
-  it("stays shut until the save completes", () => {
-    expect(shouldAutoClose({ ...HELD, state: "Results" })).toBe(false);
-  });
-});

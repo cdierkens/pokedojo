@@ -46,16 +46,18 @@ pub fn battle_log_region() -> RelativeRect {
 /// header tab sits near y 0.06, so a lower band covers tab drift while still
 /// excluding the drawer.
 ///
-/// Measured on a 2560x1496 capture, back-to-back with the whole-frame sweep it
-/// replaces: 140.6ms versus 221.4ms, with the saving holding at 36-58% across
-/// three runs. The tighter `band-tight` candidate (x 0.30-0.70, y 0.70-0.92)
-/// measured 124.9ms, but it was not chosen: Vision's cost flattens well before
-/// full-frame size — a 1.5Mpx band and the 3.8Mpx whole frame both cost ~250ms —
-/// so the extra pixels of the wider band cost almost nothing, and margin is the
-/// entire purpose of a safety net.
+/// The rect below is the spec's proposal, not a measured placement: the cost of
+/// scanning *a* band is known, but this band's bounds have not yet been confirmed
+/// against a live results screen. Timings, measured on a 2560x1496 capture
+/// back-to-back with the whole-frame sweep this replaces: 140.6ms versus 221.4ms,
+/// holding at 36-58% across three runs. The tighter `band-tight` candidate
+/// (x 0.30-0.70, y 0.70-0.92) measured 124.9ms, but it was not chosen — Vision's
+/// cost flattens well before full-frame size (a 1.5Mpx band and the 3.8Mpx whole
+/// frame both cost ~250ms), so the wider band's extra pixels cost almost nothing
+/// and margin is the entire purpose of a safety net.
 ///
-/// Absolute OCR figures are not comparable across runs (Vision's cost varies
-/// with on-screen content); the back-to-back ratios are.
+/// Absolute OCR figures are not comparable across runs (Vision's cost varies with
+/// on-screen content); the back-to-back ratios are.
 pub fn battle_log_sweep_region() -> RelativeRect {
     RelativeRect { x0: 0.20, y0: 0.65, x1: 0.80, y1: 0.95 }
 }

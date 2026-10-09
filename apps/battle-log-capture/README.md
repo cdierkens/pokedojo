@@ -6,7 +6,7 @@ reads the screen — nothing is clicked in the game.
 
 ## Build the UI first
 
-`tauri.conf.json` points `frontendDist` at `../ui/dist`, which is build output
+`src-tauri/tauri.conf.json` points `frontendDist` at `../ui/dist`, which is build output
 and is not checked in. A fresh clone (or a fresh git worktree) has no `dist`, and
 `cargo build` fails inside `generate_context!` with a message that does not
 mention the UI. Always:
