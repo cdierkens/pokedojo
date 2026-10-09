@@ -1,8 +1,8 @@
 import { Button, Callout, cn } from "@pokedojo/ui";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Hub } from "../components/Hub";
-import { ENGAGED_GRACE_MS, nextDrawerOpen, shouldAutoClose } from "../lib/capture-drawer";
+import { nextDrawerOpen, shouldAutoClose } from "../lib/capture-drawer";
 import { handleForState, isResultsState } from "../lib/capture-status";
 import { setDrawerOpen } from "../lib/tauri";
 import { useOverlayState } from "../lib/use-overlay-state";
@@ -11,8 +11,6 @@ import { useStatusHistory } from "../lib/use-status-history";
 
 /** Matches the panel's `duration-200` slide. */
 const SLIDE_MS = 200;
-/** After a clipboard auto-save the drawer closes itself unless the player engages with it. */
-const AUTOSAVE_CLOSE_MS = 8000;
 
 export function CaptureDrawer() {
   const { autosaved, error: bridgeError, state } = useOverlayState();
@@ -25,12 +23,6 @@ export function CaptureDrawer() {
   const [mounted, setMounted] = useState(false);
   const [shown, setShown] = useState(false);
   const [resizeError, setResizeError] = useState<null | string>(null);
-  // Time-boxed, not latched: see `shouldAutoClose`. A single stray click must not
-  // disable auto-close for the rest of the drawer's life.
-  const engagedAt = useRef<null | number>(null);
-  const markEngaged = useCallback(() => {
-    engagedAt.current = Date.now();
-  }, []);
   const previousState = useRef<null | string>(null);
 
   useEffect(() => {
@@ -41,44 +33,14 @@ export function CaptureDrawer() {
   }, [autosaved, prompts, state]);
 
   useEffect(() => {
-    if (!open) {
-      engagedAt.current = null;
-      setFocusPaste(false);
-    }
+    if (!open) setFocusPaste(false);
   }, [open]);
 
-  // Arm the countdown on a clipboard auto-save. Deps deliberately exclude
-  // `state`: the engine moves off "Saved" as soon as the shield is dismissed or
-  // the match ends, and re-running this effect on that transition used to cancel
-  // the timer mid-flight and strand the drawer open.
-  const autoCloseArmed = useRef(false);
+  // Close the moment a clipboard auto-save lands. This used to wait 8s behind a
+  // latching `engaged` flag, which the results screen's auto-focused paste box
+  // set on the first keystroke — so it never fired at all.
   useEffect(() => {
-    if (shouldAutoClose({ autosaved, engaged: false, open, state })) {
-      autoCloseArmed.current = true;
-      return;
-    }
-    if (!open || !autosaved) autoCloseArmed.current = false;
-  }, [autosaved, open, state]);
-
-  useEffect(() => {
-    if (!autoCloseArmed.current || !open) return;
-    // Re-check on each tick rather than deciding once: an interaction inside the
-    // grace window defers the close rather than cancelling it, so the drawer still
-    // gets out of the way once the player stops touching it.
-    let timer = 0;
-    const tick = () => {
-      const idle = shouldAutoClose(
-        { autosaved, engaged: engagedAt.current !== null, interactedAtMs: engagedAt.current, open, state },
-        { nowMs: Date.now() },
-      );
-      if (idle) {
-        setOpen(false);
-        return;
-      }
-      timer = window.setTimeout(tick, ENGAGED_GRACE_MS);
-    };
-    timer = window.setTimeout(tick, AUTOSAVE_CLOSE_MS);
-    return () => window.clearTimeout(timer);
+    if (shouldAutoClose({ autosaved, engaged: false, open, state })) setOpen(false);
   }, [autosaved, open, state]);
 
   useEffect(() => {
@@ -144,8 +106,7 @@ export function CaptureDrawer() {
         // The click that opened the drawer must not land on whatever renders under the cursor.
         shown ? "translate-x-0" : "pointer-events-none -translate-x-full",
       )}
-      onKeyDown={markEngaged}
-      onPointerDown={markEngaged}
+
     >
       {resizeError !== null ? <Callout variant="critical">{resizeError}</Callout> : null}
       <div className="min-h-0 flex-1">

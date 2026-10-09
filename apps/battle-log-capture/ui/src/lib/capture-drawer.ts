@@ -1,11 +1,4 @@
-import { isResultsState } from "./capture-status";
-
-/**
- * How long after the player stops interacting the drawer may close itself.
- * Long enough to finish reading or undoing a save, short enough that the drawer
- * isn't still covering the board when the next match starts.
- */
-export const ENGAGED_GRACE_MS = 4_000;
+import { isResultsState, logSavedState } from "./capture-status";
 
 /** What the auto-close needs to know about the drawer right now. */
 export interface AutoCloseInput {
@@ -13,8 +6,6 @@ export interface AutoCloseInput {
   autosaved: boolean;
   /** The player has touched the drawer since it opened. */
   engaged: boolean;
-  /** When they last did, or `null` when unknown. */
-  interactedAtMs?: null | number;
   open: boolean;
   state: null | string;
 }
@@ -40,22 +31,18 @@ export function nextDrawerOpen(
 }
 
 /**
- * Whether the drawer should close itself after `AUTOSAVE_CLOSE_MS`.
+ * Whether the drawer should close itself now that the save is done.
  *
- * Only a clipboard auto-save arms this: a manual save already closes the drawer
- * through `nextDrawerOpen`, and this exists so Undo stays reachable first.
+ * The drawer shows a saving state while the clipboard watcher works, then gets
+ * out of the way the moment the log lands — no grace period. Nothing is lost by
+ * closing immediately: a saved log can always be deleted from the matches list,
+ * so the old time-boxed Undo button was protecting a capability that already
+ * exists permanently, at the cost of the drawer covering the board.
  *
- * `engaged` is time-boxed rather than latched. It used to latch, which meant the
- * results screen — which auto-focuses the paste box — disabled auto-close on the
- * player's first keystroke, so the drawer never closed after an auto-save. Time is
- * injected rather than read so this stays pure and testable.
+ * A manual save already closes the drawer through `nextDrawerOpen`, so only the
+ * clipboard path needs this.
  */
-export function shouldAutoClose(input: AutoCloseInput, now?: { nowMs: number }): boolean {
-  const { autosaved, engaged, interactedAtMs = null, open } = input;
-  if (!open || !autosaved) return false;
-  if (!engaged) return true;
-  // Engaged with no timestamp predates this logic; an unmeasurable interaction
-  // must not block the close forever.
-  if (now === undefined || interactedAtMs === null) return true;
-  return now.nowMs - interactedAtMs >= ENGAGED_GRACE_MS;
+export function shouldAutoClose(input: AutoCloseInput): boolean {
+  const { autosaved, open, state } = input;
+  return open && autosaved && logSavedState(state);
 }
