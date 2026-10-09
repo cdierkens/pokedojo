@@ -43,6 +43,11 @@ not speed up with optimisation; its per-call cost is large and varies with what
 is on screen, so debug and release land within each other's noise. Pick release
 for the smaller encoder and a faster rebuild-free start, not for a large OCR win.
 
+Vision's cost is also not proportional to crop size: the 512x150 region costs
+~33 ms, while a 1.5Mpx band and the 3.8Mpx whole frame both cost ~250 ms. The
+curve flattens well before full-frame size, which is why the safety-net sweep
+now reads a band — the whole frame's extra pixels were buying nothing.
+
 ## macOS permissions
 
 Screen Recording (to read the window) and Accessibility are requested on first

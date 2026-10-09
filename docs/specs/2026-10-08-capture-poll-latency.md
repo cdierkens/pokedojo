@@ -85,7 +85,33 @@ with a detected results screen.
 5. **Sweep cadence starts unchanged at 15.** The band is cheaper, so the same
    frequency is affordable. Re-tune only if measurement says otherwise.
 6. **Release is the play-mode build; debug stays the dev loop.** The 4–9x
-   spread is not a micro-optimization.
+   spread is not a micro-optimization — **but see the correction below: after
+   this change lands, the spread is largely gone.**
+
+## Correction after measurement (2026-10-09)
+
+Three bench runs of identical code produced region-only OCR medians of 32.9 ms,
+69.5 ms, and 34.1 ms, and full-frame medians of 190.7 ms, 221.4 ms, and 251.7 ms.
+**Vision's cost varies by more than 2x with on-screen content, so no OCR figure
+in the Problem table above can be compared across runs.** Those numbers remain
+valid as the *pre-change* snapshot that motivated the work; they are not a
+baseline to measure against.
+
+What repeated runs do support:
+
+- **Vision's cost saturates with crop size.** A 1.5Mpx band (~248 ms) costs the
+  same as the 3.8Mpx whole frame (~251 ms), while a 0.077Mpx region costs ~33 ms.
+  The whole-frame sweep's extra pixels were buying nothing, which is a stronger
+  argument for the band than the cost delta alone.
+- **The band is consistently cheaper than the frame it replaces** — 36%, 58%,
+  and 41% across three runs. The win is robust even though absolutes are not.
+- **The encoder is deterministic** and is the only safe cross-run figure:
+  6.3–6.9 ms for the full frame, 0.12 ms for the region.
+- **Decision 6's rationale is obsolete.** Debug's region OCR measured *faster*
+  than release's in one run; Vision is native and does not benefit from
+  optimization. Release is still the right play-mode build, but it now buys
+  ~2 ms per poll (the encoder), not 4–9x.
+- **Reducing OCR call count, not crop size, is the remaining lever.**
 
 ## Modules
 

@@ -25,11 +25,13 @@ use crate::settings::{self, SharedSettings};
 use crate::sink::{LogSink, SubmitError, SubmitOutcome};
 
 /// Sleep between polls while the game window exists. A poll costs one window
-/// lookup, one screen capture, and one region OCR. Vision carries a large fixed
-/// cost per OCR call — ~63ms on a 2560x1496 capture, fitted from the region and
-/// sweep-band timings — that is largely independent of crop size, so the encoder
-/// itself is negligible (0.12ms for the 512x150 region). Results therefore show
-/// roughly one poll period after the label renders.
+/// lookup, one screen capture, and one region OCR. Vision's cost is not
+/// proportional to crop size: a 512x150 region costs ~33ms while a 1.5Mpx band
+/// and a 3.8Mpx whole frame both cost ~250ms, so it flattens well before
+/// full-frame size. The encoder is therefore negligible (0.12ms for the
+/// 512x150 region) and shrinking the crop further buys almost nothing — the
+/// remaining lever is making fewer OCR calls. Results show roughly one poll
+/// period after the label renders.
 const POLL_FAST_MS: u64 = 50;
 const POLL_IDLE_MS: u64 = 1000;
 const POLL_PERMISSION_MS: u64 = 5000;
