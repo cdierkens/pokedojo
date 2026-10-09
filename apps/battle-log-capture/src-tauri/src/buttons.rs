@@ -40,6 +40,22 @@ pub fn battle_log_region() -> RelativeRect {
     RelativeRect { x0: 0.43, y0: 0.76, x1: 0.58, y1: 0.86 }
 }
 
+/// Safety-net region for the results-screen Battle Log tab, as fractions of the
+/// captured frame. Used by the periodic sweep in place of a whole-frame OCR:
+/// the measured tab box sits at x 0.43-0.58, y 0.76-0.86 and the open drawer's
+/// header tab sits near y 0.06, so a lower band covers tab drift while still
+/// excluding the drawer.
+///
+/// Measured on a 2560x1496 capture (release, back-to-back with the whole-frame
+/// sweep it replaces): 140.6ms versus 221.4ms, a 36% saving. The wider
+/// `band-tight` candidate (x 0.30-0.70, y 0.70-0.92) measured 124.9ms, but the
+/// extra 16ms is not worth giving up margin: Vision costs ~63ms fixed per OCR
+/// call regardless of crop size, so the poll is already dominated by call
+/// overhead rather than pixels.
+pub fn battle_log_sweep_region() -> RelativeRect {
+    RelativeRect { x0: 0.20, y0: 0.65, x1: 0.80, y1: 0.95 }
+}
+
 /// Region of the results screen where the Continue button label renders, as
 /// fractions of the captured frame. Measured live: "CONTINUE" at x 0.470–0.531,
 /// y 0.939–0.961 of a 2560x1496 capture; padded so localized labels still fit.
@@ -70,6 +86,28 @@ mod tests {
         let needles = continue_needles();
         assert!(needles.iter().any(|n| n == "Continue"));
         assert!(needles.iter().any(|n| n == "Fortfahren"));
+    }
+
+    #[test]
+    fn sweep_band_contains_the_measured_tab_box() {
+        let tab = battle_log_region();
+        let band = battle_log_sweep_region();
+        assert!(band.x0 <= tab.x0 && band.x1 >= tab.x1);
+        assert!(band.y0 <= tab.y0 && band.y1 >= tab.y1);
+    }
+
+    #[test]
+    fn sweep_band_excludes_the_drawer_header() {
+        // The open drawer's own "Battle Log" title renders near the top of the
+        // window (~y 0.06); the band must start well below it.
+        assert!(battle_log_sweep_region().y0 > 0.5);
+    }
+
+    #[test]
+    fn sweep_band_is_far_smaller_than_the_frame() {
+        let band = battle_log_sweep_region();
+        let area = (band.x1 - band.x0) * (band.y1 - band.y0);
+        assert!(area < 0.25, "band covers {:.1}% of the frame", area * 100.0);
     }
 
     #[test]
