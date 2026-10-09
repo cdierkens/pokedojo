@@ -155,6 +155,13 @@ External APIs ──→ Source ──→ BigQuery (raw_items) ──→ Transfor
   PTCG Live window, shown only while the game is the active window. It holds everything the app
   does (saving this match's battle log, past matches, settings); on the results screen, saving
   comes first. _Avoid:_ "capture tab", "widget", "popup".
+- **Input observation**: Reading the player's mouse state — position, button held — to decide how
+  the app's own overlay behaves (e.g. collapsing the capture drawer on a click outside it). Purely
+  read-only: the game receives every click as if the app were closed. Distinct from input
+  synthesis, which the app never does. _Avoid:_ "automation" (that means acting *in* the game, and
+  is forbidden), "clicking" (the app clicks nothing), "monitoring" (implies observation beyond the
+  app's own UI). Bounded: observed only while the drawer is expanded, for dismissing that drawer
+  and nothing else.
 - **Continue shield**: The overlay that covers the results screen's Continue button until a
   battle log is saved or the player skips it. _Avoid:_ "blocker", "lock".
 - **Match-end cue**: A visual signal that a match has just ended, seen before the results screen
