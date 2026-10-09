@@ -60,6 +60,19 @@ fn main() {
     let region = crop(&frame, 0.40, 0.76, 0.60, 0.86);
     println!("region size: {}x{}", region.width, region.height);
 
+    // Positive control. The needle counts below are ambiguous on their own:
+    // "0 matches" looks the same whether Vision decoded our BMP correctly and
+    // simply found no "BATTLE LOG", or whether the BMP is garbage and Vision
+    // sees nothing at all. This asks for any recognized string containing an
+    // "e", which any real screen will have, so a non-zero count proves the
+    // encoder produces something Vision can actually read.
+    let control = vec!["e".to_string()];
+    let control_hits = ocr.find_text_containing(&frame, &control).len();
+    println!("vision control (any text with an 'e'): {} hits", control_hits);
+    if control_hits == 0 {
+        println!("  !! Vision read NOTHING — the BMP encoder is not producing a decodable image");
+    }
+
     // Our own encode cost, isolated from Vision's content-dependent variance.
     println!("encode full  ({}x{}): median {:.2} ms", frame.width, frame.height, median_encode_ms(&frame));
     println!("encode region({}x{}): median {:.2} ms", region.width, region.height, median_encode_ms(&region));
