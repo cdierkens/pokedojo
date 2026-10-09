@@ -157,6 +157,14 @@ External APIs ──→ Source ──→ BigQuery (raw_items) ──→ Transfor
   comes first. _Avoid:_ "capture tab", "widget", "popup".
 - **Continue shield**: The overlay that covers the results screen's Continue button until a
   battle log is saved or the player skips it. _Avoid:_ "blocker", "lock".
+- **Match-end cue** *(planned — Phase 2, not built)*: A visual signal that a match has just
+  ended, seen before the results screen renders (the end-of-match avatar). It would arm capture so
+  the results screen is caught as soon as it appears. Being artwork rather than a label, it reads
+  the same in every language — which is what would make it worth adding alongside the localized
+  results-tab check. Unspecified so far: whether the avatar holds still while the box text rotates
+  decides template matching versus something else. _Avoid:_ "poll trigger" (capture polls
+  continuously; a cue never starts polling), "results detection" (that is the label check a cue
+  would precede).
 - **Format**: A top-level legality dimension a player selects (Standard, Expanded, GLC, …). Every card pool, search index, and legality check is parameterized by format via `isLegal(card, format)` in `packages/logic` — never a hardcoded mark threshold at call sites. Deck-level format rules (GLC singleton/one-type/ban list) live in deck tooling, not in card search. Only Standard is populated today. _Avoid:_ "mode", "rotation" (rotation is the *event* that changes Standard's pool).
 - **Standard rotation**: Only cards with certain regulation marks are legal in Standard format. Drives deck checker legality.
 - **Regulation mark**: Letter printed on modern cards (D, E, F, G, H, I, J) determining format legality. Standard currently allows H+. Cards with no mark (e.g. Classic Collection reprints) are never Standard-legal.
