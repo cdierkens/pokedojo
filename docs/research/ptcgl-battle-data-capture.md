@@ -71,7 +71,7 @@ evidence from decompiled code, not a first-party statement · **[unverified]** =
   subscribing to `HierarchyChangedEventSystem.OnPhaseAdded / OnPhaseUpdated /
   OnMainEntriesAdded / OnSubEntryAdded`. **[verified — decompiled]**
 - `BattleLogExporter.ExportBattleLog(IEnumerable<IBattleLogData>)` walks that tree and writes
-  the exact text format this repo's `packages/logic/src/game-log/parse-battle-log.ts` already
+  the exact text format this repo's battle-log parser already
   inverts (phases → main entries → `- ` sub entries → `   • ` sub-strings, blank lines
   between phases). It exposes a static `event Action<string> OnExport`. **[verified — decompiled]**
 
@@ -245,9 +245,10 @@ maintenance burden. **[verified — codesign + attach attempt + strings]**
    `docs/specs/battle-log-capture-overlay.md` and
    `docs/adr/0013-battle-log-capture-overlay-no-automation.md`.
 3. **Hardening path B — template grounding.** Extract the 227 shipped `blog_loc_*` keys from
-   `localization-cache/` into a template bundle for `parse-battle-log.ts`, so locale additions
+   `localization-cache/` into a template bundle for the battle-log parser, so locale additions
    and patch re-phrasings are verified against game-shipped data instead of hand-maintained
-   regexes.
+   regexes. (The bundle now ships inside `@dierkens.dev/ptcgl-battle-log-parser`; PokeDojo's
+   own copy and its extraction tooling were retired in ADR 0014.)
 4. **Wire capture is viable for personal/research use only.** Per-process mitmproxy capture
    (§2.4) yields the full structured match stream with zero clicks and a clean match-end
    signal. It is a poor fit to ship: it needs a user-installed root CA and network-extension

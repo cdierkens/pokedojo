@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { parseBattleLog } from "./parse-battle-log.js";
-import { deriveGameSummary } from "./summary.js";
+import { parseBattleLog } from "./npm-adapter.js";
+import { deriveGameSummary } from "./npm-adapter.js";
 
 const SAMPLE_LOG = readFileSync(
   fileURLToPath(new URL("./__tests__/fixtures/slowking-vs-beedrill.log", import.meta.url)),

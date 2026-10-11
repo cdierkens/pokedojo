@@ -5,9 +5,9 @@ import { Effect, Either, Option } from "effect";
 import type { ArchetypeDetectionProfile } from "../game-log/detect-archetype.js";
 
 import { collectOpponentCardNames, detectOpponentArchetype } from "../game-log/detect-archetype.js";
-import { detectPlayers } from "../game-log/detect-players.js";
-import { parseBattleLog } from "../game-log/parse-battle-log.js";
-import { deriveGameSummary } from "../game-log/summary.js";
+import { detectPlayers } from "../game-log/npm-adapter.js";
+import { parseBattleLog } from "../game-log/npm-adapter.js";
+import { deriveGameSummary } from "../game-log/npm-adapter.js";
 
 /**
  * Re-derive a stored game's players, summary and detected archetype from

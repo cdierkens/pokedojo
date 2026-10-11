@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { collectOpponentCardNames, CONFIDENCE_THRESHOLD, detectOpponentArchetype } from "./detect-archetype.js";
-import { parseBattleLog } from "./parse-battle-log.js";
+import { parseBattleLog } from "./npm-adapter.js";
 
 const LOG_WITH_OPPONENT_CARDS = `Setup
 Izunzun chose tails for the opening coin flip.
