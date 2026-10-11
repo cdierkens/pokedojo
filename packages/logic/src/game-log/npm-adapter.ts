@@ -3,10 +3,17 @@
  * PokeDojo's Effect-based API. See ADR 0014.
  *
  * This is the only file that knows the npm package exists. It converts
- * `Result` → `Effect`/`Either` at the boundary and maps the npm AST
- * (discriminated-union `Phase`) to PokeDojo's flat `Phase` struct.
- * The mapping is lossless: `side: "self"` → `battlePhase: "Player"`,
- * `side: "opponent"` → `battlePhase: "Opponent"`.
+ * `Result` → `Effect`/`Either` at the boundary and projects npm's
+ * discriminated-union `Phase` onto PokeDojo's flat `Phase` struct:
+ * `side: "self"` → `battlePhase: "Player"`, `side: "opponent"` →
+ * `battlePhase: "Opponent"`, and Setup/Checkup map onto themselves.
+ *
+ * This is a **projection, not a lossless round-trip**: `mapPhase` drops
+ * `TurnPhase.playerName` and `sideSource`, and the reverse `unmapPhase` has to
+ * re-derive `playerName` by matching the title against all 7 locale bundles —
+ * which is why the custom-matcher path degrades (see below). Nothing in
+ * PokeDojo reads those two fields, so no information PokeDojo actually uses
+ * is lost.
  *
  * `analyzeBattleLog` works entirely in npm-land — it calls npm's parse,
  * detectPlayers, and deriveGameSummary directly on the npm AST, avoiding

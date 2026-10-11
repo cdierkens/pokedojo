@@ -1,6 +1,6 @@
 # ADR 0014: Consume `@dierkens.dev/ptcgl-battle-log-parser`
 
-- **Status:** Proposed (2026-10-10)
+- **Status:** Accepted (2026-10-11)
 - **Author:** cdierkens
 
 ## Context
@@ -19,11 +19,12 @@ sync by hand:
    `playerName`, `displayTurnNumber`.
 
 The npm package is the canonical published artifact: it is MIT, public, has a
-frozen two-tier API contract (ADR-0005 in that repo), 7 locales with
+frozen two-tier API contract (ADR-0002 in that repo), 7 locales with
 auto-detection, and a 100%-pinned export surface enforced by a test. The
 internal copy is private, Effect-bound, and has drifted behind (it still uses
 the old `battlePhase` string union that the npm package deliberately replaced
-with a `kind`/`side` discriminated union — a design fix, not a regression).
+with a `kind`/`side` discriminated union — see ADR-0005 there — a design fix,
+not a regression).
 
 No ADR existed for making PokeDojo consume the npm package. This ADR proposes
 the migration path.
@@ -32,7 +33,7 @@ the migration path.
 
 | # | Tension | Detail |
 |---|---|---|
-| 1 | **AST shape** | `battlePhase: "Player"\|"Opponent"` vs. `kind: "Turn"` + `side: "self"\|"opponent"`. Lossless mapping: `side: "self"` → `"Player"`, `side: "opponent"` → `"Opponent"`. |
+| 1 | **AST shape** | `battlePhase: "Player"\|"Opponent"` vs. `kind: "Turn"` + `side: "self"\|"opponent"`. Projection: `side: "self"` → `"Player"`, `side: "opponent"` → `"Opponent"`. |
 | 2 | **Effect vs. Result** | PokeDojo is Effect-mandatory. npm is `Result`-only. Every consumer uses `yield* parseBattleLog(…)` inside `Effect.gen`. |
 | 3 | **`detect-archetype`** | PokeDojo-specific; operates on the parsed AST + Firestore archetype profiles. Not in npm. |
 | 4 | **`feat/game-parser-v2` worktree** | A competing rewrite (lexer → parser combinators → Game IR) that deleted `game-log/` entirely. Stale vs. `main`, diverged. If it lands, this migration is moot. |
