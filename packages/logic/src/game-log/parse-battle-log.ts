@@ -4,5 +4,4 @@
  * working through Phase 2. Deleted in Phase 4.
  */
 
-export { parseBattleLog, type ParseBattleLogOptions } from "./npm-adapter.js";
-export { UnmatchedBattleLogLineError } from "@dierkens.dev/ptcgl-battle-log-parser";
+export { parseBattleLog, type ParseBattleLogOptions, UnmatchedBattleLogLineError } from "./npm-adapter.js";

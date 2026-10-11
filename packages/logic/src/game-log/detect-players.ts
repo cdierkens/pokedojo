@@ -4,5 +4,4 @@
  * working through Phase 2. Deleted in Phase 4.
  */
 
-export { detectPlayers, type DetectedPlayers } from "./npm-adapter.js";
-export { PlayerDetectionError } from "@dierkens.dev/ptcgl-battle-log-parser";
+export { detectPlayers, type DetectedPlayers, PlayerDetectionError } from "./npm-adapter.js";
