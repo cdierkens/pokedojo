@@ -117,6 +117,10 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 | [001 — Stack & Rules](adr/001-stack-and-rules.md) | Monorepo, Remix, Tailwind, AlloyDB → Firestore |
 | [002 — Educational Logic](adr/002-educational-logic.md) | Scenario-first model, sequencing audits |
 | [003 — Slice 1 Spec](adr/003-slice-1-spec.md) | Foundation: monorepo structure, shared config, UI library |
+| [0014 — Consume npm battle-log parser](adr/0014-consume-npm-battle-log-parser.md) | `@dierkens.dev/ptcgl-battle-log-parser` behind an Effect adapter |
+
+> Only the ADRs above are indexed here. The full, authoritative list is the
+> `docs/adr/` directory itself — check it before assuming no ADR exists.
 
 ### Technical Specs
 

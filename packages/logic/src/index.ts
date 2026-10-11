@@ -12,7 +12,6 @@ export * from "./dojo/index.js";
 export * from "./format/index.js";
 export * from "./game-log/detect-archetype.js";
 export * from "./game-log/npm-adapter.js";
-export * from "./game-log/template-matcher.js";
 export * from "./glossary.js";
 export * from "./kata-audit/index.js";
 export * from "./scenario-player/index.js";

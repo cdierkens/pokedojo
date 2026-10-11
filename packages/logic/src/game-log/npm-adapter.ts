@@ -30,6 +30,7 @@ import type {
 import {
   type BlogLocale,
   blogTemplateMatchers,
+  detectBattleLogLanguage,
   type BattleLog as NpmBattleLog,
   deriveGameSummary as npmDeriveGameSummary,
   detectPlayers as npmDetectPlayers,
@@ -47,8 +48,6 @@ export interface DetectedPlayers {
   readonly localPlayerName: string;
   readonly opponentName: string;
 }
-
-import { detectBattleLogLanguage } from "./template-matcher.js";
 
 // ── AST mapping: npm → PokeDojo ──────────────────────────────────────────────
 
@@ -259,6 +258,27 @@ export const analyzeBattleLog = (
 
     return { archetype: null, locale, opponentName, playerName, summary };
   });
+
+// ── Tier-2 template API re-exports ───────────────────────────────────────────
+// PokeDojo's own template-matcher module and its 7 locale bundles are gone
+// (ADR 0014 Phase 4). These pass through so `@pokedojo/logic` consumers that
+// reached them via the package root keep working. Tier-2 in the npm package's
+// two-tier contract: public and stable, but outside the Tier-1 promise.
+// See ptcgl-battle-log-parser docs/adr/0002-two-tier-api-contract.md.
+
+export {
+  ALL_BLOG_LOCALES,
+  type BlogLocale,
+  blogTemplateBundles,
+  blogTemplateMatchers,
+  compileTemplate,
+  createTemplateMatcher,
+  detectBattleLogLanguage,
+  type TemplateBundle,
+  type TemplateEntry,
+  type TemplateMatch,
+  type TemplateMatcher,
+} from "@dierkens.dev/ptcgl-battle-log-parser";
 
 /**
  * Duplicates npm's `opponentNameOf` (detect-players.ts:74–79), which is

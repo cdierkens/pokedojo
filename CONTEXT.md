@@ -147,7 +147,9 @@ External APIs ──→ Source ──→ BigQuery (raw_items) ──→ Transfor
 
 - **Battle log**: The per-match play-by-play text PTCG Live renders on the player's machine and
   copies to the clipboard when they click Export; it is never stored on disk or sent over the
-  network. _Avoid:_ "replay", "match history" (PTCG Live has neither).
+  network. Parsed by `@dierkens.dev/ptcgl-battle-log-parser` (MIT, 7 locales), bridged into
+  Effect at `packages/logic/src/game-log/npm-adapter.ts` — see ADR 0014. _Avoid:_ "replay",
+  "match history" (PTCG Live has neither).
 - **Battle-log capture**: Saving a battle log for analysis by having the player export it and
   paste it into the **capture drawer**; nothing in the game is clicked or automated for them.
   _Avoid:_ treating network interception or game modding as capture sources for shipped features.

@@ -1,6 +1,6 @@
 # Technical Spec — npm Battle-Log Parser Adapter
 
-**Date:** 2026-10-10 · **Status:** Draft · **Scope:** `packages/logic`
+**Date:** 2026-10-10 · **Status:** Implemented (2026-10-11) · **Scope:** `packages/logic`
 **See:** [ADR 0014](../adr/0014-consume-npm-battle-log-parser.md)
 
 ## Problem
@@ -327,13 +327,18 @@ third-party deps use caret. (This is the existing convention for `xstate`.)
 12. Update `parse-battle-log.test.ts` assertions if any depend on npm-specific
     error messages.
 
-### Phase 4 — Cleanup
+### Phase 4 — Cleanup ✅ (2026-10-11)
 
-13. Remove `template-matcher.ts`'s locale bundles (npm's are used internally
-    by the adapter).
-14. Remove `Schema as S` imports from game-log modules.
-15. Remove the old `parse-battle-log.ts`, `detect-players.ts`, `summary.ts`,
-    `analyze-battle-log.ts` files (now empty re-exports).
+13. ~~Remove `template-matcher.ts`'s locale bundles~~ — **superseded:** the
+    whole module was deleted instead, along with its 7 bundles and its
+    `locale.test.ts` / `template-matcher.test.ts` suites (npm's own 53+22
+    locale/matcher tests cover the same ground). The adapter re-exports
+    npm's Tier-2 template API so `@pokedojo/logic` consumers keep working.
+14. ~~Remove `Schema as S` imports from game-log modules~~ — moot: every
+    module that imported them is deleted. `game-log/` now contains only
+    `npm-adapter.ts`, `detect-archetype.ts`, and tests.
+15. ~~Remove the old modules~~ — done. Additionally `refresh-game.ts` and
+    all game-log tests were re-pointed at `npm-adapter.ts`.
 16. Update `docs/INDEX.md` and `CONTEXT.md` to note the npm dependency.
 
 ## Risks

@@ -1,8 +1,8 @@
 import { Effect, Either } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { detectPlayers } from "./detect-players.js";
-import { parseBattleLog } from "./parse-battle-log.js";
+import { detectPlayers } from "./npm-adapter.js";
+import { parseBattleLog } from "./npm-adapter.js";
 
 const NORMAL_LOG = `Setup
 Izunzun chose tails for the opening coin flip.
