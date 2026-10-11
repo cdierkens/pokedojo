@@ -638,6 +638,9 @@ importers:
 
   packages/logic:
     dependencies:
+      '@dierkens.dev/ptcgl-battle-log-parser':
+        specifier: ^1.1.0
+        version: 1.1.0
       '@pokedojo/types':
         specifier: workspace:*
         version: link:../types
@@ -1092,6 +1095,10 @@ packages:
 
   '@dabh/diagnostics@2.0.8':
     resolution: {integrity: sha512-R4MSXTVnuMzGD7bzHdW2ZhhdPC/igELENcq5IjEverBvq5hn1SXCWcsi6eSsdWP0/Ur+SItRRjAktmdoX/8R/Q==}
+
+  '@dierkens.dev/ptcgl-battle-log-parser@1.1.0':
+    resolution: {integrity: sha512-6vmKndI5zAfBjGfAsGjkmIQcyXqVFBgwX7zqIq4JqMGePx6L//pvGIVMzBU26ttIIf7URE3LHXYv67Wl0EJiQA==}
+    engines: {node: '>=22.12.0'}
 
   '@effect-patterns/ep-cli@0.4.0':
     resolution: {integrity: sha512-2702S7Je45lBFP0D+1dxraByMmN4yQyzuxoPX6R/VUcY9mkc0ZHJRJiDvIJFS4jLFKzbjEDteycROy/p2ihlrQ==}
@@ -9487,6 +9494,8 @@ snapshots:
       '@so-ric/colorspace': 1.1.6
       enabled: 2.0.0
       kuler: 2.0.0
+
+  '@dierkens.dev/ptcgl-battle-log-parser@1.1.0': {}
 
   '@effect-patterns/ep-cli@0.4.0(@effect/experimental@0.60.0(@effect/platform@0.96.1(effect@3.21.2))(effect@3.21.2))(@effect/printer-ansi@0.49.0(@effect/typeclass@0.40.0(effect@3.21.2))(effect@3.21.2))(@effect/printer@0.49.0(@effect/typeclass@0.40.0(effect@3.21.2))(effect@3.21.2))(@effect/schema@0.75.5(effect@3.21.2))(@effect/workflow@0.18.1(@effect/experimental@0.60.0(@effect/platform@0.96.1(effect@3.21.2))(effect@3.21.2))(@effect/platform@0.96.1(effect@3.21.2))(@effect/rpc@0.73.2(@effect/platform@0.94.5(effect@3.21.2))(effect@3.21.2))(effect@3.21.2))(@types/react@19.2.15)(zod@3.25.76)':
     dependencies:
