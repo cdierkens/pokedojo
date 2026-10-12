@@ -11,6 +11,7 @@ export * from "./decklist/index.js";
 export * from "./dojo/index.js";
 export * from "./format/index.js";
 export * from "./game-log/detect-archetype.js";
+export * from "./game-log/normalize-battle-log.js";
 export * from "./game-log/npm-adapter.js";
 export * from "./glossary.js";
 export * from "./kata-audit/index.js";
