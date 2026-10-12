@@ -1,5 +1,7 @@
 # Battle-log Capture Overlay — Implementation Plan
 
+> **Moved (2026-10-12):** the capture app now lives in [cdierkens/ptcgl-battle-log-capture](https://github.com/cdierkens/ptcgl-battle-log-capture). This document is history; that repo's specs and ADRs are current.
+
 > **Spec:** `docs/specs/battle-log-capture-overlay.md` · **ADR:** `docs/adr/0013-battle-log-capture-overlay-no-automation.md`
 > **Branch:** `feat/capture-overlay` (worktree `.worktrees/feat/capture-overlay`)
 

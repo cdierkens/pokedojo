@@ -1,5 +1,7 @@
 # Battle-log capture: player-driven overlay, no game automation
 
+> **Moved (2026-10-12):** the capture app now lives in [cdierkens/ptcgl-battle-log-capture](https://github.com/cdierkens/ptcgl-battle-log-capture). This document is history; that repo's specs and ADRs are current.
+
 **Status:** accepted · amends `0012-battle-log-capture-clipboard-pipeline.md`
 
 The capture app's auto-pilot (OCR → click Battle Log → Export → Confirm → Continue via

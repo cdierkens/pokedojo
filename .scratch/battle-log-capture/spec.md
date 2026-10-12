@@ -1,5 +1,7 @@
 # Automatic PTCG Live Battle-Log Capture (Tauri app + Effect CLI)
 
+> **Moved (2026-10-12):** the capture app now lives in [cdierkens/ptcgl-battle-log-capture](https://github.com/cdierkens/ptcgl-battle-log-capture). This document is history; that repo's specs and ADRs are current.
+
 ## Problem Statement
 
 PokeDojo already has a complete battle-log parser (`parseBattleLog`, `deriveGameSummary`, `detectPlayers`, `detectArchetype`, multi-locale `detectBattleLogLanguage`), but there is no way to get a log off a player's machine automatically. Pokémon TCG Live only exports the battle log to the OS clipboard via a manual "Export/Copy" button on the match-results screen. It is not written to disk (verified), and it is gone for good after pressing Continue. Players autopilot past the button and lose the record they wanted to review.

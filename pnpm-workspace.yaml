@@ -1,6 +1,5 @@
 packages:
   - 'apps/*'
-  - 'apps/battle-log-capture/ui'
   - 'packages/*'
   - 'infra'
   - 'scripts'
