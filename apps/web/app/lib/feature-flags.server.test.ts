@@ -54,6 +54,17 @@ describe("feature-flags.server", () => {
       expect(await isEnabled("academy", request)).toBe(true);
       expect(await isEnabled("card-search", request)).toBe(true);
     });
+
+    it("gates tracker-sync: off in production, on for dev hosts", async () => {
+      process.env.POKEDOJO_ENV = "production";
+      process.env.NODE_ENV = "production";
+      const { isEnabled, requireFlag } = await import("./feature-flags.server");
+      expect(await isEnabled("tracker-sync", new Request("https://pokedojo.com/api/battle-logs"))).toBe(false);
+      expect(await isEnabled("tracker-sync", new Request("https://dev.pokedojo.pro/api/battle-logs"))).toBe(true);
+      await expect(requireFlag("tracker-sync", new Request("https://pokedojo.com/account/tracker"))).rejects.toMatchObject({
+        status: 404,
+      });
+    });
   });
 
   describe("requireFlag", () => {
