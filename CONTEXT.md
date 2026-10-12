@@ -152,7 +152,7 @@ External APIs ──→ Source ──→ BigQuery (raw_items) ──→ Transfor
   "match history" (PTCG Live has neither).
 - **Battle-log capture**: Saving a battle log for analysis. It lives in the standalone PTCGL Tracker
   app ([cdierkens/ptcgl-battle-log-capture](https://github.com/cdierkens/ptcgl-battle-log-capture));
-  its glossary owns the capture terms (capture drawer, Continue shield, match-end cue).
+  its glossary owns the capture terms (capture drawer, Continue shield).
 - **Format**: A top-level legality dimension a player selects (Standard, Expanded, GLC, …). Every card pool, search index, and legality check is parameterized by format via `isLegal(card, format)` in `packages/logic` — never a hardcoded mark threshold at call sites. Deck-level format rules (GLC singleton/one-type/ban list) live in deck tooling, not in card search. Only Standard is populated today. _Avoid:_ "mode", "rotation" (rotation is the *event* that changes Standard's pool).
 - **Standard rotation**: Only cards with certain regulation marks are legal in Standard format. Drives deck checker legality.
 - **Regulation mark**: Letter printed on modern cards (D, E, F, G, H, I, J) determining format legality. Standard currently allows H+. Cards with no mark (e.g. Classic Collection reprints) are never Standard-legal.
