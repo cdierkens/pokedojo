@@ -31,7 +31,7 @@
 | ✅ 3 | Normalising battle logs | logic |
 | ✅ 4a | Moving `collectPlayerNames` into logic | logic, web |
 | ✅ 4b | Building the synced-log preview | logic |
-| 5 | `SyncedLogStore` interface + in-memory implementation | logic |
+| ✅ 5 | `SyncedLogStore` interface + in-memory implementation | logic |
 | 6 | `TrackerTokenStore` interface + in-memory implementation | logic |
 | 7 | Firestore `SyncedLogStore` | db |
 | 8 | Firestore `TrackerTokenStore` | db |
