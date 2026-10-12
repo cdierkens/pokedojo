@@ -1,5 +1,7 @@
 # Battle-log capture — discover-mode calibration + template-matched Export anchor
 
+> **Moved (2026-10-12):** the capture app now lives in [cdierkens/ptcgl-battle-log-capture](https://github.com/cdierkens/ptcgl-battle-log-capture). This document is history; that repo's specs and ADRs are current.
+
 **Status:** Draft
 **Date:** 2026-09-29
 **Supersedes/extends:** `apps/battle-log-capture` (the Tauri capture engine, `b45fade9`/`6022643e`)

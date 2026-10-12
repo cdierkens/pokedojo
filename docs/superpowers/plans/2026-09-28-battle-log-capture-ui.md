@@ -1,5 +1,7 @@
 # Battle Log Capture — Real UI — Implementation Plan
 
+> **Moved (2026-10-12):** the capture app now lives in [cdierkens/ptcgl-battle-log-capture](https://github.com/cdierkens/ptcgl-battle-log-capture). This document is history; that repo's specs and ADRs are current.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Replace the battle-log-capture placeholder frontend with a real React UI on `@pokedojo/ui` (live status panel, captured-logs browser/viewer, start/stop), plus three new Tauri backend commands and an engine start/stop gate.
