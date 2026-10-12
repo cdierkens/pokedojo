@@ -97,7 +97,8 @@ TrackerTokenSchema = S.Struct({
 ```
 
 Path: `trackerTokens/{id}`. Rate-limit windows: `trackerTokens/{id}/windows/{yyyymmddhh}`
-`{ count }`. Revoking deletes the token doc and its windows. The tracker's own
+`{ count }`. Revoking deletes the token doc and its windows (`recursiveDelete`).
+Windows are not pruned otherwise. A Firestore TTL policy can be added later if they pile up. The tracker's own
 token is never stored.
 
 `firestore.rules` doesn't change: deny-all already covers both new paths, and
@@ -106,8 +107,9 @@ access goes through the admin SDK.
 ### Normalisation and key (`packages/logic/src/game-log/normalize-battle-log.ts`)
 
 Pure: `normalizeBattleLog(raw)` splits on `\r?\n`, strips trailing whitespace
-from each line, drops blank lines, joins with `\n`, and trims. This exactly
-mirrors what `parseBattleLog` ignores. The key is
+from each line, drops blank lines, and joins with `\n`. Leading whitespace is
+kept because the parser treats it as meaningful (it marks sub-entries), so there
+is no whole-string trim. This exactly mirrors what `parseBattleLog` ignores. The key is
 `sha256(normalizeBattleLog(raw))` as hex, computed in `apps/web` with `node:crypto`
 (`logic` stays platform-free). The stored `rawLog` is the **original** text,
 not the normalised form.
@@ -175,7 +177,8 @@ Program (`features/tracker-sync/receive-battle-log.ts`, an `Effect.gen`):
    stream (a missing or lying length still stops at 256 KB) → `PayloadTooLargeError`.
 4. `Schema.decodeUnknown(EnvelopeV1Schema)` → `EnvelopeError`. The envelope:
    `schemaVersion: Literal(1)`, `log: NonEmptyString` (after trim), `playerName:
-   optional(String)`, `savedAt: DateFromString` (RFC 3339), `appVersion: String`.
+   optional(String)`, `savedAt: Schema.Date` (the tracker sends RFC 3339; any parseable
+   date is accepted), `appVersion: String`.
    Excess properties are ignored, so the tracker can add fields.
 5. `logKey = sha256(normalizeBattleLog(log))`.
 6. `store.get(logKey)`: if it exists, return **200** `{ id, status }`, with no further work.
@@ -187,11 +190,12 @@ Program (`features/tracker-sync/receive-battle-log.ts`, an `Effect.gen`):
      `detectPlayers`. If that's ambiguous, `localPlayerName: null`. A `playerName` that isn't in the log
      is kept on the record but not trusted.
    - When the side is known: `deriveGameSummary` for the winner, and `detectOpponentArchetype`
-     (from the `archetype_profiles` read model) for the archetype.
+     (from the `archetype_profiles` read model) for the archetype. If the profiles
+     fail to load, the archetype is null and a warning is logged. The log is still stored.
 9. `store.create(...)` with `status: "pending", origin: "tracker"` and `savedAt = min(envelope.savedAt, now)`.
    It returns **201** `{ id, status: "pending" }`, or 200 if a concurrent post won the race.
 
-Errors map to HTTP status in one place (`Effect.catchTags`), and responses are JSON
+Errors map to HTTP status in one place (an exhaustive match on the error tag), and responses are JSON
 `{ error: <tag>, reason? }`. Nothing is written for a rejected request.
 
 ## Write paths in the Workshop
