@@ -1,0 +1,89 @@
+// @vitest-environment node
+import { Effect } from "effect";
+import { describe, expect, it } from "vitest";
+
+import { decodeEnvelope, MAX_BODY_BYTES, readCappedBody } from "./envelope";
+
+const envelope = {
+  appVersion: "1.4.0",
+  log: "Setup\ncdierkens won the coin toss.\n",
+  playerName: "cdierkens",
+  savedAt: "2026-10-12T14:00:00Z",
+  schemaVersion: 1,
+};
+
+const source = (text: string, headers: Record<string, string> = {}) => ({
+  body: new Response(text).body,
+  headers: new Headers(headers),
+});
+
+const decode = (value: unknown) =>
+  Effect.runPromise(Effect.either(decodeEnvelope(typeof value === "string" ? value : JSON.stringify(value))));
+
+describe("decodeEnvelope", () => {
+  it("decodes a v1 envelope and converts savedAt to a Date", async () => {
+    const result = await decode(envelope);
+    expect(result).toMatchObject({
+      _tag: "Right",
+      right: { appVersion: "1.4.0", log: envelope.log, playerName: "cdierkens", schemaVersion: 1 },
+    });
+    if (result._tag === "Right") expect(result.right.savedAt.getTime()).toBe(Date.UTC(2026, 9, 12, 14));
+  });
+
+  it("ignores unknown properties and allows a missing playerName", async () => {
+    const result = await decode({
+      appVersion: envelope.appVersion,
+      extra: true,
+      log: envelope.log,
+      savedAt: envelope.savedAt,
+      schemaVersion: 1,
+    });
+    expect(result).toMatchObject({ _tag: "Right" });
+    if (result._tag === "Right") expect(result.right.playerName).toBeUndefined();
+  });
+
+  it.each([
+    ["not-json", "{"],
+    ["unsupported-version", { ...envelope, schemaVersion: 2 }],
+    ["empty-log", { ...envelope, log: "  \r\n\t" }],
+    ["schema", { log: "Setup", schemaVersion: 1 }],
+    ["schema", { ...envelope, savedAt: "not a date" }],
+    ["schema", [1, 2]],
+  ])("rejects with reason %s", async (reason, value) => {
+    expect(await decode(value)).toMatchObject({ _tag: "Left", left: { _tag: "EnvelopeError", reason } });
+  });
+});
+
+describe("readCappedBody", () => {
+  it("reads a body under the cap", async () => {
+    expect(await Effect.runPromise(readCappedBody(source("héllo"), MAX_BODY_BYTES))).toBe("héllo");
+  });
+
+  it("rejects on Content-Length before reading", async () => {
+    const result = await Effect.runPromise(
+      Effect.either(readCappedBody(source("tiny", { "content-length": String(MAX_BODY_BYTES + 1) }), MAX_BODY_BYTES)),
+    );
+    expect(result).toMatchObject({ _tag: "Left", left: { _tag: "PayloadTooLargeError", limit: MAX_BODY_BYTES } });
+  });
+
+  it("rejects a stream that exceeds the cap despite a small Content-Length", async () => {
+    const result = await Effect.runPromise(
+      Effect.either(readCappedBody(source("x".repeat(MAX_BODY_BYTES + 1), { "content-length": "10" }), MAX_BODY_BYTES)),
+    );
+    expect(result).toMatchObject({ _tag: "Left", left: { _tag: "PayloadTooLargeError" } });
+  });
+
+  it("counts bytes, not characters", async () => {
+    const result = await Effect.runPromise(Effect.either(readCappedBody(source("é".repeat(3)), 5)));
+    expect(result).toMatchObject({ _tag: "Left", left: { _tag: "PayloadTooLargeError", limit: 5 } });
+  });
+
+  it("treats a missing body as not-json", async () => {
+    const result = await Effect.runPromise(Effect.either(readCappedBody({ body: null, headers: new Headers() }, 10)));
+    expect(result).toMatchObject({ _tag: "Left", left: { _tag: "EnvelopeError", reason: "not-json" } });
+  });
+
+  it("caps at 256 KiB", () => {
+    expect(MAX_BODY_BYTES).toBe(262_144);
+  });
+});
