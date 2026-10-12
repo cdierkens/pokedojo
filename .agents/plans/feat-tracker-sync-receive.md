@@ -29,7 +29,7 @@
 | ✅ 1 | Adding the `tracker-sync` feature flag | web |
 | ✅ 2 | Defining `SyncedLog`/`SyncedLogPreview` and `TrackerToken` schemas | types |
 | ✅ 3 | Normalising battle logs | logic |
-| 4a | Moving `collectPlayerNames` into logic | logic, web |
+| ✅ 4a | Moving `collectPlayerNames` into logic | logic, web |
 | 4b | Building the synced-log preview | logic |
 | 5 | `SyncedLogStore` interface + in-memory implementation | logic |
 | 6 | `TrackerTokenStore` interface + in-memory implementation | logic |
