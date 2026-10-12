@@ -34,7 +34,7 @@
 | ✅ 5 | `SyncedLogStore` interface + in-memory implementation | logic |
 | ✅ 6 | `TrackerTokenStore` interface + in-memory implementation | logic |
 | ✅ 7 | Firestore `SyncedLogStore` | db |
-| 8 | Firestore `TrackerTokenStore` | db |
+| ✅ 8 | Firestore `TrackerTokenStore` | db |
 | 9 | Envelope decoding + capped body reading | web |
 | 10 | Bearer resolution | web |
 | 11 | Receive program | web |
