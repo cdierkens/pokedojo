@@ -1,12 +1,16 @@
-import { Check, Copy } from "lucide-react";
+import { AlertTriangle, Check, Copy } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
 
 import { cn } from "../lib/utils";
 import { Button } from "./Button";
 
+const STATUS_ICONS = { copied: Check, failed: AlertTriangle, idle: Copy } as const;
+
 interface CopyButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "children" | "onClick"> {
   /** Feedback label shown after a successful copy. Defaults to "Copied". */
   readonly copiedLabel?: string;
+  /** Feedback label shown when the copy fails. Unset keeps the idle label (silent failure). */
+  readonly failedLabel?: string;
   /** Idle label. Defaults to "Copy". */
   readonly label?: string;
   readonly size?: "md" | "sm";
@@ -15,18 +19,30 @@ interface CopyButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElem
   readonly variant?: React.ComponentProps<typeof Button>["variant"];
 }
 
+type CopyStatus = keyof typeof STATUS_ICONS;
+
 /**
  * CopyButton — copies `value` to the clipboard and surfaces a transient
  * "Copied" confirmation. Composes the Button primitive (pending/disabled and
- * semantic variants come from it). Silently no-ops when the Clipboard API is
- * unavailable so a dead button never blocks the page.
+ * semantic variants come from it). Without `failedLabel` it silently no-ops
+ * when the Clipboard API is unavailable or the write is rejected; with it, the
+ * failure label flashes instead.
  */
 export const CopyButton = React.forwardRef<HTMLButtonElement, CopyButtonProps>(
   (
-    { className, copiedLabel = "Copied", label = "Copy", size = "sm", value, variant = "outline", ...props },
+    {
+      className,
+      copiedLabel = "Copied",
+      failedLabel,
+      label = "Copy",
+      size = "sm",
+      value,
+      variant = "outline",
+      ...props
+    },
     ref,
   ) => {
-    const [copied, setCopied] = useState(false);
+    const [status, setStatus] = useState<CopyStatus>("idle");
     const [copying, setCopying] = useState(false);
     const timer = useRef<null | ReturnType<typeof setTimeout>>(null);
 
@@ -37,26 +53,41 @@ export const CopyButton = React.forwardRef<HTMLButtonElement, CopyButtonProps>(
       [],
     );
 
+    const flash = (next: Exclude<CopyStatus, "idle">) => {
+      setStatus(next);
+      if (timer.current !== null) clearTimeout(timer.current);
+      timer.current = setTimeout(() => setStatus("idle"), 2000);
+    };
+
+    const fail = () => {
+      if (failedLabel !== undefined) flash("failed");
+    };
+
     const handleCopy = () => {
       const write = navigator.clipboard?.writeText(value);
-      if (write === undefined) return;
+      if (write === undefined) {
+        fail();
+        return;
+      }
       setCopying(true);
       void write.then(
         () => {
           setCopying(false);
-          setCopied(true);
-          if (timer.current !== null) clearTimeout(timer.current);
-          timer.current = setTimeout(() => setCopied(false), 2000);
+          flash("copied");
         },
         () => {
           setCopying(false);
+          fail();
         },
       );
     };
 
+    const labels: Record<CopyStatus, string> = { copied: copiedLabel, failed: failedLabel ?? label, idle: label };
+    const Icon = STATUS_ICONS[status];
+
     return (
       <Button
-        aria-label={copied ? copiedLabel : label}
+        aria-label={labels[status]}
         className={cn("gap-1.5", className)}
         isLoading={copying}
         onClick={handleCopy}
@@ -66,8 +97,8 @@ export const CopyButton = React.forwardRef<HTMLButtonElement, CopyButtonProps>(
         variant={variant}
         {...props}
       >
-        {copied ? <Check aria-hidden="true" className="h-4 w-4" /> : <Copy aria-hidden="true" className="h-4 w-4" />}
-        {copied ? copiedLabel : label}
+        <Icon aria-hidden="true" className="h-4 w-4" />
+        {labels[status]}
       </Button>
     );
   },

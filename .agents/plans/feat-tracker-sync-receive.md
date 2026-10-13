@@ -40,7 +40,7 @@
 | ✅ 11 | Receive program | web |
 | ✅ 12 | `/api/battle-logs` resource route + HTTP mapping | web |
 | ✅ 13 | Connect page loader/action | web |
-| 14a | `CopyButton` failure feedback (`failedLabel`) | ui |
+| ✅ 14a | `CopyButton` failure feedback (`failedLabel`) | ui |
 | 14 | Connect page UI + `/account` link | web |
 | 15 | E2E: mint → receive → revoke | web (Playwright) |
 
@@ -3957,6 +3957,8 @@ Expected: 6 tests pass; eslint and typecheck exit 0.
 git add packages/ui/src/components/CopyButton.tsx packages/ui/src/components/CopyButton.test.tsx
 git commit -m "feat(ui): add opt-in failure feedback to CopyButton" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
+
+> Note (impl): also added a `WithFailedLabel` story to `CopyButton.stories.tsx` (ui-engineering: primitive changes ship with a story).
 
 ---
 

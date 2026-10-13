@@ -61,4 +61,25 @@ describe("CopyButton", () => {
     await screen.findByRole("button", { name: "Copied" });
     expect(screen.getByRole("button", { name: "Copied" })).not.toBeDisabled();
   });
+
+  it("shows failedLabel when the write is rejected", async () => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: vi.fn().mockRejectedValue(new Error("denied")) },
+    });
+    render(<CopyButton failedLabel="Copy failed" value="x" />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Copy" }));
+
+    expect(await screen.findByRole("button", { name: "Copy failed" })).toBeInTheDocument();
+  });
+
+  it("shows failedLabel when the Clipboard API is absent", async () => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+    render(<CopyButton failedLabel="Copy failed" value="x" />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Copy" }));
+
+    expect(screen.getByRole("button", { name: "Copy failed" })).toBeInTheDocument();
+  });
 });
