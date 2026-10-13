@@ -36,7 +36,7 @@ vi.mock("@pokedojo/db", async (importOriginal) => {
 const { action, loader } = await import("~/routes/api.battle-logs");
 
 const LOG = readFileSync(
-  new URL("../../../../packages/logic/src/game-log/__tests__/fixtures/slowking-vs-greninja.log", import.meta.url),
+  new URL("../../../../../packages/logic/src/game-log/__tests__/fixtures/slowking-vs-greninja.log", import.meta.url),
   "utf8",
 );
 

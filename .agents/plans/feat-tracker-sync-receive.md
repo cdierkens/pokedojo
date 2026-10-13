@@ -3165,6 +3165,8 @@ git add apps/web/app/features/tracker-sync/receive-response.ts apps/web/app/feat
 git commit -m "feat(web): add POST /api/battle-logs behind the tracker-sync flag" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
+> Note (impl): `app/routes/api.battle-logs.test.ts` was moved to `app/features/tracker-sync/api-battle-logs-route.test.ts` (found in Task 15): `flatRoutes()` registered the test file as a route and the dev server crashed on `vi.mock`.
+
 ---
 
 ## Task 13 — Connect page loader and actions
@@ -3730,6 +3732,7 @@ git commit -m "feat(web): add tracker connect loader and mint/revoke actions" -m
 ```
 
 > Note (impl): the test's `act` helper annotates `identity: Option.Option<VerifiedIdentity>` — the inferred `ALICE` type rejected `ANON` (`email: null`).
+> Note (impl): `app/routes/account_.tracker.test.ts` was moved to `app/features/tracker-sync/account-tracker-route.test.ts` for the same `flatRoutes()` reason (see Task 12 note).
 
 ---
 
