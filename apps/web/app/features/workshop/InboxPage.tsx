@@ -41,13 +41,28 @@ function InboxBody({ decks, rows }: InboxData) {
   const [deckChoice, setDeckChoice] = useState(decks[0]?.id ?? NEW_DECK);
   const [deckName, setDeckName] = useState("");
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // A failed assign skips revalidation, so the deck it created is only known from its result.
+  const [createdDeck, setCreatedDeck] = useState<InboxDeckOption | null>(null);
+  const [seenAssignResult, setSeenAssignResult] = useState<InboxActionData | undefined>(undefined);
 
+  const deckOptions = createdDeck === null || decks.some((deck) => deck.id === createdDeck.id) ? decks : [...decks, createdDeck];
   const visible = rows.filter((row) => !submitting.has(row.logKey));
   const selectedRows = visible.filter((row) => selected.has(row.logKey));
   const assignable = selectedRows.filter((row) => row.readable);
-  const deckValue = deckChoice === NEW_DECK || decks.some((deck) => deck.id === deckChoice) ? deckChoice : (decks[0]?.id ?? NEW_DECK);
+  const deckValue =
+    deckChoice === NEW_DECK || deckOptions.some((deck) => deck.id === deckChoice) ? deckChoice : (deckOptions[0]?.id ?? NEW_DECK);
 
   const assignResult = assignFetcher.state === "idle" ? assignFetcher.data : undefined;
+  if (assignResult !== seenAssignResult) {
+    setSeenAssignResult(assignResult);
+    const deckId = assignedDeckId(assignResult);
+    // Point later assigns at the deck this one created, so a retry never makes a second deck.
+    if (deckValue === NEW_DECK && deckId !== undefined) {
+      if (assignResult?.ok === false && assignResult.createdDeck !== undefined) setCreatedDeck(assignResult.createdDeck);
+      setDeckChoice(deckId);
+      setDeckName("");
+    }
+  }
   const dismissResult = dismissFetcher.state === "idle" ? dismissFetcher.data : undefined;
   const pickResult = pickFetcher.state === "idle" ? pickFetcher.data : undefined;
   // A pick answers for one row, so its outcome replaces that row's bulk outcome.
@@ -101,7 +116,7 @@ function InboxBody({ decks, rows }: InboxData) {
             <div className="flex flex-wrap items-end gap-3">
               <Field className="min-w-48 flex-1" htmlFor="inbox-deck" label="Deck">
                 <Select id="inbox-deck" onChange={(event) => setDeckChoice(event.target.value)} value={deckValue}>
-                  {decks.map((deck) => (
+                  {deckOptions.map((deck) => (
                     <option key={deck.id} value={deck.id}>
                       {deck.name}
                     </option>
@@ -242,6 +257,12 @@ function InboxRowItem({
     </li>
   );
 }
+
+const assignedDeckId = (result: InboxActionData | undefined): string | undefined => {
+  if (result === undefined) return undefined;
+  if (!result.ok) return result.createdDeck?.id;
+  return result.intent === "assign" ? result.deckId : undefined;
+};
 
 const outcomesOf = (result: InboxActionData | undefined) =>
   result?.ok === true && result.intent === "assign"

@@ -7,6 +7,7 @@ import {
   SyncedLogStore,
   SyncedLogStoreError,
   WorkspaceStore,
+  WorkspaceStoreError,
 } from "@pokedojo/logic";
 import { Data, Effect, Layer } from "effect";
 import { describe, expect, it } from "vitest";
@@ -167,6 +168,33 @@ describe("inboxAction", () => {
     expect(created).toBeDefined();
     expect(out.result).toMatchObject({ deckId: created?.id, intent: "assign", ok: true, outcomes: [{ _tag: "assigned" }] });
     expect(out.games).toMatchObject([{ deckId: created?.id }]);
+  });
+
+  it("returns the created deck when assigning into it fails, so a retry reuses it", async () => {
+    const out = await Effect.runPromise(
+      Effect.gen(function* () {
+        yield* seed([syncedLog(KEY_A, { playerName: "me" })]);
+        const workspace = yield* WorkspaceStore;
+        const result = yield* inboxAction({
+          form: form({ deckName: "Gholdengo", intent: "assign-new-deck", logKey: KEY_A }),
+          loadProfiles: profiles,
+        }).pipe(
+          Effect.provideService(WorkspaceStore, {
+            ...workspace,
+            listVersionsForDeck: () => Effect.fail(new WorkspaceStoreError({ message: "down" })),
+          }),
+        );
+        return { decks: yield* workspace.listDecks, result };
+      }).pipe(Effect.provide(layer)),
+    );
+    const created = out.decks.find((d) => d.name === "Gholdengo");
+    expect(created).toBeDefined();
+    expect(out.result).toEqual({
+      createdDeck: { id: created?.id, name: "Gholdengo" },
+      message: expect.any(String),
+      ok: false,
+      reason: "unavailable",
+    });
   });
 
   it("creates a default-named deck when the name is blank", async () => {

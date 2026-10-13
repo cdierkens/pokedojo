@@ -5,6 +5,8 @@ import { Effect, Either, Schema } from "effect";
 
 import type { ActionFailureReason } from "~/lib/workshop.server";
 
+import type { InboxDeckOption } from "./inbox-loader";
+
 import { type AssignSyncedLogOutcome, assignSyncedLogs, dismissSyncedLogs } from "./assign-synced-logs";
 import { createDeck, WorkshopNotFoundError } from "./mutations";
 
@@ -42,6 +44,8 @@ export const InboxIntentSchema = Schema.Union(AssignIntentSchema, AssignNewDeckI
 export type InboxActionData = InboxActionFailure | InboxAssignSucceeded | InboxDismissSucceeded;
 
 export interface InboxActionFailure {
+  /** A deck made for this request before it failed; a retry should assign into it. */
+  readonly createdDeck?: InboxDeckOption;
   readonly message: string;
   readonly ok: false;
   readonly reason: "unavailable" | ActionFailureReason;
@@ -89,6 +93,11 @@ interface Failure {
 export const recoverInboxUnavailable = (error: Failure) =>
   Effect.as(Effect.logError(`workshop inbox: ${error._tag}: ${error.message}`), inboxUnavailable);
 
+const recoverAssign = (error: Failure) =>
+  error instanceof WorkshopNotFoundError
+    ? Effect.succeed(inboxFailure("not-found", "That deck is no longer in your workshop."))
+    : recoverInboxUnavailable(error);
+
 export const inboxAction = <E extends Failure>(args: {
   readonly form: FormData;
   readonly loadProfiles: Effect.Effect<readonly ArchetypeDetectionProfile[], E>;
@@ -107,16 +116,17 @@ export const inboxAction = <E extends Failure>(args: {
     }
 
     const rows = request.logKeys.map((logKey) => ({ localPlayerName: request.localPlayerName, logKey }));
+    const assignInto = (deckId: string, profiles: readonly ArchetypeDetectionProfile[]) =>
+      assignSyncedLogs({ deckId, profiles, rows }).pipe(
+        Effect.map((outcomes): InboxActionData => ({ deckId, intent: "assign", ok: true, outcomes })),
+        Effect.catchAll(recoverAssign),
+      );
+
     return yield* Effect.gen(function* () {
       const profiles = yield* args.loadProfiles;
-      const deckId = request.intent === "assign" ? request.deckId : (yield* createDeck(request.deckName)).id;
-      const outcomes = yield* assignSyncedLogs({ deckId, profiles, rows });
-      return { deckId, intent: "assign", ok: true, outcomes } satisfies InboxAssignSucceeded;
-    }).pipe(
-      Effect.catchAll((error) =>
-        error instanceof WorkshopNotFoundError
-          ? Effect.succeed(inboxFailure("not-found", "That deck is no longer in your workshop."))
-          : recoverInboxUnavailable(error),
-      ),
-    );
+      if (request.intent === "assign") return yield* assignInto(request.deckId, profiles);
+      const deck = yield* createDeck(request.deckName);
+      const result = yield* assignInto(deck.id, profiles);
+      return result.ok ? result : { ...result, createdDeck: { id: deck.id, name: deck.name } };
+    }).pipe(Effect.catchAll(recoverAssign));
   });

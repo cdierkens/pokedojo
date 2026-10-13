@@ -1,12 +1,12 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Deferred, Effect } from "effect";
-import { createRoutesStub, useLoaderData } from "react-router";
+import { createRoutesStub, data as respondWith, useLoaderData } from "react-router";
 import { describe, expect, it } from "vitest";
 
-import type { InboxActionData } from "./inbox-actions";
 import type { InboxData, InboxRow } from "./inbox-loader";
 
+import { type InboxActionData, inboxActionStatus } from "./inbox-actions";
 import { InboxPage } from "./InboxPage";
 
 const KEY_A = "a".repeat(64);
@@ -60,8 +60,9 @@ const settledKeys = (result: InboxActionData): readonly string[] => {
 
 const renderPage = (data: Partial<InboxData> = {}, server: Server = {}) => {
   let rows = data.rows ?? [ROW_A, ROW_B, ROW_U];
+  let decks = data.decks ?? DECKS;
   const submissions: Entries[] = [];
-  const loader = (): InboxData => ({ decks: data.decks ?? DECKS, rows });
+  const loader = (): InboxData => ({ decks, rows });
   function Page() {
     const props = useLoaderData<typeof loader>();
     return <InboxPage {...props} sessionStatus="ready" />;
@@ -74,7 +75,12 @@ const renderPage = (data: Partial<InboxData> = {}, server: Server = {}) => {
         const result = await (server.respond ?? succeed)(entries);
         const gone = entries.intent?.[0] === "dismiss" && result.ok ? (entries.logKey ?? []) : settledKeys(result);
         rows = rows.filter((row) => !gone.includes(row.logKey));
-        return result;
+        const created = result.ok ? (result.intent === "assign" ? result.deckId : undefined) : result.createdDeck?.id;
+        if (entries.intent?.[0] === "assign-new-deck" && created !== undefined) {
+          decks = [...decks, { id: created, name: entries.deckName?.[0] || "New deck" }];
+        }
+        // Like the route: an error status skips revalidation.
+        return respondWith(result, { status: inboxActionStatus(result) });
       },
       Component: Page,
       HydrateFallback: () => null,
@@ -154,6 +160,45 @@ describe("InboxPage", () => {
     await waitFor(() =>
       expect(submissions).toEqual([{ deckName: ["Gholdengo"], intent: ["assign-new-deck"], logKey: [KEY_B] }]),
     );
+  });
+
+  it("switches to the created deck after assigning into a new deck", async () => {
+    const { submissions, user } = renderPage();
+    await select(user, /vs Mewtwo99/);
+    await user.selectOptions(screen.getByLabelText("Deck"), "New deck…");
+    await user.type(screen.getByLabelText("New deck name"), "Gholdengo");
+    await user.click(screen.getByRole("button", { name: "Assign" }));
+
+    await waitFor(() => expect(screen.getByLabelText("Deck")).toHaveValue("deck-new"));
+    expect(screen.getByRole("option", { name: "Gholdengo" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("New deck name")).toBeNull();
+    await select(user, /vs Izunzun/);
+    await user.click(screen.getByRole("button", { name: "Assign" }));
+    await waitFor(() => expect(submissions[1]).toEqual({ deckId: ["deck-new"], intent: ["assign"], logKey: [KEY_A] }));
+  });
+
+  it("retries into the deck a failed new-deck assign already created", async () => {
+    let calls = 0;
+    const { submissions, user } = renderPage({}, {
+      respond: (entries) => {
+        calls += 1;
+        return calls > 1
+          ? succeed(entries)
+          : { createdDeck: { id: "deck-new", name: "Gholdengo" }, message: "Database down.", ok: false, reason: "unavailable" };
+      },
+    });
+    await select(user, /vs Mewtwo99/);
+    await user.selectOptions(screen.getByLabelText("Deck"), "New deck…");
+    await user.type(screen.getByLabelText("New deck name"), "Gholdengo");
+    await user.click(screen.getByRole("button", { name: "Assign" }));
+
+    expect(await screen.findByText("Database down.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Deck")).toHaveValue("deck-new");
+    expect(screen.getByRole("option", { name: "Gholdengo" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("New deck name")).toBeNull();
+    await select(user, /vs Mewtwo99/);
+    await user.click(screen.getByRole("button", { name: "Assign" }));
+    await waitFor(() => expect(submissions[1]).toEqual({ deckId: ["deck-new"], intent: ["assign"], logKey: [KEY_B] }));
   });
 
   it("defaults to a new deck when there are no decks", async () => {
