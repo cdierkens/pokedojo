@@ -100,6 +100,10 @@ const rejectedStore = (uid: string): WorkspaceStoreService => {
   };
 };
 
+/** `workspaces/{uid}/{name}/{id}`; documents are the domain objects as-is. */
+export const workspaceDocRef = (db: Firestore, uid: string, name: Subcollection, id: string) =>
+  db.collection(WORKSPACES).doc(uid).collection(name).doc(id);
+
 export function makeFirestoreWorkspaceStore(
   db: Firestore,
   uid: string,
@@ -108,7 +112,7 @@ export function makeFirestoreWorkspaceStore(
 
   const col = (name: Subcollection) =>
     db.collection(WORKSPACES).doc(uid).collection(name);
-  const ref = (name: Subcollection, id: string) => col(name).doc(id);
+  const ref = (name: Subcollection, id: string) => workspaceDocRef(db, uid, name, id);
   const span = (op: string, id?: string) =>
     Effect.withSpan(`db.workspace.${op}`, { attributes: id === undefined ? {} : { "db.workspace.id": id } });
 

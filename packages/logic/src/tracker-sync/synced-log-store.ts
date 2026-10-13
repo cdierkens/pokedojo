@@ -9,9 +9,9 @@ import { Context, Data, type Effect, type Option } from "effect";
  * `assign` must write the Game and mark the log assigned atomically.
  */
 
-export type SyncedLogCreateResult = "created" | "exists";
-
 export type SyncedLogAssignResult = "assigned" | "not-pending";
+
+export type SyncedLogCreateResult = "created" | "exists";
 
 export interface SyncedLogStoreService {
   /** Writes `game` and sets the log `assigned` (with `rawLog: null`) only while it is pending. */

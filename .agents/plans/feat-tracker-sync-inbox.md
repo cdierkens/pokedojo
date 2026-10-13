@@ -32,7 +32,7 @@ Out of scope (Slice 3): `addGame` duplicate outcome, delete dismissing the recor
 - `in-memory-synced-log-store.ts`: `export type InMemoryGameSink = (game: Game) => Effect<void, WorkspaceStoreError>`; `makeInMemorySyncedLogStore(saveGame: InMemoryGameSink): Effect<SyncedLogStoreService>` (was a bare Effect; `assign` serialised by a 1-permit semaphore, sink errors → `SyncedLogStoreError`, record untouched); `InMemorySyncedLogStoreLayer: Layer<SyncedLogStore, never, WorkspaceStore>` sinks into `WorkspaceStore.saveGame`. Callers in `apps/web/app/features/tracker-sync/*.test.ts` pass `() => Effect.void`; `brokenStore` gains the new methods.
 - Tests (`in-memory-synced-log-store.test.ts`): `listPending` only pending, newest `savedAt` first; `findByGameId` hit/miss; `save` upserts; `assign` pending → "assigned", sink gets the Game, record `assigned`/`gameId`/`rawLog: null`; assign on assigned/dismissed/missing → "not-pending", sink not called; concurrent assigns → exactly one "assigned", one sink call; sink failure → `SyncedLogStoreError`, record stays pending; Layer + `InMemoryWorkspaceStoreLayer` → Game readable via `WorkspaceStore.getGame`.
 
-## Task 4: Implementing the Firestore `SyncedLogStore` additions
+## Task 4: Implementing the Firestore `SyncedLogStore` additions ✅
 **Files:** `packages/db/src/tracker-sync/synced-log-store-firestore.ts` (+emulator test)
 **Behavior:**
 - `listPending` runs a `where status == pending` query and sorts in memory, so no composite index is needed.
@@ -42,6 +42,11 @@ Out of scope (Slice 3): `addGame` duplicate outcome, delete dismissing the recor
 
 Emulator tests cover a concurrent double-assign producing one Game.
 **Depends on:** Task 3
+
+**Pass 2:**
+- `packages/db/src/workspace/workspace-store-firestore.ts`: export `workspaceDocRef(db, uid, name: "decks" | "games" | "versions", id): DocumentReference` (the store's own `ref`). Games are written as-is (`set(game)`), so there's no separate encoder; `assign` reuses the path helper.
+- `packages/db/src/tracker-sync/synced-log-store-firestore.ts`: replace the T3 not-implemented stubs. `listPending` = `where("status","==","pending").get()` → `decodeFirestoreDocs` (drop-and-warn) → sort `savedAt` desc; `findByGameId` = `where("gameId","==",id).limit(1)` → `decodeFirestoreDocOrFail`; `save` = `doc(id).set(log)`; `assign` = `db.runTransaction`: `tx.get(record)` → decode → not pending/missing ⇒ `"not-pending"`; else `tx.set(workspaceDocRef(…,"games",game.id), game)` + `tx.update(record, { gameId, rawLog: null, status: "assigned" })`.
+- Emulator tests: listPending order + filter; findByGameId hit/miss; save upserts; assign writes `workspaces/{uid}/games/{id}` and updates the record; not-pending for assigned/missing; two concurrent assigns of one key → exactly one "assigned" and one Game doc.
 
 ## Task 5: Adding the `assignSyncedLogs` mutation
 **Files:** `apps/web/app/features/workshop/assign-synced-logs.ts` (+test)
