@@ -1,0 +1,95 @@
+# Tracker Sync Slice 2 — Inbox — Task Breakdown (Pass 1)
+
+Spec: `docs/specs/2026-10-12-tracker-log-sync.md` (sections "Assign Synced logs", "Inbox", Rollout step 2).
+Out of scope (Slice 3): `addGame` duplicate outcome, delete dismissing the record.
+
+## Task 1: Adding `versionAt` ✅
+**Files:** `packages/logic/src/workshop/version-at.ts` (+test), `packages/logic/src/workshop/index.ts`
+**Behavior:** Pure `versionAt(versions, savedAt)` returns the newest DeckVersion with `createdAt ≤ savedAt`, falling back to the oldest (D12).
+**Depends on:** none
+
+**Pass 2:**
+- `packages/logic/src/workshop/version-at.ts`: `export const versionAt = (versions: readonly DeckVersion[], savedAt: number): Option.Option<DeckVersion>` (input order not assumed; `none` only for an empty list).
+- Export from `packages/logic/src/workshop/index.ts`.
+- Tests (`version-at.test.ts`): empty → none; picks newest with `createdAt ≤ savedAt` from unsorted input; exact-equal `createdAt` counts; all versions newer → oldest.
+
+## Task 2: Extracting `buildGameFromLog`
+**Files:** `apps/web/app/features/workshop/mutations.ts` (+test)
+**Behavior:** Refactor only. Pull the parse → summary → archetype → mint-id part of `addGame` into `buildGameFromLog({ rawLog, deck, deckVersionId, localPlayerName, opponentName, profiles, createdAt })`. `addGame` behaves the same and its tests stay green.
+**Depends on:** none
+
+## Task 3: Extending the `SyncedLogStore` interface and the in-memory store
+**Files:** `packages/logic/src/tracker-sync/synced-log-store.ts`, `in-memory-synced-log-store.ts` (+test)
+**Behavior:** Add `listPending` (newest `savedAt` first), `findByGameId`, `save`, and `assign(logKey, game)`. `assign` returns `"assigned" | "not-pending"`, writes the Game through an injected sink, and sets `status: assigned, gameId, rawLog: null`. The in-memory store wires the sink to the in-memory WorkspaceStore so tests see the Game.
+**Depends on:** none
+
+## Task 4: Implementing the Firestore `SyncedLogStore` additions
+**Files:** `packages/db/src/tracker-sync/synced-log-store-firestore.ts` (+emulator test)
+**Behavior:**
+- `listPending` runs a `where status == pending` query and sorts in memory, so no composite index is needed.
+- `findByGameId` queries on `gameId`.
+- `save` uses `set`.
+- `assign` is a transaction: it re-reads the record, requires `pending`, writes `workspaces/{uid}/games/{id}` and updates the record.
+
+Emulator tests cover a concurrent double-assign producing one Game.
+**Depends on:** Task 3
+
+## Task 5: Adding the `assignSyncedLogs` mutation
+**Files:** `apps/web/app/features/workshop/assign-synced-logs.ts` (+test)
+**Behavior:** Input is `deckId` plus rows of `{ logKey, localPlayerName? }`. Each row is handled independently:
+- **Not assignable:** a row that isn't pending, or whose log is unreadable, returns `not-assignable`.
+- **Side:** the row's `localPlayerName` is used first (it must be in the log), then `preview.localPlayerName`, then `detectPlayers`. If still unresolved, the row returns `ambiguous` with the names.
+- **Version and date:** the version comes from `versionAt`, and `createdAt = min(savedAt, now)`.
+- **Write:** `assign`.
+
+It returns per-row outcomes. An unknown deck fails with `WorkshopNotFoundError`.
+**Depends on:** Tasks 1, 2, 3
+
+## Task 6: Adding the `dismissSyncedLogs` mutation
+**Files:** `apps/web/app/features/workshop/assign-synced-logs.ts` (+test)
+**Behavior:** Set each pending record to `dismissed` with `rawLog: null`. Skip records that aren't pending and return the count of dismissed records.
+**Depends on:** Task 3
+
+## Task 7: Adding the `loadInbox` loader program
+**Files:** `apps/web/app/features/workshop/inbox-loader.ts` (+test)
+**Behavior:** Load `listPending`, the decks and the token labels (uid-scoped) in parallel. Rows with a `parseError` re-run `buildSyncedLogPreview` (heal-on-read, no write-back). Return row view models: date, opponent, archetype, result, device label, readable flag.
+**Depends on:** Task 3
+
+## Task 8: Adding the Inbox route actions
+**Files:** `apps/web/app/features/workshop/inbox-actions.ts` (+test)
+**Behavior:** A cookie-authenticated action with intents `assign`, `assign-new-deck` (runs `createDeck` with a name, then assigns) and `dismiss`. Input is Schema-validated. Store errors become an inline `unavailable` failure (503), the same pattern as the Connect page.
+**Depends on:** Tasks 5, 6
+
+## Task 9: Building the `InboxPage` component
+**Files:** `apps/web/app/features/workshop/InboxPage.tsx` (+test, +story)
+**Behavior:**
+- **Rows:** checkbox rows, with an "Can't read this log yet" badge on unreadable rows; those can only be dismissed.
+- **Bulk bar:** a deck `Select` with "New deck…" (which reveals a name `Input`), then `Button isLoading` Assign, then Delete behind a `ConfirmDialog`.
+- **Optimistic removal:** `useFetcher` hides submitted rows and rolls them back on failure.
+- **States:** `EmptyState` links to `/account/tracker`, and errors show an inline `Callout`. Uses `@pokedojo/ui` primitives only.
+**Depends on:** Task 7 (types), Task 8 (action result type)
+
+## Task 10: Adding the inline side picker for ambiguous rows
+**Files:** `apps/web/app/features/workshop/InboxPage.tsx` (+test)
+**Behavior:** A row that comes back `ambiguous` stays visible with a "Which player were you?" picker (it reuses the deck page's Callout pattern). Picking re-submits just that row with `localPlayerName`.
+**Depends on:** Task 9
+
+## Task 11: Wiring the `/toolbelt/workshop/inbox` route
+**Files:** `apps/web/app/routes/toolbelt.workshop.inbox.tsx`, route test under `features/workshop/`
+**Behavior:** The route's loader and action run behind `requireFlag("tracker-sync")`. It exports `HydrateFallback` (a `PageSpinner`) and `ErrorBoundary` (`RouteErrorBoundary`). A guest gets the empty state. Check that it doesn't collide with `$deckId` (static segments win).
+**Depends on:** Tasks 7–10
+
+## Task 12: Adding the "Inbox (N)" callout to the workshop index
+**Files:** `apps/web/app/routes/toolbelt.workshop._index.tsx`, `features/workshop/loaders.ts` (+test)
+**Behavior:** When the flag is on and `countPending > 0`, the index shows a `Callout` "Inbox (N) — logs from PTCGL Tracker waiting for a deck" linking to the Inbox. Flag off or N = 0 shows nothing.
+**Depends on:** Task 11
+
+## Task 13: Extending the E2E
+**Files:** `apps/web/e2e/tracker-sync.spec.ts`
+**Behavior:** After the existing mint and POST: the log appears in the Inbox, bulk-assign it to a deck, it appears on the deck page, a re-post doesn't bring it back, and the Inbox is empty.
+**Depends on:** Tasks 11, 12
+
+## Task 14: Updating docs and the final gate
+**Files:** this plan, the spec (if deviations), `CONTEXT.md` if the Inbox wording drifts
+**Behavior:** Record deviations. Run `pnpm lint && pnpm typecheck && pnpm test`, the db `test:integration` and the E2E.
+**Depends on:** all
