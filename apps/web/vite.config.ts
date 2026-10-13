@@ -4,24 +4,15 @@ import tsconfigPaths from "vite-tsconfig-paths";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  // RR leaves entries empty: on a cold cache Vite finds deps per route on first
+  // visit and full-reloads mid-session, breaking E2E. Scan all routes upfront.
+  optimizeDeps: {
+    entries: ["./app/entry.client.tsx", "./app/root.tsx", "./app/routes/**/*.tsx"],
+  },
   plugins: [
     !process.env.VITEST ? reactRouter() : null,
     tsconfigPaths(),
   ].filter(Boolean),
-  // Discover the app's client deps at server start rather than on the first
-  // page load. Without this, a cold `node_modules/.vite` cache makes Vite
-  // re-optimize mid-session and issue a full reload, which leaves the page
-  // stuck on "Connecting to your workspace…" and fails every workshop E2E.
-  // Pre-existing on main (reproducible there with a cold cache).
-  server: {
-    warmup: {
-      clientFiles: [
-        "./app/root.tsx",
-        "./app/routes/toolbelt.workshop._index.tsx",
-        "./app/entry.client.tsx",
-      ],
-    },
-  },
   ssr: {
     external: [
       "@google-cloud/firestore",

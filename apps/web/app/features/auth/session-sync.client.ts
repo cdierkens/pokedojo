@@ -16,11 +16,20 @@ const request = (init: RequestInit, message: string) =>
     catch: (cause) => new SessionSyncError({ cause, message }),
     try: () => fetch(SESSION_URL, { credentials: "same-origin", ...init }),
   }).pipe(
-    Effect.filterOrFail(
-      (response) => response.ok,
-      (response) => new SessionSyncError({ message: `${message}: HTTP ${response.status}` }),
+    Effect.flatMap((response) =>
+      response.ok
+        ? Effect.void
+        : // Read the error body: an unread body keeps the request open in the browser.
+          Effect.promise(() => response.text().catch(() => "")).pipe(
+            Effect.flatMap((detail) =>
+              Effect.fail(
+                new SessionSyncError({
+                  message: `${message}: HTTP ${response.status}${detail ? ` ${detail}` : ""}`,
+                }),
+              ),
+            ),
+          ),
     ),
-    Effect.asVoid,
   );
 
 /**
