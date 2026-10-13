@@ -1,0 +1,62 @@
+/**
+ * `pnpm ops tracker-sync` — Tracker sync maintenance.
+ *
+ * Usage:
+ *   pnpm ops tracker-sync backfill-records [--dry-run] [--uid <uid>]
+ *
+ * Targets whatever Firestore the env points at (FIRESTORE_EMULATOR_HOST for local).
+ */
+import { Command, Options } from "@effect/cli";
+import {
+  backfillSyncedLogRecords,
+  SyncedLogStoreLive,
+  WorkspaceDirectoryLive,
+  WorkspaceStoreLive,
+} from "@pokedojo/db";
+import { Effect, Layer } from "effect";
+
+const dryRunOption = Options.boolean("dry-run").pipe(
+  Options.withDefault(false),
+  Options.withDescription("Read only; report what would be recorded"),
+);
+
+const uidOption = Options.text("uid").pipe(
+  Options.withDescription("Backfill a single workspace instead of all"),
+  Options.optional,
+);
+
+const backfillCommand = Command.make("backfill-records", { dryRun: dryRunOption, uid: uidOption }).pipe(
+  Command.withDescription("Record a synced log for every existing Game so later syncs see them as duplicates"),
+  Command.withHandler(({ dryRun, uid }) =>
+    backfillSyncedLogRecords({
+      dryRun,
+      storesFor: (workspaceUid) => Layer.merge(WorkspaceStoreLive(workspaceUid), SyncedLogStoreLive(workspaceUid)),
+      uid,
+    }).pipe(
+      Effect.provide(WorkspaceDirectoryLive),
+      Effect.flatMap((report) =>
+        Effect.sync(() => {
+          const recordedLabel = dryRun ? "would record" : "recorded";
+          process.stdout.write(
+            `${dryRun ? "[dry-run] " : ""}workspaces=${report.workspaces} scanned=${report.scanned} ${recordedLabel}=${report.recorded} skipped=${report.skipped} failed=${report.failed}\n`,
+          );
+          for (const failure of report.failures) {
+            process.stderr.write(`  failed ${failure.uid}/${failure.gameId ?? "*"}: ${failure.message}\n`);
+          }
+          if (report.failed > 0) process.exitCode = 1;
+        }),
+      ),
+      Effect.catchAll((error) =>
+        Effect.sync(() => {
+          process.stderr.write(`${error.message}\n`);
+          process.exitCode = 1;
+        }),
+      ),
+    ),
+  ),
+);
+
+export const trackerSyncCommand = Command.make("tracker-sync").pipe(
+  Command.withDescription("Tracker log sync maintenance"),
+  Command.withSubcommands([backfillCommand]),
+);

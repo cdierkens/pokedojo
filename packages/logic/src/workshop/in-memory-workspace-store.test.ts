@@ -163,4 +163,15 @@ describe("InMemoryWorkspaceStore", () => {
     );
     expect(games.map((g) => g.id)).toEqual(["game-2", "game-1"]);
   });
+
+  it("lists every game across decks, newest first", async () => {
+    const games = await runWithStore((store) =>
+      Effect.gen(function* () {
+        yield* store.saveGame(sampleGame);
+        yield* store.saveGame({ ...sampleGame, createdAt: 1_700_000_300_000, deckId: "deck-gone", id: "game-2" });
+        return yield* store.listGames;
+      }),
+    );
+    expect(games.map((g) => g.id)).toEqual(["game-2", "game-1"]);
+  });
 });

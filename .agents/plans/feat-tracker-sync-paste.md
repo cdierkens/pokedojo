@@ -114,10 +114,21 @@ Tests cover every row of the paste table.
 - The route's import action already runs through `runMutation`, which provides both stores. Its `onError` switch adds a `SyncedLogStoreError` case that maps to 503, alongside `WorkspaceStoreError`.
 - Tests (`import-bundle.test.ts`, on the in-memory stores): an imported Game gets an assigned `paste` record, and a re-import leaves it unchanged; a pending tracker record for the same log becomes assigned to the imported Game.
 
-## Task 8: Adding the backfill ops command
+## Task 8: Adding the backfill ops command ✅
 **Files:** `scripts/commands/tracker-sync-backfill.ts` (+ registration in `scripts/cli.ts`), test
 **Behavior:** `pnpm ops tracker-sync backfill-records [--dry-run] [--uid <uid>]` walks every `workspaces/{uid}/games` doc and calls `recordExistingGame` with a bounded concurrency. It prints counts of scanned, recorded, skipped and failed. Reads go through `@pokedojo/db` services. Load the `running-local-scripts` skill before writing it.
 **Depends on:** Tasks 1, 3
+
+**Pass 2:**
+- `backfillSyncedLogRecords` (`packages/db/src/tracker-sync/backfill-records.ts`) takes `{ dryRun, storesFor(uid), uid }` and needs `WorkspaceDirectory`. It runs 2 workspaces and 8 Games at a time. Per-game failures, plus a failed workspace (layer build or `listGames`), are counted and listed. The run never aborts on them.
+- A dry run reads only. It mirrors `recordExistingGame`'s outcome, and a log filed by 2 Games counts once.
+- `WorkspaceStore.listGames` lists all Games in a workspace, including Games whose deck is gone. A `WorkspaceDirectory` Tag (`listUids`) has a Firestore implementation using `listDocuments()`, which also returns workspaces that have no workspace doc. Invalid uids are filtered out.
+- Undecodable Game docs are dropped with a warning by `decodeFirestoreDocs`, so they are not scanned.
+- `scripts/commands/tracker-sync.ts` registers `tracker-sync backfill-records [--dry-run] [--uid]`. It prints a single counts line, writes failures to stderr, and sets exit code 1 when anything fails.
+- Emulator run, seeded with 2 workspaces and 5 Games (one log filed twice, one with a pending tracker record):
+  - dry run: `workspaces=2 scanned=5 would record=4 skipped=1 failed=0`
+  - real run: `recorded=4 skipped=1`
+  - re-run: `recorded=0 skipped=5`
 
 ## Task 9: Extending the E2E
 **Files:** `apps/web/e2e/` (tracker spec)
@@ -140,6 +151,7 @@ Tests cover every row of the paste table.
 - **Task 4:** `addGame` retries `pasteAssign` once when the `duplicate`'s Game vanished before `getGame` could read it. If it's gone again, `addGame` fails with `SyncedLogStoreError`. `runMutation` now provides `workshopStoresLive(uid)` (`WorkspaceStoreLive` merged with `SyncedLogStoreLive`) to every workshop mutation. `runMutationEffect` and `mutateWorkspaceEffect` are generic in the program's requirements. `SyncedLogStoreError` is in `runLoader`'s base error map (503). `route-actions.test.ts` mocks `SyncedLogStoreLive` with a fresh in-memory store per request. Until Task 5, the deck page gets a `duplicate` as `ok` action data and doesn't render it.
 - **Task 5:** `AddGameForm` was extracted to `features/workshop/AddGameForm.tsx` for the feature-level test.
 - **Task 6:** the plan's blind `save` became a new store method, `dismissAssigned(logKey, gameId)`. It only dismisses a record still assigned to that Game, so a delete can't dismiss a record that a concurrent paste re-pointed at a new Game.
+- **Task 8:** the testable program lives in `packages/db`, because `scripts` has no test runner, and the command is a thin wrapper around it. The file is `scripts/commands/tracker-sync.ts`, not `tracker-sync-backfill.ts`, so later subcommands can join it. Supporting changes: `WorkspaceStore.listGames` and a new `WorkspaceDirectory` service.
 - **Commits:** the pre-commit `lint --fix` re-sorted imports after staging. Task 1's import order landed in the Task 2 commit, and Task 3's in the Task 4 commit.
 
 ## Review fixes (core)

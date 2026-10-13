@@ -28,6 +28,8 @@ export interface WorkspaceStoreService {
     id: string,
   ) => Effect.Effect<Option.Option<Game>, WorkspaceStoreError>;
   readonly listDecks: Effect.Effect<readonly Deck[], WorkspaceStoreError>;
+  /** Every Game in the workspace, newest first, including ones whose deck is gone. */
+  readonly listGames: Effect.Effect<readonly Game[], WorkspaceStoreError>;
   readonly listGamesForDeck: (
     deckId: string,
   ) => Effect.Effect<readonly Game[], WorkspaceStoreError>;
