@@ -129,10 +129,15 @@ It returns per-row outcomes. An unknown deck fails with `WorkshopNotFoundError`.
 - `InboxPage.tsx`: a third `useFetcher` (pick) lives in `InboxBody`, not the row, so a hidden row's failure isn't lost on unmount. Rows whose latest outcome is `ambiguous` render a caution `Callout` "Which player were you?" with one outline `Button` per name; clicking submits `{ intent: "assign", deckId: <outcome's deckId>, localPlayerName, logKey }`. Outcomes merge bulk then pick (pick wins); a pick failure shows the critical callout and the row returns with its picker.
 - Tests (`InboxPage.test.tsx`): an ambiguous outcome shows the picker with both names on that row only; picking posts the single row with `localPlayerName` and the bulk deck, and the row leaves; a failed pick keeps the row and its picker and shows the error.
 
-## Task 11: Wiring the `/toolbelt/workshop/inbox` route
+## Task 11: Wiring the `/toolbelt/workshop/inbox` route ✅
 **Files:** `apps/web/app/routes/toolbelt.workshop.inbox.tsx`, route test under `features/workshop/`
 **Behavior:** The route's loader and action run behind `requireFlag("tracker-sync")`. It exports `HydrateFallback` (a `PageSpinner`) and `ErrorBoundary` (`RouteErrorBoundary`). A guest gets the empty state. Check that it doesn't collide with `$deckId` (static segments win).
 **Depends on:** Tasks 7–10
+
+**Pass 2:**
+- Route `toolbelt.workshop.inbox.tsx`: `loader` (flag → identity; no session → `{data: EMPTY_INBOX, sessionUid: null}`; else profiles (degrade to `[]` with a warning) + `loadInbox` on `WorkspaceStoreLive(uid)`, `SyncedLogStoreLive(uid)`, `TrackerTokenStoreLive`; `SyncedLogStoreError` → 503). `action` (flag → `authorizeMutation` mapped to `inboxFailure` → `inboxAction` with `ArchetypeProfileQueries.listAll`; layer failures → `inboxUnavailable`). `ErrorBoundary`, `meta`, default → `InboxPage`.
+- No `HydrateFallback`: there's no `clientLoader`, so React Router never renders it; `WorkspaceGate` covers the connecting state.
+- Test `features/workshop/inbox-route.test.ts`: flag off → 404 (loader + action); guest → empty; signed-in lists pending rows; assign moves a log into the deck; dismiss; cross-site → 403; no session → 401; synced-log store down → loader 503, action `unavailable` 503. The `$deckId` collision is checked with a dev-server request in Task 14 (static segments outrank dynamic ones).
 
 ## Task 12: Adding the "Inbox (N)" callout to the workshop index
 **Files:** `apps/web/app/routes/toolbelt.workshop._index.tsx`, `features/workshop/loaders.ts` (+test)
