@@ -106,10 +106,13 @@ access goes through the admin SDK.
 
 ### Normalisation and key (`packages/logic/src/game-log/normalize-battle-log.ts`)
 
-Pure: `normalizeBattleLog(raw)` splits on `\r?\n`, strips trailing whitespace
-from each line, drops blank lines, and joins with `\n`. Leading whitespace is
-kept because the parser treats it as meaningful (it marks sub-entries), so there
-is no whole-string trim. This exactly mirrors what `parseBattleLog` ignores. The key is
+Pure: `normalizeBattleLog(raw)` splits on `\r?\n` and classifies each line the
+way the parser's `contentLine` does. Trailing whitespace is stripped and blank
+lines are dropped. A line starting with `"   • "` is a sub-string, and its content
+is the rest of the line, untrimmed. A line starting with `"- "` is a sub-entry, and
+its content is trimmed. Every other line is a header or main line, also trimmed.
+The normalised form encodes each line's kind and content, so two logs that parse
+the same get the same key, and lines of different kinds never collide. The key is
 `sha256(normalizeBattleLog(raw))` as hex, computed in `apps/web` with `node:crypto`
 (`logic` stays platform-free). The stored `rawLog` is the **original** text,
 not the normalised form.
@@ -144,7 +147,7 @@ require `pending` (or `dismissed` for paste, see below), write
   and otherwise returns not-found.
 - `resolve(token): Effect<TrackerToken, TrackerTokenError>`. Shape check first
   (`/^pdj_[A-Za-z0-9_-]{43}$/`, with no read when it fails), then a get by hash. It touches
-  `lastUsedAt` only when it's null or more than 1h old (fire-and-forget, so failures are logged and not raised).
+  `lastUsedAt` only when it's null or more than 1h old (awaited, but failures are logged and never fail the request).
 - `consumeRate(id, now): Effect<void, RateLimitedError | TrackerTokenStoreError>`,
   a transactional increment of the current hour window that fails above 120 with
   `retryAfterSeconds` set to the end of the window.
@@ -196,7 +199,8 @@ Program (`features/tracker-sync/receive-battle-log.ts`, an `Effect.gen`):
    It returns **201** `{ id, status: "pending" }`, or 200 if a concurrent post won the race.
 
 Errors map to HTTP status in one place (an exhaustive match on the error tag), and responses are JSON
-`{ error: <tag>, reason? }`. Nothing is written for a rejected request.
+`{ error: <tag>, reason? }`. A rejected request writes no Synced log. It may still
+count against the rate window, because rate limiting runs before the body is read.
 
 ## Write paths in the Workshop
 
