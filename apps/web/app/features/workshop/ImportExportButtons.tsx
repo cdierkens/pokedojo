@@ -72,11 +72,12 @@ export function ImportStatus({ result }: { readonly result: ActionResult<ImportS
       </p>
     );
   }
-  const { decks, duplicates, games, versions } = result.value;
+  const { decks, duplicates, games, orphaned, versions } = result.value;
   return (
     <p className="text-xs text-content-subtle" role="status">
       Imported {decks} deck(s), {versions} version(s), {games} game(s).
       {duplicates > 0 ? ` Skipped ${duplicates} game(s) already in your Workshop.` : null}
+      {orphaned > 0 ? ` Skipped ${orphaned} game(s) whose deck isn't in the backup or your Workshop.` : null}
     </p>
   );
 }

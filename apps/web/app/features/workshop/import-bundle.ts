@@ -1,4 +1,9 @@
-import type { DeckVersionMigrationError, SyncedLogStoreError, WorkspaceStoreError } from "@pokedojo/logic";
+import type {
+  DeckVersionMigrationError,
+  SyncedLogImportResult,
+  SyncedLogStoreError,
+  WorkspaceStoreError,
+} from "@pokedojo/logic";
 import type { ParseResult } from "effect";
 
 import { battleLogKey } from "@pokedojo/db";
@@ -32,6 +37,8 @@ export interface ImportSummary {
   /** Games skipped because their log is already another Game in the workspace. */
   readonly duplicates: number;
   readonly games: number;
+  /** Games skipped because their deck is in neither the bundle nor the workspace. */
+  readonly orphaned: number;
   readonly versions: number;
 }
 
@@ -47,7 +54,8 @@ export const parseBundleJson = (text: string): Effect.Effect<unknown, BundleSynt
  * legacy text-only versions (decklistText) to the structured decklist, and
  * saves everything through the WorkspaceStore. Each Game is written together
  * with its Synced log record, so a tracker post of the same log stays out of
- * the Inbox; a Game whose log is already another Game is skipped. Fails
+ * the Inbox; a Game whose log is already another Game, or whose deck is
+ * missing, is skipped. Fails
  * explicitly when a version is malformed (migration is all-or-nothing).
  */
 export function importBundleEffect(
@@ -66,15 +74,15 @@ export function importBundleEffect(
     for (const version of versions) {
       yield* store.saveDeckVersion(version);
     }
-    let duplicates = 0;
+    const outcomes = { "deck-missing": 0, duplicate: 0, imported: 0 } satisfies Record<SyncedLogImportResult, number>;
     for (const game of bundle.games) {
-      const result = yield* logs.importAssign(battleLogKey(game.rawLog), game);
-      if (result === "duplicate") duplicates += 1;
+      outcomes[yield* logs.importAssign(battleLogKey(game.rawLog), game)] += 1;
     }
     return {
       decks: bundle.decks.length,
-      duplicates,
-      games: bundle.games.length - duplicates,
+      duplicates: outcomes.duplicate,
+      games: outcomes.imported,
+      orphaned: outcomes["deck-missing"],
       versions: versions.length,
     };
   });

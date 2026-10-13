@@ -113,6 +113,7 @@ const recordOf = (contexts: Map<string, Context.Context<WorkspaceStores>>, uid: 
 const counts = (report: BackfillReport) => ({
   duplicates: report.duplicates,
   failed: report.failed,
+  orphaned: report.orphaned,
   recorded: report.recorded,
   scanned: report.scanned,
   skipped: report.skipped,
@@ -134,8 +135,8 @@ describe("backfillSyncedLogRecords", () => {
         }),
       ),
     );
-    expect(counts(out.first)).toEqual({ duplicates: 0, failed: 0, recorded: 3, scanned: 3, skipped: 0, workspaces: 2 });
-    expect(counts(out.second)).toEqual({ duplicates: 0, failed: 0, recorded: 0, scanned: 3, skipped: 3, workspaces: 2 });
+    expect(counts(out.first)).toEqual({ duplicates: 0, failed: 0, orphaned: 0, recorded: 3, scanned: 3, skipped: 0, workspaces: 2 });
+    expect(counts(out.second)).toEqual({ duplicates: 0, failed: 0, orphaned: 0, recorded: 0, scanned: 3, skipped: 3, workspaces: 2 });
     expect(out.b1).toMatchObject({ gameId: "b1", origin: "tracker", rawLog: null, status: "assigned" });
   });
 
@@ -163,7 +164,7 @@ describe("backfillSyncedLogRecords", () => {
         }),
       ),
     );
-    expect(counts(out.dry)).toEqual({ duplicates: 1, failed: 0, recorded: 2, scanned: 4, skipped: 1, workspaces: 1 });
+    expect(counts(out.dry)).toEqual({ duplicates: 1, failed: 0, orphaned: 0, recorded: 2, scanned: 4, skipped: 1, workspaces: 1 });
     expect(out.dry.duplicateGames).toEqual([{ gameId: "a4", uid: "uid-a" }]);
     expect(out.a1).toBeNull();
     expect(out.a3?.gameId).toBe("gone");
@@ -188,11 +189,62 @@ describe("backfillSyncedLogRecords", () => {
       ),
     );
     for (const report of [out.dry, out.first]) {
-      expect(counts(report)).toEqual({ duplicates: 1, failed: 0, recorded: 1, scanned: 2, skipped: 0, workspaces: 1 });
+      expect(counts(report)).toEqual({ duplicates: 1, failed: 0, orphaned: 0, recorded: 1, scanned: 2, skipped: 0, workspaces: 1 });
       expect(report.duplicateGames).toEqual([{ gameId: "a-new", uid: "uid-a" }]);
     }
     expect(out.record?.gameId).toBe("z-old");
-    expect(counts(out.second)).toEqual({ duplicates: 1, failed: 0, recorded: 0, scanned: 2, skipped: 1, workspaces: 1 });
+    expect(counts(out.second)).toEqual({ duplicates: 1, failed: 0, orphaned: 0, recorded: 0, scanned: 2, skipped: 1, workspaces: 1 });
+  });
+
+  it("keeps a record linked to a newer live game and reports the older game as a duplicate", async () => {
+    const out = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const contexts = yield* buildWorkspaces({
+            "uid-a": seedGames(
+              [
+                { ...sampleGame("a-old", "log shared"), createdAt: 500 },
+                { ...sampleGame("z-new", "log shared"), createdAt: 2_000 },
+              ],
+              [trackerLog("log shared", "assigned", "z-new")],
+            ),
+          });
+          const dry = yield* runBackfill(contexts, { dryRun: true });
+          const real = yield* runBackfill(contexts, { dryRun: false });
+          return { dry, real, record: yield* recordOf(contexts, "uid-a", "log shared") };
+        }),
+      ),
+    );
+    for (const report of [out.dry, out.real]) {
+      expect(counts(report)).toEqual({ duplicates: 1, failed: 0, orphaned: 0, recorded: 0, scanned: 2, skipped: 1, workspaces: 1 });
+      expect(report.duplicateGames).toEqual([{ gameId: "a-old", uid: "uid-a" }]);
+    }
+    expect(out.record?.gameId).toBe("z-new");
+  });
+
+  it("reports a game whose deck is gone as orphaned and lets the next live game take the record", async () => {
+    const out = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const contexts = yield* buildWorkspaces({
+            "uid-a": seedGames([
+              { ...sampleGame("a-old", "log shared"), createdAt: 500, deckId: "deck-gone" },
+              { ...sampleGame("z-new", "log shared"), createdAt: 2_000 },
+            ]),
+          });
+          const dry = yield* runBackfill(contexts, { dryRun: true });
+          const dryRecord = yield* recordOf(contexts, "uid-a", "log shared");
+          const real = yield* runBackfill(contexts, { dryRun: false });
+          return { dry, dryRecord, real, record: yield* recordOf(contexts, "uid-a", "log shared") };
+        }),
+      ),
+    );
+    for (const report of [out.dry, out.real]) {
+      expect(counts(report)).toEqual({ duplicates: 0, failed: 0, orphaned: 1, recorded: 1, scanned: 2, skipped: 0, workspaces: 1 });
+      expect(report.orphanedGames).toEqual([{ gameId: "a-old", uid: "uid-a" }]);
+    }
+    expect(out.dryRecord).toBeNull();
+    expect(out.record?.gameId).toBe("z-new");
   });
 
   it("reports the game docs each workspace couldn't decode", async () => {
@@ -229,7 +281,7 @@ describe("backfillSyncedLogRecords", () => {
         }),
       ),
     );
-    expect(counts(report)).toEqual({ duplicates: 0, failed: 0, recorded: 1, scanned: 1, skipped: 0, workspaces: 1 });
+    expect(counts(report)).toEqual({ duplicates: 0, failed: 0, orphaned: 0, recorded: 1, scanned: 1, skipped: 0, workspaces: 1 });
   });
 
   it("counts a failing game and a failing workspace without stopping the run", async () => {
@@ -264,7 +316,7 @@ describe("backfillSyncedLogRecords", () => {
         }),
       ),
     );
-    expect(counts(report)).toEqual({ duplicates: 0, failed: 2, recorded: 1, scanned: 2, skipped: 0, workspaces: 2 });
+    expect(counts(report)).toEqual({ duplicates: 0, failed: 2, orphaned: 0, recorded: 1, scanned: 2, skipped: 0, workspaces: 2 });
     expect(report.failures).toEqual([
       new BackfillFailure({ gameId: "a2", message: "down", uid: "uid-a" }),
       new BackfillFailure({ gameId: null, message: "bad uid", uid: "uid-b" }),

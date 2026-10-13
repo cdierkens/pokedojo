@@ -104,7 +104,7 @@ function runImportWithRead(raw: unknown) {
 describe("importBundleEffect", () => {
   it("imports a legacy bundle by migrating decklistText to decklist", async () => {
     const { result, version } = await runImportWithRead(LEGACY_BUNDLE);
-    expect(result).toEqual({ decks: 1, duplicates: 0, games: 0, versions: 1 });
+    expect(result).toEqual({ decks: 1, duplicates: 0, games: 0, orphaned: 0, versions: 1 });
 
     expect(Option.isSome(version)).toBe(true);
     if (Option.isSome(version)) {
@@ -123,7 +123,7 @@ describe("importBundleEffect", () => {
 
   it("imports a modern bundle unchanged", async () => {
     const { result, version } = await runImportWithRead(MODERN_BUNDLE);
-    expect(result).toEqual({ decks: 1, duplicates: 0, games: 0, versions: 1 });
+    expect(result).toEqual({ decks: 1, duplicates: 0, games: 0, orphaned: 0, versions: 1 });
 
     expect(Option.isSome(version)).toBe(true);
     if (Option.isSome(version)) {
@@ -220,6 +220,12 @@ describe("importBundleEffect — duplicate logs", () => {
     expect(out.summary).toMatchObject({ duplicates: 1, games: 1 });
     expect(out.games).toEqual(["game-1"]);
     expect(out.record?.gameId).toBe("game-1");
+  });
+
+  it("writes no game whose deck is in neither the bundle nor the workspace, and counts it as orphaned", async () => {
+    const out = await importAndRead({ ...MODERN_BUNDLE, games: [{ ...GAME, deckId: "deck-gone" }] }, Effect.void);
+    expect(out.summary).toMatchObject({ duplicates: 0, games: 0, orphaned: 1 });
+    expect(out.record).toBeNull();
   });
 
   it("heals a record whose game is gone", async () => {

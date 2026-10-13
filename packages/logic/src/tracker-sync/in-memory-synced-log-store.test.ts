@@ -415,6 +415,7 @@ describe("InMemorySyncedLogStore.recordExistingGame", () => {
       Effect.gen(function* () {
         const logs = yield* SyncedLogStore;
         const workspace = yield* WorkspaceStore;
+        yield* workspace.saveDeck(sampleDeck);
         yield* setup(logs, workspace);
         const first = yield* logs.recordExistingGame("k1", sampleGame("game-1"));
         const second = yield* logs.recordExistingGame("k1", sampleGame("game-1"));
@@ -462,6 +463,21 @@ describe("InMemorySyncedLogStore.recordExistingGame", () => {
     const out = await record((logs) => logs.create({ ...sampleLog("k1", "assigned"), gameId: "game-gone", rawLog: null }));
     expect([out.first, out.second]).toEqual(["recorded", "skipped"]);
     expect(out.record?.gameId).toBe("game-1");
+  });
+
+  it("reports deck-missing and writes nothing when the incoming game's deck is gone", async () => {
+    const out = await runWithWorkspace(
+      Effect.gen(function* () {
+        const logs = yield* SyncedLogStore;
+        yield* logs.create(sampleLog("k2"));
+        const fresh = yield* logs.recordExistingGame("k1", sampleGame("game-1"));
+        const pending = yield* logs.recordExistingGame("k2", sampleGame("game-2"));
+        return { fresh, k1: Option.getOrNull(yield* logs.get("k1")), k2: Option.getOrNull(yield* logs.get("k2")), pending };
+      }),
+    );
+    expect([out.fresh, out.pending]).toEqual(["deck-missing", "deck-missing"]);
+    expect(out.k1).toBeNull();
+    expect(out.k2?.status).toBe("pending");
   });
 });
 
@@ -517,6 +533,20 @@ describe("InMemorySyncedLogStore.importAssign", () => {
     expect([out.first, out.second]).toEqual(["imported", "imported"]);
     expect(out.game).not.toBeNull();
     expect(out.record?.gameId).toBe("game-1");
+  });
+
+  it("reports deck-missing and writes nothing when the game's deck is gone", async () => {
+    const out = await runWithWorkspace(
+      Effect.gen(function* () {
+        const logs = yield* SyncedLogStore;
+        const workspace = yield* WorkspaceStore;
+        const result = yield* logs.importAssign("k1", sampleGame("game-1"));
+        return { game: Option.getOrNull(yield* workspace.getGame("game-1")), record: Option.getOrNull(yield* logs.get("k1")), result };
+      }),
+    );
+    expect(out.result).toBe("deck-missing");
+    expect(out.game).toBeNull();
+    expect(out.record).toBeNull();
   });
 });
 

@@ -17,7 +17,7 @@ import type {
 import { WorkspaceStore } from "../workshop/workspace-store.js";
 import { pastedSyncedLog, SyncedLogStore, SyncedLogStoreError } from "./synced-log-store.js";
 
-/** Whether `assign` may write a Game for this deck; the Layer asks the WorkspaceStore. */
+/** Whether a Game on this deck may be written or recorded; the Layer asks the WorkspaceStore. */
 export type InMemoryDeckCheck = (deckId: string) => Effect.Effect<boolean, WorkspaceStoreError>;
 
 /** Whether a Game still exists with its deck; `pasteAssign` re-points a record whose Game (or its deck) is gone. */
@@ -114,6 +114,9 @@ export const makeInMemorySyncedLogStore = (
             ) {
               return "duplicate" satisfies SyncedLogImportResult;
             }
+            if (!(yield* lift("importAssign: deck read failed")(deckExists(game.deckId)))) {
+              return "deck-missing" satisfies SyncedLogImportResult;
+            }
             yield* lift("importAssign: game write failed")(saveGame(game));
             if (linkedGameId !== game.id) {
               yield* put(
@@ -159,6 +162,9 @@ export const makeInMemorySyncedLogStore = (
             if (linkedGameId === game.id) return "skipped" satisfies SyncedLogRecordResult;
             if (linkedGameId !== null && (yield* lift("recordExistingGame: game read failed")(gameExists(linkedGameId)))) {
               return "duplicate" satisfies SyncedLogRecordResult;
+            }
+            if (!(yield* lift("recordExistingGame: deck read failed")(deckExists(game.deckId)))) {
+              return "deck-missing" satisfies SyncedLogRecordResult;
             }
             yield* put(
               current === null

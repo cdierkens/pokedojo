@@ -216,7 +216,7 @@ describe("workshop index action", () => {
       ),
     );
     expect(status).toBe(200);
-    expect(result).toEqual({ ok: true, value: { decks: 1, duplicates: 0, games: 0, versions: 1 } });
+    expect(result).toEqual({ ok: true, value: { decks: 1, duplicates: 0, games: 0, orphaned: 0, versions: 1 } });
   });
 
   it("rejects a non-JSON bundle with 400 and a non-backup with 422", async () => {

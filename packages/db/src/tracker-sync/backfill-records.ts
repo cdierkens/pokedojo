@@ -3,8 +3,9 @@
  * log record, so a tracker re-post of an already-filed log stays out of the
  * Inbox. Idempotent: a re-run skips every Game already recorded. A dry run
  * reads only and reports what a real run would record. Games sharing a log
- * are processed oldest first, so the oldest takes the record and the rest are
- * reported as duplicates.
+ * are processed oldest first, so the oldest live Game takes the record when no
+ * live record exists, and the rest are reported as duplicates. A Game whose deck
+ * is gone is reported as orphaned and never takes the record.
  */
 import type { SyncedLogRecordResult, SyncedLogStoreError, WorkspaceStoreError } from "@pokedojo/logic";
 import type { Game } from "@pokedojo/types";
@@ -14,8 +15,8 @@ import { Data, Effect, Either, type Layer, Option, Ref } from "effect";
 
 import { battleLogKey } from "./log-key.js";
 
-/** A Game whose log is already recorded against another Game. */
-export interface BackfillDuplicate {
+/** A Game the run left unrecorded: its log is on another Game (duplicate) or its deck is gone (orphaned). */
+export interface BackfillGameRef {
   readonly gameId: string;
   readonly uid: string;
 }
@@ -28,10 +29,13 @@ export interface BackfillOptions {
 }
 
 export interface BackfillReport {
-  readonly duplicateGames: readonly BackfillDuplicate[];
+  readonly duplicateGames: readonly BackfillGameRef[];
   readonly duplicates: number;
   readonly failed: number;
   readonly failures: readonly BackfillFailure[];
+  /** Games whose deck is gone; unreachable, so they claim no record. */
+  readonly orphaned: number;
+  readonly orphanedGames: readonly BackfillGameRef[];
   readonly recorded: number;
   readonly scanned: number;
   readonly skipped: number;
@@ -91,6 +95,7 @@ const predictRecord = (
     const claimer = (yield* Ref.get(claimed)).get(logKey) ?? linkedGameId;
     if (claimer === game.id) return "skipped";
     if (claimer !== null && (yield* liveGame(workspace, claimer))) return "duplicate";
+    if (Option.isNone(yield* workspace.getDeck(game.deckId))) return "deck-missing";
     yield* Ref.update(claimed, (keys) => new Map(keys).set(logKey, game.id));
     return "recorded";
   });
@@ -118,14 +123,19 @@ const backfillWorkspace = (
     const outcomes = grouped.flat();
     const failures = outcomes.flatMap((outcome) => (outcome._tag === "Left" ? [outcome.left] : []));
     const ok = outcomes.flatMap((outcome) => (outcome._tag === "Right" ? [outcome.right.outcome] : []));
-    const duplicateGames = outcomes.flatMap((outcome) =>
-      outcome._tag === "Right" && outcome.right.outcome === "duplicate" ? [{ gameId: outcome.right.gameId, uid }] : [],
-    );
+    const gamesWith = (wanted: GameOutcome) =>
+      outcomes.flatMap((outcome) =>
+        outcome._tag === "Right" && outcome.right.outcome === wanted ? [{ gameId: outcome.right.gameId, uid }] : [],
+      );
+    const duplicateGames = gamesWith("duplicate");
+    const orphanedGames = gamesWith("deck-missing");
     return {
       duplicateGames,
       duplicates: duplicateGames.length,
       failed: failures.length,
       failures,
+      orphaned: orphanedGames.length,
+      orphanedGames,
       recorded: ok.filter((outcome) => outcome === "recorded").length,
       scanned: games.length,
       skipped: ok.filter((outcome) => outcome === "skipped").length,
@@ -144,6 +154,8 @@ const reportOf = (outcome: Either.Either<WorkspaceReport, BackfillFailure>): Wor
       duplicates: 0,
       failed: 1,
       failures: [failure],
+      orphaned: 0,
+      orphanedGames: [],
       recorded: 0,
       scanned: 0,
       skipped: 0,
@@ -167,6 +179,8 @@ export const backfillSyncedLogRecords = (
       duplicates: reports.reduce((sum, report) => sum + report.duplicates, 0),
       failed: reports.reduce((sum, report) => sum + report.failed, 0),
       failures: reports.flatMap((report) => report.failures),
+      orphaned: reports.reduce((sum, report) => sum + report.orphaned, 0),
+      orphanedGames: reports.flatMap((report) => report.orphanedGames),
       recorded: reports.reduce((sum, report) => sum + report.recorded, 0),
       scanned: reports.reduce((sum, report) => sum + report.scanned, 0),
       skipped: reports.reduce((sum, report) => sum + report.skipped, 0),

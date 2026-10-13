@@ -19,8 +19,8 @@ export type SyncedLogDismissAssignedResult = "dismissed" | "not-assigned";
 
 export type SyncedLogDismissResult = "dismissed" | "not-pending";
 
-/** `duplicate`: the log is assigned to another Game that exists; nothing was written. */
-export type SyncedLogImportResult = "duplicate" | "imported";
+/** `duplicate`: the log is assigned to another Game that exists; `deck-missing`: the Game's deck is gone. Neither writes. */
+export type SyncedLogImportResult = "deck-missing" | "duplicate" | "imported";
 
 /** What a paste needs beyond the Game to create a new record. */
 export interface SyncedLogPasteMeta {
@@ -33,8 +33,11 @@ export type SyncedLogPasteResult =
   | { readonly _tag: "deck-missing" }
   | { readonly _tag: "duplicate"; readonly gameId: string };
 
-/** `skipped`: the record already points at this Game; `duplicate`: at another Game that exists. */
-export type SyncedLogRecordResult = "duplicate" | "recorded" | "skipped";
+/**
+ * `skipped`: the record already points at this Game; `duplicate`: at another Game that exists;
+ * `deck-missing`: this Game's deck is gone, so it can't claim the record. Only `recorded` writes.
+ */
+export type SyncedLogRecordResult = "deck-missing" | "duplicate" | "recorded" | "skipped";
 
 export interface SyncedLogStoreService {
   /** Writes `game` and sets the log `assigned` (with `rawLog: null`) only while it is pending and `game.deckId` exists. */
@@ -56,6 +59,7 @@ export interface SyncedLogStoreService {
   /**
    * Writes an imported `game` and points the record at it (creating a `paste` one if needed), atomically.
    * A record already on `game.id` re-writes the Game; one on another Game that exists is a `duplicate`.
+   * A Game whose deck is gone is `deck-missing` and writes nothing.
    */
   readonly importAssign: (logKey: string, game: Game) => Effect.Effect<SyncedLogImportResult, SyncedLogStoreError>;
   /** Pending logs, newest `savedAt` first. */
@@ -72,6 +76,7 @@ export interface SyncedLogStoreService {
   /**
    * Points the record at an already-written `game` (creating a `paste` one if needed), atomically.
    * Writes no Game; leaves a record already assigned to this Game (`skipped`) or another that exists (`duplicate`).
+   * A Game whose deck is gone is `deck-missing` and writes nothing.
    */
   readonly recordExistingGame: (logKey: string, game: Game) => Effect.Effect<SyncedLogRecordResult, SyncedLogStoreError>;
   readonly save: (log: SyncedLog) => Effect.Effect<void, SyncedLogStoreError>;

@@ -334,6 +334,7 @@ describeEmulator("Firestore SyncedLogStore.recordExistingGame (emulator)", () =>
   const recordTwice = async (name: string, setup: (uid: string) => Promise<unknown>) => {
     const uid = uidFor(name);
     const store = makeFirestoreSyncedLogStore(db, uid);
+    await seedDeck(uid);
     await setup(uid);
     const first = await Effect.runPromise(store.recordExistingGame("k1", sampleGame("game-1")));
     const second = await Effect.runPromise(store.recordExistingGame("k1", sampleGame("game-1")));
@@ -357,7 +358,6 @@ describeEmulator("Firestore SyncedLogStore.recordExistingGame (emulator)", () =>
 
   it("reports a duplicate for a record assigned to another game that exists", async () => {
     const out = await recordTwice("record-other", async (uid) => {
-      await seedDeck(uid);
       await gamesOf(uid).doc("game-other").set(sampleGame("game-other"));
       await Effect.runPromise(
         makeFirestoreSyncedLogStore(db, uid).create({ ...sampleLog("k1", "assigned"), gameId: "game-other", rawLog: null }),
@@ -386,6 +386,17 @@ describeEmulator("Firestore SyncedLogStore.recordExistingGame (emulator)", () =>
     );
     expect([out.first, out.second]).toEqual(["recorded", "skipped"]);
     expect(out.record?.gameId).toBe("game-1");
+  });
+
+  it("reports deck-missing and writes nothing when the incoming game's deck is gone", async () => {
+    const uid = uidFor("record-nodeck");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await Effect.runPromise(store.create(sampleLog("k2")));
+    const fresh = await Effect.runPromise(store.recordExistingGame("k1", sampleGame("game-1")));
+    const pending = await Effect.runPromise(store.recordExistingGame("k2", sampleGame("game-2")));
+    expect([fresh, pending]).toEqual(["deck-missing", "deck-missing"]);
+    expect(await recordOf(uid, "k1")).toBeNull();
+    expect((await recordOf(uid, "k2"))?.status).toBe("pending");
   });
 });
 
@@ -442,6 +453,14 @@ describeEmulator("Firestore SyncedLogStore.importAssign (emulator)", () => {
       expect(out.game).not.toBeNull();
       expect(out.record?.gameId).toBe("game-1");
     }
+  });
+
+  it("reports deck-missing and writes nothing when the game's deck is gone", async () => {
+    const uid = uidFor("import-nodeck");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    expect(await Effect.runPromise(store.importAssign("k1", sampleGame("game-1")))).toBe("deck-missing");
+    expect((await gamesOf(uid).doc("game-1").get()).exists).toBe(false);
+    expect(await recordOf(uid, "k1")).toBeNull();
   });
 });
 

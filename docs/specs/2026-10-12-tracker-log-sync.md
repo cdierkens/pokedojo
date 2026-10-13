@@ -145,11 +145,13 @@ race into two Games. Assigning always sets `status: "assigned", gameId, rawLog: 
 - `dismiss(logKey) → "dismissed" | "not-pending"`: Inbox delete.
 - `pasteAssign(logKey, game, { receivedAt }) → { _tag: "assigned" } | { _tag: "duplicate"; gameId } | { _tag: "deck-missing" }`:
   the paste table below. The record is checked before the deck, so a duplicate wins over `deck-missing`.
-- `importAssign(logKey, game) → "imported" | "duplicate"`: bundle import (below).
-- `recordExistingGame(logKey, game) → "recorded" | "skipped" | "duplicate"`: records a Game
-  that's already written, without writing it or checking its deck. Used by the backfill. No record → a
-  new one; pending or dismissed → assigned to this Game; already on this Game → `skipped`; on
-  another live Game → `duplicate` (untouched); on a missing Game → re-pointed (`recorded`).
+- `importAssign(logKey, game) → "imported" | "duplicate" | "deck-missing"`: bundle import (below).
+- `recordExistingGame(logKey, game) → "recorded" | "skipped" | "duplicate" | "deck-missing"`: records a
+  Game that's already written, without writing it. Used by the backfill. No record → a new one;
+  pending or dismissed → assigned to this Game; already on this Game → `skipped`; on another live
+  Game → `duplicate` (untouched); on a missing Game → re-pointed (`recorded`). If this Game's own
+  deck is gone (read in the same transaction) it's `deck-missing` and nothing is written, so an
+  unreachable Game never claims a record.
 - `dismissAssigned(logKey, gameId) → "dismissed" | "not-assigned"`: dismisses only while the record
   is still assigned to that `gameId` (delete, below).
 
@@ -292,9 +294,12 @@ Each imported Game goes through `importAssign(logKey, game)`, which writes the G
 its record at it in one transaction. A record already on that Game id re-writes the Game (a
 re-import is idempotent). A record on another Game that still exists makes the Game a
 duplicate: nothing is written, and the import summary counts it as `duplicates`. A record
-whose Game (or its deck) is gone is re-pointed at the imported Game. A bundle carrying the same
-log twice keeps the first Game. The import status adds "Skipped N game(s) already in your
-Workshop." when `duplicates > 0`.
+whose Game (or its deck) is gone is re-pointed at the imported Game. A Game whose deck is in
+neither the bundle nor the workspace is `deck-missing` (checked in the same transaction): nothing
+is written and the summary counts it as `orphaned`. A bundle carrying the same log twice keeps
+the first Game. The import status adds "Skipped N game(s) already in your Workshop." when
+`duplicates > 0`, and "Skipped N game(s) whose deck isn't in the backup or your Workshop." when
+`orphaned > 0`.
 
 ### Backfill (`pnpm ops tracker-sync backfill-records [--dry-run] [--uid <uid>]`)
 
@@ -304,11 +309,16 @@ just `--uid`, and calls `recordExistingGame` for each Game (`WorkspaceStore.list
 includes Games whose deck is gone). It runs 2 workspaces and 8 log groups at a time.
 
 - **Deterministic winner.** A workspace's Games are grouped by `battleLogKey`. Each group runs in
-  order, oldest `createdAt` first (id breaks ties), so the oldest Game takes the record on every run.
-  The others are reported as `duplicates`, listed as `duplicate <uid>/<gameId>`, and left alone.
+  order, oldest `createdAt` first (id breaks ties), so the oldest eligible (live) Game wins only when
+  no live record already exists. A record already on a live Game (even a newer one) stays. The
+  others are reported as `duplicates`, listed as `duplicate <uid>/<gameId>`, and left alone.
+- **Orphaned Games.** A Game whose deck is gone is `deck-missing`: it writes nothing and never takes
+  the record, so the next live Game in its group can. It's reported as `orphaned`, listed as
+  `orphaned <uid>/<gameId> (deck missing)`.
 - **Idempotent.** A re-run reports everything `skipped` (or `duplicate`) and writes nothing.
-- **Dry run** reads only and mirrors a real run's outcomes, including the duplicate claim.
-- **Report:** `workspaces scanned recorded|would record skipped duplicates undecodable failed`.
+- **Dry run** reads only and mirrors a real run's outcomes, including the duplicate claim and the
+  orphaned prediction.
+- **Report:** `workspaces scanned recorded|would record skipped duplicates orphaned undecodable failed`.
   Undecodable Game docs are dropped by `decode.ts` with a warning and counted, never scanned.
   A per-Game or per-workspace failure is counted and listed on stderr; the run never aborts on
   one, and exits 1 if any failed.

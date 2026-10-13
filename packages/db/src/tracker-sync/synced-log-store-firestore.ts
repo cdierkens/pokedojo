@@ -8,9 +8,9 @@
  * `assign` and `dismiss` re-check `pending` inside a transaction; `assign`
  * also re-checks the Game's deck there. `pasteAssign` reads the record, the
  * deck and the linked Game (with its deck) in one transaction;
- * `recordExistingGame` reads the record and the linked Game (with its deck) in
- * one, and `importAssign` does the same before writing the imported Game. A
- * linked Game whose deck is gone counts as gone. `dismissAssigned` re-checks the record's
+ * `recordExistingGame` and `importAssign` do the same, so neither lets a Game
+ * whose deck is gone claim the record. A linked Game whose deck is gone counts
+ * as gone. `dismissAssigned` re-checks the record's
  * `gameId` in a transaction, so it can't undo a paste that re-pointed it.
  */
 import type { Firestore, Transaction } from "@google-cloud/firestore";
@@ -177,14 +177,15 @@ export function makeFirestoreSyncedLogStore(db: Firestore, uid: string): SyncedL
         () =>
           db.runTransaction(async (tx) => {
             const ref = col.doc(logKey);
-            const snap = await tx.get(ref);
-            const linkedGameId: unknown = snap.get("status") === "assigned" ? snap.get("gameId") : null;
+            const [snap, deck] = await tx.getAll(ref, workspaceDocRef(db, uid, "decks", game.deckId));
+            const linkedGameId: unknown = snap?.get("status") === "assigned" ? snap.get("gameId") : null;
             if (typeof linkedGameId === "string" && linkedGameId !== game.id && (await linkedGameLive(tx, linkedGameId))) {
               return "duplicate" satisfies SyncedLogImportResult;
             }
+            if (deck?.exists !== true) return "deck-missing" satisfies SyncedLogImportResult;
             tx.set(workspaceDocRef(db, uid, "games", game.id), game);
             if (linkedGameId !== game.id) {
-              if (snap.exists) tx.update(ref, { gameId: game.id, rawLog: null, status: "assigned" });
+              if (snap?.exists === true) tx.update(ref, { gameId: game.id, rawLog: null, status: "assigned" });
               else tx.set(ref, pastedSyncedLog(logKey, game, game.createdAt));
             }
             return "imported" satisfies SyncedLogImportResult;
@@ -227,13 +228,14 @@ export function makeFirestoreSyncedLogStore(db: Firestore, uid: string): SyncedL
         () =>
           db.runTransaction(async (tx) => {
             const ref = col.doc(logKey);
-            const snap = await tx.get(ref);
-            const linkedGameId: unknown = snap.get("status") === "assigned" ? snap.get("gameId") : null;
+            const [snap, deck] = await tx.getAll(ref, workspaceDocRef(db, uid, "decks", game.deckId));
+            const linkedGameId: unknown = snap?.get("status") === "assigned" ? snap.get("gameId") : null;
             if (linkedGameId === game.id) return "skipped" satisfies SyncedLogRecordResult;
             if (typeof linkedGameId === "string" && (await linkedGameLive(tx, linkedGameId))) {
               return "duplicate" satisfies SyncedLogRecordResult;
             }
-            if (snap.exists) tx.update(ref, { gameId: game.id, rawLog: null, status: "assigned" });
+            if (deck?.exists !== true) return "deck-missing" satisfies SyncedLogRecordResult;
+            if (snap?.exists === true) tx.update(ref, { gameId: game.id, rawLog: null, status: "assigned" });
             else tx.set(ref, pastedSyncedLog(logKey, game, game.createdAt));
             return "recorded" satisfies SyncedLogRecordResult;
           }),
