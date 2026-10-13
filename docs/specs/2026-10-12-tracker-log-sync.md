@@ -412,6 +412,8 @@ records. That's accepted: test logs can be dismissed.
    approval**: `pnpm ops tracker-sync backfill-records --dry-run` against prod, review the counts and
    the listed duplicates, then the real run (check the target banner). Re-run until `recorded=0`
    and `failed=0`.
+   *Done 2026-10-13:* dry run, then the real run: `workspaces=5 scanned=226 recorded=220
+   duplicates=6 failed=0`. After v0.17.0 deployed, a dry run showed `would record=0 skipped=220 failed=0`.
 5. **Release (v0.17.1):** the flag is on in prod, then the tracker ships its PokeDojo preset and docs.
 
 Before the release flag flip, prod returned 404 on the endpoint. That's a permanent 4xx for the tracker, but no
@@ -422,5 +424,5 @@ prod config can exist while the page is also hidden.
 - Auto-assigning a deck by archetype (later).
 - OAuth or device-flow sign-in for the tracker, other token scopes, and reading via token.
 - Deleting or updating via the API, and any bulk backfill endpoint.
-- A separate dev Firestore database, or scoping the Workshop (and so the Inbox) by environment. Dev and prod show the same Workshop for an account, and a synced log appears in both Inboxes. Scoping only the Inbox would split the record that dedupes paste, sync and import, so it would need the whole Workshop scoped, with its own ADR.
+- A separate dev Firestore database, or scoping the Workshop (and so the Inbox) by environment. Dev and prod show the same Workshop for an account, and a synced log appears in both Inboxes. Scoping only the Inbox would split the record that dedupes paste, sync and import, so it would need the whole Workshop scoped, with its own ADR. Tracker tokens are shared the same way: a token minted on dev also works against the prod endpoint, and revoking it on either host revokes it on both. The config's `url` only chooses which host receives the log.
 - Updating the stale "Local-first" wording in the `CONTEXT.md` Workspace definition (ADR 0008 already supersedes it; tracked separately).
