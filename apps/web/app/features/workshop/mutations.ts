@@ -224,10 +224,25 @@ const pasteGame = (
     }
   });
 
+// Preflight only: `pasteAssign` stays the authority, this just skips parsing a log already filed.
+const filedDuplicate = (
+  logKey: string,
+): Effect.Effect<Option.Option<AddGameOutcome>, SyncedLogStoreError | WorkspaceStoreError, SyncedLogStore | WorkspaceStore> =>
+  Effect.gen(function* () {
+    const logs = yield* SyncedLogStore;
+    const record = yield* logs.get(logKey);
+    const gameId = Option.isSome(record) && record.value.status === "assigned" ? record.value.gameId : null;
+    if (gameId === null) return Option.none();
+    const store = yield* WorkspaceStore;
+    const game = yield* store.getGame(gameId);
+    return Option.map(game, (existing): AddGameOutcome => ({ _tag: "duplicate", deckId: existing.deckId, gameId }));
+  });
+
 /**
  * Parse a pasted battle log and save it as a game of `deckId`. Player
  * detection runs from the log unless the client already resolved an
- * ambiguous log by naming the local player.
+ * ambiguous log by naming the local player. A log already filed as a Game
+ * is reported as a `duplicate` before any parsing.
  */
 export const addGame = (args: {
   readonly deckId: string;
@@ -240,6 +255,10 @@ export const addGame = (args: {
   SyncedLogStore | WorkspaceStore
 > =>
   Effect.gen(function* () {
+    const logKey = battleLogKey(args.rawLog);
+    const filed = yield* filedDuplicate(logKey);
+    if (Option.isSome(filed)) return filed.value;
+
     const store = yield* WorkspaceStore;
     const deckOpt = yield* store.getDeck(args.deckId);
     if (Option.isNone(deckOpt)) return yield* new WorkshopNotFoundError({ id: args.deckId, kind: "deck" });
@@ -257,7 +276,7 @@ export const addGame = (args: {
       profiles: args.profiles,
       rawLog: args.rawLog,
     });
-    return yield* pasteGame(battleLogKey(args.rawLog), game);
+    return yield* pasteGame(logKey, game);
   });
 
 /** Pins the opponent archetype the user confirmed; `"unknown"` clears it. */

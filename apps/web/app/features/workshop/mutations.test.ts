@@ -328,6 +328,55 @@ describe("addGame — Synced log records", () => {
     expect(Option.isNone(record)).toBe(true);
   });
 
+  // A Game filed straight into the store, with its record pointing at it.
+  const fileGame = (deckId: string, rawLog: string) =>
+    Effect.gen(function* () {
+      const store = yield* WorkspaceStore;
+      const deck = Option.getOrThrow(yield* store.getDeck(deckId));
+      const game = yield* buildGameFromLog({
+        createdAt: 1,
+        deck,
+        deckVersionId: deck.currentVersionId,
+        localPlayerName: "cdierkens",
+        opponentName: "Izunzun",
+        profiles: [],
+        rawLog: RAW_LOG,
+      });
+      const filed = { ...game, rawLog };
+      yield* store.saveGame(filed);
+      yield* Effect.flatMap(SyncedLogStore, (logs) => logs.recordExistingGame(battleLogKey(rawLog), filed));
+      return filed;
+    });
+
+  it.each([
+    ["an ambiguous", AMBIGUOUS_LOG],
+    ["an unparseable", SINGLE_PLAYER_LOG],
+  ])("reports a duplicate for %s log already filed, before parsing it", async (_label, rawLog) => {
+    const result = await run(
+      Effect.gen(function* () {
+        const first = yield* createDeck("First");
+        const second = yield* createDeck("Second");
+        const filed = yield* fileGame(first.id, rawLog);
+        const outcome = yield* addGame({ deckId: second.id, localPlayerName: undefined, profiles: [], rawLog });
+        return { filed, outcome };
+      }),
+    );
+    expect(result.outcome).toEqual({ _tag: "duplicate", deckId: result.filed.deckId, gameId: result.filed.id });
+  });
+
+  it("parses as usual when the filed record's game is gone", async () => {
+    const outcome = await run(
+      Effect.gen(function* () {
+        const deck = yield* createDeck("Deck");
+        yield* Effect.flatMap(SyncedLogStore, (logs) =>
+          logs.create({ ...trackerLog("assigned", "game-gone"), id: battleLogKey(AMBIGUOUS_LOG) }),
+        );
+        return yield* addGame({ deckId: deck.id, localPlayerName: undefined, profiles: [], rawLog: AMBIGUOUS_LOG });
+      }),
+    );
+    expect(outcome._tag).toBe("ambiguous");
+  });
+
   const withPasteResults = (results: readonly SyncedLogPasteResult[]) =>
     Effect.gen(function* () {
       const logs = yield* SyncedLogStore;

@@ -137,6 +137,10 @@ Tests cover every row of the paste table.
 - **Task 6:** the plan's blind `save` became a new store method, `dismissAssigned(logKey, gameId)`. It only dismisses a record still assigned to that Game, so a delete can't dismiss a record that a concurrent paste re-pointed at a new Game.
 - **Commits:** the pre-commit `lint --fix` re-sorted imports after staging. Task 1's import order landed in the Task 2 commit, and Task 3's in the Task 4 commit.
 
+## Review fixes (core)
+
+- **Duplicate preflight in `addGame`.** `addGame` computes `battleLogKey` first and reads the record with `SyncedLogStore.get`. If it's `assigned` and its Game still exists, it returns `duplicate` straight away, before the deck lookup, `resolvePlayers` and the parse. So re-pasting a filed log never asks "Which player are you?" and never reports it unparseable. Pending, dismissed and stale records (Game missing) take the normal path, and `pasteAssign` is still the transactional authority. Tests: duplicate for a filed ambiguous log; duplicate for a filed unparseable log; a stale record with an ambiguous log still reaches the picker; the existing heal test still saves.
+
 Gate (after Task 4): `pnpm lint && pnpm typecheck && pnpm test` green (web 483, logic 516, db 269); db `test:integration` 48/48 against the Firestore emulator.
 
 Reviews: an independent lens review plus a separate verdict after Tasks 1–4 (store + mutation), and again after Tasks 5–9, before the PR.
