@@ -35,6 +35,7 @@ export function InboxPage({ decks, rows, sessionStatus }: InboxData & { readonly
 function InboxBody({ decks, rows }: InboxData) {
   const assignFetcher = useFetcher<InboxActionData>();
   const dismissFetcher = useFetcher<InboxActionData>();
+  const pickFetcher = useFetcher<InboxActionData>();
   const submitting = useSubmittingKeys();
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [deckChoice, setDeckChoice] = useState(decks[0]?.id ?? NEW_DECK);
@@ -48,11 +49,9 @@ function InboxBody({ decks, rows }: InboxData) {
 
   const assignResult = assignFetcher.state === "idle" ? assignFetcher.data : undefined;
   const dismissResult = dismissFetcher.state === "idle" ? dismissFetcher.data : undefined;
-  const outcomes = new Map(
-    assignResult?.ok === true && assignResult.intent === "assign"
-      ? assignResult.outcomes.map((outcome) => [outcome.logKey, outcome] as const)
-      : [],
-  );
+  const pickResult = pickFetcher.state === "idle" ? pickFetcher.data : undefined;
+  // A pick answers for one row, so its outcome replaces that row's bulk outcome.
+  const outcomes = new Map([...outcomesOf(assignResult), ...outcomesOf(pickResult)]);
 
   const toggle = (logKey: string, on: boolean) =>
     setSelected((current) => {
@@ -77,11 +76,14 @@ function InboxBody({ decks, rows }: InboxData) {
       assignable.map((row) => row.logKey),
     );
 
+  const pick = (deckId: string, logKey: string, localPlayerName: string) =>
+    submit(pickFetcher, { deckId, intent: "assign", localPlayerName }, [logKey]);
+
   const allSelected = visible.length > 0 && selectedRows.length === visible.length;
 
   return (
     <div className="space-y-6">
-      <ResultCallouts assignResult={assignResult} decks={decks} dismissResult={dismissResult} />
+      <ResultCallouts assignResult={assignResult} decks={decks} dismissResult={dismissResult} pickResult={pickResult} />
       {visible.length === 0 ? (
         <EmptyState
           action={
@@ -147,6 +149,7 @@ function InboxBody({ decks, rows }: InboxData) {
             {visible.map((row) => (
               <InboxRowItem
                 key={row.logKey}
+                onPick={pick}
                 onToggle={(on) => toggle(row.logKey, on)}
                 outcome={outcomes.get(row.logKey)}
                 row={row}
@@ -173,17 +176,20 @@ function InboxBody({ decks, rows }: InboxData) {
 }
 
 function InboxRowItem({
+  onPick,
   onToggle,
-  outcome,
+  outcome: rowOutcome,
   row,
   selected,
 }: {
+  readonly onPick: (deckId: string, logKey: string, localPlayerName: string) => void;
   readonly onToggle: (on: boolean) => void;
-  readonly outcome: AssignSyncedLogOutcome | undefined;
+  readonly outcome: RowOutcome | undefined;
   readonly row: InboxRow;
   readonly selected: boolean;
 }) {
   const saved = formatSaved(row.savedAt);
+  const outcome = rowOutcome?.outcome;
   const label = row.readable
     ? `Select game vs ${row.opponentName ?? "unknown opponent"} on ${saved}`
     : `Select unreadable log from ${saved}`;
@@ -206,6 +212,23 @@ function InboxRowItem({
           </p>
         </div>
       </div>
+      {outcome?._tag === "ambiguous" && rowOutcome !== undefined ? (
+        <Callout className="mt-3" title="Which player were you?" variant="caution">
+          <div className="mt-3 flex flex-wrap gap-2">
+            {outcome.names.map((name) => (
+              <Button
+                key={name}
+                onClick={() => onPick(rowOutcome.deckId, row.logKey, name)}
+                size="sm"
+                type="button"
+                variant="outline"
+              >
+                {name}
+              </Button>
+            ))}
+          </div>
+        </Callout>
+      ) : null}
       {outcome?._tag === "not-assignable" ? (
         <Callout className="mt-3" variant="caution">
           Couldn't assign this log. It may already be assigned or deleted, or it can't be read yet.
@@ -215,14 +238,27 @@ function InboxRowItem({
   );
 }
 
+const outcomesOf = (result: InboxActionData | undefined) =>
+  result?.ok === true && result.intent === "assign"
+    ? result.outcomes.map((outcome): readonly [string, RowOutcome] => [outcome.logKey, { deckId: result.deckId, outcome }])
+    : [];
+
+interface RowOutcome {
+  /** The deck the row was submitted to; a side pick re-submits to it. */
+  readonly deckId: string;
+  readonly outcome: AssignSyncedLogOutcome;
+}
+
 function ResultCallouts({
   assignResult,
   decks,
   dismissResult,
+  pickResult,
 }: {
   readonly assignResult: InboxActionData | undefined;
   readonly decks: readonly InboxDeckOption[];
   readonly dismissResult: InboxActionData | undefined;
+  readonly pickResult: InboxActionData | undefined;
 }) {
   const assigned =
     assignResult?.ok === true && assignResult.intent === "assign"
@@ -236,6 +272,11 @@ function ResultCallouts({
       {assignResult?.ok === false ? (
         <Callout title="Couldn't assign logs" variant="critical">
           {assignResult.message}
+        </Callout>
+      ) : null}
+      {pickResult?.ok === false ? (
+        <Callout title="Couldn't assign the log" variant="critical">
+          {pickResult.message}
         </Callout>
       ) : null}
       {dismissResult?.ok === false ? (

@@ -120,10 +120,14 @@ It returns per-row outcomes. An unknown deck fails with `WorkshopNotFoundError`.
 - Tests (`InboxPage.test.tsx`, `createRoutesStub`): empty state + link; rows render date/opponent/archetype/result/device; unreadable badge; assign posts `assign` + `deckId` + selected `logKey`s and hides them while pending, then shows the success callout; New deck… reveals the name input and posts `assign-new-deck` + `deckName`; Assign skips unreadable rows (note shown; disabled if only unreadable selected); Delete asks to confirm then posts `dismiss`; a failure response brings the rows back and shows the critical callout; Select all selects every row.
 - Story (`InboxPage.stories.tsx`): rows (with an unreadable one) and empty, wrapped in a memory router.
 
-## Task 10: Adding the inline side picker for ambiguous rows
+## Task 10: Adding the inline side picker for ambiguous rows ✅
 **Files:** `apps/web/app/features/workshop/InboxPage.tsx` (+test)
 **Behavior:** A row that comes back `ambiguous` stays visible with a "Which player were you?" picker (it reuses the deck page's Callout pattern). Picking re-submits just that row with `localPlayerName`.
 **Depends on:** Task 9
+
+**Pass 2:**
+- `InboxPage.tsx`: a third `useFetcher` (pick) lives in `InboxBody`, not the row, so a hidden row's failure isn't lost on unmount. Rows whose latest outcome is `ambiguous` render a caution `Callout` "Which player were you?" with one outline `Button` per name; clicking submits `{ intent: "assign", deckId: <outcome's deckId>, localPlayerName, logKey }`. Outcomes merge bulk then pick (pick wins); a pick failure shows the critical callout and the row returns with its picker.
+- Tests (`InboxPage.test.tsx`): an ambiguous outcome shows the picker with both names on that row only; picking posts the single row with `localPlayerName` and the bulk deck, and the row leaves; a failed pick keeps the row and its picker and shows the error.
 
 ## Task 11: Wiring the `/toolbelt/workshop/inbox` route
 **Files:** `apps/web/app/routes/toolbelt.workshop.inbox.tsx`, route test under `features/workshop/`

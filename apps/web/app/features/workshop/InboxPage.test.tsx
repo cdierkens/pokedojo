@@ -201,4 +201,57 @@ describe("InboxPage", () => {
     await user.click(screen.getByRole("button", { name: "Assign" }));
     expect(await screen.findByText(/couldn't assign this log/i)).toBeInTheDocument();
   });
+
+  describe("side picker", () => {
+    const ambiguousThen = (pick: (entries: Entries) => InboxActionData) => {
+      let calls = 0;
+      return (entries: Entries): InboxActionData => {
+        calls += 1;
+        if (calls > 1) return pick(entries);
+        return {
+          deckId: "deck-2",
+          intent: "assign",
+          ok: true,
+          outcomes: [
+            { _tag: "ambiguous", logKey: KEY_A, names: ["Izunzun", "cdierkens"] },
+            { _tag: "assigned", gameId: "g", logKey: KEY_B },
+          ],
+        };
+      };
+    };
+
+    const assignBoth = async (user: ReturnType<typeof userEvent.setup>) => {
+      await select(user, /vs Izunzun/);
+      await select(user, /vs Mewtwo99/);
+      await user.selectOptions(screen.getByLabelText("Deck"), "deck-2");
+      await user.click(screen.getByRole("button", { name: "Assign" }));
+      return screen.findByText("Which player were you?");
+    };
+
+    it("asks which player you were on the ambiguous row and re-submits just that row", async () => {
+      const { submissions, user } = renderPage({}, { respond: ambiguousThen(succeed) });
+      const prompt = await assignBoth(user);
+      const row = prompt.closest("li");
+      expect(within(row ?? document.body).getByRole("checkbox", { name: /vs Izunzun/ })).toBeInTheDocument();
+      expect(screen.getAllByText("Which player were you?")).toHaveLength(1);
+
+      await user.click(screen.getByRole("button", { name: "cdierkens" }));
+      await waitFor(() =>
+        expect(submissions[1]).toEqual({ deckId: ["deck-2"], intent: ["assign"], localPlayerName: ["cdierkens"], logKey: [KEY_A] }),
+      );
+      await waitFor(() => expect(screen.queryByText("Which player were you?")).toBeNull());
+      expect(screen.queryByText("Izunzun")).toBeNull();
+    });
+
+    it("keeps the picker and shows the error when the pick fails", async () => {
+      const { user } = renderPage({}, {
+        respond: ambiguousThen(() => ({ message: "Database down.", ok: false, reason: "unavailable" })),
+      });
+      await assignBoth(user);
+      await user.click(screen.getByRole("button", { name: "Izunzun" }));
+      expect(await screen.findByText("Database down.")).toBeInTheDocument();
+      expect(screen.getByText("Which player were you?")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "cdierkens" })).toBeInTheDocument();
+    });
+  });
 });
