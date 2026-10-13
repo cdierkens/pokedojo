@@ -113,10 +113,11 @@ describe("TrackerConnectPage", () => {
     expect(await screen.findByRole("button", { name: "Copy failed" })).toBeInTheDocument();
   });
 
-  it("notes when the site isn't served over https", async () => {
+  it("notes that PTCGL Tracker won't accept a non-https destination", async () => {
     renderPage({}, { ...MINTED, httpsWarning: true });
     await mint();
-    expect(await screen.findByText(/isn't served over HTTPS/i)).toBeInTheDocument();
+    expect(await screen.findByText(/PTCGL Tracker only accepts https destination URLs/i)).toBeInTheDocument();
+    expect(screen.getByText(/local testing only/i)).toBeInTheDocument();
   });
 
   it("shows the limit error from the action", async () => {

@@ -178,8 +178,9 @@ function MintedConfig({ minted }: { readonly minted: MintSucceeded }) {
         </pre>
       ) : null}
       {minted.httpsWarning ? (
-        <Callout variant="info">
-          This site isn't served over HTTPS, so the token travels unencrypted. Use this config only on a trusted network.
+        <Callout variant="caution">
+          PTCGL Tracker only accepts https destination URLs, so this config is for local testing only. The tracker
+          won't accept it.
         </Callout>
       ) : null}
     </div>
