@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { InMemoryWorkspaceStoreLayer } from "../workshop/in-memory-workspace-store.js";
 import { WorkspaceStore, WorkspaceStoreError } from "../workshop/workspace-store.js";
 import { InMemorySyncedLogStoreLayer, makeInMemorySyncedLogStore } from "./in-memory-synced-log-store.js";
-import { MAX_PENDING_SYNCED_LOGS, SyncedLogStore } from "./synced-log-store.js";
+import { MAX_PENDING_SYNCED_LOGS, pastedSyncedLog, SyncedLogStore } from "./synced-log-store.js";
 
 const sampleLog = (id: string, status: SyncedLog["status"] = "pending", savedAt = 1_000): SyncedLog => ({
   appVersion: "1.4.0",
@@ -265,5 +265,129 @@ describe("InMemorySyncedLogStore", () => {
     );
     expect(out.result).toBe("deck-missing");
     expect(Option.isNone(out.game)).toBe(true);
+  });
+});
+
+const runWithWorkspace = <A, E>(program: Effect.Effect<A, E, SyncedLogStore | WorkspaceStore>) =>
+  Effect.runPromise(
+    program.pipe(Effect.provide(InMemorySyncedLogStoreLayer.pipe(Layer.provideMerge(InMemoryWorkspaceStoreLayer)))),
+  );
+
+const META = { receivedAt: 5_000 };
+
+describe("InMemorySyncedLogStore.pasteAssign", () => {
+  it("builds a born-assigned paste record", () => {
+    expect(pastedSyncedLog("k1", sampleGame(), 5_000)).toEqual({
+      appVersion: null,
+      gameId: "game-1",
+      id: "k1",
+      origin: "paste",
+      parseError: null,
+      playerName: null,
+      preview: null,
+      rawLog: null,
+      receivedAt: 5_000,
+      savedAt: 1_000,
+      status: "assigned",
+      tokenId: null,
+    });
+  });
+
+  it("writes the game and a paste record when the key is new", async () => {
+    const out = await runWithWorkspace(
+      Effect.gen(function* () {
+        const logs = yield* SyncedLogStore;
+        const workspace = yield* WorkspaceStore;
+        yield* workspace.saveDeck(sampleDeck);
+        const result = yield* logs.pasteAssign("k1", sampleGame(), META);
+        return { game: yield* workspace.getGame("game-1"), record: yield* logs.get("k1"), result };
+      }),
+    );
+    expect(out.result).toEqual({ _tag: "assigned" });
+    expect(Option.isSome(out.game)).toBe(true);
+    expect(Option.getOrNull(out.record)).toEqual(pastedSyncedLog("k1", sampleGame(), 5_000));
+  });
+
+  it.each(["pending", "dismissed"] as const)("assigns a %s record and writes the game", async (status) => {
+    const out = await runWithWorkspace(
+      Effect.gen(function* () {
+        const logs = yield* SyncedLogStore;
+        const workspace = yield* WorkspaceStore;
+        yield* workspace.saveDeck(sampleDeck);
+        yield* logs.create(sampleLog("k1", status));
+        const result = yield* logs.pasteAssign("k1", sampleGame(), META);
+        return { game: yield* workspace.getGame("game-1"), record: yield* logs.get("k1"), result };
+      }),
+    );
+    expect(out.result).toEqual({ _tag: "assigned" });
+    expect(Option.isSome(out.game)).toBe(true);
+    expect(Option.getOrNull(out.record)).toMatchObject({ gameId: "game-1", origin: "tracker", rawLog: null, status: "assigned" });
+  });
+
+  it("reports a duplicate and writes nothing when the record's game exists", async () => {
+    const out = await runWithWorkspace(
+      Effect.gen(function* () {
+        const logs = yield* SyncedLogStore;
+        const workspace = yield* WorkspaceStore;
+        yield* workspace.saveDeck(sampleDeck);
+        yield* workspace.saveGame(sampleGame("game-old"));
+        yield* logs.create({ ...sampleLog("k1", "assigned"), gameId: "game-old", rawLog: null });
+        const result = yield* logs.pasteAssign("k1", sampleGame("game-new"), META);
+        return { game: yield* workspace.getGame("game-new"), record: yield* logs.get("k1"), result };
+      }),
+    );
+    expect(out.result).toEqual({ _tag: "duplicate", gameId: "game-old" });
+    expect(Option.isNone(out.game)).toBe(true);
+    expect(Option.getOrNull(out.record)?.gameId).toBe("game-old");
+  });
+
+  it("heals an assigned record whose game is gone: writes the game and re-points the record", async () => {
+    const out = await runWithWorkspace(
+      Effect.gen(function* () {
+        const logs = yield* SyncedLogStore;
+        const workspace = yield* WorkspaceStore;
+        yield* workspace.saveDeck(sampleDeck);
+        yield* logs.create({ ...sampleLog("k1", "assigned"), gameId: "game-gone", rawLog: null });
+        const result = yield* logs.pasteAssign("k1", sampleGame("game-new"), META);
+        return { game: yield* workspace.getGame("game-new"), record: yield* logs.get("k1"), result };
+      }),
+    );
+    expect(out.result).toEqual({ _tag: "assigned" });
+    expect(Option.isSome(out.game)).toBe(true);
+    expect(Option.getOrNull(out.record)).toMatchObject({ gameId: "game-new", status: "assigned" });
+  });
+
+  it("reports deck-missing and writes nothing when the deck is gone", async () => {
+    const out = await runWithWorkspace(
+      Effect.gen(function* () {
+        const logs = yield* SyncedLogStore;
+        const workspace = yield* WorkspaceStore;
+        yield* logs.create(sampleLog("k1"));
+        const result = yield* logs.pasteAssign("k1", sampleGame(), META);
+        const fresh = yield* logs.pasteAssign("k2", sampleGame("game-2"), META);
+        return { fresh, game: yield* workspace.getGame("game-1"), k1: yield* logs.get("k1"), k2: yield* logs.get("k2"), result };
+      }),
+    );
+    expect(out.result).toEqual({ _tag: "deck-missing" });
+    expect(out.fresh).toEqual({ _tag: "deck-missing" });
+    expect(Option.isNone(out.game)).toBe(true);
+    expect(Option.getOrNull(out.k1)?.status).toBe("pending");
+    expect(Option.isNone(out.k2)).toBe(true);
+  });
+
+  it("writes exactly one game when a paste races an Inbox assign", async () => {
+    const out = await runWithWorkspace(
+      Effect.gen(function* () {
+        const logs = yield* SyncedLogStore;
+        const workspace = yield* WorkspaceStore;
+        yield* workspace.saveDeck(sampleDeck);
+        yield* logs.create(sampleLog("k1"));
+        yield* Effect.all([logs.pasteAssign("k1", sampleGame("game-p"), META), logs.assign("k1", sampleGame("game-i"))], {
+          concurrency: "unbounded",
+        });
+        return yield* workspace.listGamesForDeck("deck-1");
+      }),
+    );
+    expect(out).toHaveLength(1);
   });
 });

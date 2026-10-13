@@ -16,7 +16,7 @@ User decisions (this slice):
 - `receive-battle-log.ts`: drop `syncedLogKey`; import `battleLogKey` from `@pokedojo/db`. Its tests switch to `battleLogKey`.
 - Tests (`log-key.test.ts`): 64-char hex; CRLF and trailing whitespace hash the same as LF; different logs give different keys; equals `createHash("sha256")` of the normalised text.
 
-## Task 2: Adding `SyncedLogStore.pasteAssign`
+## Task 2: Adding `SyncedLogStore.pasteAssign` ✅
 **Files:** `packages/logic/src/tracker-sync/synced-log-store.ts`, the in-memory store (+test), the Firestore store (+emulator test)
 **Behavior:** `pasteAssign(logKey, game, meta)` applies the spec's paste table atomically. It returns `assigned`, `duplicate(gameId)` or `deck-missing`.
 
@@ -29,6 +29,14 @@ User decisions (this slice):
 
 In Firestore it runs as one transaction, so it can't race a concurrent tracker POST or an Inbox assign. Emulator tests cover paste racing a tracker `create`, and paste racing `assign`.
 **Depends on:** none
+
+**Pass 2:**
+- `synced-log-store.ts`: `SyncedLogPasteResult = { _tag: "assigned" } | { _tag: "deck-missing" } | { _tag: "duplicate"; gameId }`; `SyncedLogPasteMeta = { receivedAt: number }`; `pasteAssign(logKey, game, meta): Effect<SyncedLogPasteResult, SyncedLogStoreError>`. Pure helper `pastedSyncedLog(logKey, game, receivedAt): SyncedLog` builds the born-assigned record: `origin: "paste"`, `status: "assigned"`, `gameId: game.id`, `rawLog`/`preview`/`playerName`/`appVersion`/`tokenId`/`parseError` null, `savedAt: game.createdAt`. Preview stays null: an assigned record is never listed.
+- Only an assigned record whose Game still exists is a `duplicate`. If its Game is gone (or `gameId` is null), the paste writes the Game and re-points the record in the same transaction. This is the Task 4 healing, done atomically in the store.
+- The check order is record first, then deck: a duplicate wins over `deck-missing`.
+- In memory: `makeInMemorySyncedLogStore(saveGame, deckExists?, gameExists?)`, runs under `writeLock`. The Layer wires `gameExists` to `WorkspaceStore.getGame`.
+- Firestore: one `runTransaction`. `tx.getAll(record, deck)`, then `tx.get(games/{gameId})` only for an assigned record. Then `tx.set(game)`, and either `tx.update` on the record or `tx.set` of a new one.
+- Tests (in-memory + emulator): none → Game and paste record; pending → assigned with `rawLog` null, keeps `origin: "tracker"`; dismissed → assigned; assigned → `duplicate`, no write; assigned with its Game missing → heals; deck missing → `deck-missing`, no write. Emulator races: paste vs tracker `create` (one Game, assigned record), and paste vs Inbox `assign` (one Game).
 
 ## Task 3: Adding `SyncedLogStore.recordExistingGame`
 **Files:** same as Task 2

@@ -1,6 +1,7 @@
 import type { ArchetypeDetectionProfile } from "@pokedojo/logic";
 import type { SyncedLog } from "@pokedojo/types";
 
+import { battleLogKey } from "@pokedojo/db";
 import {
   buildSyncedLogPreview,
   MAX_PENDING_SYNCED_LOGS,
@@ -11,7 +12,6 @@ import {
   TrackerTokenStore,
   type TrackerTokenStoreError,
 } from "@pokedojo/logic";
-import { battleLogKey } from "@pokedojo/db";
 import { Data, Effect, type Layer, Option } from "effect";
 
 import { decodeEnvelope, type EnvelopeError, type EnvelopeV1, MAX_BODY_BYTES, type PayloadTooLargeError, readCappedBody } from "./envelope";

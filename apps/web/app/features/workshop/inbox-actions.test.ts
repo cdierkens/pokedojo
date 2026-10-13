@@ -268,6 +268,7 @@ describe("inboxAction", () => {
       findByGameId: () => down,
       get: () => down,
       listPending: down,
+      pasteAssign: () => down,
       save: () => down,
     };
     const result = await Effect.runPromise(

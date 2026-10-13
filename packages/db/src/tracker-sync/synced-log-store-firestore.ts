@@ -6,18 +6,20 @@
  * user cannot address another user's subtree. `create` is the idempotency
  * point: Firestore `create()` fails with ALREADY_EXISTS, mapped to "exists".
  * `assign` and `dismiss` re-check `pending` inside a transaction; `assign`
- * also re-checks the Game's deck there.
+ * also re-checks the Game's deck there. `pasteAssign` reads the record, the
+ * deck and the linked Game in one transaction.
  */
 import type { Firestore } from "@google-cloud/firestore";
 import type {
   SyncedLogAssignResult,
   SyncedLogCreateResult,
   SyncedLogDismissResult,
+  SyncedLogPasteResult,
   SyncedLogStoreService,
 } from "@pokedojo/logic";
 import type { SyncedLog } from "@pokedojo/types";
 
-import { SyncedLogStore, SyncedLogStoreError } from "@pokedojo/logic";
+import { pastedSyncedLog, SyncedLogStore, SyncedLogStoreError } from "@pokedojo/logic";
 import { SyncedLogSchema } from "@pokedojo/types";
 import { Data, Effect, Layer, Option } from "effect";
 
@@ -58,6 +60,7 @@ const rejectedStore = (uid: string): SyncedLogStoreService => {
     findByGameId: () => rejected,
     get: () => rejected,
     listPending: rejected,
+    pasteAssign: () => rejected,
     save: () => rejected,
   };
 };
@@ -146,6 +149,26 @@ export function makeFirestoreSyncedLogStore(db: Firestore, uid: string): SyncedL
       });
       return [...logs].sort((a, b) => b.savedAt - a.savedAt);
     }).pipe(span("listPending")),
+
+    pasteAssign: (logKey, game, meta) =>
+      wrap(
+        () =>
+          db.runTransaction(async (tx) => {
+            const ref = col.doc(logKey);
+            const [snap, deck] = await tx.getAll(ref, workspaceDocRef(db, uid, "decks", game.deckId));
+            const linkedGameId: unknown = snap?.get("status") === "assigned" ? snap.get("gameId") : null;
+            if (typeof linkedGameId === "string") {
+              const linked = await tx.get(workspaceDocRef(db, uid, "games", linkedGameId));
+              if (linked.exists) return { _tag: "duplicate", gameId: linkedGameId } satisfies SyncedLogPasteResult;
+            }
+            if (deck?.exists !== true) return { _tag: "deck-missing" } satisfies SyncedLogPasteResult;
+            tx.set(workspaceDocRef(db, uid, "games", game.id), game);
+            if (snap?.exists === true) tx.update(ref, { gameId: game.id, rawLog: null, status: "assigned" });
+            else tx.set(ref, pastedSyncedLog(logKey, game, meta.receivedAt));
+            return { _tag: "assigned" } satisfies SyncedLogPasteResult;
+          }),
+        "pasteAssign failed",
+      ).pipe(span("pasteAssign", logKey)),
 
     save: (log) => wrap(() => col.doc(log.id).set(log), "save failed").pipe(Effect.asVoid, span("save", log.id)),
   };

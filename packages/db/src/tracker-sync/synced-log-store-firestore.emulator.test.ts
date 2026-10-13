@@ -8,7 +8,7 @@
  */
 import type { Game, SyncedLog } from "@pokedojo/types";
 
-import { SyncedLogStore } from "@pokedojo/logic";
+import { pastedSyncedLog, SyncedLogStore } from "@pokedojo/logic";
 import { Effect, Layer, Option } from "effect";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
@@ -228,5 +228,93 @@ describeEmulator("Firestore SyncedLogStore (emulator)", () => {
       expect(record).toMatchObject({ gameId: null, rawLog: null, status: "dismissed" });
       expect(games).toBe(0);
     }
+  }, 20_000);
+});
+
+const META = { receivedAt: 5_000 };
+const recordOf = async (uid: string, key: string) =>
+  Option.getOrNull(await Effect.runPromise(makeFirestoreSyncedLogStore(db, uid).get(key)));
+
+describeEmulator("Firestore SyncedLogStore.pasteAssign (emulator)", () => {
+  it("writes the game and a paste record when the key is new", async () => {
+    const uid = uidFor("paste-new");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await seedDeck(uid);
+    expect(await Effect.runPromise(store.pasteAssign("k1", sampleGame("game-1"), META))).toEqual({ _tag: "assigned" });
+    expect((await gamesOf(uid).doc("game-1").get()).data()).toEqual(sampleGame("game-1"));
+    expect(await recordOf(uid, "k1")).toEqual(pastedSyncedLog("k1", sampleGame("game-1"), 5_000));
+  });
+
+  it.each(["pending", "dismissed"] as const)("assigns a %s record and writes the game", async (status) => {
+    const uid = uidFor(`paste-${status}`);
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await seedDeck(uid);
+    await Effect.runPromise(store.create(sampleLog("k1", status)));
+    expect(await Effect.runPromise(store.pasteAssign("k1", sampleGame("game-1"), META))).toEqual({ _tag: "assigned" });
+    expect((await gamesOf(uid).get()).size).toBe(1);
+    expect(await recordOf(uid, "k1")).toMatchObject({ gameId: "game-1", origin: "tracker", rawLog: null, status: "assigned" });
+  });
+
+  it("reports a duplicate and writes nothing when the record's game exists", async () => {
+    const uid = uidFor("paste-dup");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await seedDeck(uid);
+    await gamesOf(uid).doc("game-old").set(sampleGame("game-old"));
+    await Effect.runPromise(store.create({ ...sampleLog("k1", "assigned"), gameId: "game-old", rawLog: null }));
+    expect(await Effect.runPromise(store.pasteAssign("k1", sampleGame("game-new"), META))).toEqual({
+      _tag: "duplicate",
+      gameId: "game-old",
+    });
+    expect((await gamesOf(uid).get()).size).toBe(1);
+    expect((await recordOf(uid, "k1"))?.gameId).toBe("game-old");
+  });
+
+  it("heals an assigned record whose game is gone", async () => {
+    const uid = uidFor("paste-heal");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await seedDeck(uid);
+    await Effect.runPromise(store.create({ ...sampleLog("k1", "assigned"), gameId: "game-gone", rawLog: null }));
+    expect(await Effect.runPromise(store.pasteAssign("k1", sampleGame("game-new"), META))).toEqual({ _tag: "assigned" });
+    expect((await gamesOf(uid).doc("game-new").get()).exists).toBe(true);
+    expect((await recordOf(uid, "k1"))?.gameId).toBe("game-new");
+  });
+
+  it("reports deck-missing and writes nothing when the deck is gone", async () => {
+    const uid = uidFor("paste-nodeck");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await Effect.runPromise(store.create(sampleLog("k1")));
+    expect(await Effect.runPromise(store.pasteAssign("k1", sampleGame("game-1"), META))).toEqual({ _tag: "deck-missing" });
+    expect(await Effect.runPromise(store.pasteAssign("k2", sampleGame("game-2"), META))).toEqual({ _tag: "deck-missing" });
+    expect((await gamesOf(uid).get()).size).toBe(0);
+    expect((await recordOf(uid, "k1"))?.status).toBe("pending");
+    expect(await recordOf(uid, "k2")).toBeNull();
+  });
+
+  it("leaves one game and an assigned record when a paste races a tracker create", async () => {
+    const uid = uidFor("paste-vs-create");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await seedDeck(uid);
+    await Effect.runPromise(
+      Effect.all([store.pasteAssign("k1", sampleGame("game-p"), META), store.create(sampleLog("k1"))], {
+        concurrency: "unbounded",
+      }),
+    );
+    expect((await gamesOf(uid).get()).size).toBe(1);
+    expect(await recordOf(uid, "k1")).toMatchObject({ gameId: "game-p", rawLog: null, status: "assigned" });
+  }, 20_000);
+
+  it("writes exactly one game when a paste races an Inbox assign", async () => {
+    const uid = uidFor("paste-vs-assign");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await seedDeck(uid);
+    await Effect.runPromise(store.create(sampleLog("k1")));
+    await Effect.runPromise(
+      Effect.all([store.pasteAssign("k1", sampleGame("game-p"), META), store.assign("k1", sampleGame("game-i"))], {
+        concurrency: "unbounded",
+      }),
+    );
+    const games = await gamesOf(uid).get();
+    expect(games.size).toBe(1);
+    expect(await recordOf(uid, "k1")).toMatchObject({ gameId: games.docs[0]?.id, status: "assigned" });
   }, 20_000);
 });

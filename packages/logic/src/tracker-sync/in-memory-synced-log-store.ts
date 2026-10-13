@@ -7,14 +7,18 @@ import type {
   SyncedLogAssignResult,
   SyncedLogCreateResult,
   SyncedLogDismissResult,
+  SyncedLogPasteResult,
   SyncedLogStoreService,
 } from "./synced-log-store.js";
 
 import { WorkspaceStore } from "../workshop/workspace-store.js";
-import { SyncedLogStore, SyncedLogStoreError } from "./synced-log-store.js";
+import { pastedSyncedLog, SyncedLogStore, SyncedLogStoreError } from "./synced-log-store.js";
 
 /** Whether `assign` may write a Game for this deck; the Layer asks the WorkspaceStore. */
 export type InMemoryDeckCheck = (deckId: string) => Effect.Effect<boolean, WorkspaceStoreError>;
+
+/** Whether a Game still exists; `pasteAssign` re-points a record whose Game is gone. */
+export type InMemoryGameCheck = (gameId: string) => Effect.Effect<boolean, WorkspaceStoreError>;
 
 /** Where `assign` writes the Game; the Layer points it at the WorkspaceStore. */
 export type InMemoryGameSink = (game: Game) => Effect.Effect<void, WorkspaceStoreError>;
@@ -23,6 +27,7 @@ export type InMemoryGameSink = (game: Game) => Effect.Effect<void, WorkspaceStor
 export const makeInMemorySyncedLogStore = (
   saveGame: InMemoryGameSink,
   deckExists: InMemoryDeckCheck = () => Effect.succeed(true),
+  gameExists: InMemoryGameCheck = () => Effect.succeed(true),
 ): Effect.Effect<SyncedLogStoreService> =>
   Effect.gen(function* () {
     const logsRef = yield* Ref.make(new Map<string, SyncedLog>());
@@ -30,6 +35,10 @@ export const makeInMemorySyncedLogStore = (
     const writeLock = yield* Effect.makeSemaphore(1);
     const values = Ref.get(logsRef).pipe(Effect.map((logs) => [...logs.values()]));
     const put = (log: SyncedLog) => Ref.update(logsRef, (logs) => new Map(logs).set(log.id, log));
+    const lift =
+      (message: string) =>
+      <A>(effect: Effect.Effect<A, WorkspaceStoreError>) =>
+        Effect.mapError(effect, (cause) => new SyncedLogStoreError({ cause, message }));
     const get = (logKey: string) => Ref.get(logsRef).pipe(Effect.map((logs) => Option.fromNullable(logs.get(logKey))));
 
     const service: SyncedLogStoreService = {
@@ -82,6 +91,27 @@ export const makeInMemorySyncedLogStore = (
         Effect.map((logs) => logs.filter((log) => log.status === "pending").sort((a, b) => b.savedAt - a.savedAt)),
       ),
 
+      pasteAssign: (logKey, game, meta) =>
+        writeLock.withPermits(1)(
+          Effect.gen(function* () {
+            const current = Option.getOrNull(yield* get(logKey));
+            const linkedGameId = current?.status === "assigned" ? current.gameId : null;
+            if (linkedGameId !== null && (yield* lift("pasteAssign: game read failed")(gameExists(linkedGameId)))) {
+              return { _tag: "duplicate", gameId: linkedGameId } satisfies SyncedLogPasteResult;
+            }
+            if (!(yield* lift("pasteAssign: deck read failed")(deckExists(game.deckId)))) {
+              return { _tag: "deck-missing" } satisfies SyncedLogPasteResult;
+            }
+            yield* lift("pasteAssign: game write failed")(saveGame(game));
+            yield* put(
+              current === null
+                ? pastedSyncedLog(logKey, game, meta.receivedAt)
+                : { ...current, gameId: game.id, rawLog: null, status: "assigned" },
+            );
+            return { _tag: "assigned" } satisfies SyncedLogPasteResult;
+          }),
+        ),
+
       save: (log) => writeLock.withPermits(1)(put(log)),
     };
 
@@ -91,6 +121,10 @@ export const makeInMemorySyncedLogStore = (
 export const InMemorySyncedLogStoreLayer = Layer.effect(
   SyncedLogStore,
   Effect.flatMap(WorkspaceStore, (workspace) =>
-    makeInMemorySyncedLogStore(workspace.saveGame, (deckId) => Effect.map(workspace.getDeck(deckId), Option.isSome)),
+    makeInMemorySyncedLogStore(
+      workspace.saveGame,
+      (deckId) => Effect.map(workspace.getDeck(deckId), Option.isSome),
+      (gameId) => Effect.map(workspace.getGame(gameId), Option.isSome),
+    ),
   ),
 );

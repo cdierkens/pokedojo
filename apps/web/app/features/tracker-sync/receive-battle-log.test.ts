@@ -50,6 +50,7 @@ const brokenStore: SyncedLogStoreService = {
   findByGameId: () => down,
   get: () => down,
   listPending: down,
+  pasteAssign: () => down,
   save: () => down,
 };
 

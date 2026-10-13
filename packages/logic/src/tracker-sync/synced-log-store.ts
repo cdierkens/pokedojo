@@ -16,6 +16,17 @@ export type SyncedLogCreateResult = "created" | "exists";
 
 export type SyncedLogDismissResult = "dismissed" | "not-pending";
 
+/** What a paste needs beyond the Game to create a new record. */
+export interface SyncedLogPasteMeta {
+  readonly receivedAt: number;
+}
+
+/** `duplicate`: the log is already assigned to a Game that exists; nothing was written. */
+export type SyncedLogPasteResult =
+  | { readonly _tag: "assigned" }
+  | { readonly _tag: "deck-missing" }
+  | { readonly _tag: "duplicate"; readonly gameId: string };
+
 export interface SyncedLogStoreService {
   /** Writes `game` and sets the log `assigned` (with `rawLog: null`) only while it is pending and `game.deckId` exists. */
   readonly assign: (logKey: string, game: Game) => Effect.Effect<SyncedLogAssignResult, SyncedLogStoreError>;
@@ -27,6 +38,15 @@ export interface SyncedLogStoreService {
   readonly get: (logKey: string) => Effect.Effect<Option.Option<SyncedLog>, SyncedLogStoreError>;
   /** Pending logs, newest `savedAt` first. */
   readonly listPending: Effect.Effect<readonly SyncedLog[], SyncedLogStoreError>;
+  /**
+   * Writes `game` and assigns the record (creating a `paste` one if needed), atomically.
+   * An assigned record whose Game still exists is a `duplicate`; one whose Game is gone is re-pointed.
+   */
+  readonly pasteAssign: (
+    logKey: string,
+    game: Game,
+    meta: SyncedLogPasteMeta,
+  ) => Effect.Effect<SyncedLogPasteResult, SyncedLogStoreError>;
   readonly save: (log: SyncedLog) => Effect.Effect<void, SyncedLogStoreError>;
 }
 
@@ -39,3 +59,19 @@ export class SyncedLogStoreError extends Data.TaggedError("SyncedLogStoreError")
 
 /** Soft cap on pending Synced logs per uid; `countPending` is not transactional. */
 export const MAX_PENDING_SYNCED_LOGS = 500;
+
+/** A record born assigned to `game`; it never held a raw log or a preview. */
+export const pastedSyncedLog = (logKey: string, game: Game, receivedAt: number): SyncedLog => ({
+  appVersion: null,
+  gameId: game.id,
+  id: logKey,
+  origin: "paste",
+  parseError: null,
+  playerName: null,
+  preview: null,
+  rawLog: null,
+  receivedAt,
+  savedAt: game.createdAt,
+  status: "assigned",
+  tokenId: null,
+});
