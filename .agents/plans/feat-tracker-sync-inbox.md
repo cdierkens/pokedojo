@@ -150,10 +150,14 @@ It returns per-row outcomes. An unknown deck fails with `WorkshopNotFoundError`.
 - Index `loader` adds `inboxCount`: 0 for a guest or with the flag off; otherwise `countInbox(SyncedLogStoreLive(uid))`.
 - Tests: `loaders.test.ts` (counts pending; failing layer → 0; failing `countPending` → 0); `InboxCallout.test.tsx` (0 → nothing; 3 → title + link to `/toolbelt/workshop/inbox`); `workshop-index-route.test.ts` (flag off → 0 with no store read; flag on → N; store down → 0 and decks still load; guest → 0).
 
-## Task 13: Extending the E2E
+## Task 13: Extending the E2E ✅
 **Files:** `apps/web/e2e/tracker-sync.spec.ts`
 **Behavior:** After the existing mint and POST: the log appears in the Inbox, bulk-assign it to a deck, it appears on the deck page, a re-post doesn't bring it back, and the Inbox is empty.
 **Depends on:** Tasks 11, 12
+
+**Pass 2:**
+- After the first POST and its re-post: create "Synced Deck" on the index, see "Inbox (1)", open the Inbox, tick the row (click the react-aria label; the hidden input sits under its box), pick the deck, Assign, see "Assigned 1 log" and "Nothing waiting", open the deck and see "vs Opponent". A third POST answers 200 `assigned` and the Inbox stays empty. Revoke then runs from `/account/tracker`.
+- Run: emulators (auth + firestore) as an attached process, `pnpm --filter web dev` with the emulator env on 5173 (free), `playwright test --project workshop`.
 
 ## Task 14: Updating docs and the final gate
 **Files:** this plan, the spec (if deviations), `CONTEXT.md` if the Inbox wording drifts
