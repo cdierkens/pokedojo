@@ -6,6 +6,7 @@ import {
   InMemoryWorkspaceStoreLayer,
   type SyncedLogPasteResult,
   SyncedLogStore,
+  SyncedLogStoreError,
   WorkspaceStore,
 } from "@pokedojo/logic";
 import { Cause, Effect, Exit, Layer, Option } from "effect";
@@ -537,6 +538,85 @@ describe("deleteDeck / deleteGame", () => {
       }),
     );
     expect(failureTag(exit)).toBe("WorkshopNotFoundError");
+  });
+});
+
+describe("deleteDeck / deleteGame — Synced log records", () => {
+  const recordFor = (rawLog: string) =>
+    Effect.flatMap(SyncedLogStore, (logs) => logs.get(battleLogKey(rawLog))).pipe(Effect.map(Option.getOrNull));
+  const pasteSaved = (deckId: string, rawLog: string, localPlayerName?: string) =>
+    Effect.flatMap(addGame({ deckId, localPlayerName, profiles: [], rawLog }), (outcome) =>
+      outcome._tag === "saved" ? Effect.succeed(outcome.game) : Effect.die(`expected a saved game, got ${outcome._tag}`),
+    );
+
+  it("dismisses a deleted game's record, so a re-paste recreates the game", async () => {
+    const result = await run(
+      Effect.gen(function* () {
+        const deck = yield* createDeck("Deck");
+        const game = yield* pasteSaved(deck.id, RAW_LOG);
+        yield* deleteGame(deck.id, game.id);
+        const afterDelete = yield* recordFor(RAW_LOG);
+        const again = yield* addGame({ deckId: deck.id, localPlayerName: undefined, profiles: [], rawLog: RAW_LOG });
+        const afterPaste = yield* recordFor(RAW_LOG);
+        return { afterDelete, afterPaste, again };
+      }),
+    );
+    expect(result.afterDelete).toMatchObject({ gameId: null, rawLog: null, status: "dismissed" });
+    expect(result.again._tag).toBe("saved");
+    if (result.again._tag !== "saved") return;
+    expect(result.afterPaste).toMatchObject({ gameId: result.again.game.id, status: "assigned" });
+  });
+
+  it("dismisses the record of every game on a deleted deck", async () => {
+    const records = await run(
+      Effect.gen(function* () {
+        const deck = yield* createDeck("Deck");
+        yield* pasteSaved(deck.id, RAW_LOG);
+        yield* pasteSaved(deck.id, AMBIGUOUS_LOG, "cdierkens");
+        yield* deleteDeck(deck.id);
+        return yield* Effect.all([recordFor(RAW_LOG), recordFor(AMBIGUOUS_LOG)]);
+      }),
+    );
+    for (const record of records) expect(record).toMatchObject({ gameId: null, rawLog: null, status: "dismissed" });
+  });
+
+  it("deletes a game that has no record", async () => {
+    const games = await run(
+      Effect.gen(function* () {
+        const deck = yield* createDeck("Deck");
+        const game = yield* buildGameFromLog({
+          createdAt: 1,
+          deck,
+          deckVersionId: deck.currentVersionId,
+          localPlayerName: "me",
+          opponentName: "Opponent",
+          profiles: [],
+          rawLog: RAW_LOG,
+        });
+        yield* withStore((store) => store.saveGame(game));
+        yield* deleteGame(deck.id, game.id);
+        return yield* withStore((store) => store.listGamesForDeck(deck.id));
+      }),
+    );
+    expect(games).toHaveLength(0);
+  });
+
+  it.each(["deleteGame", "deleteDeck"] as const)("fails %s when the record can't be dismissed", async (op) => {
+    const exit = await runExit(
+      Effect.gen(function* () {
+        const deck = yield* createDeck("Deck");
+        const game = yield* pasteSaved(deck.id, RAW_LOG);
+        const logs = yield* SyncedLogStore;
+        const program = op === "deleteGame" ? deleteGame(deck.id, game.id) : deleteDeck(deck.id);
+        return yield* program.pipe(
+          Effect.provideService(SyncedLogStore, {
+            ...logs,
+            dismissAssigned: () => Effect.fail(new SyncedLogStoreError({ message: "down" })),
+          }),
+        );
+      }),
+    );
+    expect(failureTag(exit)).toBe("SyncedLogStoreError");
   });
 });
 

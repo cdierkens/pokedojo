@@ -366,3 +366,40 @@ describeEmulator("Firestore SyncedLogStore.recordExistingGame (emulator)", () =>
   });
 });
 
+
+describeEmulator("Firestore SyncedLogStore.dismissAssigned (emulator)", () => {
+  const assignedTo = (gameId: string): SyncedLog => ({ ...sampleLog("k1", "assigned"), gameId, rawLog: null });
+
+  it("dismisses a record still assigned to the deleted game and clears its game", async () => {
+    const uid = uidFor("dismiss-assigned");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await Effect.runPromise(store.create(assignedTo("game-1")));
+    expect(await Effect.runPromise(store.dismissAssigned("k1", "game-1"))).toBe("dismissed");
+    expect(await recordOf(uid, "k1")).toMatchObject({ gameId: null, rawLog: null, status: "dismissed" });
+  });
+
+  it("reports not-assigned for another game, a pending record and a missing one", async () => {
+    const uid = uidFor("dismiss-assigned-skip");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await Effect.runPromise(store.create(assignedTo("game-2")));
+    await Effect.runPromise(store.create(sampleLog("k2")));
+    expect(await Effect.runPromise(store.dismissAssigned("k1", "game-1"))).toBe("not-assigned");
+    expect(await Effect.runPromise(store.dismissAssigned("k2", "game-1"))).toBe("not-assigned");
+    expect(await Effect.runPromise(store.dismissAssigned("k3", "game-1"))).toBe("not-assigned");
+    expect((await recordOf(uid, "k1"))?.gameId).toBe("game-2");
+    expect((await recordOf(uid, "k2"))?.status).toBe("pending");
+  });
+
+  it("leaves the record on the new game when a delete's dismissal races a re-paste", async () => {
+    const uid = uidFor("dismiss-vs-paste");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await seedDeck(uid);
+    await Effect.runPromise(store.create(assignedTo("game-deleted")));
+    await Effect.runPromise(
+      Effect.all([store.pasteAssign("k1", sampleGame("game-new"), META), store.dismissAssigned("k1", "game-deleted")], {
+        concurrency: "unbounded",
+      }),
+    );
+    expect(await recordOf(uid, "k1")).toMatchObject({ gameId: "game-new", status: "assigned" });
+  }, 20_000);
+});

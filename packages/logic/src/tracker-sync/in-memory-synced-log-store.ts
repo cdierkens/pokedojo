@@ -6,6 +6,7 @@ import type { WorkspaceStoreError } from "../workshop/workspace-store.js";
 import type {
   SyncedLogAssignResult,
   SyncedLogCreateResult,
+  SyncedLogDismissAssignedResult,
   SyncedLogDismissResult,
   SyncedLogPasteResult,
   SyncedLogRecordResult,
@@ -80,6 +81,18 @@ export const makeInMemorySyncedLogStore = (
             }
             yield* put({ ...current.value, rawLog: null, status: "dismissed" });
             return "dismissed" satisfies SyncedLogDismissResult;
+          }),
+        ),
+
+      dismissAssigned: (logKey, gameId) =>
+        writeLock.withPermits(1)(
+          Effect.gen(function* () {
+            const current = yield* get(logKey);
+            if (Option.isNone(current) || current.value.status !== "assigned" || current.value.gameId !== gameId) {
+              return "not-assigned" satisfies SyncedLogDismissAssignedResult;
+            }
+            yield* put({ ...current.value, gameId: null, rawLog: null, status: "dismissed" });
+            return "dismissed" satisfies SyncedLogDismissAssignedResult;
           }),
         ),
 

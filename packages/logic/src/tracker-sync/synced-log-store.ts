@@ -14,6 +14,9 @@ export type SyncedLogAssignResult = "assigned" | "deck-missing" | "not-pending";
 
 export type SyncedLogCreateResult = "created" | "exists";
 
+/** `not-assigned`: the record is missing, not assigned, or points at another Game. */
+export type SyncedLogDismissAssignedResult = "dismissed" | "not-assigned";
+
 export type SyncedLogDismissResult = "dismissed" | "not-pending";
 
 /** What a paste needs beyond the Game to create a new record. */
@@ -37,6 +40,14 @@ export interface SyncedLogStoreService {
   readonly create: (log: SyncedLog) => Effect.Effect<SyncedLogCreateResult, SyncedLogStoreError>;
   /** Sets the log `dismissed` (with `rawLog: null`) only while it is pending. */
   readonly dismiss: (logKey: string) => Effect.Effect<SyncedLogDismissResult, SyncedLogStoreError>;
+  /**
+   * Sets the record `dismissed` (with `gameId` and `rawLog` null) only while it is assigned to `gameId`,
+   * atomically, so a paste that re-pointed it at a new Game is left alone.
+   */
+  readonly dismissAssigned: (
+    logKey: string,
+    gameId: string,
+  ) => Effect.Effect<SyncedLogDismissAssignedResult, SyncedLogStoreError>;
   readonly findByGameId: (gameId: string) => Effect.Effect<Option.Option<SyncedLog>, SyncedLogStoreError>;
   readonly get: (logKey: string) => Effect.Effect<Option.Option<SyncedLog>, SyncedLogStoreError>;
   /** Pending logs, newest `savedAt` first. */

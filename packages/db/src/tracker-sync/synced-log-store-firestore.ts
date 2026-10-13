@@ -8,12 +8,14 @@
  * `assign` and `dismiss` re-check `pending` inside a transaction; `assign`
  * also re-checks the Game's deck there. `pasteAssign` reads the record, the
  * deck and the linked Game in one transaction; `recordExistingGame` reads the
- * record and the linked Game in one.
+ * record and the linked Game in one. `dismissAssigned` re-checks the record's
+ * `gameId` in a transaction, so it can't undo a paste that re-pointed it.
  */
 import type { Firestore } from "@google-cloud/firestore";
 import type {
   SyncedLogAssignResult,
   SyncedLogCreateResult,
+  SyncedLogDismissAssignedResult,
   SyncedLogDismissResult,
   SyncedLogPasteResult,
   SyncedLogRecordResult,
@@ -59,6 +61,7 @@ const rejectedStore = (uid: string): SyncedLogStoreService => {
     countPending: rejected,
     create: () => rejected,
     dismiss: () => rejected,
+    dismissAssigned: () => rejected,
     findByGameId: () => rejected,
     get: () => rejected,
     listPending: rejected,
@@ -126,6 +129,21 @@ export function makeFirestoreSyncedLogStore(db: Firestore, uid: string): SyncedL
           }),
         "dismiss failed",
       ).pipe(span("dismiss", logKey)),
+
+    dismissAssigned: (logKey, gameId) =>
+      wrap(
+        () =>
+          db.runTransaction(async (tx) => {
+            const ref = col.doc(logKey);
+            const snap = await tx.get(ref);
+            if (snap.get("status") !== "assigned" || snap.get("gameId") !== gameId) {
+              return "not-assigned" satisfies SyncedLogDismissAssignedResult;
+            }
+            tx.update(ref, { gameId: null, rawLog: null, status: "dismissed" });
+            return "dismissed" satisfies SyncedLogDismissAssignedResult;
+          }),
+        "dismissAssigned failed",
+      ).pipe(span("dismissAssigned", logKey)),
 
     findByGameId: (gameId) =>
       Effect.gen(function* () {

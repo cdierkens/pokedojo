@@ -265,6 +265,7 @@ describe("inboxAction", () => {
       countPending: down,
       create: () => down,
       dismiss: () => down,
+      dismissAssigned: () => down,
       findByGameId: () => down,
       get: () => down,
       listPending: down,

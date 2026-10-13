@@ -437,3 +437,34 @@ describe("InMemorySyncedLogStore.recordExistingGame", () => {
   });
 });
 
+
+describe("InMemorySyncedLogStore.dismissAssigned", () => {
+  const assignedTo = (gameId: string): SyncedLog => ({ ...sampleLog("k1", "assigned"), gameId, rawLog: null });
+
+  it("dismisses a record still assigned to the deleted game and clears its game", async () => {
+    const { store } = await recordingStore();
+    await Effect.runPromise(store.create(assignedTo("game-1")));
+    expect(await Effect.runPromise(store.dismissAssigned("k1", "game-1"))).toBe("dismissed");
+    const after = Option.getOrNull(await Effect.runPromise(store.get("k1")));
+    expect(after).toMatchObject({ gameId: null, rawLog: null, status: "dismissed" });
+  });
+
+  it("leaves a record re-pointed at another game untouched", async () => {
+    const { store } = await recordingStore();
+    await Effect.runPromise(store.create(assignedTo("game-2")));
+    expect(await Effect.runPromise(store.dismissAssigned("k1", "game-1"))).toBe("not-assigned");
+    expect(Option.getOrNull(await Effect.runPromise(store.get("k1")))).toEqual(assignedTo("game-2"));
+  });
+
+  it.each(["pending", "dismissed"] as const)("reports not-assigned for a %s record", async (status) => {
+    const { store } = await recordingStore();
+    await Effect.runPromise(store.create(sampleLog("k1", status)));
+    expect(await Effect.runPromise(store.dismissAssigned("k1", "game-1"))).toBe("not-assigned");
+    expect(Option.getOrNull(await Effect.runPromise(store.get("k1")))?.status).toBe(status);
+  });
+
+  it("reports not-assigned for a missing record", async () => {
+    const { store } = await recordingStore();
+    expect(await Effect.runPromise(store.dismissAssigned("k1", "game-1"))).toBe("not-assigned");
+  });
+});

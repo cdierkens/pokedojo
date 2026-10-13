@@ -94,10 +94,15 @@ Tests cover every row of the paste table.
 - The textarea stays uncontrolled inside `fetcher.Form`, so the pasted text survives.
 - Tests (`AddGameForm.test.tsx`, `createRoutesStub` with a stub action): duplicate → Callout, link href, text kept; unparseable → error Callout, no duplicate notice.
 
-## Task 6: Dismissing the record when a Game is deleted
+## Task 6: Dismissing the record when a Game is deleted ✅
 **Files:** `mutations.ts` (`deleteGame`, `deleteDeck`) (+test)
 **Behavior:** For each deleted Game, `findByGameId` and then `save` the record with `{ status: "dismissed", gameId: null, rawLog: null }`. Use bounded concurrency in `deleteDeck`. A store failure fails the mutation, the same as today's game delete failure.
 **Depends on:** Task 4 (layer wiring)
+
+**Pass 2:**
+- Race: delete G, then a paste of the same log finds G gone and re-points the record at G2. A blind `save(dismissed)` landing after that would leave live G2 behind a dismissed record. So the store gains `dismissAssigned(logKey, gameId): Effect<"dismissed" | "not-assigned", SyncedLogStoreError>`. It sets `dismissed` with `gameId`/`rawLog` null only while the record is `assigned` to that `gameId` (one Firestore transaction; in memory under `writeLock`).
+- `mutations.ts`: `deleteGameAndRecord(gameId)` = `deleteGame`, then `findByGameId` → `dismissAssigned`. The Game goes first, so a failed delete never leaves a live Game with a dismissed record. A failed dismissal fails the mutation. The record then still points at a missing Game, which the next paste heals. `deleteGame` uses it. `deleteDeck` keeps the deck doc first, then runs it per Game with concurrency 4. Both now require `SyncedLogStore`, which `runMutation` already provides.
+- Tests: in memory + emulator for `dismissAssigned` (matching → dismissed; another Game, pending, dismissed, missing → not-assigned, untouched). Emulator race: `dismissAssigned` vs a re-paste leaves the record assigned to the new Game. `mutations.test.ts`: delete dismisses, and a re-paste recreates the Game; `deleteDeck` dismisses every record; a Game with no record deletes; a failing `dismissAssigned` fails `deleteGame` and `deleteDeck`.
 
 ## Task 7: Recording imported Games
 **Files:** `apps/web/app/features/workshop/import-bundle.ts` (+test)
@@ -129,6 +134,7 @@ Tests cover every row of the paste table.
 - **Task 3:** `recordExistingGame` sets `receivedAt`/`savedAt` to `game.createdAt`, so backfill needs no clock. An assigned record whose Game is gone is re-pointed (`recorded`), not left alone, so backfill heals it. A record assigned to another Game that exists is `skipped`.
 - **Task 4:** `addGame` retries `pasteAssign` once when the `duplicate`'s Game vanished before `getGame` could read it. If it's gone again, `addGame` fails with `SyncedLogStoreError`. `runMutation` now provides `workshopStoresLive(uid)` (`WorkspaceStoreLive` merged with `SyncedLogStoreLive`) to every workshop mutation. `runMutationEffect` and `mutateWorkspaceEffect` are generic in the program's requirements. `SyncedLogStoreError` is in `runLoader`'s base error map (503). `route-actions.test.ts` mocks `SyncedLogStoreLive` with a fresh in-memory store per request. Until Task 5, the deck page gets a `duplicate` as `ok` action data and doesn't render it.
 - **Task 5:** `AddGameForm` was extracted to `features/workshop/AddGameForm.tsx` for the feature-level test.
+- **Task 6:** the plan's blind `save` became a new store method, `dismissAssigned(logKey, gameId)`. It only dismisses a record still assigned to that Game, so a delete can't dismiss a record that a concurrent paste re-pointed at a new Game.
 - **Commits:** the pre-commit `lint --fix` re-sorted imports after staging. Task 1's import order landed in the Task 2 commit, and Task 3's in the Task 4 commit.
 
 Gate (after Task 4): `pnpm lint && pnpm typecheck && pnpm test` green (web 483, logic 516, db 269); db `test:integration` 48/48 against the Firestore emulator.
