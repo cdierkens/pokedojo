@@ -39,7 +39,7 @@
 | ✅ 10 | Bearer resolution | web |
 | ✅ 11 | Receive program | web |
 | ✅ 12 | `/api/battle-logs` resource route + HTTP mapping | web |
-| 13 | Connect page loader/action | web |
+| ✅ 13 | Connect page loader/action | web |
 | 14a | `CopyButton` failure feedback (`failedLabel`) | ui |
 | 14 | Connect page UI + `/account` link | web |
 | 15 | E2E: mint → receive → revoke | web (Playwright) |
@@ -3728,6 +3728,8 @@ Expected: 25 tests pass (19 in connect-actions: 1 config + 2 loader + 1 mint + 1
 git add apps/web/app/features/tracker-sync/connect-actions.ts apps/web/app/features/tracker-sync/connect-actions.test.ts apps/web/app/routes/account_.tracker.tsx apps/web/app/routes/account_.tracker.test.ts
 git commit -m "feat(web): add tracker connect loader and mint/revoke actions" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
+
+> Note (impl): the test's `act` helper annotates `identity: Option.Option<VerifiedIdentity>` — the inferred `ALICE` type rejected `ANON` (`email: null`).
 
 ---
 
