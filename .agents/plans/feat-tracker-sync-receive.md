@@ -37,7 +37,7 @@
 | ✅ 8 | Firestore `TrackerTokenStore` | db |
 | ✅ 9 | Envelope decoding + capped body reading | web |
 | ✅ 10 | Bearer resolution | web |
-| 11 | Receive program | web |
+| ✅ 11 | Receive program | web |
 | 12 | `/api/battle-logs` resource route + HTTP mapping | web |
 | 13 | Connect page loader/action | web |
 | 14a | `CopyButton` failure feedback (`failedLabel`) | ui |
@@ -2884,6 +2884,8 @@ Expected: 21 tests pass (1 key + 4 × 401 + 2 × 413 + 4 × 422 + 2 × 429 + 503
 git add apps/web/app/features/tracker-sync/receive-battle-log.ts apps/web/app/features/tracker-sync/receive-battle-log.test.ts
 git commit -m "feat(web): add the tracker battle-log receive program" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
+
+> Note (impl): the two 201/200 assertions use `toMatchObject` — Effect `Either` carries an `_id` field that `toEqual` rejects. The file has 20 tests, not 21.
 
 ---
 
