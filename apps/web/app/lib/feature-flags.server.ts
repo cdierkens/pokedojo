@@ -7,7 +7,7 @@ const FLAG_DEFINITIONS: Record<string, { defaultVariant: string; disabled: boole
   "card-search": { defaultVariant: "on", disabled: false, variants: { off: false, on: true } },
   "deck-radar": { defaultVariant: "off", disabled: false, variants: { off: false, on: true } },
   "dojo": { defaultVariant: "off", disabled: false, variants: { off: false, on: true } },
-  "tracker-sync": { defaultVariant: "off", disabled: false, variants: { off: false, on: true } },
+  "tracker-sync": { defaultVariant: "on", disabled: false, variants: { off: false, on: true } },
 };
 
 const provider = new InMemoryProvider(FLAG_DEFINITIONS);

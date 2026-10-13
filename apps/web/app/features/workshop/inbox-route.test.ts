@@ -39,6 +39,20 @@ const { logs, tokens, workspace } = await Effect.runPromise(
   }).pipe(Effect.provide(InMemorySyncedLogStoreLayer.pipe(Layer.provideMerge(InMemoryWorkspaceStoreLayer)))),
 );
 
+const trackerSyncOff = vi.hoisted(() => ({ value: false }));
+
+vi.mock("~/lib/feature-flags.server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("~/lib/feature-flags.server")>();
+  const off = (flag: string) => trackerSyncOff.value && flag === "tracker-sync";
+  return {
+    ...actual,
+    isEnabled: (flag: Parameters<typeof actual.isEnabled>[0], request?: Request) =>
+      off(flag) ? Promise.resolve(false) : actual.isEnabled(flag, request),
+    requireFlag: (flag: Parameters<typeof actual.requireFlag>[0], request: Request) =>
+      off(flag) ? Promise.reject(new Response("Not Found", { status: 404 })) : actual.requireFlag(flag, request),
+  };
+});
+
 vi.mock("@pokedojo/db", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@pokedojo/db")>();
   return {
@@ -187,11 +201,12 @@ const statusOf = (key: string) =>
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  trackerSyncOff.value = false;
 });
 
 describe("/toolbelt/workshop/inbox", () => {
   it("is a 404 when the flag is off", async () => {
-    vi.stubEnv("POKEDOJO_ENV", "prod");
+    trackerSyncOff.value = true;
     const host = "https://pokedojo.pro";
     expect(await thrownStatus(() => loader(args(request({ cookie: "user:u1", host }))))).toBe(404);
     expect(

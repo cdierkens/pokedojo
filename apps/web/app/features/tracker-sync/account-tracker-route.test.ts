@@ -21,6 +21,20 @@ const CRYPTO: TrackerTokenCrypto = {
 
 const tokens = await Effect.runPromise(makeInMemoryTrackerTokenStore(CRYPTO));
 
+const trackerSyncOff = vi.hoisted(() => ({ value: false }));
+
+vi.mock("~/lib/feature-flags.server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("~/lib/feature-flags.server")>();
+  const off = (flag: string) => trackerSyncOff.value && flag === "tracker-sync";
+  return {
+    ...actual,
+    isEnabled: (flag: Parameters<typeof actual.isEnabled>[0], request?: Request) =>
+      off(flag) ? Promise.resolve(false) : actual.isEnabled(flag, request),
+    requireFlag: (flag: Parameters<typeof actual.requireFlag>[0], request: Request) =>
+      off(flag) ? Promise.reject(new Response("Not Found", { status: 404 })) : actual.requireFlag(flag, request),
+  };
+});
+
 vi.mock("@pokedojo/db", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@pokedojo/db")>();
   return { ...actual, TrackerTokenStoreLive: Layer.succeed(TrackerTokenStore, tokens) };
@@ -82,6 +96,7 @@ const resultOf = (response: unknown): { readonly result: unknown; readonly statu
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  trackerSyncOff.value = false;
 });
 
 describe("/account/tracker", () => {
@@ -127,8 +142,8 @@ describe("/account/tracker", () => {
     expect(resultOf(response)).toMatchObject({ result: { ok: false, reason: "unavailable" }, status: 503 });
   });
 
-  it("is 404 in production while the flag is off", async () => {
-    vi.stubEnv("POKEDOJO_ENV", "prod");
+  it("is 404 while the flag is off", async () => {
+    trackerSyncOff.value = true;
     await expect(loader(args(request({ cookie: "user:x", host: "https://pokedojo.pro" })))).rejects.toMatchObject({
       status: 404,
     });

@@ -1,6 +1,6 @@
 # Technical Spec — Battle Log Sync from PTCGL Tracker (receiving side)
 
-**Date:** 2026-10-12 · **Status:** Draft · **Scope:** `apps/web`, `packages/db`, `packages/logic`, `packages/types`
+**Date:** 2026-10-12 · **Status:** Shipped (v0.17.1) · **Scope:** `apps/web`, `packages/db`, `packages/logic`, `packages/types`
 **ADR:** [0015 — Personal tracker tokens alongside cookie identity](../adr/0015-personal-tracker-tokens.md)
 **Contract:** `ptcgl-battle-log-capture/docs/specs/2026-10-12-log-sync.md` (approved; not reopened here)
 **Vocabulary:** `CONTEXT.md` — Synced log, Log record, Inbox, Workspace, Game, Deck, DeckVersion
@@ -49,7 +49,7 @@ logs to a deck in bulk, and each one becomes a normal Game.
 | D11 | The Inbox is a dedicated route, `/toolbelt/workshop/inbox`, with **bulk assign** and an inline side picker for ambiguous logs | Back-to-back sessions usually use one deck. Clearing them should take one action |
 | D12 | An assigned log gets the DeckVersion **current at `savedAt`**, and `Game.createdAt = savedAt` (clamped to now) | Clearing the Inbox late doesn't misattribute games to a list edited afterwards |
 | D13 | Connect page at `/account/tracker`. The config is shown once. Its `url` comes from the request origin | Only the hash is stored. `SITE_URL` is hardcoded to prod, and the origin gives dev its own URL for free |
-| D14 | Gated by feature flag `tracker-sync`: on in dev, off in prod until release. The flag covers the endpoint, `/account/tracker` and the Inbox only | The tracker tests against `dev.pokedojo.pro` first. Prod opens only once the Inbox exists |
+| D14 | Gated by feature flag `tracker-sync`: on in dev, off in prod until release (turned on in prod in v0.17.1). The flag covers the endpoint, `/account/tracker` and the Inbox only | The tracker tests against `dev.pokedojo.pro` first. Prod opens only once the Inbox exists |
 | D15 | Paste, delete and import write records **ungated** (no flag), in prod too | Every Game created from the Slice 3 deploy onwards has a record, so the release needs no catch-up for them |
 | D16 | Games created before Slice 3 get records from a one-off, idempotent ops backfill, run before the prod flag flip | A first sync of a log that's already a Game must be a no-op, not a second Game via the Inbox |
 
@@ -204,7 +204,7 @@ the same thing to the tracker.
 ## Endpoint — `apps/web/app/routes/api.battle-logs.ts`
 
 A resource route. `action` handles POST. The `loader` and other methods return 405.
-`requireFlag("tracker-sync")` runs first, so prod returns 404 until release.
+`requireFlag("tracker-sync")` runs first. Prod returned 404 until the v0.17.1 release turned the flag on.
 
 Program (`features/tracker-sync/receive-battle-log.ts`, an `Effect.gen`):
 
@@ -412,9 +412,9 @@ records. That's accepted: test logs can be dismissed.
    approval**: `pnpm ops tracker-sync backfill-records --dry-run` against prod, review the counts and
    the listed duplicates, then the real run (check the target banner). Re-run until `recorded=0`
    and `failed=0`.
-5. **Release:** the flag is on in prod, then the tracker ships its PokeDojo preset and docs.
+5. **Release (v0.17.1):** the flag is on in prod, then the tracker ships its PokeDojo preset and docs.
 
-Before the release flag flip, prod returns 404 on the endpoint. That's a permanent 4xx for the tracker, but no
+Before the release flag flip, prod returned 404 on the endpoint. That's a permanent 4xx for the tracker, but no
 prod config can exist while the page is also hidden.
 
 ## Non-goals
@@ -422,5 +422,5 @@ prod config can exist while the page is also hidden.
 - Auto-assigning a deck by archetype (later).
 - OAuth or device-flow sign-in for the tracker, other token scopes, and reading via token.
 - Deleting or updating via the API, and any bulk backfill endpoint.
-- A separate dev Firestore database.
+- A separate dev Firestore database, or scoping the Workshop (and so the Inbox) by environment. Dev and prod show the same Workshop for an account, and a synced log appears in both Inboxes. Scoping only the Inbox would split the record that dedupes paste, sync and import, so it would need the whole Workshop scoped, with its own ADR.
 - Updating the stale "Local-first" wording in the `CONTEXT.md` Workspace definition (ADR 0008 already supersedes it; tracked separately).
