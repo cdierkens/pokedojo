@@ -355,7 +355,7 @@ describeEmulator("Firestore SyncedLogStore.recordExistingGame (emulator)", () =>
     expect(out.record).toMatchObject({ gameId: "game-1", origin: "tracker", rawLog: null, status: "assigned" });
   });
 
-  it("skips a record assigned to another game that exists", async () => {
+  it("reports a duplicate for a record assigned to another game that exists", async () => {
     const out = await recordTwice("record-other", async (uid) => {
       await seedDeck(uid);
       await gamesOf(uid).doc("game-other").set(sampleGame("game-other"));
@@ -363,7 +363,7 @@ describeEmulator("Firestore SyncedLogStore.recordExistingGame (emulator)", () =>
         makeFirestoreSyncedLogStore(db, uid).create({ ...sampleLog("k1", "assigned"), gameId: "game-other", rawLog: null }),
       );
     });
-    expect([out.first, out.second]).toEqual(["skipped", "skipped"]);
+    expect([out.first, out.second]).toEqual(["duplicate", "duplicate"]);
     expect(out.record?.gameId).toBe("game-other");
   });
 

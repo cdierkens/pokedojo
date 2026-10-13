@@ -38,8 +38,11 @@ const backfillCommand = Command.make("backfill-records", { dryRun: dryRunOption,
         Effect.sync(() => {
           const recordedLabel = dryRun ? "would record" : "recorded";
           process.stdout.write(
-            `${dryRun ? "[dry-run] " : ""}workspaces=${report.workspaces} scanned=${report.scanned} ${recordedLabel}=${report.recorded} skipped=${report.skipped} failed=${report.failed}\n`,
+            `${dryRun ? "[dry-run] " : ""}workspaces=${report.workspaces} scanned=${report.scanned} ${recordedLabel}=${report.recorded} skipped=${report.skipped} duplicates=${report.duplicates} failed=${report.failed}\n`,
           );
+          for (const duplicate of report.duplicateGames) {
+            process.stdout.write(`  duplicate ${duplicate.uid}/${duplicate.gameId}\n`);
+          }
           for (const failure of report.failures) {
             process.stderr.write(`  failed ${failure.uid}/${failure.gameId ?? "*"}: ${failure.message}\n`);
           }

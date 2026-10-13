@@ -436,14 +436,14 @@ describe("InMemorySyncedLogStore.recordExistingGame", () => {
     expect(out.record).toMatchObject({ gameId: "game-1", origin: "tracker", rawLog: null, status: "assigned" });
   });
 
-  it("skips a record assigned to another game that exists", async () => {
+  it("reports a duplicate for a record assigned to another game that exists", async () => {
     const out = await record((logs, workspace) =>
       Effect.zipRight(
         Effect.zipRight(workspace.saveDeck(sampleDeck), workspace.saveGame(sampleGame("game-other"))),
         logs.create({ ...sampleLog("k1", "assigned"), gameId: "game-other", rawLog: null }),
       ),
     );
-    expect([out.first, out.second]).toEqual(["skipped", "skipped"]);
+    expect([out.first, out.second]).toEqual(["duplicate", "duplicate"]);
     expect(out.record?.gameId).toBe("game-other");
   });
 

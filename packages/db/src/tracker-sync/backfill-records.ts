@@ -2,15 +2,23 @@
  * One-off backfill: gives every existing workspace Game an `assigned` Synced
  * log record, so a tracker re-post of an already-filed log stays out of the
  * Inbox. Idempotent: a re-run skips every Game already recorded. A dry run
- * reads only and reports what a real run would record.
+ * reads only and reports what a real run would record. Games sharing a log
+ * are processed oldest first, so the oldest takes the record and the rest are
+ * reported as duplicates.
  */
-import type { SyncedLogStoreError, WorkspaceStoreError } from "@pokedojo/logic";
+import type { SyncedLogRecordResult, SyncedLogStoreError, WorkspaceStoreError } from "@pokedojo/logic";
 import type { Game } from "@pokedojo/types";
 
 import { SyncedLogStore, WorkspaceDirectory, WorkspaceStore } from "@pokedojo/logic";
 import { Effect, Either, type Layer, Option, Ref } from "effect";
 
 import { battleLogKey } from "./log-key.js";
+
+/** A Game whose log is already recorded against another Game. */
+export interface BackfillDuplicate {
+  readonly gameId: string;
+  readonly uid: string;
+}
 
 /** `gameId` is null when the whole workspace failed (store build or game listing). */
 export interface BackfillFailure {
@@ -27,6 +35,8 @@ export interface BackfillOptions {
 }
 
 export interface BackfillReport {
+  readonly duplicateGames: readonly BackfillDuplicate[];
+  readonly duplicates: number;
   readonly failed: number;
   readonly failures: readonly BackfillFailure[];
   readonly recorded: number;
@@ -37,19 +47,37 @@ export interface BackfillReport {
 
 export type WorkspaceStores = SyncedLogStore | WorkspaceStore;
 
-type GameOutcome = "recorded" | "skipped";
+type GameOutcome = SyncedLogRecordResult;
 
 type WorkspaceReport = Omit<BackfillReport, "workspaces">;
 
 const WORKSPACE_CONCURRENCY = 2;
 const GAME_CONCURRENCY = 8;
 
-// Mirrors `recordExistingGame` without writing. `claimed` stands in for the
-// records earlier Games in this run would have written, so a log filed twice
-// counts once, as it does in a real run.
+// A Game whose deck is gone counts as gone, as in `recordExistingGame`.
+const liveGame = (workspace: WorkspaceStore["Type"], gameId: string): Effect.Effect<boolean, WorkspaceStoreError> =>
+  Effect.flatMap(workspace.getGame(gameId), (game) =>
+    Option.isNone(game) ? Effect.succeed(false) : Effect.map(workspace.getDeck(game.value.deckId), Option.isSome),
+  );
+
+// Oldest first (id breaks ties), so the same Game wins every run.
+const byLogKeyOldestFirst = (games: readonly Game[]): readonly (readonly Game[])[] => {
+  const groups = new Map<string, Game[]>();
+  for (const game of games) {
+    const key = battleLogKey(game.rawLog);
+    groups.set(key, [...(groups.get(key) ?? []), game]);
+  }
+  return [...groups.values()].map((group) =>
+    [...group].sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id)),
+  );
+};
+
+// Mirrors `recordExistingGame` without writing. `claimed` (logKey → gameId)
+// stands in for the records earlier Games in this run would have written, so a
+// log filed twice counts once, as it does in a real run.
 const predictRecord = (
   game: Game,
-  claimed: Ref.Ref<ReadonlySet<string>>,
+  claimed: Ref.Ref<ReadonlyMap<string, string>>,
 ): Effect.Effect<GameOutcome, SyncedLogStoreError | WorkspaceStoreError, WorkspaceStores> =>
   Effect.gen(function* () {
     const logs = yield* SyncedLogStore;
@@ -57,11 +85,12 @@ const predictRecord = (
     const logKey = battleLogKey(game.rawLog);
     const record = yield* logs.get(logKey);
     const linkedGameId = Option.isSome(record) && record.value.status === "assigned" ? record.value.gameId : null;
-    if (linkedGameId === game.id) return "skipped";
-    if (linkedGameId !== null && Option.isSome(yield* workspace.getGame(linkedGameId))) return "skipped";
-    return yield* Ref.modify(claimed, (keys): readonly [GameOutcome, ReadonlySet<string>] =>
-      keys.has(logKey) ? ["skipped", keys] : ["recorded", new Set(keys).add(logKey)],
-    );
+    // An earlier Game in this run would have taken the record.
+    const claimer = (yield* Ref.get(claimed)).get(logKey) ?? linkedGameId;
+    if (claimer === game.id) return "skipped";
+    if (claimer !== null && (yield* liveGame(workspace, claimer))) return "duplicate";
+    yield* Ref.update(claimed, (keys) => new Map(keys).set(logKey, game.id));
+    return "recorded";
   });
 
 const backfillWorkspace = (
@@ -71,20 +100,28 @@ const backfillWorkspace = (
   Effect.gen(function* () {
     const workspace = yield* WorkspaceStore;
     const logs = yield* SyncedLogStore;
-    const claimed = yield* Ref.make<ReadonlySet<string>>(new Set());
+    const claimed = yield* Ref.make<ReadonlyMap<string, string>>(new Map());
     const games = yield* workspace.listGames;
-    const outcomes = yield* Effect.all(
-      games.map((game) =>
-        (options.dryRun ? predictRecord(game, claimed) : logs.recordExistingGame(battleLogKey(game.rawLog), game)).pipe(
-          Effect.mapError((error): BackfillFailure => ({ gameId: game.id, message: error.message, uid })),
-          Effect.either,
-        ),
-      ),
+    const recordOne = (game: Game) =>
+      (options.dryRun ? predictRecord(game, claimed) : logs.recordExistingGame(battleLogKey(game.rawLog), game)).pipe(
+        Effect.mapError((error): BackfillFailure => ({ gameId: game.id, message: error.message, uid })),
+        Effect.map((outcome) => ({ gameId: game.id, outcome })),
+        Effect.either,
+      );
+    // Groups run concurrently; Games within a group run in order.
+    const grouped = yield* Effect.all(
+      byLogKeyOldestFirst(games).map((group) => Effect.forEach(group, recordOne)),
       { concurrency: GAME_CONCURRENCY },
     );
+    const outcomes = grouped.flat();
     const failures = outcomes.flatMap((outcome) => (outcome._tag === "Left" ? [outcome.left] : []));
-    const ok = outcomes.flatMap((outcome) => (outcome._tag === "Right" ? [outcome.right] : []));
+    const ok = outcomes.flatMap((outcome) => (outcome._tag === "Right" ? [outcome.right.outcome] : []));
+    const duplicateGames = outcomes.flatMap((outcome) =>
+      outcome._tag === "Right" && outcome.right.outcome === "duplicate" ? [{ gameId: outcome.right.gameId, uid }] : [],
+    );
     return {
+      duplicateGames,
+      duplicates: duplicateGames.length,
       failed: failures.length,
       failures,
       recorded: ok.filter((outcome) => outcome === "recorded").length,
@@ -99,7 +136,15 @@ const backfillWorkspace = (
 // A failed workspace counts as one failure; the run carries on.
 const reportOf = (outcome: Either.Either<WorkspaceReport, BackfillFailure>): WorkspaceReport =>
   Either.match(outcome, {
-    onLeft: (failure) => ({ failed: 1, failures: [failure], recorded: 0, scanned: 0, skipped: 0 }),
+    onLeft: (failure) => ({
+      duplicateGames: [],
+      duplicates: 0,
+      failed: 1,
+      failures: [failure],
+      recorded: 0,
+      scanned: 0,
+      skipped: 0,
+    }),
     onRight: (report) => report,
   });
 
@@ -114,6 +159,8 @@ export const backfillSyncedLogRecords = (
       { concurrency: WORKSPACE_CONCURRENCY },
     );
     return {
+      duplicateGames: reports.flatMap((report) => report.duplicateGames),
+      duplicates: reports.reduce((sum, report) => sum + report.duplicates, 0),
       failed: reports.reduce((sum, report) => sum + report.failed, 0),
       failures: reports.flatMap((report) => report.failures),
       recorded: reports.reduce((sum, report) => sum + report.recorded, 0),

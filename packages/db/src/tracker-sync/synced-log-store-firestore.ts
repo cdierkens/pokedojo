@@ -231,7 +231,7 @@ export function makeFirestoreSyncedLogStore(db: Firestore, uid: string): SyncedL
             const linkedGameId: unknown = snap.get("status") === "assigned" ? snap.get("gameId") : null;
             if (linkedGameId === game.id) return "skipped" satisfies SyncedLogRecordResult;
             if (typeof linkedGameId === "string" && (await linkedGameLive(tx, linkedGameId))) {
-              return "skipped" satisfies SyncedLogRecordResult;
+              return "duplicate" satisfies SyncedLogRecordResult;
             }
             if (snap.exists) tx.update(ref, { gameId: game.id, rawLog: null, status: "assigned" });
             else tx.set(ref, pastedSyncedLog(logKey, game, game.createdAt));

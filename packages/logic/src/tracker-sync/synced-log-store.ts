@@ -33,8 +33,8 @@ export type SyncedLogPasteResult =
   | { readonly _tag: "deck-missing" }
   | { readonly _tag: "duplicate"; readonly gameId: string };
 
-/** `skipped`: the record already points at a Game that exists. */
-export type SyncedLogRecordResult = "recorded" | "skipped";
+/** `skipped`: the record already points at this Game; `duplicate`: at another Game that exists. */
+export type SyncedLogRecordResult = "duplicate" | "recorded" | "skipped";
 
 export interface SyncedLogStoreService {
   /** Writes `game` and sets the log `assigned` (with `rawLog: null`) only while it is pending and `game.deckId` exists. */
@@ -71,7 +71,7 @@ export interface SyncedLogStoreService {
   ) => Effect.Effect<SyncedLogPasteResult, SyncedLogStoreError>;
   /**
    * Points the record at an already-written `game` (creating a `paste` one if needed), atomically.
-   * Writes no Game; skips a record already assigned to a Game that exists.
+   * Writes no Game; leaves a record already assigned to this Game (`skipped`) or another that exists (`duplicate`).
    */
   readonly recordExistingGame: (logKey: string, game: Game) => Effect.Effect<SyncedLogRecordResult, SyncedLogStoreError>;
   readonly save: (log: SyncedLog) => Effect.Effect<void, SyncedLogStoreError>;

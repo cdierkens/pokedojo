@@ -1,4 +1,4 @@
-import type { Game, SyncedLog } from "@pokedojo/types";
+import type { Deck, Game, SyncedLog } from "@pokedojo/types";
 
 import {
   InMemorySyncedLogStoreLayer,
@@ -35,6 +35,18 @@ const sampleGame = (id: string, rawLog: string): Game => ({
   },
 });
 
+const sampleDeck: Deck = {
+  archetype: null,
+  createdAt: 1_000,
+  currentVersionId: "version-1",
+  format: "standard",
+  id: "deck-1",
+  name: "Deck",
+  notes: "",
+  parentDeckId: null,
+  updatedAt: 1_000,
+};
+
 const trackerLog = (rawLog: string, status: SyncedLog["status"], gameId: null | string = null): SyncedLog => ({
   appVersion: "1.4.0",
   gameId,
@@ -68,6 +80,7 @@ const seedGames = (games: readonly Game[], logs: readonly SyncedLog[] = []) =>
   Effect.gen(function* () {
     const workspace = yield* WorkspaceStore;
     const store = yield* SyncedLogStore;
+    yield* workspace.saveDeck(sampleDeck);
     for (const game of games) yield* workspace.saveGame(game);
     for (const log of logs) yield* store.create(log);
   });
@@ -98,6 +111,7 @@ const recordOf = (contexts: Map<string, Context.Context<WorkspaceStores>>, uid: 
   );
 
 const counts = (report: BackfillReport) => ({
+  duplicates: report.duplicates,
   failed: report.failed,
   recorded: report.recorded,
   scanned: report.scanned,
@@ -120,8 +134,8 @@ describe("backfillSyncedLogRecords", () => {
         }),
       ),
     );
-    expect(counts(out.first)).toEqual({ failed: 0, recorded: 3, scanned: 3, skipped: 0, workspaces: 2 });
-    expect(counts(out.second)).toEqual({ failed: 0, recorded: 0, scanned: 3, skipped: 3, workspaces: 2 });
+    expect(counts(out.first)).toEqual({ duplicates: 0, failed: 0, recorded: 3, scanned: 3, skipped: 0, workspaces: 2 });
+    expect(counts(out.second)).toEqual({ duplicates: 0, failed: 0, recorded: 0, scanned: 3, skipped: 3, workspaces: 2 });
     expect(out.b1).toMatchObject({ gameId: "b1", origin: "tracker", rawLog: null, status: "assigned" });
   });
 
@@ -149,10 +163,36 @@ describe("backfillSyncedLogRecords", () => {
         }),
       ),
     );
-    expect(counts(out.dry)).toEqual({ failed: 0, recorded: 2, scanned: 4, skipped: 2, workspaces: 1 });
+    expect(counts(out.dry)).toEqual({ duplicates: 1, failed: 0, recorded: 2, scanned: 4, skipped: 1, workspaces: 1 });
+    expect(out.dry.duplicateGames).toEqual([{ gameId: "a4", uid: "uid-a" }]);
     expect(out.a1).toBeNull();
     expect(out.a3?.gameId).toBe("gone");
     expect(counts(out.real)).toEqual(counts(out.dry));
+  });
+
+  it("records the oldest of two games with the same log and reports the other as a duplicate", async () => {
+    const out = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const contexts = yield* buildWorkspaces({
+            "uid-a": seedGames([
+              { ...sampleGame("z-old", "log shared"), createdAt: 500 },
+              { ...sampleGame("a-new", "log shared"), createdAt: 2_000 },
+            ]),
+          });
+          const dry = yield* runBackfill(contexts, { dryRun: true });
+          const first = yield* runBackfill(contexts, { dryRun: false });
+          const second = yield* runBackfill(contexts, { dryRun: false });
+          return { dry, first, record: yield* recordOf(contexts, "uid-a", "log shared"), second };
+        }),
+      ),
+    );
+    for (const report of [out.dry, out.first]) {
+      expect(counts(report)).toEqual({ duplicates: 1, failed: 0, recorded: 1, scanned: 2, skipped: 0, workspaces: 1 });
+      expect(report.duplicateGames).toEqual([{ gameId: "a-new", uid: "uid-a" }]);
+    }
+    expect(out.record?.gameId).toBe("z-old");
+    expect(counts(out.second)).toEqual({ duplicates: 1, failed: 0, recorded: 0, scanned: 2, skipped: 1, workspaces: 1 });
   });
 
   it("limits the run to one uid", async () => {
@@ -167,7 +207,7 @@ describe("backfillSyncedLogRecords", () => {
         }),
       ),
     );
-    expect(counts(report)).toEqual({ failed: 0, recorded: 1, scanned: 1, skipped: 0, workspaces: 1 });
+    expect(counts(report)).toEqual({ duplicates: 0, failed: 0, recorded: 1, scanned: 1, skipped: 0, workspaces: 1 });
   });
 
   it("counts a failing game and a failing workspace without stopping the run", async () => {
@@ -202,7 +242,7 @@ describe("backfillSyncedLogRecords", () => {
         }),
       ),
     );
-    expect(counts(report)).toEqual({ failed: 2, recorded: 1, scanned: 2, skipped: 0, workspaces: 2 });
+    expect(counts(report)).toEqual({ duplicates: 0, failed: 2, recorded: 1, scanned: 2, skipped: 0, workspaces: 2 });
     expect(report.failures).toEqual([
       { gameId: "a2", message: "down", uid: "uid-a" },
       { gameId: null, message: "bad uid", uid: "uid-b" },

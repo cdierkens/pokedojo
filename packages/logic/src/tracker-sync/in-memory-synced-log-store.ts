@@ -158,7 +158,7 @@ export const makeInMemorySyncedLogStore = (
             const linkedGameId = current?.status === "assigned" ? current.gameId : null;
             if (linkedGameId === game.id) return "skipped" satisfies SyncedLogRecordResult;
             if (linkedGameId !== null && (yield* lift("recordExistingGame: game read failed")(gameExists(linkedGameId)))) {
-              return "skipped" satisfies SyncedLogRecordResult;
+              return "duplicate" satisfies SyncedLogRecordResult;
             }
             yield* put(
               current === null
