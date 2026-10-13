@@ -48,7 +48,7 @@ Emulator tests cover a concurrent double-assign producing one Game.
 - `packages/db/src/tracker-sync/synced-log-store-firestore.ts`: replace the T3 not-implemented stubs. `listPending` = `where("status","==","pending").get()` → `decodeFirestoreDocs` (drop-and-warn) → sort `savedAt` desc; `findByGameId` = `where("gameId","==",id).limit(1)` → `decodeFirestoreDocOrFail`; `save` = `doc(id).set(log)`; `assign` = `db.runTransaction`: `tx.get(record)` → decode → not pending/missing ⇒ `"not-pending"`; else `tx.set(workspaceDocRef(…,"games",game.id), game)` + `tx.update(record, { gameId, rawLog: null, status: "assigned" })`.
 - Emulator tests: listPending order + filter; findByGameId hit/miss; save upserts; assign writes `workspaces/{uid}/games/{id}` and updates the record; not-pending for assigned/missing; two concurrent assigns of one key → exactly one "assigned" and one Game doc.
 
-## Task 5: Adding the `assignSyncedLogs` mutation
+## Task 5: Adding the `assignSyncedLogs` mutation ✅
 **Files:** `apps/web/app/features/workshop/assign-synced-logs.ts` (+test)
 **Behavior:** Input is `deckId` plus rows of `{ logKey, localPlayerName? }`. Each row is handled independently:
 - **Not assignable:** a row that isn't pending, or whose log is unreadable, returns `not-assignable`.
@@ -58,6 +58,14 @@ Emulator tests cover a concurrent double-assign producing one Game.
 
 It returns per-row outcomes. An unknown deck fails with `WorkshopNotFoundError`.
 **Depends on:** Tasks 1, 2, 3
+
+**Pass 2:**
+- `apps/web/app/features/workshop/assign-synced-logs.ts`:
+  - `export interface AssignSyncedLogRow { logKey: string; localPlayerName: string | undefined }`
+  - `export type AssignSyncedLogOutcome = { _tag: "assigned"; logKey; gameId } | { _tag: "ambiguous"; logKey; names: readonly string[] } | { _tag: "not-assignable"; logKey }`
+  - `export const assignSyncedLogs = (args: { deckId; rows: readonly AssignSyncedLogRow[]; profiles }): Effect<readonly AssignSyncedLogOutcome[], WorkshopNotFoundError | WorkspaceStoreError | SyncedLogStoreError, WorkspaceStore | SyncedLogStore>`. Rows run sequentially, outcomes in input order. Parse failures become `not-assignable`; store failures fail the batch (rows already assigned stay assigned).
+- `mutations.ts`: export the existing `resolvePlayers` (row name, else `preview.localPlayerName`, is passed as the named side; it must be in the log or the row is `ambiguous`).
+- Tests (`assign-synced-logs.test.ts`, in-memory WorkspaceStore + SyncedLogStore Layers): version via `versionAt` and `createdAt = savedAt`; future `savedAt` clamped to now; no versions → `deck.currentVersionId`; row `localPlayerName` used; row name not in log → ambiguous; preview side used; no side → ambiguous, nothing written; assigned/dismissed/missing → not-assignable; unreadable and single-player logs → not-assignable; `assign` race (`not-pending`) → not-assignable; partial bulk keeps order and only writes the good row; unknown deck → `WorkshopNotFoundError`.
 
 ## Task 6: Adding the `dismissSyncedLogs` mutation
 **Files:** `apps/web/app/features/workshop/assign-synced-logs.ts` (+test)

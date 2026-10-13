@@ -260,12 +260,12 @@ const requireLineageGame = (
     return gameOpt.value;
   });
 
-type PlayerResolution =
+export type PlayerResolution =
   | { readonly _tag: "ambiguous"; readonly names: readonly string[] }
   | { readonly _tag: "resolved"; readonly localPlayerName: string; readonly opponentName: string }
   | { readonly _tag: "unparseable" };
 
-const resolvePlayers = (
+export const resolvePlayers = (
   rawLog: string,
   localPlayerName: string | undefined,
 ): Effect.Effect<PlayerResolution, UnmatchedBattleLogLineError> =>
