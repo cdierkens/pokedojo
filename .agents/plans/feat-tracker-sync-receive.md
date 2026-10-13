@@ -41,7 +41,7 @@
 | ✅ 12 | `/api/battle-logs` resource route + HTTP mapping | web |
 | ✅ 13 | Connect page loader/action | web |
 | ✅ 14a | `CopyButton` failure feedback (`failedLabel`) | ui |
-| 14 | Connect page UI + `/account` link | web |
+| ✅ 14 | Connect page UI + `/account` link | web |
 | 15 | E2E: mint → receive → revoke | web (Playwright) |
 
 ---

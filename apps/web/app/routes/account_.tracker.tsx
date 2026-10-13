@@ -2,7 +2,7 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
 import { TrackerTokenStoreLive } from "@pokedojo/db";
 import { Effect, Layer } from "effect";
-import { data } from "react-router";
+import { data, useLoaderData } from "react-router";
 
 import {
   connectActionStatus,
@@ -10,12 +10,19 @@ import {
   trackerConnectAction,
   trackerConnectLoader,
 } from "~/features/tracker-sync/connect-actions";
+import { TrackerConnectPage } from "~/features/tracker-sync/TrackerConnectPage";
 import { getVerifiedIdentityStrict, IdentityVerifierLive } from "~/lib/auth/identity.server";
 import { isSameOrigin } from "~/lib/auth/session-handler.server";
 import { requireFlag } from "~/lib/feature-flags.server";
+import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runAction, runLoader } from "~/lib/run-effect";
 
 const ConnectLayer = Layer.merge(IdentityVerifierLive, TrackerTokenStoreLive);
+
+export default function AccountTracker() {
+  const loaderData = useLoaderData<typeof loader>();
+  return <TrackerConnectPage {...loaderData} />;
+}
 
 export async function action({ request }: ActionFunctionArgs) {
   await requireFlag("tracker-sync", request);
@@ -39,4 +46,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
     getVerifiedIdentityStrict(request).pipe(Effect.flatMap(trackerConnectLoader), Effect.provide(ConnectLayer)),
     { errorMap: { TrackerTokenStoreError: 503 }, spanName: "tracker.connect.loader" },
   );
+}
+
+export function meta() {
+  return buildMeta({
+    description: "Connect PTCGL Tracker so your battle logs sync to PokeDojo.",
+    title: "Connect PTCGL Tracker",
+    url: `${SITE_URL}/account/tracker`,
+  });
 }
