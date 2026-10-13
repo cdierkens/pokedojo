@@ -141,6 +141,21 @@ describe("InboxPage", () => {
     expect(screen.queryByText("Izunzun")).toBeNull();
   });
 
+  it("shows a pending state, not the empty state, while the last rows are being filed", async () => {
+    const gate = deferred<InboxActionData>();
+    const { user } = renderPage({ rows: [ROW_A] }, { respond: gate.promise });
+    await select(user, /vs Izunzun/);
+    await user.click(screen.getByRole("button", { name: "Assign" }));
+
+    expect(await screen.findByText("Filing logs…")).toBeInTheDocument();
+    expect(screen.queryByText("Nothing waiting")).toBeNull();
+    expect(screen.queryByRole("link", { name: /connect ptcgl tracker/i })).toBeNull();
+
+    gate.resolve({ deckId: "deck-1", intent: "assign", ok: true, outcomes: [{ _tag: "assigned", gameId: "g", logKey: KEY_A }] });
+    expect(await screen.findByText("Nothing waiting")).toBeInTheDocument();
+    expect(screen.queryByText("Filing logs…")).toBeNull();
+  });
+
   it("brings rows back and explains when the action fails", async () => {
     const { user } = renderPage({}, {
       respond: () => ({ message: "PokeDojo couldn't reach its database.", ok: false, reason: "unavailable" }),

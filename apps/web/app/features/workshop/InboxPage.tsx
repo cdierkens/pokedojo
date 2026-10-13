@@ -1,4 +1,4 @@
-import { Badge, Button, Callout, Checkbox, ConfirmDialog, EmptyState, Field, Input, Select } from "@pokedojo/ui";
+import { Badge, Button, Callout, Checkbox, ConfirmDialog, EmptyState, Field, Input, Select, Spinner } from "@pokedojo/ui";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link, useFetcher, useFetchers } from "react-router";
@@ -36,7 +36,9 @@ function InboxBody({ decks, rows }: InboxData) {
   const assignFetcher = useFetcher<InboxActionData>();
   const dismissFetcher = useFetcher<InboxActionData>();
   const pickFetcher = useFetcher<InboxActionData>();
-  const submitting = useSubmittingKeys();
+  const fetchers = useFetchers();
+  const submitting = submittingKeys(fetchers);
+  const filing = fetchers.some((fetcher) => fetcher.state !== "idle");
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [deckChoice, setDeckChoice] = useState(decks[0]?.id ?? NEW_DECK);
   const [deckName, setDeckName] = useState("");
@@ -99,7 +101,15 @@ function InboxBody({ decks, rows }: InboxData) {
   return (
     <div className="space-y-6">
       <ResultCallouts assignResult={assignResult} decks={decks} dismissResult={dismissResult} pickResult={pickResult} />
-      {visible.length === 0 ? (
+      {visible.length === 0 && filing ? (
+        <div
+          className="flex items-center justify-center gap-2 rounded-xl border border-border/30 bg-surface-raised/50 p-8 text-sm text-content-subtle"
+          role="status"
+        >
+          <Spinner label="" size="sm" />
+          Filing logs…
+        </div>
+      ) : visible.length === 0 ? (
         <EmptyState
           action={
             <Link className="font-medium text-brand hover:underline" to="/account/tracker">
@@ -322,8 +332,7 @@ function ResultCallouts({
 }
 
 /** Log keys of every in-flight Inbox submission; their rows are hidden until the list revalidates. */
-function useSubmittingKeys(): ReadonlySet<string> {
-  const fetchers = useFetchers();
+function submittingKeys(fetchers: ReturnType<typeof useFetchers>): ReadonlySet<string> {
   return new Set(
     fetchers.flatMap((fetcher) =>
       (fetcher.formData?.getAll("logKey") ?? []).filter((value): value is string => typeof value === "string"),
