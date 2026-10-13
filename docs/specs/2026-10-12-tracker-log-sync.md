@@ -3,7 +3,7 @@
 **Date:** 2026-10-12 · **Status:** Draft · **Scope:** `apps/web`, `packages/db`, `packages/logic`, `packages/types`
 **ADR:** [0015 — Personal tracker tokens alongside cookie identity](../adr/0015-personal-tracker-tokens.md)
 **Contract:** `ptcgl-battle-log-capture/docs/specs/2026-10-12-log-sync.md` (approved; not reopened here)
-**Vocabulary:** `CONTEXT.md` — Synced log, Inbox, Workspace, Game, Deck, DeckVersion
+**Vocabulary:** `CONTEXT.md` — Synced log, Log record, Inbox, Workspace, Game, Deck, DeckVersion
 
 ## Problem
 
@@ -155,14 +155,23 @@ race into two Games. Assigning always sets `status: "assigned", gameId, rawLog: 
 - `dismissAssigned(logKey, gameId) → "dismissed" | "not-assigned"`: dismisses only while the record
   is still assigned to that `gameId` (delete, below).
 
+Each `syncedLogs/{logKey}` doc is a **Log record**: the durable dedupe record for one log in a
+Workspace, shared by tracker, paste, import and backfill. A Synced log is a Log record while it's
+`pending`; once assigned or dismissed the record stays as the dedupe marker.
+
 A record born from a paste, import or backfill is `origin: "paste"`, `status: "assigned"`,
 with `receivedAt`/`savedAt` = `game.createdAt` (no clock, so backfill re-runs are deterministic),
 and null `rawLog`, `preview`, `playerName`, `appVersion`, `tokenId` and `parseError`.
 
 **Live Game.** Wherever a record's Game is checked (paste, import, backfill), the Game counts
-as live only if both `games/{gameId}` and its deck exist, read in the same transaction. A
-record whose `gameId` is null, or whose Game or deck is gone, is **healed**: re-pointed at the
-Game being written or recorded.
+as live only if both `games/{gameId}` and its deck exist. The store methods `pasteAssign`,
+`importAssign`, `recordExistingGame` and `dismissAssigned` read the record (and, where they check
+it, the linked Game and its deck) in the same transaction as their write, so they are the
+authority. Reads outside a transaction are advisory: `addGame`'s duplicate preflight, `pasteGame`'s
+re-read of a `duplicate`'s Game (a vanished Game triggers one `pasteAssign` retry) and the
+backfill dry run's prediction can each be overtaken by a concurrent write, and the store method
+decides. A record whose `gameId` is null, or whose Game or deck is gone, is **healed**: re-pointed
+at the Game being written or recorded.
 
 ### `TrackerTokenStore` (global, `trackerTokens`)
 
