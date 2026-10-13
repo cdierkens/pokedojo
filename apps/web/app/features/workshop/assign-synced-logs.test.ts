@@ -323,6 +323,30 @@ describe("assignSyncedLogs", () => {
     expect(result.peak).toBe(6);
   });
 
+  it("assigns a repeated log key once, with the first row's side", async () => {
+    const result = await run(
+      Effect.gen(function* () {
+        yield* seed({ logs: [syncedLog("amb", { rawLog: AMBIGUOUS_LOG }), syncedLog("k1")] });
+        const outcomes = yield* assignSyncedLogs({
+          deckId: deck.id,
+          profiles: [],
+          rows: [
+            { localPlayerName: "Izunzun", logKey: "amb" },
+            { localPlayerName: undefined, logKey: "k1" },
+            { localPlayerName: "cdierkens", logKey: "amb" },
+          ],
+        });
+        return { outcomes, ...(yield* state) };
+      }),
+    );
+    expect(result.outcomes.map((outcome) => [outcome._tag, outcome.logKey])).toEqual([
+      ["assigned", "amb"],
+      ["assigned", "k1"],
+    ]);
+    expect(result.games).toHaveLength(2);
+    expect(result.games.find((game) => game.rawLog === AMBIGUOUS_LOG)?.localPlayerName).toBe("Izunzun");
+  });
+
   it("fails with WorkshopNotFoundError for a deck outside the workspace", async () => {
     const exit = await Effect.runPromise(
       Effect.exit(assignSyncedLogs({ deckId: "missing", profiles: [], rows: [] })).pipe(Effect.provide(layer)),

@@ -81,7 +81,13 @@ const assignRow = (
     ),
   );
 
-/** Assigns pending Synced logs to `deckId`, one outcome per row in input order. */
+const firstPerKey = (rows: readonly AssignSyncedLogRow[]): readonly AssignSyncedLogRow[] => {
+  const byKey = new Map<string, AssignSyncedLogRow>();
+  for (const row of rows) if (!byKey.has(row.logKey)) byKey.set(row.logKey, row);
+  return [...byKey.values()];
+};
+
+/** Assigns pending Synced logs to `deckId`, one outcome per distinct log key in input order. */
 export const assignSyncedLogs = (args: {
   readonly deckId: string;
   readonly profiles: readonly ArchetypeDetectionProfile[];
@@ -98,7 +104,7 @@ export const assignSyncedLogs = (args: {
     const versions = yield* workspace.listVersionsForDeck(args.deckId);
     const now = yield* Effect.sync(() => Date.now());
     const context: AssignContext = { deck: deckOpt.value, now, profiles: args.profiles, versions };
-    return yield* Effect.forEach(args.rows, (row) => assignRow(context, row), { concurrency: ASSIGN_CONCURRENCY });
+    return yield* Effect.forEach(firstPerKey(args.rows), (row) => assignRow(context, row), { concurrency: ASSIGN_CONCURRENCY });
   });
 
 /** Dismisses the pending logs among `logKeys`; returns how many were dismissed. */
