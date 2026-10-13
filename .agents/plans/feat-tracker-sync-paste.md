@@ -130,15 +130,15 @@ Tests cover every row of the paste table.
   - real run: `recorded=4 skipped=1`
   - re-run: `recorded=0 skipped=5`
 
-## Task 9: Extending the E2E
-**Files:** `apps/web/e2e/` (tracker spec)
+## Task 9: Extending the E2E ✅
+**Files:** `apps/web/tests/e2e/tracker-sync.spec.ts`
 **Behavior:**
 - Paste a log that's already assigned and see the duplicate Callout.
 - Delete that Game, re-POST the log and confirm it doesn't return to the Inbox.
 - Paste it again and confirm it's re-created.
 **Depends on:** Tasks 5, 6
 
-## Task 10: Updating docs and running the final gate
+## Task 10: Updating docs and running the final gate ✅
 **Files:** this plan, `docs/specs/2026-10-12-tracker-log-sync.md` (record the ungated decision, the backfill, the import recording and `pasteAssign`; add the backfill to the Rollout before the flag flip)
 **Behavior:** `pnpm lint && pnpm typecheck && pnpm test`, db `test:integration`, the E2E, and a dry run of the backfill against the emulator.
 **Depends on:** all
@@ -152,6 +152,8 @@ Tests cover every row of the paste table.
 - **Task 5:** `AddGameForm` was extracted to `features/workshop/AddGameForm.tsx` for the feature-level test.
 - **Task 6:** the plan's blind `save` became a new store method, `dismissAssigned(logKey, gameId)`. It only dismisses a record still assigned to that Game, so a delete can't dismiss a record that a concurrent paste re-pointed at a new Game.
 - **Task 8:** the testable program lives in `packages/db`, because `scripts` has no test runner, and the command is a thin wrapper around it. The file is `scripts/commands/tracker-sync.ts`, not `tracker-sync-backfill.ts`, so later subcommands can join it. Supporting changes: `WorkspaceStore.listGames` and a new `WorkspaceDirectory` service.
+- **Task 9:** the existing tracker test is extended (renamed "…, re-paste, delete, revoke") rather than adding a test, because a re-POST needs the signed-in token. After the re-file check it pastes the log on the deck (duplicate `Callout`, link to `{deckPath}/{gameId}`, still "Games (1)"), deletes the Game, re-POSTs (200, `dismissed`, Inbox empty) and pastes again (Game re-created, "Games (1)"). The deck path is captured after `toHaveURL`, because the existing `getByLabel("Deck name")` assertion also matches the index's "New deck name" input and passes before the navigation. No existing assertion or timeout changed.
+- **Task 10:** spec gains D15 (ungated writes) and D16 (backfill), the store method list, live-Game/heal rules, the `addGame` preflight, `dismissAssigned`, import duplicates, a Backfill section and Rollout step 4 (backfill before the flag flip, explicit user approval). The non-goal "Backfilling `logKey` records for Games created before launch, or for imported bundles" is removed. `CONTEXT.md` Synced log notes that the record outlives assignment; Inbox is unchanged.
 - **Commits:** the pre-commit `lint --fix` re-sorted imports after staging. Task 1's import order landed in the Task 2 commit, and Task 3's in the Task 4 commit.
 
 ## Review fixes (core)
@@ -159,6 +161,8 @@ Tests cover every row of the paste table.
 - **Duplicate preflight in `addGame`.** `addGame` computes `battleLogKey` first and reads the record with `SyncedLogStore.get`. If it's `assigned` and its Game still exists, it returns `duplicate` straight away, before the deck lookup, `resolvePlayers` and the parse. So re-pasting a filed log never asks "Which player are you?" and never reports it unparseable. Pending, dismissed and stale records (Game missing) take the normal path, and `pasteAssign` is still the transactional authority. Tests: duplicate for a filed ambiguous log; duplicate for a filed unparseable log; a stale record with an ambiguous log still reaches the picker; the existing heal test still saves.
 
 Gate (after Task 4): `pnpm lint && pnpm typecheck && pnpm test` green (web 483, logic 516, db 269); db `test:integration` 48/48 against the Firestore emulator.
+
+Gate (after Task 10): `pnpm lint && pnpm typecheck && pnpm test` green (web 507, logic 530, db 275); db `test:integration` 60/60 on the Firestore emulator (non-default port); E2E `workshop` project 3 consecutive runs 4/4 with `--retries=0`, `content` 16/16 (client-only server, real dev Firestore for content); emulator backfill dry run `failed=0`, reporting duplicates and `undecodable`.
 
 Reviews: an independent lens review plus a separate verdict after Tasks 1–4 (store + mutation), and again after Tasks 5–9, before the PR.
 
