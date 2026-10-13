@@ -63,7 +63,7 @@ export function ImportExportButtons({ disabled = false }: { readonly disabled?: 
   );
 }
 
-function ImportStatus({ result }: { readonly result: ActionResult<ImportSummary> | undefined }) {
+export function ImportStatus({ result }: { readonly result: ActionResult<ImportSummary> | undefined }) {
   if (result === undefined) return null;
   if (!result.ok) {
     return (
@@ -72,10 +72,11 @@ function ImportStatus({ result }: { readonly result: ActionResult<ImportSummary>
       </p>
     );
   }
-  const { decks, games, versions } = result.value;
+  const { decks, duplicates, games, versions } = result.value;
   return (
     <p className="text-xs text-content-subtle" role="status">
       Imported {decks} deck(s), {versions} version(s), {games} game(s).
+      {duplicates > 0 ? ` Skipped ${duplicates} game(s) already in your Workshop.` : null}
     </p>
   );
 }

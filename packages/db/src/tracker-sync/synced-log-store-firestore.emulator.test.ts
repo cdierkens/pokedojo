@@ -390,6 +390,61 @@ describeEmulator("Firestore SyncedLogStore.recordExistingGame (emulator)", () =>
 });
 
 
+describeEmulator("Firestore SyncedLogStore.importAssign (emulator)", () => {
+  const importTwice = async (name: string, setup: (uid: string) => Promise<unknown>) => {
+    const uid = uidFor(name);
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await seedDeck(uid);
+    await setup(uid);
+    const first = await Effect.runPromise(store.importAssign("k1", sampleGame("game-1")));
+    const second = await Effect.runPromise(store.importAssign("k1", { ...sampleGame("game-1"), opponentName: "Renamed" }));
+    const game = await gamesOf(uid).doc("game-1").get();
+    return { first, game: game.exists ? game.data() : null, record: await recordOf(uid, "k1"), second };
+  };
+  const assignedTo = (uid: string, gameId: string) =>
+    Effect.runPromise(
+      makeFirestoreSyncedLogStore(db, uid).create({ ...sampleLog("k1", "assigned"), gameId, rawLog: null }),
+    );
+
+  it("writes the game and a paste record when the key is new, and re-imports the same game", async () => {
+    const out = await importTwice("import-new", async () => undefined);
+    expect([out.first, out.second]).toEqual(["imported", "imported"]);
+    expect(out.game).toMatchObject({ id: "game-1", opponentName: "Renamed" });
+    expect(out.record).toEqual(pastedSyncedLog("k1", sampleGame("game-1"), 1_000));
+  });
+
+  it("assigns a pending record and writes the game", async () => {
+    const out = await importTwice("import-pending", (uid) =>
+      Effect.runPromise(makeFirestoreSyncedLogStore(db, uid).create(sampleLog("k1"))),
+    );
+    expect(out.first).toBe("imported");
+    expect(out.record).toMatchObject({ gameId: "game-1", origin: "tracker", rawLog: null, status: "assigned" });
+  });
+
+  it("writes no game when the log is assigned to another live game", async () => {
+    const out = await importTwice("import-dup", async (uid) => {
+      await gamesOf(uid).doc("game-other").set(sampleGame("game-other"));
+      await assignedTo(uid, "game-other");
+    });
+    expect([out.first, out.second]).toEqual(["duplicate", "duplicate"]);
+    expect(out.game).toBeNull();
+    expect(out.record?.gameId).toBe("game-other");
+  });
+
+  it("heals a record whose game is gone or has lost its deck", async () => {
+    const gone = await importTwice("import-gone", (uid) => assignedTo(uid, "game-gone"));
+    const orphan = await importTwice("import-orphan", async (uid) => {
+      await gamesOf(uid).doc("game-orphan").set({ ...sampleGame("game-orphan"), deckId: "deck-gone" });
+      await assignedTo(uid, "game-orphan");
+    });
+    for (const out of [gone, orphan]) {
+      expect(out.first).toBe("imported");
+      expect(out.game).not.toBeNull();
+      expect(out.record?.gameId).toBe("game-1");
+    }
+  });
+});
+
 describeEmulator("Firestore SyncedLogStore.dismissAssigned (emulator)", () => {
   const assignedTo = (gameId: string): SyncedLog => ({ ...sampleLog("k1", "assigned"), gameId, rawLog: null });
 

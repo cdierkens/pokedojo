@@ -9,7 +9,8 @@
  * also re-checks the Game's deck there. `pasteAssign` reads the record, the
  * deck and the linked Game (with its deck) in one transaction;
  * `recordExistingGame` reads the record and the linked Game (with its deck) in
- * one. A linked Game whose deck is gone counts as gone. `dismissAssigned` re-checks the record's
+ * one, and `importAssign` does the same before writing the imported Game. A
+ * linked Game whose deck is gone counts as gone. `dismissAssigned` re-checks the record's
  * `gameId` in a transaction, so it can't undo a paste that re-pointed it.
  */
 import type { Firestore, Transaction } from "@google-cloud/firestore";
@@ -18,6 +19,7 @@ import type {
   SyncedLogCreateResult,
   SyncedLogDismissAssignedResult,
   SyncedLogDismissResult,
+  SyncedLogImportResult,
   SyncedLogPasteResult,
   SyncedLogRecordResult,
   SyncedLogStoreService,
@@ -65,6 +67,7 @@ const rejectedStore = (uid: string): SyncedLogStoreService => {
     dismissAssigned: () => rejected,
     findByGameId: () => rejected,
     get: () => rejected,
+    importAssign: () => rejected,
     listPending: rejected,
     pasteAssign: () => rejected,
     recordExistingGame: () => rejected,
@@ -168,6 +171,26 @@ export function makeFirestoreSyncedLogStore(db: Firestore, uid: string): SyncedL
         if (!snap.exists) return Option.none<SyncedLog>();
         return Option.some(yield* decodeOne("get", snap.id, snap.data()));
       }).pipe(span("get", logKey)),
+
+    importAssign: (logKey, game) =>
+      wrap(
+        () =>
+          db.runTransaction(async (tx) => {
+            const ref = col.doc(logKey);
+            const snap = await tx.get(ref);
+            const linkedGameId: unknown = snap.get("status") === "assigned" ? snap.get("gameId") : null;
+            if (typeof linkedGameId === "string" && linkedGameId !== game.id && (await linkedGameLive(tx, linkedGameId))) {
+              return "duplicate" satisfies SyncedLogImportResult;
+            }
+            tx.set(workspaceDocRef(db, uid, "games", game.id), game);
+            if (linkedGameId !== game.id) {
+              if (snap.exists) tx.update(ref, { gameId: game.id, rawLog: null, status: "assigned" });
+              else tx.set(ref, pastedSyncedLog(logKey, game, game.createdAt));
+            }
+            return "imported" satisfies SyncedLogImportResult;
+          }),
+        "importAssign failed",
+      ).pipe(span("importAssign", logKey)),
 
     // Sorted in memory so the equality query needs no composite index.
     listPending: Effect.gen(function* () {

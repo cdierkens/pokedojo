@@ -1,13 +1,19 @@
-import type { Game, SyncedLog } from "@pokedojo/types";
+import type { Deck, Game, SyncedLog } from "@pokedojo/types";
 
 import { battleLogKey } from "@pokedojo/db";
-import { InMemorySyncedLogStoreLayer, InMemoryWorkspaceStoreLayer, SyncedLogStore, WorkspaceStore } from "@pokedojo/logic";
-import { Effect, Layer, Option } from "effect";
+import {
+  InMemorySyncedLogStoreLayer,
+  InMemoryWorkspaceStoreLayer,
+  SyncedLogStore,
+  SyncedLogStoreError,
+  WorkspaceStore,
+} from "@pokedojo/logic";
+import { Effect, Exit, Layer, Option } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { importBundleEffect } from "./import-bundle";
 
-const DECK = {
+const DECK: Deck = {
   archetype: null,
   createdAt: 100,
   currentVersionId: "v1",
@@ -98,7 +104,7 @@ function runImportWithRead(raw: unknown) {
 describe("importBundleEffect", () => {
   it("imports a legacy bundle by migrating decklistText to decklist", async () => {
     const { result, version } = await runImportWithRead(LEGACY_BUNDLE);
-    expect(result).toEqual({ decks: 1, games: 0, versions: 1 });
+    expect(result).toEqual({ decks: 1, duplicates: 0, games: 0, versions: 1 });
 
     expect(Option.isSome(version)).toBe(true);
     if (Option.isSome(version)) {
@@ -117,7 +123,7 @@ describe("importBundleEffect", () => {
 
   it("imports a modern bundle unchanged", async () => {
     const { result, version } = await runImportWithRead(MODERN_BUNDLE);
-    expect(result).toEqual({ decks: 1, games: 0, versions: 1 });
+    expect(result).toEqual({ decks: 1, duplicates: 0, games: 0, versions: 1 });
 
     expect(Option.isSome(version)).toBe(true);
     if (Option.isSome(version)) {
@@ -163,5 +169,87 @@ describe("importBundleEffect — Synced log records", () => {
     };
     const record = await recordAfter(Effect.flatMap(SyncedLogStore, (logs) => logs.create(pending)), 1);
     expect(record).toMatchObject({ gameId: "game-1", origin: "tracker", rawLog: null, status: "assigned" });
+  });
+});
+
+describe("importBundleEffect — duplicate logs", () => {
+  const KEY = battleLogKey(RAW_LOG);
+  const assignedTo = (gameId: string): SyncedLog => ({
+    appVersion: null,
+    gameId,
+    id: KEY,
+    origin: "paste",
+    parseError: null,
+    playerName: null,
+    preview: null,
+    rawLog: null,
+    receivedAt: 1,
+    savedAt: 1,
+    status: "assigned",
+    tokenId: null,
+  });
+  const importAndRead = (bundle: unknown, setup: Effect.Effect<unknown, unknown, SyncedLogStore | WorkspaceStore>) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        yield* setup;
+        const summary = yield* importBundleEffect(bundle);
+        const store = yield* WorkspaceStore;
+        const logs = yield* SyncedLogStore;
+        const games = (yield* store.listGamesForDeck("deck-1")).map((game) => game.id).sort();
+        return { games, record: Option.getOrNull(yield* logs.get(KEY)), summary };
+      }).pipe(Effect.provide(Stores)),
+    );
+
+  it("writes no game for a log already assigned to another live game, and counts it", async () => {
+    const out = await importAndRead(
+      { ...MODERN_BUNDLE, games: [GAME] },
+      Effect.gen(function* () {
+        const store = yield* WorkspaceStore;
+        yield* store.saveDeck(DECK);
+        yield* store.saveGame({ ...GAME, id: "game-live" });
+        yield* Effect.flatMap(SyncedLogStore, (logs) => logs.create(assignedTo("game-live")));
+      }),
+    );
+    expect(out.summary).toMatchObject({ duplicates: 1, games: 0 });
+    expect(out.games).toEqual(["game-live"]);
+    expect(out.record?.gameId).toBe("game-live");
+  });
+
+  it("keeps only the first of two games with the same log in one bundle", async () => {
+    const out = await importAndRead({ ...MODERN_BUNDLE, games: [GAME, { ...GAME, id: "game-2" }] }, Effect.void);
+    expect(out.summary).toMatchObject({ duplicates: 1, games: 1 });
+    expect(out.games).toEqual(["game-1"]);
+    expect(out.record?.gameId).toBe("game-1");
+  });
+
+  it("heals a record whose game is gone", async () => {
+    const out = await importAndRead(
+      { ...MODERN_BUNDLE, games: [GAME] },
+      Effect.flatMap(SyncedLogStore, (logs) => logs.create(assignedTo("game-gone"))),
+    );
+    expect(out.summary).toMatchObject({ duplicates: 0, games: 1 });
+    expect(out.games).toEqual(["game-1"]);
+    expect(out.record?.gameId).toBe("game-1");
+  });
+
+  it("stops at a failing record write, leaving earlier games imported and the failed one unwritten", async () => {
+    const out = await Effect.runPromise(
+      Effect.gen(function* () {
+        const logs = yield* SyncedLogStore;
+        let calls = 0;
+        const importAssign: typeof logs.importAssign = (logKey, game) => {
+          calls += 1;
+          return calls === 2 ? Effect.fail(new SyncedLogStoreError({ message: "down" })) : logs.importAssign(logKey, game);
+        };
+        const bundle = { ...MODERN_BUNDLE, games: [GAME, { ...GAME, id: "game-2", rawLog: `${RAW_LOG}Turn 1\n` }] };
+        const exit = yield* Effect.exit(
+          importBundleEffect(bundle).pipe(Effect.provideService(SyncedLogStore, { ...logs, importAssign })),
+        );
+        const games = yield* Effect.flatMap(WorkspaceStore, (store) => store.listGamesForDeck("deck-1"));
+        return { exit, games: games.map((game) => game.id) };
+      }).pipe(Effect.provide(Stores)),
+    );
+    expect(Exit.isFailure(out.exit)).toBe(true);
+    expect(out.games).toEqual(["game-1"]);
   });
 });

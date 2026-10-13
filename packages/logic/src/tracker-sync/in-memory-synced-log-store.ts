@@ -8,6 +8,7 @@ import type {
   SyncedLogCreateResult,
   SyncedLogDismissAssignedResult,
   SyncedLogDismissResult,
+  SyncedLogImportResult,
   SyncedLogPasteResult,
   SyncedLogRecordResult,
   SyncedLogStoreService,
@@ -100,6 +101,30 @@ export const makeInMemorySyncedLogStore = (
         values.pipe(Effect.map((logs) => Option.fromNullable(logs.find((log) => log.gameId === gameId)))),
 
       get,
+
+      importAssign: (logKey, game) =>
+        writeLock.withPermits(1)(
+          Effect.gen(function* () {
+            const current = Option.getOrNull(yield* get(logKey));
+            const linkedGameId = current?.status === "assigned" ? current.gameId : null;
+            if (
+              linkedGameId !== null &&
+              linkedGameId !== game.id &&
+              (yield* lift("importAssign: game read failed")(gameExists(linkedGameId)))
+            ) {
+              return "duplicate" satisfies SyncedLogImportResult;
+            }
+            yield* lift("importAssign: game write failed")(saveGame(game));
+            if (linkedGameId !== game.id) {
+              yield* put(
+                current === null
+                  ? pastedSyncedLog(logKey, game, game.createdAt)
+                  : { ...current, gameId: game.id, rawLog: null, status: "assigned" },
+              );
+            }
+            return "imported" satisfies SyncedLogImportResult;
+          }),
+        ),
 
       listPending: values.pipe(
         Effect.map((logs) => logs.filter((log) => log.status === "pending").sort((a, b) => b.savedAt - a.savedAt)),

@@ -466,6 +466,60 @@ describe("InMemorySyncedLogStore.recordExistingGame", () => {
 });
 
 
+describe("InMemorySyncedLogStore.importAssign", () => {
+  const importTwice = (setup: (logs: SyncedLogStoreService, workspace: WorkspaceStoreService) => Effect.Effect<unknown, unknown>) =>
+    runWithWorkspace(
+      Effect.gen(function* () {
+        const logs = yield* SyncedLogStore;
+        const workspace = yield* WorkspaceStore;
+        yield* workspace.saveDeck(sampleDeck);
+        yield* setup(logs, workspace);
+        const first = yield* logs.importAssign("k1", sampleGame("game-1"));
+        const second = yield* logs.importAssign("k1", { ...sampleGame("game-1"), opponentName: "Renamed" });
+        const game = Option.getOrNull(yield* workspace.getGame("game-1"));
+        return { first, game, record: Option.getOrNull(yield* logs.get("k1")), second };
+      }),
+    );
+
+  it("writes the game and a paste record when the key is new, and re-imports the same game", async () => {
+    const out = await importTwice(() => Effect.void);
+    expect([out.first, out.second]).toEqual(["imported", "imported"]);
+    expect(out.game?.opponentName).toBe("Renamed");
+    expect(out.record).toEqual(pastedSyncedLog("k1", sampleGame("game-1"), 1_000));
+  });
+
+  it.each(["pending", "dismissed"] as const)("writes the game and assigns a %s record", async (status) => {
+    const out = await importTwice((logs) => logs.create(sampleLog("k1", status)));
+    expect(out.first).toBe("imported");
+    expect(out.game).not.toBeNull();
+    expect(out.record).toMatchObject({ gameId: "game-1", origin: "tracker", rawLog: null, status: "assigned" });
+  });
+
+  it("writes no game when the log is assigned to another live game", async () => {
+    const out = await importTwice((logs, workspace) =>
+      Effect.zipRight(
+        workspace.saveGame(sampleGame("game-other")),
+        logs.create({ ...sampleLog("k1", "assigned"), gameId: "game-other", rawLog: null }),
+      ),
+    );
+    expect([out.first, out.second]).toEqual(["duplicate", "duplicate"]);
+    expect(out.game).toBeNull();
+    expect(out.record?.gameId).toBe("game-other");
+  });
+
+  it.each([
+    ["is gone", () => Effect.void],
+    ["has lost its deck", (workspace: WorkspaceStoreService) => workspace.saveGame({ ...sampleGame("game-old"), deckId: "deck-gone" })],
+  ])("heals a record whose game %s", async (_label, seedOld) => {
+    const out = await importTwice((logs, workspace) =>
+      Effect.zipRight(seedOld(workspace), logs.create({ ...sampleLog("k1", "assigned"), gameId: "game-old", rawLog: null })),
+    );
+    expect([out.first, out.second]).toEqual(["imported", "imported"]);
+    expect(out.game).not.toBeNull();
+    expect(out.record?.gameId).toBe("game-1");
+  });
+});
+
 describe("InMemorySyncedLogStore.dismissAssigned", () => {
   const assignedTo = (gameId: string): SyncedLog => ({ ...sampleLog("k1", "assigned"), gameId, rawLog: null });
 

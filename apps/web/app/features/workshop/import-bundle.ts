@@ -29,6 +29,8 @@ export type ExportBundleT = Schema.Schema.Type<typeof ExportBundle>;
 
 export interface ImportSummary {
   readonly decks: number;
+  /** Games skipped because their log is already another Game in the workspace. */
+  readonly duplicates: number;
   readonly games: number;
   readonly versions: number;
 }
@@ -43,8 +45,9 @@ export const parseBundleJson = (text: string): Effect.Effect<unknown, BundleSynt
 /**
  * Import a workshop backup bundle. Decodes the bundle, lazily migrates any
  * legacy text-only versions (decklistText) to the structured decklist, and
- * saves everything through the WorkspaceStore. Each imported Game gets a Synced
- * log record, so a tracker post of the same log stays out of the Inbox. Fails
+ * saves everything through the WorkspaceStore. Each Game is written together
+ * with its Synced log record, so a tracker post of the same log stays out of
+ * the Inbox; a Game whose log is already another Game is skipped. Fails
  * explicitly when a version is malformed (migration is all-or-nothing).
  */
 export function importBundleEffect(
@@ -55,23 +58,23 @@ export function importBundleEffect(
     const versions = yield* Effect.all(
       bundle.versions.map((version) => migrateDeckVersion(version)),
     );
-    yield* Effect.gen(function* () {
-      const store = yield* WorkspaceStore;
-      const logs = yield* SyncedLogStore;
-      for (const deck of bundle.decks) {
-        yield* store.saveDeck(deck);
-      }
-      for (const version of versions) {
-        yield* store.saveDeckVersion(version);
-      }
-      for (const game of bundle.games) {
-        yield* store.saveGame(game);
-        yield* logs.recordExistingGame(battleLogKey(game.rawLog), game);
-      }
-    });
+    const store = yield* WorkspaceStore;
+    const logs = yield* SyncedLogStore;
+    for (const deck of bundle.decks) {
+      yield* store.saveDeck(deck);
+    }
+    for (const version of versions) {
+      yield* store.saveDeckVersion(version);
+    }
+    let duplicates = 0;
+    for (const game of bundle.games) {
+      const result = yield* logs.importAssign(battleLogKey(game.rawLog), game);
+      if (result === "duplicate") duplicates += 1;
+    }
     return {
       decks: bundle.decks.length,
-      games: bundle.games.length,
+      duplicates,
+      games: bundle.games.length - duplicates,
       versions: versions.length,
     };
   });

@@ -249,6 +249,14 @@ reports the first failure.
 A Game whose deck is gone is unreachable, so it counts as missing everywhere a record's
 Game is checked: paste's duplicate check, import and backfill.
 
+### Importing a bundle
+
+Each imported Game goes through `importAssign(logKey, game)`, which writes the Game and points
+its record at it in one transaction. A record already on that Game id re-writes the Game (a
+re-import is idempotent). A record on another Game that still exists makes the Game a
+duplicate: nothing is written, and the import summary counts it as `duplicates`. A record
+whose Game is gone is re-pointed at the imported Game.
+
 ## Inbox — `/toolbelt/workshop/inbox`
 
 - **Loader:** `listPending` plus decks. For rows with `parseError`, it re-runs the preview builder

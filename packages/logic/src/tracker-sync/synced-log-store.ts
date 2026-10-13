@@ -19,6 +19,9 @@ export type SyncedLogDismissAssignedResult = "dismissed" | "not-assigned";
 
 export type SyncedLogDismissResult = "dismissed" | "not-pending";
 
+/** `duplicate`: the log is assigned to another Game that exists; nothing was written. */
+export type SyncedLogImportResult = "duplicate" | "imported";
+
 /** What a paste needs beyond the Game to create a new record. */
 export interface SyncedLogPasteMeta {
   readonly receivedAt: number;
@@ -50,6 +53,11 @@ export interface SyncedLogStoreService {
   ) => Effect.Effect<SyncedLogDismissAssignedResult, SyncedLogStoreError>;
   readonly findByGameId: (gameId: string) => Effect.Effect<Option.Option<SyncedLog>, SyncedLogStoreError>;
   readonly get: (logKey: string) => Effect.Effect<Option.Option<SyncedLog>, SyncedLogStoreError>;
+  /**
+   * Writes an imported `game` and points the record at it (creating a `paste` one if needed), atomically.
+   * A record already on `game.id` re-writes the Game; one on another Game that exists is a `duplicate`.
+   */
+  readonly importAssign: (logKey: string, game: Game) => Effect.Effect<SyncedLogImportResult, SyncedLogStoreError>;
   /** Pending logs, newest `savedAt` first. */
   readonly listPending: Effect.Effect<readonly SyncedLog[], SyncedLogStoreError>;
   /**

@@ -268,6 +268,7 @@ describe("inboxAction", () => {
       dismissAssigned: () => down,
       findByGameId: () => down,
       get: () => down,
+      importAssign: () => down,
       listPending: down,
       pasteAssign: () => down,
       recordExistingGame: () => down,
