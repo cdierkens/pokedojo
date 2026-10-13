@@ -54,8 +54,8 @@ export const parseBundleJson = (text: string): Effect.Effect<unknown, BundleSynt
  * legacy text-only versions (decklistText) to the structured decklist, and
  * saves everything through the WorkspaceStore. Each Game is written together
  * with its Synced log record, so a tracker post of the same log stays out of
- * the Inbox; a Game whose log is already another Game, or whose deck is
- * missing, is skipped. Fails
+ * the Inbox; Games go oldest first, and a Game whose log is already another
+ * Game, or whose deck is missing, is skipped. Fails
  * explicitly when a version is malformed (migration is all-or-nothing).
  */
 export function importBundleEffect(
@@ -75,7 +75,9 @@ export function importBundleEffect(
       yield* store.saveDeckVersion(version);
     }
     const outcomes = { "deck-missing": 0, duplicate: 0, imported: 0 } satisfies Record<SyncedLogImportResult, number>;
-    for (const game of bundle.games) {
+    // Oldest first (id breaks ties), so a log carried twice keeps its oldest Game, as the backfill does.
+    const games = [...bundle.games].sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
+    for (const game of games) {
       outcomes[yield* logs.importAssign(battleLogKey(game.rawLog), game)] += 1;
     }
     return {

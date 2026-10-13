@@ -228,6 +228,16 @@ describe("importBundleEffect — duplicate logs", () => {
     expect(out.record).toBeNull();
   });
 
+  it("keeps the oldest of two games with the same log even when the newer comes first", async () => {
+    const out = await importAndRead(
+      { ...MODERN_BUNDLE, games: [{ ...GAME, createdAt: 900, id: "game-0-newer" }, GAME] },
+      Effect.void,
+    );
+    expect(out.summary).toMatchObject({ duplicates: 1, games: 1 });
+    expect(out.games).toEqual(["game-1"]);
+    expect(out.record?.gameId).toBe("game-1");
+  });
+
   it("heals a record whose game is gone", async () => {
     const out = await importAndRead(
       { ...MODERN_BUNDLE, games: [GAME] },

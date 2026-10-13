@@ -296,8 +296,8 @@ re-import is idempotent). A record on another Game that still exists makes the G
 duplicate: nothing is written, and the import summary counts it as `duplicates`. A record
 whose Game (or its deck) is gone is re-pointed at the imported Game. A Game whose deck is in
 neither the bundle nor the workspace is `deck-missing` (checked in the same transaction): nothing
-is written and the summary counts it as `orphaned`. A bundle carrying the same log twice keeps
-the first Game. The import status adds "Skipped N game(s) already in your Workshop." when
+is written and the summary counts it as `orphaned`. Games are imported oldest `createdAt` first (id breaks
+ties), so a bundle carrying the same log twice keeps the oldest Game, whatever the bundle order. The import status adds "Skipped N game(s) already in your Workshop." when
 `duplicates > 0`, and "Skipped N game(s) whose deck isn't in the backup or your Workshop." when
 `orphaned > 0`.
 
