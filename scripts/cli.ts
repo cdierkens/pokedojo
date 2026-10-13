@@ -6,6 +6,7 @@
  *
  * Usage:
  *   pnpm ops status        — Show ingest pipeline health
+ *   pnpm ops tracker-sync backfill-records [--dry-run]
  *   pnpm ops --help        — Show available commands
  */
 
@@ -20,12 +21,13 @@ import { clearStaleCommand } from "./commands/clear-stale.js";
 import { metaCommand } from "./commands/meta.js";
 import { setCatalogCommand } from "./commands/set-catalog.js";
 import { statusCommand } from "./commands/status.js";
+import { trackerSyncCommand } from "./commands/tracker-sync.js";
 import { transcriptsCommand } from "./commands/transcripts.js";
 import { triggerCommand } from "./commands/trigger.js";
 
 const rootCommand = Command.make("ops").pipe(
   Command.withDescription("PokeDojo operations CLI"),
-  Command.withSubcommands([auditKataCommand, battleLogsCommand, cardsCommand, clearStaleCommand, metaCommand, setCatalogCommand, statusCommand, transcriptsCommand, triggerCommand]),
+  Command.withSubcommands([auditKataCommand, battleLogsCommand, cardsCommand, clearStaleCommand, metaCommand, setCatalogCommand, statusCommand, trackerSyncCommand, transcriptsCommand, triggerCommand]),
 );
 
 const cli = Command.run(rootCommand, {

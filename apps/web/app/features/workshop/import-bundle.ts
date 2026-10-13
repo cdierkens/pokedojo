@@ -1,11 +1,21 @@
-import type { DeckVersionMigrationError, WorkspaceStoreError } from "@pokedojo/logic";
+import type {
+  DeckVersionMigrationError,
+  SyncedLogImportResult,
+  SyncedLogStoreError,
+  WorkspaceStoreError,
+} from "@pokedojo/logic";
 import type { ParseResult } from "effect";
 
-import { migrateDeckVersion, WorkspaceStore } from "@pokedojo/logic";
+import { battleLogKey } from "@pokedojo/db";
+import { migrateDeckVersion, SyncedLogStore, WorkspaceStore } from "@pokedojo/logic";
 import { DeckSchema, GameSchema } from "@pokedojo/types";
 import { Data, Effect, Schema } from "effect";
 
-export type ImportBundleError = DeckVersionMigrationError | ParseResult.ParseError | WorkspaceStoreError;
+export type ImportBundleError =
+  | DeckVersionMigrationError
+  | ParseResult.ParseError
+  | SyncedLogStoreError
+  | WorkspaceStoreError;
 
 /** The uploaded backup was not JSON. */
 export class BundleSyntaxError extends Data.TaggedError("BundleSyntaxError")<{
@@ -24,7 +34,11 @@ export type ExportBundleT = Schema.Schema.Type<typeof ExportBundle>;
 
 export interface ImportSummary {
   readonly decks: number;
+  /** Games skipped because their log is already another Game in the workspace. */
+  readonly duplicates: number;
   readonly games: number;
+  /** Games skipped because their deck is in neither the bundle nor the workspace. */
+  readonly orphaned: number;
   readonly versions: number;
 }
 
@@ -38,30 +52,39 @@ export const parseBundleJson = (text: string): Effect.Effect<unknown, BundleSynt
 /**
  * Import a workshop backup bundle. Decodes the bundle, lazily migrates any
  * legacy text-only versions (decklistText) to the structured decklist, and
- * saves everything through the WorkspaceStore. Fails explicitly when a version
- * is malformed (migration is all-or-nothing).
+ * saves everything through the WorkspaceStore. Each Game is written together
+ * with its Synced log record, so a tracker post of the same log stays out of
+ * the Inbox; Games go oldest first, and a Game whose log is already another
+ * Game, or whose deck is missing, is skipped. Fails
+ * explicitly when a version is malformed (migration is all-or-nothing).
  */
-export function importBundleEffect(raw: unknown): Effect.Effect<ImportSummary, ImportBundleError, WorkspaceStore> {
+export function importBundleEffect(
+  raw: unknown,
+): Effect.Effect<ImportSummary, ImportBundleError, SyncedLogStore | WorkspaceStore> {
   return Effect.gen(function* () {
     const bundle = yield* Schema.decodeUnknown(ExportBundle)(raw);
     const versions = yield* Effect.all(
       bundle.versions.map((version) => migrateDeckVersion(version)),
     );
-    yield* Effect.gen(function* () {
-      const store = yield* WorkspaceStore;
-      for (const deck of bundle.decks) {
-        yield* store.saveDeck(deck);
-      }
-      for (const version of versions) {
-        yield* store.saveDeckVersion(version);
-      }
-      for (const game of bundle.games) {
-        yield* store.saveGame(game);
-      }
-    });
+    const store = yield* WorkspaceStore;
+    const logs = yield* SyncedLogStore;
+    for (const deck of bundle.decks) {
+      yield* store.saveDeck(deck);
+    }
+    for (const version of versions) {
+      yield* store.saveDeckVersion(version);
+    }
+    const outcomes = { "deck-missing": 0, duplicate: 0, imported: 0 } satisfies Record<SyncedLogImportResult, number>;
+    // Oldest first (id breaks ties), so a log carried twice keeps its oldest Game, as the backfill does.
+    const games = [...bundle.games].sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
+    for (const game of games) {
+      outcomes[yield* logs.importAssign(battleLogKey(game.rawLog), game)] += 1;
+    }
     return {
       decks: bundle.decks.length,
-      games: bundle.games.length,
+      duplicates: outcomes.duplicate,
+      games: outcomes.imported,
+      orphaned: outcomes["deck-missing"],
       versions: versions.length,
     };
   });

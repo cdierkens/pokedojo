@@ -3,7 +3,7 @@
 **Date:** 2026-10-12 · **Status:** Draft · **Scope:** `apps/web`, `packages/db`, `packages/logic`, `packages/types`
 **ADR:** [0015 — Personal tracker tokens alongside cookie identity](../adr/0015-personal-tracker-tokens.md)
 **Contract:** `ptcgl-battle-log-capture/docs/specs/2026-10-12-log-sync.md` (approved; not reopened here)
-**Vocabulary:** `CONTEXT.md` — Synced log, Inbox, Workspace, Game, Deck, DeckVersion
+**Vocabulary:** `CONTEXT.md` — Synced log, Log record, Inbox, Workspace, Game, Deck, DeckVersion
 
 ## Problem
 
@@ -40,7 +40,7 @@ logs to a deck in bulk, and each one becomes a normal Game.
 | D2 | Synced logs live at `workspaces/{uid}/syncedLogs/{logKey}` | ADR 0008: Workshop data is server-authoritative under the workspace subtree. A server endpoint writing there is the existing model, not a new one |
 | D3 | `logKey` = SHA-256 hex of the **parser-equivalent normalised** log. Scope is per Workspace | Two logs that parse identically collide. Clipboard line-ending changes don't create a second game |
 | D4 | A log is accepted **once per Workspace, permanently**. The record stays as `pending` → `assigned` \| `dismissed`. Every re-post is a 2xx no-op | Retries and manual "Sync to PokeDojo" are always safe. A dismissed log never comes back |
-| D5 | Manual paste (`addGame`) reads and writes the same record (`origin: "paste"`). A log that's already assigned returns a `duplicate` outcome | One match never becomes two Games by mixing paste and sync, whichever comes first |
+| D5 | Manual paste (`addGame`) and bundle import read and write the same record (`origin: "paste"`). A log that's already assigned to a live Game is a `duplicate` | One match never becomes two Games by mixing paste, import and sync, whichever comes first |
 | D6 | Parse on receipt **for preview only**. An unparseable log is still stored (2xx) and flagged, then re-parsed on read. 422 is only for an invalid envelope | No log is lost to a parser gap. A parser fix recovers it without a re-sync |
 | D7 | Tokens: `pdj_` + 32 random bytes (base64url). Stored at top-level `trackerTokens/{sha256(token)}`. Plain SHA-256, no salt | 256-bit tokens can't be brute-forced. One doc read resolves a request. Same scheme as GitHub PATs |
 | D8 | Only a **signed-in (non-anonymous)** account can mint a token | Anonymous accounts are deleted after 30 days. A non-expiring token must not point at a uid that's going to disappear |
@@ -49,7 +49,9 @@ logs to a deck in bulk, and each one becomes a normal Game.
 | D11 | The Inbox is a dedicated route, `/toolbelt/workshop/inbox`, with **bulk assign** and an inline side picker for ambiguous logs | Back-to-back sessions usually use one deck. Clearing them should take one action |
 | D12 | An assigned log gets the DeckVersion **current at `savedAt`**, and `Game.createdAt = savedAt` (clamped to now) | Clearing the Inbox late doesn't misattribute games to a list edited afterwards |
 | D13 | Connect page at `/account/tracker`. The config is shown once. Its `url` comes from the request origin | Only the hash is stored. `SITE_URL` is hardcoded to prod, and the origin gives dev its own URL for free |
-| D14 | Gated by feature flag `tracker-sync`: on in dev, off in prod until release | The tracker tests against `dev.pokedojo.pro` first. Prod opens only once the Inbox exists |
+| D14 | Gated by feature flag `tracker-sync`: on in dev, off in prod until release. The flag covers the endpoint, `/account/tracker` and the Inbox only | The tracker tests against `dev.pokedojo.pro` first. Prod opens only once the Inbox exists |
+| D15 | Paste, delete and import write records **ungated** (no flag), in prod too | Every Game created from the Slice 3 deploy onwards has a record, so the release needs no catch-up for them |
+| D16 | Games created before Slice 3 get records from a one-off, idempotent ops backfill, run before the prod flag flip | A first sync of a log that's already a Game must be a no-op, not a second Game via the Inbox |
 
 ## Data model
 
@@ -113,8 +115,9 @@ is the rest of the line, untrimmed. A line starting with `"- "` is a sub-entry, 
 its content is trimmed. Every other line is a header or main line, also trimmed.
 The normalised form encodes each line's kind and content, so two logs that parse
 the same get the same key, and lines of different kinds never collide. The key is
-`sha256(normalizeBattleLog(raw))` as hex, computed in `apps/web` with `node:crypto`
-(`logic` stays platform-free). The stored `rawLog` is the **original** text,
+`sha256(normalizeBattleLog(raw))` as hex: `battleLogKey(raw)` in `packages/db`
+(`node:crypto`; `logic` stays platform-free). The endpoint, paste, import and the backfill all
+call it, so the key can't drift between write paths. The stored `rawLog` is the **original** text,
 not the normalised form.
 
 ## Services (Effect)
@@ -133,10 +136,42 @@ following the `WorkspaceStore` pattern: uid-bound at construction, decoded via
 - `findByGameId(gameId): Effect<Option<SyncedLog>, SyncedLogStoreError>`
 - `save(log): Effect<void, SyncedLogStoreError>`
 
-Assignment needs the Game write and the record update to be atomic. The
-Firestore layer exposes `assign(logKey, game)` as a transaction: re-read the record,
-require `pending` (or `dismissed` for paste, see below), write
-`games/{id}`, and set `status: "assigned", gameId, rawLog: null`.
+Every method that writes a Game together with its record is one Firestore transaction
+(in memory: one write lock), so paste, import, Inbox assign and a tracker `create` can't
+race into two Games. Assigning always sets `status: "assigned", gameId, rawLog: null`.
+
+- `assign(logKey, game) → "assigned" | "not-pending" | "deck-missing"`: Inbox assign. Requires
+  `pending`, writes `games/{id}`.
+- `dismiss(logKey) → "dismissed" | "not-pending"`: Inbox delete.
+- `pasteAssign(logKey, game, { receivedAt }) → { _tag: "assigned" } | { _tag: "duplicate"; gameId } | { _tag: "deck-missing" }`:
+  the paste table below. The record is checked before the deck, so a duplicate wins over `deck-missing`.
+- `importAssign(logKey, game) → "imported" | "duplicate" | "deck-missing"`: bundle import (below).
+- `recordExistingGame(logKey, game) → "recorded" | "skipped" | "duplicate" | "deck-missing"`: records a
+  Game that's already written, without writing it. Used by the backfill. No record → a new one;
+  pending or dismissed → assigned to this Game; already on this Game → `skipped`; on another live
+  Game → `duplicate` (untouched); on a missing Game → re-pointed (`recorded`). If this Game's own
+  deck is gone (read in the same transaction) it's `deck-missing` and nothing is written, so an
+  unreachable Game never claims a record.
+- `dismissAssigned(logKey, gameId) → "dismissed" | "not-assigned"`: dismisses only while the record
+  is still assigned to that `gameId` (delete, below).
+
+Each `syncedLogs/{logKey}` doc is a **Log record**: the durable dedupe record for one log in a
+Workspace, shared by tracker, paste, import and backfill. A Synced log is a Log record while it's
+`pending`; once assigned or dismissed the record stays as the dedupe marker.
+
+A record born from a paste, import or backfill is `origin: "paste"`, `status: "assigned"`,
+with `receivedAt`/`savedAt` = `game.createdAt` (no clock, so backfill re-runs are deterministic),
+and null `rawLog`, `preview`, `playerName`, `appVersion`, `tokenId` and `parseError`.
+
+**Live Game.** Wherever a record's Game is checked (paste, import, backfill), the Game counts
+as live only if both `games/{gameId}` and its deck exist. The store methods `pasteAssign`,
+`importAssign`, `recordExistingGame` and `dismissAssigned` read the record (and, where they check
+it, the linked Game and its deck) in the same transaction as their write, so they are the
+authority. Reads outside a transaction are advisory: `addGame`'s duplicate preflight, `pasteGame`'s
+re-read of a `duplicate`'s Game (a vanished Game triggers one `pasteAssign` retry) and the
+backfill dry run's prediction can each be overtaken by a concurrent write, and the store method
+decides. A record whose `gameId` is null, or whose Game or deck is gone, is **healed**: re-pointed
+at the Game being written or recorded.
 
 ### `TrackerTokenStore` (global, `trackerTokens`)
 
@@ -223,7 +258,10 @@ action partly succeeds and the UI shows only the rows that still need input.
 
 ### Manual paste (`addGame`)
 
-It computes the `logKey` first.
+It computes the `logKey` first and pre-reads the record (`get`). If it's assigned to a live
+Game, `addGame` returns `duplicate` straight away, before the deck lookup, the side picker
+and the parse, so re-pasting a filed log never asks "Which player are you?" or reports it
+unparseable. Otherwise it builds the Game and calls `pasteAssign`, the transactional authority:
 
 | Existing record | Result |
 |---|---|
@@ -231,14 +269,72 @@ It computes the `logKey` first.
 | `pending` | Create the Game on the chosen deck, then `assign` the record (it leaves the Inbox) |
 | `assigned` | New outcome `{ _tag: "duplicate", gameId, deckId }`. Nothing is written, and the UI links to the existing game |
 | `dismissed` | The player is explicitly asking for it, so create the Game and set the record to `assigned` |
+| `assigned`, Game or its deck gone | Heal: create the Game and re-point the record at it |
 
-`AddGameOutcome` gains `duplicate`, and the deck page renders it as an inline `Callout`.
+`pasteAssign`'s `deck-missing` maps to `WorkshopNotFoundError`. A `duplicate` reads the existing
+Game for its `deckId`. If that Game vanished after the transaction, `addGame` retries
+`pasteAssign` once (which heals); if it's still gone, it fails with `SyncedLogStoreError`.
+Ambiguous and unparseable logs touch no record.
+
+`AddGameOutcome` gains `duplicate`, and the deck page's paste form renders it as an inline
+`Callout` ("This game is already in your Workshop") linking to the existing Game, which may be on
+another deck. The pasted text stays in the field.
 
 ### Deleting a Game
 
-`deleteGame` and `deleteDeck` look up `findByGameId` for each deleted Game and set the record
-to `dismissed` (with `gameId` null). A later re-post stays a no-op (D4), and a later
-manual paste recreates it (the table above), so the record never points at a missing Game.
+`deleteGame` and `deleteDeck` delete each Game first, then look up `findByGameId` and call
+`dismissAssigned(logKey, gameId)`, which sets the record to `dismissed` (with `gameId` and
+`rawLog` null) only while it's still assigned to that Game. A blind write could dismiss a
+record that a concurrent paste had just re-pointed at a new Game. A later re-post stays a
+no-op (D4), and a later manual paste recreates the Game (the table above).
+
+Dismissal is best-effort: if it fails, the delete still succeeds and a warning is logged.
+A stale record pointing at a missing Game is harmless, because receive ignores any
+existing record (D4) and paste and import heal it (they re-point a record whose Game is
+gone). `deleteDeck` runs every Game and version delete even when one fails, then
+reports the first failure.
+
+A Game whose deck is gone is unreachable, so it counts as missing everywhere a record's
+Game is checked: paste's duplicate check, import and backfill.
+
+### Importing a bundle
+
+Each imported Game goes through `importAssign(logKey, game)`, which writes the Game and points
+its record at it in one transaction. A record already on that Game id re-writes the Game (a
+re-import is idempotent). A record on another Game that still exists makes the Game a
+duplicate: nothing is written, and the import summary counts it as `duplicates`. A record
+whose Game (or its deck) is gone is re-pointed at the imported Game. A Game whose deck is in
+neither the bundle nor the workspace is `deck-missing` (checked in the same transaction): nothing
+is written and the summary counts it as `orphaned`. Games are imported oldest `createdAt` first (id breaks
+ties), so a bundle carrying the same log twice keeps the oldest Game, whatever the bundle order. The import status adds "Skipped N game(s) already in your Workshop." when
+`duplicates > 0`, and "Skipped N game(s) whose deck isn't in the backup or your Workshop." when
+`orphaned > 0`.
+
+### Backfill (`pnpm ops tracker-sync backfill-records [--dry-run] [--uid <uid>]`)
+
+A one-off ops command (D16) over `backfillSyncedLogRecords` in `packages/db`. It walks every
+Workspace (`WorkspaceDirectory.listUids`, which includes workspaces with no workspace doc), or
+just `--uid`, and calls `recordExistingGame` for each Game (`WorkspaceStore.listGames`, which
+includes Games whose deck is gone). It runs 2 workspaces and 8 log groups at a time.
+
+- **Deterministic winner.** A workspace's Games are grouped by `battleLogKey`. Each group runs in
+  order, oldest `createdAt` first (id breaks ties), so the oldest eligible (live) Game wins only when
+  no live record already exists. A record already on a live Game (even a newer one) stays. The
+  others are reported as `duplicates`, listed as `duplicate <uid>/<gameId>`, and left alone.
+- **Orphaned Games.** A Game whose deck is gone is `deck-missing`: it writes nothing and never takes
+  the record, so the next live Game in its group can. It's reported as `orphaned`, listed as
+  `orphaned <uid>/<gameId> (deck missing)`.
+- **Idempotent.** A re-run reports everything `skipped` (or `duplicate`) and writes nothing.
+- **Dry run** reads only and mirrors a real run's outcomes, including the duplicate claim and the
+  orphaned prediction.
+- **Report:** `workspaces scanned recorded|would record skipped duplicates orphaned undecodable failed`.
+  Undecodable Game docs are dropped by `decode.ts` with a warning and counted, never scanned.
+  A per-Game or per-workspace failure is counted and listed on stderr; the run never aborts on
+  one, and exits 1 if any failed.
+- **Target banner.** Every run first prints one line, `Writing to project=<id> database=<db> via
+  emulator <host>` (or `via REAL Firestore`; a dry run says `[dry-run] Reading from`), so the operator
+  sees the target before anything is read or written. Project and database come from
+  `firestoreProjectId()` and `firestoreDatabaseId()`, the resolvers `getDb` uses. There is no `--yes` prompt.
 
 ## Inbox — `/toolbelt/workshop/inbox`
 
@@ -289,8 +385,15 @@ manual paste recreates it (the table above), so the record never points at a mis
   re-post; 200 after dismissal; the CRLF variant of the same log gives 200).
 - **Firestore (emulator):** `create` idempotency under concurrency, the `assign` transaction, the rate-window
   transaction, and revoke deleting the windows.
+- **Paste, delete, import, backfill (in-memory + emulator):** every `pasteAssign`, `importAssign`,
+  `recordExistingGame` and `dismissAssigned` branch including heals; emulator races of paste vs a
+  tracker `create`, paste vs Inbox `assign`, and `dismissAssigned` vs a re-paste; backfill
+  duplicates, determinism, dry run and undecodable counts.
 - **E2E (Playwright + emulators):** sign in, mint, `POST` with the config's token, the log appears in the
-  Inbox, bulk assign, it appears on the deck page, a re-post doesn't bring it back, revoke, then `POST` gets 401.
+  Inbox, bulk assign, it appears on the deck page, a re-post doesn't bring it back. Pasting the
+  same log shows the duplicate `Callout` linking to the existing Game, and no second Game. Deleting
+  the Game, then re-posting the log, returns `dismissed` and keeps the Inbox empty. Pasting it again
+  re-creates the Game. Revoke, then `POST` gets 401.
 
 ## Rollout
 
@@ -302,8 +405,14 @@ records. That's accepted: test logs can be dismissed.
    `tracker-sync` flag (dev only). **The tracker team tests end to end against
    `https://dev.pokedojo.pro`.**
 2. **Slice 2: Inbox.** The route, the index callout, `assignSyncedLogs`, `versionAt`, and dismiss.
-3. **Slice 3: paste and delete integration.** `addGame` and the `duplicate` outcome, and delete dismissing the record.
-4. **Release:** the flag is on in prod, then the tracker ships its PokeDojo preset and docs.
+3. **Slice 3: paste and delete integration.** `addGame` and the `duplicate` outcome, delete
+   dismissing the record, import recording, and the backfill command. Ungated (D15): from this
+   deploy on, every new Game gets a record in prod too.
+4. **Backfill**, after Slice 3 is deployed to prod (a `v*` release) and **only with explicit user
+   approval**: `pnpm ops tracker-sync backfill-records --dry-run` against prod, review the counts and
+   the listed duplicates, then the real run (check the target banner). Re-run until `recorded=0`
+   and `failed=0`.
+5. **Release:** the flag is on in prod, then the tracker ships its PokeDojo preset and docs.
 
 Before the release flag flip, prod returns 404 on the endpoint. That's a permanent 4xx for the tracker, but no
 prod config can exist while the page is also hidden.
@@ -313,6 +422,5 @@ prod config can exist while the page is also hidden.
 - Auto-assigning a deck by archetype (later).
 - OAuth or device-flow sign-in for the tracker, other token scopes, and reading via token.
 - Deleting or updating via the API, and any bulk backfill endpoint.
-- Backfilling `logKey` records for Games created before launch, or for imported bundles.
 - A separate dev Firestore database.
 - Updating the stale "Local-first" wording in the `CONTEXT.md` Workspace definition (ADR 0008 already supersedes it; tracked separately).

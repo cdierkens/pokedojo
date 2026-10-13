@@ -1,6 +1,7 @@
 // @vitest-environment node
 import type { SyncedLog } from "@pokedojo/types";
 
+import { battleLogKey } from "@pokedojo/db";
 import {
   makeInMemorySyncedLogStore,
   makeInMemoryTrackerTokenStore,
@@ -17,7 +18,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
 import { MAX_BODY_BYTES } from "./envelope";
-import { receiveBattleLog, syncedLogKey } from "./receive-battle-log";
+import { receiveBattleLog } from "./receive-battle-log";
 
 const CRYPTO: TrackerTokenCrypto = {
   generateToken: () => `pdj_${randomBytes(32).toString("base64url")}`,
@@ -46,9 +47,13 @@ const brokenStore: SyncedLogStoreService = {
   countPending: down,
   create: () => down,
   dismiss: () => down,
+  dismissAssigned: () => down,
   findByGameId: () => down,
   get: () => down,
+  importAssign: () => down,
   listPending: down,
+  pasteAssign: () => down,
+  recordExistingGame: () => down,
   save: () => down,
 };
 
@@ -91,13 +96,6 @@ const setup = async () => {
 
   return { logs, pending, receive, record, stored, storeFor, token, tokens };
 };
-
-describe("syncedLogKey", () => {
-  it("is the sha256 hex of the normalised log, equal across CRLF and LF", () => {
-    expect(syncedLogKey(LOG)).toMatch(/^[0-9a-f]{64}$/u);
-    expect(syncedLogKey(LOG.replace(/\n/gu, "\r\n"))).toBe(syncedLogKey(LOG));
-  });
-});
 
 describe("receiveBattleLog", () => {
   it("401 missing: no Authorization header", async () => {
@@ -189,7 +187,7 @@ describe("receiveBattleLog", () => {
 
   it("201 on first post, then 200 with the same id on re-post", async () => {
     const { receive, record, stored, storeFor } = await setup();
-    const key = syncedLogKey(LOG);
+    const key = battleLogKey(LOG);
     expect(await receive(envelopeFor())).toMatchObject({
       _tag: "Right",
       right: { body: { id: key, status: "pending" }, status: 201 },
@@ -218,7 +216,7 @@ describe("receiveBattleLog", () => {
 
   it("200 with the current status for a log already dismissed", async () => {
     const { logs, receive } = await setup();
-    const key = syncedLogKey(LOG);
+    const key = battleLogKey(LOG);
     await Effect.runPromise(
       logs.create({
         appVersion: "1.4.0",
@@ -242,21 +240,21 @@ describe("receiveBattleLog", () => {
     const { receive } = await setup();
     await receive(envelopeFor());
     expect(await receive(envelopeFor({ log: LOG.replace(/\n/gu, "\r\n") }))).toMatchObject({
-      right: { body: { id: syncedLogKey(LOG) }, status: 200 },
+      right: { body: { id: battleLogKey(LOG) }, status: 200 },
     });
   });
 
   it("clamps a future savedAt to the receive time", async () => {
     const { receive, stored } = await setup();
     await receive(envelopeFor({ savedAt: "2027-01-01T00:00:00Z" }));
-    expect((await stored(syncedLogKey(LOG)))?.savedAt).toBe(NOW);
+    expect((await stored(battleLogKey(LOG)))?.savedAt).toBe(NOW);
   });
 
   it("201 with a parseError for a log the parser can't read", async () => {
     const { receive, stored } = await setup();
     const rawLog = "Setup\nthis is not a battle log line\n";
     expect(await receive(envelopeFor({ log: rawLog, playerName: undefined }))).toMatchObject({ right: { status: 201 } });
-    expect(await stored(syncedLogKey(rawLog))).toMatchObject({
+    expect(await stored(battleLogKey(rawLog))).toMatchObject({
       parseError: "line 2: this is not a battle log line",
       playerName: null,
       preview: null,

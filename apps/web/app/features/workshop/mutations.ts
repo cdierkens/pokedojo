@@ -1,6 +1,7 @@
 import type { ArchetypeDetectionProfile, UnmatchedBattleLogLineError, WorkspaceStoreError } from "@pokedojo/logic";
 import type { Deck, DeckVersion, Game } from "@pokedojo/types";
 
+import { battleLogKey } from "@pokedojo/db";
 import {
   collectOpponentCardNames,
   collectPlayerNames,
@@ -10,6 +11,8 @@ import {
   parseBattleLog,
   parseDecklist,
   resolveLineage,
+  SyncedLogStore,
+  SyncedLogStoreError,
   toDecklist,
   WorkspaceStore,
 } from "@pokedojo/logic";
@@ -24,6 +27,8 @@ import { Data, Effect, Either, Option } from "effect";
 
 export type AddGameOutcome =
   | { readonly _tag: "ambiguous"; readonly names: readonly string[] }
+  /** The log is already a Game in this workspace; nothing was written. */
+  | { readonly _tag: "duplicate"; readonly deckId: string; readonly gameId: string }
   | { readonly _tag: "saved"; readonly game: Game }
   | { readonly _tag: "unparseable" };
 
@@ -86,8 +91,33 @@ export const createDeck = (name: string): Effect.Effect<Deck, WorkspaceStoreErro
     return deck;
   });
 
+// After the Game delete, so a failed delete never leaves a live Game with a dismissed record.
+const dismissRecordOf = (gameId: string): Effect.Effect<void, SyncedLogStoreError, SyncedLogStore> =>
+  Effect.gen(function* () {
+    const logs = yield* SyncedLogStore;
+    const record = yield* logs.findByGameId(gameId);
+    if (Option.isSome(record)) yield* logs.dismissAssigned(record.value.id, gameId);
+  });
+
+/**
+ * Deletes a Game, then dismisses its Synced log record so a tracker re-post stays a no-op.
+ * Dismissal is best-effort: a record left pointing at a missing Game is healed by the next paste or import.
+ */
+const deleteGameAndRecord = (gameId: string): Effect.Effect<void, WorkspaceStoreError, SyncedLogStore | WorkspaceStore> =>
+  Effect.gen(function* () {
+    const store = yield* WorkspaceStore;
+    yield* store.deleteGame(gameId);
+    yield* dismissRecordOf(gameId).pipe(
+      Effect.catchTag("SyncedLogStoreError", (error) =>
+        Effect.logWarning("workshop: could not dismiss a deleted game's synced log record", { error, gameId }),
+      ),
+    );
+  });
+
 /** Deletes the deck together with every version and game recorded against it. */
-export const deleteDeck = (id: string): Effect.Effect<void, WorkspaceStoreError, WorkspaceStore> =>
+export const deleteDeck = (
+  id: string,
+): Effect.Effect<void, WorkspaceStoreError, SyncedLogStore | WorkspaceStore> =>
   Effect.gen(function* () {
     const store = yield* WorkspaceStore;
     // Deck first: a racing Inbox assign then sees it gone, or its Game is committed before the listing.
@@ -95,19 +125,26 @@ export const deleteDeck = (id: string): Effect.Effect<void, WorkspaceStoreError,
     const [games, versions] = yield* Effect.all([store.listGamesForDeck(id), store.listVersionsForDeck(id)], {
       concurrency: "unbounded",
     });
-    yield* Effect.all(games.map((game) => store.deleteGame(game.id)), { concurrency: 4 });
-    yield* Effect.all(versions.map((version) => store.deleteDeckVersion(version.id)), { concurrency: 4 });
+    // Every delete runs even when one fails; the first failure is reported after.
+    const results = yield* Effect.all(
+      [
+        ...games.map((game) => deleteGameAndRecord(game.id)),
+        ...versions.map((version) => store.deleteDeckVersion(version.id)),
+      ],
+      { concurrency: 4, mode: "either" },
+    );
+    const failed = results.find(Either.isLeft);
+    if (failed !== undefined) return yield* Effect.fail(failed.left);
   });
 
 /** Deletes a game shown on `deckId`'s page: its own or one from a deck in its lineage. */
 export const deleteGame = (
   deckId: string,
   gameId: string,
-): Effect.Effect<void, WorkshopNotFoundError | WorkspaceStoreError, WorkspaceStore> =>
+): Effect.Effect<void, WorkshopNotFoundError | WorkspaceStoreError, SyncedLogStore | WorkspaceStore> =>
   Effect.gen(function* () {
-    const store = yield* WorkspaceStore;
     const game = yield* requireLineageGame(deckId, gameId);
-    yield* store.deleteGame(game.id);
+    yield* deleteGameAndRecord(game.id);
   });
 
 /** Records a new version from the pasted decklist and points the deck at it. */
@@ -173,18 +210,72 @@ export const buildGameFromLog = (args: BuildGameFromLogArgs): Effect.Effect<Game
     };
   });
 
+// A Game whose deck is gone is unreachable, so it is not a duplicate.
+const liveGame = (gameId: string): Effect.Effect<Option.Option<Game>, WorkspaceStoreError, WorkspaceStore> =>
+  Effect.gen(function* () {
+    const store = yield* WorkspaceStore;
+    const game = yield* store.getGame(gameId);
+    if (Option.isNone(game)) return game;
+    const deck = yield* store.getDeck(game.value.deckId);
+    return Option.isSome(deck) ? game : Option.none();
+  });
+
+// One retry covers a duplicate whose Game was deleted between the paste transaction and the read.
+const PASTE_ATTEMPTS = 2;
+
+/** Writes `game` through its Synced log record, so a log already in the workspace is reported, not re-added. */
+const pasteGame = (
+  logKey: string,
+  game: Game,
+): Effect.Effect<AddGameOutcome, SyncedLogStoreError | WorkshopNotFoundError | WorkspaceStoreError, SyncedLogStore | WorkspaceStore> =>
+  Effect.gen(function* () {
+    const logs = yield* SyncedLogStore;
+    for (let attempt = 1; ; attempt += 1) {
+      const result = yield* logs.pasteAssign(logKey, game, { receivedAt: game.createdAt });
+      if (result._tag === "assigned") return { _tag: "saved", game };
+      if (result._tag === "deck-missing") return yield* new WorkshopNotFoundError({ id: game.deckId, kind: "deck" });
+      const existing = yield* liveGame(result.gameId);
+      if (Option.isSome(existing)) return { _tag: "duplicate", deckId: existing.value.deckId, gameId: result.gameId };
+      if (attempt >= PASTE_ATTEMPTS) {
+        return yield* new SyncedLogStoreError({ message: `addGame: duplicate game ${result.gameId} keeps vanishing` });
+      }
+    }
+  });
+
+// Preflight only: `pasteAssign` stays the authority, this just skips parsing a log already filed.
+const filedDuplicate = (
+  logKey: string,
+): Effect.Effect<Option.Option<AddGameOutcome>, SyncedLogStoreError | WorkspaceStoreError, SyncedLogStore | WorkspaceStore> =>
+  Effect.gen(function* () {
+    const logs = yield* SyncedLogStore;
+    const record = yield* logs.get(logKey);
+    const gameId = Option.isSome(record) && record.value.status === "assigned" ? record.value.gameId : null;
+    if (gameId === null) return Option.none();
+    const game = yield* liveGame(gameId);
+    return Option.map(game, (existing): AddGameOutcome => ({ _tag: "duplicate", deckId: existing.deckId, gameId }));
+  });
+
 /**
  * Parse a pasted battle log and save it as a game of `deckId`. Player
  * detection runs from the log unless the client already resolved an
- * ambiguous log by naming the local player.
+ * ambiguous log by naming the local player. A log already filed as a Game
+ * is reported as a `duplicate` before any parsing.
  */
 export const addGame = (args: {
   readonly deckId: string;
   readonly localPlayerName: string | undefined;
   readonly profiles: readonly ArchetypeDetectionProfile[];
   readonly rawLog: string;
-}): Effect.Effect<AddGameOutcome, UnmatchedBattleLogLineError | WorkshopNotFoundError | WorkspaceStoreError, WorkspaceStore> =>
+}): Effect.Effect<
+  AddGameOutcome,
+  SyncedLogStoreError | UnmatchedBattleLogLineError | WorkshopNotFoundError | WorkspaceStoreError,
+  SyncedLogStore | WorkspaceStore
+> =>
   Effect.gen(function* () {
+    const logKey = battleLogKey(args.rawLog);
+    const filed = yield* filedDuplicate(logKey);
+    if (Option.isSome(filed)) return filed.value;
+
     const store = yield* WorkspaceStore;
     const deckOpt = yield* store.getDeck(args.deckId);
     if (Option.isNone(deckOpt)) return yield* new WorkshopNotFoundError({ id: args.deckId, kind: "deck" });
@@ -202,8 +293,7 @@ export const addGame = (args: {
       profiles: args.profiles,
       rawLog: args.rawLog,
     });
-    yield* store.saveGame(game);
-    return { _tag: "saved", game };
+    return yield* pasteGame(logKey, game);
   });
 
 /** Pins the opponent archetype the user confirmed; `"unknown"` clears it. */

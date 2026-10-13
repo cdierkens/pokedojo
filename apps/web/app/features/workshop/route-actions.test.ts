@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { InMemoryWorkspaceStoreLayer, WorkspaceStore } from "@pokedojo/logic";
+import { InMemorySyncedLogStoreLayer, InMemoryWorkspaceStoreLayer, WorkspaceStore } from "@pokedojo/logic";
 import { Effect, Layer } from "effect";
 import { RouterContextProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -26,6 +26,8 @@ vi.mock("@pokedojo/db", async (importOriginal) => {
     ArchetypeProfileQueriesLayer: Layer.succeed(actual.ArchetypeProfileQueries, {
       listAll: () => Effect.succeed([]),
     }),
+    // A fresh Synced log store per request, writing Games into the shared workspace.
+    SyncedLogStoreLive: () => InMemorySyncedLogStoreLayer.pipe(Layer.provide(SharedStoreLayer)),
     WorkspaceStoreLive: () => SharedStoreLayer,
   };
 });
@@ -214,7 +216,7 @@ describe("workshop index action", () => {
       ),
     );
     expect(status).toBe(200);
-    expect(result).toEqual({ ok: true, value: { decks: 1, games: 0, versions: 1 } });
+    expect(result).toEqual({ ok: true, value: { decks: 1, duplicates: 0, games: 0, orphaned: 0, versions: 1 } });
   });
 
   it("rejects a non-JSON bundle with 400 and a non-backup with 422", async () => {

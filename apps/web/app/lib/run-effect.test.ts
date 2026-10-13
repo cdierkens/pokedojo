@@ -1,3 +1,4 @@
+import { SyncedLogStoreError } from "@pokedojo/logic";
 import { Cause, Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -83,6 +84,11 @@ describe("runLoader", () => {
   });
 
   describe("BASE_ERROR_MAP", () => {
+    it("maps SyncedLogStoreError to 503 without explicit errorMap", async () => {
+      const thrown = await runLoader(Effect.fail(new SyncedLogStoreError({ message: "down" }))).catch((error: unknown) => error);
+      expect(thrown instanceof Response ? thrown.status : null).toBe(503);
+    });
+
     it("maps FirestoreConnectionError to 503 without explicit errorMap", async () => {
       class FirestoreConnectionError {
         readonly _tag = "FirestoreConnectionError" as const;

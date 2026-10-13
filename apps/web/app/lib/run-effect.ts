@@ -16,6 +16,7 @@ const BASE_ERROR_MAP: Readonly<Record<string, number>> = {
   FirestorePermissionError: 403,
   FirestoreUnknownError: 500,
   IdentityError: 503,
+  SyncedLogStoreError: 503,
   WorkspaceStoreError: 503,
 };
 

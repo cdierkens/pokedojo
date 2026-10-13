@@ -265,9 +265,13 @@ describe("inboxAction", () => {
       countPending: down,
       create: () => down,
       dismiss: () => down,
+      dismissAssigned: () => down,
       findByGameId: () => down,
       get: () => down,
+      importAssign: () => down,
       listPending: down,
+      pasteAssign: () => down,
+      recordExistingGame: () => down,
       save: () => down,
     };
     const result = await Effect.runPromise(

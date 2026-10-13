@@ -8,7 +8,7 @@
  */
 import type { Game, SyncedLog } from "@pokedojo/types";
 
-import { SyncedLogStore } from "@pokedojo/logic";
+import { pastedSyncedLog, SyncedLogStore } from "@pokedojo/logic";
 import { Effect, Layer, Option } from "effect";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
@@ -228,5 +228,275 @@ describeEmulator("Firestore SyncedLogStore (emulator)", () => {
       expect(record).toMatchObject({ gameId: null, rawLog: null, status: "dismissed" });
       expect(games).toBe(0);
     }
+  }, 20_000);
+});
+
+const META = { receivedAt: 5_000 };
+const recordOf = async (uid: string, key: string) =>
+  Option.getOrNull(await Effect.runPromise(makeFirestoreSyncedLogStore(db, uid).get(key)));
+
+describeEmulator("Firestore SyncedLogStore.pasteAssign (emulator)", () => {
+  it("writes the game and a paste record when the key is new", async () => {
+    const uid = uidFor("paste-new");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await seedDeck(uid);
+    expect(await Effect.runPromise(store.pasteAssign("k1", sampleGame("game-1"), META))).toEqual({ _tag: "assigned" });
+    expect((await gamesOf(uid).doc("game-1").get()).data()).toEqual(sampleGame("game-1"));
+    expect(await recordOf(uid, "k1")).toEqual(pastedSyncedLog("k1", sampleGame("game-1"), 5_000));
+  });
+
+  it.each(["pending", "dismissed"] as const)("assigns a %s record and writes the game", async (status) => {
+    const uid = uidFor(`paste-${status}`);
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await seedDeck(uid);
+    await Effect.runPromise(store.create(sampleLog("k1", status)));
+    expect(await Effect.runPromise(store.pasteAssign("k1", sampleGame("game-1"), META))).toEqual({ _tag: "assigned" });
+    expect((await gamesOf(uid).get()).size).toBe(1);
+    expect(await recordOf(uid, "k1")).toMatchObject({ gameId: "game-1", origin: "tracker", rawLog: null, status: "assigned" });
+  });
+
+  it("reports a duplicate and writes nothing when the record's game exists", async () => {
+    const uid = uidFor("paste-dup");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await seedDeck(uid);
+    await gamesOf(uid).doc("game-old").set(sampleGame("game-old"));
+    await Effect.runPromise(store.create({ ...sampleLog("k1", "assigned"), gameId: "game-old", rawLog: null }));
+    expect(await Effect.runPromise(store.pasteAssign("k1", sampleGame("game-new"), META))).toEqual({
+      _tag: "duplicate",
+      gameId: "game-old",
+    });
+    expect((await gamesOf(uid).get()).size).toBe(1);
+    expect((await recordOf(uid, "k1"))?.gameId).toBe("game-old");
+  });
+
+  it("heals an assigned record whose game is gone", async () => {
+    const uid = uidFor("paste-heal");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await seedDeck(uid);
+    await Effect.runPromise(store.create({ ...sampleLog("k1", "assigned"), gameId: "game-gone", rawLog: null }));
+    expect(await Effect.runPromise(store.pasteAssign("k1", sampleGame("game-new"), META))).toEqual({ _tag: "assigned" });
+    expect((await gamesOf(uid).doc("game-new").get()).exists).toBe(true);
+    expect((await recordOf(uid, "k1"))?.gameId).toBe("game-new");
+  });
+
+  it("heals an assigned record whose game's deck is gone", async () => {
+    const uid = uidFor("paste-orphan");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await seedDeck(uid);
+    await gamesOf(uid).doc("game-orphan").set({ ...sampleGame("game-orphan"), deckId: "deck-gone" });
+    await Effect.runPromise(store.create({ ...sampleLog("k1", "assigned"), gameId: "game-orphan", rawLog: null }));
+    expect(await Effect.runPromise(store.pasteAssign("k1", sampleGame("game-new"), META))).toEqual({ _tag: "assigned" });
+    expect((await gamesOf(uid).doc("game-new").get()).exists).toBe(true);
+    expect((await recordOf(uid, "k1"))?.gameId).toBe("game-new");
+  });
+
+  it("reports deck-missing and writes nothing when the deck is gone", async () => {
+    const uid = uidFor("paste-nodeck");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await Effect.runPromise(store.create(sampleLog("k1")));
+    expect(await Effect.runPromise(store.pasteAssign("k1", sampleGame("game-1"), META))).toEqual({ _tag: "deck-missing" });
+    expect(await Effect.runPromise(store.pasteAssign("k2", sampleGame("game-2"), META))).toEqual({ _tag: "deck-missing" });
+    expect((await gamesOf(uid).get()).size).toBe(0);
+    expect((await recordOf(uid, "k1"))?.status).toBe("pending");
+    expect(await recordOf(uid, "k2")).toBeNull();
+  });
+
+  it("leaves one game and an assigned record when a paste races a tracker create", async () => {
+    const uid = uidFor("paste-vs-create");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await seedDeck(uid);
+    await Effect.runPromise(
+      Effect.all([store.pasteAssign("k1", sampleGame("game-p"), META), store.create(sampleLog("k1"))], {
+        concurrency: "unbounded",
+      }),
+    );
+    expect((await gamesOf(uid).get()).size).toBe(1);
+    expect(await recordOf(uid, "k1")).toMatchObject({ gameId: "game-p", rawLog: null, status: "assigned" });
+  }, 20_000);
+
+  it("writes exactly one game when a paste races an Inbox assign", async () => {
+    const uid = uidFor("paste-vs-assign");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await seedDeck(uid);
+    await Effect.runPromise(store.create(sampleLog("k1")));
+    await Effect.runPromise(
+      Effect.all([store.pasteAssign("k1", sampleGame("game-p"), META), store.assign("k1", sampleGame("game-i"))], {
+        concurrency: "unbounded",
+      }),
+    );
+    const games = await gamesOf(uid).get();
+    expect(games.size).toBe(1);
+    expect(await recordOf(uid, "k1")).toMatchObject({ gameId: games.docs[0]?.id, status: "assigned" });
+  }, 20_000);
+});
+
+describeEmulator("Firestore SyncedLogStore.recordExistingGame (emulator)", () => {
+  const recordTwice = async (name: string, setup: (uid: string) => Promise<unknown>) => {
+    const uid = uidFor(name);
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await seedDeck(uid);
+    await setup(uid);
+    const first = await Effect.runPromise(store.recordExistingGame("k1", sampleGame("game-1")));
+    const second = await Effect.runPromise(store.recordExistingGame("k1", sampleGame("game-1")));
+    return { first, games: (await gamesOf(uid).get()).size, record: await recordOf(uid, "k1"), second };
+  };
+
+  it("creates a paste record when the key is new, then skips on a re-run", async () => {
+    const out = await recordTwice("record-new", async () => undefined);
+    expect([out.first, out.second]).toEqual(["recorded", "skipped"]);
+    expect(out.record).toEqual(pastedSyncedLog("k1", sampleGame("game-1"), 1_000));
+    expect(out.games).toBe(0);
+  });
+
+  it.each(["pending", "dismissed"] as const)("assigns a %s record to the game", async (status) => {
+    const out = await recordTwice(`record-${status}`, (uid) =>
+      Effect.runPromise(makeFirestoreSyncedLogStore(db, uid).create(sampleLog("k1", status))),
+    );
+    expect([out.first, out.second]).toEqual(["recorded", "skipped"]);
+    expect(out.record).toMatchObject({ gameId: "game-1", origin: "tracker", rawLog: null, status: "assigned" });
+  });
+
+  it("reports a duplicate for a record assigned to another game that exists", async () => {
+    const out = await recordTwice("record-other", async (uid) => {
+      await gamesOf(uid).doc("game-other").set(sampleGame("game-other"));
+      await Effect.runPromise(
+        makeFirestoreSyncedLogStore(db, uid).create({ ...sampleLog("k1", "assigned"), gameId: "game-other", rawLog: null }),
+      );
+    });
+    expect([out.first, out.second]).toEqual(["duplicate", "duplicate"]);
+    expect(out.record?.gameId).toBe("game-other");
+  });
+
+  it("re-points a record assigned to a game whose deck is gone", async () => {
+    const out = await recordTwice("record-orphan", async (uid) => {
+      await gamesOf(uid).doc("game-orphan").set({ ...sampleGame("game-orphan"), deckId: "deck-gone" });
+      await Effect.runPromise(
+        makeFirestoreSyncedLogStore(db, uid).create({ ...sampleLog("k1", "assigned"), gameId: "game-orphan", rawLog: null }),
+      );
+    });
+    expect([out.first, out.second]).toEqual(["recorded", "skipped"]);
+    expect(out.record?.gameId).toBe("game-1");
+  });
+
+  it("re-points a record assigned to a game that is gone", async () => {
+    const out = await recordTwice("record-gone", (uid) =>
+      Effect.runPromise(
+        makeFirestoreSyncedLogStore(db, uid).create({ ...sampleLog("k1", "assigned"), gameId: "game-gone", rawLog: null }),
+      ),
+    );
+    expect([out.first, out.second]).toEqual(["recorded", "skipped"]);
+    expect(out.record?.gameId).toBe("game-1");
+  });
+
+  it("reports deck-missing and writes nothing when the incoming game's deck is gone", async () => {
+    const uid = uidFor("record-nodeck");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await Effect.runPromise(store.create(sampleLog("k2")));
+    const fresh = await Effect.runPromise(store.recordExistingGame("k1", sampleGame("game-1")));
+    const pending = await Effect.runPromise(store.recordExistingGame("k2", sampleGame("game-2")));
+    expect([fresh, pending]).toEqual(["deck-missing", "deck-missing"]);
+    expect(await recordOf(uid, "k1")).toBeNull();
+    expect((await recordOf(uid, "k2"))?.status).toBe("pending");
+  });
+});
+
+
+describeEmulator("Firestore SyncedLogStore.importAssign (emulator)", () => {
+  const importTwice = async (name: string, setup: (uid: string) => Promise<unknown>) => {
+    const uid = uidFor(name);
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await seedDeck(uid);
+    await setup(uid);
+    const first = await Effect.runPromise(store.importAssign("k1", sampleGame("game-1")));
+    const second = await Effect.runPromise(store.importAssign("k1", { ...sampleGame("game-1"), opponentName: "Renamed" }));
+    const game = await gamesOf(uid).doc("game-1").get();
+    return { first, game: game.exists ? game.data() : null, record: await recordOf(uid, "k1"), second };
+  };
+  const assignedTo = (uid: string, gameId: string) =>
+    Effect.runPromise(
+      makeFirestoreSyncedLogStore(db, uid).create({ ...sampleLog("k1", "assigned"), gameId, rawLog: null }),
+    );
+
+  it("writes the game and a paste record when the key is new, and re-imports the same game", async () => {
+    const out = await importTwice("import-new", async () => undefined);
+    expect([out.first, out.second]).toEqual(["imported", "imported"]);
+    expect(out.game).toMatchObject({ id: "game-1", opponentName: "Renamed" });
+    expect(out.record).toEqual(pastedSyncedLog("k1", sampleGame("game-1"), 1_000));
+  });
+
+  it("assigns a pending record and writes the game", async () => {
+    const out = await importTwice("import-pending", (uid) =>
+      Effect.runPromise(makeFirestoreSyncedLogStore(db, uid).create(sampleLog("k1"))),
+    );
+    expect(out.first).toBe("imported");
+    expect(out.record).toMatchObject({ gameId: "game-1", origin: "tracker", rawLog: null, status: "assigned" });
+  });
+
+  it("writes no game when the log is assigned to another live game", async () => {
+    const out = await importTwice("import-dup", async (uid) => {
+      await gamesOf(uid).doc("game-other").set(sampleGame("game-other"));
+      await assignedTo(uid, "game-other");
+    });
+    expect([out.first, out.second]).toEqual(["duplicate", "duplicate"]);
+    expect(out.game).toBeNull();
+    expect(out.record?.gameId).toBe("game-other");
+  });
+
+  it("heals a record whose game is gone or has lost its deck", async () => {
+    const gone = await importTwice("import-gone", (uid) => assignedTo(uid, "game-gone"));
+    const orphan = await importTwice("import-orphan", async (uid) => {
+      await gamesOf(uid).doc("game-orphan").set({ ...sampleGame("game-orphan"), deckId: "deck-gone" });
+      await assignedTo(uid, "game-orphan");
+    });
+    for (const out of [gone, orphan]) {
+      expect(out.first).toBe("imported");
+      expect(out.game).not.toBeNull();
+      expect(out.record?.gameId).toBe("game-1");
+    }
+  });
+
+  it("reports deck-missing and writes nothing when the game's deck is gone", async () => {
+    const uid = uidFor("import-nodeck");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    expect(await Effect.runPromise(store.importAssign("k1", sampleGame("game-1")))).toBe("deck-missing");
+    expect((await gamesOf(uid).doc("game-1").get()).exists).toBe(false);
+    expect(await recordOf(uid, "k1")).toBeNull();
+  });
+});
+
+describeEmulator("Firestore SyncedLogStore.dismissAssigned (emulator)", () => {
+  const assignedTo = (gameId: string): SyncedLog => ({ ...sampleLog("k1", "assigned"), gameId, rawLog: null });
+
+  it("dismisses a record still assigned to the deleted game and clears its game", async () => {
+    const uid = uidFor("dismiss-assigned");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await Effect.runPromise(store.create(assignedTo("game-1")));
+    expect(await Effect.runPromise(store.dismissAssigned("k1", "game-1"))).toBe("dismissed");
+    expect(await recordOf(uid, "k1")).toMatchObject({ gameId: null, rawLog: null, status: "dismissed" });
+  });
+
+  it("reports not-assigned for another game, a pending record and a missing one", async () => {
+    const uid = uidFor("dismiss-assigned-skip");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await Effect.runPromise(store.create(assignedTo("game-2")));
+    await Effect.runPromise(store.create(sampleLog("k2")));
+    expect(await Effect.runPromise(store.dismissAssigned("k1", "game-1"))).toBe("not-assigned");
+    expect(await Effect.runPromise(store.dismissAssigned("k2", "game-1"))).toBe("not-assigned");
+    expect(await Effect.runPromise(store.dismissAssigned("k3", "game-1"))).toBe("not-assigned");
+    expect((await recordOf(uid, "k1"))?.gameId).toBe("game-2");
+    expect((await recordOf(uid, "k2"))?.status).toBe("pending");
+  });
+
+  it("leaves the record on the new game when a delete's dismissal races a re-paste", async () => {
+    const uid = uidFor("dismiss-vs-paste");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await seedDeck(uid);
+    await Effect.runPromise(store.create(assignedTo("game-deleted")));
+    await Effect.runPromise(
+      Effect.all([store.pasteAssign("k1", sampleGame("game-new"), META), store.dismissAssigned("k1", "game-deleted")], {
+        concurrency: "unbounded",
+      }),
+    );
+    expect(await recordOf(uid, "k1")).toMatchObject({ gameId: "game-new", status: "assigned" });
   }, 20_000);
 });

@@ -5,10 +5,20 @@ import type { ScopedDb } from './scoped-db.js';
 
 let _db: Firestore | null = null;
 
+/** The database `getDb` connects to. */
+export function firestoreDatabaseId(): string {
+  return process.env.FIRESTORE_DATABASE_ID ?? '(default)';
+}
+
+/** The project `getDb` connects to. */
+export function firestoreProjectId(): string {
+  return process.env.GOOGLE_CLOUD_PROJECT ?? 'pokemon-496719';
+}
+
 export function getDb(): Firestore {
   if (!_db) {
-    const projectId = process.env.GOOGLE_CLOUD_PROJECT ?? 'pokemon-496719';
-    const databaseId = process.env.FIRESTORE_DATABASE_ID ?? '(default)';
+    const projectId = firestoreProjectId();
+    const databaseId = firestoreDatabaseId();
     const credPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
     const credSource = credPath ? `file:${credPath}` : 'default-credentials';
     writeStderrLine(`[firestore] Initializing: project=${projectId}, database=${databaseId}, credentials=${credSource}`);

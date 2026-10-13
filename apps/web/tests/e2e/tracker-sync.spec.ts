@@ -66,6 +66,19 @@ const signInWithEmailLink = async (page: Page, email: string) => {
   await expect(page.getByText("Signed in", { exact: true })).toBeVisible({ timeout: 15_000 });
 };
 
+const openDeck = async (page: Page, deckPath: string) => {
+  await page.goto(deckPath);
+  await expect(page.getByLabel("Deck name", { exact: true })).toHaveValue("Synced Deck", { timeout: 15_000 });
+  // Clicks before hydration are lost.
+  await page.waitForLoadState("networkidle");
+};
+
+const pasteLog = async (page: Page) => {
+  await page.getByRole("button", { name: /add game/iu }).click();
+  await page.getByLabel("Paste game log").fill(LOG);
+  await page.getByRole("button", { name: /parse & save/iu }).click();
+};
+
 const envelope = () => ({
   appVersion: "e2e",
   log: LOG,
@@ -75,7 +88,7 @@ const envelope = () => ({
 });
 
 test.describe("Tracker sync", () => {
-  test("mint a device token, sync a log, file it from the Inbox, revoke", async ({ page }) => {
+  test("mint a device token, sync a log, file it from the Inbox, re-paste, delete, revoke", async ({ page }) => {
     await signInWithEmailLink(page, `tracker-${Date.now()}@example.com`);
 
     await expect(async () => {
@@ -108,6 +121,9 @@ test.describe("Tracker sync", () => {
     await page.getByPlaceholder("New deck name (optional)").fill("Synced Deck");
     await page.getByRole("button", { name: /new deck/i }).click();
     await expect(page.getByLabel("Deck name")).toHaveValue("Synced Deck");
+    // The index's "New deck name" input also matches the label above; wait for the deck page itself.
+    await expect(page).toHaveURL(/\/toolbelt\/workshop\/[\w-]+$/u);
+    const deckPath = new URL(page.url()).pathname;
 
     await page.goto("/toolbelt/workshop");
     await expect(page.getByText("Inbox (1)")).toBeVisible({ timeout: 15_000 });
@@ -131,6 +147,36 @@ test.describe("Tracker sync", () => {
     expect(await refiled.json()).toMatchObject({ status: "assigned" });
     await page.goto("/toolbelt/workshop/inbox");
     await expect(page.getByText("Nothing waiting")).toBeVisible({ timeout: 15_000 });
+
+    // Pasting a filed log links to the existing Game instead of filing it twice.
+    await openDeck(page, deckPath);
+    await expect(page.getByRole("heading", { name: "Games (1)" })).toBeVisible();
+    await pasteLog(page);
+    await expect(page.getByText("This game is already in your Workshop")).toBeVisible();
+    const existing = page.getByRole("link", { name: "Open the existing game" });
+    await expect(existing).toHaveAttribute("href", new RegExp(`^${deckPath}/[^/]+$`, "u"));
+    await openDeck(page, deckPath);
+    await expect(page.getByRole("heading", { name: "Games (1)" })).toBeVisible();
+    await expect(page.getByText("vs Opponent")).toHaveCount(1);
+
+    // Deleting the Game dismisses its log, so a re-send stays out of the Inbox.
+    await page.getByRole("button", { name: "Delete game" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete game" }).click();
+    await expect(page.getByText("No games saved yet")).toBeVisible();
+    await openDeck(page, deckPath);
+    await expect(page.getByText("No games saved yet")).toBeVisible();
+    const resent = await page.request.post(url ?? "", { data: envelope(), headers });
+    expect(resent.status()).toBe(200);
+    expect(await resent.json()).toMatchObject({ status: "dismissed" });
+    await page.goto("/toolbelt/workshop/inbox");
+    await expect(page.getByText("Nothing waiting")).toBeVisible({ timeout: 15_000 });
+
+    // A manual paste brings a dismissed log back as a Game.
+    await openDeck(page, deckPath);
+    await pasteLog(page);
+    await expect(page.getByRole("heading", { name: /Game vs Opponent/iu })).toBeVisible();
+    await openDeck(page, deckPath);
+    await expect(page.getByRole("heading", { name: "Games (1)" })).toBeVisible();
 
     await page.goto("/account/tracker");
     await page.getByRole("button", { name: "Revoke Gaming PC" }).click();

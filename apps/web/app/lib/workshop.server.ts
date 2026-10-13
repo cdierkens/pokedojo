@@ -1,8 +1,7 @@
-import type { WorkspaceStore, WorkspaceStoreError } from "@pokedojo/logic";
-import type { Layer } from "effect";
+import type { SyncedLogStore, SyncedLogStoreError, WorkspaceStore, WorkspaceStoreError } from "@pokedojo/logic";
 
-import { WorkspaceStoreLive } from "@pokedojo/db";
-import { Data, Effect, Option, Schema } from "effect";
+import { SyncedLogStoreLive, WorkspaceStoreLive } from "@pokedojo/db";
+import { Data, Effect, Layer, Option, Schema } from "effect";
 import { data } from "react-router";
 
 import type { IdentityError, IdentityVerifier } from "./auth/identity.server";
@@ -113,15 +112,21 @@ export const authorizeMutationEffect = (
     return { ok: true, value: identity.value.uid };
   });
 
+/** The uid-bound stores every workshop mutation runs against. */
+export type WorkshopStores = SyncedLogStore | WorkspaceStore;
+
+export const workshopStoresLive = (uid: string): Layer.Layer<WorkshopStores, SyncedLogStoreError | WorkspaceStoreError> =>
+  Layer.merge(WorkspaceStoreLive(uid), SyncedLogStoreLive(uid));
+
 /**
- * Run a `WorkspaceStore` program against `uid`'s workspace. `onError` turns
+ * Run a store program against `uid`'s workspace. `onError` turns
  * the program's own failures into inline results; anything it leaves
  * undefined propagates to the ErrorBoundary.
  */
-export const runMutationEffect = <A, E, StoreError>(
+export const runMutationEffect = <A, E, R, StoreError>(
   uid: string,
-  program: Effect.Effect<A, E, WorkspaceStore>,
-  storeFor: (uid: string) => Layer.Layer<WorkspaceStore, StoreError>,
+  program: Effect.Effect<A, E, R>,
+  storeFor: (uid: string) => Layer.Layer<R, StoreError>,
   onError: (error: E | StoreError) => ActionResult<never> | undefined,
 ): Effect.Effect<ActionResult<A>, E | StoreError> =>
   program.pipe(
@@ -134,10 +139,10 @@ export const runMutationEffect = <A, E, StoreError>(
   );
 
 /** `authorizeMutationEffect` then `runMutationEffect`, for callers that hold no body. */
-export const mutateWorkspaceEffect = <A, E, StoreError>(
+export const mutateWorkspaceEffect = <A, E, R, StoreError>(
   request: Request,
-  program: Effect.Effect<A, E, WorkspaceStore>,
-  storeFor: (uid: string) => Layer.Layer<WorkspaceStore, StoreError>,
+  program: Effect.Effect<A, E, R>,
+  storeFor: (uid: string) => Layer.Layer<R, StoreError>,
   onError: (error: E | StoreError) => ActionResult<never> | undefined,
 ): Effect.Effect<ActionResult<A>, E | IdentityError | StoreError, IdentityVerifier> =>
   authorizeMutationEffect(request).pipe(
@@ -176,11 +181,11 @@ export function respond<A>(result: ActionResult<A>) {
 /** Action helper: run a write program for an authorized uid. */
 export function runMutation<A, E extends Tagged>(
   uid: string,
-  program: Effect.Effect<A, E, WorkspaceStore>,
+  program: Effect.Effect<A, E, WorkshopStores>,
   options: {
-    readonly onError: (error: E | WorkspaceStoreError) => ActionResult<never> | undefined;
+    readonly onError: (error: E | SyncedLogStoreError | WorkspaceStoreError) => ActionResult<never> | undefined;
     readonly spanName: string;
   },
 ): Promise<ActionResult<A>> {
-  return runAction(runMutationEffect(uid, program, WorkspaceStoreLive, options.onError), { spanName: options.spanName });
+  return runAction(runMutationEffect(uid, program, workshopStoresLive, options.onError), { spanName: options.spanName });
 }
