@@ -19,7 +19,7 @@ import { pastedSyncedLog, SyncedLogStore, SyncedLogStoreError } from "./synced-l
 /** Whether `assign` may write a Game for this deck; the Layer asks the WorkspaceStore. */
 export type InMemoryDeckCheck = (deckId: string) => Effect.Effect<boolean, WorkspaceStoreError>;
 
-/** Whether a Game still exists; `pasteAssign` re-points a record whose Game is gone. */
+/** Whether a Game still exists with its deck; `pasteAssign` re-points a record whose Game (or its deck) is gone. */
 export type InMemoryGameCheck = (gameId: string) => Effect.Effect<boolean, WorkspaceStoreError>;
 
 /** Where `assign` writes the Game; the Layer points it at the WorkspaceStore. */
@@ -156,7 +156,10 @@ export const InMemorySyncedLogStoreLayer = Layer.effect(
     makeInMemorySyncedLogStore(
       workspace.saveGame,
       (deckId) => Effect.map(workspace.getDeck(deckId), Option.isSome),
-      (gameId) => Effect.map(workspace.getGame(gameId), Option.isSome),
+      (gameId) =>
+        Effect.flatMap(workspace.getGame(gameId), (game) =>
+          Option.isNone(game) ? Effect.succeed(false) : Effect.map(workspace.getDeck(game.value.deckId), Option.isSome),
+        ),
     ),
   ),
 );

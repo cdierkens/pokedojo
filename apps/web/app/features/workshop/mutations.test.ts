@@ -8,6 +8,7 @@ import {
   SyncedLogStore,
   SyncedLogStoreError,
   WorkspaceStore,
+  WorkspaceStoreError,
 } from "@pokedojo/logic";
 import { Cause, Effect, Exit, Layer, Option } from "effect";
 import { describe, expect, it } from "vitest";
@@ -250,6 +251,10 @@ describe("addGame — Synced log records", () => {
     status,
     tokenId: "token-1",
   });
+  const pasteOrDie = (deckId: string, rawLog = RAW_LOG, localPlayerName?: string) =>
+    Effect.flatMap(addGame({ deckId, localPlayerName, profiles: [], rawLog }), (outcome) =>
+      outcome._tag === "saved" ? Effect.succeed(outcome.game) : Effect.die(`expected a saved game, got ${outcome._tag}`),
+    );
   const recordAndGames = (deckId: string) =>
     Effect.gen(function* () {
       const logs = yield* SyncedLogStore;
@@ -314,6 +319,23 @@ describe("addGame — Synced log records", () => {
     expect(result.outcome._tag).toBe("saved");
     expect(result.games).toHaveLength(1);
     expect(result.record?.gameId).toBe(result.games[0]?.id);
+  });
+
+  it("saves a paste whose filed game's deck is gone, re-pointing the record", async () => {
+    const result = await run(
+      Effect.gen(function* () {
+        const gone = yield* createDeck("Gone");
+        const deck = yield* createDeck("Deck");
+        const orphan = yield* pasteOrDie(gone.id);
+        yield* withStore((store) => store.deleteDeck(gone.id));
+        const outcome = yield* paste(deck.id);
+        return { orphan, outcome, ...(yield* recordAndGames(deck.id)) };
+      }),
+    );
+    expect(result.outcome._tag).toBe("saved");
+    expect(result.games).toHaveLength(1);
+    expect(result.record?.gameId).toBe(result.games[0]?.id);
+    expect(result.record?.gameId).not.toBe(result.orphan.id);
   });
 
   it("writes no record for an ambiguous log", async () => {
@@ -402,6 +424,18 @@ describe("addGame — Synced log records", () => {
 
   it("retries a duplicate whose game vanished before it could be read", async () => {
     const outcome = await run(pasteWith([{ _tag: "duplicate", gameId: "ghost" }]));
+    expect(outcome._tag).toBe("saved");
+  });
+
+  it("retries a duplicate whose game's deck is gone", async () => {
+    const outcome = await run(
+      Effect.gen(function* () {
+        const gone = yield* createDeck("Gone");
+        const orphan = yield* pasteOrDie(gone.id, AMBIGUOUS_LOG, "cdierkens");
+        yield* withStore((store) => store.deleteDeck(gone.id));
+        return yield* pasteWith([{ _tag: "duplicate", gameId: orphan.id }]);
+      }),
+    );
     expect(outcome._tag).toBe("saved");
   });
 
@@ -650,22 +684,60 @@ describe("deleteDeck / deleteGame — Synced log records", () => {
     expect(games).toHaveLength(0);
   });
 
-  it.each(["deleteGame", "deleteDeck"] as const)("fails %s when the record can't be dismissed", async (op) => {
-    const exit = await runExit(
+  const failingDismissal = Effect.map(SyncedLogStore, (logs) => ({
+    ...logs,
+    dismissAssigned: () => Effect.fail(new SyncedLogStoreError({ message: "down" })),
+  }));
+
+  it("deletes the game when its record can't be dismissed", async () => {
+    const games = await run(
       Effect.gen(function* () {
         const deck = yield* createDeck("Deck");
         const game = yield* pasteSaved(deck.id, RAW_LOG);
-        const logs = yield* SyncedLogStore;
-        const program = op === "deleteGame" ? deleteGame(deck.id, game.id) : deleteDeck(deck.id);
-        return yield* program.pipe(
-          Effect.provideService(SyncedLogStore, {
-            ...logs,
-            dismissAssigned: () => Effect.fail(new SyncedLogStoreError({ message: "down" })),
-          }),
+        yield* deleteGame(deck.id, game.id).pipe(Effect.provideService(SyncedLogStore, yield* failingDismissal));
+        return yield* withStore((store) => store.listGamesForDeck(deck.id));
+      }),
+    );
+    expect(games).toHaveLength(0);
+  });
+
+  it("deletes every game and version of a deck when dismissals fail", async () => {
+    const result = await run(
+      Effect.gen(function* () {
+        const deck = yield* createDeck("Deck");
+        yield* pasteSaved(deck.id, RAW_LOG);
+        yield* pasteSaved(deck.id, AMBIGUOUS_LOG, "cdierkens");
+        yield* deleteDeck(deck.id).pipe(Effect.provideService(SyncedLogStore, yield* failingDismissal));
+        return yield* withStore((store) =>
+          Effect.all([store.listGamesForDeck(deck.id), store.listVersionsForDeck(deck.id)]),
         );
       }),
     );
-    expect(failureTag(exit)).toBe("SyncedLogStoreError");
+    expect(result).toEqual([[], []]);
+  });
+
+  it("deletes the rest of a deck when one game delete fails, then reports the failure", async () => {
+    const result = await run(
+      Effect.gen(function* () {
+        const deck = yield* createDeck("Deck");
+        const broken = yield* pasteSaved(deck.id, RAW_LOG);
+        yield* pasteSaved(deck.id, AMBIGUOUS_LOG, "cdierkens");
+        const store = yield* WorkspaceStore;
+        const exit = yield* Effect.exit(
+          deleteDeck(deck.id).pipe(
+            Effect.provideService(WorkspaceStore, {
+              ...store,
+              deleteGame: (id) =>
+                id === broken.id ? Effect.fail(new WorkspaceStoreError({ message: "down" })) : store.deleteGame(id),
+            }),
+          ),
+        );
+        const [games, versions] = yield* Effect.all([store.listGamesForDeck(deck.id), store.listVersionsForDeck(deck.id)]);
+        return { failure: failureTag(exit), games: games.map((game) => game.id), versions };
+      }),
+    );
+    expect(result).toMatchObject({ failure: "WorkspaceStoreError", versions: [] });
+    expect(result.games).toHaveLength(1);
   });
 });
 

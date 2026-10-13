@@ -236,9 +236,18 @@ It computes the `logKey` first.
 
 ### Deleting a Game
 
-`deleteGame` and `deleteDeck` look up `findByGameId` for each deleted Game and set the record
-to `dismissed` (with `gameId` null). A later re-post stays a no-op (D4), and a later
-manual paste recreates it (the table above), so the record never points at a missing Game.
+`deleteGame` and `deleteDeck` delete each Game first, then look up `findByGameId` and set the
+record to `dismissed` (with `gameId` null). A later re-post stays a no-op (D4), and a later
+manual paste recreates it (the table above).
+
+Dismissal is best-effort: if it fails, the delete still succeeds and a warning is logged.
+A stale record pointing at a missing Game is harmless, because receive ignores any
+existing record (D4) and paste and import heal it (they re-point a record whose Game is
+gone). `deleteDeck` runs every Game and version delete even when one fails, then
+reports the first failure.
+
+A Game whose deck is gone is unreachable, so it counts as missing everywhere a record's
+Game is checked: paste's duplicate check, import and backfill.
 
 ## Inbox — `/toolbelt/workshop/inbox`
 

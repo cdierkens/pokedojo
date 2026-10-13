@@ -99,20 +99,25 @@ const dismissRecordOf = (gameId: string): Effect.Effect<void, SyncedLogStoreErro
     if (Option.isSome(record)) yield* logs.dismissAssigned(record.value.id, gameId);
   });
 
-/** Deletes a Game and dismisses its Synced log record, so a tracker re-post stays a no-op. */
-const deleteGameAndRecord = (
-  gameId: string,
-): Effect.Effect<void, SyncedLogStoreError | WorkspaceStoreError, SyncedLogStore | WorkspaceStore> =>
+/**
+ * Deletes a Game, then dismisses its Synced log record so a tracker re-post stays a no-op.
+ * Dismissal is best-effort: a record left pointing at a missing Game is healed by the next paste or import.
+ */
+const deleteGameAndRecord = (gameId: string): Effect.Effect<void, WorkspaceStoreError, SyncedLogStore | WorkspaceStore> =>
   Effect.gen(function* () {
     const store = yield* WorkspaceStore;
     yield* store.deleteGame(gameId);
-    yield* dismissRecordOf(gameId);
+    yield* dismissRecordOf(gameId).pipe(
+      Effect.catchTag("SyncedLogStoreError", (error) =>
+        Effect.logWarning("workshop: could not dismiss a deleted game's synced log record", { error, gameId }),
+      ),
+    );
   });
 
 /** Deletes the deck together with every version and game recorded against it. */
 export const deleteDeck = (
   id: string,
-): Effect.Effect<void, SyncedLogStoreError | WorkspaceStoreError, SyncedLogStore | WorkspaceStore> =>
+): Effect.Effect<void, WorkspaceStoreError, SyncedLogStore | WorkspaceStore> =>
   Effect.gen(function* () {
     const store = yield* WorkspaceStore;
     // Deck first: a racing Inbox assign then sees it gone, or its Game is committed before the listing.
@@ -120,19 +125,23 @@ export const deleteDeck = (
     const [games, versions] = yield* Effect.all([store.listGamesForDeck(id), store.listVersionsForDeck(id)], {
       concurrency: "unbounded",
     });
-    yield* Effect.all(games.map((game) => deleteGameAndRecord(game.id)), { concurrency: 4 });
-    yield* Effect.all(versions.map((version) => store.deleteDeckVersion(version.id)), { concurrency: 4 });
+    // Every delete runs even when one fails; the first failure is reported after.
+    const results = yield* Effect.all(
+      [
+        ...games.map((game) => deleteGameAndRecord(game.id)),
+        ...versions.map((version) => store.deleteDeckVersion(version.id)),
+      ],
+      { concurrency: 4, mode: "either" },
+    );
+    const failed = results.find(Either.isLeft);
+    if (failed !== undefined) return yield* Effect.fail(failed.left);
   });
 
 /** Deletes a game shown on `deckId`'s page: its own or one from a deck in its lineage. */
 export const deleteGame = (
   deckId: string,
   gameId: string,
-): Effect.Effect<
-  void,
-  SyncedLogStoreError | WorkshopNotFoundError | WorkspaceStoreError,
-  SyncedLogStore | WorkspaceStore
-> =>
+): Effect.Effect<void, WorkshopNotFoundError | WorkspaceStoreError, SyncedLogStore | WorkspaceStore> =>
   Effect.gen(function* () {
     const game = yield* requireLineageGame(deckId, gameId);
     yield* deleteGameAndRecord(game.id);
@@ -201,6 +210,16 @@ export const buildGameFromLog = (args: BuildGameFromLogArgs): Effect.Effect<Game
     };
   });
 
+// A Game whose deck is gone is unreachable, so it is not a duplicate.
+const liveGame = (gameId: string): Effect.Effect<Option.Option<Game>, WorkspaceStoreError, WorkspaceStore> =>
+  Effect.gen(function* () {
+    const store = yield* WorkspaceStore;
+    const game = yield* store.getGame(gameId);
+    if (Option.isNone(game)) return game;
+    const deck = yield* store.getDeck(game.value.deckId);
+    return Option.isSome(deck) ? game : Option.none();
+  });
+
 // One retry covers a duplicate whose Game was deleted between the paste transaction and the read.
 const PASTE_ATTEMPTS = 2;
 
@@ -211,12 +230,11 @@ const pasteGame = (
 ): Effect.Effect<AddGameOutcome, SyncedLogStoreError | WorkshopNotFoundError | WorkspaceStoreError, SyncedLogStore | WorkspaceStore> =>
   Effect.gen(function* () {
     const logs = yield* SyncedLogStore;
-    const store = yield* WorkspaceStore;
     for (let attempt = 1; ; attempt += 1) {
       const result = yield* logs.pasteAssign(logKey, game, { receivedAt: game.createdAt });
       if (result._tag === "assigned") return { _tag: "saved", game };
       if (result._tag === "deck-missing") return yield* new WorkshopNotFoundError({ id: game.deckId, kind: "deck" });
-      const existing = yield* store.getGame(result.gameId);
+      const existing = yield* liveGame(result.gameId);
       if (Option.isSome(existing)) return { _tag: "duplicate", deckId: existing.value.deckId, gameId: result.gameId };
       if (attempt >= PASTE_ATTEMPTS) {
         return yield* new SyncedLogStoreError({ message: `addGame: duplicate game ${result.gameId} keeps vanishing` });
@@ -233,8 +251,7 @@ const filedDuplicate = (
     const record = yield* logs.get(logKey);
     const gameId = Option.isSome(record) && record.value.status === "assigned" ? record.value.gameId : null;
     if (gameId === null) return Option.none();
-    const store = yield* WorkspaceStore;
-    const game = yield* store.getGame(gameId);
+    const game = yield* liveGame(gameId);
     return Option.map(game, (existing): AddGameOutcome => ({ _tag: "duplicate", deckId: existing.deckId, gameId }));
   });
 

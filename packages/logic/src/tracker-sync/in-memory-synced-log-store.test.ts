@@ -357,6 +357,23 @@ describe("InMemorySyncedLogStore.pasteAssign", () => {
     expect(Option.getOrNull(out.record)).toMatchObject({ gameId: "game-new", status: "assigned" });
   });
 
+  it("heals an assigned record whose game's deck is gone, as if the game were gone", async () => {
+    const out = await runWithWorkspace(
+      Effect.gen(function* () {
+        const logs = yield* SyncedLogStore;
+        const workspace = yield* WorkspaceStore;
+        yield* workspace.saveDeck(sampleDeck);
+        yield* workspace.saveGame({ ...sampleGame("game-orphan"), deckId: "deck-gone" });
+        yield* logs.create({ ...sampleLog("k1", "assigned"), gameId: "game-orphan", rawLog: null });
+        const result = yield* logs.pasteAssign("k1", sampleGame("game-new"), META);
+        return { game: yield* workspace.getGame("game-new"), record: yield* logs.get("k1"), result };
+      }),
+    );
+    expect(out.result).toEqual({ _tag: "assigned" });
+    expect(Option.isSome(out.game)).toBe(true);
+    expect(Option.getOrNull(out.record)).toMatchObject({ gameId: "game-new", status: "assigned" });
+  });
+
   it("reports deck-missing and writes nothing when the deck is gone", async () => {
     const out = await runWithWorkspace(
       Effect.gen(function* () {
@@ -422,12 +439,23 @@ describe("InMemorySyncedLogStore.recordExistingGame", () => {
   it("skips a record assigned to another game that exists", async () => {
     const out = await record((logs, workspace) =>
       Effect.zipRight(
-        workspace.saveGame(sampleGame("game-other")),
+        Effect.zipRight(workspace.saveDeck(sampleDeck), workspace.saveGame(sampleGame("game-other"))),
         logs.create({ ...sampleLog("k1", "assigned"), gameId: "game-other", rawLog: null }),
       ),
     );
     expect([out.first, out.second]).toEqual(["skipped", "skipped"]);
     expect(out.record?.gameId).toBe("game-other");
+  });
+
+  it("re-points a record assigned to a game whose deck is gone", async () => {
+    const out = await record((logs, workspace) =>
+      Effect.zipRight(
+        workspace.saveGame({ ...sampleGame("game-orphan"), deckId: "deck-gone" }),
+        logs.create({ ...sampleLog("k1", "assigned"), gameId: "game-orphan", rawLog: null }),
+      ),
+    );
+    expect([out.first, out.second]).toEqual(["recorded", "skipped"]);
+    expect(out.record?.gameId).toBe("game-1");
   });
 
   it("re-points a record assigned to a game that is gone", async () => {

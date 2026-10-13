@@ -279,6 +279,17 @@ describeEmulator("Firestore SyncedLogStore.pasteAssign (emulator)", () => {
     expect((await recordOf(uid, "k1"))?.gameId).toBe("game-new");
   });
 
+  it("heals an assigned record whose game's deck is gone", async () => {
+    const uid = uidFor("paste-orphan");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await seedDeck(uid);
+    await gamesOf(uid).doc("game-orphan").set({ ...sampleGame("game-orphan"), deckId: "deck-gone" });
+    await Effect.runPromise(store.create({ ...sampleLog("k1", "assigned"), gameId: "game-orphan", rawLog: null }));
+    expect(await Effect.runPromise(store.pasteAssign("k1", sampleGame("game-new"), META))).toEqual({ _tag: "assigned" });
+    expect((await gamesOf(uid).doc("game-new").get()).exists).toBe(true);
+    expect((await recordOf(uid, "k1"))?.gameId).toBe("game-new");
+  });
+
   it("reports deck-missing and writes nothing when the deck is gone", async () => {
     const uid = uidFor("paste-nodeck");
     const store = makeFirestoreSyncedLogStore(db, uid);
@@ -346,6 +357,7 @@ describeEmulator("Firestore SyncedLogStore.recordExistingGame (emulator)", () =>
 
   it("skips a record assigned to another game that exists", async () => {
     const out = await recordTwice("record-other", async (uid) => {
+      await seedDeck(uid);
       await gamesOf(uid).doc("game-other").set(sampleGame("game-other"));
       await Effect.runPromise(
         makeFirestoreSyncedLogStore(db, uid).create({ ...sampleLog("k1", "assigned"), gameId: "game-other", rawLog: null }),
@@ -353,6 +365,17 @@ describeEmulator("Firestore SyncedLogStore.recordExistingGame (emulator)", () =>
     });
     expect([out.first, out.second]).toEqual(["skipped", "skipped"]);
     expect(out.record?.gameId).toBe("game-other");
+  });
+
+  it("re-points a record assigned to a game whose deck is gone", async () => {
+    const out = await recordTwice("record-orphan", async (uid) => {
+      await gamesOf(uid).doc("game-orphan").set({ ...sampleGame("game-orphan"), deckId: "deck-gone" });
+      await Effect.runPromise(
+        makeFirestoreSyncedLogStore(db, uid).create({ ...sampleLog("k1", "assigned"), gameId: "game-orphan", rawLog: null }),
+      );
+    });
+    expect([out.first, out.second]).toEqual(["recorded", "skipped"]);
+    expect(out.record?.gameId).toBe("game-1");
   });
 
   it("re-points a record assigned to a game that is gone", async () => {
