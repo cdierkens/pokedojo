@@ -169,6 +169,13 @@ describe("assignSyncedLogs", () => {
     expect(future.games[0]?.createdAt).toBeLessThanOrEqual(Date.now());
   });
 
+  it("prefers the deck's current version among versions created at the same time", async () => {
+    const result = await assignOne(syncedLog("k1"), undefined, {
+      versions: [version("v-3000", 1_000), version("v-zzz", 1_000)],
+    });
+    expect(result.games[0]?.deckVersionId).toBe("v-3000");
+  });
+
   it("uses the deck's current version when the deck has no versions", async () => {
     const result = await assignOne(syncedLog("k1"), undefined, { versions: [] });
     expect(result.games[0]?.deckVersionId).toBe("v-3000");

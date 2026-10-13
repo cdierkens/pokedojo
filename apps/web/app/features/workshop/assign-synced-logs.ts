@@ -53,7 +53,7 @@ const tryAssignRow = (
       const game = yield* buildGameFromLog({
         createdAt: Math.min(log.savedAt, context.now),
         deck: context.deck,
-        deckVersionId: Option.match(versionAt(context.versions, log.savedAt), {
+        deckVersionId: Option.match(versionAt(context.versions, log.savedAt, context.deck.currentVersionId), {
           onNone: () => context.deck.currentVersionId,
           onSome: (version) => version.id,
         }),

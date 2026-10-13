@@ -32,4 +32,19 @@ describe("versionAt", () => {
   it("falls back to the oldest version when every version is newer", () => {
     expect(Option.getOrNull(versionAt(versions, 50))?.id).toBe("v1");
   });
+
+  it("breaks a createdAt tie toward the greatest id, whatever the input order", () => {
+    const tied = [version("v-a", 100), version("v-c", 100), version("v-b", 100)];
+    expect(Option.getOrNull(versionAt(tied, 150))?.id).toBe("v-c");
+    expect(Option.getOrNull(versionAt([...tied].reverse(), 150))?.id).toBe("v-c");
+    expect(Option.getOrNull(versionAt(tied, 50))?.id).toBe("v-c");
+  });
+
+  it("prefers the given id among versions tied on createdAt", () => {
+    const tied = [version("v-a", 100), version("v-c", 100), version("v-b", 100), version("v-z", 300)];
+    expect(Option.getOrNull(versionAt(tied, 150, "v-a"))?.id).toBe("v-a");
+    expect(Option.getOrNull(versionAt([...tied].reverse(), 150, "v-a"))?.id).toBe("v-a");
+    expect(Option.getOrNull(versionAt(tied, 50, "v-b"))?.id).toBe("v-b");
+    expect(Option.getOrNull(versionAt(tied, 150, "v-z"))?.id).toBe("v-c");
+  });
 });
