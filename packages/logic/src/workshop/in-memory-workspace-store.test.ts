@@ -172,6 +172,7 @@ describe("InMemoryWorkspaceStore", () => {
         return yield* store.listGames;
       }),
     );
-    expect(games.map((g) => g.id)).toEqual(["game-2", "game-1"]);
+    expect(games.undecodable).toBe(0);
+    expect(games.games.map((g) => g.id)).toEqual(["game-2", "game-1"]);
   });
 });

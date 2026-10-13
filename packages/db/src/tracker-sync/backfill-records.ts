@@ -42,6 +42,8 @@ export interface BackfillReport {
   readonly recorded: number;
   readonly scanned: number;
   readonly skipped: number;
+  /** Game docs dropped because they failed to decode; never scanned. */
+  readonly undecodable: number;
   readonly workspaces: number;
 }
 
@@ -101,7 +103,7 @@ const backfillWorkspace = (
     const workspace = yield* WorkspaceStore;
     const logs = yield* SyncedLogStore;
     const claimed = yield* Ref.make<ReadonlyMap<string, string>>(new Map());
-    const games = yield* workspace.listGames;
+    const { games, undecodable } = yield* workspace.listGames;
     const recordOne = (game: Game) =>
       (options.dryRun ? predictRecord(game, claimed) : logs.recordExistingGame(battleLogKey(game.rawLog), game)).pipe(
         Effect.mapError((error): BackfillFailure => ({ gameId: game.id, message: error.message, uid })),
@@ -127,6 +129,7 @@ const backfillWorkspace = (
       recorded: ok.filter((outcome) => outcome === "recorded").length,
       scanned: games.length,
       skipped: ok.filter((outcome) => outcome === "skipped").length,
+      undecodable,
     };
   }).pipe(
     Effect.provide(options.storesFor(uid)),
@@ -144,6 +147,7 @@ const reportOf = (outcome: Either.Either<WorkspaceReport, BackfillFailure>): Wor
       recorded: 0,
       scanned: 0,
       skipped: 0,
+      undecodable: 0,
     }),
     onRight: (report) => report,
   });
@@ -166,6 +170,7 @@ export const backfillSyncedLogRecords = (
       recorded: reports.reduce((sum, report) => sum + report.recorded, 0),
       scanned: reports.reduce((sum, report) => sum + report.scanned, 0),
       skipped: reports.reduce((sum, report) => sum + report.skipped, 0),
+      undecodable: reports.reduce((sum, report) => sum + report.undecodable, 0),
       workspaces: uids.length,
     };
   });

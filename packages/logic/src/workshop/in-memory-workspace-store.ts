@@ -62,7 +62,7 @@ export const InMemoryWorkspaceStoreLayer = Layer.effect(
       ),
 
       listGames: Ref.get(gamesRef).pipe(
-        Effect.map((m) => [...m.values()].sort((a, b) => b.createdAt - a.createdAt)),
+        Effect.map((m) => ({ games: [...m.values()].sort((a, b) => b.createdAt - a.createdAt), undecodable: 0 })),
       ),
 
       listGamesForDeck: (deckId) =>

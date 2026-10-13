@@ -188,7 +188,7 @@ export function makeFirestoreWorkspaceStore(
     listGames: Effect.gen(function* () {
       const docs = yield* listRaw("games", null, "listGames");
       const games = yield* decodeGames({ collection: "games", docs, operation: "listGames" });
-      return [...games].sort((a, b) => b.createdAt - a.createdAt);
+      return { games: [...games].sort((a, b) => b.createdAt - a.createdAt), undecodable: docs.length - games.length };
     }).pipe(span("listGames")),
 
     listGamesForDeck: (deckId) =>

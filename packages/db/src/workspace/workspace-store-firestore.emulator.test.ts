@@ -154,7 +154,18 @@ describeEmulator("Firestore WorkspaceStore (emulator)", () => {
     await Effect.runPromise(store.saveGame(sampleGame("lg-1", "d-live", 100)));
     await Effect.runPromise(store.saveGame(sampleGame("lg-2", "d-gone", 200)));
     const games = await Effect.runPromise(store.listGames);
-    expect(games.map((g) => g.id)).toEqual(["lg-2", "lg-1"]);
+    expect(games).toMatchObject({ undecodable: 0 });
+    expect(games.games.map((g) => g.id)).toEqual(["lg-2", "lg-1"]);
+  });
+
+  it("counts game docs it can't decode", async () => {
+    const uid = `list-games-bad-${suffix}`;
+    const store = storeFor(uid);
+    await Effect.runPromise(store.saveGame(sampleGame("ok-1", "d-live", 100)));
+    await db.doc(`workspaces/${uid}/games/bad-1`).set({ id: "bad-1", rawLog: 42 });
+    const games = await Effect.runPromise(store.listGames);
+    expect(games.undecodable).toBe(1);
+    expect(games.games.map((g) => g.id)).toEqual(["ok-1"]);
   });
 
   it("migrates a legacy text-only version on read", async () => {

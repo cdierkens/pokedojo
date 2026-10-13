@@ -14,6 +14,12 @@ import { Context, Data, type Effect, type Option } from "effect";
  * "not found" is not conflated with a failure.
  */
 
+/** `undecodable`: Game docs dropped because they failed to decode. */
+export interface WorkspaceGameListing {
+  readonly games: readonly Game[];
+  readonly undecodable: number;
+}
+
 export interface WorkspaceStoreService {
   readonly deleteDeck: (id: string) => Effect.Effect<void, WorkspaceStoreError>;
   readonly deleteDeckVersion: (id: string) => Effect.Effect<void, WorkspaceStoreError>;
@@ -29,7 +35,7 @@ export interface WorkspaceStoreService {
   ) => Effect.Effect<Option.Option<Game>, WorkspaceStoreError>;
   readonly listDecks: Effect.Effect<readonly Deck[], WorkspaceStoreError>;
   /** Every Game in the workspace, newest first, including ones whose deck is gone. */
-  readonly listGames: Effect.Effect<readonly Game[], WorkspaceStoreError>;
+  readonly listGames: Effect.Effect<WorkspaceGameListing, WorkspaceStoreError>;
   readonly listGamesForDeck: (
     deckId: string,
   ) => Effect.Effect<readonly Game[], WorkspaceStoreError>;

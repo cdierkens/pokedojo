@@ -195,6 +195,28 @@ describe("backfillSyncedLogRecords", () => {
     expect(counts(out.second)).toEqual({ duplicates: 1, failed: 0, recorded: 0, scanned: 2, skipped: 1, workspaces: 1 });
   });
 
+  it("reports the game docs each workspace couldn't decode", async () => {
+    const report = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const contexts = yield* buildWorkspaces({ "uid-a": seedGames([sampleGame("a1", "log a1")]) });
+          const a = contexts.get("uid-a");
+          if (a === undefined) return yield* Effect.die("uid-a not seeded");
+          const workspace = Context.get(a, WorkspaceStore);
+          contexts.set(
+            "uid-a",
+            Context.add(a, WorkspaceStore, {
+              ...workspace,
+              listGames: Effect.map(workspace.listGames, (listing) => ({ ...listing, undecodable: 2 })),
+            }),
+          );
+          return yield* runBackfill(contexts, { dryRun: true });
+        }),
+      ),
+    );
+    expect(report).toMatchObject({ scanned: 1, undecodable: 2 });
+  });
+
   it("limits the run to one uid", async () => {
     const report = await Effect.runPromise(
       Effect.scoped(
