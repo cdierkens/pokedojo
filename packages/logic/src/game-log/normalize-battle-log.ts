@@ -2,7 +2,7 @@ const SUB_STRING_PREFIX = "   • ";
 const SUB_ENTRY_PREFIX = "- ";
 
 /** Tag + content for one line, mirroring the parser's `contentLine` classification. */
-const classify = (rawLine: string): string | null => {
+const classify = (rawLine: string): null | string => {
   const line = rawLine.replace(/\s+$/u, "");
   if (line === "") return null;
   if (line.startsWith(SUB_STRING_PREFIX)) return `S\t${line.slice(SUB_STRING_PREFIX.length)}`;
