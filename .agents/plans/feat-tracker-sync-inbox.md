@@ -101,7 +101,7 @@ It returns per-row outcomes. An unknown deck fails with `WorkshopNotFoundError`.
   - `export const inboxAction = (args: { form: FormData; loadProfiles: Effect<readonly ArchetypeDetectionProfile[], ArchetypeProfilesUnavailable> }): Effect<InboxActionData, never, SyncedLogStore | WorkspaceStore>`. `WorkshopNotFoundError` → `not-found`; store and profile errors → logged + `unavailable`.
 - Tests (`inbox-actions.test.ts`, in-memory stores): assign → per-row outcomes, game on the deck; ambiguous row returned with names; picker row with `localPlayerName` assigns; assign-new-deck creates the deck (named, and default name when blank) and assigns into it; dismiss → count, rows leave `listPending`; malformed (bad intent, bad logKey, no rows, `localPlayerName` with two rows, assign without deckId) → invalid 400; unknown deck → not-found 404; store failure → unavailable 503; profile failure → unavailable 503.
 
-## Task 9: Building the `InboxPage` component
+## Task 9: Building the `InboxPage` component ✅
 **Files:** `apps/web/app/features/workshop/InboxPage.tsx` (+test, +story)
 **Behavior:**
 - **Rows:** checkbox rows, with an "Can't read this log yet" badge on unreadable rows; those can only be dismissed.
@@ -109,6 +109,16 @@ It returns per-row outcomes. An unknown deck fails with `WorkshopNotFoundError`.
 - **Optimistic removal:** `useFetcher` hides submitted rows and rolls them back on failure.
 - **States:** `EmptyState` links to `/account/tracker`, and errors show an inline `Callout`. Uses `@pokedojo/ui` primitives only.
 **Depends on:** Task 7 (types), Task 8 (action result type)
+
+**Pass 2:**
+- `InboxPage.tsx`: `export function InboxPage(props: InboxData & { sessionStatus: WorkspaceSessionStatus })`. Workspace content sits behind `WorkspaceGate`.
+  - Bulk bar: "Select all" `Checkbox` (indeterminate on partial), deck `Field`+`Select` (decks, then `NEW_DECK` "New deck…"; defaults to the first deck, or New deck when there are none), name `Input` when New deck, Assign `Button isLoading` (`assign` or `assign-new-deck`), Delete `Button isLoading` → `ConfirmDialog` → `dismiss`.
+  - Separate `useFetcher`s for assign and dismiss; rows whose `logKey` is in any in-flight fetcher's `formData` (`useFetchers`) are hidden, so a failure's revalidation brings them back.
+  - Unreadable rows keep a checkbox (for Delete) and show a "Can't read this log yet" `Badge`; Assign skips them, with a note when the selection includes one, and is disabled when nothing readable is selected.
+  - Results: assign success → positive `Callout` "Assigned N log(s)" with a link to the deck; a `not-assignable` outcome on a row that is still listed shows an inline note on that row; action failure → critical `Callout` with the message.
+  - Empty: `EmptyState` "Nothing waiting" + "Connect PTCGL Tracker to sync games automatically." + link to `/account/tracker`.
+- Tests (`InboxPage.test.tsx`, `createRoutesStub`): empty state + link; rows render date/opponent/archetype/result/device; unreadable badge; assign posts `assign` + `deckId` + selected `logKey`s and hides them while pending, then shows the success callout; New deck… reveals the name input and posts `assign-new-deck` + `deckName`; Assign skips unreadable rows (note shown; disabled if only unreadable selected); Delete asks to confirm then posts `dismiss`; a failure response brings the rows back and shows the critical callout; Select all selects every row.
+- Story (`InboxPage.stories.tsx`): rows (with an unreadable one) and empty, wrapped in a memory router.
 
 ## Task 10: Adding the inline side picker for ambiguous rows
 **Files:** `apps/web/app/features/workshop/InboxPage.tsx` (+test)

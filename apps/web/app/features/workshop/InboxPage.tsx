@@ -1,0 +1,265 @@
+import { Badge, Button, Callout, Checkbox, ConfirmDialog, EmptyState, Field, Input, Select } from "@pokedojo/ui";
+import { ArrowLeft, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Link, useFetcher, useFetchers } from "react-router";
+
+import type { AssignSyncedLogOutcome } from "./assign-synced-logs";
+import type { InboxActionData } from "./inbox-actions";
+import type { InboxData, InboxDeckOption, InboxRow } from "./inbox-loader";
+import type { WorkspaceSessionStatus } from "./useWorkspaceSession";
+
+import { WorkspaceGate } from "./WorkspaceGate";
+
+export const NEW_DECK = "__new__";
+
+const formatSaved = (ms: number) => `${new Date(ms).toISOString().slice(0, 16).replace("T", " ")} UTC`;
+
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+export function InboxPage({ decks, rows, sessionStatus }: InboxData & { readonly sessionStatus: WorkspaceSessionStatus }) {
+  return (
+    <div className="container mx-auto max-w-4xl px-6 py-12">
+      <Link className="inline-flex items-center gap-1 text-sm text-content-subtle hover:text-brand" to="/toolbelt/workshop">
+        <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+        Workshop
+      </Link>
+      <h1 className="mt-4 text-3xl font-bold tracking-tight">Inbox</h1>
+      <p className="mt-2 mb-8 text-content-subtle">Logs from PTCGL Tracker waiting for a deck.</p>
+      <WorkspaceGate status={sessionStatus}>
+        <InboxBody decks={decks} rows={rows} />
+      </WorkspaceGate>
+    </div>
+  );
+}
+
+function InboxBody({ decks, rows }: InboxData) {
+  const assignFetcher = useFetcher<InboxActionData>();
+  const dismissFetcher = useFetcher<InboxActionData>();
+  const submitting = useSubmittingKeys();
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [deckChoice, setDeckChoice] = useState(decks[0]?.id ?? NEW_DECK);
+  const [deckName, setDeckName] = useState("");
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+  const visible = rows.filter((row) => !submitting.has(row.logKey));
+  const selectedRows = visible.filter((row) => selected.has(row.logKey));
+  const assignable = selectedRows.filter((row) => row.readable);
+  const deckValue = deckChoice === NEW_DECK || decks.some((deck) => deck.id === deckChoice) ? deckChoice : (decks[0]?.id ?? NEW_DECK);
+
+  const assignResult = assignFetcher.state === "idle" ? assignFetcher.data : undefined;
+  const dismissResult = dismissFetcher.state === "idle" ? dismissFetcher.data : undefined;
+  const outcomes = new Map(
+    assignResult?.ok === true && assignResult.intent === "assign"
+      ? assignResult.outcomes.map((outcome) => [outcome.logKey, outcome] as const)
+      : [],
+  );
+
+  const toggle = (logKey: string, on: boolean) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      if (on) next.add(logKey);
+      else next.delete(logKey);
+      return next;
+    });
+
+  const submit = (fetcher: typeof assignFetcher, fields: Record<string, string>, keys: readonly string[]) => {
+    const form = new FormData();
+    for (const [key, value] of Object.entries(fields)) form.set(key, value);
+    for (const key of keys) form.append("logKey", key);
+    void fetcher.submit(form, { method: "post" });
+    setSelected(new Set());
+  };
+
+  const assign = () =>
+    submit(
+      assignFetcher,
+      deckValue === NEW_DECK ? { deckName, intent: "assign-new-deck" } : { deckId: deckValue, intent: "assign" },
+      assignable.map((row) => row.logKey),
+    );
+
+  const allSelected = visible.length > 0 && selectedRows.length === visible.length;
+
+  return (
+    <div className="space-y-6">
+      <ResultCallouts assignResult={assignResult} decks={decks} dismissResult={dismissResult} />
+      {visible.length === 0 ? (
+        <EmptyState
+          action={
+            <Link className="font-medium text-brand hover:underline" to="/account/tracker">
+              Connect PTCGL Tracker
+            </Link>
+          }
+          className="rounded-xl border border-border/30 bg-surface-raised/50"
+          description="Connect PTCGL Tracker to sync games automatically."
+          title="Nothing waiting"
+        />
+      ) : (
+        <>
+          <div className="space-y-3 rounded-xl border border-border/50 bg-surface-raised p-4">
+            <div className="flex flex-wrap items-end gap-3">
+              <Field className="min-w-48 flex-1" htmlFor="inbox-deck" label="Deck">
+                <Select id="inbox-deck" onChange={(event) => setDeckChoice(event.target.value)} value={deckValue}>
+                  {decks.map((deck) => (
+                    <option key={deck.id} value={deck.id}>
+                      {deck.name}
+                    </option>
+                  ))}
+                  <option value={NEW_DECK}>New deck…</option>
+                </Select>
+              </Field>
+              {deckValue === NEW_DECK ? (
+                <Field className="min-w-48 flex-1" htmlFor="inbox-deck-name" label="New deck name">
+                  <Input
+                    id="inbox-deck-name"
+                    maxLength={100}
+                    onChange={(event) => setDeckName(event.target.value)}
+                    placeholder="Optional"
+                    value={deckName}
+                  />
+                </Field>
+              ) : null}
+              <Button disabled={assignable.length === 0} isLoading={assignFetcher.state !== "idle"} onClick={assign} type="button">
+                Assign
+              </Button>
+              <Button
+                disabled={selectedRows.length === 0}
+                isLoading={dismissFetcher.state !== "idle"}
+                onClick={() => setConfirmingDelete(true)}
+                type="button"
+                variant="outline"
+              >
+                <Trash2 aria-hidden="true" className="mr-2 h-4 w-4" />
+                Delete
+              </Button>
+            </div>
+            <Checkbox
+              isIndeterminate={selectedRows.length > 0 && !allSelected}
+              isSelected={allSelected}
+              onChange={(on) => setSelected(on ? new Set(visible.map((row) => row.logKey)) : new Set())}
+            >
+              Select all
+            </Checkbox>
+            {assignable.length < selectedRows.length ? (
+              <p className="text-sm text-content-subtle">Logs that can't be read yet are skipped when assigning. You can delete them.</p>
+            ) : null}
+          </div>
+          <ul className="space-y-3">
+            {visible.map((row) => (
+              <InboxRowItem
+                key={row.logKey}
+                onToggle={(on) => toggle(row.logKey, on)}
+                outcome={outcomes.get(row.logKey)}
+                row={row}
+                selected={selected.has(row.logKey)}
+              />
+            ))}
+          </ul>
+        </>
+      )}
+      <ConfirmDialog
+        confirmLabel="Delete"
+        description="Deleted logs won't come back, even if PTCGL Tracker sends them again."
+        destructive
+        onConfirm={() => {
+          setConfirmingDelete(false);
+          submit(dismissFetcher, { intent: "dismiss" }, selectedRows.map((row) => row.logKey));
+        }}
+        onOpenChange={setConfirmingDelete}
+        open={confirmingDelete}
+        title={`Delete ${plural(selectedRows.length, "log")}?`}
+      />
+    </div>
+  );
+}
+
+function InboxRowItem({
+  onToggle,
+  outcome,
+  row,
+  selected,
+}: {
+  readonly onToggle: (on: boolean) => void;
+  readonly outcome: AssignSyncedLogOutcome | undefined;
+  readonly row: InboxRow;
+  readonly selected: boolean;
+}) {
+  const saved = formatSaved(row.savedAt);
+  const label = row.readable
+    ? `Select game vs ${row.opponentName ?? "unknown opponent"} on ${saved}`
+    : `Select unreadable log from ${saved}`;
+
+  return (
+    <li className="rounded-xl border border-border/50 bg-surface-raised p-4">
+      <div className="flex items-start gap-3">
+        <Checkbox aria-label={label} className="mt-1" isSelected={selected} onChange={onToggle} />
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-content-primary">{row.opponentName ?? "Opponent unknown"}</span>
+            {row.archetype !== null ? <Badge variant="outline">{row.archetype}</Badge> : null}
+            {row.result === "win" ? <Badge variant="positive">Win</Badge> : null}
+            {row.result === "loss" ? <Badge variant="critical">Loss</Badge> : null}
+            {row.readable ? null : <Badge variant="caution">Can't read this log yet</Badge>}
+          </div>
+          <p className="flex flex-wrap gap-2 text-sm text-content-subtle">
+            <span>{saved}</span>
+            {row.deviceLabel !== null ? <span>{row.deviceLabel}</span> : null}
+          </p>
+        </div>
+      </div>
+      {outcome?._tag === "not-assignable" ? (
+        <Callout className="mt-3" variant="caution">
+          Couldn't assign this log. It may already be assigned or deleted, or it can't be read yet.
+        </Callout>
+      ) : null}
+    </li>
+  );
+}
+
+function ResultCallouts({
+  assignResult,
+  decks,
+  dismissResult,
+}: {
+  readonly assignResult: InboxActionData | undefined;
+  readonly decks: readonly InboxDeckOption[];
+  readonly dismissResult: InboxActionData | undefined;
+}) {
+  const assigned =
+    assignResult?.ok === true && assignResult.intent === "assign"
+      ? assignResult.outcomes.filter((outcome) => outcome._tag === "assigned").length
+      : 0;
+  const deckId = assignResult?.ok === true && assignResult.intent === "assign" ? assignResult.deckId : null;
+  const deckLabel = decks.find((deck) => deck.id === deckId)?.name ?? "deck";
+
+  return (
+    <>
+      {assignResult?.ok === false ? (
+        <Callout title="Couldn't assign logs" variant="critical">
+          {assignResult.message}
+        </Callout>
+      ) : null}
+      {dismissResult?.ok === false ? (
+        <Callout title="Couldn't delete logs" variant="critical">
+          {dismissResult.message}
+        </Callout>
+      ) : null}
+      {assigned > 0 && deckId !== null ? (
+        <Callout title={`Assigned ${plural(assigned, "log")}`} variant="positive">
+          <Link className="font-medium text-brand hover:underline" to={`/toolbelt/workshop/${deckId}`}>
+            Open {deckLabel}
+          </Link>
+        </Callout>
+      ) : null}
+    </>
+  );
+}
+
+/** Log keys of every in-flight Inbox submission; their rows are hidden until the list revalidates. */
+function useSubmittingKeys(): ReadonlySet<string> {
+  const fetchers = useFetchers();
+  return new Set(
+    fetchers.flatMap((fetcher) =>
+      (fetcher.formData?.getAll("logKey") ?? []).filter((value): value is string => typeof value === "string"),
+    ),
+  );
+}
