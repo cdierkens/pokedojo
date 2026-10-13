@@ -43,7 +43,7 @@ export type ConnectActionData = ConnectActionFailure | MintSucceeded | RevokeSuc
 export interface ConnectActionFailure {
   readonly message: string;
   readonly ok: false;
-  readonly reason: "forbidden" | "invalid" | "limit" | "not-found" | "unauthenticated";
+  readonly reason: "forbidden" | "invalid" | "limit" | "not-found" | "unauthenticated" | "unavailable";
 }
 
 export interface MintSucceeded {
@@ -82,12 +82,19 @@ const failure = (reason: ConnectActionFailure["reason"], message: string): Conne
 
 export const crossSiteRefused = failure("forbidden", "Cross-site request refused.");
 
+export const storeUnavailable = failure("unavailable", "PokeDojo couldn't reach its database. Try again in a moment.");
+
+/** Logs the outage and answers `storeUnavailable` so the page renders it inline. */
+export const recoverUnavailable = (error: { readonly _tag: string; readonly message: string }) =>
+  Effect.as(Effect.logError(`tracker connect: ${error._tag}: ${error.message}`), storeUnavailable);
+
 const FAILURE_STATUS: Record<ConnectActionFailure["reason"], number> = {
   forbidden: 403,
   invalid: 400,
   limit: 409,
   "not-found": 404,
   unauthenticated: 401,
+  unavailable: 503,
 };
 
 export const connectActionStatus = (result: ConnectActionData): number =>
@@ -131,7 +138,7 @@ export const trackerConnectAction = ({
   identity,
   now,
   origin,
-}: TrackerConnectActionArgs): Effect.Effect<ConnectActionData, TrackerTokenStoreError, TrackerTokenStore> =>
+}: TrackerConnectActionArgs): Effect.Effect<ConnectActionData, never, TrackerTokenStore> =>
   Effect.gen(function* () {
     const uid = signedInUid(identity);
     if (Option.isNone(uid)) return failure("unauthenticated", "Sign in to connect PTCGL Tracker.");
@@ -154,15 +161,19 @@ export const trackerConnectAction = ({
             tokenId: record.id,
           }),
         ),
-        Effect.catchTag("TokenLimitError", () => Effect.succeed(failure("limit", LIMIT_MESSAGE))),
+        Effect.catchTags({
+          TokenLimitError: () => Effect.succeed(failure("limit", LIMIT_MESSAGE)),
+          TrackerTokenStoreError: recoverUnavailable,
+        }),
       );
     }
 
     const { id } = input.right;
     return yield* store.revoke(uid.value, id).pipe(
       Effect.as<ConnectActionData>({ id, intent: "revoke", ok: true }),
-      Effect.catchTag("TrackerTokenNotFoundError", () =>
-        Effect.succeed(failure("not-found", "That device is no longer connected.")),
-      ),
+      Effect.catchTags({
+        TrackerTokenNotFoundError: () => Effect.succeed(failure("not-found", "That device is no longer connected.")),
+        TrackerTokenStoreError: recoverUnavailable,
+      }),
     );
   });

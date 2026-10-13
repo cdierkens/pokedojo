@@ -4,9 +4,11 @@ import { TrackerTokenStoreLive } from "@pokedojo/db";
 import { Effect, Layer } from "effect";
 import { data, useLoaderData } from "react-router";
 
+import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import {
   connectActionStatus,
   crossSiteRefused,
+  recoverUnavailable,
   trackerConnectAction,
   trackerConnectLoader,
 } from "~/features/tracker-sync/connect-actions";
@@ -33,11 +35,16 @@ export async function action({ request }: ActionFunctionArgs) {
       Effect.flatMap((identity) =>
         trackerConnectAction({ form, identity, now: Date.now(), origin: new URL(request.url).origin }),
       ),
+      Effect.catchTag("IdentityError", recoverUnavailable),
       Effect.provide(ConnectLayer),
     ),
-    { errorMap: { TrackerTokenStoreError: 503 }, spanName: "tracker.connect.action" },
+    { spanName: "tracker.connect.action" },
   );
   return data(result, { status: connectActionStatus(result) });
+}
+
+export function ErrorBoundary() {
+  return <RouteErrorBoundary backTo={{ href: "/account", label: "Back to account" }} />;
 }
 
 export async function loader({ request }: LoaderFunctionArgs) {

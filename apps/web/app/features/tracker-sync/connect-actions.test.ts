@@ -1,7 +1,7 @@
 // @vitest-environment node
 import type { TrackerTokenCrypto } from "@pokedojo/logic";
 
-import { makeInMemoryTrackerTokenStore, TrackerTokenStore } from "@pokedojo/logic";
+import { makeInMemoryTrackerTokenStore, TrackerTokenStore, TrackerTokenStoreError } from "@pokedojo/logic";
 import { Effect, Layer, Option } from "effect";
 import { createHash, randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
@@ -12,6 +12,7 @@ import {
   buildDestinationConfig,
   connectActionStatus,
   crossSiteRefused,
+  storeUnavailable,
   trackerConnectAction,
   trackerConnectLoader,
 } from "./connect-actions";
@@ -151,6 +152,32 @@ describe("trackerConnectAction", () => {
   });
 });
 
+describe("trackerConnectAction when the store is down", () => {
+  const down = Effect.fail(new TrackerTokenStoreError({ message: "firestore down" }));
+  const failingStore = Layer.succeed(TrackerTokenStore, {
+    consumeRate: () => down,
+    listForUid: () => down,
+    mint: () => down,
+    resolve: () => down,
+    revoke: () => down,
+  });
+  const act = (fields: Record<string, string>) =>
+    Effect.runPromise(
+      trackerConnectAction({ form: formOf(fields), identity: ALICE, now: NOW, origin: "https://pokedojo.pro" }).pipe(
+        Effect.provide(failingStore),
+      ),
+    );
+
+  it.each<Record<string, string>>([
+    { intent: "mint", label: "PC" },
+    { id: "a".repeat(64), intent: "revoke" },
+  ])("answers unavailable for %j", async (fields) => {
+    const result = await act(fields);
+    expect(result).toEqual(storeUnavailable);
+    expect(connectActionStatus(result)).toBe(503);
+  });
+});
+
 describe("connectActionStatus", () => {
   it.each([
     ["forbidden", 403],
@@ -158,6 +185,7 @@ describe("connectActionStatus", () => {
     ["limit", 409],
     ["not-found", 404],
     ["unauthenticated", 401],
+    ["unavailable", 503],
   ] as const)("maps %s to %i", (reason, status) => {
     expect(connectActionStatus({ message: "x", ok: false, reason })).toBe(status);
   });

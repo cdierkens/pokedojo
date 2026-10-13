@@ -35,6 +35,7 @@ vi.mock("~/lib/auth/identity.server", async (importOriginal) => {
     if (cookie.startsWith("anon:")) {
       return Effect.succeed({ email: null, isAnonymous: true, uid: cookie.slice("anon:".length) });
     }
+    if (cookie === "down") return Effect.fail(new actual.IdentityError({ message: "auth down", reason: "unavailable" }));
     return Effect.fail(new actual.IdentityError({ message: "bad", reason: "invalid" }));
   };
   return {
@@ -119,6 +120,11 @@ describe("/account/tracker", () => {
     const response = await action(args(request({ cookie: "anon:guest", fields: { intent: "mint", label: "Laptop" } })));
     expect(resultOf(response)).toMatchObject({ result: { ok: false, reason: "unauthenticated" }, status: 401 });
     expect(await Effect.runPromise(tokens.listForUid("guest"))).toEqual([]);
+  });
+
+  it("answers 503 unavailable when the identity verifier is down", async () => {
+    const response = await action(args(request({ cookie: "down", fields: { intent: "mint", label: "Laptop" } })));
+    expect(resultOf(response)).toMatchObject({ result: { ok: false, reason: "unavailable" }, status: 503 });
   });
 
   it("is 404 in production while the flag is off", async () => {
