@@ -7,7 +7,7 @@ import {
   SyncedLogStoreError,
   WorkspaceStore,
 } from "@pokedojo/logic";
-import { Cause, Effect, Exit, Layer } from "effect";
+import { Cause, Effect, Exit, Layer, Ref } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { assignSyncedLogs, dismissSyncedLogs } from "./assign-synced-logs";
@@ -291,6 +291,36 @@ describe("assignSyncedLogs", () => {
       { _tag: "failed", logKey: "lost" },
     ]);
     expect(result.pending.map((log) => log.id).sort()).toEqual(["boom", "lost"]);
+  });
+
+  it("works up to six rows at a time and keeps outcomes in input order", async () => {
+    const keys = Array.from({ length: 8 }, (_, i) => `k${i}`);
+    const result = await run(
+      Effect.gen(function* () {
+        yield* seed({ logs: keys.map((key) => syncedLog(key)) });
+        const logs = yield* SyncedLogStore;
+        const inFlight = yield* Ref.make(0);
+        const peak = yield* Ref.make(0);
+        // Earlier rows read slower, so finishing order is the reverse of input order.
+        const get = (logKey: string) =>
+          Effect.gen(function* () {
+            const now = yield* Ref.updateAndGet(inFlight, (n) => n + 1);
+            yield* Ref.update(peak, (p) => Math.max(p, now));
+            yield* Effect.sleep(`${(keys.length - keys.indexOf(logKey)) * 5} millis`);
+            yield* Ref.update(inFlight, (n) => n - 1);
+            return yield* logs.get(logKey);
+          });
+        const outcomes = yield* assignSyncedLogs({
+          deckId: deck.id,
+          profiles: [],
+          rows: keys.map((logKey) => ({ localPlayerName: undefined, logKey })),
+        }).pipe(Effect.provideService(SyncedLogStore, { ...logs, get }));
+        return { outcomes, peak: yield* Ref.get(peak) };
+      }),
+    );
+    expect(result.outcomes.map((outcome) => outcome.logKey)).toEqual(keys);
+    expect(result.outcomes.every((outcome) => outcome._tag === "assigned")).toBe(true);
+    expect(result.peak).toBe(6);
   });
 
   it("fails with WorkshopNotFoundError for a deck outside the workspace", async () => {

@@ -31,6 +31,9 @@ interface AssignContext {
   readonly versions: readonly DeckVersion[];
 }
 
+// Bounds parallel Firestore transactions per request; forEach keeps input order.
+const ASSIGN_CONCURRENCY = 6;
+
 const notAssignable = (logKey: string): AssignSyncedLogOutcome => ({ _tag: "not-assignable", logKey });
 
 const tryAssignRow = (
@@ -95,7 +98,7 @@ export const assignSyncedLogs = (args: {
     const versions = yield* workspace.listVersionsForDeck(args.deckId);
     const now = yield* Effect.sync(() => Date.now());
     const context: AssignContext = { deck: deckOpt.value, now, profiles: args.profiles, versions };
-    return yield* Effect.forEach(args.rows, (row) => assignRow(context, row));
+    return yield* Effect.forEach(args.rows, (row) => assignRow(context, row), { concurrency: ASSIGN_CONCURRENCY });
   });
 
 /** Dismisses the pending logs among `logKeys`; returns how many were dismissed. */
