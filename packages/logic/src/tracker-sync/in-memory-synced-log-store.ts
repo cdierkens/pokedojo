@@ -26,6 +26,7 @@ export const makeInMemorySyncedLogStore = (
 ): Effect.Effect<SyncedLogStoreService> =>
   Effect.gen(function* () {
     const logsRef = yield* Ref.make(new Map<string, SyncedLog>());
+    // Every write takes the lock, like Firestore serialising writes against a transaction.
     const writeLock = yield* Effect.makeSemaphore(1);
     const values = Ref.get(logsRef).pipe(Effect.map((logs) => [...logs.values()]));
     const put = (log: SyncedLog) => Ref.update(logsRef, (logs) => new Map(logs).set(log.id, log));
@@ -54,8 +55,10 @@ export const makeInMemorySyncedLogStore = (
       countPending: values.pipe(Effect.map((logs) => logs.filter((log) => log.status === "pending").length)),
 
       create: (log) =>
-        Ref.modify(logsRef, (logs): readonly [SyncedLogCreateResult, Map<string, SyncedLog>] =>
-          logs.has(log.id) ? ["exists", logs] : ["created", new Map(logs).set(log.id, log)],
+        writeLock.withPermits(1)(
+          Ref.modify(logsRef, (logs): readonly [SyncedLogCreateResult, Map<string, SyncedLog>] =>
+            logs.has(log.id) ? ["exists", logs] : ["created", new Map(logs).set(log.id, log)],
+          ),
         ),
 
       dismiss: (logKey) =>
@@ -79,7 +82,7 @@ export const makeInMemorySyncedLogStore = (
         Effect.map((logs) => logs.filter((log) => log.status === "pending").sort((a, b) => b.savedAt - a.savedAt)),
       ),
 
-      save: put,
+      save: (log) => writeLock.withPermits(1)(put(log)),
     };
 
     return service;

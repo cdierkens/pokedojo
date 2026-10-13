@@ -1,6 +1,6 @@
 import type { Deck, Game, SyncedLog } from "@pokedojo/types";
 
-import { Cause, Effect, Exit, Layer, Option } from "effect";
+import { Cause, Deferred, Effect, Exit, Fiber, Layer, Option } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { InMemoryWorkspaceStoreLayer } from "../workshop/in-memory-workspace-store.js";
@@ -210,6 +210,31 @@ describe("InMemorySyncedLogStore", () => {
     expect([assigned === "assigned", dismissed === "dismissed"].filter(Boolean)).toHaveLength(1);
     const record = Option.getOrNull(await Effect.runPromise(store.get("k1")));
     expect(record?.status === "assigned" ? sunk.length === 1 && record.gameId === "game-1" : sunk.length === 0).toBe(true);
+  });
+
+  it("serialises save and create with an in-flight assign", async () => {
+    const result = await Effect.runPromise(
+      Effect.gen(function* () {
+        const gate = yield* Deferred.make<void>();
+        const entered = yield* Deferred.make<void>();
+        const store = yield* makeInMemorySyncedLogStore(() =>
+          Effect.zipRight(Deferred.succeed(entered, undefined), Deferred.await(gate)),
+        );
+        yield* store.create(sampleLog("k1"));
+        const assigning = yield* Effect.fork(store.assign("k1", sampleGame()));
+        yield* Deferred.await(entered);
+        const saving = yield* Effect.fork(store.save({ ...sampleLog("k1", "dismissed"), rawLog: null }));
+        const creating = yield* Effect.fork(store.create(sampleLog("k2")));
+        yield* Effect.yieldNow();
+        const blocked = [Option.isNone(yield* Fiber.poll(saving)), Option.isNone(yield* Fiber.poll(creating))];
+        yield* Deferred.succeed(gate, undefined);
+        yield* Fiber.join(assigning);
+        yield* Fiber.join(saving);
+        yield* Fiber.join(creating);
+        return { blocked, k1: Option.getOrNull(yield* store.get("k1"))?.status };
+      }),
+    );
+    expect(result).toEqual({ blocked: [true, true], k1: "dismissed" });
   });
 
   it("writes assigned games into the in-memory WorkspaceStore when built as a Layer", async () => {
