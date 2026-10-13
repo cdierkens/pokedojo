@@ -12,7 +12,7 @@ import {
 import { Context, Effect, Layer, Option } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { type BackfillReport, backfillSyncedLogRecords, type WorkspaceStores } from "./backfill-records.js";
+import { BackfillFailure, type BackfillReport, backfillSyncedLogRecords, type WorkspaceStores } from "./backfill-records.js";
 import { battleLogKey } from "./log-key.js";
 
 const sampleGame = (id: string, rawLog: string): Game => ({
@@ -266,8 +266,9 @@ describe("backfillSyncedLogRecords", () => {
     );
     expect(counts(report)).toEqual({ duplicates: 0, failed: 2, recorded: 1, scanned: 2, skipped: 0, workspaces: 2 });
     expect(report.failures).toEqual([
-      { gameId: "a2", message: "down", uid: "uid-a" },
-      { gameId: null, message: "bad uid", uid: "uid-b" },
+      new BackfillFailure({ gameId: "a2", message: "down", uid: "uid-a" }),
+      new BackfillFailure({ gameId: null, message: "bad uid", uid: "uid-b" }),
     ]);
+    expect(report.failures.map((failure) => failure._tag)).toEqual(["BackfillFailure", "BackfillFailure"]);
   });
 });

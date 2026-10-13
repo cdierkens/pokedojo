@@ -92,7 +92,7 @@ export { ScenarioDocSchema, UserProgressDocSchema } from './schemas.js';
 export { ScopedDb, ScopedDbLayer, ScopedDbLive } from './scoped-db.js';
 export { MANUAL_FUNCTION_SEED } from './seed/card-functions-manual.js';
 export type { ManualFunctionSeed } from './seed/card-functions-manual.js';
-export { type BackfillFailure, type BackfillOptions, type BackfillReport, backfillSyncedLogRecords, type WorkspaceStores } from './tracker-sync/backfill-records.js';
+export { BackfillFailure, type BackfillOptions, type BackfillReport, backfillSyncedLogRecords, type WorkspaceStores } from './tracker-sync/backfill-records.js';
 export { battleLogKey } from './tracker-sync/log-key.js';
 export { makeFirestoreSyncedLogStore, SyncedLogStoreLayer, SyncedLogStoreLive } from './tracker-sync/synced-log-store-firestore.js';
 export { generateTrackerToken, hashTrackerToken, makeFirestoreTrackerTokenStore, TrackerTokenStoreLayer, TrackerTokenStoreLive } from './tracker-sync/tracker-token-store-firestore.js';

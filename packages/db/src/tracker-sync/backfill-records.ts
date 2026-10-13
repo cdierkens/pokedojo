@@ -10,20 +10,13 @@ import type { SyncedLogRecordResult, SyncedLogStoreError, WorkspaceStoreError } 
 import type { Game } from "@pokedojo/types";
 
 import { SyncedLogStore, WorkspaceDirectory, WorkspaceStore } from "@pokedojo/logic";
-import { Effect, Either, type Layer, Option, Ref } from "effect";
+import { Data, Effect, Either, type Layer, Option, Ref } from "effect";
 
 import { battleLogKey } from "./log-key.js";
 
 /** A Game whose log is already recorded against another Game. */
 export interface BackfillDuplicate {
   readonly gameId: string;
-  readonly uid: string;
-}
-
-/** `gameId` is null when the whole workspace failed (store build or game listing). */
-export interface BackfillFailure {
-  readonly gameId: null | string;
-  readonly message: string;
   readonly uid: string;
 }
 
@@ -52,6 +45,13 @@ export type WorkspaceStores = SyncedLogStore | WorkspaceStore;
 type GameOutcome = SyncedLogRecordResult;
 
 type WorkspaceReport = Omit<BackfillReport, "workspaces">;
+
+/** `gameId` is null when the whole workspace failed (store build or game listing). */
+export class BackfillFailure extends Data.TaggedError("BackfillFailure")<{
+  readonly gameId: null | string;
+  readonly message: string;
+  readonly uid: string;
+}> {}
 
 const WORKSPACE_CONCURRENCY = 2;
 const GAME_CONCURRENCY = 8;
@@ -106,7 +106,7 @@ const backfillWorkspace = (
     const { games, undecodable } = yield* workspace.listGames;
     const recordOne = (game: Game) =>
       (options.dryRun ? predictRecord(game, claimed) : logs.recordExistingGame(battleLogKey(game.rawLog), game)).pipe(
-        Effect.mapError((error): BackfillFailure => ({ gameId: game.id, message: error.message, uid })),
+        Effect.mapError((error) => new BackfillFailure({ gameId: game.id, message: error.message, uid })),
         Effect.map((outcome) => ({ gameId: game.id, outcome })),
         Effect.either,
       );
@@ -133,7 +133,7 @@ const backfillWorkspace = (
     };
   }).pipe(
     Effect.provide(options.storesFor(uid)),
-    Effect.mapError((error): BackfillFailure => ({ gameId: null, message: error.message, uid })),
+    Effect.mapError((error) => new BackfillFailure({ gameId: null, message: error.message, uid })),
   );
 
 // A failed workspace counts as one failure; the run carries on.
