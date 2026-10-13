@@ -177,6 +177,7 @@ It returns per-row outcomes. An unknown deck fails with `WorkshopNotFoundError`.
 - **Task 11:** no `HydrateFallback`/`PageSpinner`: the route has no `clientLoader`, so React Router would never render it. The SSR loader provides the data and `WorkspaceGate` covers the connecting state. A dev-server request confirmed `/toolbelt/workshop/inbox` resolves to `routes/toolbelt.workshop.inbox`, not `$deckId`.
 - **Task 12:** the callout has the title "Inbox (N)" and the body "Logs from PTCGL Tracker waiting for a deck." plus an "Open Inbox" link, rather than one combined line. It counts for any session (anonymous included). A count failure, including a store layer that can't be built, reads as 0.
 - **Task 13:** the E2E clicks the react-aria checkbox's label, because the visual box covers the hidden input. It was run with emulators started directly (not `scripts/e2e-local.sh`, which logs to `/tmp`) and without the ingest seed, which the `workshop` project doesn't need. On a cold dev server, the first run failed all three existing/extended workshop specs (a 500 and timeouts while Vite optimised dependencies). Once warm, the run went 4/4.
+- **Review fix 4 (backend):** `deleteDeck` deletes the deck doc first. If it then fails to delete the deck's games or versions, they stay in Firestore with no deck and nothing in the UI shows them. Accepted; cleaning up those orphans is tracked as a follow-up.
 
 ## Review fixes (backend)
 
@@ -196,3 +197,14 @@ Rejected findings:
 
 Gate: `pnpm lint && pnpm typecheck && pnpm test` green; db `test:integration` 35/35 against the emulator; workshop E2E 4/4 on a warm dev server.
 
+## Review fixes (UI)
+
+Each fix was test-first (RED, then GREEN), one commit each:
+
+1. `a27b3db6` fix(web): reuse the deck a new-deck Inbox assign created. After a successful `assign-new-deck`, the Deck select switches to the new deck (revalidation adds it to the options) and the name input clears. If the assign fails after `createDeck` succeeded, the failure carries `createdDeck: { id, name }`. An error status skips revalidation, so the page adds that deck to the options itself, selects it, and a retry posts `assign` to it instead of creating another. The test stub now answers with the route's status codes.
+2. `e2b8476c` fix(web): show a filing state instead of an empty Inbox while submitting. While any Inbox fetcher is busy and every row is hidden, the list area shows a `Spinner` with "Filing logs…" instead of the empty state and Connect CTA.
+3. `47173581` fix(web): give each Inbox row its own keyed side-pick fetcher (`inbox-pick-${logKey}`), so concurrent picks on different rows don't cancel each other. Rows are hidden for every in-flight fetcher (`useFetchers()`). A hidden or removed row unmounts its fetcher, so the page renders a `PickWatcher` for each picked key. The watcher keeps the fetcher alive and reports its settled result to the page. A new bulk assign clears the page's pick results.
+4. `4a61679e` fix(web): confirm successful Inbox side picks in the assigned callout. "Assigned N logs" counts bulk and pick results, with an "Open {deck}" link per deck.
+5. `afe61923` feat(ui): show a dash on an indeterminate Checkbox. A `Minus` icon shows through `group-data-[indeterminate]`, the box fills like a selected one, and the check is hidden. Adds a `Checkbox.test.tsx` and a `CheckboxIndeterminate` story.
+
+Gate: `pnpm lint && pnpm typecheck && pnpm test` green (web 474, ui 82); workshop E2E 4/4 on a warm dev server against the auth + firestore emulators.
