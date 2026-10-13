@@ -221,20 +221,6 @@ function InboxBody({ decks, rows }: InboxData) {
 
 const pickFetcherKey = (logKey: string) => `inbox-pick-${logKey}`;
 
-/** Keeps a row's pick fetcher alive after the row leaves the list, and reports its settled result. */
-function PickWatcher({
-  logKey,
-  onSettled,
-}: {
-  readonly logKey: string;
-  readonly onSettled: (logKey: string, result: InboxActionData | undefined) => void;
-}) {
-  const fetcher = useFetcher<InboxActionData>({ key: pickFetcherKey(logKey) });
-  const result = fetcher.state === "idle" ? fetcher.data : undefined;
-  useEffect(() => onSettled(logKey, result), [logKey, onSettled, result]);
-  return null;
-}
-
 function InboxRowItem({
   onPicked,
   onToggle,
@@ -314,6 +300,20 @@ function InboxRowItem({
   );
 }
 
+/** Keeps a row's pick fetcher alive after the row leaves the list, and reports its settled result. */
+function PickWatcher({
+  logKey,
+  onSettled,
+}: {
+  readonly logKey: string;
+  readonly onSettled: (logKey: string, result: InboxActionData | undefined) => void;
+}) {
+  const fetcher = useFetcher<InboxActionData>({ key: pickFetcherKey(logKey) });
+  const result = fetcher.state === "idle" ? fetcher.data : undefined;
+  useEffect(() => onSettled(logKey, result), [logKey, onSettled, result]);
+  return null;
+}
+
 const assignedDeckId = (result: InboxActionData | undefined): string | undefined => {
   if (result === undefined) return undefined;
   if (!result.ok) return result.createdDeck?.id;
@@ -343,12 +343,13 @@ function ResultCallouts({
   readonly picks: readonly InboxActionData[];
 }) {
   const pickFailure = picks.findLast((pick) => !pick.ok);
-  const assigned =
-    assignResult?.ok === true && assignResult.intent === "assign"
-      ? assignResult.outcomes.filter((outcome) => outcome._tag === "assigned").length
-      : 0;
-  const deckId = assignResult?.ok === true && assignResult.intent === "assign" ? assignResult.deckId : null;
-  const deckLabel = decks.find((deck) => deck.id === deckId)?.name ?? "deck";
+  const assignedByDeck = new Map<string, number>();
+  for (const result of [assignResult, ...picks]) {
+    if (result?.ok !== true || result.intent !== "assign") continue;
+    const count = result.outcomes.filter((outcome) => outcome._tag === "assigned").length;
+    if (count > 0) assignedByDeck.set(result.deckId, (assignedByDeck.get(result.deckId) ?? 0) + count);
+  }
+  const assigned = [...assignedByDeck.values()].reduce((sum, count) => sum + count, 0);
 
   return (
     <>
@@ -367,11 +368,15 @@ function ResultCallouts({
           {dismissResult.message}
         </Callout>
       ) : null}
-      {assigned > 0 && deckId !== null ? (
+      {assigned > 0 ? (
         <Callout title={`Assigned ${plural(assigned, "log")}`} variant="positive">
-          <Link className="font-medium text-brand hover:underline" to={`/toolbelt/workshop/${deckId}`}>
-            Open {deckLabel}
-          </Link>
+          <span className="flex flex-wrap gap-x-4 gap-y-1">
+            {[...assignedByDeck.keys()].map((deckId) => (
+              <Link className="font-medium text-brand hover:underline" key={deckId} to={`/toolbelt/workshop/${deckId}`}>
+                Open {decks.find((deck) => deck.id === deckId)?.name ?? "deck"}
+              </Link>
+            ))}
+          </span>
         </Callout>
       ) : null}
     </>

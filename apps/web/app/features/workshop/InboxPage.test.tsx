@@ -314,6 +314,25 @@ describe("InboxPage", () => {
       expect(screen.queryByText("Izunzun")).toBeNull();
     });
 
+    it("confirms a successful pick with the assigned count and a link to the deck", async () => {
+      let calls = 0;
+      const { user } = renderPage({}, {
+        respond: (entries) => {
+          calls += 1;
+          return calls > 1
+            ? succeed(entries)
+            : { deckId: "deck-2", intent: "assign", ok: true, outcomes: [{ _tag: "ambiguous", logKey: KEY_A, names: ["Izunzun", "cdierkens"] }] };
+        },
+      });
+      await select(user, /vs Izunzun/);
+      await user.selectOptions(screen.getByLabelText("Deck"), "deck-2");
+      await user.click(screen.getByRole("button", { name: "Assign" }));
+      await user.click(await screen.findByRole("button", { name: "cdierkens" }));
+
+      expect(await screen.findByText("Assigned 1 log")).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Open Gardevoir" })).toHaveAttribute("href", "/toolbelt/workshop/deck-2");
+    });
+
     it("keeps concurrent picks on different rows pending independently", async () => {
       const gates = new Map([KEY_A, KEY_B].map((key) => [key, deferred<InboxActionData>()] as const));
       let calls = 0;
@@ -351,6 +370,7 @@ describe("InboxPage", () => {
       await waitFor(() => expect(screen.queryByText("Izunzun")).toBeNull());
       expect(screen.queryByText("Mewtwo99")).toBeNull();
       expect(screen.queryByText("Which player were you?")).toBeNull();
+      expect(await screen.findByText("Assigned 2 logs")).toBeInTheDocument();
     });
 
     it("keeps the picker and shows the error when the pick fails", async () => {
