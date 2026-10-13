@@ -104,10 +104,15 @@ Tests cover every row of the paste table.
 - `mutations.ts`: `deleteGameAndRecord(gameId)` = `deleteGame`, then `findByGameId` → `dismissAssigned`. The Game goes first, so a failed delete never leaves a live Game with a dismissed record. A failed dismissal fails the mutation. The record then still points at a missing Game, which the next paste heals. `deleteGame` uses it. `deleteDeck` keeps the deck doc first, then runs it per Game with concurrency 4. Both now require `SyncedLogStore`, which `runMutation` already provides.
 - Tests: in memory + emulator for `dismissAssigned` (matching → dismissed; another Game, pending, dismissed, missing → not-assigned, untouched). Emulator race: `dismissAssigned` vs a re-paste leaves the record assigned to the new Game. `mutations.test.ts`: delete dismisses, and a re-paste recreates the Game; `deleteDeck` dismisses every record; a Game with no record deletes; a failing `dismissAssigned` fails `deleteGame` and `deleteDeck`.
 
-## Task 7: Recording imported Games
+## Task 7: Recording imported Games ✅
 **Files:** `apps/web/app/features/workshop/import-bundle.ts` (+test)
 **Behavior:** After each imported Game is saved, call `recordExistingGame(battleLogKey(game.rawLog), game)`. The import's `SyncedLogStore` requirement is wired the same way as Task 4.
 **Depends on:** Tasks 1, 3, 4
+
+**Pass 2:**
+- `importBundleEffect` now needs `SyncedLogStore | WorkspaceStore`, and `ImportBundleError` gains `SyncedLogStoreError`. Each `saveGame` is followed by `recordExistingGame(battleLogKey(game.rawLog), game)`, still in sequence.
+- The route's import action already runs through `runMutation`, which provides both stores. Its `onError` switch adds a `SyncedLogStoreError` case that maps to 503, alongside `WorkspaceStoreError`.
+- Tests (`import-bundle.test.ts`, on the in-memory stores): an imported Game gets an assigned `paste` record, and a re-import leaves it unchanged; a pending tracker record for the same log becomes assigned to the imported Game.
 
 ## Task 8: Adding the backfill ops command
 **Files:** `scripts/commands/tracker-sync-backfill.ts` (+ registration in `scripts/cli.ts`), test

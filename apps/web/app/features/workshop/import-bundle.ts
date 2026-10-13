@@ -1,11 +1,16 @@
-import type { DeckVersionMigrationError, WorkspaceStoreError } from "@pokedojo/logic";
+import type { DeckVersionMigrationError, SyncedLogStoreError, WorkspaceStoreError } from "@pokedojo/logic";
 import type { ParseResult } from "effect";
 
-import { migrateDeckVersion, WorkspaceStore } from "@pokedojo/logic";
+import { battleLogKey } from "@pokedojo/db";
+import { migrateDeckVersion, SyncedLogStore, WorkspaceStore } from "@pokedojo/logic";
 import { DeckSchema, GameSchema } from "@pokedojo/types";
 import { Data, Effect, Schema } from "effect";
 
-export type ImportBundleError = DeckVersionMigrationError | ParseResult.ParseError | WorkspaceStoreError;
+export type ImportBundleError =
+  | DeckVersionMigrationError
+  | ParseResult.ParseError
+  | SyncedLogStoreError
+  | WorkspaceStoreError;
 
 /** The uploaded backup was not JSON. */
 export class BundleSyntaxError extends Data.TaggedError("BundleSyntaxError")<{
@@ -38,10 +43,13 @@ export const parseBundleJson = (text: string): Effect.Effect<unknown, BundleSynt
 /**
  * Import a workshop backup bundle. Decodes the bundle, lazily migrates any
  * legacy text-only versions (decklistText) to the structured decklist, and
- * saves everything through the WorkspaceStore. Fails explicitly when a version
- * is malformed (migration is all-or-nothing).
+ * saves everything through the WorkspaceStore. Each imported Game gets a Synced
+ * log record, so a tracker post of the same log stays out of the Inbox. Fails
+ * explicitly when a version is malformed (migration is all-or-nothing).
  */
-export function importBundleEffect(raw: unknown): Effect.Effect<ImportSummary, ImportBundleError, WorkspaceStore> {
+export function importBundleEffect(
+  raw: unknown,
+): Effect.Effect<ImportSummary, ImportBundleError, SyncedLogStore | WorkspaceStore> {
   return Effect.gen(function* () {
     const bundle = yield* Schema.decodeUnknown(ExportBundle)(raw);
     const versions = yield* Effect.all(
@@ -49,6 +57,7 @@ export function importBundleEffect(raw: unknown): Effect.Effect<ImportSummary, I
     );
     yield* Effect.gen(function* () {
       const store = yield* WorkspaceStore;
+      const logs = yield* SyncedLogStore;
       for (const deck of bundle.decks) {
         yield* store.saveDeck(deck);
       }
@@ -57,6 +66,7 @@ export function importBundleEffect(raw: unknown): Effect.Effect<ImportSummary, I
       }
       for (const game of bundle.games) {
         yield* store.saveGame(game);
+        yield* logs.recordExistingGame(battleLogKey(game.rawLog), game);
       }
     });
     return {

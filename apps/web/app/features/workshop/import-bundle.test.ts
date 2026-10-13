@@ -1,5 +1,8 @@
-import { InMemoryWorkspaceStoreLayer, WorkspaceStore } from "@pokedojo/logic";
-import { Effect, Option } from "effect";
+import type { Game, SyncedLog } from "@pokedojo/types";
+
+import { battleLogKey } from "@pokedojo/db";
+import { InMemorySyncedLogStoreLayer, InMemoryWorkspaceStoreLayer, SyncedLogStore, WorkspaceStore } from "@pokedojo/logic";
+import { Effect, Layer, Option } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { importBundleEffect } from "./import-bundle";
@@ -57,6 +60,30 @@ const MODERN_BUNDLE = {
   ],
 };
 
+const Stores = InMemorySyncedLogStoreLayer.pipe(Layer.provideMerge(InMemoryWorkspaceStoreLayer));
+
+const RAW_LOG = "Setup\nme played Slowpoke to the Active Spot.\n";
+
+const GAME: Game = {
+  createdAt: 200,
+  deckId: "deck-1",
+  deckVersionId: "v1",
+  id: "game-1",
+  localPlayerName: "me",
+  opponentArchetype: null,
+  opponentArchetypeDetected: null,
+  opponentName: "Opponent",
+  rawLog: RAW_LOG,
+  summary: {
+    firstKnockoutBy: null,
+    knockoutsByPlayer: { opponent: 0, self: 0 },
+    prizesByPlayer: { opponent: 0, self: 0 },
+    totalEntries: 0,
+    turnCount: 0,
+    winner: null,
+  },
+};
+
 function runImportWithRead(raw: unknown) {
   return Effect.runPromise(
     Effect.gen(function* () {
@@ -64,7 +91,7 @@ function runImportWithRead(raw: unknown) {
       const store = yield* WorkspaceStore;
       const version = yield* store.getDeckVersion("v1");
       return { result, version };
-    }).pipe(Effect.provide(InMemoryWorkspaceStoreLayer)),
+    }).pipe(Effect.provide(Stores)),
   );
 }
 
@@ -96,5 +123,45 @@ describe("importBundleEffect", () => {
     if (Option.isSome(version)) {
       expect(version.value.decklist).toEqual(MODERN_BUNDLE.versions[0].decklist);
     }
+  });
+});
+describe("importBundleEffect — Synced log records", () => {
+  const BUNDLE = { ...MODERN_BUNDLE, games: [GAME] };
+  const recordAfter = (setup: Effect.Effect<unknown, unknown, SyncedLogStore>, imports: number) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        yield* setup;
+        for (let i = 0; i < imports; i += 1) yield* importBundleEffect(BUNDLE);
+        const logs = yield* SyncedLogStore;
+        return Option.getOrNull(yield* logs.get(battleLogKey(RAW_LOG)));
+      }).pipe(Effect.provide(Stores)),
+    );
+
+  it("records each imported game as an assigned paste record, once across re-imports", async () => {
+    expect(await recordAfter(Effect.void, 2)).toMatchObject({
+      gameId: "game-1",
+      origin: "paste",
+      rawLog: null,
+      status: "assigned",
+    });
+  });
+
+  it("assigns a pending record for an imported game's log, taking it out of the Inbox", async () => {
+    const pending: SyncedLog = {
+      appVersion: "1.4.0",
+      gameId: null,
+      id: battleLogKey(RAW_LOG),
+      origin: "tracker",
+      parseError: null,
+      playerName: "me",
+      preview: null,
+      rawLog: RAW_LOG,
+      receivedAt: 1,
+      savedAt: 1,
+      status: "pending",
+      tokenId: "token-1",
+    };
+    const record = await recordAfter(Effect.flatMap(SyncedLogStore, (logs) => logs.create(pending)), 1);
+    expect(record).toMatchObject({ gameId: "game-1", origin: "tracker", rawLog: null, status: "assigned" });
   });
 });

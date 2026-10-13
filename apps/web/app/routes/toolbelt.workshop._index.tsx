@@ -81,6 +81,7 @@ export async function action({ request }: ActionFunctionArgs) {
               return failure("unprocessable", "A deck version in that backup could not be read.");
             case "ParseError":
               return failure("unprocessable", "That file is not a PokeDojo workshop backup.");
+            case "SyncedLogStoreError":
             case "WorkspaceStoreError":
               return undefined;
           }
