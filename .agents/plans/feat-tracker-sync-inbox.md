@@ -67,10 +67,14 @@ It returns per-row outcomes. An unknown deck fails with `WorkshopNotFoundError`.
 - `mutations.ts`: export the existing `resolvePlayers` (row name, else `preview.localPlayerName`, is passed as the named side; it must be in the log or the row is `ambiguous`).
 - Tests (`assign-synced-logs.test.ts`, in-memory WorkspaceStore + SyncedLogStore Layers): version via `versionAt` and `createdAt = savedAt`; future `savedAt` clamped to now; no versions → `deck.currentVersionId`; row `localPlayerName` used; row name not in log → ambiguous; preview side used; no side → ambiguous, nothing written; assigned/dismissed/missing → not-assignable; unreadable and single-player logs → not-assignable; `assign` race (`not-pending`) → not-assignable; partial bulk keeps order and only writes the good row; unknown deck → `WorkshopNotFoundError`.
 
-## Task 6: Adding the `dismissSyncedLogs` mutation
+## Task 6: Adding the `dismissSyncedLogs` mutation ✅
 **Files:** `apps/web/app/features/workshop/assign-synced-logs.ts` (+test)
 **Behavior:** Set each pending record to `dismissed` with `rawLog: null`. Skip records that aren't pending and return the count of dismissed records.
 **Depends on:** Task 3
+
+**Pass 2:**
+- `assign-synced-logs.ts`: `export const dismissSyncedLogs = (logKeys: readonly string[]): Effect<number, SyncedLogStoreError, SyncedLogStore>` — dedupes keys, `get` then `save({ ...log, status: "dismissed", rawLog: null })` per pending record, sequentially.
+- Tests: dismisses pending (status + `rawLog: null`, leaves the Inbox) and returns the count; skips assigned/dismissed/missing; a repeated key counts once; empty input → 0.
 
 ## Task 7: Adding the `loadInbox` loader program
 **Files:** `apps/web/app/features/workshop/inbox-loader.ts` (+test)
@@ -115,3 +119,10 @@ It returns per-row outcomes. An unknown deck fails with `WorkshopNotFoundError`.
 **Files:** this plan, the spec (if deviations), `CONTEXT.md` if the Inbox wording drifts
 **Behavior:** Record deviations. Run `pnpm lint && pnpm typecheck && pnpm test`, the db `test:integration` and the E2E.
 **Depends on:** all
+
+## Deviations
+
+- **Task 3:** `makeInMemorySyncedLogStore` is now a function of a `saveGame` sink, and `InMemorySyncedLogStoreLayer` requires `WorkspaceStore`. The Task 3 commit stubbed the Firestore methods as `not implemented` failures so every commit typechecks; Task 4 replaced them.
+- **Task 4:** the WorkspaceStore Firestore impl has no game encoder (Games are written as-is with `set(game)`), so `assign` reuses the newly exported `workspaceDocRef` path helper instead. The transaction gates on the raw `status` field rather than decoding the whole record.
+- **Task 5:** `assignSyncedLogs` lives in `assign-synced-logs.ts` (the spec says `mutations.ts`); `mutations.ts` now exports `resolvePlayers`. A store failure fails the whole batch; rows assigned before it stay assigned.
+- **Task 6:** `dismissSyncedLogs` is `get` + `save`, not a transaction. An `assign` landing between the two would be overwritten to `dismissed` (the Game survives). Narrow window; close it with a conditional store op if it shows up.

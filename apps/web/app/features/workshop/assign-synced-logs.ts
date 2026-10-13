@@ -85,3 +85,20 @@ export const assignSyncedLogs = (args: {
     const context: AssignContext = { deck: deckOpt.value, now, profiles: args.profiles, versions };
     return yield* Effect.forEach(args.rows, (row) => assignRow(context, row));
   });
+
+/** Dismisses the pending logs among `logKeys`; returns how many were dismissed. */
+export const dismissSyncedLogs = (
+  logKeys: readonly string[],
+): Effect.Effect<number, SyncedLogStoreError, SyncedLogStore> =>
+  Effect.gen(function* () {
+    const logs = yield* SyncedLogStore;
+    const dismissed = yield* Effect.forEach(new Set(logKeys), (logKey) =>
+      Effect.gen(function* () {
+        const record = yield* logs.get(logKey);
+        if (Option.isNone(record) || record.value.status !== "pending") return false;
+        yield* logs.save({ ...record.value, rawLog: null, status: "dismissed" });
+        return true;
+      }),
+    );
+    return dismissed.filter(Boolean).length;
+  });

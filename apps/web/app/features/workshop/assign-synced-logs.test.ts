@@ -9,7 +9,7 @@ import {
 import { Cause, Effect, Exit, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { assignSyncedLogs } from "./assign-synced-logs";
+import { assignSyncedLogs, dismissSyncedLogs } from "./assign-synced-logs";
 
 const RAW_LOG = `Setup
 Opponent chose tails for the opening coin flip.
@@ -271,5 +271,35 @@ describe("assignSyncedLogs", () => {
     expect(Exit.isFailure(exit) && Cause.isFailType(exit.cause) ? exit.cause.error._tag : null).toBe(
       "WorkshopNotFoundError",
     );
+  });
+});
+
+describe("dismissSyncedLogs", () => {
+  it("dismisses pending logs, clears their raw log and skips the rest", async () => {
+    const result = await run(
+      Effect.gen(function* () {
+        yield* seed({
+          logs: [
+            syncedLog("p1"),
+            syncedLog("p2"),
+            syncedLog("a1", { gameId: "game-0", rawLog: null, status: "assigned" }),
+            syncedLog("d1", { rawLog: null, status: "dismissed" }),
+          ],
+        });
+        const count = yield* dismissSyncedLogs(["p1", "p1", "a1", "d1", "missing", "p2"]);
+        const logs = yield* SyncedLogStore;
+        const p1 = yield* logs.get("p1");
+        const a1 = yield* logs.get("a1");
+        return { a1, count, p1, ...(yield* state) };
+      }),
+    );
+    expect(result.count).toBe(2);
+    expect(result.pending).toHaveLength(0);
+    expect(result.p1).toMatchObject({ value: { rawLog: null, status: "dismissed" } });
+    expect(result.a1).toMatchObject({ value: { gameId: "game-0", status: "assigned" } });
+  });
+
+  it("returns 0 for no keys", async () => {
+    expect(await run(dismissSyncedLogs([]))).toBe(0);
   });
 });
