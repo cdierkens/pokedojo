@@ -139,10 +139,16 @@ It returns per-row outcomes. An unknown deck fails with `WorkshopNotFoundError`.
 - No `HydrateFallback`: there's no `clientLoader`, so React Router never renders it; `WorkspaceGate` covers the connecting state.
 - Test `features/workshop/inbox-route.test.ts`: flag off → 404 (loader + action); guest → empty; signed-in lists pending rows; assign moves a log into the deck; dismiss; cross-site → 403; no session → 401; synced-log store down → loader 503, action `unavailable` 503. The `$deckId` collision is checked with a dev-server request in Task 14 (static segments outrank dynamic ones).
 
-## Task 12: Adding the "Inbox (N)" callout to the workshop index
+## Task 12: Adding the "Inbox (N)" callout to the workshop index ✅
 **Files:** `apps/web/app/routes/toolbelt.workshop._index.tsx`, `features/workshop/loaders.ts` (+test)
 **Behavior:** When the flag is on and `countPending > 0`, the index shows a `Callout` "Inbox (N) — logs from PTCGL Tracker waiting for a deck" linking to the Inbox. Flag off or N = 0 shows nothing.
 **Depends on:** Task 11
+
+**Pass 2:**
+- `loaders.ts`: `countInbox<E>(store: Layer<SyncedLogStore, E>): Effect<number, never>` — `countPending`, and any store or layer failure logs a warning and answers 0.
+- `InboxCallout.tsx`: `InboxCallout({count})` renders nothing at 0, otherwise a `Callout` "Inbox (N)" with "Logs from PTCGL Tracker waiting for a deck." and an "Open Inbox" link.
+- Index `loader` adds `inboxCount`: 0 for a guest or with the flag off; otherwise `countInbox(SyncedLogStoreLive(uid))`.
+- Tests: `loaders.test.ts` (counts pending; failing layer → 0; failing `countPending` → 0); `InboxCallout.test.tsx` (0 → nothing; 3 → title + link to `/toolbelt/workshop/inbox`); `workshop-index-route.test.ts` (flag off → 0 with no store read; flag on → N; store down → 0 and decks still load; guest → 0).
 
 ## Task 13: Extending the E2E
 **Files:** `apps/web/e2e/tracker-sync.spec.ts`
