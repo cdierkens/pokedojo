@@ -322,8 +322,10 @@ includes Games whose deck is gone). It runs 2 workspaces and 8 log groups at a t
   Undecodable Game docs are dropped by `decode.ts` with a warning and counted, never scanned.
   A per-Game or per-workspace failure is counted and listed on stderr; the run never aborts on
   one, and exits 1 if any failed.
-- **Target banner.** Before a real (non-dry) run it prints `Writing to project=<id> via emulator <host>`
-  or `via REAL Firestore`, so the operator sees the target before anything is written.
+- **Target banner.** Every run first prints one line, `Writing to project=<id> database=<db> via
+  emulator <host>` (or `via REAL Firestore`; a dry run says `[dry-run] Reading from`), so the operator
+  sees the target before anything is read or written. Project and database come from
+  `firestoreProjectId()` and `firestoreDatabaseId()`, the resolvers `getDb` uses. There is no `--yes` prompt.
 
 ## Inbox — `/toolbelt/workshop/inbox`
 

@@ -16,7 +16,7 @@ export { FirestoreClient, FirestoreClientLive } from './firestore-client.js';
 export type { FirestoreClient as FirestoreClientType } from './firestore-client.js';
 export { WAITLIST_COLLECTION } from './firestore.js';
 export type { UserDoc } from './firestore.js';
-export { addToWaitlist, firestoreProjectId, listWaitlistEmails, ListWaitlistError } from './firestore.js';
+export { addToWaitlist, firestoreDatabaseId, firestoreProjectId, listWaitlistEmails, ListWaitlistError } from './firestore.js';
 export { VertexAiError, VertexAiLive, VertexParseError } from './llm/vertex.js';
 export { VertexAiService } from './llm/vertex.js';
 export type { VertexModel } from './llm/vertex.js';

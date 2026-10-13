@@ -5,11 +5,12 @@
  *   pnpm ops tracker-sync backfill-records [--dry-run] [--uid <uid>]
  *
  * Targets whatever Firestore the env points at (FIRESTORE_EMULATOR_HOST for local).
- * A real run prints the project and emulator host (or "REAL Firestore") first.
+ * Every run first prints the project, database and emulator host (or "REAL Firestore").
  */
 import { Command, Options } from "@effect/cli";
 import {
   backfillSyncedLogRecords,
+  firestoreDatabaseId,
   firestoreProjectId,
   SyncedLogStoreLive,
   WorkspaceDirectoryLive,
@@ -17,12 +18,14 @@ import {
 } from "@pokedojo/db";
 import { Effect, Layer } from "effect";
 
-/** Prints which Firestore a real (writing) run will hit before it writes anything. */
-const announceTarget = Effect.sync(() => {
-  const emulatorHost = process.env.FIRESTORE_EMULATOR_HOST;
-  const target = emulatorHost === undefined || emulatorHost === "" ? "REAL Firestore" : `emulator ${emulatorHost}`;
-  process.stdout.write(`Writing to project=${firestoreProjectId()} via ${target}\n`);
-});
+/** Prints which Firestore the run will hit before it reads or writes anything. */
+const announceTarget = (dryRun: boolean) =>
+  Effect.sync(() => {
+    const emulatorHost = process.env.FIRESTORE_EMULATOR_HOST;
+    const target = emulatorHost === undefined || emulatorHost === "" ? "REAL Firestore" : `emulator ${emulatorHost}`;
+    const verb = dryRun ? "[dry-run] Reading from" : "Writing to";
+    process.stdout.write(`${verb} project=${firestoreProjectId()} database=${firestoreDatabaseId()} via ${target}\n`);
+  });
 
 const dryRunOption = Options.boolean("dry-run").pipe(
   Options.withDefault(false),
@@ -37,7 +40,7 @@ const uidOption = Options.text("uid").pipe(
 const backfillCommand = Command.make("backfill-records", { dryRun: dryRunOption, uid: uidOption }).pipe(
   Command.withDescription("Record a synced log for every existing Game so later syncs see them as duplicates"),
   Command.withHandler(({ dryRun, uid }) =>
-    (dryRun ? Effect.void : announceTarget).pipe(
+    announceTarget(dryRun).pipe(
       Effect.zipRight(
         backfillSyncedLogRecords({
           dryRun,
