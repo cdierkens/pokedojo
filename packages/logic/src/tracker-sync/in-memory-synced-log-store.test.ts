@@ -4,9 +4,9 @@ import { Cause, Deferred, Effect, Exit, Fiber, Layer, Option } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { InMemoryWorkspaceStoreLayer } from "../workshop/in-memory-workspace-store.js";
-import { WorkspaceStore, WorkspaceStoreError } from "../workshop/workspace-store.js";
+import { WorkspaceStore, WorkspaceStoreError, type WorkspaceStoreService } from "../workshop/workspace-store.js";
 import { InMemorySyncedLogStoreLayer, makeInMemorySyncedLogStore } from "./in-memory-synced-log-store.js";
-import { MAX_PENDING_SYNCED_LOGS, pastedSyncedLog, SyncedLogStore } from "./synced-log-store.js";
+import { MAX_PENDING_SYNCED_LOGS, pastedSyncedLog, SyncedLogStore, type SyncedLogStoreService } from "./synced-log-store.js";
 
 const sampleLog = (id: string, status: SyncedLog["status"] = "pending", savedAt = 1_000): SyncedLog => ({
   appVersion: "1.4.0",
@@ -391,3 +391,49 @@ describe("InMemorySyncedLogStore.pasteAssign", () => {
     expect(out).toHaveLength(1);
   });
 });
+
+describe("InMemorySyncedLogStore.recordExistingGame", () => {
+  const record = (setup: (logs: SyncedLogStoreService, workspace: WorkspaceStoreService) => Effect.Effect<unknown, unknown>) =>
+    runWithWorkspace(
+      Effect.gen(function* () {
+        const logs = yield* SyncedLogStore;
+        const workspace = yield* WorkspaceStore;
+        yield* setup(logs, workspace);
+        const first = yield* logs.recordExistingGame("k1", sampleGame("game-1"));
+        const second = yield* logs.recordExistingGame("k1", sampleGame("game-1"));
+        const games = yield* workspace.listGamesForDeck("deck-1");
+        return { first, games, record: Option.getOrNull(yield* logs.get("k1")), second };
+      }),
+    );
+
+  it("creates a paste record when the key is new, then skips on a re-run", async () => {
+    const out = await record(() => Effect.void);
+    expect([out.first, out.second]).toEqual(["recorded", "skipped"]);
+    expect(out.record).toEqual(pastedSyncedLog("k1", sampleGame("game-1"), 1_000));
+    expect(out.games).toHaveLength(0);
+  });
+
+  it.each(["pending", "dismissed"] as const)("assigns a %s record to the game", async (status) => {
+    const out = await record((logs) => logs.create(sampleLog("k1", status)));
+    expect([out.first, out.second]).toEqual(["recorded", "skipped"]);
+    expect(out.record).toMatchObject({ gameId: "game-1", origin: "tracker", rawLog: null, status: "assigned" });
+  });
+
+  it("skips a record assigned to another game that exists", async () => {
+    const out = await record((logs, workspace) =>
+      Effect.zipRight(
+        workspace.saveGame(sampleGame("game-other")),
+        logs.create({ ...sampleLog("k1", "assigned"), gameId: "game-other", rawLog: null }),
+      ),
+    );
+    expect([out.first, out.second]).toEqual(["skipped", "skipped"]);
+    expect(out.record?.gameId).toBe("game-other");
+  });
+
+  it("re-points a record assigned to a game that is gone", async () => {
+    const out = await record((logs) => logs.create({ ...sampleLog("k1", "assigned"), gameId: "game-gone", rawLog: null }));
+    expect([out.first, out.second]).toEqual(["recorded", "skipped"]);
+    expect(out.record?.gameId).toBe("game-1");
+  });
+});
+

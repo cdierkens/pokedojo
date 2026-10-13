@@ -7,7 +7,8 @@
  * point: Firestore `create()` fails with ALREADY_EXISTS, mapped to "exists".
  * `assign` and `dismiss` re-check `pending` inside a transaction; `assign`
  * also re-checks the Game's deck there. `pasteAssign` reads the record, the
- * deck and the linked Game in one transaction.
+ * deck and the linked Game in one transaction; `recordExistingGame` reads the
+ * record and the linked Game in one.
  */
 import type { Firestore } from "@google-cloud/firestore";
 import type {
@@ -15,6 +16,7 @@ import type {
   SyncedLogCreateResult,
   SyncedLogDismissResult,
   SyncedLogPasteResult,
+  SyncedLogRecordResult,
   SyncedLogStoreService,
 } from "@pokedojo/logic";
 import type { SyncedLog } from "@pokedojo/types";
@@ -61,6 +63,7 @@ const rejectedStore = (uid: string): SyncedLogStoreService => {
     get: () => rejected,
     listPending: rejected,
     pasteAssign: () => rejected,
+    recordExistingGame: () => rejected,
     save: () => rejected,
   };
 };
@@ -169,6 +172,25 @@ export function makeFirestoreSyncedLogStore(db: Firestore, uid: string): SyncedL
           }),
         "pasteAssign failed",
       ).pipe(span("pasteAssign", logKey)),
+
+    recordExistingGame: (logKey, game) =>
+      wrap(
+        () =>
+          db.runTransaction(async (tx) => {
+            const ref = col.doc(logKey);
+            const snap = await tx.get(ref);
+            const linkedGameId: unknown = snap.get("status") === "assigned" ? snap.get("gameId") : null;
+            if (linkedGameId === game.id) return "skipped" satisfies SyncedLogRecordResult;
+            if (typeof linkedGameId === "string") {
+              const linked = await tx.get(workspaceDocRef(db, uid, "games", linkedGameId));
+              if (linked.exists) return "skipped" satisfies SyncedLogRecordResult;
+            }
+            if (snap.exists) tx.update(ref, { gameId: game.id, rawLog: null, status: "assigned" });
+            else tx.set(ref, pastedSyncedLog(logKey, game, game.createdAt));
+            return "recorded" satisfies SyncedLogRecordResult;
+          }),
+        "recordExistingGame failed",
+      ).pipe(span("recordExistingGame", logKey)),
 
     save: (log) => wrap(() => col.doc(log.id).set(log), "save failed").pipe(Effect.asVoid, span("save", log.id)),
   };

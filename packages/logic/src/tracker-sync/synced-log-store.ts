@@ -12,6 +12,9 @@ import { Context, Data, type Effect, type Option } from "effect";
 /** `deck-missing`: the Game's deck is gone, so nothing was written. */
 export type SyncedLogAssignResult = "assigned" | "deck-missing" | "not-pending";
 
+/** `skipped`: the record already points at a Game that exists. */
+export type SyncedLogRecordResult = "recorded" | "skipped";
+
 export type SyncedLogCreateResult = "created" | "exists";
 
 export type SyncedLogDismissResult = "dismissed" | "not-pending";
@@ -47,6 +50,11 @@ export interface SyncedLogStoreService {
     game: Game,
     meta: SyncedLogPasteMeta,
   ) => Effect.Effect<SyncedLogPasteResult, SyncedLogStoreError>;
+  /**
+   * Points the record at an already-written `game` (creating a `paste` one if needed), atomically.
+   * Writes no Game; skips a record already assigned to a Game that exists.
+   */
+  readonly recordExistingGame: (logKey: string, game: Game) => Effect.Effect<SyncedLogRecordResult, SyncedLogStoreError>;
   readonly save: (log: SyncedLog) => Effect.Effect<void, SyncedLogStoreError>;
 }
 

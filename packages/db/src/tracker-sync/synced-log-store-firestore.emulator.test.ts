@@ -318,3 +318,51 @@ describeEmulator("Firestore SyncedLogStore.pasteAssign (emulator)", () => {
     expect(await recordOf(uid, "k1")).toMatchObject({ gameId: games.docs[0]?.id, status: "assigned" });
   }, 20_000);
 });
+
+describeEmulator("Firestore SyncedLogStore.recordExistingGame (emulator)", () => {
+  const recordTwice = async (name: string, setup: (uid: string) => Promise<unknown>) => {
+    const uid = uidFor(name);
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await setup(uid);
+    const first = await Effect.runPromise(store.recordExistingGame("k1", sampleGame("game-1")));
+    const second = await Effect.runPromise(store.recordExistingGame("k1", sampleGame("game-1")));
+    return { first, games: (await gamesOf(uid).get()).size, record: await recordOf(uid, "k1"), second };
+  };
+
+  it("creates a paste record when the key is new, then skips on a re-run", async () => {
+    const out = await recordTwice("record-new", async () => undefined);
+    expect([out.first, out.second]).toEqual(["recorded", "skipped"]);
+    expect(out.record).toEqual(pastedSyncedLog("k1", sampleGame("game-1"), 1_000));
+    expect(out.games).toBe(0);
+  });
+
+  it.each(["pending", "dismissed"] as const)("assigns a %s record to the game", async (status) => {
+    const out = await recordTwice(`record-${status}`, (uid) =>
+      Effect.runPromise(makeFirestoreSyncedLogStore(db, uid).create(sampleLog("k1", status))),
+    );
+    expect([out.first, out.second]).toEqual(["recorded", "skipped"]);
+    expect(out.record).toMatchObject({ gameId: "game-1", origin: "tracker", rawLog: null, status: "assigned" });
+  });
+
+  it("skips a record assigned to another game that exists", async () => {
+    const out = await recordTwice("record-other", async (uid) => {
+      await gamesOf(uid).doc("game-other").set(sampleGame("game-other"));
+      await Effect.runPromise(
+        makeFirestoreSyncedLogStore(db, uid).create({ ...sampleLog("k1", "assigned"), gameId: "game-other", rawLog: null }),
+      );
+    });
+    expect([out.first, out.second]).toEqual(["skipped", "skipped"]);
+    expect(out.record?.gameId).toBe("game-other");
+  });
+
+  it("re-points a record assigned to a game that is gone", async () => {
+    const out = await recordTwice("record-gone", (uid) =>
+      Effect.runPromise(
+        makeFirestoreSyncedLogStore(db, uid).create({ ...sampleLog("k1", "assigned"), gameId: "game-gone", rawLog: null }),
+      ),
+    );
+    expect([out.first, out.second]).toEqual(["recorded", "skipped"]);
+    expect(out.record?.gameId).toBe("game-1");
+  });
+});
+

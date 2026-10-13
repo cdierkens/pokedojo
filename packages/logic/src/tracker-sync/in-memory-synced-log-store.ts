@@ -8,6 +8,7 @@ import type {
   SyncedLogCreateResult,
   SyncedLogDismissResult,
   SyncedLogPasteResult,
+  SyncedLogRecordResult,
   SyncedLogStoreService,
 } from "./synced-log-store.js";
 
@@ -109,6 +110,24 @@ export const makeInMemorySyncedLogStore = (
                 : { ...current, gameId: game.id, rawLog: null, status: "assigned" },
             );
             return { _tag: "assigned" } satisfies SyncedLogPasteResult;
+          }),
+        ),
+
+      recordExistingGame: (logKey, game) =>
+        writeLock.withPermits(1)(
+          Effect.gen(function* () {
+            const current = Option.getOrNull(yield* get(logKey));
+            const linkedGameId = current?.status === "assigned" ? current.gameId : null;
+            if (linkedGameId === game.id) return "skipped" satisfies SyncedLogRecordResult;
+            if (linkedGameId !== null && (yield* lift("recordExistingGame: game read failed")(gameExists(linkedGameId)))) {
+              return "skipped" satisfies SyncedLogRecordResult;
+            }
+            yield* put(
+              current === null
+                ? pastedSyncedLog(logKey, game, game.createdAt)
+                : { ...current, gameId: game.id, rawLog: null, status: "assigned" },
+            );
+            return "recorded" satisfies SyncedLogRecordResult;
           }),
         ),
 

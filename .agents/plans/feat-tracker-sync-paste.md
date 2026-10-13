@@ -38,7 +38,7 @@ In Firestore it runs as one transaction, so it can't race a concurrent tracker P
 - Firestore: one `runTransaction`. `tx.getAll(record, deck)`, then `tx.get(games/{gameId})` only for an assigned record. Then `tx.set(game)`, and either `tx.update` on the record or `tx.set` of a new one.
 - Tests (in-memory + emulator): none → Game and paste record; pending → assigned with `rawLog` null, keeps `origin: "tracker"`; dismissed → assigned; assigned → `duplicate`, no write; assigned with its Game missing → heals; deck missing → `deck-missing`, no write. Emulator races: paste vs tracker `create` (one Game, assigned record), and paste vs Inbox `assign` (one Game).
 
-## Task 3: Adding `SyncedLogStore.recordExistingGame`
+## Task 3: Adding `SyncedLogStore.recordExistingGame` ✅
 **Files:** same as Task 2
 **Behavior:** `recordExistingGame(logKey, game)` records a Game that's already written (used by import and backfill). It returns `recorded` or `skipped`:
 - **No record:** create a `paste`/`assigned` record.
@@ -47,6 +47,12 @@ In Firestore it runs as one transaction, so it can't race a concurrent tracker P
 
 Transactional, and safe to re-run.
 **Depends on:** none
+
+**Pass 2:**
+- `synced-log-store.ts`: `SyncedLogRecordResult = "recorded" | "skipped"`; `recordExistingGame(logKey, game): Effect<SyncedLogRecordResult, SyncedLogStoreError>`. A new record is `pastedSyncedLog(logKey, game, game.createdAt)`, so the call needs no clock and stays deterministic for backfill re-runs. It writes no Game and doesn't check the deck.
+- An assigned record is `skipped` when it already points at `game.id` or at another Game that exists. Like `pasteAssign`, a record whose Game is gone (or whose `gameId` is null) is re-pointed (`recorded`), so backfill heals it.
+- In memory: under `writeLock`, using `gameExists`. Firestore: one transaction (`tx.get` record, then `tx.get` the linked Game only when it's another id).
+- Tests (in-memory + emulator): none → paste record; pending/dismissed → assigned with `rawLog` null; assigned to the same Game → skipped; assigned to another existing Game → skipped, unchanged; assigned to a missing Game → re-pointed; a second run → skipped; no Game written.
 
 ## Task 4: Adding the `duplicate` outcome to `addGame`
 **Files:** `apps/web/app/features/workshop/mutations.ts` (+test), and the layer wiring in `run-effect` / route so `runMutation` also provides `SyncedLogStore`
