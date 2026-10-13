@@ -19,7 +19,7 @@ const CRYPTO: TrackerTokenCrypto = {
 };
 
 const tokens = await Effect.runPromise(makeInMemoryTrackerTokenStore(CRYPTO));
-const logs = await Effect.runPromise(makeInMemorySyncedLogStore);
+const logs = await Effect.runPromise(makeInMemorySyncedLogStore(() => Effect.void));
 
 vi.mock("@pokedojo/db", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@pokedojo/db")>();

@@ -22,10 +22,15 @@ Out of scope (Slice 3): `addGame` duplicate outcome, delete dismissing the recor
 - `mutations.ts`: `export interface BuildGameFromLogArgs { createdAt: number; deck: Deck; deckVersionId: string; localPlayerName: string; opponentName: string; profiles: readonly ArchetypeDetectionProfile[]; rawLog: string }` and `export const buildGameFromLog = (args): Effect.Effect<Game, UnmatchedBattleLogLineError>` (pure apart from id minting; no store write). `addGame` calls it with `deck.currentVersionId` and `now`.
 - Tests (`mutations.test.ts` → `describe("buildGameFromLog")`): builds a Game with the given version/createdAt/side, derived summary, `opponentArchetype: null`, a `game-` id, and saves nothing; fails with `UnmatchedBattleLogLineError` on an unreadable log. Existing `addGame` tests unchanged.
 
-## Task 3: Extending the `SyncedLogStore` interface and the in-memory store
+## Task 3: Extending the `SyncedLogStore` interface and the in-memory store ✅
 **Files:** `packages/logic/src/tracker-sync/synced-log-store.ts`, `in-memory-synced-log-store.ts` (+test)
 **Behavior:** Add `listPending` (newest `savedAt` first), `findByGameId`, `save`, and `assign(logKey, game)`. `assign` returns `"assigned" | "not-pending"`, writes the Game through an injected sink, and sets `status: assigned, gameId, rawLog: null`. The in-memory store wires the sink to the in-memory WorkspaceStore so tests see the Game.
 **Depends on:** none
+
+**Pass 2:**
+- `synced-log-store.ts`: `export type SyncedLogAssignResult = "assigned" | "not-pending"`; `SyncedLogStoreService` gains `listPending: Effect<readonly SyncedLog[], SyncedLogStoreError>`, `findByGameId: (gameId) => Effect<Option<SyncedLog>, SyncedLogStoreError>`, `save: (log) => Effect<void, SyncedLogStoreError>`, `assign: (logKey, game: Game) => Effect<SyncedLogAssignResult, SyncedLogStoreError>`.
+- `in-memory-synced-log-store.ts`: `export type InMemoryGameSink = (game: Game) => Effect<void, WorkspaceStoreError>`; `makeInMemorySyncedLogStore(saveGame: InMemoryGameSink): Effect<SyncedLogStoreService>` (was a bare Effect; `assign` serialised by a 1-permit semaphore, sink errors → `SyncedLogStoreError`, record untouched); `InMemorySyncedLogStoreLayer: Layer<SyncedLogStore, never, WorkspaceStore>` sinks into `WorkspaceStore.saveGame`. Callers in `apps/web/app/features/tracker-sync/*.test.ts` pass `() => Effect.void`; `brokenStore` gains the new methods.
+- Tests (`in-memory-synced-log-store.test.ts`): `listPending` only pending, newest `savedAt` first; `findByGameId` hit/miss; `save` upserts; `assign` pending → "assigned", sink gets the Game, record `assigned`/`gameId`/`rawLog: null`; assign on assigned/dismissed/missing → "not-pending", sink not called; concurrent assigns → exactly one "assigned", one sink call; sink failure → `SyncedLogStoreError`, record stays pending; Layer + `InMemoryWorkspaceStoreLayer` → Game readable via `WorkspaceStore.getGame`.
 
 ## Task 4: Implementing the Firestore `SyncedLogStore` additions
 **Files:** `packages/db/src/tracker-sync/synced-log-store-firestore.ts` (+emulator test)

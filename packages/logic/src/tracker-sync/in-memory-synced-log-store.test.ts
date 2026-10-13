@@ -1,12 +1,14 @@
-import type { SyncedLog } from "@pokedojo/types";
+import type { Game, SyncedLog } from "@pokedojo/types";
 
-import { Effect, Option } from "effect";
+import { Cause, Effect, Exit, Layer, Option } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { makeInMemorySyncedLogStore } from "./in-memory-synced-log-store.js";
-import { MAX_PENDING_SYNCED_LOGS } from "./synced-log-store.js";
+import { InMemoryWorkspaceStoreLayer } from "../workshop/in-memory-workspace-store.js";
+import { WorkspaceStore, WorkspaceStoreError } from "../workshop/workspace-store.js";
+import { InMemorySyncedLogStoreLayer, makeInMemorySyncedLogStore } from "./in-memory-synced-log-store.js";
+import { MAX_PENDING_SYNCED_LOGS, SyncedLogStore } from "./synced-log-store.js";
 
-const sampleLog = (id: string, status: SyncedLog["status"] = "pending"): SyncedLog => ({
+const sampleLog = (id: string, status: SyncedLog["status"] = "pending", savedAt = 1_000): SyncedLog => ({
   appVersion: "1.4.0",
   gameId: null,
   id,
@@ -16,14 +18,44 @@ const sampleLog = (id: string, status: SyncedLog["status"] = "pending"): SyncedL
   preview: null,
   rawLog: "Setup\n",
   receivedAt: 2_000,
-  savedAt: 1_000,
+  savedAt,
   status,
   tokenId: "token-1",
 });
 
+const sampleGame = (id = "game-1"): Game => ({
+  createdAt: 1_000,
+  deckId: "deck-1",
+  deckVersionId: "version-1",
+  id,
+  localPlayerName: "cdierkens",
+  opponentArchetype: null,
+  opponentArchetypeDetected: null,
+  opponentName: "Kingofslowbros",
+  rawLog: "Setup\n",
+  summary: {
+    firstKnockoutBy: null,
+    knockoutsByPlayer: { opponent: 0, self: 0 },
+    prizesByPlayer: { opponent: 0, self: 0 },
+    totalEntries: 0,
+    turnCount: 0,
+    winner: null,
+  },
+});
+
+const noSink = () => Effect.void;
+
+const recordingStore = async () => {
+  const sunk: Game[] = [];
+  const store = await Effect.runPromise(
+    makeInMemorySyncedLogStore((game) => Effect.sync(() => void sunk.push(game))),
+  );
+  return { store, sunk };
+};
+
 describe("InMemorySyncedLogStore", () => {
   it("creates once and reports exists on the second create", async () => {
-    const store = await Effect.runPromise(makeInMemorySyncedLogStore);
+    const store = await Effect.runPromise(makeInMemorySyncedLogStore(noSink));
     expect(await Effect.runPromise(store.create(sampleLog("k1")))).toBe("created");
     expect(await Effect.runPromise(store.create({ ...sampleLog("k1"), playerName: "other" }))).toBe("exists");
     const stored = await Effect.runPromise(store.get("k1"));
@@ -31,12 +63,12 @@ describe("InMemorySyncedLogStore", () => {
   });
 
   it("returns none for an unknown key", async () => {
-    const store = await Effect.runPromise(makeInMemorySyncedLogStore);
+    const store = await Effect.runPromise(makeInMemorySyncedLogStore(noSink));
     expect(Option.isNone(await Effect.runPromise(store.get("missing")))).toBe(true);
   });
 
   it("counts only pending logs", async () => {
-    const store = await Effect.runPromise(makeInMemorySyncedLogStore);
+    const store = await Effect.runPromise(makeInMemorySyncedLogStore(noSink));
     await Effect.runPromise(store.create(sampleLog("p1")));
     await Effect.runPromise(store.create(sampleLog("p2")));
     await Effect.runPromise(store.create(sampleLog("d1", "dismissed")));
@@ -45,13 +77,98 @@ describe("InMemorySyncedLogStore", () => {
   });
 
   it("builds an independent store per run", async () => {
-    const first = await Effect.runPromise(makeInMemorySyncedLogStore);
-    const second = await Effect.runPromise(makeInMemorySyncedLogStore);
+    const first = await Effect.runPromise(makeInMemorySyncedLogStore(noSink));
+    const second = await Effect.runPromise(makeInMemorySyncedLogStore(noSink));
     await Effect.runPromise(first.create(sampleLog("k1")));
     expect(Option.isNone(await Effect.runPromise(second.get("k1")))).toBe(true);
   });
 
   it("caps the Inbox at 500 pending logs", () => {
     expect(MAX_PENDING_SYNCED_LOGS).toBe(500);
+  });
+
+  it("lists only pending logs, newest savedAt first", async () => {
+    const store = await Effect.runPromise(makeInMemorySyncedLogStore(noSink));
+    await Effect.runPromise(store.create(sampleLog("old", "pending", 100)));
+    await Effect.runPromise(store.create(sampleLog("new", "pending", 300)));
+    await Effect.runPromise(store.create(sampleLog("mid", "pending", 200)));
+    await Effect.runPromise(store.create(sampleLog("gone", "dismissed", 400)));
+    const pending = await Effect.runPromise(store.listPending);
+    expect(pending.map((log) => log.id)).toEqual(["new", "mid", "old"]);
+  });
+
+  it("finds a log by its game id", async () => {
+    const store = await Effect.runPromise(makeInMemorySyncedLogStore(noSink));
+    await Effect.runPromise(store.create({ ...sampleLog("a1", "assigned"), gameId: "game-9", rawLog: null }));
+    expect(Option.getOrNull(await Effect.runPromise(store.findByGameId("game-9")))?.id).toBe("a1");
+    expect(Option.isNone(await Effect.runPromise(store.findByGameId("game-0")))).toBe(true);
+  });
+
+  it("saves over an existing log", async () => {
+    const store = await Effect.runPromise(makeInMemorySyncedLogStore(noSink));
+    await Effect.runPromise(store.create(sampleLog("k1")));
+    await Effect.runPromise(store.save({ ...sampleLog("k1", "dismissed"), rawLog: null }));
+    expect(Option.getOrNull(await Effect.runPromise(store.get("k1")))).toMatchObject({ rawLog: null, status: "dismissed" });
+  });
+
+  it("assigns a pending log: writes the game and clears the raw log", async () => {
+    const { store, sunk } = await recordingStore();
+    await Effect.runPromise(store.create(sampleLog("k1")));
+    expect(await Effect.runPromise(store.assign("k1", sampleGame()))).toBe("assigned");
+    expect(sunk.map((game) => game.id)).toEqual(["game-1"]);
+    expect(Option.getOrNull(await Effect.runPromise(store.get("k1")))).toMatchObject({
+      gameId: "game-1",
+      rawLog: null,
+      status: "assigned",
+    });
+  });
+
+  it("reports not-pending for assigned, dismissed and missing logs without writing a game", async () => {
+    const { store, sunk } = await recordingStore();
+    await Effect.runPromise(store.create(sampleLog("a1", "assigned")));
+    await Effect.runPromise(store.create(sampleLog("d1", "dismissed")));
+    for (const key of ["a1", "d1", "missing"]) {
+      expect(await Effect.runPromise(store.assign(key, sampleGame()))).toBe("not-pending");
+    }
+    expect(sunk).toHaveLength(0);
+  });
+
+  it("assigns exactly once under concurrent assigns", async () => {
+    const { store, sunk } = await recordingStore();
+    await Effect.runPromise(store.create(sampleLog("k1")));
+    const results = await Effect.runPromise(
+      Effect.all(
+        Array.from({ length: 4 }, (_, index) => store.assign("k1", sampleGame(`game-${index}`))),
+        { concurrency: "unbounded" },
+      ),
+    );
+    expect(results.filter((result) => result === "assigned")).toHaveLength(1);
+    expect(sunk).toHaveLength(1);
+  });
+
+  it("fails with SyncedLogStoreError and keeps the log pending when the game write fails", async () => {
+    const store = await Effect.runPromise(
+      makeInMemorySyncedLogStore(() => Effect.fail(new WorkspaceStoreError({ message: "down" }))),
+    );
+    await Effect.runPromise(store.create(sampleLog("k1")));
+    const exit = await Effect.runPromise(Effect.exit(store.assign("k1", sampleGame())));
+    expect(Exit.isFailure(exit) && Cause.isFailType(exit.cause) ? exit.cause.error._tag : null).toBe(
+      "SyncedLogStoreError",
+    );
+    expect(Option.getOrNull(await Effect.runPromise(store.get("k1")))?.status).toBe("pending");
+  });
+
+  it("writes assigned games into the in-memory WorkspaceStore when built as a Layer", async () => {
+    const program = Effect.gen(function* () {
+      const logs = yield* SyncedLogStore;
+      const workspace = yield* WorkspaceStore;
+      yield* logs.create(sampleLog("k1"));
+      yield* logs.assign("k1", sampleGame());
+      return yield* workspace.getGame("game-1");
+    });
+    const game = await Effect.runPromise(
+      program.pipe(Effect.provide(InMemorySyncedLogStoreLayer.pipe(Layer.provideMerge(InMemoryWorkspaceStoreLayer)))),
+    );
+    expect(Option.getOrNull(game)?.id).toBe("game-1");
   });
 });

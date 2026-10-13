@@ -43,9 +43,13 @@ const isAlreadyExists = (cause: unknown): boolean =>
 const rejectedStore = (uid: string): SyncedLogStoreService => {
   const rejected = Effect.fail(invalidUid(uid));
   return {
+    assign: () => rejected,
     countPending: rejected,
     create: () => rejected,
+    findByGameId: () => rejected,
     get: () => rejected,
+    listPending: rejected,
+    save: () => rejected,
   };
 };
 
@@ -56,7 +60,10 @@ export function makeFirestoreSyncedLogStore(db: Firestore, uid: string): SyncedL
   const span = (op: string, id?: string) =>
     Effect.withSpan(`db.syncedLog.${op}`, { attributes: id === undefined ? {} : { "db.syncedLog.id": id } });
 
+  const notYet = Effect.fail(fail("not implemented"));
+
   return {
+    assign: () => notYet,
     countPending: wrap(() => col.where("status", "==", "pending").count().get(), "countPending failed").pipe(
       Effect.map((snapshot) => snapshot.data().count),
       span("countPending"),
@@ -72,6 +79,8 @@ export function makeFirestoreSyncedLogStore(db: Firestore, uid: string): SyncedL
         span("create", log.id),
       ),
 
+    findByGameId: () => notYet,
+
     get: (logKey) =>
       Effect.gen(function* () {
         const snap = yield* wrap(() => col.doc(logKey).get(), "get failed");
@@ -84,6 +93,9 @@ export function makeFirestoreSyncedLogStore(db: Firestore, uid: string): SyncedL
         }).pipe(Effect.mapError((cause) => fail(cause.toString(), cause)));
         return Option.some(log);
       }).pipe(span("get", logKey)),
+
+    listPending: notYet,
+    save: () => notYet,
   };
 }
 
