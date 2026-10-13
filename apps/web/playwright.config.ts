@@ -24,6 +24,8 @@ export default defineConfig({
   testDir: "./tests/e2e",
   use: {
     baseURL: "http://localhost:5173",
+    // Traced retries trip Chromium Local Network Access, blocking the auth emulator.
+    permissions: ["local-network-access"],
     trace: "on-first-retry",
   },
   webServer: {
