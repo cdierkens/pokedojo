@@ -3,7 +3,12 @@ import type { Game, SyncedLog } from "@pokedojo/types";
 import { Effect, Layer, Option, Ref } from "effect";
 
 import type { WorkspaceStoreError } from "../workshop/workspace-store.js";
-import type { SyncedLogAssignResult, SyncedLogCreateResult, SyncedLogStoreService } from "./synced-log-store.js";
+import type {
+  SyncedLogAssignResult,
+  SyncedLogCreateResult,
+  SyncedLogDismissResult,
+  SyncedLogStoreService,
+} from "./synced-log-store.js";
 
 import { WorkspaceStore } from "../workshop/workspace-store.js";
 import { SyncedLogStore, SyncedLogStoreError } from "./synced-log-store.js";
@@ -15,14 +20,14 @@ export type InMemoryGameSink = (game: Game) => Effect.Effect<void, WorkspaceStor
 export const makeInMemorySyncedLogStore = (saveGame: InMemoryGameSink): Effect.Effect<SyncedLogStoreService> =>
   Effect.gen(function* () {
     const logsRef = yield* Ref.make(new Map<string, SyncedLog>());
-    const assignLock = yield* Effect.makeSemaphore(1);
+    const writeLock = yield* Effect.makeSemaphore(1);
     const values = Ref.get(logsRef).pipe(Effect.map((logs) => [...logs.values()]));
     const put = (log: SyncedLog) => Ref.update(logsRef, (logs) => new Map(logs).set(log.id, log));
     const get = (logKey: string) => Ref.get(logsRef).pipe(Effect.map((logs) => Option.fromNullable(logs.get(logKey))));
 
     const service: SyncedLogStoreService = {
       assign: (logKey, game) =>
-        assignLock.withPermits(1)(
+        writeLock.withPermits(1)(
           Effect.gen(function* () {
             const current = yield* get(logKey);
             if (Option.isNone(current) || current.value.status !== "pending") {
@@ -41,6 +46,18 @@ export const makeInMemorySyncedLogStore = (saveGame: InMemoryGameSink): Effect.E
       create: (log) =>
         Ref.modify(logsRef, (logs): readonly [SyncedLogCreateResult, Map<string, SyncedLog>] =>
           logs.has(log.id) ? ["exists", logs] : ["created", new Map(logs).set(log.id, log)],
+        ),
+
+      dismiss: (logKey) =>
+        writeLock.withPermits(1)(
+          Effect.gen(function* () {
+            const current = yield* get(logKey);
+            if (Option.isNone(current) || current.value.status !== "pending") {
+              return "not-pending" satisfies SyncedLogDismissResult;
+            }
+            yield* put({ ...current.value, rawLog: null, status: "dismissed" });
+            return "dismissed" satisfies SyncedLogDismissResult;
+          }),
         ),
 
       findByGameId: (gameId) =>

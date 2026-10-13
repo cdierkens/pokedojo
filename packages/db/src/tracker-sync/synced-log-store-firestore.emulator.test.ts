@@ -174,4 +174,34 @@ describeEmulator("Firestore SyncedLogStore (emulator)", () => {
     expect(results.filter((result) => result === "not-pending")).toHaveLength(1);
     expect((await gamesOf(uid).get()).size).toBe(1);
   });
+  it("dismisses a pending log once and never an assigned one", async () => {
+    const store = makeFirestoreSyncedLogStore(db, uidFor("dismiss"));
+    await Effect.runPromise(store.create(sampleLog("k1")));
+    await Effect.runPromise(store.create(sampleLog("a1", "assigned")));
+    expect(await Effect.runPromise(store.dismiss("k1"))).toBe("dismissed");
+    expect(await Effect.runPromise(store.dismiss("k1"))).toBe("not-pending");
+    expect(await Effect.runPromise(store.dismiss("a1"))).toBe("not-pending");
+    expect(await Effect.runPromise(store.dismiss("missing"))).toBe("not-pending");
+    expect(Option.getOrNull(await Effect.runPromise(store.get("k1")))).toMatchObject({ rawLog: null, status: "dismissed" });
+  });
+
+  // The emulator's lock contention makes the losing transaction retry for seconds.
+  it("lets exactly one of a racing assign and dismiss win, leaving the record consistent", async () => {
+    const uid = uidFor("assign-dismiss");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await Effect.runPromise(store.create(sampleLog("k1")));
+    const [assigned, dismissed] = await Effect.runPromise(
+      Effect.all([store.assign("k1", sampleGame("game-r")), store.dismiss("k1")], { concurrency: "unbounded" }),
+    );
+    expect([assigned === "assigned", dismissed === "dismissed"].filter(Boolean)).toHaveLength(1);
+    const record = Option.getOrNull(await Effect.runPromise(store.get("k1")));
+    const games = (await gamesOf(uid).get()).size;
+    if (assigned === "assigned") {
+      expect(record).toMatchObject({ gameId: "game-r", rawLog: null, status: "assigned" });
+      expect(games).toBe(1);
+    } else {
+      expect(record).toMatchObject({ gameId: null, rawLog: null, status: "dismissed" });
+      expect(games).toBe(0);
+    }
+  }, 20_000);
 });

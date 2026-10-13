@@ -6,18 +6,22 @@ import { Context, Data, type Effect, type Option } from "effect";
  * Uid-bound store for Synced logs (`workspaces/{uid}/syncedLogs/{logKey}`).
  * Implementations live outside `packages/logic`; `create` is the idempotency
  * point and must be atomic ("exists" when the key is already stored).
- * `assign` must write the Game and mark the log assigned atomically.
+ * `assign` and `dismiss` must check `pending` and write atomically.
  */
 
 export type SyncedLogAssignResult = "assigned" | "not-pending";
 
 export type SyncedLogCreateResult = "created" | "exists";
 
+export type SyncedLogDismissResult = "dismissed" | "not-pending";
+
 export interface SyncedLogStoreService {
   /** Writes `game` and sets the log `assigned` (with `rawLog: null`) only while it is pending. */
   readonly assign: (logKey: string, game: Game) => Effect.Effect<SyncedLogAssignResult, SyncedLogStoreError>;
   readonly countPending: Effect.Effect<number, SyncedLogStoreError>;
   readonly create: (log: SyncedLog) => Effect.Effect<SyncedLogCreateResult, SyncedLogStoreError>;
+  /** Sets the log `dismissed` (with `rawLog: null`) only while it is pending. */
+  readonly dismiss: (logKey: string) => Effect.Effect<SyncedLogDismissResult, SyncedLogStoreError>;
   readonly findByGameId: (gameId: string) => Effect.Effect<Option.Option<SyncedLog>, SyncedLogStoreError>;
   readonly get: (logKey: string) => Effect.Effect<Option.Option<SyncedLog>, SyncedLogStoreError>;
   /** Pending logs, newest `savedAt` first. */

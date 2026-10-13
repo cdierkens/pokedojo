@@ -92,13 +92,6 @@ export const dismissSyncedLogs = (
 ): Effect.Effect<number, SyncedLogStoreError, SyncedLogStore> =>
   Effect.gen(function* () {
     const logs = yield* SyncedLogStore;
-    const dismissed = yield* Effect.forEach(new Set(logKeys), (logKey) =>
-      Effect.gen(function* () {
-        const record = yield* logs.get(logKey);
-        if (Option.isNone(record) || record.value.status !== "pending") return false;
-        yield* logs.save({ ...record.value, rawLog: null, status: "dismissed" });
-        return true;
-      }),
-    );
-    return dismissed.filter(Boolean).length;
+    const results = yield* Effect.forEach(new Set(logKeys), (logKey) => logs.dismiss(logKey));
+    return results.filter((result) => result === "dismissed").length;
   });

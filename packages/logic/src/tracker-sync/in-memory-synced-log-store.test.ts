@@ -158,6 +158,34 @@ describe("InMemorySyncedLogStore", () => {
     expect(Option.getOrNull(await Effect.runPromise(store.get("k1")))?.status).toBe("pending");
   });
 
+  it("dismisses a pending log and clears its raw log", async () => {
+    const { store } = await recordingStore();
+    await Effect.runPromise(store.create(sampleLog("k1")));
+    expect(await Effect.runPromise(store.dismiss("k1"))).toBe("dismissed");
+    expect(Option.getOrNull(await Effect.runPromise(store.get("k1")))).toMatchObject({ rawLog: null, status: "dismissed" });
+  });
+
+  it("reports not-pending when dismissing assigned, dismissed or missing logs", async () => {
+    const { store } = await recordingStore();
+    await Effect.runPromise(store.create(sampleLog("a1", "assigned")));
+    await Effect.runPromise(store.create(sampleLog("d1", "dismissed")));
+    for (const key of ["a1", "d1", "missing"]) {
+      expect(await Effect.runPromise(store.dismiss(key))).toBe("not-pending");
+    }
+    expect(Option.getOrNull(await Effect.runPromise(store.get("a1")))?.status).toBe("assigned");
+  });
+
+  it("lets exactly one of a racing assign and dismiss win", async () => {
+    const { store, sunk } = await recordingStore();
+    await Effect.runPromise(store.create(sampleLog("k1")));
+    const [assigned, dismissed] = await Effect.runPromise(
+      Effect.all([store.assign("k1", sampleGame()), store.dismiss("k1")], { concurrency: "unbounded" }),
+    );
+    expect([assigned === "assigned", dismissed === "dismissed"].filter(Boolean)).toHaveLength(1);
+    const record = Option.getOrNull(await Effect.runPromise(store.get("k1")));
+    expect(record?.status === "assigned" ? sunk.length === 1 && record.gameId === "game-1" : sunk.length === 0).toBe(true);
+  });
+
   it("writes assigned games into the in-memory WorkspaceStore when built as a Layer", async () => {
     const program = Effect.gen(function* () {
       const logs = yield* SyncedLogStore;

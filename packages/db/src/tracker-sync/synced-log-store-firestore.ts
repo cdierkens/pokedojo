@@ -5,10 +5,15 @@
  * bound to one uid at construction, like `WorkspaceStore`, so a store for one
  * user cannot address another user's subtree. `create` is the idempotency
  * point: Firestore `create()` fails with ALREADY_EXISTS, mapped to "exists".
- * `assign` writes the Game and flips the record in one transaction.
+ * `assign` and `dismiss` re-check `pending` inside a transaction.
  */
 import type { Firestore } from "@google-cloud/firestore";
-import type { SyncedLogAssignResult, SyncedLogCreateResult, SyncedLogStoreService } from "@pokedojo/logic";
+import type {
+  SyncedLogAssignResult,
+  SyncedLogCreateResult,
+  SyncedLogDismissResult,
+  SyncedLogStoreService,
+} from "@pokedojo/logic";
 import type { SyncedLog } from "@pokedojo/types";
 
 import { SyncedLogStore, SyncedLogStoreError } from "@pokedojo/logic";
@@ -48,6 +53,7 @@ const rejectedStore = (uid: string): SyncedLogStoreService => {
     assign: () => rejected,
     countPending: rejected,
     create: () => rejected,
+    dismiss: () => rejected,
     findByGameId: () => rejected,
     get: () => rejected,
     listPending: rejected,
@@ -98,6 +104,19 @@ export function makeFirestoreSyncedLogStore(db: Firestore, uid: string): SyncedL
         Effect.catchTag("SyncedLogExistsError", () => Effect.succeed<SyncedLogCreateResult>("exists")),
         span("create", log.id),
       ),
+
+    dismiss: (logKey) =>
+      wrap(
+        () =>
+          db.runTransaction(async (tx) => {
+            const ref = col.doc(logKey);
+            const snap = await tx.get(ref);
+            if (!snap.exists || snap.get("status") !== "pending") return "not-pending" satisfies SyncedLogDismissResult;
+            tx.update(ref, { rawLog: null, status: "dismissed" });
+            return "dismissed" satisfies SyncedLogDismissResult;
+          }),
+        "dismiss failed",
+      ).pipe(span("dismiss", logKey)),
 
     findByGameId: (gameId) =>
       Effect.gen(function* () {
