@@ -1,6 +1,6 @@
 import { Badge, Button, Callout, Checkbox, ConfirmDialog, EmptyState, Field, Input, Select, Spinner } from "@pokedojo/ui";
 import { ArrowLeft, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useFetcher, useFetchers } from "react-router";
 
 import type { AssignSyncedLogOutcome } from "./assign-synced-logs";
@@ -35,7 +35,6 @@ export function InboxPage({ decks, rows, sessionStatus }: InboxData & { readonly
 function InboxBody({ decks, rows }: InboxData) {
   const assignFetcher = useFetcher<InboxActionData>();
   const dismissFetcher = useFetcher<InboxActionData>();
-  const pickFetcher = useFetcher<InboxActionData>();
   const fetchers = useFetchers();
   const submitting = submittingKeys(fetchers);
   const filing = fetchers.some((fetcher) => fetcher.state !== "idle");
@@ -46,6 +45,19 @@ function InboxBody({ decks, rows }: InboxData) {
   // A failed assign skips revalidation, so the deck it created is only known from its result.
   const [createdDeck, setCreatedDeck] = useState<InboxDeckOption | null>(null);
   const [seenAssignResult, setSeenAssignResult] = useState<InboxActionData | undefined>(undefined);
+  const [pickedKeys, setPickedKeys] = useState<readonly string[]>([]);
+  const [pickResults, setPickResults] = useState<ReadonlyMap<string, InboxActionData>>(new Map());
+  const settlePick = useCallback(
+    (logKey: string, result: InboxActionData | undefined) =>
+      setPickResults((current) => {
+        if (current.get(logKey) === result) return current;
+        const next = new Map(current);
+        if (result === undefined) next.delete(logKey);
+        else next.set(logKey, result);
+        return next;
+      }),
+    [],
+  );
 
   const deckOptions = createdDeck === null || decks.some((deck) => deck.id === createdDeck.id) ? decks : [...decks, createdDeck];
   const visible = rows.filter((row) => !submitting.has(row.logKey));
@@ -66,9 +78,9 @@ function InboxBody({ decks, rows }: InboxData) {
     }
   }
   const dismissResult = dismissFetcher.state === "idle" ? dismissFetcher.data : undefined;
-  const pickResult = pickFetcher.state === "idle" ? pickFetcher.data : undefined;
+  const picks = [...pickResults.values()];
   // A pick answers for one row, so its outcome replaces that row's bulk outcome.
-  const outcomes = new Map([...outcomesOf(assignResult), ...outcomesOf(pickResult)]);
+  const outcomes = new Map([...outcomesOf(assignResult), ...picks.flatMap(outcomesOf)]);
 
   const toggle = (logKey: string, on: boolean) =>
     setSelected((current) => {
@@ -86,21 +98,28 @@ function InboxBody({ decks, rows }: InboxData) {
     setSelected(new Set());
   };
 
-  const assign = () =>
+  const assign = () => {
+    setPickResults(new Map());
     submit(
       assignFetcher,
       deckValue === NEW_DECK ? { deckName, intent: "assign-new-deck" } : { deckId: deckValue, intent: "assign" },
       assignable.map((row) => row.logKey),
     );
+  };
 
-  const pick = (deckId: string, logKey: string, localPlayerName: string) =>
-    submit(pickFetcher, { deckId, intent: "assign", localPlayerName }, [logKey]);
+  const picked = (logKey: string) => {
+    setPickedKeys((current) => (current.includes(logKey) ? current : [...current, logKey]));
+    toggle(logKey, false);
+  };
 
   const allSelected = visible.length > 0 && selectedRows.length === visible.length;
 
   return (
     <div className="space-y-6">
-      <ResultCallouts assignResult={assignResult} decks={decks} dismissResult={dismissResult} pickResult={pickResult} />
+      {pickedKeys.map((logKey) => (
+        <PickWatcher key={logKey} logKey={logKey} onSettled={settlePick} />
+      ))}
+      <ResultCallouts assignResult={assignResult} decks={deckOptions} dismissResult={dismissResult} picks={picks} />
       {visible.length === 0 && filing ? (
         <div
           className="flex items-center justify-center gap-2 rounded-xl border border-border/30 bg-surface-raised/50 p-8 text-sm text-content-subtle"
@@ -174,7 +193,7 @@ function InboxBody({ decks, rows }: InboxData) {
             {visible.map((row) => (
               <InboxRowItem
                 key={row.logKey}
-                onPick={pick}
+                onPicked={picked}
                 onToggle={(on) => toggle(row.logKey, on)}
                 outcome={outcomes.get(row.logKey)}
                 row={row}
@@ -200,20 +219,47 @@ function InboxBody({ decks, rows }: InboxData) {
   );
 }
 
+const pickFetcherKey = (logKey: string) => `inbox-pick-${logKey}`;
+
+/** Keeps a row's pick fetcher alive after the row leaves the list, and reports its settled result. */
+function PickWatcher({
+  logKey,
+  onSettled,
+}: {
+  readonly logKey: string;
+  readonly onSettled: (logKey: string, result: InboxActionData | undefined) => void;
+}) {
+  const fetcher = useFetcher<InboxActionData>({ key: pickFetcherKey(logKey) });
+  const result = fetcher.state === "idle" ? fetcher.data : undefined;
+  useEffect(() => onSettled(logKey, result), [logKey, onSettled, result]);
+  return null;
+}
+
 function InboxRowItem({
-  onPick,
+  onPicked,
   onToggle,
   outcome: rowOutcome,
   row,
   selected,
 }: {
-  readonly onPick: (deckId: string, logKey: string, localPlayerName: string) => void;
+  readonly onPicked: (logKey: string) => void;
   readonly onToggle: (on: boolean) => void;
   readonly outcome: RowOutcome | undefined;
   readonly row: InboxRow;
   readonly selected: boolean;
 }) {
+  // Keyed per row so concurrent picks on different rows don't cancel each other.
+  const pickFetcher = useFetcher<InboxActionData>({ key: pickFetcherKey(row.logKey) });
   const saved = formatSaved(row.savedAt);
+  const pick = (deckId: string, localPlayerName: string) => {
+    onPicked(row.logKey);
+    const form = new FormData();
+    form.set("deckId", deckId);
+    form.set("intent", "assign");
+    form.set("localPlayerName", localPlayerName);
+    form.append("logKey", row.logKey);
+    void pickFetcher.submit(form, { method: "post" });
+  };
   const outcome = rowOutcome?.outcome;
   const label = row.readable
     ? `Select game vs ${row.opponentName ?? "unknown opponent"} on ${saved}`
@@ -243,7 +289,7 @@ function InboxRowItem({
             {outcome.names.map((name) => (
               <Button
                 key={name}
-                onClick={() => onPick(rowOutcome.deckId, row.logKey, name)}
+                onClick={() => pick(rowOutcome.deckId, name)}
                 size="sm"
                 type="button"
                 variant="outline"
@@ -289,13 +335,14 @@ function ResultCallouts({
   assignResult,
   decks,
   dismissResult,
-  pickResult,
+  picks,
 }: {
   readonly assignResult: InboxActionData | undefined;
   readonly decks: readonly InboxDeckOption[];
   readonly dismissResult: InboxActionData | undefined;
-  readonly pickResult: InboxActionData | undefined;
+  readonly picks: readonly InboxActionData[];
 }) {
+  const pickFailure = picks.findLast((pick) => !pick.ok);
   const assigned =
     assignResult?.ok === true && assignResult.intent === "assign"
       ? assignResult.outcomes.filter((outcome) => outcome._tag === "assigned").length
@@ -310,9 +357,9 @@ function ResultCallouts({
           {assignResult.message}
         </Callout>
       ) : null}
-      {pickResult?.ok === false ? (
+      {pickFailure?.ok === false ? (
         <Callout title="Couldn't assign the log" variant="critical">
-          {pickResult.message}
+          {pickFailure.message}
         </Callout>
       ) : null}
       {dismissResult?.ok === false ? (

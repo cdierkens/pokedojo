@@ -295,7 +295,8 @@ describe("InboxPage", () => {
       await select(user, /vs Mewtwo99/);
       await user.selectOptions(screen.getByLabelText("Deck"), "deck-2");
       await user.click(screen.getByRole("button", { name: "Assign" }));
-      return screen.findByText("Which player were you?");
+      const [prompt] = await screen.findAllByText("Which player were you?");
+      return prompt ?? document.body;
     };
 
     it("asks which player you were on the ambiguous row and re-submits just that row", async () => {
@@ -311,6 +312,45 @@ describe("InboxPage", () => {
       );
       await waitFor(() => expect(screen.queryByText("Which player were you?")).toBeNull());
       expect(screen.queryByText("Izunzun")).toBeNull();
+    });
+
+    it("keeps concurrent picks on different rows pending independently", async () => {
+      const gates = new Map([KEY_A, KEY_B].map((key) => [key, deferred<InboxActionData>()] as const));
+      let calls = 0;
+      const { submissions, user } = renderPage({}, {
+        respond: (entries) => {
+          calls += 1;
+          if (calls === 1) {
+            return {
+              deckId: "deck-2",
+              intent: "assign",
+              ok: true,
+              outcomes: [
+                { _tag: "ambiguous", logKey: KEY_A, names: ["Izunzun", "cdierkens"] },
+                { _tag: "ambiguous", logKey: KEY_B, names: ["Mewtwo99", "cdierkens"] },
+              ],
+            };
+          }
+          const gate = gates.get(entries.logKey?.[0] ?? "");
+          return gate === undefined ? succeed(entries) : gate.promise();
+        },
+      });
+      await assignBoth(user);
+      await waitFor(() => expect(screen.getAllByText("Which player were you?")).toHaveLength(2));
+
+      const [rowA, rowB] = screen.getAllByText("Which player were you?").map((prompt) => within(prompt.closest("li") ?? document.body));
+      await user.click(rowA?.getByRole("button", { name: "cdierkens" }) ?? document.body);
+      await user.click(rowB?.getByRole("button", { name: "cdierkens" }) ?? document.body);
+      await waitFor(() => expect(submissions).toHaveLength(3));
+
+      expect(screen.queryByRole("checkbox", { name: /vs Izunzun/ })).toBeNull();
+      expect(screen.queryByRole("checkbox", { name: /vs Mewtwo99/ })).toBeNull();
+
+      gates.get(KEY_B)?.resolve(succeed(submissions[2] ?? {}));
+      gates.get(KEY_A)?.resolve(succeed(submissions[1] ?? {}));
+      await waitFor(() => expect(screen.queryByText("Izunzun")).toBeNull());
+      expect(screen.queryByText("Mewtwo99")).toBeNull();
+      expect(screen.queryByText("Which player were you?")).toBeNull();
     });
 
     it("keeps the picker and shows the error when the pick fails", async () => {
