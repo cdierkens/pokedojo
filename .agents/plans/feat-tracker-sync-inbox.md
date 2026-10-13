@@ -168,7 +168,7 @@ It returns per-row outcomes. An unknown deck fails with `WorkshopNotFoundError`.
 
 - **Task 3:** `makeInMemorySyncedLogStore` is now a function of a `saveGame` sink, and `InMemorySyncedLogStoreLayer` requires `WorkspaceStore`. The Task 3 commit stubbed the Firestore methods as `not implemented` failures so every commit typechecks; Task 4 replaced them.
 - **Task 4:** the WorkspaceStore Firestore impl has no game encoder (Games are written as-is with `set(game)`), so `assign` reuses the newly exported `workspaceDocRef` path helper instead. The transaction gates on the raw `status` field rather than decoding the whole record.
-- **Task 5:** `assignSyncedLogs` lives in `assign-synced-logs.ts` (the spec says `mutations.ts`); `mutations.ts` now exports `resolvePlayers`. A store failure fails the whole batch; rows assigned before it stay assigned.
+- **Task 5:** `assignSyncedLogs` lives in `assign-synced-logs.ts` (the spec says `mutations.ts`); `mutations.ts` now exports `resolvePlayers`. A store failure fails the whole batch; rows assigned before it stay assigned. (Superseded by review fix 1.)
 - **Task 6:** `SyncedLogStore` gained `dismiss(logKey): "dismissed" | "not-pending"` (not in the spec's service list). It is transactional in Firestore and serialised with `assign` in memory, so a racing assign and dismiss leave either an assigned record with its Game or a dismissed record with no Game. `dismissSyncedLogs` uses it. `save` stays for Slice 3's `deleteGame` (assigned → dismissed).
 - **Task 7:** a device label is `null` for a revoked or unknown token, and for every row when the token store fails (a logged warning, not an error). The route loader degrades an archetype-profile outage to `[]`, so healed previews then show no archetype. A row is `readable` only when it has both a preview and a raw log.
 - **Task 8:** Inbox actions return their own `InboxActionData` (Slice 1's `{ok: false, reason, message}` shape, with `unavailable` → 503) rather than the workshop `ActionResult`. `logKeys` must be 1–500 sha256 keys; `localPlayerName` is only accepted with a single key. Profiles load only for the assign intents, and a profile outage answers `unavailable`.
@@ -177,3 +177,22 @@ It returns per-row outcomes. An unknown deck fails with `WorkshopNotFoundError`.
 - **Task 11:** no `HydrateFallback`/`PageSpinner`: the route has no `clientLoader`, so React Router would never render it. The SSR loader provides the data and `WorkspaceGate` covers the connecting state. A dev-server request confirmed `/toolbelt/workshop/inbox` resolves to `routes/toolbelt.workshop.inbox`, not `$deckId`.
 - **Task 12:** the callout has the title "Inbox (N)" and the body "Logs from PTCGL Tracker waiting for a deck." plus an "Open Inbox" link, rather than one combined line. It counts for any session (anonymous included). A count failure, including a store layer that can't be built, reads as 0.
 - **Task 13:** the E2E clicks the react-aria checkbox's label, because the visual box covers the hidden input. It was run with emulators started directly (not `scripts/e2e-local.sh`, which logs to `/tmp`) and without the ingest seed, which the `workshop` project doesn't need. On a cold dev server, the first run failed all three existing/extended workshop specs (a 500 and timeouts while Vite optimised dependencies). Once warm, the run went 4/4.
+
+## Review fixes (backend)
+
+Each fix was test-first (RED, then GREEN), one commit each:
+
+1. `38caca18` fix(web): report a row's failed store write as a retryable outcome. A `SyncedLogStoreError` on one row becomes `{ _tag: "failed", logKey }` and the other outcomes survive. An unknown deck still fails the whole call. The Inbox keeps the row and shows "Couldn't save this log. Try again." (story `RowSaveFails`). Rows touch only the `SyncedLogStore`, so `WorkspaceStoreError` cannot occur per row (the in-memory store maps its sink errors to `SyncedLogStoreError`).
+2. `2355df36` fix(web): assign Inbox rows six at a time in input order (`Effect.forEach`, `concurrency: 6`).
+3. `15263445` fix(web): assign each Inbox log key once per request. The first row for a key wins, including its `localPlayerName`.
+4. `b7aaee70` fix(web): never write an assigned Game onto a deleted deck. `SyncedLogAssignResult` gains `"deck-missing"`. The Firestore `assign` reads `workspaces/{uid}/decks/{game.deckId}` in its transaction (`tx.getAll`). The in-memory store takes an optional `deckExists` check, which the Layer wires to `WorkspaceStore.getDeck`. `assignSyncedLogs` maps `deck-missing` to `not-assignable`. `deleteDeck` now deletes the deck doc first, then lists and deletes the deck's games and versions. If a later step fails, those games and versions are left without a deck; the old order left the deck visible. No caller depends on the old order.
+5. `fd92a80b` fix(logic): mark a Synced log unreadable when its side-fixed parse fails, as `buildGameFromLog` does. With the current parser the side never makes a parse fail, so the test mocks `parseBattleLog`. No receive-endpoint test changed.
+6. `5160c7dd` fix(logic): serialise the in-memory Synced log `save` and `create` with `assign`/`dismiss` (the same `writeLock`).
+7. `2d09f52b` fix(logic): break `versionAt` `createdAt` ties deterministically: `preferId` (the deck's `currentVersionId`) first, then the greatest id. The same rule picks among tied oldest versions.
+
+Rejected findings:
+- **#5** (`decodeFirestoreDocs` drops and logs undecodable docs in `listPending`): that is mandated repo policy for Firestore reads (`agent-patterns/reading-data.md`).
+- **#9** (assigning a dismissed paste): out of scope; Slice 3 owns pasted/dismissed logs.
+
+Gate: `pnpm lint && pnpm typecheck && pnpm test` green; db `test:integration` 35/35 against the emulator; workshop E2E 4/4 on a warm dev server.
+
