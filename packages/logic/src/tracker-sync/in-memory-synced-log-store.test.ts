@@ -1,4 +1,4 @@
-import type { Game, SyncedLog } from "@pokedojo/types";
+import type { Deck, Game, SyncedLog } from "@pokedojo/types";
 
 import { Cause, Effect, Exit, Layer, Option } from "effect";
 import { describe, expect, it } from "vitest";
@@ -42,6 +42,18 @@ const sampleGame = (id = "game-1"): Game => ({
     winner: null,
   },
 });
+
+const sampleDeck: Deck = {
+  archetype: null,
+  createdAt: 1_000,
+  currentVersionId: "version-1",
+  format: "standard",
+  id: "deck-1",
+  name: "Deck",
+  notes: "",
+  parentDeckId: null,
+  updatedAt: 1_000,
+};
 
 const noSink = () => Effect.void;
 
@@ -146,6 +158,20 @@ describe("InMemorySyncedLogStore", () => {
     expect(sunk).toHaveLength(1);
   });
 
+  it("reports deck-missing and keeps the log pending when the game's deck is gone", async () => {
+    const sunk: Game[] = [];
+    const store = await Effect.runPromise(
+      makeInMemorySyncedLogStore(
+        (game) => Effect.sync(() => void sunk.push(game)),
+        () => Effect.succeed(false),
+      ),
+    );
+    await Effect.runPromise(store.create(sampleLog("k1")));
+    expect(await Effect.runPromise(store.assign("k1", sampleGame()))).toBe("deck-missing");
+    expect(sunk).toHaveLength(0);
+    expect(Option.getOrNull(await Effect.runPromise(store.get("k1")))?.status).toBe("pending");
+  });
+
   it("fails with SyncedLogStoreError and keeps the log pending when the game write fails", async () => {
     const store = await Effect.runPromise(
       makeInMemorySyncedLogStore(() => Effect.fail(new WorkspaceStoreError({ message: "down" }))),
@@ -190,6 +216,7 @@ describe("InMemorySyncedLogStore", () => {
     const program = Effect.gen(function* () {
       const logs = yield* SyncedLogStore;
       const workspace = yield* WorkspaceStore;
+      yield* workspace.saveDeck(sampleDeck);
       yield* logs.create(sampleLog("k1"));
       yield* logs.assign("k1", sampleGame());
       return yield* workspace.getGame("game-1");
@@ -198,5 +225,20 @@ describe("InMemorySyncedLogStore", () => {
       program.pipe(Effect.provide(InMemorySyncedLogStoreLayer.pipe(Layer.provideMerge(InMemoryWorkspaceStoreLayer)))),
     );
     expect(Option.getOrNull(game)?.id).toBe("game-1");
+  });
+
+  it("checks the deck in the in-memory WorkspaceStore when built as a Layer", async () => {
+    const program = Effect.gen(function* () {
+      const logs = yield* SyncedLogStore;
+      const workspace = yield* WorkspaceStore;
+      yield* logs.create(sampleLog("k1"));
+      const result = yield* logs.assign("k1", sampleGame());
+      return { game: yield* workspace.getGame("game-1"), result };
+    });
+    const out = await Effect.runPromise(
+      program.pipe(Effect.provide(InMemorySyncedLogStoreLayer.pipe(Layer.provideMerge(InMemoryWorkspaceStoreLayer)))),
+    );
+    expect(out.result).toBe("deck-missing");
+    expect(Option.isNone(out.game)).toBe(true);
   });
 });

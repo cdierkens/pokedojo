@@ -246,6 +246,31 @@ describe("assignSyncedLogs", () => {
     expect(result.games).toHaveLength(0);
   });
 
+  it("reports not-assignable and writes no game when the deck is deleted mid-assign", async () => {
+    const result = await run(
+      Effect.gen(function* () {
+        yield* seed({ logs: [syncedLog("k1")] });
+        const logs = yield* SyncedLogStore;
+        const workspace = yield* WorkspaceStore;
+        const outcomes = yield* assignSyncedLogs({
+          deckId: deck.id,
+          profiles: [],
+          rows: [{ localPlayerName: undefined, logKey: "k1" }],
+        }).pipe(
+          Effect.provideService(SyncedLogStore, {
+            ...logs,
+            assign: (logKey, game) =>
+              workspace.deleteDeck(deck.id).pipe(Effect.orDie, Effect.zipRight(logs.assign(logKey, game))),
+          }),
+        );
+        return { outcomes, ...(yield* state) };
+      }),
+    );
+    expect(result.outcomes).toEqual([{ _tag: "not-assignable", logKey: "k1" }]);
+    expect(result.games).toHaveLength(0);
+    expect(result.pending.map((log) => log.id)).toEqual(["k1"]);
+  });
+
   it("handles each row independently in a bulk assign", async () => {
     const result = await run(
       Effect.gen(function* () {

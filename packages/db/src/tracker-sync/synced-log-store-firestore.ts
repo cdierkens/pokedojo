@@ -5,7 +5,8 @@
  * bound to one uid at construction, like `WorkspaceStore`, so a store for one
  * user cannot address another user's subtree. `create` is the idempotency
  * point: Firestore `create()` fails with ALREADY_EXISTS, mapped to "exists".
- * `assign` and `dismiss` re-check `pending` inside a transaction.
+ * `assign` and `dismiss` re-check `pending` inside a transaction; `assign`
+ * also re-checks the Game's deck there.
  */
 import type { Firestore } from "@google-cloud/firestore";
 import type {
@@ -79,10 +80,12 @@ export function makeFirestoreSyncedLogStore(db: Firestore, uid: string): SyncedL
         () =>
           db.runTransaction(async (tx) => {
             const ref = col.doc(logKey);
-            const snap = await tx.get(ref);
-            if (!snap.exists) return "not-pending" satisfies SyncedLogAssignResult;
+            const [snap, deck] = await tx.getAll(ref, workspaceDocRef(db, uid, "decks", game.deckId));
+            if (snap?.exists !== true) return "not-pending" satisfies SyncedLogAssignResult;
             // Only the status gates the write; the record is not otherwise read.
             if (snap.get("status") !== "pending") return "not-pending" satisfies SyncedLogAssignResult;
+            // The deck read joins the transaction, so a concurrent deleteDeck cannot orphan this Game.
+            if (deck?.exists !== true) return "deck-missing" satisfies SyncedLogAssignResult;
             tx.set(workspaceDocRef(db, uid, "games", game.id), game);
             tx.update(ref, { gameId: game.id, rawLog: null, status: "assigned" });
             return "assigned" satisfies SyncedLogAssignResult;

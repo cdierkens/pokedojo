@@ -9,14 +9,15 @@ import { Context, Data, type Effect, type Option } from "effect";
  * `assign` and `dismiss` must check `pending` and write atomically.
  */
 
-export type SyncedLogAssignResult = "assigned" | "not-pending";
+/** `deck-missing`: the Game's deck is gone, so nothing was written. */
+export type SyncedLogAssignResult = "assigned" | "deck-missing" | "not-pending";
 
 export type SyncedLogCreateResult = "created" | "exists";
 
 export type SyncedLogDismissResult = "dismissed" | "not-pending";
 
 export interface SyncedLogStoreService {
-  /** Writes `game` and sets the log `assigned` (with `rawLog: null`) only while it is pending. */
+  /** Writes `game` and sets the log `assigned` (with `rawLog: null`) only while it is pending and `game.deckId` exists. */
   readonly assign: (logKey: string, game: Game) => Effect.Effect<SyncedLogAssignResult, SyncedLogStoreError>;
   readonly countPending: Effect.Effect<number, SyncedLogStoreError>;
   readonly create: (log: SyncedLog) => Effect.Effect<SyncedLogCreateResult, SyncedLogStoreError>;

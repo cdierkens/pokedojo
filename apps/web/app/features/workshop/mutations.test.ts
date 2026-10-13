@@ -353,6 +353,29 @@ describe("deleteDeck / deleteGame", () => {
     expect(result).toEqual({ games: [], remaining: true, versions: [] });
   });
 
+  it("deletes the deck doc before listing its games and versions", async () => {
+    const calls = await run(
+      Effect.gen(function* () {
+        const deck = yield* createDeck("Deck");
+        const store = yield* WorkspaceStore;
+        const log: string[] = [];
+        const record = <A, E>(name: string, effect: Effect.Effect<A, E>) =>
+          Effect.zipRight(Effect.sync(() => void log.push(name)), effect);
+        yield* deleteDeck(deck.id).pipe(
+          Effect.provideService(WorkspaceStore, {
+            ...store,
+            deleteDeck: (id) => record("deleteDeck", store.deleteDeck(id)),
+            listGamesForDeck: (id) => record("listGames", store.listGamesForDeck(id)),
+            listVersionsForDeck: (id) => record("listVersions", store.listVersionsForDeck(id)),
+          }),
+        );
+        return log;
+      }),
+    );
+    expect(calls[0]).toBe("deleteDeck");
+    expect([...calls].sort()).toEqual(["deleteDeck", "listGames", "listVersions"]);
+  });
+
   it("removes a single game", async () => {
     const games = await run(
       Effect.gen(function* () {

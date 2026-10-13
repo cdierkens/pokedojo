@@ -90,12 +90,13 @@ export const createDeck = (name: string): Effect.Effect<Deck, WorkspaceStoreErro
 export const deleteDeck = (id: string): Effect.Effect<void, WorkspaceStoreError, WorkspaceStore> =>
   Effect.gen(function* () {
     const store = yield* WorkspaceStore;
+    // Deck first: a racing Inbox assign then sees it gone, or its Game is committed before the listing.
+    yield* store.deleteDeck(id);
     const [games, versions] = yield* Effect.all([store.listGamesForDeck(id), store.listVersionsForDeck(id)], {
       concurrency: "unbounded",
     });
     yield* Effect.all(games.map((game) => store.deleteGame(game.id)), { concurrency: 4 });
     yield* Effect.all(versions.map((version) => store.deleteDeckVersion(version.id)), { concurrency: 4 });
-    yield* store.deleteDeck(id);
   });
 
 /** Deletes a game shown on `deckId`'s page: its own or one from a deck in its lineage. */

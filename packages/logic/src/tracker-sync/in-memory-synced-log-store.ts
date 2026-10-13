@@ -13,11 +13,17 @@ import type {
 import { WorkspaceStore } from "../workshop/workspace-store.js";
 import { SyncedLogStore, SyncedLogStoreError } from "./synced-log-store.js";
 
+/** Whether `assign` may write a Game for this deck; the Layer asks the WorkspaceStore. */
+export type InMemoryDeckCheck = (deckId: string) => Effect.Effect<boolean, WorkspaceStoreError>;
+
 /** Where `assign` writes the Game; the Layer points it at the WorkspaceStore. */
 export type InMemoryGameSink = (game: Game) => Effect.Effect<void, WorkspaceStoreError>;
 
 /** Pure in-memory `SyncedLogStore` for tests. Each run builds a fresh, empty store. */
-export const makeInMemorySyncedLogStore = (saveGame: InMemoryGameSink): Effect.Effect<SyncedLogStoreService> =>
+export const makeInMemorySyncedLogStore = (
+  saveGame: InMemoryGameSink,
+  deckExists: InMemoryDeckCheck = () => Effect.succeed(true),
+): Effect.Effect<SyncedLogStoreService> =>
   Effect.gen(function* () {
     const logsRef = yield* Ref.make(new Map<string, SyncedLog>());
     const writeLock = yield* Effect.makeSemaphore(1);
@@ -33,6 +39,10 @@ export const makeInMemorySyncedLogStore = (saveGame: InMemoryGameSink): Effect.E
             if (Option.isNone(current) || current.value.status !== "pending") {
               return "not-pending" satisfies SyncedLogAssignResult;
             }
+            const hasDeck = yield* deckExists(game.deckId).pipe(
+              Effect.mapError((cause) => new SyncedLogStoreError({ cause, message: "assign: deck read failed" })),
+            );
+            if (!hasDeck) return "deck-missing" satisfies SyncedLogAssignResult;
             yield* saveGame(game).pipe(
               Effect.mapError((cause) => new SyncedLogStoreError({ cause, message: "assign: game write failed" })),
             );
@@ -77,5 +87,7 @@ export const makeInMemorySyncedLogStore = (saveGame: InMemoryGameSink): Effect.E
 
 export const InMemorySyncedLogStoreLayer = Layer.effect(
   SyncedLogStore,
-  Effect.flatMap(WorkspaceStore, (workspace) => makeInMemorySyncedLogStore(workspace.saveGame)),
+  Effect.flatMap(WorkspaceStore, (workspace) =>
+    makeInMemorySyncedLogStore(workspace.saveGame, (deckId) => Effect.map(workspace.getDeck(deckId), Option.isSome)),
+  ),
 );

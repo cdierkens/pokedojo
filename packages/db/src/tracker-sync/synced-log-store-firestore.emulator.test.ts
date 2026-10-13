@@ -67,6 +67,19 @@ const sampleGame = (id: string): Game => ({
 
 const gamesOf = (uid: string) => db.collection("workspaces").doc(uid).collection("games");
 
+const seedDeck = (uid: string) =>
+  db.collection("workspaces").doc(uid).collection("decks").doc("deck-1").set({
+    archetype: null,
+    createdAt: 1_000,
+    currentVersionId: "version-1",
+    format: "standard",
+    id: "deck-1",
+    name: "Deck",
+    notes: "",
+    parentDeckId: null,
+    updatedAt: 1_000,
+  });
+
 describeEmulator("Firestore SyncedLogStore (emulator)", () => {
   it("creates exactly once when the same log is posted concurrently", async () => {
     const store = makeFirestoreSyncedLogStore(db, uidFor("race"));
@@ -141,6 +154,7 @@ describeEmulator("Firestore SyncedLogStore (emulator)", () => {
   it("assigns a pending log: writes the game under the workspace and clears the raw log", async () => {
     const uid = uidFor("assign");
     const store = makeFirestoreSyncedLogStore(db, uid);
+    await seedDeck(uid);
     await Effect.runPromise(store.create(sampleLog("k1")));
     expect(await Effect.runPromise(store.assign("k1", sampleGame("game-1")))).toBe("assigned");
     const game = await gamesOf(uid).doc("game-1").get();
@@ -161,9 +175,19 @@ describeEmulator("Firestore SyncedLogStore (emulator)", () => {
     expect((await gamesOf(uid).get()).size).toBe(0);
   });
 
+  it("reports deck-missing and writes no game when the game's deck does not exist", async () => {
+    const uid = uidFor("nodeck");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await Effect.runPromise(store.create(sampleLog("k1")));
+    expect(await Effect.runPromise(store.assign("k1", sampleGame("game-n")))).toBe("deck-missing");
+    expect((await gamesOf(uid).get()).size).toBe(0);
+    expect(Option.getOrNull(await Effect.runPromise(store.get("k1")))?.status).toBe("pending");
+  });
+
   it("assigns exactly once when the same log is assigned concurrently", async () => {
     const uid = uidFor("assign-race");
     const store = makeFirestoreSyncedLogStore(db, uid);
+    await seedDeck(uid);
     await Effect.runPromise(store.create(sampleLog("k1")));
     const results = await Effect.runPromise(
       Effect.all([store.assign("k1", sampleGame("game-x")), store.assign("k1", sampleGame("game-y"))], {
@@ -189,6 +213,7 @@ describeEmulator("Firestore SyncedLogStore (emulator)", () => {
   it("lets exactly one of a racing assign and dismiss win, leaving the record consistent", async () => {
     const uid = uidFor("assign-dismiss");
     const store = makeFirestoreSyncedLogStore(db, uid);
+    await seedDeck(uid);
     await Effect.runPromise(store.create(sampleLog("k1")));
     const [assigned, dismissed] = await Effect.runPromise(
       Effect.all([store.assign("k1", sampleGame("game-r")), store.dismiss("k1")], { concurrency: "unbounded" }),
