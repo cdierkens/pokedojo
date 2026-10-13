@@ -5,15 +5,24 @@
  *   pnpm ops tracker-sync backfill-records [--dry-run] [--uid <uid>]
  *
  * Targets whatever Firestore the env points at (FIRESTORE_EMULATOR_HOST for local).
+ * A real run prints the project and emulator host (or "REAL Firestore") first.
  */
 import { Command, Options } from "@effect/cli";
 import {
   backfillSyncedLogRecords,
+  firestoreProjectId,
   SyncedLogStoreLive,
   WorkspaceDirectoryLive,
   WorkspaceStoreLive,
 } from "@pokedojo/db";
 import { Effect, Layer } from "effect";
+
+/** Prints which Firestore a real (writing) run will hit before it writes anything. */
+const announceTarget = Effect.sync(() => {
+  const emulatorHost = process.env.FIRESTORE_EMULATOR_HOST;
+  const target = emulatorHost === undefined || emulatorHost === "" ? "REAL Firestore" : `emulator ${emulatorHost}`;
+  process.stdout.write(`Writing to project=${firestoreProjectId()} via ${target}\n`);
+});
 
 const dryRunOption = Options.boolean("dry-run").pipe(
   Options.withDefault(false),
@@ -28,11 +37,14 @@ const uidOption = Options.text("uid").pipe(
 const backfillCommand = Command.make("backfill-records", { dryRun: dryRunOption, uid: uidOption }).pipe(
   Command.withDescription("Record a synced log for every existing Game so later syncs see them as duplicates"),
   Command.withHandler(({ dryRun, uid }) =>
-    backfillSyncedLogRecords({
-      dryRun,
-      storesFor: (workspaceUid) => Layer.merge(WorkspaceStoreLive(workspaceUid), SyncedLogStoreLive(workspaceUid)),
-      uid,
-    }).pipe(
+    (dryRun ? Effect.void : announceTarget).pipe(
+      Effect.zipRight(
+        backfillSyncedLogRecords({
+          dryRun,
+          storesFor: (workspaceUid) => Layer.merge(WorkspaceStoreLive(workspaceUid), SyncedLogStoreLive(workspaceUid)),
+          uid,
+        }),
+      ),
       Effect.provide(WorkspaceDirectoryLive),
       Effect.flatMap((report) =>
         Effect.sync(() => {
