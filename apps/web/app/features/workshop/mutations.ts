@@ -140,6 +140,38 @@ export const saveDeck = (
     return deck;
   });
 
+export interface BuildGameFromLogArgs {
+  readonly createdAt: number;
+  readonly deck: Deck;
+  readonly deckVersionId: string;
+  readonly localPlayerName: string;
+  readonly opponentName: string;
+  readonly profiles: readonly ArchetypeDetectionProfile[];
+  readonly rawLog: string;
+}
+
+/** Parses a log with its side already resolved into a new, unsaved Game. */
+export const buildGameFromLog = (args: BuildGameFromLogArgs): Effect.Effect<Game, UnmatchedBattleLogLineError> =>
+  Effect.gen(function* () {
+    const parsed = yield* parseBattleLog(args.rawLog, { localPlayerName: args.localPlayerName });
+    const summary = deriveGameSummary(parsed, { localPlayerName: args.localPlayerName });
+    const opponentCardNames = collectOpponentCardNames(parsed, args.opponentName);
+    const detected = detectOpponentArchetype({ opponentCardNames, profiles: args.profiles })[0]?.archetype ?? null;
+    const id = yield* mintId("game");
+    return {
+      createdAt: args.createdAt,
+      deckId: args.deck.id,
+      deckVersionId: args.deckVersionId,
+      id,
+      localPlayerName: args.localPlayerName,
+      opponentArchetype: null,
+      opponentArchetypeDetected: detected,
+      opponentName: args.opponentName,
+      rawLog: args.rawLog,
+      summary,
+    };
+  });
+
 /**
  * Parse a pasted battle log and save it as a game of `deckId`. Player
  * detection runs from the log unless the client already resolved an
@@ -160,24 +192,15 @@ export const addGame = (args: {
     const players = yield* resolvePlayers(args.rawLog, args.localPlayerName);
     if (players._tag !== "resolved") return players;
 
-    const parsed = yield* parseBattleLog(args.rawLog, { localPlayerName: players.localPlayerName });
-    const summary = deriveGameSummary(parsed, { localPlayerName: players.localPlayerName });
-    const opponentCardNames = collectOpponentCardNames(parsed, players.opponentName);
-    const detected = detectOpponentArchetype({ opponentCardNames, profiles: args.profiles })[0]?.archetype ?? null;
-    const createdAt = yield* now;
-    const id = yield* mintId("game");
-    const game: Game = {
-      createdAt,
-      deckId: deck.id,
+    const game = yield* buildGameFromLog({
+      createdAt: yield* now,
+      deck,
       deckVersionId: deck.currentVersionId,
-      id,
       localPlayerName: players.localPlayerName,
-      opponentArchetype: null,
-      opponentArchetypeDetected: detected,
       opponentName: players.opponentName,
+      profiles: args.profiles,
       rawLog: args.rawLog,
-      summary,
-    };
+    });
     yield* store.saveGame(game);
     return { _tag: "saved", game };
   });

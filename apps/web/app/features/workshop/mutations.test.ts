@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   addGame,
+  buildGameFromLog,
   confirmOpponentArchetype,
   createDeck,
   deleteDeck,
@@ -219,6 +220,65 @@ describe("addGame", () => {
   it("fails with WorkshopNotFoundError for a deck outside the workspace", async () => {
     const exit = await runExit(addGame({ deckId: "missing", localPlayerName: undefined, profiles: [], rawLog: RAW_LOG }));
     expect(failureTag(exit)).toBe("WorkshopNotFoundError");
+  });
+});
+
+describe("buildGameFromLog", () => {
+  const deck: Deck = {
+    archetype: null,
+    createdAt: 1,
+    currentVersionId: "version-current",
+    format: "standard",
+    id: "deck-1",
+    name: "Deck",
+    notes: "",
+    parentDeckId: null,
+    updatedAt: 1,
+  };
+
+  it("builds a game on the given version, date and side without saving it", async () => {
+    const result = await run(
+      Effect.gen(function* () {
+        const game = yield* buildGameFromLog({
+          createdAt: 1_234,
+          deck,
+          deckVersionId: "version-old",
+          localPlayerName: "me",
+          opponentName: "Opponent",
+          profiles: [],
+          rawLog: RAW_LOG,
+        });
+        const games = yield* withStore((store) => store.listGamesForDeck(deck.id));
+        return { game, games };
+      }),
+    );
+    expect(result.game).toMatchObject({
+      createdAt: 1_234,
+      deckId: "deck-1",
+      deckVersionId: "version-old",
+      localPlayerName: "me",
+      opponentArchetype: null,
+      opponentName: "Opponent",
+      rawLog: RAW_LOG,
+    });
+    expect(result.game.summary.winner).toBe("self");
+    expect(result.game.id.startsWith("game-")).toBe(true);
+    expect(result.games).toHaveLength(0);
+  });
+
+  it("fails with UnmatchedBattleLogLineError for an unreadable log", async () => {
+    const exit = await runExit(
+      buildGameFromLog({
+        createdAt: 1,
+        deck,
+        deckVersionId: "v",
+        localPlayerName: "me",
+        opponentName: "Opponent",
+        profiles: [],
+        rawLog: "not a log",
+      }),
+    );
+    expect(failureTag(exit)).toBe("UnmatchedBattleLogLineError");
   });
 });
 

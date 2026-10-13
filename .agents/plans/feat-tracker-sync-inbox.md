@@ -13,10 +13,14 @@ Out of scope (Slice 3): `addGame` duplicate outcome, delete dismissing the recor
 - Export from `packages/logic/src/workshop/index.ts`.
 - Tests (`version-at.test.ts`): empty → none; picks newest with `createdAt ≤ savedAt` from unsorted input; exact-equal `createdAt` counts; all versions newer → oldest.
 
-## Task 2: Extracting `buildGameFromLog`
+## Task 2: Extracting `buildGameFromLog` ✅
 **Files:** `apps/web/app/features/workshop/mutations.ts` (+test)
 **Behavior:** Refactor only. Pull the parse → summary → archetype → mint-id part of `addGame` into `buildGameFromLog({ rawLog, deck, deckVersionId, localPlayerName, opponentName, profiles, createdAt })`. `addGame` behaves the same and its tests stay green.
 **Depends on:** none
+
+**Pass 2:**
+- `mutations.ts`: `export interface BuildGameFromLogArgs { createdAt: number; deck: Deck; deckVersionId: string; localPlayerName: string; opponentName: string; profiles: readonly ArchetypeDetectionProfile[]; rawLog: string }` and `export const buildGameFromLog = (args): Effect.Effect<Game, UnmatchedBattleLogLineError>` (pure apart from id minting; no store write). `addGame` calls it with `deck.currentVersionId` and `now`.
+- Tests (`mutations.test.ts` → `describe("buildGameFromLog")`): builds a Game with the given version/createdAt/side, derived summary, `opponentArchetype: null`, a `game-` id, and saves nothing; fails with `UnmatchedBattleLogLineError` on an unreadable log. Existing `addGame` tests unchanged.
 
 ## Task 3: Extending the `SyncedLogStore` interface and the in-memory store
 **Files:** `packages/logic/src/tracker-sync/synced-log-store.ts`, `in-memory-synced-log-store.ts` (+test)
