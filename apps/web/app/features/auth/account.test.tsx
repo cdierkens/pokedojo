@@ -10,6 +10,11 @@ vi.mock("~/features/auth/useAuth", () => ({
   useAuth: () => useAuthMock(),
 }));
 
+function renderAccount(trackerSyncEnabled = false) {
+  const Stub = createRoutesStub([{ Component: Account, loader: () => ({ trackerSyncEnabled }), path: "/account" }]);
+  render(<Stub initialEntries={["/account"]} />);
+}
+
 function state(status: "anonymous" | "loading" | "signed-in", overrides?: Record<string, unknown>) {
   const base = Object.assign(Object.create(null), {
     emailLinkSent: false,
@@ -33,55 +38,49 @@ describe("Account page", () => {
     useAuthMock.mockReset();
   });
 
-  it("shows the guest sign-in options when anonymous", () => {
+  it("shows the guest sign-in options when anonymous", async () => {
     useAuthMock.mockReturnValue(state("anonymous"));
-    const Stub = createRoutesStub([{ Component: Account, path: "/account" }]);
-    render(<Stub initialEntries={["/account"]} />);
-    expect(screen.getByRole("button", { name: /sign in with google/i })).toBeInTheDocument();
+    renderAccount();
+    expect(await screen.findByRole("button", { name: /sign in with google/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
   });
 
-  it("shows the email and sign-out when signed in", () => {
+  it("shows the email and sign-out when signed in", async () => {
     useAuthMock.mockReturnValue(state("signed-in"));
-    const Stub = createRoutesStub([{ Component: Account, path: "/account" }]);
-    render(<Stub initialEntries={["/account"]} />);
-    expect(screen.getByText(/trainer@example.com/i)).toBeInTheDocument();
+    renderAccount();
+    expect(await screen.findByText(/trainer@example.com/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /sign out/i })).toBeInTheDocument();
   });
 
-  it("surfaces a sign-in error", () => {
+  it("surfaces a sign-in error", async () => {
     useAuthMock.mockReturnValue(
       state("anonymous", {
         error: Object.assign(Object.create(null), { message: "Google sign-in failed" }),
       }),
     );
-    const Stub = createRoutesStub([{ Component: Account, path: "/account" }]);
-    render(<Stub initialEntries={["/account"]} />);
-    expect(screen.getByText(/google sign-in failed/i)).toBeInTheDocument();
+    renderAccount();
+    expect(await screen.findByText(/google sign-in failed/i)).toBeInTheDocument();
   });
 
-  it("shows a spinner while loading", () => {
+  it("shows a spinner while loading", async () => {
     useAuthMock.mockReturnValue(state("loading"));
-    const Stub = createRoutesStub([{ Component: Account, path: "/account" }]);
-    render(<Stub initialEntries={["/account"]} />);
-    expect(screen.getByRole("status")).toBeInTheDocument();
+    renderAccount();
+    expect(await screen.findByRole("status")).toBeInTheDocument();
   });
 
-  it("invokes linkGoogle when the Google button is clicked", () => {
+  it("invokes linkGoogle when the Google button is clicked", async () => {
     const authState = state("anonymous");
     useAuthMock.mockReturnValue(authState);
-    const Stub = createRoutesStub([{ Component: Account, path: "/account" }]);
-    render(<Stub initialEntries={["/account"]} />);
-    fireEvent.click(screen.getByRole("button", { name: /sign in with google/i }));
+    renderAccount();
+    fireEvent.click(await screen.findByRole("button", { name: /sign in with google/i }));
     expect(authState.linkGoogle).toHaveBeenCalledTimes(1);
   });
 
-  it("invokes sendEmailLink with the trimmed email on submit", () => {
+  it("invokes sendEmailLink with the trimmed email on submit", async () => {
     const authState = state("anonymous");
     useAuthMock.mockReturnValue(authState);
-    const Stub = createRoutesStub([{ Component: Account, path: "/account" }]);
-    render(<Stub initialEntries={["/account"]} />);
-    const input = screen.getByLabelText<HTMLInputElement>(/email address/i);
+    renderAccount();
+    const input = await screen.findByLabelText<HTMLInputElement>(/email address/i);
     fireEvent.change(input, { target: { value: "  me@example.com  " } });
     const form = input.form;
     if (form === null) {
@@ -92,12 +91,24 @@ describe("Account page", () => {
     expect(authState.sendEmailLink).toHaveBeenCalledWith("me@example.com");
   });
 
-  it("invokes signOutUser when sign out is clicked", () => {
+  it("invokes signOutUser when sign out is clicked", async () => {
     const authState = state("signed-in");
     useAuthMock.mockReturnValue(authState);
-    const Stub = createRoutesStub([{ Component: Account, path: "/account" }]);
-    render(<Stub initialEntries={["/account"]} />);
-    fireEvent.click(screen.getByRole("button", { name: /sign out/i }));
+    renderAccount();
+    fireEvent.click(await screen.findByRole("button", { name: /sign out/i }));
     expect(authState.signOutUser).toHaveBeenCalledTimes(1);
+  });
+
+  it("links to Connect PTCGL Tracker when signed in and the flag is on", async () => {
+    useAuthMock.mockReturnValue(state("signed-in"));
+    renderAccount(true);
+    expect(await screen.findByRole("link", { name: /connect ptcgl tracker/i })).toHaveAttribute("href", "/account/tracker");
+  });
+
+  it("hides the tracker link while the flag is off", async () => {
+    useAuthMock.mockReturnValue(state("signed-in"));
+    renderAccount(false);
+    expect(await screen.findByRole("button", { name: /sign out/i })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /connect ptcgl tracker/i })).toBeNull();
   });
 });

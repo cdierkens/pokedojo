@@ -1,8 +1,9 @@
 import type { ArchetypeDetectionProfile, UnmatchedBattleLogLineError, WorkspaceStoreError } from "@pokedojo/logic";
-import type { BattleLog, Deck, DeckVersion, Game } from "@pokedojo/types";
+import type { Deck, DeckVersion, Game } from "@pokedojo/types";
 
 import {
   collectOpponentCardNames,
+  collectPlayerNames,
   deriveGameSummary,
   detectOpponentArchetype,
   detectPlayers,
@@ -240,20 +241,6 @@ type PlayerResolution =
   | { readonly _tag: "ambiguous"; readonly names: readonly string[] }
   | { readonly _tag: "resolved"; readonly localPlayerName: string; readonly opponentName: string }
   | { readonly _tag: "unparseable" };
-
-function collectPlayerNames(parsed: BattleLog): readonly string[] {
-  const names = new Set<string>();
-  for (const phase of parsed.phases) {
-    const turn = /^(.+?)['’]s Turn$/u.exec(phase.plainTextPhaseTitle);
-    const turnName = turn?.[1];
-    if (turnName !== undefined) names.add(turnName);
-    for (const main of phase.mainEntries) {
-      const playerName = main.event.groups.playerName;
-      if (playerName !== undefined) names.add(playerName);
-    }
-  }
-  return [...names].sort((a, b) => a.localeCompare(b));
-}
 
 const resolvePlayers = (
   rawLog: string,

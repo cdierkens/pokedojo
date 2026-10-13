@@ -1,12 +1,16 @@
+import type { LoaderFunctionArgs } from "react-router";
+
 import { Button, Callout, Field, Input, PageSpinner } from "@pokedojo/ui";
 import { LogIn, LogOut, Mail } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useLoaderData } from "react-router";
 
 import { useAuth } from "~/features/auth/useAuth";
+import { isEnabled } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 
 export default function Account() {
+  const { trackerSyncEnabled } = useLoaderData<typeof loader>();
   const { emailLinkSent, error, linkGoogle, pending, sendEmailLink, signOutUser, status, user } =
     useAuth();
   const [email, setEmail] = useState("");
@@ -79,6 +83,11 @@ export default function Account() {
             <Link className="text-sm text-brand hover:underline" to="/toolbelt/workshop">
               Open your Deck Workshop →
             </Link>
+            {trackerSyncEnabled ? (
+              <Link className="text-sm text-brand hover:underline" to="/account/tracker">
+                Connect PTCGL Tracker →
+              </Link>
+            ) : null}
           </div>
         </div>
       )}
@@ -92,6 +101,10 @@ export default function Account() {
       ) : null}
     </div>
   );
+}
+
+export async function loader({ request }: LoaderFunctionArgs) {
+  return { trackerSyncEnabled: await isEnabled("tracker-sync", request) };
 }
 
 export function meta() {

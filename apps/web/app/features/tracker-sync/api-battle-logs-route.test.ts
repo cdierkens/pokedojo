@@ -1,0 +1,96 @@
+// @vitest-environment node
+import type { TrackerTokenCrypto } from "@pokedojo/logic";
+
+import { makeInMemorySyncedLogStore, makeInMemoryTrackerTokenStore, SyncedLogStore, TrackerTokenStore } from "@pokedojo/logic";
+import { Effect, Layer } from "effect";
+import { createHash, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { RouterContextProvider } from "react-router";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * Route wiring: flag gate, method guard, real program with in-memory stores
+ * swapped in for the Firestore layers.
+ */
+
+const CRYPTO: TrackerTokenCrypto = {
+  generateToken: () => `pdj_${randomBytes(32).toString("base64url")}`,
+  hashToken: (token) => createHash("sha256").update(token).digest("hex"),
+};
+
+const tokens = await Effect.runPromise(makeInMemoryTrackerTokenStore(CRYPTO));
+const logs = await Effect.runPromise(makeInMemorySyncedLogStore);
+
+vi.mock("@pokedojo/db", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@pokedojo/db")>();
+  return {
+    ...actual,
+    ArchetypeProfileQueriesLayer: Layer.succeed(actual.ArchetypeProfileQueries, {
+      listAll: () => Effect.succeed([]),
+    }),
+    SyncedLogStoreLive: () => Layer.succeed(SyncedLogStore, logs),
+    TrackerTokenStoreLive: Layer.succeed(TrackerTokenStore, tokens),
+  };
+});
+
+const { action, loader } = await import("~/routes/api.battle-logs");
+
+const LOG = readFileSync(
+  new URL("../../../../../packages/logic/src/game-log/__tests__/fixtures/slowking-vs-greninja.log", import.meta.url),
+  "utf8",
+);
+
+const args = (request: Request) => ({
+  context: new RouterContextProvider(),
+  params: {},
+  pattern: "/api/battle-logs",
+  request,
+  url: new URL(request.url),
+});
+
+const envelope = JSON.stringify({ appVersion: "1.4.0", log: LOG, savedAt: "2026-10-12T14:00:00Z", schemaVersion: 1 });
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe("/api/battle-logs", () => {
+  it("answers GET with 405", async () => {
+    const response = await loader(args(new Request("http://localhost/api/battle-logs")));
+    expect(response.status).toBe(405);
+    expect(response.headers.get("allow")).toBe("POST");
+  });
+
+  it("answers PUT with 405", async () => {
+    const response = await action(args(new Request("http://localhost/api/battle-logs", { body: envelope, method: "PUT" })));
+    expect(response.status).toBe(405);
+  });
+
+  it("is 404 in production while the flag is off", async () => {
+    vi.stubEnv("POKEDOJO_ENV", "prod");
+    const request = new Request("https://pokedojo.pro/api/battle-logs", { body: envelope, method: "POST" });
+    await expect(action(args(request))).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("stores a posted log with 201, then answers 200, and 401 without a token", async () => {
+    const { token } = await Effect.runPromise(tokens.mint({ label: "PC", now: Date.now(), uid: "alice" }));
+    const post = (authorization: null | string) =>
+      new Request("http://localhost/api/battle-logs", {
+        body: envelope,
+        headers: { "content-type": "application/json", ...(authorization === null ? {} : { authorization }) },
+        method: "POST",
+      });
+
+    const first = await action(args(post(`Bearer ${token}`)));
+    expect(first.status).toBe(201);
+    const body: unknown = await first.json();
+    expect(body).toMatchObject({ status: "pending" });
+    expect(await Effect.runPromise(logs.countPending)).toBe(1);
+
+    expect((await action(args(post(`Bearer ${token}`)))).status).toBe(200);
+
+    const anonymous = await action(args(post(null)));
+    expect(anonymous.status).toBe(401);
+    expect(await anonymous.json()).toEqual({ error: "TrackerTokenError", reason: "missing" });
+  });
+});

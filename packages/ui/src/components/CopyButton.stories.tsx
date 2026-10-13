@@ -37,6 +37,13 @@ export const CustomLabel: Story = {
   },
 };
 
+export const WithFailedLabel: Story = {
+  args: {
+    failedLabel: "Copy failed",
+    value: "pdj_example-token",
+  },
+};
+
 export const Large: Story = {
   args: {
     size: "md",

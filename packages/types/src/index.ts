@@ -259,3 +259,9 @@ export type {
   ReplayBoardState,
   SourceMatch,
 } from "./pro-replay.js";
+
+export { SyncedLogPreviewSchema, SyncedLogSchema } from "./synced-log.js";
+export type { SyncedLog, SyncedLogPreview } from "./synced-log.js";
+
+export { TRACKER_TOKEN_SCOPE, TrackerTokenLabelSchema, TrackerTokenSchema } from "./tracker-token.js";
+export type { TrackerToken } from "./tracker-token.js";

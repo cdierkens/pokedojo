@@ -10,12 +10,12 @@ export default defineConfig({
   projects: [
     {
       name: "workshop",
-      testMatch: /workshop\.spec\.ts/,
+      testMatch: /(workshop|tracker-sync)\.spec\.ts/,
       use: { ...devices["Desktop Chrome"] },
     },
     {
       name: "content",
-      testIgnore: /workshop\.spec\.ts/,
+      testIgnore: /(workshop|tracker-sync)\.spec\.ts/,
       use: { ...devices["Desktop Chrome"] },
     },
   ],
