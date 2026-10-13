@@ -234,6 +234,11 @@ function InboxRowItem({
           Couldn't assign this log. It may already be assigned or deleted, or it can't be read yet.
         </Callout>
       ) : null}
+      {outcome?._tag === "failed" ? (
+        <Callout className="mt-3" variant="critical">
+          Couldn't save this log. Try again.
+        </Callout>
+      ) : null}
     </li>
   );
 }

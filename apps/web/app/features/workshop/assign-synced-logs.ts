@@ -14,6 +14,8 @@ import { buildGameFromLog, resolvePlayers, WorkshopNotFoundError } from "./mutat
 export type AssignSyncedLogOutcome =
   | { readonly _tag: "ambiguous"; readonly logKey: string; readonly names: readonly string[] }
   | { readonly _tag: "assigned"; readonly gameId: string; readonly logKey: string }
+  /** A store read or write failed; the log is untouched and can be retried. */
+  | { readonly _tag: "failed"; readonly logKey: string }
   | { readonly _tag: "not-assignable"; readonly logKey: string };
 
 export interface AssignSyncedLogRow {
@@ -31,7 +33,7 @@ interface AssignContext {
 
 const notAssignable = (logKey: string): AssignSyncedLogOutcome => ({ _tag: "not-assignable", logKey });
 
-const assignRow = (
+const tryAssignRow = (
   context: AssignContext,
   row: AssignSyncedLogRow,
 ): Effect.Effect<AssignSyncedLogOutcome, SyncedLogStoreError, SyncedLogStore> =>
@@ -65,6 +67,16 @@ const assignRow = (
     const result = yield* logs.assign(row.logKey, built.game);
     return result === "assigned" ? { _tag: "assigned", gameId: built.game.id, logKey: row.logKey } : notAssignable(row.logKey);
   });
+
+const assignRow = (
+  context: AssignContext,
+  row: AssignSyncedLogRow,
+): Effect.Effect<AssignSyncedLogOutcome, never, SyncedLogStore> =>
+  tryAssignRow(context, row).pipe(
+    Effect.catchTag("SyncedLogStoreError", (error) =>
+      Effect.as(Effect.logError(`assign ${row.logKey}: ${error.message}`), { _tag: "failed", logKey: row.logKey } as const),
+    ),
+  );
 
 /** Assigns pending Synced logs to `deckId`, one outcome per row in input order. */
 export const assignSyncedLogs = (args: {

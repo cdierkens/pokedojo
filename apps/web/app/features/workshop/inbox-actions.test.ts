@@ -213,6 +213,23 @@ describe("inboxAction", () => {
     expect(out.pending).toHaveLength(1);
   });
 
+  it("passes a row's failed store write through as a failed outcome", async () => {
+    const result = await Effect.runPromise(
+      Effect.gen(function* () {
+        yield* seed([syncedLog(KEY_A, { playerName: "me" })]);
+        const store = yield* SyncedLogStore;
+        return yield* inboxAction({ form: form({ deckId: deck.id, intent: "assign", logKey: KEY_A }), loadProfiles: profiles }).pipe(
+          Effect.provideService(SyncedLogStore, {
+            ...store,
+            assign: () => Effect.fail(new SyncedLogStoreError({ message: "down" })),
+          }),
+        );
+      }).pipe(Effect.provide(layer)),
+    );
+    expect(result).toEqual({ deckId: deck.id, intent: "assign", ok: true, outcomes: [{ _tag: "failed", logKey: KEY_A }] });
+    expect(inboxActionStatus(result)).toBe(200);
+  });
+
   it("answers unavailable when the store is down", async () => {
     const down = Effect.fail(new SyncedLogStoreError({ message: "down" }));
     const broken: SyncedLogStoreService = {

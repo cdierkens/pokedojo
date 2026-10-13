@@ -80,3 +80,9 @@ export const Empty: InboxStory = { args: { data: { decks: DATA.decks, rows: [] }
 export const ActionFails: InboxStory = {
   args: { respond: { message: "PokeDojo couldn't reach its database. Try again in a moment.", ok: false, reason: "unavailable" } },
 };
+
+export const RowSaveFails: InboxStory = {
+  args: {
+    respond: { deckId: "deck-1", intent: "assign", ok: true, outcomes: [{ _tag: "failed", logKey: "a".repeat(64) }] },
+  },
+};

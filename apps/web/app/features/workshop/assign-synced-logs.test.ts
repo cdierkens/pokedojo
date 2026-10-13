@@ -4,6 +4,7 @@ import {
   InMemorySyncedLogStoreLayer,
   InMemoryWorkspaceStoreLayer,
   SyncedLogStore,
+  SyncedLogStoreError,
   WorkspaceStore,
 } from "@pokedojo/logic";
 import { Cause, Effect, Exit, Layer } from "effect";
@@ -262,6 +263,34 @@ describe("assignSyncedLogs", () => {
     expect(result.outcomes.map((outcome) => outcome._tag)).toEqual(["assigned", "not-assignable", "ambiguous"]);
     expect(result.games).toHaveLength(1);
     expect(result.pending.map((log) => log.id).sort()).toEqual(["amb", "bad"]);
+  });
+
+  it("reports failed for a row whose store write fails and keeps the other outcomes", async () => {
+    const result = await run(
+      Effect.gen(function* () {
+        yield* seed({ logs: [syncedLog("good"), syncedLog("boom"), syncedLog("lost")] });
+        const logs = yield* SyncedLogStore;
+        const down = Effect.fail(new SyncedLogStoreError({ message: "down" }));
+        const outcomes = yield* assignSyncedLogs({
+          deckId: deck.id,
+          profiles: [],
+          rows: ["good", "boom", "lost"].map((logKey) => ({ localPlayerName: undefined, logKey })),
+        }).pipe(
+          Effect.provideService(SyncedLogStore, {
+            ...logs,
+            assign: (logKey, game) => (logKey === "boom" ? down : logs.assign(logKey, game)),
+            get: (logKey) => (logKey === "lost" ? down : logs.get(logKey)),
+          }),
+        );
+        return { outcomes, ...(yield* state) };
+      }),
+    );
+    expect(result.outcomes).toEqual([
+      { _tag: "assigned", gameId: result.games[0]?.id, logKey: "good" },
+      { _tag: "failed", logKey: "boom" },
+      { _tag: "failed", logKey: "lost" },
+    ]);
+    expect(result.pending.map((log) => log.id).sort()).toEqual(["boom", "lost"]);
   });
 
   it("fails with WorkshopNotFoundError for a deck outside the workspace", async () => {

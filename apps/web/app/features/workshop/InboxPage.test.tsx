@@ -202,6 +202,16 @@ describe("InboxPage", () => {
     expect(await screen.findByText(/couldn't assign this log/i)).toBeInTheDocument();
   });
 
+  it("keeps a row whose save failed and asks to try again", async () => {
+    const { user } = renderPage({}, {
+      respond: () => ({ deckId: "deck-1", intent: "assign", ok: true, outcomes: [{ _tag: "failed", logKey: KEY_A }] }),
+    });
+    await select(user, /vs Izunzun/);
+    await user.click(screen.getByRole("button", { name: "Assign" }));
+    expect(await screen.findByText(/couldn't save this log\. try again/i)).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /vs Izunzun/ })).toBeInTheDocument();
+  });
+
   describe("side picker", () => {
     const ambiguousThen = (pick: (entries: Entries) => InboxActionData) => {
       let calls = 0;
