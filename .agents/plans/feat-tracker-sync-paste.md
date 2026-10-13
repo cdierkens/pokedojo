@@ -6,10 +6,15 @@ User decisions (this slice):
 - **Ungated.** Paste, delete and import write Synced log records in prod as well, so every Game created from deploy onwards has a record.
 - **Backfill script.** A one-off ops command writes `assigned` records for existing Games in every workspace. It's idempotent and runs before the prod flag flip.
 
-## Task 1: Moving `battleLogKey` to a shared package
+## Task 1: Moving `battleLogKey` to a shared package ✅
 **Files:** `packages/db/src/tracker-sync/log-key.ts` (+test), `packages/db` index, `apps/web/app/features/tracker-sync/receive-battle-log.ts`
 **Behavior:** `battleLogKey(raw) = sha256hex(normalizeBattleLog(raw))`. The receive endpoint, the paste flow and the ops script all use it, so they can't drift apart. Refactor only.
 **Depends on:** none
+
+**Pass 2:**
+- `packages/db/src/tracker-sync/log-key.ts`: `export const battleLogKey = (rawLog: string): string` (sha256 hex of `normalizeBattleLog`). Exported from `packages/db/src/index.ts`. `packages/db` already uses `node:crypto` and is imported by web and scripts.
+- `receive-battle-log.ts`: drop `syncedLogKey`; import `battleLogKey` from `@pokedojo/db`. Its tests switch to `battleLogKey`.
+- Tests (`log-key.test.ts`): 64-char hex; CRLF and trailing whitespace hash the same as LF; different logs give different keys; equals `createHash("sha256")` of the normalised text.
 
 ## Task 2: Adding `SyncedLogStore.pasteAssign`
 **Files:** `packages/logic/src/tracker-sync/synced-log-store.ts`, the in-memory store (+test), the Firestore store (+emulator test)

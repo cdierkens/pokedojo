@@ -4,7 +4,6 @@ import type { SyncedLog } from "@pokedojo/types";
 import {
   buildSyncedLogPreview,
   MAX_PENDING_SYNCED_LOGS,
-  normalizeBattleLog,
   type RateLimitedError,
   SyncedLogStore,
   type SyncedLogStoreError,
@@ -12,8 +11,8 @@ import {
   TrackerTokenStore,
   type TrackerTokenStoreError,
 } from "@pokedojo/logic";
+import { battleLogKey } from "@pokedojo/db";
 import { Data, Effect, type Layer, Option } from "effect";
-import { createHash } from "node:crypto";
 
 import { decodeEnvelope, type EnvelopeError, type EnvelopeV1, MAX_BODY_BYTES, type PayloadTooLargeError, readCappedBody } from "./envelope";
 import { requireTrackerToken } from "./require-tracker-token";
@@ -44,10 +43,6 @@ export interface ReceiveResult {
 export class InboxFullError extends Data.TaggedError("InboxFullError")<{
   readonly limit: number;
 }> {}
-
-/** Idempotency key: sha256 hex of the normalised log. */
-export const syncedLogKey = (rawLog: string): string =>
-  createHash("sha256").update(normalizeBattleLog(rawLog)).digest("hex");
 
 const found = (log: SyncedLog): ReceiveResult => ({ body: { id: log.id, status: log.status }, status: 200 });
 
@@ -109,7 +104,7 @@ export const receiveBattleLog = ({
     yield* tokens.consumeRate(token.id, now);
     const text = yield* readCappedBody(request, MAX_BODY_BYTES);
     const envelope = yield* decodeEnvelope(text);
-    const logKey = syncedLogKey(envelope.log);
+    const logKey = battleLogKey(envelope.log);
     return yield* storeLog({ envelope, loadProfiles, logKey, now, tokenId: token.id }).pipe(
       Effect.provide(storeFor(token.uid)),
     );
