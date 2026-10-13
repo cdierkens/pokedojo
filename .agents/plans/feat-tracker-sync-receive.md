@@ -4796,7 +4796,7 @@ These are places where the code forced a change from the spec. Each one needs hu
 1. **`collectPlayerNames` moved into `packages/logic`.** It was a private function in `apps/web/app/features/workshop/mutations.ts`. Task 4a moves it to `packages/logic/src/game-log/collect-player-names.ts` so the preview builder can use it, and mutations.ts imports it from there.
 2. **`SyncedLogStore` has only `get` / `create` / `countPending`.** `listPending`, `findByGameId`, `save` and `assign` are deferred to Slice 2 (Inbox) and Slice 3 (paste/delete integration).
 3. **Per-uid store via a `storeFor(uid)` layer factory**, not a `SyncedLogStores` service. The uid is only known after the token resolves, so the receive program takes `storeFor: (uid) => Layer<SyncedLogStore>`. This mirrors how the workspace store is built per request.
-4. **`normalizeBattleLog` has no whole-string trim.** The spec says it "trims". The npm parser treats leading whitespace as significant (`- ` sub-entries and `   • ` sub-strings), so lines only get a trailing strip and blank lines are dropped. That already removes leading and trailing blank lines.
+4. **`normalizeBattleLog` encodes per-line parser classification, not text.** Each line becomes a kind tag plus its content, mirroring the parser's `contentLine`. Logs that parse the same share a key, and a sub-entry never collides with a padded main line. The output is an identity string, not a parseable log.
 5. **`savedAt` is decoded with `Schema.Date`.** That accepts any `Date`-parseable string, not strictly RFC 3339. It is still clamped to `min(savedAt, now)`.
 6. **The connect route is `routes/account_.tracker.tsx`** (URL `/account/tracker`), not nested. `account.tsx` has no `<Outlet>`.
 7. **`CopyButton` gains an opt-in `failedLabel`** (Task 14a) so the page can show copy-failed feedback without hand-rolling a control.
@@ -4813,3 +4813,11 @@ These are places where the code forced a change from the spec. Each one needs hu
 18. **The connect page component lives in `features/tracker-sync/TrackerConnectPage.tsx`** for testability. The route only wires the loader data to it.
 19. **A non-`Bearer` `Authorization` header is treated as missing**, giving `401` with reason `missing`.
 20. **Config JSON keys are emitted alphabetically** (`auth`, `name`, `ptcglTrackerDestination`, `url`) because perfectionist sorts object keys. They are semantically identical to the spec's order.
+
+---
+
+## Review fixes
+
+1. `3546a30a` (with lint follow-up `f54b589b`). `normalizeBattleLog` now mirrors the parser's `contentLine` classification. Padded main lines and extra spaces after `- ` collide, but a kind difference (` - x` vs `- x`) never does.
+2. `1978d1fd`. A connect-action `TrackerTokenStoreError` or unavailable `IdentityError` returns an `unavailable` failure with status 503, and the page shows it inline. `/account/tracker` gains an `ErrorBoundary` for loader failures.
+3. `ff11d059`. The non-https note now says PTCGL Tracker only accepts https destinations, so the config is for local testing only.
