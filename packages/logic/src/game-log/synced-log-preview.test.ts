@@ -2,11 +2,25 @@ import { Effect } from "effect";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { ArchetypeDetectionProfile } from "./detect-archetype.js";
 
 import { buildSyncedLogPreview } from "./synced-log-preview.js";
+
+// The real parser never fails on the side alone, so a test can make the side-fixed parse fail.
+const sided = vi.hoisted(() => ({ fails: false }));
+
+vi.mock("./npm-adapter.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./npm-adapter.js")>();
+  return {
+    ...actual,
+    parseBattleLog: (raw: string, options: { readonly localPlayerName?: string } = {}) =>
+      sided.fails && options.localPlayerName !== undefined
+        ? Effect.fail(new actual.UnmatchedBattleLogLineError("side-fixed line", 3))
+        : actual.parseBattleLog(raw, options),
+  };
+});
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIXTURES = join(HERE, "__tests__", "fixtures");
@@ -98,6 +112,15 @@ describe("buildSyncedLogPreview", () => {
         winner: null,
       },
     });
+  });
+
+  it("returns no preview when the side-fixed parse fails, as assigning would", () => {
+    sided.fails = true;
+    const failed = build(load("slowking-vs-greninja.log"), "Kingofslowbros");
+    const ambiguous = build(AMBIGUOUS_LOG, null);
+    sided.fails = false;
+    expect(failed).toEqual({ parseError: "line 3: side-fixed line", preview: null });
+    expect(ambiguous.preview?.localPlayerName).toBeNull();
   });
 
   it("returns no preview and the failing line for an unparseable log", () => {

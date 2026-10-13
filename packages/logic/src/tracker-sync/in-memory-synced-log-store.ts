@@ -1,29 +1,96 @@
-import type { SyncedLog } from "@pokedojo/types";
+import type { Game, SyncedLog } from "@pokedojo/types";
 
 import { Effect, Layer, Option, Ref } from "effect";
 
-import type { SyncedLogCreateResult, SyncedLogStoreService } from "./synced-log-store.js";
+import type { WorkspaceStoreError } from "../workshop/workspace-store.js";
+import type {
+  SyncedLogAssignResult,
+  SyncedLogCreateResult,
+  SyncedLogDismissResult,
+  SyncedLogStoreService,
+} from "./synced-log-store.js";
 
-import { SyncedLogStore } from "./synced-log-store.js";
+import { WorkspaceStore } from "../workshop/workspace-store.js";
+import { SyncedLogStore, SyncedLogStoreError } from "./synced-log-store.js";
+
+/** Whether `assign` may write a Game for this deck; the Layer asks the WorkspaceStore. */
+export type InMemoryDeckCheck = (deckId: string) => Effect.Effect<boolean, WorkspaceStoreError>;
+
+/** Where `assign` writes the Game; the Layer points it at the WorkspaceStore. */
+export type InMemoryGameSink = (game: Game) => Effect.Effect<void, WorkspaceStoreError>;
 
 /** Pure in-memory `SyncedLogStore` for tests. Each run builds a fresh, empty store. */
-export const makeInMemorySyncedLogStore: Effect.Effect<SyncedLogStoreService> = Effect.gen(function* () {
-  const logsRef = yield* Ref.make(new Map<string, SyncedLog>());
+export const makeInMemorySyncedLogStore = (
+  saveGame: InMemoryGameSink,
+  deckExists: InMemoryDeckCheck = () => Effect.succeed(true),
+): Effect.Effect<SyncedLogStoreService> =>
+  Effect.gen(function* () {
+    const logsRef = yield* Ref.make(new Map<string, SyncedLog>());
+    // Every write takes the lock, like Firestore serialising writes against a transaction.
+    const writeLock = yield* Effect.makeSemaphore(1);
+    const values = Ref.get(logsRef).pipe(Effect.map((logs) => [...logs.values()]));
+    const put = (log: SyncedLog) => Ref.update(logsRef, (logs) => new Map(logs).set(log.id, log));
+    const get = (logKey: string) => Ref.get(logsRef).pipe(Effect.map((logs) => Option.fromNullable(logs.get(logKey))));
 
-  const service: SyncedLogStoreService = {
-    countPending: Ref.get(logsRef).pipe(
-      Effect.map((logs) => [...logs.values()].filter((log) => log.status === "pending").length),
-    ),
+    const service: SyncedLogStoreService = {
+      assign: (logKey, game) =>
+        writeLock.withPermits(1)(
+          Effect.gen(function* () {
+            const current = yield* get(logKey);
+            if (Option.isNone(current) || current.value.status !== "pending") {
+              return "not-pending" satisfies SyncedLogAssignResult;
+            }
+            const hasDeck = yield* deckExists(game.deckId).pipe(
+              Effect.mapError((cause) => new SyncedLogStoreError({ cause, message: "assign: deck read failed" })),
+            );
+            if (!hasDeck) return "deck-missing" satisfies SyncedLogAssignResult;
+            yield* saveGame(game).pipe(
+              Effect.mapError((cause) => new SyncedLogStoreError({ cause, message: "assign: game write failed" })),
+            );
+            yield* put({ ...current.value, gameId: game.id, rawLog: null, status: "assigned" });
+            return "assigned" satisfies SyncedLogAssignResult;
+          }),
+        ),
 
-    create: (log) =>
-      Ref.modify(logsRef, (logs): readonly [SyncedLogCreateResult, Map<string, SyncedLog>] =>
-        logs.has(log.id) ? ["exists", logs] : ["created", new Map(logs).set(log.id, log)],
+      countPending: values.pipe(Effect.map((logs) => logs.filter((log) => log.status === "pending").length)),
+
+      create: (log) =>
+        writeLock.withPermits(1)(
+          Ref.modify(logsRef, (logs): readonly [SyncedLogCreateResult, Map<string, SyncedLog>] =>
+            logs.has(log.id) ? ["exists", logs] : ["created", new Map(logs).set(log.id, log)],
+          ),
+        ),
+
+      dismiss: (logKey) =>
+        writeLock.withPermits(1)(
+          Effect.gen(function* () {
+            const current = yield* get(logKey);
+            if (Option.isNone(current) || current.value.status !== "pending") {
+              return "not-pending" satisfies SyncedLogDismissResult;
+            }
+            yield* put({ ...current.value, rawLog: null, status: "dismissed" });
+            return "dismissed" satisfies SyncedLogDismissResult;
+          }),
+        ),
+
+      findByGameId: (gameId) =>
+        values.pipe(Effect.map((logs) => Option.fromNullable(logs.find((log) => log.gameId === gameId)))),
+
+      get,
+
+      listPending: values.pipe(
+        Effect.map((logs) => logs.filter((log) => log.status === "pending").sort((a, b) => b.savedAt - a.savedAt)),
       ),
 
-    get: (logKey) => Ref.get(logsRef).pipe(Effect.map((logs) => Option.fromNullable(logs.get(logKey)))),
-  };
+      save: (log) => writeLock.withPermits(1)(put(log)),
+    };
 
-  return service;
-});
+    return service;
+  });
 
-export const InMemorySyncedLogStoreLayer = Layer.effect(SyncedLogStore, makeInMemorySyncedLogStore);
+export const InMemorySyncedLogStoreLayer = Layer.effect(
+  SyncedLogStore,
+  Effect.flatMap(WorkspaceStore, (workspace) =>
+    makeInMemorySyncedLogStore(workspace.saveGame, (deckId) => Effect.map(workspace.getDeck(deckId), Option.isSome)),
+  ),
+);

@@ -1,6 +1,7 @@
 import type { Deck } from "@pokedojo/types";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
+import { SyncedLogStoreLive } from "@pokedojo/db";
 import { Button, Callout, ConfirmDialog, EmptyState, Input } from "@pokedojo/ui";
 import { Effect, Schema } from "effect";
 import { Hammer, Plus, Trash2 } from "lucide-react";
@@ -13,12 +14,15 @@ import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { useAuth } from "~/features/auth/useAuth";
 import { importBundleEffect, parseBundleJson } from "~/features/workshop/import-bundle";
 import { ImportExportButtons } from "~/features/workshop/ImportExportButtons";
-import { loadDecks } from "~/features/workshop/loaders";
+import { InboxCallout } from "~/features/workshop/InboxCallout";
+import { countInbox, loadDecks } from "~/features/workshop/loaders";
 import { createDeck, deleteDeck } from "~/features/workshop/mutations";
 import { useWorkspaceSession } from "~/features/workshop/useWorkspaceSession";
 import { WorkspaceGate } from "~/features/workshop/WorkspaceGate";
+import { isEnabled } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { useNotify } from "~/lib/notify";
+import { runLoader } from "~/lib/run-effect";
 import { authorizeMutation, decodeForm, failure, loadWorkspace, MAX_MUTATION_BODY_BYTES, respond, runMutation } from "~/lib/workshop.server";
 
 const CreateDeckSchema = Schema.Struct({
@@ -97,7 +101,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
     guest: [],
     spanName: "workshop.index",
   });
-  return { decks, sessionUid };
+  const inboxCount =
+    sessionUid !== null && (await isEnabled("tracker-sync", request))
+      ? await runLoader(countInbox(SyncedLogStoreLive(sessionUid)), { spanName: "workshop.index.inbox" })
+      : 0;
+  return { decks, inboxCount, sessionUid };
 }
 
 export function meta() {
@@ -109,7 +117,7 @@ export function meta() {
 }
 
 export default function WorkshopIndex() {
-  const { decks, sessionUid } = useLoaderData<typeof loader>();
+  const { decks, inboxCount, sessionUid } = useLoaderData<typeof loader>();
   const [pendingDeleteId, setPendingDeleteId] = useState<null | string>(null);
   const notify = useNotify();
   const { status } = useAuth();
@@ -151,6 +159,7 @@ export default function WorkshopIndex() {
             </span>
           </Callout>
         ) : null}
+        <InboxCallout className="mt-4" count={inboxCount} />
         <div className="mt-4">
           <ImportExportButtons disabled={sessionStatus !== "ready"} />
         </div>

@@ -40,15 +40,21 @@ const envelopeFor = (overrides: Record<string, unknown> = {}) =>
     ...overrides,
   });
 
+const down = Effect.fail(new SyncedLogStoreError({ message: "down" }));
 const brokenStore: SyncedLogStoreService = {
-  countPending: Effect.fail(new SyncedLogStoreError({ message: "down" })),
-  create: () => Effect.fail(new SyncedLogStoreError({ message: "down" })),
-  get: () => Effect.fail(new SyncedLogStoreError({ message: "down" })),
+  assign: () => down,
+  countPending: down,
+  create: () => down,
+  dismiss: () => down,
+  findByGameId: () => down,
+  get: () => down,
+  listPending: down,
+  save: () => down,
 };
 
 const setup = async () => {
   const tokens = await Effect.runPromise(makeInMemoryTrackerTokenStore(CRYPTO));
-  const logs = await Effect.runPromise(makeInMemorySyncedLogStore);
+  const logs = await Effect.runPromise(makeInMemorySyncedLogStore(() => Effect.void));
   const { record, token } = await Effect.runPromise(tokens.mint({ label: "PC", now: NOW, uid: "alice" }));
   const storeFor = vi.fn((_uid: string) => Layer.succeed(SyncedLogStore, logs));
 

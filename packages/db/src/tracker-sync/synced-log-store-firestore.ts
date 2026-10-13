@@ -5,24 +5,32 @@
  * bound to one uid at construction, like `WorkspaceStore`, so a store for one
  * user cannot address another user's subtree. `create` is the idempotency
  * point: Firestore `create()` fails with ALREADY_EXISTS, mapped to "exists".
+ * `assign` and `dismiss` re-check `pending` inside a transaction; `assign`
+ * also re-checks the Game's deck there.
  */
 import type { Firestore } from "@google-cloud/firestore";
-import type { SyncedLogCreateResult, SyncedLogStoreService } from "@pokedojo/logic";
+import type {
+  SyncedLogAssignResult,
+  SyncedLogCreateResult,
+  SyncedLogDismissResult,
+  SyncedLogStoreService,
+} from "@pokedojo/logic";
 import type { SyncedLog } from "@pokedojo/types";
 
 import { SyncedLogStore, SyncedLogStoreError } from "@pokedojo/logic";
 import { SyncedLogSchema } from "@pokedojo/types";
 import { Data, Effect, Layer, Option } from "effect";
 
-import { decodeFirestoreDocOrFail } from "../decode.js";
+import { decodeFirestoreDocOrFail, decodeFirestoreDocs } from "../decode.js";
 import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
-import { isValidWorkspaceUid } from "../workspace/workspace-store-firestore.js";
+import { isValidWorkspaceUid, workspaceDocRef } from "../workspace/workspace-store-firestore.js";
 
 const WORKSPACES = "workspaces";
 const SYNCED_LOGS = "syncedLogs";
 const ALREADY_EXISTS = 6;
 
 const decodeSyncedLogOrFail = decodeFirestoreDocOrFail(SyncedLogSchema);
+const decodeSyncedLogs = decodeFirestoreDocs(SyncedLogSchema);
 
 const fail = (message: string, cause?: unknown) => new SyncedLogStoreError({ cause, message });
 
@@ -43,9 +51,14 @@ const isAlreadyExists = (cause: unknown): boolean =>
 const rejectedStore = (uid: string): SyncedLogStoreService => {
   const rejected = Effect.fail(invalidUid(uid));
   return {
+    assign: () => rejected,
     countPending: rejected,
     create: () => rejected,
+    dismiss: () => rejected,
+    findByGameId: () => rejected,
     get: () => rejected,
+    listPending: rejected,
+    save: () => rejected,
   };
 };
 
@@ -56,7 +69,30 @@ export function makeFirestoreSyncedLogStore(db: Firestore, uid: string): SyncedL
   const span = (op: string, id?: string) =>
     Effect.withSpan(`db.syncedLog.${op}`, { attributes: id === undefined ? {} : { "db.syncedLog.id": id } });
 
+  const decodeOne = (operation: string, id: string, raw: unknown) =>
+    decodeSyncedLogOrFail({ collection: SYNCED_LOGS, docId: id, operation, raw }).pipe(
+      Effect.mapError((cause) => fail(cause.toString(), cause)),
+    );
+
   return {
+    assign: (logKey, game) =>
+      wrap(
+        () =>
+          db.runTransaction(async (tx) => {
+            const ref = col.doc(logKey);
+            const [snap, deck] = await tx.getAll(ref, workspaceDocRef(db, uid, "decks", game.deckId));
+            if (snap?.exists !== true) return "not-pending" satisfies SyncedLogAssignResult;
+            // Only the status gates the write; the record is not otherwise read.
+            if (snap.get("status") !== "pending") return "not-pending" satisfies SyncedLogAssignResult;
+            // The deck read joins the transaction, so a concurrent deleteDeck cannot orphan this Game.
+            if (deck?.exists !== true) return "deck-missing" satisfies SyncedLogAssignResult;
+            tx.set(workspaceDocRef(db, uid, "games", game.id), game);
+            tx.update(ref, { gameId: game.id, rawLog: null, status: "assigned" });
+            return "assigned" satisfies SyncedLogAssignResult;
+          }),
+        "assign failed",
+      ).pipe(span("assign", logKey)),
+
     countPending: wrap(() => col.where("status", "==", "pending").count().get(), "countPending failed").pipe(
       Effect.map((snapshot) => snapshot.data().count),
       span("countPending"),
@@ -72,18 +108,46 @@ export function makeFirestoreSyncedLogStore(db: Firestore, uid: string): SyncedL
         span("create", log.id),
       ),
 
+    dismiss: (logKey) =>
+      wrap(
+        () =>
+          db.runTransaction(async (tx) => {
+            const ref = col.doc(logKey);
+            const snap = await tx.get(ref);
+            if (!snap.exists || snap.get("status") !== "pending") return "not-pending" satisfies SyncedLogDismissResult;
+            tx.update(ref, { rawLog: null, status: "dismissed" });
+            return "dismissed" satisfies SyncedLogDismissResult;
+          }),
+        "dismiss failed",
+      ).pipe(span("dismiss", logKey)),
+
+    findByGameId: (gameId) =>
+      Effect.gen(function* () {
+        const snap = yield* wrap(() => col.where("gameId", "==", gameId).limit(1).get(), "findByGameId failed");
+        const doc = snap.docs[0];
+        if (doc === undefined) return Option.none<SyncedLog>();
+        return Option.some(yield* decodeOne("findByGameId", doc.id, doc.data()));
+      }).pipe(span("findByGameId")),
+
     get: (logKey) =>
       Effect.gen(function* () {
         const snap = yield* wrap(() => col.doc(logKey).get(), "get failed");
         if (!snap.exists) return Option.none<SyncedLog>();
-        const log = yield* decodeSyncedLogOrFail({
-          collection: SYNCED_LOGS,
-          docId: snap.id,
-          operation: "get",
-          raw: snap.data(),
-        }).pipe(Effect.mapError((cause) => fail(cause.toString(), cause)));
-        return Option.some(log);
+        return Option.some(yield* decodeOne("get", snap.id, snap.data()));
       }).pipe(span("get", logKey)),
+
+    // Sorted in memory so the equality query needs no composite index.
+    listPending: Effect.gen(function* () {
+      const snap = yield* wrap(() => col.where("status", "==", "pending").get(), "listPending failed");
+      const logs = yield* decodeSyncedLogs({
+        collection: SYNCED_LOGS,
+        docs: snap.docs.map((doc) => ({ data: doc.data(), id: doc.id })),
+        operation: "listPending",
+      });
+      return [...logs].sort((a, b) => b.savedAt - a.savedAt);
+    }).pipe(span("listPending")),
+
+    save: (log) => wrap(() => col.doc(log.id).set(log), "save failed").pipe(Effect.asVoid, span("save", log.id)),
   };
 }
 

@@ -75,7 +75,7 @@ const envelope = () => ({
 });
 
 test.describe("Tracker sync", () => {
-  test("mint a device token, sync a log, re-sync it, revoke", async ({ page }) => {
+  test("mint a device token, sync a log, file it from the Inbox, revoke", async ({ page }) => {
     await signInWithEmailLink(page, `tracker-${Date.now()}@example.com`);
 
     await expect(async () => {
@@ -104,7 +104,35 @@ test.describe("Tracker sync", () => {
     expect(again.status()).toBe(200);
     expect(await again.json()).toEqual(created);
 
-    await page.reload();
+    await page.goto("/toolbelt/workshop");
+    await page.getByPlaceholder("New deck name (optional)").fill("Synced Deck");
+    await page.getByRole("button", { name: /new deck/i }).click();
+    await expect(page.getByLabel("Deck name")).toHaveValue("Synced Deck");
+
+    await page.goto("/toolbelt/workshop");
+    await expect(page.getByText("Inbox (1)")).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("link", { name: "Open Inbox" }).click();
+    await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible();
+    // The react-aria input is visually hidden under its box; click the wrapping label.
+    const rowCheckbox = page.getByRole("checkbox", { name: /vs Opponent/u });
+    await rowCheckbox.locator("xpath=ancestor::label").click();
+    await expect(rowCheckbox).toBeChecked();
+    await page.getByLabel("Deck", { exact: true }).selectOption({ label: "Synced Deck" });
+    await page.getByRole("button", { exact: true, name: "Assign" }).click();
+    await expect(page.getByText("Assigned 1 log")).toBeVisible();
+    await expect(page.getByText("Nothing waiting")).toBeVisible();
+
+    await page.getByRole("link", { name: "Open Synced Deck" }).click();
+    await expect(page.getByText("vs Opponent")).toBeVisible();
+
+    // A filed log stays filed when the Tracker re-sends it.
+    const refiled = await page.request.post(url ?? "", { data: envelope(), headers });
+    expect(refiled.status()).toBe(200);
+    expect(await refiled.json()).toMatchObject({ status: "assigned" });
+    await page.goto("/toolbelt/workshop/inbox");
+    await expect(page.getByText("Nothing waiting")).toBeVisible({ timeout: 15_000 });
+
+    await page.goto("/account/tracker");
     await page.getByRole("button", { name: "Revoke Gaming PC" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Revoke" }).click();
     await expect(page.getByText("No devices connected")).toBeVisible();

@@ -6,7 +6,7 @@ import type { ArchetypeDetectionProfile } from "./detect-archetype.js";
 
 import { collectPlayerNames } from "./collect-player-names.js";
 import { collectOpponentCardNames, detectOpponentArchetype } from "./detect-archetype.js";
-import { deriveGameSummary, detectPlayers, parseBattleLog } from "./npm-adapter.js";
+import { deriveGameSummary, detectPlayers, parseBattleLog, type UnmatchedBattleLogLineError } from "./npm-adapter.js";
 
 export interface BuildSyncedLogPreviewArgs {
   /** Envelope hint from the tracker; trusted only when the log names this player. */
@@ -30,17 +30,21 @@ const resolveLocalPlayer = (parsed: BattleLog, players: readonly string[], hint:
   });
 };
 
+const unreadable = (error: UnmatchedBattleLogLineError): SyncedLogPreviewResult => ({
+  parseError: `line ${error.lineNumber}: ${error.line}`,
+  preview: null,
+});
+
 /**
  * Read-time summary of a Synced log: players, side, winner and opponent
- * archetype. Never fails — an unparseable log yields `preview: null` plus the
- * offending line, an unresolvable side yields `localPlayerName: null`.
+ * archetype. Never fails — a log that fails the side-less or side-fixed parse
+ * yields `preview: null` plus the offending line, an unresolvable side yields
+ * `localPlayerName: null`.
  */
 export const buildSyncedLogPreview = (args: BuildSyncedLogPreviewArgs): Effect.Effect<SyncedLogPreviewResult> =>
   Effect.gen(function* () {
     const parsed = yield* Effect.either(parseBattleLog(args.rawLog));
-    if (Either.isLeft(parsed)) {
-      return { parseError: `line ${parsed.left.lineNumber}: ${parsed.left.line}`, preview: null };
-    }
+    if (Either.isLeft(parsed)) return unreadable(parsed.left);
 
     const players = collectPlayerNames(parsed.right);
     const localPlayerName = resolveLocalPlayer(parsed.right, players, args.playerName);
@@ -52,9 +56,10 @@ export const buildSyncedLogPreview = (args: BuildSyncedLogPreviewArgs): Effect.E
     }
 
     const opponentName = players.find((name) => name !== localPlayerName) ?? null;
-    // Re-parse with the side fixed, as addGame does; keep the side-less parse if that fails.
+    // Re-parse with the side fixed, as assigning does, so a log reads here only if it can be assigned.
     const sided = yield* Effect.either(parseBattleLog(args.rawLog, { localPlayerName }));
-    const log = Either.getOrElse(sided, () => parsed.right);
+    if (Either.isLeft(sided)) return unreadable(sided.left);
+    const log = sided.right;
     const summary = deriveGameSummary(log, { localPlayerName });
     const opponentArchetypeDetected =
       opponentName === null

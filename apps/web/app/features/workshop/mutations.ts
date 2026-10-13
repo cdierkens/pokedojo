@@ -90,12 +90,13 @@ export const createDeck = (name: string): Effect.Effect<Deck, WorkspaceStoreErro
 export const deleteDeck = (id: string): Effect.Effect<void, WorkspaceStoreError, WorkspaceStore> =>
   Effect.gen(function* () {
     const store = yield* WorkspaceStore;
+    // Deck first: a racing Inbox assign then sees it gone, or its Game is committed before the listing.
+    yield* store.deleteDeck(id);
     const [games, versions] = yield* Effect.all([store.listGamesForDeck(id), store.listVersionsForDeck(id)], {
       concurrency: "unbounded",
     });
     yield* Effect.all(games.map((game) => store.deleteGame(game.id)), { concurrency: 4 });
     yield* Effect.all(versions.map((version) => store.deleteDeckVersion(version.id)), { concurrency: 4 });
-    yield* store.deleteDeck(id);
   });
 
 /** Deletes a game shown on `deckId`'s page: its own or one from a deck in its lineage. */
@@ -140,6 +141,38 @@ export const saveDeck = (
     return deck;
   });
 
+export interface BuildGameFromLogArgs {
+  readonly createdAt: number;
+  readonly deck: Deck;
+  readonly deckVersionId: string;
+  readonly localPlayerName: string;
+  readonly opponentName: string;
+  readonly profiles: readonly ArchetypeDetectionProfile[];
+  readonly rawLog: string;
+}
+
+/** Parses a log with its side already resolved into a new, unsaved Game. */
+export const buildGameFromLog = (args: BuildGameFromLogArgs): Effect.Effect<Game, UnmatchedBattleLogLineError> =>
+  Effect.gen(function* () {
+    const parsed = yield* parseBattleLog(args.rawLog, { localPlayerName: args.localPlayerName });
+    const summary = deriveGameSummary(parsed, { localPlayerName: args.localPlayerName });
+    const opponentCardNames = collectOpponentCardNames(parsed, args.opponentName);
+    const detected = detectOpponentArchetype({ opponentCardNames, profiles: args.profiles })[0]?.archetype ?? null;
+    const id = yield* mintId("game");
+    return {
+      createdAt: args.createdAt,
+      deckId: args.deck.id,
+      deckVersionId: args.deckVersionId,
+      id,
+      localPlayerName: args.localPlayerName,
+      opponentArchetype: null,
+      opponentArchetypeDetected: detected,
+      opponentName: args.opponentName,
+      rawLog: args.rawLog,
+      summary,
+    };
+  });
+
 /**
  * Parse a pasted battle log and save it as a game of `deckId`. Player
  * detection runs from the log unless the client already resolved an
@@ -160,24 +193,15 @@ export const addGame = (args: {
     const players = yield* resolvePlayers(args.rawLog, args.localPlayerName);
     if (players._tag !== "resolved") return players;
 
-    const parsed = yield* parseBattleLog(args.rawLog, { localPlayerName: players.localPlayerName });
-    const summary = deriveGameSummary(parsed, { localPlayerName: players.localPlayerName });
-    const opponentCardNames = collectOpponentCardNames(parsed, players.opponentName);
-    const detected = detectOpponentArchetype({ opponentCardNames, profiles: args.profiles })[0]?.archetype ?? null;
-    const createdAt = yield* now;
-    const id = yield* mintId("game");
-    const game: Game = {
-      createdAt,
-      deckId: deck.id,
+    const game = yield* buildGameFromLog({
+      createdAt: yield* now,
+      deck,
       deckVersionId: deck.currentVersionId,
-      id,
       localPlayerName: players.localPlayerName,
-      opponentArchetype: null,
-      opponentArchetypeDetected: detected,
       opponentName: players.opponentName,
+      profiles: args.profiles,
       rawLog: args.rawLog,
-      summary,
-    };
+    });
     yield* store.saveGame(game);
     return { _tag: "saved", game };
   });
@@ -237,12 +261,12 @@ const requireLineageGame = (
     return gameOpt.value;
   });
 
-type PlayerResolution =
+export type PlayerResolution =
   | { readonly _tag: "ambiguous"; readonly names: readonly string[] }
   | { readonly _tag: "resolved"; readonly localPlayerName: string; readonly opponentName: string }
   | { readonly _tag: "unparseable" };
 
-const resolvePlayers = (
+export const resolvePlayers = (
   rawLog: string,
   localPlayerName: string | undefined,
 ): Effect.Effect<PlayerResolution, UnmatchedBattleLogLineError> =>

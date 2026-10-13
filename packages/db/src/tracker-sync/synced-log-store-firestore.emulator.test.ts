@@ -6,7 +6,7 @@
  * Requires FIRESTORE_EMULATOR_HOST (see scripts/with-firebase-emulators.sh).
  * Run via `pnpm test:integration`.
  */
-import type { SyncedLog } from "@pokedojo/types";
+import type { Game, SyncedLog } from "@pokedojo/types";
 
 import { SyncedLogStore } from "@pokedojo/logic";
 import { Effect, Layer, Option } from "effect";
@@ -44,6 +44,41 @@ const sampleLog = (id: string, status: SyncedLog["status"] = "pending"): SyncedL
   status,
   tokenId: "token-1",
 });
+
+const sampleGame = (id: string): Game => ({
+  createdAt: 1_000,
+  deckId: "deck-1",
+  deckVersionId: "version-1",
+  id,
+  localPlayerName: "cdierkens",
+  opponentArchetype: null,
+  opponentArchetypeDetected: null,
+  opponentName: "Kingofslowbros",
+  rawLog: "Setup\n",
+  summary: {
+    firstKnockoutBy: null,
+    knockoutsByPlayer: { opponent: 0, self: 0 },
+    prizesByPlayer: { opponent: 0, self: 0 },
+    totalEntries: 0,
+    turnCount: 0,
+    winner: "opponent",
+  },
+});
+
+const gamesOf = (uid: string) => db.collection("workspaces").doc(uid).collection("games");
+
+const seedDeck = (uid: string) =>
+  db.collection("workspaces").doc(uid).collection("decks").doc("deck-1").set({
+    archetype: null,
+    createdAt: 1_000,
+    currentVersionId: "version-1",
+    format: "standard",
+    id: "deck-1",
+    name: "Deck",
+    notes: "",
+    parentDeckId: null,
+    updatedAt: 1_000,
+  });
 
 describeEmulator("Firestore SyncedLogStore (emulator)", () => {
   it("creates exactly once when the same log is posted concurrently", async () => {
@@ -94,4 +129,104 @@ describeEmulator("Firestore SyncedLogStore (emulator)", () => {
     );
     expect(viaLayer).toMatchObject({ _tag: "Left", left: { _tag: "SyncedLogStoreError" } });
   });
+  it("lists only pending logs, newest savedAt first", async () => {
+    const store = makeFirestoreSyncedLogStore(db, uidFor("list"));
+    await Effect.runPromise(store.create({ ...sampleLog("old"), savedAt: 100 }));
+    await Effect.runPromise(store.create({ ...sampleLog("new"), savedAt: 300 }));
+    await Effect.runPromise(store.create({ ...sampleLog("mid"), savedAt: 200 }));
+    await Effect.runPromise(store.create({ ...sampleLog("gone", "dismissed"), savedAt: 400 }));
+    const pending = await Effect.runPromise(store.listPending);
+    expect(pending.map((log) => log.id)).toEqual(["new", "mid", "old"]);
+  });
+
+  it("finds a log by game id and saves over an existing log", async () => {
+    const store = makeFirestoreSyncedLogStore(db, uidFor("find"));
+    await Effect.runPromise(store.create(sampleLog("k1")));
+    await Effect.runPromise(store.save({ ...sampleLog("k1", "assigned"), gameId: "game-7", rawLog: null }));
+    expect(Option.getOrNull(await Effect.runPromise(store.findByGameId("game-7")))).toMatchObject({
+      id: "k1",
+      rawLog: null,
+      status: "assigned",
+    });
+    expect(Option.isNone(await Effect.runPromise(store.findByGameId("game-0")))).toBe(true);
+  });
+
+  it("assigns a pending log: writes the game under the workspace and clears the raw log", async () => {
+    const uid = uidFor("assign");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await seedDeck(uid);
+    await Effect.runPromise(store.create(sampleLog("k1")));
+    expect(await Effect.runPromise(store.assign("k1", sampleGame("game-1")))).toBe("assigned");
+    const game = await gamesOf(uid).doc("game-1").get();
+    expect(game.data()).toEqual(sampleGame("game-1"));
+    expect(Option.getOrNull(await Effect.runPromise(store.get("k1")))).toMatchObject({
+      gameId: "game-1",
+      rawLog: null,
+      status: "assigned",
+    });
+  });
+
+  it("reports not-pending for assigned and missing logs without writing a game", async () => {
+    const uid = uidFor("notpending");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await Effect.runPromise(store.create(sampleLog("a1", "assigned")));
+    expect(await Effect.runPromise(store.assign("a1", sampleGame("game-a")))).toBe("not-pending");
+    expect(await Effect.runPromise(store.assign("missing", sampleGame("game-m")))).toBe("not-pending");
+    expect((await gamesOf(uid).get()).size).toBe(0);
+  });
+
+  it("reports deck-missing and writes no game when the game's deck does not exist", async () => {
+    const uid = uidFor("nodeck");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await Effect.runPromise(store.create(sampleLog("k1")));
+    expect(await Effect.runPromise(store.assign("k1", sampleGame("game-n")))).toBe("deck-missing");
+    expect((await gamesOf(uid).get()).size).toBe(0);
+    expect(Option.getOrNull(await Effect.runPromise(store.get("k1")))?.status).toBe("pending");
+  });
+
+  it("assigns exactly once when the same log is assigned concurrently", async () => {
+    const uid = uidFor("assign-race");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await seedDeck(uid);
+    await Effect.runPromise(store.create(sampleLog("k1")));
+    const results = await Effect.runPromise(
+      Effect.all([store.assign("k1", sampleGame("game-x")), store.assign("k1", sampleGame("game-y"))], {
+        concurrency: "unbounded",
+      }),
+    );
+    expect(results.filter((result) => result === "assigned")).toHaveLength(1);
+    expect(results.filter((result) => result === "not-pending")).toHaveLength(1);
+    expect((await gamesOf(uid).get()).size).toBe(1);
+  });
+  it("dismisses a pending log once and never an assigned one", async () => {
+    const store = makeFirestoreSyncedLogStore(db, uidFor("dismiss"));
+    await Effect.runPromise(store.create(sampleLog("k1")));
+    await Effect.runPromise(store.create(sampleLog("a1", "assigned")));
+    expect(await Effect.runPromise(store.dismiss("k1"))).toBe("dismissed");
+    expect(await Effect.runPromise(store.dismiss("k1"))).toBe("not-pending");
+    expect(await Effect.runPromise(store.dismiss("a1"))).toBe("not-pending");
+    expect(await Effect.runPromise(store.dismiss("missing"))).toBe("not-pending");
+    expect(Option.getOrNull(await Effect.runPromise(store.get("k1")))).toMatchObject({ rawLog: null, status: "dismissed" });
+  });
+
+  // The emulator's lock contention makes the losing transaction retry for seconds.
+  it("lets exactly one of a racing assign and dismiss win, leaving the record consistent", async () => {
+    const uid = uidFor("assign-dismiss");
+    const store = makeFirestoreSyncedLogStore(db, uid);
+    await seedDeck(uid);
+    await Effect.runPromise(store.create(sampleLog("k1")));
+    const [assigned, dismissed] = await Effect.runPromise(
+      Effect.all([store.assign("k1", sampleGame("game-r")), store.dismiss("k1")], { concurrency: "unbounded" }),
+    );
+    expect([assigned === "assigned", dismissed === "dismissed"].filter(Boolean)).toHaveLength(1);
+    const record = Option.getOrNull(await Effect.runPromise(store.get("k1")));
+    const games = (await gamesOf(uid).get()).size;
+    if (assigned === "assigned") {
+      expect(record).toMatchObject({ gameId: "game-r", rawLog: null, status: "assigned" });
+      expect(games).toBe(1);
+    } else {
+      expect(record).toMatchObject({ gameId: null, rawLog: null, status: "dismissed" });
+      expect(games).toBe(0);
+    }
+  }, 20_000);
 });

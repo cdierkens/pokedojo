@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   addGame,
+  buildGameFromLog,
   confirmOpponentArchetype,
   createDeck,
   deleteDeck,
@@ -222,6 +223,65 @@ describe("addGame", () => {
   });
 });
 
+describe("buildGameFromLog", () => {
+  const deck: Deck = {
+    archetype: null,
+    createdAt: 1,
+    currentVersionId: "version-current",
+    format: "standard",
+    id: "deck-1",
+    name: "Deck",
+    notes: "",
+    parentDeckId: null,
+    updatedAt: 1,
+  };
+
+  it("builds a game on the given version, date and side without saving it", async () => {
+    const result = await run(
+      Effect.gen(function* () {
+        const game = yield* buildGameFromLog({
+          createdAt: 1_234,
+          deck,
+          deckVersionId: "version-old",
+          localPlayerName: "me",
+          opponentName: "Opponent",
+          profiles: [],
+          rawLog: RAW_LOG,
+        });
+        const games = yield* withStore((store) => store.listGamesForDeck(deck.id));
+        return { game, games };
+      }),
+    );
+    expect(result.game).toMatchObject({
+      createdAt: 1_234,
+      deckId: "deck-1",
+      deckVersionId: "version-old",
+      localPlayerName: "me",
+      opponentArchetype: null,
+      opponentName: "Opponent",
+      rawLog: RAW_LOG,
+    });
+    expect(result.game.summary.winner).toBe("self");
+    expect(result.game.id.startsWith("game-")).toBe(true);
+    expect(result.games).toHaveLength(0);
+  });
+
+  it("fails with UnmatchedBattleLogLineError for an unreadable log", async () => {
+    const exit = await runExit(
+      buildGameFromLog({
+        createdAt: 1,
+        deck,
+        deckVersionId: "v",
+        localPlayerName: "me",
+        opponentName: "Opponent",
+        profiles: [],
+        rawLog: "not a log",
+      }),
+    );
+    expect(failureTag(exit)).toBe("UnmatchedBattleLogLineError");
+  });
+});
+
 describe("confirmOpponentArchetype", () => {
   const savedGame = Effect.gen(function* () {
     const deck = yield* createDeck("Deck");
@@ -291,6 +351,29 @@ describe("deleteDeck / deleteGame", () => {
       }),
     );
     expect(result).toEqual({ games: [], remaining: true, versions: [] });
+  });
+
+  it("deletes the deck doc before listing its games and versions", async () => {
+    const calls = await run(
+      Effect.gen(function* () {
+        const deck = yield* createDeck("Deck");
+        const store = yield* WorkspaceStore;
+        const log: string[] = [];
+        const record = <A, E>(name: string, effect: Effect.Effect<A, E>) =>
+          Effect.zipRight(Effect.sync(() => void log.push(name)), effect);
+        yield* deleteDeck(deck.id).pipe(
+          Effect.provideService(WorkspaceStore, {
+            ...store,
+            deleteDeck: (id) => record("deleteDeck", store.deleteDeck(id)),
+            listGamesForDeck: (id) => record("listGames", store.listGamesForDeck(id)),
+            listVersionsForDeck: (id) => record("listVersions", store.listVersionsForDeck(id)),
+          }),
+        );
+        return log;
+      }),
+    );
+    expect(calls[0]).toBe("deleteDeck");
+    expect([...calls].sort()).toEqual(["deleteDeck", "listGames", "listVersions"]);
   });
 
   it("removes a single game", async () => {

@@ -1,8 +1,8 @@
 import type { ArchetypeDetectionProfile, UnmatchedBattleLogLineError, WorkspaceStoreError } from "@pokedojo/logic";
 import type { BattleLog, Deck, DeckVersion, Game } from "@pokedojo/types";
 
-import { parseBattleLog, refreshGameSummary, resolveLineage, WorkspaceStore } from "@pokedojo/logic";
-import { Effect, Option } from "effect";
+import { parseBattleLog, refreshGameSummary, resolveLineage, SyncedLogStore, WorkspaceStore } from "@pokedojo/logic";
+import { Effect, Layer, Option } from "effect";
 
 /**
  * Workshop read programs. Written against the `WorkspaceStore` service so
@@ -22,6 +22,13 @@ export interface GameReview {
   readonly deck: Deck;
   readonly game: Game;
 }
+
+/** Pending synced logs; any failure reads as 0 so the count never breaks the page it decorates. */
+export const countInbox = <E extends { readonly message: string }>(store: Layer.Layer<SyncedLogStore, E>): Effect.Effect<number> =>
+  Effect.flatMap(SyncedLogStore, (logs) => logs.countPending).pipe(
+    Effect.provide(store),
+    Effect.catchAll((error) => Effect.as(Effect.logWarning(`workshop: inbox count unavailable: ${error.message}`), 0)),
+  );
 
 export const loadDecks: Effect.Effect<readonly Deck[], WorkspaceStoreError, WorkspaceStore> = Effect.gen(
   function* () {

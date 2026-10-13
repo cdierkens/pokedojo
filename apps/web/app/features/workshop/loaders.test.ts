@@ -1,10 +1,10 @@
-import type { Deck, DeckVersion, Game } from "@pokedojo/types";
+import type { Deck, DeckVersion, Game, SyncedLog } from "@pokedojo/types";
 
-import { InMemoryWorkspaceStoreLayer, WorkspaceStore } from "@pokedojo/logic";
-import { Effect } from "effect";
+import { InMemorySyncedLogStoreLayer, InMemoryWorkspaceStoreLayer, SyncedLogStore, SyncedLogStoreError, WorkspaceStore } from "@pokedojo/logic";
+import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { loadDeckDetail, loadDecks, loadGameReview } from "./loaders";
+import { countInbox, loadDeckDetail, loadDecks, loadGameReview } from "./loaders";
 
 const RAW_LOG = `Setup
 Opponent chose tails for the opening coin flip.
@@ -175,5 +175,49 @@ describe("loadGameReview", () => {
     expect(review?.game.localPlayerName).toBe("me");
     expect(review?.game.summary.winner).toBe("self");
     expect(review?.battleLog.phases.length).toBeGreaterThan(0);
+  });
+});
+
+const pendingLog = (id: string, status: SyncedLog["status"] = "pending"): SyncedLog => ({
+  appVersion: "1.4.0",
+  gameId: null,
+  id,
+  origin: "tracker",
+  parseError: null,
+  playerName: null,
+  preview: null,
+  rawLog: RAW_LOG,
+  receivedAt: 2_500,
+  savedAt: 2_000,
+  status,
+  tokenId: null,
+});
+
+describe("countInbox", () => {
+  const seededLogs = Effect.runSync(
+    Effect.gen(function* () {
+      const store = yield* SyncedLogStore;
+      yield* store.create(pendingLog("a".repeat(64)));
+      yield* store.create(pendingLog("b".repeat(64)));
+      yield* store.save(pendingLog("c".repeat(64), "dismissed"));
+      return store;
+    }).pipe(Effect.provide(InMemorySyncedLogStoreLayer.pipe(Layer.provide(InMemoryWorkspaceStoreLayer)))),
+  );
+
+  it("counts pending logs", async () => {
+    expect(await Effect.runPromise(countInbox(Layer.succeed(SyncedLogStore, seededLogs)))).toBe(2);
+  });
+
+  it("answers 0 when the store can't be reached", async () => {
+    const down = Layer.fail(new SyncedLogStoreError({ message: "firestore down" }));
+    expect(await Effect.runPromise(countInbox(down))).toBe(0);
+  });
+
+  it("answers 0 when the count fails", async () => {
+    const failing = Layer.succeed(SyncedLogStore, {
+      ...seededLogs,
+      countPending: Effect.fail(new SyncedLogStoreError({ message: "query failed" })),
+    });
+    expect(await Effect.runPromise(countInbox(failing))).toBe(0);
   });
 });

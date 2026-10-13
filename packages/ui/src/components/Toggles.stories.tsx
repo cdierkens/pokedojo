@@ -20,6 +20,10 @@ export const CheckboxSelected: Story = {
   render: () => <Checkbox defaultSelected>Opted in</Checkbox>,
 };
 
+export const CheckboxIndeterminate: Story = {
+  render: () => <Checkbox isIndeterminate>Select all</Checkbox>,
+};
+
 export const SwitchDefault: Story = {
   render: () => <Switch aria-label="Dark mode">Dark mode</Switch>,
 };
