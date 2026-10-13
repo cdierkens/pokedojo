@@ -12,9 +12,6 @@ import { Context, Data, type Effect, type Option } from "effect";
 /** `deck-missing`: the Game's deck is gone, so nothing was written. */
 export type SyncedLogAssignResult = "assigned" | "deck-missing" | "not-pending";
 
-/** `skipped`: the record already points at a Game that exists. */
-export type SyncedLogRecordResult = "recorded" | "skipped";
-
 export type SyncedLogCreateResult = "created" | "exists";
 
 export type SyncedLogDismissResult = "dismissed" | "not-pending";
@@ -29,6 +26,9 @@ export type SyncedLogPasteResult =
   | { readonly _tag: "assigned" }
   | { readonly _tag: "deck-missing" }
   | { readonly _tag: "duplicate"; readonly gameId: string };
+
+/** `skipped`: the record already points at a Game that exists. */
+export type SyncedLogRecordResult = "recorded" | "skipped";
 
 export interface SyncedLogStoreService {
   /** Writes `game` and sets the log `assigned` (with `rawLog: null`) only while it is pending and `game.deckId` exists. */

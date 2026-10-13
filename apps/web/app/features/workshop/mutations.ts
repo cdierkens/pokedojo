@@ -1,6 +1,7 @@
 import type { ArchetypeDetectionProfile, UnmatchedBattleLogLineError, WorkspaceStoreError } from "@pokedojo/logic";
 import type { Deck, DeckVersion, Game } from "@pokedojo/types";
 
+import { battleLogKey } from "@pokedojo/db";
 import {
   collectOpponentCardNames,
   collectPlayerNames,
@@ -10,6 +11,8 @@ import {
   parseBattleLog,
   parseDecklist,
   resolveLineage,
+  SyncedLogStore,
+  SyncedLogStoreError,
   toDecklist,
   WorkspaceStore,
 } from "@pokedojo/logic";
@@ -24,6 +27,8 @@ import { Data, Effect, Either, Option } from "effect";
 
 export type AddGameOutcome =
   | { readonly _tag: "ambiguous"; readonly names: readonly string[] }
+  /** The log is already a Game in this workspace; nothing was written. */
+  | { readonly _tag: "duplicate"; readonly deckId: string; readonly gameId: string }
   | { readonly _tag: "saved"; readonly game: Game }
   | { readonly _tag: "unparseable" };
 
@@ -173,6 +178,29 @@ export const buildGameFromLog = (args: BuildGameFromLogArgs): Effect.Effect<Game
     };
   });
 
+// One retry covers a duplicate whose Game was deleted between the paste transaction and the read.
+const PASTE_ATTEMPTS = 2;
+
+/** Writes `game` through its Synced log record, so a log already in the workspace is reported, not re-added. */
+const pasteGame = (
+  logKey: string,
+  game: Game,
+): Effect.Effect<AddGameOutcome, SyncedLogStoreError | WorkshopNotFoundError | WorkspaceStoreError, SyncedLogStore | WorkspaceStore> =>
+  Effect.gen(function* () {
+    const logs = yield* SyncedLogStore;
+    const store = yield* WorkspaceStore;
+    for (let attempt = 1; ; attempt += 1) {
+      const result = yield* logs.pasteAssign(logKey, game, { receivedAt: game.createdAt });
+      if (result._tag === "assigned") return { _tag: "saved", game };
+      if (result._tag === "deck-missing") return yield* new WorkshopNotFoundError({ id: game.deckId, kind: "deck" });
+      const existing = yield* store.getGame(result.gameId);
+      if (Option.isSome(existing)) return { _tag: "duplicate", deckId: existing.value.deckId, gameId: result.gameId };
+      if (attempt >= PASTE_ATTEMPTS) {
+        return yield* new SyncedLogStoreError({ message: `addGame: duplicate game ${result.gameId} keeps vanishing` });
+      }
+    }
+  });
+
 /**
  * Parse a pasted battle log and save it as a game of `deckId`. Player
  * detection runs from the log unless the client already resolved an
@@ -183,7 +211,11 @@ export const addGame = (args: {
   readonly localPlayerName: string | undefined;
   readonly profiles: readonly ArchetypeDetectionProfile[];
   readonly rawLog: string;
-}): Effect.Effect<AddGameOutcome, UnmatchedBattleLogLineError | WorkshopNotFoundError | WorkspaceStoreError, WorkspaceStore> =>
+}): Effect.Effect<
+  AddGameOutcome,
+  SyncedLogStoreError | UnmatchedBattleLogLineError | WorkshopNotFoundError | WorkspaceStoreError,
+  SyncedLogStore | WorkspaceStore
+> =>
   Effect.gen(function* () {
     const store = yield* WorkspaceStore;
     const deckOpt = yield* store.getDeck(args.deckId);
@@ -202,8 +234,7 @@ export const addGame = (args: {
       profiles: args.profiles,
       rawLog: args.rawLog,
     });
-    yield* store.saveGame(game);
-    return { _tag: "saved", game };
+    return yield* pasteGame(battleLogKey(args.rawLog), game);
   });
 
 /** Pins the opponent archetype the user confirmed; `"unknown"` clears it. */

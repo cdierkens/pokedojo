@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { InMemoryWorkspaceStoreLayer, WorkspaceStore } from "@pokedojo/logic";
+import { InMemorySyncedLogStoreLayer, InMemoryWorkspaceStoreLayer, WorkspaceStore } from "@pokedojo/logic";
 import { Effect, Layer } from "effect";
 import { RouterContextProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -26,6 +26,8 @@ vi.mock("@pokedojo/db", async (importOriginal) => {
     ArchetypeProfileQueriesLayer: Layer.succeed(actual.ArchetypeProfileQueries, {
       listAll: () => Effect.succeed([]),
     }),
+    // A fresh Synced log store per request, writing Games into the shared workspace.
+    SyncedLogStoreLive: () => InMemorySyncedLogStoreLayer.pipe(Layer.provide(SharedStoreLayer)),
     WorkspaceStoreLive: () => SharedStoreLayer,
   };
 });

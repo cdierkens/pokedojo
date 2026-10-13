@@ -54,7 +54,7 @@ Transactional, and safe to re-run.
 - In memory: under `writeLock`, using `gameExists`. Firestore: one transaction (`tx.get` record, then `tx.get` the linked Game only when it's another id).
 - Tests (in-memory + emulator): none → paste record; pending/dismissed → assigned with `rawLog` null; assigned to the same Game → skipped; assigned to another existing Game → skipped, unchanged; assigned to a missing Game → re-pointed; a second run → skipped; no Game written.
 
-## Task 4: Adding the `duplicate` outcome to `addGame`
+## Task 4: Adding the `duplicate` outcome to `addGame` ✅
 **Files:** `apps/web/app/features/workshop/mutations.ts` (+test), and the layer wiring in `run-effect` / route so `runMutation` also provides `SyncedLogStore`
 **Behavior:**
 - `addGame` computes the `logKey`, builds the Game and calls `pasteAssign`.
@@ -63,6 +63,25 @@ Transactional, and safe to re-run.
 
 Tests cover every row of the paste table.
 **Depends on:** Tasks 1, 2
+
+**Pass 2:**
+- `mutations.ts`: `AddGameOutcome` gains `{ _tag: "duplicate"; deckId; gameId }`. `addGame` becomes `Effect<AddGameOutcome, SyncedLogStoreError | UnmatchedBattleLogLineError | WorkshopNotFoundError | WorkspaceStoreError, SyncedLogStore | WorkspaceStore>`. After it builds the Game, it calls `pasteAssign(battleLogKey(rawLog), game, { receivedAt: game.createdAt })`:
+  - `assigned` → `saved`.
+  - `deck-missing` → `WorkshopNotFoundError(deck)`.
+  - `duplicate` → `getGame(gameId)`. If the Game exists, return `duplicate` with its `deckId`. If it's gone (deleted after the transaction), retry once; the store then heals the record. If it's still gone, fail with `SyncedLogStoreError`.
+  - Ambiguous and unparseable logs touch no record.
+- Healing itself lives in the store (Task 2), so it's atomic. `addGame` only covers the window between the transaction and the `getGame` read.
+- `workshop.server.ts`: `runMutationEffect`/`mutateWorkspaceEffect` become generic in the program's requirements `R`. `runMutation` provides `workshopStoresLive(uid)` (`WorkspaceStoreLive` merged with `SyncedLogStoreLive`) and maps `SyncedLogStoreError` to 503. Every workshop mutation route gets both stores, and Tasks 6 and 7 reuse it.
+- Tests (`mutations.test.ts`, run on the in-memory `SyncedLogStore` Layer over the in-memory `WorkspaceStore`):
+  - none → saved, with a paste record pointing at the Game.
+  - pending → saved, the record is assigned and the Inbox is empty.
+  - dismissed → saved and assigned.
+  - assigned with its Game present → duplicate, with the existing Game's `deckId` (another deck), and no new Game.
+  - the same log pasted again (CRLF) → duplicate.
+  - assigned with its Game gone → saved and re-pointed.
+  - ambiguous → no record.
+  - a stub store answering `deck-missing` → `WorkshopNotFoundError`.
+  - a stub `duplicate` of a vanished Game → retried, then saved; one that stays vanished → `SyncedLogStoreError`.
 
 ## Task 5: Rendering the duplicate Callout on the deck page
 **Files:** `apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx` (+ feature-level test)
@@ -96,5 +115,15 @@ Tests cover every row of the paste table.
 **Files:** this plan, `docs/specs/2026-10-12-tracker-log-sync.md` (record the ungated decision, the backfill, the import recording and `pasteAssign`; add the backfill to the Rollout before the flag flip)
 **Behavior:** `pnpm lint && pnpm typecheck && pnpm test`, db `test:integration`, the E2E, and a dry run of the backfill against the emulator.
 **Depends on:** all
+
+## Deviations
+
+- **Task 1:** `battleLogKey` lives in `packages/db`, which already uses `node:crypto` and is a dependency of both `apps/web` and `scripts`. The receive endpoint's `syncedLogKey` is gone, and its key test moved to `log-key.test.ts`.
+- **Task 2:** `SyncedLogPasteMeta` is just `{ receivedAt }`. A born-assigned record (`pastedSyncedLog`) has a null `preview`, because an assigned record is never listed, and `savedAt: game.createdAt`. Task 4's healing moved into `pasteAssign`: an assigned record whose Game is gone (or whose `gameId` is null) is re-pointed in the same transaction instead of returning `duplicate`. `makeInMemorySyncedLogStore` gains an optional third `gameExists` check, which the Layer wires to `WorkspaceStore.getGame`.
+- **Task 3:** `recordExistingGame` sets `receivedAt`/`savedAt` to `game.createdAt`, so backfill needs no clock. An assigned record whose Game is gone is re-pointed (`recorded`), not left alone, so backfill heals it. A record assigned to another Game that exists is `skipped`.
+- **Task 4:** `addGame` retries `pasteAssign` once when the `duplicate`'s Game vanished before `getGame` could read it. If it's gone again, `addGame` fails with `SyncedLogStoreError`. `runMutation` now provides `workshopStoresLive(uid)` (`WorkspaceStoreLive` merged with `SyncedLogStoreLive`) to every workshop mutation. `runMutationEffect` and `mutateWorkspaceEffect` are generic in the program's requirements. `SyncedLogStoreError` is in `runLoader`'s base error map (503). `route-actions.test.ts` mocks `SyncedLogStoreLive` with a fresh in-memory store per request. Until Task 5, the deck page gets a `duplicate` as `ok` action data and doesn't render it.
+- **Commits:** the pre-commit `lint --fix` re-sorted imports after staging. Task 1's import order landed in the Task 2 commit, and Task 3's in the Task 4 commit.
+
+Gate (after Task 4): `pnpm lint && pnpm typecheck && pnpm test` green (web 483, logic 516, db 269); db `test:integration` 48/48 against the Firestore emulator.
 
 Reviews: an independent lens review plus a separate verdict after Tasks 1–4 (store + mutation), and again after Tasks 5–9, before the PR.
