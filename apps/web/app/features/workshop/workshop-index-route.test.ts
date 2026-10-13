@@ -28,6 +28,20 @@ const { logs, workspace } = await Effect.runPromise(
 
 const syncedLogReads = vi.fn();
 
+const trackerSyncOff = vi.hoisted(() => ({ value: false }));
+
+vi.mock("~/lib/feature-flags.server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("~/lib/feature-flags.server")>();
+  const off = (flag: string) => trackerSyncOff.value && flag === "tracker-sync";
+  return {
+    ...actual,
+    isEnabled: (flag: Parameters<typeof actual.isEnabled>[0], request?: Request) =>
+      off(flag) ? Promise.resolve(false) : actual.isEnabled(flag, request),
+    requireFlag: (flag: Parameters<typeof actual.requireFlag>[0], request: Request) =>
+      off(flag) ? Promise.reject(new Response("Not Found", { status: 404 })) : actual.requireFlag(flag, request),
+  };
+});
+
 vi.mock("@pokedojo/db", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@pokedojo/db")>();
   return {
@@ -106,6 +120,7 @@ const load = (options: { readonly cookie?: string; readonly host?: string } = {}
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  trackerSyncOff.value = false;
   syncedLogReads.mockClear();
 });
 
@@ -115,7 +130,7 @@ describe("/toolbelt/workshop loader", () => {
   });
 
   it("skips the count when the flag is off", async () => {
-    vi.stubEnv("POKEDOJO_ENV", "prod");
+    trackerSyncOff.value = true;
     expect(await load({ cookie: "user:u1", host: "https://pokedojo.pro" })).toMatchObject({ inboxCount: 0 });
     expect(syncedLogReads).not.toHaveBeenCalled();
   });
