@@ -76,10 +76,17 @@ It returns per-row outcomes. An unknown deck fails with `WorkshopNotFoundError`.
 - `assign-synced-logs.ts`: `export const dismissSyncedLogs = (logKeys: readonly string[]): Effect<number, SyncedLogStoreError, SyncedLogStore>` — dedupes keys, `get` then `save({ ...log, status: "dismissed", rawLog: null })` per pending record, sequentially.
 - Tests: dismisses pending (status + `rawLog: null`, leaves the Inbox) and returns the count; skips assigned/dismissed/missing; a repeated key counts once; empty input → 0.
 
-## Task 7: Adding the `loadInbox` loader program
+## Task 7: Adding the `loadInbox` loader program ✅
 **Files:** `apps/web/app/features/workshop/inbox-loader.ts` (+test)
 **Behavior:** Load `listPending`, the decks and the token labels (uid-scoped) in parallel. Rows with a `parseError` re-run `buildSyncedLogPreview` (heal-on-read, no write-back). Return row view models: date, opponent, archetype, result, device label, readable flag.
 **Depends on:** Task 3
+
+**Pass 2:**
+- `inbox-loader.ts`:
+  - `export interface InboxRow { logKey; savedAt; opponentName: string | null; archetype: string | null; result: "loss" | "win" | null; deviceLabel: string | null; readable: boolean }`
+  - `export interface InboxDeckOption { id; name }`; `export interface InboxData { decks: readonly InboxDeckOption[]; rows: readonly InboxRow[] }`; `export const EMPTY_INBOX: InboxData`.
+  - `export const loadInbox = (args: { uid; profiles }): Effect<InboxData, SyncedLogStoreError | WorkspaceStoreError, SyncedLogStore | WorkspaceStore | TrackerTokenStore>`. `listPending`, `listDecks` and `listForUid(uid)` in parallel; a token-list failure degrades to no labels (logged), since labels are cosmetic. Rows keep `listPending` order.
+- Tests (`inbox-loader.test.ts`, in-memory stores): maps preview → opponent/archetype/result ("local" → win, "opponent" → loss, null → null); device label from the token, null for an unknown token; unreadable row (`preview: null`, unhealable) → `readable: false`; a `parseError` row with a now-readable log is healed (readable, opponent filled) and nothing is written back; only pending rows, newest first; decks listed as `{id, name}`; token store failure → rows without labels.
 
 ## Task 8: Adding the Inbox route actions
 **Files:** `apps/web/app/features/workshop/inbox-actions.ts` (+test)
