@@ -130,11 +130,15 @@ External APIs ──→ Source ──→ BigQuery (raw_items) ──→ Transfor
 - **Workspace**: A single user's private collection of Workshop data (Decks, DeckVersions, Games), keyed by their auth uid. Local-first: usable offline, synced to Firestore in the background. Every visitor gets one (anonymous auth); signing in makes it portable across devices. _Avoid:_ "account data", "profile" (a Workspace is Workshop content, not identity).
 - **Deck**: A named, tracked identity in the Workshop (e.g., "My Festival Lead"). Long-lived; aggregate stats attach here. Distinct from a raw decklist — a Deck has metadata (name, archetype hint, format), a fork lineage pointer, and N `DeckVersion` records. _Avoid:_ "list" (that's the decklist text inside a `DeckVersion`).
 - **DeckVersion**: An immutable snapshot of a `Deck`'s decklist at a point in time. Every `deck save` creates a new `DeckVersion` — no overwrites. Enables per-version stats and rollback. Diffs between versions are computed at read time from full snapshots (not stored as diffs). _Avoid:_ "revision", "edit".
+- **Synced log**: A battle log that PTCGL Tracker delivered to a player's Workspace and that isn't a Game yet. It has no deck and may have no known player side. Assigning it a deck turns it into a Game. _Avoid:_ "orphan game", "unassigned game" (a Game always belongs to a Deck), "upload".
+- **Inbox**: The Workshop list of a player's Synced logs that are waiting to be assigned a deck. _Avoid:_ "queue", "pending games".
 - **Fork**: A separate `Deck` with `parentDeckId` set to another. Semantically means "this is a distinct line I want to track separately" — fresh stats, new identity. Use when the variation is fundamental enough that shared stats would mislead. _Avoid:_ "copy", "clone" (imply mechanical duplication; fork implies intentional divergence).
 
 ### Identity terms
 
 - **Account**: A user's sign-in identity — their email and linked providers (Google, email-link). The site-wide identity surface, distinct from a Workspace (which is their Workshop *content*). Every visitor has one implicitly (anonymous-first); linking a provider upgrades it in place and preserves the Workspace. _Avoid:_ "profile" (social/public connotation, and an existing Workspace synonym), "user" (the Firebase object).
+
+- **Tracker token**: A per-device credential that a signed-in Account gives to PTCGL Tracker. It can only deliver Synced logs to that Account's Workspace, and the Account can revoke it. _Avoid:_ "API key" (implies general API access), "session".
 
 ### Dojo content terms
 
