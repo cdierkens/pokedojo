@@ -88,10 +88,18 @@ It returns per-row outcomes. An unknown deck fails with `WorkshopNotFoundError`.
   - `export const loadInbox = (args: { uid; profiles }): Effect<InboxData, SyncedLogStoreError | WorkspaceStoreError, SyncedLogStore | WorkspaceStore | TrackerTokenStore>`. `listPending`, `listDecks` and `listForUid(uid)` in parallel; a token-list failure degrades to no labels (logged), since labels are cosmetic. Rows keep `listPending` order.
 - Tests (`inbox-loader.test.ts`, in-memory stores): maps preview → opponent/archetype/result ("local" → win, "opponent" → loss, null → null); device label from the token, null for an unknown token; unreadable row (`preview: null`, unhealable) → `readable: false`; a `parseError` row with a now-readable log is healed (readable, opponent filled) and nothing is written back; only pending rows, newest first; decks listed as `{id, name}`; token store failure → rows without labels.
 
-## Task 8: Adding the Inbox route actions
+## Task 8: Adding the Inbox route actions ✅
 **Files:** `apps/web/app/features/workshop/inbox-actions.ts` (+test)
 **Behavior:** A cookie-authenticated action with intents `assign`, `assign-new-deck` (runs `createDeck` with a name, then assigns) and `dismiss`. Input is Schema-validated. Store errors become an inline `unavailable` failure (503), the same pattern as the Connect page.
 **Depends on:** Tasks 5, 6
+
+**Pass 2:**
+- `inbox-actions.ts`:
+  - Form: `intent`, repeated `logKey` (sha256 hex, 1–500), optional `localPlayerName` (only with a single `logKey`), `deckId` for `assign`, `deckName` (may be empty → default name) for `assign-new-deck`. `InboxIntentSchema` decodes `{ ...fields, logKeys: form.getAll("logKey") }`.
+  - `export type InboxActionData = InboxActionFailure | InboxAssignSucceeded | InboxDismissSucceeded`; failure `{ ok: false; reason: ActionFailureReason | "unavailable"; message }`; assign `{ ok: true; intent: "assign"; deckId; outcomes: readonly AssignSyncedLogOutcome[] }`; dismiss `{ ok: true; intent: "dismiss"; dismissed: number }`.
+  - `export const inboxActionStatus = (result) => number` (ok → 200; invalid 400, not-found 404, unavailable 503, …).
+  - `export const inboxAction = (args: { form: FormData; loadProfiles: Effect<readonly ArchetypeDetectionProfile[], ArchetypeProfilesUnavailable> }): Effect<InboxActionData, never, SyncedLogStore | WorkspaceStore>`. `WorkshopNotFoundError` → `not-found`; store and profile errors → logged + `unavailable`.
+- Tests (`inbox-actions.test.ts`, in-memory stores): assign → per-row outcomes, game on the deck; ambiguous row returned with names; picker row with `localPlayerName` assigns; assign-new-deck creates the deck (named, and default name when blank) and assigns into it; dismiss → count, rows leave `listPending`; malformed (bad intent, bad logKey, no rows, `localPlayerName` with two rows, assign without deckId) → invalid 400; unknown deck → not-found 404; store failure → unavailable 503; profile failure → unavailable 503.
 
 ## Task 9: Building the `InboxPage` component
 **Files:** `apps/web/app/features/workshop/InboxPage.tsx` (+test, +story)
