@@ -83,10 +83,16 @@ Tests cover every row of the paste table.
   - a stub store answering `deck-missing` → `WorkshopNotFoundError`.
   - a stub `duplicate` of a vanished Game → retried, then saved; one that stays vanished → `SyncedLogStoreError`.
 
-## Task 5: Rendering the duplicate Callout on the deck page
+## Task 5: Rendering the duplicate Callout on the deck page ✅
 **Files:** `apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx` (+ feature-level test)
 **Behavior:** A `duplicate` result shows an inline `Callout` ("This game is already in your Workshop") linking to `/toolbelt/workshop/{deckId}/{gameId}`. The pasted text stays in the field.
 **Depends on:** Task 4
+
+**Pass 2:**
+- `AddGameForm` moves out of the route into `features/workshop/AddGameForm.tsx`, so it can be tested at the feature level. The route imports it.
+- A `duplicate` outcome renders `Callout variant="info"` titled "This game is already in your Workshop", with a `Link` "Open the existing game" to `/toolbelt/workshop/{deckId}/{gameId}`. The `deckId` is the existing Game's, which may be another deck.
+- The textarea stays uncontrolled inside `fetcher.Form`, so the pasted text survives.
+- Tests (`AddGameForm.test.tsx`, `createRoutesStub` with a stub action): duplicate → Callout, link href, text kept; unparseable → error Callout, no duplicate notice.
 
 ## Task 6: Dismissing the record when a Game is deleted
 **Files:** `mutations.ts` (`deleteGame`, `deleteDeck`) (+test)
@@ -122,6 +128,7 @@ Tests cover every row of the paste table.
 - **Task 2:** `SyncedLogPasteMeta` is just `{ receivedAt }`. A born-assigned record (`pastedSyncedLog`) has a null `preview`, because an assigned record is never listed, and `savedAt: game.createdAt`. Task 4's healing moved into `pasteAssign`: an assigned record whose Game is gone (or whose `gameId` is null) is re-pointed in the same transaction instead of returning `duplicate`. `makeInMemorySyncedLogStore` gains an optional third `gameExists` check, which the Layer wires to `WorkspaceStore.getGame`.
 - **Task 3:** `recordExistingGame` sets `receivedAt`/`savedAt` to `game.createdAt`, so backfill needs no clock. An assigned record whose Game is gone is re-pointed (`recorded`), not left alone, so backfill heals it. A record assigned to another Game that exists is `skipped`.
 - **Task 4:** `addGame` retries `pasteAssign` once when the `duplicate`'s Game vanished before `getGame` could read it. If it's gone again, `addGame` fails with `SyncedLogStoreError`. `runMutation` now provides `workshopStoresLive(uid)` (`WorkspaceStoreLive` merged with `SyncedLogStoreLive`) to every workshop mutation. `runMutationEffect` and `mutateWorkspaceEffect` are generic in the program's requirements. `SyncedLogStoreError` is in `runLoader`'s base error map (503). `route-actions.test.ts` mocks `SyncedLogStoreLive` with a fresh in-memory store per request. Until Task 5, the deck page gets a `duplicate` as `ok` action data and doesn't render it.
+- **Task 5:** `AddGameForm` was extracted to `features/workshop/AddGameForm.tsx` for the feature-level test.
 - **Commits:** the pre-commit `lint --fix` re-sorted imports after staging. Task 1's import order landed in the Task 2 commit, and Task 3's in the Task 4 commit.
 
 Gate (after Task 4): `pnpm lint && pnpm typecheck && pnpm test` green (web 483, logic 516, db 269); db `test:integration` 48/48 against the Firestore emulator.
