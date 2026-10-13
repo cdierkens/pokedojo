@@ -42,7 +42,7 @@
 | ✅ 13 | Connect page loader/action | web |
 | ✅ 14a | `CopyButton` failure feedback (`failedLabel`) | ui |
 | ✅ 14 | Connect page UI + `/account` link | web |
-| 15 | E2E: mint → receive → revoke | web (Playwright) |
+| ✅ 15 | E2E: mint → receive → revoke | web (Playwright) |
 
 ---
 
@@ -4763,6 +4763,8 @@ If CI runs the workshop project with an explicit file list, add `tests/e2e/track
 git add apps/web/tests/e2e/tracker-sync.spec.ts apps/web/playwright.config.ts
 git commit -m "test(web): cover tracker sync end to end" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
+
+> Note (impl): after opening the email link, the spec waits for the header to show the email, then reloads `/account`. The header and the page each run `useAuth`'s link completion, and the loser shows a stale "Sign-in failed" (pre-existing app behaviour, out of scope here).
 
 ---
 
