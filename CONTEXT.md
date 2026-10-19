@@ -156,7 +156,7 @@ External APIs ──→ Source ──→ BigQuery (raw_items) ──→ Transfor
   Effect at `packages/logic/src/game-log/npm-adapter.ts` — see ADR 0014. _Avoid:_ "replay",
   "match history" (PTCG Live has neither).
 - **Battle-log capture**: Saving a battle log for analysis. It lives in the standalone PTCGL Tracker
-  app ([cdierkens/ptcgl-battle-log-capture](https://github.com/cdierkens/ptcgl-battle-log-capture));
+  app ([cdierkens/ptcgl-battle-log-tracker](https://github.com/cdierkens/ptcgl-battle-log-tracker));
   its glossary owns the capture terms (capture drawer, Continue shield).
 - **Ruleset**: A top-level legality dimension a player selects (Standard, Expanded, GLC, Unlimited, plus open ids such as a Trainer Trials id). Every card pool, search index, and legality check is parameterized by ruleset via `isLegalPrinting(card, ruleset)` in `packages/logic` — never a hardcoded mark threshold at call sites. Deck-level ruleset rules (GLC singleton/one-type/ban list) live in deck tooling, not in card search. Only Standard is populated today. _Avoid:_ "mode", "rotation" (rotation is the *event* that changes Standard's pool).
 - **Standard rotation**: Only cards with certain regulation marks are legal in the Standard ruleset. Drives deck checker legality.

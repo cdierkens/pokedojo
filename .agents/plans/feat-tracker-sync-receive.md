@@ -2,7 +2,7 @@
 
 - **Spec:** `docs/specs/2026-10-12-tracker-log-sync.md` (on branch `docs/tracker-log-sync-spec`), Rollout step 1 "Slice 1: receive".
 - **ADR:** `docs/adr/0015-personal-tracker-tokens.md`.
-- **Contract (fixed):** `ptcgl-battle-log-capture/docs/specs/2026-10-12-log-sync.md`.
+- **Contract (fixed):** `ptcgl-battle-log-tracker/docs/specs/2026-10-12-log-sync.md`.
 - **Out of scope:** Slice 2 (the Inbox route, index callout, `assignSyncedLogs`, `versionAt`, dismiss, `listPending`/`findByGameId`/`save`/`assign` store methods) and Slice 3 (`addGame` paste integration, the `duplicate` outcome, delete dismissing the record). Nothing here touches `Game`, `addGame`, or the workshop routes beyond moving `collectPlayerNames`.
 - **Worktree:** `.worktrees/feat/tracker-sync-receive`. Run every command from the worktree root.
 

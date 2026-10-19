@@ -24,7 +24,7 @@ changes. No behavior change visible to callers.
 
 ## Non-goals
 
-- Changing any consumer (loaders, mutations, CLI, Tauri UI, tests' call sites). (the Tauri UI has since moved to [ptcgl-battle-log-capture](https://github.com/cdierkens/ptcgl-battle-log-capture), which uses the npm parser directly).
+- Changing any consumer (loaders, mutations, CLI, Tauri UI, tests' call sites). (the Tauri UI has since moved to [ptcgl-battle-log-tracker](https://github.com/cdierkens/ptcgl-battle-log-tracker), which uses the npm parser directly).
 - Adopting the npm AST shape in `@pokedojo/types` (deferred; the adapter maps
   to the existing `BattleLog` schema).
 - Migrating `detect-archetype` to the npm AST (it consumes PokeDojo's

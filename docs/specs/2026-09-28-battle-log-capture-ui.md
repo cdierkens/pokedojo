@@ -1,6 +1,6 @@
 # Battle Log Capture — Real UI — Technical Spec
 
-> **Moved (2026-10-12):** the capture app now lives in [cdierkens/ptcgl-battle-log-capture](https://github.com/cdierkens/ptcgl-battle-log-capture). This document is history; that repo's specs and ADRs are current.
+> **Moved (2026-10-12):** the capture app now lives in [cdierkens/ptcgl-battle-log-tracker](https://github.com/cdierkens/ptcgl-battle-log-tracker). This document is history; that repo's specs and ADRs are current.
 
 **Date:** 2026-09-28 · **Status:** Approved · **Scope:** `apps/battle-log-capture` UI (Tauri frontend) + three new backend commands
 **Origin:** follow-up to PR #457 (merged as `b45fade`), which shipped the capture engine with a placeholder vanilla-TS UI.

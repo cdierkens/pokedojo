@@ -1,6 +1,6 @@
 # PTCG Live Battle-Data Capture — What We Learned
 
-> **Moved (2026-10-12):** the capture app now lives in [cdierkens/ptcgl-battle-log-capture](https://github.com/cdierkens/ptcgl-battle-log-capture). This document is history; that repo's specs and ADRs are current.
+> **Moved (2026-10-12):** the capture app now lives in [cdierkens/ptcgl-battle-log-tracker](https://github.com/cdierkens/ptcgl-battle-log-tracker). This document is history; that repo's specs and ADRs are current.
 
 How Pokémon TCG Live (macOS desktop client) produces, stores, transmits, and can be made
 to expose battle-log data. The process avenue is closed on the shipped build; the wire is

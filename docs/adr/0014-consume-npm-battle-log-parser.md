@@ -57,7 +57,7 @@ type unchanged — they sit above the adapter.
   tests all keep calling `parseBattleLog(raw, { localPlayerName })` and getting
   an `Effect` back. The adapter is the only place that knows npm exists.
   The Tauri UI has since moved to
-  [ptcgl-battle-log-capture](https://github.com/cdierkens/ptcgl-battle-log-capture), which
+  [ptcgl-battle-log-tracker](https://github.com/cdierkens/ptcgl-battle-log-tracker), which
   uses the npm parser directly.
 - **Reversible.** If `feat/game-parser-v2` lands, the adapter is deleted and
   its Game IR replaces the AST entirely. The adapter is a bridge, not a
