@@ -1,6 +1,6 @@
 # Technical Spec — Ruleset and Format Model
 
-**Date:** 2026-10-25 · **Status:** Draft (seams confirmed) · **Scope:** `packages/types`, `packages/logic`, `packages/db`, `apps/ingest`, `apps/web`
+**Date:** 2026-10-25 · **Status:** Approved · **Scope:** `packages/types`, `packages/logic`, `packages/db`, `apps/ingest`, `apps/web`
 **Related:** `2026-10-12-tracker-log-sync.md`, `ptcg-decklist-tools/docs/specs/2026-10-23-decklist-identity.md`
 **Vocabulary:** `CONTEXT.md` — Deck, DeckVersion, Game, Synced log, Format, Standard rotation
 
