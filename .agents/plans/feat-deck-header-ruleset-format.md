@@ -38,6 +38,11 @@ export function formatCandidates(decklist: Decklist): string[] {
 
 Export from `format-window/index.ts` and `logic/src/index.ts` via `format-window/index.js`.
 
+Implementation note: candidates are scoped to the era of the decklist's oldest
+catalog-known card, so an ordinary Standard deck does not offer every base back
+to Base Set. Labels are canonicalized and filtered to the storable
+`BASE-LATEST` shape.
+
 ### `packages/logic/src/decklist/equality.ts`
 
 ```ts
@@ -140,7 +145,7 @@ Export from `deck-metadata/index.ts`; tests for every §5 edit rule.
   ```
 - `saveDeck` resolves metadata when present, otherwise preserves the previous deck metadata.
 - Parse the incoming decklist once.
-- Load the current version; `decklistsEqual` decides:
+- Load the current version; compare against the parser's round trip of the stored decklist so unrepresentable stored lines do not look like edits; `decklistsEqual` decides:
   - equal: keep `currentVersionId`, update deck metadata/name/notes/archetype/updatedAt;
   - different: mint one version, save it, point the deck at it.
 - Return type gains `FormatNotAllowedError | InvalidFormatWindowError | InvalidRulesetError`.
@@ -151,7 +156,7 @@ Tests: equal decklist no version; changed decklist exactly one; metadata changes
 
 - Loader: `candidateFormats = detail?.currentVersion ? formatCandidates(detail.currentVersion.decklist) : []`.
 - `SaveDeckSchema` gains `format`, `customFormat`, `ruleset`, `rulesetId`, `rulesetLabel`.
-- Action: resolve the ruleset input; fetch current window only when metadata is present; pass metadata to `saveDeck`; map metadata errors to field-level 400s.
+- Action: reject an empty Custom… input with a field-level 400; resolve the ruleset input; fetch current window only when metadata is present; pass metadata to `saveDeck`; map metadata errors to field-level 400s.
 - Tests: metadata-only save / one-version save; ruleset change clearing; unchanged non-Standard rejection; catalog-lag existing/current; custom unknown; loader candidate labels.
 
 ## Task 5: Header and list UI

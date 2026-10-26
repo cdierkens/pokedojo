@@ -146,6 +146,34 @@ describe("resolveEditDeckMetadata", () => {
     });
   });
 
+  it("accepts a new catalog-valid window on an unchanged Standard deck", async () => {
+    await expect(
+      run({
+        currentWindow: null,
+        deck: deck(standard, null),
+        format: "TEF-30C",
+        ruleset: { id: "standard" },
+      }),
+    ).resolves.toMatchObject({
+      _tag: "Right",
+      right: { format: "TEF-30C", ruleset: standard },
+    });
+  });
+
+  it("heals a known non-Standard deck that carries a stored window", async () => {
+    await expect(
+      run({
+        currentWindow: null,
+        deck: deck(expanded, "TEF-30C"),
+        format: "",
+        ruleset: { id: "expanded" },
+      }),
+    ).resolves.toMatchObject({
+      _tag: "Right",
+      right: { format: null, ruleset: expanded },
+    });
+  });
+
   it("validates a new custom window", async () => {
     await expect(
       run({

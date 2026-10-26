@@ -343,6 +343,24 @@ describe("workshop index action", () => {
     expect(await storeList()).toEqual([]);
   });
 
+  it("rejects an empty Custom… format before writing", async () => {
+    const { result, status } = await resultOf(
+      await indexAction(
+        args(
+          post("/toolbelt/workshop", {
+            customFormat: " ",
+            format: "__custom",
+            intent: "create-deck",
+            name: "Empty custom",
+          }),
+        ),
+      ),
+    );
+    expect(status).toBe(400);
+    expect(result).toMatchObject({ field: "format", ok: false, reason: "invalid" });
+    expect(await storeList()).toEqual([]);
+  });
+
   it("accepts the current window as opaque even when the catalog does not know the set", async () => {
     formatWindow.value = windowFor("ZZZ-30C");
     const { deckId } = await createDeckWithFields({ format: "ZZZ-30C", name: "Opaque current" });
@@ -523,6 +541,27 @@ describe("workshop deck action", () => {
     );
     expect(status).toBe(400);
     expect(result).toMatchObject({ field: "format", ok: false, reason: "invalid" });
+  });
+
+  it("rejects an empty Custom… format without writing", async () => {
+    const { deckId } = await createDeck("Empty custom");
+    const beforeDeck = await deckById(deckId);
+    const beforeVersions = await Effect.runPromise(sharedStore.listVersionsForDeck(deckId));
+
+    const { result, status } = await resultOf(
+      await run(deckId, {
+        customFormat: " ",
+        decklistText: "",
+        format: "__custom",
+        intent: "save-deck",
+        name: "Empty custom",
+        ruleset: "standard",
+      }),
+    );
+    expect(status).toBe(400);
+    expect(result).toMatchObject({ field: "format", ok: false, reason: "invalid" });
+    expect(await deckById(deckId)).toEqual(beforeDeck);
+    expect(await Effect.runPromise(sharedStore.listVersionsForDeck(deckId))).toHaveLength(beforeVersions.length);
   });
 
   it("returns 404 inline when the deck is not in the workspace", async () => {

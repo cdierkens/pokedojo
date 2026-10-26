@@ -222,6 +222,54 @@ describe("saveDeck", () => {
     expect(result.second.format).toBe("TEF-30C");
   });
 
+  it("does not create a version for a stored decklist that cannot round-trip text losslessly", async () => {
+    const result = await run(
+      Effect.gen(function* () {
+        const created = yield* createDeck("Round trip");
+        const store = yield* WorkspaceStore;
+        const special = {
+          sections: [
+            {
+              entries: [{ count: 4, name: "Exeggcute", ref: { collectorNumber: "1", setCode: "30C" } }],
+              type: "Pokémon" as const,
+            },
+            { entries: [], type: "Energy" as const },
+          ],
+        };
+        yield* store.saveDeckVersion({
+          changeNote: null,
+          createdAt: 1,
+          deckId: created.id,
+          decklist: special,
+          id: "v-special",
+        });
+        yield* store.saveDeck({ ...created, currentVersionId: "v-special" });
+        const before = yield* store.listVersionsForDeck(created.id);
+        const saved = yield* saveDeck(created.id, {
+          archetype: "",
+          decklistText: "Pokémon: 4\n4 Exeggcute 30C 1",
+          name: "Round trip",
+          notes: "",
+        });
+        const after = yield* store.listVersionsForDeck(created.id);
+        const version = Option.getOrNull(yield* store.getDeckVersion("v-special"));
+        return { after, before, saved, version };
+      }),
+    );
+
+    expect(result.after).toHaveLength(result.before.length);
+    expect(result.saved.currentVersionId).toBe("v-special");
+    expect(result.version?.decklist).toEqual({
+      sections: [
+        {
+          entries: [{ count: 4, name: "Exeggcute", ref: { collectorNumber: "1", setCode: "30C" } }],
+          type: "Pokémon",
+        },
+        { entries: [], type: "Energy" },
+      ],
+    });
+  });
+
   it("adds exactly one version when the decklist changes", async () => {
     const result = await run(
       Effect.gen(function* () {

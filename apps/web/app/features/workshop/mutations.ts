@@ -23,6 +23,7 @@ import {
   resolveCreateDeckMetadata,
   resolveEditDeckMetadata,
   resolveLineage,
+  serializeDecklist,
   SyncedLogStore,
   SyncedLogStoreError,
   toDecklist,
@@ -238,7 +239,10 @@ export const saveDeck = (
     const incomingDecklist = toDecklist(parseDecklist(input.decklistText));
     const currentVersion = Option.getOrNull(yield* store.getDeckVersion(previous.currentVersionId));
     const currentDecklist = currentVersion?.decklist ?? { sections: [] };
-    const decklistChanged = !decklistsEqual(currentDecklist, incomingDecklist);
+    // Compare against the same parser round trip the textarea uses, so stored
+    // lines the parser cannot represent do not masquerade as a decklist edit.
+    const roundTripped = toDecklist(parseDecklist(serializeDecklist(currentDecklist)));
+    const decklistChanged = !decklistsEqual(roundTripped, incomingDecklist);
     const savedAt = yield* now;
     const versionId = decklistChanged ? yield* mintId("version") : previous.currentVersionId;
     const archetype = input.archetype.trim();

@@ -68,10 +68,11 @@ export async function action({ request }: ActionFunctionArgs) {
         input.right.ruleset === "__open"
           ? { id: input.right.rulesetId ?? "", label: input.right.rulesetLabel ?? "" }
           : { id: input.right.ruleset ?? "standard", label: null };
-      const format =
-        input.right.format === "__custom"
-          ? input.right.customFormat ?? ""
-          : input.right.format;
+      const isCustomFormat = input.right.format === "__custom";
+      const format = isCustomFormat ? input.right.customFormat ?? "" : input.right.format;
+      if (isCustomFormat && (input.right.customFormat ?? "").trim() === "") {
+        return respond(failure("invalid", "Enter a format window, or choose Not set.", "format"));
+      }
       const result = await runMutation(
         uid,
         createDeckWithMetadata({

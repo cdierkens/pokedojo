@@ -32,6 +32,8 @@ const SaveDeckSchema = Schema.Struct({
   archetype: Schema.optionalWith(Schema.String, { default: () => "" }),
   customFormat: Schema.optional(Schema.String),
   decklistText: Schema.optionalWith(Schema.String, { default: () => "" }),
+  // The header always submits a value; an omitted field only happens when the
+  // control is disabled for a known non-Standard ruleset, where Not set is right.
   format: Schema.optionalWith(Schema.String, { default: () => "" }),
   intent: Schema.Literal("save-deck"),
   name: Schema.optionalWith(Schema.String, { default: () => "" }),
@@ -115,6 +117,13 @@ export async function action({ params, request }: ActionFunctionArgs) {
       return respond(result);
     }
     case "save-deck": {
+      if (
+        input.right.ruleset !== undefined &&
+        input.right.format === "__custom" &&
+        (input.right.customFormat ?? "").trim() === ""
+      ) {
+        return respond(failure("invalid", "Enter a format window, or choose Not set.", "format"));
+      }
       const metadata =
         input.right.ruleset === undefined
           ? undefined

@@ -18,6 +18,7 @@ describe("formatCandidates", () => {
     const candidates = formatCandidates(decklist());
 
     expect(candidates.length).toBeGreaterThan(0);
+    expect(candidates.length).toBeLessThan(30);
     expect(candidates[0]).toBe("TEF-30C");
     expect(candidates.every((label) => /^[A-Z0-9]{2,3}-[A-Z0-9]+$/u.test(label))).toBe(true);
   });
