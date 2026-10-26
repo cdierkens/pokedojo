@@ -474,7 +474,7 @@ export function createIngestInfra(args: {
             uri: pulumi.interpolate`${ingestService.uri}/transform/card-function-indexer`,
             httpMethod: "POST",
             headers: { "Content-Type": "application/json" },
-            body: Buffer.from(JSON.stringify({ format: "standard" })).toString("base64"),
+            body: Buffer.from(JSON.stringify({ ruleset: "standard" })).toString("base64"),
             oidcToken: {
                 serviceAccountEmail: ingestSa.email,
             },

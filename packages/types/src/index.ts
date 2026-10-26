@@ -102,35 +102,25 @@ export {
   GlossaryDocSchema,
   GlossarySourceRefSchema,
 } from "./glossary-doc.js";
-
 export type {
   GlossaryCategory,
   GlossaryConfidence,
   GlossaryDoc,
   GlossarySourceRef,
 } from "./glossary-doc.js";
+
 export { GlossaryTermSchema, SourceRefSchema } from "./glossary.js";
 
 export type { GlossaryTerm, SourceRef } from "./glossary.js";
-export { IndexerCountsSchema, IndexerReportSchema } from "./indexer-report.js";
+export {
+  IndexerCountsSchema,
+  IndexerReportReadSchema,
+  IndexerReportSchema,
+  LegacyIndexerReportSchema,
+} from "./indexer-report.js";
 
-export type { IndexerCounts, IndexerReport } from "./indexer-report.js";
+export type { IndexerCounts, IndexerReport, LegacyIndexerReport } from "./indexer-report.js";
 export { TRACKED_INGEST_SOURCES } from "./ingest-status.js";
-
-/**
- * Core TCG Card Definition
- */
-export const CardSchema = S.Struct({
-  hp: S.optional(S.String),
-  id: S.String.pipe(S.annotations({ description: "Unique ID from TCGdex or internal DB" })),
-  name: S.String,
-  rules: S.optional(S.Array(S.String)).pipe(S.withDecodingDefault(() => [])),
-  subtypes: S.optional(S.Array(S.String)).pipe(S.withDecodingDefault(() => [])),
-  supertype: S.Literal("Pokémon", "Trainer", "Energy"),
-  types: S.optional(S.Array(S.String)).pipe(S.withDecodingDefault(() => [])),
-});
-
-export type Card = S.Schema.Type<typeof CardSchema>;
 
 export {
   SourceActiveRunSchema,
@@ -148,6 +138,21 @@ export type {
   SourceRunSummary,
   SourceStatus,
 } from "./ingest-status.js";
+
+/**
+ * Core TCG Card Definition
+ */
+export const CardSchema = S.Struct({
+  hp: S.optional(S.String),
+  id: S.String.pipe(S.annotations({ description: "Unique ID from TCGdex or internal DB" })),
+  name: S.String,
+  rules: S.optional(S.Array(S.String)).pipe(S.withDecodingDefault(() => [])),
+  subtypes: S.optional(S.Array(S.String)).pipe(S.withDecodingDefault(() => [])),
+  supertype: S.Literal("Pokémon", "Trainer", "Energy"),
+  types: S.optional(S.Array(S.String)).pipe(S.withDecodingDefault(() => [])),
+});
+
+export type Card = S.Schema.Type<typeof CardSchema>;
 
 export {
   BeltSchema,
@@ -185,6 +190,29 @@ export type {
   TrueFalseQuestion,
   UserBeltProgress,
 } from "./kata.js";
+
+export {
+  ActionAlternativeSchema,
+  ActionEventSchema,
+  ActionEventTypeSchema,
+  ActionStepSchema,
+  CardRefSchema,
+  EnergyAttachmentSchema,
+  ProReplayScenarioSchema,
+  ReplayBoardStateSchema,
+  SourceMatchSchema,
+} from "./pro-replay.js";
+export type {
+  ActionAlternative,
+  ActionEvent,
+  ActionEventType,
+  ActionStep,
+  CardRef,
+  EnergyAttachment,
+  ProReplayScenario,
+  ReplayBoardState,
+  SourceMatch,
+} from "./pro-replay.js";
 
 /**
  * Interactive Lesson Scenario (Jump Start)
@@ -238,27 +266,12 @@ export const GlossaryConceptSchema = S.Struct({
 export type GlossaryConcept = S.Schema.Type<typeof GlossaryConceptSchema>;
 
 export {
-  ActionAlternativeSchema,
-  ActionEventSchema,
-  ActionEventTypeSchema,
-  ActionStepSchema,
-  CardRefSchema,
-  EnergyAttachmentSchema,
-  ProReplayScenarioSchema,
-  ReplayBoardStateSchema,
-  SourceMatchSchema,
-} from "./pro-replay.js";
-export type {
-  ActionAlternative,
-  ActionEvent,
-  ActionEventType,
-  ActionStep,
-  CardRef,
-  EnergyAttachment,
-  ProReplayScenario,
-  ReplayBoardState,
-  SourceMatch,
-} from "./pro-replay.js";
+  isKnownRulesetId,
+  KNOWN_RULESET_IDS,
+  KNOWN_RULESET_LABELS,
+  RulesetRefSchema,
+} from "./ruleset.js";
+export type { KnownRulesetId, RulesetId, RulesetRef } from "./ruleset.js";
 
 export { SyncedLogPreviewSchema, SyncedLogSchema } from "./synced-log.js";
 export type { SyncedLog, SyncedLogPreview } from "./synced-log.js";

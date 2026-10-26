@@ -1,14 +1,14 @@
 /**
- * Incremental card-function indexer. For a populated format: find legal
+ * Incremental card-function indexer. For a populated ruleset: find legal
  * cards missing a `card_functions` doc or an embedding vector, fill only
  * those gaps, and persist an `IndexerReport`.
  */
 import type { EmbeddingCardDoc, EmbeddingRow } from "@pokedojo/db";
-import type { Format } from "@pokedojo/logic";
+import type { Ruleset } from "@pokedojo/logic";
 import type { CardFunctionEntry, IndexerReport } from "@pokedojo/types";
 
 import { buildEmbeddingText } from "@pokedojo/db";
-import { computeIndexerPlan, FormatNotPopulatedError, POPULATED_FORMATS } from "@pokedojo/logic";
+import { computeIndexerPlan, POPULATED_RULESETS, RulesetNotPopulatedError } from "@pokedojo/logic";
 import { Data, Effect } from "effect";
 
 /** Effectful seams; wired from `@pokedojo/db` services in the handler. */
@@ -17,8 +17,8 @@ export interface IndexerDeps {
   readonly classify: (cardId: string) => Effect.Effect<readonly CardFunctionEntry[], unknown>;
   readonly embedTexts: (texts: readonly string[]) => Effect.Effect<readonly (readonly number[])[], unknown>;
   readonly listClassifiedIds: () => Effect.Effect<ReadonlySet<string>, unknown>;
-  readonly listEmbeddedIds: (format: Format) => Effect.Effect<ReadonlySet<string>, unknown>;
-  readonly listLegalCards: (format: Format) => Effect.Effect<readonly EmbeddingCardDoc[], unknown>;
+  readonly listEmbeddedIds: (ruleset: Ruleset) => Effect.Effect<ReadonlySet<string>, unknown>;
+  readonly listLegalCards: (ruleset: Ruleset) => Effect.Effect<readonly EmbeddingCardDoc[], unknown>;
   readonly lowConfidenceCount: (legalIds: ReadonlySet<string>) => Effect.Effect<number, unknown>;
   readonly writeReport: (report: IndexerReport) => Effect.Effect<void, unknown>;
   readonly zeroEntryCount: (legalIds: ReadonlySet<string>) => Effect.Effect<number, unknown>;
@@ -38,18 +38,18 @@ const wrap = (step: string) => (cause: unknown) =>
   new IndexerError({ cause, message: `${step}: ${cause instanceof Error ? cause.message : String(cause)}` });
 
 export function runCardFunctionIndexer(
-  format: Format,
+  ruleset: Ruleset,
   deps: IndexerDeps,
-): Effect.Effect<IndexerReport, FormatNotPopulatedError | IndexerError> {
+): Effect.Effect<IndexerReport, IndexerError | RulesetNotPopulatedError> {
   return Effect.gen(function* () {
-    if (!POPULATED_FORMATS.has(format)) return yield* new FormatNotPopulatedError({ format });
+    if (!POPULATED_RULESETS.has(ruleset)) return yield* new RulesetNotPopulatedError({ ruleset });
     const startedAt = Date.now();
 
     const [cards, classifiedIds, embeddedIds] = yield* Effect.all(
       [
-        deps.listLegalCards(format).pipe(Effect.mapError(wrap("listLegalCards"))),
+        deps.listLegalCards(ruleset).pipe(Effect.mapError(wrap("listLegalCards"))),
         deps.listClassifiedIds().pipe(Effect.mapError(wrap("listClassifiedIds"))),
-        deps.listEmbeddedIds(format).pipe(Effect.mapError(wrap("listEmbeddedIds"))),
+        deps.listEmbeddedIds(ruleset).pipe(Effect.mapError(wrap("listEmbeddedIds"))),
       ],
       { concurrency: 3 },
     );
@@ -107,10 +107,10 @@ export function runCardFunctionIndexer(
       },
       durationMs: Date.now() - startedAt,
       embedded: { added: embedAdded, before: countLegal(embeddedIds), failed: embedFailed },
-      format,
       legalCount: cards.length,
       lowConfidence,
       ranAt: new Date().toISOString(),
+      ruleset,
       zeroEntryClassified,
     };
     yield* deps.writeReport(report).pipe(Effect.mapError(wrap("writeReport")));

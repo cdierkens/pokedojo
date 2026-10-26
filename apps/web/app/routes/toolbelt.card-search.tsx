@@ -1,9 +1,10 @@
-import type { FacetKey, FacetSpec, Format, SearchTilt } from "@pokedojo/logic";
+import type { FacetKey, FacetSpec, Ruleset } from "@pokedojo/logic";
 import type { LoaderFunctionArgs } from "react-router";
 
 import { CardFunctionSearch, CardFunctionSearchLive } from "@pokedojo/db";
-import { FORMATS, hasAnyFacet, shadowedKeys } from "@pokedojo/logic";
-import { Badge, Button, CardFace, EmptyState, FilterChip, Input, ResultCount, Select, Skeleton } from "@pokedojo/ui";
+import { hasAnyFacet, POPULATED_RULESETS, RULESETS, shadowedKeys } from "@pokedojo/logic";
+import { KNOWN_RULESET_LABELS } from "@pokedojo/types";
+import { Badge, Button, CardFace, EmptyState, Field, FilterChip, Input, ResultCount, Select, Skeleton } from "@pokedojo/ui";
 import { Effect } from "effect";
 import { Loader2, Search, SlidersHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -11,7 +12,7 @@ import { Form, redirect, useLoaderData, useNavigate, useNavigation } from "react
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { facetChips, removeFacetChip } from "~/features/card-search/facet-chips";
-import { facetsToParams, parseFacetParams, parseSearchParams, TEXT_PREFIX } from "~/features/card-search/facet-params";
+import { facetsToParams, parseFacetParams, parseSearchParams, searchUrl, TEXT_PREFIX } from "~/features/card-search/facet-params";
 import { FilterDialog } from "~/features/card-search/FilterDialog";
 import { requireFlag } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
@@ -28,17 +29,17 @@ export async function loader({ request }: LoaderFunctionArgs) {
   await requireFlag("card-search", request);
   const url = new URL(request.url);
   const state = parseSearchParams(url.searchParams);
-  const { facets, format, freeTextForVector, materialized, q, textFacets, tilt } = state;
+  const { facets, freeTextForVector, materialized, q, ruleset, textFacets, tilt } = state;
   // `count=1` is the dialog's live footer count: no redirect, no results.
   const countOnly = url.searchParams.get("count") === "1";
 
   if (q === "" && !hasAnyFacet(facets) && !hasAnyFacet(textFacets)) {
     return {
       facets: facetsToParams(facets).toString(),
-      format,
       freeTextForVector,
       q,
       results: [],
+      ruleset,
       textFacets: facetsToParams(textFacets, TEXT_PREFIX).toString(),
       tilt,
       totalMatching: 0,
@@ -50,7 +51,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     return yield* search.search({
       facets,
       facetsMaterialized: materialized || countOnly,
-      format,
+      ruleset,
       ...(materialized || countOnly ? { freeTextForVector, tilt } : {}),
       limit: countOnly ? 0 : 25,
       text: q,
@@ -63,12 +64,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
     ? program.pipe(
         Effect.catchTags({
           CardFunctionSearchError: (error) => Effect.logWarning("card-search count failed", error).pipe(Effect.as(NO_COUNT)),
-          FormatNotPopulatedError: (error) => Effect.logWarning("card-search count failed", error).pipe(Effect.as(NO_COUNT)),
+          RulesetNotPopulatedError: (error) => Effect.logWarning("card-search count failed", error).pipe(Effect.as(NO_COUNT)),
         }),
       )
     : program;
   const response = await runLoader(guarded.pipe(Effect.provide(CardFunctionSearchLive)), {
-    errorMap: { FormatNotPopulatedError: 422 },
+    errorMap: { RulesetNotPopulatedError: 422 },
     spanName: "loader.card-search",
   });
 
@@ -81,7 +82,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     const parsedVector = "parsedFreeTextForVector" in response ? (response.parsedFreeTextForVector ?? "").trim() : "";
     const merged = searchUrl(
       facets,
-      format,
+      ruleset,
       q,
       true,
       parsedTilt,
@@ -96,10 +97,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   return {
     facets: facetsToParams(facets).toString(),
-    format,
     freeTextForVector,
     q,
     results: response.results,
+    ruleset,
     textFacets: facetsToParams(response.textFacets, TEXT_PREFIX).toString(),
     tilt,
     totalMatching: response.totalMatching,
@@ -131,19 +132,13 @@ const SOURCE_LABEL: Record<string, string> = {
   tool: "Tool",
 };
 
-const FORMAT_LABEL: Record<Format, string> = {
-  expanded: "Expanded",
-  glc: "GLC",
-  standard: "Standard",
-};
-
 export default function CardSearchRoute() {
   const {
     facets: facetParams,
-    format,
     freeTextForVector,
     q,
     results,
+    ruleset,
     textFacets: textParams,
     tilt,
     totalMatching,
@@ -166,9 +161,9 @@ export default function CardSearchRoute() {
   const isSearching = navigation.state === "loading" && navigation.location?.pathname === ROUTE_PATH;
   const hasQuery = q !== "" || chips.length > 0;
 
-  const go = (next: FacetSpec, nextFormat: Format = format) => {
+  const go = (next: FacetSpec, nextRuleset: Ruleset = ruleset) => {
     setFiltersOpen(false);
-    void navigate(toHref(searchUrl(next, nextFormat, q, true, tilt, freeTextForVector, textFacets)), { replace: true });
+    void navigate(toHref(searchUrl(next, nextRuleset, q, true, tilt, freeTextForVector, textFacets)), { replace: true });
   };
 
   /**
@@ -178,12 +173,12 @@ export default function CardSearchRoute() {
    */
   const clearSearch = () => {
     setFiltersOpen(false);
-    void navigate(toHref(searchUrl(facets, format, "", true)), { replace: true });
+    void navigate(toHref(searchUrl(facets, ruleset, "", true)), { replace: true });
   };
 
   const clearAll = () => {
     setFiltersOpen(false);
-    void navigate(toHref(searchUrl({}, format, q, true, tilt, freeTextForVector, textFacets)), { replace: true });
+    void navigate(toHref(searchUrl({}, ruleset, q, true, tilt, freeTextForVector, textFacets)), { replace: true });
   };
 
   return (
@@ -198,7 +193,7 @@ export default function CardSearchRoute() {
         </p>
       </div>
 
-      <Form className="flex flex-col gap-2 sm:flex-row" method="get" replace>
+      <Form className="flex flex-col gap-2 sm:flex-row sm:items-end" method="get" replace>
         {/* Only the clicked filters ride along. The query's own facets are dropped
             so a new search re-reads the new text, and `m`/`t`/`v` are left off
             because all three describe the parse we are about to redo. */}
@@ -226,26 +221,26 @@ export default function CardSearchRoute() {
           </Button>
         </div>
         <div className="flex gap-2">
-          <div className="w-36 shrink-0">
+          <Field className="w-36 shrink-0" htmlFor="card-search-ruleset" label="Ruleset">
             <Select
-              aria-label="Format"
               className="h-12"
-              defaultValue={format}
+              defaultValue={ruleset}
               disabled={isSearching}
-              key={format}
-              name="format"
+              id="card-search-ruleset"
+              key={ruleset}
+              name="ruleset"
               onChange={(event) => {
-                const next = FORMATS.find((f) => f === event.target.value);
+                const next = RULESETS.find((f) => f === event.target.value);
                 if (next !== undefined && hasQuery) go(facets, next);
               }}
             >
-              {FORMATS.map((f) => (
-                <option disabled={f !== "standard"} key={f} value={f}>
-                  {FORMAT_LABEL[f]}
+              {RULESETS.map((f) => (
+                <option disabled={!POPULATED_RULESETS.has(f)} key={f} value={f}>
+                  {KNOWN_RULESET_LABELS[f]}
                 </option>
               ))}
             </Select>
-          </div>
+          </Field>
           <Button
             aria-label={chips.length > 0 ? `Filters, ${chips.length} active` : "Filters"}
             className="h-12 flex-1 gap-2 sm:flex-none"
@@ -290,12 +285,12 @@ export default function CardSearchRoute() {
 
       <FilterDialog
         facets={facets}
-        format={format}
         onApply={go}
         onClearSearch={clearSearch}
         onOpenChange={setFiltersOpen}
         open={filtersOpen}
         q={q}
+        ruleset={ruleset}
         textFacets={textFacets}
         tilt={tilt}
         vectorText={freeTextForVector}
@@ -388,28 +383,6 @@ function omitKeys(spec: FacetSpec, keys: ReadonlySet<FacetKey>): FacetSpec {
   const out: { -readonly [K in keyof FacetSpec]?: FacetSpec[K] } = { ...spec };
   for (const key of keys) delete out[key];
   return out;
-}
-
-function searchUrl(
-  facets: FacetSpec,
-  format: Format,
-  q: string,
-  materialized: boolean,
-  tilt: SearchTilt = "none",
-  vectorText = "",
-  textFacets: FacetSpec = {},
-): URLSearchParams {
-  const params = facetsToParams(facets);
-  for (const [key, value] of facetsToParams(textFacets, TEXT_PREFIX)) params.set(key, value);
-  if (q !== "") params.set("q", q);
-  params.set("format", format);
-  if (materialized) {
-    params.set("m", "1");
-    if (tilt !== "none") params.set("t", tilt);
-    if (vectorText !== "") params.set("v", vectorText);
-  }
-  params.sort();
-  return params;
 }
 
 function toHref(params: URLSearchParams): string {

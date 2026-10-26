@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { facetsToParams, parseFacetParams, parseSearchParams } from "./facet-params";
+import { facetsToParams, parseFacetParams, parseSearchParams, searchUrl } from "./facet-params";
 
 describe("parseFacetParams", () => {
   it("returns an empty spec for no params", () => {
@@ -76,17 +76,24 @@ describe("facetsToParams", () => {
 });
 
 describe("parseSearchParams", () => {
-  it("reads q, format, materialized flag and facets", () => {
-    const state = parseSearchParams(new URLSearchParams("q=heal&format=standard&m=1&type=fire&t=structured&v=card%20draw"));
+  it("reads q, ruleset, materialized flag and facets", () => {
+    const state = parseSearchParams(new URLSearchParams("q=heal&ruleset=standard&m=1&type=fire&t=structured&v=card%20draw"));
     expect(state).toEqual({
       facets: { type: new Set(["fire"]) },
-      format: "standard",
       freeTextForVector: "card draw",
       materialized: true,
       q: "heal",
+      ruleset: "standard",
       textFacets: {},
       tilt: "structured",
     });
+  });
+
+  it("reads the legacy format parameter as a ruleset fallback", () => {
+    expect(parseSearchParams(new URLSearchParams("q=x&format=expanded")).ruleset).toBe("expanded");
+    expect(parseSearchParams(new URLSearchParams("q=x&ruleset=standard&format=expanded")).ruleset).toBe("standard");
+    expect(parseSearchParams(new URLSearchParams("q=x&ruleset=vintage&format=expanded")).ruleset).toBe("expanded");
+    expect(parseSearchParams(new URLSearchParams("q=x&ruleset=&format=expanded")).ruleset).toBe("expanded");
   });
 
   it("separates clicked facets from the ones the query asserted", () => {
@@ -103,10 +110,16 @@ describe("parseSearchParams", () => {
     expect(parseSearchParams(new URLSearchParams("q=x&type=fire")).textFacets).toEqual({});
   });
 
-  it("defaults format to standard and rejects unknown formats", () => {
-    expect(parseSearchParams(new URLSearchParams("q=x")).format).toBe("standard");
-    expect(parseSearchParams(new URLSearchParams("q=x&format=vintage")).format).toBe("standard");
-    expect(parseSearchParams(new URLSearchParams("q=x&format=expanded")).format).toBe("expanded");
+  it("defaults ruleset to standard and rejects unknown rulesets", () => {
+    expect(parseSearchParams(new URLSearchParams("q=x")).ruleset).toBe("standard");
+    expect(parseSearchParams(new URLSearchParams("q=x&ruleset=vintage")).ruleset).toBe("standard");
+    expect(parseSearchParams(new URLSearchParams("q=x&ruleset=expanded")).ruleset).toBe("expanded");
+  });
+
+  it("emits ruleset and never emits the legacy format parameter", () => {
+    const params = searchUrl({}, "expanded", "", false);
+    expect(params.get("ruleset")).toBe("expanded");
+    expect(params.get("format")).toBeNull();
   });
 
   it("defaults invalid tilt to none", () => {

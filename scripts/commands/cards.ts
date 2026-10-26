@@ -34,7 +34,7 @@ import {
   VertexAiLive,
   VertexAiService,
 } from "@pokedojo/db";
-import { type FacetSpec, FORMATS } from "@pokedojo/logic";
+import { type FacetSpec, isKnownRuleset, RULESETS } from "@pokedojo/logic";
 import { LOW_CONFIDENCE_THRESHOLD } from "@pokedojo/types";
 import { Effect, Layer, Option } from "effect";
 
@@ -81,7 +81,7 @@ const evalFunctionsOption = Options.boolean("eval-functions").pipe(
 
 const reclassifyFunctionsOption = Options.boolean("reclassify-functions").pipe(
   Options.withDefault(false),
-  Options.withDescription("Force-reclassify every legal card in --format (overwrites llm tags, skips manual/seed)"),
+  Options.withDescription("Force-reclassify every legal card in --ruleset (overwrites llm tags, skips manual/seed)"),
 );
 
 const onlyEmptyOption = Options.boolean("only-empty").pipe(
@@ -89,9 +89,15 @@ const onlyEmptyOption = Options.boolean("only-empty").pipe(
   Options.withDescription("With --reclassify-functions, only reclassify legal cards whose cached entries are empty"),
 );
 
-const formatOption = Options.choice("format", FORMATS).pipe(
-  Options.withDefault("standard"),
-  Options.withDescription("Format whose legal pool to search or reclassify (default: standard)"),
+const rulesetOption = Options.choice("ruleset", RULESETS).pipe(
+  Options.optional,
+  Options.withDescription("Ruleset whose legal pool to search or reclassify (default: standard)"),
+);
+
+/** Compatibility alias for scripts written before the ruleset rename. */
+const formatOption = Options.choice("format", RULESETS).pipe(
+  Options.optional,
+  Options.withDescription("Compatibility alias for --ruleset"),
 );
 
 const reclassifyLimitOption = Options.integer("limit").pipe(
@@ -173,7 +179,7 @@ function keepLatestPerName(results: readonly CardSearchResult[]): CardSearchResu
 }
 
 // ---------------------------------------------------------------------------
-// Format
+// Ruleset
 // ---------------------------------------------------------------------------
 
 /** Tokenize the same way the normalizer does — lowercased alphanumeric, stop-words stripped. */
@@ -217,12 +223,14 @@ function parseLiveRef(raw: string): null | { readonly collectorNumber: string; r
 
 export const cardsCommand = Command.make(
   "cards",
-  { all: allOption, evalFunctions: evalFunctionsOption, exact: exactOption, format: formatOption, id: idOption, json: jsonOption, limit: reclassifyLimitOption, name: needleArg, onlyEmpty: onlyEmptyOption, reclassifyFunctions: reclassifyFunctionsOption, reviewFunctions: reviewFunctionsOption, searchFunctions: searchFunctionsOption },
+  { all: allOption, evalFunctions: evalFunctionsOption, exact: exactOption, format: formatOption, id: idOption, json: jsonOption, limit: reclassifyLimitOption, name: needleArg, onlyEmpty: onlyEmptyOption, reclassifyFunctions: reclassifyFunctionsOption, reviewFunctions: reviewFunctionsOption, ruleset: rulesetOption, searchFunctions: searchFunctionsOption },
 ).pipe(
   Command.withDescription("Look up printed card text from the Firestore card registry"),
-  Command.withHandler(({ all, evalFunctions, exact, format, id, json, limit, name, onlyEmpty, reclassifyFunctions, reviewFunctions, searchFunctions }) =>
+  Command.withHandler(({ all, evalFunctions, exact, format, id, json, limit, name, onlyEmpty, reclassifyFunctions, reviewFunctions, ruleset, searchFunctions }) =>
     Effect.gen(function* () {
       const search = yield* CardSearch;
+      const candidateRuleset = Option.getOrElse(ruleset, () => Option.getOrElse(format, () => "standard"));
+      const selectedRuleset = isKnownRuleset(candidateRuleset) ? candidateRuleset : "standard";
 
       // --- Bulk reclassification --------------------------------------------
       if (reclassifyFunctions) {
@@ -245,12 +253,12 @@ export const cardsCommand = Command.make(
 
         const { db } = yield* FirestoreClient;
         const store = makeFirestoreReclassifyStore(db);
-        const result = yield* reclassifyPool(format, store, classifier, {
+        const result = yield* reclassifyPool(selectedRuleset, store, classifier, {
           limit: Option.getOrUndefined(limit),
           onlyEmpty,
         });
         const scope = onlyEmpty ? " empty-classified" : "";
-        console.log(`Reclassified ${result.processed}${scope} ${format} card(s) (${result.failed.length} failed).`);
+        console.log(`Reclassified ${result.processed}${scope} ${selectedRuleset} card(s) (${result.failed.length} failed).`);
         if (result.failed.length > 0) {
           console.log(`Failed: ${result.failed.join(", ")}`);
         }
@@ -299,9 +307,9 @@ export const cardsCommand = Command.make(
       // --- Function search ---------------------------------------------------
       if (Option.isSome(searchFunctions)) {
         const search = yield* CardFunctionSearch;
-        const { results, textFacets, totalMatching } = yield* search.search({ format, limit: 20, text: searchFunctions.value });
+        const { results, textFacets, totalMatching } = yield* search.search({ limit: 20, ruleset: selectedRuleset, text: searchFunctions.value });
         if (json) {
-          console.log(JSON.stringify({ format, query: searchFunctions.value, results, textFacets: facetsToJson(textFacets), totalMatching }, null, 2));
+          console.log(JSON.stringify({ query: searchFunctions.value, results, ruleset: selectedRuleset, textFacets: facetsToJson(textFacets), totalMatching }, null, 2));
           return;
         }
         if (results.length === 0) {
@@ -316,7 +324,7 @@ export const cardsCommand = Command.make(
             : "";
           console.log(`${r.name} (${r.cardId}) — score ${r.score.toFixed(3)}${usage}\n  ${badges}`);
         }
-        console.log(`Showing ${results.length} of ${totalMatching} ${format} card(s).`);
+        console.log(`Showing ${results.length} of ${totalMatching} ${selectedRuleset} card(s).`);
         return;
       }
 

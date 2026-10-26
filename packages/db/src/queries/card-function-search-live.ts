@@ -9,24 +9,24 @@ import type {
   CardFunctionSearchResponse,
   CardRepository,
   FacetSpec,
-  Format,
   ParsedCardFunctionQuery,
+  Ruleset,
 } from "@pokedojo/logic";
 import type { CardFunctionEntry } from "@pokedojo/types";
 
 import {
   CardRepository as CardRepositoryTag,
   entryMatchesSelector,
-  FORMAT_RULES,
-  FormatNotPopulatedError,
   fuseScore,
   hasAnyFacet,
   isLegalPrinting,
   keepLatestPerName,
   matchesFacets,
-  POPULATED_FORMATS,
+  POPULATED_RULESETS,
   RepositoryError,
   resolveFacets,
+  RULESET_RULES,
+  RulesetNotPopulatedError,
   sparseTokenScore,
   stripAbsorbedFacets,
   tokenize,
@@ -128,20 +128,20 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
   // The legal pool (~3k docs) and the classification map only change on set
   // release / the daily indexer, so cache both with a TTL. Every facet filter
   // then runs in memory; dense/sparse retrieval is the only per-query I/O.
-  const poolCache = new Map<Format, Timed<LegalPool>>();
-  const getLegalPool = (format: Format): Effect.Effect<LegalPool, CardSearchQueryError | RepositoryError> =>
+  const poolCache = new Map<Ruleset, Timed<LegalPool>>();
+  const getLegalPool = (ruleset: Ruleset): Effect.Effect<LegalPool, CardSearchQueryError | RepositoryError> =>
     Effect.gen(function* () {
-      const hit = poolCache.get(format);
+      const hit = poolCache.get(ruleset);
       if (isFresh(hit, Date.now())) return hit.value;
-      const rules = FORMAT_RULES[format];
+      const rules = RULESET_RULES[ruleset];
       const [all, names] = yield* Effect.all([
         cards.listStandard(rules.regMarkMin === null ? {} : { regMarkMin: rules.regMarkMin }),
         repository.getAllStandardCardNames(),
       ]);
       const legalNames = new Set(names);
-      const legal = all.filter((c) => legalNames.has(c.name) && isLegalPrinting(c, format));
+      const legal = all.filter((c) => legalNames.has(c.name) && isLegalPrinting(c, ruleset));
       const pool: LegalPool = { byId: new Map(legal.map((c) => [c.docId, c])), cards: legal };
-      poolCache.set(format, { loadedAt: Date.now(), value: pool });
+      poolCache.set(ruleset, { loadedAt: Date.now(), value: pool });
       return pool;
     });
 
@@ -204,8 +204,8 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
   return {
     search: (query) =>
       Effect.gen(function* () {
-        if (!POPULATED_FORMATS.has(query.format)) {
-          return yield* Effect.fail(new FormatNotPopulatedError({ format: query.format }));
+        if (!POPULATED_RULESETS.has(query.ruleset)) {
+          return yield* Effect.fail(new RulesetNotPopulatedError({ ruleset: query.ruleset }));
         }
         const limit = query.limit ?? 20;
         const text = query.text?.trim() ?? "";
@@ -254,7 +254,7 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
                     Effect.map((attempt) => attempt._tag === "Right" ? attempt.right : []),
                   )
                 : Effect.succeed<readonly ScoredCard[]>([]),
-              getLegalPool(query.format),
+              getLegalPool(query.ruleset),
               getEntries(),
               getPlayRates(),
               query.usageArchetype ? profiles.listAll() : Effect.succeed<readonly ArchetypeProfileDoc[]>([]),
@@ -353,7 +353,7 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         } satisfies CardFunctionSearchResponse;
       }).pipe(
         Effect.catchIf(
-          (e): e is Exclude<typeof e, FormatNotPopulatedError> => e._tag !== "FormatNotPopulatedError",
+          (e): e is Exclude<typeof e, RulesetNotPopulatedError> => e._tag !== "RulesetNotPopulatedError",
           (cause) =>
             Effect.fail(new CardFunctionSearchError({
               cause,

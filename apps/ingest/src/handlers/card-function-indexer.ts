@@ -1,6 +1,6 @@
 /**
  * POST /transform/card-function-indexer — incremental classify + embed for a
- * format's legal card pool. Not a `Pipeline`: it reads Firestore, not BigQuery.
+ * ruleset's legal card pool. Not a `Pipeline`: it reads Firestore, not BigQuery.
  */
 import { HttpServerRequest, HttpServerResponse } from "@effect/platform";
 import {
@@ -18,16 +18,15 @@ import {
   VertexAiLive,
   VertexAiService,
 } from "@pokedojo/db";
-import { FORMAT_RULES, FORMATS, isLegalPrinting } from "@pokedojo/logic";
+import { isLegalPrinting, RULESET_RULES } from "@pokedojo/logic";
 import { LOW_CONFIDENCE_THRESHOLD } from "@pokedojo/types";
-import { Data, Effect, Layer, Schema } from "effect";
+import { Data, Effect, Layer } from "effect";
 
 import { type IndexerDeps, runCardFunctionIndexer } from "../indexer/card-function-indexer.js";
+import { CardFunctionIndexerBodySchema, resolveRulesetBody } from "./card-function-indexer-body.js";
 
 const CARDS_COLLECTION = "cards";
 const REPORTS_COLLECTION = "indexer_reports";
-
-const Body = Schema.Struct({ format: Schema.optional(Schema.Literal(...FORMATS)) });
 
 class IndexerIoError extends Data.TaggedError("IndexerIoError")<{
   readonly cause: unknown;
@@ -43,8 +42,8 @@ const IndexerLayer = Layer.mergeAll(CardFunctionClassifierLive, CardFunctionQuer
 );
 
 export const cardFunctionIndexerHandler = Effect.gen(function* () {
-  const body = yield* HttpServerRequest.schemaBodyJson(Body);
-  const format = body.format ?? "standard";
+  const body = yield* HttpServerRequest.schemaBodyJson(CardFunctionIndexerBodySchema);
+  const ruleset = resolveRulesetBody(body);
 
   const { db } = yield* FirestoreClient;
   const classifier = yield* CardFunctionClassifier;
@@ -53,14 +52,14 @@ export const cardFunctionIndexerHandler = Effect.gen(function* () {
   const vertex = yield* VertexAiService;
 
   const deps: IndexerDeps = {
-    appendEmbeddings: (rows) => embeddings.append(format, rows),
+    appendEmbeddings: (rows) => embeddings.append(ruleset, rows),
     classify: (id) => classifier.classify(id),
     embedTexts: (texts) => vertex.embedBatch([...texts]),
     listClassifiedIds: () => queries.listClassifiedIds(),
-    listEmbeddedIds: (f) => embeddings.ids(f),
-    listLegalCards: (f) =>
+    listEmbeddedIds: (r) => embeddings.ids(r),
+    listLegalCards: (r) =>
       Effect.gen(function* () {
-        const min = FORMAT_RULES[f].regMarkMin;
+        const min = RULESET_RULES[r].regMarkMin;
         const col = db.collection(CARDS_COLLECTION);
         const snap = yield* Effect.tryPromise({
           catch: (cause) => new IndexerIoError({ cause, operation: "listLegalCards" }),
@@ -70,7 +69,7 @@ export const cardFunctionIndexerHandler = Effect.gen(function* () {
           const data = d.data();
           const name = typeof data.name === "string" ? data.name : "";
           const regulationMark = typeof data.regulationMark === "string" ? data.regulationMark : null;
-          return isLegalPrinting({ name, regulationMark }, f);
+          return isLegalPrinting({ name, regulationMark }, r);
         });
         return yield* decodeCards({
           collection: CARDS_COLLECTION,
@@ -86,7 +85,7 @@ export const cardFunctionIndexerHandler = Effect.gen(function* () {
     writeReport: (report) =>
       Effect.tryPromise({
         catch: (cause) => new IndexerIoError({ cause, operation: "writeReport" }),
-        try: () => db.collection(REPORTS_COLLECTION).doc(report.format).set(report),
+        try: () => db.collection(REPORTS_COLLECTION).doc(report.ruleset).set(report),
       }),
     zeroEntryCount: (legalIds) =>
       Effect.map(
@@ -95,7 +94,7 @@ export const cardFunctionIndexerHandler = Effect.gen(function* () {
       ),
   };
 
-  const report = yield* runCardFunctionIndexer(format, deps);
+  const report = yield* runCardFunctionIndexer(ruleset, deps);
   yield* Effect.logInfo("card-function-indexer complete").pipe(
     Effect.annotateLogs({ report: JSON.stringify(report) }),
   );
@@ -107,8 +106,8 @@ export const cardFunctionIndexerHandler = Effect.gen(function* () {
     if (tag === "ParseError" || tag === "RequestError") {
       return HttpServerResponse.json({ error: "Invalid request body" }, { status: 400 });
     }
-    if (tag === "FormatNotPopulatedError") {
-      return HttpServerResponse.json({ error: "Format not populated" }, { status: 422 });
+    if (tag === "RulesetNotPopulatedError") {
+      return HttpServerResponse.json({ error: "Ruleset not populated" }, { status: 422 });
     }
     return Effect.logError("card-function-indexer failed", error).pipe(
       Effect.andThen(HttpServerResponse.json({ error: String(error) }, { status: 500 })),

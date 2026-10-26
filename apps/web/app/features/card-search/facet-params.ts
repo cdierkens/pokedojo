@@ -1,6 +1,6 @@
 /**
  * URL ⇄ FacetSpec codec. The URL is the source of truth for card-search
- * state: `?q=heal&format=standard&type=fire,water&fn=lock:item&hp=120-&m=1`.
+ * state: `?q=heal&ruleset=standard&type=fire,water&fn=lock:item&hp=120-&m=1`.
  * Unknown values are dropped, never errors — a stale link still searches.
  *
  * Two namespaces, because a search has two independent sets of hard filters:
@@ -9,20 +9,20 @@
  * lets a new search keep the clicks and drop the parse without a second source
  * of truth — and it keeps a shared link self-describing.
  */
-import type { FacetSpec, Format, FunctionSelector, NumericRange, SearchTilt } from "@pokedojo/logic";
+import type { FacetSpec, FunctionSelector, NumericRange, Ruleset, SearchTilt } from "@pokedojo/logic";
 
-import { FORMATS, normalizeEnergyType, SEARCH_TILTS } from "@pokedojo/logic";
+import { normalizeEnergyType, RULESETS, SEARCH_TILTS } from "@pokedojo/logic";
 import { CARD_FUNCTION_VERBS } from "@pokedojo/types";
 import { Schema } from "effect";
 
 export interface CardSearchUrlState {
   /** Filters the user clicked. They survive a new query. */
   readonly facets: FacetSpec;
-  readonly format: Format;
   readonly freeTextForVector: string;
   /** `m=1` — the query's facets are already in the URL; don't re-parse. */
   readonly materialized: boolean;
   readonly q: string;
+  readonly ruleset: Ruleset;
   /** Facets the parser read out of `q`. Authoritative per key over `facets`. */
   readonly textFacets: FacetSpec;
   readonly tilt: SearchTilt;
@@ -45,7 +45,7 @@ export function parseExclusions(params: URLSearchParams): ReadonlySet<string> {
 
 const isCategory = Schema.is(Schema.Literal("energy", "pokemon", "trainer"));
 const isEnergyType = Schema.is(Schema.Literal("basic", "special"));
-const isFormat = Schema.is(Schema.Literal(...FORMATS));
+const isRuleset = Schema.is(Schema.Literal(...RULESETS));
 const isStage = Schema.is(Schema.Literal("basic", "stage1", "stage2"));
 const isTilt = Schema.is(Schema.Literal(...SEARCH_TILTS));
 const isTrainerType = Schema.is(Schema.Literal("item", "stadium", "supporter", "tool"));
@@ -125,17 +125,44 @@ export function parseFacetParams(params: URLSearchParams, prefix = ""): FacetSpe
 }
 
 export function parseSearchParams(params: URLSearchParams): CardSearchUrlState {
-  const rawFormat = params.get("format") ?? "standard";
+  const rulesetParam = params.get("ruleset");
+  const legacyFormat = params.get("format");
+  const rawRuleset = rulesetParam !== null && isRuleset(rulesetParam)
+    ? rulesetParam
+    : (legacyFormat ?? "standard");
   const rawTilt = params.get("t") ?? "none";
   return {
     facets: parseFacetParams(params),
-    format: isFormat(rawFormat) ? rawFormat : "standard",
     freeTextForVector: params.get("v")?.trim() ?? "",
     materialized: params.get("m") === "1",
     q: params.get("q")?.trim() ?? "",
+    ruleset: isRuleset(rawRuleset) ? rawRuleset : "standard",
     textFacets: parseFacetParams(params, TEXT_PREFIX),
     tilt: isTilt(rawTilt) ? rawTilt : "none",
   };
+}
+
+/** Build a card-search URL. Ruleset is canonical; `format` is only read for old links. */
+export function searchUrl(
+  facets: FacetSpec,
+  ruleset: Ruleset,
+  q: string,
+  materialized: boolean,
+  tilt: SearchTilt = "none",
+  vectorText = "",
+  textFacets: FacetSpec = {},
+): URLSearchParams {
+  const params = facetsToParams(facets);
+  for (const [key, value] of facetsToParams(textFacets, TEXT_PREFIX)) params.set(key, value);
+  if (q !== "") params.set("q", q);
+  params.set("ruleset", ruleset);
+  if (materialized) {
+    params.set("m", "1");
+    if (tilt !== "none") params.set("t", tilt);
+    if (vectorText !== "") params.set("v", vectorText);
+  }
+  params.sort();
+  return params;
 }
 
 function assign<K extends keyof FacetSpec>(out: MutableFacets, key: K, value: FacetSpec[K] | undefined): void {

@@ -133,18 +133,18 @@ const run = (deps: CardFunctionSearchDeps, query: Parameters<CardFunctionSearch[
   Effect.runPromise(makeCardFunctionSearch(deps).search(query));
 
 describe("CardFunctionSearch", () => {
-  it("fails with FormatNotPopulatedError for a format without a pool", async () => {
+  it("fails with RulesetNotPopulatedError for a ruleset without a pool", async () => {
     const { deps } = fixture();
-    const exit = await Effect.runPromiseExit(makeCardFunctionSearch(deps).search({ format: "expanded", text: "heal" }));
+    const exit = await Effect.runPromiseExit(makeCardFunctionSearch(deps).search({ ruleset: "expanded", text: "heal" }));
     expect(exit._tag).toBe("Failure");
     if (exit._tag === "Failure") {
-      expect(JSON.stringify(exit.cause)).toContain("FormatNotPopulatedError");
+      expect(JSON.stringify(exit.cause)).toContain("RulesetNotPopulatedError");
     }
   });
 
   it("ranks the structured function match and drops the dense-only card when a function facet is active", async () => {
     const { deps } = fixture();
-    const { results, totalMatching } = await run(deps, { format: "standard", text: "what heals damage" });
+    const { results, totalMatching } = await run(deps, { ruleset: "standard", text: "what heals damage" });
 
     expect(results.map((r) => r.cardId)).toEqual(["SSP-076"]);
     expect(results[0]?.matchedEntries.map((e) => e.function)).toContain("heal");
@@ -153,19 +153,19 @@ describe("CardFunctionSearch", () => {
 
   it("returns the query's facets so the caller can materialize them", async () => {
     const { deps } = fixture();
-    const { textFacets } = await run(deps, { format: "standard", text: "what heals damage" });
+    const { textFacets } = await run(deps, { ruleset: "standard", text: "what heals damage" });
     expect([...(textFacets.functions ?? [])]).toEqual([{ function: "heal" }]);
   });
 
   it("filters by category, stage and type case-insensitively against stored card data", async () => {
     const { deps } = fixture({ parsed: { facets: {}, freeTextForVector: "x", tilt: "none" } });
-    const none = await run(deps, { facets: { category: new Set(["energy"]) }, format: "standard" });
+    const none = await run(deps, { facets: { category: new Set(["energy"]) }, ruleset: "standard" });
     expect(none.results).toHaveLength(0);
     expect(none.totalMatching).toBe(0);
 
     const hit = await run(deps, {
       facets: { category: new Set(["pokemon"]), stage: new Set(["basic"]), type: new Set(["fire"]) },
-      format: "standard",
+      ruleset: "standard",
     });
     expect(hit.results.map((r) => r.cardId)).toEqual(["SSP-200"]);
   });
@@ -173,9 +173,9 @@ describe("CardFunctionSearch", () => {
   it("filters attack energy cost independently from the Pokémon's own type", async () => {
     const card = { ...ATTACKER_CARD, attacks: [{ cost: ["Water", "Colorless"], name: "Splash" }], types: ["Water"] };
     const { deps } = fixture({ pool: [card] });
-    const byWaterCost = await run(deps, { facets: { attackEnergy: new Set(["water"]) }, format: "standard" });
-    const byFireCost = await run(deps, { facets: { attackEnergy: new Set(["fire"]) }, format: "standard" });
-    const byType = await run(deps, { facets: { type: new Set(["water"]) }, format: "standard" });
+    const byWaterCost = await run(deps, { facets: { attackEnergy: new Set(["water"]) }, ruleset: "standard" });
+    const byFireCost = await run(deps, { facets: { attackEnergy: new Set(["fire"]) }, ruleset: "standard" });
+    const byType = await run(deps, { facets: { type: new Set(["water"]) }, ruleset: "standard" });
     expect(byWaterCost.results).toHaveLength(1);
     expect(byFireCost.results).toHaveLength(0);
     expect(byType.results).toHaveLength(1);
@@ -183,7 +183,7 @@ describe("CardFunctionSearch", () => {
 
   it("answers a facet-only query from the pool without calling the parser or embedder", async () => {
     const { calls, deps } = fixture();
-    const { results } = await run(deps, { facets: { type: new Set(["fire"]) }, format: "standard" });
+    const { results } = await run(deps, { facets: { type: new Set(["fire"]) }, ruleset: "standard" });
     expect(results.map((r) => r.name)).toEqual(["Random Attacker"]);
     expect(calls.parse).toBe(0);
     expect(calls.embed).toBe(0);
@@ -199,7 +199,7 @@ describe("CardFunctionSearch", () => {
         coreCards: [{ avgCopies: 4, category: "pokemon", name: "Charlie", weightedInclusion: 0.9 }],
       })],
     });
-    const { results } = await run(deps, { facets: { type: new Set(["fire"]) }, format: "standard" });
+    const { results } = await run(deps, { facets: { type: new Set(["fire"]) }, ruleset: "standard" });
     expect(results.map((r) => r.name)).toEqual(["Charlie", "Beta", "Alpha"]);
   });
 
@@ -211,7 +211,7 @@ describe("CardFunctionSearch", () => {
       pool: [HEAL_CARD, fire(1), fire(2), fire(3)],
       sparse: [HEAL_CARD],
     });
-    const { results, totalMatching } = await run(deps, { format: "standard", text: "fire pokemon burn" });
+    const { results, totalMatching } = await run(deps, { ruleset: "standard", text: "fire pokemon burn" });
     expect(totalMatching).toBe(3);
     expect(results.map((r) => r.name).sort()).toEqual(["Fire 1", "Fire 2", "Fire 3"]);
   });
@@ -225,7 +225,7 @@ describe("CardFunctionSearch", () => {
       pool: [unseen, seen],
       sparse: [],
     });
-    const { results } = await run(deps, { format: "standard", text: "fire burn" });
+    const { results } = await run(deps, { ruleset: "standard", text: "fire burn" });
     expect(results.map((r) => r.cardId)).toEqual(["SEEN", "UNSEEN"]);
   });
 
@@ -235,9 +235,9 @@ describe("CardFunctionSearch", () => {
     const realNow = Date.now;
     let now = 1_000_000;
     Date.now = () => now;
-    await Effect.runPromise(search.search({ facets: { type: new Set(["fire"]) }, format: "standard" }));
+    await Effect.runPromise(search.search({ facets: { type: new Set(["fire"]) }, ruleset: "standard" }));
     now += 61 * 60 * 1000;
-    await Effect.runPromise(search.search({ facets: { type: new Set(["fire"]) }, format: "standard" }));
+    await Effect.runPromise(search.search({ facets: { type: new Set(["fire"]) }, ruleset: "standard" }));
     Date.now = realNow;
     expect(calls.listStandard).toBe(2);
     expect(calls.listAll).toBe(2);
@@ -245,15 +245,15 @@ describe("CardFunctionSearch", () => {
 
   it("keeps the bounded retrieve-then-score window for an unfiltered text query", async () => {
     const { deps } = fixture({ parsed: { facets: {}, freeTextForVector: "heal damage", tilt: "none" } });
-    const { results } = await run(deps, { format: "standard", text: "heal damage" });
+    const { results } = await run(deps, { ruleset: "standard", text: "heal damage" });
     expect(results.map((r) => r.cardId).sort()).toEqual(["SSP-076", "SSP-200"]);
   });
 
   it("caches the legal pool and classification map across queries", async () => {
     const { calls, deps } = fixture();
     const search = makeCardFunctionSearch(deps);
-    await Effect.runPromise(search.search({ facets: { type: new Set(["fire"]) }, format: "standard" }));
-    await Effect.runPromise(search.search({ facets: { type: new Set(["water"]) }, format: "standard" }));
+    await Effect.runPromise(search.search({ facets: { type: new Set(["fire"]) }, ruleset: "standard" }));
+    await Effect.runPromise(search.search({ facets: { type: new Set(["water"]) }, ruleset: "standard" }));
     expect(calls.listStandard).toBe(1);
     expect(calls.listAll).toBe(1);
   });
@@ -262,7 +262,7 @@ describe("CardFunctionSearch", () => {
     const old = { ...ATTACKER_CARD, docId: "OLD", name: "Random Attacker", regulationMark: "G" };
     const rogue = { ...ATTACKER_CARD, docId: "ROGUE", name: "Rogue" };
     const { deps } = fixture({ legalNames: ["Random Attacker"], pool: [ATTACKER_CARD, old, rogue] });
-    const { results } = await run(deps, { facets: { type: new Set(["fire"]) }, format: "standard" });
+    const { results } = await run(deps, { facets: { type: new Set(["fire"]) }, ruleset: "standard" });
     expect(results.map((r) => r.cardId)).toEqual(["SSP-200"]);
   });
 
@@ -272,13 +272,13 @@ describe("CardFunctionSearch", () => {
       ...deps.index,
       search: () => Effect.fail(new EmbeddingIndexError({ message: "boom" })),
     };
-    const { results } = await run({ ...deps, index }, { format: "standard", text: "what heals damage" });
+    const { results } = await run({ ...deps, index }, { ruleset: "standard", text: "what heals damage" });
     expect(results.map((r) => r.cardId)).toEqual(["SSP-076"]);
   });
 
   it("falls back to query text when the parser returns an empty freeTextForVector", async () => {
     const { calls, deps } = fixture({ parsed: { facets: HEAL_FACETS, freeTextForVector: "", tilt: "none" } });
-    const { results } = await run(deps, { format: "standard", text: "heal" });
+    const { results } = await run(deps, { ruleset: "standard", text: "heal" });
     expect(results).toHaveLength(1);
     expect(calls.embed).toBe(1);
   });
@@ -288,7 +288,7 @@ describe("CardFunctionSearch", () => {
     const parser: CardFunctionQueryParser = {
       parse: () => Effect.fail(new CardFunctionParseError({ message: "llm down" })),
     };
-    const { results, textFacets } = await run({ ...deps, parser }, { format: "standard", text: "heal" });
+    const { results, textFacets } = await run({ ...deps, parser }, { ruleset: "standard", text: "heal" });
     expect(textFacets).toEqual({});
     expect(results.length).toBeGreaterThan(0);
   });
@@ -303,7 +303,7 @@ describe("CardFunctionSearch", () => {
       profiles: [makeProfile({ coreCards: [{ avgCopies: 4, category: "trainer", name: "Staple Heal", weightedInclusion: 0.8 }] })],
       sparse: [],
     });
-    const { results } = await run(deps, { format: "standard", text: "heal" });
+    const { results } = await run(deps, { ruleset: "standard", text: "heal" });
     expect(results.map((r) => r.name)).toEqual(["Staple Heal", "Niche Heal"]);
     expect(results[0]?.playRate).toBeCloseTo(0.8);
   });
@@ -314,7 +314,7 @@ describe("CardFunctionSearch", () => {
       entries: new Map([["SSP-076", [HEAL_ENTRY]], ["SSP-999", [HEAL_ENTRY]]]),
       pool: [HEAL_CARD, reprint, ATTACKER_CARD],
     });
-    const { results, totalMatching } = await run(deps, { format: "standard", limit: 1, text: "heal" });
+    const { results, totalMatching } = await run(deps, { limit: 1, ruleset: "standard", text: "heal" });
     expect(results.map((r) => r.cardId)).toEqual(["SSP-999"]);
     expect(totalMatching).toBe(1);
   });
@@ -322,7 +322,7 @@ describe("CardFunctionSearch", () => {
   it("applies limit after counting totalMatching", async () => {
     const pool = [1, 2, 3].map((i) => ({ ...ATTACKER_CARD, docId: `F-${i}`, name: `Fire ${i}` }));
     const { deps } = fixture({ pool });
-    const { results, totalMatching } = await run(deps, { facets: { type: new Set(["fire"]) }, format: "standard", limit: 2 });
+    const { results, totalMatching } = await run(deps, { facets: { type: new Set(["fire"]) }, limit: 2, ruleset: "standard" });
     expect(results).toHaveLength(2);
     expect(totalMatching).toBe(3);
   });
@@ -331,7 +331,7 @@ describe("CardFunctionSearch", () => {
     const lock = (target: null | string): CardFunctionEntry => ({ ...HEAL_ENTRY, function: "lock", target });
     const lockQuery = (target: string) => ({
       facets: { functions: new Set([{ function: "lock" as const, target }]) },
-      format: "standard" as const,
+      ruleset: "standard" as const,
     });
 
     it("does not match a lock entry whose target differs", async () => {
@@ -352,15 +352,15 @@ describe("CardFunctionSearch", () => {
 
   it("yields no structured match for an unclassified candidate (no lazy classification)", async () => {
     const { deps } = fixture({ entries: new Map() });
-    const { results } = await run(deps, { format: "standard", text: "what heals damage" });
+    const { results } = await run(deps, { ruleset: "standard", text: "what heals damage" });
     expect(results).toHaveLength(0);
   });
 
   it("caches the parser and embedding across identical queries", async () => {
     const { calls, deps } = fixture();
     const search = makeCardFunctionSearch(deps);
-    await Effect.runPromise(search.search({ format: "standard", text: "heal" }));
-    await Effect.runPromise(search.search({ format: "standard", text: "heal" }));
+    await Effect.runPromise(search.search({ ruleset: "standard", text: "heal" }));
+    await Effect.runPromise(search.search({ ruleset: "standard", text: "heal" }));
     expect(calls.parse).toBe(1);
     expect(calls.embed).toBe(1);
   });
@@ -377,8 +377,8 @@ describe("CardFunctionSearch", () => {
       },
     };
     const search = makeCardFunctionSearch({ ...deps, parser });
-    await Effect.runPromise(search.search({ format: "standard", text: "heal" }));
-    await Effect.runPromise(search.search({ format: "standard", text: "heal" }));
+    await Effect.runPromise(search.search({ ruleset: "standard", text: "heal" }));
+    await Effect.runPromise(search.search({ ruleset: "standard", text: "heal" }));
     expect(attempts).toBe(2);
   });
 
@@ -393,8 +393,8 @@ describe("CardFunctionSearch", () => {
       },
     };
     const search = makeCardFunctionSearch({ ...deps, vertex });
-    await Effect.runPromise(search.search({ format: "standard", text: "heal" }));
-    await Effect.runPromise(search.search({ format: "standard", text: "heal" }));
+    await Effect.runPromise(search.search({ ruleset: "standard", text: "heal" }));
+    await Effect.runPromise(search.search({ ruleset: "standard", text: "heal" }));
     expect(attempts).toBe(2);
   });
 

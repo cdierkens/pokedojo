@@ -1,4 +1,4 @@
-import type { FacetKey, FacetSpec, Format, SearchTilt } from "@pokedojo/logic";
+import type { FacetKey, FacetSpec, Ruleset, SearchTilt } from "@pokedojo/logic";
 
 import { FACET_KEYS } from "@pokedojo/logic";
 import { CARD_FUNCTION_VERBS } from "@pokedojo/types";
@@ -21,13 +21,13 @@ import { facetsToParams, TEXT_PREFIX } from "./facet-params";
 
 export interface FilterDialogProps {
   facets: FacetSpec;
-  format: Format;
   onApply: (facets: FacetSpec) => void;
   /** Drop the query text, and with it the filters the query set. */
   onClearSearch: () => void;
   onOpenChange: (open: boolean) => void;
   open: boolean;
   q: string;
+  ruleset: Ruleset;
   /** Facets the query asserted. The dialog edits clicks only, but the count it
    *  shows has to be computed with the query's filters still applied. */
   textFacets: FacetSpec;
@@ -54,7 +54,7 @@ const isTrainerType = Schema.is(Schema.Literal("item", "stadium", "supporter", "
  * is authoritative per key. The reason and the single way out are stated once at
  * the top rather than repeated under every locked section.
  */
-export function FilterDialog({ facets, format, onApply, onClearSearch, onOpenChange, open, q, textFacets, tilt, vectorText }: FilterDialogProps) {
+export function FilterDialog({ facets, onApply, onClearSearch, onOpenChange, open, q, ruleset, textFacets, tilt, vectorText }: FilterDialogProps) {
   const [draft, setDraft] = useState<Draft>(facets);
   const fetcher = useFetcher<{ totalMatching: number | undefined }>();
   const { load } = fetcher;
@@ -70,7 +70,7 @@ export function FilterDialog({ facets, format, onApply, onClearSearch, onOpenCha
   const dispatched = useRef<string | undefined>(undefined);
   const [loaded, setLoaded] = useState<{ key: string; total: number | undefined }>();
   const countKey = open && !(q === "" && countActiveFacets(draft) === 0)
-    ? countParams(draft, format, q, tilt, vectorText, textFacets)
+    ? countParams(draft, ruleset, q, tilt, vectorText, textFacets)
     : undefined;
 
   useEffect(() => {
@@ -287,7 +287,7 @@ function asserts(value: FacetSpec[FacetKey] | undefined): boolean {
 
 function countParams(
   draft: FacetSpec,
-  format: Format,
+  ruleset: Ruleset,
   q: string,
   tilt: SearchTilt,
   vectorText: string,
@@ -296,7 +296,7 @@ function countParams(
   const params = facetsToParams(draft);
   for (const [key, value] of facetsToParams(textFacets, TEXT_PREFIX)) params.set(key, value);
   params.set("q", q);
-  params.set("format", format);
+  params.set("ruleset", ruleset);
   params.set("m", "1");
   params.set("count", "1");
   if (tilt !== "none") params.set("t", tilt);

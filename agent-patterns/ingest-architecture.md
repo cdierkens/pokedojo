@@ -251,11 +251,11 @@ Before passes run, resolves:
 
 ## Card-function indexer
 
-`POST /transform/card-function-indexer` (Cloud Scheduler `pokedojo-card-function-indexer-daily`, 09:00 UTC, after card-normalizer) is **not** a `Pipeline` — it reads Firestore, not BigQuery. For the requested `format` (default `standard`) it:
+`POST /transform/card-function-indexer` (Cloud Scheduler `pokedojo-card-function-indexer-daily`, 09:00 UTC, after card-normalizer) is **not** a `Pipeline` — it reads Firestore, not BigQuery. For the requested `ruleset` (default `standard`; `format` remains a compatibility alias) it:
 
-1. lists legal cards via `FORMAT_RULES[format]` + `isLegalPrinting`,
-2. diffs against `card_functions` ids and the format's embedding blob (`computeIndexerPlan`),
+1. lists legal cards via `RULESET_RULES[ruleset]` + `isLegalPrinting`,
+2. diffs against `card_functions` ids and the ruleset's embedding blob (`computeIndexerPlan`),
 3. classifies gaps via `CardFunctionClassifier.classify` (8-wide) and embeds gaps via Vertex `embedBatch` (128/batch) → `EmbeddingStore.append`,
-4. writes `indexer_reports/{format}` (`IndexerReport`: counts, failures, low-confidence total).
+4. writes `indexer_reports/{ruleset}` (`IndexerReport`: counts, failures, low-confidence total).
 
-Rotated-out cards are never deleted from `card_functions` or the blob. Force a full re-run of classification with `pnpm ops cards --reclassify-functions --format standard`. Read the report with `pnpm ops status`. Code: `apps/ingest/src/indexer/card-function-indexer.ts`, handler `apps/ingest/src/handlers/card-function-indexer.ts`.
+Rotated-out cards are never deleted from `card_functions` or the blob. Force a full re-run of classification with `pnpm ops cards --reclassify-functions --ruleset standard`. Read the report with `pnpm ops status`. Code: `apps/ingest/src/indexer/card-function-indexer.ts`, handler `apps/ingest/src/handlers/card-function-indexer.ts`.

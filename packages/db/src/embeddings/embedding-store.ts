@@ -1,8 +1,8 @@
 /**
- * EmbeddingStore — write side of the per-format GCS embedding blobs.
+ * EmbeddingStore — write side of the per-ruleset GCS embedding blobs.
  * Read side is `EmbeddingIndex`. Both address blobs via `embeddingsObjectPath`.
  */
-import type { Format } from "@pokedojo/logic";
+import type { Ruleset } from "@pokedojo/logic";
 
 import { Storage } from "@google-cloud/storage";
 import { Context, Data, Effect, Layer, Schema } from "effect";
@@ -15,7 +15,7 @@ export const EmbeddingsBlobSchema = Schema.Struct({
 });
 export type EmbeddingsBlob = typeof EmbeddingsBlobSchema.Type;
 
-export const embeddingsObjectPath = (format: Format): string => `card-embeddings/${format}.json`;
+export const embeddingsObjectPath = (ruleset: Ruleset): string => `card-embeddings/${ruleset}.json`;
 
 /** Object-storage seam; `read` returns null when the object does not exist. */
 export interface BlobIO {
@@ -29,10 +29,10 @@ export interface EmbeddingRow {
 }
 
 export interface EmbeddingStore {
-  /** Merge `rows` into the format's blob (read-merge-write). Rejects dimension mismatches. */
-  readonly append: (format: Format, rows: readonly EmbeddingRow[]) => Effect.Effect<void, EmbeddingStoreError>;
-  /** cardIds currently present in the format's blob; empty when the blob is missing. */
-  readonly ids: (format: Format) => Effect.Effect<ReadonlySet<string>, EmbeddingStoreError>;
+  /** Merge `rows` into the ruleset's blob (read-merge-write). Rejects dimension mismatches. */
+  readonly append: (ruleset: Ruleset, rows: readonly EmbeddingRow[]) => Effect.Effect<void, EmbeddingStoreError>;
+  /** cardIds currently present in the ruleset's blob; empty when the blob is missing. */
+  readonly ids: (ruleset: Ruleset) => Effect.Effect<ReadonlySet<string>, EmbeddingStoreError>;
 }
 
 export class EmbeddingStoreError extends Data.TaggedError("EmbeddingStoreError")<{
@@ -54,17 +54,17 @@ const parseBlob = (raw: string): Effect.Effect<EmbeddingsBlob, EmbeddingStoreErr
   });
 
 export function makeEmbeddingStore(io: BlobIO): EmbeddingStore {
-  const load = (format: Format): Effect.Effect<EmbeddingsBlob | null, EmbeddingStoreError> =>
+  const load = (ruleset: Ruleset): Effect.Effect<EmbeddingsBlob | null, EmbeddingStoreError> =>
     Effect.gen(function* () {
-      const raw = yield* io.read(embeddingsObjectPath(format));
+      const raw = yield* io.read(embeddingsObjectPath(ruleset));
       return raw === null ? null : yield* parseBlob(raw);
     });
 
   return {
-    append: (format, rows) =>
+    append: (ruleset, rows) =>
       Effect.gen(function* () {
         if (rows.length === 0) return;
-        const current = yield* load(format);
+        const current = yield* load(ruleset);
         const dimensions = current?.dimensions ?? rows[0]?.vector.length ?? 0;
         for (const row of rows) {
           if (row.vector.length !== dimensions) {
@@ -81,11 +81,11 @@ export function makeEmbeddingStore(io: BlobIO): EmbeddingStore {
           vectors,
           version: current?.version ?? 1,
         };
-        yield* io.write(embeddingsObjectPath(format), JSON.stringify(next));
+        yield* io.write(embeddingsObjectPath(ruleset), JSON.stringify(next));
       }),
 
-    ids: (format) =>
-      Effect.map(load(format), (blob) => new Set(blob === null ? [] : Object.keys(blob.vectors))),
+    ids: (ruleset) =>
+      Effect.map(load(ruleset), (blob) => new Set(blob === null ? [] : Object.keys(blob.vectors))),
   };
 }
 

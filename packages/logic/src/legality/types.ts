@@ -10,7 +10,7 @@ import type { CardReference, LegalityStatus, ResolvedCard } from "../card-regist
 export interface AuditedCard {
   /** If rotated: are there any Standard-legal reprints? */
   readonly hasLegalReprint: boolean;
-  /** Whether this card is legal in the target format */
+  /** Whether this card is legal in the target ruleset */
   readonly isLegal: boolean;
   /** Legal reprints (if any) */
   readonly legalReprints: readonly ReprintInfo[];
@@ -22,9 +22,6 @@ export interface AuditedCard {
   readonly severity: "error" | "ok" | "warning";
 }
 
-/** Audit target format */
-export type AuditFormat = "expanded" | "standard";
-
 /** Input to the content auditor: a resolved card with its legality */
 export type AuditInput = ResolvedCard;
 
@@ -32,15 +29,18 @@ export type AuditInput = ResolvedCard;
 export interface AuditReport {
   /** All audited cards */
   readonly cards: readonly AuditedCard[];
-  /** Target format for the audit */
-  readonly format: AuditFormat;
   /** Cards that have issues (warning or error) */
   readonly issues: readonly AuditedCard[];
+  /** Target ruleset for the audit */
+  readonly ruleset: AuditRuleset;
   /** Overall status */
   readonly status: "errors" | "pass" | "warnings";
   /** Human-readable summary */
   readonly summary: string;
 }
+
+/** Audit target ruleset */
+export type AuditRuleset = "expanded" | "standard";
 
 /** Result of checking a single card's legality */
 export interface LegalityResult {

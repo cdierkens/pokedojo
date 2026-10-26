@@ -1,4 +1,4 @@
-import { STANDARD_REG_MARK } from "../format/format.js";
+import { STANDARD_REG_MARK } from "../ruleset/ruleset.js";
 
 export { STANDARD_REG_MARK };
 

@@ -2,7 +2,7 @@ import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 
 import type { CardReference, ResolvedCard, SetInfo } from "../card-registry/types.js";
-import type { AuditFormat } from "./types.js";
+import type { AuditRuleset } from "./types.js";
 
 import { CardRepository } from "../card-registry/repository.js";
 import { auditCards } from "./content-auditor.js";
@@ -108,17 +108,18 @@ function runWithMock<A, E>(effect: Effect.Effect<A, E, CardRepository>) {
 }
 
 describe("auditCards", () => {
-  const format: AuditFormat = "standard";
+  const ruleset: AuditRuleset = "standard";
 
   it("passes for all-legal cards", async () => {
-    const report = await runWithMock(auditCards([LATIAS], format));
+    const report = await runWithMock(auditCards([LATIAS], ruleset));
     expect(report.status).toBe("pass");
     expect(report.issues).toHaveLength(0);
     expect(report.cards[0].severity).toBe("ok");
+    expect(report.ruleset).toBe("standard");
   });
 
   it("returns warning for rotated card with legal reprint", async () => {
-    const report = await runWithMock(auditCards([PROF_RESEARCH_CPA], format));
+    const report = await runWithMock(auditCards([PROF_RESEARCH_CPA], ruleset));
     expect(report.status).toBe("warnings");
     expect(report.issues).toHaveLength(1);
     expect(report.issues[0].severity).toBe("warning");
@@ -127,7 +128,7 @@ describe("auditCards", () => {
   });
 
   it("returns error for fully rotated card (no reprint)", async () => {
-    const report = await runWithMock(auditCards([GUZMA], format));
+    const report = await runWithMock(auditCards([GUZMA], ruleset));
     expect(report.status).toBe("errors");
     expect(report.issues).toHaveLength(1);
     expect(report.issues[0].severity).toBe("error");
@@ -136,26 +137,26 @@ describe("auditCards", () => {
 
   it("reports worst severity across all cards", async () => {
     const report = await runWithMock(
-      auditCards([LATIAS, PROF_RESEARCH_CPA, GUZMA], format),
+      auditCards([LATIAS, PROF_RESEARCH_CPA, GUZMA], ruleset),
     );
     expect(report.status).toBe("errors");
     expect(report.issues).toHaveLength(2);
   });
 
   it("includes summary text", async () => {
-    const report = await runWithMock(auditCards([GUZMA], format));
+    const report = await runWithMock(auditCards([GUZMA], ruleset));
     expect(report.summary).toContain("1");
     expect(report.summary.length).toBeGreaterThan(0);
   });
 
-  it("treats all cards as legal in expanded format", async () => {
+  it("treats all cards as legal in expanded ruleset", async () => {
     const report = await runWithMock(auditCards([GUZMA], "expanded"));
     expect(report.status).toBe("pass");
     expect(report.issues).toHaveLength(0);
   });
 
   it("handles empty card list", async () => {
-    const report = await runWithMock(auditCards([], format));
+    const report = await runWithMock(auditCards([], ruleset));
     expect(report.status).toBe("pass");
     expect(report.cards).toHaveLength(0);
   });
