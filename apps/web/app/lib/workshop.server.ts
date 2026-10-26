@@ -13,6 +13,8 @@ import { runAction, runLoader } from "./run-effect";
 
 export type ActionFailureReason = "forbidden" | "invalid" | "not-found" | "too-large" | "unauthenticated" | "unprocessable";
 
+export type ActionField = "format" | "ruleset" | "rulesetId" | "rulesetLabel";
+
 /** Upper bound on a mutation body; a workshop backup is well under this. */
 export const MAX_MUTATION_BODY_BYTES = 8 * 1024 * 1024;
 
@@ -22,7 +24,13 @@ export const MAX_MUTATION_BODY_BYTES = 8 * 1024 * 1024;
  * inline. Infra failures (store, verifier) still throw to the ErrorBoundary.
  */
 export type ActionResult<A> =
-  | { readonly error: string; readonly ok: false; readonly reason: ActionFailureReason; readonly status: number }
+  | {
+      readonly error: string;
+      readonly field?: ActionField;
+      readonly ok: false;
+      readonly reason: ActionFailureReason;
+      readonly status: number;
+    }
   | { readonly ok: true; readonly value: A };
 
 export interface WorkspaceLoad<A> {
@@ -67,8 +75,13 @@ export const loadWorkspaceEffect = <A, E, StoreError>(
     ),
   );
 
-export const failure = (reason: ActionFailureReason, error: string): ActionResult<never> => ({
+export const failure = (
+  reason: ActionFailureReason,
+  error: string,
+  field?: ActionField,
+): ActionResult<never> => ({
   error,
+  ...(field === undefined ? {} : { field }),
   ok: false,
   reason,
   status: FAILURE_STATUS[reason],

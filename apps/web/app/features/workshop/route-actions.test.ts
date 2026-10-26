@@ -1,6 +1,8 @@
 // @vitest-environment node
+import type { Deck, FormatWindowDoc } from "@pokedojo/types";
+
 import { InMemorySyncedLogStoreLayer, InMemoryWorkspaceStoreLayer, WorkspaceStore } from "@pokedojo/logic";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Option } from "effect";
 import { RouterContextProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -19,12 +21,17 @@ import { AUTH_COOKIE_NAME } from "~/lib/auth/identity.server";
 const sharedStore = await Effect.runPromise(WorkspaceStore.pipe(Effect.provide(InMemoryWorkspaceStoreLayer)));
 const SharedStoreLayer = Layer.succeed(WorkspaceStore, sharedStore);
 
+const formatWindow = vi.hoisted((): { value: FormatWindowDoc | null } => ({ value: null }));
+
 vi.mock("@pokedojo/db", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@pokedojo/db")>();
   return {
     ...actual,
     ArchetypeProfileQueriesLayer: Layer.succeed(actual.ArchetypeProfileQueries, {
       listAll: () => Effect.succeed([]),
+    }),
+    FormatWindowQueriesLayer: Layer.succeed(actual.FormatWindowQueries, {
+      getCurrent: () => Effect.succeed(Option.fromNullable(formatWindow.value)),
     }),
     // A fresh Synced log store per request, writing Games into the shared workspace.
     SyncedLogStoreLive: () => InMemorySyncedLogStoreLayer.pipe(Layer.provide(SharedStoreLayer)),
@@ -135,14 +142,30 @@ const resultOf = async <A>(response: unknown): Promise<{ readonly result: Action
 
 const storeList = () => Effect.runPromise(sharedStore.listDecks);
 
-const createDeck = async (name = "Deck") => {
-  const response = await indexAction(args(post("/toolbelt/workshop", { intent: "create-deck", name })));
+const windowFor = (label: string): FormatWindowDoc => ({
+  fetchedAt: "2026-10-22T00:00:00.000Z",
+  label,
+  ruleset: { id: "standard", label: "Standard" },
+  sourceUrl: "https://limitlesstcg.com/decks",
+});
+
+const createDeckWithFields = async (fields: Record<string, string>) => {
+  const response = await indexAction(args(post("/toolbelt/workshop", { intent: "create-deck", ...fields })));
   if (!(response instanceof Response)) return Promise.reject(new Error("expected redirect"));
   const location = response.headers.get("location") ?? "";
   return { deckId: location.split("/").at(-1) ?? "", location };
 };
 
+const createDeck = (name = "Deck") => createDeckWithFields({ name });
+
+const deckById = async (deckId: string): Promise<Deck> => {
+  const deck = await Effect.runPromise(sharedStore.getDeck(deckId));
+  if (Option.isNone(deck)) return Promise.reject(new Error(`missing deck ${deckId}`));
+  return deck.value;
+};
+
 beforeEach(async () => {
+  formatWindow.value = null;
   const decks = await storeList();
   await Effect.runPromise(Effect.forEach(decks, (deck) => sharedStore.deleteDeck(deck.id)));
 });
@@ -177,6 +200,110 @@ describe("workshop index action", () => {
     expect(location).toBe(`/toolbelt/workshop/${deckId}`);
     const decks = await storeList();
     expect(decks.map((deck) => deck.name)).toEqual(["Slowking"]);
+  });
+
+  it("seeds Standard with the current window when the format field is absent", async () => {
+    formatWindow.value = windowFor("TEF-30C");
+    const { deckId } = await createDeck("Current");
+    expect(await deckById(deckId)).toMatchObject({
+      format: "TEF-30C",
+      ruleset: { id: "standard", label: "Standard" },
+    });
+  });
+
+  it("creates Standard with no window when the current window is missing", async () => {
+    const { deckId } = await createDeck("No current window");
+    expect(await deckById(deckId)).toMatchObject({ format: null });
+  });
+
+  it("keeps an explicit Not set as null", async () => {
+    formatWindow.value = windowFor("TEF-30C");
+    const { deckId } = await createDeckWithFields({ format: "", name: "Not set" });
+    expect((await deckById(deckId)).format).toBeNull();
+  });
+
+  it("creates a known non-Standard deck with no format", async () => {
+    formatWindow.value = windowFor("TEF-30C");
+    const { deckId } = await createDeckWithFields({ name: "Expanded", ruleset: "expanded" });
+    const deck = await deckById(deckId);
+    expect(deck.ruleset).toEqual({ id: "expanded", label: "Expanded" });
+    expect(deck.format).toBeNull();
+  });
+
+  it("rejects a window on a known non-Standard ruleset with a field-level 400", async () => {
+    const { result, status } = await resultOf(
+      await indexAction(
+        args(post("/toolbelt/workshop", { format: "TEF-30C", intent: "create-deck", name: "Bad", ruleset: "expanded" })),
+      ),
+    );
+    expect(status).toBe(400);
+    expect(result).toMatchObject({ field: "format", ok: false, reason: "invalid" });
+    expect(await storeList()).toEqual([]);
+  });
+
+  it("creates an open ruleset with a stable id and display name", async () => {
+    const { deckId } = await createDeckWithFields({
+      name: "Trial",
+      ruleset: "__open",
+      rulesetId: "TRIAL:X",
+      rulesetLabel: " Trial X ",
+    });
+    expect(await deckById(deckId)).toMatchObject({
+      format: null,
+      ruleset: { id: "trial:x", label: "Trial X" },
+    });
+  });
+
+  it("rejects an open ruleset without a display name at the label field", async () => {
+    const { result, status } = await resultOf(
+      await indexAction(
+        args(
+          post("/toolbelt/workshop", {
+            intent: "create-deck",
+            name: "Trial",
+            ruleset: "__open",
+            rulesetId: "trial",
+            rulesetLabel: " ",
+          }),
+        ),
+      ),
+    );
+    expect(status).toBe(400);
+    expect(result).toMatchObject({ field: "rulesetLabel", ok: false, reason: "invalid" });
+    expect(await storeList()).toEqual([]);
+  });
+
+  it("accepts a valid custom window and stores its canonical label", async () => {
+    const { deckId } = await createDeckWithFields({
+      customFormat: " tef-30c ",
+      format: "__custom",
+      name: "Custom window",
+    });
+    expect((await deckById(deckId)).format).toBe("TEF-30C");
+  });
+
+  it("rejects an unknown custom set at the format field", async () => {
+    const { result, status } = await resultOf(
+      await indexAction(
+        args(
+          post("/toolbelt/workshop", {
+            customFormat: "ZZZ-30C",
+            format: "__custom",
+            intent: "create-deck",
+            name: "Bad window",
+          }),
+        ),
+      ),
+    );
+    expect(status).toBe(400);
+    expect(result).toMatchObject({ field: "format", ok: false, reason: "invalid" });
+    expect(await storeList()).toEqual([]);
+  });
+
+  it("accepts the current window as opaque even when the catalog does not know the set", async () => {
+    formatWindow.value = windowFor("ZZZ-30C");
+    const { deckId } = await createDeckWithFields({ format: "ZZZ-30C", name: "Opaque current" });
+    expect((await deckById(deckId)).format).toBe("ZZZ-30C");
   });
 
   it("deletes a deck", async () => {

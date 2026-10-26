@@ -1,5 +1,14 @@
-import type { ArchetypeDetectionProfile, UnmatchedBattleLogLineError, WorkspaceStoreError } from "@pokedojo/logic";
-import type { Deck, DeckVersion, Game } from "@pokedojo/types";
+import type {
+  ArchetypeDetectionProfile,
+  DeckMetadata,
+  FormatNotAllowedError,
+  InvalidFormatWindowError,
+  InvalidRulesetError,
+  RulesetWriteInput,
+  UnmatchedBattleLogLineError,
+  WorkspaceStoreError,
+} from "@pokedojo/logic";
+import type { Deck, DeckVersion, FormatWindowDoc, Game } from "@pokedojo/types";
 
 import { battleLogKey } from "@pokedojo/db";
 import {
@@ -10,12 +19,14 @@ import {
   detectPlayers,
   parseBattleLog,
   parseDecklist,
+  resolveCreateDeckMetadata,
   resolveLineage,
   SyncedLogStore,
   SyncedLogStoreError,
   toDecklist,
   WorkspaceStore,
 } from "@pokedojo/logic";
+import { KNOWN_RULESET_LABELS } from "@pokedojo/types";
 import { Data, Effect, Either, Option } from "effect";
 
 /**
@@ -63,22 +74,31 @@ const deckName = (raw: string): string => {
   return trimmed.length > 0 ? trimmed : "Untitled deck";
 };
 
-export const createDeck = (name: string): Effect.Effect<Deck, WorkspaceStoreError, WorkspaceStore> =>
+export interface CreateDeckInput {
+  readonly currentWindow: FormatWindowDoc | null;
+  readonly format: null | string | undefined;
+  readonly name: string;
+  readonly ruleset: RulesetWriteInput;
+}
+
+const createDeckFromMetadata = (
+  name: string,
+  metadata: DeckMetadata,
+): Effect.Effect<Deck, WorkspaceStoreError, WorkspaceStore> =>
   Effect.gen(function* () {
     const store = yield* WorkspaceStore;
     const createdAt = yield* now;
     const id = yield* mintId("deck");
     const versionId = yield* mintId("version");
     const deck: Deck = {
+      ...metadata,
       archetype: null,
       createdAt,
       currentVersionId: versionId,
-      format: null,
       id,
       name: deckName(name),
       notes: "",
       parentDeckId: null,
-      ruleset: { id: "standard", label: "Standard" },
       updatedAt: createdAt,
     };
     yield* store.saveDeck(deck);
@@ -90,6 +110,29 @@ export const createDeck = (name: string): Effect.Effect<Deck, WorkspaceStoreErro
       id: versionId,
     });
     return deck;
+  });
+
+/** Default create for callers with no metadata form (tests, Inbox quick-create). */
+export const createDeck = (name: string): Effect.Effect<Deck, WorkspaceStoreError, WorkspaceStore> =>
+  createDeckFromMetadata(name, {
+    format: null,
+    ruleset: { id: "standard", label: KNOWN_RULESET_LABELS.standard },
+  });
+
+export const createDeckWithMetadata = (
+  input: CreateDeckInput,
+): Effect.Effect<
+  Deck,
+  FormatNotAllowedError | InvalidFormatWindowError | InvalidRulesetError | WorkspaceStoreError,
+  WorkspaceStore
+> =>
+  Effect.gen(function* () {
+    const metadata = yield* resolveCreateDeckMetadata({
+      currentWindow: input.currentWindow,
+      format: input.format,
+      ruleset: input.ruleset,
+    });
+    return yield* createDeckFromMetadata(input.name, metadata);
   });
 
 // After the Game delete, so a failed delete never leaves a live Game with a dismissed record.

@@ -16,7 +16,7 @@ import { importBundleEffect, parseBundleJson } from "~/features/workshop/import-
 import { ImportExportButtons } from "~/features/workshop/ImportExportButtons";
 import { InboxCallout } from "~/features/workshop/InboxCallout";
 import { countInbox, loadCurrentFormatWindow, loadDecks } from "~/features/workshop/loaders";
-import { createDeck, deleteDeck } from "~/features/workshop/mutations";
+import { createDeckWithMetadata, deleteDeck } from "~/features/workshop/mutations";
 import { useWorkspaceSession } from "~/features/workshop/useWorkspaceSession";
 import { WorkspaceGate } from "~/features/workshop/WorkspaceGate";
 import { IdentityVerifierLive } from "~/lib/auth/identity.server";
@@ -27,8 +27,13 @@ import { runLoader } from "~/lib/run-effect";
 import { authorizeMutation, decodeForm, failure, loadWorkspaceEffect, MAX_MUTATION_BODY_BYTES, respond, runMutation } from "~/lib/workshop.server";
 
 const CreateDeckSchema = Schema.Struct({
+  customFormat: Schema.optional(Schema.String),
+  format: Schema.optional(Schema.String),
   intent: Schema.Literal("create-deck"),
   name: Schema.optionalWith(Schema.String, { default: () => "" }),
+  ruleset: Schema.optional(Schema.String),
+  rulesetId: Schema.optional(Schema.String),
+  rulesetLabel: Schema.optional(Schema.String),
 });
 
 const DeleteDeckSchema = Schema.Struct({
@@ -53,10 +58,42 @@ export async function action({ request }: ActionFunctionArgs) {
 
   switch (input.right.intent) {
     case "create-deck": {
-      const result = await runMutation(uid, createDeck(input.right.name), {
-        onError: () => undefined,
-        spanName: "workshop.createDeck",
-      });
+      const currentFormatWindow = await runLoader(
+        loadCurrentFormatWindow().pipe(Effect.provide(FormatWindowQueriesLayer)),
+        { spanName: "workshop.createDeck.window" },
+      );
+      const ruleset =
+        input.right.ruleset === "__open"
+          ? { id: input.right.rulesetId ?? "", label: input.right.rulesetLabel ?? "" }
+          : { id: input.right.ruleset ?? "standard", label: null };
+      const format =
+        input.right.format === "__custom"
+          ? input.right.customFormat ?? ""
+          : input.right.format;
+      const result = await runMutation(
+        uid,
+        createDeckWithMetadata({
+          currentWindow: currentFormatWindow.window,
+          format,
+          name: input.right.name,
+          ruleset,
+        }),
+        {
+          onError: (error) => {
+            switch (error._tag) {
+              case "FormatNotAllowedError":
+              case "InvalidFormatWindowError":
+                return failure("invalid", error.message, "format");
+              case "InvalidRulesetError":
+                return failure("invalid", error.message, error.field);
+              case "SyncedLogStoreError":
+              case "WorkspaceStoreError":
+                return undefined;
+            }
+          },
+          spanName: "workshop.createDeck",
+        },
+      );
       if (result.ok) return redirect(`/toolbelt/workshop/${result.value.id}`);
       return respond(result);
     }
