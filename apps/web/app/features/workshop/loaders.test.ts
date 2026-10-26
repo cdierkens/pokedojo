@@ -151,7 +151,6 @@ describe("loadCurrentFormatWindow", () => {
   });
 });
 
-
 describe("loadDecks", () => {
   it("lists every deck, newest first", async () => {
     const decks = await run(loadDecks);

@@ -42,6 +42,7 @@ All Effect service tags are defined in either `@pokedojo/logic` (domain concepts
 | `CardSearch` | `@pokedojo/CardSearch` | `cards` (`searchTokens` index) | `packages/db/src/queries/card-search.ts` | `packages/db/src/queries/card-search-firestore.ts` |
 | `EmbeddingStore` | `@pokedojo/EmbeddingStore` | GCS `card-embeddings/{ruleset}.json` (write side) | `packages/db/src/embeddings/embedding-store.ts` | same file (`EmbeddingStoreLive`) |
 | `ArchetypeProfileQueries` | `@pokedojo/ArchetypeProfileQueries` | `archetype_profiles` | `packages/db/src/queries/archetype-profiles.ts` | `packages/db/src/queries/archetype-profiles-firestore.ts` |
+| `FormatWindowQueries` | `@pokedojo/FormatWindowQueries` | `format_windows` | `packages/db/src/queries/format-windows.ts` | `packages/db/src/queries/format-windows-firestore.ts` |
 | `GlossaryQueries` | `@pokedojo/GlossaryQueries` | `glossary` | `packages/db/src/queries/glossary.ts` | `packages/db/src/queries/glossary-firestore.ts` |
 | `DojoQueries` | `@pokedojo/DojoQueries` | `belts`, `katas` | `packages/db/src/queries/dojo.ts` | `packages/db/src/queries/dojo-firestore.ts` |
 | `ScenarioQueries` | `@pokedojo/ScenarioQueries` | `scenarios` | `packages/db/src/queries/scenarios.ts` | `packages/db/src/queries/scenarios-firestore.ts` |
@@ -117,6 +118,7 @@ No Firestore emulator required. This is the point of the abstraction.
 | Derive deck-audit axis roles for cards | `CardFunctionQueries.getForCards` → `deriveRoleMap` (`@pokedojo/logic`) |
 | Check whether a card is legal in a ruleset | `isLegalPrinting(card, ruleset)` / `legalNamesFor` (`@pokedojo/logic`) — never compare `regulationMark` inline |
 | Read archetype signature cards | `ArchetypeProfileQueries` |
+| Read the current Standard set window | `FormatWindowQueries.getCurrent("standard")` → `Option<FormatWindowDoc>` |
 | Look up a glossary term | `GlossaryQueries` |
 | Read a kata | `DojoQueries` |
 | Read a scenario | `ScenarioQueries` |

@@ -1,13 +1,13 @@
 import type { FormatWindowDoc } from "@pokedojo/types";
 
-import { FormatWindowDocSchema } from "@pokedojo/types";
+import { FormatWindowDocSchema, FormatWindowLabelSchema } from "@pokedojo/types";
 import { Effect, Either, Schema } from "effect";
 
 import type { RawItemRow } from "../../bigquery/schema.js";
 import type { Pass, PassContext } from "../types.js";
 
 const SOURCE_URL = "https://limitlesstcg.com/decks";
-const FORMAT_WINDOW_PATTERN = /^[A-Z0-9]{2,3}-[A-Z0-9]+$/;
+const isFormatWindowLabel = Schema.is(FormatWindowLabelSchema);
 
 const MetaSnapshotMetadataSchema = Schema.Struct({
   format: Schema.optional(Schema.String),
@@ -57,7 +57,7 @@ export function projectFormatWindow(rows: readonly RawItemRow[]): readonly Forma
   const label = labels[0];
   if (label === undefined || label.length === 0) return [];
   if (!labels.every((candidate) => candidate === label)) return [];
-  if (!FORMAT_WINDOW_PATTERN.test(label)) return [];
+  if (!isFormatWindowLabel(label)) return [];
 
   return [{
     fetchedAt: fetchedAt.toISOString(),
@@ -69,7 +69,15 @@ export function projectFormatWindow(rows: readonly RawItemRow[]): readonly Forma
 
 export const formatWindowPass: Pass<RawItemRow, FormatWindowDoc> = {
   execute: (input: readonly RawItemRow[], _ctx: PassContext) =>
-    Effect.succeed(projectFormatWindow(input)),
+    Effect.gen(function* () {
+      const docs = projectFormatWindow(input);
+      if (docs.length === 0 && input.length > 0) {
+        yield* Effect.logWarning(
+          "format-window: rows were present but no valid BASE-LATEST window was emitted",
+        );
+      }
+      return docs;
+    }),
   name: "format-window",
   outputSchema: FormatWindowDocSchema,
 };

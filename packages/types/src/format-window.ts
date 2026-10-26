@@ -3,6 +3,7 @@ import { Effect, ParseResult, Schema as S } from "effect";
 import { FormatWindowLabelSchema } from "./deck.js";
 import { RulesetRefSchema } from "./ruleset.js";
 
+/** Canonical ISO-8601 instant, exactly the output of `Date.toISOString()`. */
 const IsoInstantSchema = S.transformOrFail(S.String, S.String, {
   decode: (value, _options, ast) => {
     const date = new Date(value);

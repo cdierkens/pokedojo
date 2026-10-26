@@ -6,7 +6,7 @@ Ticket: #502 · Spec: `docs/specs/2026-10-25-ruleset-format-model.md`
 
 - [x] **Shared window schema** — `packages/types/src/format-window.ts`
   - `FormatWindowDocSchema` with ruleset, `BASE-LATEST` label, source URL,
-    and a validated ISO instant.
+    and a canonical ISO instant.
 - [x] **Window status** — `packages/logic/src/format-window/`
   - `missing | available | stale`, 14-day inclusive freshness edge.
 - [x] **Format-window pass** — `apps/ingest/src/transform/format-window/`
@@ -25,6 +25,17 @@ Ticket: #502 · Spec: `docs/specs/2026-10-25-ruleset-format-model.md`
   - `pnpm lint`
   - `pnpm typecheck`
   - `pnpm test`
+
+## Review follow-ups
+
+- Fresh reviewer verdict: no Critical or Important blockers.
+- Guarded `formatWindowStatus` against an invalid timestamp (returns `stale`, not
+  `available`) and added coverage.
+- Reused the shared `FormatWindowLabelSchema` instead of a third regex copy.
+- Added a deck-detail route-loader test for the window and failure degradation.
+- Logged when non-empty input produces no valid window.
+- Documented `fetchedAt` as canonical `Date.toISOString()` and corrected the
+  spec's manual-run recovery wording.
 
 ## Out of scope
 

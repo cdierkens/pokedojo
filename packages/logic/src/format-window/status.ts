@@ -16,5 +16,6 @@ export function formatWindowStatus(
 ): FormatWindowStatus {
   if (doc === null) return "missing";
   const age = now.getTime() - Date.parse(doc.fetchedAt);
+  if (!Number.isFinite(age)) return "stale";
   return age > FORMAT_WINDOW_STALE_MS ? "stale" : "available";
 }

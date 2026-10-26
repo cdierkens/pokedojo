@@ -26,6 +26,12 @@ describe("formatWindowStatus", () => {
     expect(formatWindowStatus(DOC, justPast)).toBe("stale");
   });
 
+  it("treats an invalid timestamp as stale, not current", () => {
+    expect(formatWindowStatus({ ...DOC, fetchedAt: "not-a-date" }, new Date("2026-10-24T00:00:00.000Z"))).toBe(
+      "stale",
+    );
+  });
+
   it("is available before the edge", () => {
     expect(formatWindowStatus(DOC, new Date("2026-10-10T00:00:00.000Z"))).toBe("available");
   });
