@@ -99,6 +99,45 @@ test.describe("Deck Workshop", () => {
     await expect(page.getByRole("heading", { name: /^Export Test$/ })).toBeVisible();
   });
 
+  test("ruleset controls reveal other/custom and reset the format", async ({ page }) => {
+    await page.goto("/toolbelt/workshop");
+    await expect(page.getByText(/guest workspace/i)).toBeVisible({ timeout: 15_000 });
+
+    const ruleset = page.getByLabel("Ruleset", { exact: true });
+    const format = page.getByLabel("Format", { exact: true });
+
+    await expect(page.getByText("Current format unavailable.")).toBeVisible();
+    await expect(format).toHaveValue("");
+
+    await ruleset.selectOption("expanded");
+    await expect(format).toBeDisabled();
+    await expect(format).toHaveValue("");
+
+    await ruleset.selectOption("standard");
+    await expect(format).toBeEnabled();
+    await expect(format).toHaveValue("");
+
+    await ruleset.selectOption("__open");
+    await expect(page.getByLabel("Ruleset id")).toBeVisible();
+    await expect(page.getByLabel("Display name")).toBeVisible();
+
+    await format.selectOption("__custom");
+    await expect(page.getByLabel("Custom format")).toBeVisible();
+  });
+
+  test("rejects an unknown custom set inline without leaving the form", async ({ page }) => {
+    await page.goto("/toolbelt/workshop");
+    await expect(page.getByText(/guest workspace/i)).toBeVisible({ timeout: 15_000 });
+
+    await page.getByLabel("Format", { exact: true }).selectOption("__custom");
+    await page.getByLabel("Custom format").fill("ZZZ-30C");
+    await page.getByPlaceholder("New deck name (optional)").fill("Bad window");
+    await page.getByRole("button", { name: /new deck/i }).click();
+
+    await expect(page.getByText(/Unknown set/i)).toBeVisible();
+    await expect(page).toHaveURL(/\/toolbelt\/workshop$/u);
+  });
+
   test("saving a deck records a new version and shows the result inline", async ({ page }) => {
     await page.goto("/toolbelt/workshop");
     await expect(page.getByText(/guest workspace/i)).toBeVisible({ timeout: 15_000 });

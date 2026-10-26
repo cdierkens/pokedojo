@@ -31,6 +31,24 @@ export interface RulesetRef {
   readonly label: null | string;
 }
 
+/**
+ * The format selection after a ruleset change:
+ * Standard → current window; known non-Standard → null; open → preserve.
+ *
+ * Lives here so the browser can share the rule without importing the logic
+ * barrel, which carries the decklist-tools catalog.
+ */
+export function resetFormatOnRulesetChange(
+  _previousRulesetId: string,
+  nextRulesetId: string,
+  currentFormat: null | string,
+  currentWindow: null | string,
+): null | string {
+  const next = nextRulesetId.trim().toLowerCase();
+  if (isKnownRulesetId(next)) return next === "standard" ? currentWindow : null;
+  return currentFormat;
+}
+
 const TrimmedNonEmptyString = S.Trim.pipe(S.minLength(1));
 
 const RulesetRefEncodedSchema = S.Struct({
@@ -47,8 +65,8 @@ const canonicalizeRulesetRef = (ref: {
     return { id: knownId, label: KNOWN_RULESET_LABELS[knownId] };
   }
 
-  // Open ids preserve their casing here; the deck write path lowercases and
-  // validates them when it lands in #501.
+  // Open ids preserve their casing here; the deck metadata write path in
+  // `@pokedojo/logic` lowercases and validates them.
   const label = ref.label?.trim();
   return { id: ref.id, label: label === undefined || label === "" ? null : label };
 };

@@ -59,13 +59,8 @@ export type {
 export { DeckVersionSchema } from "./deck-version.js";
 export type { DeckVersion } from "./deck-version.js";
 
-export {
-  DeckReadSchema,
-  DeckSchema,
-  FormatWindowLabelSchema,
-  LegacyDeckFormatSchema,
-} from "./deck.js";
-export type { Deck, LegacyDeckFormat } from "./deck.js";
+export { DeckReadSchema, DeckSchema, FormatWindowLabelSchema } from "./deck.js";
+export type { Deck } from "./deck.js";
 
 export {
   CardReferenceSchema,
@@ -277,6 +272,7 @@ export {
   isKnownRulesetId,
   KNOWN_RULESET_IDS,
   KNOWN_RULESET_LABELS,
+  resetFormatOnRulesetChange,
   RulesetRefSchema,
 } from "./ruleset.js";
 export type { KnownRulesetId, RulesetId, RulesetRef } from "./ruleset.js";

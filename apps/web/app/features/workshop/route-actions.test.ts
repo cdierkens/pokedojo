@@ -254,6 +254,25 @@ describe("workshop index action", () => {
     });
   });
 
+  it("rejects an invalid open ruleset id at the id field", async () => {
+    const { result, status } = await resultOf(
+      await indexAction(
+        args(
+          post("/toolbelt/workshop", {
+            intent: "create-deck",
+            name: "Trial",
+            ruleset: "__open",
+            rulesetId: "my trial",
+            rulesetLabel: "Mine",
+          }),
+        ),
+      ),
+    );
+    expect(status).toBe(400);
+    expect(result).toMatchObject({ field: "rulesetId", ok: false, reason: "invalid" });
+    expect(await storeList()).toEqual([]);
+  });
+
   it("rejects an open ruleset without a display name at the label field", async () => {
     const { result, status } = await resultOf(
       await indexAction(

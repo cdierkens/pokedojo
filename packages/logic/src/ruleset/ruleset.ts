@@ -69,8 +69,8 @@ export function legalNamesFor(cards: readonly LegalityCardInput[], ruleset: Rule
 
 /**
  * Shape-only normalization. It trims, canonicalises known ids, and preserves
- * open ids/labels; it does not reject an empty id. The deck write path adds
- * `InvalidRulesetError` validation in #501.
+ * open ids/labels; it does not reject an empty id. The deck metadata write
+ * path adds `InvalidRulesetError` validation.
  */
 export function normalizeRulesetRef(input: RulesetRefInput): RulesetRef {
   const id = input.id.trim();

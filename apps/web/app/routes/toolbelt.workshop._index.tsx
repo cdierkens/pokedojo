@@ -2,7 +2,7 @@ import type { Deck } from "@pokedojo/types";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
 import { FormatWindowQueriesLayer, SyncedLogStoreLive, WorkspaceStoreLive } from "@pokedojo/db";
-import { Button, Callout, ConfirmDialog, EmptyState, Input } from "@pokedojo/ui";
+import { Button, Callout, ConfirmDialog, EmptyState, Field, Input } from "@pokedojo/ui";
 import { Effect, Schema } from "effect";
 import { Hammer, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -12,6 +12,7 @@ import type { ActionResult } from "~/lib/workshop.server";
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { useAuth } from "~/features/auth/useAuth";
+import { DeckMetadataFields } from "~/features/workshop/DeckMetadataFields";
 import { importBundleEffect, parseBundleJson } from "~/features/workshop/import-bundle";
 import { ImportExportButtons } from "~/features/workshop/ImportExportButtons";
 import { InboxCallout } from "~/features/workshop/InboxCallout";
@@ -166,7 +167,7 @@ export function meta() {
 }
 
 export default function WorkshopIndex() {
-  const { decks, inboxCount, sessionUid } = useLoaderData<typeof loader>();
+  const { currentFormatWindow, decks, inboxCount, sessionUid } = useLoaderData<typeof loader>();
   const [pendingDeleteId, setPendingDeleteId] = useState<null | string>(null);
   const notify = useNotify();
   const { status } = useAuth();
@@ -176,6 +177,18 @@ export default function WorkshopIndex() {
 
   const isCreating = createFetcher.state !== "idle";
   const createError = createFetcher.state === "idle" && createFetcher.data?.ok === false ? createFetcher.data.error : null;
+  const createField =
+    createFetcher.state === "idle" && createFetcher.data?.ok === false ? createFetcher.data.field : undefined;
+  const createFieldErrors =
+    createField === "format" && createError !== null
+      ? { format: createError }
+      : createField === "ruleset" && createError !== null
+        ? { ruleset: createError }
+        : createField === "rulesetId" && createError !== null
+          ? { rulesetId: createError }
+          : createField === "rulesetLabel" && createError !== null
+            ? { rulesetLabel: createError }
+            : {};
 
   // Hide the deck while its delete is in flight; the list reconciles on revalidation.
   const deletingId = deleteFetcher.state !== "idle" ? deleteFetcher.formData?.get("deckId") : null;
@@ -214,21 +227,36 @@ export default function WorkshopIndex() {
         </div>
       </div>
 
-      <createFetcher.Form className="mb-8 flex gap-2" method="post">
-        <Input
-          aria-label="New deck name"
-          className="flex-1"
-          disabled={sessionStatus !== "ready"}
-          name="name"
-          placeholder="New deck name (optional)"
-          type="text"
+      <createFetcher.Form className="mb-8 rounded-xl border border-border/50 bg-surface-raised p-4" method="post">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <Field className="flex-1" htmlFor="new-deck-name" label="Deck name">
+            <Input
+              disabled={sessionStatus !== "ready" || isCreating}
+              id="new-deck-name"
+              name="name"
+              placeholder="New deck name (optional)"
+              type="text"
+            />
+          </Field>
+          <Button
+            disabled={sessionStatus !== "ready"}
+            isLoading={isCreating}
+            name="intent"
+            type="submit"
+            value="create-deck"
+          >
+            {isCreating ? null : <Plus className="h-4 w-4" />}
+            {isCreating ? "Creating…" : "New deck"}
+          </Button>
+        </div>
+        <DeckMetadataFields
+          className="mt-4"
+          currentWindow={currentFormatWindow}
+          disabled={sessionStatus !== "ready" || isCreating}
+          fieldErrors={createFieldErrors}
         />
-        <Button disabled={sessionStatus !== "ready"} isLoading={isCreating} name="intent" type="submit" value="create-deck">
-          {isCreating ? null : <Plus className="h-4 w-4" />}
-          {isCreating ? "Creating…" : "New deck"}
-        </Button>
       </createFetcher.Form>
-      {createError !== null ? (
+      {createError !== null && createField === undefined ? (
         <Callout className="mb-8" title="Couldn't create deck" variant="critical">
           {createError}
         </Callout>
