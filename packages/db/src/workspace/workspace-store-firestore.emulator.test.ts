@@ -32,6 +32,19 @@ const sampleDeck = (id: string, updatedAt: number): Deck => ({
   archetype: null,
   createdAt: updatedAt,
   currentVersionId: `${id}-v1`,
+  format: "TEF-30C",
+  id,
+  name: `Deck ${id}`,
+  notes: "",
+  parentDeckId: null,
+  ruleset: { id: "standard", label: "Standard" },
+  updatedAt,
+});
+
+const legacyDeck = (id: string, updatedAt: number) => ({
+  archetype: null,
+  createdAt: updatedAt,
+  currentVersionId: `${id}-v1`,
   format: "standard",
   id,
   name: `Deck ${id}`,
@@ -195,6 +208,54 @@ describeEmulator("Firestore WorkspaceStore (emulator)", () => {
     const result = await Effect.runPromise(Effect.either(store.getDeck("malformed")));
     expect(result._tag).toBe("Left");
     if (result._tag === "Left") expect(result.left._tag).toBe("WorkspaceStoreError");
+  });
+
+  it("reads a legacy format enum as Standard with no window", async () => {
+    const store = storeFor(UID_A);
+    await db.doc(`workspaces/${UID_A}/decks/legacy-deck`).set(legacyDeck("legacy-deck", 100));
+
+    const loaded = await Effect.runPromise(store.getDeck("legacy-deck"));
+    expect(Option.isSome(loaded)).toBe(true);
+    if (Option.isSome(loaded)) {
+      expect(loaded.value.ruleset).toEqual({ id: "standard", label: "Standard" });
+      expect(loaded.value.format).toBeNull();
+    }
+  });
+
+  it("fails a single read of an ambiguous legacy/current deck", async () => {
+    const store = storeFor(UID_A);
+    await db.doc(`workspaces/${UID_A}/decks/ambiguous`).set({
+      ...legacyDeck("ambiguous", 100),
+      ruleset: { id: "standard", label: "Standard" },
+    });
+
+    const result = await Effect.runPromise(Effect.either(store.getDeck("ambiguous")));
+    expect(result._tag).toBe("Left");
+    if (result._tag === "Left") expect(result.left._tag).toBe("WorkspaceStoreError");
+  });
+
+  it("fails a single read of a deck with neither ruleset nor legacy format", async () => {
+    const store = storeFor(UID_A);
+    const { format: _format, ...neither } = legacyDeck("neither", 100);
+    await db.doc(`workspaces/${UID_A}/decks/neither`).set(neither);
+
+    const result = await Effect.runPromise(Effect.either(store.getDeck("neither")));
+    expect(result._tag).toBe("Left");
+    if (result._tag === "Left") expect(result.left._tag).toBe("WorkspaceStoreError");
+  });
+
+  it("drops and warns on ambiguous legacy/current documents in list reads", async () => {
+    const store = storeFor(UID_A);
+    await Effect.runPromise(store.saveDeck(sampleDeck("good-legacy-list", 500)));
+    await db.doc(`workspaces/${UID_A}/decks/ambiguous-list`).set({
+      ...legacyDeck("ambiguous-list", 600),
+      ruleset: { id: "standard", label: "Standard" },
+    });
+
+    const { logs, value } = await runCapturingWarnings(store.listDecks);
+    expect(value.map((d) => d.id)).toContain("good-legacy-list");
+    expect(value.map((d) => d.id)).not.toContain("ambiguous-list");
+    expect(logs.some((l) => l.includes("ambiguous-list"))).toBe(true);
   });
 
   it("drops and warns on malformed documents in list reads", async () => {

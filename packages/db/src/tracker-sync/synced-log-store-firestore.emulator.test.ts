@@ -72,11 +72,12 @@ const seedDeck = (uid: string) =>
     archetype: null,
     createdAt: 1_000,
     currentVersionId: "version-1",
-    format: "standard",
+    format: "TEF-30C",
     id: "deck-1",
     name: "Deck",
     notes: "",
     parentDeckId: null,
+    ruleset: { id: "standard", label: "Standard" },
     updatedAt: 1_000,
   });
 

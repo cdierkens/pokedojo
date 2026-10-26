@@ -15,7 +15,7 @@ import type { Deck, DeckVersion, Game } from "@pokedojo/types";
 
 import { Firestore } from "@google-cloud/firestore";
 import { migrateDeckVersion, WorkspaceStore, WorkspaceStoreError } from "@pokedojo/logic";
-import { DeckSchema, GameSchema } from "@pokedojo/types";
+import { DeckReadSchema, GameSchema } from "@pokedojo/types";
 import { Effect, Layer, Option } from "effect";
 
 import { decodeFirestoreDocOrFail, decodeFirestoreDocs, dropUndecodableDoc } from "../decode.js";
@@ -24,8 +24,8 @@ import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
 const WORKSPACES = "workspaces";
 type Subcollection = "decks" | "games" | "versions";
 
-const decodeDeckOrFail = decodeFirestoreDocOrFail(DeckSchema);
-const decodeDecks = decodeFirestoreDocs(DeckSchema);
+const decodeDeckOrFail = decodeFirestoreDocOrFail(DeckReadSchema);
+const decodeDecks = decodeFirestoreDocs(DeckReadSchema);
 const decodeGameOrFail = decodeFirestoreDocOrFail(GameSchema);
 const decodeGames = decodeFirestoreDocs(GameSchema);
 

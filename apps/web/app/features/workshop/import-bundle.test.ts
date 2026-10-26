@@ -13,7 +13,20 @@ import { describe, expect, it } from "vitest";
 
 import { importBundleEffect } from "./import-bundle";
 
-const DECK: Deck = {
+const CURRENT_DECK: Deck = {
+  archetype: null,
+  createdAt: 100,
+  currentVersionId: "v1",
+  format: "TEF-30C",
+  id: "deck-1",
+  name: "Test deck",
+  notes: "",
+  parentDeckId: null,
+  ruleset: { id: "standard", label: "Standard" },
+  updatedAt: 100,
+};
+
+const LEGACY_DECK = {
   archetype: null,
   createdAt: 100,
   currentVersionId: "v1",
@@ -26,7 +39,7 @@ const DECK: Deck = {
 };
 
 const LEGACY_BUNDLE = {
-  decks: [DECK],
+  decks: [LEGACY_DECK],
   exportedAt: 100,
   games: [],
   version: 2,
@@ -42,10 +55,10 @@ const LEGACY_BUNDLE = {
 };
 
 const MODERN_BUNDLE = {
-  decks: [DECK],
+  decks: [CURRENT_DECK],
   exportedAt: 100,
   games: [],
-  version: 2,
+  version: 3,
   versions: [
     {
       changeNote: null,
@@ -95,16 +108,25 @@ function runImportWithRead(raw: unknown) {
     Effect.gen(function* () {
       const result = yield* importBundleEffect(raw);
       const store = yield* WorkspaceStore;
-      const version = yield* store.getDeckVersion("v1");
-      return { result, version };
+      const [version, deck] = yield* Effect.all(
+        [store.getDeckVersion("v1"), store.getDeck("deck-1")],
+        { concurrency: "unbounded" },
+      );
+      return { deck, result, version };
     }).pipe(Effect.provide(Stores)),
   );
 }
 
 describe("importBundleEffect", () => {
-  it("imports a legacy bundle by migrating decklistText to decklist", async () => {
-    const { result, version } = await runImportWithRead(LEGACY_BUNDLE);
+  it("imports a legacy bundle by migrating decklistText and the old format enum", async () => {
+    const { deck, result, version } = await runImportWithRead(LEGACY_BUNDLE);
     expect(result).toEqual({ decks: 1, duplicates: 0, games: 0, orphaned: 0, versions: 1 });
+
+    expect(Option.isSome(deck)).toBe(true);
+    if (Option.isSome(deck)) {
+      expect(deck.value.ruleset).toEqual({ id: "standard", label: "Standard" });
+      expect(deck.value.format).toBeNull();
+    }
 
     expect(Option.isSome(version)).toBe(true);
     if (Option.isSome(version)) {
@@ -121,14 +143,30 @@ describe("importBundleEffect", () => {
     }
   });
 
-  it("imports a modern bundle unchanged", async () => {
-    const { result, version } = await runImportWithRead(MODERN_BUNDLE);
+  it("imports a v3 bundle unchanged", async () => {
+    const { deck, result, version } = await runImportWithRead(MODERN_BUNDLE);
     expect(result).toEqual({ decks: 1, duplicates: 0, games: 0, orphaned: 0, versions: 1 });
+
+    expect(Option.isSome(deck)).toBe(true);
+    if (Option.isSome(deck)) expect(deck.value).toEqual(CURRENT_DECK);
 
     expect(Option.isSome(version)).toBe(true);
     if (Option.isSome(version)) {
       expect(version.value.decklist).toEqual(MODERN_BUNDLE.versions[0].decklist);
     }
+  });
+
+  it("rejects a v3 bundle carrying a legacy-shaped deck before writing anything", async () => {
+    const bad = { ...MODERN_BUNDLE, decks: [LEGACY_DECK] };
+    const { decks, outcome } = await Effect.runPromise(
+      Effect.gen(function* () {
+        const result = yield* Effect.either(importBundleEffect(bad));
+        const store = yield* WorkspaceStore;
+        return { decks: yield* store.listDecks, outcome: result };
+      }).pipe(Effect.provide(Stores)),
+    );
+    expect(outcome._tag).toBe("Left");
+    expect(decks).toEqual([]);
   });
 });
 describe("importBundleEffect — Synced log records", () => {
@@ -205,7 +243,7 @@ describe("importBundleEffect — duplicate logs", () => {
       { ...MODERN_BUNDLE, games: [GAME] },
       Effect.gen(function* () {
         const store = yield* WorkspaceStore;
-        yield* store.saveDeck(DECK);
+        yield* store.saveDeck(CURRENT_DECK);
         yield* store.saveGame({ ...GAME, id: "game-live" });
         yield* Effect.flatMap(SyncedLogStore, (logs) => logs.create(assignedTo("game-live")));
       }),

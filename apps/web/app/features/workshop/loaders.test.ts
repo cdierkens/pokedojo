@@ -48,11 +48,12 @@ const root: Deck = {
   archetype: null,
   createdAt: 1,
   currentVersionId: "version-root",
-  format: "standard",
+  format: "TEF-30C",
   id: "root",
   name: "Root",
   notes: "",
   parentDeckId: null,
+  ruleset: { id: "standard", label: "Standard" },
   updatedAt: 1,
 };
 const child: Deck = { ...root, currentVersionId: "version-child", id: "child", name: "Child", parentDeckId: "root", updatedAt: 2 };
