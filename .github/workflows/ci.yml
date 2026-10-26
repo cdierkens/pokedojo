@@ -88,7 +88,9 @@ jobs:
 
   e2e-test:
     name: E2E Tests
-    runs-on: ubuntu-latest
+    # Pin to 24.04: Playwright 1.60/Patchright cannot install Chromium on
+    # ubuntu26.04, which `ubuntu-latest` now resolves to.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
