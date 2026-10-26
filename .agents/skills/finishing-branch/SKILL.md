@@ -7,7 +7,7 @@ description: Use when implementation is complete, tests pass, and the branch nee
 
 ## Overview
 
-Verify tests → Present options → Execute choice → Clean up.
+Verify tests → Present options → Execute choice → Sync primary + remove worktree.
 
 ## Step 1: Verify Everything Passes
 
@@ -51,16 +51,23 @@ gh pr create \
 - <how it was tested, test count>"
 ```
 
+Then run Step 4 after the PR merges.
+
 ### Option 2: Merge Locally
 
+With the feature branch in its worktree and the primary on clean `main`:
+
 ```bash
-git checkout main
-git pull origin main
-git merge <branch>
+PRIMARY=$(git worktree list --porcelain | awk '/^worktree /{print $2; exit}')
+git -C "$PRIMARY" fetch origin main --prune
+git -C "$PRIMARY" switch main
+git -C "$PRIMARY" merge <branch>
 # Verify tests still pass on merged result
 pnpm test
-git branch -d <branch>
 ```
+
+Then run Step 4 to remove the worktree, delete the branch, and fast-forward the
+primary.
 
 ### Option 3: Keep As-Is
 
@@ -84,9 +91,27 @@ Type 'discard' to confirm.
 
 Only after confirmation:
 ```bash
-git checkout main
+git worktree remove --force <worktree>   # if the branch lives in a worktree
 git branch -D <branch>
 ```
+
+## Step 4: Sync the primary and remove the worktree
+
+After the branch lands (PR merged or local merge), return the primary checkout to
+clean `main` and remove the worktree:
+
+```bash
+PRIMARY=$(git worktree list --porcelain | awk '/^worktree /{print $2; exit}')
+git -C "$PRIMARY" fetch origin main --prune
+git -C "$PRIMARY" switch main
+git -C "$PRIMARY" merge --ff-only origin/main
+git worktree remove <worktree>
+git branch -d <branch>
+git -C "$PRIMARY" status -sb   # must not show [behind N]
+```
+
+If the primary is dirty, stop; move the uncommitted work to a named
+worktree/branch first. Never leave the primary on a feature branch or behind.
 
 ## PR Title Convention
 
@@ -103,3 +128,6 @@ Use conventional commit format:
 - Never delete work without explicit confirmation
 - Never force-push without explicit request
 - Always push before creating PR (don't rely on `gh` to auto-push)
+- Never finish with the primary on a feature branch
+- Never finish with the primary showing `[behind N]`
+- Never overwrite a dirty primary to force a sync; move the uncommitted work to a worktree first
