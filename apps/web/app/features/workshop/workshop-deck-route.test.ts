@@ -81,7 +81,14 @@ const VERSION: DeckVersion = {
   changeNote: null,
   createdAt: 1,
   deckId: "deck-1",
-  decklist: { sections: [] },
+  decklist: {
+    sections: [
+      {
+        entries: [{ count: 4, name: "Scyther", ref: { collectorNumber: "1", setCode: "TEF" } }],
+        type: "Pokémon",
+      },
+    ],
+  },
   id: "v1",
 };
 
@@ -107,11 +114,12 @@ const load = (deckId = "deck-1") => {
 };
 
 describe("deck detail loader", () => {
-  it("returns the current window alongside the deck", async () => {
+  it("returns the current window and candidate labels alongside the deck", async () => {
     windowFailure.value = false;
     const data = await load();
     expect(data.detail?.deck.id).toBe("deck-1");
     expect(data.currentFormatWindow).toEqual({ status: "available", window: WINDOW });
+    expect(data.candidateFormats[0]).toBe("TEF-30C");
   });
 
   it("still returns the deck when the current-window query fails", async () => {

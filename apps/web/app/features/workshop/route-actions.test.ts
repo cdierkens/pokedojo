@@ -422,6 +422,109 @@ describe("workshop deck action", () => {
     expect(result).toMatchObject({ ok: true, value: { id: deckId, name: "After", notes: "n" } });
   });
 
+  it("saves metadata without adding a version when the decklist is unchanged", async () => {
+    const { deckId } = await createDeck("Metadata");
+    const decklistText = "Pokémon: 1\n1 Slowking SCR 58";
+    const first = await resultOf(
+      await run(deckId, { decklistText, intent: "save-deck", name: "Metadata", notes: "" }),
+    );
+    expect(first.status).toBe(200);
+
+    const beforeDeck = await deckById(deckId);
+    const beforeVersions = await Effect.runPromise(sharedStore.listVersionsForDeck(deckId));
+
+    const second = await resultOf(
+      await run(deckId, {
+        decklistText,
+        format: "TEF-30C",
+        intent: "save-deck",
+        name: "Renamed",
+        notes: "n",
+        ruleset: "standard",
+      }),
+    );
+    expect(second.status).toBe(200);
+
+    const afterDeck = await deckById(deckId);
+    const afterVersions = await Effect.runPromise(sharedStore.listVersionsForDeck(deckId));
+    expect(afterVersions).toHaveLength(beforeVersions.length);
+    expect(afterDeck.currentVersionId).toBe(beforeDeck.currentVersionId);
+    expect(afterDeck.name).toBe("Renamed");
+    expect(afterDeck.format).toBe("TEF-30C");
+  });
+
+  it("adds exactly one version when the decklist changes", async () => {
+    const { deckId } = await createDeck("Decklist");
+    const first = await resultOf(
+      await run(deckId, {
+        decklistText: "Pokémon: 1\n1 Slowking SCR 58",
+        intent: "save-deck",
+        name: "Decklist",
+        notes: "",
+      }),
+    );
+    expect(first.status).toBe(200);
+    const beforeDeck = await deckById(deckId);
+    const beforeVersions = await Effect.runPromise(sharedStore.listVersionsForDeck(deckId));
+
+    const second = await resultOf(
+      await run(deckId, {
+        decklistText: "Pokémon: 2\n1 Slowking SCR 58\n1 Scyther TEF 1",
+        intent: "save-deck",
+        name: "Decklist",
+        notes: "",
+      }),
+    );
+    expect(second.status).toBe(200);
+
+    const afterDeck = await deckById(deckId);
+    const afterVersions = await Effect.runPromise(sharedStore.listVersionsForDeck(deckId));
+    expect(afterVersions).toHaveLength(beforeVersions.length + 1);
+    expect(afterDeck.currentVersionId).not.toBe(beforeDeck.currentVersionId);
+  });
+
+  it("clears a stale window when changing to a known non-Standard ruleset", async () => {
+    const { deckId } = await createDeck("Expanded");
+    const decklistText = "Pokémon: 1\n1 Slowking SCR 58";
+    await resultOf(await run(deckId, { decklistText, intent: "save-deck", name: "Expanded", notes: "" }));
+    const beforeVersions = await Effect.runPromise(sharedStore.listVersionsForDeck(deckId));
+
+    const { result, status } = await resultOf(
+      await run(deckId, {
+        decklistText,
+        format: "TEF-30C",
+        intent: "save-deck",
+        name: "Expanded",
+        ruleset: "expanded",
+      }),
+    );
+    expect(status).toBe(200);
+    expect(result).toMatchObject({
+      ok: true,
+      value: { format: null, ruleset: { id: "expanded", label: "Expanded" } },
+    });
+    expect(await Effect.runPromise(sharedStore.listVersionsForDeck(deckId))).toHaveLength(beforeVersions.length);
+  });
+
+  it("rejects an unknown new custom window at the format field", async () => {
+    const { deckId } = await createDeck("Bad window");
+    const decklistText = "Pokémon: 1\n1 Slowking SCR 58";
+    await resultOf(await run(deckId, { decklistText, intent: "save-deck", name: "Bad window", notes: "" }));
+
+    const { result, status } = await resultOf(
+      await run(deckId, {
+        customFormat: "ZZZ-30C",
+        decklistText,
+        format: "__custom",
+        intent: "save-deck",
+        name: "Bad window",
+        ruleset: "standard",
+      }),
+    );
+    expect(status).toBe(400);
+    expect(result).toMatchObject({ field: "format", ok: false, reason: "invalid" });
+  });
+
   it("returns 404 inline when the deck is not in the workspace", async () => {
     const { result, status } = await resultOf(await run("missing", { intent: "save-deck", name: "x" }));
     expect(status).toBe(404);
