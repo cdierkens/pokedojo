@@ -70,11 +70,12 @@ const deck: Deck = {
   archetype: null,
   createdAt: 1_000,
   currentVersionId: "v-1",
-  format: "standard",
+  format: "TEF-30C",
   id: "deck-1",
   name: "Dragapult",
   notes: "",
   parentDeckId: null,
+  ruleset: { id: "standard", label: "Standard" },
   updatedAt: 1_000,
 };
 

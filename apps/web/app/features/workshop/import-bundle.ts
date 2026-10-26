@@ -8,7 +8,7 @@ import type { ParseResult } from "effect";
 
 import { battleLogKey } from "@pokedojo/db";
 import { migrateDeckVersion, SyncedLogStore, WorkspaceStore } from "@pokedojo/logic";
-import { DeckSchema, GameSchema } from "@pokedojo/types";
+import { DeckReadSchema, DeckSchema, GameSchema } from "@pokedojo/types";
 import { Data, Effect, Schema } from "effect";
 
 export type ImportBundleError =
@@ -22,13 +22,26 @@ export class BundleSyntaxError extends Data.TaggedError("BundleSyntaxError")<{
   readonly message: string;
 }> {}
 
-export const ExportBundle = Schema.Struct({
-  decks: Schema.Array(DeckSchema),
+const BundleBase = {
   exportedAt: Schema.Number,
   games: Schema.Array(GameSchema),
-  version: Schema.Literal(2),
   versions: Schema.Array(Schema.Unknown),
+} as const;
+
+export const ExportBundleV3 = Schema.Struct({
+  ...BundleBase,
+  decks: Schema.Array(DeckSchema),
+  version: Schema.Literal(3),
 });
+
+export const ExportBundleV2 = Schema.Struct({
+  ...BundleBase,
+  decks: Schema.Array(DeckReadSchema),
+  version: Schema.Literal(2),
+});
+
+/** v3 is strict; v2 normalises the old deck `format` enum on read. */
+export const ExportBundle = Schema.Union(ExportBundleV3, ExportBundleV2);
 
 export type ExportBundleT = Schema.Schema.Type<typeof ExportBundle>;
 

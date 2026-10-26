@@ -110,6 +110,8 @@ describe("createDeck", () => {
     );
     expect(result.deck.name).toBe("Untitled deck");
     expect(result.deck.id.startsWith("deck-")).toBe(true);
+    expect(result.deck.ruleset).toEqual({ id: "standard", label: "Standard" });
+    expect(result.deck.format).toBeNull();
     expect(result.version?.deckId).toBe(result.deck.id);
     expect(result.version?.decklist).toEqual({ sections: [] });
   });
@@ -142,6 +144,24 @@ describe("saveDeck", () => {
     expect(result.saved.currentVersionId).not.toBe(result.created.currentVersionId);
     expect(result.versions).toHaveLength(2);
     expect(result.version?.decklist.sections[0]?.entries[0]?.name).toBe("Slowking");
+  });
+
+  it("preserves ruleset and format on save", async () => {
+    const saved = await run(
+      Effect.gen(function* () {
+        const created = yield* createDeck("Deck");
+        const store = yield* WorkspaceStore;
+        yield* store.saveDeck({ ...created, format: "TEF-30C" });
+        return yield* saveDeck(created.id, {
+          archetype: "",
+          decklistText: "Pokémon: 1\n1 Slowking SCR 58",
+          name: "Deck",
+          notes: "",
+        });
+      }),
+    );
+    expect(saved.ruleset).toEqual({ id: "standard", label: "Standard" });
+    expect(saved.format).toBe("TEF-30C");
   });
 
   it("fails with WorkshopNotFoundError for a deck outside the workspace", async () => {
@@ -450,11 +470,12 @@ describe("buildGameFromLog", () => {
     archetype: null,
     createdAt: 1,
     currentVersionId: "version-current",
-    format: "standard",
+    format: "TEF-30C",
     id: "deck-1",
     name: "Deck",
     notes: "",
     parentDeckId: null,
+    ruleset: { id: "standard", label: "Standard" },
     updatedAt: 1,
   };
 
@@ -751,7 +772,7 @@ describe("exportBundle", () => {
         return yield* exportBundle;
       }),
     );
-    expect(bundle.version).toBe(2);
+    expect(bundle.version).toBe(3);
     expect(bundle.decks.map((deck: Deck) => deck.name).sort()).toEqual(["A", "B"]);
     expect(bundle.versions).toHaveLength(2);
     expect(bundle.games).toHaveLength(1);

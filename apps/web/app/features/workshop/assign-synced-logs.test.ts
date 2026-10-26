@@ -73,11 +73,12 @@ const deck: Deck = {
   archetype: null,
   createdAt: 1_000,
   currentVersionId: "v-3000",
-  format: "standard",
+  format: "TEF-30C",
   id: "deck-1",
   name: "Deck",
   notes: "",
   parentDeckId: null,
+  ruleset: { id: "standard", label: "Standard" },
   updatedAt: 3_000,
 };
 

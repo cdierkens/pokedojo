@@ -36,7 +36,7 @@ export interface ExportBundleData {
   readonly decks: readonly Deck[];
   readonly exportedAt: number;
   readonly games: readonly Game[];
-  readonly version: 2;
+  readonly version: 3;
   readonly versions: readonly DeckVersion[];
 }
 
@@ -73,11 +73,12 @@ export const createDeck = (name: string): Effect.Effect<Deck, WorkspaceStoreErro
       archetype: null,
       createdAt,
       currentVersionId: versionId,
-      format: "standard",
+      format: null,
       id,
       name: deckName(name),
       notes: "",
       parentDeckId: null,
+      ruleset: { id: "standard", label: "Standard" },
       updatedAt: createdAt,
     };
     yield* store.saveDeck(deck);
@@ -327,7 +328,7 @@ export const exportBundle: Effect.Effect<ExportBundleData, WorkspaceStoreError, 
       decks,
       exportedAt,
       games: perDeck.flatMap(([, games]) => games),
-      version: 2,
+      version: 3,
       versions: perDeck.flatMap(([versions]) => versions),
     };
   },

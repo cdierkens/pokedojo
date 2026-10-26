@@ -12,11 +12,12 @@ const sampleDeck: Deck = {
   archetype: "Slowking Control",
   createdAt: 1_700_000_000_000,
   currentVersionId: "version-1",
-  format: "standard",
+  format: "TEF-30C",
   id: "deck-1",
   name: "Slowking Control",
   notes: "",
   parentDeckId: null,
+  ruleset: { id: "standard", label: "Standard" },
   updatedAt: 1_700_000_100_000,
 };
 
