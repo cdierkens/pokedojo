@@ -5,7 +5,7 @@ import { Link, useFetcher, useFetchers } from "react-router";
 
 import type { AssignSyncedLogOutcome } from "./assign-synced-logs";
 import type { InboxActionData } from "./inbox-actions";
-import type { InboxData, InboxDeckOption, InboxRow } from "./inbox-loader";
+import type { InboxData, InboxDecklistResult, InboxDeckOption, InboxRow } from "./inbox-loader";
 import type { WorkspaceSessionStatus } from "./useWorkspaceSession";
 
 import { WorkspaceGate } from "./WorkspaceGate";
@@ -236,6 +236,18 @@ function InboxRowItem({
 }) {
   // Keyed per row so concurrent picks on different rows don't cancel each other.
   const pickFetcher = useFetcher<InboxActionData>({ key: pickFetcherKey(row.logKey) });
+  const decklistFetcher = useFetcher<InboxDecklistResult>({ key: `inbox-decklist-${row.logKey}` });
+  const [showDecklist, setShowDecklist] = useState(false);
+  const decklistId = `inbox-decklist-${row.logKey}`;
+  const decklist = decklistFetcher.data !== undefined && "decklist" in decklistFetcher.data ? decklistFetcher.data.decklist : null;
+  const decklistFailed = decklistFetcher.data !== undefined && "error" in decklistFetcher.data;
+  const toggleDecklist = () => {
+    const opening = !showDecklist;
+    setShowDecklist(opening);
+    if (opening && decklist === null && decklistFetcher.state === "idle") {
+      void decklistFetcher.load(`/toolbelt/workshop/inbox-decklist?logKey=${encodeURIComponent(row.logKey)}`);
+    }
+  };
   const saved = formatSaved(row.savedAt);
   const pick = (deckId: string, localPlayerName: string) => {
     onPicked(row.logKey);
@@ -269,6 +281,48 @@ function InboxRowItem({
           </p>
         </div>
       </div>
+      {row.deckHint !== null ? (
+        <div className="mt-3 rounded-lg border border-border/30 bg-surface-sunken/40 p-3">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="font-medium text-content-primary">Tracker deck hint</span>
+            <Badge variant="outline">{row.deckHint.format}</Badge>
+            {row.deckHint.archetype !== null ? <Badge variant="outline">{row.deckHint.archetype}</Badge> : null}
+            {row.deckHint.hasDecklist ? (
+              <Button
+                aria-controls={decklistId}
+                aria-expanded={showDecklist}
+                isLoading={decklistFetcher.state !== "idle"}
+                onClick={toggleDecklist}
+                size="sm"
+                type="button"
+                variant="ghost"
+              >
+                {showDecklist ? "Hide decklist" : decklistFailed ? "Retry decklist" : "View decklist"}
+              </Button>
+            ) : null}
+          </div>
+          {row.deckHint.opponentArchetype !== null ? (
+            <p className="mt-1 text-sm text-content-subtle">Opponent deck hint: {row.deckHint.opponentArchetype}</p>
+          ) : null}
+          {row.deckHint.hasDecklist ? (
+            <div id={decklistId}>
+              {showDecklist && decklistFetcher.state !== "idle" ? (
+                <p className="mt-2 text-sm text-content-subtle">Loading decklist…</p>
+              ) : null}
+              {showDecklist && decklist !== null ? (
+                <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap rounded-md border border-border/30 bg-surface-raised p-2 font-mono text-xs text-content-primary">
+                  {decklist}
+                </pre>
+              ) : null}
+              {showDecklist && decklistFailed ? (
+                <Callout className="mt-2" variant="critical">
+                  Couldn't load the decklist. Try again.
+                </Callout>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       {outcome?._tag === "ambiguous" && rowOutcome !== undefined ? (
         <Callout className="mt-3" title="Which player were you?" variant="caution">
           <div className="mt-3 flex flex-wrap gap-2">

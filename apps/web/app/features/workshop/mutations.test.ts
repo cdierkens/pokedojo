@@ -387,6 +387,7 @@ describe("addGame — Synced log records", () => {
   const paste = (deckId: string, rawLog = RAW_LOG) => addGame({ deckId, localPlayerName: undefined, profiles: [], rawLog });
   const trackerLog = (status: SyncedLog["status"], gameId: null | string = null): SyncedLog => ({
     appVersion: "1.4.0",
+    deckHint: null,
     gameId,
     id: KEY,
     origin: "tracker",

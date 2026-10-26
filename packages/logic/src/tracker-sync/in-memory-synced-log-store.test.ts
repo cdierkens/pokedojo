@@ -10,6 +10,7 @@ import { MAX_PENDING_SYNCED_LOGS, pastedSyncedLog, SyncedLogStore, type SyncedLo
 
 const sampleLog = (id: string, status: SyncedLog["status"] = "pending", savedAt = 1_000): SyncedLog => ({
   appVersion: "1.4.0",
+  deckHint: null,
   gameId: null,
   id,
   origin: "tracker",
@@ -22,6 +23,14 @@ const sampleLog = (id: string, status: SyncedLog["status"] = "pending", savedAt 
   status,
   tokenId: "token-1",
 });
+
+const DECK_HINT: NonNullable<SyncedLog["deckHint"]> = {
+  archetype: { cards: ["sharpedo", "toxtricity"], id: "limitless:354/1", label: "Sharpedo Toxtricity" },
+  decklist: "Pokémon: 4\n\nTrainer: 4\n\nEnergy: 4\n\nTotal Cards: 12\n",
+  format: "TEF-30C",
+  identity: null,
+  opponentArchetype: null,
+};
 
 const sampleGame = (id = "game-1"): Game => ({
   createdAt: 1_000,
@@ -185,11 +194,15 @@ describe("InMemorySyncedLogStore", () => {
     expect(Option.getOrNull(await Effect.runPromise(store.get("k1")))?.status).toBe("pending");
   });
 
-  it("dismisses a pending log and clears its raw log", async () => {
+  it("dismisses a pending log and clears its raw log and deck hint", async () => {
     const { store } = await recordingStore();
-    await Effect.runPromise(store.create(sampleLog("k1")));
+    await Effect.runPromise(store.create({ ...sampleLog("k1"), deckHint: DECK_HINT }));
     expect(await Effect.runPromise(store.dismiss("k1"))).toBe("dismissed");
-    expect(Option.getOrNull(await Effect.runPromise(store.get("k1")))).toMatchObject({ rawLog: null, status: "dismissed" });
+    expect(Option.getOrNull(await Effect.runPromise(store.get("k1")))).toMatchObject({
+      deckHint: null,
+      rawLog: null,
+      status: "dismissed",
+    });
   });
 
   it("reports not-pending when dismissing assigned, dismissed or missing logs", async () => {
@@ -280,6 +293,7 @@ describe("InMemorySyncedLogStore.pasteAssign", () => {
   it("builds a born-assigned paste record", () => {
     expect(pastedSyncedLog("k1", sampleGame(), 5_000)).toEqual({
       appVersion: null,
+      deckHint: null,
       gameId: "game-1",
       id: "k1",
       origin: "paste",
@@ -552,14 +566,19 @@ describe("InMemorySyncedLogStore.importAssign", () => {
 });
 
 describe("InMemorySyncedLogStore.dismissAssigned", () => {
-  const assignedTo = (gameId: string): SyncedLog => ({ ...sampleLog("k1", "assigned"), gameId, rawLog: null });
+  const assignedTo = (gameId: string): SyncedLog => ({
+    ...sampleLog("k1", "assigned"),
+    deckHint: DECK_HINT,
+    gameId,
+    rawLog: null,
+  });
 
-  it("dismisses a record still assigned to the deleted game and clears its game", async () => {
+  it("dismisses a record still assigned to the deleted game and clears its game and deck hint", async () => {
     const { store } = await recordingStore();
     await Effect.runPromise(store.create(assignedTo("game-1")));
     expect(await Effect.runPromise(store.dismissAssigned("k1", "game-1"))).toBe("dismissed");
     const after = Option.getOrNull(await Effect.runPromise(store.get("k1")));
-    expect(after).toMatchObject({ gameId: null, rawLog: null, status: "dismissed" });
+    expect(after).toMatchObject({ deckHint: null, gameId: null, rawLog: null, status: "dismissed" });
   });
 
   it("leaves a record re-pointed at another game untouched", async () => {

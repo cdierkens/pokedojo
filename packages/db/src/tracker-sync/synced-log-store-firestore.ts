@@ -136,7 +136,7 @@ export function makeFirestoreSyncedLogStore(db: Firestore, uid: string): SyncedL
             const ref = col.doc(logKey);
             const snap = await tx.get(ref);
             if (!snap.exists || snap.get("status") !== "pending") return "not-pending" satisfies SyncedLogDismissResult;
-            tx.update(ref, { rawLog: null, status: "dismissed" });
+            tx.update(ref, { deckHint: null, rawLog: null, status: "dismissed" });
             return "dismissed" satisfies SyncedLogDismissResult;
           }),
         "dismiss failed",
@@ -151,7 +151,7 @@ export function makeFirestoreSyncedLogStore(db: Firestore, uid: string): SyncedL
             if (snap.get("status") !== "assigned" || snap.get("gameId") !== gameId) {
               return "not-assigned" satisfies SyncedLogDismissAssignedResult;
             }
-            tx.update(ref, { gameId: null, rawLog: null, status: "dismissed" });
+            tx.update(ref, { deckHint: null, gameId: null, rawLog: null, status: "dismissed" });
             return "dismissed" satisfies SyncedLogDismissAssignedResult;
           }),
         "dismissAssigned failed",

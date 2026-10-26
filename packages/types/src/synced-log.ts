@@ -16,8 +16,44 @@ export const SyncedLogPreviewSchema = S.Struct({
 
 export type SyncedLogPreview = S.Schema.Type<typeof SyncedLogPreviewSchema>;
 
+/** Player-confirmed archetype snapshot from the tracker's deck library. */
+export const DeckHintArchetypeSchema = S.Struct({
+  cards: S.Array(S.String),
+  id: S.optionalWith(S.NullOr(S.String), { default: () => null }),
+  label: S.String,
+});
+
+export type DeckHintArchetype = S.Schema.Type<typeof DeckHintArchetypeSchema>;
+
+/** Optional decklist identity metadata; never required to read a hint. */
+export const DeckHintIdentitySchema = S.Struct({
+  catalogContextId: S.optionalWith(S.NullOr(S.String), { default: () => null }),
+  catalogVersion: S.optionalWith(S.NullOr(S.String), { default: () => null }),
+  deckId: S.String,
+  hashVersion: S.Number,
+  listId: S.String,
+});
+
+export type DeckHintIdentity = S.Schema.Type<typeof DeckHintIdentitySchema>;
+
+/**
+ * Non-authoritative deck identity attached by PTCGL Tracker. It helps the
+ * player choose a deck in the Inbox; the raw log and the player's assignment
+ * remain the source of truth.
+ */
+export const DeckHintSchema = S.Struct({
+  archetype: S.optionalWith(S.NullOr(DeckHintArchetypeSchema), { default: () => null }),
+  decklist: S.String,
+  format: S.String,
+  identity: S.optionalWith(S.NullOr(DeckHintIdentitySchema), { default: () => null }),
+  opponentArchetype: S.optionalWith(S.NullOr(DeckHintArchetypeSchema), { default: () => null }),
+});
+
+export type DeckHint = S.Schema.Type<typeof DeckHintSchema>;
+
 export const SyncedLogSchema = S.Struct({
   appVersion: S.NullOr(S.String),
+  deckHint: S.optionalWith(S.NullOr(DeckHintSchema), { default: () => null }),
   gameId: S.NullOr(S.String),
   id: S.String,
   origin: S.Literal("paste", "tracker"),

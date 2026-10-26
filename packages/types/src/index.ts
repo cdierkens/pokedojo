@@ -276,8 +276,14 @@ export {
 } from "./ruleset.js";
 export type { KnownRulesetId, RulesetId, RulesetRef } from "./ruleset.js";
 
-export { SyncedLogPreviewSchema, SyncedLogSchema } from "./synced-log.js";
-export type { SyncedLog, SyncedLogPreview } from "./synced-log.js";
+export {
+  DeckHintArchetypeSchema,
+  DeckHintIdentitySchema,
+  DeckHintSchema,
+  SyncedLogPreviewSchema,
+  SyncedLogSchema,
+} from "./synced-log.js";
+export type { DeckHint, DeckHintArchetype, DeckHintIdentity, SyncedLog, SyncedLogPreview } from "./synced-log.js";
 
 export { TRACKER_TOKEN_SCOPE, TrackerTokenLabelSchema, TrackerTokenSchema } from "./tracker-token.js";
 export type { TrackerToken } from "./tracker-token.js";

@@ -95,6 +95,7 @@ export const MAX_PENDING_SYNCED_LOGS = 500;
 /** A record born assigned to `game`; it never held a raw log or a preview. */
 export const pastedSyncedLog = (logKey: string, game: Game, receivedAt: number): SyncedLog => ({
   appVersion: null,
+  deckHint: null,
   gameId: game.id,
   id: logKey,
   origin: "paste",

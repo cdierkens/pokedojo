@@ -14,7 +14,14 @@ import {
 } from "@pokedojo/logic";
 import { Data, Effect, type Layer, Option } from "effect";
 
-import { decodeEnvelope, type EnvelopeError, type EnvelopeV1, MAX_BODY_BYTES, type PayloadTooLargeError, readCappedBody } from "./envelope";
+import {
+  decodeEnvelope,
+  type EnvelopeError,
+  type EnvelopeV1,
+  MAX_BODY_BYTES,
+  type PayloadTooLargeError,
+  readCappedBody,
+} from "./envelope";
 import { requireTrackerToken } from "./require-tracker-token";
 
 export interface ReceiveBattleLogArgs {
@@ -70,6 +77,7 @@ const storeLog = ({ envelope, loadProfiles, logKey, now, tokenId }: StoreLogArgs
     const { parseError, preview } = yield* buildSyncedLogPreview({ playerName, profiles, rawLog: envelope.log });
     const log: SyncedLog = {
       appVersion: envelope.appVersion,
+      deckHint: envelope.deckHint,
       gameId: null,
       id: logKey,
       origin: "tracker",

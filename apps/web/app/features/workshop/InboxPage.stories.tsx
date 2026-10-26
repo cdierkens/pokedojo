@@ -9,6 +9,13 @@ import { InboxPage } from "./InboxPage";
 
 const SAVED = Date.UTC(2026, 9, 12, 14, 30);
 
+const DECK_HINT = {
+  archetype: "Dragapult ex",
+  format: "TEF-30C",
+  hasDecklist: true,
+  opponentArchetype: null,
+};
+
 const DATA: InboxData = {
   decks: [
     { id: "deck-1", name: "Dragapult" },
@@ -17,6 +24,7 @@ const DATA: InboxData = {
   rows: [
     {
       archetype: "Dragapult ex",
+      deckHint: DECK_HINT,
       deviceLabel: "Gaming PC",
       logKey: "a".repeat(64),
       opponentName: "Izunzun",
@@ -26,6 +34,7 @@ const DATA: InboxData = {
     },
     {
       archetype: null,
+      deckHint: null,
       deviceLabel: "Laptop",
       logKey: "b".repeat(64),
       opponentName: "Mewtwo99",
@@ -35,6 +44,7 @@ const DATA: InboxData = {
     },
     {
       archetype: null,
+      deckHint: null,
       deviceLabel: "Gaming PC",
       logKey: "c".repeat(64),
       opponentName: null,
@@ -44,6 +54,8 @@ const DATA: InboxData = {
     },
   ],
 };
+
+const DECKLIST = "Pokémon: 4\n\nTrainer: 4\n\nEnergy: 4\n\nTotal Cards: 12\n";
 
 const AMBIGUOUS: InboxActionData = {
   deckId: "deck-1",
@@ -58,6 +70,10 @@ function Story({ data, respond }: { readonly data: InboxData; readonly respond: 
       action: () => respond,
       Component: () => <InboxPage {...data} sessionStatus="ready" />,
       path: "/toolbelt/workshop/inbox",
+    },
+    {
+      loader: () => ({ decklist: DECKLIST }),
+      path: "/toolbelt/workshop/inbox-decklist",
     },
   ]);
   return <Stub initialEntries={["/toolbelt/workshop/inbox"]} />;

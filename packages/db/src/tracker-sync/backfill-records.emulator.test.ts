@@ -101,6 +101,7 @@ describeEmulator("backfillSyncedLogRecords (emulator)", () => {
     await seed(uid, [gameOf("a-old", 500), gameOf("z-new", 2_000)]);
     const claim: SyncedLog = {
       appVersion: null,
+      deckHint: null,
       gameId: "z-new",
       id: battleLogKey(RAW_LOG),
       origin: "tracker",

@@ -11,8 +11,23 @@ const preview = {
   winner: "opponent",
 };
 
+const deckHint = {
+  archetype: { cards: ["sharpedo", "toxtricity"], id: "limitless:354/1", label: "Sharpedo Toxtricity" },
+  decklist: "Pokémon: 4\n\nTrainer: 4\n\nEnergy: 4\n\nTotal Cards: 12\n",
+  format: "TEF-30C",
+  identity: {
+    catalogContextId: "catalog:tef-30c",
+    catalogVersion: "2026-10-23",
+    deckId: "sha256:deck",
+    hashVersion: 1,
+    listId: "sha256:list",
+  },
+  opponentArchetype: null,
+};
+
 const log = {
   appVersion: "1.4.0",
+  deckHint: null,
   gameId: null,
   id: "a".repeat(64),
   origin: "tracker",
@@ -29,6 +44,31 @@ const log = {
 describe("SyncedLogSchema", () => {
   it("round-trips a pending tracker log", () => {
     expect(S.decodeUnknownSync(SyncedLogSchema)(log)).toEqual(log);
+  });
+
+  it("round-trips an optional tracker deck hint", () => {
+    const hinted = { ...log, deckHint };
+    expect(S.decodeUnknownSync(SyncedLogSchema)(hinted)).toEqual(hinted);
+  });
+
+  it("defaults a legacy log with no deck hint to null", () => {
+    const legacy: Record<string, unknown> = { ...log };
+    delete legacy.deckHint;
+    expect(S.decodeUnknownSync(SyncedLogSchema)(legacy)).toEqual(log);
+  });
+
+  it("defaults omitted optional fields inside a deck hint", () => {
+    const minimal = { decklist: "4 Ultra Ball SVI 196\n", format: "TEF-30C" };
+    expect(S.decodeUnknownSync(SyncedLogSchema)({ ...log, deckHint: minimal })).toMatchObject({
+      deckHint: { archetype: null, identity: null, opponentArchetype: null },
+    });
+  });
+
+  it("defaults an omitted archetype id to null", () => {
+    const hinted = { ...log, deckHint: { ...deckHint, archetype: { cards: ["sharpedo"], label: "Sharpedo" } } };
+    expect(S.decodeUnknownSync(SyncedLogSchema)(hinted)).toMatchObject({
+      deckHint: { archetype: { cards: ["sharpedo"], id: null, label: "Sharpedo" } },
+    });
   });
 
   it("accepts an unreadable log with a null preview and a parse error", () => {

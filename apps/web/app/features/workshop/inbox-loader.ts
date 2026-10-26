@@ -11,6 +11,17 @@ export interface InboxData {
   readonly rows: readonly InboxRow[];
 }
 
+export interface InboxDeckHint {
+  readonly archetype: null | string;
+  readonly format: string;
+  readonly hasDecklist: boolean;
+  readonly opponentArchetype: null | string;
+}
+
+export type InboxDecklistResult =
+  | { readonly decklist: string }
+  | { readonly error: "invalid" | "not-found" | "unavailable" };
+
 export interface InboxDeckOption {
   readonly id: string;
   readonly name: string;
@@ -18,6 +29,7 @@ export interface InboxDeckOption {
 
 export interface InboxRow {
   readonly archetype: null | string;
+  readonly deckHint: InboxDeckHint | null;
   readonly deviceLabel: null | string;
   readonly logKey: string;
   readonly opponentName: null | string;
@@ -29,6 +41,16 @@ export interface InboxRow {
 export const EMPTY_INBOX: InboxData = { decks: [], rows: [] };
 
 const RESULT = { local: "win", opponent: "loss" } as const;
+
+const toDeckHint = (hint: SyncedLog["deckHint"]): InboxDeckHint | null =>
+  hint === null
+    ? null
+    : {
+        archetype: hint.archetype?.label ?? null,
+        format: hint.format,
+        hasDecklist: hint.decklist.trim() !== "",
+        opponentArchetype: hint.opponentArchetype?.label ?? null,
+      };
 
 // Heal-on-read: a log flagged unreadable is re-parsed so a parser fix clears it. Nothing is written back.
 const currentPreview = (
@@ -43,6 +65,7 @@ const currentPreview = (
 
 const toRow = (log: SyncedLog, preview: null | SyncedLogPreview, labels: ReadonlyMap<string, string>): InboxRow => ({
   archetype: preview?.opponentArchetypeDetected ?? null,
+  deckHint: toDeckHint(log.deckHint),
   deviceLabel: log.tokenId === null ? null : (labels.get(log.tokenId) ?? null),
   logKey: log.id,
   opponentName: preview?.opponentName ?? null,

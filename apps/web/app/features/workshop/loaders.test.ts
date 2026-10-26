@@ -236,6 +236,7 @@ describe("loadGameReview", () => {
 
 const pendingLog = (id: string, status: SyncedLog["status"] = "pending"): SyncedLog => ({
   appVersion: "1.4.0",
+  deckHint: null,
   gameId: null,
   id,
   origin: "tracker",

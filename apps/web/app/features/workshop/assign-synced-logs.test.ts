@@ -7,7 +7,7 @@ import {
   SyncedLogStoreError,
   WorkspaceStore,
 } from "@pokedojo/logic";
-import { Cause, Effect, Exit, Layer, Ref } from "effect";
+import { Cause, Effect, Exit, Layer, Option, Ref } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { assignSyncedLogs, dismissSyncedLogs } from "./assign-synced-logs";
@@ -92,6 +92,7 @@ const version = (id: string, createdAt: number): DeckVersion => ({
 
 const syncedLog = (id: string, overrides: Partial<SyncedLog> = {}): SyncedLog => ({
   appVersion: "1.4.0",
+  deckHint: null,
   gameId: null,
   id,
   origin: "tracker",
@@ -142,7 +143,8 @@ const assignOne = (log: SyncedLog, localPlayerName?: string, options: Partial<Se
         profiles: [],
         rows: [{ localPlayerName, logKey: log.id }],
       });
-      return { outcome: outcomes[0], ...(yield* state) };
+      const logs = yield* SyncedLogStore;
+      return { outcome: outcomes[0], record: Option.getOrNull(yield* logs.get(log.id)), ...(yield* state) };
     }),
   );
 
@@ -158,6 +160,19 @@ describe("assignSyncedLogs", () => {
       rawLog: RAW_LOG,
     });
     expect(result.pending).toHaveLength(0);
+  });
+
+  it("keeps the tracker deck hint on the assigned record", async () => {
+    const deckHint = {
+      archetype: { cards: ["sharpedo", "toxtricity"], id: "limitless:354/1", label: "Sharpedo Toxtricity" },
+      decklist: "Pokémon: 4\n\nTrainer: 4\n\nEnergy: 4\n\nTotal Cards: 12\n",
+      format: "TEF-30C",
+      identity: null,
+      opponentArchetype: null,
+    };
+    const result = await assignOne(syncedLog("k1", { deckHint }));
+    expect(result.outcome?._tag).toBe("assigned");
+    expect(result.record).toMatchObject({ deckHint, rawLog: null, status: "assigned" });
   });
 
   it("falls back to the oldest version and clamps a future savedAt to now", async () => {

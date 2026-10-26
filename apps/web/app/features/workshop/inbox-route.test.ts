@@ -136,6 +136,7 @@ const pendingLog = (): SyncedLog => {
   keySeed += 1;
   return {
     appVersion: "1.4.0",
+    deckHint: null,
     gameId: null,
     id: keySeed.toString(16).padStart(64, "0"),
     origin: "tracker",

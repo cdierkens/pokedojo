@@ -2,7 +2,7 @@
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { decodeEnvelope, MAX_BODY_BYTES, readCappedBody } from "./envelope";
+import { decodeDeckHint, decodeEnvelope, MAX_BODY_BYTES, readCappedBody } from "./envelope";
 
 const envelope = {
   appVersion: "1.4.0",
@@ -10,6 +10,20 @@ const envelope = {
   playerName: "cdierkens",
   savedAt: "2026-10-12T14:00:00Z",
   schemaVersion: 1,
+};
+
+const deck = {
+  archetype: { cards: ["sharpedo", "toxtricity"], id: "limitless:354/1", label: "Sharpedo Toxtricity" },
+  decklist: "Pokémon: 4\n\nTrainer: 4\n\nEnergy: 4\n\nTotal Cards: 12\n",
+  format: "TEF-30C",
+  identity: {
+    catalogContextId: "catalog:tef-30c",
+    catalogVersion: "2026-10-23",
+    deckId: "sha256:deck",
+    hashVersion: 1,
+    listId: "sha256:list",
+  },
+  opponentArchetype: null,
 };
 
 const source = (text: string, headers: Record<string, string> = {}) => ({
@@ -42,6 +56,21 @@ describe("decodeEnvelope", () => {
     if (result._tag === "Right") expect(result.right.playerName).toBeUndefined();
   });
 
+  it("decodes a valid deck hint onto the envelope", async () => {
+    const result = await decode({ ...envelope, deck });
+    expect(result).toMatchObject({ _tag: "Right", right: { deckHint: deck } });
+  });
+
+  it("still decodes the log when the deck hint is malformed", async () => {
+    const result = await decode({ ...envelope, deck: { decklist: "only a decklist" } });
+    expect(result).toMatchObject({ _tag: "Right", right: { deckHint: null } });
+  });
+
+  it("treats an explicit null deck as no hint", async () => {
+    const result = await decode({ ...envelope, deck: null });
+    expect(result).toMatchObject({ _tag: "Right", right: { deckHint: null } });
+  });
+
   it.each([
     ["not-json", "{"],
     ["unsupported-version", { ...envelope, schemaVersion: 2 }],
@@ -51,6 +80,20 @@ describe("decodeEnvelope", () => {
     ["schema", [1, 2]],
   ])("rejects with reason %s", async (reason, value) => {
     expect(await decode(value)).toMatchObject({ _tag: "Left", left: { _tag: "EnvelopeError", reason } });
+  });
+});
+
+describe("decodeDeckHint", () => {
+  it("returns null when the tracker omitted the deck", async () => {
+    expect(await Effect.runPromise(decodeDeckHint(undefined))).toBeNull();
+  });
+
+  it("decodes a valid deck hint", async () => {
+    expect(await Effect.runPromise(decodeDeckHint(deck))).toEqual(deck);
+  });
+
+  it("ignores a malformed deck hint instead of failing the log", async () => {
+    expect(await Effect.runPromise(decodeDeckHint({ decklist: "only a decklist" }))).toBeNull();
   });
 });
 

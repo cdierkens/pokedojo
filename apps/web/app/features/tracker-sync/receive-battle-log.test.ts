@@ -31,6 +31,20 @@ const LOG = readFileSync(
   "utf8",
 );
 
+const DECK = {
+  archetype: { cards: ["sharpedo", "toxtricity"], id: "limitless:354/1", label: "Sharpedo Toxtricity" },
+  decklist: "Pokémon: 4\n\nTrainer: 4\n\nEnergy: 4\n\nTotal Cards: 12\n",
+  format: "TEF-30C",
+  identity: {
+    catalogContextId: "catalog:tef-30c",
+    catalogVersion: "2026-10-23",
+    deckId: "sha256:deck",
+    hashVersion: 1,
+    listId: "sha256:list",
+  },
+  opponentArchetype: null,
+};
+
 const envelopeFor = (overrides: Record<string, unknown> = {}) =>
   JSON.stringify({
     appVersion: "1.4.0",
@@ -162,6 +176,7 @@ describe("receiveBattleLog", () => {
       Effect.forEach(Array.from({ length: 500 }, (_, i) => i), (i) =>
         logs.create({
           appVersion: null,
+          deckHint: null,
           gameId: null,
           id: `seed-${i}`,
           origin: "tracker",
@@ -214,12 +229,38 @@ describe("receiveBattleLog", () => {
     });
   });
 
+  it("201 stores a valid tracker deck hint", async () => {
+    const { receive, stored } = await setup();
+    expect(await receive(envelopeFor({ deck: DECK }))).toMatchObject({ right: { status: 201 } });
+    expect((await stored(battleLogKey(LOG)))?.deckHint).toEqual(DECK);
+  });
+
+  it("201 stores the log without a deck hint when the tracker omitted it", async () => {
+    const { receive, stored } = await setup();
+    expect(await receive(envelopeFor())).toMatchObject({ right: { status: 201 } });
+    expect((await stored(battleLogKey(LOG)))?.deckHint).toBeNull();
+  });
+
+  it("201 stores the log and drops a malformed deck hint", async () => {
+    const { receive, stored } = await setup();
+    expect(await receive(envelopeFor({ deck: { decklist: "only a decklist" } }))).toMatchObject({ right: { status: 201 } });
+    expect((await stored(battleLogKey(LOG)))?.deckHint).toBeNull();
+  });
+
+  it("does not adopt a deck hint on a re-post", async () => {
+    const { receive, stored } = await setup();
+    await receive(envelopeFor());
+    expect(await receive(envelopeFor({ deck: DECK }))).toMatchObject({ right: { status: 200 } });
+    expect((await stored(battleLogKey(LOG)))?.deckHint).toBeNull();
+  });
+
   it("200 with the current status for a log already dismissed", async () => {
     const { logs, receive } = await setup();
     const key = battleLogKey(LOG);
     await Effect.runPromise(
       logs.create({
         appVersion: "1.4.0",
+        deckHint: null,
         gameId: null,
         id: key,
         origin: "tracker",
