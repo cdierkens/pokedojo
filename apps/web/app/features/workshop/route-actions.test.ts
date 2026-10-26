@@ -216,6 +216,12 @@ describe("workshop index action", () => {
     expect(await deckById(deckId)).toMatchObject({ format: null });
   });
 
+  it("still seeds a stale current window", async () => {
+    formatWindow.value = { ...windowFor("TEF-30C"), fetchedAt: "2020-01-01T00:00:00.000Z" };
+    const { deckId } = await createDeck("Stale current window");
+    expect(await deckById(deckId)).toMatchObject({ format: "TEF-30C" });
+  });
+
   it("keeps an explicit Not set as null", async () => {
     formatWindow.value = windowFor("TEF-30C");
     const { deckId } = await createDeckWithFields({ format: "", name: "Not set" });
@@ -310,6 +316,24 @@ describe("workshop index action", () => {
             format: "__custom",
             intent: "create-deck",
             name: "Bad window",
+          }),
+        ),
+      ),
+    );
+    expect(status).toBe(400);
+    expect(result).toMatchObject({ field: "format", ok: false, reason: "invalid" });
+    expect(await storeList()).toEqual([]);
+  });
+
+  it("rejects a catalog-valid but unstorable custom window before writing", async () => {
+    const { result, status } = await resultOf(
+      await indexAction(
+        args(
+          post("/toolbelt/workshop", {
+            customFormat: "MCD21-30C",
+            format: "__custom",
+            intent: "create-deck",
+            name: "Unstorable window",
           }),
         ),
       ),

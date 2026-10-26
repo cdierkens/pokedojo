@@ -1,6 +1,7 @@
 import { parseFormatLabel } from "@dierkens.dev/ptcg-decklist-tools";
 import { Effect } from "effect";
 
+import { normalizeFormatLabel } from "../ruleset/ruleset.js";
 import { InvalidFormatWindowError } from "./errors.js";
 
 /**
@@ -22,5 +23,18 @@ export const parseCustomFormatLabel = (
       }),
     );
   }
-  return Effect.succeed(parsed.value.label);
+
+  const label = normalizeFormatLabel(parsed.value.label);
+  if (label === null) {
+    return Effect.fail(
+      new InvalidFormatWindowError({
+        field: "format",
+        input: trimmed,
+        message: "That window label is not a storable BASE-LATEST label.",
+        reason: "invalid-label",
+      }),
+    );
+  }
+
+  return Effect.succeed(label);
 };

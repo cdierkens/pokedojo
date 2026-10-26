@@ -18,6 +18,7 @@ import {
   buildGameFromLog,
   confirmOpponentArchetype,
   createDeck,
+  createStandardDeck,
   deleteDeck,
   deleteGame,
   exportBundle,
@@ -119,6 +120,19 @@ describe("createDeck", () => {
   it("trims the provided name", async () => {
     const deck = await run(createDeck("  Slowking  "));
     expect(deck.name).toBe("Slowking");
+  });
+
+  it("seeds Standard with a provided current window", async () => {
+    const deck = await run(
+      createStandardDeck("Deck", {
+        fetchedAt: "2026-10-22T00:00:00.000Z",
+        label: "TEF-30C",
+        ruleset: { id: "standard", label: "Standard" },
+        sourceUrl: "https://limitlesstcg.com/decks",
+      }),
+    );
+    expect(deck.ruleset).toEqual({ id: "standard", label: "Standard" });
+    expect(deck.format).toBe("TEF-30C");
   });
 });
 

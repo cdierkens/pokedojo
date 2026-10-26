@@ -3,6 +3,7 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import {
   ArchetypeProfileQueries,
   ArchetypeProfileQueriesLayer,
+  FormatWindowQueriesLayer,
   SyncedLogStoreLive,
   TrackerTokenStoreLive,
   WorkspaceStoreLive,
@@ -16,6 +17,7 @@ import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { inboxAction, inboxActionStatus, inboxFailure, recoverInboxUnavailable } from "~/features/workshop/inbox-actions";
 import { EMPTY_INBOX, type InboxData, loadInbox } from "~/features/workshop/inbox-loader";
 import { InboxPage } from "~/features/workshop/InboxPage";
+import { loadCurrentFormatWindow } from "~/features/workshop/loaders";
 import { useWorkspaceSession } from "~/features/workshop/useWorkspaceSession";
 import { getVerifiedIdentityStrict, IdentityVerifierLive } from "~/lib/auth/identity.server";
 import { requireFlag } from "~/lib/feature-flags.server";
@@ -38,8 +40,15 @@ export async function action({ request }: ActionFunctionArgs) {
     return data(refused, { status: inboxActionStatus(refused) });
   }
   const form = await request.formData();
+  const currentFormatWindow = await runLoader(
+    loadCurrentFormatWindow().pipe(Effect.provide(FormatWindowQueriesLayer)),
+    { spanName: "workshop.inbox.window" },
+  );
   const result = await runAction(
-    inboxAction({ form, loadProfiles }).pipe(Effect.provide(storesFor(auth.value)), Effect.catchAll(recoverInboxUnavailable)),
+    inboxAction({ currentWindow: currentFormatWindow.window, form, loadProfiles }).pipe(
+      Effect.provide(storesFor(auth.value)),
+      Effect.catchAll(recoverInboxUnavailable),
+    ),
     { spanName: "workshop.inbox.action" },
   );
   return data(result, { status: inboxActionStatus(result) });

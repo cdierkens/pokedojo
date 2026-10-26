@@ -182,13 +182,11 @@ export default function WorkshopIndex() {
   const createFieldErrors =
     createField === "format" && createError !== null
       ? { format: createError }
-      : createField === "ruleset" && createError !== null
-        ? { ruleset: createError }
-        : createField === "rulesetId" && createError !== null
-          ? { rulesetId: createError }
-          : createField === "rulesetLabel" && createError !== null
-            ? { rulesetLabel: createError }
-            : {};
+      : createField === "rulesetId" && createError !== null
+        ? { rulesetId: createError }
+        : createField === "rulesetLabel" && createError !== null
+          ? { rulesetLabel: createError }
+          : {};
 
   // Hide the deck while its delete is in flight; the list reconciles on revalidation.
   const deletingId = deleteFetcher.state !== "idle" ? deleteFetcher.formData?.get("deckId") : null;

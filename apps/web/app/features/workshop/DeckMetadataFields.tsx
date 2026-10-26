@@ -1,12 +1,8 @@
 import type { RulesetRef } from "@pokedojo/types";
 
-import {
-  isKnownRulesetId,
-  KNOWN_RULESET_IDS,
-  KNOWN_RULESET_LABELS,
-  resetFormatOnRulesetChange,
-} from "@pokedojo/types";
-import { Field, Input, Select } from "@pokedojo/ui";
+import { resetFormatOnRulesetChange } from "@pokedojo/logic";
+import { isKnownRulesetId, KNOWN_RULESET_IDS, KNOWN_RULESET_LABELS } from "@pokedojo/types";
+import { Callout, Field, Input, Select } from "@pokedojo/ui";
 import { useId, useState } from "react";
 
 import type { CurrentFormatWindow } from "./loaders";
@@ -16,7 +12,6 @@ const CUSTOM_FORMAT = "__custom";
 
 export interface DeckMetadataFieldErrors {
   readonly format?: string;
-  readonly ruleset?: string;
   readonly rulesetId?: string;
   readonly rulesetLabel?: string;
 }
@@ -90,6 +85,12 @@ export function DeckMetadataFields({
 
   const knownNonStandard = isKnownRulesetId(rulesetChoice) && rulesetChoice !== "standard";
   const formatValue = knownNonStandard ? "" : formatChoice;
+  const safeFormatValue =
+    formatValue === "" || formatValue === CUSTOM_FORMAT || formatOptions.includes(formatValue)
+      ? formatValue
+      : "";
+  const orphanedRulesetError =
+    rulesetChoice === OPEN_RULESET ? undefined : fieldErrors.rulesetId ?? fieldErrors.rulesetLabel;
   const formatDescription = knownNonStandard
     ? "Not available for this ruleset."
     : currentWindow.status === "missing"
@@ -100,20 +101,27 @@ export function DeckMetadataFields({
 
   const changeRuleset = (next: string) => {
     const currentFormat = formatChoice === CUSTOM_FORMAT ? customFormat : formatChoice;
-    const nextFormat = resetFormatOnRulesetChange(
-      rulesetChoice,
-      next,
-      currentFormat.trim() === "" ? null : currentFormat,
-      currentLabel,
-    );
+    const nextFormat =
+      next === OPEN_RULESET
+        ? currentFormat.trim() === ""
+          ? null
+          : currentFormat
+        : resetFormatOnRulesetChange(
+            rulesetChoice,
+            next,
+            currentFormat.trim() === "" ? null : currentFormat,
+            currentLabel,
+          );
     setRulesetChoice(next);
 
     if (nextFormat === null || nextFormat === "") {
       setFormatChoice("");
+      setCustomFormat("");
       return;
     }
     if (formatOptions.includes(nextFormat)) {
       setFormatChoice(nextFormat);
+      setCustomFormat("");
       return;
     }
     setFormatChoice(CUSTOM_FORMAT);
@@ -127,8 +135,13 @@ export function DeckMetadataFields({
 
   return (
     <div className={className}>
+      {orphanedRulesetError !== undefined ? (
+        <Callout className="mb-3" title="Couldn't use that ruleset" variant="critical">
+          {orphanedRulesetError}
+        </Callout>
+      ) : null}
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field error={fieldErrors.ruleset} htmlFor={`${idPrefix}-ruleset`} label="Ruleset">
+        <Field htmlFor={`${idPrefix}-ruleset`} label="Ruleset">
           <Select
             disabled={disabled}
             id={`${idPrefix}-ruleset`}
@@ -156,7 +169,7 @@ export function DeckMetadataFields({
             id={`${idPrefix}-format`}
             name="format"
             onChange={(event) => changeFormat(event.target.value)}
-            value={formatValue}
+            value={safeFormatValue}
           >
             {currentLabel !== null ? <option value={currentLabel}>{currentLabel} (current)</option> : null}
             {formatOptions

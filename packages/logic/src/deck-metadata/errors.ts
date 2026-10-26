@@ -2,8 +2,6 @@ import type { RulesetRef } from "@pokedojo/types";
 
 import { Data } from "effect";
 
-export type DeckMetadataField = "format" | "ruleset" | "rulesetId" | "rulesetLabel";
-
 export class FormatNotAllowedError extends Data.TaggedError("FormatNotAllowedError")<{
   readonly field: "format";
   readonly format: string;
@@ -19,7 +17,7 @@ export class InvalidFormatWindowError extends Data.TaggedError("InvalidFormatWin
 }> {}
 
 export class InvalidRulesetError extends Data.TaggedError("InvalidRulesetError")<{
-  readonly field: "ruleset" | "rulesetId" | "rulesetLabel";
+  readonly field: "rulesetId" | "rulesetLabel";
   readonly message: string;
   readonly reason: "id" | "label";
   readonly value: string;

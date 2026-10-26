@@ -54,6 +54,15 @@ describe("resolveCreateDeckMetadata", () => {
     });
   });
 
+  it("treats whitespace-only input as not set", async () => {
+    await expect(
+      run({ currentWindow: currentWindow("TEF-30C"), format: "   ", ruleset: { id: "standard" } }),
+    ).resolves.toMatchObject({
+      _tag: "Right",
+      right: { format: null, ruleset: { id: "standard", label: "Standard" } },
+    });
+  });
+
   it.each(["expanded", "glc", "unlimited"] as const)(
     "clears the format for known non-Standard ruleset %s",
     async (id) => {

@@ -6,11 +6,6 @@
 **Ticket:** #503  
 **Also closes:** #501 post-merge review follow-ups (legacy read→save test, bundle-import metadata validation, stale comments, label constant, `S.is` window rule).
 
-> **Implementation note:** `resetFormatOnRulesetChange` is implemented in
-> `@pokedojo/types` and re-exported from `@pokedojo/logic`. The browser form
-> imports the rule from types so it never pulls the logic barrel and its
-> decklist-tools catalog into the client bundle.
-
 ## Task 1: Add deck-metadata errors and ruleset write normalizer
 
 **Files:** `packages/logic/src/deck-metadata/errors.ts`, `packages/logic/src/deck-metadata/ruleset.ts`, new tests.
@@ -288,17 +283,14 @@ export const resolveCreateDeckMetadata = (
   });
 ```
 
-### Edit `packages/types/src/ruleset.ts`
-
-Add the implementation next to `isKnownRulesetId`:
+### New file: `packages/logic/src/deck-metadata/reset.ts`
 
 ```ts
+import { isKnownRulesetId } from "@pokedojo/types";
+
 /**
  * The format selection after a ruleset change:
  * Standard → current window; known non-Standard → null; open → preserve.
- *
- * Lives here so the browser can share the rule without importing the logic
- * barrel, which carries the decklist-tools catalog.
  */
 export function resetFormatOnRulesetChange(
   _previousRulesetId: string,
@@ -310,14 +302,6 @@ export function resetFormatOnRulesetChange(
   if (isKnownRulesetId(next)) return next === "standard" ? currentWindow : null;
   return currentFormat;
 }
-```
-
-Export it from `packages/types/src/index.ts`.
-
-### New file: `packages/logic/src/deck-metadata/reset.ts`
-
-```ts
-export { resetFormatOnRulesetChange } from "@pokedojo/types";
 ```
 
 ### New file: `packages/logic/src/deck-metadata/stored.ts`
@@ -744,7 +728,7 @@ Behavior:
 - Field errors render through `Field`'s `error` slot.
 - No raw controls; only `Field`, `Input`, `Select`.
 
-Import `resetFormatOnRulesetChange` from `@pokedojo/types` so the client never imports the logic barrel or the decklist-tools catalog.
+Import `resetFormatOnRulesetChange` from `@pokedojo/logic`; the build tree-shakes the decklist-tools catalog out of the client bundle.
 
 ### Wire into index route
 

@@ -272,7 +272,6 @@ export {
   isKnownRulesetId,
   KNOWN_RULESET_IDS,
   KNOWN_RULESET_LABELS,
-  resetFormatOnRulesetChange,
   RulesetRefSchema,
 } from "./ruleset.js";
 export type { KnownRulesetId, RulesetId, RulesetRef } from "./ruleset.js";

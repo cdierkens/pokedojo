@@ -60,6 +60,9 @@ vi.mock("@pokedojo/db", async (importOriginal) => {
     ArchetypeProfileQueriesLayer: Layer.succeed(actual.ArchetypeProfileQueries, {
       listAll: () => Effect.succeed([]),
     }),
+    FormatWindowQueriesLayer: Layer.succeed(actual.FormatWindowQueries, {
+      getCurrent: () => Effect.succeed(Option.none()),
+    }),
     SyncedLogStoreLive: (uid: string) =>
       uid === "broken"
         ? Layer.fail(new SyncedLogStoreError({ message: "firestore down" }))

@@ -21,6 +21,13 @@ describe("parseCustomFormatLabel", () => {
     });
   });
 
+  it("rejects a catalog-valid label the deck schema cannot store", async () => {
+    await expect(run("MCD21-30C")).resolves.toMatchObject({
+      _tag: "Left",
+      left: { _tag: "InvalidFormatWindowError", field: "format", reason: "invalid-label" },
+    });
+  });
+
   it("rejects a malformed label", async () => {
     await expect(run("TEF")).resolves.toMatchObject({
       _tag: "Left",

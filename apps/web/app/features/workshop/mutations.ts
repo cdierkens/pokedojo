@@ -112,12 +112,19 @@ const createDeckFromMetadata = (
     return deck;
   });
 
-/** Default create for callers with no metadata form (tests, Inbox quick-create). */
-export const createDeck = (name: string): Effect.Effect<Deck, WorkspaceStoreError, WorkspaceStore> =>
+/** Standard create for callers with no metadata form (Inbox quick-create). */
+export const createStandardDeck = (
+  name: string,
+  currentWindow: FormatWindowDoc | null,
+): Effect.Effect<Deck, WorkspaceStoreError, WorkspaceStore> =>
   createDeckFromMetadata(name, {
-    format: null,
+    format: currentWindow?.label ?? null,
     ruleset: { id: "standard", label: KNOWN_RULESET_LABELS.standard },
   });
+
+/** Default create for tests and callers with no current-window read. */
+export const createDeck = (name: string): Effect.Effect<Deck, WorkspaceStoreError, WorkspaceStore> =>
+  createStandardDeck(name, null);
 
 export const createDeckWithMetadata = (
   input: CreateDeckInput,

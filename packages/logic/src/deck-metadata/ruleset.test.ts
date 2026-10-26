@@ -42,4 +42,15 @@ describe("normalizeRulesetForWrite", () => {
       left: { _tag: "InvalidRulesetError", field: "rulesetLabel", reason: "label" },
     });
   });
+
+  it("caps the open id and display name length", async () => {
+    await expect(run(normalizeRulesetForWrite({ id: "a".repeat(65), label: "Long" }))).resolves.toMatchObject({
+      _tag: "Left",
+      left: { _tag: "InvalidRulesetError", field: "rulesetId" },
+    });
+    await expect(run(normalizeRulesetForWrite({ id: "trial", label: "x".repeat(121) }))).resolves.toMatchObject({
+      _tag: "Left",
+      left: { _tag: "InvalidRulesetError", field: "rulesetLabel" },
+    });
+  });
 });
