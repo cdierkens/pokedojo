@@ -94,6 +94,15 @@ describe("projectFormatWindow", () => {
     expect(docs).toMatchObject([{ label: "TEF-DLR" }]);
   });
 
+  it("canonicalises the newest ingested_at into an ISO instant", () => {
+    const docs = projectFormatWindow([row({ ingested_at: "2026-10-22 01:02:03+00" })]);
+    expect(docs).toMatchObject([{ fetchedAt: "2026-10-22T01:02:03.000Z" }]);
+  });
+
+  it("returns no document when the newest timestamp is invalid", () => {
+    expect(projectFormatWindow([row({ ingested_at: "not-a-timestamp" })])).toEqual([]);
+  });
+
   it("returns no document for no rows", () => {
     expect(projectFormatWindow([])).toEqual([]);
   });

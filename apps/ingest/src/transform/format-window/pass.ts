@@ -50,6 +50,9 @@ export function projectFormatWindow(rows: readonly RawItemRow[]): readonly Forma
 
   if (newest === null) return [];
 
+  const fetchedAt = new Date(newestAt);
+  if (Number.isNaN(fetchedAt.getTime())) return [];
+
   const labels = newest.map(formatOf);
   const label = labels[0];
   if (label === undefined || label.length === 0) return [];
@@ -57,7 +60,7 @@ export function projectFormatWindow(rows: readonly RawItemRow[]): readonly Forma
   if (!FORMAT_WINDOW_PATTERN.test(label)) return [];
 
   return [{
-    fetchedAt: newestAt,
+    fetchedAt: fetchedAt.toISOString(),
     label,
     ruleset: { id: "standard", label: "Standard" },
     sourceUrl: SOURCE_URL,
