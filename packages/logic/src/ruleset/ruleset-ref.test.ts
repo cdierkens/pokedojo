@@ -12,8 +12,10 @@ describe("rulesetLabel", () => {
     expect(rulesetLabel({ id: "trial:regional-2026", label: "Regional 2026" })).toBe("Regional 2026");
   });
 
-  it("falls back to the id when an open id has no label", () => {
+  it("falls back to the id when an open id has no usable label", () => {
     expect(rulesetLabel({ id: "trial:regional-2026", label: null })).toBe("trial:regional-2026");
+    expect(rulesetLabel({ id: "trial:regional-2026", label: "" })).toBe("trial:regional-2026");
+    expect(rulesetLabel({ id: "trial:regional-2026", label: "   " })).toBe("trial:regional-2026");
   });
 });
 

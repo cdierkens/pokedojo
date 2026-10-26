@@ -18,20 +18,15 @@ import {
   VertexAiLive,
   VertexAiService,
 } from "@pokedojo/db";
-import { isLegalPrinting, RULESET_RULES, RULESETS } from "@pokedojo/logic";
+import { isLegalPrinting, RULESET_RULES } from "@pokedojo/logic";
 import { LOW_CONFIDENCE_THRESHOLD } from "@pokedojo/types";
-import { Data, Effect, Layer, Schema } from "effect";
+import { Data, Effect, Layer } from "effect";
 
 import { type IndexerDeps, runCardFunctionIndexer } from "../indexer/card-function-indexer.js";
+import { CardFunctionIndexerBodySchema, resolveRulesetBody } from "./card-function-indexer-body.js";
 
 const CARDS_COLLECTION = "cards";
 const REPORTS_COLLECTION = "indexer_reports";
-
-const Body = Schema.Struct({
-  /** Compatibility alias for older scripts. `ruleset` wins when both are sent. */
-  format: Schema.optional(Schema.Literal(...RULESETS)),
-  ruleset: Schema.optional(Schema.Literal(...RULESETS)),
-});
 
 class IndexerIoError extends Data.TaggedError("IndexerIoError")<{
   readonly cause: unknown;
@@ -47,8 +42,8 @@ const IndexerLayer = Layer.mergeAll(CardFunctionClassifierLive, CardFunctionQuer
 );
 
 export const cardFunctionIndexerHandler = Effect.gen(function* () {
-  const body = yield* HttpServerRequest.schemaBodyJson(Body);
-  const ruleset = body.ruleset ?? body.format ?? "standard";
+  const body = yield* HttpServerRequest.schemaBodyJson(CardFunctionIndexerBodySchema);
+  const ruleset = resolveRulesetBody(body);
 
   const { db } = yield* FirestoreClient;
   const classifier = yield* CardFunctionClassifier;

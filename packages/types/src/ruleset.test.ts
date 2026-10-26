@@ -12,6 +12,7 @@ describe("RulesetRefSchema", () => {
       id: "expanded",
       label: "Expanded",
     });
+    expect(decode({ id: "standard", label: "" })).toEqual({ id: "standard", label: "Standard" });
   });
 
   it("preserves open ids and labels", () => {
@@ -19,10 +20,15 @@ describe("RulesetRefSchema", () => {
       id: "trial:2024-worlds-rematch",
       label: "2024 Worlds Rematch",
     });
+    expect(decode({ id: "TRIAL:X" })).toEqual({ id: "TRIAL:X", label: null });
   });
 
-  it("defaults an open id label to null", () => {
+  it("defaults a blank open id label to null", () => {
     expect(decode({ id: "trial:regional-2026" })).toEqual({
+      id: "trial:regional-2026",
+      label: null,
+    });
+    expect(decode({ id: "trial:regional-2026", label: "   " })).toEqual({
       id: "trial:regional-2026",
       label: null,
     });

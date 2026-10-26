@@ -5,7 +5,7 @@
  */
 import type { KnownRulesetId, RulesetRef } from "@pokedojo/types";
 
-import { KNOWN_RULESET_IDS, KNOWN_RULESET_LABELS } from "@pokedojo/types";
+import { isKnownRulesetId, KNOWN_RULESET_IDS, KNOWN_RULESET_LABELS } from "@pokedojo/types";
 import { Data } from "effect";
 
 export const RULESETS = KNOWN_RULESET_IDS;
@@ -46,9 +46,8 @@ export class RulesetNotPopulatedError extends Data.TaggedError("RulesetNotPopula
   readonly ruleset: Ruleset;
 }> {}
 
-export function isKnownRuleset(id: string): id is Ruleset {
-  return RULESETS.some((ruleset) => ruleset === id.toLowerCase());
-}
+/** Shared with schema decoding so the known set has one owner. */
+export const isKnownRuleset = isKnownRulesetId;
 
 /** Card-level legality only. Deck-level rules (singleton, one type) live in deck tooling. */
 export function isLegalPrinting(card: LegalityCardInput, ruleset: Ruleset): boolean {
@@ -68,6 +67,11 @@ export function legalNamesFor(cards: readonly LegalityCardInput[], ruleset: Rule
   return names;
 }
 
+/**
+ * Shape-only normalization. It trims, canonicalises known ids, and preserves
+ * open ids/labels; it does not reject an empty id. The deck write path adds
+ * `InvalidRulesetError` validation in #501.
+ */
 export function normalizeRulesetRef(input: RulesetRefInput): RulesetRef {
   const id = input.id.trim();
   const knownId = id.toLowerCase();
@@ -81,7 +85,9 @@ export function normalizeRulesetRef(input: RulesetRefInput): RulesetRef {
 export function rulesetLabel(ref: RulesetRef): string {
   const knownId = ref.id.toLowerCase();
   if (isKnownRuleset(knownId)) return KNOWN_RULESET_LABELS[knownId];
-  return ref.label ?? ref.id;
+
+  const label = ref.label?.trim();
+  return label === undefined || label === "" ? ref.id : label;
 }
 
 const FORMAT_LABEL_PATTERN = /^[A-Z0-9]{2,3}-[A-Z0-9]+$/;

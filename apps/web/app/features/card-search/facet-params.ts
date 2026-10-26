@@ -125,7 +125,11 @@ export function parseFacetParams(params: URLSearchParams, prefix = ""): FacetSpe
 }
 
 export function parseSearchParams(params: URLSearchParams): CardSearchUrlState {
-  const rawRuleset = params.get("ruleset") ?? params.get("format") ?? "standard";
+  const rulesetParam = params.get("ruleset");
+  const legacyFormat = params.get("format");
+  const rawRuleset = rulesetParam !== null && isRuleset(rulesetParam)
+    ? rulesetParam
+    : (legacyFormat ?? "standard");
   const rawTilt = params.get("t") ?? "none";
   return {
     facets: parseFacetParams(params),

@@ -92,6 +92,8 @@ describe("parseSearchParams", () => {
   it("reads the legacy format parameter as a ruleset fallback", () => {
     expect(parseSearchParams(new URLSearchParams("q=x&format=expanded")).ruleset).toBe("expanded");
     expect(parseSearchParams(new URLSearchParams("q=x&ruleset=standard&format=expanded")).ruleset).toBe("standard");
+    expect(parseSearchParams(new URLSearchParams("q=x&ruleset=vintage&format=expanded")).ruleset).toBe("expanded");
+    expect(parseSearchParams(new URLSearchParams("q=x&ruleset=&format=expanded")).ruleset).toBe("expanded");
   });
 
   it("separates clicked facets from the ones the query asserted", () => {

@@ -35,7 +35,7 @@ const TrimmedNonEmptyString = S.Trim.pipe(S.minLength(1));
 
 const RulesetRefEncodedSchema = S.Struct({
   id: TrimmedNonEmptyString,
-  label: S.optional(S.NullOr(TrimmedNonEmptyString)).pipe(S.withDecodingDefault(() => null)),
+  label: S.optional(S.NullOr(S.String)).pipe(S.withDecodingDefault(() => null)),
 });
 
 const canonicalizeRulesetRef = (ref: {
@@ -46,7 +46,11 @@ const canonicalizeRulesetRef = (ref: {
   if (isKnownRulesetId(knownId)) {
     return { id: knownId, label: KNOWN_RULESET_LABELS[knownId] };
   }
-  return { id: ref.id, label: ref.label };
+
+  // Open ids preserve their casing here; the deck write path lowercases and
+  // validates them when it lands in #501.
+  const label = ref.label?.trim();
+  return { id: ref.id, label: label === undefined || label === "" ? null : label };
 };
 
 export const RulesetRefSchema = RulesetRefEncodedSchema.pipe(

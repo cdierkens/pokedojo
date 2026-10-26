@@ -13,7 +13,7 @@ export const IndexerCountsSchema = S.Struct({
 
 export type IndexerCounts = S.Schema.Type<typeof IndexerCountsSchema>;
 
-export const IndexerReportSchema = S.Struct({
+const IndexerReportBase = {
   classified: IndexerCountsSchema,
   durationMs: S.Number,
   embedded: IndexerCountsSchema,
@@ -21,9 +21,41 @@ export const IndexerReportSchema = S.Struct({
   /** Legal cards with at least one entry below LOW_CONFIDENCE_THRESHOLD. */
   lowConfidence: S.Number,
   ranAt: S.String,
-  ruleset: S.String,
   /** Legal cards whose cached classification has zero function entries. */
   zeroEntryClassified: S.optional(S.Number).pipe(S.withDecodingDefault(() => 0)),
+} as const;
+
+/** Current writer shape. Do not make `ruleset` optional. */
+export const IndexerReportSchema = S.Struct({
+  ...IndexerReportBase,
+  ruleset: S.String,
+});
+
+/** Pre-rename report shape; read-only compatibility. */
+export const LegacyIndexerReportSchema = S.Struct({
+  ...IndexerReportBase,
+  format: S.String,
 });
 
 export type IndexerReport = S.Schema.Type<typeof IndexerReportSchema>;
+export type LegacyIndexerReport = S.Schema.Type<typeof LegacyIndexerReportSchema>;
+
+/**
+ * Reader shape for `pnpm ops status`: current reports pass through, and old
+ * `format` reports are normalized to `ruleset`. The writer still uses the
+ * strict `IndexerReportSchema`.
+ */
+export const IndexerReportReadSchema = S.Union(
+  IndexerReportSchema,
+  LegacyIndexerReportSchema,
+).pipe(
+  S.transform(IndexerReportSchema, {
+    decode: (report) => {
+      if ("ruleset" in report) return report;
+      const { format, ...rest } = report;
+      return { ...rest, ruleset: format };
+    },
+    encode: (_encoded, report) => report,
+    strict: true,
+  }),
+);

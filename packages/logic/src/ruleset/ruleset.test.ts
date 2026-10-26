@@ -49,11 +49,10 @@ describe("isLegalPrinting", () => {
     expect(isLegalPrinting({ name: "Charizard", regulationMark: null }, "unlimited")).toBe(true);
   });
 
-  it("rejects banned names regardless of mark", () => {
-    const rules = RULESET_RULES.glc;
-    const banned = [...rules.bannedNames][0];
-    if (banned === undefined) return;
-    expect(isLegalPrinting({ name: banned, regulationMark: "J" }, "glc")).toBe(false);
+  it("has no banned names in the current known rulesets", () => {
+    for (const ruleset of RULESETS) {
+      expect(RULESET_RULES[ruleset].bannedNames.size).toBe(0);
+    }
   });
 });
 

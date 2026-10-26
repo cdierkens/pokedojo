@@ -112,9 +112,14 @@ export type {
 export { GlossaryTermSchema, SourceRefSchema } from "./glossary.js";
 
 export type { GlossaryTerm, SourceRef } from "./glossary.js";
-export { IndexerCountsSchema, IndexerReportSchema } from "./indexer-report.js";
+export {
+  IndexerCountsSchema,
+  IndexerReportReadSchema,
+  IndexerReportSchema,
+  LegacyIndexerReportSchema,
+} from "./indexer-report.js";
 
-export type { IndexerCounts, IndexerReport } from "./indexer-report.js";
+export type { IndexerCounts, IndexerReport, LegacyIndexerReport } from "./indexer-report.js";
 export { TRACKED_INGEST_SOURCES } from "./ingest-status.js";
 
 export {

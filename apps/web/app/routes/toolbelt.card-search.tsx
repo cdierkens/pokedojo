@@ -2,7 +2,8 @@ import type { FacetKey, FacetSpec, Ruleset } from "@pokedojo/logic";
 import type { LoaderFunctionArgs } from "react-router";
 
 import { CardFunctionSearch, CardFunctionSearchLive } from "@pokedojo/db";
-import { hasAnyFacet, RULESETS, shadowedKeys } from "@pokedojo/logic";
+import { hasAnyFacet, POPULATED_RULESETS, RULESETS, shadowedKeys } from "@pokedojo/logic";
+import { KNOWN_RULESET_LABELS } from "@pokedojo/types";
 import { Badge, Button, CardFace, EmptyState, Field, FilterChip, Input, ResultCount, Select, Skeleton } from "@pokedojo/ui";
 import { Effect } from "effect";
 import { Loader2, Search, SlidersHorizontal } from "lucide-react";
@@ -131,13 +132,6 @@ const SOURCE_LABEL: Record<string, string> = {
   tool: "Tool",
 };
 
-const RULESET_LABEL: Record<Ruleset, string> = {
-  expanded: "Expanded",
-  glc: "GLC",
-  standard: "Standard",
-  unlimited: "Unlimited",
-};
-
 export default function CardSearchRoute() {
   const {
     facets: facetParams,
@@ -241,8 +235,8 @@ export default function CardSearchRoute() {
               }}
             >
               {RULESETS.map((f) => (
-                <option disabled={f !== "standard"} key={f} value={f}>
-                  {RULESET_LABEL[f]}
+                <option disabled={!POPULATED_RULESETS.has(f)} key={f} value={f}>
+                  {KNOWN_RULESET_LABELS[f]}
                 </option>
               ))}
             </Select>

@@ -10,7 +10,7 @@ import type { CardReference, LegalityStatus, ResolvedCard } from "../card-regist
 export interface AuditedCard {
   /** If rotated: are there any Standard-legal reprints? */
   readonly hasLegalReprint: boolean;
-  /** Whether this card is legal in the target format */
+  /** Whether this card is legal in the target ruleset */
   readonly isLegal: boolean;
   /** Legal reprints (if any) */
   readonly legalReprints: readonly ReprintInfo[];

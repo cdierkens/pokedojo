@@ -9,7 +9,7 @@
 import { Command, Options } from "@effect/cli";
 import { decodeFirestoreDocOrFail, type FirestoreDecodeError, getDb, makeFirestoreReclassifyStore } from "@pokedojo/db";
 import { getStatusSummary, type StatusSummary } from "@pokedojo/ingest-framework";
-import { type IndexerReport, IndexerReportSchema } from "@pokedojo/types";
+import { type IndexerReport, IndexerReportReadSchema } from "@pokedojo/types";
 import { Data, Effect } from "effect";
 
 import { RunTrackerLayer } from "../lib/firestore.js";
@@ -107,7 +107,7 @@ const readIndexerReport = (
       try: () => getDb().collection("indexer_reports").doc(ruleset).get(),
     });
     if (!snap.exists) return null;
-    return yield* decodeFirestoreDocOrFail(IndexerReportSchema)({
+    return yield* decodeFirestoreDocOrFail(IndexerReportReadSchema)({
       collection: "indexer_reports",
       docId: ruleset,
       operation: "status",
