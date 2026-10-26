@@ -81,6 +81,7 @@ const deck: Deck = {
 
 const syncedLog = (id: string, overrides: Partial<SyncedLog> = {}): SyncedLog => ({
   appVersion: "1.4.0",
+  deckHint: null,
   gameId: null,
   id,
   origin: "tracker",

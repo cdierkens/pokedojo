@@ -1,3 +1,6 @@
+import type { DeckHint } from "@pokedojo/types";
+
+import { DeckHintSchema } from "@pokedojo/types";
 import { Data, Effect, ParseResult, Schema } from "effect";
 
 /** PTCGL Tracker log-sync envelope (contract v1) and the capped body reader. */
@@ -15,16 +18,41 @@ export class PayloadTooLargeError extends Data.TaggedError("PayloadTooLargeError
 
 export const EnvelopeV1Schema = Schema.Struct({
   appVersion: Schema.String,
+  deck: Schema.optional(Schema.Unknown),
   log: Schema.String,
   playerName: Schema.optional(Schema.String),
   savedAt: Schema.Date,
   schemaVersion: Schema.Literal(1),
 });
 
-export type EnvelopeV1 = Schema.Schema.Type<typeof EnvelopeV1Schema>;
+export type EnvelopeV1 = Omit<Schema.Schema.Type<typeof EnvelopeV1Schema>, "deck"> & {
+  readonly deckHint: DeckHint | null;
+};
 
 const decodeJson = Schema.decodeUnknown(Schema.parseJson());
 const decodeV1 = Schema.decodeUnknown(EnvelopeV1Schema, { onExcessProperty: "ignore" });
+const decodeHint = Schema.decodeUnknown(DeckHintSchema, { onExcessProperty: "ignore" });
+
+const hintIssue = (error: ParseResult.ParseError): string => {
+  const [issue] = ParseResult.ArrayFormatter.formatErrorSync(error);
+  return issue === undefined
+    ? "unknown issue"
+    : `${issue.path.join(".") || "<root>"}: ${issue.message.slice(0, 200)}`;
+};
+
+/**
+ * Decodes the optional deck payload as a hint. A malformed hint never rejects
+ * the log: the raw battle log is authoritative and the player can assign a deck
+ * without it.
+ */
+export const decodeDeckHint = (deck: unknown): Effect.Effect<DeckHint | null> =>
+  deck === undefined || deck === null
+    ? Effect.succeed(null)
+    : decodeHint(deck).pipe(
+        Effect.catchAll((error) =>
+          Effect.as(Effect.logWarning(`tracker-sync: ignoring invalid deck hint (${hintIssue(error)})`), null),
+        ),
+      );
 
 const hasForeignVersion = (value: unknown): boolean =>
   typeof value === "object" &&
@@ -49,7 +77,8 @@ export const decodeEnvelope = (text: string): Effect.Effect<EnvelopeV1, Envelope
     if (envelope.log.trim() === "") {
       return yield* Effect.fail(new EnvelopeError({ message: "The log is empty", reason: "empty-log" }));
     }
-    return envelope;
+    const { deck, ...base } = envelope;
+    return { ...base, deckHint: yield* decodeDeckHint(deck) };
   });
 
 const unreadable = () => new EnvelopeError({ message: "Request body could not be read", reason: "not-json" });

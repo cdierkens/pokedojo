@@ -59,8 +59,17 @@ const deck: Deck = {
   updatedAt: 1_000,
 };
 
+const DECK_HINT: NonNullable<SyncedLog["deckHint"]> = {
+  archetype: { cards: ["sharpedo", "toxtricity"], id: "limitless:354/1", label: "Sharpedo Toxtricity" },
+  decklist: "Pokémon: 4\n\nTrainer: 4\n\nEnergy: 4\n\nTotal Cards: 12\n",
+  format: "TEF-30C",
+  identity: null,
+  opponentArchetype: null,
+};
+
 const syncedLog = (id: string, overrides: Partial<SyncedLog> = {}): SyncedLog => ({
   appVersion: "1.4.0",
+  deckHint: null,
   gameId: null,
   id,
   origin: "tracker",
@@ -129,9 +138,19 @@ describe("loadInbox", () => {
 
     expect(data.decks).toEqual([{ id: "deck-1", name: "Dragapult" }]);
     expect(data.rows).toEqual([
-      { archetype: null, deviceLabel: null, logKey: "lost", opponentName: "Opponent", readable: true, result: "loss", savedAt: 3_000 },
+      {
+        archetype: null,
+        deckHint: null,
+        deviceLabel: null,
+        logKey: "lost",
+        opponentName: "Opponent",
+        readable: true,
+        result: "loss",
+        savedAt: 3_000,
+      },
       {
         archetype: "Gardevoir ex",
+        deckHint: null,
         deviceLabel: null,
         logKey: "old",
         opponentName: "Opponent",
@@ -140,6 +159,41 @@ describe("loadInbox", () => {
         savedAt: 1_000,
       },
     ]);
+  });
+
+  it("maps a tracker deck hint to the row's display fields", async () => {
+    const data = await run(
+      Effect.gen(function* () {
+        yield* seed([syncedLog("hinted", { deckHint: DECK_HINT })]);
+        return yield* loadInbox({ profiles: [], uid: UID });
+      }),
+    );
+    expect(data.rows[0]?.deckHint).toEqual({
+      archetype: "Sharpedo Toxtricity",
+      format: "TEF-30C",
+      hasDecklist: true,
+      opponentArchetype: null,
+    });
+  });
+
+  it("maps an opponent archetype and treats a blank decklist as absent", async () => {
+    const hint = {
+      ...DECK_HINT,
+      decklist: "  ",
+      opponentArchetype: { cards: [], id: null, label: "Gardevoir ex" },
+    };
+    const data = await run(
+      Effect.gen(function* () {
+        yield* seed([syncedLog("blank", { deckHint: hint })]);
+        return yield* loadInbox({ profiles: [], uid: UID });
+      }),
+    );
+    expect(data.rows[0]?.deckHint).toEqual({
+      archetype: "Sharpedo Toxtricity",
+      format: "TEF-30C",
+      hasDecklist: false,
+      opponentArchetype: "Gardevoir ex",
+    });
   });
 
   it("shows an unknown side as no result", async () => {
@@ -199,7 +253,16 @@ describe("loadInbox", () => {
       }),
     );
     expect(data.rows).toEqual([
-      { archetype: null, deviceLabel: null, logKey: "bad", opponentName: null, readable: false, result: null, savedAt: 2_000 },
+      {
+        archetype: null,
+        deckHint: null,
+        deviceLabel: null,
+        logKey: "bad",
+        opponentName: null,
+        readable: false,
+        result: null,
+        savedAt: 2_000,
+      },
     ]);
   });
 

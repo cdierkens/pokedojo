@@ -67,6 +67,7 @@ SyncedLogSchema = S.Struct({
   receivedAt: S.Number,
   playerName: S.NullOr(S.String),                 // envelope hint, verbatim
   appVersion: S.NullOr(S.String),
+  deckHint: S.optionalWith(S.NullOr(DeckHintSchema), { default: () => null }), // tracker identity; never authoritative
   tokenId: S.NullOr(S.String),                    // device that delivered it; null for paste
   gameId: S.NullOr(S.String),                     // set when assigned
   preview: S.NullOr(SyncedLogPreviewSchema),      // null when the log can't be read yet
@@ -80,10 +81,38 @@ SyncedLogPreviewSchema = S.Struct({
   winner: S.NullOr(S.Literal("local", "opponent")),
   opponentArchetypeDetected: S.NullOr(S.String),
 });
+
+DeckHintSchema = S.Struct({
+  decklist: S.String,                             // rendered PTCGL text from the tracker
+  format: S.String,                               // player-confirmed label, e.g. "TEF-30C"
+  archetype: S.NullOr(ArchetypeRef),              // { id, label, cards } or null
+  opponentArchetype: S.NullOr(ArchetypeRef),      // optional match metadata
+  identity: S.NullOr(DeckIdentity),               // optional; destinations must not require it
+});
 ```
 
 `rawLog` is the only copy until assignment. After that the Game holds it, so
 the record keeps just the key, which avoids storing the log twice.
+
+### Deck hint
+
+A tracker that has a confirmed deck snapshot may attach an optional `deck`
+object to the schema-1 envelope. PokeDojo decodes it into `deckHint` and treats
+it as **advisory**:
+
+- It never changes the raw log, the dedupe key or the Game's deck/version.
+- The player's deck assignment stays authoritative. There is no auto-create or
+  auto-assignment from the hint.
+- A malformed or partial `deck` object is ignored; the log is still stored with
+  `deckHint: null`. The hint can never turn a valid log into a 422.
+- `deckHint` is omitted (`null`) on paste/import records born assigned.
+- Existing records without `deckHint` decode as `null`.
+- An **assigned** record keeps `deckHint` as provenance until its Game is
+  deleted. `dismiss` and `dismissAssigned` set `deckHint: null` with `rawLog`,
+  so a dismissed/deleted log does not retain the player's decklist.
+- A re-post never adopts a hint on an existing record (D4). If the player
+  enables deck identity after a log was delivered, that pending record keeps
+  its `deckHint: null`; the tracker's retry is a 200 no-op.
 
 ### `TrackerTokenSchema` (`packages/types/src/tracker-token.ts`)
 
@@ -216,8 +245,10 @@ Program (`features/tracker-sync/receive-battle-log.ts`, an `Effect.gen`):
 4. `Schema.decodeUnknown(EnvelopeV1Schema)` → `EnvelopeError`. The envelope:
    `schemaVersion: Literal(1)`, `log: NonEmptyString` (after trim), `playerName:
    optional(String)`, `savedAt: Schema.Date` (the tracker sends RFC 3339; any parseable
-   date is accepted), `appVersion: String`.
-   Excess properties are ignored, so the tracker can add fields.
+   date is accepted), `appVersion: String`, `deck: optional(Unknown)`.
+   Excess properties are ignored, so the tracker can add fields. `decodeEnvelope`
+   then runs `decodeDeckHint` and returns `deckHint: DeckHint | null`; a malformed
+   hint becomes `null` and is logged, while the log itself is still stored.
 5. `logKey = sha256(normalizeBattleLog(log))`.
 6. `store.get(logKey)`: if it exists, return **200** `{ id, status }`, with no further work.
 7. If `countPending ≥ 500`, fail with `InboxFullError`.
@@ -230,7 +261,8 @@ Program (`features/tracker-sync/receive-battle-log.ts`, an `Effect.gen`):
    - When the side is known: `deriveGameSummary` for the winner, and `detectOpponentArchetype`
      (from the `archetype_profiles` read model) for the archetype. If the profiles
      fail to load, the archetype is null and a warning is logged. The log is still stored.
-9. `store.create(...)` with `status: "pending", origin: "tracker"` and `savedAt = min(envelope.savedAt, now)`.
+9. `store.create(...)` with `status: "pending", origin: "tracker"`, `deckHint` from
+   step 4 and `savedAt = min(envelope.savedAt, now)`.
    It returns **201** `{ id, status: "pending" }`, or 200 if a concurrent post won the race.
 
 Errors map to HTTP status in one place (an exhaustive match on the error tag), and responses are JSON
@@ -346,6 +378,14 @@ includes Games whose deck is gone). It runs 2 workspaces and 8 log groups at a t
 - **Rows** (newest first): date (`savedAt`), opponent name, detected archetype, result, and
   the device label. A "Can't read this log yet" badge appears when `preview` is null. Unreadable rows can only
   be dismissed.
+- **Deck hint:** when `deckHint` is present, the row shows its format, player
+  archetype, and optional opponent archetype. If it has a decklist, a **View
+  decklist** / **Hide decklist** toggle fetches that one log's text on demand
+  from `GET /toolbelt/workshop/inbox-decklist?logKey=…`, so the row payload
+  stays small even at 500 pending logs. The route is flag-gated, session-scoped,
+  pending-only, and returns an inline `unavailable` error instead of replacing
+  the Inbox when the store blips. It is labelled as a hint and never preselects
+  a deck.
 - **Bulk:** a checkbox per row, then **Assign to deck** (`Select` of decks plus "New deck…", which
   uses `createDeck`), and **Delete** (dismisses, with a confirm dialog).
 - **Ambiguous side:** a row whose outcome is `ambiguous` shows the existing "Which player were
@@ -383,6 +423,12 @@ includes Games whose deck is gone). It runs 2 workspaces and 8 log groups at a t
 - **Endpoint program:** a test per HTTP row (401 missing, malformed, unknown, and revoked; 413 by header and
   by stream; 422 per reason; 429 for rate and inbox-full; 503 on store failure; 201, then 200 on
   re-post; 200 after dismissal; the CRLF variant of the same log gives 200).
+- **Deck hint:** schema round-trip and legacy `deckHint: null`; a valid hint is
+  stored; a malformed hint is dropped without failing the log; a re-post does
+  not adopt a hint; the Inbox maps the summary and fetches/reveals/hides the
+  decklist on demand; dismiss and `dismissAssigned` clear the hint; the
+  Firestore round-trip covers a nested hint; the E2E tracker sync shows the hint
+  before assigning.
 - **Firestore (emulator):** `create` idempotency under concurrency, the `assign` transaction, the rate-window
   transaction, and revoke deleting the windows.
 - **Paste, delete, import, backfill (in-memory + emulator):** every `pasteAssign`, `importAssign`,

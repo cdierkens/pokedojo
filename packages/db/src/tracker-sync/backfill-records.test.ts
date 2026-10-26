@@ -50,6 +50,7 @@ const sampleDeck: Deck = {
 
 const trackerLog = (rawLog: string, status: SyncedLog["status"], gameId: null | string = null): SyncedLog => ({
   appVersion: "1.4.0",
+  deckHint: null,
   gameId,
   id: battleLogKey(rawLog),
   origin: "tracker",

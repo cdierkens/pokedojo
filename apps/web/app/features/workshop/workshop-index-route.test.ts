@@ -83,6 +83,7 @@ const { loader } = await import("~/routes/toolbelt.workshop._index");
 
 const log = (id: string): SyncedLog => ({
   appVersion: "1.4.0",
+  deckHint: null,
   gameId: null,
   id,
   origin: "tracker",

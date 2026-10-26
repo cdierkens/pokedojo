@@ -80,7 +80,7 @@ export const makeInMemorySyncedLogStore = (
             if (Option.isNone(current) || current.value.status !== "pending") {
               return "not-pending" satisfies SyncedLogDismissResult;
             }
-            yield* put({ ...current.value, rawLog: null, status: "dismissed" });
+            yield* put({ ...current.value, deckHint: null, rawLog: null, status: "dismissed" });
             return "dismissed" satisfies SyncedLogDismissResult;
           }),
         ),
@@ -92,7 +92,7 @@ export const makeInMemorySyncedLogStore = (
             if (Option.isNone(current) || current.value.status !== "assigned" || current.value.gameId !== gameId) {
               return "not-assigned" satisfies SyncedLogDismissAssignedResult;
             }
-            yield* put({ ...current.value, gameId: null, rawLog: null, status: "dismissed" });
+            yield* put({ ...current.value, deckHint: null, gameId: null, rawLog: null, status: "dismissed" });
             return "dismissed" satisfies SyncedLogDismissAssignedResult;
           }),
         ),

@@ -24,8 +24,17 @@ const db = getDb();
 const suffix = randomUUID().slice(0, 8);
 const uidFor = (name: string) => `${name}-${suffix}`;
 
+const DECK_HINT: NonNullable<SyncedLog["deckHint"]> = {
+  archetype: { cards: ["sharpedo", "toxtricity"], id: "limitless:354/1", label: "Sharpedo Toxtricity" },
+  decklist: "Pokémon: 4\n\nTrainer: 4\n\nEnergy: 4\n\nTotal Cards: 12\n",
+  format: "TEF-30C",
+  identity: null,
+  opponentArchetype: null,
+};
+
 const sampleLog = (id: string, status: SyncedLog["status"] = "pending"): SyncedLog => ({
   appVersion: "1.4.0",
+  deckHint: null,
   gameId: null,
   id,
   origin: "tracker",
@@ -103,6 +112,13 @@ describeEmulator("Firestore SyncedLogStore (emulator)", () => {
     const raw = await db.collection("workspaces").doc(uid).collection("syncedLogs").doc("k1").get();
     expect(raw.exists).toBe(true);
     expect(Option.isNone(await Effect.runPromise(store.get("missing")))).toBe(true);
+  });
+
+  it("round-trips a nested deck hint", async () => {
+    const store = makeFirestoreSyncedLogStore(db, uidFor("hint"));
+    const hinted = { ...sampleLog("hinted"), deckHint: DECK_HINT };
+    await Effect.runPromise(store.create(hinted));
+    expect(Option.getOrNull(await Effect.runPromise(store.get("hinted")))).toEqual(hinted);
   });
 
   it("counts only pending logs", async () => {
@@ -201,13 +217,17 @@ describeEmulator("Firestore SyncedLogStore (emulator)", () => {
   });
   it("dismisses a pending log once and never an assigned one", async () => {
     const store = makeFirestoreSyncedLogStore(db, uidFor("dismiss"));
-    await Effect.runPromise(store.create(sampleLog("k1")));
+    await Effect.runPromise(store.create({ ...sampleLog("k1"), deckHint: DECK_HINT }));
     await Effect.runPromise(store.create(sampleLog("a1", "assigned")));
     expect(await Effect.runPromise(store.dismiss("k1"))).toBe("dismissed");
     expect(await Effect.runPromise(store.dismiss("k1"))).toBe("not-pending");
     expect(await Effect.runPromise(store.dismiss("a1"))).toBe("not-pending");
     expect(await Effect.runPromise(store.dismiss("missing"))).toBe("not-pending");
-    expect(Option.getOrNull(await Effect.runPromise(store.get("k1")))).toMatchObject({ rawLog: null, status: "dismissed" });
+    expect(Option.getOrNull(await Effect.runPromise(store.get("k1")))).toMatchObject({
+      deckHint: null,
+      rawLog: null,
+      status: "dismissed",
+    });
   });
 
   // The emulator's lock contention makes the losing transaction retry for seconds.

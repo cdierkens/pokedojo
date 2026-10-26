@@ -79,8 +79,17 @@ const pasteLog = async (page: Page) => {
   await page.getByRole("button", { name: /parse & save/iu }).click();
 };
 
+const DECK = {
+  archetype: { cards: ["slowpoke", "slowking"], id: "limitless:test/1", label: "Slowking" },
+  decklist: "Pokémon: 2\n\nTrainer: 4\n\nEnergy: 4\n\nTotal Cards: 10\n",
+  format: "TEF-30C",
+  identity: { deckId: "sha256:deck", hashVersion: 1, listId: "sha256:list" },
+  opponentArchetype: null,
+};
+
 const envelope = () => ({
   appVersion: "e2e",
+  deck: DECK,
   log: LOG,
   playerName: "me",
   savedAt: new Date().toISOString(),
@@ -129,6 +138,11 @@ test.describe("Tracker sync", () => {
     await expect(page.getByText("Inbox (1)")).toBeVisible({ timeout: 15_000 });
     await page.getByRole("link", { name: "Open Inbox" }).click();
     await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible();
+    await expect(page.getByText("Tracker deck hint")).toBeVisible();
+    await expect(page.getByText("TEF-30C")).toBeVisible();
+    await expect(page.getByText("Slowking")).toBeVisible();
+    await page.getByRole("button", { name: "View decklist" }).click();
+    await expect(page.getByText(/Total Cards: 10/u)).toBeVisible();
     // The react-aria input is visually hidden under its box; click the wrapping label.
     const rowCheckbox = page.getByRole("checkbox", { name: /vs Opponent/u });
     await rowCheckbox.locator("xpath=ancestor::label").click();

@@ -4,7 +4,7 @@ import { Deferred, Effect } from "effect";
 import { createRoutesStub, data as respondWith, useLoaderData } from "react-router";
 import { describe, expect, it } from "vitest";
 
-import type { InboxData, InboxRow } from "./inbox-loader";
+import type { InboxData, InboxDecklistResult, InboxRow } from "./inbox-loader";
 
 import { type InboxActionData, inboxActionStatus } from "./inbox-actions";
 import { InboxPage } from "./InboxPage";
@@ -14,8 +14,18 @@ const KEY_B = "b".repeat(64);
 const KEY_U = "c".repeat(64);
 const SAVED = Date.UTC(2026, 9, 12, 14, 30);
 
+const DECKLIST = "Pokémon: 4\n\nTrainer: 4\n\nEnergy: 4\n\nTotal Cards: 12\n";
+
+const DECK_HINT = {
+  archetype: "Sharpedo Toxtricity",
+  format: "TEF-30C",
+  hasDecklist: true,
+  opponentArchetype: "Gardevoir ex",
+};
+
 const ROW_A: InboxRow = {
   archetype: "Dragapult ex",
+  deckHint: DECK_HINT,
   deviceLabel: "Gaming PC",
   logKey: KEY_A,
   opponentName: "Izunzun",
@@ -23,8 +33,24 @@ const ROW_A: InboxRow = {
   result: "win",
   savedAt: SAVED,
 };
-const ROW_B: InboxRow = { ...ROW_A, archetype: null, deviceLabel: null, logKey: KEY_B, opponentName: "Mewtwo99", result: "loss" };
-const ROW_U: InboxRow = { ...ROW_A, archetype: null, logKey: KEY_U, opponentName: null, readable: false, result: null };
+const ROW_B: InboxRow = {
+  ...ROW_A,
+  archetype: null,
+  deckHint: null,
+  deviceLabel: null,
+  logKey: KEY_B,
+  opponentName: "Mewtwo99",
+  result: "loss",
+};
+const ROW_U: InboxRow = {
+  ...ROW_A,
+  archetype: null,
+  deckHint: null,
+  logKey: KEY_U,
+  opponentName: null,
+  readable: false,
+  result: null,
+};
 const DECKS = [
   { id: "deck-1", name: "Dragapult" },
   { id: "deck-2", name: "Gardevoir" },
@@ -33,6 +59,7 @@ const DECKS = [
 type Entries = Record<string, string[]>;
 
 interface Server {
+  readonly decklist?: () => InboxDecklistResult;
   readonly respond?: (entries: Entries) => InboxActionData | Promise<InboxActionData>;
 }
 
@@ -87,6 +114,10 @@ const renderPage = (data: Partial<InboxData> = {}, server: Server = {}) => {
       loader,
       path: "/toolbelt/workshop/inbox",
     },
+    {
+      loader: () => respondWith(server.decklist?.() ?? { decklist: DECKLIST }),
+      path: "/toolbelt/workshop/inbox-decklist",
+    },
   ]);
   render(<Stub initialEntries={["/toolbelt/workshop/inbox"]} />);
   return { submissions, user: userEvent.setup() };
@@ -122,6 +153,30 @@ describe("InboxPage", () => {
     expect(scope.getByText("Gaming PC")).toBeInTheDocument();
     expect(screen.getByText("Loss")).toBeInTheDocument();
     expect(screen.getByText("Can't read this log yet")).toBeInTheDocument();
+  });
+
+  it("shows the tracker deck hint and reveals its decklist on demand", async () => {
+    const { user } = renderPage();
+    const row = (await screen.findByText("Izunzun")).closest("li");
+    expect(row).not.toBeNull();
+    const scope = within(row ?? document.body);
+    expect(scope.getByText("TEF-30C")).toBeInTheDocument();
+    expect(scope.getByText("Sharpedo Toxtricity")).toBeInTheDocument();
+    expect(scope.getByText("Opponent deck hint: Gardevoir ex")).toBeInTheDocument();
+    expect(scope.queryByText(/Total Cards: 12/u)).toBeNull();
+
+    await user.click(scope.getByRole("button", { name: "View decklist" }));
+    expect(await scope.findByText(/Total Cards: 12/u)).toBeInTheDocument();
+    await user.click(scope.getByRole("button", { name: "Hide decklist" }));
+    expect(scope.queryByText(/Total Cards: 12/u)).toBeNull();
+  });
+
+  it("shows an inline error when the decklist can't be loaded", async () => {
+    const { user } = renderPage({}, { decklist: () => ({ error: "unavailable" }) });
+    const row = (await screen.findByText("Izunzun")).closest("li");
+    const scope = within(row ?? document.body);
+    await user.click(scope.getByRole("button", { name: "View decklist" }));
+    expect(await scope.findByText(/couldn't load the decklist/i)).toBeInTheDocument();
   });
 
   it("assigns the selected rows to the chosen deck and hides them while pending", async () => {

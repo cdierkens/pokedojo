@@ -235,6 +235,7 @@ describe("importBundleEffect — Synced log records", () => {
   it("assigns a pending record for an imported game's log, taking it out of the Inbox", async () => {
     const pending: SyncedLog = {
       appVersion: "1.4.0",
+      deckHint: null,
       gameId: null,
       id: battleLogKey(RAW_LOG),
       origin: "tracker",
@@ -256,6 +257,7 @@ describe("importBundleEffect — duplicate logs", () => {
   const KEY = battleLogKey(RAW_LOG);
   const assignedTo = (gameId: string): SyncedLog => ({
     appVersion: null,
+    deckHint: null,
     gameId,
     id: KEY,
     origin: "paste",
