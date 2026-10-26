@@ -769,6 +769,31 @@ export function createIngestInfra(args: {
         },
     });
 
+    // --- Cloud Scheduler: current Standard format window (after Limitless meta) ---
+
+    new gcp.cloudscheduler.Job("format-window-weekly", {
+        name: "pokedojo-format-window-weekly",
+        description: "Weekly current Standard format window — projects the latest Limitless meta snapshot into format_windows/standard",
+        schedule: "0 13 * * 3", // 13:00 UTC every Wednesday, after the 12:00 Limitless meta run
+        timeZone: "Etc/UTC",
+        region,
+        httpTarget: {
+            uri: pulumi.interpolate`${ingestService.uri}/transform/format-window`,
+            httpMethod: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: Buffer.from(JSON.stringify({})).toString("base64"),
+            oidcToken: {
+                serviceAccountEmail: ingestSa.email,
+            },
+        },
+        retryConfig: {
+            retryCount: 3,
+            minBackoffDuration: "60s",
+            maxBackoffDuration: "300s",
+            maxDoublings: 2,
+        },
+    });
+
     new gcp.cloudscheduler.Job("archetype-profiler-weekly", {
         name: "pokedojo-archetype-profiler-weekly",
         description: "Weekly archetype profile computation — groups decklists by variant, writes to Firestore archetype_profiles",

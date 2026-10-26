@@ -14,6 +14,7 @@ import { makeCardNormalizerPipeline } from "../transform/card-normalizer/pipelin
 import { createCardNormalizerSink } from "../transform/card-normalizer/sink.js";
 import { makeDecisionTrainerPipeline } from "../transform/decision-trainer/pipeline.js";
 import { createDecisionTrainerSink } from "../transform/decision-trainer/sink.js";
+import { createFormatWindowPipelineWithSink } from "../transform/format-window/pipeline.js";
 import { createMatchupBaselinePipelineWithSink } from "../transform/matchup-baseline/pipeline.js";
 import { createNewsletterPipeline } from "../transform/newsletter/pipeline.js";
 import { runPipeline } from "../transform/runner.js";
@@ -50,6 +51,7 @@ export const transformHandler = Effect.gen(function* () {
     "archetype-profiler": createArchetypeProfilerPipelineWithSink(firestoreClient.db),
     "card-normalizer": makeCardNormalizerPipeline(createCardNormalizerSink(firestoreClient.db)),
     "decision-trainer": makeDecisionTrainerPipeline(createDecisionTrainerSink(firestoreClient.db)),
+    "format-window": createFormatWindowPipelineWithSink(firestoreClient.db),
     "matchup-baseline": createMatchupBaselinePipelineWithSink(firestoreClient.db),
     "newsletter": createNewsletterPipeline(firestoreClient.db),
   };

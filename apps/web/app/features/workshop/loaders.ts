@@ -1,7 +1,8 @@
-import type { ArchetypeDetectionProfile, UnmatchedBattleLogLineError, WorkspaceStoreError } from "@pokedojo/logic";
-import type { BattleLog, Deck, DeckVersion, Game } from "@pokedojo/types";
+import type { ArchetypeDetectionProfile, FormatWindowStatus, UnmatchedBattleLogLineError, WorkspaceStoreError } from "@pokedojo/logic";
+import type { BattleLog, Deck, DeckVersion, FormatWindowDoc, Game } from "@pokedojo/types";
 
-import { parseBattleLog, refreshGameSummary, resolveLineage, SyncedLogStore, WorkspaceStore } from "@pokedojo/logic";
+import { FormatWindowQueries } from "@pokedojo/db";
+import { formatWindowStatus, parseBattleLog, refreshGameSummary, resolveLineage, SyncedLogStore, WorkspaceStore } from "@pokedojo/logic";
 import { Effect, Layer, Option } from "effect";
 
 /**
@@ -10,12 +11,38 @@ import { Effect, Layer, Option } from "effect";
  * the in-memory one. Pure reads: nothing here writes back.
  */
 
+export interface CurrentFormatWindow {
+  readonly status: FormatWindowStatus;
+  readonly window: FormatWindowDoc | null;
+}
+
 export interface DeckDetail {
   readonly allDecks: readonly Deck[];
   readonly currentVersion: DeckVersion | null;
   readonly deck: Deck;
   readonly games: readonly Game[];
 }
+
+/**
+ * The current Standard window is ingest-owned. A missing, malformed, or
+ * unreachable document degrades to missing so it never blocks the Workshop.
+ */
+export const loadCurrentFormatWindow = (
+  now: Date = new Date(),
+): Effect.Effect<CurrentFormatWindow, never, FormatWindowQueries> =>
+  Effect.gen(function* () {
+    const queries = yield* FormatWindowQueries;
+    const window = Option.getOrNull(yield* queries.getCurrent("standard"));
+    return { status: formatWindowStatus(window, now), window };
+  }).pipe(
+    Effect.catchAll((error) => {
+      const missing: CurrentFormatWindow = { status: "missing", window: null };
+      return Effect.as(
+        Effect.logWarning(`workshop: current format window unavailable: ${String(error)}`),
+        missing,
+      );
+    }),
+  );
 
 export interface GameReview {
   readonly battleLog: BattleLog;

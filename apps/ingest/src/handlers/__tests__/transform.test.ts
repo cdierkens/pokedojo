@@ -14,6 +14,12 @@ describe("Transform handler", () => {
     30_000,
   );
 
+  it("wires format-window to a sink-backed pipeline", () => {
+    const source = readFileSync(fileURLToPath(new URL("../transform.ts", import.meta.url)), "utf8");
+    expect(source).toContain("createFormatWindowPipelineWithSink");
+    expect(source).toContain('"format-window": createFormatWindowPipelineWithSink(firestoreClient.db)');
+  });
+
   it("wires matchup-baseline to a sink-backed pipeline", () => {
     const source = readFileSync(fileURLToPath(new URL("../transform.ts", import.meta.url)), "utf8");
     expect(source).toContain("createMatchupBaselinePipelineWithSink");

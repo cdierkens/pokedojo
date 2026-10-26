@@ -9,6 +9,7 @@ export * from "./card-registry/index.js";
 export * from "./deck-audit/index.js";
 export * from "./decklist/index.js";
 export * from "./dojo/index.js";
+export * from "./format-window/index.js";
 export * from "./game-log/collect-player-names.js";
 export * from "./game-log/detect-archetype.js";
 export * from "./game-log/normalize-battle-log.js";
