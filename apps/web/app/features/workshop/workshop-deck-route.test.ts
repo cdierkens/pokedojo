@@ -81,8 +81,29 @@ const VERSION: DeckVersion = {
   changeNote: null,
   createdAt: 1,
   deckId: "deck-1",
-  decklist: { sections: [] },
+  decklist: {
+    sections: [
+      {
+        entries: [{ count: 4, name: "Scyther", ref: { collectorNumber: "1", setCode: "TEF" } }],
+        type: "Pokémon",
+      },
+    ],
+  },
   id: "v1",
+};
+
+const EMPTY_DECK: Deck = {
+  ...DECK,
+  currentVersionId: "v-empty",
+  id: "deck-empty",
+  name: "Empty",
+};
+
+const EMPTY_VERSION: DeckVersion = {
+  ...VERSION,
+  deckId: "deck-empty",
+  decklist: { sections: [] },
+  id: "v-empty",
 };
 
 await Effect.runPromise(
@@ -90,6 +111,8 @@ await Effect.runPromise(
     const store = yield* WorkspaceStore;
     yield* store.saveDeck(DECK);
     yield* store.saveDeckVersion(VERSION);
+    yield* store.saveDeck(EMPTY_DECK);
+    yield* store.saveDeckVersion(EMPTY_VERSION);
   }).pipe(Effect.provide(SharedStoreLayer)),
 );
 
@@ -107,11 +130,12 @@ const load = (deckId = "deck-1") => {
 };
 
 describe("deck detail loader", () => {
-  it("returns the current window alongside the deck", async () => {
+  it("returns the current window and candidate labels alongside the deck", async () => {
     windowFailure.value = false;
     const data = await load();
     expect(data.detail?.deck.id).toBe("deck-1");
     expect(data.currentFormatWindow).toEqual({ status: "available", window: WINDOW });
+    expect(data.candidateFormats[0]).toBe("TEF-30C");
   });
 
   it("still returns the deck when the current-window query fails", async () => {
@@ -119,5 +143,12 @@ describe("deck detail loader", () => {
     const data = await load();
     expect(data.detail?.deck.id).toBe("deck-1");
     expect(data.currentFormatWindow).toEqual({ status: "missing", window: null });
+  });
+
+  it("returns no candidates for an empty current version", async () => {
+    windowFailure.value = false;
+    const data = await load("deck-empty");
+    expect(data.detail?.deck.id).toBe("deck-empty");
+    expect(data.candidateFormats).toEqual([]);
   });
 });

@@ -182,6 +182,120 @@ describe("saveDeck", () => {
     const exit = await runExit(saveDeck("missing", { archetype: "", decklistText: "", name: "x", notes: "" }));
     expect(failureTag(exit)).toBe("WorkshopNotFoundError");
   });
+
+  it("updates metadata without adding a version when the decklist is unchanged", async () => {
+    const result = await run(
+      Effect.gen(function* () {
+        const created = yield* createDeck("Deck");
+        const first = yield* saveDeck(created.id, {
+          archetype: "",
+          decklistText: "Pokémon: 1\n1 Slowking SCR 58",
+          name: "Deck",
+          notes: "",
+        });
+        const store = yield* WorkspaceStore;
+        const before = yield* store.listVersionsForDeck(created.id);
+        const second = yield* saveDeck(created.id, {
+          archetype: "",
+          decklistText: "Pokémon: 1\n1 Slowking SCR 58",
+          metadata: {
+            currentWindow: {
+              fetchedAt: "2026-10-22T00:00:00.000Z",
+              label: "TEF-30C",
+              ruleset: { id: "standard", label: "Standard" },
+              sourceUrl: "https://limitlesstcg.com/decks",
+            },
+            format: "TEF-30C",
+            ruleset: { id: "standard", label: "Standard" },
+          },
+          name: "Renamed",
+          notes: "n",
+        });
+        const after = yield* store.listVersionsForDeck(created.id);
+        return { after, before, first, second };
+      }),
+    );
+
+    expect(result.after).toHaveLength(result.before.length);
+    expect(result.second.currentVersionId).toBe(result.first.currentVersionId);
+    expect(result.second.name).toBe("Renamed");
+    expect(result.second.format).toBe("TEF-30C");
+  });
+
+  it("does not create a version for a stored decklist that cannot round-trip text losslessly", async () => {
+    const result = await run(
+      Effect.gen(function* () {
+        const created = yield* createDeck("Round trip");
+        const store = yield* WorkspaceStore;
+        const special = {
+          sections: [
+            {
+              entries: [{ count: 4, name: "Exeggcute", ref: { collectorNumber: "1", setCode: "30C" } }],
+              type: "Pokémon" as const,
+            },
+            { entries: [], type: "Energy" as const },
+          ],
+        };
+        yield* store.saveDeckVersion({
+          changeNote: null,
+          createdAt: 1,
+          deckId: created.id,
+          decklist: special,
+          id: "v-special",
+        });
+        yield* store.saveDeck({ ...created, currentVersionId: "v-special" });
+        const before = yield* store.listVersionsForDeck(created.id);
+        const saved = yield* saveDeck(created.id, {
+          archetype: "",
+          decklistText: "Pokémon: 4\n4 Exeggcute 30C 1",
+          name: "Round trip",
+          notes: "",
+        });
+        const after = yield* store.listVersionsForDeck(created.id);
+        const version = Option.getOrNull(yield* store.getDeckVersion("v-special"));
+        return { after, before, saved, version };
+      }),
+    );
+
+    expect(result.after).toHaveLength(result.before.length);
+    expect(result.saved.currentVersionId).toBe("v-special");
+    expect(result.version?.decklist).toEqual({
+      sections: [
+        {
+          entries: [{ count: 4, name: "Exeggcute", ref: { collectorNumber: "1", setCode: "30C" } }],
+          type: "Pokémon",
+        },
+        { entries: [], type: "Energy" },
+      ],
+    });
+  });
+
+  it("adds exactly one version when the decklist changes", async () => {
+    const result = await run(
+      Effect.gen(function* () {
+        const created = yield* createDeck("Deck");
+        const first = yield* saveDeck(created.id, {
+          archetype: "",
+          decklistText: "Pokémon: 1\n1 Slowking SCR 58",
+          name: "Deck",
+          notes: "",
+        });
+        const store = yield* WorkspaceStore;
+        const before = yield* store.listVersionsForDeck(created.id);
+        const second = yield* saveDeck(created.id, {
+          archetype: "",
+          decklistText: "Pokémon: 2\n1 Slowking SCR 58\n1 Scyther TEF 1",
+          name: "Deck",
+          notes: "",
+        });
+        const after = yield* store.listVersionsForDeck(created.id);
+        return { after, before, first, second };
+      }),
+    );
+
+    expect(result.after).toHaveLength(result.before.length + 1);
+    expect(result.second.currentVersionId).not.toBe(result.first.currentVersionId);
+  });
 });
 
 describe("addGame", () => {

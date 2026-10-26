@@ -138,6 +138,39 @@ test.describe("Deck Workshop", () => {
     await expect(page).toHaveURL(/\/toolbelt\/workshop$/u);
   });
 
+  test("edits ruleset and format from the deck header", async ({ page }) => {
+    await page.goto("/toolbelt/workshop");
+    await expect(page.getByText(/guest workspace/i)).toBeVisible({ timeout: 15_000 });
+    await page.getByPlaceholder("New deck name (optional)").fill("Metadata Test");
+    await page.getByRole("button", { name: /new deck/i }).click();
+    await expect(page.getByLabel("Deck name")).toHaveValue("Metadata Test");
+    await page.waitForLoadState("networkidle");
+
+    const ruleset = page.getByLabel("Ruleset", { exact: true });
+    const format = page.getByLabel("Format", { exact: true });
+    await ruleset.selectOption("expanded");
+    await expect(format).toBeDisabled();
+    await page.getByRole("button", { name: /save deck/i }).click();
+    await expect(page.getByText("Deck saved")).toBeVisible();
+    await expect(ruleset).toHaveValue("expanded");
+
+    await page.getByRole("link", { name: /back to workshop/i }).click();
+    const row = page.getByRole("link", { name: /Metadata Test/ });
+    await expect(row.getByText("Expanded", { exact: true })).toBeVisible();
+
+    await row.click();
+    await expect(page.getByLabel("Deck name")).toHaveValue("Metadata Test");
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("Ruleset", { exact: true }).selectOption("standard");
+    await page.getByLabel("Format", { exact: true }).selectOption("__custom");
+    await page.getByLabel("Custom format").fill("TEF-30C");
+    await page.getByRole("button", { name: /save deck/i }).click();
+    await expect(page.getByText("Deck saved")).toBeVisible();
+
+    await page.getByRole("link", { name: /back to workshop/i }).click();
+    await expect(row.getByText("Standard · TEF-30C", { exact: true })).toBeVisible();
+  });
+
   test("saving a deck records a new version and shows the result inline", async ({ page }) => {
     await page.goto("/toolbelt/workshop");
     await expect(page.getByText(/guest workspace/i)).toBeVisible({ timeout: 15_000 });

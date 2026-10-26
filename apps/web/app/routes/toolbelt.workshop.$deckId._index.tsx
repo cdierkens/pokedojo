@@ -3,20 +3,21 @@ import type { Deck, DeckVersion, Game } from "@pokedojo/types";
 import type { ActionFunctionArgs, FetcherWithComponents, LoaderFunctionArgs } from "react-router";
 
 import { ArchetypeProfileQueries, ArchetypeProfileQueriesLayer, FormatWindowQueriesLayer, MatchupBaselineQueries, MatchupBaselineQueriesLayer } from "@pokedojo/db";
-import { buildMatchupDossier, resolveLineage, serializeDecklist } from "@pokedojo/logic";
+import { buildMatchupDossier, formatCandidates, resolveLineage, rulesetLabel, serializeDecklist } from "@pokedojo/logic";
 import { Badge, Button, Callout, ConfirmDialog, EmptyState, Field, Input, Textarea } from "@pokedojo/ui";
 import { Effect, Schema } from "effect";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, redirect, useFetcher, useLoaderData } from "react-router";
 
-import type { DeckDetail as DeckDetailData } from "~/features/workshop/loaders";
+import type { CurrentFormatWindow, DeckDetail as DeckDetailData } from "~/features/workshop/loaders";
 import type { ActionResult } from "~/lib/workshop.server";
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { DeckList } from "~/features/decklist";
 import { AddGameForm } from "~/features/workshop/AddGameForm";
 import { ArchetypeSelect } from "~/features/workshop/ArchetypeSelect";
+import { DeckMetadataFields } from "~/features/workshop/DeckMetadataFields";
 import { loadCurrentFormatWindow, loadDeckDetail } from "~/features/workshop/loaders";
 import { MatchupTable } from "~/features/workshop/MatchupTable";
 import { addGame, confirmOpponentArchetype, deleteGame, saveDeck } from "~/features/workshop/mutations";
@@ -29,10 +30,17 @@ import { authorizeMutation, decodeForm, failure, loadWorkspace, respond, runMuta
 
 const SaveDeckSchema = Schema.Struct({
   archetype: Schema.optionalWith(Schema.String, { default: () => "" }),
+  customFormat: Schema.optional(Schema.String),
   decklistText: Schema.optionalWith(Schema.String, { default: () => "" }),
+  // The header always submits a value; an omitted field only happens when the
+  // control is disabled for a known non-Standard ruleset, where Not set is right.
+  format: Schema.optionalWith(Schema.String, { default: () => "" }),
   intent: Schema.Literal("save-deck"),
   name: Schema.optionalWith(Schema.String, { default: () => "" }),
   notes: Schema.optionalWith(Schema.String, { default: () => "" }),
+  ruleset: Schema.optional(Schema.String),
+  rulesetId: Schema.optional(Schema.String),
+  rulesetLabel: Schema.optional(Schema.String),
 });
 
 const AddGameSchema = Schema.Struct({
@@ -109,17 +117,67 @@ export async function action({ params, request }: ActionFunctionArgs) {
       return respond(result);
     }
     case "save-deck": {
-      const result = await runMutation(uid, saveDeck(deckId, input.right), {
-        onError: notFound,
-        spanName: "workshop.saveDeck",
-      });
+      if (
+        input.right.ruleset !== undefined &&
+        input.right.format === "__custom" &&
+        (input.right.customFormat ?? "").trim() === ""
+      ) {
+        return respond(failure("invalid", "Enter a format window, or choose Not set.", "format"));
+      }
+      const metadata =
+        input.right.ruleset === undefined
+          ? undefined
+          : {
+              currentWindow: (
+                await runLoader(
+                  loadCurrentFormatWindow().pipe(Effect.provide(FormatWindowQueriesLayer)),
+                  { spanName: "workshop.saveDeck.window" },
+                )
+              ).window,
+              format:
+                input.right.format === "__custom"
+                  ? input.right.customFormat ?? ""
+                  : input.right.format,
+              ruleset:
+                input.right.ruleset === "__open"
+                  ? { id: input.right.rulesetId ?? "", label: input.right.rulesetLabel ?? "" }
+                  : { id: input.right.ruleset, label: null },
+            };
+      const result = await runMutation(
+        uid,
+        saveDeck(deckId, {
+          archetype: input.right.archetype,
+          decklistText: input.right.decklistText,
+          metadata,
+          name: input.right.name,
+          notes: input.right.notes,
+        }),
+        {
+          onError: (error) => {
+            switch (error._tag) {
+              case "FormatNotAllowedError":
+              case "InvalidFormatWindowError":
+                return failure("invalid", error.message, "format");
+              case "InvalidRulesetError":
+                return failure("invalid", error.message, error.field);
+              case "SyncedLogStoreError":
+              case "WorkspaceStoreError":
+                return undefined;
+              case "WorkshopNotFoundError":
+                return failure("not-found", "That item is no longer in your workshop.");
+            }
+          },
+          spanName: "workshop.saveDeck",
+        },
+      );
       return respond(result);
     }
   }
 }
 
 export default function DeckDetail() {
-  const { baselines, detail, profiles, sessionUid } = useLoaderData<typeof loader>();
+  const { baselines, candidateFormats, currentFormatWindow, detail, profiles, sessionUid } =
+    useLoaderData<typeof loader>();
   const sessionStatus = useWorkspaceSession(sessionUid);
 
   if (detail === null) {
@@ -133,7 +191,15 @@ export default function DeckDetail() {
     );
   }
 
-  return <DeckEditor baselines={baselines} detail={detail} profiles={profiles} />;
+  return (
+    <DeckEditor
+      baselines={baselines}
+      candidateFormats={candidateFormats}
+      currentFormatWindow={currentFormatWindow}
+      detail={detail}
+      profiles={profiles}
+    />
+  );
 }
 
 export function ErrorBoundary() {
@@ -168,7 +234,8 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     guest: null,
     spanName: "workshop.deck",
   });
-  return { baselines, currentFormatWindow, detail, profiles, sessionUid };
+  const candidateFormats = detail?.currentVersion ? formatCandidates(detail.currentVersion.decklist) : [];
+  return { baselines, candidateFormats, currentFormatWindow, detail, profiles, sessionUid };
 }
 
 export function meta() {
@@ -181,10 +248,14 @@ export function meta() {
 
 function DeckEditor({
   baselines,
+  candidateFormats,
+  currentFormatWindow,
   detail,
   profiles,
 }: {
   readonly baselines: readonly MatchupBaselineDoc[];
+  readonly candidateFormats: readonly string[];
+  readonly currentFormatWindow: CurrentFormatWindow;
   readonly detail: DeckDetailData;
   readonly profiles: readonly ArchetypeProfileDoc[];
 }) {
@@ -232,6 +303,8 @@ function DeckEditor({
       {/* Keyed on the saved revision so the fields re-seed after a save without
           remounting the add-game panel below. */}
       <DeckForm
+        candidateFormats={candidateFormats}
+        currentFormatWindow={currentFormatWindow}
         currentVersion={currentVersion}
         deck={deck}
         fetcher={saveFetcher}
@@ -306,11 +379,15 @@ function DeckEditor({
 }
 
 function DeckForm({
+  candidateFormats,
+  currentFormatWindow,
   currentVersion,
   deck,
   fetcher,
   profiles,
 }: {
+  readonly candidateFormats: readonly string[];
+  readonly currentFormatWindow: CurrentFormatWindow;
   readonly currentVersion: DeckVersion | null;
   readonly deck: Deck;
   readonly fetcher: FetcherWithComponents<ActionResult<Deck>>;
@@ -319,6 +396,15 @@ function DeckForm({
   const [archetype, setArchetype] = useState(deck.archetype ?? "");
   const isSaving = fetcher.state !== "idle";
   const saveError = fetcher.state === "idle" && fetcher.data?.ok === false ? fetcher.data.error : null;
+  const saveField = fetcher.state === "idle" && fetcher.data?.ok === false ? fetcher.data.field : undefined;
+  const saveFieldErrors =
+    saveField === "format" && saveError !== null
+      ? { format: saveError }
+      : saveField === "rulesetId" && saveError !== null
+        ? { rulesetId: saveError }
+        : saveField === "rulesetLabel" && saveError !== null
+          ? { rulesetLabel: saveError }
+          : {};
 
   return (
     <fetcher.Form
@@ -336,6 +422,19 @@ function DeckForm({
       <Field htmlFor="deck-name" label="Deck name">
         <Input defaultValue={deck.name} id="deck-name" name="name" />
       </Field>
+      <p className="text-sm text-content-subtle">
+        {rulesetLabel(deck.ruleset)}
+        {deck.format !== null ? ` · ${deck.format}` : ""}
+      </p>
+      <DeckMetadataFields
+        candidateFormats={candidateFormats}
+        currentWindow={currentFormatWindow}
+        defaultFormat={deck.format}
+        defaultRuleset={deck.ruleset}
+        disabled={isSaving}
+        existingFormat={deck.format}
+        fieldErrors={saveFieldErrors}
+      />
       {currentVersion ? (
         <div>
           <p className="mb-2 text-sm font-medium text-content-secondary">Card preview</p>
@@ -357,7 +456,7 @@ function DeckForm({
       <Field htmlFor="deck-archetype" label="Archetype">
         <ArchetypeSelect id="deck-archetype" onChange={setArchetype} profiles={profiles} value={archetype} />
       </Field>
-      {saveError !== null ? (
+      {saveError !== null && saveField === undefined ? (
         <Callout title="Couldn't save deck" variant="critical">
           {saveError}
         </Callout>

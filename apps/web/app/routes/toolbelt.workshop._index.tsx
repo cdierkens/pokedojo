@@ -2,6 +2,7 @@ import type { Deck } from "@pokedojo/types";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
 import { FormatWindowQueriesLayer, SyncedLogStoreLive, WorkspaceStoreLive } from "@pokedojo/db";
+import { rulesetLabel } from "@pokedojo/logic";
 import { Button, Callout, ConfirmDialog, EmptyState, Field, Input } from "@pokedojo/ui";
 import { Effect, Schema } from "effect";
 import { Hammer, Plus, Trash2 } from "lucide-react";
@@ -67,10 +68,11 @@ export async function action({ request }: ActionFunctionArgs) {
         input.right.ruleset === "__open"
           ? { id: input.right.rulesetId ?? "", label: input.right.rulesetLabel ?? "" }
           : { id: input.right.ruleset ?? "standard", label: null };
-      const format =
-        input.right.format === "__custom"
-          ? input.right.customFormat ?? ""
-          : input.right.format;
+      const isCustomFormat = input.right.format === "__custom";
+      const format = isCustomFormat ? input.right.customFormat ?? "" : input.right.format;
+      if (isCustomFormat && (input.right.customFormat ?? "").trim() === "") {
+        return respond(failure("invalid", "Enter a format window, or choose Not set.", "format"));
+      }
       const result = await runMutation(
         uid,
         createDeckWithMetadata({
@@ -304,7 +306,11 @@ function DeckRow({ deck, onDelete }: { readonly deck: Deck; readonly onDelete: (
     <li className="group flex items-center justify-between rounded-xl border border-border/50 bg-surface-raised p-4 hover:border-brand/50 transition-colors">
       <Link className="flex-1 min-w-0" to={`/toolbelt/workshop/${deck.id}`}>
         <h2 className="font-semibold group-hover:text-brand transition-colors truncate">{deck.name}</h2>
-        <p className="text-sm text-content-subtle mt-1">Updated {new Date(deck.updatedAt).toLocaleString()}</p>
+        <p className="text-sm text-content-subtle mt-1">
+          {rulesetLabel(deck.ruleset)}
+          {deck.format !== null ? ` · ${deck.format}` : ""}
+        </p>
+        <p className="text-xs text-content-subtle mt-1">Updated {new Date(deck.updatedAt).toLocaleString()}</p>
       </Link>
       <Button
         aria-label={`Delete ${deck.name}`}

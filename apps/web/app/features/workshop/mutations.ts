@@ -14,13 +14,16 @@ import { battleLogKey } from "@pokedojo/db";
 import {
   collectOpponentCardNames,
   collectPlayerNames,
+  decklistsEqual,
   deriveGameSummary,
   detectOpponentArchetype,
   detectPlayers,
   parseBattleLog,
   parseDecklist,
   resolveCreateDeckMetadata,
+  resolveEditDeckMetadata,
   resolveLineage,
+  serializeDecklist,
   SyncedLogStore,
   SyncedLogStoreError,
   toDecklist,
@@ -54,8 +57,15 @@ export interface ExportBundleData {
 export interface SaveDeckInput {
   readonly archetype: string;
   readonly decklistText: string;
+  readonly metadata?: SaveDeckMetadataInput;
   readonly name: string;
   readonly notes: string;
+}
+
+export interface SaveDeckMetadataInput {
+  readonly currentWindow: FormatWindowDoc | null;
+  readonly format: string;
+  readonly ruleset: RulesetWriteInput;
 }
 
 /** The target deck or game is not in this workspace. */
@@ -198,33 +208,63 @@ export const deleteGame = (
     yield* deleteGameAndRecord(game.id);
   });
 
-/** Records a new version from the pasted decklist and points the deck at it. */
+/**
+ * Updates a deck from the pasted decklist. A decklist change records exactly
+ * one new version; an unchanged decklist updates metadata only.
+ */
 export const saveDeck = (
   deckId: string,
   input: SaveDeckInput,
-): Effect.Effect<Deck, WorkshopNotFoundError | WorkspaceStoreError, WorkspaceStore> =>
+): Effect.Effect<
+  Deck,
+  FormatNotAllowedError | InvalidFormatWindowError | InvalidRulesetError | WorkshopNotFoundError | WorkspaceStoreError,
+  WorkspaceStore
+> =>
   Effect.gen(function* () {
     const store = yield* WorkspaceStore;
     const deckOpt = yield* store.getDeck(deckId);
     if (Option.isNone(deckOpt)) return yield* new WorkshopNotFoundError({ id: deckId, kind: "deck" });
+    const previous = deckOpt.value;
+
+    const metadata =
+      input.metadata === undefined
+        ? { format: previous.format, ruleset: previous.ruleset }
+        : yield* resolveEditDeckMetadata({
+            currentWindow: input.metadata.currentWindow,
+            deck: previous,
+            format: input.metadata.format,
+            ruleset: input.metadata.ruleset,
+          });
+
+    const incomingDecklist = toDecklist(parseDecklist(input.decklistText));
+    const currentVersion = Option.getOrNull(yield* store.getDeckVersion(previous.currentVersionId));
+    const currentDecklist = currentVersion?.decklist ?? { sections: [] };
+    // Compare against the same parser round trip the textarea uses, so stored
+    // lines the parser cannot represent do not masquerade as a decklist edit.
+    const roundTripped = toDecklist(parseDecklist(serializeDecklist(currentDecklist)));
+    const decklistChanged = !decklistsEqual(roundTripped, incomingDecklist);
     const savedAt = yield* now;
-    const versionId = yield* mintId("version");
+    const versionId = decklistChanged ? yield* mintId("version") : previous.currentVersionId;
     const archetype = input.archetype.trim();
     const deck: Deck = {
-      ...deckOpt.value,
+      ...previous,
+      ...metadata,
       archetype: archetype.length > 0 ? archetype : null,
       currentVersionId: versionId,
       name: deckName(input.name),
       notes: input.notes,
       updatedAt: savedAt,
     };
-    yield* store.saveDeckVersion({
-      changeNote: "browser workshop save",
-      createdAt: savedAt,
-      deckId,
-      decklist: toDecklist(parseDecklist(input.decklistText)),
-      id: versionId,
-    });
+
+    if (decklistChanged) {
+      yield* store.saveDeckVersion({
+        changeNote: "browser workshop save",
+        createdAt: savedAt,
+        deckId,
+        decklist: incomingDecklist,
+        id: versionId,
+      });
+    }
     yield* store.saveDeck(deck);
     return deck;
   });

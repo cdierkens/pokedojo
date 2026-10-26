@@ -45,9 +45,9 @@ const uniqueLabels = (values: readonly (null | string)[]): string[] => {
 };
 
 /**
- * Ruleset and format fields shared by the create form and, later, the deck
- * header. Domain options come from `@pokedojo/types`; the client never imports
- * the decklist-tools catalog.
+ * Ruleset and format fields shared by the create form and the deck header.
+ * Domain options come from `@pokedojo/types`; the client never imports the
+ * decklist-tools catalog.
  */
 export function DeckMetadataFields({
   candidateFormats = [],
@@ -234,6 +234,7 @@ export function DeckMetadataFields({
             name="customFormat"
             onChange={(event) => setCustomFormat(event.target.value)}
             placeholder="TEF-30C"
+            required
             value={customFormat}
           />
         </Field>
