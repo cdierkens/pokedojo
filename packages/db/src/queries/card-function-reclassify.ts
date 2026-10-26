@@ -1,7 +1,7 @@
-import type { Format } from "@pokedojo/logic";
+import type { Ruleset } from "@pokedojo/logic";
 import type { CardFunctionEntry } from "@pokedojo/types";
 
-import { FormatNotPopulatedError, POPULATED_FORMATS } from "@pokedojo/logic";
+import { POPULATED_RULESETS, RulesetNotPopulatedError } from "@pokedojo/logic";
 import { Data, Effect } from "effect";
 
 import type { CardFunctionClassifier } from "./card-function-classifier.js";
@@ -9,7 +9,7 @@ import type { CardFunctionClassifier } from "./card-function-classifier.js";
 import { MANUAL_FUNCTION_SEED } from "../seed/card-functions-manual.js";
 
 /**
- * Force reclassification of a format's legal card pool.
+ * Force reclassification of a ruleset's legal card pool.
  *
  * Upserts the manual ground-truth seed, then reclassifies every legal card
  * with the current prompt in bounded-concurrency batches. This is the
@@ -32,8 +32,8 @@ export interface ReclassifyResult {
 
 /** Minimal Firestore seam so the orchestration is testable without real Firestore. */
 export interface ReclassifyStore {
-  readonly listEmptyLegalCardIds: (format: Format) => Effect.Effect<readonly string[], BulkReclassifyError>;
-  readonly listLegalCardIds: (format: Format) => Effect.Effect<readonly string[], BulkReclassifyError>;
+  readonly listEmptyLegalCardIds: (ruleset: Ruleset) => Effect.Effect<readonly string[], BulkReclassifyError>;
+  readonly listLegalCardIds: (ruleset: Ruleset) => Effect.Effect<readonly string[], BulkReclassifyError>;
   readonly upsertSeed: (docId: string, doc: Record<string, unknown>) => Effect.Effect<void, BulkReclassifyError>;
 }
 
@@ -43,16 +43,16 @@ export class BulkReclassifyError extends Data.TaggedError("BulkReclassifyError")
 }> {}
 
 export function reclassifyPool(
-  format: Format,
+  ruleset: Ruleset,
   store: ReclassifyStore,
   classifier: CardFunctionClassifier,
   opts?: ReclassifyOptions,
-): Effect.Effect<ReclassifyResult, BulkReclassifyError | FormatNotPopulatedError> {
+): Effect.Effect<ReclassifyResult, BulkReclassifyError | RulesetNotPopulatedError> {
   const concurrency = opts?.concurrency ?? 8;
   const limit = opts?.limit ?? Number.POSITIVE_INFINITY;
 
   return Effect.gen(function* () {
-    if (!POPULATED_FORMATS.has(format)) return yield* new FormatNotPopulatedError({ format });
+    if (!POPULATED_RULESETS.has(ruleset)) return yield* new RulesetNotPopulatedError({ ruleset });
 
     yield* Effect.all(
       [...MANUAL_FUNCTION_SEED].map(([docId, seed]) => store.upsertSeed(docId, buildSeedDoc(docId, seed.entries))),
@@ -60,8 +60,8 @@ export function reclassifyPool(
     );
 
     const cardPool = yield* (opts?.onlyEmpty === true
-      ? store.listEmptyLegalCardIds(format)
-      : store.listLegalCardIds(format));
+      ? store.listEmptyLegalCardIds(ruleset)
+      : store.listLegalCardIds(ruleset));
     const cardIds = cardPool.slice(0, limit);
 
     let processed = 0;

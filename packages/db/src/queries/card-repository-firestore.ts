@@ -22,7 +22,7 @@ import type {
   SetNotFoundError,
 } from "@pokedojo/logic";
 
-import { cardDocId, CardRepository as CardRepositoryTag, FORMAT_RULES, isLegalPrinting, padLocalId, RepositoryError } from "@pokedojo/logic";
+import { cardDocId, CardRepository as CardRepositoryTag, isLegalPrinting, padLocalId, RepositoryError, RULESET_RULES } from "@pokedojo/logic";
 import { Effect, Layer } from "effect";
 
 import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
@@ -73,7 +73,7 @@ export function makeCardRepository(db: FirebaseFirestore.Firestore): CardReposit
         try: async (): Promise<readonly string[]> => {
           const snap = await db
             .collection(CARDS_COLLECTION)
-            .where("regulationMark", ">=", FORMAT_RULES.standard.regMarkMin)
+            .where("regulationMark", ">=", RULESET_RULES.standard.regMarkMin)
             .get();
 
           const names = new Set<string>();

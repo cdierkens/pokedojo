@@ -49,6 +49,7 @@ describe("runCardFunctionIndexer", () => {
     expect(report.embedded).toEqual({ added: 1, before: 2, failed: [] });
     expect(report.legalCount).toBe(3);
     expect(report.lowConfidence).toBe(4);
+    expect(report.ruleset).toBe("standard");
     expect(report.zeroEntryClassified).toBe(1);
     expect(reports).toHaveLength(1);
   });
@@ -73,9 +74,15 @@ describe("runCardFunctionIndexer", () => {
     expect(embedded).toEqual([]);
   });
 
-  it("fails fast for an unpopulated format", async () => {
+  it("fails fast for an unpopulated ruleset", async () => {
     const { deps } = makeDeps();
     const result = await Effect.runPromise(runCardFunctionIndexer("glc", deps).pipe(Effect.either));
+    expect(result._tag).toBe("Left");
+  });
+
+  it("fails fast for Unlimited because its pool is not populated", async () => {
+    const { deps } = makeDeps();
+    const result = await Effect.runPromise(runCardFunctionIndexer("unlimited", deps).pipe(Effect.either));
     expect(result._tag).toBe("Left");
   });
 });

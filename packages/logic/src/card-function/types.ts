@@ -1,6 +1,6 @@
 import type { CardFunctionEntry, CardFunctionVerb } from "@pokedojo/types";
 
-import type { Format } from "../format/format.js";
+import type { Ruleset } from "../ruleset/ruleset.js";
 
 /** The card's face — everything needed to render it like a physical card. */
 export interface CardFace {
@@ -55,10 +55,10 @@ export interface CardFunctionQuery {
   readonly facets?: FacetSpec;
   /** When true, `text` drives dense/sparse retrieval only; the parser is skipped. */
   readonly facetsMaterialized?: boolean;
-  readonly format: Format;
   /** Parser-stripped text to embed for a materialized query. Ignored before materialization. */
   readonly freeTextForVector?: string;
   readonly limit?: number;
+  readonly ruleset: Ruleset;
   readonly text?: string;
   /**
    * Facets the parser read out of `text`. Authoritative per key: a clicked

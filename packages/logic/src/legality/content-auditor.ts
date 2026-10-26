@@ -1,7 +1,7 @@
 /**
  * Content Auditor
  *
- * Audits a collection of resolved cards for format legality.
+ * Audits a collection of resolved cards for ruleset legality.
  * Composes the legality checker and reprint finder to produce
  * an actionable audit report.
  */
@@ -9,16 +9,16 @@
 import { Effect } from "effect";
 
 import type { ResolvedCard } from "../card-registry/types.js";
-import type { AuditedCard, AuditFormat, AuditReport, ReprintInfo } from "./types.js";
+import type { AuditedCard, AuditReport, AuditRuleset, ReprintInfo } from "./types.js";
 
 import { CardRepository, type RepositoryError } from "../card-registry/repository.js";
 import { checkLegality } from "./checker.js";
 import { findReprints } from "./reprint-finder.js";
 
 /**
- * Audit a list of resolved cards against a target format.
+ * Audit a list of resolved cards against a target ruleset.
  *
- * For each card that is not legal in the target format:
+ * For each card that is not legal in the target ruleset:
  * - Looks up all reprints to see if a legal alternative exists
  * - Assigns severity: "ok" (legal), "warning" (rotated but has reprint), "error" (fully rotated)
  *
@@ -26,7 +26,7 @@ import { findReprints } from "./reprint-finder.js";
  */
 export function auditCards(
   cards: readonly ResolvedCard[],
-  format: AuditFormat,
+  ruleset: AuditRuleset,
 ): Effect.Effect<AuditReport, RepositoryError, CardRepository> {
   return Effect.gen(function* () {
     const auditedCards: AuditedCard[] = [];
@@ -34,7 +34,7 @@ export function auditCards(
     for (const card of cards) {
       const result = checkLegality(card);
       const isLegal =
-        format === "standard" ? result.isStandardLegal : result.isExpandedLegal;
+        ruleset === "standard" ? result.isStandardLegal : result.isExpandedLegal;
 
       if (isLegal) {
         auditedCards.push({
@@ -49,7 +49,7 @@ export function auditCards(
         // Find reprints to determine severity
         const allReprints = yield* findReprints(card.name);
         const legalReprints: readonly ReprintInfo[] = allReprints.filter((r) =>
-          format === "standard" ? r.isStandardLegal : true,
+          ruleset === "standard" ? r.isStandardLegal : true,
         );
         const hasLegalReprint = legalReprints.length > 0;
 
@@ -75,7 +75,7 @@ export function auditCards(
 
     let summary: string;
     if (status === "pass") {
-      summary = `All ${cards.length} cards are legal in ${format}.`;
+      summary = `All ${cards.length} cards are legal in ${ruleset}.`;
     } else {
       const parts: string[] = [];
       if (errorCount > 0) parts.push(`${errorCount} fully rotated`);
@@ -83,6 +83,6 @@ export function auditCards(
       summary = `${issues.length} issue(s) found: ${parts.join(", ")}.`;
     }
 
-    return { cards: auditedCards, format, issues, status, summary };
+    return { cards: auditedCards, issues, ruleset, status, summary };
   });
 }

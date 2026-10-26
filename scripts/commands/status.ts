@@ -99,17 +99,17 @@ class IndexerReportReadError extends Data.TaggedError("IndexerReportReadError")<
 }> {}
 
 const readIndexerReport = (
-  format: string,
+  ruleset: string,
 ): Effect.Effect<IndexerReport | null, FirestoreDecodeError | IndexerReportReadError> =>
   Effect.gen(function* () {
     const snap = yield* Effect.tryPromise({
       catch: (cause) => new IndexerReportReadError({ cause }),
-      try: () => getDb().collection("indexer_reports").doc(format).get(),
+      try: () => getDb().collection("indexer_reports").doc(ruleset).get(),
     });
     if (!snap.exists) return null;
     return yield* decodeFirestoreDocOrFail(IndexerReportSchema)({
       collection: "indexer_reports",
-      docId: format,
+      docId: ruleset,
       operation: "status",
       raw: snap.data(),
     });
@@ -127,7 +127,7 @@ const formatIndexer = (report: IndexerReport | null, zeroEntryClassified: number
   if (report === null) return "card-function-indexer (standard): never run";
   const gaps = report.legalCount - (report.classified.before + report.classified.added);
   return [
-    `card-function-indexer (${report.format}): ran ${formatTimeAgo(report.ranAt)} in ${formatDuration(report.durationMs)}`,
+    `card-function-indexer (${report.ruleset}): ran ${formatTimeAgo(report.ranAt)} in ${formatDuration(report.durationMs)}`,
     `  legal ${report.legalCount} · classified +${report.classified.added} (${report.classified.failed.length} failed) · embedded +${report.embedded.added} (${report.embedded.failed.length} failed)`,
     `  unclassified ${Math.max(0, gaps)} · zero-entry ${zeroEntryClassified} · low-confidence ${report.lowConfidence}`,
   ].join("\n");

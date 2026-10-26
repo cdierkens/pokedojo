@@ -23,7 +23,7 @@ const existing = JSON.stringify({
 });
 
 describe("embeddingsObjectPath", () => {
-  it("is keyed by format", () => {
+  it("is keyed by ruleset", () => {
     expect(embeddingsObjectPath("standard")).toBe("card-embeddings/standard.json");
     expect(embeddingsObjectPath("glc")).toBe("card-embeddings/glc.json");
   });
@@ -52,7 +52,7 @@ describe("EmbeddingStore", () => {
     expect(blob.dimensions).toBe(3);
   });
 
-  it("creates the blob when appending to a missing format", async () => {
+  it("creates the blob when appending to a missing ruleset", async () => {
     const { io, objects } = makeBlobIO({});
     const store = makeEmbeddingStore(io);
     await Effect.runPromise(store.append("glc", [{ cardId: "A-001", vector: [1, 2, 3] }]));

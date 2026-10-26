@@ -1,6 +1,6 @@
 import type { Firestore } from "@google-cloud/firestore";
 
-import { FORMAT_RULES, isLegalPrinting } from "@pokedojo/logic";
+import { isLegalPrinting, RULESET_RULES } from "@pokedojo/logic";
 import { CardFunctionsSchema } from "@pokedojo/types";
 import { Effect } from "effect";
 
@@ -18,11 +18,11 @@ const wrap = (operation: string) => (cause: unknown) =>
   });
 
 export function makeFirestoreReclassifyStore(db: Firestore): ReclassifyStore {
-  const listLegalCardIds = (format: Parameters<ReclassifyStore["listLegalCardIds"]>[0]) =>
+  const listLegalCardIds = (ruleset: Parameters<ReclassifyStore["listLegalCardIds"]>[0]) =>
     Effect.tryPromise({
       catch: wrap("listLegalCardIds"),
       try: async () => {
-        const min = FORMAT_RULES[format].regMarkMin;
+        const min = RULESET_RULES[ruleset].regMarkMin;
         const col = db.collection(CARDS_COLLECTION);
         const snap = await (min === null ? col.get() : col.where("regulationMark", ">=", min).get());
         const ids: string[] = [];
@@ -30,16 +30,16 @@ export function makeFirestoreReclassifyStore(db: Firestore): ReclassifyStore {
           const data = d.data();
           const name = typeof data.name === "string" ? data.name : "";
           const regulationMark = typeof data.regulationMark === "string" ? data.regulationMark : null;
-          if (isLegalPrinting({ name, regulationMark }, format)) ids.push(d.id);
+          if (isLegalPrinting({ name, regulationMark }, ruleset)) ids.push(d.id);
         }
         return ids.sort();
       },
     });
 
   return {
-    listEmptyLegalCardIds: (format) =>
+    listEmptyLegalCardIds: (ruleset) =>
       Effect.gen(function* () {
-        const legalIds = new Set(yield* listLegalCardIds(format));
+        const legalIds = new Set(yield* listLegalCardIds(ruleset));
         const snapshot = yield* Effect.tryPromise({
           catch: wrap("listEmptyLegalCardIds"),
           try: () => db.collection(CARD_FUNCTIONS_COLLECTION).get(),

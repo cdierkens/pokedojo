@@ -19,14 +19,14 @@ function makeClassifier(reclassified: string[]): CardFunctionClassifier {
 }
 
 function makeStore(cardIds: readonly string[], emptyCardIds: readonly string[] = []) {
-  const state: { formatsRequested: string[]; seedUpserts: string[] } = { formatsRequested: [], seedUpserts: [] };
+  const state: { rulesetsRequested: string[]; seedUpserts: string[] } = { rulesetsRequested: [], seedUpserts: [] };
   const store: ReclassifyStore = {
-    listEmptyLegalCardIds: (format) => {
-      state.formatsRequested.push(`empty:${format}`);
+    listEmptyLegalCardIds: (ruleset) => {
+      state.rulesetsRequested.push(`empty:${ruleset}`);
       return Effect.succeed(emptyCardIds);
     },
-    listLegalCardIds: (format) => {
-      state.formatsRequested.push(format);
+    listLegalCardIds: (ruleset) => {
+      state.rulesetsRequested.push(ruleset);
       return Effect.succeed(cardIds);
     },
     upsertSeed: (docId) => {
@@ -38,7 +38,7 @@ function makeStore(cardIds: readonly string[], emptyCardIds: readonly string[] =
 }
 
 describe("reclassifyPool", () => {
-  it("upserts the manual seed and reclassifies every legal card in the format", async () => {
+  it("upserts the manual seed and reclassifies every legal card in the ruleset", async () => {
     const { state, store } = makeStore(["SSP-076", "TWM-130"]);
     const reclassified: string[] = [];
 
@@ -47,7 +47,7 @@ describe("reclassifyPool", () => {
     expect(result.processed).toBe(2);
     expect(result.failed).toEqual([]);
     expect(reclassified).toEqual(["SSP-076", "TWM-130"]);
-    expect(state.formatsRequested).toEqual(["standard"]);
+    expect(state.rulesetsRequested).toEqual(["standard"]);
     for (const docId of MANUAL_FUNCTION_SEED.keys()) {
       expect(state.seedUpserts).toContain(docId);
     }
@@ -73,7 +73,7 @@ describe("reclassifyPool", () => {
 
     expect(result.processed).toBe(2);
     expect(reclassified).toEqual(["B-002", "C-003"]);
-    expect(state.formatsRequested).toEqual(["empty:standard"]);
+    expect(state.rulesetsRequested).toEqual(["empty:standard"]);
   });
 
   it("continues past per-card failures and reports the failed ids", async () => {
@@ -90,12 +90,12 @@ describe("reclassifyPool", () => {
     expect(result.failed).toEqual(["B-002"]);
   });
 
-  it("fails with FormatNotPopulatedError for an unpopulated format", async () => {
+  it("fails with RulesetNotPopulatedError for an unpopulated ruleset", async () => {
     const { store } = makeStore(["A-001"]);
 
     const result = await Effect.runPromise(reclassifyPool("glc", store, makeClassifier([])).pipe(Effect.either));
 
     expect(result._tag).toBe("Left");
-    if (result._tag === "Left") expect(result.left._tag).toBe("FormatNotPopulatedError");
+    if (result._tag === "Left") expect(result.left._tag).toBe("RulesetNotPopulatedError");
   });
 });
