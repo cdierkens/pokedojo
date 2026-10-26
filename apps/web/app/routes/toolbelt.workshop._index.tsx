@@ -80,6 +80,9 @@ export async function action({ request }: ActionFunctionArgs) {
               return failure("invalid", `That file is not valid JSON (${error.message}).`);
             case "DeckVersionMigrationError":
               return failure("unprocessable", "A deck version in that backup could not be read.");
+            case "FormatNotAllowedError":
+            case "InvalidRulesetError":
+              return failure("unprocessable", error.message);
             case "ParseError":
               return failure("unprocessable", "That file is not a PokeDojo workshop backup.");
             case "SyncedLogStoreError":

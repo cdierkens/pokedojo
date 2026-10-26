@@ -103,6 +103,16 @@ const GAME: Game = {
   },
 };
 
+function runImportRejected(raw: unknown) {
+  return Effect.runPromise(
+    Effect.gen(function* () {
+      const outcome = yield* Effect.either(importBundleEffect(raw));
+      const store = yield* WorkspaceStore;
+      return { decks: yield* store.listDecks, outcome };
+    }).pipe(Effect.provide(Stores)),
+  );
+}
+
 function runImportWithRead(raw: unknown) {
   return Effect.runPromise(
     Effect.gen(function* () {
@@ -158,13 +168,45 @@ describe("importBundleEffect", () => {
 
   it("rejects a v3 bundle carrying a legacy-shaped deck before writing anything", async () => {
     const bad = { ...MODERN_BUNDLE, decks: [LEGACY_DECK] };
-    const { decks, outcome } = await Effect.runPromise(
-      Effect.gen(function* () {
-        const result = yield* Effect.either(importBundleEffect(bad));
-        const store = yield* WorkspaceStore;
-        return { decks: yield* store.listDecks, outcome: result };
-      }).pipe(Effect.provide(Stores)),
-    );
+    const { decks, outcome } = await runImportRejected(bad);
+    expect(outcome._tag).toBe("Left");
+    expect(decks).toEqual([]);
+  });
+
+  it("normalizes an open ruleset id and label on v3 import", async () => {
+    const openDeck: Deck = {
+      ...CURRENT_DECK,
+      format: null,
+      ruleset: { id: "TRIAL:X", label: " Trial X " },
+    };
+    const { deck, result } = await runImportWithRead({ ...MODERN_BUNDLE, decks: [openDeck] });
+    expect(result.decks).toBe(1);
+    expect(Option.isSome(deck)).toBe(true);
+    if (Option.isSome(deck)) {
+      expect(deck.value.ruleset).toEqual({ id: "trial:x", label: "Trial X" });
+      expect(deck.value.format).toBeNull();
+    }
+  });
+
+  it.each([
+    [
+      "a window on a known non-Standard ruleset",
+      {
+        ...CURRENT_DECK,
+        format: "TEF-30C",
+        ruleset: { id: "expanded", label: "Expanded" },
+      },
+    ],
+    [
+      "an open ruleset without a display name",
+      {
+        ...CURRENT_DECK,
+        format: null,
+        ruleset: { id: "trial", label: null },
+      },
+    ],
+  ])("rejects a v3 deck with %s before writing anything", async (_label, badDeck) => {
+    const { decks, outcome } = await runImportRejected({ ...MODERN_BUNDLE, decks: [badDeck] });
     expect(outcome._tag).toBe("Left");
     expect(decks).toEqual([]);
   });

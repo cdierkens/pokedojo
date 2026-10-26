@@ -1,5 +1,7 @@
 import type {
   DeckVersionMigrationError,
+  FormatNotAllowedError,
+  InvalidRulesetError,
   SyncedLogImportResult,
   SyncedLogStoreError,
   WorkspaceStoreError,
@@ -7,12 +9,14 @@ import type {
 import type { ParseResult } from "effect";
 
 import { battleLogKey } from "@pokedojo/db";
-import { migrateDeckVersion, SyncedLogStore, WorkspaceStore } from "@pokedojo/logic";
+import { migrateDeckVersion, SyncedLogStore, validateStoredDeckMetadata, WorkspaceStore } from "@pokedojo/logic";
 import { DeckReadSchema, DeckSchema, GameSchema } from "@pokedojo/types";
 import { Data, Effect, Schema } from "effect";
 
 export type ImportBundleError =
   | DeckVersionMigrationError
+  | FormatNotAllowedError
+  | InvalidRulesetError
   | ParseResult.ParseError
   | SyncedLogStoreError
   | WorkspaceStoreError;
@@ -76,12 +80,21 @@ export function importBundleEffect(
 ): Effect.Effect<ImportSummary, ImportBundleError, SyncedLogStore | WorkspaceStore> {
   return Effect.gen(function* () {
     const bundle = yield* Schema.decodeUnknown(ExportBundle)(raw);
+    const decks = yield* Effect.all(
+      bundle.decks.map((deck) =>
+        Effect.map(validateStoredDeckMetadata(deck), (metadata) => ({
+          ...deck,
+          ...metadata,
+        })),
+      ),
+      { concurrency: "unbounded" },
+    );
     const versions = yield* Effect.all(
       bundle.versions.map((version) => migrateDeckVersion(version)),
     );
     const store = yield* WorkspaceStore;
     const logs = yield* SyncedLogStore;
-    for (const deck of bundle.decks) {
+    for (const deck of decks) {
       yield* store.saveDeck(deck);
     }
     for (const version of versions) {
@@ -94,7 +107,7 @@ export function importBundleEffect(
       outcomes[yield* logs.importAssign(battleLogKey(game.rawLog), game)] += 1;
     }
     return {
-      decks: bundle.decks.length,
+      decks: decks.length,
       duplicates: outcomes.duplicate,
       games: outcomes.imported,
       orphaned: outcomes["deck-missing"],
