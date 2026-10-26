@@ -5,8 +5,13 @@
  */
 import type { KnownRulesetId, RulesetRef } from "@pokedojo/types";
 
-import { isKnownRulesetId, KNOWN_RULESET_IDS, KNOWN_RULESET_LABELS } from "@pokedojo/types";
-import { Data } from "effect";
+import {
+  FormatWindowLabelSchema,
+  isKnownRulesetId,
+  KNOWN_RULESET_IDS,
+  KNOWN_RULESET_LABELS,
+} from "@pokedojo/types";
+import { Data, Schema } from "effect";
 
 export const RULESETS = KNOWN_RULESET_IDS;
 export type Ruleset = KnownRulesetId;
@@ -69,8 +74,8 @@ export function legalNamesFor(cards: readonly LegalityCardInput[], ruleset: Rule
 
 /**
  * Shape-only normalization. It trims, canonicalises known ids, and preserves
- * open ids/labels; it does not reject an empty id. The deck write path adds
- * `InvalidRulesetError` validation in #501.
+ * open ids/labels; it does not reject an empty id. The deck metadata write
+ * path adds `InvalidRulesetError` validation.
  */
 export function normalizeRulesetRef(input: RulesetRefInput): RulesetRef {
   const id = input.id.trim();
@@ -90,7 +95,7 @@ export function rulesetLabel(ref: RulesetRef): string {
   return label === undefined || label === "" ? ref.id : label;
 }
 
-const FORMAT_LABEL_PATTERN = /^[A-Z0-9]{2,3}-[A-Z0-9]+$/;
+const isFormatWindowLabel = Schema.is(FormatWindowLabelSchema);
 
 /**
  * Shape-check and uppercase a set-window label. This deliberately does not
@@ -99,5 +104,5 @@ const FORMAT_LABEL_PATTERN = /^[A-Z0-9]{2,3}-[A-Z0-9]+$/;
  */
 export function normalizeFormatLabel(input: string): null | string {
   const label = input.trim().toUpperCase();
-  return FORMAT_LABEL_PATTERN.test(label) ? label : null;
+  return isFormatWindowLabel(label) ? label : null;
 }

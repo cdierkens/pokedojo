@@ -2,7 +2,7 @@ import type { Deck } from "@pokedojo/types";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
 import { FormatWindowQueriesLayer, SyncedLogStoreLive, WorkspaceStoreLive } from "@pokedojo/db";
-import { Button, Callout, ConfirmDialog, EmptyState, Input } from "@pokedojo/ui";
+import { Button, Callout, ConfirmDialog, EmptyState, Field, Input } from "@pokedojo/ui";
 import { Effect, Schema } from "effect";
 import { Hammer, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -12,11 +12,12 @@ import type { ActionResult } from "~/lib/workshop.server";
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { useAuth } from "~/features/auth/useAuth";
+import { DeckMetadataFields } from "~/features/workshop/DeckMetadataFields";
 import { importBundleEffect, parseBundleJson } from "~/features/workshop/import-bundle";
 import { ImportExportButtons } from "~/features/workshop/ImportExportButtons";
 import { InboxCallout } from "~/features/workshop/InboxCallout";
 import { countInbox, loadCurrentFormatWindow, loadDecks } from "~/features/workshop/loaders";
-import { createDeck, deleteDeck } from "~/features/workshop/mutations";
+import { createDeckWithMetadata, deleteDeck } from "~/features/workshop/mutations";
 import { useWorkspaceSession } from "~/features/workshop/useWorkspaceSession";
 import { WorkspaceGate } from "~/features/workshop/WorkspaceGate";
 import { IdentityVerifierLive } from "~/lib/auth/identity.server";
@@ -27,8 +28,13 @@ import { runLoader } from "~/lib/run-effect";
 import { authorizeMutation, decodeForm, failure, loadWorkspaceEffect, MAX_MUTATION_BODY_BYTES, respond, runMutation } from "~/lib/workshop.server";
 
 const CreateDeckSchema = Schema.Struct({
+  customFormat: Schema.optional(Schema.String),
+  format: Schema.optional(Schema.String),
   intent: Schema.Literal("create-deck"),
   name: Schema.optionalWith(Schema.String, { default: () => "" }),
+  ruleset: Schema.optional(Schema.String),
+  rulesetId: Schema.optional(Schema.String),
+  rulesetLabel: Schema.optional(Schema.String),
 });
 
 const DeleteDeckSchema = Schema.Struct({
@@ -53,10 +59,42 @@ export async function action({ request }: ActionFunctionArgs) {
 
   switch (input.right.intent) {
     case "create-deck": {
-      const result = await runMutation(uid, createDeck(input.right.name), {
-        onError: () => undefined,
-        spanName: "workshop.createDeck",
-      });
+      const currentFormatWindow = await runLoader(
+        loadCurrentFormatWindow().pipe(Effect.provide(FormatWindowQueriesLayer)),
+        { spanName: "workshop.createDeck.window" },
+      );
+      const ruleset =
+        input.right.ruleset === "__open"
+          ? { id: input.right.rulesetId ?? "", label: input.right.rulesetLabel ?? "" }
+          : { id: input.right.ruleset ?? "standard", label: null };
+      const format =
+        input.right.format === "__custom"
+          ? input.right.customFormat ?? ""
+          : input.right.format;
+      const result = await runMutation(
+        uid,
+        createDeckWithMetadata({
+          currentWindow: currentFormatWindow.window,
+          format,
+          name: input.right.name,
+          ruleset,
+        }),
+        {
+          onError: (error) => {
+            switch (error._tag) {
+              case "FormatNotAllowedError":
+              case "InvalidFormatWindowError":
+                return failure("invalid", error.message, "format");
+              case "InvalidRulesetError":
+                return failure("invalid", error.message, error.field);
+              case "SyncedLogStoreError":
+              case "WorkspaceStoreError":
+                return undefined;
+            }
+          },
+          spanName: "workshop.createDeck",
+        },
+      );
       if (result.ok) return redirect(`/toolbelt/workshop/${result.value.id}`);
       return respond(result);
     }
@@ -80,6 +118,9 @@ export async function action({ request }: ActionFunctionArgs) {
               return failure("invalid", `That file is not valid JSON (${error.message}).`);
             case "DeckVersionMigrationError":
               return failure("unprocessable", "A deck version in that backup could not be read.");
+            case "FormatNotAllowedError":
+            case "InvalidRulesetError":
+              return failure("unprocessable", error.message);
             case "ParseError":
               return failure("unprocessable", "That file is not a PokeDojo workshop backup.");
             case "SyncedLogStoreError":
@@ -126,7 +167,7 @@ export function meta() {
 }
 
 export default function WorkshopIndex() {
-  const { decks, inboxCount, sessionUid } = useLoaderData<typeof loader>();
+  const { currentFormatWindow, decks, inboxCount, sessionUid } = useLoaderData<typeof loader>();
   const [pendingDeleteId, setPendingDeleteId] = useState<null | string>(null);
   const notify = useNotify();
   const { status } = useAuth();
@@ -136,6 +177,16 @@ export default function WorkshopIndex() {
 
   const isCreating = createFetcher.state !== "idle";
   const createError = createFetcher.state === "idle" && createFetcher.data?.ok === false ? createFetcher.data.error : null;
+  const createField =
+    createFetcher.state === "idle" && createFetcher.data?.ok === false ? createFetcher.data.field : undefined;
+  const createFieldErrors =
+    createField === "format" && createError !== null
+      ? { format: createError }
+      : createField === "rulesetId" && createError !== null
+        ? { rulesetId: createError }
+        : createField === "rulesetLabel" && createError !== null
+          ? { rulesetLabel: createError }
+          : {};
 
   // Hide the deck while its delete is in flight; the list reconciles on revalidation.
   const deletingId = deleteFetcher.state !== "idle" ? deleteFetcher.formData?.get("deckId") : null;
@@ -174,21 +225,36 @@ export default function WorkshopIndex() {
         </div>
       </div>
 
-      <createFetcher.Form className="mb-8 flex gap-2" method="post">
-        <Input
-          aria-label="New deck name"
-          className="flex-1"
-          disabled={sessionStatus !== "ready"}
-          name="name"
-          placeholder="New deck name (optional)"
-          type="text"
+      <createFetcher.Form className="mb-8 rounded-xl border border-border/50 bg-surface-raised p-4" method="post">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <Field className="flex-1" htmlFor="new-deck-name" label="Deck name">
+            <Input
+              disabled={sessionStatus !== "ready" || isCreating}
+              id="new-deck-name"
+              name="name"
+              placeholder="New deck name (optional)"
+              type="text"
+            />
+          </Field>
+          <Button
+            disabled={sessionStatus !== "ready"}
+            isLoading={isCreating}
+            name="intent"
+            type="submit"
+            value="create-deck"
+          >
+            {isCreating ? null : <Plus className="h-4 w-4" />}
+            {isCreating ? "Creating…" : "New deck"}
+          </Button>
+        </div>
+        <DeckMetadataFields
+          className="mt-4"
+          currentWindow={currentFormatWindow}
+          disabled={sessionStatus !== "ready" || isCreating}
+          fieldErrors={createFieldErrors}
         />
-        <Button disabled={sessionStatus !== "ready"} isLoading={isCreating} name="intent" type="submit" value="create-deck">
-          {isCreating ? null : <Plus className="h-4 w-4" />}
-          {isCreating ? "Creating…" : "New deck"}
-        </Button>
       </createFetcher.Form>
-      {createError !== null ? (
+      {createError !== null && createField === undefined ? (
         <Callout className="mb-8" title="Couldn't create deck" variant="critical">
           {createError}
         </Callout>

@@ -48,6 +48,7 @@ const DeckReadEncodedSchema = S.Struct({
 });
 
 const isLegacyDeckFormat = S.is(LegacyDeckFormatSchema);
+const isWindowLabel = S.is(FormatWindowLabelSchema);
 
 const legacyRuleset = (format: LegacyDeckFormat): RulesetRef => ({
   id: format,
@@ -58,7 +59,9 @@ const legacyRuleset = (format: LegacyDeckFormat): RulesetRef => ({
  * Read-side deck schema. Current documents decode unchanged. A pre-ruleset
  * document with `format: standard | expanded | unlimited` maps to its ruleset
  * and `format: null`. Ambiguous documents (both fields) and documents with
- * neither field fail instead of guessing.
+ * neither field fail instead of guessing. A current document must include
+ * `format` (use `null` for not set); an absent field is malformed, not an
+ * implicit null.
  */
 export const DeckReadSchema = S.transformOrFail(DeckReadEncodedSchema, DeckSchema, {
   decode: (raw, _options, ast) => {
@@ -71,7 +74,7 @@ export const DeckReadSchema = S.transformOrFail(DeckReadEncodedSchema, DeckSchem
           new ParseResult.Type(ast, raw, "Ambiguous deck: ruleset and legacy format are both present"),
         );
       }
-      if (format === undefined || !WINDOW_LABEL_PATTERN.test(format)) {
+      if (format === undefined || !isWindowLabel(format)) {
         return Effect.fail(
           new ParseResult.Type(ast, raw, "A deck with a ruleset needs format null or a BASE-LATEST label"),
         );

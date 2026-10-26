@@ -31,7 +31,7 @@ export function Field({ children, className, description, error, htmlFor, label 
         </p>
       ) : null}
       {error ? (
-        <p className="text-xs text-status-critical" id={errorId}>
+        <p className="text-xs text-status-critical" id={errorId} role="alert">
           {error}
         </p>
       ) : null}

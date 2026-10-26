@@ -1,5 +1,5 @@
 import type { SyncedLogStoreService } from "@pokedojo/logic";
-import type { Deck, SyncedLog } from "@pokedojo/types";
+import type { Deck, FormatWindowDoc, SyncedLog } from "@pokedojo/types";
 
 import {
   InMemorySyncedLogStoreLayer,
@@ -120,12 +120,20 @@ const seed = (logs: readonly SyncedLog[]) =>
 
 const act = (
   fields: Record<string, readonly string[] | string>,
-  options: { readonly logs?: readonly SyncedLog[]; readonly profiles?: Effect.Effect<readonly never[], ProfilesDown> } = {},
+  options: {
+    readonly currentWindow?: FormatWindowDoc | null;
+    readonly logs?: readonly SyncedLog[];
+    readonly profiles?: Effect.Effect<readonly never[], ProfilesDown>;
+  } = {},
 ) =>
   Effect.runPromise(
     Effect.gen(function* () {
       yield* seed(options.logs ?? [syncedLog(KEY_A)]);
-      const result = yield* inboxAction({ form: form(fields), loadProfiles: options.profiles ?? profiles });
+      const result = yield* inboxAction({
+        currentWindow: options.currentWindow ?? null,
+        form: form(fields),
+        loadProfiles: options.profiles ?? profiles,
+      });
       const workspace = yield* WorkspaceStore;
       const store = yield* SyncedLogStore;
       const decks = yield* workspace.listDecks;
@@ -177,6 +185,7 @@ describe("inboxAction", () => {
         yield* seed([syncedLog(KEY_A, { playerName: "me" })]);
         const workspace = yield* WorkspaceStore;
         const result = yield* inboxAction({
+          currentWindow: null,
           form: form({ deckName: "Gholdengo", intent: "assign-new-deck", logKey: KEY_A }),
           loadProfiles: profiles,
         }).pipe(
@@ -202,6 +211,24 @@ describe("inboxAction", () => {
     const out = await act({ deckName: "", intent: "assign-new-deck", logKey: KEY_A });
     expect(out.decks).toHaveLength(2);
     expect(out.result).toMatchObject({ ok: true });
+  });
+
+  it("creates a Standard deck with the current window", async () => {
+    const out = await act(
+      { deckName: "Current", intent: "assign-new-deck", logKey: KEY_A },
+      {
+        currentWindow: {
+          fetchedAt: "2026-10-22T00:00:00.000Z",
+          label: "TEF-30C",
+          ruleset: { id: "standard", label: "Standard" },
+          sourceUrl: "https://limitlesstcg.com/decks",
+        },
+      },
+    );
+    expect(out.decks.find((deck) => deck.name === "Current")).toMatchObject({
+      format: "TEF-30C",
+      ruleset: { id: "standard", label: "Standard" },
+    });
   });
 
   it("dismisses rows and returns the count", async () => {
@@ -247,7 +274,11 @@ describe("inboxAction", () => {
       Effect.gen(function* () {
         yield* seed([syncedLog(KEY_A, { playerName: "me" })]);
         const store = yield* SyncedLogStore;
-        return yield* inboxAction({ form: form({ deckId: deck.id, intent: "assign", logKey: KEY_A }), loadProfiles: profiles }).pipe(
+        return yield* inboxAction({
+          currentWindow: null,
+          form: form({ deckId: deck.id, intent: "assign", logKey: KEY_A }),
+          loadProfiles: profiles,
+        }).pipe(
           Effect.provideService(SyncedLogStore, {
             ...store,
             assign: () => Effect.fail(new SyncedLogStoreError({ message: "down" })),
@@ -276,7 +307,7 @@ describe("inboxAction", () => {
       save: () => down,
     };
     const result = await Effect.runPromise(
-      inboxAction({ form: form({ intent: "dismiss", logKey: KEY_A }), loadProfiles: profiles }).pipe(
+      inboxAction({ currentWindow: null, form: form({ intent: "dismiss", logKey: KEY_A }), loadProfiles: profiles }).pipe(
         Effect.provide(Layer.merge(Layer.succeed(SyncedLogStore, broken), InMemoryWorkspaceStoreLayer)),
       ),
     );

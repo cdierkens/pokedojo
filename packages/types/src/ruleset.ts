@@ -47,8 +47,8 @@ const canonicalizeRulesetRef = (ref: {
     return { id: knownId, label: KNOWN_RULESET_LABELS[knownId] };
   }
 
-  // Open ids preserve their casing here; the deck write path lowercases and
-  // validates them when it lands in #501.
+  // Open ids preserve their casing here; the deck metadata write path in
+  // `@pokedojo/logic` lowercases and validates them.
   const label = ref.label?.trim();
   return { id: ref.id, label: label === undefined || label === "" ? null : label };
 };

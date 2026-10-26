@@ -59,13 +59,8 @@ export type {
 export { DeckVersionSchema } from "./deck-version.js";
 export type { DeckVersion } from "./deck-version.js";
 
-export {
-  DeckReadSchema,
-  DeckSchema,
-  FormatWindowLabelSchema,
-  LegacyDeckFormatSchema,
-} from "./deck.js";
-export type { Deck, LegacyDeckFormat } from "./deck.js";
+export { DeckReadSchema, DeckSchema, FormatWindowLabelSchema } from "./deck.js";
+export type { Deck } from "./deck.js";
 
 export {
   CardReferenceSchema,

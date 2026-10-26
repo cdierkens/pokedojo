@@ -222,6 +222,31 @@ describeEmulator("Firestore WorkspaceStore (emulator)", () => {
     }
   });
 
+  it("saves a legacy-read deck back in the current shape", async () => {
+    const store = storeFor(UID_A);
+    await db.doc(`workspaces/${UID_A}/decks/legacy-save`).set(legacyDeck("legacy-save", 100));
+
+    const loaded = await Effect.runPromise(store.getDeck("legacy-save"));
+    expect(Option.isSome(loaded)).toBe(true);
+    if (Option.isNone(loaded)) return;
+
+    await Effect.runPromise(store.saveDeck(loaded.value));
+
+    const snap = await db.doc(`workspaces/${UID_A}/decks/legacy-save`).get();
+    expect(snap.data()).toMatchObject({
+      format: null,
+      ruleset: { id: "standard", label: "Standard" },
+    });
+    expect(snap.data()?.format).not.toBe("standard");
+
+    const reread = await Effect.runPromise(store.getDeck("legacy-save"));
+    expect(Option.isSome(reread)).toBe(true);
+    if (Option.isSome(reread)) {
+      expect(reread.value.ruleset).toEqual({ id: "standard", label: "Standard" });
+      expect(reread.value.format).toBeNull();
+    }
+  });
+
   it("fails a single read of an ambiguous legacy/current deck", async () => {
     const store = storeFor(UID_A);
     await db.doc(`workspaces/${UID_A}/decks/ambiguous`).set({

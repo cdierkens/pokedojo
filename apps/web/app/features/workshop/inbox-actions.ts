@@ -1,4 +1,5 @@
 import type { ArchetypeDetectionProfile } from "@pokedojo/logic";
+import type { FormatWindowDoc } from "@pokedojo/types";
 
 import { MAX_PENDING_SYNCED_LOGS, type SyncedLogStore, type WorkspaceStore } from "@pokedojo/logic";
 import { Effect, Either, Schema } from "effect";
@@ -8,7 +9,7 @@ import type { ActionFailureReason } from "~/lib/workshop.server";
 import type { InboxDeckOption } from "./inbox-loader";
 
 import { type AssignSyncedLogOutcome, assignSyncedLogs, dismissSyncedLogs } from "./assign-synced-logs";
-import { createDeck, WorkshopNotFoundError } from "./mutations";
+import { createStandardDeck, WorkshopNotFoundError } from "./mutations";
 
 /** Inbox mutations. The route authorizes and provides the uid-scoped stores. */
 
@@ -99,6 +100,7 @@ const recoverAssign = (error: Failure) =>
     : recoverInboxUnavailable(error);
 
 export const inboxAction = <E extends Failure>(args: {
+  readonly currentWindow: FormatWindowDoc | null;
   readonly form: FormData;
   readonly loadProfiles: Effect.Effect<readonly ArchetypeDetectionProfile[], E>;
 }): Effect.Effect<InboxActionData, never, SyncedLogStore | WorkspaceStore> =>
@@ -125,7 +127,7 @@ export const inboxAction = <E extends Failure>(args: {
     return yield* Effect.gen(function* () {
       const profiles = yield* args.loadProfiles;
       if (request.intent === "assign") return yield* assignInto(request.deckId, profiles);
-      const deck = yield* createDeck(request.deckName);
+      const deck = yield* createStandardDeck(request.deckName, args.currentWindow);
       const result = yield* assignInto(deck.id, profiles);
       return result.ok ? result : { ...result, createdDeck: { id: deck.id, name: deck.name } };
     }).pipe(Effect.catchAll(recoverAssign));
