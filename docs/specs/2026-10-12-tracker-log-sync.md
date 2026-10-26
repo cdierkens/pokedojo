@@ -2,7 +2,7 @@
 
 **Date:** 2026-10-12 · **Status:** Shipped (v0.17.1) · **Scope:** `apps/web`, `packages/db`, `packages/logic`, `packages/types`
 **ADR:** [0015 — Personal tracker tokens alongside cookie identity](../adr/0015-personal-tracker-tokens.md)
-**Contract:** `ptcgl-battle-log-capture/docs/specs/2026-10-12-log-sync.md` (approved; not reopened here)
+**Contract:** `ptcgl-battle-log-tracker/docs/specs/2026-10-12-log-sync.md` (approved; not reopened here)
 **Vocabulary:** `CONTEXT.md` — Synced log, Log record, Inbox, Workspace, Game, Deck, DeckVersion
 
 ## Problem
