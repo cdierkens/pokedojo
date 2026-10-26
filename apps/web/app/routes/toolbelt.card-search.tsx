@@ -3,7 +3,7 @@ import type { LoaderFunctionArgs } from "react-router";
 
 import { CardFunctionSearch, CardFunctionSearchLive } from "@pokedojo/db";
 import { hasAnyFacet, RULESETS, shadowedKeys } from "@pokedojo/logic";
-import { Badge, Button, CardFace, EmptyState, FilterChip, Input, ResultCount, Select, Skeleton } from "@pokedojo/ui";
+import { Badge, Button, CardFace, EmptyState, Field, FilterChip, Input, ResultCount, Select, Skeleton } from "@pokedojo/ui";
 import { Effect } from "effect";
 import { Loader2, Search, SlidersHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -199,7 +199,7 @@ export default function CardSearchRoute() {
         </p>
       </div>
 
-      <Form className="flex flex-col gap-2 sm:flex-row" method="get" replace>
+      <Form className="flex flex-col gap-2 sm:flex-row sm:items-end" method="get" replace>
         {/* Only the clicked filters ride along. The query's own facets are dropped
             so a new search re-reads the new text, and `m`/`t`/`v` are left off
             because all three describe the parse we are about to redo. */}
@@ -227,12 +227,12 @@ export default function CardSearchRoute() {
           </Button>
         </div>
         <div className="flex gap-2">
-          <div className="w-36 shrink-0">
+          <Field className="w-36 shrink-0" htmlFor="card-search-ruleset" label="Ruleset">
             <Select
-              aria-label="Ruleset"
               className="h-12"
               defaultValue={ruleset}
               disabled={isSearching}
+              id="card-search-ruleset"
               key={ruleset}
               name="ruleset"
               onChange={(event) => {
@@ -246,7 +246,7 @@ export default function CardSearchRoute() {
                 </option>
               ))}
             </Select>
-          </div>
+          </Field>
           <Button
             aria-label={chips.length > 0 ? `Filters, ${chips.length} active` : "Filters"}
             className="h-12 flex-1 gap-2 sm:flex-none"
