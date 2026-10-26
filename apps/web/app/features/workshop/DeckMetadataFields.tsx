@@ -89,6 +89,7 @@ export function DeckMetadataFields({
     formatValue === "" || formatValue === CUSTOM_FORMAT || formatOptions.includes(formatValue)
       ? formatValue
       : "";
+  const customFormatVisible = formatChoice === CUSTOM_FORMAT && !knownNonStandard;
   const orphanedRulesetError =
     rulesetChoice === OPEN_RULESET ? undefined : fieldErrors.rulesetId ?? fieldErrors.rulesetLabel;
   const formatDescription = knownNonStandard
@@ -100,7 +101,7 @@ export function DeckMetadataFields({
         : "Advisory set window; never a legality check.";
 
   const changeRuleset = (next: string) => {
-    const currentFormat = formatChoice === CUSTOM_FORMAT ? customFormat : formatChoice;
+    const currentFormat = safeFormatValue === CUSTOM_FORMAT ? customFormat : safeFormatValue;
     const nextFormat =
       next === OPEN_RULESET
         ? currentFormat.trim() === ""
@@ -160,7 +161,7 @@ export function DeckMetadataFields({
 
         <Field
           description={formatDescription}
-          error={formatChoice === CUSTOM_FORMAT ? undefined : fieldErrors.format}
+          error={customFormatVisible ? undefined : fieldErrors.format}
           htmlFor={`${idPrefix}-format`}
           label="Format"
         >
@@ -218,7 +219,7 @@ export function DeckMetadataFields({
         </div>
       ) : null}
 
-      {formatChoice === CUSTOM_FORMAT && !knownNonStandard ? (
+      {customFormatVisible ? (
         <Field
           className="mt-3"
           description="A BASE-LATEST label, e.g. TEF-30C."

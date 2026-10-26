@@ -8,7 +8,7 @@ import {
   TrackerTokenStoreLive,
   WorkspaceStoreLive,
 } from "@pokedojo/db";
-import { Effect, Layer, Option } from "effect";
+import { Cause, Effect, Layer, Option } from "effect";
 import { data, useLoaderData } from "react-router";
 
 import type { WorkspaceLoad } from "~/lib/workshop.server";
@@ -17,7 +17,7 @@ import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { inboxAction, inboxActionStatus, inboxFailure, recoverInboxUnavailable } from "~/features/workshop/inbox-actions";
 import { EMPTY_INBOX, type InboxData, loadInbox } from "~/features/workshop/inbox-loader";
 import { InboxPage } from "~/features/workshop/InboxPage";
-import { loadCurrentFormatWindow } from "~/features/workshop/loaders";
+import { type CurrentFormatWindow, loadCurrentFormatWindow } from "~/features/workshop/loaders";
 import { useWorkspaceSession } from "~/features/workshop/useWorkspaceSession";
 import { getVerifiedIdentityStrict, IdentityVerifierLive } from "~/lib/auth/identity.server";
 import { requireFlag } from "~/lib/feature-flags.server";
@@ -40,10 +40,22 @@ export async function action({ request }: ActionFunctionArgs) {
     return data(refused, { status: inboxActionStatus(refused) });
   }
   const form = await request.formData();
-  const currentFormatWindow = await runLoader(
-    loadCurrentFormatWindow().pipe(Effect.provide(FormatWindowQueriesLayer)),
-    { spanName: "workshop.inbox.window" },
-  );
+  const missingWindow: CurrentFormatWindow = { status: "missing", window: null };
+  const currentFormatWindow =
+    form.get("intent") === "assign-new-deck"
+      ? await runLoader(
+          loadCurrentFormatWindow().pipe(
+            Effect.provide(FormatWindowQueriesLayer),
+            Effect.catchAllCause((cause) =>
+              Effect.as(
+                Effect.logWarning(`workshop: current format window unavailable: ${Cause.pretty(cause)}`),
+                missingWindow,
+              ),
+            ),
+          ),
+          { spanName: "workshop.inbox.window" },
+        )
+      : missingWindow;
   const result = await runAction(
     inboxAction({ currentWindow: currentFormatWindow.window, form, loadProfiles }).pipe(
       Effect.provide(storesFor(auth.value)),

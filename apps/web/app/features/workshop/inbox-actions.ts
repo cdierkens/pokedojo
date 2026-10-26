@@ -100,7 +100,7 @@ const recoverAssign = (error: Failure) =>
     : recoverInboxUnavailable(error);
 
 export const inboxAction = <E extends Failure>(args: {
-  readonly currentWindow?: FormatWindowDoc | null;
+  readonly currentWindow: FormatWindowDoc | null;
   readonly form: FormData;
   readonly loadProfiles: Effect.Effect<readonly ArchetypeDetectionProfile[], E>;
 }): Effect.Effect<InboxActionData, never, SyncedLogStore | WorkspaceStore> =>
@@ -127,7 +127,7 @@ export const inboxAction = <E extends Failure>(args: {
     return yield* Effect.gen(function* () {
       const profiles = yield* args.loadProfiles;
       if (request.intent === "assign") return yield* assignInto(request.deckId, profiles);
-      const deck = yield* createStandardDeck(request.deckName, args.currentWindow ?? null);
+      const deck = yield* createStandardDeck(request.deckName, args.currentWindow);
       const result = yield* assignInto(deck.id, profiles);
       return result.ok ? result : { ...result, createdDeck: { id: deck.id, name: deck.name } };
     }).pipe(Effect.catchAll(recoverAssign));
