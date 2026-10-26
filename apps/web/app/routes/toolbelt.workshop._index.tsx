@@ -1,7 +1,7 @@
 import type { Deck } from "@pokedojo/types";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
-import { SyncedLogStoreLive } from "@pokedojo/db";
+import { FormatWindowQueriesLayer, SyncedLogStoreLive, WorkspaceStoreLive } from "@pokedojo/db";
 import { Button, Callout, ConfirmDialog, EmptyState, Input } from "@pokedojo/ui";
 import { Effect, Schema } from "effect";
 import { Hammer, Plus, Trash2 } from "lucide-react";
@@ -15,15 +15,16 @@ import { useAuth } from "~/features/auth/useAuth";
 import { importBundleEffect, parseBundleJson } from "~/features/workshop/import-bundle";
 import { ImportExportButtons } from "~/features/workshop/ImportExportButtons";
 import { InboxCallout } from "~/features/workshop/InboxCallout";
-import { countInbox, loadDecks } from "~/features/workshop/loaders";
+import { countInbox, loadCurrentFormatWindow, loadDecks } from "~/features/workshop/loaders";
 import { createDeck, deleteDeck } from "~/features/workshop/mutations";
 import { useWorkspaceSession } from "~/features/workshop/useWorkspaceSession";
 import { WorkspaceGate } from "~/features/workshop/WorkspaceGate";
+import { IdentityVerifierLive } from "~/lib/auth/identity.server";
 import { isEnabled } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { useNotify } from "~/lib/notify";
 import { runLoader } from "~/lib/run-effect";
-import { authorizeMutation, decodeForm, failure, loadWorkspace, MAX_MUTATION_BODY_BYTES, respond, runMutation } from "~/lib/workshop.server";
+import { authorizeMutation, decodeForm, failure, loadWorkspaceEffect, MAX_MUTATION_BODY_BYTES, respond, runMutation } from "~/lib/workshop.server";
 
 const CreateDeckSchema = Schema.Struct({
   intent: Schema.Literal("create-deck"),
@@ -98,15 +99,22 @@ export function ErrorBoundary() {
 }
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { data: decks, sessionUid } = await loadWorkspace(request, loadDecks, {
-    guest: [],
-    spanName: "workshop.index",
-  });
+  const [workspace, currentFormatWindow] = await runLoader(
+    Effect.all(
+      [
+        loadWorkspaceEffect(request, loadDecks, [], WorkspaceStoreLive),
+        loadCurrentFormatWindow().pipe(Effect.provide(FormatWindowQueriesLayer)),
+      ],
+      { concurrency: "unbounded" },
+    ).pipe(Effect.provide(IdentityVerifierLive)),
+    { spanName: "workshop.index" },
+  );
+  const { data: decks, sessionUid } = workspace;
   const inboxCount =
     sessionUid !== null && (await isEnabled("tracker-sync", request))
       ? await runLoader(countInbox(SyncedLogStoreLive(sessionUid)), { spanName: "workshop.index.inbox" })
       : 0;
-  return { decks, inboxCount, sessionUid };
+  return { currentFormatWindow, decks, inboxCount, sessionUid };
 }
 
 export function meta() {

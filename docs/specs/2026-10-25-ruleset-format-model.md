@@ -166,8 +166,8 @@ Add:
 - `RulesetRefSchema`: a non-empty `id`, and `label` optional/nullable,
   defaulting to `null`; decode trims and canonicalises known ids.
 - `FormatWindowDocSchema`: `{ ruleset: RulesetRef, label: string,
-  sourceUrl: string, fetchedAt: string }`, with `fetchedAt` validated as an
-  ISO-8601 instant.
+  sourceUrl: string, fetchedAt: string }`, with `fetchedAt` validated as a
+  canonical `Date.toISOString()` instant.
 - `DeckSchema` (current, strict): `Deck` with `ruleset: RulesetRef` and
   `format: string | null`.
 - `DeckReadSchema` (current or legacy): a single normalization schema, not a
@@ -620,9 +620,9 @@ result instead.
   logic. Keep candidate computation in loaders; do not import the catalog into
   client components.
 - **Current-window watermark.** The `format-window` pipeline must run after the
-  Limitless meta source. A manual run with a `since` override is the recovery
-  path if a scheduled run is missed; a skipped run must not clear the last good
-  document.
+  Limitless meta source. A plain manual run is the recovery path if a scheduled
+  run is missed; it re-reads the latest rows. A skipped run must not clear the
+  last good document.
 
 ### Sources
 

@@ -80,6 +80,9 @@ export type {
   DecklistSection,
 } from "./decklist.js";
 
+export { FormatWindowDocSchema } from "./format-window.js";
+export type { FormatWindowDoc } from "./format-window.js";
+
 export {
   GAME_ACTION_KINDS,
   GAME_EVENT_KINDS,

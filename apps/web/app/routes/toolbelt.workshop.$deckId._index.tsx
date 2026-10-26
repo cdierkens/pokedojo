@@ -2,7 +2,7 @@ import type { ArchetypeProfileDoc, MatchupBaselineDoc } from "@pokedojo/db";
 import type { Deck, DeckVersion, Game } from "@pokedojo/types";
 import type { ActionFunctionArgs, FetcherWithComponents, LoaderFunctionArgs } from "react-router";
 
-import { ArchetypeProfileQueries, ArchetypeProfileQueriesLayer, MatchupBaselineQueries, MatchupBaselineQueriesLayer } from "@pokedojo/db";
+import { ArchetypeProfileQueries, ArchetypeProfileQueriesLayer, FormatWindowQueriesLayer, MatchupBaselineQueries, MatchupBaselineQueriesLayer } from "@pokedojo/db";
 import { buildMatchupDossier, resolveLineage, serializeDecklist } from "@pokedojo/logic";
 import { Badge, Button, Callout, ConfirmDialog, EmptyState, Field, Input, Textarea } from "@pokedojo/ui";
 import { Effect, Schema } from "effect";
@@ -17,7 +17,7 @@ import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { DeckList } from "~/features/decklist";
 import { AddGameForm } from "~/features/workshop/AddGameForm";
 import { ArchetypeSelect } from "~/features/workshop/ArchetypeSelect";
-import { loadDeckDetail } from "~/features/workshop/loaders";
+import { loadCurrentFormatWindow, loadDeckDetail } from "~/features/workshop/loaders";
 import { MatchupTable } from "~/features/workshop/MatchupTable";
 import { addGame, confirmOpponentArchetype, deleteGame, saveDeck } from "~/features/workshop/mutations";
 import { useWorkspaceSession } from "~/features/workshop/useWorkspaceSession";
@@ -142,19 +142,25 @@ export function ErrorBoundary() {
 
 export async function loader({ params, request }: LoaderFunctionArgs) {
   const deckId = params.deckId ?? "";
-  const { baselines, profiles } = await runLoader(
-    Effect.gen(function* () {
-      const profileQueries = yield* ArchetypeProfileQueries;
-      const profiles = yield* profileQueries.listAll();
-      const baselineQueries = yield* MatchupBaselineQueries;
-      const baselineLists = yield* Effect.all(
-        profiles.map((profile) => baselineQueries.listForArchetype(profile.archetype)),
-        { concurrency: 4 },
-      );
-      return { baselines: baselineLists.flat(), profiles };
-    }).pipe(
-      Effect.provide(ArchetypeProfileQueriesLayer),
-      Effect.provide(MatchupBaselineQueriesLayer),
+  const [{ baselines, profiles }, currentFormatWindow] = await runLoader(
+    Effect.all(
+      [
+        Effect.gen(function* () {
+          const profileQueries = yield* ArchetypeProfileQueries;
+          const profiles = yield* profileQueries.listAll();
+          const baselineQueries = yield* MatchupBaselineQueries;
+          const baselineLists = yield* Effect.all(
+            profiles.map((profile) => baselineQueries.listForArchetype(profile.archetype)),
+            { concurrency: 4 },
+          );
+          return { baselines: baselineLists.flat(), profiles };
+        }).pipe(
+          Effect.provide(ArchetypeProfileQueriesLayer),
+          Effect.provide(MatchupBaselineQueriesLayer),
+        ),
+        loadCurrentFormatWindow().pipe(Effect.provide(FormatWindowQueriesLayer)),
+      ],
+      { concurrency: "unbounded" },
     ),
     { spanName: "workshop.deck.meta" },
   );
@@ -162,7 +168,7 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     guest: null,
     spanName: "workshop.deck",
   });
-  return { baselines, detail, profiles, sessionUid };
+  return { baselines, currentFormatWindow, detail, profiles, sessionUid };
 }
 
 export function meta() {

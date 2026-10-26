@@ -58,6 +58,10 @@ export { BeltNotFoundError, DojoQueries, KataNotFoundError } from './queries/doj
 export type { DojoQueryError } from './queries/dojo.js';
 export { classifyFirestoreError, FirestoreConnectionError, FirestorePermissionError, FirestoreUnknownError } from './queries/errors.js';
 export type { FirestoreInfraError } from './queries/errors.js';
+export { FormatWindowQueriesLayer, FormatWindowQueriesLive, makeFormatWindowQueries } from './queries/format-windows-firestore.js';
+export { InMemoryFormatWindowQueriesLayer, makeInMemoryFormatWindowQueries } from './queries/format-windows-in-memory.js';
+export type { FormatWindowLookup } from './queries/format-windows-in-memory.js';
+export { FormatWindowQueries } from './queries/format-windows.js';
 export { GlossaryQueriesLayer, GlossaryQueriesLive } from './queries/glossary-firestore.js';
 export { GlossaryNotFoundError, GlossaryQueries } from './queries/glossary.js';
 export type { GlossaryQueryError, GlossaryWriteError, ListOptions, SearchOptions } from './queries/glossary.js';

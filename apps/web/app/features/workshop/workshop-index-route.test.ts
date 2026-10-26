@@ -8,7 +8,7 @@ import {
   SyncedLogStoreError,
   WorkspaceStore,
 } from "@pokedojo/logic";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Option } from "effect";
 import { RouterContextProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -46,6 +46,9 @@ vi.mock("@pokedojo/db", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@pokedojo/db")>();
   return {
     ...actual,
+    FormatWindowQueriesLayer: Layer.succeed(actual.FormatWindowQueries, {
+      getCurrent: () => Effect.succeed(Option.none()),
+    }),
     SyncedLogStoreLive: (uid: string) => {
       syncedLogReads(uid);
       return uid === "broken"
@@ -127,7 +130,11 @@ afterEach(() => {
 
 describe("/toolbelt/workshop loader", () => {
   it("counts the Inbox for a signed-in user", async () => {
-    expect(await load({ cookie: "user:u1" })).toMatchObject({ inboxCount: 2, sessionUid: "u1" });
+    expect(await load({ cookie: "user:u1" })).toMatchObject({
+      currentFormatWindow: { status: "missing", window: null },
+      inboxCount: 2,
+      sessionUid: "u1",
+    });
   });
 
   it("skips the count when the flag is off", async () => {

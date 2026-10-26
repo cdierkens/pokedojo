@@ -1,10 +1,11 @@
-import type { Deck, DeckVersion, Game, SyncedLog } from "@pokedojo/types";
+import type { Deck, DeckVersion, FormatWindowDoc, Game, SyncedLog } from "@pokedojo/types";
 
+import { FirestoreUnknownError, InMemoryFormatWindowQueriesLayer } from "@pokedojo/db";
 import { InMemorySyncedLogStoreLayer, InMemoryWorkspaceStoreLayer, SyncedLogStore, SyncedLogStoreError, WorkspaceStore } from "@pokedojo/logic";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Logger, LogLevel, Option } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { countInbox, loadDeckDetail, loadDecks, loadGameReview } from "./loaders";
+import { countInbox, loadCurrentFormatWindow, loadDeckDetail, loadDecks, loadGameReview } from "./loaders";
 
 const RAW_LOG = `Setup
 Opponent chose tails for the opening coin flip.
@@ -95,6 +96,60 @@ const seeded = Effect.gen(function* () {
 
 const run = <A, E>(program: Effect.Effect<A, E, WorkspaceStore>) =>
   Effect.runPromise(seeded.pipe(Effect.andThen(program), Effect.provide(InMemoryWorkspaceStoreLayer)));
+
+const WINDOW: FormatWindowDoc = {
+  fetchedAt: "2026-10-22T00:00:00.000Z",
+  label: "TEF-30C",
+  ruleset: { id: "standard", label: "Standard" },
+  sourceUrl: "https://limitlesstcg.com/decks",
+};
+
+describe("loadCurrentFormatWindow", () => {
+  it("returns the current window and its status", async () => {
+    const result = await Effect.runPromise(
+      loadCurrentFormatWindow(new Date("2026-10-24T00:00:00.000Z")).pipe(
+        Effect.provide(InMemoryFormatWindowQueriesLayer(() => Effect.succeed(Option.some(WINDOW)))),
+      ),
+    );
+    expect(result).toEqual({ status: "available", window: WINDOW });
+  });
+
+  it("returns missing when the document is absent", async () => {
+    const result = await Effect.runPromise(
+      loadCurrentFormatWindow(new Date("2026-10-24T00:00:00.000Z")).pipe(
+        Effect.provide(InMemoryFormatWindowQueriesLayer()),
+      ),
+    );
+    expect(result).toEqual({ status: "missing", window: null });
+  });
+
+  it("degrades to missing and warns when the query fails", async () => {
+    const logs: string[] = [];
+    const logger = Logger.make(({ logLevel, message }) => {
+      if (logLevel._tag === "Warning") logs.push(String(message));
+    });
+    const result = await Effect.runPromise(
+      loadCurrentFormatWindow(new Date("2026-10-24T00:00:00.000Z")).pipe(
+        Effect.provide(InMemoryFormatWindowQueriesLayer(() =>
+          Effect.fail(new FirestoreUnknownError("formatWindow.getCurrent", new Error("down"))),
+        )),
+        Logger.withMinimumLogLevel(LogLevel.Warning),
+        Effect.provide(Logger.replace(Logger.defaultLogger, logger)),
+      ),
+    );
+    expect(result).toEqual({ status: "missing", window: null });
+    expect(logs.some((line) => line.includes("current format window unavailable"))).toBe(true);
+  });
+
+  it("keeps a stale window selectable", async () => {
+    const result = await Effect.runPromise(
+      loadCurrentFormatWindow(new Date("2026-11-10T00:00:00.000Z")).pipe(
+        Effect.provide(InMemoryFormatWindowQueriesLayer(() => Effect.succeed(Option.some(WINDOW)))),
+      ),
+    );
+    expect(result).toEqual({ status: "stale", window: WINDOW });
+  });
+});
 
 describe("loadDecks", () => {
   it("lists every deck, newest first", async () => {
