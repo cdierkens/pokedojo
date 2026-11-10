@@ -311,6 +311,83 @@ describe("card-normalizer pass", () => {
     expect(result.filter((r) => r.collection === "cards")).toHaveLength(2);
   });
 
+  it("skips rows for tcgdex ids that were retired upstream", async () => {
+    const retiredSet = makeSetRow({
+      metadata: {
+        cardCount: 30,
+        contentType: "set",
+        era: "swsh",
+        liveCode: "SIT:TG",
+        name: "Silver Tempest Trainer Gallery",
+        paddingWidth: 3,
+        releaseDate: "2022-11-11",
+        tcgdexId: "swsh12.5tg",
+      },
+      row_id: "tcgdex:set:swsh12.5tg:run1",
+      source_item_id: "set:swsh12.5tg",
+      title: "Silver Tempest Trainer Gallery",
+    });
+    const retiredCard = makeCardRow({
+      metadata: {
+        attacks: [{ damage: "30", name: "Gnaw" }],
+        category: "Pokemon",
+        hp: 60,
+        liveCode: "SIT:TG",
+        localId: "TG01",
+        name: "Heracross",
+        setId: "swsh12.5tg",
+        setName: "Silver Tempest Trainer Gallery",
+        types: ["Fire"],
+      },
+      row_id: "tcgdex:swsh12.5tg-TG01:run1",
+      source_item_id: "swsh12.5tg-TG01",
+      title: "Heracross",
+    });
+
+    const result = await Effect.runPromise(normalizePass.execute([retiredSet, retiredCard, makeCardRow()], STUB_CTX));
+
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({ collection: "cards", setId: "sv08" });
+  });
+
+  it("does not treat a retired set row and its replacement as a live-code collision", async () => {
+    const retiredSet = makeSetRow({
+      metadata: {
+        cardCount: 30,
+        contentType: "set",
+        era: "swsh",
+        liveCode: "SIT:TG",
+        name: "Silver Tempest Trainer Gallery",
+        paddingWidth: 3,
+        releaseDate: "2022-11-11",
+        tcgdexId: "swsh12.5tg",
+      },
+      row_id: "tcgdex:set:swsh12.5tg:run1",
+      source_item_id: "set:swsh12.5tg",
+      title: "Silver Tempest Trainer Gallery",
+    });
+    const replacementSet = makeSetRow({
+      metadata: {
+        cardCount: 30,
+        contentType: "set",
+        era: "swsh",
+        liveCode: "SIT:TG",
+        name: "Silver Tempest Trainer Gallery",
+        paddingWidth: 3,
+        releaseDate: "2022-11-11",
+        tcgdexId: "swsh12tg",
+      },
+      row_id: "tcgdex:set:swsh12tg:run1",
+      source_item_id: "set:swsh12tg",
+      title: "Silver Tempest Trainer Gallery",
+    });
+
+    const result = await Effect.runPromise(normalizePass.execute([retiredSet, replacementSet], STUB_CTX));
+
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({ collection: "sets", tcgdexId: "swsh12tg" });
+  });
+
   it("skips rows with incomplete metadata", async () => {
     const items = [
       makeCardRow({ metadata: { name: "Incomplete" } }), // missing localId, liveCode, etc.
