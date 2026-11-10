@@ -17,6 +17,8 @@ export type SetCatalogQueryError = FirestoreDecodeError | FirestoreInfraError;
 export interface SetDoc {
   readonly cardCount: number;
   readonly era: string;
+  /** Firestore document id — the key to delete when a set is retired. */
+  readonly id: string;
   readonly liveCode: string;
   readonly name: string;
   readonly paddingWidth: number;
