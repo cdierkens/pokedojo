@@ -8,13 +8,14 @@ describe("card-normalizer pipeline input query", () => {
     expect(query.source).toBe("tcgdex");
   });
 
-  it("requests enough rows to cover a full new set without truncation", () => {
+  it("requests enough rows to cover a full catalog refresh without truncation", () => {
     // The TransformerBQReader defaults to LIMIT 100. A new set can be ~300
-    // cards, and a new series (e.g. the Mega Evolution series) can land ~1000
-    // rows in a single day. If the limit truncates an incremental run, the
-    // watermark advances past the dropped rows and they are silently never
-    // projected. The pipeline must therefore request a large-enough limit.
+    // cards, a new series ~1000 rows, and a full TCGdex refresh (every set
+    // re-served after an upstream rename) reached 20,758 rows on 2026-10-02.
+    // The reader orders `ingested_at DESC` and the watermark moves to the
+    // newest row read, so anything past the limit is silently never projected
+    // — the exact coverage gap this pipeline exists to fix.
     const query = makeCardNormalizerPipeline().inputQuery({});
-    expect(query.limit).toBeGreaterThanOrEqual(5000);
+    expect(query.limit).toBeGreaterThanOrEqual(25000);
   });
 });

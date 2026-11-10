@@ -15,12 +15,13 @@ export function makeCardNormalizerPipeline(sink?: PipelineSink): Pipeline {
   return {
     description: "Normalize TCGdex cards and sets into Firestore read models",
     inputQuery: (params) => ({
-      // The TransformerBQReader defaults to LIMIT 100. A new set can be ~300
-      // cards, and a new series (e.g. the Mega Evolution series) can land
-      // ~1000 rows in a single day. If the limit truncates an incremental run,
-      // the watermark advances past the dropped rows and they are silently
-      // never projected — the exact coverage gap this pipeline exists to fix.
-      limit: 5000,
+      // The TransformerBQReader defaults to LIMIT 100, and reads ordered by
+      // `ingested_at DESC`, advancing the watermark to the newest row read —
+      // any row past the limit is silently never projected. A new set can be
+      // ~300 cards, a new series ~1000 rows, and a full TCGdex refresh (every
+      // set re-served after an upstream rename) reached 20,758 rows on
+      // 2026-10-02. Size the window for a whole-catalog refresh, not one set.
+      limit: 25000,
       since: typeof params.since === "string" ? params.since : undefined,
       source: "tcgdex",
     }),
