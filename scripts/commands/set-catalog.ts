@@ -16,6 +16,7 @@ import { SetCatalogQueries, SetCatalogQueriesLayer } from "@pokedojo/db";
 import {
   buildSetCatalog,
   diffSetCatalog,
+  isRetiredSetId,
   renderSetCatalogModule,
   selfHostedSetIdsFromCoverage,
   SET_CATALOG,
@@ -88,7 +89,10 @@ const loadCoverage = (localPath: Option.Option<string>): Effect.Effect<unknown, 
     );
   });
 
-export const setCatalogCommand = Command.make("set-catalog", { check: checkFlag, coverage: coverageOption }).pipe(
+export const setCatalogCommand = Command.make("set-catalog", {
+  check: checkFlag,
+  coverage: coverageOption,
+}).pipe(
   Command.withDescription("Regenerate the committed set catalog from Firestore + the image coverage report"),
   Command.withHandler(({ check, coverage }) =>
     Effect.gen(function* () {
@@ -99,6 +103,13 @@ export const setCatalogCommand = Command.make("set-catalog", { check: checkFlag,
       const [sets, coverageRaw] = yield* Effect.all([queries.listAll(), loadCoverage(coverage)], {
         concurrency: "unbounded",
       });
+
+      const retired = sets.filter((set) => isRetiredSetId(set.tcgdexId));
+      if (retired.length > 0) {
+        console.log(`Ignoring ${retired.length} retired set id(s): ${retired.map((set) => set.tcgdexId).join(", ")}`);
+        console.log("Run `pnpm ops prune-retired-sets` to remove their documents.");
+      }
+
       const selfHosted = yield* selfHostedSetIdsFromCoverage(coverageRaw);
       const fresh = yield* buildSetCatalog(sets, selfHosted);
       const diff = diffSetCatalog(SET_CATALOG, fresh);
