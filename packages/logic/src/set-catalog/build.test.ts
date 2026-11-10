@@ -57,6 +57,28 @@ describe("buildSetCatalog", () => {
     ], new Set()));
     expect(catalog.map((s) => s.tcgdexId)).toEqual(["30th", "30th-c"]);
   });
+
+  it("drops a retired set id before indexing live codes", async () => {
+    const catalog = await Effect.runPromise(buildSetCatalog(
+      [
+        { ...SSP_DOC, liveCode: "SIT:TG", name: "Silver Tempest Trainer Gallery", tcgdexId: "swsh12.5tg" },
+        { ...SSP_DOC, liveCode: "SIT:TG", name: "Silver Tempest Trainer Gallery", tcgdexId: "swsh12tg" },
+      ],
+      new Set(),
+    ));
+    expect(catalog.map((s) => s.tcgdexId)).toEqual(["swsh12tg"]);
+  });
+
+  it("still fails when two sets that are both current share a live code", async () => {
+    const result = await Effect.runPromise(Effect.either(buildSetCatalog(
+      [
+        { ...SSP_DOC, liveCode: "SIT:TG", name: "Silver Tempest", tcgdexId: "swsh12" },
+        { ...SSP_DOC, liveCode: "SIT:TG", name: "Other Set", tcgdexId: "swsh13" },
+      ],
+      new Set(),
+    )));
+    expect(Either.isLeft(result)).toBe(true);
+  });
 });
 
 describe("diffSetCatalog", () => {

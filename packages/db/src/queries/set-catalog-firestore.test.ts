@@ -23,9 +23,9 @@ const SSP = {
 };
 
 describe("SetCatalogQueries (Firestore)", () => {
-  it("lists every set with all catalog fields", async () => {
+  it("lists every set with all catalog fields, including its document id", async () => {
     const result = await Effect.runPromise(makeSetCatalogQueries(buildMockDb([SSP])).listAll());
-    expect(result).toEqual([SSP]);
+    expect(result).toEqual([{ ...SSP, id: "doc-0" }]);
   });
 
   it("keeps a null releaseDate", async () => {

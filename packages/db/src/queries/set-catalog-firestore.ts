@@ -29,7 +29,9 @@ export const makeSetCatalogQueries = (db: FirebaseFirestore.Firestore): SetCatal
       });
       return yield* Effect.all(
         snapshot.docs.map((doc) =>
-          decodeSet({ collection: COLLECTION, docId: doc.id, operation: OPERATION, raw: doc.data() }),
+          decodeSet({ collection: COLLECTION, docId: doc.id, operation: OPERATION, raw: doc.data() }).pipe(
+            Effect.map((set) => ({ ...set, id: doc.id })),
+          ),
         ),
         { concurrency: "unbounded" },
       );

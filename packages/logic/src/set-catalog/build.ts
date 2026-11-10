@@ -3,6 +3,7 @@ import { Data, Effect } from "effect";
 import type { SetCatalogEntry } from "./types.js";
 
 import { liveAddressableSets } from "./live-addressable.js";
+import { isRetiredSetId } from "./retired-ids.js";
 
 export interface SetCatalogDiff {
   readonly added: readonly string[];
@@ -22,14 +23,24 @@ export class DuplicateLiveCodeError extends Data.TaggedError("DuplicateLiveCodeE
   }
 }
 
-/** Join Firestore set docs with the self-hosted set ids into catalog entries, sorted by liveCode. */
+/**
+ * Join Firestore set docs with the self-hosted set ids into catalog entries, sorted by liveCode.
+ *
+ * Ids in `RETIRED_SET_IDS` are dropped before live codes are indexed: TCGdex
+ * renames a set's id, the old Firestore doc keeps claiming the same Live code
+ * with no prefix relationship to its replacement, and the duplicate would
+ * otherwise trip `DuplicateLiveCodeError`. Only the committed allowlist is
+ * dropped — a set that merely went missing from an upstream response still
+ * collides loudly.
+ */
 export function buildSetCatalog(
   sets: readonly SetCatalogSource[],
   selfHostedSetIds: ReadonlySet<string>,
 ): Effect.Effect<readonly SetCatalogEntry[], DuplicateLiveCodeError> {
   return Effect.gen(function* () {
     // Mid-migration a set exists under both its live-code and tcgdexId key; they are one set.
-    const uniqueSets = [...new Map(sets.map((set) => [set.tcgdexId, set])).values()];
+    const uniqueSets = [...new Map(sets.map((set) => [set.tcgdexId, set])).values()]
+      .filter((set) => !isRetiredSetId(set.tcgdexId));
     const index = liveAddressableSets(uniqueSets);
     if (index._tag === "ambiguous") {
       return yield* Effect.fail(new DuplicateLiveCodeError({ liveCode: index.liveCode, tcgdexIds: index.tcgdexIds }));

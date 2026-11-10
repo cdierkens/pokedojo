@@ -1,4 +1,4 @@
-import { cardDocId, DEFAULT_PADDING_WIDTH, DuplicateLiveCodeError, liveAddressableSets, SET_CATALOG, tokenize } from "@pokedojo/logic";
+import { cardDocId, DEFAULT_PADDING_WIDTH, DuplicateLiveCodeError, isRetiredSetId, liveAddressableSets, SET_CATALOG, tokenize } from "@pokedojo/logic";
 /**
  * Card Normalizer Pass — transforms raw BQ card/set rows into normalized
  * Firestore-ready documents.
@@ -308,12 +308,19 @@ export const normalizePass: Pass<RawItemRow, NormalizedDoc> = {
   execute: (items, _ctx: PassContext) =>
     Effect.gen(function* () {
       const results: NormalizedDoc[] = [];
+      let retiredRows = 0;
 
       // First pass: normalize set rows, then fail on playable live-code duplicates.
       const setDocs: NormalizedSetDoc[] = [];
       for (const row of items) {
         if (row.content_type === "set") {
           const setDoc = yield* normalizeSet(row);
+          // A retired id is upstream's rename debris: projecting it recreates a
+          // live-code collision with its replacement (see RETIRED_SET_IDS).
+          if (isRetiredSetId(setDoc.tcgdexId)) {
+            retiredRows += 1;
+            continue;
+          }
           setDocs.push(setDoc);
           results.push(setDoc);
         }
@@ -323,10 +330,19 @@ export const normalizePass: Pass<RawItemRow, NormalizedDoc> = {
       // Second pass: normalize card rows by their TCGdex identity.
       for (const row of items) {
         if (row.content_type === "card") {
-          results.push(yield* normalizeCard(row));
+          const cardDoc = yield* normalizeCard(row);
+          if (isRetiredSetId(cardDoc.setId)) {
+            retiredRows += 1;
+            continue;
+          }
+          results.push(cardDoc);
         }
         // Rows of other content_types are ignored by design — the input
         // query is expected to constrain to card/set at the BQ boundary.
+      }
+
+      if (retiredRows > 0) {
+        yield* Effect.logInfo(`[card-normalizer] Skipped ${retiredRows} row(s) for retired tcgdex set ids`);
       }
 
       yield* Effect.logInfo(
