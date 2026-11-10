@@ -354,6 +354,16 @@ export const SET_CATALOG: readonly SetCatalogEntry[] = [
     tcgdexId: "ex15",
   },
   {
+    cardCount: 103,
+    era: "me",
+    liveCode: "DLR",
+    name: "Delta Reign",
+    paddingWidth: 3,
+    releaseDate: "2026-11-06",
+    selfHosted: false,
+    tcgdexId: "me06",
+  },
+  {
     cardCount: 130,
     era: "dp",
     liveCode: "DP",
@@ -874,7 +884,7 @@ export const SET_CATALOG: readonly SetCatalogEntry[] = [
     tcgdexId: "dp5",
   },
   {
-    cardCount: 8,
+    cardCount: 16,
     era: "me",
     liveCode: "MEE",
     name: "Mega Evolution Energy",
@@ -1382,6 +1392,16 @@ export const SET_CATALOG: readonly SetCatalogEntry[] = [
     releaseDate: "2022-11-11",
     selfHosted: false,
     tcgdexId: "swsh12",
+  },
+  {
+    cardCount: 30,
+    era: "swsh",
+    liveCode: "SIT:TG",
+    name: "Silver Tempest Trainer Gallery",
+    paddingWidth: 3,
+    releaseDate: "2022-11-11",
+    selfHosted: false,
+    tcgdexId: "swsh12tg",
   },
   {
     cardCount: 144,
