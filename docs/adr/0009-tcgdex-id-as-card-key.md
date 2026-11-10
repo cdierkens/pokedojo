@@ -69,3 +69,31 @@ already use TCGdex ids.
   Live ref until TCGdex normalizes `30th-c` (they already are today).
 - `refKeyFromDocId` is replaced by field reads; `card_functions.cardId` and
   `card_roles` ids change format.
+
+## Amendment — upstream set-id renames (2026-11-10)
+
+TCGdex renames set ids. On 2026-10-02 it moved the four Trainer Gallery sets
+(`swsh9.5tg` → `swsh9tg`, `swsh10.5tg` → `swsh10tg`, `swsh11.5tg` → `swsh11tg`,
+`swsh12.5tg` → `swsh12tg`) and stopped serving the old ids. The old Firestore
+docs kept claiming the same Live code with no prefix relationship, so the
+prefix rule could not resolve them and the card normalizer aborted every run
+from 2026-10-11 onward (`DuplicateLiveCodeError`, watermark frozen).
+
+`sets` is append-only, so a rename leaves a duplicate that only upstream can
+identify. The model therefore gains one explicitly derived state:
+
+- `RETIRED_SET_IDS` (`packages/logic/src/set-catalog/retired-ids.ts`) is the
+  committed, human-verified allowlist of ids TCGdex stopped serving.
+  `pnpm ops set-catalog` and the card normalizer ignore those ids, so a rename
+  never resolves silently and a re-ingest cannot resurrect the duplicate — the
+  guard still fails loudly for any collision that is not on the list.
+- `pnpm ops prune-retired-sets --confirm --set <id>` deletes the stale
+  `sets/{id}` and its `cards` (via `setId`). It requires the replacement to be
+  served upstream under the same Live code unless `--force`, and it never runs
+  from a scheduled job: an upstream rename is a reviewable event, not a signal a
+  pipeline may act on silently.
+
+The replacement set is re-projected from `raw_items` under its new id, so card
+documents move ids. References held outside Firestore (katas, scenarios,
+bookmarks) to a renamed set's card ids need re-pointing when that set is used.
+
