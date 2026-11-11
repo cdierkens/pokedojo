@@ -95,6 +95,8 @@ export interface SetAvailability {
    * reviewable fallback. Null means "no fallback — rely on the card doc".
    */
   readonly fallbackRegulationMark: null | string;
+  /** Announcement the dates were read from — provenance for a hand-curated row. */
+  readonly sourceUrl: string;
 }
 ```
 
@@ -110,6 +112,7 @@ export const SET_AVAILABILITY: readonly SetAvailability[] = [
     liveAt: "2026-11-05",
     physicalAt: "2026-11-06",
     sanctionedAt: "2026-11-20",
+    sourceUrl: "https://www.pokemon.com/us/pokemon-tcg/mega-evolution-delta-reign",
     tcgdexId: "me06",
   },
   // …
@@ -118,6 +121,10 @@ export const SET_AVAILABILITY: readonly SetAvailability[] = [
 
 Rules:
 
+- **The table is hand-curated** — one reviewed commit per set, citing the
+  announcement in `sourceUrl`. No release-calendar feed is ingested (decided
+  2026-11-10): the dates are few, change rarely, and a wrong automated parse is
+  worse than a one-line diff a reviewer can check.
 - A set **not** in the table is treated as `liveAt = physicalAt = sanctionedAt =
   setReleaseDate` — correct for everything released before the table existed,
   and explicit about the default.
@@ -210,17 +217,12 @@ both are shown (a tournament-prep product should not silently pick Live).
 
 ## Open questions (decide before implementation)
 
-1. **Where do the dates come from, operationally?** Manual table entries are
-   explicit but stale-prone. Is there a structured feed (pokemon.com release
-   calendar, Limitless) worth ingesting, or is a reviewed commit per set
-   enough? Recommendation: reviewed commit per set, one row, same as the
-   retired-id allowlist.
-2. **Who owns `fallbackRegulationMark`?** Recommendation: the set row, verified
+1. **Who owns `fallbackRegulationMark`?** Recommendation: the set row, verified
    against a printed card, and removed when TCGdex starts publishing marks.
-3. **Do we ever need a "digital-only" context?** (TCG Live exclusives, cards
+2. **Do we ever need a "digital-only" context?** (TCG Live exclusives, cards
    that never ship physically.) Out of scope here; note it before adding a
    third value.
-4. **Expanded/GLC.** They stay `regMarkMin: null`, which is coarse but separate
+3. **Expanded/GLC.** They stay `regMarkMin: null`, which is coarse but separate
    from this spec. Their availability dates would reuse the same table.
 
 ## Verification
