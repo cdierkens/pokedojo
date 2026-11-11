@@ -27,7 +27,7 @@ import { extractArticleBody, parseArticleListing } from "../tcgplayer/scraper.js
 
 // --- Constants ---
 
-const LISTING_URL = "https://infinite.tcgplayer.com/pokemon/articles";
+const LISTING_URL = "https://www.tcgplayer.com/content/pokemon/articles/";
 
 // --- Factory ---
 
@@ -41,7 +41,7 @@ export const makeTcgplayerArticleSource = (deps: {
   createWatermarkedSource({
     discoverItems: (_ctx: WatermarkedDiscoverContext<unknown>) =>
       deps.browserScraper.scrapeWithContext("tcgplayer", LISTING_URL, {
-        waitForSelector: "[data-testid='on-enter-navigate-card__base-link']",
+        waitForSelector: "[data-testid='GridCard__GridArticleCard']",
       }).pipe(
         Effect.map((result) => {
           const articles = parseArticleListing(result.html, 15);
@@ -85,7 +85,7 @@ export const makeTcgplayerArticleSource = (deps: {
           return { rowsWritten: 0, skipped: "off-topic" };
         }
 
-        const url = typeof meta.url === "string" ? meta.url : `https://infinite.tcgplayer.com/article/${unit.id}`;
+        const url = typeof meta.url === "string" ? meta.url : `https://www.tcgplayer.com/content/article/${unit.id}`;
         const publishedAt = typeof meta.publishedAt === "string" ? meta.publishedAt : new Date().toISOString().slice(0, 10);
         const category = typeof meta.category === "string" ? meta.category : "news";
 
