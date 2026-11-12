@@ -19,6 +19,7 @@ Pass `params` to customize behavior per-source:
 | Source | Supported params |
 |--------|-----------------|
 | `tcgdex` | `{ "force": true }` — ignore watermark, re-ingest all; `{ "setLimit": 5 }` — limit sets processed |
+| `limitless-matchups` | `{ "archetypes": ["dragapult-dusknoir"] }` — scrape only these slugs; omit to auto-discover every archetype on the `/decks` index |
 | All sources | `params` is passed through to discover/work phases. Most sources don't use it yet. |
 
 **Note:** There is no generic `since` or date-range param. To "backfill" a source, you typically need to clear its watermark (set last completed run's watermark to an earlier state) and re-trigger. For `tcgdex`, use `force: true`.
@@ -53,6 +54,7 @@ curl -X POST http://localhost:8080/dispatch \
 
 - `limitless-decklists`
 - `limitless-meta`
+- `limitless-matchups`
 - `limitless-tournaments`
 - `pokebeach-articles`
 - `pokemon-news`

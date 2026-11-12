@@ -769,6 +769,29 @@ export function createIngestInfra(args: {
         },
     });
 
+    new gcp.cloudscheduler.Job("limitless-matchups-daily", {
+        name: "pokedojo-limitless-matchups-daily",
+        description: "Daily Limitless matchup baselines — one page per archetype listed on the /decks index",
+        schedule: "30 11 * * *", // 11:30am UTC daily
+        timeZone: "Etc/UTC",
+        region,
+        httpTarget: {
+            uri: pulumi.interpolate`${ingestService.uri}/dispatch`,
+            httpMethod: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: Buffer.from(JSON.stringify({ source: "limitless-matchups", params: {} })).toString("base64"),
+            oidcToken: {
+                serviceAccountEmail: ingestSa.email,
+            },
+        },
+        retryConfig: {
+            retryCount: 5,
+            minBackoffDuration: "60s",
+            maxBackoffDuration: "300s",
+            maxDoublings: 3,
+        },
+    });
+
     // --- Cloud Scheduler: current Standard format window (after Limitless meta) ---
 
     new gcp.cloudscheduler.Job("format-window-weekly", {

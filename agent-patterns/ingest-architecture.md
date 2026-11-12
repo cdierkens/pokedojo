@@ -73,6 +73,7 @@ Partitioned by `ingested_at` (DAY), clustered on `source, category`.
 | `limitless-tournaments` | pokedojo-tournament-sync-daily | `limitless` | ENABLED | Official tournament metadata from limitlesstcg.com |
 | `limitless-decklists` | pokedojo-decklist-sync-daily | `limitless` | ENABLED | Decklists from official events (last 3 months) |
 | `limitless-meta` | pokedojo-limitless-meta-weekly | `limitless` | ENABLED | Meta game analysis/archetype stats |
+| `limitless-matchups` | pokedojo-limitless-matchups-daily | `limitless` | ENABLED | Per-archetype matchup win rates from the /decks index |
 | `tcgdex` | pokedojo-card-sync-daily | `tcgdex` | ENABLED | Full card database (TCGDex API → BQ + Firestore) |
 | `youtube-vods` | pokedojo-youtube-vods-daily | `youtube` | ENABLED | Tournament VOD videos from tracked channels |
 | `youtube-community` | pokedojo-youtube-community-daily | `youtube` | ENABLED | Community posts from tracked YouTube channels |
@@ -112,10 +113,11 @@ const OFFICIAL_TOURNAMENTS_URL =
 - `limitless-tournaments`: Discovers tournaments, writes standings + metadata
 - `limitless-decklists`: For each tournament, scrapes all published decklists
 - `limitless-meta`: Weekly archetype meta snapshot
+- `limitless-matchups`: Daily per-archetype matchup tables (archetypes from the /decks index)
 
-All three write to BQ with `source='limitless'` but different `category` values:
+All of them write to BQ with `source='limitless'` but different `category` values:
 - `tournament-results` — tournament standings/results
-- `meta-analysis` — individual decklists AND meta snapshots
+- `meta-analysis` — individual decklists, meta snapshots, and matchup baselines
 
 ---
 
@@ -169,7 +171,7 @@ Each upstream website gets its own Cloud Tasks queue to prevent cross-source sta
 | Queue | Sources | Rate |
 |---|---|---|
 | `pokedojo-ingest-tcgdex` | tcgdex-cards, tcgdex-sets | 2 concurrent, 1/sec |
-| `pokedojo-ingest-limitless` | limitless-tournaments, limitless-decklists, limitless-meta | 3 concurrent, 2/sec |
+| `pokedojo-ingest-limitless` | limitless-tournaments, limitless-decklists, limitless-meta, limitless-matchups | 20 concurrent, 2/sec |
 | `pokedojo-ingest-youtube` | youtube-vods, youtube-community | 3 concurrent, 2/sec |
 | `pokedojo-ingest-pokebeach` | pokebeach-articles | 2 concurrent, 1/sec |
 | `pokedojo-ingest-reddit` | reddit-posts | 2 concurrent, 1/sec |
