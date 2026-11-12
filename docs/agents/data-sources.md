@@ -86,6 +86,7 @@ The web app reads from Firestore collections (`cards`, `sets`, `scenarios`, `glo
 | `limitless-tournaments` | `limitless` | Official tournament metadata | ENABLED |
 | `limitless-decklists` | `limitless` | Decklists from official events | ENABLED |
 | `limitless-meta` | `limitless` | Meta game archetype stats | ENABLED |
+| `limitless-matchups` | `limitless` | Per-archetype matchup baselines (dossier expected win %) | ENABLED |
 | `tcgdex` | `tcgdex` | Full card database (API) | ENABLED |
 | `youtube-vods` | `youtube` | Tournament VOD videos | ENABLED |
 | `youtube-community` | `youtube` | Community posts from channels | ENABLED |

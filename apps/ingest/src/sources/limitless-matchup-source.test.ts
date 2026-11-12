@@ -9,6 +9,24 @@ function makeMockBqIngest() {
   };
 }
 
+const DECK_INDEX_HTML = `
+<html><body>
+  <table>
+    <tr>
+      <td><a href="/decks/grimmsnarl-froslass?format=standard&amp;rotation=2026&amp;set=DLR">Grimmsnarl</a></td>
+      <td><a href="/decks/grimmsnarl-froslass/matchups?format=standard&amp;rotation=2026&amp;set=DLR">Matchups</a></td>
+    </tr>
+    <tr>
+      <td><a href="/decks/dragapult-dusknoir?format=standard&amp;rotation=2026&amp;set=DLR">Dragapult</a></td>
+      <td><a href="/decks/dragapult-dusknoir/matchups?format=standard&amp;rotation=2026&amp;set=DLR">Matchups</a></td>
+    </tr>
+    <tr>
+      <td><a href="/decks/dragapult-dusknoir?format=standard&amp;rotation=2026&amp;set=DLR">Dragapult</a></td>
+      <td><a href="/decks/dragapult-dusknoir/matchups?format=standard&amp;rotation=2026&amp;set=DLR">Matchups</a></td>
+    </tr>
+  </table>
+</body></html>`;
+
 const MATCHUPS_HTML = `
 <html><body>
   <h1>Dragapult Dusknoir Matchups</h1>
@@ -50,6 +68,86 @@ describe("limitless-matchups source", () => {
       { id: "dragapult-dusknoir", metadata: { archetype: "dragapult-dusknoir" } },
       { id: "raging-bolt", metadata: { archetype: "raging-bolt" } },
     ]);
+  });
+
+  it("auto-discovers archetype slugs from the Limitless deck index", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, text: () => Promise.resolve(DECK_INDEX_HTML) });
+    vi.stubGlobal("fetch", fetchMock);
+    const source = makeLimitlessMatchupSource({ bqIngest: makeMockBqIngest() });
+
+    const units = await Effect.runPromise(source.discover({ lastRun: null, params: {} }));
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://play.limitlesstcg.com/decks",
+      expect.objectContaining({ headers: expect.objectContaining({ "User-Agent": expect.any(String) }) }),
+    );
+    expect(units).toEqual([
+      { id: "grimmsnarl-froslass", metadata: { archetype: "grimmsnarl-froslass" } },
+      { id: "dragapult-dusknoir", metadata: { archetype: "dragapult-dusknoir" } },
+    ]);
+    vi.unstubAllGlobals();
+  });
+
+  it("uses params.archetypes without fetching the index", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const source = makeLimitlessMatchupSource({ bqIngest: makeMockBqIngest() });
+
+    const units = await Effect.runPromise(source.discover({
+      lastRun: null,
+      params: { archetypes: ["raging-bolt"] },
+    }));
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(units).toEqual([{ id: "raging-bolt", metadata: { archetype: "raging-bolt" } }]);
+    vi.unstubAllGlobals();
+  });
+
+  it("fails when params.archetypes is supplied but empty", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const source = makeLimitlessMatchupSource({ bqIngest: makeMockBqIngest() });
+
+    const result = await Effect.runPromise(Effect.either(source.discover({
+      lastRun: null,
+      params: { archetypes: [] },
+    })));
+
+    expect(result._tag).toBe("Left");
+    if (result._tag === "Left") {
+      expect(result.left._tag).toBe("DiscoverError");
+      expect(result.left.message).toContain("params.archetypes");
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("fails when the deck index request is not ok", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 503 }));
+    const source = makeLimitlessMatchupSource({ bqIngest: makeMockBqIngest() });
+
+    const result = await Effect.runPromise(Effect.either(source.discover({ lastRun: null, params: {} })));
+
+    expect(result._tag).toBe("Left");
+    if (result._tag === "Left") {
+      expect(result.left._tag).toBe("DiscoverError");
+      expect(result.left.message).toContain("503");
+    }
+    vi.unstubAllGlobals();
+  });
+
+  it("fails when the deck index lists no archetypes", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, text: () => Promise.resolve("<html><body>empty</body></html>") }));
+    const source = makeLimitlessMatchupSource({ bqIngest: makeMockBqIngest() });
+
+    const result = await Effect.runPromise(Effect.either(source.discover({ lastRun: null, params: {} })));
+
+    expect(result._tag).toBe("Left");
+    if (result._tag === "Left") {
+      expect(result.left._tag).toBe("DiscoverError");
+      expect(result.left.message).toContain("no archetypes");
+    }
+    vi.unstubAllGlobals();
   });
 
   it("work parses matchup table rows and writes one BQ raw item", async () => {
