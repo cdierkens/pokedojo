@@ -177,6 +177,8 @@ export interface MatchupBaselineDoc {
   (`MatchupBaselineQueries` tag, `listForArchetype(archetype)`), Firestore
   impl alongside; errors are `FirestoreInfraError`.
 - Scrape scope: only archetypes present in `archetype_profiles` (bounded).
+  _Superseded by `docs/specs/2026-11-11-limitless-matchup-discovery.md` §1:
+  discovery now reads the `/decks` index (sentinel buckets excluded, 250-slug cap)._
 
 ### 5. Matchup dossier UI
 

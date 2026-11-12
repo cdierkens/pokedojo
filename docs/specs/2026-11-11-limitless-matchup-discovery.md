@@ -49,7 +49,14 @@ lists every current archetype with a `/decks/<slug>/matchups` link.
 - `DECK_INDEX_URL = "https://play.limitlesstcg.com/decks"`.
 - `parseArchetypeIndex(html)` — cheerio parse of every
   `a[href^='/decks/'][href*='/matchups']`, extracting the slug from
-  `/decks/<slug>/matchups` and de-duplicating in DOM order.
+  `/decks/<slug>/matchups` and de-duplicating in DOM order. Absolute
+  same-origin hrefs and trailing slashes are accepted. The `other`
+  catch-all bucket is excluded: it is Limitless's unclassified-deck page,
+  not an archetype, and its slug must never become a raw_items identity.
+- Slugs are validated against `^[a-z0-9][a-z0-9-]{0,63}$` before use, so
+  an operator-supplied value cannot become an unrepeatable identity.
+- Discovery fails if the index lists more than 250 archetypes (today: 118),
+  so a page-shape change cannot fan out into thousands of fetches.
 - `discover`:
   - `params.archetypes` present → use it; if it yields no usable slug, fail
     with a `DiscoverError` naming the bad param.
@@ -57,7 +64,12 @@ lists every current archetype with a `/decks/<slug>/matchups` link.
     non-2xx, read failure, or zero parsed slugs all fail with `DiscoverError`.
     A silent zero-unit run would look healthy while writing nothing.
   - `dedupeUnits` still guards the configured list.
-- `work` is unchanged: one fetch per slug, one `row_id` per archetype.
+  - publishes `discoveredSlugs` via `getDiscoveryMetadata` so the run doc
+    records what the index listed.
+- `work`: one fetch per slug with the same UA and timeout, one `row_id` per
+  archetype. A `404`/`410` (archetype removed between discovery and work) is
+  a logged skip, not a `WorkError`, so one vanished archetype cannot flip the
+  daily run to `failing`.
 
 ### 2. `infra/ingest.ts`
 
@@ -72,10 +84,13 @@ hundred-odd polite fetches per day sits well inside the Limitless queue's
 
 `apps/ingest/src/sources/limitless-matchup-source.test.ts`:
 
-- auto-discovery parses the index, de-dupes, and skips `?format=…` suffixes;
+- auto-discovery parses the index, de-dupes, skips `other`, accepts
+  trailing-slash/absolute hrefs, and ignores bare `/decks/<slug>` links;
 - explicit `params.archetypes` short-circuits the index fetch;
-- an explicit empty/invalid list fails;
-- index fetch failure and empty index fail with `DiscoverError`.
+- an explicit empty, non-array, or invalid-slug list fails;
+- index fetch failure, read failure, empty index, and an implausible
+  archetype count fail with `DiscoverError`;
+- a 404 matchup page is a skip, not a failed unit.
 
 ### 4. Docs
 

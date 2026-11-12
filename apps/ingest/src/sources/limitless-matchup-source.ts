@@ -18,35 +18,56 @@ import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 
 import { stableContentHash } from "../bigquery/schema.js";
+import { PLAY_BASE } from "./limitless-play/parse-listing.js";
 
-const PLAY_BASE = "https://play.limitlesstcg.com";
 const DECK_INDEX_URL = `${PLAY_BASE}/decks`;
 const REQUEST_TIMEOUT_MS = 15_000;
 const USER_AGENT = "PokeDojo/1.0 (ingest; github.com/cdierkens/pokedojo)";
 const SOURCE_NAME = "limitless-matchups";
+// Limitless buckets unclassified decks under "other"; it is a catch-all page,
+// not an archetype, so it must never become a raw_items identity.
+const SENTINEL_ARCHETYPE_SLUGS = new Set(["other"]);
+// Identity columns must stay comparable and bounded (ADR 0011). Limitless
+// slugs are lowercase alphanumeric with single hyphens.
+const ARCHETYPE_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/u;
+// The index currently lists ~120 archetypes. A jump past this means the page
+// shape changed (pagination, "more decks", historical sections) and one
+// discovery would fan out into thousands of fetches.
+const MAX_DISCOVERED_ARCHETYPES = 250;
+
+let lastDiscoveredSlugs: readonly string[] = [];
 
 export const makeLimitlessMatchupSource = (deps: { bqIngest: BigQueryIngest }): Source => ({
   computeWatermark: (_ctx: WatermarkContext) => Effect.succeed({}),
 
   discover: (ctx: DiscoverContext<unknown>) =>
     Effect.gen(function* () {
-      const archetypes = hasArchetypesParam(ctx.params)
-        ? readArchetypes(ctx.params)
-        : yield* fetchArchetypeIndex();
-      if (archetypes.length === 0) {
+      const params = readArchetypesParam(ctx.params);
+      if (params._tag === "invalid") {
         return yield* Effect.fail(new DiscoverError({
-          message:
-            "limitless-matchups requires params.archetypes to contain at least one archetype slug, or omit the param to discover all archetypes",
+          message: "limitless-matchups params.archetypes must be a non-empty array of archetype slugs",
           source: SOURCE_NAME,
         }));
       }
+
+      const archetypes = params._tag === "ok" ? params.archetypes : yield* fetchArchetypeIndex();
+      const invalidSlug = archetypes.find((slug) => !ARCHETYPE_SLUG_PATTERN.test(slug));
+      if (invalidSlug !== undefined) {
+        return yield* Effect.fail(new DiscoverError({
+          message: `limitless-matchups rejects invalid archetype slug "${invalidSlug}"`,
+          source: SOURCE_NAME,
+        }));
+      }
+
       // Params may repeat an archetype; each duplicate would become its own fetch
       // and its own duplicate row.
-      return dedupeUnits(archetypes.map((archetype) => ({ id: archetype, metadata: { archetype } })));
+      const units = dedupeUnits(archetypes.map((archetype) => ({ id: archetype, metadata: { archetype } })));
+      lastDiscoveredSlugs = units.map((unit) => unit.id);
+      return units;
     }),
 
   displayName: "Limitless TCG",
-  getDiscoveryMetadata: () => ({}),
+  getDiscoveryMetadata: () => ({ discoveredSlugs: [...lastDiscoveredSlugs] }),
   name: SOURCE_NAME,
 
   work: (unit, ctx: WorkContext) =>
@@ -54,16 +75,27 @@ export const makeLimitlessMatchupSource = (deps: { bqIngest: BigQueryIngest }): 
       const archetype = readUnitArchetype(unit.metadata) ?? unit.id;
       const url = `${PLAY_BASE}/decks/${encodeURIComponent(archetype)}/matchups`;
       const res = yield* Effect.tryPromise({
-        catch: (cause) => new WorkError(`Failed to fetch matchup page ${archetype}: ${String(cause)}`, cause),
-        try: () => fetch(url),
+        catch: (cause) => new WorkError(`Failed to fetch matchup page ${archetype}: ${describeCause(cause)}`, cause),
+        try: () => fetch(url, {
+          headers: { "User-Agent": USER_AGENT },
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        }),
       });
+
+      // An archetype can disappear between discovery and work (rotation, slug
+      // rename). Treat that as a skip: a 404 per day must not flip the whole
+      // run to completed_with_errors / failing.
+      if (res.status === 404 || res.status === 410) {
+        yield* Effect.logWarning(`Limitless matchup page for ${archetype} is gone (${res.status}); skipping`);
+        return { rowsWritten: 0 };
+      }
 
       if (!res.ok) {
         return yield* Effect.fail(new WorkError(`Limitless returned ${res.status} for matchup page ${archetype}`));
       }
 
       const html = yield* Effect.tryPromise({
-        catch: (cause) => new WorkError(`Failed to read matchup page ${archetype}: ${String(cause)}`, cause),
+        catch: (cause) => new WorkError(`Failed to read matchup page ${archetype}: ${describeCause(cause)}`, cause),
         try: () => res.text(),
       });
 
@@ -96,6 +128,11 @@ export const makeLimitlessMatchupSource = (deps: { bqIngest: BigQueryIngest }): 
       return { rowsWritten: result.appendedCount };
     }),
 });
+
+type ArchetypesParam =
+  | { readonly _tag: "absent" }
+  | { readonly _tag: "invalid" }
+  | { readonly _tag: "ok"; readonly archetypes: readonly string[] };
 
 export function parseMatchupRows(html: string): readonly {
   readonly match_count: number;
@@ -136,15 +173,21 @@ export function parseMatchupRows(html: string): readonly {
   return rows;
 }
 
-function hasArchetypesParam(params: unknown): boolean {
-  return params !== null && typeof params === "object" && "archetypes" in params;
+function describeCause(cause: unknown): string {
+  return cause instanceof Error ? cause.message : String(cause);
 }
 
-function readArchetypes(params: unknown): readonly string[] {
-  if (params === null || typeof params !== "object" || !("archetypes" in params)) return [];
+function readArchetypesParam(params: unknown): ArchetypesParam {
+  if (params === null || typeof params !== "object" || !("archetypes" in params)) {
+    return { _tag: "absent" };
+  }
   const value = params.archetypes;
-  if (!Array.isArray(value)) return [];
-  return value.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
+  if (!Array.isArray(value)) return { _tag: "invalid" };
+  const archetypes = value
+    .filter((item): item is string => typeof item === "string")
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+  return archetypes.length > 0 ? { _tag: "ok", archetypes } : { _tag: "invalid" };
 }
 
 const fetchArchetypeIndex = (): Effect.Effect<readonly string[], DiscoverError> =>
@@ -152,7 +195,7 @@ const fetchArchetypeIndex = (): Effect.Effect<readonly string[], DiscoverError> 
     const res = yield* Effect.tryPromise({
       catch: (cause) => new DiscoverError({
         cause,
-        message: `Failed to fetch Limitless deck index ${DECK_INDEX_URL}: ${String(cause)}`,
+        message: `Failed to fetch Limitless deck index ${DECK_INDEX_URL}: ${describeCause(cause)}`,
         source: SOURCE_NAME,
       }),
       try: () => fetch(DECK_INDEX_URL, {
@@ -171,7 +214,7 @@ const fetchArchetypeIndex = (): Effect.Effect<readonly string[], DiscoverError> 
     const html = yield* Effect.tryPromise({
       catch: (cause) => new DiscoverError({
         cause,
-        message: `Failed to read Limitless deck index: ${String(cause)}`,
+        message: `Failed to read Limitless deck index: ${describeCause(cause)}`,
         source: SOURCE_NAME,
       }),
       try: () => res.text(),
@@ -184,13 +227,21 @@ const fetchArchetypeIndex = (): Effect.Effect<readonly string[], DiscoverError> 
         source: SOURCE_NAME,
       }));
     }
+    if (archetypes.length > MAX_DISCOVERED_ARCHETYPES) {
+      return yield* Effect.fail(new DiscoverError({
+        message: `Limitless deck index ${DECK_INDEX_URL} listed ${archetypes.length} archetypes (max ${MAX_DISCOVERED_ARCHETYPES}) — page shape likely changed`,
+        source: SOURCE_NAME,
+      }));
+    }
     return archetypes;
   });
 
 /**
  * Extract archetype slugs from the Limitless deck index. Every table row links
  * to both `/decks/<slug>` and `/decks/<slug>/matchups` (with format query
- * params), so the matchup links alone enumerate the current metagame.
+ * params), so the matchup links alone enumerate the current metagame. The
+ * `other` catch-all bucket is excluded: it is not an archetype and its slug
+ * must never become a raw_items identity.
  */
 export function parseArchetypeIndex(html: string): readonly string[] {
   const $ = cheerio.load(html);
@@ -198,9 +249,9 @@ export function parseArchetypeIndex(html: string): readonly string[] {
   const seen = new Set<string>();
   $("a[href]").each((_, anchor) => {
     const href = $(anchor).attr("href") ?? "";
-    const match = /^\/decks\/([^/?#]+)\/matchups(?:[?#]|$)/u.exec(href);
+    const match = /^(?:https:\/\/play\.limitlesstcg\.com)?\/decks\/([^/?#]+)\/matchups\/?(?:[?#]|$)/u.exec(href);
     const slug = match?.[1];
-    if (slug === undefined || seen.has(slug)) return;
+    if (slug === undefined || SENTINEL_ARCHETYPE_SLUGS.has(slug) || seen.has(slug)) return;
     seen.add(slug);
     slugs.push(slug);
   });

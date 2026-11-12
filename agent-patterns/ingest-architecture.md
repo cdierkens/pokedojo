@@ -171,7 +171,7 @@ Each upstream website gets its own Cloud Tasks queue to prevent cross-source sta
 | Queue | Sources | Rate |
 |---|---|---|
 | `pokedojo-ingest-tcgdex` | tcgdex-cards, tcgdex-sets | 2 concurrent, 1/sec |
-| `pokedojo-ingest-limitless` | limitless-tournaments, limitless-decklists, limitless-meta, limitless-matchups | 3 concurrent, 2/sec |
+| `pokedojo-ingest-limitless` | limitless-tournaments, limitless-decklists, limitless-meta, limitless-matchups | 20 concurrent, 2/sec |
 | `pokedojo-ingest-youtube` | youtube-vods, youtube-community | 3 concurrent, 2/sec |
 | `pokedojo-ingest-pokebeach` | pokebeach-articles | 2 concurrent, 1/sec |
 | `pokedojo-ingest-reddit` | reddit-posts | 2 concurrent, 1/sec |
