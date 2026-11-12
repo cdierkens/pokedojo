@@ -1,6 +1,6 @@
 /* eslint-disable no-console, no-restricted-syntax */
 /**
- * E2E test script for TCGPlayer Infinite Articles source.
+ * E2E test script for TCGplayer Content Articles source.
  * Exercises discover + work against the real TCGPlayer site and BigQuery.
  *
  * Usage:

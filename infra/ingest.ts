@@ -888,7 +888,7 @@ export function createIngestInfra(args: {
 
     new gcp.cloudscheduler.Job("tcgplayer-articles-daily", {
         name: "pokedojo-tcgplayer-articles-daily",
-        description: "Daily TCGPlayer Infinite article sync — deck guides and strategy content",
+        description: "Daily TCGplayer Content article sync — deck guides and strategy content",
         schedule: "30 9 * * *", // 9:30am UTC daily
         timeZone: "Etc/UTC",
         region,

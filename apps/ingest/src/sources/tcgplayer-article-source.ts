@@ -1,9 +1,9 @@
 /**
- * TCGPlayer Infinite Articles source — discovers and fetches deck guides & strategy articles.
+ * TCGplayer Content Articles source — discovers and fetches deck guides & strategy articles.
  *
  * Destination: BQ (source='tcgplayer', category=mapped, content_type='article')
  * Scheduler:   daily (9:30am UTC)
- * Discovery:   BrowserScraper fetches /pokemon/articles listing → cheerio parse
+ * Discovery:   BrowserScraper fetches /content/pokemon/articles listing → cheerio parse
  * Work:        BrowserScraper fetches individual article → extract body text → BQ
  */
 import type { WorkContext } from "@pokedojo/ingest-framework/src/source.js";
@@ -23,16 +23,16 @@ import type { BrowserScraper } from "../browser-scrape.js";
 
 import { stableContentHash } from "../bigquery/schema.js";
 import { isOnTopic } from "../content-filter.js";
-import { extractArticleBody, parseArticleListing } from "../tcgplayer/scraper.js";
+import { CARD_CONTAINER_SELECTOR, extractArticleBody, parseArticleListing } from "../tcgplayer/scraper.js";
 
 // --- Constants ---
 
-const LISTING_URL = "https://infinite.tcgplayer.com/pokemon/articles";
+const LISTING_URL = "https://www.tcgplayer.com/content/pokemon/articles/";
 
 // --- Factory ---
 
 /**
- * Create a TCGPlayer Infinite Articles source with injected dependencies.
+ * Create a TCGplayer Content Articles source with injected dependencies.
  */
 export const makeTcgplayerArticleSource = (deps: {
   bqIngest: BigQueryIngest;
@@ -41,7 +41,7 @@ export const makeTcgplayerArticleSource = (deps: {
   createWatermarkedSource({
     discoverItems: (_ctx: WatermarkedDiscoverContext<unknown>) =>
       deps.browserScraper.scrapeWithContext("tcgplayer", LISTING_URL, {
-        waitForSelector: "[data-testid='on-enter-navigate-card__base-link']",
+        waitForSelector: CARD_CONTAINER_SELECTOR,
       }).pipe(
         Effect.map((result) => {
           const articles = parseArticleListing(result.html, 15);
@@ -85,8 +85,16 @@ export const makeTcgplayerArticleSource = (deps: {
           return { rowsWritten: 0, skipped: "off-topic" };
         }
 
-        const url = typeof meta.url === "string" ? meta.url : `https://infinite.tcgplayer.com/article/${unit.id}`;
-        const publishedAt = typeof meta.publishedAt === "string" ? meta.publishedAt : new Date().toISOString().slice(0, 10);
+        const url = typeof meta.url === "string" ? meta.url : undefined;
+        if (url === undefined) {
+          // Every discovered unit carries its canonical URL. Without it the
+          // fallback would be a bare /content/article/<uuid> shape that the
+          // SPA does not serve, so fail loudly instead of writing a broken row.
+          return yield* Effect.fail(
+            new WorkError(`Missing article URL for work unit ${unit.id}`),
+          );
+        }
+        const publishedAt = typeof meta.publishedAt === "string" ? meta.publishedAt : undefined;
         const category = typeof meta.category === "string" ? meta.category : "news";
 
         // Fetch full article page via BrowserScraper
@@ -120,13 +128,19 @@ export const makeTcgplayerArticleSource = (deps: {
 
         const hash = stableContentHash(articleMetadata);
 
+        if (publishedAt === undefined) {
+          yield* Effect.logWarning(
+            `No parseable publish date for ${unit.id}; writing published_at=null`,
+          );
+        }
+
         const row: RawItemRow = {
           category: normalizeCategory(category),
           content_hash: hash,
           content_type: "article",
           ingested_at: new Date().toISOString(),
           metadata: articleMetadata,
-          published_at: new Date(publishedAt).toISOString(),
+          published_at: publishedAt === undefined ? null : new Date(publishedAt).toISOString(),
           row_id: `tcgplayer:article:${unit.id}`,
           run_id: ctx.runId,
           source: "tcgplayer",
