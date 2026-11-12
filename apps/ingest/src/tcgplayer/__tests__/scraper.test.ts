@@ -58,6 +58,30 @@ describe("tcgplayer/scraper", () => {
       expect(result[0].url).toBe("https://www.tcgplayer.com/content/article/My-Deck-Guide/some-uuid-here/");
     });
 
+    it("parses bare listing dates as UTC calendar days", () => {
+      // Listing dates carry no zone. Local-midnight parsing shifted the day
+      // west of UTC, so this must stay stable under TZ=Pacific/Auckland.
+      const html = `
+        <html><body>
+          ${card({ date: "Jan 1, 2026", slug: "New-Year-Article", title: "New Year Article About Pokemon Decks", uuid: "tz-1" })}
+        </body></html>
+      `;
+
+      const result = parseArticleListing(html);
+      expect(result[0].publishedAt).toBe("2026-01-01");
+    });
+
+    it("leaves publishedAt undefined when the card has no date", () => {
+      const html = `
+        <html><body>
+          ${card({ date: "", slug: "No-Date-Article", title: "Article Without Any Published Date", uuid: "nodate-1" })}
+        </body></html>
+      `;
+
+      const result = parseArticleListing(html);
+      expect(result[0].publishedAt).toBeUndefined();
+    });
+
     it("finds the author when the name sits beside the author marker", () => {
       const html = `
         <html><body>
@@ -78,22 +102,24 @@ describe("tcgplayer/scraper", () => {
       expect(result[0].author).toBe("Natalie Millar");
     });
 
-    it("still parses the legacy Infinite listing markup", () => {
+    it("does not fold the date into the author when both share a container", () => {
       const html = `
         <html><body>
-          <div>
-            <a data-testid="on-enter-navigate-card__base-link" href="/content/article/Legacy-Guide/legacy-uuid/"></a>
-            <h3 data-testid="title">Legacy Listing Format Still Supported</h3>
-            <span data-testid="author">Old Author</span>
-            <time data-testid="date">Jun 5, 2026</time>
+          <div data-testid="GridCard__GridArticleCard">
+            <a data-testid="OnEnterNavigateCard__BaseLink" href="/content/article/Y/uuid-y/">
+              <h2 data-testid="GridCard__GridArticleCard__title">Another Long Enough Title Here</h2>
+            </a>
+            <div class="martech-author">
+              <a data-testid="RouterLink__BaseLink"><span data-testid="GridCard__GridArticleCard__author"></span></a>
+              <p data-testid="GridCard__GridArticleCard__date">Nov 11, 2026</p>
+            </div>
           </div>
         </body></html>
       `;
 
       const result = parseArticleListing(html);
-      expect(result.length).toBe(1);
-      expect(result[0].title).toBe("Legacy Listing Format Still Supported");
-      expect(result[0].author).toBe("Old Author");
+      expect(result[0].author).not.toContain("2026");
+      expect(result[0].author).not.toContain("Nov");
     });
 
     it("skips price drops round-ups", () => {

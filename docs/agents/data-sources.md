@@ -95,7 +95,7 @@ The web app reads from Firestore collections (`cards`, `sets`, `scenarios`, `glo
 | `reddit-posts` | `reddit` | r/pkmntcg subreddit posts | ENABLED |
 | `pokebeach-articles` | `pokebeach` | PokeBeach.com articles | ENABLED |
 | `pokegym-articles` | `pokegym` | PokeGym.net rulings, FAQs, news (RSS) | ENABLED |
-| `tcgplayer-articles` | `tcgplayer` | TCGPlayer Infinite deck guides & strategy | ENABLED |
+| `tcgplayer-articles` | `tcgplayer` | TCGplayer Content deck guides & strategy | ENABLED |
 | `youtube-creators` | `youtube` | Uploads from fixed creator channels (AzulGG, OmniPoke, …) | ENABLED |
 | `rss-feeds` | `rss` | Substack articles + podcast episodes (Celio's Network, Uncommon Energy, Meta Pod) | ENABLED |
 

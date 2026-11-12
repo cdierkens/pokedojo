@@ -1,10 +1,10 @@
 /**
- * TCGPlayer Infinite article scraper — pure functions for discovery and content extraction.
+ * TCGplayer Content article scraper — pure functions for discovery and content extraction.
  *
  * Discovery: Parse article listing HTML (post-browser fetch) via cheerio.
  * Extraction: Parse article page HTML to extract body text (post-browser fetch).
  *
- * TCGPlayer Infinite is a SPA — both require BrowserScraper at the call-site.
+ * TCGplayer Content is a SPA — both require BrowserScraper at the call-site.
  */
 import * as cheerio from "cheerio";
 
@@ -13,7 +13,7 @@ import * as cheerio from "cheerio";
 export interface DiscoveredArticle {
   readonly author: string | undefined;
   readonly category: "meta-analysis" | "news" | "strategy";
-  readonly publishedAt: string;
+  readonly publishedAt: string | undefined;
   readonly slug: string;
   readonly title: string;
   readonly url: string;
@@ -30,7 +30,10 @@ export interface ExtractedArticle {
 
 const BASE_URL = "https://www.tcgplayer.com";
 
-/** Listing card link; the legacy test id is kept for captured old pages. */
+/** Card container the listing source waits for and the parser walks. */
+export const CARD_CONTAINER_SELECTOR = "[data-testid='GridCard__GridArticleCard']";
+
+/** Article link inside a card; the legacy test id is kept for older captures. */
 const CARD_LINK_SELECTOR =
   "[data-testid='OnEnterNavigateCard__BaseLink'], [data-testid='on-enter-navigate-card__base-link']";
 
@@ -48,7 +51,7 @@ const SKIP_TITLE_PATTERNS: readonly RegExp[] = [
 // --- Public API ---
 
 /**
- * Extract article body text from a TCGPlayer Infinite article page.
+ * Extract article body text from a TCGplayer Content article page.
  */
 export function extractArticleBody(html: string): ExtractedArticle {
   const $ = cheerio.load(html);
@@ -93,17 +96,20 @@ export function parseArticleListing(html: string, maxResults = 15): DiscoveredAr
   const articles: DiscoveredArticle[] = [];
   const seen = new Set<string>();
 
-  // Prefer card containers: nested anchors are common on the SPA, and card
+  // Card containers are the SPA's contract; nested anchors are common, and
   // metadata is not always a descendant of the clickable link.
-  const cardEls = $("[data-testid='GridCard__GridArticleCard']").toArray();
-  const scopes = cardEls.length > 0 ? cardEls : $(CARD_LINK_SELECTOR).toArray();
+  const cardEls = $(CARD_CONTAINER_SELECTOR).toArray();
 
-  for (const scopeEl of scopes) {
+  for (const cardEl of cardEls) {
     if (articles.length >= maxResults) break;
 
-    const $scope = $(scopeEl);
-    const $link = cardEls.length > 0 ? $scope.find(CARD_LINK_SELECTOR).first() : $scope;
-    const href = $link.attr("href") ?? "";
+    const $card = $(cardEl);
+    // A card can hold more than one router link; the article link is the one
+    // whose href matches the content route.
+    const href = $card.find(CARD_LINK_SELECTOR).toArray()
+      .map((linkEl) => $(linkEl).attr("href") ?? "")
+      .find((candidate) => candidate.includes("/content/article/"));
+    if (href === undefined) continue;
 
     // Extract slug and UUID from href: /content/article/{Slug}/{uuid}/
     const match = /\/content\/article\/([^/]+)\/([^/]+)/.exec(href);
@@ -113,29 +119,37 @@ export function parseArticleListing(html: string, maxResults = 15): DiscoveredAr
     if (seen.has(uuid)) continue;
     seen.add(uuid);
 
-    // Card containers hold all metadata; captured legacy pages only have the
-    // enclosing element around the link.
-    const $card = cardEls.length > 0 ? $scope : $link.parent();
-
     // Extract structured data using data-testid selectors
-    const title = $card.find("[data-testid='GridCard__GridArticleCard__title']").text().trim()
-      || $card.find("[data-testid*=title]").text().trim()
-      || $card.find("h1, h2, h3").text().trim();
+    const title = $card.find("[data-testid='GridCard__GridArticleCard__title']").first().text().trim()
+      || $card.find("[data-testid*=title]").first().text().trim()
+      || $card.find("h2, h3").first().text().trim();
     if (!title || title.length < 5) continue;
 
     // Skip price/product articles
     if (SKIP_TITLE_PATTERNS.some((p) => p.test(title))) continue;
 
     const $author = $card.find("[data-testid='GridCard__GridArticleCard__author']").first();
-    const author = $author.text().trim()
+    let author = $author.text().trim();
+    if (author.length === 0) {
       // Nested anchors make the parser move the author name beside the marker.
-      || $author.closest(".martech-author").text().trim()
-      || $author.parent().text().trim()
-      || $card.find("[data-testid*=author]").text().trim()
-      || undefined;
-    const dateText = $card.find("[data-testid='GridCard__GridArticleCard__date']").text().trim()
-      || $card.find("[data-testid*=date]").text().trim()
-      || $card.find("time").text().trim();
+      const $martechAuthor = $author.closest(".martech-author");
+      author = $martechAuthor.find(".author-name").first().text().trim();
+      if (author.length === 0) {
+        // Read the container without the date sibling, which otherwise leaks
+        // into the author ("Natalie MillarNov 11, 2026").
+        const $container = $martechAuthor.length > 0 ? $martechAuthor : $author.parent();
+        const $withoutDate = $container.clone();
+        $withoutDate.find("[data-testid*='date'], time").remove();
+        author = $withoutDate.text().trim();
+      }
+    }
+    if (author.length === 0) {
+      author = $card.find("[data-testid*=author]").first().text().trim();
+    }
+
+    const dateText = $card.find("[data-testid='GridCard__GridArticleCard__date']").first().text().trim()
+      || $card.find("[data-testid*=date]").first().text().trim()
+      || $card.find("time").first().text().trim();
     const publishedAt = parseDateText(dateText);
 
     // Determine category from title heuristics
@@ -167,15 +181,20 @@ function categorize(title: string): "meta-analysis" | "news" | "strategy" {
   return "news";
 }
 
-/** Parse a date string like "Jun 4, 2026" into YYYY-MM-DD */
-function parseDateText(text: string): string {
+/**
+ * Parse a date string like "Jun 4, 2026" into YYYY-MM-DD.
+ *
+ * The listing prints bare calendar dates with no zone. Parsing them as UTC
+ * keeps the result independent of the runner's timezone; parsing them as local
+ * midnight shifted the day west of UTC. Returns `undefined` rather than
+ * inventing today's date, which would change the row's `published_at` on
+ * every run.
+ */
+function parseDateText(text: string): string | undefined {
   const datePattern = /([A-Z][a-z]{2,8}\s+\d{1,2},?\s+\d{4})/;
   const match = datePattern.exec(text);
-  if (match) {
-    const parsed = new Date(match[1]);
-    if (!isNaN(parsed.getTime())) {
-      return parsed.toISOString().slice(0, 10);
-    }
-  }
-  return new Date().toISOString().slice(0, 10);
+  if (!match) return undefined;
+  const parsed = new Date(`${match[1]} UTC`);
+  if (isNaN(parsed.getTime())) return undefined;
+  return parsed.toISOString().slice(0, 10);
 }
