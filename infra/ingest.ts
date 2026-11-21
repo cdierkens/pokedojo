@@ -234,7 +234,9 @@ export function createIngestInfra(args: {
                 minInstanceCount: 0,
                 maxInstanceCount: 5,
             },
-            timeout: "300s",
+            // Weekly LLM pipelines (newsletter, archetype profiler) run longer
+            // than the 300s default; 900s leaves room for transient retries.
+            timeout: "900s",
         },
         // Service-level cap. Cloud Run enforces the lower of this and the
         // template's maxInstanceCount; an out-of-band gcloud deploy left this
@@ -846,6 +848,9 @@ export function createIngestInfra(args: {
         schedule: "0 6 * * 4", // 06:00 UTC every Thursday
         timeZone: "Etc/UTC",
         region,
+        // The run takes ~3-5 minutes (more with LLM retries). The 180s default
+        // cut the 2026-11-19 dispatch off mid-write.
+        attemptDeadline: "900s",
         httpTarget: {
             uri: pulumi.interpolate`${ingestService.uri}/transform/newsletter`,
             httpMethod: "POST",

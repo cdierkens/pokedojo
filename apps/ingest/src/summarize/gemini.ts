@@ -7,7 +7,7 @@
  *
  * Supports JSON mode for structured output from all pipeline passes.
  */
-import { Context, Data, Duration, Effect, Layer } from "effect";
+import { Context, Data, Duration, Effect, Layer, Schedule } from "effect";
 import { GoogleAuth } from "google-auth-library";
 
 // ---------------------------------------------------------------------------
@@ -73,16 +73,14 @@ export interface GeminiServiceApi {
 
 export class GeminiApiError extends Data.TaggedError("GeminiApiError")<{
   readonly message: string;
+  /** True when re-sending the request is safe and may succeed later (429, 5xx, timeouts, transport failures). */
+  readonly retryable?: boolean;
   readonly status?: number;
 }> {}
 
 export class GeminiAuthError extends Data.TaggedError("GeminiAuthError")<{
   readonly message: string;
 }> {}
-
-// ---------------------------------------------------------------------------
-// Service interface
-// ---------------------------------------------------------------------------
 
 export class GeminiParseError extends Data.TaggedError("GeminiParseError")<{
   readonly message: string;
@@ -93,6 +91,29 @@ export class GeminiService extends Context.Tag("GeminiService")<
   GeminiService,
   GeminiServiceApi
 >() {}
+
+// ---------------------------------------------------------------------------
+// Transient-failure retry policy
+// ---------------------------------------------------------------------------
+
+const RETRYABLE_STATUS_CODES: ReadonlySet<number> = new Set([408, 429, 500, 502, 503, 504]);
+const TRANSIENT_RETRY_ATTEMPTS = 5;
+
+/**
+ * Five retries with jittered exponential backoff (5s, 10s, 20s, 40s, 80s —
+ * ~155s total). Vertex AI 429s are quota/login-rate failures that usually
+ * clear within a minute, and each attempt has its own 300s request timeout.
+ */
+export const GEMINI_RETRY_SCHEDULE: Schedule.Schedule<[number, Duration.Duration]> = Schedule.intersect(
+  Schedule.recurs(TRANSIENT_RETRY_ATTEMPTS),
+  Schedule.jittered(Schedule.exponential("5 seconds")),
+);
+
+/** Re-sending is safe for throttling, upstream 5xx, timeouts, and transport failures. */
+export function isRetryableGeminiApiError(error: GeminiApiError): boolean {
+  if (error.retryable !== undefined) return error.retryable;
+  return error.status !== undefined && RETRYABLE_STATUS_CODES.has(error.status);
+}
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -109,6 +130,17 @@ const TIMEOUT = Duration.seconds(300);
 
 function buildEndpoint(model: string): string {
   return `https://${GCP_REGION}-aiplatform.googleapis.com/v1/projects/${GCP_PROJECT}/locations/${GCP_REGION}/publishers/google/models/${model}:generateContent`;
+}
+
+/**
+ * Retry only transient Vertex AI failures. Auth errors and malformed responses
+ * fail immediately because re-sending cannot fix them.
+ */
+function retryTransient<A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> {
+  return Effect.retry(effect, {
+    schedule: GEMINI_RETRY_SCHEDULE,
+    while: (error: E) => error instanceof GeminiApiError && isRetryableGeminiApiError(error),
+  });
 }
 
 const makeGeminiService = Effect.gen(function* () {
@@ -165,6 +197,7 @@ const makeGeminiService = Effect.gen(function* () {
         catch: (e) =>
           new GeminiApiError({
             message: `Vertex AI request failed: ${e instanceof Error ? e.message : String(e)}`,
+            retryable: true,
           }),
         try: () =>
           fetch(endpoint, {
@@ -178,32 +211,36 @@ const makeGeminiService = Effect.gen(function* () {
       });
 
       if (!response.ok) {
+        const retryable = RETRYABLE_STATUS_CODES.has(response.status);
         const errorText = yield* Effect.tryPromise({
-          catch: () => new GeminiApiError({ message: `HTTP ${response.status}`, status: response.status }),
+          catch: () => new GeminiApiError({ message: `HTTP ${response.status}`, retryable, status: response.status }),
           try: () => response.text(),
         });
         return yield* Effect.fail(
-          new GeminiApiError({ message: errorText, status: response.status }),
+          new GeminiApiError({ message: errorText, retryable, status: response.status }),
         );
       }
 
       const json: unknown = yield* Effect.tryPromise({
-        catch: () => new GeminiApiError({ message: "Failed to parse response JSON" }),
+        catch: () => new GeminiApiError({ message: "Failed to parse response JSON", retryable: false }),
         try: () => response.json(),
       });
 
       const text = extractVertexText(json);
       if (!text) {
         return yield* Effect.fail(
-          new GeminiApiError({ message: "No text in Vertex AI response" }),
+          new GeminiApiError({ message: "No text in Vertex AI response", retryable: false }),
         );
       }
 
       return text;
-    }).pipe(Effect.timeoutFail({
-      duration: TIMEOUT,
-      onTimeout: () => new GeminiApiError({ message: "Vertex AI request timed out (180s)" }),
-    }));
+    }).pipe(
+      Effect.timeoutFail({
+        duration: TIMEOUT,
+        onTimeout: () => new GeminiApiError({ message: "Vertex AI request timed out (300s)", retryable: true }),
+      }),
+      retryTransient,
+    );
 
   const generateJson: GeminiServiceApi["generateJson"] = (options) =>
     Effect.gen(function* () {
@@ -243,6 +280,7 @@ const makeGeminiService = Effect.gen(function* () {
         catch: (e) =>
           new GeminiApiError({
             message: `Context cache creation failed: ${e instanceof Error ? e.message : String(e)}`,
+            retryable: true,
           }),
         try: () =>
           fetch(endpoint, {
@@ -256,37 +294,41 @@ const makeGeminiService = Effect.gen(function* () {
       });
 
       if (!response.ok) {
+        const retryable = RETRYABLE_STATUS_CODES.has(response.status);
         const errorText = yield* Effect.tryPromise({
-          catch: () => new GeminiApiError({ message: `HTTP ${response.status} creating cache`, status: response.status }),
+          catch: () => new GeminiApiError({ message: `HTTP ${response.status} creating cache`, retryable, status: response.status }),
           try: () => response.text(),
         });
         return yield* Effect.fail(
-          new GeminiApiError({ message: `Cache creation failed: ${errorText}`, status: response.status }),
+          new GeminiApiError({ message: `Cache creation failed: ${errorText}`, retryable, status: response.status }),
         );
       }
 
       const json: unknown = yield* Effect.tryPromise({
-        catch: () => new GeminiApiError({ message: "Failed to parse cache creation response" }),
+        catch: () => new GeminiApiError({ message: "Failed to parse cache creation response", retryable: false }),
         try: () => response.json(),
       });
 
       // Extract cache resource name from response
       if (typeof json !== "object" || json === null || !hasKey(json, "name")) {
         return yield* Effect.fail(
-          new GeminiApiError({ message: "No 'name' field in cache creation response" }),
+          new GeminiApiError({ message: "No 'name' field in cache creation response", retryable: false }),
         );
       }
       const name = json.name;
       if (typeof name !== "string") {
         return yield* Effect.fail(
-          new GeminiApiError({ message: "Cache 'name' is not a string" }),
+          new GeminiApiError({ message: "Cache 'name' is not a string", retryable: false }),
         );
       }
       return name;
-    }).pipe(Effect.timeoutFail({
-      duration: Duration.seconds(120),
-      onTimeout: () => new GeminiApiError({ message: "Context cache creation timed out (120s)" }),
-    }));
+    }).pipe(
+      Effect.timeoutFail({
+        duration: Duration.seconds(120),
+        onTimeout: () => new GeminiApiError({ message: "Context cache creation timed out (120s)", retryable: true }),
+      }),
+      retryTransient,
+    );
 
   const generateWithCache: GeminiServiceApi["generateWithCache"] = (options) =>
     Effect.gen(function* () {
@@ -307,6 +349,7 @@ const makeGeminiService = Effect.gen(function* () {
         catch: (e) =>
           new GeminiApiError({
             message: `Vertex AI cached request failed: ${e instanceof Error ? e.message : String(e)}`,
+            retryable: true,
           }),
         try: () =>
           fetch(endpoint, {
@@ -320,32 +363,36 @@ const makeGeminiService = Effect.gen(function* () {
       });
 
       if (!response.ok) {
+        const retryable = RETRYABLE_STATUS_CODES.has(response.status);
         const errorText = yield* Effect.tryPromise({
-          catch: () => new GeminiApiError({ message: `HTTP ${response.status}`, status: response.status }),
+          catch: () => new GeminiApiError({ message: `HTTP ${response.status}`, retryable, status: response.status }),
           try: () => response.text(),
         });
         return yield* Effect.fail(
-          new GeminiApiError({ message: errorText, status: response.status }),
+          new GeminiApiError({ message: errorText, retryable, status: response.status }),
         );
       }
 
       const json: unknown = yield* Effect.tryPromise({
-        catch: () => new GeminiApiError({ message: "Failed to parse cached response JSON" }),
+        catch: () => new GeminiApiError({ message: "Failed to parse cached response JSON", retryable: false }),
         try: () => response.json(),
       });
 
       const text = extractVertexText(json);
       if (!text) {
         return yield* Effect.fail(
-          new GeminiApiError({ message: "No text in cached Vertex AI response" }),
+          new GeminiApiError({ message: "No text in cached Vertex AI response", retryable: false }),
         );
       }
 
       return text;
-    }).pipe(Effect.timeoutFail({
-      duration: TIMEOUT,
-      onTimeout: () => new GeminiApiError({ message: "Vertex AI cached request timed out" }),
-    }));
+    }).pipe(
+      Effect.timeoutFail({
+        duration: TIMEOUT,
+        onTimeout: () => new GeminiApiError({ message: "Vertex AI cached request timed out", retryable: true }),
+      }),
+      retryTransient,
+    );
 
   const deleteContextCache: GeminiServiceApi["deleteContextCache"] = (options) =>
     Effect.gen(function* () {

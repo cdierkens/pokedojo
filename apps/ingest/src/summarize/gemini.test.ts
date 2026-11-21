@@ -2,11 +2,18 @@
  * Tests for gemini.ts — specifically the extractVertexText helper
  * and the GeminiService mock patterns used by other tests.
  */
-import { Effect, Layer } from "effect";
+import { Effect, Either, Fiber, Layer, TestClock, TestContext } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { geminiCacheStubs } from "../test-helpers/gemini-stubs.js";
-import { GeminiService, type GeminiServiceApi, parseGeminiJson } from "./gemini.js";
+import {
+  GEMINI_RETRY_SCHEDULE,
+  GeminiApiError,
+  GeminiService,
+  type GeminiServiceApi,
+  isRetryableGeminiApiError,
+  parseGeminiJson,
+} from "./gemini.js";
 
 // ---------------------------------------------------------------------------
 // Mock GeminiService factory
@@ -92,6 +99,92 @@ describe("parseGeminiJson", () => {
     if (result._tag === "Left") {
       expect(result.left).toHaveProperty("_tag", "GeminiParseError");
     }
+  });
+});
+
+describe("isRetryableGeminiApiError", () => {
+  it.each([408, 429, 500, 502, 503, 504])("treats HTTP %i as retryable", (status) => {
+    expect(
+      isRetryableGeminiApiError(new GeminiApiError({ message: `HTTP ${String(status)}`, status })),
+    ).toBe(true);
+  });
+
+  it.each([400, 401, 403, 404, 422])("treats HTTP %i as terminal", (status) => {
+    expect(
+      isRetryableGeminiApiError(new GeminiApiError({ message: `HTTP ${String(status)}`, status })),
+    ).toBe(false);
+  });
+
+  it("honors the explicit retryable flag for statusless failures", () => {
+    expect(
+      isRetryableGeminiApiError(new GeminiApiError({ message: "timed out", retryable: true })),
+    ).toBe(true);
+    expect(
+      isRetryableGeminiApiError(new GeminiApiError({ message: "No text in response" })),
+    ).toBe(false);
+  });
+});
+
+describe("retry on transient Gemini failures", () => {
+  const run = <A, E>(effect: Effect.Effect<A, E>) =>
+    Effect.runPromise(effect.pipe(Effect.provide(TestContext.TestContext)));
+
+  const runWithClock = <A, E>(effect: Effect.Effect<A, E>) =>
+    Effect.gen(function* () {
+      const fiber = yield* Effect.fork(effect);
+      yield* TestClock.adjust("1 hour");
+      return yield* Fiber.join(fiber);
+    }).pipe(run);
+
+  const retrying = <A>(attempt: () => Effect.Effect<A, GeminiApiError>) =>
+    Effect.retry(Effect.suspend(attempt), {
+      schedule: GEMINI_RETRY_SCHEDULE,
+      while: isRetryableGeminiApiError,
+    });
+
+  it("retries a 429 and succeeds once the quota recovers", async () => {
+    let attempts = 0;
+    const result = await runWithClock(
+      retrying(() => {
+        attempts += 1;
+        return attempts < 3
+          ? Effect.fail(new GeminiApiError({ message: "Resource exhausted", status: 429 }))
+          : Effect.succeed("ok");
+      }),
+    );
+
+    expect(result).toBe("ok");
+    expect(attempts).toBe(3);
+  });
+
+  it("gives up after five transient retries", async () => {
+    let attempts = 0;
+    const result = await runWithClock(
+      Effect.either(
+        retrying(() => {
+          attempts += 1;
+          return Effect.fail(new GeminiApiError({ message: "Resource exhausted", status: 429 }));
+        }),
+      ),
+    );
+
+    expect(Either.isLeft(result)).toBe(true);
+    expect(attempts).toBe(6);
+  });
+
+  it("does not retry a terminal 400", async () => {
+    let attempts = 0;
+    const result = await runWithClock(
+      Effect.either(
+        retrying(() => {
+          attempts += 1;
+          return Effect.fail(new GeminiApiError({ message: "bad request", status: 400 }));
+        }),
+      ),
+    );
+
+    expect(Either.isLeft(result)).toBe(true);
+    expect(attempts).toBe(1);
   });
 });
 
