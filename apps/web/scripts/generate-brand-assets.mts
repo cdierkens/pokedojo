@@ -9,10 +9,16 @@ const WEB_ROOT = resolve(SCRIPT_DIR, "..");
 const BRAND_DIR = resolve(WEB_ROOT, "brand");
 const PUBLIC_DIR = resolve(WEB_ROOT, "public");
 const TROPHY_PATH = resolve(BRAND_DIR, "trophy.svg");
+const OG_TEMPLATE_PATH = resolve(BRAND_DIR, "og-card.template.svg");
 const INSTALL_CHROMIUM_COMMAND = "pnpm --filter web exec playwright install chromium";
 const TILE_SIZE = 512;
 const DEFAULT_GLYPH_BOX = 320;
 const MASKABLE_GLYPH_BOX = 240;
+const OG_TILE_SIZE = 180;
+const OG_TILE_X = 96;
+const OG_TILE_Y = 225;
+const OG_GLYPH_BOX = 160;
+const OG_TEMPLATE_PLACEHOLDER = "<!-- {{ICON}} -->";
 
 const BRAND_NAVY = "#001228";
 const BRAND_YELLOW = "#FFCB05";
@@ -35,6 +41,11 @@ interface TileOptions {
   readonly glyphBox?: number;
   readonly rounded: boolean;
   readonly size: number;
+}
+
+interface Viewport {
+  readonly height: number;
+  readonly width: number;
 }
 
 class AssetWriteError extends Data.TaggedError("AssetWriteError")<{
@@ -78,6 +89,15 @@ function buildIco(entries: readonly { readonly png: Buffer; readonly size: numbe
   return Buffer.concat([header, directory, ...entries.map((entry) => entry.png)]);
 }
 
+function buildOgSvg(templateSvg: string, glyphMarkup: string): string {
+  const tileOffset = (OG_TILE_SIZE - OG_GLYPH_BOX) / 2;
+  const iconMarkup = `<g transform="translate(${OG_TILE_X} ${OG_TILE_Y})">
+    <rect width="${OG_TILE_SIZE}" height="${OG_TILE_SIZE}" rx="40" fill="${BRAND_YELLOW}" />
+    <g transform="translate(${tileOffset} ${tileOffset}) scale(${OG_GLYPH_BOX / 24})">${glyphMarkup}</g>
+  </g>`;
+  return templateSvg.replace(OG_TEMPLATE_PLACEHOLDER, iconMarkup);
+}
+
 function buildTileSvg(glyphMarkup: string, { glyphBox = DEFAULT_GLYPH_BOX, rounded, size }: TileOptions): string {
   const radius = rounded ? 112 : 0;
   const offset = (TILE_SIZE - glyphBox) / 2;
@@ -119,7 +139,7 @@ const launchBrowser: Effect.Effect<Browser, BrowserLaunchError> = Effect.tryProm
 const renderSvgToPng = (
   browser: Browser,
   svg: string,
-  size: number,
+  viewport: Viewport,
   label: string,
 ): Effect.Effect<Buffer, SvgRenderError> =>
   Effect.gen(function* () {
@@ -128,7 +148,7 @@ const renderSvgToPng = (
       try: () =>
         browser.newPage({
           deviceScaleFactor: 1,
-          viewport: { height: size, width: size },
+          viewport,
         }),
     });
     const render = (page: Page): Effect.Effect<Buffer, SvgRenderError> =>
@@ -168,6 +188,7 @@ function formatError(error: BrandAssetError): string {
 
 const program = Effect.gen(function* () {
   const sourceSvg = yield* readSource(TROPHY_PATH);
+  const ogTemplate = yield* readSource(OG_TEMPLATE_PATH);
   const glyphMarkup = extractGlyphMarkup(sourceSvg);
   const faviconSvg = buildTileSvg(glyphMarkup, { rounded: true, size: TILE_SIZE });
   yield* writeAsset("favicon.svg", faviconSvg);
@@ -177,23 +198,49 @@ const program = Effect.gen(function* () {
     launchBrowser,
     (browser) =>
       Effect.gen(function* () {
-        const [png16, png32, appleTouch, icon192, icon512, iconMaskable512] = yield* Effect.all(
+        const [png16, png32, appleTouch, icon192, icon512, iconMaskable512, ogDefault] = yield* Effect.all(
           [
-            renderSvgToPng(browser, buildTileSvg(glyphMarkup, { rounded: true, size: 16 }), 16, "favicon-16x16.png"),
-            renderSvgToPng(browser, buildTileSvg(glyphMarkup, { rounded: true, size: 32 }), 32, "favicon-32x32.png"),
+            renderSvgToPng(
+              browser,
+              buildTileSvg(glyphMarkup, { rounded: true, size: 16 }),
+              { height: 16, width: 16 },
+              "favicon-16x16.png",
+            ),
+            renderSvgToPng(
+              browser,
+              buildTileSvg(glyphMarkup, { rounded: true, size: 32 }),
+              { height: 32, width: 32 },
+              "favicon-32x32.png",
+            ),
             renderSvgToPng(
               browser,
               buildTileSvg(glyphMarkup, { rounded: false, size: 180 }),
-              180,
+              { height: 180, width: 180 },
               "apple-touch-icon.png",
             ),
-            renderSvgToPng(browser, buildTileSvg(glyphMarkup, { rounded: false, size: 192 }), 192, "icon-192.png"),
-            renderSvgToPng(browser, buildTileSvg(glyphMarkup, { rounded: false, size: 512 }), 512, "icon-512.png"),
+            renderSvgToPng(
+              browser,
+              buildTileSvg(glyphMarkup, { rounded: false, size: 192 }),
+              { height: 192, width: 192 },
+              "icon-192.png",
+            ),
+            renderSvgToPng(
+              browser,
+              buildTileSvg(glyphMarkup, { rounded: false, size: 512 }),
+              { height: 512, width: 512 },
+              "icon-512.png",
+            ),
             renderSvgToPng(
               browser,
               buildTileSvg(glyphMarkup, { glyphBox: MASKABLE_GLYPH_BOX, rounded: false, size: 512 }),
-              512,
+              { height: 512, width: 512 },
               "icon-maskable-512.png",
+            ),
+            renderSvgToPng(
+              browser,
+              buildOgSvg(ogTemplate, glyphMarkup),
+              { height: 630, width: 1200 },
+              "images/og-default.png",
             ),
           ],
           { concurrency: "unbounded" },
@@ -211,6 +258,8 @@ const program = Effect.gen(function* () {
         yield* writeAsset("icon-192.png", icon192);
         yield* writeAsset("icon-512.png", icon512);
         yield* writeAsset("icon-maskable-512.png", iconMaskable512);
+        yield* writeAsset("images/og-default.png", ogDefault);
+        yield* writeAsset("images/logo.png", icon512);
       }),
     (browser) => Effect.promise(() => browser.close()),
   );

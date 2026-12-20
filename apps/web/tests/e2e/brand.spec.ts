@@ -133,6 +133,8 @@ test("links favicon assets from the document head and serves them", async ({ pag
     "/icon-192.png",
     "/icon-512.png",
     "/icon-maskable-512.png",
+    "/images/og-default.png",
+    "/images/logo.png",
   ]) {
     const response = await request.get(path);
     expect(response.status()).toBe(200);

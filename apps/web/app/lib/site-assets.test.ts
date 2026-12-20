@@ -6,6 +6,9 @@ import { describe, expect, it } from "vitest";
 
 import { links } from "~/root";
 
+import { DEFAULT_OG_IMAGE } from "./meta";
+import { articleJsonLd, organizationJsonLd } from "./structured-data";
+
 const PUBLIC_DIR = join(dirname(fileURLToPath(import.meta.url)), "../../public");
 
 interface DecodedPng {
@@ -217,6 +220,75 @@ describe("site identity assets", () => {
     expect(manifest).toEqual(expected);
     for (const icon of expected.icons) {
       expect(existsSync(join(PUBLIC_DIR, icon.src.slice(1)))).toBe(true);
+    }
+  });
+
+  it("serves a committed OG template with placeholder and copy", () => {
+    const template = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), "../../brand/og-card.template.svg"),
+      "utf8",
+    );
+    expect(template).toContain("<!-- {{ICON}} -->");
+    const document = new DOMParser().parseFromString(template, "image/svg+xml");
+    expect(document.querySelector("parsererror")).toBeNull();
+    expect(document.documentElement.getAttribute("width")).toBe("1200");
+    expect(document.documentElement.getAttribute("height")).toBe("630");
+    expect(document.documentElement.textContent).toContain("PokeDojo");
+    expect(document.documentElement.textContent).toContain("Master Every Matchup.");
+  });
+
+  it("generates a 512px logo matching icon-512 and opaque full-bleed background", () => {
+    const logoBuffer = readFileSync(join(PUBLIC_DIR, "images/logo.png"));
+    const iconBuffer = readFileSync(join(PUBLIC_DIR, "icon-512.png"));
+    expect(Buffer.compare(logoBuffer, iconBuffer)).toBe(0);
+    const png = readPng(logoBuffer);
+    expect(png.width).toBe(512);
+    expect(png.height).toBe(512);
+    expectOpaqueFullBleedPng(png);
+  });
+
+  it("generates the 1200x630 OG card with navy background, yellow tile, and copy", () => {
+    const png = readPng(readFileSync(join(PUBLIC_DIR, "images/og-default.png")));
+    expect(png.width).toBe(1200);
+    expect(png.height).toBe(630);
+    expect(png.colorType).toBe(2);
+    expect(png.pixel(0, 0)).toMatchObject({ a: 255, b: 40, g: 18, r: 0 });
+    expect(png.pixel(1199, 629)).toMatchObject({ a: 255, b: 40, g: 18, r: 0 });
+    let tileYellowPixels = 0;
+    let wordmarkYellowPixels = 0;
+    let taglineLightPixels = 0;
+    for (let y = 0; y < png.height; y += 1) {
+      for (let x = 0; x < png.width; x += 1) {
+        const pixel = png.pixel(x, y);
+        if (x >= 96 && x < 276 && y >= 225 && y < 405 && isBrandYellow(pixel)) tileYellowPixels += 1;
+        if (x >= 320 && x < 1000 && y >= 210 && y < 330 && isBrandYellow(pixel)) wordmarkYellowPixels += 1;
+        if (x >= 320 && x < 900 && y >= 340 && y < 390 && pixel.r > 200 && pixel.g > 200 && pixel.b > 200) {
+          taglineLightPixels += 1;
+        }
+      }
+    }
+    expect(tileYellowPixels).toBeGreaterThan(100);
+    expect(wordmarkYellowPixels).toBeGreaterThan(100);
+    expect(taglineLightPixels).toBeGreaterThan(100);
+  });
+
+  it("resolves every image URL emitted by meta and structured data", () => {
+    expect(DEFAULT_OG_IMAGE).toBe("https://pokedojo.pro/images/og-default.png");
+    const organizationLogo = organizationJsonLd().logo.url;
+    const articleLogo = articleJsonLd({
+      description: "Test",
+      publishedAt: "2026-12-20",
+      title: "Test",
+      url: "https://pokedojo.pro/articles/test",
+    }).publisher.logo.url;
+    const expected = [
+      { path: "images/og-default.png", url: DEFAULT_OG_IMAGE },
+      { path: "images/logo.png", url: organizationLogo },
+      { path: "images/logo.png", url: articleLogo },
+    ];
+    for (const entry of expected) {
+      expect(entry.url).toBe(`https://pokedojo.pro/${entry.path}`);
+      expect(existsSync(join(PUBLIC_DIR, entry.path))).toBe(true);
     }
   });
 
