@@ -12,8 +12,22 @@ const TROPHY_PATH = resolve(BRAND_DIR, "trophy.svg");
 const INSTALL_CHROMIUM_COMMAND = "pnpm --filter web exec playwright install chromium";
 const TILE_SIZE = 512;
 const DEFAULT_GLYPH_BOX = 320;
+const MASKABLE_GLYPH_BOX = 240;
 
+const BRAND_NAVY = "#001228";
 const BRAND_YELLOW = "#FFCB05";
+
+const SITE_MANIFEST = {
+  background_color: BRAND_NAVY,
+  icons: [
+    { purpose: "any", sizes: "192x192", src: "/icon-192.png", type: "image/png" },
+    { purpose: "any", sizes: "512x512", src: "/icon-512.png", type: "image/png" },
+    { purpose: "maskable", sizes: "512x512", src: "/icon-maskable-512.png", type: "image/png" },
+  ],
+  name: "PokeDojo",
+  short_name: "PokeDojo",
+  theme_color: BRAND_NAVY,
+};
 
 type BrandAssetError = AssetWriteError | BrowserLaunchError | SourceReadError | SvgRenderError;
 
@@ -157,15 +171,30 @@ const program = Effect.gen(function* () {
   const glyphMarkup = extractGlyphMarkup(sourceSvg);
   const faviconSvg = buildTileSvg(glyphMarkup, { rounded: true, size: TILE_SIZE });
   yield* writeAsset("favicon.svg", faviconSvg);
+  yield* writeAsset("site.webmanifest", `${JSON.stringify(SITE_MANIFEST, null, 2)}\n`);
 
   return yield* Effect.acquireUseRelease(
     launchBrowser,
     (browser) =>
       Effect.gen(function* () {
-        const [png16, png32] = yield* Effect.all(
+        const [png16, png32, appleTouch, icon192, icon512, iconMaskable512] = yield* Effect.all(
           [
             renderSvgToPng(browser, buildTileSvg(glyphMarkup, { rounded: true, size: 16 }), 16, "favicon-16x16.png"),
             renderSvgToPng(browser, buildTileSvg(glyphMarkup, { rounded: true, size: 32 }), 32, "favicon-32x32.png"),
+            renderSvgToPng(
+              browser,
+              buildTileSvg(glyphMarkup, { rounded: false, size: 180 }),
+              180,
+              "apple-touch-icon.png",
+            ),
+            renderSvgToPng(browser, buildTileSvg(glyphMarkup, { rounded: false, size: 192 }), 192, "icon-192.png"),
+            renderSvgToPng(browser, buildTileSvg(glyphMarkup, { rounded: false, size: 512 }), 512, "icon-512.png"),
+            renderSvgToPng(
+              browser,
+              buildTileSvg(glyphMarkup, { glyphBox: MASKABLE_GLYPH_BOX, rounded: false, size: 512 }),
+              512,
+              "icon-maskable-512.png",
+            ),
           ],
           { concurrency: "unbounded" },
         );
@@ -178,6 +207,10 @@ const program = Effect.gen(function* () {
             { png: png32, size: 32 },
           ]),
         );
+        yield* writeAsset("apple-touch-icon.png", appleTouch);
+        yield* writeAsset("icon-192.png", icon192);
+        yield* writeAsset("icon-512.png", icon512);
+        yield* writeAsset("icon-maskable-512.png", iconMaskable512);
       }),
     (browser) => Effect.promise(() => browser.close()),
   );

@@ -20,6 +20,23 @@ interface PngChunk {
   type: string;
 }
 
+function expectOpaqueFullBleedPng(png: DecodedPng) {
+  expect(png.pixel(0, 0)).toMatchObject({ a: 255, b: 5, g: 203, r: 255 });
+  expect(png.pixel(png.width - 1, png.height - 1)).toMatchObject({ a: 255, b: 5, g: 203, r: 255 });
+  let yellowPixels = 0;
+  let darkPixels = 0;
+  for (let y = 0; y < png.height; y += 1) {
+    for (let x = 0; x < png.width; x += 1) {
+      const pixel = png.pixel(x, y);
+      expect(pixel.a).toBe(255);
+      if (isBrandYellow(pixel)) yellowPixels += 1;
+      if (pixel.r < 80 && pixel.g < 80 && pixel.b < 100) darkPixels += 1;
+    }
+  }
+  expect(yellowPixels).toBeGreaterThan(0);
+  expect(darkPixels).toBeGreaterThan(0);
+}
+
 function expectRoundedTilePng(png: DecodedPng) {
   expect(png.pixel(0, 0).a).toBeLessThan(64);
   expect(png.pixel(png.width - 1, png.height - 1).a).toBeLessThan(64);
@@ -29,7 +46,7 @@ function expectRoundedTilePng(png: DecodedPng) {
     for (let x = 0; x < png.width; x += 1) {
       const pixel = png.pixel(x, y);
       if (pixel.a < 200) continue;
-      if (Math.abs(pixel.r - 255) <= 12 && Math.abs(pixel.g - 203) <= 12 && Math.abs(pixel.b - 5) <= 12) {
+      if (isBrandYellow(pixel)) {
         yellowPixels += 1;
       }
       if (pixel.r < 80 && pixel.g < 80 && pixel.b < 100) darkPixels += 1;
@@ -37,6 +54,10 @@ function expectRoundedTilePng(png: DecodedPng) {
   }
   expect(yellowPixels).toBeGreaterThan(0);
   expect(darkPixels).toBeGreaterThan(0);
+}
+
+function isBrandYellow(pixel: { b: number; g: number; r: number }): boolean {
+  return Math.abs(pixel.r - 255) <= 12 && Math.abs(pixel.g - 203) <= 12 && Math.abs(pixel.b - 5) <= 12;
 }
 
 function paethPredictor(left: number, up: number, upLeft: number): number {
@@ -128,11 +149,74 @@ describe("site identity assets", () => {
         expect.objectContaining({ href: "/favicon-32x32.png", rel: "icon", sizes: "32x32" }),
         expect.objectContaining({ href: "/favicon-16x16.png", rel: "icon", sizes: "16x16" }),
         expect.objectContaining({ href: "/favicon.ico", rel: "icon" }),
+        expect.objectContaining({ href: "/apple-touch-icon.png", rel: "apple-touch-icon", sizes: "180x180" }),
+        expect.objectContaining({ href: "/site.webmanifest", rel: "manifest" }),
         expect.objectContaining({ href: "/feed.xml", rel: "alternate" }),
       ]),
     );
-    for (const href of ["/favicon.svg", "/favicon-32x32.png", "/favicon-16x16.png", "/favicon.ico"]) {
+    for (const href of [
+      "/favicon.svg",
+      "/favicon-32x32.png",
+      "/favicon-16x16.png",
+      "/favicon.ico",
+      "/apple-touch-icon.png",
+      "/site.webmanifest",
+    ]) {
       expect(existsSync(join(PUBLIC_DIR, href.slice(1)))).toBe(true);
+    }
+  });
+
+  it("generates opaque full-bleed app icons", () => {
+    const icons = [
+      { height: 180, name: "apple-touch-icon.png", width: 180 },
+      { height: 192, name: "icon-192.png", width: 192 },
+      { height: 512, name: "icon-512.png", width: 512 },
+    ];
+    for (const icon of icons) {
+      const png = readPng(readFileSync(join(PUBLIC_DIR, icon.name)));
+      expect(png.width).toBe(icon.width);
+      expect(png.height).toBe(icon.height);
+      expectOpaqueFullBleedPng(png);
+    }
+  });
+
+  it("keeps maskable icon glyph pixels inside the central safe circle", () => {
+    const png = readPng(readFileSync(join(PUBLIC_DIR, "icon-maskable-512.png")));
+    expect(png.width).toBe(512);
+    expect(png.height).toBe(512);
+    expect(png.colorType).toBe(2);
+    let nonBackgroundPixels = 0;
+    let maxDistance = 0;
+    for (let y = 0; y < png.height; y += 1) {
+      for (let x = 0; x < png.width; x += 1) {
+        const pixel = png.pixel(x, y);
+        expect(pixel.a).toBe(255);
+        if (isBrandYellow(pixel)) continue;
+        nonBackgroundPixels += 1;
+        const distance = Math.hypot(x + 0.5 - 256, y + 0.5 - 256);
+        maxDistance = Math.max(maxDistance, distance);
+      }
+    }
+    expect(nonBackgroundPixels).toBeGreaterThan(0);
+    expect(maxDistance).toBeLessThanOrEqual(204.8);
+  });
+
+  it("serves an icons-only web manifest whose icon paths exist", () => {
+    const expected = {
+      background_color: "#001228",
+      icons: [
+        { purpose: "any", sizes: "192x192", src: "/icon-192.png", type: "image/png" },
+        { purpose: "any", sizes: "512x512", src: "/icon-512.png", type: "image/png" },
+        { purpose: "maskable", sizes: "512x512", src: "/icon-maskable-512.png", type: "image/png" },
+      ],
+      name: "PokeDojo",
+      short_name: "PokeDojo",
+      theme_color: "#001228",
+    };
+    const manifest = JSON.parse(readFileSync(join(PUBLIC_DIR, "site.webmanifest"), "utf8"));
+    expect(manifest).toEqual(expected);
+    for (const icon of expected.icons) {
+      expect(existsSync(join(PUBLIC_DIR, icon.src.slice(1)))).toBe(true);
     }
   });
 

@@ -119,11 +119,27 @@ test("links favicon assets from the document head and serves them", async ({ pag
   await expect(page.locator('link[rel="icon"][href="/favicon-32x32.png"][sizes="32x32"]')).toHaveCount(1);
   await expect(page.locator('link[rel="icon"][href="/favicon-16x16.png"][sizes="16x16"]')).toHaveCount(1);
   await expect(page.locator('link[rel="icon"][href="/favicon.ico"]')).toHaveCount(1);
+  await expect(page.locator('link[rel="apple-touch-icon"][href="/apple-touch-icon.png"][sizes="180x180"]')).toHaveCount(1);
+  await expect(page.locator('link[rel="manifest"][href="/site.webmanifest"]')).toHaveCount(1);
+  await expect(page.locator('meta[name="theme-color"][content="#001228"]')).toHaveCount(1);
   await expect(page.locator('link[rel="alternate"][href="/feed.xml"]')).toHaveCount(1);
 
-  for (const path of ["/favicon.svg", "/favicon-32x32.png", "/favicon-16x16.png", "/favicon.ico"]) {
+  for (const path of [
+    "/favicon.svg",
+    "/favicon-32x32.png",
+    "/favicon-16x16.png",
+    "/favicon.ico",
+    "/apple-touch-icon.png",
+    "/icon-192.png",
+    "/icon-512.png",
+    "/icon-maskable-512.png",
+  ]) {
     const response = await request.get(path);
     expect(response.status()).toBe(200);
     expect(response.headers()["content-type"] ?? "").toMatch(/^image\//);
   }
+
+  const manifest = await request.get("/site.webmanifest");
+  expect(manifest.status()).toBe(200);
+  expect(manifest.headers()["content-type"] ?? "").toMatch(/^(application\/manifest\+json|application\/json)/);
 });

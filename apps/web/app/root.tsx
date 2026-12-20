@@ -79,6 +79,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <head>
         <meta charSet="utf-8" />
         <meta content="width=device-width, initial-scale=1" name="viewport" />
+        <meta content="#001228" name="theme-color" />
         <Meta />
         <Links />
       </head>
@@ -127,6 +128,8 @@ export function links() {
     { href: "/favicon-32x32.png", rel: "icon", sizes: "32x32", type: "image/png" },
     { href: "/favicon-16x16.png", rel: "icon", sizes: "16x16", type: "image/png" },
     { href: "/favicon.ico", rel: "icon" },
+    { href: "/apple-touch-icon.png", rel: "apple-touch-icon", sizes: "180x180" },
+    { href: "/site.webmanifest", rel: "manifest" },
   ];
 }
 
