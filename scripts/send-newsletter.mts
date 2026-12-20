@@ -5,19 +5,20 @@
  * Usage:
  *   pnpm tsx scripts/send-newsletter.mts <editionId> [--dry-run]
  *
- * Expects MAILERSEND_API_KEY and MAILERSEND_FROM_EMAIL in environment (via .envrc).
- * Pulls subscriber list from Firestore waitlist collection.
- * MailerSend handles unsubscribe suppression automatically at send time.
- * The --dry-run flag renders the email and lists recipients without sending.
+ * Expects MAILERSEND_API_KEY, MAILERSEND_FROM_EMAIL, and NEWSLETTER_UNSUBSCRIBE_SECRET
+ * in environment (via .envrc). Pulls subscriber list from Firestore waitlist collection.
+ * Each recipient gets a unique signed unsubscribe link in the footer.
+ * The --dry-run flag renders a preview and lists recipients without sending.
  */
 import { Effect, Layer } from "effect";
 
 import { listWaitlistEmails, NewsletterQueries, NewsletterQueriesLive, ScopedDb, ScopedDbLive } from "@pokedojo/db";
 import {
+  buildNewsletterBulkMessages,
   MailerSendClient,
   MailerSendClientLive,
   MailerSendConfig,
-  renderEditionEmail,
+  newsletterSubject,
 } from "@pokedojo/email";
 
 const editionId = process.argv[2];
@@ -35,6 +36,12 @@ if (!process.env.MAILERSEND_API_KEY) {
 
 if (!process.env.MAILERSEND_FROM_EMAIL) {
   process.stderr.write("Error: MAILERSEND_FROM_EMAIL environment variable is required\n");
+  process.exit(1);
+}
+
+const unsubscribeSecret = process.env.NEWSLETTER_UNSUBSCRIBE_SECRET;
+if (!unsubscribeSecret) {
+  process.stderr.write("Error: NEWSLETTER_UNSUBSCRIBE_SECRET environment variable is required\n");
   process.exit(1);
 }
 
@@ -73,10 +80,6 @@ const program = Effect.gen(function* () {
     return;
   }
 
-  yield* Effect.logInfo("Rendering email template...");
-  const { html, text } = yield* renderEditionEmail(edition);
-  yield* Effect.logInfo(`Rendered: ${String(html.length)} chars HTML, ${String(text.length)} chars text`);
-
   yield* Effect.logInfo("Fetching subscribers from Firestore...");
   const emails = yield* listWaitlistEmails(scopedDb);
   yield* Effect.logInfo(`Found ${String(emails.length)} subscribers (deduplicated + validated)`);
@@ -87,6 +90,15 @@ const program = Effect.gen(function* () {
   }
 
   if (dryRun) {
+    yield* Effect.logInfo("Rendering preview email...");
+    const preview = yield* buildNewsletterBulkMessages(edition, emails.slice(0, 1), unsubscribeSecret);
+    const firstMessage = preview[0];
+    if (firstMessage !== undefined) {
+      yield* Effect.logInfo(
+        `Rendered: ${String(firstMessage.html.length)} chars HTML, ${String(firstMessage.text.length)} chars text`,
+      );
+    }
+    yield* Effect.logInfo(`Subject: ${newsletterSubject(editionId)}`);
     yield* Effect.logInfo("[DRY RUN] Would send to:");
     for (const email of emails.slice(0, 10)) {
       yield* Effect.logInfo(`  - ${email}`);
@@ -107,14 +119,17 @@ const program = Effect.gen(function* () {
   const batchSize = 500;
   let sent = 0;
   for (let i = 0; i < emails.length; i += batchSize) {
-    const batch = emails.slice(i, i + batchSize).map((email) => ({ email }));
+    const batchEmails = emails.slice(i, i + batchSize);
+    const messages = yield* buildNewsletterBulkMessages(edition, batchEmails, unsubscribeSecret);
     const result = yield* mailerSend.sendBulk({
-      html,
-      recipients: batch,
-      subject: `⚡ PokeDojo Weekly — ${editionId}`,
-      text,
+      recipients: messages.map((message) => ({
+        email: message.email,
+        html: message.html,
+        text: message.text,
+      })),
+      subject: newsletterSubject(editionId),
     });
-    sent += batch.length;
+    sent += messages.length;
     yield* Effect.logInfo(`Sent batch: ${String(sent)}/${String(emails.length)} (bulk_email_id: ${result.bulkEmailId})`);
   }
 

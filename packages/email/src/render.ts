@@ -9,16 +9,20 @@ import { NewsletterEditionEmail } from "./templates/newsletter-edition.js";
 
 export function renderEditionEmail(
   edition: NewsletterEditionDoc,
+  unsubscribeUrl: string,
 ): Effect.Effect<{ html: string; text: string }, EmailRenderError> {
   return Effect.gen(function* () {
     const html = yield* Effect.tryPromise({
       catch: (e) => new EmailRenderError({ message: `Failed to render HTML: ${String(e)}` }),
-      try: () => render(React.createElement(NewsletterEditionEmail, { edition })),
+      try: () => render(React.createElement(NewsletterEditionEmail, { edition, unsubscribeUrl })),
     });
 
     const text = yield* Effect.tryPromise({
       catch: (e) => new EmailRenderError({ message: `Failed to render text: ${String(e)}` }),
-      try: () => render(React.createElement(NewsletterEditionEmail, { edition }), { plainText: true }),
+      try: () =>
+          render(React.createElement(NewsletterEditionEmail, { edition, unsubscribeUrl }), {
+            plainText: true,
+          }),
     });
 
     return { html, text };

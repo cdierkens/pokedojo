@@ -18,6 +18,9 @@ export function createWebServices(args: {
     // `pulumi config set showcaseOwnerEmail <email>`; unset → env omitted.
     const config = new pulumi.Config();
     const showcaseOwnerEmail = config.get("showcaseOwnerEmail");
+    // Shared HMAC secret for newsletter unsubscribe links. Required before
+    // deploying or sending: set via `pulumi config set --secret newsletterUnsubscribeSecret <value>`.
+    const newsletterUnsubscribeSecret = config.requireSecret("newsletterUnsubscribeSecret");
 
     // --- Cloud Run Services ---
 
@@ -35,6 +38,7 @@ export function createWebServices(args: {
                         { name: "FIRESTORE_DATABASE_ID", value: "(default)" },
                         { name: "POKEDOJO_ENV", value: env },
                         { name: "EMBEDDINGS_BUCKET", value: embeddingsBucketName },
+                        { name: "NEWSLETTER_UNSUBSCRIBE_SECRET", value: newsletterUnsubscribeSecret },
                         ...(showcaseOwnerEmail !== undefined
                             ? [{ name: "SHOWCASE_OWNER_EMAIL", value: showcaseOwnerEmail }]
                             : []),

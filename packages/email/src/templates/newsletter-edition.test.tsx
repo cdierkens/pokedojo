@@ -32,29 +32,38 @@ const edition: NewsletterEditionDoc = {
   status: "draft",
 };
 
+const UNSUBSCRIBE_URL =
+  "https://pokedojo.pro/newsletter/unsubscribe?token=v1.Zm9vQGJhci5jb20.c2ln";
+
 describe("NewsletterEditionEmail", () => {
-  it("renders the CTA block before the footer", async () => {
+  it("renders Dojo Dispatch branding and removes waitlist language", async () => {
     const html = await render(
-      React.createElement(NewsletterEditionEmail, { edition }),
+      React.createElement(NewsletterEditionEmail, { edition, unsubscribeUrl: UNSUBSCRIBE_URL }),
     );
 
-    const ctaIndex = html.indexOf("Want to level up your game?");
-    const footerIndex = html.indexOf(
-      "You&#x27;re receiving this because you signed up for PokeDojo updates.",
-    );
-
-    expect(ctaIndex).toBeGreaterThan(-1);
-    expect(footerIndex).toBeGreaterThan(ctaIndex);
+    expect(html).toContain("Dojo Dispatch");
+    expect(html).not.toContain("PokeDojo Weekly");
+    expect(html).not.toMatch(/waitlist|early access/i);
     expect(html).toContain("https://pokedojo.pro");
-    expect(html).toContain("Learn more →");
+    expect(html).toContain("Explore PokeDojo");
   });
 
   it("renders story sources with link labels", async () => {
     const html = await render(
-      React.createElement(NewsletterEditionEmail, { edition }),
+      React.createElement(NewsletterEditionEmail, { edition, unsubscribeUrl: UNSUBSCRIBE_URL }),
     );
 
     expect(html).toContain("PokéBeach");
     expect(html).toContain("https://pokebeach.com/gardevoir-recap");
+  });
+
+  it("renders the per-recipient unsubscribe link in the footer", async () => {
+    const html = await render(
+      React.createElement(NewsletterEditionEmail, { edition, unsubscribeUrl: UNSUBSCRIBE_URL }),
+    );
+
+    expect(html).toContain(UNSUBSCRIBE_URL);
+    expect(html).toContain("Unsubscribe");
+    expect(html).not.toContain("Join the waitlist");
   });
 });

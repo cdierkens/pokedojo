@@ -49,7 +49,7 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 
 | Feature | Status | Docs |
 |---------|--------|------|
-| Landing Page / Brand | 🟢 Built | Refreshed around live Toolbelt, Academy, and Dispatch surfaces; newsletter signup and email alignment remain in [Public homepage refresh](specs/2026-12-19-public-homepage-refresh.md). [PRD: Launch Phase 1](https://github.com/cdierkens/pokedojo/issues/2) |
+| Landing Page / Brand | 🟢 Built | Refreshed around live Toolbelt, Academy, and Dispatch surfaces; newsletter signup remains in [Public homepage refresh](specs/2026-12-19-public-homepage-refresh.md). [PRD: Launch Phase 1](https://github.com/cdierkens/pokedojo/issues/2) |
 | Glossary (10 hand-crafted + 5 generated, searchable) | 🟢 Built | [PRD: Launch Phase 1](https://github.com/cdierkens/pokedojo/issues/2) |
 | Articles (13 MDX files, full rendering) | 🟢 Built | — |
 | Academy (25 chapters across Build, Learn, Play) | 🟢 Built | — |
@@ -218,7 +218,7 @@ The core product (Academy + Articles + Newsletter + Toolbelt) is **built**. The 
 
 ### Launch-Nice-to-Have
 
-5. **Newsletter email delivery** — Edition viewer is built; MailerSend bulk send exists only as the CLI script `scripts/send-newsletter.mts`. No web subscribe or unsubscribe flow exists.
+5. **Newsletter email delivery** — Edition viewer is built; MailerSend bulk send exists only as the CLI script `scripts/send-newsletter.mts` with Dojo Dispatch branding and signed per-recipient unsubscribe links. The web unsubscribe confirmation flow exists at `/newsletter/unsubscribe`; no web signup flow exists yet.
 6. **Scraping schedule** — Set up local cron or GCE VM for the 4 browser-based sources.
 7. **Content gap fill** — More articles, glossary entries, and academy content.
 
