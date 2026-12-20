@@ -63,4 +63,17 @@ describe("NewsletterEditionDocSchema", () => {
       expect(exit._tag).toBe("Failure");
     }
   });
+
+  it("rejects impossible calendar dates in publishedAt", async () => {
+    for (const publishedAt of [
+      "2026-02-30T05:00:00.000Z",
+      "2026-04-31T05:00:00.000Z",
+      "2026-13-01T05:00:00.000Z",
+    ]) {
+      const exit = await Effect.runPromiseExit(
+        Schema.decodeUnknown(NewsletterEditionDocSchema)({ ...baseEdition, publishedAt }),
+      );
+      expect(exit._tag).toBe("Failure");
+    }
+  });
 });

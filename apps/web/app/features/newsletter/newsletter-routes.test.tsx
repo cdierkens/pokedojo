@@ -208,6 +208,8 @@ describe("newsletter public visibility", () => {
       makeEdition({ id: "2026-12-19", publishedAt: "2026-12-20T05:00:00.000Z", status: "sent" }),
       makeEdition({ id: "2026-12-12", status: "draft" }),
       makeEdition({ id: "2026-12-05", status: "approved" }),
+      makeEdition({ id: "2026-11-28", status: "sending" }),
+      makeEdition({ id: "2026-11-21", status: "sent" }),
     ];
 
     const response = await sitemapLoader(
@@ -218,6 +220,8 @@ describe("newsletter public visibility", () => {
     expect(xml).toContain("https://pokedojo.pro/newsletter/2026-12-19");
     expect(xml).not.toContain("https://pokedojo.pro/newsletter/2026-12-12");
     expect(xml).not.toContain("https://pokedojo.pro/newsletter/2026-12-05");
+    expect(xml).not.toContain("https://pokedojo.pro/newsletter/2026-11-28");
+    expect(xml).not.toContain("https://pokedojo.pro/newsletter/2026-11-21");
   });
 });
 
