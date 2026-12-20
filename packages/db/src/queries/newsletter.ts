@@ -41,6 +41,12 @@ export interface NewsletterQueries {
     id: string,
     publishedAt: string,
   ) => Effect.Effect<void, NewsletterListError>;
+  readonly transitionEditionStatus: (
+    id: string,
+    expectedStatus: NewsletterStatus,
+    nextStatus: "approved" | "sending" | "sent",
+    sentAt?: string,
+  ) => Effect.Effect<void, NewsletterTransitionError>;
   readonly updateEditionStatus: (
     id: string,
     status: "approved" | "sending" | "sent",
@@ -48,7 +54,9 @@ export interface NewsletterQueries {
   ) => Effect.Effect<void, NewsletterListError>;
 }
 
-// --- Service interface ---
+export type NewsletterStatus = NewsletterEditionDoc["status"];
+
+export type NewsletterTransitionError = EditionStatusConflictError | NewsletterListError;
 
 export class EditionNotFoundError {
   readonly _tag = 'EditionNotFoundError';
@@ -58,12 +66,24 @@ export class EditionNotFoundError {
   }
 }
 
+// --- Service interface ---
+
 export class EditionPublishConflictError extends Data.TaggedError('EditionPublishConflictError')<{
   readonly editionId: string;
   readonly message: string;
 }> {
   toString() {
     return this.message;
+  }
+}
+
+export class EditionStatusConflictError extends Data.TaggedError("EditionStatusConflictError")<{
+  readonly actualStatus: string;
+  readonly editionId: string;
+  readonly expectedStatus: NewsletterStatus;
+}> {
+  toString() {
+    return `Edition "${this.editionId}" is not in expected status "${this.expectedStatus}" (current: "${this.actualStatus}").`;
   }
 }
 

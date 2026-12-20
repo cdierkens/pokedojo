@@ -16,6 +16,16 @@ import {
 } from "@pokedojo/db";
 import { Effect } from "effect";
 
+import {
+  formatNewsletterSendResult,
+  formatResolveResult,
+  parseSendScriptArgs,
+  resolveNewsletter,
+  runNewsletterSend,
+} from "../lib/newsletter-send.js";
+
+export { parseSendScriptArgs };
+
 export interface BackfillCandidate {
   readonly id: string;
   readonly publishedAt: string;
@@ -176,7 +186,57 @@ const backfillCommand = Command.make("backfill-published", { apply: applyFlag })
   ),
 );
 
+const confirmFlag = Options.boolean("confirm").pipe(
+  Options.withDefault(false),
+  Options.withDescription("Perform the action; without this flag send/resolve are refused"),
+);
+
+const sendCommand = Command.make("send", { confirm: confirmFlag, editionId: editionIdArg }).pipe(
+  Command.withDescription("Preview or send a published approved edition to subscribers"),
+  Command.withHandler(({ confirm, editionId }) =>
+    runNewsletterSend({ confirm, editionId, env: process.env }).pipe(
+      Effect.tap((result) =>
+        Effect.sync(() => {
+          process.stdout.write(`${formatNewsletterSendResult(result)}\n`);
+        }),
+      ),
+      Effect.catchAll(handleError("Failed to send newsletter edition")),
+    ),
+  ),
+);
+
+const RESOLVE_STATUSES = ["approved", "sent"] as const;
+
+const resolveStatusOption = Options.choice("status", RESOLVE_STATUSES).pipe(
+  Options.withDescription("Target status for the stuck edition: approved or sent"),
+);
+
+const resolveCommand = Command.make("resolve", {
+  confirm: confirmFlag,
+  editionId: editionIdArg,
+  status: resolveStatusOption,
+}).pipe(
+  Command.withDescription("Resolve an edition stuck in sending after checking MailerSend"),
+  Command.withHandler(({ confirm, editionId, status }) =>
+    resolveNewsletter({ confirm, editionId, now: new Date(), status }).pipe(
+      Effect.tap((result) =>
+        Effect.sync(() => {
+          process.stdout.write(`${formatResolveResult(result)}\n`);
+        }),
+      ),
+      Effect.provide(NewsletterQueriesLive),
+      Effect.catchAll(handleError("Failed to resolve newsletter edition")),
+    ),
+  ),
+);
+
 export const newsletterCommand = Command.make("newsletter").pipe(
   Command.withDescription("Dojo Dispatch publishing workflow"),
-  Command.withSubcommands([listCommand, publishCommand, backfillCommand]),
+  Command.withSubcommands([
+    listCommand,
+    publishCommand,
+    backfillCommand,
+    sendCommand,
+    resolveCommand,
+  ]),
 );

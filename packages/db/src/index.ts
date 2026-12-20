@@ -75,8 +75,19 @@ export { makeMatchupBaselineQueries, MatchupBaselineQueriesLayer, MatchupBaselin
 export { MatchupBaselineQueries } from './queries/matchup-baselines.js';
 export type { MatchupBaselineDoc, MatchupBaselineQueryError } from './queries/matchup-baselines.js';
 export { NewsletterQueriesLayer, NewsletterQueriesLive } from './queries/newsletter-firestore.js';
-export { EditionNotFoundError, EditionPublishConflictError, NewsletterQueries } from './queries/newsletter.js';
-export type { NewsletterFirestoreError, NewsletterListError, NewsletterPublishError } from './queries/newsletter.js';
+export {
+  EditionNotFoundError,
+  EditionPublishConflictError,
+  EditionStatusConflictError,
+  NewsletterQueries,
+} from './queries/newsletter.js';
+export type {
+  NewsletterFirestoreError,
+  NewsletterListError,
+  NewsletterPublishError,
+  NewsletterStatus,
+  NewsletterTransitionError,
+} from './queries/newsletter.js';
 
 export { ScenarioQueriesLayer, ScenarioQueriesLive } from './queries/scenarios-firestore.js';
 export { ScenarioNotFoundError, ScenarioQueries } from './queries/scenarios.js';

@@ -4,7 +4,12 @@ import { EditionNotFoundError, EditionPublishConflictError, NewsletterQueries } 
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { backfillPublished, formatEditionList, publishNewsletter } from "./newsletter.js";
+import {
+  backfillPublished,
+  formatEditionList,
+  parseSendScriptArgs,
+  publishNewsletter,
+} from "./newsletter.js";
 
 function makeEdition(overrides: Partial<NewsletterEditionDoc> = {}): NewsletterEditionDoc {
   return {
@@ -69,6 +74,7 @@ function makeFakeQueries(editions: NewsletterEditionDoc[]) {
       }
       return Effect.void;
     },
+    transitionEditionStatus: () => Effect.void,
     updateEditionStatus: () => Effect.void,
   };
 
@@ -181,6 +187,18 @@ describe("ops newsletter command helpers", () => {
       ],
     });
     expect(fake.updates).toEqual([]);
+  });
+
+  it("parses wrapper send args preserving dry-run default", () => {
+    expect(parseSendScriptArgs(["2026-12-19", "--dry-run"])).toEqual({
+      confirm: false,
+      editionId: "2026-12-19",
+    });
+    expect(parseSendScriptArgs(["2026-12-19"])).toEqual({
+      confirm: true,
+      editionId: "2026-12-19",
+    });
+    expect(parseSendScriptArgs([])).toBeNull();
   });
 
   it("backfill --apply writes missing publishedAt values and is idempotent", async () => {

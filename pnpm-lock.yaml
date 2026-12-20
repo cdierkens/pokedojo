@@ -754,6 +754,9 @@ importers:
       '@pokedojo/db':
         specifier: workspace:*
         version: link:../packages/db
+      '@pokedojo/email':
+        specifier: workspace:*
+        version: link:../packages/email
       '@pokedojo/ingest-framework':
         specifier: workspace:*
         version: link:../packages/ingest-framework

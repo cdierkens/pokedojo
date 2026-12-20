@@ -69,6 +69,24 @@ function makeMockDb(
         }),
       }),
     }),
+    runTransaction: async <T>(
+      fn: (tx: {
+        get: (ref: { get: () => Promise<unknown> }) => Promise<unknown>;
+        update: (
+          ref: { update: (data: Record<string, unknown>) => Promise<void> },
+          data: Record<string, unknown>,
+        ) => Promise<void>;
+      }) => Promise<T>,
+    ) => {
+      const tx = {
+        get: (ref: { get: () => Promise<unknown> }) => ref.get(),
+        update: (
+          ref: { update: (data: Record<string, unknown>) => Promise<void> },
+          data: Record<string, unknown>,
+        ) => ref.update(data),
+      };
+      return fn(tx);
+    },
   } as unknown as FirebaseFirestore.Firestore;
 }
 
@@ -223,6 +241,77 @@ describe('NewsletterQueries', () => {
         data: { publishedAt: '2026-05-28T08:00:00.000Z' },
         id: '2026-05-28',
       }]);
+    });
+  });
+
+  describe('transitionEditionStatus', () => {
+    it('transitions approved to sending', async () => {
+      const editions: Record<string, unknown>[] = [{ ...MOCK_EDITION, status: 'approved' }];
+      const updates: { data: Record<string, unknown>; id: string }[] = [];
+      const queries = makeNewsletterQueries(makeMockDb(editions, updates));
+
+      await Effect.runPromise(
+        queries.transitionEditionStatus('2026-05-28', 'approved', 'sending'),
+      );
+
+      expect(updates).toEqual([{
+        data: { status: 'sending' },
+        id: '2026-05-28',
+      }]);
+    });
+
+    it('transitions sending to sent with sentAt', async () => {
+      const editions: Record<string, unknown>[] = [{ ...MOCK_EDITION, status: 'sending' }];
+      const updates: { data: Record<string, unknown>; id: string }[] = [];
+      const queries = makeNewsletterQueries(makeMockDb(editions, updates));
+
+      await Effect.runPromise(
+        queries.transitionEditionStatus('2026-05-28', 'sending', 'sent', '2026-12-20T15:00:00.000Z'),
+      );
+
+      expect(updates).toEqual([{
+        data: { sentAt: '2026-12-20T15:00:00.000Z', status: 'sent' },
+        id: '2026-05-28',
+      }]);
+    });
+
+    it('fails with a conflict when expected status does not match', async () => {
+      const editions: Record<string, unknown>[] = [{ ...MOCK_EDITION, status: 'sending' }];
+      const updates: { data: Record<string, unknown>; id: string }[] = [];
+      const queries = makeNewsletterQueries(makeMockDb(editions, updates));
+
+      const exit = await Effect.runPromiseExit(
+        queries.transitionEditionStatus('2026-05-28', 'approved', 'sending'),
+      );
+
+      expect(exit._tag).toBe('Failure');
+      if (exit._tag !== 'Failure' || exit.cause._tag !== 'Fail') return;
+      expect(exit.cause.error).toMatchObject({
+        _tag: 'EditionStatusConflictError',
+        actualStatus: 'sending',
+        editionId: '2026-05-28',
+        expectedStatus: 'approved',
+      });
+      expect(updates).toEqual([]);
+    });
+
+    it('fails with a conflict for a missing edition', async () => {
+      const updates: { data: Record<string, unknown>; id: string }[] = [];
+      const queries = makeNewsletterQueries(makeMockDb([], updates));
+
+      const exit = await Effect.runPromiseExit(
+        queries.transitionEditionStatus('2026-05-28', 'approved', 'sending'),
+      );
+
+      expect(exit._tag).toBe('Failure');
+      if (exit._tag !== 'Failure' || exit.cause._tag !== 'Fail') return;
+      expect(exit.cause.error).toMatchObject({
+        _tag: 'EditionStatusConflictError',
+        actualStatus: 'missing',
+        editionId: '2026-05-28',
+        expectedStatus: 'approved',
+      });
+      expect(updates).toEqual([]);
     });
   });
 
