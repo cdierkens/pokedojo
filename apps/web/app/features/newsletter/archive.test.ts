@@ -96,6 +96,20 @@ describe("findAdjacentPublishedEditions", () => {
     expect(adjacent.previous?.id).toBe("2026-12-12");
   });
 
+  it("chooses the nearest newer published neighbor for an unpublished preview", () => {
+    const withMultipleNewer = [
+      makeEdition("2026-12-19"),
+      makeEdition("2026-12-12"),
+      makeEdition("2026-11-28"),
+      makeEdition("2026-12-05", { publishedAt: undefined, status: "draft" }),
+    ];
+
+    const adjacent = findAdjacentPublishedEditions(withMultipleNewer, "2026-12-05");
+
+    expect(adjacent.next?.id).toBe("2026-12-12");
+    expect(adjacent.previous?.id).toBe("2026-11-28");
+  });
+
   it("returns null neighbors for a single edition", () => {
     expect(findAdjacentPublishedEditions([makeEdition("2026-12-19")], "2026-12-19")).toEqual({
       next: null,

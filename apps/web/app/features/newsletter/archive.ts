@@ -56,7 +56,7 @@ export function findAdjacentPublishedEditions(
   }
 
   return {
-    next: published.find((edition) => edition.id > editionId) ?? null,
+    next: published.filter((edition) => edition.id > editionId).at(-1) ?? null,
     previous: published.find((edition) => edition.id < editionId) ?? null,
   };
 }
