@@ -49,7 +49,7 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 
 | Feature | Status | Docs |
 |---------|--------|------|
-| Landing Page / Brand | 🟡 Needs refresh | Still presents the old Archive + Dojo waitlist; live Toolbelt, Academy, and Dispatch surfaces are omitted. [PRD: Launch Phase 1](https://github.com/cdierkens/pokedojo/issues/2) |
+| Landing Page / Brand | 🟢 Built | Refreshed around live Toolbelt, Academy, and Dispatch surfaces; newsletter signup and email alignment remain in [Public homepage refresh](specs/2026-12-19-public-homepage-refresh.md). [PRD: Launch Phase 1](https://github.com/cdierkens/pokedojo/issues/2) |
 | Glossary (10 hand-crafted + 5 generated, searchable) | 🟢 Built | [PRD: Launch Phase 1](https://github.com/cdierkens/pokedojo/issues/2) |
 | Articles (13 MDX files, full rendering) | 🟢 Built | — |
 | Academy (25 chapters across Build, Learn, Play) | 🟢 Built | — |

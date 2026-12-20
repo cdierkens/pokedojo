@@ -1,4 +1,23 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+
+async function expectVisibleFocusRing(locator: Locator) {
+  const ring = await locator.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return { boxShadow: style.boxShadow, outlineStyle: style.outlineStyle, outlineWidth: style.outlineWidth };
+  });
+  expect(
+    ring.boxShadow !== "none" || (ring.outlineStyle !== "none" && ring.outlineWidth !== "0px"),
+  ).toBe(true);
+}
+
+async function tabTo(page: Page, locator: Locator) {
+  let reached = false;
+  for (let i = 0; i < 40 && !reached; i += 1) {
+    await page.keyboard.press("Tab");
+    reached = await locator.evaluate((el) => el === document.activeElement);
+  }
+  expect(reached).toBe(true);
+}
 
 test("landing page shows live tools, guides, and no waitlist or Dojo copy", async ({ page }) => {
   await page.goto("/");
@@ -48,21 +67,25 @@ test("landing page shows live tools, guides, and no waitlist or Dojo copy", asyn
   ).toHaveCount(0);
 
   const heroLink = main.getByRole("link", { name: /Explore the Toolbelt/i });
-  await heroLink.focus();
+  await tabTo(page, heroLink);
   await expect(heroLink).toBeFocused();
+  await expectVisibleFocusRing(heroLink);
 
   const cardSearchLink = main.getByRole("link", { name: /Card Search/i });
-  await cardSearchLink.focus();
+  await tabTo(page, cardSearchLink);
   await expect(cardSearchLink).toBeFocused();
+  await expectVisibleFocusRing(cardSearchLink);
 
   const surfaceLink = surfaces.getByRole("link", { name: /Academy/i });
-  await surfaceLink.focus();
+  await tabTo(page, surfaceLink);
   await expect(surfaceLink).toBeFocused();
+  await expectVisibleFocusRing(surfaceLink);
 
   const articleLink = main
     .getByRole("region", { name: /Latest articles/i })
     .getByRole("link")
     .first();
-  await articleLink.focus();
+  await tabTo(page, articleLink);
   await expect(articleLink).toBeFocused();
+  await expectVisibleFocusRing(articleLink);
 });

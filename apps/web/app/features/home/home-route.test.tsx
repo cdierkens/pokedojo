@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createRoutesStub } from "react-router";
 import { describe, expect, it } from "vitest";
 
@@ -108,14 +109,25 @@ describe("home route", () => {
       "/articles/newest-article",
     );
 
+    const user = userEvent.setup();
+    const tabTo = async (link: HTMLElement) => {
+      let reached = false;
+      for (let i = 0; i < 20 && !reached; i += 1) {
+        await user.tab();
+        reached = document.activeElement === link;
+      }
+      expect(reached).toBe(true);
+    };
+
     for (const link of [
       screen.getByRole("link", { name: /Explore the Toolbelt/i }),
       screen.getByRole("link", { name: /Card Search/i }),
       within(surfacesRegion).getByRole("link", { name: /Academy/i }),
       within(articlesRegion).getByRole("link", { name: /Newest Article/i }),
     ]) {
-      link.focus();
+      await tabTo(link);
       expect(link).toHaveFocus();
+      expect(link.className).toMatch(/focus-visible:ring-2/);
     }
   });
 

@@ -1,4 +1,4 @@
-import { Badge, EmptyState, H1, H2, H3, P, Panel } from "@pokedojo/ui";
+import { Badge, ButtonLink, EmptyState, H1, H2, H3, P, Panel } from "@pokedojo/ui";
 import fs from "fs";
 import {
   ArrowRight,
@@ -134,20 +134,14 @@ export default function Index() {
             check deck legality, review battle logs, and learn the skills behind every matchup.
           </P>
           <div className="flex flex-col gap-3 sm:flex-row">
-            <Link
-              className="inline-flex h-12 items-center justify-center gap-2 rounded-md bg-brand px-6 text-sm font-bold text-brand-foreground transition-colors hover:bg-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-              to="/toolbelt"
-            >
+            <ButtonLink className="group gap-2" href="/toolbelt" size="lg" variant="brand">
               Explore the Toolbelt
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-            </Link>
-            <Link
-              className="inline-flex h-12 items-center justify-center gap-2 rounded-md border border-input bg-surface-raised px-6 text-sm font-bold text-content-primary transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-              to="/academy"
-            >
+            </ButtonLink>
+            <ButtonLink className="group gap-2" href="/academy" size="lg" variant="outline">
               Start with the Academy
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-            </Link>
+            </ButtonLink>
           </div>
         </div>
       </section>
