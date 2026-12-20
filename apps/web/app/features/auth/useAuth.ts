@@ -221,7 +221,13 @@ export function useAuth(): AuthState {
   }, [run]);
 
   const status: AuthStatus =
-    user === null ? "loading" : user.isAnonymous ? "anonymous" : "signed-in";
+    user === null
+      ? error === null
+        ? "loading"
+        : "anonymous"
+      : user.isAnonymous
+        ? "anonymous"
+        : "signed-in";
 
   return {
     emailLinkSent,
