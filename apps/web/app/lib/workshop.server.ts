@@ -13,7 +13,7 @@ import { runAction, runLoader } from "./run-effect";
 
 export type ActionFailureReason = "forbidden" | "invalid" | "not-found" | "too-large" | "unauthenticated" | "unprocessable";
 
-export type ActionField = "format" | "rulesetId" | "rulesetLabel";
+export type ActionField = "decklistText" | "format" | "rulesetId" | "rulesetLabel";
 
 /** Upper bound on a mutation body; a workshop backup is well under this. */
 export const MAX_MUTATION_BODY_BYTES = 8 * 1024 * 1024;

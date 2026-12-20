@@ -543,6 +543,34 @@ describe("workshop deck action", () => {
     expect(result).toMatchObject({ field: "format", ok: false, reason: "invalid" });
   });
 
+  it("rejects a malformed decklist with a field error and no version write", async () => {
+    const { deckId } = await createDeck("Malformed");
+    const beforeDeck = await deckById(deckId);
+    const beforeVersions = await Effect.runPromise(sharedStore.listVersionsForDeck(deckId));
+
+    const { result, status } = await resultOf(
+      await run(deckId, {
+        decklistText: "4 Exeggcute SVI 1",
+        intent: "save-deck",
+        name: "Changed",
+        notes: "changed",
+      }),
+    );
+
+    expect(status).toBe(400);
+    expect(result).toMatchObject({
+      error: expect.stringContaining("Line 1"),
+      field: "decklistText",
+      ok: false,
+      reason: "invalid",
+    });
+    expect(result).toMatchObject({
+      error: expect.stringContaining("4 Exeggcute SVI 1"),
+    });
+    expect(await deckById(deckId)).toEqual(beforeDeck);
+    expect(await Effect.runPromise(sharedStore.listVersionsForDeck(deckId))).toHaveLength(beforeVersions.length);
+  });
+
   it("rejects an empty Custom… format without writing", async () => {
     const { deckId } = await createDeck("Empty custom");
     const beforeDeck = await deckById(deckId);

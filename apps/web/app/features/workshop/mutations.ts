@@ -18,6 +18,7 @@ import {
   deriveGameSummary,
   detectOpponentArchetype,
   detectPlayers,
+  InvalidDecklistError,
   parseBattleLog,
   parseDecklist,
   resolveCreateDeckMetadata,
@@ -217,7 +218,7 @@ export const saveDeck = (
   input: SaveDeckInput,
 ): Effect.Effect<
   Deck,
-  FormatNotAllowedError | InvalidFormatWindowError | InvalidRulesetError | WorkshopNotFoundError | WorkspaceStoreError,
+  FormatNotAllowedError | InvalidDecklistError | InvalidFormatWindowError | InvalidRulesetError | WorkshopNotFoundError | WorkspaceStoreError,
   WorkspaceStore
 > =>
   Effect.gen(function* () {
@@ -225,6 +226,15 @@ export const saveDeck = (
     const deckOpt = yield* store.getDeck(deckId);
     if (Option.isNone(deckOpt)) return yield* new WorkshopNotFoundError({ id: deckId, kind: "deck" });
     const previous = deckOpt.value;
+
+    const parsedInput = parseDecklist(input.decklistText);
+    const firstError = parsedInput.errors[0];
+    if (firstError !== undefined) {
+      return yield* new InvalidDecklistError({
+        errors: parsedInput.errors,
+        message: `Line ${firstError.line}: ${firstError.message} (${firstError.rawLine})`,
+      });
+    }
 
     const metadata =
       input.metadata === undefined
@@ -236,7 +246,7 @@ export const saveDeck = (
             ruleset: input.metadata.ruleset,
           });
 
-    const incomingDecklist = toDecklist(parseDecklist(input.decklistText));
+    const incomingDecklist = toDecklist(parsedInput);
     const currentVersion = Option.getOrNull(yield* store.getDeckVersion(previous.currentVersionId));
     const currentDecklist = currentVersion?.decklist ?? { sections: [] };
     // Compare against the same parser round trip the textarea uses, so stored
