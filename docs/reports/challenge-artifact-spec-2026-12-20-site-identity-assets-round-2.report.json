@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "62dacc97f4a607f839810f52e86c069fe2bb345d9524a8cedbfa6383a89a2ee5",
+  "subject": "docs/specs/2026-12-20-site-identity-assets.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-problem",
+      "status": "pass",
+      "evidence": "Verified against repo: apps/web/public contains only sw.js and git ls-files has no tracked png/svg/ico assets; apps/web/app/root.tsx links() returns only /feed.xml and Layout head has no icon/manifest/theme-color tags; apps/web/app/lib/meta.ts DEFAULT_OG_IMAGE and structured-data.ts Organization/Article publisher logo emit https://pokedojo.pro/images/og-default.png and /images/logo.png, neither present in apps/web/public or build/client; BrandLogo.tsx renders Lucide Trophy in text-brand; packages/ui/src/globals.css defines #FFCB05 brand and #001228 foreground tokens; agent-patterns/react-router-routes.md line 129 shows rel=\"icon\" convention."
+    },
+    {
+      "id": "spec-success",
+      "status": "pass",
+      "evidence": "Goals map to verifiable outcomes: root head links/theme-color, committed source files, exact asset dimensions and pixel assertions in apps/web/app/lib/site-assets.test.ts, manifest JSON fields, build/client copy plus node server.js content-type smoke, and recorded manual visual review. Existing meta.test.ts and structured-data.test.ts remain covered."
+    },
+    {
+      "id": "spec-requirements",
+      "status": "pass",
+      "evidence": "All 24 requirements are concrete and testable. Round 1 F1 resolved: requirement 16 adds apps/web/scripts/**/*.mts to apps/web/tsconfig.json include for projectService lint and tsc, and bans try/throw/new Promise/Promise.all/console while requiring Effect typed errors. F4 resolved: requirements 1-2 name apps/web/brand/trophy.svg and apps/web/brand/og-card.template.svg with exact OG layout, typography, and copy; requirement 15 derives every output from them. F5 resolved: requirement 8 defines the maskable circle centered at (256,256) radius 204.8 and requirement 20 asserts all non-#FFCB05 pixels inside it. F6 resolved: requirement 17 documents pnpm --filter web exec playwright install chromium and requires an actionable launch-failure message, and requirement 18 keeps the generator out of build/test/CI."
+    },
+    {
+      "id": "spec-criteria",
+      "status": "pass",
+      "evidence": "Acceptance criteria cover every requirement with measurable checks: asset files, ICO header/sizes, exact PNG dimensions, opaque #FFCB05 corners for apple-touch/manifest/logo, maskable safe circle, manifest keys/values, OG background/tile/text pixel regions, rendered root head tags, dev-server HTTP 200/non-HTML types, production build/client plus node server.js smoke, generator/lint/typecheck/test commands, and manual review. Round 1 F2 resolved by splitting dev E2E (req 22) from post-build node server.js smoke (req 23) and build/client copy verification. F3 resolved: req 22 explicitly extends existing tracked apps/web/tests/e2e/brand.spec.ts without altering its landing-page copy/link/tab-order/focus-ring test. F7 resolved: req 24 distinguishes meta.test.ts og-default assertion from req 20's logo path coverage; verified structured-data.test.ts has no logo URL assertion. F8 resolved by req 20 pixel assertions and req 21 manual visual review."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Non-goals bound the work: no visual rebrand, no installable PWA display/start_url/scope or app-shell, no sw.js caching change, no per-page/dark-light/hashed variants, no OG/JSON-LD URL changes, no build-time or CI generation, and no new OG/Twitter meta. All requirements 1-24 fit the identity-asset scope."
+    },
+    {
+      "id": "spec-tradeoffs",
+      "status": "pass",
+      "evidence": "Decisions record reasons and rejected alternatives for scope, navy-on-yellow artwork, icons-only manifest, glyph-plus-template source, static public files, committed outputs with dev-only generator, typed generator project placement, split dev E2E and production smoke, preserved brand.spec.ts, theme-color #001228, and preserved URLs. Risks cover lint/tsconfig, missing Chromium, rasterization drift, iOS mask, Android maskable crop, missing future assets, Express maxAge 1h cache, and pixel checks missing text errors, each with mitigations; rollback is a commit revert with no data/infra state."
+    },
+    {
+      "id": "spec-questions",
+      "status": "pass",
+      "evidence": "Open questions is None and no unresolved product intent remains. The Chromium prerequisite and failure behavior are stated in requirements 17-18 and risks rather than assumed present. Verified apps/web/package.json has @playwright/test and effect as existing dependencies, root package.json overrides playwright-core to patchright-core, and ci.yml installs browsers only in the E2E job."
+    },
+    {
+      "id": "spec-consistency",
+      "status": "pass",
+      "evidence": "Requirements, acceptance criteria, and decisions agree. Verified meta.ts keeps https://pokedojo.pro/images/og-default.png and structured-data.ts emits https://pokedojo.pro/images/logo.png; server.js serves build/client via express.static with maxAge 1h and no change needed; Vite/React Router build copies public/ into build/client (existing build/client/sw.js observed); mime-db maps .webmanifest to application/manifest+json, .ico to image/vnd.microsoft.icon or image/x-icon, .svg to image/svg+xml, .png to image/png, and Vite's bundled mime map maps webmanifest likewise; meta.test.ts asserts og-default URL while structured-data.test.ts asserts no logo URL. No contradiction with round 1 report."
+    },
+    {
+      "id": "spec-implementation",
+      "status": "pass",
+      "evidence": "The spec separates requirements from decisions and constrains implementation only where needed for deterministic outputs and repo compliance: fixed source/template paths, exact asset geometry and pixel checks, generator path/script, tsconfig include, and dev-only execution. It does not dictate internal generator structure beyond Effect/error handling and lint constraints already required by repo config."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter has title, status: draft, date: 2026-12-20 matching today's date and unapproved draft state; the spec is new and no shipped or superseded record was rewritten. Existing reports for this key are the write-spec report and round 1 challenge report; this round 2 report is written without overwriting either."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Exact rounded-tile corner radius and inner glyph padding are implementation choices within the stated 'rounded tile' and glyph-box requirements, subject to the required manual visual review of each icon.",
+      "impact": "low",
+      "validation": "Manual visual review recorded in the PR verification section per requirement 21."
+    },
+    {
+      "text": "Playwright Chromium rasterization and Node built-in PNG decoding work with the existing @playwright/test and Node 24 setup once the documented browser install is run.",
+      "impact": "low",
+      "validation": "Confirmed during implementation by running pnpm --filter web brand:generate and the new web unit test."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Every checklist item was evaluated against the revised spec, round 1 report, listed repo source/config/test files, git tracked file list, package manifests, mime database, and CI workflow; all round 1 findings F1-F8 verified resolved against repository evidence.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 2
+  }
+}

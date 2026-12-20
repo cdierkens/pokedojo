@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-plan",
+  "skillVersion": "f01ac33af5cfe72a81d690ad05d0b1dcc56ed3485a5f5558c29d5f22728a9ac3",
+  "subject": "docs/plans/2026-12-20-site-identity-assets.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "docs/specs/2026-12-20-site-identity-assets.md is status: active after H2 approval on 2026-12-20; spec Open questions is None; no brief exists and Source records Brief: None."
+    },
+    {
+      "id": "repo-research",
+      "status": "pass",
+      "evidence": "Plan cites apps/web/public contents, root.tsx links and Layout head, meta.ts and structured-data.ts missing image URLs, BrandLogo and globals.css tokens, lucide-react Trophy paths, server.js static serving, playwright.config.ts dev webServer, existing tracked brand.spec.ts, tsconfig include and eslint projectService/restricted syntax, package scripts/devDeps and patchright override, CI Playwright browser install, Node version, web test Node builtin imports, and meta/structured-data test coverage."
+    },
+    {
+      "id": "plan-structure",
+      "status": "pass",
+      "evidence": "Four vertical slices (favicon end to end, app icons/manifest/theme-color, OG/logo images, production build and Express verification) each include Value, Scope, Touches, Acceptance criteria, Verification, Docs updates, Depends on, and Rollback or stop, plus Source, Approach and decisions, Rejected alternatives, Repo facts, Risks and stop points, and Out of scope."
+    },
+    {
+      "id": "plan-artifact",
+      "status": "pass",
+      "evidence": "Created docs/plans/2026-12-20-site-identity-assets.md with four vertical slices; challenge-artifact plan round 2 passed with no findings, challenge path recorded in Source, and plan status set to active. No spec, code, tracker, branch, or commit state changed."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Chromium screenshots with omitBackground: true produce 8-bit RGBA non-interlaced PNGs that a small node:zlib PNG decoder in site-assets.test.ts can read.",
+      "impact": "low",
+      "validation": "Slice 2 verification checks generated PNG color type/opacity; extend the decoder if Chromium emits another color type."
+    },
+    {
+      "text": "Express static mime-db returns image/x-icon or image/vnd.microsoft.icon for .ico, image/svg+xml for .svg, image/png for .png, and application/manifest+json for .webmanifest from build/client.",
+      "impact": "low",
+      "validation": "Slice 4 production smoke fetches each URL from node server.js and records status and content type."
+    },
+    {
+      "text": "The Effect-based generator can run directly with Node 24+ type stripping via @playwright/test without adding dependencies or an eslint override.",
+      "impact": "medium",
+      "validation": "Slice 1 runs pnpm --filter web lint and typecheck on the generator and stops if an override would be required."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Plan is grounded in the active spec and direct repo inspection of the root route, metadata modules, brand component/tokens, assets, server, Vite/Playwright configs, tsconfig, ESLint config, package manifests, CI workflow, and Lucide icon source.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "plan.slices": 4
+  }
+}

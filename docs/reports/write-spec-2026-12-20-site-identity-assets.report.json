@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "ea83e51c240c5790b61aad43a63d0eedaf84450353c342a975977abf1468e5a8",
+  "subject": "docs/specs/2026-12-20-site-identity-assets.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-exists",
+      "status": "pass",
+      "evidence": "Created docs/specs/2026-12-20-site-identity-assets.md with required frontmatter and sections; H2 approved by Chris on 2026-12-20 after challenge round 2 pass and status set to active."
+    },
+    {
+      "id": "problem-evidence",
+      "status": "pass",
+      "evidence": "Verified apps/web/public contains only sw.js, repo has no ico/png/svg files, apps/web/app/root.tsx links() returns only feed.xml, meta.ts DEFAULT_OG_IMAGE and structured-data.ts logo paths point at missing /images/og-default.png and /images/logo.png, BrandLogo.tsx uses Lucide Trophy, and globals.css defines brand #FFCB05 and foreground #001228."
+    },
+    {
+      "id": "requirements-testable",
+      "status": "pass",
+      "evidence": "19 singular requirements cover source SVG, each output path and pixel format, manifest fields and omitted keys, OG copy, root head links and theme-color, preserved URL constants, dev-only generator, static serving, unit test, E2E test, and existing assertions."
+    },
+    {
+      "id": "acceptance-criteria",
+      "status": "pass",
+      "evidence": "12 acceptance criteria map to asset existence, ICO/PNG validity and dimensions, manifest JSON, OG composition, rendered head tags, HTTP 200 content types, generator and build behavior, tests, and lint/typecheck/test checks."
+    },
+    {
+      "id": "decisions-explicit",
+      "status": "pass",
+      "evidence": "Decisions record the three user choices (identity bundle scope, dark navy trophy on brand yellow, icons-only manifest) and the static-file, generation, theme-color, and URL-preservation choices with reasons and rejected alternatives."
+    },
+    {
+      "id": "no-open-questions",
+      "status": "pass",
+      "evidence": "Open questions is None; risks cover rasterization drift, iOS mask, Android maskable crop, future missing assets, cache maxAge, and rollback is a plain commit revert."
+    },
+    {
+      "id": "existing-specs-checked",
+      "status": "pass",
+      "evidence": "No existing spec covers favicons or site identity assets; docs/specs/2026-12-19-public-homepage-refresh.md includes only a non-goal excluding a full visual rebrand and remains untouched."
+    },
+    {
+      "id": "no-code-changes",
+      "status": "pass",
+      "evidence": "Only added the draft spec and this report; no source, config, branch, commit, or tracker state changed."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Playwright Chromium from the existing @playwright/test dev dependency can rasterize the source SVG and OG template at exact sizes for a dev-only Node script.",
+      "impact": "low",
+      "validation": "Verify during planning/implementation by running the generator and checking output dimensions; no build or CI dependency."
+    },
+    {
+      "text": "Express static middleware serves .webmanifest with a JSON content type and PNG/ICO/SVG with image content types from build/client.",
+      "impact": "low",
+      "validation": "Verify in the E2E check of HTTP responses; adjust content-type assertion only if Express reports the standard mime-db value."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Spec is grounded in audited root route, meta, structured data, BrandLogo, token, server.js, build output, and public directory; product decisions were answered by the user before writing.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "H2 approval"
+    ]
+  },
+  "metrics": {
+    "write-spec.requirements": 19,
+    "write-spec.acceptance_criteria": 12
+  }
+}

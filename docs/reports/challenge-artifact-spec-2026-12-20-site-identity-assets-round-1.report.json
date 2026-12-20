@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "62dacc97f4a607f839810f52e86c069fe2bb345d9524a8cedbfa6383a89a2ee5",
+  "subject": "docs/specs/2026-12-20-site-identity-assets.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-problem",
+      "status": "pass",
+      "evidence": "Verified against repo: apps/web/public contains only sw.js; root.tsx links() returns only /feed.xml; root head has no icon/manifest/theme-color tags; meta.ts DEFAULT_OG_IMAGE and structured-data.ts logo URLs point to /images/og-default.png and /images/logo.png which do not exist in public or build/client; BrandLogo.tsx uses Lucide Trophy; globals.css defines #FFCB05 brand and #001228 foreground; server.js serves build/client through express.static."
+    },
+    {
+      "id": "spec-success",
+      "status": "pass",
+      "evidence": "Goals map to verifiable outcomes (head links, asset files and dimensions, manifest fields, build copy, generator, tests). The only weak signal (visual branding) is covered by findings on acceptance-criteria measurability."
+    },
+    {
+      "id": "spec-requirements",
+      "status": "fail",
+      "evidence": "F1: mandated generator path apps/web/scripts/generate-brand-assets.mts is outside apps/web/tsconfig.json include, so ESLint fails with a project-service parsing error and tsc skips it; F4: requirement 14 says every derived PNG is regenerated from the tile-only source SVG, contradicting requirement 9's wordmark/tagline OG card, and no source SVG path is named; F6: Playwright Chromium is treated as already-present dependency though only the @playwright/test package is installed."
+    },
+    {
+      "id": "spec-criteria",
+      "status": "fail",
+      "evidence": "F2: E2E runs Vite dev server (playwright.config.ts webServer command 'pnpm run dev'), not server.js Express static serving, so the production serving and content-type claim is untested; F3: existing tracked apps/web/tests/e2e/brand.spec.ts is a landing-page brand test not mentioned in the spec; F5: 'central 80% safe zone' is undefined geometrically; F8: OG composition, opaque corners, and maskable glyph placement have no measurable check defined."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Non-goals clearly bound the work: no rebrand, no installable PWA, no sw.js caching change, no dark/light variants or hashing, no URL changes, no build/CI generation, no new OG/Twitter meta. All requirements fit the stated identity-asset scope."
+    },
+    {
+      "id": "spec-tradeoffs",
+      "status": "fail",
+      "evidence": "F1: missing constraint that the generator must satisfy the repo's typed ESLint projectService and no-try/throw/console/Effect rules; F4: no decision on source SVG location or OG typography/template; F6: decision line 84 incorrectly claims Chromium is already present as a web dev dependency instead of documenting the playwright install prerequisite."
+    },
+    {
+      "id": "spec-questions",
+      "status": "fail",
+      "evidence": "F6: the spec assumes a Playwright Chromium binary is available locally without stating the prerequisite; F4: source SVG location and OG card typography are left unspecified while Open questions says None. No unresolved product intent was found."
+    },
+    {
+      "id": "spec-consistency",
+      "status": "fail",
+      "evidence": "F4: requirement 14 (derive every PNG from the source SVG) conflicts with requirement 9 (OG card includes wordmark and tagline not in the tile SVG); F2: requirement 16 claims Express static serving needs no change while requirement 18's E2E hits the Vite dev server; F7: requirement 19 refers to existing structured-data URL assertions, but apps/web/app/lib/structured-data.test.ts has no assertion on the /images/logo.png URL (only meta.test.ts asserts og-default.png)."
+    },
+    {
+      "id": "spec-implementation",
+      "status": "pass",
+      "evidence": "The spec states deliverables and constraints (asset list, manifest shape, links/meta changes, generator behavior, test coverage) without dictating internal code structure beyond the required file paths and existing package boundaries."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter has title, status: draft, date: 2026-12-20 consistent with other unapproved specs; no shipped or superseded record was rewritten. The only prior report for this key is write-spec-2026-12-20-site-identity-assets.report.json."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "The mandated generator file at apps/web/scripts/generate-brand-assets.mts will fail `pnpm lint` and is excluded from `pnpm typecheck`. Trigger: apps/web/tsconfig.json includes only app/test/tests/config files, not scripts/; packages/config/eslint.config.js configures typescript-eslint projectService, so linting a file at that path errors with 'was not found by the project service'. The shared lint config also bans TryStatement (including try/finally for closing the browser), ThrowStatement, new Promise, Promise.all, and console, and AGENTS.md requires Effect for side effects. Consequence: a literal implementation cannot satisfy the acceptance criterion that `pnpm lint` and `pnpm typecheck` pass without an unstated config change, and the generator would be silently untypechecked. Fix direction: add the generator path (e.g. scripts/**/*.mts) to apps/web/tsconfig.json include, and state that the generator must satisfy repo lint/Effect rules (or define a narrow documented ESLint override for this dev-only script) and be covered by typecheck.",
+      "evidence": "Verified with `cd apps/web && printf ... | pnpm exec eslint --stdin --stdin-filename scripts/generate-brand-assets.mts` -> 'Parsing error: .../scripts/generate-brand-assets.mts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject'. apps/web/tsconfig.json include list; packages/config/eslint.config.js no-restricted-syntax TryStatement/ThrowStatement/NewExpression Promise/Promise.all and no-console; package.json scripts lint/typecheck.",
+      "location": "Requirements 14-15; Acceptance criteria 'pnpm lint, pnpm typecheck, and pnpm --filter web test pass'"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "The specified E2E test cannot validate the production Express static serving claimed in requirement 16. Trigger: Playwright config starts `pnpm run dev` (Vite on localhost:5173) as its webServer, while server.js/Express static serves `build/client` in production; requirement 18 only asserts HTTP 200/content-type against that dev server, and no automated check verifies `pnpm --filter web build` copies files into build/client. Consequence: a broken build copy, wrong production cache/static behavior, or production-only content-type mismatch would pass the E2E suite while the spec claims Express static serving needs no change. Fix direction: either scope requirement 16/18 to dev-server verification and add a separate build-output check, or add a production smoke check that runs `pnpm --filter web build`, starts `node server.js` on an ephemeral port, and fetches each asset asserting status and Content-Type (Express mime-types already maps .webmanifest, .ico, .svg, .png).",
+      "evidence": "apps/web/playwright.config.ts webServer: { command: 'pnpm run dev', url: 'http://localhost:5173' }; apps/web/server.js lines 15-17 serve build/client with express.static; spec requirement 16 and 18; apps/web/package.json build script 'react-router build'.",
+      "location": "Requirement 16; Requirement 18; Acceptance criteria 'GET requests ... return 200' and 'pnpm --filter web build copies ...'"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "Requirement 18 names apps/web/tests/e2e/brand.spec.ts as if it were new, but that tracked file already exists as the landing-page brand/content E2E suite. Trigger: the existing file contains 100+ lines of homepage copy, link, tab-order, and focus-ring assertions added in commits 61d6f27c and fe44f4ce; the spec never mentions preserving it and its AC lists only meta.test.ts and structured-data tests as existing tests that must still pass. Consequence: an implementer could overwrite the landing-page tests when adding identity assertions, or duplicate coverage without an explicit ownership rule. Fix direction: state explicitly that the identity head/HTTP assertions are added to existing brand.spec.ts without changing its landing-page tests (and add that existing test to the acceptance criteria), or name a new spec file such as favicon.spec.ts.",
+      "evidence": "git ls-files apps/web/tests/e2e/brand.spec.ts returns the tracked file; file contains tests for landing page copy, links, and focus rings; git log shows commits fe44f4ce and 61d6f27c touching it; playwright.config.ts 'content' project ignores only workshop|tracker-sync specs so brand.spec.ts runs there.",
+      "location": "Requirement 18; Acceptance criteria 'The new web unit test and the E2E brand spec pass'"
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "summary": "The source SVG is neither located nor rich enough to regenerate all claimed outputs. Trigger: requirement 1 defines the source SVG as only the navy Trophy on yellow tile, requirement 9 requires images/og-default.png to contain the PokeDojo wordmark and tagline 'Master Every Matchup.', and requirement 14 says every derived PNG/ICO/manifest output is regenerated from the committed source SVG. No path is given for the source SVG, it is unclear whether apps/web/public/favicon.svg is the source or a generated copy, and OG wordmark/tagline typography (font family/weight/size/placement) is undefined. Consequence: the generator design is ambiguous and two implementers produce different OG cards; requirement 14 is factually inconsistent with the OG card content. Fix direction: name the committed source SVG path and its relationship to favicon.svg; define the generator as composing raster outputs from the tile SVG plus an OG template (HTML or SVG with defined font/layout, or text converted to paths for stability); reword requirement 14 to cover manifest/template-derived outputs accurately.",
+      "evidence": "Spec requirements 1, 9, 14; apps/web/public contains only sw.js; no SVG brand source exists in tracked repo; lucide Trophy is a stroke-only 24x24 glyph in BrandLogo.tsx.",
+      "location": "Requirements 1, 9, 14; Decisions 'Committed generated outputs plus a dev-only generator'"
+    },
+    {
+      "id": "F5",
+      "severity": "medium",
+      "summary": "The maskable icon safe zone is geometrically ambiguous. Trigger: requirement 7 and its acceptance criterion say the glyph sits inside the 'central 80% safe zone', which can mean an 80%-of-canvas square bounding box or the W3C maskable-icon circular safe zone (a centered circle of diameter 80% of the canvas, radius 204.8px at 512px). A glyph inside the 80% square can still be clipped by a circular/squircle Android mask near the corners. Consequence: the generator and unit test may check the wrong region and ship a maskable icon that crops. Fix direction: define the safe zone as a circle centered at (256,256) with radius 204.8px on the 512px canvas and specify that the unit test verifies all glyph (non-background) pixels fall inside that circle.",
+      "evidence": "Spec requirements 7 and acceptance criterion 'the maskable glyph stays within the central 80% safe zone'; no geometry or measurement method defined anywhere in the spec.",
+      "location": "Requirement 7; Acceptance criteria maskable safe-zone bullet; Risks Android maskable row"
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "summary": "The generator's Playwright prerequisite is misstated. Trigger: the artwork decision says 'The generator uses Playwright Chromium already present as a web dev dependency', but apps/web/package.json only depends on @playwright/test; the Chromium binary is installed separately via `playwright install chromium`, which CI runs only in the E2E job. The root package.json also overrides playwright-core with npm:patchright-core. Consequence: a fresh checkout that has only run `pnpm install` will fail `pnpm --filter web brand:generate` with a missing-browser error unless the prerequisite is known. Fix direction: document `pnpm --filter web exec playwright install chromium` as a prerequisite for regeneration and have the generator emit a clear actionable error if launch fails, or otherwise state the environment assumption; note the patchright-core override does not change the Playwright API.",
+      "evidence": "apps/web/package.json devDependencies '@playwright/test': '^1.60.0'; .github/workflows/ci.yml step 'Install Playwright browsers' runs only in E2E job; root package.json pnpm.overrides playwright-core: npm:patchright-core@^1.60.2; spec Decisions line 84.",
+      "location": "Decision 'Committed generated outputs plus a dev-only generator'; Requirement 15"
+    },
+    {
+      "id": "F7",
+      "severity": "low",
+      "summary": "Requirement 19 cites existing structured-data URL assertions that do not exist. Trigger: requirement 19 says existing meta and structured-data URL assertions continue to pass, but apps/web/app/lib/structured-data.test.ts asserts only @type, name, url, and publisher type, never the /images/logo.png URL; only apps/web/app/lib/meta.test.ts asserts the og-default.png URL. Consequence: a reader may assume logo URL resolution is already regression-tested, when requirement 17's new unit test is actually the only planned coverage. Fix direction: reword requirement 19 to reference meta.test.ts's existing URL assertion and structured-data tests remaining unchanged, and rely on requirement 17 for the logo path check (or add the logo URL assertion to the existing structured-data test without changing the URL string).",
+      "evidence": "apps/web/app/lib/meta.test.ts 'uses default OG image when none provided' asserts https://pokedojo.pro/images/og-default.png; apps/web/app/lib/structured-data.test.ts has no '/images/logo.png' occurrence.",
+      "location": "Requirement 19; Acceptance criteria 'existing meta.test.ts and structured-data tests still pass'"
+    },
+    {
+      "id": "F8",
+      "severity": "low",
+      "summary": "Several visual acceptance criteria lack a measurable check. Trigger: the OG acceptance bullet requires 1200x630 with navy background, trophy tile, wordmark, and tagline, and the apple-touch/maskable bullet requires opaque brand-yellow backgrounds and a glyph within the safe zone, but requirement 17's unit test only validates existence, PNG signatures/dimensions, ICO header/sizes, and manifest JSON paths; requirement 18 only fetches status/content-type. Consequence: a wrong-colored, empty-text, or clipped asset passes the specified automated checks, and reviewers must rely on an unstated manual visual check. Fix direction: add measurable assertions to the unit test (corner and background pixel colors, pixel sampling for #001228 and #FFCB05, glyph bounding box inside the defined safe zone, corner alpha opaque for apple-touch-icon) and either state a manual visual review step for the OG card or make its copy/background verifiable at generation time.",
+      "evidence": "Spec requirements 9, 17, 18 and acceptance bullets for OG composition, opaque backgrounds, and maskable safe zone; no pixel-level checks are specified.",
+      "location": "Requirement 17; Acceptance criteria on apple-touch/maskable backgrounds and og-default composition"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Adding the generator path to apps/web tsconfig include and satisfying repo lint rules is an acceptable planning-level adjustment rather than a product decision.",
+      "impact": "low",
+      "validation": "Confirm during planning and by running pnpm lint and pnpm typecheck after implementation."
+    },
+    {
+      "text": "Express static mime handling for .webmanifest, .ico, .svg, and .png is provided by mime-db (observed entries for webmanifest and ico) and Vite copies public/ into build/client by default.",
+      "impact": "low",
+      "validation": "A production static smoke check or build inspection would confirm; currently unverified by the spec's E2E approach."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "All claims were checked against repo source, configs, tests, git tracking, CI workflow, and an ESLint stdin dry run on the mandated generator path; no missing required sources.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 1
+  }
+}

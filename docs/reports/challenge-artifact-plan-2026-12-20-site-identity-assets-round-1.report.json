@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "62dacc97f4a607f839810f52e86c069fe2bb345d9524a8cedbfa6383a89a2ee5",
+  "subject": "docs/plans/2026-12-20-site-identity-assets.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "plan-spec-fit",
+      "status": "pass",
+      "evidence": "All 24 spec requirements and acceptance criteria map to slices 1-4: favicon source/generator/outputs/links (Slice 1), app icons/manifest/theme-color (Slice 2), OG template/OG image/logo (Slice 3), production build copy and Express smoke (Slice 4). Out of scope matches the spec non-goals: no rebrand, installable PWA fields, sw.js changes, variants/hashing, URL or share-tag changes, build/CI generation, or new dependencies. Existing meta.ts and structured-data.ts URLs remain unchanged as required."
+    },
+    {
+      "id": "plan-feasibility",
+      "status": "fail",
+      "evidence": "F1: plan assumes Chromium screenshots of full-bleed opaque SVG pages are 8-bit RGBA PNGs, but Playwright 1.60.2 Chromium emits 8-bit RGB color type 2 for those pages. Verified other dependencies and assumptions: lucide-react 0.577.0 Trophy source has six paths; @playwright/test chromium launches locally; Node v26.5.0 runs .mts via type stripping; apps/web/tsconfig.json baseline tsc passes; scripts/**/*.mts inclusion is required for ESLint projectService; Effect and node built-ins resolve; mime-types returns image/vnd.microsoft.icon, image/svg+xml, image/png, application/manifest+json; root scripts/with-firebase-emulators.sh exists. F4: server.js static middleware line citation is stale."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Slices are vertical outcome units: Slice 1 delivers a working tab favicon end to end; Slice 2 delivers app icons, manifest, and theme-color; Slice 3 delivers share card and JSON-LD logo images; Slice 4 is a verification gate for requirement 23 after the build. Each slice has a value statement, scope, touched files, acceptance criteria, verification, and rollback or stop. Shared files are serialized across slices."
+    },
+    {
+      "id": "plan-ordering",
+      "status": "pass",
+      "evidence": "Dependencies are explicit and acyclic: Slice 2 depends on Slice 1, Slice 3 on Slice 2, Slice 4 on Slices 1-3. Generator, site-assets.test.ts, root.tsx, and brand.spec.ts changes are ordered across slices so each slice extends files from the previous one."
+    },
+    {
+      "id": "plan-verification",
+      "status": "fail",
+      "evidence": "F1: decoder and Slice 2 verification assume RGBA only while opaque Playwright screenshots are color type 2 RGB. F2: Slice 1 favicon checks omit rounded/transparent corner assertions required by spec requirements 3-5 and acceptance criterion line 62. F3: missing-Chromium verification does not assert the exact prerequisite command required by requirement 17."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Spec has no current-state doc requirement. Plan sets Docs updates to None and records manual visual review and production smoke evidence in the PR verification section as required by spec requirements 21 and 23. Requirement 17's prerequisite text placement is covered by F3 as a plan-verification gap."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "Risks and mitigations cover generator lint/typecheck, missing Chromium, PNG decoder color types, OG font and text-pixel assumptions, E2E credentials/emulators, Express mime types, 1h static caching, and visual review gaps. Rollback is a commit revert with no data, infra, or routing migration."
+    },
+    {
+      "id": "plan-scope",
+      "status": "pass",
+      "evidence": "Out of scope explicitly excludes brand redesign, installable PWA behavior, sw.js caching changes, variants/hashing, URL/share-tag changes, build or CI generation, new dependencies, and tracker writes. Slice 4 fixes are confined to files owned by Slices 1-3."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Plan decisions match the spec: scope bundle, navy trophy on yellow tile, icons-only manifest, source glyph plus OG template, static public files, committed outputs with dev-only generator, tsconfig inclusion, dev E2E plus production smoke, preserved brand.spec.ts, theme-color #001228, and preserved URLs. No unresolved material user decision remains."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Plan is a new dated file at docs/plans/2026-12-20-site-identity-assets.md with status: draft and date: 2026-12-20 consistent with pre-challenge state. No existing spec, plan, report, or dated record was rewritten by this challenge."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Location: Approach line 24, Slice 2 Verification line 72, Slice 2 Rollback or stop line 75, Risks line 103. Trigger: the plan says generated screenshots stay 8-bit RGBA non-interlaced PNGs and Slice 2 verification says to check generated PNGs are RGBA. With installed @playwright/test 1.60.2 Chromium, full-bleed opaque SVG screenshots at 180x180 and 512x512 are 8-bit RGB PNGs (color type 2) with omitBackground:true or false; only screenshots with transparent corner pixels produce color type 6 RGBA. Consequence: a node:zlib decoder written for RGBA only and the Slice 2 RGBA verification fail on apple-touch-icon.png, icon-192.png, icon-512.png, icon-maskable-512.png, images/logo.png, and images/og-default.png, causing rework or hitting the contradictory stop line that both says stop and says extend the decoder. Fix direction: require the decoder to support 8-bit non-interlaced PNG color types 2 (RGB) and 6 (RGBA), change Approach and Slice 2 verification to expect RGB for opaque outputs and RGBA for transparent favicons, and replace the contradictory stop wording with the decode-both-types requirement.",
+      "evidence": "Executed Playwright 1.60.2 Chromium from apps/web via node --input-type=module. 16x16 rounded SVG with omitBackground:true gave IHDR bitDepth 8, colorType 6, interlace 0. 180x180 and 512x512 fully opaque SVG with omitBackground:true and false gave IHDR bitDepth 8, colorType 2, interlace 0. Plan lines 21, 24, 71-72, 75, 103.",
+      "location": "docs/plans/2026-12-20-site-identity-assets.md: Approach line 24; Slice 2 Verification line 72; Slice 2 Rollback or stop line 75; Risks line 103"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Location: Slice 1 Scope line 58 and Verification line 61; Slice 2 Scope line 69 and Verification line 72. Trigger: spec requirements 3-5 require rounded yellow favicon tiles with transparent pixels outside rounded corners, and spec acceptance criterion line 62 says favicon PNGs match their rounded backgrounds as specified. The plan limits favicon unit coverage to path, PNG dimension, and ICO header/size checks, and adds only opaque corner checks for apple-touch and manifest icons. Consequence: a square or opaque favicon PNG or ICO entry passes every automated check while violating the rounded-tile requirements, leaving detection to manual review. Fix direction: add Slice 1 pixel and alpha assertions for transparent corners and #FFCB05/#001228 tile-glyph pixels in favicon-16x16.png, favicon-32x32.png, and the PNG entries embedded in favicon.ico, plus a basic SVG root parse check for favicon.svg, and state those checks in Slice 1 verification.",
+      "evidence": "Spec lines 35-37 requirements 3-5, acceptance criterion line 62, requirement 20 line 52. Plan Slice 1 line 58 lists path, PNG dimension, and ICO header/size checks; line 61 repeats only those; Slice 2 line 69 adds opaque #FFCB05 corner checks for apple-touch and manifest icons only.",
+      "location": "docs/plans/2026-12-20-site-identity-assets.md: Slice 1 lines 58, 61; Slice 2 line 69"
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "summary": "Location: Slice 1 Scope line 58, Slice 1 Verification line 61, Risks line 102, Docs updates line 62. Trigger: spec requirement 17 requires the generator to document `pnpm --filter web exec playwright install chromium` as its browser prerequisite. The plan records that command only in its own verification and risk prose, sets Docs updates to None, and requires only a generic actionable failure message with a missing-Chromium test that checks the actionable error. Consequence: an implementation can emit an error without the exact install command and pass every planned check while failing requirement 17's documentation clause. Fix direction: state in Slice 1 that the generator's missing-browser error and/or script header must include the exact `pnpm --filter web exec playwright install chromium` command, and have the missing-Chromium verification assert that exact text alongside the non-zero exit.",
+      "evidence": "Spec requirement 17 line 49 and risk line 106; plan lines 58, 61, 62, 102; no plan-touched file or docs update is designated to carry the prerequisite text.",
+      "location": "docs/plans/2026-12-20-site-identity-assets.md: Slice 1 lines 58, 61; Risks line 102; Docs updates line 62"
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "summary": "Location: Repo facts line 43. Trigger: the plan cites apps/web/server.js lines 12-13 for the immutable /assets and maxAge 1h express.static middleware. Lines 12-13 are trust proxy and disable x-powered-by; the static middleware is on lines 15-16. Consequence: a reviewer following the citation sees unrelated config, a minor traceability defect in the verified serving claim. Fix direction: update the citation to lines 15-16.",
+      "evidence": "apps/web/server.js lines 12-16: app.set trust proxy, app.disable x-powered-by, app.use compression, app.use /assets express.static immutable, app.use express.static build/client maxAge 1h.",
+      "location": "docs/plans/2026-12-20-site-identity-assets.md: Repo facts line 43"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Exact rounded-tile corner radius and inner glyph padding remain implementation choices within the spec's rounded tile and 320x320 glyph-box requirements, subject to the required automated corner checks and manual visual review.",
+      "impact": "low",
+      "validation": "Manual visual review recorded in the PR verification section per spec requirement 21, plus pixel assertions added per F2."
+    },
+    {
+      "text": "A verification-only Slice 4 is acceptable for ticket splitting because it owns the spec requirement 23 post-build production smoke and does not add production behavior.",
+      "impact": "low",
+      "validation": "Run the Slice 4 commands after implementation and record status/content types in the PR verification section."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Every checklist check was evaluated against the plan, active spec, spec challenge reports, repository source and configs, existing tests and CI workflow, mime-types lookup, node type-stripping check, Playwright test list command, baseline tsc, and a live Playwright 1.60.2 Chromium screenshot header test.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 1
+  }
+}
