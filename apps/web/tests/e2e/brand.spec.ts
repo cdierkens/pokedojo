@@ -111,3 +111,19 @@ test("landing page shows live tools, guides, newsletter signup, and no waitlist 
   await expect(articleLink).toBeFocused();
   await expectVisibleFocusRing(articleLink);
 });
+
+test("links favicon assets from the document head and serves them", async ({ page, request }) => {
+  await page.goto("/");
+
+  await expect(page.locator('link[rel="icon"][href="/favicon.svg"]')).toHaveCount(1);
+  await expect(page.locator('link[rel="icon"][href="/favicon-32x32.png"][sizes="32x32"]')).toHaveCount(1);
+  await expect(page.locator('link[rel="icon"][href="/favicon-16x16.png"][sizes="16x16"]')).toHaveCount(1);
+  await expect(page.locator('link[rel="icon"][href="/favicon.ico"]')).toHaveCount(1);
+  await expect(page.locator('link[rel="alternate"][href="/feed.xml"]')).toHaveCount(1);
+
+  for (const path of ["/favicon.svg", "/favicon-32x32.png", "/favicon-16x16.png", "/favicon.ico"]) {
+    const response = await request.get(path);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"] ?? "").toMatch(/^image\//);
+  }
+});

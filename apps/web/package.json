@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "react-router build",
+    "brand:generate": "node scripts/generate-brand-assets.mts",
     "dev": "vite",
     "lint": "eslint .",
     "start": "node server.js",
