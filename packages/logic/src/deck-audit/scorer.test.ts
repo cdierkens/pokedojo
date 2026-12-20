@@ -7,6 +7,7 @@ import { AXIS_CONFIG, scoreDeck } from "./scorer.js";
 
 const mockDecklist: ParsedDecklist = {
   computedTotal: 60,
+  errors: [],
   sections: [
     {
       declaredCount: 10,

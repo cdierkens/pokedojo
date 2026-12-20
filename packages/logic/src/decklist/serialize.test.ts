@@ -54,6 +54,23 @@ describe("serializeDecklist", () => {
     expect(serializeDecklist(toDecklist(parseDecklist(TEXT)))).toBe(TEXT);
   });
 
+  it("round-trips a 30C entry with zero errors", () => {
+    const withNewSet: Decklist = {
+      sections: [
+        {
+          entries: [
+            { count: 4, name: "Exeggcute", ref: { collectorNumber: "1", setCode: "30C" } },
+          ],
+          type: "Pokémon",
+        },
+      ],
+    };
+    const parsed = parseDecklist(serializeDecklist(withNewSet));
+
+    expect(parsed.errors).toEqual([]);
+    expect(toDecklist(parsed)).toEqual(withNewSet);
+  });
+
   it("merges duplicate sections of the same type instead of dropping them", () => {
     const duplicatePokemon: Decklist = {
       sections: [
