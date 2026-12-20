@@ -2,6 +2,7 @@ import {
   NewsletterQueries,
   NewsletterQueriesLive,
 } from '@pokedojo/db';
+import { isPublishedEdition } from '@pokedojo/logic';
 import { Effect } from 'effect';
 import { data, Link, type LoaderFunctionArgs, useLoaderData } from 'react-router';
 
@@ -25,8 +26,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     { errorMap: { FirestoreConnectionError: 503 }, spanName: "loader.newsletter.index" },
   );
 
-  const showDrafts = isDevContext(request);
-  const visible = showDrafts ? editions : editions.filter((e) => e.status !== 'draft');
+  const isPreview = isDevContext(request);
+  const visible = editions.filter((edition) => isPreview || isPublishedEdition(edition));
 
   return data(
     { editions: visible },
@@ -66,9 +67,9 @@ export default function NewsletterIndex() {
                 <h2 className="text-lg font-semibold text-content-primary">
                   {formatDate(edition.id)}
                 </h2>
-                {edition.status === 'draft' && (
+                {!isPublishedEdition(edition) && (
                   <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-status-caution/20 text-status-caution uppercase">
-                    Draft
+                    {edition.status === 'draft' ? 'Draft' : 'Unpublished'}
                   </span>
                 )}
               </div>

@@ -35,7 +35,10 @@ const MOCK_EDITION = {
   status: 'draft',
 };
 
-function makeMockDb(editions: Record<string, unknown>[]) {
+function makeMockDb(
+  editions: Record<string, unknown>[],
+  updates: { data: Record<string, unknown>; id: string }[] = [],
+) {
   // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Minimal Firestore mock for unit tests
   return {
     collection: () => ({
@@ -47,6 +50,12 @@ function makeMockDb(editions: Record<string, unknown>[]) {
             exists: Boolean(found),
             id,
           };
+        },
+        update: async (data: Record<string, unknown>) => {
+          const found = editions.find((e) => e.id === id);
+          if (found === undefined) return Promise.reject(new Error(`Missing edition ${id}`));
+          updates.push({ data, id });
+          Object.assign(found, data);
         },
       }),
       orderBy: () => ({
@@ -96,6 +105,17 @@ describe('NewsletterQueries', () => {
       const result = await Effect.runPromise(queries.listEditions());
       expect(result.map((e) => e.id)).toEqual(['2026-05-28']);
     });
+
+    it('drops an edition with malformed publishedAt', async () => {
+      const db = makeMockDb([
+        MOCK_EDITION,
+        { ...MOCK_EDITION, id: '2026-06-04', publishedAt: 'not-a-date' },
+      ]);
+      const queries = makeNewsletterQueries(db);
+
+      const result = await Effect.runPromise(queries.listEditions());
+      expect(result.map((e) => e.id)).toEqual(['2026-05-28']);
+    });
   });
 
   describe('getEdition', () => {
@@ -127,6 +147,82 @@ describe('NewsletterQueries', () => {
       expect(exit._tag).toBe('Failure');
       if (exit._tag !== 'Failure' || exit.cause._tag !== 'Fail') return;
       expect(exit.cause.error).toMatchObject({ _tag: 'FirestoreDecodeError', docId: '2026-06-04' });
+    });
+
+    it('fails with a typed FirestoreDecodeError for malformed publishedAt', async () => {
+      const db = makeMockDb([{ ...MOCK_EDITION, publishedAt: 'not-a-date' }]);
+      const queries = makeNewsletterQueries(db);
+
+      const exit = await Effect.runPromiseExit(queries.getEdition('2026-05-28'));
+
+      expect(exit._tag).toBe('Failure');
+      if (exit._tag !== 'Failure' || exit.cause._tag !== 'Fail') return;
+      expect(exit.cause.error).toMatchObject({ _tag: 'FirestoreDecodeError', docId: '2026-05-28' });
+    });
+  });
+
+  describe('publishEdition', () => {
+    it('sets publishedAt and approves a draft in one update', async () => {
+      const editions: Record<string, unknown>[] = [{ ...MOCK_EDITION }];
+      const updates: { data: Record<string, unknown>; id: string }[] = [];
+      const db = makeMockDb(editions, updates);
+      const queries = makeNewsletterQueries(db);
+
+      await Effect.runPromise(queries.publishEdition('2026-05-28', '2026-12-20T05:00:00.000Z'));
+
+      expect(updates).toEqual([{
+        data: { publishedAt: '2026-12-20T05:00:00.000Z', status: 'approved' },
+        id: '2026-05-28',
+      }]);
+      expect(editions[0]?.publishedAt).toBe('2026-12-20T05:00:00.000Z');
+      expect(editions[0]?.status).toBe('approved');
+    });
+
+    it('allows publishing an approved edition without publishedAt', async () => {
+      const editions: Record<string, unknown>[] = [{ ...MOCK_EDITION, status: 'approved' }];
+      const updates: { data: Record<string, unknown>; id: string }[] = [];
+      const queries = makeNewsletterQueries(makeMockDb(editions, updates));
+
+      await Effect.runPromise(queries.publishEdition('2026-05-28', '2026-12-20T05:00:00.000Z'));
+
+      expect(updates).toHaveLength(1);
+      expect(editions[0]?.publishedAt).toBe('2026-12-20T05:00:00.000Z');
+    });
+
+    it('refuses already published, sending, and sent editions without updating', async () => {
+      const cases = [
+        { ...MOCK_EDITION, publishedAt: '2026-12-19T05:00:00.000Z' },
+        { ...MOCK_EDITION, status: 'sending' },
+        { ...MOCK_EDITION, status: 'sent' },
+      ];
+      for (const edition of cases) {
+        const updates: { data: Record<string, unknown>; id: string }[] = [];
+        const queries = makeNewsletterQueries(makeMockDb([edition], updates));
+
+        const exit = await Effect.runPromiseExit(
+          queries.publishEdition('2026-05-28', '2026-12-20T05:00:00.000Z'),
+        );
+
+        expect(exit._tag).toBe('Failure');
+        if (exit._tag !== 'Failure' || exit.cause._tag !== 'Fail') continue;
+        expect(exit.cause.error).toMatchObject({ _tag: 'EditionPublishConflictError' });
+        expect(updates).toHaveLength(0);
+      }
+    });
+  });
+
+  describe('setPublishedAt', () => {
+    it('writes only publishedAt', async () => {
+      const editions = [{ ...MOCK_EDITION, status: 'sent' }];
+      const updates: { data: Record<string, unknown>; id: string }[] = [];
+      const queries = makeNewsletterQueries(makeMockDb(editions, updates));
+
+      await Effect.runPromise(queries.setPublishedAt('2026-05-28', '2026-05-28T08:00:00.000Z'));
+
+      expect(updates).toEqual([{
+        data: { publishedAt: '2026-05-28T08:00:00.000Z' },
+        id: '2026-05-28',
+      }]);
     });
   });
 

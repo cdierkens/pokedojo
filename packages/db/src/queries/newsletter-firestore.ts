@@ -12,7 +12,7 @@ import {
   classifyFirestoreError,
   type FirestoreInfraError,
 } from './errors.js';
-import { EditionNotFoundError, NewsletterQueries } from './newsletter.js';
+import { EditionNotFoundError, EditionPublishConflictError, NewsletterQueries } from './newsletter.js';
 
 const COLLECTION = 'newsletter_editions';
 
@@ -23,8 +23,8 @@ function classifyAsQueryError(operation: string, err: unknown): FirestoreInfraEr
   return classifyFirestoreError(operation, err);
 }
 
-export const makeNewsletterQueries = (db: FirebaseFirestore.Firestore): NewsletterQueries => ({
-  getEdition: (id: string) =>
+export const makeNewsletterQueries = (db: FirebaseFirestore.Firestore): NewsletterQueries => {
+  const getEdition = (id: string) =>
     Effect.gen(function* () {
       const doc = yield* Effect.tryPromise({
         catch: (err) => classifyAsQueryError('getEdition', err),
@@ -37,9 +37,9 @@ export const makeNewsletterQueries = (db: FirebaseFirestore.Firestore): Newslett
         operation: 'getEdition',
         raw: { ...doc.data(), id: doc.id },
       });
-    }).pipe(Effect.withSpan("db.newsletter.getEdition", { attributes: { "db.newsletter.id": id } })),
+    }).pipe(Effect.withSpan("db.newsletter.getEdition", { attributes: { "db.newsletter.id": id } }));
 
-  listEditions: () =>
+  const listEditions = () =>
     Effect.gen(function* () {
       const snapshot = yield* Effect.tryPromise({
         catch: (err) => classifyAsQueryError('listEditions', err),
@@ -53,18 +53,53 @@ export const makeNewsletterQueries = (db: FirebaseFirestore.Firestore): Newslett
         docs: snapshot.docs.map((doc) => ({ data: { ...doc.data(), id: doc.id }, id: doc.id })),
         operation: 'listEditions',
       });
-    }).pipe(Effect.withSpan("db.newsletter.listEditions")),
+    }).pipe(Effect.withSpan("db.newsletter.listEditions"));
 
-  updateEditionStatus: (id: string, status: "approved" | "sending" | "sent", sentAt?: string) =>
+  const updateFields = (
+    id: string,
+    operation: string,
+    data: Record<string, unknown>,
+  ) =>
     Effect.tryPromise({
-      catch: (err) => classifyAsQueryError('updateEditionStatus', err),
+      catch: (err) => classifyAsQueryError(operation, err),
       try: async () => {
-        const update: Record<string, string> = { status };
-        if (sentAt) update.sentAt = sentAt;
-        await db.collection(COLLECTION).doc(id).update(update);
+        await db.collection(COLLECTION).doc(id).update(data);
       },
-    }).pipe(Effect.withSpan("db.newsletter.updateEditionStatus", { attributes: { "db.newsletter.id": id } })),
-});
+    }).pipe(Effect.withSpan(`db.newsletter.${operation}`, { attributes: { "db.newsletter.id": id } }));
+
+  return {
+    getEdition,
+    listEditions,
+    publishEdition: (id, publishedAt) =>
+      Effect.gen(function* () {
+        const edition = yield* getEdition(id);
+        if (edition.publishedAt !== undefined) {
+          return yield* Effect.fail(
+            new EditionPublishConflictError({
+              editionId: id,
+              message: `Edition "${id}" is already published at ${edition.publishedAt}.`,
+            }),
+          );
+        }
+        if (edition.status === "sending" || edition.status === "sent") {
+          return yield* Effect.fail(
+            new EditionPublishConflictError({
+              editionId: id,
+              message: `Edition "${id}" has status "${edition.status}" and cannot be published.`,
+            }),
+          );
+        }
+        yield* updateFields(id, "publishEdition", { publishedAt, status: "approved" });
+      }),
+    setPublishedAt: (id, publishedAt) =>
+      updateFields(id, "setPublishedAt", { publishedAt }),
+    updateEditionStatus: (id, status, sentAt) => {
+      const update: Record<string, unknown> = { status };
+      if (sentAt) update.sentAt = sentAt;
+      return updateFields(id, "updateEditionStatus", update);
+    },
+  };
+};
 
 export const NewsletterQueriesLayer = Layer.effect(
   NewsletterQueries,

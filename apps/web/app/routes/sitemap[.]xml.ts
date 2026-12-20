@@ -1,9 +1,11 @@
 import type { LoaderFunctionArgs } from "react-router";
 
 import {
+  type NewsletterEditionDoc,
   NewsletterQueries,
   NewsletterQueriesLive,
 } from "@pokedojo/db";
+import { isPublishedEdition } from "@pokedojo/logic";
 import { Effect } from "effect";
 import fs from "fs";
 import path from "path";
@@ -77,14 +79,14 @@ export async function loader(_args: LoaderFunctionArgs) {
       ),
        
       Effect.catchAll(() => {
-        const empty: readonly { id: string }[] = [];
+        const empty: readonly NewsletterEditionDoc[] = [];
         return Effect.succeed(empty);
       }),
       Effect.provide(NewsletterQueriesLive),
     ),
     { spanName: "loader.sitemap" },
   );
-  for (const edition of newsletterEditions) {
+  for (const edition of newsletterEditions.filter(isPublishedEdition)) {
     entries.push({ loc: `${SITE_URL}/newsletter/${edition.id}`, priority: 0.6 });
   }
 
