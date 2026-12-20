@@ -53,8 +53,8 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 | Glossary (10 hand-crafted + 5 generated, searchable) | 🟢 Built | [PRD: Launch Phase 1](https://github.com/cdierkens/pokedojo/issues/2) |
 | Articles (13 MDX files, full rendering) | 🟢 Built | — |
 | Academy (25 chapters across Build, Learn, Play) | 🟢 Built | — |
-| Newsletter (Firestore-backed editions viewer + Dojo Dispatch signup/unsubscribe) | 🟢 Built | Homepage signup, `/newsletter/unsubscribe` confirmation flow, and edition viewer. [PRD: Dojo Dispatch](https://github.com/cdierkens/pokedojo/issues/65) + [Public homepage refresh](specs/2026-12-19-public-homepage-refresh.md) |
-| Newsletter signup (Firestore) | 🟢 Built | Homepage Dojo Dispatch signup writes to the existing Firestore `waitlist` collection; CLI sends with signed unsubscribe links. [Public homepage refresh](specs/2026-12-19-public-homepage-refresh.md) |
+| Newsletter (Dojo Dispatch archive + signup/unsubscribe) | 🟢 Built | Published-only chronological archive grouped by month and year with featured latest issue and previous/next navigation, homepage signup, `/newsletter/unsubscribe` flow, and `pnpm ops newsletter` list/publish/backfill-published/send/resolve lifecycle. [PRD: Dojo Dispatch](https://github.com/cdierkens/pokedojo/issues/65) + [Public homepage refresh](specs/2026-12-19-public-homepage-refresh.md) + [Newsletter publishing and archive](specs/2026-12-20-newsletter-publishing-and-archive.md) |
+| Newsletter signup (Firestore) | 🟢 Built | Homepage Dojo Dispatch signup writes to the existing Firestore `waitlist` collection; `pnpm ops newsletter send` sends with signed per-recipient unsubscribe links; publish/backfill/resolve manage website publication and delivery state. [Public homepage refresh](specs/2026-12-19-public-homepage-refresh.md) + [Newsletter publishing and archive](specs/2026-12-20-newsletter-publishing-and-archive.md) |
 | Deck Check (TCGdex legality validation) | 🟢 Built | [PRD: Deck Health Auditor](https://github.com/cdierkens/pokedojo/issues/12) |
 | Scenario Player (interactive, XState) | 🟢 Built | [Play Like a Pro v2](specs/play-like-a-pro-v2.md) |
 | Gyms Index (listing/progression) | 🟡 Partial | Hardcoded mock data — needs real Firestore query |
@@ -142,6 +142,7 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 | [Local Transcript Backfill](specs/2026-09-06-local-transcript-backfill.md) | 2026-09-06 | Implemented | Oracle |
 | [Play Like a Pro v2](specs/play-like-a-pro-v2.md) | — | Draft | Lab |
 | [Public Homepage Refresh](specs/2026-12-19-public-homepage-refresh.md) | 2026-12-19 | Implemented | Lab |
+| [Newsletter Publishing and Archive](specs/2026-12-20-newsletter-publishing-and-archive.md) | 2026-12-20 | Implemented | Lab |
 | [Decklist Digit Set Codes](specs/2026-12-20-decklist-digit-set-codes.md) | 2026-12-20 | Active | Lab |
 
 ### Design Documents (Superpowers)
@@ -219,7 +220,7 @@ The core product (Academy + Articles + Newsletter + Toolbelt) is **built**. The 
 
 ### Launch-Nice-to-Have
 
-4. **Newsletter email delivery** — Edition viewer, homepage signup, and `/newsletter/unsubscribe` confirmation flow are built; MailerSend bulk send runs via the CLI script `scripts/send-newsletter.mts` with Dojo Dispatch branding and signed per-recipient unsubscribe links. Automated scheduling is still nice-to-have.
+4. **Newsletter email delivery** — Published-only chronological archive, homepage signup, signed per-recipient unsubscribe links, and `pnpm ops newsletter` publishing/sending/resolve lifecycle are built; MailerSend bulk send runs through the ops CLI, with `scripts/send-newsletter.mts` kept as a dry-run compatibility wrapper. Automated scheduling is still nice-to-have.
 5. **Scraping schedule** — Set up local cron or GCE VM for the 4 browser-based sources.
 6. **Content gap fill** — More articles, glossary entries, and academy content.
 
