@@ -1,4 +1,6 @@
-import { existsSync, readFileSync } from "node:fs";
+import { Effect, Either } from "effect";
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync, statSync, utimesSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inflateSync } from "node:zlib";
@@ -6,6 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import { links } from "~/root";
 
+import { buildOgSvg, extractGlyphMarkup } from "./brand-assets";
 import { DEFAULT_OG_IMAGE } from "./meta";
 import { articleJsonLd, organizationJsonLd } from "./structured-data";
 
@@ -270,6 +273,64 @@ describe("site identity assets", () => {
     expect(tileYellowPixels).toBeGreaterThan(100);
     expect(wordmarkYellowPixels).toBeGreaterThan(100);
     expect(taglineLightPixels).toBeGreaterThan(100);
+  });
+
+  it("rejects malformed glyph source and missing OG placeholder", async () => {
+    const missingClose = await Effect.runPromise(
+      Effect.either(extractGlyphMarkup("<svg><g /></svg", "/tmp/trophy.svg")),
+    );
+    expect(Either.isLeft(missingClose)).toBe(true);
+    if (Either.isLeft(missingClose)) {
+      expect(missingClose.left._tag).toBe("SourceFormatError");
+    }
+
+    const emptyGlyph = await Effect.runPromise(
+      Effect.either(extractGlyphMarkup("<svg>   </svg>", "/tmp/trophy.svg")),
+    );
+    expect(Either.isLeft(emptyGlyph)).toBe(true);
+
+    const validGlyph = await Effect.runPromise(
+      Effect.either(extractGlyphMarkup("<svg>\n  <g />\n</svg>", "/tmp/trophy.svg")),
+    );
+    expect(Either.isRight(validGlyph)).toBe(true);
+    if (Either.isRight(validGlyph)) {
+      expect(validGlyph.right).toBe("<g />");
+    }
+
+    const missingPlaceholder = await Effect.runPromise(
+      Effect.either(buildOgSvg("<svg width=\"1200\"></svg>", "<g />", "/tmp/og.svg")),
+    );
+    expect(Either.isLeft(missingPlaceholder)).toBe(true);
+
+    const validTemplate = await Effect.runPromise(
+      Effect.either(buildOgSvg("<svg><!-- {{ICON}} --></svg>", "<g />", "/tmp/og.svg")),
+    );
+    expect(Either.isRight(validTemplate)).toBe(true);
+    if (Either.isRight(validTemplate)) {
+      expect(validTemplate.right).toContain("<rect");
+    }
+  });
+
+  it("leaves existing assets untouched when generation fails before rendering", () => {
+    const faviconPath = join(PUBLIC_DIR, "favicon.svg");
+    const manifestPath = join(PUBLIC_DIR, "site.webmanifest");
+    const oldTime = new Date("2000-01-01T00:00:00Z");
+    utimesSync(faviconPath, oldTime, oldTime);
+    utimesSync(manifestPath, oldTime, oldTime);
+
+    const result = spawnSync(process.execPath, ["scripts/generate-brand-assets.mts"], {
+      cwd: join(dirname(fileURLToPath(import.meta.url)), "../.."),
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PLAYWRIGHT_BROWSERS_PATH: join(PUBLIC_DIR, ".missing-browsers"),
+      },
+    });
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("pnpm --filter web exec playwright install chromium");
+    expect(statSync(faviconPath).mtimeMs).toBe(oldTime.getTime());
+    expect(statSync(manifestPath).mtimeMs).toBe(oldTime.getTime());
   });
 
   it("resolves every image URL emitted by meta and structured data", () => {

@@ -4,6 +4,14 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import {
+  BRAND_NAVY,
+  BRAND_YELLOW,
+  buildOgSvg,
+  extractGlyphMarkup,
+  SourceFormatError,
+} from "../app/lib/brand-assets.ts";
+
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const WEB_ROOT = resolve(SCRIPT_DIR, "..");
 const BRAND_DIR = resolve(WEB_ROOT, "brand");
@@ -14,14 +22,6 @@ const INSTALL_CHROMIUM_COMMAND = "pnpm --filter web exec playwright install chro
 const TILE_SIZE = 512;
 const DEFAULT_GLYPH_BOX = 320;
 const MASKABLE_GLYPH_BOX = 240;
-const OG_TILE_SIZE = 180;
-const OG_TILE_X = 96;
-const OG_TILE_Y = 225;
-const OG_GLYPH_BOX = 160;
-const OG_TEMPLATE_PLACEHOLDER = "<!-- {{ICON}} -->";
-
-const BRAND_NAVY = "#001228";
-const BRAND_YELLOW = "#FFCB05";
 
 const SITE_MANIFEST = {
   background_color: BRAND_NAVY,
@@ -35,7 +35,12 @@ const SITE_MANIFEST = {
   theme_color: BRAND_NAVY,
 };
 
-type BrandAssetError = AssetWriteError | BrowserLaunchError | SourceReadError | SvgRenderError;
+type BrandAssetError =
+  | AssetWriteError
+  | BrowserLaunchError
+  | SourceFormatError
+  | SourceReadError
+  | SvgRenderError;
 
 interface TileOptions {
   readonly glyphBox?: number;
@@ -89,15 +94,6 @@ function buildIco(entries: readonly { readonly png: Buffer; readonly size: numbe
   return Buffer.concat([header, directory, ...entries.map((entry) => entry.png)]);
 }
 
-function buildOgSvg(templateSvg: string, glyphMarkup: string): string {
-  const tileOffset = (OG_TILE_SIZE - OG_GLYPH_BOX) / 2;
-  const iconMarkup = `<g transform="translate(${OG_TILE_X} ${OG_TILE_Y})">
-    <rect width="${OG_TILE_SIZE}" height="${OG_TILE_SIZE}" rx="40" fill="${BRAND_YELLOW}" />
-    <g transform="translate(${tileOffset} ${tileOffset}) scale(${OG_GLYPH_BOX / 24})">${glyphMarkup}</g>
-  </g>`;
-  return templateSvg.replace(OG_TEMPLATE_PLACEHOLDER, iconMarkup);
-}
-
 function buildTileSvg(glyphMarkup: string, { glyphBox = DEFAULT_GLYPH_BOX, rounded, size }: TileOptions): string {
   const radius = rounded ? 112 : 0;
   const offset = (TILE_SIZE - glyphBox) / 2;
@@ -106,12 +102,6 @@ function buildTileSvg(glyphMarkup: string, { glyphBox = DEFAULT_GLYPH_BOX, round
   <g transform="translate(${offset} ${offset}) scale(${glyphBox / 24})">${glyphMarkup}</g>
 </svg>
 `;
-}
-
-function extractGlyphMarkup(sourceSvg: string): string {
-  const openingEnd = sourceSvg.indexOf(">");
-  const closingStart = sourceSvg.lastIndexOf("</svg>");
-  return sourceSvg.slice(openingEnd + 1, closingStart).trim();
 }
 
 const readSource = (path: string): Effect.Effect<string, SourceReadError> =>
@@ -180,21 +170,30 @@ function formatError(error: BrandAssetError): string {
       `Cause: ${cause}`,
     ].join("\n");
   }
+  if (error._tag === "AssetWriteError") {
+    const cause = error.cause instanceof Error ? error.cause.message : String(error.cause);
+    return `Failed to write ${error.path}: ${cause}`;
+  }
+  if (error._tag === "SourceReadError") {
+    const cause = error.cause instanceof Error ? error.cause.message : String(error.cause);
+    return `Failed to read ${error.path}: ${cause}`;
+  }
+  if (error._tag === "SourceFormatError") {
+    return `Invalid brand source ${error.path}: ${error.reason}`;
+  }
   const cause = error.cause instanceof Error ? error.cause.message : String(error.cause);
-  if (error._tag === "AssetWriteError") return `Failed to write ${error.path}: ${cause}`;
-  if (error._tag === "SourceReadError") return `Failed to read ${error.path}: ${cause}`;
   return `Failed to render ${error.label}: ${cause}`;
 }
 
 const program = Effect.gen(function* () {
   const sourceSvg = yield* readSource(TROPHY_PATH);
   const ogTemplate = yield* readSource(OG_TEMPLATE_PATH);
-  const glyphMarkup = extractGlyphMarkup(sourceSvg);
+  const glyphMarkup = yield* extractGlyphMarkup(sourceSvg, TROPHY_PATH);
   const faviconSvg = buildTileSvg(glyphMarkup, { rounded: true, size: TILE_SIZE });
-  yield* writeAsset("favicon.svg", faviconSvg);
-  yield* writeAsset("site.webmanifest", `${JSON.stringify(SITE_MANIFEST, null, 2)}\n`);
+  const ogSvg = yield* buildOgSvg(ogTemplate, glyphMarkup, OG_TEMPLATE_PATH);
+  const manifest = `${JSON.stringify(SITE_MANIFEST, null, 2)}\n`;
 
-  return yield* Effect.acquireUseRelease(
+  const outputs = yield* Effect.acquireUseRelease(
     launchBrowser,
     (browser) =>
       Effect.gen(function* () {
@@ -236,32 +235,44 @@ const program = Effect.gen(function* () {
               { height: 512, width: 512 },
               "icon-maskable-512.png",
             ),
-            renderSvgToPng(
-              browser,
-              buildOgSvg(ogTemplate, glyphMarkup),
-              { height: 630, width: 1200 },
-              "images/og-default.png",
-            ),
+            renderSvgToPng(browser, ogSvg, { height: 630, width: 1200 }, "images/og-default.png"),
           ],
           { concurrency: "unbounded" },
         );
-        yield* writeAsset("favicon-16x16.png", png16);
-        yield* writeAsset("favicon-32x32.png", png32);
-        yield* writeAsset(
-          "favicon.ico",
-          buildIco([
-            { png: png16, size: 16 },
-            { png: png32, size: 32 },
-          ]),
-        );
-        yield* writeAsset("apple-touch-icon.png", appleTouch);
-        yield* writeAsset("icon-192.png", icon192);
-        yield* writeAsset("icon-512.png", icon512);
-        yield* writeAsset("icon-maskable-512.png", iconMaskable512);
-        yield* writeAsset("images/og-default.png", ogDefault);
-        yield* writeAsset("images/logo.png", icon512);
+        return {
+          appleTouch,
+          favicon16: png16,
+          favicon32: png32,
+          icon192,
+          icon512,
+          iconMaskable512,
+          ogDefault,
+        };
       }),
     (browser) => Effect.promise(() => browser.close()),
+  );
+
+  yield* Effect.all(
+    [
+      writeAsset("favicon.svg", faviconSvg),
+      writeAsset("site.webmanifest", manifest),
+      writeAsset("favicon-16x16.png", outputs.favicon16),
+      writeAsset("favicon-32x32.png", outputs.favicon32),
+      writeAsset(
+        "favicon.ico",
+        buildIco([
+          { png: outputs.favicon16, size: 16 },
+          { png: outputs.favicon32, size: 32 },
+        ]),
+      ),
+      writeAsset("apple-touch-icon.png", outputs.appleTouch),
+      writeAsset("icon-192.png", outputs.icon192),
+      writeAsset("icon-512.png", outputs.icon512),
+      writeAsset("icon-maskable-512.png", outputs.iconMaskable512),
+      writeAsset("images/og-default.png", outputs.ogDefault),
+      writeAsset("images/logo.png", outputs.icon512),
+    ],
+    { concurrency: "unbounded" },
   );
 });
 
