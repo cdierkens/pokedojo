@@ -11,6 +11,7 @@ import type { NavItem } from "~/lib/feature-flags.server";
 import { AccountMenu } from "~/features/auth/AccountMenu";
 import { getVisibleNavItems } from "~/lib/feature-flags.server";
 import { NotificationArea, NotificationProvider } from "~/lib/notify";
+import { siteLinks } from "~/lib/site-links";
 
 import "./tailwind.css";
 
@@ -122,15 +123,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export function links() {
-  return [
-    { href: "/feed.xml", rel: "alternate", title: "PokeDojo RSS", type: "application/rss+xml" },
-    { href: "/favicon.svg", rel: "icon", type: "image/svg+xml" },
-    { href: "/favicon-32x32.png", rel: "icon", sizes: "32x32", type: "image/png" },
-    { href: "/favicon-16x16.png", rel: "icon", sizes: "16x16", type: "image/png" },
-    { href: "/favicon.ico", rel: "icon" },
-    { href: "/apple-touch-icon.png", rel: "apple-touch-icon", sizes: "180x180" },
-    { href: "/site.webmanifest", rel: "manifest" },
-  ];
+  return siteLinks();
 }
 
 export async function loader({ request }: LoaderFunctionArgs) {

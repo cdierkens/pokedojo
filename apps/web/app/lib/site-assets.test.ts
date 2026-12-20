@@ -6,10 +6,9 @@ import { fileURLToPath } from "node:url";
 import { inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 
-import { links } from "~/root";
-
 import { buildOgSvg, extractGlyphMarkup } from "./brand-assets";
 import { DEFAULT_OG_IMAGE } from "./meta";
+import { siteLinks } from "./site-links";
 import { articleJsonLd, organizationJsonLd } from "./structured-data";
 
 const PUBLIC_DIR = join(dirname(fileURLToPath(import.meta.url)), "../../public");
@@ -148,7 +147,7 @@ function readPng(buffer: Buffer): DecodedPng {
 
 describe("site identity assets", () => {
   it("links the favicon assets from root and serves the files", () => {
-    const result = links();
+    const result = siteLinks();
     expect(result).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ href: "/favicon.svg", rel: "icon" }),
