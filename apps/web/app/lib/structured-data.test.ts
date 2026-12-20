@@ -14,6 +14,9 @@ describe("webSiteJsonLd", () => {
     expect(result["@type"]).toBe("WebSite");
     expect(result.name).toBe("PokeDojo");
     expect(result.url).toBe("https://pokedojo.pro");
+    expect(result.description).toBe(
+      "Free Pokémon TCG deck tools, card search, guides, and strategy articles for competitive players.",
+    );
   });
 });
 
