@@ -5,6 +5,7 @@ import {
   NewsletterQueriesLive,
 } from '@pokedojo/db';
 import { highlightVerb } from '@pokedojo/db/newsletter-verb';
+import { isPublishedEdition } from '@pokedojo/logic';
 import { Effect } from 'effect';
 import { data, Link, useLoaderData } from 'react-router';
 
@@ -34,13 +35,13 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
       errorMap: {
         EditionNotFoundError: 404,
         FirestoreConnectionError: 503,
+        FirestoreDecodeError: 404,
       },
       spanName: "loader.newsletter.edition",
     },
   );
 
-  // Hide draft editions in production
-  if (edition.status === 'draft' && !isDevContext(request)) {
+  if (!isPublishedEdition(edition) && !isDevContext(request)) {
     // eslint-disable-next-line no-restricted-syntax -- React Router requires throwing Response for route-level 404s
     throw new Response("Not Found", { status: 404 });
   }
@@ -77,9 +78,9 @@ export default function NewsletterDetail() {
           <h1 className="text-3xl font-bold text-content-primary">
             {formatDate(edition.id)}
           </h1>
-          {edition.status === 'draft' && (
+          {!isPublishedEdition(edition) && (
             <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-status-caution/20 text-status-caution uppercase">
-              Draft
+              {edition.status === 'draft' ? 'Draft' : 'Unpublished'}
             </span>
           )}
           {edition.status === 'sent' && (

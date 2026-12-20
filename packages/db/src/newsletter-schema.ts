@@ -30,6 +30,11 @@ const SectionSchema = S.Struct({
   stories: S.Array(StorySchema),
 });
 
+export const NewsletterPublishedAtSchema = S.String.pipe(
+  S.pattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/),
+  S.filter((value) => !Number.isNaN(Date.parse(value))),
+);
+
 // --- Main schema ---
 
 export const NewsletterEditionDocSchema = S.Struct({
@@ -38,6 +43,7 @@ export const NewsletterEditionDocSchema = S.Struct({
   id: S.String,
   intro: S.String,
   itemCount: S.optional(S.Number),
+  publishedAt: S.optional(NewsletterPublishedAtSchema),
   runId: S.optional(S.String),
   sections: S.Array(SectionSchema),
   sentAt: S.optional(S.String),

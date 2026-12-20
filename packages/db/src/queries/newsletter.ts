@@ -2,7 +2,7 @@
  * Newsletter query service — Effect interface for reading newsletter editions
  * from Firestore.
  */
-import { Context, Effect } from 'effect';
+import { Context, Data, Effect } from 'effect';
 
 import type { FirestoreDecodeError } from '../decode.js';
 import type { NewsletterEditionDoc } from '../newsletter-schema.js';
@@ -17,7 +17,12 @@ export type NewsletterFirestoreError =
   | FirestorePermissionError
   | FirestoreUnknownError;
 
-// --- Service interface ---
+export type NewsletterListError =
+  | FirestoreConnectionError
+  | FirestorePermissionError
+  | FirestoreUnknownError;
+
+export type NewsletterPublishError = EditionPublishConflictError | NewsletterFirestoreError;
 
 export interface NewsletterQueries {
   readonly getEdition: (id: string) => Effect.Effect<
@@ -26,23 +31,39 @@ export interface NewsletterQueries {
   >;
   readonly listEditions: () => Effect.Effect<
     readonly NewsletterEditionDoc[],
-    FirestoreConnectionError | FirestorePermissionError | FirestoreUnknownError
+    NewsletterListError
   >;
+  readonly publishEdition: (
+    id: string,
+    publishedAt: string,
+  ) => Effect.Effect<void, NewsletterPublishError>;
+  readonly setPublishedAt: (
+    id: string,
+    publishedAt: string,
+  ) => Effect.Effect<void, NewsletterListError>;
   readonly updateEditionStatus: (
     id: string,
     status: "approved" | "sending" | "sent",
     sentAt?: string,
-  ) => Effect.Effect<
-    void,
-    FirestoreConnectionError | FirestorePermissionError | FirestoreUnknownError
-  >;
+  ) => Effect.Effect<void, NewsletterListError>;
 }
+
+// --- Service interface ---
 
 export class EditionNotFoundError {
   readonly _tag = 'EditionNotFoundError';
   constructor(readonly editionId: string) {}
   toString() {
     return `EditionNotFoundError: edition "${this.editionId}" not found`;
+  }
+}
+
+export class EditionPublishConflictError extends Data.TaggedError('EditionPublishConflictError')<{
+  readonly editionId: string;
+  readonly message: string;
+}> {
+  toString() {
+    return this.message;
   }
 }
 

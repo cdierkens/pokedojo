@@ -23,7 +23,7 @@ export { VertexAiService } from './llm/vertex.js';
 export type { VertexModel } from './llm/vertex.js';
 
 export type { NewsletterEditionDoc } from './newsletter-schema.js';
-export { NewsletterEditionDocSchema } from './newsletter-schema.js';
+export { NewsletterEditionDocSchema, NewsletterPublishedAtSchema } from './newsletter-schema.js';
 export type { HighlightVerb } from './newsletter-verb.js';
 export { highlightVerb } from './newsletter-verb.js';
 export { ArchetypeProfileQueriesLayer, ArchetypeProfileQueriesLive } from './queries/archetype-profiles-firestore.js';
@@ -75,9 +75,9 @@ export { makeMatchupBaselineQueries, MatchupBaselineQueriesLayer, MatchupBaselin
 export { MatchupBaselineQueries } from './queries/matchup-baselines.js';
 export type { MatchupBaselineDoc, MatchupBaselineQueryError } from './queries/matchup-baselines.js';
 export { NewsletterQueriesLayer, NewsletterQueriesLive } from './queries/newsletter-firestore.js';
-export { EditionNotFoundError, NewsletterQueries } from './queries/newsletter.js';
+export { EditionNotFoundError, EditionPublishConflictError, NewsletterQueries } from './queries/newsletter.js';
+export type { NewsletterFirestoreError, NewsletterListError, NewsletterPublishError } from './queries/newsletter.js';
 
-export type { NewsletterFirestoreError } from './queries/newsletter.js';
 export { ScenarioQueriesLayer, ScenarioQueriesLive } from './queries/scenarios-firestore.js';
 export { ScenarioNotFoundError, ScenarioQueries } from './queries/scenarios.js';
 

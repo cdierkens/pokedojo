@@ -44,4 +44,23 @@ describe("NewsletterEditionDocSchema", () => {
     expect(result.sections[0].stories[0].highlights).toHaveLength(1);
     expect(result.sections[0].stories[0].highlights?.[0].url).toBe("https://pokebeach.com/x");
   });
+
+  it("decodes a valid ISO publishedAt timestamp", async () => {
+    const result = await Effect.runPromise(
+      Schema.decodeUnknown(NewsletterEditionDocSchema)({
+        ...baseEdition,
+        publishedAt: "2026-12-20T05:00:00.000Z",
+      }),
+    );
+    expect(result.publishedAt).toBe("2026-12-20T05:00:00.000Z");
+  });
+
+  it("rejects malformed publishedAt values", async () => {
+    for (const publishedAt of ["2026-12-20", "not-a-date", "2026-12-20T05:00:00"]) {
+      const exit = await Effect.runPromiseExit(
+        Schema.decodeUnknown(NewsletterEditionDocSchema)({ ...baseEdition, publishedAt }),
+      );
+      expect(exit._tag).toBe("Failure");
+    }
+  });
 });

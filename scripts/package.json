@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "eslint ."
   },
@@ -24,6 +25,7 @@
     "@pokedojo/config": "workspace:*",
     "@types/node": "catalog:",
     "tsx": "^4.22.3",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }
