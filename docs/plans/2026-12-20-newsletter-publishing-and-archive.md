@@ -1,6 +1,6 @@
 ---
 title: Newsletter publishing workflow and chronological archive
-status: active
+status: shipped
 date: 2026-12-20
 ---
 

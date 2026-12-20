@@ -143,7 +143,8 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 | [Play Like a Pro v2](specs/play-like-a-pro-v2.md) | — | Draft | Lab |
 | [Public Homepage Refresh](specs/2026-12-19-public-homepage-refresh.md) | 2026-12-19 | Implemented | Lab |
 | [Newsletter Publishing and Archive](specs/2026-12-20-newsletter-publishing-and-archive.md) | 2026-12-20 | Implemented | Lab |
-| [Decklist Digit Set Codes](specs/2026-12-20-decklist-digit-set-codes.md) | 2026-12-20 | Active | Lab |
+| [Decklist Digit Set Codes](specs/2026-12-20-decklist-digit-set-codes.md) | 2026-12-20 | Implemented | Lab |
+| [Site Identity Assets](specs/2026-12-20-site-identity-assets.md) | 2026-12-20 | Implemented | Lab |
 
 ### Design Documents (Superpowers)
 
