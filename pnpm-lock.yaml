@@ -527,6 +527,9 @@ importers:
       '@pokedojo/db':
         specifier: workspace:*
         version: link:../db
+      '@pokedojo/logic':
+        specifier: workspace:*
+        version: link:../logic
       '@react-email/components':
         specifier: ^0.0.36
         version: 0.0.36(react-dom@19.2.8(react@19.2.8))(react@19.2.8)

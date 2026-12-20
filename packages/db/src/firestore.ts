@@ -1,5 +1,6 @@
 import { Firestore, Timestamp } from '@google-cloud/firestore';
-import { Effect } from 'effect';
+import { normalizeNewsletterEmail } from '@pokedojo/logic';
+import { Data, Effect } from 'effect';
 
 import type { ScopedDb } from './scoped-db.js';
 
@@ -35,6 +36,10 @@ export { Timestamp };
 
 export const WAITLIST_COLLECTION = 'waitlist';
 
+export interface UnsubscribeWaitlistResult {
+  readonly updated: number;
+}
+
 export interface UserDoc {
   createdAt: Timestamp;
   displayName?: string;
@@ -50,14 +55,20 @@ export class ListWaitlistError {
   constructor(readonly cause: unknown) {}
 }
 
+export class UnsubscribeWaitlistError extends Data.TaggedError("UnsubscribeWaitlistError")<{
+  readonly cause: unknown;
+  readonly message: string;
+}> {}
+
 export function addToWaitlist(scopedDb: ScopedDb, email: string) {
-  const userRef = scopedDb.scopedCollection(WAITLIST_COLLECTION).doc(email.toLowerCase());
+  const normalizedEmail = normalizeNewsletterEmail(email);
+  const userRef = scopedDb.scopedCollection(WAITLIST_COLLECTION).doc(normalizedEmail);
 
   return Effect.tryPromise({
     catch: (error) => new Error(`Failed to add to waitlist: ${error}`),
     try: async () => {
       await userRef.set({
-        email: email.toLowerCase(),
+        email: normalizedEmail,
         isWaitlisted: true,
         updatedAt: Timestamp.now(),
       }, { merge: true });
@@ -69,7 +80,7 @@ export function addToWaitlist(scopedDb: ScopedDb, email: string) {
         });
       }
 
-      return { email: email.toLowerCase() };
+      return { email: normalizedEmail };
     },
   });
 }
@@ -89,8 +100,8 @@ export function listWaitlistEmails(scopedDb: ScopedDb) {
       for (const doc of snapshot.docs) {
         const raw: unknown = doc.get("email");
         if (typeof raw !== "string") continue;
-        const normalized = raw.trim().toLowerCase();
-        if (!normalized?.includes("@")) continue;
+        const normalized = normalizeNewsletterEmail(raw);
+        if (!normalized.includes("@")) continue;
         if (seen.has(normalized)) continue;
         seen.add(normalized);
         emails.push(normalized);
@@ -98,5 +109,60 @@ export function listWaitlistEmails(scopedDb: ScopedDb) {
 
       return emails;
     },
+  });
+}
+
+export function unsubscribeFromWaitlist(
+  scopedDb: ScopedDb,
+  email: string,
+): Effect.Effect<UnsubscribeWaitlistResult, UnsubscribeWaitlistError> {
+  const target = normalizeNewsletterEmail(email);
+
+  return Effect.gen(function* () {
+    if (target.length === 0) {
+      return { updated: 0 };
+    }
+
+    const snapshot = yield* Effect.tryPromise({
+      catch: (cause) =>
+        new UnsubscribeWaitlistError({ cause, message: "Failed to load waitlist subscribers" }),
+      try: () =>
+        scopedDb
+          .scopedCollection(WAITLIST_COLLECTION)
+          .where("isWaitlisted", "==", true)
+          .get(),
+    });
+
+    const matches = snapshot.docs.filter((doc) => {
+      const rawEmail: unknown = doc.get("email");
+      const storedEmail = typeof rawEmail === "string" ? normalizeNewsletterEmail(rawEmail) : "";
+      const docId = normalizeNewsletterEmail(doc.id);
+      const storedEnvironment: unknown = doc.get("environment");
+      const environmentMatches =
+        typeof storedEnvironment !== "string" || storedEnvironment === scopedDb.environment;
+      return environmentMatches && (storedEmail === target || docId === target);
+    });
+
+    const now = Timestamp.now();
+    yield* Effect.forEach(
+      matches,
+      (doc) =>
+        Effect.tryPromise({
+          catch: (cause) =>
+            new UnsubscribeWaitlistError({ cause, message: "Failed to unsubscribe from waitlist" }),
+          try: () =>
+            scopedDb
+              .scopedCollection(WAITLIST_COLLECTION)
+              .doc(doc.id)
+              .update({
+                isWaitlisted: false,
+                unsubscribedAt: now,
+                updatedAt: now,
+              }),
+        }),
+      { concurrency: 1 },
+    );
+
+    return { updated: matches.length };
   });
 }

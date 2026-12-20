@@ -17,9 +17,10 @@ import * as React from "react";
 
 export interface NewsletterEditionEmailProps {
   readonly edition: NewsletterEditionDoc;
+  readonly unsubscribeUrl: string;
 }
 
-export function NewsletterEditionEmail({ edition }: NewsletterEditionEmailProps) {
+export function NewsletterEditionEmail({ edition, unsubscribeUrl }: NewsletterEditionEmailProps) {
   return (
     <Html>
       <Head>
@@ -27,12 +28,12 @@ export function NewsletterEditionEmail({ edition }: NewsletterEditionEmailProps)
           body a { color: #60a5fa; }
         `}</style>
       </Head>
-      <Preview>PokeDojo Weekly — {edition.intro.slice(0, 80)}</Preview>
+      <Preview>Dojo Dispatch: {edition.intro.slice(0, 80)}</Preview>
       <Body style={bodyStyle}>
         <Container style={containerStyle}>
           {/* Header */}
           <Section style={headerStyle}>
-            <Heading style={logoStyle}>⚡ PokeDojo Weekly</Heading>
+            <Heading style={logoStyle}>⚡ Dojo Dispatch</Heading>
           </Section>
 
           {/* Intro */}
@@ -101,21 +102,25 @@ export function NewsletterEditionEmail({ edition }: NewsletterEditionEmailProps)
 
           {/* CTA */}
           <Section style={ctaSectionStyle}>
-            <Text style={ctaHeadingStyle}>🥋 Want to level up your game?</Text>
+            <Text style={ctaHeadingStyle}>Free tools for tournament prep</Text>
             <Text style={ctaBodyStyle}>
-              PokeDojo&apos;s interactive training scenarios teach you to read
-              the board and make winning plays. Join the waitlist for early
-              access.
+              Search cards by function, check deck legality, and review your game
+              logs at PokeDojo.
             </Text>
             <Link href="https://pokedojo.pro" style={ctaLinkStyle}>
-              Learn more →
+              Explore PokeDojo →
             </Link>
           </Section>
 
           {/* Footer */}
           <Section style={footerStyle}>
             <Text style={footerTextStyle}>
-              You're receiving this because you signed up for PokeDojo updates.
+              You're receiving this because you subscribed to the Dojo Dispatch.
+            </Text>
+            <Text style={footerTextStyle}>
+              <Link href={unsubscribeUrl} style={footerLinkStyle}>
+                Unsubscribe
+              </Link>
             </Text>
           </Section>
         </Container>
@@ -286,5 +291,10 @@ const footerTextStyle: React.CSSProperties = {
   color: "#64748b",
   fontSize: "12px",
   margin: "4px 0",
+};
+
+const footerLinkStyle: React.CSSProperties = {
+  color: "#94a3b8",
+  textDecoration: "underline",
 };
 

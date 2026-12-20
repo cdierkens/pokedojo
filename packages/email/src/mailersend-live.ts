@@ -41,9 +41,9 @@ export const MailerSendClientLive = Layer.effect(
         Effect.gen(function* () {
           const messages = opts.recipients.map((recipient) => ({
             from,
-            html: opts.html,
+            html: recipient.html,
             subject: opts.subject,
-            text: opts.text,
+            text: recipient.text,
             to: [{ email: recipient.email, name: recipient.name }],
           }));
 

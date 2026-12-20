@@ -13,3 +13,5 @@ config:
     secure: v1:O9a/hFSMwvUik82x:Cgac99w4PFYUeYCtKLTq4MhbSX/znA88fqYDrywvc9zlkrxtdn90WB7W37EC2LgTayDi
   pokedojo-infra:showcaseOwnerEmail: chris@dierkens.dev
   pokedojo-infra:budgetEnabled: "true"
+  pokedojo-infra:newsletterUnsubscribeSecret:
+    secure: v1:w+IfZsgQaAJAEaIJ:ZSuPtEAtF2jSWwpfQ1gVbIjjMPMj3CU3DcEAArqFJufrEkdfFdSY36EFnkG5mqVfYO/5dFIz7elsGxcn

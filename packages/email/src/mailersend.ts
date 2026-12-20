@@ -14,9 +14,14 @@ export interface MailerSendClient {
 }
 
 export interface SendBulkOptions {
-  readonly html: string;
-  readonly recipients: readonly { email: string; name?: string }[];
+  readonly recipients: readonly SendBulkRecipient[];
   readonly subject: string;
+}
+
+export interface SendBulkRecipient {
+  readonly email: string;
+  readonly html: string;
+  readonly name?: string;
   readonly text?: string;
 }
 
