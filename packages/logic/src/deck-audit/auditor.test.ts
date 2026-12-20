@@ -25,6 +25,7 @@ const testProfile: ArchetypeProfile = {
 
 const makeDecklist = (cards: { count: number; name: string }[]): ParsedDecklist => ({
   computedTotal: cards.reduce((sum, c) => sum + c.count, 0),
+  errors: [],
   sections: [
     {
       declaredCount: cards.reduce((sum, c) => sum + c.count, 0),

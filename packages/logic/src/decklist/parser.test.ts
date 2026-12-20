@@ -268,10 +268,113 @@ describe("parseDecklist", () => {
       expect(entry?.ref).toEqual({ collectorNumber: "TG01", setCode: "BRS" });
     });
 
-    it("skips lines whose last token is not a collector number", () => {
+    it("reports lines whose last token is not a collector number as parse errors", () => {
       const input = "Pokémon: 2\n2 Boss's Orders PAL\n\nTotal Cards: 2";
       const result = parseDecklist(input);
       expect(result.sections[0].entries).toHaveLength(0);
+      expect(result.errors).toEqual([
+        {
+          _tag: "DecklistParseError",
+          line: 2,
+          message: expect.any(String),
+          rawLine: "2 Boss's Orders PAL",
+        },
+      ]);
+      expect(result.errors[0]?.message.length).toBeGreaterThan(0);
+    });
+  });
+
+  describe("digit-leading set codes and parse errors", () => {
+    it("accepts 30C set codes and reports no errors", () => {
+      const result = parseDecklist("Pokémon: 5\n4 Exeggcute 30C 1\n1 Ultra Ball SVI 196");
+
+      expect(result.errors).toEqual([]);
+      expect(result.computedTotal).toBe(5);
+      expect(result.sections).toEqual([
+        {
+          declaredCount: 5,
+          entries: [
+            { count: 4, name: "Exeggcute", ref: { collectorNumber: "1", setCode: "30C" } },
+            { count: 1, name: "Ultra Ball", ref: { collectorNumber: "196", setCode: "SVI" } },
+          ],
+          type: "Pokémon",
+        },
+      ]);
+    });
+
+    it("applies the set-code grammar boundaries and preserves parsed case", () => {
+      const result = parseDecklist(
+        [
+          "Pokémon: 4",
+          "1 Pikachu sv1 1",
+          "1 Mew 30c 2",
+          "1 Eevee 151 3",
+          "1 Snorlax A 4",
+          "1 Ditto BRS:TG 5",
+        ].join("\n"),
+      );
+
+      expect(result.sections[0].entries).toEqual([
+        { count: 1, name: "Pikachu", ref: { collectorNumber: "1", setCode: "sv1" } },
+        { count: 1, name: "Mew", ref: { collectorNumber: "2", setCode: "30c" } },
+      ]);
+      expect(result.errors.map((error) => ({ line: error.line, rawLine: error.rawLine }))).toEqual([
+        { line: 4, rawLine: "1 Eevee 151 3" },
+        { line: 5, rawLine: "1 Snorlax A 4" },
+        { line: 6, rawLine: "1 Ditto BRS:TG 5" },
+      ]);
+    });
+
+    it("rejects arbitrary non-card lines and keeps recognized lines error-free", () => {
+      const input = [
+        "",
+        "Some deck title",
+        "Pokémon: 2",
+        "1 Pikachu SVE 1",
+        "This is a note",
+        "Trainer: 1",
+        "1 Ultra Ball SVI 196",
+        "BadHeader",
+        "Energy: 1",
+        "1 Fire Energy MEE 2",
+        "Total Cards: 3",
+      ].join("\n");
+      const result = parseDecklist(input);
+
+      expect(result.errors.map((error) => ({ line: error.line, rawLine: error.rawLine }))).toEqual([
+        { line: 2, rawLine: "Some deck title" },
+        { line: 5, rawLine: "This is a note" },
+        { line: 8, rawLine: "BadHeader" },
+      ]);
+      expect(result.sections.map((section) => section.type)).toEqual(["Pokémon", "Trainer", "Energy"]);
+      expect(result.computedTotal).toBe(3);
+    });
+
+    it("rejects card lines before a section header without creating an implicit section", () => {
+      const alone = parseDecklist("4 Exeggcute SVI 1");
+      expect(alone.sections).toEqual([]);
+      expect(alone.computedTotal).toBe(0);
+      expect(alone.errors).toMatchObject([
+        { _tag: "DecklistParseError", line: 1, rawLine: "4 Exeggcute SVI 1" },
+      ]);
+
+      const withLaterSection = parseDecklist("4 Exeggcute SVI 1\nPokémon: 1\n1 Pikachu SVE 1");
+      expect(withLaterSection.sections).toEqual([
+        {
+          declaredCount: 1,
+          entries: [{ count: 1, name: "Pikachu", ref: { collectorNumber: "1", setCode: "SVE" } }],
+          type: "Pokémon",
+        },
+      ]);
+      expect(withLaterSection.errors).toMatchObject([
+        { _tag: "DecklistParseError", line: 1, rawLine: "4 Exeggcute SVI 1" },
+      ]);
+    });
+
+    it("uses 1-based line numbers with CRLF input", () => {
+      const result = parseDecklist("Pokémon: 1\r\n1 Pikachu SVE 1\r\nUnknown line");
+
+      expect(result.errors).toMatchObject([{ line: 3, rawLine: "Unknown line" }]);
     });
   });
 });

@@ -46,6 +46,8 @@ export interface ParsedDecklist {
   readonly computedTotal: number;
   /** Declared total card count (from footer, if present) */
   readonly declaredTotal?: number;
+  /** Diagnostics for unrecognized lines and card lines before a section header */
+  readonly errors: readonly DecklistParseError[];
   /** All sections in order */
   readonly sections: readonly DecklistSection[];
 }

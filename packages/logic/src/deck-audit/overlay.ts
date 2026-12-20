@@ -58,6 +58,7 @@ export function computeOverlay(
 
   const syntheticDecklist = {
     computedTotal: Object.values(sections).flat().reduce((sum, e) => sum + e.count, 0),
+    errors: [],
     sections: [
       { declaredCount: 0, entries: sections["Pokémon"], type: "Pokémon" as const },
       { declaredCount: 0, entries: sections.Trainer, type: "Trainer" as const },

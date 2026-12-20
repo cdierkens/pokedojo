@@ -19,6 +19,7 @@ const makeProfile = (variantName: string, signatureCards: string[], coreCards: A
 
 const makeDecklist = (cardNames: string[]): ParsedDecklist => ({
   computedTotal: cardNames.length,
+  errors: [],
   sections: [
     {
       declaredCount: cardNames.length,
@@ -73,7 +74,7 @@ describe("matchArchetype", () => {
   });
 
   it("returns null for empty decklist", () => {
-    const deck: ParsedDecklist = { computedTotal: 0, sections: [] };
+    const deck: ParsedDecklist = { computedTotal: 0, errors: [], sections: [] };
     const profiles = [makeProfile("Charizard ex", ["Charizard ex"])];
     expect(matchArchetype(deck, profiles)).toBeNull();
   });

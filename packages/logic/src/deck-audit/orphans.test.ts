@@ -27,6 +27,7 @@ function makeDecklist(entries: TestEntry[]): ParsedDecklist {
   }));
   return {
     computedTotal: sectionList.reduce((s, sc) => s + sc.declaredCount, 0),
+    errors: [],
     sections: sectionList,
   };
 }
