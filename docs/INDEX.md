@@ -1,7 +1,7 @@
 # PokeDojo — Project Index
 
 > **Start here.** This is the single source of truth for navigating the PokeDojo project.
-> Last updated: 2026-12-19
+> Last updated: 2026-12-20
 
 ---
 
@@ -49,12 +49,12 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 
 | Feature | Status | Docs |
 |---------|--------|------|
-| Landing Page / Brand | 🟢 Built | Refreshed around live Toolbelt, Academy, and Dispatch surfaces; newsletter signup remains in [Public homepage refresh](specs/2026-12-19-public-homepage-refresh.md). [PRD: Launch Phase 1](https://github.com/cdierkens/pokedojo/issues/2) |
+| Landing Page / Brand | 🟢 Built | Refreshed around live Toolbelt, Academy, and Dispatch surfaces with Dojo Dispatch newsletter signup. [Public homepage refresh](specs/2026-12-19-public-homepage-refresh.md). [PRD: Launch Phase 1](https://github.com/cdierkens/pokedojo/issues/2) |
 | Glossary (10 hand-crafted + 5 generated, searchable) | 🟢 Built | [PRD: Launch Phase 1](https://github.com/cdierkens/pokedojo/issues/2) |
 | Articles (13 MDX files, full rendering) | 🟢 Built | — |
 | Academy (25 chapters across Build, Learn, Play) | 🟢 Built | — |
-| Newsletter (Firestore-backed editions viewer) | 🟢 Built | [PRD: Dojo Dispatch](https://github.com/cdierkens/pokedojo/issues/65) |
-| Waitlist / Email Capture (Firestore) | 🟢 Built | [PRD: Launch Phase 1](https://github.com/cdierkens/pokedojo/issues/2) |
+| Newsletter (Firestore-backed editions viewer + Dojo Dispatch signup/unsubscribe) | 🟢 Built | Homepage signup, `/newsletter/unsubscribe` confirmation flow, and edition viewer. [PRD: Dojo Dispatch](https://github.com/cdierkens/pokedojo/issues/65) + [Public homepage refresh](specs/2026-12-19-public-homepage-refresh.md) |
+| Newsletter signup (Firestore) | 🟢 Built | Homepage Dojo Dispatch signup writes to the existing Firestore `waitlist` collection; CLI sends with signed unsubscribe links. [Public homepage refresh](specs/2026-12-19-public-homepage-refresh.md) |
 | Deck Check (TCGdex legality validation) | 🟢 Built | [PRD: Deck Health Auditor](https://github.com/cdierkens/pokedojo/issues/12) |
 | Scenario Player (interactive, XState) | 🟢 Built | [Play Like a Pro v2](specs/play-like-a-pro-v2.md) |
 | Gyms Index (listing/progression) | 🟡 Partial | Hardcoded mock data — needs real Firestore query |
@@ -141,6 +141,7 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 | [Context Grounding](specs/2026-05-29-context-grounding.md) | 2026-05-29 | Draft | Oracle |
 | [Local Transcript Backfill](specs/2026-09-06-local-transcript-backfill.md) | 2026-09-06 | Implemented | Oracle |
 | [Play Like a Pro v2](specs/play-like-a-pro-v2.md) | — | Draft | Lab |
+| [Public Homepage Refresh](specs/2026-12-19-public-homepage-refresh.md) | 2026-12-19 | Implemented | Lab |
 
 ### Design Documents (Superpowers)
 
@@ -207,25 +208,24 @@ Full list: [github.com/cdierkens/pokedojo/issues](https://github.com/cdierkens/p
 
 ## 🚀 What's Next — Launch Blockers
 
-The core product (Academy + Articles + Newsletter + Toolbelt) is **built**. The gap is public presentation and operational follow-through:
+The core product (Academy + Articles + Newsletter + Toolbelt) is **built**. The gap is operational follow-through:
 
 ### Launch-Critical (Must Do)
 
-1. **Refresh the public homepage** — Replace the Phase 1 waitlist homepage with the live Toolbelt, Academy, and Dispatch surfaces (see [discovery](discoveries/2026-12-19-show-off-ready-site.md)).
-2. **Wire Gyms Index to Firestore** — Replace hardcoded mock data with real scenario queries so users can discover training content.
-3. **Generate & approve initial scenarios** — Run the decision-trainer pipeline on VOD transcripts, review with `pnpm promote`, seed production.
-4. **Analytics** — Basic tracking (Plausible or GA4) to measure launch impact.
+1. **Wire Gyms Index to Firestore** — Replace hardcoded mock data with real scenario queries so users can discover training content.
+2. **Generate & approve initial scenarios** — Run the decision-trainer pipeline on VOD transcripts, review with `pnpm promote`, seed production.
+3. **Analytics** — Basic tracking (Plausible or GA4) to measure launch impact.
 
 ### Launch-Nice-to-Have
 
-5. **Newsletter email delivery** — Edition viewer is built; MailerSend bulk send exists only as the CLI script `scripts/send-newsletter.mts` with Dojo Dispatch branding and signed per-recipient unsubscribe links. The web unsubscribe confirmation flow exists at `/newsletter/unsubscribe`; no web signup flow exists yet.
-6. **Scraping schedule** — Set up local cron or GCE VM for the 4 browser-based sources.
-7. **Content gap fill** — More articles, glossary entries, and academy content.
+4. **Newsletter email delivery** — Edition viewer, homepage signup, and `/newsletter/unsubscribe` confirmation flow are built; MailerSend bulk send runs via the CLI script `scripts/send-newsletter.mts` with Dojo Dispatch branding and signed per-recipient unsubscribe links. Automated scheduling is still nice-to-have.
+5. **Scraping schedule** — Set up local cron or GCE VM for the 4 browser-based sources.
+6. **Content gap fill** — More articles, glossary entries, and academy content.
 
 ### Post-Launch
 
-8. **Subscription / paywall** — Auth and accounts are built; subscription is planned.
-9. **More scenarios** — Scale the decision-trainer pipeline to cover more VODs/matchups.
+7. **Subscription / paywall** — Auth and accounts are built; subscription is planned.
+8. **More scenarios** — Scale the decision-trainer pipeline to cover more VODs/matchups.
 
 ---
 

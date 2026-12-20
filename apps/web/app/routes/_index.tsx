@@ -1,4 +1,6 @@
+import { addToWaitlist, ScopedDb, ScopedDbLive } from "@pokedojo/db";
 import { Badge, ButtonLink, EmptyState, H1, H2, H3, P, Panel } from "@pokedojo/ui";
+import { Effect, Either, Schema } from "effect";
 import fs from "fs";
 import {
   ArrowRight,
@@ -11,11 +13,16 @@ import {
   Wrench,
 } from "lucide-react";
 import path from "path";
-import { type LoaderFunctionArgs } from "react-router";
+import { type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 import { data, Link, useLoaderData } from "react-router";
 
 import { JsonLd } from "~/components/json-ld";
 import { selectRecentArticles } from "~/features/home/home-articles";
+import {
+  type NewsletterSignupResult,
+  NewsletterSignupSchema,
+} from "~/features/home/newsletter-signup";
+import { NewsletterSignupForm } from "~/features/home/NewsletterSignupForm";
 import { parseArticleFile } from "~/lib/frontmatter";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { organizationJsonLd, webSiteJsonLd } from "~/lib/structured-data";
@@ -81,6 +88,41 @@ const SURFACE_LINKS = [
     title: "Toolbelt",
   },
 ] as const;
+
+export async function action({ request }: ActionFunctionArgs): Promise<NewsletterSignupResult> {
+  const formData = await request.formData();
+  const rawEmail = formData.get("email");
+  const email = typeof rawEmail === "string" ? rawEmail : "";
+  const decoded = await Effect.runPromise(
+    Effect.either(Schema.decodeUnknown(NewsletterSignupSchema)({ email })),
+  );
+
+  if (Either.isLeft(decoded)) {
+    return {
+      error:
+        email.trim().length === 0 ? "Enter your email address." : "Enter a valid email address.",
+      status: "invalid",
+    };
+  }
+
+  const program = Effect.gen(function* () {
+    const scopedDb = yield* ScopedDb;
+    const result = yield* addToWaitlist(scopedDb, decoded.right.email);
+    return { email: result.email, status: "success" as const };
+  }).pipe(
+    Effect.provide(ScopedDbLive),
+    Effect.catchAll((error) =>
+      Effect.logWarning(`newsletter signup failed: ${error.message}`).pipe(
+        Effect.as({
+          error: "We couldn't subscribe you right now. Please try again in a moment.",
+          status: "error" as const,
+        }),
+      ),
+    ),
+  );
+
+  return Effect.runPromise(program);
+}
 
 export const loader = async (_args: LoaderFunctionArgs) => {
   const articlesDir = path.join(process.cwd(), "app/content/articles");
@@ -250,6 +292,35 @@ export default function Index() {
               title="No articles yet"
             />
           )}
+        </div>
+      </section>
+
+      <section
+        aria-labelledby="newsletter-heading"
+        className="border-t border-border/30 px-4 py-16 sm:px-6"
+      >
+        <div className="container mx-auto max-w-4xl">
+          <Panel className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+            <div className="max-w-xl">
+              <H2
+                className="border-none pb-0 text-3xl font-bold tracking-tight sm:text-4xl"
+                id="newsletter-heading"
+              >
+                Get the Dojo Dispatch
+              </H2>
+              <P className="mt-3">
+                The Dojo Dispatch is a weekly email covering competitive Pokémon TCG stories, deck
+                notes, and meta shifts.
+              </P>
+              <P className="mt-2 text-sm text-content-subtle">
+                By subscribing, you confirm you want to receive the Dojo Dispatch newsletter at this
+                email address. Every issue includes an unsubscribe link.
+              </P>
+            </div>
+            <div className="w-full md:max-w-sm">
+              <NewsletterSignupForm />
+            </div>
+          </Panel>
         </div>
       </section>
     </div>

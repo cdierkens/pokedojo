@@ -74,14 +74,27 @@ describe("home route", () => {
     expect(within(surfaces).getByRole("link", { name: /Toolbelt/i })).toHaveAttribute("href", "/toolbelt");
   });
 
-  it("does not render waitlist, Archive, coming-soon, Dojo, or flag-gated copy and links", async () => {
+  it("renders Dojo Dispatch signup copy and a labelled email form", async () => {
+    renderHome();
+    await screen.findByRole("heading", { level: 1 });
+
+    const signup = screen.getByRole("region", { name: /Get the Dojo Dispatch/i });
+    expect(within(signup).getByLabelText(/email address/i)).toHaveAttribute("type", "email");
+    expect(within(signup).getByRole("button", { name: /subscribe/i })).toBeInTheDocument();
+    expect(within(signup).getByText(/weekly email/i)).toBeInTheDocument();
+    expect(within(signup).getByText(/by subscribing, you confirm/i)).toBeInTheDocument();
+    expect(within(signup).getByText(/every issue includes an unsubscribe link/i)).toBeInTheDocument();
+    expect(within(signup).queryByText(/waitlist/i)).not.toBeInTheDocument();
+  });
+
+  it("does not render waitlist, Archive, coming-soon, future Dojo, or flag-gated copy and links", async () => {
     renderHome();
     await screen.findByRole("heading", { level: 1 });
 
     expect(screen.queryByText(/waitlist/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/The Archive/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/coming soon/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/\bDojo\b/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\bDojo\b(?!\s+Dispatch)/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Deck Health Audit/i)).not.toBeInTheDocument();
 
     const hrefs = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
