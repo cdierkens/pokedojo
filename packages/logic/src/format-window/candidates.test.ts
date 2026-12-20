@@ -23,6 +23,20 @@ describe("formatCandidates", () => {
     expect(candidates.every((label) => /^[A-Z0-9]{2,3}-[A-Z0-9]+$/u.test(label))).toBe(true);
   });
 
+  it("returns 30C-first candidates for a decklist containing a 30C card", () => {
+    const candidates = formatCandidates({
+      sections: [
+        {
+          entries: [{ count: 4, name: "Exeggcute", ref: { collectorNumber: "1", setCode: "30C" } }],
+          type: "Pokémon",
+        },
+      ],
+    });
+
+    expect(candidates.length).toBeGreaterThan(0);
+    expect(candidates[0]).toBe("30C-30C");
+  });
+
   it("returns an empty list for an empty decklist", () => {
     expect(formatCandidates({ sections: [] })).toEqual([]);
   });

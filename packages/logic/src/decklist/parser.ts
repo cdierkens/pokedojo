@@ -2,12 +2,13 @@
  * Decklist Parser
  *
  * Parses TCG Live deck export format into structured data.
- * Pure function — no side effects or dependencies.
+ * Pure function, no side effects or dependencies.
  */
 
 import type { CardReference } from "../card-registry/types.js";
 import type {
   DecklistEntry,
+  DecklistParseError,
   DecklistSection,
   DecklistSectionType,
   ParsedDecklist,
@@ -28,7 +29,7 @@ const TOTAL_FOOTER_RE = /^Total Cards:\s*(\d+)$/i;
  * the second-to-last is the set code, and everything else is the name.
  * The collector number is kept as a string (promos use ids like "TG017").
  */
-const CARD_LINE_RE = /^(\d+)\s+(.+)\s+([A-Z][A-Za-z0-9]+)\s+([A-Z0-9]*[0-9][A-Z0-9]*)$/;
+const CARD_LINE_RE = /^(\d+)\s+(.+)\s+([A-Za-z0-9]{2,})\s+([A-Z0-9]*[0-9][A-Z0-9]*)$/;
 
 /**
  * Parse a TCG Live deck export string into structured decklist data.
@@ -40,17 +41,22 @@ const CARD_LINE_RE = /^(\d+)\s+(.+)\s+([A-Z][A-Za-z0-9]+)\s+([A-Z0-9]*[0-9][A-Z0
  * - "Total Cards: N" footer
  * - Windows/Unix line endings
  * - Extra whitespace
+ *
+ * Never throws for string input. Unrecognized non-empty lines and card lines
+ * before a section header are returned in `errors` instead of being dropped.
  */
 export function parseDecklist(input: string): ParsedDecklist {
   const lines = input.replace(/\r\n/g, "\n").split("\n");
 
   const sections: DecklistSection[] = [];
+  const errors: DecklistParseError[] = [];
   let currentType: DecklistSectionType | null = null;
   let currentDeclaredCount = 0;
   let currentEntries: DecklistEntry[] = [];
   let declaredTotal: number | undefined;
 
-  for (const rawLine of lines) {
+  for (let index = 0; index < lines.length; index += 1) {
+    const rawLine = lines[index] ?? "";
     const line = rawLine.trim();
 
     if (!line) continue;
@@ -58,7 +64,7 @@ export function parseDecklist(input: string): ParsedDecklist {
     // Check for total footer
     const totalMatch = TOTAL_FOOTER_RE.exec(line);
     if (totalMatch) {
-      declaredTotal = parseInt(totalMatch[1], 10);
+      declaredTotal = parseInt(totalMatch[1] ?? "", 10);
       continue;
     }
 
@@ -73,17 +79,24 @@ export function parseDecklist(input: string): ParsedDecklist {
           type: currentType,
         });
       }
-      currentType = normalizeSectionType(headerMatch[1]);
-      currentDeclaredCount = parseInt(headerMatch[2], 10);
+      currentType = normalizeSectionType(headerMatch[1] ?? "");
+      currentDeclaredCount = parseInt(headerMatch[2] ?? "", 10);
       currentEntries = [];
       continue;
     }
 
-    // Try to parse as a card line
     const entry = parseCardLine(line);
-    if (entry && currentType !== null) {
+    if (entry !== null && currentType !== null) {
       currentEntries.push(entry);
+      continue;
     }
+
+    errors.push({
+      _tag: "DecklistParseError",
+      line: index + 1,
+      message: entry !== null ? "Card line appears before a section header." : `Unrecognized line "${line}".`,
+      rawLine,
+    });
   }
 
   // Flush last section
@@ -101,7 +114,7 @@ export function parseDecklist(input: string): ParsedDecklist {
     0,
   );
 
-  return { computedTotal, declaredTotal, sections };
+  return { computedTotal, declaredTotal, errors, sections };
 }
 
 function normalizeSectionType(raw: string): DecklistSectionType {
@@ -115,10 +128,12 @@ function parseCardLine(line: string): DecklistEntry | null {
   const match = CARD_LINE_RE.exec(line);
   if (!match) return null;
 
-  const count = parseInt(match[1], 10);
-  const name = match[2].trim();
   const setCode = match[3];
-  const collectorNumber = match[4];
+  if (setCode === undefined || !/[A-Za-z]/.test(setCode)) return null;
+
+  const count = parseInt(match[1] ?? "", 10);
+  const name = (match[2] ?? "").trim();
+  const collectorNumber = match[4] ?? "";
 
   const ref: CardReference = { collectorNumber, setCode };
   return { count, name, ref };
