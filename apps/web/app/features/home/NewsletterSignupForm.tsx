@@ -6,7 +6,7 @@ import type { NewsletterSignupResult } from "./newsletter-signup";
 export function NewsletterSignupForm() {
   const actionData = useActionData<NewsletterSignupResult>();
   const navigation = useNavigation();
-  const isPending = navigation.state !== "idle";
+  const isPending = navigation.state === "submitting";
   const result = isPending ? undefined : actionData;
 
   if (result?.status === "success") {

@@ -1,7 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Deferred, Effect } from "effect";
-import { createRoutesStub } from "react-router";
+import { createRoutesStub, Link } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import type { NewsletterSignupResult } from "./newsletter-signup";
@@ -33,6 +33,45 @@ describe("NewsletterSignupForm", () => {
     expect(input).toHaveAttribute("name", "email");
     expect(input).toHaveAttribute("type", "email");
     expect(screen.getByRole("button", { name: /subscribe/i })).toBeInTheDocument();
+  });
+
+  it("does not show a pending state while navigating to another page", async () => {
+    const deferred = await Effect.runPromise(Deferred.make<void>());
+    let loaderStarted = false;
+    const Stub = createRoutesStub([
+      {
+        action: () => ({ email: "trainer@example.com", status: "success" }),
+        Component: () => (
+          <>
+            <Link to="/other">Other page</Link>
+            <NewsletterSignupForm />
+          </>
+        ),
+        path: "/",
+      },
+      {
+        Component: () => <p>Other page content</p>,
+        loader: () => {
+          loaderStarted = true;
+          return Effect.runPromise(Deferred.await(deferred));
+        },
+        path: "/other",
+      },
+    ]);
+    render(<Stub initialEntries={["/"]} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("link", { name: /other page/i }));
+
+    await waitFor(() => {
+      expect(loaderStarted).toBe(true);
+    });
+
+    expect(screen.getByLabelText(/email address/i)).toBeEnabled();
+    expect(screen.getByRole("button", { name: /subscribe/i })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /subscribing/i })).not.toBeInTheDocument();
+
+    await Effect.runPromise(Deferred.succeed(deferred, undefined));
+    expect(await screen.findByText("Other page content")).toBeInTheDocument();
   });
 
   it("shows a pending state while submitting and a success confirmation after subscribing", async () => {
