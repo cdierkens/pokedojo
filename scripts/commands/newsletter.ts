@@ -13,8 +13,22 @@ import {
   type NewsletterPublishError,
   NewsletterQueries,
   NewsletterQueriesLive,
+  ScopedDbLive,
 } from "@pokedojo/db";
-import { Effect } from "effect";
+import {
+  MailerSendClientLive,
+  MailerSendConfig,
+} from "@pokedojo/email";
+import { Effect, Layer } from "effect";
+
+import {
+  formatNewsletterSendResult,
+  formatResolveResult,
+  type NewsletterSendError,
+  type NewsletterSendResult,
+  resolveNewsletter,
+  sendNewsletter,
+} from "../lib/newsletter-send.js";
 
 export interface BackfillCandidate {
   readonly id: string;
@@ -81,6 +95,14 @@ export function formatEditionList(editions: readonly NewsletterEditionDoc[]): st
   return [header, ...rows].join("\n");
 }
 
+export function parseSendScriptArgs(
+  args: readonly string[],
+): null | { readonly confirm: boolean; readonly editionId: string } {
+  const editionId = args.find((arg) => !arg.startsWith("--"));
+  if (editionId === undefined) return null;
+  return { confirm: !args.includes("--dry-run"), editionId };
+}
+
 export function publishNewsletter(
   editionId: string,
   now: Date = new Date(),
@@ -91,6 +113,22 @@ export function publishNewsletter(
     yield* queries.publishEdition(editionId, publishedAt);
     return { editionId, publishedAt };
   });
+}
+
+export function runNewsletterSend(
+  options: Parameters<typeof sendNewsletter>[0],
+): Effect.Effect<NewsletterSendResult, NewsletterSendError> {
+  const mailerConfig = Layer.succeed(MailerSendConfig, {
+    apiKey: options.env.MAILERSEND_API_KEY ?? "",
+    fromEmail: options.env.MAILERSEND_FROM_EMAIL ?? "",
+    fromName: "PokeDojo",
+  });
+  const mailerSendLive = MailerSendClientLive.pipe(Layer.provide(mailerConfig));
+  return sendNewsletter(options).pipe(
+    Effect.provide(NewsletterQueriesLive),
+    Effect.provide(ScopedDbLive),
+    Effect.provide(mailerSendLive),
+  );
 }
 
 function pad(value: string, width: number): string {
@@ -176,7 +214,57 @@ const backfillCommand = Command.make("backfill-published", { apply: applyFlag })
   ),
 );
 
+const confirmFlag = Options.boolean("confirm").pipe(
+  Options.withDefault(false),
+  Options.withDescription("Perform the action; without this flag send/resolve are refused"),
+);
+
+const sendCommand = Command.make("send", { confirm: confirmFlag, editionId: editionIdArg }).pipe(
+  Command.withDescription("Preview or send a published approved edition to subscribers"),
+  Command.withHandler(({ confirm, editionId }) =>
+    runNewsletterSend({ confirm, editionId, env: process.env }).pipe(
+      Effect.tap((result) =>
+        Effect.sync(() => {
+          process.stdout.write(`${formatNewsletterSendResult(result)}\n`);
+        }),
+      ),
+      Effect.catchAll(handleError("Failed to send newsletter edition")),
+    ),
+  ),
+);
+
+const RESOLVE_STATUSES = ["approved", "sent"] as const;
+
+const resolveStatusOption = Options.choice("status", RESOLVE_STATUSES).pipe(
+  Options.withDescription("Target status for the stuck edition: approved or sent"),
+);
+
+const resolveCommand = Command.make("resolve", {
+  confirm: confirmFlag,
+  editionId: editionIdArg,
+  status: resolveStatusOption,
+}).pipe(
+  Command.withDescription("Resolve an edition stuck in sending after checking MailerSend"),
+  Command.withHandler(({ confirm, editionId, status }) =>
+    resolveNewsletter({ confirm, editionId, now: new Date(), status }).pipe(
+      Effect.tap((result) =>
+        Effect.sync(() => {
+          process.stdout.write(`${formatResolveResult(result)}\n`);
+        }),
+      ),
+      Effect.provide(NewsletterQueriesLive),
+      Effect.catchAll(handleError("Failed to resolve newsletter edition")),
+    ),
+  ),
+);
+
 export const newsletterCommand = Command.make("newsletter").pipe(
   Command.withDescription("Dojo Dispatch publishing workflow"),
-  Command.withSubcommands([listCommand, publishCommand, backfillCommand]),
+  Command.withSubcommands([
+    listCommand,
+    publishCommand,
+    backfillCommand,
+    sendCommand,
+    resolveCommand,
+  ]),
 );
