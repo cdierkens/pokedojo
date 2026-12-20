@@ -70,6 +70,7 @@ export function addToWaitlist(scopedDb: ScopedDb, email: string) {
       await userRef.set({
         email: normalizedEmail,
         isWaitlisted: true,
+        unsubscribedAt: null,
         updatedAt: Timestamp.now(),
       }, { merge: true });
 

@@ -19,7 +19,9 @@ async function tabTo(page: Page, locator: Locator) {
   expect(reached).toBe(true);
 }
 
-test("landing page shows live tools, guides, and no waitlist or Dojo copy", async ({ page }) => {
+test("landing page shows live tools, guides, newsletter signup, and no waitlist or future Dojo copy", async ({
+  page,
+}) => {
   await page.goto("/");
 
   await expect(page.getByText("PokeDojo").first()).toBeVisible();
@@ -58,10 +60,21 @@ test("landing page shows live tools, guides, and no waitlist or Dojo copy", asyn
   );
   await expect(surfaces.getByRole("link", { name: /Toolbelt/i })).toHaveAttribute("href", "/toolbelt");
 
+  const signup = main.getByRole("region", { name: /Get the Dojo Dispatch/i });
+  const emailInput = signup.getByLabel(/Email address/i);
+  await expect(emailInput).toHaveAttribute("autocomplete", "email");
+  await expect(emailInput).toHaveAttribute("name", "email");
+  await expect(emailInput).toHaveAttribute("type", "email");
+  await expect(signup.getByRole("button", { name: /Subscribe/i })).toBeVisible();
+  await expect(signup.getByText(/weekly email/i)).toBeVisible();
+  await expect(signup.getByText(/By subscribing, you confirm/i)).toBeVisible();
+  await expect(signup.getByText(/Every issue includes an unsubscribe link/i)).toBeVisible();
+  await expect(signup.getByText(/waitlist/i)).toHaveCount(0);
+
   await expect(main.getByText(/waitlist/i)).toHaveCount(0);
   await expect(main.getByText(/The Archive/i)).toHaveCount(0);
   await expect(main.getByText(/coming soon/i)).toHaveCount(0);
-  await expect(main.getByText(/\bDojo\b/)).toHaveCount(0);
+  await expect(main.getByText(/\bDojo\b(?!\s+Dispatch)/)).toHaveCount(0);
   await expect(
     main.locator('a[href="/toolbelt/deck-audit"], a[href="/dojo"], a[href="/gyms"]'),
   ).toHaveCount(0);
@@ -80,6 +93,15 @@ test("landing page shows live tools, guides, and no waitlist or Dojo copy", asyn
   await tabTo(page, surfaceLink);
   await expect(surfaceLink).toBeFocused();
   await expectVisibleFocusRing(surfaceLink);
+
+  await tabTo(page, emailInput);
+  await expect(emailInput).toBeFocused();
+  await expectVisibleFocusRing(emailInput);
+
+  const subscribeButton = signup.getByRole("button", { name: /Subscribe/i });
+  await tabTo(page, subscribeButton);
+  await expect(subscribeButton).toBeFocused();
+  await expectVisibleFocusRing(subscribeButton);
 
   const articleLink = main
     .getByRole("region", { name: /Latest articles/i })

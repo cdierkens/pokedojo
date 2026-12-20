@@ -92,6 +92,27 @@ describe("newsletter waitlist persistence", () => {
     expect(fake.setCalls[0]?.data.isWaitlisted).toBe(true);
   });
 
+  it("clears unsubscribedAt when a subscriber reactivates", async () => {
+    const fake = makeFakeScopedDb([
+      {
+        fields: { email: "trainer@example.com", environment: "dev", isWaitlisted: true },
+        id: "trainer@example.com",
+      },
+    ]);
+
+    await Effect.runPromise(unsubscribeFromWaitlist(fake.scopedDb, "trainer@example.com"));
+    expect(fake.docs[0]?.fields.isWaitlisted).toBe(false);
+    expect(fake.docs[0]?.fields.unsubscribedAt).toBeInstanceOf(Timestamp);
+
+    await Effect.runPromise(addToWaitlist(fake.scopedDb, "Trainer@Example.com"));
+
+    expect(fake.docs[0]?.fields.isWaitlisted).toBe(true);
+    expect(fake.docs[0]?.fields.unsubscribedAt).toBeNull();
+    await expect(Effect.runPromise(listWaitlistEmails(fake.scopedDb))).resolves.toEqual([
+      "trainer@example.com",
+    ]);
+  });
+
   it("normalizes stored addresses in listWaitlistEmails", async () => {
     const fake = makeFakeScopedDb([
       {
