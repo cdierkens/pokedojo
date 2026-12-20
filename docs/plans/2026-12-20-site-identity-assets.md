@@ -1,6 +1,6 @@
 ---
 title: Site identity assets and favicons
-status: active
+status: shipped
 date: 2026-12-20
 ---
 

@@ -1,6 +1,6 @@
 ---
 title: Decklist parser digit-leading set codes and parse errors plan
-status: active
+status: shipped
 date: 2026-12-20
 ---
 

@@ -1,6 +1,6 @@
 ---
 title: Decklist parser accepts digit-leading set codes and surfaces unparsed lines
-status: active
+status: shipped
 date: 2026-12-20
 ---
 
