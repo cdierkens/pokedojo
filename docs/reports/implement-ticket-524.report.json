@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "skillVersion": "da7d35e5bbcb056bcfe033a1fe981f2b2e9843bc7f2c3f07f7f81294cb6a91f6",
+  "subject": "cdierkens/pokedojo#524 Refresh the public homepage around live tools and guides",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "acceptance-criteria",
+      "status": "pass",
+      "evidence": "Homepage main content now renders hero links to /toolbelt and /academy, exact tool cards for /toolbelt/card-search, /toolbelt/deck-check, /toolbelt/workshop, surface links for /academy, /articles, /newsletter, /toolbelt, newest-first article previews capped at three with EmptyState fallback, updated meta/JSON-LD description, semantic UI primitives/tokens, and no waitlist, The Archive, coming-soon, Dojo, Deck Health Audit, deck-audit, dojo, or gyms copy/links."
+    },
+    {
+      "id": "targeted-unit-tests",
+      "status": "pass",
+      "evidence": "pnpm --filter web test -- app/features/home/home-articles.test.ts app/features/home/home-route.test.tsx app/lib/structured-data.test.ts: 3 files, 13 tests passed."
+    },
+    {
+      "id": "lint",
+      "status": "pass",
+      "evidence": "pnpm lint: 9 packages successful; pnpm --filter web lint passed."
+    },
+    {
+      "id": "typecheck",
+      "status": "pass",
+      "evidence": "pnpm typecheck: 11 packages successful; pnpm --filter web typecheck passed."
+    },
+    {
+      "id": "e2e",
+      "status": "pass",
+      "evidence": "pnpm --filter web test:e2e -- tests/e2e/brand.spec.ts: 1 passed; account.spec.ts: 2 passed on standalone rerun (initial parallel run timed out waiting for auth header). Brand spec asserts main-scoped links, absence checks, and keyboard focus on Card Search link."
+    },
+    {
+      "id": "live-route-check",
+      "status": "pass",
+      "evidence": "curl 2026-12-20: /toolbelt/card-search, /toolbelt/deck-check, /toolbelt/workshop return 200; /toolbelt/deck-audit, /dojo, /gyms return 404."
+    },
+    {
+      "id": "full-test-suite",
+      "status": "fail",
+      "evidence": "pnpm test fails in pre-existing apps/web/app/features/auth/useAuth.test.ts with 15 failures (window.localStorage undefined at lines 82, 128, 248). Same failure reproduces on clean primary main before this worktree; all other 65 web test files and 560 tests passed."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "Code changes limited to homepage route, homepage article helper/tests, structured-data description/test, and brand E2E test. WaitlistForm, newsletter email/unsubscribe work, docs/INDEX final-state updates, and other tickets untouched."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Pre-existing web test failure in useAuth.test.ts prevents full pnpm test from going green on clean main and in this worktree.",
+      "evidence": "15 failures in apps/web/app/features/auth/useAuth.test.ts: TypeError Cannot read properties of undefined (reading 'clear'/'setItem'/'getItem') on window.localStorage; reproduced in primary main checkout before changes.",
+      "location": "apps/web/app/features/auth/useAuth.test.ts"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The initial account E2E timeout waiting for the Sign in link was a transient auth-bootstrap slowdown; the standalone rerun passed both account tests.",
+      "impact": "low",
+      "validation": "Watch account E2E in CI or investigate auth bootstrap timing separately if it flakes again."
+    },
+    {
+      "text": "Prior planning docs and project config changes carried into the worktree are workflow artifacts, not part of the #524 code change.",
+      "impact": "low",
+      "validation": "Review commit staging before verify-change."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Direct source reads, targeted unit tests, lint, typecheck, Playwright brand/account specs, live route HTTP checks, and reproduced baseline web test failure.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "pre-existing baseline web test failure in useAuth.test.ts",
+      "commit permission needed before verify-change"
+    ]
+  },
+  "metrics": {
+    "implement-ticket.acceptance_criteria": 8,
+    "implement-ticket.files_changed": 7,
+    "implement-ticket.targeted_tests_passed": 13,
+    "implement-ticket.e2e_passed": 3,
+    "implement-ticket.preexisting_failures": 15
+  }
+}

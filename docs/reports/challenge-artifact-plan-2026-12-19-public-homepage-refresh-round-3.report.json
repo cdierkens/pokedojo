@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "675514f21b58ac838dfe9f387ffac57fde9b66bdcd88a46e85635f2d1fc30f78",
+  "subject": "docs/plans/2026-12-19-public-homepage-refresh.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-spec-fit",
+      "status": "pass",
+      "evidence": "All 18 spec requirements and 20 acceptance criteria are traced across the three slices: Slice 1 covers requirements 1-6 and 13-15; Slice 2 covers 10-11 and 16-18; Slice 3 covers 7-9, 12, 14, and 16 (plan lines 68-70, 79-82, 90-92). Round-2 F8 and F9 are fixed: docs/specs/2026-12-19-public-homepage-refresh.md now states GET read-only confirmation plus POST same-token mutation in requirement 18 (line 49), acceptance criterion line 69, Decision line 92, and Risk line 105; the plan matches in lines 33-37, 79-82, and 102, including normalization/legacy/duplicate doc updates, generic non-mutating GET, POST mutation, shared secret, and CLI-to-web token fixture."
+    },
+    {
+      "id": "plan-feasibility",
+      "status": "pass",
+      "evidence": "All cited repo facts check out against source: apps/web/app/routes/_index.tsx:17-80,91-214,219-227; WaitlistForm.tsx/test; brand.spec.ts and account.spec.ts; articles._index.tsx:42-56 sorting; toolbelt._index.tsx:39-113; root.tsx:94-114 and feature-flags.server.ts:5-11,23-38,48-63; packages/db/src/firestore.ts:36-101, collections.ts:10, scoped-db.ts:27-63; packages/email/src/templates/newsletter-edition.tsx:30,35,102-120, render.ts:10-25, mailersend.ts:5-21, mailersend-live.ts:40-58; scripts/send-newsletter.mts:8-47,77-82,105-122; infra/web.ts:17-41,57-58 and infra/Pulumi.dev.yaml; package scripts/deps and docs/agents/ui-guidelines.md. The planned seams are feasible: packages/logic exports pure helpers (index.ts), packages/db already depends on @pokedojo/logic and exposes scoped where() with environment filtering, apps/web depends on @pokedojo/logic and not @pokedojo/email, packages/email can host newsletterSubject/batch builders and per-recipient SendBulkOptions matching mailersend-live.ts, infra/web.ts uses pulumi.Config, flatRoutes() supports static newsletter.unsubscribe.tsx over newsletter.$editionId.tsx, and existing node-env route tests and db mocks exist (showcase-loader.test.ts, scoped-db.test.ts)."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Three vertical, independently observable slices: Slice 1 ships the live-product homepage body and article previews; Slice 2 ships Dojo Dispatch email alignment plus working signed unsubscribe links; Slice 3 ships the homepage newsletter signup backed by Slice 2. Each slice has value, scope, touches, acceptance criteria, verification, docs updates, dependencies, and rollback/stop (lines 65-96). Slice 1 ships without email work, Slice 2 ships without the signup form, and Slice 3 composes both."
+    },
+    {
+      "id": "plan-ordering",
+      "status": "pass",
+      "evidence": "Dependencies are explicit and acyclic: Slice 1 and Slice 2 have no dependency and can be built in parallel; Slice 3 depends on Slice 1 and Slice 2 (lines 73, 84, 95). Ordering preserves the promise order (homepage does not promise newsletter unsubscribe before Slice 2 ships it), and the secret-provisioning stop point precedes Slice 2 deploy/send (lines 85, 100)."
+    },
+    {
+      "id": "plan-verification",
+      "status": "pass",
+      "evidence": "Every slice names runnable commands and expected outcomes: web/unit tests, scoped E2E for brand/account, logic/db/email tests, lint, typecheck, and manual checks (lines 71, 82, 93). Verification covers meaningful edge cases: trim/case normalization, legacy non-canonical doc ids, duplicate docs, missing doc and environment mismatch without cross-environment writes, invalid/tampered/already-unsubscribed links, GET leaves Firestore unchanged, POST writes isWaitlisted:false plus unsubscribedAt, exclusion from listWaitlistEmails, Dojo Dispatch template/subject with no waitlist CTA, per-recipient signed URLs and sendBulk payload, and the shared CLI-to-web token fixture. packages/db/vitest.config.ts excludes emulator tests from the default test run; the plan addresses this by naming db tests plus the existing emulator harness for a live Firestore query contract (packages/db/vitest.emulator.config.ts, package test:integration), with mock-based db unit tests feasible like scoped-db.test.ts."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Slice 3 docs updates (line 94) match current docs/INDEX.md state: Landing Page / Brand (line 52) to Built, Waitlist / Email Capture (line 57) to Newsletter signup, Newsletter viewer row (line 56), Launch-Nice-to-Have newsletter item (line 221), homepage launch-critical item (line 214), and a new Technical Specs row (table lines 128-143 per Maintenance lines 255-259). It keeps CONTEXT.md unchanged, and Slice 1/2 note the intermediate status and env-secret notes."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "Risks and stop points cover secret provisioning (line 100), concrete token rotation procedure (line 101), scanner/prefetcher risk with GET read-only plus POST mutation mitigation and tests (line 102), route precedence (line 103), dev nav leakage and main-scoped E2E (line 104), avoiding shared-dev E2E writes (line 105), no provider assumptions (line 106), normalization/legacy/duplicate/env-mismatch handling (line 107), and scope guard (line 108). Each slice has rollback/stop guidance (lines 74, 85, 96) and the spec Risk line 104 rotation requirement is satisfied."
+    },
+    {
+      "id": "plan-scope",
+      "status": "pass",
+      "evidence": "Out of scope (lines 110-115) matches spec non-goals (lines 76-82): monetization/paywall/subscription, Dojo/Gyms/scenarios and enabling Deck Audit, sitemap/llms.txt/content cross-linking/navigation/analytics, MailerSend contacts/list client, extra transactional email, preferences center, Firestore schema migrations, visual rebrand/new primitives, and live data previews. In-scope helper/feature module and Pulumi secret wiring are implementation needs within requirements 1-18."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "The plan carries the approved spec decisions (lines 22-29): competitive-player audience, Card Search / Deck Legality Check / Deck Workshop headline tools with Deck Audit omitted, static cards and sorted MDX previews, future Dojo omitted, existing Firestore waitlist collection with MailerSend CLI-only, Dojo Dispatch email alignment, app-managed HMAC-SHA256 signed unsubscribe with NEWSLETTER_UNSUBSCRIBE_SECRET. It records rejected alternatives (lines 39-45). The amended spec Decision line 92 records the two-step GET confirmation/POST mutation flow, and the plan's implementation direction, Slice 2 scope/acceptance, and risk section (lines 35, 79-82, 102) match it with no contradiction."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Plan frontmatter is title 'Public homepage refresh implementation plan', status: draft, date: 2026-12-19 for a new plan tied to the active 2026-12-19 spec and brief. Git status shows the plan, spec, brief, discovery, and reports are new untracked files; CONTEXT.md and docs/INDEX.md are modified as described by the brief, and no shipped or superseded dated record was rewritten. Existing reports for this plan key are rounds 1 and 2 only, so this round-3 report does not overwrite an earlier round."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Existing Firestore waitlist documents may include padded/mixed-case stored emails, non-canonical ids, or duplicate documents; the plan defines matching and tests for these, but live dev/prod waitlist data was not inspected.",
+      "impact": "low",
+      "validation": "Run the db unit tests and the existing emulator harness for unsubscribeFromWaitlist/listWaitlistEmails matching before Slice 2 deploy."
+    },
+    {
+      "text": "One Pulumi stack (dev in infra/Pulumi.dev.yaml) deploys both pokedojo-web-dev and pokedojo-web-prod via infra/web.ts:57-58, so setting the secret once in the active stack covers both services; the local CLI environment must use the same value outside the repo.",
+      "impact": "low",
+      "validation": "Human provisions pulumi config set --secret newsletterUnsubscribeSecret and the matching local CLI env before Slice 2 deploy/send."
+    },
+    {
+      "text": "MailerSend /bulk-email accepts per-message html/text in the existing array payload shape shown in packages/email/src/mailersend-live.ts:40-58; live provider behavior was not exercised.",
+      "impact": "low",
+      "validation": "Unit-test the sendBulk payload shape and keep the Slice 2 stop point if the provider rejects per-recipient content."
+    },
+    {
+      "text": "Web Crypto crypto.subtle is available in the Node >=24 runtime declared by root package.json and in Cloud Run, and the web unsubscribe route tests can run under the existing node vitest environment pattern.",
+      "impact": "low",
+      "validation": "Run the shared fixture test under Vitest and confirm constant-time HMAC verification in the route loader/action."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Read the round-3 plan, amended spec, brief, discovery, prior plan rounds 1-2 and spec/brief round-4 reports, AGENTS.md, CONTEXT.md, docs/INDEX.md, docs/agents/ui-guidelines.md, and cited repo source/tests/configs on 2026-12-19: _index.tsx, WaitlistForm and tests, brand/account E2E specs, articles._index, toolbelt._index, root.tsx, feature-flags.server.ts, meta/structured-data and tests, newsletter routes, packages/db firestore/scoped-db/collections/index/firestore.test/scoped-db.test and vitest configs, packages/email template/render/mailersend/mailersend-live/index/package and template test, packages/logic index/package, scripts/send-newsletter.mts, infra/web.ts/index/Pulumi.dev.yaml, package scripts, CI workflow, Playwright/vitest configs, and skill hash. No live HTTP, Firestore, or MailerSend calls were made; findings concern plan/spec alignment, feasibility, and verification coverage verifiable from source.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 3,
+    "challenge.findings": 0,
+    "challenge.checks.pass": 10,
+    "challenge.checks.fail": 0,
+    "challenge.checks.not_run": 0,
+    "challenge.consecutive_revise_rounds": 0,
+    "plan.slices": 3,
+    "spec.requirements": 18,
+    "spec.acceptance_criteria": 20
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "7d6df3bb595b7a99d8f4278e011216f87a5b450aa0052d77e942b0b5dcbcee09",
+  "subject": "docs/specs/2026-12-19-public-homepage-refresh.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "brief-active",
+      "status": "pass",
+      "evidence": "docs/briefs/2026-12-19-public-homepage-refresh.md is status active; challenge round 4 passed with no findings."
+    },
+    {
+      "id": "repo-verification",
+      "status": "pass",
+      "evidence": "Verified live routes, homepage source, newsletter routes, Firestore waitlist functions, CLI MailerSend send script, UI primitives, and tests against the repo on 2026-12-19."
+    },
+    {
+      "id": "interview-decisions",
+      "status": "pass",
+      "evidence": "Chris answered audience (competitive players), highlights (Card Search, Deck Check, Workshop), presentation (static feature cards), future Dojo (omit), and newsletter storage (existing Firestore waitlist)."
+    },
+    {
+      "id": "spec",
+      "status": "pass",
+      "evidence": "Wrote docs/specs/2026-12-19-public-homepage-refresh.md with required frontmatter and sections, 16 singular requirements, acceptance criteria, decisions, non-goals, and rollback."
+    },
+    {
+      "id": "report",
+      "status": "pass",
+      "evidence": "Wrote this ReportSchema v1 report with sha256 skillVersion and metrics."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "summary": "The live homepage still advertises the coming-soon Dojo and waitlist and omits all live Toolbelt tools.",
+      "evidence": "Live https://pokedojo.pro/ matches apps/web/app/routes/_index.tsx:93-130 and 195-214; /toolbelt/card-search, /toolbelt/deck-check, and /toolbelt/workshop return 200.",
+      "location": "apps/web/app/routes/_index.tsx"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Newsletter signup needs a new web action because the current waitlist action writes Firestore without newsletter copy or consent wording.",
+      "evidence": "apps/web/app/routes/_index.tsx:21-42 is the only email POST action; newsletter routes are read-only; scripts/send-newsletter.mts:80-82 reads the Firestore waitlist via listWaitlistEmails.",
+      "location": "apps/web/app/routes/_index.tsx"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "The existing newsletter email still pitches the waitlist and PokeDojo Weekly branding and has no visible unsubscribe link; spec brings template/subject alignment and unsubscribe handling into scope.",
+      "evidence": "packages/email/src/templates/newsletter-edition.tsx:30,35,102-120; packages/email/src/mailersend-live.ts:40-58; scripts/send-newsletter.mts:10,111-118.",
+      "location": "docs/specs/2026-12-19-public-homepage-refresh.md"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Existing Firestore waitlist collection remains the subscriber source to avoid migrating data or adding MailerSend contacts integration.",
+      "impact": "medium",
+      "validation": "Confirm with Chris if a future newsletter product moves to MailerSend lists."
+    },
+    {
+      "text": "Homepage copy will follow CONTEXT.md surface names and PokeDojo voice; exact headline wording is left to implementation.",
+      "impact": "low",
+      "validation": "Review copy in the PR/QA pass."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Selected brief passed challenge round 4; open product choices were answered by Chris on 2026-12-19; repo facts were verified directly.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "H2 approval of spec requirements before implementation"
+    ]
+  },
+  "metrics": {
+    "write-spec.requirements": 18,
+    "write-spec.acceptance_criteria": 20,
+    "write-spec.decisions": 10,
+    "write-spec.findings": 3
+  }
+}

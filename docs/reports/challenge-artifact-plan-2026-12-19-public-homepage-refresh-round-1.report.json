@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "0616ca014ef5f991d51c6d1026412a5370c40085b1c9d508a3773a5f82fc4720",
+  "subject": "docs/plans/2026-12-19-public-homepage-refresh.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "plan-spec-fit",
+      "status": "fail",
+      "evidence": "Slices trace to spec requirements 1-18 and the 20 acceptance criteria: Slice 1 covers requirements 1-6, 13-15; Slice 2 covers 10, 11, 16-18; Slice 3 covers 7-9, 12, 14, 16. The plan restates the audience, tool, presentation, Dojo, storage, and unsubscribe decisions (lines 22-29). However F3: spec Decision line 92 requires the token to encode the normalized subscriber email and spec Risk line 104 requires constant-time verification; the plan's approach (lines 19, 29, 33) says only Web Crypto HMAC-SHA256/base64url and its Slice 2 acceptance/verification (lines 81-82) has no normalized-email contract or constant-time verification requirement, so required security/token scope is dropped."
+    },
+    {
+      "id": "plan-feasibility",
+      "status": "fail",
+      "evidence": "Most cited repo facts check out: apps/web/app/routes/_index.tsx:17-80,91-214,219-227; WaitlistForm.tsx/test; brand.spec.ts and account.spec.ts; articles._index.tsx:42-56 sorting; toolbelt._index.tsx:39-113; root.tsx:94-114 and feature-flags.server.ts:5-11,23-38,48-63; packages/db/src/firestore.ts:36-101 and collections.ts:10 waitlist scoped; packages/email template/render/mailersend-live; scripts/send-newsletter.mts; infra/web.ts:17-20,33-41; package scripts/deps; ui-guidelines/ui exports. Three feasibility gaps remain: F1 (normalization and waitlist doc lookup/update semantics against the existing Firestore helpers and environment scoping), F2 (CLI subject and per-recipient bulk rendering have no testable module/interface despite required tests), and F4 (Slice 1 says update JSON-LD description but Touches omits apps/web/app/lib/structured-data.ts and its test)."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Each slice is vertical and observable: Slice 1 ships the live-product homepage body; Slice 2 ships Dojo Dispatch email alignment plus working signed unsubscribe; Slice 3 ships homepage signup backed by Slice 2. Each slice has value, scope, touches, acceptance criteria, verification, docs updates, dependencies, and rollback/stop. Slice 1 can ship without email work, Slice 2 can ship with the secret provisioned without the signup form, and Slice 3 depends on both."
+    },
+    {
+      "id": "plan-ordering",
+      "status": "pass",
+      "evidence": "Dependency graph is explicit and acyclic: Slice 1 and Slice 2 have no dependency and can proceed in parallel; Slice 3 depends on Slice 1 and Slice 2 (lines 73, 84, 95). Ordering also preserves the stated promise order (no homepage unsubscribe promise before unsubscribe is supported). The secret-provisioning stop point precedes Slice 2 deploy/send (lines 85, 100)."
+    },
+    {
+      "id": "plan-verification",
+      "status": "fail",
+      "evidence": "Commands exist in package.json and the test layout supports route tests (createRoutesStub, showcase-loader.test.ts node-environment pattern, db unit/emulator configs). However F1: verification omits whitespace/mixed-case normalization, missing/non-canonical waitlist doc, and environment-scoping tests; F2: `pnpm --filter @pokedojo/email test` cannot assert the CLI subject because the subject is hardcoded inside top-level side-effecting scripts/send-newsletter.mts:114 and no builder/extraction is planned; F3: token tests reject wrong secret/tampered/malformed but do not carry the spec's constant-time verification or explicit CLI-token-to-web shared-secret fixture. `pnpm --filter @pokedojo/db test` also excludes *.emulator.test.ts per packages/db/vitest.config.ts, so real Firestore update/query proof would need a mock check or `test:integration`."
+    },
+    {
+      "id": "plan-docs",
+      "status": "fail",
+      "evidence": "F5: Slice 3 docs updates (line 94) list Landing Page/Brand, Waitlist/Email Capture, and the homepage launch-critical item, but docs/INDEX.md:221 still says 'No web subscribe or unsubscribe flow exists' after Slice 2/3, line 56 describes Newsletter only as an editions viewer, and the Technical Specs table (lines 128-143) lacks docs/specs/2026-12-19-public-homepage-refresh.md despite INDEX maintenance instructions (lines 255-259) to add new specs. Slice 2's env-secret note is appropriately light because APP_ENV docs do not track CLI env vars, but the INDEX rows are incomplete."
+    },
+    {
+      "id": "plan-risk",
+      "status": "fail",
+      "evidence": "Risks, stop points, and rollback are otherwise strong: secret provisioning stop (line 100), local/prod secret handling (line 37), route precedence test/stop (lines 85, 102), dev-nav scoping (line 103), E2E write avoidance (line 104), provider assumptions (line 105), scope guard (line 106), and per-slice rollback. F6: spec Risk line 104 asks to document the rotation step in the plan, but line 101 defers it to the PR with no steps. F7: the GET unsubscribe route mutates Firestore in the loader and the risk section does not note that link prefetchers/email security scanners can unsubscribe recipients without a deliberate click."
+    },
+    {
+      "id": "plan-scope",
+      "status": "pass",
+      "evidence": "Out of scope (lines 108-113) matches spec non-goals: monetization, paywall, Dojo/Gyms/scenarios, enabling Deck Audit, sitemap/llms/cross-linking/nav restructure/analytics, MailerSend contacts/list client, extra transactional email, preferences center, Firestore schema migrations, visual rebrand/new primitives/live data previews. Plan work stays within spec requirements 1-18; the extra homepage feature module and Pulumi secret wiring are implementation needs within the approved scope."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "The decision list (lines 22-29) carries audience (competitive players first), headline tools (Card Search, Deck Legality Check, Deck Workshop; Deck Audit omitted while flag-off/404), presentation (static cards plus existing MDX previews), future Dojo omission, existing Firestore waitlist storage with CLI-only MailerSend, and Dojo Dispatch email plus app-managed HMAC unsubscribe with the shared secret. Rejected alternatives (lines 39-45) explain storage, provider-only suppression, per-subscriber tokens, merge-with-homepage, and preferences center. No decision contradicts the active spec."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Frontmatter is title 'Public homepage refresh implementation plan', status: draft, date: 2026-12-19 for a new plan tied to the active 2026-12-19 spec and brief. No dated record was rewritten: git status shows the untracked new plan plus brief-updated CONTEXT.md/docs/INDEX.md and unrelated working-tree files. No existing docs/reports/challenge-artifact-plan-2026-12-19-public-homepage-refresh-round-*.report.json exists, so this is round 1 and no earlier round is overwritten."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "The plan says unsubscribeFromWaitlist will 'update the existing doc by normalized email' but never defines normalization or reconciles it with existing waitlist keying, missing-doc behavior, or ScopedDb environment scoping. Trigger: packages/db/src/firestore.ts:53-63 addToWaitlist keys the doc by email.toLowerCase() without trimming, while listWaitlistEmails (lines 89-97) trims and lowercases the stored email field; apps/web/app/routes/_index.tsx:21-28 also does not trim; packages/db/src/collections.ts:10 marks waitlist scoped, yet packages/db/src/scoped-db.ts:36-48 doc(id).update/get does not add or check environment, and doc ids are shared across dev/prod. A whitespace-padded signup creates a doc id the normalized token route cannot find; a legacy doc with a non-email doc id is still returned by listWaitlistEmails but missed by a doc-id lookup; Firestore update() on a missing doc throws NOT_FOUND (potential 500 rather than benign response), and an update by email doc id does not verify environment. Consequence: valid unsubscribe links can crash or silently fail to suppress the address, and the CLI keeps mailing unsubscribed users, violating spec requirement 18/acceptance line 69. Fix direction: define one normalization (trim + lowercase) shared by the signup action, addToWaitlist, listWaitlistEmails, token signing, and unsubscribe lookup; specify missing-doc/non-canonical-id handling (query by normalized email field or verify doc existence) and environment verification without throwing; add unit/emulator tests for padded/mixed-case emails, missing or non-canonical docs, already-unsubscribed docs, and environment mismatch.",
+      "evidence": "docs/plans/2026-12-19-public-homepage-refresh.md:29,34,79-81,89-93; packages/db/src/firestore.ts:53-75,77-101; packages/db/src/collections.ts:3-15; packages/db/src/scoped-db.ts:27-56; apps/web/app/routes/_index.tsx:21-28; scripts/send-newsletter.mts:80-82; docs/specs/2026-12-19-public-homepage-refresh.md:48-49,69,92.",
+      "location": "docs/plans/2026-12-19-public-homepage-refresh.md (Implementation direction line 34; Slice 2 lines 79-82; Slice 3 lines 89-93)"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Slice 2 requires automated tests for the CLI subject and per-recipient bulk payload, but the plan leaves no testable seam for either and does not define the new sendBulk interface. Trigger: scripts/send-newsletter.mts:23-47,77,111-116 executes immediately on import, validates env vars at top level, renders once, and hardcodes subject '⚡ PokeDojo Weekly — ${editionId}' at line 114; packages/email/src/mailersend.ts:16-21 SendBulkOptions carries one html/text for all recipients, render.ts:10-25 renders one pair, and mailersend-live.ts:40-48 repeats that pair per message. Slice 2 (lines 36, 79-82) says extend sendBulk for per-recipient HTML/text and tests for template/subject and bulk payload, and verification runs only @pokedojo/email tests, but nowhere plans a subject builder or a testable sender payload module. Consequence: the implementer cannot satisfy spec acceptance line 68's automated CLI-subject assertion under the stated test command without inventing an unplanned extraction or brittle source-text test. Fix direction: define the per-recipient SendBulkOptions contract and where per-recipient rendering happens, and extract the subject and bulk-message builder (for example into @pokedojo/email or an exported helper) so packages/email tests can assert Dojo Dispatch branding, no waitlist/early-access CTA, and a signed per-recipient unsubscribe URL; keep the script as thin wiring.",
+      "evidence": "docs/plans/2026-12-19-public-homepage-refresh.md:36,55-57,79-82; scripts/send-newsletter.mts:23-47,63-82,105-118; packages/email/src/mailersend.ts:5-21; packages/email/src/mailersend-live.ts:40-58; packages/email/src/render.ts:10-25; packages/email/src/templates/newsletter-edition.test.tsx:35-59; docs/specs/2026-12-19-public-homepage-refresh.md:48,67-68.",
+      "location": "docs/plans/2026-12-19-public-homepage-refresh.md (Slice 2 lines 79-82; Approach line 36)"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "The signed-token contract is underspecified relative to the spec's normalized-email and constant-time verification requirements. Trigger: spec Decision line 92 says the HMAC-SHA256 token encodes the normalized subscriber email, and spec Risk line 104 requires constant-time verification; the plan says only 'Web Crypto HMAC-SHA256 and base64url serialization' (line 33), 'signed unsubscribe link verified with NEWSLETTER_UNSUBSCRIBE_SECRET' (line 29), and tests rejecting wrong secret/tampered/malformed tokens (line 81). It does not define the payload encoding/version/delimiter, normalization applied before signing and verification, constant-time compare via crypto.subtle.verify, or malformed/length-mismatch handling, and there is no explicit cross-package test using the shared secret where a CLI-path token verifies in the web route. Consequence: web and CLI implementations can drift on whitespace/case/encoding or use a non-constant-time string compare, and the security mitigation is not verified. Fix direction: state the token format and normalization once in the plan (for example base64url(normalizedEmail) + '.' + base64url(HMAC-SHA256(secret, payload)) with subtle.verify), require constant-time verification and generic failure on malformed input, and name a shared-secret fixture test that signs as the CLI path and verifies in the newsletter.unsubscribe route loader.",
+      "evidence": "docs/plans/2026-12-19-public-homepage-refresh.md:19,29,33,79-82; docs/specs/2026-12-19-public-homepage-refresh.md:92,104; apps/web/package.json:31 (@pokedojo/logic already a dependency); packages/logic/package.json:8-10,22-28; packages/db/src/firestore.ts:86-97 (existing normalization behavior); apps/web/app/features/showcase/showcase-loader.test.ts:1,31-53 (loader test pattern).",
+      "location": "docs/plans/2026-12-19-public-homepage-refresh.md (Implementation direction line 33; Approach line 29; Slice 2 lines 79-82)"
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "summary": "Slice 1 says it will update page meta/JSON-LD description and acceptance covers JSON-LD, but its Touches list omits the file that owns the WebSite JSON-LD description. Trigger: apps/web/app/routes/_index.tsx:91-92 calls webSiteJsonLd() with no arguments, and apps/web/app/lib/structured-data.ts:66-73 hardcodes the description; apps/web/app/lib/structured-data.test.ts:10-18 asserts it. Slice 1 Touches (line 69) lists only _index.tsx, a homepage feature module, brand.spec.ts, and new tests. Consequence: an implementer updating only the touched files cannot change the JSON-LD description as stated and may leave a stale test or skip that acceptance point. Fix direction: add apps/web/app/lib/structured-data.ts and apps/web/app/lib/structured-data.test.ts to Slice 1 Touches (or pass a description parameter and update its test), or state that the existing WebSite description is already acceptable and remove the JSON-LD change claim.",
+      "evidence": "docs/plans/2026-12-19-public-homepage-refresh.md:68-70; apps/web/app/routes/_index.tsx:15,91-92,219-227; apps/web/app/lib/structured-data.ts:53-74; apps/web/app/lib/structured-data.test.ts:10-25.",
+      "location": "docs/plans/2026-12-19-public-homepage-refresh.md (Slice 1 Scope/Touches/Acceptance lines 68-70)"
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "summary": "Slice 3's docs/INDEX.md update list leaves known stale rows and the new spec unrecorded. Trigger: docs/INDEX.md:221 Launch-Nice-to-Have item 5 says 'No web subscribe or unsubscribe flow exists' and must change after Slices 2-3; line 56 describes Newsletter only as 'Firestore-backed editions viewer'; lines 128-143 Technical Specs omit docs/specs/2026-12-19-public-homepage-refresh.md although Maintenance (lines 255-259) says adding a spec requires a table row. Plan line 94 lists only Landing Page/Brand, Waitlist/Email Capture, and the launch-critical homepage item. Consequence: the authoritative index remains contradicted by shipped behavior after the final slice. Fix direction: extend Slice 3 docs updates to revise the Launch-Nice-to-Have newsletter item, the Newsletter feature row if it should mention signup/unsubscribe, and add the new spec row to Technical Specs.",
+      "evidence": "docs/plans/2026-12-19-public-homepage-refresh.md:94; docs/INDEX.md:52-57,128-143,219-222,253-260.",
+      "location": "docs/plans/2026-12-19-public-homepage-refresh.md (Slice 3 Docs updates line 94)"
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "summary": "The plan acknowledges secret rotation but defers the rotation procedure to the PR, while the spec asks for the rotation step to be documented in the plan. Trigger: spec Risk line 104 says 'Rotating the secret invalidates old links, so document the rotation step in the plan'; plan line 101 says 'document rotation in the PR' and gives no concrete steps (new Pulumi secret value command, deploy/apply timing, local CLI env update by the human without editing .envrc, expected generic failure for old links). Consequence: rotation happens ad hoc and the operator must reconstruct the procedure from infra/CLI code. Fix direction: add brief rotation steps to the risk section or a runbook note: set the new Pulumi config secret, apply infra so dev/prod Cloud Run pick it up, update the local CLI env through 1Password/.envrc outside the repo, and note old tokens fail verification generically.",
+      "evidence": "docs/plans/2026-12-19-public-homepage-refresh.md:37,100-101; docs/specs/2026-12-19-public-homepage-refresh.md:104; infra/web.ts:17-20,33-41; infra/Pulumi.dev.yaml:5-14; scripts/send-newsletter.mts:8-10,31-47.",
+      "location": "docs/plans/2026-12-19-public-homepage-refresh.md (Risks and stop points line 101)"
+    },
+    {
+      "id": "F7",
+      "severity": "low",
+      "summary": "The risk section omits that the GET unsubscribe link will mutate Firestore when fetched, so email link scanners, previewers, or prefetchers can unsubscribe a subscriber without an intentional click. Trigger: Slice 2 adds a static /newsletter/unsubscribe route with generic responses (line 35, 79) and spec acceptance line 49 requires following a valid signed link to set isWaitlisted false; implementing that in the route loader makes every GET side-effecting. Plan Risks (lines 98-106) cover secret provisioning, rotation, route precedence, dev-nav leakage, E2E writes, provider assumptions, and scope, but not automated link fetching. Consequence: silent opt-outs in production from security scanners or browser prefetch, with no recovery path. Fix direction: add this as a named risk with the chosen mitigation consistent with the spec (for example no-store cache headers, a confirmation/POST flow if the spec can be adjusted, and/or explicit acceptance that GET links can be auto-followed), and ensure repeated valid fetches remain idempotent and generic.",
+      "evidence": "docs/plans/2026-12-19-public-homepage-refresh.md:35,79-82,98-106; docs/specs/2026-12-19-public-homepage-refresh.md:48-49,92; apps/web/app/routes/newsletter.$editionId.tsx:20-52 (loader pattern for newsletter routes).",
+      "location": "docs/plans/2026-12-19-public-homepage-refresh.md (Slice 2 route line 79; Risks and stop points lines 98-106)"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Existing Firestore waitlist documents are assumed to be keyed by lowercased email (the convention in addToWaitlist). Legacy or manually created docs may not follow that keying; validation is needed before relying on doc-id updates.",
+      "impact": "medium",
+      "validation": "Query existing dev/prod waitlist docs or add an emulator test covering a doc whose id differs from its normalized email field."
+    },
+    {
+      "text": "The single Pulumi stack deploys both pokedojo-web-dev and pokedojo-web-prod (infra/index.ts:117-122; infra/Pulumi.dev.yaml), so one newsletterUnsubscribeSecret config value will be shared by dev Cloud Run, prod Cloud Run, and the local CLI. CI deploy-infra runs pulumi up (ci.yml:201-207) and will fail until the secret is configured.",
+      "impact": "medium",
+      "validation": "Human runs `pulumi config set --secret newsletterUnsubscribeSecret ...` in the dev stack and provisions the matching local CLI secret before Slice 2 merge/deploy."
+    },
+    {
+      "text": "MailerSend /bulk-email accepts per-message html/text in the existing array shape (packages/email/src/mailersend-live.ts:42-48 already builds message objects with html/text), so per-recipient rendering is feasible without changing the endpoint; live provider behavior was not exercised in this round.",
+      "impact": "low",
+      "validation": "Unit-test the payload shape and keep the stated stop point if the provider rejects per-recipient content."
+    },
+    {
+      "text": "Web route loader tests can run in the Node environment via the existing `// @vitest-environment node` pattern (apps/web/app/features/showcase/showcase-loader.test.ts:1), so Web Crypto HMAC verification is available in tests despite the global jsdom default; packages/logic tests already run in Node.",
+      "impact": "low",
+      "validation": "Use the node environment directive or a test setup for the newsletter.unsubscribe route loader test and token helper tests."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Read the plan, active spec, brief, discovery, CONTEXT.md, docs/INDEX.md, AGENTS.md, docs/agents/ui-guidelines.md, and the cited repo source/tests/infra on 2026-12-19: homepage route, WaitlistForm tests, e2e specs, articles/toolbelt/newsletter routes, feature flags/root layout, packages/db firestore/scoped-db/collections and vitest configs, packages/email template/render/mailersend/tests, scripts/send-newsletter.mts, infra/web.ts/Pulumi.dev.yaml/index.ts, package.json files, structured-data, CI workflow, and playwright/vitest configs. No live production HTTP or MailerSend calls were made; findings concern plan contracts, testability, and edge cases verifiable from source and the active spec.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.findings": 7,
+    "challenge.checks.pass": 5,
+    "challenge.checks.fail": 5,
+    "challenge.checks.not_run": 0,
+    "challenge.consecutive_revise_rounds": 1,
+    "plan.slices": 3,
+    "spec.requirements": 18,
+    "spec.acceptance_criteria": 20
+  }
+}

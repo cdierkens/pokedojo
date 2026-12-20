@@ -1,7 +1,7 @@
 # PokeDojo — Project Index
 
 > **Start here.** This is the single source of truth for navigating the PokeDojo project.
-> Last updated: 2026-05-31
+> Last updated: 2026-12-19
 
 ---
 
@@ -9,15 +9,17 @@
 
 PokeDojo is an interactive training platform for competitive Pokémon TCG. It teaches strategy through algorithmic instruction — "the Josh Comeau for Pokémon TCG."
 
-**Two-tier product:**
-- **The Archive (Free):** SEO-driven content — glossary, articles, newsletter, explainers
-- **The Dojo (Paid, $5/mo):** Interactive training — Decision Trainer, Deck Analyzer, progress tracking
+**Product surfaces (see [CONTEXT.md](../CONTEXT.md)):**
+- **The Academy (Free):** Build, Learn, and Play guides plus the Glossary
+- **The Dispatch (Free):** Articles and the Dojo Dispatch newsletter archive
+- **The Toolbelt (Free):** Deck Check, Deck Identity Radar (flag-gated), Workshop, Card Search
+- **The Dojo (Paid, future):** Interactive training — Techniques, Katas, Belts, Gyms
 
 **Three engines power it:**
 | Engine | Package | Purpose |
 |--------|---------|---------|
 | **The Oracle** | `apps/ingest` | LLM-powered data pipeline — scraping, transformation, scenario generation |
-| **The Lab** | `apps/web` | React Router v7 SSR app — training UI, glossary, articles |
+| **The Lab** | `apps/web` | React Router v8 SSR app — training UI, glossary, articles |
 | **The Depot** | _(future)_ | Direct-to-consumer deck fulfillment |
 
 ---
@@ -29,7 +31,7 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 | [`CONTEXT.md`](../CONTEXT.md) | Vision, domain language, tech stack |
 | [`CONTEXT-MAP.md`](../CONTEXT-MAP.md) | Package → responsibility matrix |
 | [`AGENTS.md`](../AGENTS.md) | AI agent instructions and constraints |
-| `apps/web` | React Router v7 SSR app (Cloud Run) |
+| `apps/web` | React Router v8 SSR app (Cloud Run) |
 | `apps/ingest` | Data pipeline CLI (Effect + Node.js) |
 | `packages/db` | Firestore client, queries, seed data |
 | `packages/types` | Effect Schemas, shared types |
@@ -47,16 +49,18 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 
 | Feature | Status | Docs |
 |---------|--------|------|
-| Landing Page / Brand | 🟢 Built | [PRD: Launch Phase 1](https://github.com/cdierkens/pokedojo/issues/2) |
+| Landing Page / Brand | 🟡 Needs refresh | Still presents the old Archive + Dojo waitlist; live Toolbelt, Academy, and Dispatch surfaces are omitted. [PRD: Launch Phase 1](https://github.com/cdierkens/pokedojo/issues/2) |
 | Glossary (10 hand-crafted + 5 generated, searchable) | 🟢 Built | [PRD: Launch Phase 1](https://github.com/cdierkens/pokedojo/issues/2) |
-| Articles (7 MDX files, full rendering) | 🟢 Built | — |
-| Academy (24 archived guides from JustinBasil) | 🟢 Built | — |
+| Articles (13 MDX files, full rendering) | 🟢 Built | — |
+| Academy (25 chapters across Build, Learn, Play) | 🟢 Built | — |
 | Newsletter (Firestore-backed editions viewer) | 🟢 Built | [PRD: Dojo Dispatch](https://github.com/cdierkens/pokedojo/issues/65) |
-| Waitlist / Email Capture (Loops.so + DB) | 🟢 Built | [PRD: Launch Phase 1](https://github.com/cdierkens/pokedojo/issues/2) |
+| Waitlist / Email Capture (Firestore) | 🟢 Built | [PRD: Launch Phase 1](https://github.com/cdierkens/pokedojo/issues/2) |
 | Deck Check (TCGdex legality validation) | 🟢 Built | [PRD: Deck Health Auditor](https://github.com/cdierkens/pokedojo/issues/12) |
 | Scenario Player (interactive, XState) | 🟢 Built | [Play Like a Pro v2](specs/play-like-a-pro-v2.md) |
 | Gyms Index (listing/progression) | 🟡 Partial | Hardcoded mock data — needs real Firestore query |
 | Card Search (Toolbelt) | 🟢 Built | [Card Function Search](specs/2026-08-18-card-function-search.md) + [repair](specs/2026-08-22-card-function-search-repair.md) |
+| Deck Workshop (local-first decks, game logs, matchup dossier) | 🟢 Built | [Deck Workshop](specs/2026-07-06-deck-workshop.md) |
+| Deck Identity Radar (Deck Audit) | 🟡 Built, flag off in production | [Deck Identity Radar](specs/deck-identity-radar.md) |
 | Auth (anonymous-first, account page) | 🟢 Built | [ADR 0007](adr/0007-firebase-client-writes-for-workspaces.md) |
 | Subscription / Paywall | ⭕ Planned | — |
 
@@ -94,7 +98,6 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 | Risk | Impact | Mitigation |
 |------|--------|------------|
 | Browser scraping blocked on Cloud Run | 4/10 sources (PokéBeach, Pokemon.com, Twitter, Reddit) cannot auto-collect | Run manually on local schedule; consider GCE VM or Cloud Build for scraping |
-| Cloud Run image is placeholder ("hello") | Web app not yet deployed from real build | Wire Docker build in CI deploy step |
 | Gym index uses hardcoded data | Users can't discover scenarios dynamically | Wire Firestore query for gym listing |
 
 ---
@@ -179,7 +182,7 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 | [Agent reference index](agents/README.md) | Load-by-task routing to domain facts & constraints |
 | [Domain grounding](agents/domain-grounding.md) | Card facts, game rules, legality/errata, gameplay taxonomy |
 | [SDLC](sdlc.md) | Mandatory workflow: Plan → PRD → Issues → Spec → Implement |
-| [Version Baseline](agents/version-baseline.md) | Exact dependency versions (Effect 3.21.2, RR 7.15.1, etc.) |
+| [Version Baseline](agents/version-baseline.md) | Exact dependency versions (Effect 3.21.2, RR 8.3.1, etc.) |
 | [Domain Language](agents/domain.md) | Agent-facing domain glossary |
 | [Triage Labels](agents/triage-labels.md) | GitHub issue label taxonomy |
 | [Issue Tracker](agents/issue-tracker.md) | Agent workflow for issue management |
@@ -188,38 +191,41 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 
 ## 🎯 Open Issues (GitHub)
 
+Open work is tracked on GitHub and the Main project board. Selected open issues as of 2026-12-19:
+
 | # | Title | Labels |
 |---|-------|--------|
-| [#2](https://github.com/cdierkens/pokedojo/issues/2) | PRD: Launch Phase 1 - Opening the Dojo | `ready-for-agent` |
-| [#12](https://github.com/cdierkens/pokedojo/issues/12) | PRD: Deck Health Auditor (Powered by Basil Logic) | `ready-for-agent` |
-| [#65](https://github.com/cdierkens/pokedojo/issues/65) | PRD: Dojo Dispatch — Weekly Newsletter | `enhancement` |
-| [#98](https://github.com/cdierkens/pokedojo/issues/98) | feat(types): Game event taxonomy for extraction | `enhancement` |
+| [#12](https://github.com/cdierkens/pokedojo/issues/12) | PRD: Deck Health Auditor (Powered by Basil Logic) | — |
+| [#110](https://github.com/cdierkens/pokedojo/issues/110) | Navigation restructure: simplify to ~5 top-level items with paid content highlighted | `priority:P2`, `area:web` |
+| [#113](https://github.com/cdierkens/pokedojo/issues/113) | Internal cross-linking system: contextual links between content | `priority:P2`, `area:web` |
+| [#440](https://github.com/cdierkens/pokedojo/issues/440) | feat(deck-audit): map card functions onto the consistency-setup axis | `enhancement`, `area:web` |
+| [#511](https://github.com/cdierkens/pokedojo/issues/511) | fix(logic): parse digit-leading decklist set codes | `ready-for-agent` |
+
+Full list: [github.com/cdierkens/pokedojo/issues](https://github.com/cdierkens/pokedojo/issues)
 
 ---
 
 ## 🚀 What's Next — Launch Blockers
 
-The core product (Archive + Scenario Player + Toolbelt) is **built**. The gap is operational:
+The core product (Academy + Articles + Newsletter + Toolbelt) is **built**. The gap is public presentation and operational follow-through:
 
 ### Launch-Critical (Must Do)
 
-1. **Deploy the real web app** — Cloud Run is serving a "hello" placeholder. Wire the Docker build + deploy in CI.
+1. **Refresh the public homepage** — Replace the Phase 1 waitlist homepage with the live Toolbelt, Academy, and Dispatch surfaces (see [discovery](discoveries/2026-12-19-show-off-ready-site.md)).
 2. **Wire Gyms Index to Firestore** — Replace hardcoded mock data with real scenario queries so users can discover training content.
 3. **Generate & approve initial scenarios** — Run the decision-trainer pipeline on VOD transcripts, review with `pnpm promote`, seed production.
-4. **SEO & meta tags** — Open Graph, Twitter cards, structured data for glossary/articles pages.
-5. **Analytics** — Basic tracking (Plausible or GA4) to measure launch impact.
+4. **Analytics** — Basic tracking (Plausible or GA4) to measure launch impact.
 
 ### Launch-Nice-to-Have
 
-6. **Newsletter email delivery** — Edition viewer exists; wire Loops.so campaign sends.
-7. **Scraping schedule** — Set up local cron or GCE VM for the 4 browser-based sources.
-8. **Content gap fill** — More articles, glossary entries, and academy content.
+5. **Newsletter email delivery** — Edition viewer is built; MailerSend bulk send exists only as the CLI script `scripts/send-newsletter.mts`. No web subscribe or unsubscribe flow exists.
+6. **Scraping schedule** — Set up local cron or GCE VM for the 4 browser-based sources.
+7. **Content gap fill** — More articles, glossary entries, and academy content.
 
 ### Post-Launch
 
-9. **Auth + subscription** — User accounts, progress persistence, paywall.
-10. **Card Search tool** — Second toolbelt feature.
-11. **More scenarios** — Scale the decision-trainer pipeline to cover more VODs/matchups.
+8. **Subscription / paywall** — Auth and accounts are built; subscription is planned.
+9. **More scenarios** — Scale the decision-trainer pipeline to cover more VODs/matchups.
 
 ---
 
@@ -232,7 +238,8 @@ The core product (Archive + Scenario Player + Toolbelt) is **built**. The gap is
 | **The Oracle** | Data ingestion engine (`apps/ingest`) _(was: "The Compiler")_ |
 | **The Lab** | Training web app (`apps/web`) _(was: "The Debugger")_ |
 | **The Depot** | E-commerce fulfillment _(was: "The Package Manager")_ |
-| **The Archive** | Free content tier (glossary, articles, newsletter) |
+| **The Academy** | Free educational content: Build, Learn, Play guides + Glossary |
+| **The Dispatch** | Timely content: Articles + Dojo Dispatch newsletter archive |
 | **The Dojo** | Paid interactive tier (Decision Trainer, tools) |
 | **Jump Start** | Onboarding path using interactive Scenarios |
 | **Gym** | A learning module within The Lab |

@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "0616ca014ef5f991d51c6d1026412a5370c40085b1c9d508a3773a5f82fc4720",
+  "subject": "docs/specs/2026-12-19-public-homepage-refresh.md",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "spec-problem",
+      "status": "pass",
+      "evidence": "Round-1 F4 is fixed: Problem line 11 now credits the existing three article previews plus Browse Articles and Explore Glossary links, and narrows missing body content to the Toolbelt, Academy guide entry points, and Newsletter while keeping the unsorted previews and stale Archive/Dojo framing. Verified against apps/web/app/routes/_index.tsx:132-193, docs/briefs/2026-12-19-public-homepage-refresh.md:15-33, and the discovery's live observations. Line 13 accurately describes the current newsletter template/subject and missing unsubscribe link (packages/email/src/templates/newsletter-edition.tsx:30,35,102-120; scripts/send-newsletter.mts:114)."
+    },
+    {
+      "id": "spec-success",
+      "status": "pass",
+      "evidence": "Goals and success signals (lines 17-21) tie outcomes to observable homepage content, unbroken tool links, Dojo Dispatch signup states, preserved CLI subscriber read, aligned newsletter email, and a working unsubscribe path. Acceptance criteria and test requirements make these verifiable; the manual live load is supplementary."
+    },
+    {
+      "id": "spec-requirements",
+      "status": "pass",
+      "evidence": "The 18 numbered requirements are mostly singular, testable, and grounded in constraints justified by brief/Decisions. Requirement 18 defines observable unsubscribe behavior without dictating token format; the missing mechanism choice and scope mismatch are recorded under spec-questions, spec-consistency, and F1 rather than as a smuggled solution."
+    },
+    {
+      "id": "spec-criteria",
+      "status": "fail",
+      "evidence": "F2: acceptance criteria still omit explicit coverage of parts of requirements 16 and 18. Requirement 18 requires tampered links and non-exposure of the subscriber list, but AC16 (line 68) checks only valid-link suppression and invalid/reused links not unsubscribing arbitrary addresses. Requirement 16 requires automated tests for email template/subject alignment, but AC15 (line 67) states rendered output without requiring a test, and AC17 (line 69) lists article/signup/E2E tests only. AC17 does now cover empty state, hero coverage is AC2, dependency/secret guard is AC11, copy assertions are AC10, and tokens/primitives are AC13, so the rest of round-1 F2 is addressed."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Non-goals (lines 74-80) explicitly exclude monetization, Deck Audit/Dojo/Gyms launch work, live data previews, MailerSend contacts/list client and transactional integration beyond newsletter alignment, sitemap/llms/cross-linking/nav restructure, and visual rebrand. Bringing newsletter template/subject alignment and unsubscribe into scope follows the resolved Chris decision and the homepage signup promise. The rollback list omitting possible unsubscribe implementation files is treated under spec-consistency and F1."
+    },
+    {
+      "id": "spec-tradeoffs",
+      "status": "pass",
+      "evidence": "Decisions (lines 84-92) record audience, highlighted tools, static cards, omission of Dojo, existing waitlist storage, email alignment and unsubscribe, affirmative consent, naming, and Router Link navigation. Risks and rollback (lines 100-105) cover legacy collection naming, forgeable unsubscribe abuse, E2E breakage, flag-gated routes, stale success state, and rollback. The unresolved choose-one mechanism is captured in F1."
+    },
+    {
+      "id": "spec-questions",
+      "status": "fail",
+      "evidence": "F1: Open questions says 'None blocking' (line 96), and the brief required unsubscribe handling to be defined in the spec (docs/briefs/2026-12-19-public-homepage-refresh.md:65,76). Requirement 18 and AC16 now require real unsubscribe behavior, but the spec never chooses between an app-managed signed/opaque token route and provider-managed MailerSend suppression; Risk line 101 offers either. That choice changes files, secrets, storage writes, and testability, so it is a material unresolved decision. Verified there is no unsubscribe route in apps/web/app/routes and no unsubscribe/remove function in packages/db/src/firestore.ts; packages/email/src/mailersend-live.ts:40-58 sends identical html/text to each recipient with no personalization or List-Unsubscribe header; scripts/send-newsletter.mts:10,105-116 relies on an unverified comment that MailerSend handles suppression."
+    },
+    {
+      "id": "spec-consistency",
+      "status": "fail",
+      "evidence": "F1: requirement 18 promises a working unsubscribe link that stops subsequent CLI sends, while Rollback line 105 says changes are limited to _index.tsx, homepage components/tests, packages/email template/send support, scripts/send-newsletter.mts, and current-state docs. An app-managed route also requires an apps/web unsubscribe route, likely a new packages/db suppression/removal operation and a token-signing secret or config in infra/web.ts, none of which appear in the declared change scope. Provider-managed suppression would instead require MailerSend personalization/header wiring and provider-state tests, with different AC verification. Requirement 16's automated email/subject test is also not explicitly required by AC15 or AC17. Requirement 12 and Decision 90 are consistent on affirmative submission with no double opt-in, and round-1 F5 (email alignment scope) is otherwise fixed."
+    },
+    {
+      "id": "spec-implementation",
+      "status": "pass",
+      "evidence": "Constraints stay at requirement level (existing Firestore waitlist collection, no @pokedojo/email web dependency, no new contacts/list client or MailerSend secrets, Router Link navigation, @pokedojo/ui primitives, Effect Schema validation). Module interfaces and the token/suppression design are left to the plan; the missing mechanism decision is tracked under spec-questions."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter has title, status: draft, date: 2026-12-19 for a new pre-H2 spec. No shipped or superseded record was rewritten. Working tree changes to CONTEXT.md and docs/INDEX.md are the brief's current-state updates (verified git diff: CONTEXT.md only lines 101 and 230 v7 to v8). Only round-1 exists for this key, so this is round 2 and follows a revise (partial) round."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "summary": "Unsubscribe handling is now named in scope but the mechanism is still undecided, and the spec's declared change scope contradicts the in-scope requirement. Trigger: Requirement 18 and AC16 require a working per-recipient unsubscribe link that stops future CLI sends and resists invalid, tampered, or reused links, while Risk line 101 allows either opaque/signed per-recipient tokens or provider-managed suppression and Open questions says none are blocking. The repo has no unsubscribe route or db removal/suppression function, sendBulk posts identical html with no personalization or List-Unsubscribe header, and Rollback line 105 omits any apps/web unsubscribe route, packages/db operation, or signing secret/config. Consequence: accepting the spec lets the plan either under-scope required files/secrets or invent them, and the security/verification behavior of the unsubscribe flow stays unowned. Fix direction: choose one mechanism in Decisions (for example provider-managed MailerSend unsubscribe with explicit send-client personalization/header and suppression-based acceptance tests, or an app-managed signed-token route with defined token source/secret, route path, Firestore suppression update, and CLI filtering), state where the link resolves and what stops delivery, add the required files and secrets to scope/non-goals/rollback, and resolve the Open questions entry before H2."
+    ,
+      "evidence": "docs/specs/2026-12-19-public-homepage-refresh.md:48-49,68,89,96,101,105; docs/briefs/2026-12-19-public-homepage-refresh.md:65,76; apps/web/app/routes (no unsubscribe route); packages/db/src/firestore.ts:53-99 (only addToWaitlist and listWaitlistEmails); packages/email/src/mailersend-live.ts:40-58; packages/email/src/mailersend.ts:5-21; scripts/send-newsletter.mts:10,105-116; infra/web.ts:33-41.",
+      "location": "docs/specs/2026-12-19-public-homepage-refresh.md (Requirements 17-18 lines 48-49; Decisions line 89; Open questions line 96; Risks line 101; Rollback line 105)"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Acceptance criteria do not fully cover requirements 16 and 18. Trigger: requirement 18 requires tampered links and subscriber-list non-exposure to be prevented, but AC16 tests only valid-link suppression and invalid/reused links not unsubscribing arbitrary addresses; requirement 16 requires automated tests for email template/subject alignment, but AC15 only describes rendered email/subject content and AC17 lists article, signup-state, and E2E tests. Consequence: an implementation could satisfy every acceptance criterion while leaking subscriber data on unsubscribe errors or omitting regression tests for the renamed email subject/template. Fix direction: extend AC16 to assert tampered-link rejection and that unsubscribe responses/pages never expose other subscribers, and add an explicit automated test criterion for the Dojo Dispatch template and CLI subject (and the chosen unsubscribe flow)."
+    ,
+      "evidence": "docs/specs/2026-12-19-public-homepage-refresh.md:47,49,67-70; packages/email/src/templates/newsletter-edition.tsx:30,35,102-120; scripts/send-newsletter.mts:111-118.",
+      "location": "docs/specs/2026-12-19-public-homepage-refresh.md (Acceptance criteria lines 67-69; Requirements 16 and 18 lines 47 and 49)"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The waitlist collection is environment-scoped in Firestore; a real homepage signup check needs the matching POKEDOJO_ENV context to see the subscriber row.",
+      "impact": "low",
+      "validation": "Run scripts/send-newsletter.mts --dry-run with the matching environment or test write/read in the emulator."
+    },
+    {
+      "text": "Interface-level contracts and token/suppression design are deferred to write-plan per AGENTS.md Spec First; the spec still needs to choose the unsubscribe mechanism so the plan inherits a bounded scope.",
+      "impact": "medium",
+      "validation": "The plan must define the unsubscribe route/secret/storage contract and tests before implementation."
+    }
+  ],
+  "openQuestions": [
+    "Blocking before H2: which unsubscribe mechanism is in scope, app-managed signed/opaque-token route with Firestore suppression changes or provider-managed MailerSend suppression, and what files, secrets, storage writes, and tests does that choice require?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "The spec, brief, discovery, round-1 report, cited repo source, tests, routes, and git diff were checked on 2026-12-19. External MailerSend unsubscribe header/personalization behavior was not exercised because the current client sends no personalization; that uncertainty does not change the finding that the spec leaves the mechanism undecided and its scope list incomplete.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "challenge-round-cap: round 2 follows round 1 revise (outcome partial), so this is the second consecutive revise and the cap applies",
+      "high-severity-finding: F1 unsubscribe mechanism remains undecided and the declared change scope/rollback omits files and secrets required by one allowed implementation",
+      "blocking-open-question: unsubscribe mechanism choice must be decided before H2"
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.findings": 2,
+    "challenge.checks.pass": 7,
+    "challenge.checks.fail": 3,
+    "challenge.checks.not_run": 0,
+    "challenge.consecutive_revise_rounds": 2,
+    "spec.requirements": 18,
+    "spec.acceptance_criteria": 18,
+    "spec.decisions": 9
+  }
+}

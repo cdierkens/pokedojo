@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "675514f21b58ac838dfe9f387ffac57fde9b66bdcd88a46e85635f2d1fc30f78",
+  "subject": "Inline ticket drafts for docs/specs/2026-12-19-public-homepage-refresh.md (3 drafts in dependency order T1 -> T3, T2 parallel to T1)",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "tickets-vertical",
+      "status": "pass",
+      "evidence": "Each draft delivers an independently observable end-to-end outcome: T1 refreshes the public homepage body, metadata, sorted previews, and E2E; T2 ships Dojo Dispatch email alignment plus GET read-only / POST mutating signed unsubscribe through Firestore; T3 ships homepage signup with validation/states, Firestore writes, and current-state index updates. T2 spans several packages but those pieces are required for one user-visible unsubscribe outcome, not a horizontal layer."
+    },
+    {
+      "id": "tickets-criteria",
+      "status": "fail",
+      "evidence": "F1: T1 AC bullets 1, 2, and 4 omit the exact hrefs required by spec requirements 3-5 and AC lines 53-56; 'does not link Deck Audit' is label-based while the live label for /toolbelt/deck-audit is 'Deck Health Audit' (apps/web/app/routes/toolbelt._index.tsx:58-76). F2: T1 has no keyboard/focus acceptance or verification for spec AC line 64 and requirement 14 focus states. F5: T1 AC 6 does not explicitly require retaining canonical URL, type: 'website', and WebSite/Organization JSON-LD (spec requirement 15, AC line 66). F6: T2/T3 do not state the automated email/unsubscribe/copy test assertions required by spec AC lines 62, 68, 69, and 71."
+    },
+    {
+      "id": "tickets-coverage",
+      "status": "fail",
+      "evidence": "F2 leaves spec AC line 64 (keyboard/focus checks) uncovered by any T1 acceptance or verification step. F4 leaves plan Slice 2's normalization-safe waitlist write handling uncovered by T2's What to build while T2 AC 1 mentions signup normalization and T3 AC 2 owns normalized signup writes. F6 leaves the explicit automated assertions from spec AC 62, 68, 69, and 71 implicit rather than required. All 18 spec requirements are otherwise mapped across T1-T3 (T1: requirements 1-6, 13-15; T2: 10-11, 16-18; T3: 7-9, 12, 14, 16)."
+    },
+    {
+      "id": "tickets-dependencies",
+      "status": "pass",
+      "evidence": "Ticket-to-ticket edges match the plan: T1 None (plan Slice 1 line 74), T2 None (plan Slice 2 line 85, buildable alongside Slice 1), T3 blocked by Ticket 1 and Ticket 2 (plan Slice 3 line 96). The graph is acyclic with frontier T1 and T2 and critical path T1/T2 -> T3. The plan's human secret-provisioning precondition is not a ticket-to-ticket edge and is reported under F3 / tickets-independent."
+    },
+    {
+      "id": "tickets-independent",
+      "status": "fail",
+      "evidence": "F3: T2 says 'Blocked by: None' and asks to wire NEWSLETTER_UNSUBSCRIBE_SECRET for web and CLI, but omits the plan's human provisioning and stop condition: plan line 38 says configure via Pulumi config secret in infra/web.ts for dev and prod, require it in the CLI, do not edit .envrc, and the human provisions the local secret; plan lines 85, 86, and 100-102 require the secret in Pulumi dev/prod and local CLI environment before deploy/send and say to stop before deploy until provisioned. With listed blockers cleared, an agent picking up T2 cannot complete its CLI dry-run verification or safely deploy without that external prerequisite."
+    },
+    {
+      "id": "tickets-scope",
+      "status": "fail",
+      "evidence": "F4: T2 Out of scope excludes 'Homepage newsletter form/action' yet T2 AC 1 requires 'Signup/token/unsubscribe email normalization consistently trims and lowercases addresses', while T2 What to build omits the normalization-safe waitlist write handling that plan Slice 2 scope (line 80) and implementation direction (line 35, addToWaitlist input handling) assign to T2; T3 AC 2 separately owns normalized signup writes. This overlaps/obscures the T2/T3 boundary. No ticket prescribes file paths or code internals; boundaries otherwise match spec non-goals."
+    },
+    {
+      "id": "tickets-template",
+      "status": "pass",
+      "evidence": "Repo has no .github/ISSUE_TEMPLATE directory (only pull_request_template.md and workflows), so the split-tickets draft template applies. Every draft includes Title, Spec and plan links with slice title, What to build, testable Acceptance criteria, Verification commands/checks, Blocked by, and Out of scope where the boundary matters (split-tickets SKILL.md lines 24-33); none includes absolute file paths or code snippets, and none claims issues were created or assumes approval to create them."
+    },
+    {
+      "id": "tickets-execution",
+      "status": "pass",
+      "evidence": "HITL/AFK turn labels are a wayfinder-ticket convention in docs/agents/issue-tracker.md:46-56, not part of the split-tickets workflow used for these drafts; no draft adds needless human-only steps. The plan's required human secret-provisioning stop point is omitted rather than mislabeled and is captured as F3."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Ticket 1 acceptance criteria omit the exact link targets and forbidden hrefs from the spec. Trigger: a homepage could label a link 'Deck Health Audit' to /toolbelt/deck-audit (the live tool label in apps/web/app/routes/toolbelt._index.tsx:58-76) and still satisfy T1 AC 4 as written ('does not link Deck Audit, Dojo, or Gyms'), or card/surface links could point to the wrong route and still satisfy 'working direct links'. Consequence: a flag-gated 404 route could surface in production or exact-route tests could be too weak, violating spec requirements 3-5 and AC lines 53-56. Fix direction: state the exact hrefs in T1 AC 1, 2, and 4: feature cards /toolbelt/card-search, /toolbelt/deck-check, /toolbelt/workshop; hero /toolbelt and /academy; surface links /academy, /articles, /newsletter, /toolbelt; and absent hrefs /toolbelt/deck-audit, /dojo, /gyms (test hrefs, not only labels).",
+      "evidence": "Ticket 1 Acceptance criteria bullets 1, 2, 4; docs/specs/2026-12-19-public-homepage-refresh.md requirements 3-5 and AC lines 53-56; apps/web/app/routes/toolbelt._index.tsx:58-76 shows the Deck Audit route label is 'Deck Health Audit'.",
+      "location": "Ticket 1: Acceptance criteria (bullets 1, 2, 4)"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Ticket 1 omits the required keyboard/focus check for homepage navigation. Trigger: T1 AC 6 only asserts 'Navigation controls are real links' and shared primitives/tokens, and Verification runs unit tests, lint/typecheck, and Playwright brand/account specs with no keyboard or focus-visible assertion. Consequence: spec AC line 64 ('Homepage navigation controls are links and pass keyboard/focus checks') and requirement 14 focus states can ship unverified. Fix direction: add an explicit keyboard/focus acceptance criterion and verification step (for example Playwright or manual Tab/Enter activation and visible focus-visible check across hero, tool-card, surface, and article links).",
+      "evidence": "Ticket 1 Acceptance criteria bullet 6 and Verification; docs/specs/2026-12-19-public-homepage-refresh.md requirement 14 and AC line 64; docs/agents/ui-guidelines.md focus-ring and accessible-control rules.",
+      "location": "Ticket 1: Acceptance criteria bullet 6 and Verification"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "Ticket 2 hides the human provisioning prerequisite and stop point for NEWSLETTER_UNSUBSCRIBE_SECRET. Trigger: T2 has 'Blocked by: None' and only says 'NEWSLETTER_UNSUBSCRIBE_SECRET configuration for web and CLI' plus 'run the CLI newsletter dry-run with test env', while the plan requires a Pulumi config secret for dev/prod, a local/CLI env value provisioned by the human outside the repo, no .envrc edits, and a stop before deploy/send until provisioned. Consequence: an agent picking up T2 with blockers cleared either edits .envrc against plan direction or cannot complete the dry-run and risks deploying/sending with a missing secret, breaking unsubscribe links. Fix direction: add the plan's secret-provisioning prerequisite and stop point to T2 (Pulumi dev/prod config secret and local CLI env set by the human, tests use a fixed fixture secret, do not edit .envrc, stop before deploy/send until set) and reference it in Blocked by or Verification.",
+      "evidence": "Ticket 2 What to build, Blocked by, Verification; docs/plans/2026-12-19-public-homepage-refresh.md lines 38, 85, 86, and 100-102; docs/plans/2026-12-19-public-homepage-refresh.md line 83 dry-run command requires CLI env.",
+      "location": "Ticket 2: What to build, Blocked by, Verification"
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "summary": "Normalization ownership between Ticket 2 and Ticket 3 is ambiguous and T2 omits the plan-required waitlist-write normalization. Trigger: T2 AC 1 requires 'Signup/token/unsubscribe email normalization' but T2 Out of scope excludes the homepage newsletter form/action and T2 What to build never mentions updating the existing waitlist write path, while current addToWaitlist only lowercases and does not trim (packages/db/src/firestore.ts:53-75); plan Slice 2 scope assigns normalization-safe waitlist handling in packages/db to T2. Consequence: T2 can pass token/unsubscribe tests while leaving addToWaitlist non-normalizing, or T2 and T3 both touch normalization with unclear ownership, failing plan Slice 2 'email normalization consistency across signup/token/Firestore lookup'. Fix direction: state in T2 that shared normalizeNewsletterEmail applies to the existing Firestore waitlist write path (addToWaitlist) as well as token encode/verify and unsubscribe lookup, and in T3 that the signup action reuses the same helper; clarify that T2 AC 1's 'signup' means the existing waitlist write path, not the T3 homepage form.",
+      "evidence": "Ticket 2 What to build, Acceptance criteria bullet 1, Out of scope; Ticket 3 Acceptance criteria bullet 2; docs/plans/2026-12-19-public-homepage-refresh.md lines 35, 80, 82, 108; packages/db/src/firestore.ts:53-75.",
+      "location": "Ticket 2: What to build / Acceptance criteria bullet 1 / Out of scope; Ticket 3: Acceptance criteria bullet 2"
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "summary": "Ticket 1's metadata criterion does not explicitly preserve the required meta type and JSON-LD structures. Trigger: T1 AC 6 only says 'metadata/canonical/JSON-LD description reflect the live free tools and guides', and What to build says 'updated page metadata/structured description'. Consequence: an implementation could drop or leave untested the type: 'website' meta or WebSite/Organization JSON-LD while still passing the description wording, violating spec requirement 15 and AC line 66. Fix direction: add an explicit T1 acceptance criterion that canonical URL, type: 'website', and WebSite plus Organization JSON-LD remain valid/rendered while their description reflects the live free tools and guides, and name structured-data tests in verification.",
+      "evidence": "Ticket 1 What to build and Acceptance criteria bullet 6; docs/specs/2026-12-19-public-homepage-refresh.md requirement 15 and AC line 66; apps/web/app/routes/_index.tsx:219-227; apps/web/app/lib/structured-data.ts webSiteJsonLd(); apps/web/app/lib/structured-data.test.ts.",
+      "location": "Ticket 1: Acceptance criteria bullet 6"
+    },
+    {
+      "id": "F6",
+      "severity": "medium",
+      "summary": "Tickets 2 and 3 leave the spec's explicit automated test and copy assertions implicit. Trigger: spec AC 62 requires newsletter signup DOM/copy assertions for Dojo Dispatch purpose, consent wording, unsubscribe-link notice, and no waitlist wording; AC 68-69 require automated email tests for no waitlist/early-access CTA plus per-recipient signed unsubscribe URL and automated unsubscribe tests proving GET no-write, POST normalized/legacy/duplicate updates, benign invalid cases, and CLI-token-to-web secret verification; AC 71 requires brand E2E new main-content behavior. T2 AC only calls out automated payload tests and the shared fixture, T2 Verification only says to run package unit tests, and T3 AC 6 only says updated unit/action/E2E coverage passes for signup states and main-scoped content. Consequence: existing tests can stay green without adding the required assertions, so copy or security regressions escape. Fix direction: add explicit test assertions to T2/T3 acceptance criteria mirroring spec AC 62, 68, 69, and 71, including email template/subject assertions, unsubscribe GET no-write and POST legacy/duplicate/benign cases, shared CLI-to-web fixture, signup DOM/copy assertions, and brand E2E no-waitlist/no-Archive/no-Dojo main-scoped assertions while account E2E passes.",
+      "evidence": "Ticket 2 Acceptance criteria bullets 2, 3, 4, 5, 6 and Verification; Ticket 3 Acceptance criteria bullets 3, 6 and Verification; docs/specs/2026-12-19-public-homepage-refresh.md AC lines 62, 68, 69, 71; docs/plans/2026-12-19-public-homepage-refresh.md lines 83, 94.",
+      "location": "Ticket 2: Acceptance criteria / Verification; Ticket 3: Acceptance criteria bullet 6"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The three inline drafts are the complete ticket set for the spec/plan; no other ticket drafts or tracker state were supplied.",
+      "impact": "low",
+      "validation": "Confirmed no existing docs/reports/challenge-artifact-tickets-2026-12-19-public-homepage-refresh-* report and no ticket files in docs/reports; checked git status for untracked ticket artifacts."
+    },
+    {
+      "text": "Split-tickets drafts rather than wayfinder tickets are being checked, so HITL/AFK turn labels are not required.",
+      "impact": "low",
+      "validation": "docs/agents/issue-tracker.md only defines HITL/AFK labels for wayfinder operations; split-tickets SKILL.md has no HITL/AFK field."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Read the three ticket drafts, docs/specs/2026-12-19-public-homepage-refresh.md, docs/plans/2026-12-19-public-homepage-refresh.md, docs/briefs/2026-12-19-public-homepage-refresh.md, docs/agents/issue-tracker.md, docs/agents/triage-labels.md, docs/agents/ui-guidelines.md, split-tickets and to-tickets skills, docs/INDEX.md, prior plan round-3 report, and cited repo files on 2026-12-19: apps/web/app/routes/_index.tsx, WaitlistForm.tsx/test, brand.spec.ts, account.spec.ts, root.tsx, toolbelt._index.tsx, articles._index.tsx, newsletter routes, feature-flags.server.ts, meta/structured-data and tests, packages/db/src/firestore.ts/scoped-db.ts/collections.ts/index.ts, packages/email template/render/mailersend/mailersend-live/index/package/tests, packages/logic/src/index.ts/package.json, scripts/send-newsletter.mts, infra/web.ts, and apps/web/package.json. No tests, dev server, Firestore, Pulumi, or external services were run; findings concern ticket/spec/plan alignment and testability verifiable from source.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.findings": 6,
+    "challenge.checks.pass": 4,
+    "challenge.checks.fail": 4,
+    "challenge.checks.not_run": 0,
+    "challenge.consecutive_revise_rounds": 1,
+    "tickets.total": 3,
+    "findings.medium": 4,
+    "findings.low": 2,
+    "findings.high": 0,
+    "findings.critical": 0
+  }
+}

@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "0616ca014ef5f991d51c6d1026412a5370c40085b1c9d508a3773a5f82fc4720",
+  "subject": "docs/briefs/2026-12-19-public-homepage-refresh.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "brief-discovery",
+      "status": "pass",
+      "evidence": "docs/discoveries/2026-12-19-show-off-ready-site.md has status active and Selection records Chris on 2026-12-19 selecting candidate 1, 'Rebuild the public homepage around what actually ships.' The brief stays within that candidate, maps the legacy Archive to current CONTEXT.md surfaces, and records the 2026-12-19 Chris waitlist-to-newsletter decision as scope. Remaining product questions (audience, headlined tools, live previews) are carried as open questions rather than silently dropped."
+    },
+    {
+      "id": "brief-citations",
+      "status": "pass",
+      "evidence": "Round-3 findings were not citation findings; prior citation fixes remain in place. Re-checked citations against current files: articles._index.tsx:42-56 has .sort at line 56; CONTEXT.md:101 and :230 now read React Router v8; _index.tsx decreases at 17-25, 21-42, 30-35, 51-80, 61-74, 91-92, 93-130, 132-193, 195-214, 219-227; toolbelt._index.tsx:39-113 and 58-76; feature-flags.server.ts:5-11, 35-38, 48-54, 56-63; root.tsx:94-114 and 129-134; meta.ts:11-36; structured-data helpers and articles.$slug.tsx:176-186, academy.$guide.$chapter.tsx:111-121; showcase.tsx:41-47; packages/db/src/index.ts:19 ('addToWaitlist') and firestore.ts:53-75 (addToWaitlist); scripts/send-newsletter.mts:8-9, 15, 31-43, 80-82, 111 reads waitlist subscribers via listWaitlistEmails and sends with MailerSend; packages/email/src/mailersend.ts:5-14 exposes only sendBulk and sendEmail; infra/web.ts:7 states MailerSend is CLI-only; ci.yml:219-256; CONTEXT.md:9-29, 35-67, 91-95, 101, 230. All cited facts resolve."
+    },
+    {
+      "id": "brief-current-state",
+      "status": "pass",
+      "evidence": "Re-verified live on 2026-12-19: /, /articles, /academy, /newsletter, /toolbelt, /toolbelt/deck-check, /toolbelt/card-search, /toolbelt/workshop return 200; /toolbelt/deck-audit, /dojo, /gyms, /showcase return 404; live home text matches _index.tsx ('The Archive + The Dojo', 'Interactive training coming soon.', 'Explore the Archive', 'The Dojo - Coming Soon', waitlist copy); live sitemap includes /newsletter/2026-12-17; live /toolbelt lists Deck Legality Check, Deck Workshop, Card Search only. Repo facts: 13 article MDX files, 25 academy chapters with 11/7/7 GUIDES, _index.tsx history ends at 1a5bee34 (2026-08-30) and 13e8792d (2026-08-21), local main de3c2526, WaitlistForm used only by _index.tsx and its test, brand.spec.ts asserts the form, account.spec.ts loads /, no route unit test for _index.tsx, newsletter routes loader-only, no Loops.so code, packages/ui exports the named primitives. GitHub issue states: #2, #65, #98 CLOSED; #12, #110, #113, #440, #511 OPEN with matching titles; #110 and #113 bodies cover nav count and cross-linking, not the homepage rebuild; #440 body confirms the consistency-setup axis scores zero. git diff docs/INDEX.md matches every Current-state doc updates bullet; git diff CONTEXT.md is only the two v7-to-v8 lines at 101 and 230; no stale Loops/v7/placeholder/7.15 strings remain in docs/INDEX.md."
+    },
+    {
+      "id": "brief-constraints",
+      "status": "pass",
+      "evidence": "Round-3 F2 is fixed: the brief now records that scripts/send-newsletter.mts pulls recipients from the Firestore waitlist collection via listWaitlistEmails, that packages/email exposes only sendBulk and sendEmail with no contacts/list subscription API, that apps/web/package.json has no @pokedojo/email dependency, that MAILERSEND_API_KEY and MAILERSEND_FROM_EMAIL are read only by the CLI script, and that the list destination determines whether the new subscribe action writes to the existing collection or needs a new contacts/list client, web dependency, and Cloud Run secret wiring. Re-verified remaining constraints: flags default academy/card-search/tracker-sync on and deck-radar/dojo off with dev/local override; root layout wraps /; WaitlistForm is only consumed by _index.tsx and its test; brand.spec.ts asserts waitlist form and account.spec.ts loads /; deploy-web needs unit-test and e2e-test; no subscribe/unsubscribe action exists in apps/web/app/routes; Card Search requires a query and has no sample-results endpoint; CONTEXT.md:101 hard rule no external API calls; version baseline matches; CI and E2E dependency noted."
+    },
+    {
+      "id": "brief-contradictions",
+      "status": "pass",
+      "evidence": "Round-3 F1 is fixed: line 76 now states 'The waitlist-to-newsletter signup decision is resolved (see Constraints); list destination, consent, and unsubscribe details remain open for the spec.' It agrees with Constraints lines 64-65 and Open questions line 111, all of which replace the waitlist email form with a newsletter signup and scope a new subscribe route action, leaving only list destination, consent, and unsubscribe for the spec. The remaining conditional wording at lines 54, 56, and 64 is tied to the genuinely open list-destination choice, not to keeping the waitlist. No self-contradiction or unnamed conflict with CONTEXT.md, linked specs, or accepted decisions was found."
+    },
+    {
+      "id": "brief-glossary",
+      "status": "pass",
+      "evidence": "Terms align with CONTEXT.md and the updated docs/INDEX.md: The Academy (Build, Learn, Play guides plus Glossary), The Dispatch (Articles plus Dojo Dispatch newsletter archive, with nav items Articles and Newsletter), The Toolbelt, The Dojo, Workspace/Workshop, Deck Legality Check and Deck Health Audit as UI labels, waitlist, newsletter. The legacy Archive is mapped to current surfaces rather than treated as canonical, and no new term duplicates or redefines an existing one."
+    },
+    {
+      "id": "brief-durable",
+      "status": "pass",
+      "evidence": "Round-3 F3 is fixed: line 107 now states that docs/INDEX.md canonical terminology was reconciled to the already-accepted CONTEXT.md product surfaces by replacing The Archive with The Academy and The Dispatch, that Toolbelt is described in the orientation section but has no terminology row, and that the existing Dojo row is unchanged. It also now correctly says CONTEXT.md product-surface and glossary sections are untouched and only the stale React Router v7 references at lines 101 and 230 were corrected to v8 to match AGENTS.md and docs/agents/version-baseline.md, which is a current-state version fact rather than a durable decision. The git diff confirms the INDEX terminology rows are exactly The Academy and The Dispatch with Dojo unchanged and no Toolbelt row, and the CONTEXT.md diff is only lines 101 and 230. Future surface renames or retirements are routed to H5. No accepted decision, architecture rule, or glossary change is silently applied."
+    },
+    {
+      "id": "brief-status",
+      "status": "pass",
+      "evidence": "Brief frontmatter is title, status: draft, date: 2026-12-19. Discovery docs/discoveries/2026-12-19-show-off-ready-site.md is a new 2026-12-19 dated record with status: active and an appended Selection section; it was not rewritten. docs/INDEX.md and CONTEXT.md are current-state docs updated in place. No shipped or superseded dated record was rewritten."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The 2026-12-19 Chris decision to replace the homepage waitlist email form with a newsletter signup is taken as the recorded human decision; no repo file records it separately.",
+      "impact": "medium",
+      "validation": "Confirm the decision wording with Chris or record it in a dated doc before the spec fixes list destination and consent details."
+    },
+    {
+      "text": "Production behavior was checked on 2026-12-19 by live HTTP status, page text, and sitemap content; the deployed image SHA was not matched to local main de3c2526, as the brief also acknowledges.",
+      "impact": "low",
+      "validation": "Compare the deployed Cloud Run image SHA with de3c2526 if a spec depends on exact deployment parity."
+    },
+    {
+      "text": "The five comparable-site observations in the discovery, analytics usage, and the owner-authenticated /showcase view were not independently re-verified and remain acknowledged unknowns in the brief.",
+      "impact": "low",
+      "validation": "Provide analytics or authenticated showcase evidence if the spec depends on them; re-check comparables if they become design requirements."
+    }
+  ],
+  "openQuestions": [
+    "Newsletter signup integration details remain for the spec: consent copy, list destination (existing Firestore waitlist collection versus a new MailerSend audience/contacts list), unsubscribe handling, and whether the action reuses or adds a Firestore db function or a new MailerSend contacts client.",
+    "Who is the primary show-off audience: competitive players, technical partners, or both?",
+    "Which live tools should be headlined? Card Search, Deck Legality Check, Deck Workshop, Academy, Articles, and Newsletter are confirmed live; Deck Audit returns 404 in production.",
+    "Should the homepage show live data previews (sample search, latest newsletter, meta snapshot) or static feature cards with links?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "All eight brief checklist checks were evaluated against current source files, live HTTP checks on 2026-12-19, git state and diffs for docs/INDEX.md and CONTEXT.md, and GitHub issue states. Round-3 findings F1, F2, and F3 were verified fixed against the artifact and sources. External comparables, analytics usage, the owner-authenticated /showcase view, and the deployed image SHA were not independently verified and remain acknowledged in the brief.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "unresolved questions for the spec: show-off audience, which tools to headline, live data previews, and newsletter signup list destination/consent/unsubscribe details"
+    ]
+  },
+  "metrics": {
+    "challenge.round": 4,
+    "challenge.findings": 0,
+    "challenge.checks": 8,
+    "challenge.checks_passed": 8,
+    "challenge.checks_failed": 0,
+    "challenge.consecutive_revise_rounds": 0
+  }
+}
