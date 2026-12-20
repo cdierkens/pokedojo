@@ -1,18 +1,20 @@
-import type { LoaderFunctionArgs } from 'react-router';
+import type { LoaderFunctionArgs } from "react-router";
 
 import {
   NewsletterQueries,
   NewsletterQueriesLive,
-} from '@pokedojo/db';
-import { highlightVerb } from '@pokedojo/db/newsletter-verb';
-import { isPublishedEdition } from '@pokedojo/logic';
-import { Effect } from 'effect';
-import { data, Link, useLoaderData } from 'react-router';
+} from "@pokedojo/db";
+import { highlightVerb } from "@pokedojo/db/newsletter-verb";
+import { isPublishedEdition } from "@pokedojo/logic";
+import { Badge, H1, H2, H3, H4, P, Panel } from "@pokedojo/ui";
+import { Effect } from "effect";
+import { data, Link, useLoaderData } from "react-router";
 
-import { RouteErrorBoundary } from '~/components/route-error-boundary';
-import { isDevContext } from '~/lib/feature-flags.server';
-import { buildMeta, SITE_URL } from '~/lib/meta';
-import { runLoader } from '~/lib/run-effect';
+import { RouteErrorBoundary } from "~/components/route-error-boundary";
+import { findAdjacentPublishedEditions, formatEditionDate } from "~/features/newsletter/archive";
+import { isDevContext } from "~/lib/feature-flags.server";
+import { buildMeta, SITE_URL } from "~/lib/meta";
+import { runLoader } from "~/lib/run-effect";
 
 export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/newsletter", label: "Back to newsletter" }} />;
@@ -21,15 +23,18 @@ export function ErrorBoundary() {
 export async function loader({ params, request }: LoaderFunctionArgs) {
   const editionId = params.editionId;
   if (!editionId) {
-    return Promise.reject(new Response('Edition ID required', { status: 400 }));
+    return Promise.reject(new Response("Edition ID required", { status: 400 }));
   }
 
   const program = Effect.gen(function* () {
     const queries = yield* NewsletterQueries;
-    return yield* queries.getEdition(editionId);
+    return yield* Effect.all([
+      queries.getEdition(editionId),
+      queries.listEditions(),
+    ]);
   });
 
-  const edition = await runLoader(
+  const [edition, editions] = await runLoader(
     program.pipe(Effect.provide(NewsletterQueriesLive)),
     {
       errorMap: {
@@ -41,13 +46,20 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     },
   );
 
-  if (!isPublishedEdition(edition) && !isDevContext(request)) {
+  const isPreview = isDevContext(request);
+  if (!isPublishedEdition(edition) && !isPreview) {
     // eslint-disable-next-line no-restricted-syntax -- React Router requires throwing Response for route-level 404s
     throw new Response("Not Found", { status: 404 });
   }
 
+  const adjacent = findAdjacentPublishedEditions(editions, edition.id);
   return data(
-    { edition },
+    {
+      edition,
+      isPreview,
+      nextEdition: adjacent.next,
+      previousEdition: adjacent.previous,
+    },
     { headers: { "Cache-Control": "public, max-age=60, s-maxage=300" } },
   );
 }
@@ -56,151 +68,154 @@ export function meta({ loaderData }: { loaderData: undefined | { edition: { id: 
   if (!loaderData) return [{ title: "Newsletter | PokeDojo" }];
   return buildMeta({
     description: `PokeDojo weekly newsletter edition — competitive Pokémon TCG meta updates and strategy tips.`,
-    title: `Newsletter — ${formatDate(loaderData.edition.id)}`,
+    title: `Newsletter — ${formatEditionDate(loaderData.edition.id)}`,
     url: `${SITE_URL}/newsletter/${loaderData.edition.id}`,
   });
 }
 
 export default function NewsletterDetail() {
-  const { edition } = useLoaderData<typeof loader>();
+  const { edition, isPreview, nextEdition, previousEdition } = useLoaderData<typeof loader>();
+  const previewText = isPreview && !isPublishedEdition(edition)
+    ? (edition.status === "draft" ? "Draft" : "Unpublished")
+    : null;
 
   return (
-    <div className="max-w-4xl mx-auto py-12 px-4">
-      {/* Header */}
+    <div className="container mx-auto max-w-4xl px-4 py-12 sm:px-6">
       <div className="mb-8">
         <Link
-          className="text-sm text-content-subtle hover:text-brand transition-colors mb-4 inline-block"
+          className="mb-4 inline-flex rounded-sm text-sm font-medium text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           to="/newsletter"
         >
           ← All editions
         </Link>
-        <div className="flex items-center gap-3">
-          <h1 className="text-3xl font-bold text-content-primary">
-            {formatDate(edition.id)}
-          </h1>
-          {!isPublishedEdition(edition) && (
-            <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-status-caution/20 text-status-caution uppercase">
-              {edition.status === 'draft' ? 'Draft' : 'Unpublished'}
-            </span>
-          )}
-          {edition.status === 'sent' && (
-            <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-status-positive/20 text-status-positive uppercase">
-              Sent
-            </span>
-          )}
-          {edition.status === 'sending' && (
-            <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-status-info/20 text-status-info uppercase">
-              Sending
-            </span>
-          )}
+        <div className="flex flex-wrap items-center gap-3">
+          <H1>{formatEditionDate(edition.id)}</H1>
+          {previewText !== null ? <Badge variant="caution">{previewText}</Badge> : null}
         </div>
       </div>
 
-      {/* Intro */}
-      <p className="text-content-secondary text-lg mb-10 leading-relaxed">
-        {edition.intro}
-      </p>
+      <P className="mb-10 text-lg">{edition.intro}</P>
 
-      {/* Sections */}
       <div className="space-y-10">
         {edition.sections.map((section) => (
           <section key={section.category}>
-            <h2 className="text-xl font-semibold text-content-primary mb-4 flex items-center gap-2">
+            <H2 className="mb-4 flex items-center gap-2 border-none pb-0 text-xl">
               <span>{section.emoji}</span>
-              <span className="capitalize">{section.category.replace(/-/g, ' ')}</span>
-            </h2>
+              <span className="capitalize">{section.category.replace(/-/g, " ")}</span>
+            </H2>
             <div className="space-y-4">
-              {section.stories.map((story, i) => {
+              {section.stories.map((story, index) => {
                 const sourceByUrl = new Map(
-                  story.sources.map((s) => [s.url.toLowerCase(), s]),
+                  story.sources.map((source) => [source.url.toLowerCase(), source]),
                 );
                 const highlightSources = (story.highlights ?? [])
-                  .map((h) => sourceByUrl.get(h.url.toLowerCase()))
-                  .filter((s): s is typeof story.sources[number] => s !== undefined);
+                  .map((highlight) => sourceByUrl.get(highlight.url.toLowerCase()))
+                  .filter((source): source is typeof story.sources[number] => source !== undefined);
                 const highlightUrlSet = new Set(
-                  highlightSources.map((s) => s.url.toLowerCase()),
+                  highlightSources.map((source) => source.url.toLowerCase()),
                 );
                 const supportingSources = story.sources.filter(
-                  (s) => !highlightUrlSet.has(s.url.toLowerCase()),
+                  (source) => !highlightUrlSet.has(source.url.toLowerCase()),
                 );
 
                 return (
-                  <div
-                    className="rounded-lg border border-border/50 bg-surface-raised p-5"
-                    key={`${section.category}-${String(i)}`}
-                  >
-                    <h3 className="font-semibold text-content-primary mb-2">
-                      {story.headline}
-                    </h3>
-                    <p className="text-content-secondary text-sm mb-4">
-                      {story.blurb}
-                    </p>
+                  <Panel key={`${section.category}-${String(index)}`}>
+                    <H3 className="mb-2 text-lg">{story.headline}</H3>
+                    <P className="mb-4 text-sm">{story.blurb}</P>
 
-                    {highlightSources.length > 0 && (
+                    {highlightSources.length > 0 ? (
                       <div className="flex flex-col gap-3">
-                        {highlightSources.map((src) => (
+                        {highlightSources.map((source) => (
                           <a
-                            className="block rounded-md border border-border/40 bg-surface-50 p-4 transition hover:border-brand hover:bg-surface-raised"
-                            href={src.url}
-                            key={src.url}
+                            className="block rounded-md border border-border/40 bg-surface-subdued/50 p-4 transition-colors hover:border-brand hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            href={source.url}
+                            key={source.url}
                             rel="noopener noreferrer"
                             target="_blank"
                           >
-                            <h4 className="font-semibold text-brand mb-1.5 leading-snug hover:underline">
-                              {src.title ?? src.label}
-                            </h4>
+                            <H4 className="mb-1.5 leading-snug text-brand hover:underline">
+                              {source.title ?? source.label}
+                            </H4>
                             <p className="text-xs uppercase tracking-wide text-content-subtle">
-                              {highlightVerb(src.label)} on {src.label} ↗
+                              {highlightVerb(source.label)} on {source.label} ↗
                             </p>
                           </a>
                         ))}
                       </div>
-                    )}
+                    ) : null}
 
-                    {supportingSources.length > 0 && (
+                    {supportingSources.length > 0 ? (
                       <div className="mt-4">
-                        {highlightSources.length > 0 && (
-                          <p className="text-xs uppercase tracking-wide text-content-subtle mb-2">
+                        {highlightSources.length > 0 ? (
+                          <p className="mb-2 text-xs uppercase tracking-wide text-content-subtle">
                             More coverage
                           </p>
-                        )}
+                        ) : null}
                         <div className="flex flex-col gap-2">
-                          {supportingSources.map((src) => (
+                          {supportingSources.map((source) => (
                             <a
-                              className="block rounded-md border border-border/30 bg-surface-subdued/50 px-3 py-2 transition hover:border-brand/60 hover:bg-surface-raised"
-                              href={src.url}
-                              key={src.url}
+                              className="block rounded-md border border-border/30 bg-surface-subdued/50 px-3 py-2 transition-colors hover:border-brand/60 hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              href={source.url}
+                              key={source.url}
                               rel="noopener noreferrer"
                               target="_blank"
                             >
-                              <p className="text-sm text-brand mb-0.5 leading-snug hover:underline">
-                                {src.title ?? src.label}
+                              <p className="mb-0.5 text-sm leading-snug text-brand hover:underline">
+                                {source.title ?? source.label}
                               </p>
-                              <p className="text-[10px] uppercase tracking-wide text-content-subtle">
-                                {highlightVerb(src.label)} on {src.label} ↗
+                              <p className="text-xs uppercase tracking-wide text-content-subtle">
+                                {highlightVerb(source.label)} on {source.label} ↗
                               </p>
                             </a>
                           ))}
                         </div>
                       </div>
-                    )}
-                  </div>
+                    ) : null}
+                  </Panel>
                 );
               })}
             </div>
           </section>
         ))}
       </div>
+
+      {previousEdition !== null || nextEdition !== null ? (
+        <nav
+          aria-label="Issue navigation"
+          className="mt-12 grid gap-4 border-t border-border/30 pt-8 sm:grid-cols-2"
+        >
+          {previousEdition !== null ? (
+            <Link
+              className="group block h-full rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              to={`/newsletter/${previousEdition.id}`}
+            >
+              <Panel className="h-full transition-colors group-hover:border-brand/50">
+                <span className="block text-xs font-medium uppercase tracking-wide text-content-subtle">
+                  Previous issue
+                </span>
+                <span className="mt-1 block font-semibold text-content-primary transition-colors group-hover:text-brand">
+                  {formatEditionDate(previousEdition.id)}
+                </span>
+              </Panel>
+            </Link>
+          ) : null}
+          {nextEdition !== null ? (
+            <Link
+              className="group block h-full rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:col-start-2 sm:text-right"
+              to={`/newsletter/${nextEdition.id}`}
+            >
+              <Panel className="h-full transition-colors group-hover:border-brand/50">
+                <span className="block text-xs font-medium uppercase tracking-wide text-content-subtle">
+                  Next issue
+                </span>
+                <span className="mt-1 block font-semibold text-content-primary transition-colors group-hover:text-brand">
+                  {formatEditionDate(nextEdition.id)}
+                </span>
+              </Panel>
+            </Link>
+          ) : null}
+        </nav>
+      ) : null}
     </div>
   );
-}
-
-function formatDate(dateStr: string): string {
-  const date = new Date(dateStr + 'T00:00:00');
-  if (Number.isNaN(date.getTime())) return dateStr;
-  return date.toLocaleDateString('en-US', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
 }
