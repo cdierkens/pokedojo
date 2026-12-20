@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "skill": "document",
+  "skillVersion": "740b20e6c6478711eb40e1f400000e6132666bc3552bc26e416c03838b0d3f00",
+  "subject": "docs/briefs/2026-12-19-public-homepage-refresh.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "discovery-selection",
+      "status": "pass",
+      "evidence": "docs/discoveries/2026-12-19-show-off-ready-site.md is status active with Selection recording candidate 1 chosen by Chris on 2026-12-19."
+    },
+    {
+      "id": "evidence",
+      "status": "pass",
+      "evidence": "16 cited material claims in the brief verified from route source, live HTTP checks on 2026-12-19, tests, feature flags, git history, and gh issue data."
+    },
+    {
+      "id": "current-state",
+      "status": "pass",
+      "evidence": "docs/INDEX.md updated in place for stale deploy, article, academy, Card Search, risk, and roadmap facts; all changes recorded in the brief."
+    },
+    {
+      "id": "brief",
+      "status": "pass",
+      "evidence": "Wrote docs/briefs/2026-12-19-public-homepage-refresh.md with all required sections and status draft."
+    },
+    {
+      "id": "h5-routing",
+      "status": "pass",
+      "evidence": "No accepted decision, architecture rule, or glossary term changes. CONTEXT.md already defines Academy, Articles, Newsletter, and Toolbelt as the live surfaces; Durable changes section says None."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "summary": "The live homepage presents a coming-soon Archive + Dojo waitlist and omits all live Toolbelt tools.",
+      "evidence": "Live https://pokedojo.pro/ matches apps/web/app/routes/_index.tsx lines 93-130 and 195-214. /toolbelt, /toolbelt/card-search, and /toolbelt/workshop return 200.",
+      "location": "apps/web/app/routes/_index.tsx"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Home naming uses the legacy Archive term, which CONTEXT.md now splits into Academy (guides plus glossary) and The Dispatch (articles plus newsletter).",
+      "evidence": "Home hero says The Archive + The Dojo and Explore the Archive; global nav shows Academy, Articles, Newsletter, Toolbelt; CONTEXT.md defines Academy and The Dispatch as separate surfaces.",
+      "location": "apps/web/app/routes/_index.tsx"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "Homepage recent article previews are the first three filesystem entries, not the newest by publishedAt.",
+      "evidence": "_index.tsx loader reads directory entries and slices 3 without sorting; articles._index.tsx sorts by publishedAt. There are 13 article MDX files.",
+      "location": "apps/web/app/routes/_index.tsx"
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "summary": "The waitlist form is coupled to the homepage action, a component test, and the brand e2e test.",
+      "evidence": "WaitlistForm is only imported by _index.tsx; WaitlistForm.test.tsx tests it; brand.spec.ts expects the email input and Join button.",
+      "location": "apps/web/tests/e2e/brand.spec.ts"
+    },
+    {
+      "id": "F5",
+      "severity": "medium",
+      "summary": "Home CTAs are Buttons with navigate onClick, and home article cards duplicate the Articles index card markup.",
+      "evidence": "_index.tsx lines 148-191; existing pages use Router Link cards and shared ui primitives.",
+      "location": "apps/web/app/routes/_index.tsx"
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "summary": "docs/INDEX.md had stale deploy, content count, version, email, issue, terminology, and roadmap entries.",
+      "evidence": "It claimed a hello placeholder on Cloud Run, 7 articles, 24 Academy guides, React Router v7, Loops.so email, closed issues #2/#65/#98 as open, and The Archive as canonical; all reconciled in place to source, live checks, current issues, and CONTEXT.md.",
+      "location": "docs/INDEX.md"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The show-off goal is primarily player-facing, with technical-partner proof secondary.",
+      "impact": "medium",
+      "validation": "Confirm audience during H1/spec."
+    },
+    {
+      "text": "Chris chose on 2026-12-19 to replace the waitlist email form with a newsletter signup; no subscribe action or web MailerSend integration exists yet.",
+      "impact": "high",
+      "validation": "Spec must define MailerSend list destination, consent, and unsubscribe handling."
+    },
+    {
+      "text": "Production is recent but the deployed commit was not verified against local main.",
+      "impact": "low",
+      "validation": "Compare deployed image SHA with de3c2526."
+    }
+  ],
+  "openQuestions": [
+    "What MailerSend list destination, consent, and unsubscribe handling should the newsletter signup use?",
+    "Who is the primary show-off audience: competitive players, technical partners, or both?",
+    "Which live tools should be headlined?",
+    "Should the homepage show live data previews or static feature cards with links?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Current-state facts are verified from source and live checks on 2026-12-19. No analytics were queried, deployed SHA was not confirmed, and product choices for waitlist and audience remain open.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "high-severity finding: stale public homepage",
+      "open product questions on waitlist and audience"
+    ]
+  },
+  "metrics": {
+    "document.citations": 17,
+    "document.findings": 6,
+    "document.open_questions": 4
+  }
+}

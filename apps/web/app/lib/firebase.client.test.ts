@@ -43,6 +43,15 @@ describe("ensureUser", () => {
     expect(b.uid).toBe("guest");
   });
 
+  it("clears a failed bootstrap so later callers can retry", async () => {
+    signInAnonymously.mockRejectedValueOnce(new Error("offline"));
+    const { ensureUser } = await import("./firebase.client");
+    await expect(ensureUser()).rejects.toThrow("offline");
+    const user = await ensureUser();
+    expect(user.uid).toBe("guest");
+    expect(signInAnonymously).toHaveBeenCalledTimes(2);
+  });
+
   it("follows the signed-in user instead of a memoized guest", async () => {
     // Regression: after a guest signs in, returning the memoized anonymous
     // user kept the workspace store reading the abandoned guest workspace,

@@ -98,7 +98,7 @@ External APIs ──→ Source ──→ BigQuery (raw_items) ──→ Transfor
 
 | Package | Responsibility | Hard rule |
 |---------|---------------|-----------|
-| `apps/web` | React Router v7 SSR. Reads Firestore via loaders. | No external API calls. No side effects in components. |
+| `apps/web` | React Router v8 SSR. Reads Firestore via loaders. | No external API calls. No side effects in components. |
 | `apps/ingest` | Sources, transformers, CLI. All external fetching. | Owns all data pipeline code. |
 | `packages/logic` | Pure business logic (legality, reprints, scoring). | **Zero side effects.** No Firestore, HTTP, env vars, FS. |
 | `packages/db` | Firestore query services (Effect Layers). | Only DB operations. No business logic. |
@@ -227,7 +227,7 @@ Engineering metaphors MUST NOT appear in user-facing content.
 ## Tech Stack
 
 - **Monorepo**: Turborepo + pnpm
-- **App**: React Router v7 (SSR) on Google Cloud Run
+- **App**: React Router v8 (SSR) on Google Cloud Run
 - **Database**: Firestore (app data) + BigQuery (raw data warehouse)
 - **Validation**: Effect Schema (`@effect/schema`)
 - **Side Effects**: Effect-TS 3.21.2

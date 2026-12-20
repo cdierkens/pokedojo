@@ -1,64 +1,100 @@
-import { addToWaitlist, ScopedDb, ScopedDbLive } from "@pokedojo/db";
-import { BrandLogo, Button, H1, H2, P } from "@pokedojo/ui";
-import { Cause, Effect, Exit } from "effect";
-import * as S from "effect/Schema";
+import { Badge, ButtonLink, EmptyState, H1, H2, H3, P, Panel } from "@pokedojo/ui";
 import fs from "fs";
-import { ArrowRight, BookOpen, Dumbbell, FileText, Search } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  ClipboardCheck,
+  FileText,
+  Hammer,
+  Newspaper,
+  Search,
+  Wrench,
+} from "lucide-react";
 import path from "path";
-import { type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
-import { data, Link, useActionData, useLoaderData, useNavigate, useNavigation } from "react-router";
+import { type LoaderFunctionArgs } from "react-router";
+import { data, Link, useLoaderData } from "react-router";
 
 import { JsonLd } from "~/components/json-ld";
-import { WaitlistForm } from "~/components/WaitlistForm";
+import { selectRecentArticles } from "~/features/home/home-articles";
 import { parseArticleFile } from "~/lib/frontmatter";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { organizationJsonLd, webSiteJsonLd } from "~/lib/structured-data";
 
-const WaitlistSchema = S.Struct({
-  email: S.String.pipe(S.filter((s) => s.includes("@"), { message: () => "Please enter a valid trainer email." })),
-});
-
-export const action = async ({ request }: ActionFunctionArgs) => {
-  const formData = await request.formData();
-  const email = formData.get("email")?.toString() || "";
-
-  const validation = await Effect.runPromiseExit(S.decodeUnknown(WaitlistSchema)({ email }));
-  if (Exit.isFailure(validation)) {
-    return Response.json({ error: "Please enter a valid trainer email." }, { status: 400 });
-  }
-
-  const program = Effect.gen(function* () {
-    const scopedDb = yield* ScopedDb;
-    return yield* addToWaitlist(scopedDb, email);
-  }).pipe(Effect.provide(ScopedDbLive));
-
-  const exit = await Effect.runPromiseExit(program);
-  if (Exit.isSuccess(exit)) {
-    return { email: exit.value.email, success: true };
-  }
-
-  await Effect.runPromise(Effect.logError(`Waitlist error: ${Cause.pretty(exit.cause)}`));
-  return Response.json({ error: "Something went wrong. Please try again later." }, { status: 500 });
-};
-
 interface ArticlePreview {
   category: string;
   description: string;
+  publishedAt: string;
   slug: string;
   title: string;
 }
+
+const HOME_DESCRIPTION =
+  "Free Pokémon TCG deck tools, card search, guides, and strategy articles for competitive players.";
+
+const TOOL_CARDS = [
+  {
+    description:
+      "Ask for cards by what they do: find healers, energy accelerators, disruption, and more.",
+    href: "/toolbelt/card-search",
+    icon: Search,
+    title: "Card Search",
+  },
+  {
+    description:
+      "Paste a TCG Live deck export and see which cards are Standard-legal, rotated, or have legal reprints.",
+    href: "/toolbelt/deck-check",
+    icon: ClipboardCheck,
+    title: "Deck Legality Check",
+  },
+  {
+    description:
+      "Save your decks and review pasted PTCG Live game logs turn by turn, with matchup stats across your builds.",
+    href: "/toolbelt/workshop",
+    icon: Hammer,
+    title: "Deck Workshop",
+  },
+] as const;
+
+const SURFACE_LINKS = [
+  {
+    description: "Build, Learn, and Play guides plus the glossary.",
+    href: "/academy",
+    icon: BookOpen,
+    title: "Academy",
+  },
+  {
+    description: "Strategy articles, deck breakdowns, and tournament recaps.",
+    href: "/articles",
+    icon: FileText,
+    title: "Articles",
+  },
+  {
+    description: "Weekly competitive updates and past issues.",
+    href: "/newsletter",
+    icon: Newspaper,
+    title: "Newsletter",
+  },
+  {
+    description: "Every free deck tool in one place.",
+    href: "/toolbelt",
+    icon: Wrench,
+    title: "Toolbelt",
+  },
+] as const;
 
 export const loader = async (_args: LoaderFunctionArgs) => {
   const articlesDir = path.join(process.cwd(), "app/content/articles");
 
   if (!fs.existsSync(articlesDir)) {
+    const recentArticles: ArticlePreview[] = [];
     return data(
-      { recentArticles: [] },
+      { recentArticles },
       { headers: { "Cache-Control": "public, max-age=3600, s-maxage=86400" } },
     );
   }
 
-  const recentArticles: ArticlePreview[] = fs.readdirSync(articlesDir)
+  const allArticles: ArticlePreview[] = fs
+    .readdirSync(articlesDir)
     .filter((file) => file.endsWith(".mdx") || file.endsWith(".md"))
     .map((file) => {
       const filePath = path.join(articlesDir, file);
@@ -67,149 +103,153 @@ export const loader = async (_args: LoaderFunctionArgs) => {
       return {
         category: frontmatter.category,
         description: frontmatter.description,
+        publishedAt: frontmatter.publishedAt,
         slug,
         title: frontmatter.title || slug,
       };
-    })
-    .slice(0, 3);
+    });
 
   return data(
-    { recentArticles },
+    { recentArticles: selectRecentArticles(allArticles) },
     { headers: { "Cache-Control": "public, max-age=3600, s-maxage=86400" } },
   );
 };
 
 export default function Index() {
-  const actionData = useActionData<typeof action>();
-  const navigation = useNavigation();
-  const navigate = useNavigate();
   const { recentArticles } = useLoaderData<typeof loader>();
-  const isSubmitting = navigation.state === "submitting";
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="bg-background text-foreground">
       <JsonLd data={webSiteJsonLd()} />
       <JsonLd data={organizationJsonLd()} />
-      {/* Hero Section */}
-      <section className="flex flex-col items-center justify-center gap-10 p-4 text-center pt-24 pb-16">
-        <div className="flex flex-col items-center gap-6">
-          <BrandLogo className="h-16 w-16" />
-          <H1 className="text-5xl font-extrabold tracking-tight sm:text-6xl uppercase italic">
-            The <span className="text-brand underline decoration-brand/30">Archive</span> + The <span className="text-brand underline decoration-brand/30">Dojo</span>
+
+      <section className="px-4 pt-20 pb-16 sm:px-6">
+        <div className="mx-auto flex max-w-4xl flex-col items-center gap-6 text-center">
+          <Badge variant="brand">Free competitive Pokémon TCG prep</Badge>
+          <H1 className="max-w-3xl text-4xl font-extrabold tracking-tight sm:text-5xl">
+            Build better decks. Make the right play.
           </H1>
-          <P className="max-w-xl text-lg text-content-secondary leading-relaxed">
-            Free strategy articles and glossary. Interactive training coming soon. 
-            Master the prize race through structured training.
+          <P className="max-w-2xl text-lg">
+            Free tools and guides for competitive Pokémon TCG players: search cards by function,
+            check deck legality, review battle logs, and learn the skills behind every matchup.
           </P>
-        </div>
-        
-        <div className="flex flex-col items-center gap-8 w-full max-w-sm">
-          {actionData && 'success' in actionData && actionData.success ? (
-            <div className="rounded-2xl bg-surface-raised p-8 text-center border border-brand/30 shadow-lg">
-              <h3 className="text-xl font-bold text-brand mb-2 uppercase tracking-tight">You're on the list!</h3>
-              <P className="text-sm text-content-secondary">
-                We've added <strong>{actionData.email}</strong> to the PokeDojo waitlist. 
-                Get ready to level up.
-              </P>
-              <Button className="mt-6" onClick={() => navigate(".", { replace: true })} size="sm" variant="secondary">
-                Add another
-              </Button>
-            </div>
-          ) : (
-            <>
-              <WaitlistForm isLoading={isSubmitting} />
-              {actionData && 'error' in actionData && typeof actionData.error === 'string' && actionData.error && (
-                <p className="text-sm text-status-critical font-bold uppercase tracking-tight">{actionData.error}</p>
-              )}
-              {isSubmitting && (
-                <p className="text-sm text-brand animate-pulse font-bold uppercase tracking-widest">Entering the Dojo...</p>
-              )}
-            </>
-          )}
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <ButtonLink className="group gap-2" href="/toolbelt" size="lg" variant="brand">
+              Explore the Toolbelt
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            </ButtonLink>
+            <ButtonLink className="group gap-2" href="/academy" size="lg" variant="outline">
+              Start with the Academy
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            </ButtonLink>
+          </div>
         </div>
       </section>
 
-      {/* Explore the Archive Section */}
-      <section className="border-t border-border/30 py-16 px-4">
+      <section
+        aria-labelledby="tools-heading"
+        className="border-t border-border/30 bg-surface-sunken/30 px-4 py-16 sm:px-6"
+      >
         <div className="container mx-auto max-w-6xl">
-          <div className="mb-12 text-center">
-            <div className="inline-flex items-center gap-2 rounded-full bg-surface-raised px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-content-subtle border border-border/50 mb-4">
-              <BookOpen className="h-3 w-3 text-brand" />
-              The Archive — Free
-            </div>
-            <H2 className="text-3xl font-bold tracking-tight sm:text-4xl uppercase italic">
-              Explore the <span className="text-brand underline decoration-brand/30">Archive</span>
+          <div className="mb-10 max-w-2xl">
+            <H2 className="border-none pb-0 text-3xl font-bold tracking-tight sm:text-4xl" id="tools-heading">
+              Free tools for tournament prep
             </H2>
-            <P className="mt-4 max-w-2xl mx-auto text-content-secondary">
-              Strategy articles, deck breakdowns, and a comprehensive glossary of TCG logic.
+            <P className="mt-3">
+              Do the deck work faster with search, legality checks, and game-log review built for
+              competitive play.
             </P>
           </div>
+          <div className="grid gap-6 md:grid-cols-3">
+            {TOOL_CARDS.map((tool) => (
+              <Link
+                className="group block h-full rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                key={tool.href}
+                to={tool.href}
+              >
+                <Panel className="h-full transition-colors group-hover:border-brand/50">
+                  <div className="mb-4 inline-flex rounded-lg bg-brand/10 p-2.5 text-brand">
+                    <tool.icon className="h-6 w-6" />
+                  </div>
+                  <H3 className="text-xl transition-colors group-hover:text-brand">{tool.title}</H3>
+                  <P className="mt-2 text-sm text-content-subtle">{tool.description}</P>
+                </Panel>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
 
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 mb-12">
-            {recentArticles.length > 0 ? (
-              recentArticles.map((article) => (
+      <section aria-labelledby="surfaces-heading" className="border-t border-border/30 px-4 py-16 sm:px-6">
+        <div className="container mx-auto max-w-6xl">
+          <div className="mb-10 max-w-2xl">
+            <H2 className="border-none pb-0 text-3xl font-bold tracking-tight sm:text-4xl" id="surfaces-heading">
+              More from PokeDojo
+            </H2>
+            <P className="mt-3">Learn the fundamentals, read the meta, and stay current between events.</P>
+          </div>
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {SURFACE_LINKS.map((surface) => (
+              <Link
+                className="group block h-full rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                key={surface.href}
+                to={surface.href}
+              >
+                <Panel className="h-full transition-colors group-hover:border-brand/50">
+                  <div className="mb-4 inline-flex rounded-lg bg-brand/10 p-2.5 text-brand">
+                    <surface.icon className="h-5 w-5" />
+                  </div>
+                  <H3 className="text-lg transition-colors group-hover:text-brand">{surface.title}</H3>
+                  <P className="mt-2 text-sm text-content-subtle">{surface.description}</P>
+                </Panel>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section
+        aria-labelledby="articles-heading"
+        className="border-t border-border/30 bg-surface-sunken/30 px-4 py-16 sm:px-6"
+      >
+        <div className="container mx-auto max-w-6xl">
+          <div className="mb-10 max-w-2xl">
+            <H2 className="border-none pb-0 text-3xl font-bold tracking-tight sm:text-4xl" id="articles-heading">
+              Latest articles
+            </H2>
+            <P className="mt-3">Recent strategy articles and tournament recaps.</P>
+          </div>
+
+          {recentArticles.length > 0 ? (
+            <div className="grid gap-6 md:grid-cols-3">
+              {recentArticles.map((article) => (
                 <Link
-                  className="group flex flex-col rounded-xl border border-border/50 bg-surface-raised p-6 transition-all hover:border-brand/50 hover:shadow-lg hover:shadow-brand/5"
+                  className="group block h-full rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                   key={article.slug}
                   to={`/articles/${article.slug}`}
                 >
-                  <span className="mb-3 inline-flex self-start rounded-full bg-surface-sunken px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-content-subtle border border-border/50">
-                    {article.category}
-                  </span>
-                  <H2 className="border-none pb-0 text-xl group-hover:text-brand transition-colors">
-                    {article.title}
-                  </H2>
-                  <P className="mt-2 flex-grow text-sm opacity-80">
-                    {article.description}
-                  </P>
-                  <div className="mt-4 flex items-center gap-2 text-sm font-medium text-brand">
-                    Read Article
-                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-                  </div>
+                  <Panel className="flex h-full flex-col transition-colors group-hover:border-brand/50">
+                    <Badge className="mb-3 self-start" variant="secondary">
+                      {article.category}
+                    </Badge>
+                    <H3 className="text-xl transition-colors group-hover:text-brand">{article.title}</H3>
+                    <P className="mt-2 flex-grow text-sm text-content-subtle">{article.description}</P>
+                    <div className="mt-4 flex items-center gap-2 text-sm font-medium text-brand">
+                      Read article
+                      <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                    </div>
+                  </Panel>
                 </Link>
-              ))
-            ) : (
-              <div className="col-span-full flex flex-col items-center justify-center py-12 text-center border-2 border-dashed border-border/50 rounded-2xl bg-surface-subdued">
-                <FileText className="mb-4 h-12 w-12 text-content-subtle opacity-20" />
-                <H2 className="mb-2 text-xl">Articles Coming Soon</H2>
-                <P>Strategy content is being prepared for the Archive.</P>
-              </div>
-            )}
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Button className="group gap-2" onClick={() => navigate("/articles")} size="lg" variant="brand">
-              <FileText className="h-4 w-4" />
-              Browse Articles
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-            </Button>
-            <Button className="group gap-2" onClick={() => navigate("/academy/glossary")} size="lg" variant="secondary">
-              <Search className="h-4 w-4" />
-              Explore Glossary
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-            </Button>
-          </div>
-        </div>
-      </section>
-
-      {/* The Dojo Section */}
-      <section className="border-t border-border/30 py-16 px-4 bg-surface-sunken/30">
-        <div className="container mx-auto max-w-4xl text-center">
-          <div className="inline-flex items-center gap-2 rounded-full bg-surface-raised px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-content-subtle border border-border/50 mb-4">
-            <Dumbbell className="h-3 w-3 text-brand" />
-            The Dojo — Coming Soon
-          </div>
-          <H2 className="text-3xl font-bold tracking-tight sm:text-4xl uppercase italic">
-            Interactive <span className="text-brand underline decoration-brand/30">Training</span>
-          </H2>
-          <P className="mt-4 max-w-xl mx-auto text-content-secondary">
-            Structured training for competitive TCG. Practice decision-making, 
-            learn the logic, and master the prize race through interactive scenarios.
-          </P>
-          <div className="mt-8 inline-flex items-center gap-2 rounded-xl bg-surface-raised border border-border/50 px-6 py-4 text-sm text-content-subtle">
-            <span className="h-2 w-2 rounded-full bg-brand animate-pulse" />
-            Join the waitlist above to get early access
-          </div>
+              ))}
+            </div>
+          ) : (
+            <EmptyState
+              className="rounded-xl border border-border/30 bg-surface-raised/50"
+              description="New strategy articles will appear here when published."
+              icon={<FileText className="h-5 w-5" />}
+              title="No articles yet"
+            />
+          )}
         </div>
       </section>
     </div>
@@ -218,7 +258,7 @@ export default function Index() {
 
 export function meta() {
   return buildMeta({
-    description: "Pokémon TCG training, strategy guides, and competitive resources. Master every matchup.",
+    description: HOME_DESCRIPTION,
     noSuffix: true,
     title: "PokeDojo — Master Every Matchup",
     type: "website",

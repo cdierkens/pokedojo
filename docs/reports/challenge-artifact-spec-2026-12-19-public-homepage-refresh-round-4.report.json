@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "0616ca014ef5f991d51c6d1026412a5370c40085b1c9d508a3773a5f82fc4720",
+  "subject": "docs/specs/2026-12-19-public-homepage-refresh.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-problem",
+      "status": "pass",
+      "evidence": "Problem lines 11-13 are grounded and accurate against repo source and the brief. apps/web/app/routes/_index.tsx:93-130 and :195-214 render The Archive + The Dojo, Interactive training coming soon., the waitlist form, and Join the waitlist above to get early access; :132-193 renders article previews plus Browse Articles and Explore Glossary; :61-74 slices filesystem order without sorting, while apps/web/app/routes/articles._index.tsx:42-56 sorts publishedAt descending. packages/email/src/templates/newsletter-edition.tsx:30,35,102-120 brands PokeDojo Weekly, contains the Join the waitlist for early access CTA, and has no visible unsubscribe link; scripts/send-newsletter.mts:15,81,114 reads recipients via listWaitlistEmails and sends subject PokeDojo Weekly; apps/web/app/routes has no subscribe or unsubscribe route. Round-1 F4 remains fixed."
+    },
+    {
+      "id": "spec-success",
+      "status": "pass",
+      "evidence": "Goals and success signals lines 17-21 map to observable outcomes: live tool and guide entry points, one-click tool paths, current surface names with no waitlist/coming-soon copy, signup validation/pending/success/error states, preserved Firestore waitlist source and CLI read path, Dojo Dispatch email alignment, working unsubscribe, and verification through route/component/email/E2E tests plus a manual live load. Acceptance criteria and requirements give measurable checks for each signal."
+    },
+    {
+      "id": "spec-requirements",
+      "status": "pass",
+      "evidence": "Requirements 1-18 are individually testable and tied to the brief, CONTEXT.md surfaces, and the 2026-12-19 Chris decisions. The approved mechanism is expressed as observable behavior (signed /newsletter/unsubscribe link, isWaitlisted false plus unsubscribedAt, listWaitlistEmails and CLI exclusion, shared secret). Constraints such as no @pokedojo/email dependency in apps/web, no MailerSend contacts/list client, and @pokedojo/ui primitives are justified in Decisions, Non-goals, and docs/agents/ui-guidelines.md rather than smuggled in. Requirement 18's clauses are separate observable security and suppression outcomes."
+    },
+    {
+      "id": "spec-criteria",
+      "status": "pass",
+      "evidence": "All 20 acceptance criteria (lines 53-72) cover requirements 1-18, and round-3 findings are fixed: AC line 69 now asserts a valid unsubscribe sets both isWaitlisted: false and unsubscribedAt on the matching waitlist doc, invalid/tampered/already-unsubscribed links return a benign generic page without error or crash, do not unsubscribe arbitrary addresses, do not echo subscriber details, and never list subscribers, and a CLI-generated token verifies on the web route with the shared NEWSLETTER_UNSUBSCRIBE_SECRET; AC line 53 asserts a short player-facing description for each tool card; AC line 56 asserts visible Academy, Articles, Newsletter, and Toolbelt labels and links with no Archive label; AC line 58 asserts a labelled email input and submit button. Prior criteria for hero copy/links, empty state, guard checks, newsletter copy, primitives/tokens, email/CLI-subject tests, dry-run, and account E2E remain in place (lines 54, 57, 59-72)."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Non-goals lines 76-82 exclude monetization, flag-gated Deck Audit/Dojo/Gyms work, live data previews, a MailerSend contacts/list client or extra transactional email/preferences center, sitemap/llms/cross-linking/navigation restructure, and a visual rebrand. In-scope newsletter template/subject alignment and app-managed unsubscribe follow the recorded Chris decision and the homepage signup promise. Rollback line 108 names the homepage files, new unsubscribe route and Firestore update function, packages/email template/send support, scripts/send-newsletter.mts, NEWSLETTER_UNSUBSCRIBE_SECRET wiring in infra/web.ts and the CLI environment, and current-state docs; no schema migration, new collection, or MailerSend plan change is required, matching packages/db/src/firestore.ts:53-101 (waitlist collection, isWaitlisted true filter) and infra/web.ts:5-7,33-41."
+    },
+    {
+      "id": "spec-tradeoffs",
+      "status": "pass",
+      "evidence": "Decisions lines 86-95 record audience, highlighted tools, static cards, omitting the future Dojo, existing waitlist storage, newsletter email alignment, the decided HMAC-SHA256 signed unsubscribe mechanism, affirmative consent without double opt-in, CONTEXT.md naming, and Router Link navigation, each with a reason or source decision; rejected alternatives remain in Non-goals and Decisions. Risks lines 103-107 cover legacy collection naming, forgeable unsubscribe abuse with HMAC/constant-time/generic-response mitigations, secret rotation invalidating old links, E2E breakage, flag-gated routes, and stale success state. Rollback line 108 is explicit. Round-2 F1 mechanism, scope, and open-question requirements remain resolved."
+    },
+    {
+      "id": "spec-questions",
+      "status": "pass",
+      "evidence": "Open questions line 99 says none are blocking. The brief's open items are settled in Decisions: primary audience competitive players (line 86), headline tools Card Search, Deck Legality Check, and Deck Workshop with Deck Audit out (line 87), static cards/no live previews (line 88), existing Firestore waitlist storage (line 90), email alignment and unsubscribe scope (line 91), signed-link unsubscribe mechanism (line 92), affirmative consent without double opt-in (line 93), and current surface naming (line 94). Remaining token helper placement, timestamp encoding, and copy/spacing polish are implementation or plan details, not unresolved product intent."
+    },
+    {
+      "id": "spec-consistency",
+      "status": "pass",
+      "evidence": "The spec is internally consistent and matches the brief and accepted decisions. Requirement 18, Decision line 92, Risk lines 104, and AC line 69 agree on signed /newsletter/unsubscribe?token=... links, HMAC-SHA256 with NEWSLETTER_UNSUBSCRIBE_SECRET shared by Cloud Run and CLI, isWaitlisted: false plus unsubscribedAt on the existing waitlist doc, and listWaitlistEmails filtering isWaitlisted == true. Requirement 17 and AC lines 67-69 match on Dojo Dispatch branding, no waitlist/early-access CTA, per-recipient signed unsubscribe URL, and automated template/subject tests. Requirement 11 matches AC lines 63 and 70 and current infra/web.ts (no MailerSend env) and apps/web/package.json (no @pokedojo/email dependency). Requirement 10 matches existing addToWaitlist/listWaitlistEmails and scripts/send-newsletter.mts. Round-1 F5 and round-2 F2 remain fixed."
+    },
+    {
+      "id": "spec-implementation",
+      "status": "pass",
+      "evidence": "Implementation constraints stay at requirement level: existing Firestore collection, no apps/web @pokedojo/email dependency, no MailerSend contacts/list client or new MailerSend secrets, Effect Schema validation, @pokedojo/ui primitives with semantic tokens, Router Link navigation, and the approved signed-token security behavior. Module interfaces, shared token helper location, token encoding details, and tests remain for write-plan per AGENTS.md Spec First. No work beyond the problem is prescribed."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter is title, status: draft, date: 2026-12-19 for a new pre-H2 spec. No shipped or superseded dated record was rewritten. Working-tree changes to CONTEXT.md are only lines 101 and 230 (React Router v7 to v8) and docs/INDEX.md matches the brief's current-state updates; both were verified by git diff. Unrelated opencode.json modification is not referenced by the artifact. Existing spec reports for this key are rounds 1-3 only, so this round 4 report follows the round-3 revise result and does not overwrite an earlier round."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Where the shared HMAC sign/verify helper lives and how newline/encoding details are fixed are left to write-plan; requirement 11 forbids an apps/web dependency on @pokedojo/email, and CONTEXT.md package rules restrict packages/logic (zero side effects, no env vars/FS), packages/db (DB operations only), and packages/types (schemas only). The plan must define the token format, helper placement, constant-time verification, and a test where a CLI-generated token verifies in the web unsubscribe route under NEWSLETTER_UNSUBSCRIBE_SECRET.",
+      "impact": "medium",
+      "validation": "Write-plan records the token contract and the cross-package test before implementation."
+    },
+    {
+      "text": "The Firestore waitlist collection is environment-scoped (COLLECTION_SCOPES.waitlist = 'scoped' in packages/db/src/collections.ts) and keyed by the lowercased email. Verifying a real homepage signup with scripts/send-newsletter.mts --dry-run needs the matching POKEDOJO_ENV context or an emulator test.",
+      "impact": "low",
+      "validation": "Run the dry-run or emulator test with matching POKEDOJO_ENV and confirm the unsubscribe update removes the address from listWaitlistEmails."
+    },
+    {
+      "text": "All 13 current article files include publishedAt frontmatter, so descending sort and capped previews are well-defined; missing publishedAt currently defaults to an empty string in ArticleFrontmatterSchema.",
+      "impact": "low",
+      "validation": "Add a route/loader test for ordering and the empty article list."
+    },
+    {
+      "text": "NEWSLETTER_UNSUBSCRIBE_SECRET for the CLI is local environment configuration rather than a tracked infrastructure file; only infra/web.ts is in-repo Cloud Run wiring.",
+      "impact": "low",
+      "validation": "Document the CLI env and rotation step in the plan and confirm both web and CLI read the same secret value."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "The spec, brief, discovery, CONTEXT.md, docs/INDEX.md, AGENTS.md, ui-guidelines.md, cited repo source, tests, infra, prior round-1 through round-3 reports, and git diff were checked on 2026-12-19. Round-3 findings F1 and F2 were verified fixed against the current artifact text and repo facts. Live production HTTP behavior and external MailerSend behavior were not re-exercised in this round; the findings concern spec content and acceptance-criteria coverage.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 4,
+    "challenge.findings": 0,
+    "challenge.checks.pass": 10,
+    "challenge.checks.fail": 0,
+    "challenge.checks.not_run": 0,
+    "challenge.consecutive_revise_rounds": 0,
+    "spec.requirements": 18,
+    "spec.acceptance_criteria": 20,
+    "spec.decisions": 10
+  }
+}

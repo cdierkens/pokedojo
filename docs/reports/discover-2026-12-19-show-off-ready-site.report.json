@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "skill": "discover",
+  "skillVersion": "40ab0f5adf164df4857c231e502c61ed61f2b6badd05bb3037207b5e3dce7f70",
+  "subject": "docs/discoveries/2026-12-19-show-off-ready-site.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "repo-context",
+      "status": "pass",
+      "evidence": "Read CONTEXT.md, AGENTS.md, docs/INDEX.md, docs/agents/README.md, docs/agents/issue-tracker.md, market research, business plan, recent specs, routes, and feature flags. No prior docs/discoveries/ existed."
+    },
+    {
+      "id": "issue-scan",
+      "status": "pass",
+      "evidence": "gh issue list and gh pr list succeeded. Reviewed open issues #110, #113, #12, #440 and related history; no open PRs cover the candidates."
+    },
+    {
+      "id": "pattern-matching",
+      "status": "pass",
+      "evidence": "Audited 5 live public comparables on 2026-12-19: limitlessstcg.com, justinbasil.com, trainingcourt.app, fullbench.gg, ptcgtools.com. PokemonCard.io returned 403 and was not audited."
+    },
+    {
+      "id": "evidence",
+      "status": "pass",
+      "evidence": "Source paths, live HTTP status checks, visible production text, git history, and issue bodies support every ranked candidate. No site analytics or owner-gated showcase view were available."
+    },
+    {
+      "id": "ranking",
+      "status": "pass",
+      "evidence": "Five candidates ranked by impact, confidence, effort, and risk, with the main tradeoff and what would change each ranking stated."
+    },
+    {
+      "id": "artifact",
+      "status": "pass",
+      "evidence": "Wrote docs/discoveries/2026-12-19-show-off-ready-site.md with required sections and status: draft, and docs/reports/discover-2026-12-19-show-off-ready-site.report.json."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "summary": "The live homepage advertises the Archive + future Dojo and a waitlist, and never mentions the live Toolbelt.",
+      "evidence": "Live https://pokedojo.pro/ shows 'Interactive training coming soon.' and only Articles/Glossary CTAs; grep for toolbelt in apps/web/app/routes/_index.tsx returns zero matches. /toolbelt, /toolbelt/card-search, and /toolbelt/workshop return 200.",
+      "location": "apps/web/app/routes/_index.tsx"
+    },
+    {
+      "id": "F2",
+      "severity": "high",
+      "summary": "Pasting a battle log, a named crown jewel, requires creating a deck and toggling a form several clicks deep.",
+      "evidence": "Home -> Toolbelt nav -> Deck Workshop -> create deck -> deck page -> Add game toggle -> AddGameForm paste box. Form is behind showAddGame state in the deck route.",
+      "location": "apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "Deck Identity Radar is built but returns 404 in production because the deck-radar flag defaults off.",
+      "evidence": "Live /toolbelt/deck-audit returns 404; deck-radar defaultVariant is off and isEnabled only forces true in local/dev contexts. Issue #440 notes one axis always scores zero.",
+      "location": "apps/web/app/lib/feature-flags.server.ts"
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "summary": "Sitemap and llms.txt advertise dead routes and omit the two live card search and workshop tools.",
+      "evidence": "sitemap.xml.ts and llms.txt.ts include /toolbelt/deck-audit but omit /toolbelt/card-search and /toolbelt/workshop; sitemap also includes /dojo and /gyms. Live /toolbelt/card-search and /toolbelt/workshop return 200; /toolbelt/deck-audit, /dojo, and /gyms return 404.",
+      "location": "apps/web/app/routes/sitemap[.]xml.ts"
+    },
+    {
+      "id": "F5",
+      "severity": "medium",
+      "summary": "Content has zero links into the Toolbelt.",
+      "evidence": "grep -rn \"/toolbelt\" apps/web/app/content | wc -l returned 0 across 55 content files.",
+      "location": "apps/web/app/content"
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "summary": "The existing /showcase technical tour is owner-gated, hidden from nav, and 404 to the public.",
+      "evidence": "Spec says owner-gated and hidden from nav; route checks SHOWCASE_OWNER_EMAIL and throws 404; live /showcase returns 404.",
+      "location": "apps/web/app/routes/showcase.tsx"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The show-off goal is primarily about the player-facing public site, with a technical-partner tour as a secondary possibility.",
+      "impact": "medium",
+      "validation": "H1 selection conversation or analytics showing intended audience."
+    },
+    {
+      "text": "The deck-radar flag is stale rather than an intentional quality hold.",
+      "impact": "medium",
+      "validation": "PR history and a smoke test of Deck Audit on representative Standard decks."
+    },
+    {
+      "text": "Waitlist capture may or may not still be desired now that free tools are live.",
+      "impact": "low",
+      "validation": "Ask Chris during H1."
+    }
+  ],
+  "openQuestions": [
+    "Who is the primary show-off audience: competitive players, technical partners, or both?",
+    "Is Deck Identity Radar intentionally held back from production, or is the flag stale?",
+    "Should the home page keep the waitlist/email capture, or drop it in favor of live tools?",
+    "Should any part of /showcase be public, and which internal details must stay hidden?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Live production checks, source reads, issue history, and five comparable sites were audited on 2026-12-19. No usage analytics were queried, the owner-authenticated /showcase view was not verified, and the reason the deck-radar flag is off is unknown.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "H1 focus selection",
+      "open questions on show-off audience and Deck Audit hold reason"
+    ]
+  },
+  "metrics": {
+    "discover.candidates": 5,
+    "discover.comparables": 5,
+    "discover.findings": 6,
+    "discover.open_questions": 4
+  }
+}

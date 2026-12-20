@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "0616ca014ef5f991d51c6d1026412a5370c40085b1c9d508a3773a5f82fc4720",
+  "subject": "docs/briefs/2026-12-19-public-homepage-refresh.md",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "brief-discovery",
+      "status": "pass",
+      "evidence": "The brief selects docs/discoveries/2026-12-19-show-off-ready-site.md candidate 1, matching the discovery's Selection section (Chris, 2026-12-19, candidate 1) and status active. Its problem, outcome, and scope stay within the homepage rebuild candidate; no other candidate is silently pulled in."
+    },
+    {
+      "id": "brief-citations",
+      "status": "fail",
+      "evidence": "F1: line 21 still cites apps/web/app/routes/articles._index.tsx:36-50 for the publishedAt sort contrast, but the .sort call is at line 56; evidence #7 was corrected to 42-56, line 21 was not. F2: line 65 cites CONTEXT.md alongside AGENTS.md for 'apps/web is React Router v8 SSR', but CONTEXT.md:101 and :230 still say React Router v7. The other round-1 citation fixes are present: webSiteJsonLd, root.tsx:94-114 includes NotificationArea at 114, and the old INDEX Card Search wording is corrected to post-launch."
+    },
+    {
+      "id": "brief-current-state",
+      "status": "pass",
+      "evidence": "Verified against current source, live site, git, and GitHub on 2026-12-19: live routes return 200 for /, /articles, /academy, /newsletter, /toolbelt, /toolbelt/deck-check, /toolbelt/card-search, /toolbelt/workshop and 404 for /toolbelt/deck-audit, /dojo, /gyms, /showcase; live home and toolbelt text match _index.tsx and toolbelt._index.tsx; sitemap includes /newsletter/2026-12-17; 13 MDX articles; Academy chapters 11/7/7; _index.tsx history ends at 1a5bee34 (2026-08-30) and 13e8792d (2026-08-21); local main is de3c2526; issues #2/#65/#98 closed and #12/#110/#113/#440/#511 open with matching labels; docs/INDEX.md diff matches every bullet in Current-state doc updates; no Loops.so code; newsletter routes are read-only and infra/web.ts:7 states MailerSend is CLI-only. The stale CONTEXT.md v7 wording is recorded under brief-citations F2."
+    },
+    {
+      "id": "brief-constraints",
+      "status": "pass",
+      "evidence": "Verified callers and constraints: feature flags default academy/card-search/tracker-sync on and deck-radar/dojo off with dev/local override (apps/web/app/lib/feature-flags.server.ts:5-11,35-38,48-63); root layout wraps / (apps/web/app/root.tsx:94-114); WaitlistForm is used only by _index.tsx and its test; e2e brand.spec.ts asserts the waitlist form and account.spec.ts also loads /; CI deploy-web needs unit-test and e2e-test (.github/workflows/ci.yml:219-255); no newsletter subscribe action exists and Card Search has no sample-results endpoint; waitlist data stays in Firestore. The brief now names the missing subscribe action and read-only newsletter routes as scope dependencies."
+    },
+    {
+      "id": "brief-contradictions",
+      "status": "pass",
+      "evidence": "The brief's surface mapping now matches CONTEXT.md:9-29 (Archive areas split into Academy guides/glossary and The Dispatch articles/newsletter, alongside Toolbelt and future Dojo). Deck Audit is kept out of the homepage because deck-radar defaults off and returns 404 live, consistent with discovery candidate 4. No remaining self-contradiction or unnamed conflict with a linked spec or accepted decision was found."
+    },
+    {
+      "id": "brief-glossary",
+      "status": "pass",
+      "evidence": "Terms align with CONTEXT.md and the updated docs/INDEX.md: The Academy (guides plus glossary), The Dispatch (articles plus newsletter archive), The Toolbelt, The Dojo, Workshop, Deck Legality Check/Deck Health Audit, waitlist. The legacy Archive is no longer presented as the canonical label and is mapped to the actual current surfaces without introducing a duplicate term."
+    },
+    {
+      "id": "brief-durable",
+      "status": "pass",
+      "evidence": "The brief states no durable change and routes future surface renames or retirements to H5. The docs/INDEX.md terminology table was reconciled to the already-accepted CONTEXT.md product surfaces (Academy and Dispatch replace Archive), while CONTEXT.md and ADRs were not edited. No accepted decision, architecture rule, or glossary change is silently applied."
+    },
+    {
+      "id": "brief-status",
+      "status": "pass",
+      "evidence": "Brief frontmatter is status: draft and date: 2026-12-19. The discovery is a new 2026-12-19 record with status: active and an appended Selection section. docs/INDEX.md is a current-state doc updated in place; no shipped or superseded dated record was rewritten."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "summary": "The line-21 citation for the Articles index sort still points at apps/web/app/routes/articles._index.tsx:36-50, but the publishedAt .sort call is at line 56; this is the surviving part of round-1 F4. Trigger: brief line 21 says 'Unlike the Articles index, it does not sort by publishedAt (`apps/web/app/routes/articles._index.tsx:36-50`)' while the sort is at articles._index.tsx:56 and evidence #7 was already corrected to 42-56. Consequence: the contrast citation does not resolve to the sorting fact, leaving a known round-1 citation defect in the brief and slowing verification. Fix direction: change the line-21 citation to 42-56 (or 42-57) to match evidence #7.",
+      "evidence": "apps/web/app/routes/articles._index.tsx:42-56 (.sort at line 56); docs/briefs/2026-12-19-public-homepage-refresh.md:21,36; docs/reports/challenge-artifact-brief-2026-12-19-public-homepage-refresh-round-1.report.json F4.",
+      "location": "docs/briefs/2026-12-19-public-homepage-refresh.md (Problem and current state line 21; Verified evidence #7 line 36)"
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "summary": "The brief cites CONTEXT.md alongside AGENTS.md for 'apps/web is React Router v8 SSR', but CONTEXT.md still says React Router v7 in two places and the Current-state doc updates section does not note that residual stale reference. Trigger: brief line 65 attaches (AGENTS.md, CONTEXT.md) to the React Router v8 statement, while CONTEXT.md:101 and :230 read 'React Router v7 SSR'. Consequence: a spec reader checking the cited source sees a version conflict and may treat the citation as unreliable or reintroduce v7 wording, even though docs/INDEX.md was updated to v8. Fix direction: cite AGENTS.md/version-baseline for v8 and note CONTEXT.md's stale v7 references as an out-of-scope follow-up, or drop CONTEXT.md from that citation.",
+      "evidence": "CONTEXT.md:101,230 ('React Router v7'); AGENTS.md Version Baseline (React Router 8.3.1); docs/briefs/2026-12-19-public-homepage-refresh.md:65,82-98; docs/INDEX.md:22,34,185.",
+      "location": "docs/briefs/2026-12-19-public-homepage-refresh.md (Constraints and accepted decisions line 65; Current-state doc updates lines 82-98)"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Live production state was checked on 2026-12-19 by HTTP status and page text; the deployed image SHA was not matched to local main de3c2526, as the brief also acknowledges.",
+      "impact": "low",
+      "validation": "Compare the deployed Cloud Run image SHA with de3c2526 if a spec depends on exact deployment parity."
+    },
+    {
+      "text": "The five comparable-site observations recorded in the discovery are accepted as dated inputs and were not re-audited.",
+      "impact": "low",
+      "validation": "Re-check comparables if they become concrete design requirements."
+    },
+    {
+      "text": "Analytics and the owner-authenticated /showcase view remain unverified and are treated as acknowledged unknowns rather than defects.",
+      "impact": "low",
+      "validation": "Provide analytics or authenticated showcase evidence if the spec depends on them."
+    }
+  ],
+  "openQuestions": [
+    "Blocking: Should the new homepage keep the waitlist email form (writes to Firestore waitlist), replace it with a newsletter signup (which needs a new subscribe action and does not exist today), or drop the form? (The brief says this blocks final copy and action wiring.)",
+    "Who is the primary show-off audience: competitive players, technical partners, or both?",
+    "Which live tools should be headlined? Deck Audit remains 404 while deck-radar is off in production.",
+    "Should the homepage show live data previews (sample search, latest newsletter, meta snapshot), or static feature cards with links?",
+    "Should the stale React Router v7 references in CONTEXT.md be reconciled separately from the docs/INDEX.md update?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "All checklist items were evaluated against current files, live HTTP checks, git state, and GitHub issue states on 2026-12-19; the two remaining findings are directly verified citation defects. External comparables, analytics, the owner-authenticated /showcase view, and the deployed image SHA were not independently verified and are acknowledged in the brief.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "challenge-round-cap: round 2 would be a second consecutive revise (round 1 outcome partial), so the challenge stops for a human decision",
+      "blocking-open-question: waitlist versus newsletter signup blocks final copy and action wiring",
+      "unresolved questions on show-off audience, tool headlining, live previews, and CONTEXT.md version wording"
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.findings": 2,
+    "challenge.checks": 8,
+    "challenge.checks_failed": 1,
+    "challenge.consecutive_revise_rounds": 2
+  }
+}

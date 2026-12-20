@@ -98,6 +98,20 @@ describe("useAuth", () => {
     });
   });
 
+  it("falls back to anonymous status when anonymous sign-in fails", async () => {
+    vi.mocked(ensureUser).mockRejectedValueOnce(new Error("offline"));
+    const { result } = renderHook(() => useAuth());
+    const subscriber = vi.mocked(onAuthStateChanged).mock.calls[0][1];
+    await act(async () => {
+      if (typeof subscriber === "function") subscriber(null);
+    });
+
+    await waitFor(() => {
+      expect(result.current.error?.message).toBe("anonymous sign-in failed");
+    });
+    expect(result.current.status).toBe("anonymous");
+  });
+
   it("reports anonymous status for an anonymous user", async () => {
     const { result } = renderHook(() => useAuth());
     const subscriber = vi.mocked(onAuthStateChanged).mock.calls[0][1];

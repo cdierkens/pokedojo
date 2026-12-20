@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "0616ca014ef5f991d51c6d1026412a5370c40085b1c9d508a3773a5f82fc4720",
+  "subject": "docs/briefs/2026-12-19-public-homepage-refresh.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "brief-discovery",
+      "status": "pass",
+      "evidence": "The brief selects docs/discoveries/2026-12-19-show-off-ready-site.md candidate 1, matches the discovery's Selection section (Chris, 2026-12-19, candidate 1), and stays within the homepage rebuild candidate without dropping or broadening it. Discovery is status active and records the selection."
+    },
+    {
+      "id": "brief-citations",
+      "status": "fail",
+      "evidence": "F4: apps/web/app/routes/articles._index.tsx:36-50 is cited for sorting by publishedAt but the .sort call is at line 56; the brief names websiteJsonLd() while the export is webSiteJsonLd (apps/web/app/routes/_index.tsx:15,91); root.tsx:94-113 omits NotificationArea at line 114; the old docs/INDEX.md listed Card Search under Post-Launch, not launch work."
+    },
+    {
+      "id": "brief-current-state",
+      "status": "fail",
+      "evidence": "F1: The updated docs/INDEX.md still lists closed issue #2 as open/ready-for-agent (line 194), omits #110/#113/#440 from Open Issues, keeps the two-tier Archive/Dojo model (lines 12-14, 234), says React Router v7 (lines 20, 32, 183), and says Loops.so waitlist/email delivery (lines 55, 214) although code has no Loops.so integration and MailerSend is CLI-only (infra/web.ts:7). F5: account.spec.ts also loads and asserts on '/'. F6: Deck Audit tracking cites #440 but omits #12 and mislabels #440 as the tracking issue. Live HTTP checks and source facts the brief states otherwise matched on 2026-12-19."
+    },
+    {
+      "id": "brief-constraints",
+      "status": "fail",
+      "evidence": "F3: The open question offers a newsletter signup replacement, but apps/web has no newsletter subscribe route or action (apps/web/app/routes/newsletter._index.tsx is read-only), the only email POST action is _index.tsx's waitlist action writing Firestore (packages/db/src/firestore.ts:53-75), and MailerSend is used only by the CLI send script (infra/web.ts:7). The missing endpoint/integration is not named as a scope or effort dependency."
+    },
+    {
+      "id": "brief-contradictions",
+      "status": "fail",
+      "evidence": "F2: The brief equates the legacy Archive surface with Academy, while CONTEXT.md:13-15,29 defines Academy as guides plus glossary and The Dispatch as the product-surface name for Articles plus Newsletter; the legacy Archive covered glossary, articles, and newsletter. The brief does not name this surface-mapping conflict."
+    },
+    {
+      "id": "brief-glossary",
+      "status": "fail",
+      "evidence": "F2: 'The Archive' remains listed as canonical terminology in docs/INDEX.md:234, and CONTEXT.md uses Academy, The Dispatch, Articles, Newsletter, and Toolbelt with distinct meanings. Calling the old Archive surface Academy conflicts with the domain language and risks labeling article and newsletter content as Academy."
+    },
+    {
+      "id": "brief-durable",
+      "status": "fail",
+      "evidence": "F2: The brief states no glossary or durable change, but it proposes removing 'The Archive' from the public homepage while docs/INDEX.md:234 still declares it canonical. Retiring or redefining a canonical term is not routed to H5 and is not reconciled in the updated INDEX terminology table."
+    },
+    {
+      "id": "brief-status",
+      "status": "pass",
+      "evidence": "Brief frontmatter has status: draft and date: 2026-12-19; discovery is a new 2026-12-19 record with Selection appended and status: active. No shipped or superseded dated record was rewritten. docs/INDEX.md is a current-state doc, and its incomplete update is covered under brief-current-state."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "The brief says docs/INDEX.md was refreshed in place and verified issue #2 is closed, but the edited INDEX still lists #2 as an open ready-for-agent issue, omits the open issues the brief cites (#110, #113, #440), and keeps other stale facts (two-tier Archive/Dojo model, React Router v7, Loops.so waitlist/email delivery). Trigger: docs/INDEX.md:194 lists #2 open while gh issue view 2 reports CLOSED; docs/INDEX.md:55,214 reference Loops.so but no code uses it; infra/web.ts:7 says MailerSend is CLI-only. Consequence: the repo's stated single source of truth contradicts the brief's evidence and can send the spec back to stale facts. Fix direction: update the Open Issues table and stale product/version/email rows, or explicitly list remaining stale items as out of scope, and do not describe INDEX as fully refreshed until they are reconciled.",
+      "evidence": "gh issue view 2 -> state CLOSED; gh issue view 110/113/440 -> OPEN; docs/INDEX.md:12-20,55,183,190-197,214,225-235; git diff -- docs/INDEX.md; grep shows no Loops.so code references; infra/web.ts:7; packages/db/src/firestore.ts:53-75.",
+      "location": "docs/briefs/2026-12-19-public-homepage-refresh.md (Verified evidence #14-15; Current-state doc updates)"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "The brief proposes replacing 'The Archive' copy with Academy and declares no glossary or H5 change, while docs/INDEX.md:234 still lists 'The Archive' as canonical terminology and CONTEXT.md:13-15,29 defines Academy as guides plus glossary and The Dispatch as the product surface for Articles plus Newsletter. The brief's statement that nav and CONTEXT.md call 'that surface' Academy conflates the legacy Archive (glossary, articles, newsletter) with Academy alone. Consequence: spec copy may mislabel Articles/Newsletter as Academy, and the brief silently retires a canonical term without the H5 route. Fix direction: map each old Archive area to Academy (guides/glossary), Articles, and Newsletter (The Dispatch), and either route retirement of 'The Archive' to H5 or explicitly reconcile and correct the INDEX terminology row.",
+      "evidence": "CONTEXT.md:9-29 (Product Surfaces and Navigation Model); docs/INDEX.md:234; docs/superpowers/specs/2026-05-19-pokedojo-mvp-design.md:1,14-18; docs/briefs/2026-12-19-public-homepage-refresh.md:17,93.",
+      "location": "docs/briefs/2026-12-19-public-homepage-refresh.md (Problem and current state line 17; Durable changes line 93)"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "The open question offers replacing the waitlist with a newsletter signup, but apps/web has no newsletter subscribe route or action, the homepage waitlist action writes only to Firestore, and MailerSend is CLI-only; no Loops.so integration exists despite INDEX wording. Trigger: newsletter._index.tsx has only a loader and no action; _index.tsx is the only email POST action; infra/web.ts:7 documents MailerSend as CLI-only. Consequence: if the spec picks newsletter signup, it adds a new action and external-service integration beyond swapping form UI, and the stated effort is understated. Fix direction: name the missing subscribe endpoint/service and stale Loops.so references, and either scope/cost the new work or remove newsletter signup from the near-term options.",
+      "evidence": "apps/web/app/routes/newsletter._index.tsx (loader only, no action); apps/web/app/routes/_index.tsx:21-42; packages/db/src/firestore.ts:53-75; infra/web.ts:7; grep for Loops.so returns only docs/INDEX.md and old design/plan text.",
+      "location": "docs/briefs/2026-12-19-public-homepage-refresh.md (Unknowns line 71; Open questions line 97)"
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "summary": "Several citations or symbols do not resolve exactly to the asserted fact: apps/web/app/routes/articles._index.tsx:36-50 is cited for sorting by publishedAt but the .sort call is at line 56; line 23 calls the homepage JSON-LD helper websiteJsonLd() while the export is webSiteJsonLd (imported at _index.tsx:15, rendered at :91); root.tsx:94-113 is cited for the notification area but NotificationArea is at line 114; and line 43 says old INDEX listed building Card Search as launch work when it was under Post-Launch. Consequence: verification is slower and citations look unreliable. Fix direction: correct line ranges, symbol names, and the launch/post-launch paraphrase.",
+      "evidence": "apps/web/app/routes/articles._index.tsx:42-56; apps/web/app/routes/_index.tsx:15,91; apps/web/app/lib/structured-data.ts:14,57; apps/web/app/root.tsx:94-114; git show HEAD:docs/INDEX.md lines 44-65,190-220.",
+      "location": "docs/briefs/2026-12-19-public-homepage-refresh.md (lines 21, 23, 43, 49; Verified evidence #7, #10, #14)"
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "summary": "Verified evidence #9 says apps/web/tests/e2e/brand.spec.ts is the only test asserting home-page behavior, but apps/web/tests/e2e/account.spec.ts also navigates to '/' at lines 5 and 21 and asserts the header Sign in link is visible there. Consequence: a home render regression can fail account.spec.ts too and coverage ownership is misstated. Fix direction: narrow the claim to landing-page content/waitlist behavior and note that account.spec.ts also depends on '/' rendering.",
+      "evidence": "apps/web/tests/e2e/account.spec.ts:5-12,21-26; apps/web/tests/e2e/brand.spec.ts:3-13; apps/web/playwright.config.ts content project runs all non-workshop specs.",
+      "location": "docs/briefs/2026-12-19-public-homepage-refresh.md (Verified evidence #9, line 38)"
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "summary": "Constraint line 60 says 'Deck Audit is tracked as discovery candidate 4 and open issue #440', but discovery candidate 4 also cites open issue #12 (PRD: Deck Health Auditor), and issue #440 is specifically the consistency-setup axis bug, not the feature tracker. Consequence: the spec may understate prior art and the Deck Audit release risks. Fix direction: cite both #12 and #440 and clarify that #440 is an open quality bug while the feature remains flag-gated and out of scope for the homepage refresh.",
+      "evidence": "gh issue view 440 -> 'feat(deck-audit): map card functions onto the consistency-setup axis'; gh issue view 12 -> open PRD Deck Health Auditor; docs/discoveries/2026-12-19-show-off-ready-site.md:139,172.",
+      "location": "docs/briefs/2026-12-19-public-homepage-refresh.md (Constraints and accepted decisions line 60)"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The five comparable-site observations in the discovery are accepted as recorded on 2026-12-19; external pages were not re-audited in this challenge.",
+      "impact": "low",
+      "validation": "Recheck the comparables if their homepage patterns become design requirements."
+    },
+    {
+      "text": "Production feature state was inferred from live 200/404 responses and the flag defaults; the deployed commit was not independently confirmed against local main de3c2526.",
+      "impact": "low",
+      "validation": "Compare the deployed Cloud Run image SHA with de3c2526 and confirm live flags."
+    },
+    {
+      "text": "The brief's statement that no analytics were queried and the owner-authenticated /showcase view was not verified is taken as an acknowledged unknown, not a defect.",
+      "impact": "low",
+      "validation": "Provide analytics or authenticated showcase evidence if the spec depends on them."
+    }
+  ],
+  "openQuestions": [
+    "Blocking: Should the new homepage keep the waitlist email form, replace it with a newsletter signup, or drop the form? (The brief says this blocks final copy and action wiring; no newsletter subscribe endpoint exists today.)",
+    "Who is the primary show-off audience: competitive players, technical partners, or both?",
+    "Which live tools should be headlined? Confirm Deck Audit stays out while deck-radar is off in production.",
+    "Should the homepage show live data previews or static feature cards with links?",
+    "How should retirement of 'The Archive' be reconciled with docs/INDEX.md canonical terminology and any required H5 decision?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "All cited repo files, git state, issue states, and live production routes were checked on 2026-12-19, and multiple citation and current-state defects were confirmed. External comparable homepages, analytics, the deployed image SHA, and the owner-authenticated /showcase view were not independently verified.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "blocking-open-question: waitlist versus newsletter signup blocks final copy and action wiring",
+      "unresolved product questions on show-off audience, tool headlining, live previews, and Archive terminology"
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.findings": 6,
+    "challenge.checks": 8,
+    "challenge.checks_failed": 6
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "675514f21b58ac838dfe9f387ffac57fde9b66bdcd88a46e85635f2d1fc30f78",
+  "subject": "Inline ticket drafts for docs/specs/2026-12-19-public-homepage-refresh.md (3 revised drafts in dependency order T1 -> T3, T2 parallel to T1; round 2)",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "tickets-vertical",
+      "status": "pass",
+      "evidence": "Each draft delivers one independently observable end-to-end outcome: T1 ships the refreshed live-product homepage main content, sorted article previews, metadata/JSON-LD, and updated E2E; T2 ships Dojo Dispatch email alignment plus the signed GET read-only / POST mutating unsubscribe flow through Firestore, CLI, and web infrastructure; T3 ships the homepage newsletter signup form/action on the existing Firestore waitlist collection plus current-state index updates. T2 spans several packages but all pieces serve the single user-visible unsubscribe/email outcome rather than being a horizontal layer. Matches plan slices 1-3 (docs/plans/2026-12-19-public-homepage-refresh.md lines 66-96)."
+    },
+    {
+      "id": "tickets-criteria",
+      "status": "pass",
+      "evidence": "All acceptance criteria are testable and trace to spec requirements 1-18 and AC lines 53-72. Round-1 F1 fixed: T1 AC 1 names exact feature-card paths (/toolbelt/card-search, /toolbelt/deck-check, /toolbelt/workshop), AC 2 names hero /toolbelt and /academy, AC 4 names surface links (/academy, /articles, /newsletter, /toolbelt) and forbidden hrefs (/toolbelt/deck-audit, /dojo, /gyms, plus the live 'Deck Health Audit' label). F2 fixed: T1 AC 6 requires keyboard-reachable real links with visible focus states and Verification adds tab/focus checks across hero, tool cards, surface links, and article cards (spec req 14, AC line 64). F4 fixed: T2 What to build and AC 1 explicitly own trim+lowercase normalization for the existing Firestore waitlist write path, token encode/verify, and unsubscribe lookup, with tests for whitespace/uppercase, legacy ids, duplicates, and environment mismatch; T3 AC 2 reuses Ticket 2's shared normalization. F5 fixed: T1 AC 7 requires canonical URL, type: 'website', valid WebSite/Organization JSON-LD with a live-tools description, and structured-data tests. F6 fixed: T2 AC 3-7 require the shared CLI-to-web token fixture, GET no-write, POST legacy/duplicate updates excluding the address from listWaitlistEmails and next send, benign invalid/tampered/already/missing/env-mismatch pages, email template/CLI subject assertions with per-recipient signed unsubscribe URLs, and per-recipient bulk payload tests; T3 AC 3 and 6 require signup copy/DOM assertions, main-scoped brand E2E, state tests, and account E2E."
+    },
+    {
+      "id": "tickets-coverage",
+      "status": "pass",
+      "evidence": "All 18 spec requirements and 20 acceptance criteria map without gaps or overlapping ownership: T1 covers req 1-6 and 13-15; T2 covers req 10-11 and 16-18 (plus normalization-safe waitlist write handling from plan lines 35 and 80); T3 covers req 7-9, 12, 14, 16 and the plan Slice 3 docs updates. Round-1 F2, F4, and F6 coverage gaps are closed. The three plan slices map one-to-one to T1-T3 with no duplicated work: T2 owns normalization incidentally required by unsubscribe, T3 owns the signup UI/action that calls it."
+    },
+    {
+      "id": "tickets-dependencies",
+      "status": "pass",
+      "evidence": "Edges match the plan: T1 Blocked by: None (plan Slice 1 line 74); T2 Blocked by: None for coding with deployment/sending blocked until a human provisions NEWSLETTER_UNSUBSCRIBE_SECRET in Pulumi dev/prod and local CLI environment (plan Slice 2 lines 85-86, risks line 100-102); T3 blocked by Ticket 1 and Ticket 2 (plan Slice 3 line 96). Acyclic, frontier T1 and T2, critical path T1/T2 -> T3. The secret-provisioning precondition is a human prerequisite, not a ticket-to-ticket edge, and is visible in What to build, Blocked by, and Verification."
+    },
+    {
+      "id": "tickets-independent",
+      "status": "pass",
+      "evidence": "With listed blockers cleared, each draft is actionable from the repo and linked spec/plan: T1 has slice 1 scope, exact link targets, test/verification commands, and E2E scope guidance; T2 has slice 2 scope, token/normalization/route/payload contracts, explicit Pulumi dev/prod plus local CLI secret provisioning with 'do not edit .envrc' and stop-before-deploy/send rule, and verification commands; T3 depends only on T1/T2 and names the shared normalization it reuses plus the docs rows to update. No essential context lives only in this conversation. Round-1 F3 is fixed."
+    },
+    {
+      "id": "tickets-scope",
+      "status": "pass",
+      "evidence": "Boundaries match spec non-goals and plan slices: T1 excludes newsletter form/action, email/unsubscribe work, enabling Deck Audit or Dojo, live previews, and unlinked routes; T2 excludes homepage form/action, MailerSend contacts/lists, preferences center, and schema migration; T3 excludes email editing beyond the Dojo Dispatch path, monetization/paywall, analytics, and live previews. Prescribed details (HMAC-SHA256 signed v1 token, trim+lowercase normalization, two-step GET/POST unsubscribe, per-recipient sendBulk payload, NEWSLETTER_UNSUBSCRIBE_SECRET wiring) are spec/plan decisions and observable contract boundaries, not gratuitous internals or file paths. Guardrails for no @pokedojo/email in web, no contacts/list client, and no new MailerSend secrets are explicit."
+    },
+    {
+      "id": "tickets-template",
+      "status": "pass",
+      "evidence": "Each draft includes a short action-oriented title, Spec and plan paths with plan slice title, What to build, testable Acceptance criteria, Verification, Blocked by, and Out of scope. No implementation file paths, code snippets, or prescriptive internals beyond spec/plan contract terms; no draft claims issues were created or presumes approval beyond the drafts. Repo has no .github/ISSUE_TEMPLATE directory, so the split-tickets draft fields apply."
+    },
+    {
+      "id": "tickets-execution",
+      "status": "pass",
+      "evidence": "HITL/AFK turn labels belong to wayfinder tickets in docs/agents/issue-tracker.md lines 46-56, not the split-tickets workflow used here. The only human-only step is the plan-required secret provisioning for NEWSLETTER_UNSUBSCRIBE_SECRET (plan lines 38, 85, 100-102), correctly placed as a precondition and stop point in T2 rather than an unnecessary handoff. Other work is agent-executable with the listed verification commands."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The three supplied inline drafts are the complete revised ticket set; no other ticket drafts or tracker state were supplied.",
+      "impact": "low",
+      "validation": "Read the full draft set in the prompt and confirmed only the round-1 challenge report existed at docs/reports/ before writing round 2."
+    },
+    {
+      "text": "The plan's challenge round 3 pass satisfies the split-tickets prerequisite for slicing; the drafts reuse its slices 1-3.",
+      "impact": "low",
+      "validation": "Verified docs/reports/challenge-artifact-plan-2026-12-19-public-homepage-refresh-round-3.report.json has outcome 'pass' and recommendation 'proceed'; spec and plan frontmatter both have status: active."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Read the revised drafts, docs/specs/2026-12-19-public-homepage-refresh.md, docs/plans/2026-12-19-public-homepage-refresh.md, docs/briefs/2026-12-19-public-homepage-refresh.md, docs/agents/issue-tracker.md, round-1 tickets report, plan round-3 report, split-tickets skill, and cited repo files on 2026-12-19: apps/web/app/routes/_index.tsx, WaitlistForm.tsx, brand.spec.ts, account.spec.ts, toolbelt._index.tsx, structured-data.ts and structured-data.test.ts, docs/INDEX.md; packages/db/src/firestore.ts; packages/email template/render/mailersend/mailersend-live; scripts/send-newsletter.mts; infra/web.ts; apps/web/package.json. No tests, dev server, Firestore, Pulumi, or external services were run; this check concerns ticket/spec/plan alignment and testability verifiable from source.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.findings": 0,
+    "challenge.checks.pass": 8,
+    "challenge.checks.fail": 0,
+    "challenge.checks.not_run": 0,
+    "challenge.consecutive_revise_rounds": 0,
+    "tickets.total": 3,
+    "findings.medium": 0,
+    "findings.low": 0,
+    "findings.high": 0,
+    "findings.critical": 0
+  }
+}

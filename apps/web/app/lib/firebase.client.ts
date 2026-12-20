@@ -48,7 +48,11 @@ export function ensureUser(): Promise<User> {
       () =>
         auth.currentUser ??
         signInAnonymously(auth).then((credential) => credential.user),
-    );
+    )
+    .catch((error: unknown) => {
+      bootstrap = null;
+      return Promise.reject(error);
+    });
   return bootstrap;
 }
 

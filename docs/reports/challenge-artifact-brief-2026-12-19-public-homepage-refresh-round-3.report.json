@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "0616ca014ef5f991d51c6d1026412a5370c40085b1c9d508a3773a5f82fc4720",
+  "subject": "docs/briefs/2026-12-19-public-homepage-refresh.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "brief-discovery",
+      "status": "pass",
+      "evidence": "Selected discovery docs/discoveries/2026-12-19-show-off-ready-site.md matches candidate 1 ('Rebuild the public homepage around what actually ships'); its Selection section records Chris on 2026-12-19 and its status is active. The brief stays within the homepage rebuild candidate and records the waitlist-to-newsletter decision as a Chris 2026-12-19 constraint with the missing subscribe action and email wiring noted. The stale line 76 contradiction is recorded under brief-contradictions."
+    },
+    {
+      "id": "brief-citations",
+      "status": "pass",
+      "evidence": "Round-2 F1 is fixed: line 21 now cites apps/web/app/routes/articles._index.tsx:42-56 and the .sort call is at line 56, matching evidence #7. Round-2 F2 is fixed: CONTEXT.md:101 and :230 now read React Router v8 and line 66 cites them. Spot-checked citations resolve: _index.tsx ranges 17-25, 21-42, 30-35, 51-80, 61-74, 91-92, 93-130, 132-193, 195-214, 219-227; toolbelt._index.tsx:39-113 and 58-76; feature-flags.server.ts:5-11, 35-38, 48-54, 56-63; root.tsx:94-114 and 129-134; meta.ts buildMeta 14-36; structured-data.js helpers and articles.$slug.tsx:176-186, academy.$guide.$chapter.tsx:111-121; showcase.tsx:41-47; packages/db/src/index.ts:19 and firestore.ts:53-75; infra/web.ts:7; ci.yml:219-256; CONTEXT.md:9-29, 35-67, 91-95, 101, 230; scripts/send-newsletter.mts."
+    },
+    {
+      "id": "brief-current-state",
+      "status": "pass",
+      "evidence": "Re-checked on 2026-12-19: live /, /articles, /academy, /newsletter, /toolbelt, /toolbelt/deck-check, /toolbelt/card-search, /toolbelt/workshop return 200; /toolbelt/deck-audit, /dojo, /gyms, /showcase return 404. Live / shows Academy, Articles, Newsletter, Toolbelt, Archive + Dojo hero, waitlist, and coming-soon Dojo copy; live /toolbelt shows Deck Legality Check, Deck Workshop, Card Search only. apps/web/app/content/articles has 13 MDX files; Academy has 25 chapter files and 11/7/7 GUIDES counts. _index.tsx history ends at 1a5bee34 (2026-08-30) and 13e8792d (2026-08-21); local main is de3c2526; live sitemap includes /newsletter/2026-12-17. GitHub: #2, #65, #98 CLOSED; #12, #110, #113, #440, #511 OPEN with titles and labels matching INDEX. docs/INDEX.md diff matches every Current-state doc updates bullet; CONTEXT.md diff is only v7 to v8 at lines 101 and 230; no Loops.so code exists; newsletter routes are loader-only; infra/web.ts:7 says MailerSend is CLI-only. The line 76 decision contradiction is recorded under brief-contradictions."
+    },
+    {
+      "id": "brief-constraints",
+      "status": "fail",
+      "evidence": "F2: The brief names a missing subscribe action and email-service wiring but omits how newsletter sending works today. scripts/send-newsletter.mts:9,15,80-82 pulls recipients from the Firestore waitlist collection via listWaitlistEmails; packages/email/src/mailersend.ts:7,11 exposes only sendBulk and sendEmail (no contact/list subscription API); apps/web/package.json has no @pokedojo/email dependency; MAILERSEND_API_KEY and MAILERSEND_FROM_EMAIL appear only in scripts/send-newsletter.mts:8,31-43, not in infra/web.ts. Other callers and constraints checked out: flags in feature-flags.server.ts:5-11,35-38,48-64; root.tsx:94-114 wrap /; WaitlistForm is consumed only by _index.tsx and its test; brand.spec.ts asserts the waitlist form and account.spec.ts loads /; deploy-web needs unit-test and e2e-test; no subscribe or unsubscribe action exists in apps/web/app/routes; Card Search has no sample-results endpoint; packages/ui exports the named primitives."
+    },
+    {
+      "id": "brief-contradictions",
+      "status": "fail",
+      "evidence": "F1: line 76 says keeping waitlist email capture is 'undecided' and calls newsletter signup 'out of scope unless separately scoped', contradicting the recorded Chris 2026-12-19 decision at line 65 (replace waitlist form with newsletter signup; this work includes a new subscribe route action and email-service wiring) and line 111 (homepage choice is replacing the waitlist form with newsletter signup). F3: line 107 says 'CONTEXT.md itself is unchanged', contradicting Current-state doc updates lines 99-101 and git diff CONTEXT.md (lines 101 and 230 changed v7 to v8). Remaining surface mapping matches CONTEXT.md:9-29, Deck Audit stays out because deck-radar is off and returns 404, and no other self-contradiction was found."
+    },
+    {
+      "id": "brief-glossary",
+      "status": "pass",
+      "evidence": "Brief terms align with CONTEXT.md and the updated docs/INDEX.md: The Academy (Build, Learn, Play guides plus Glossary), The Dispatch (Articles plus Dojo Dispatch newsletter archive), Toolbelt, Workspace/Workshop, Deck Legality Check and Deck Health Audit as UI labels, waitlist, newsletter. The legacy Archive is mapped to the current surfaces rather than presented as canonical, and no new term duplicates or redefines an existing one."
+    },
+    {
+      "id": "brief-durable",
+      "status": "pass",
+      "evidence": "No durable decision, architecture rule, or glossary change is silently applied. docs/INDEX.md replaced the canonical The Archive row with the already-accepted CONTEXT.md terms The Academy and The Dispatch; the CONTEXT.md diff only corrects stale React Router v7 references at lines 101 and 230 to v8 to match AGENTS.md and docs/agents/version-baseline.md, which is a current-state version fact rather than a durable decision or glossary change. Future surface renames or retirements are routed to H5 at line 107. The false 'CONTEXT.md itself is unchanged' sentence is recorded as F3."
+    },
+    {
+      "id": "brief-status",
+      "status": "pass",
+      "evidence": "Brief frontmatter is title, status: draft, date: 2026-12-19. Discovery docs/discoveries/2026-12-19-show-off-ready-site.md is a new 2026-12-19 record with status: active and an appended Selection section. docs/INDEX.md and CONTEXT.md are current-state docs updated in place; no shipped or superseded dated record was rewritten."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Location: Unknowns line 76 (with conditional framing at lines 64 and 26/56). Trigger: line 76 says 'Whether to keep the waitlist email capture (Firestore) on the new homepage is undecided' and says a newsletter signup 'is out of scope unless separately scoped', contradicting the recorded Chris 2026-12-19 decision at line 65 (replace the waitlist email form with a newsletter signup; this work includes a new subscribe route action and email-service wiring) and line 111 (the homepage choice is replacing the waitlist form with newsletter signup, recorded above). Consequence: a spec author could keep the waitlist or omit the subscribe action and email wiring, changing scope against the resolved decision and causing rework. Fix direction: rewrite Unknowns line 76 to state the decision is resolved and the new subscribe action plus email wiring are in scope, keeping only genuinely unverified items such as existing waitlist counts; tighten line 64 and the conditional wording at lines 26 and 56 to the chosen path.",
+      "evidence": "docs/briefs/2026-12-19-public-homepage-refresh.md:26,56,64-65,76,111; caller-supplied human decision resolving the blocking waitlist question on 2026-12-19.",
+      "location": "docs/briefs/2026-12-19-public-homepage-refresh.md (Unknowns and unverified claims line 76; compare Constraints lines 64-65 and Open questions line 111)"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Location: Callers and Constraints sections, lines 54-56 and 64-65. Trigger: the brief names a missing subscribe action and 'email-service wiring' but omits the existing subscriber-list coupling and the shape of the available email service. scripts/send-newsletter.mts pulls recipients from the Firestore waitlist collection via listWaitlistEmails, packages/email exposes only MailerSend sendBulk/sendEmail with no contact or list subscription method, apps/web has no @pokedojo/email dependency, and MailerSend credentials are only read by the CLI script via .envrc, not wired in infra/web.ts. Consequence: the spec could assume a MailerSend contact-subscribe API exists, or design signup around a list the CLI send script never reads, or conversely assume web email wiring is required when reusing the existing waitlist collection would only need a Firestore subscribe action; any of these causes integration rework. Fix direction: record in Callers and Constraints that the current newsletter send path reads the Firestore waitlist collection through listWaitlistEmails, that packages/email has only send endpoints, and that the list-destination choice determines whether the new subscribe action writes to the existing collection or needs a new contacts/list client, apps/web dependency, and Cloud Run secret wiring; align the 'email-service wiring' scope at line 65 with that choice.",
+      "evidence": "scripts/send-newsletter.mts:3,8-9,15,31-43,80-82,111; packages/email/src/mailersend.ts:5-17 (sendBulk and sendEmail only); packages/email/src/index.ts; apps/web/package.json (no @pokedojo/email); infra/web.ts:7 and no MAILERSEND env in infra; packages/db/src/firestore.ts:36,53-85 (WAITLIST_COLLECTION, addToWaitlist, listWaitlistEmails); docs/briefs/2026-12-19-public-homepage-refresh.md:54-56,64-65,111.",
+      "location": "docs/briefs/2026-12-19-public-homepage-refresh.md (Callers, dependencies, and prior art lines 54-56; Constraints lines 64-65)"
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "summary": "Location: Durable changes line 107, compare Current-state doc updates lines 99-103. Trigger: line 107 says 'CONTEXT.md itself is unchanged', but lines 99-101 say CONTEXT.md was updated in place to correct React Router v7 to v8 at lines 101 and 230, and git diff CONTEXT.md confirms those two lines changed. The same sentence also overstates INDEX terminology reconciliation as covering all four surfaces including The Toolbelt and The Dojo, while docs/INDEX.md's canonical terminology table has Academy and Dispatch rows but no Toolbelt row and leaves the old Dojo definition ('Decision Trainer, tools'). Consequence: reviewers cannot tell whether CONTEXT.md was edited or whether the edit needs H5, and the reconciliation summary misdescribes the INDEX terminology table. Fix direction: state that CONTEXT.md product-surface and glossary sections were untouched and only the stale React Router v7 references at lines 101 and 230 were corrected to v8 to match AGENTS.md and docs/agents/version-baseline.md; describe INDEX terminology as replacing The Archive row with The Academy and The Dispatch, with Toolbelt in the orientation section and the Dojo row unchanged.",
+      "evidence": "git diff CONTEXT.md (only lines 101 and 230, v7 to v8); docs/briefs/2026-12-19-public-homepage-refresh.md:99-103,107; docs/INDEX.md:236-243 (terminology rows list The Academy and The Dispatch, no The Toolbelt row, The Dojo row reads 'Paid interactive tier (Decision Trainer, tools)'); CONTEXT.md:16 (Dojo definition with Techniques, Katas, Belts, Gyms).",
+      "location": "docs/briefs/2026-12-19-public-homepage-refresh.md (Durable changes line 107; Current-state doc updates lines 99-103)"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The decision to replace the homepage waitlist email form with a newsletter signup is taken as the recorded human decision from Chris on 2026-12-19; no separate repo file records it.",
+      "impact": "medium",
+      "validation": "Confirm the decision wording with Chris or record it in a dated doc before the spec fixes list destination and consent details."
+    },
+    {
+      "text": "Production behavior was checked on 2026-12-19 by live HTTP status and page text; the deployed image SHA was not matched to local main de3c2526, as the brief also acknowledges.",
+      "impact": "low",
+      "validation": "Compare the deployed Cloud Run image SHA with de3c2526 if a spec depends on exact deployment parity."
+    },
+    {
+      "text": "The five comparable-site observations in the discovery, analytics usage, and the owner-authenticated /showcase view were not independently re-verified and remain acknowledged unknowns in the brief.",
+      "impact": "low",
+      "validation": "Provide analytics or authenticated showcase evidence if the spec depends on them; re-check comparables if they become design requirements."
+    }
+  ],
+  "openQuestions": [
+    "Newsletter signup integration details remain for the spec: consent copy, list destination (existing Firestore waitlist collection versus a new MailerSend audience/contacts list), unsubscribe handling, and whether the action reuses or adds a Firestore db function or a new MailerSend contacts client.",
+    "Who is the primary show-off audience: competitive players, technical partners, or both?",
+    "Which live tools should be headlined? Card Search, Deck Legality Check, Deck Workshop, Academy, Articles, and Newsletter are confirmed live; Deck Audit returns 404 in production.",
+    "Should the homepage show live data previews (sample search, latest newsletter, meta snapshot) or static feature cards with links?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "All eight brief checklist items were evaluated against current files, live HTTP checks, git state, and GitHub issue states on 2026-12-19. The remaining findings are directly verified artifact contradictions and a verified missing integration dependency. External comparables, analytics, the owner-authenticated /showcase view, and the deployed image SHA were not independently verified and are acknowledged in the brief.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "unresolved questions: show-off audience, tool headlining, live data previews, and newsletter signup integration details (consent, list destination, unsubscribe) remain open for the spec"
+    ]
+  },
+  "metrics": {
+    "challenge.round": 3,
+    "challenge.findings": 3,
+    "challenge.checks": 8,
+    "challenge.checks_passed": 6,
+    "challenge.checks_failed": 2
+  }
+}

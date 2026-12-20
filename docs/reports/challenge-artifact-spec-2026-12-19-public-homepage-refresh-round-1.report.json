@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "0616ca014ef5f991d51c6d1026412a5370c40085b1c9d508a3773a5f82fc4720",
+  "subject": "docs/specs/2026-12-19-public-homepage-refresh.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-problem",
+      "status": "fail",
+      "evidence": "F4: Problem line 11 says Articles are missing from the front door, but apps/web/app/routes/_index.tsx:148-190 and live https://pokedojo.pro/ render three article previews, Browse Articles (/articles), and Explore Glossary (/academy/glossary). The brief records those previews and buttons. The core problem (stale Archive/Dojo and waitlist framing; Toolbelt, Academy guides, and Newsletter absent from the homepage body) is grounded in source and live checks."
+    },
+    {
+      "id": "spec-success",
+      "status": "pass",
+      "evidence": "Goals and success signals (lines 15-20) tie outcomes to observable homepage content, one-click tool paths, signup validation/states, and an unchanged CLI subscriber read. Acceptance criteria give verification commands for lint, typecheck, and tests; the manual live load check is supplementary."
+    },
+    {
+      "id": "spec-requirements",
+      "status": "pass",
+      "evidence": "The 16 numbered requirements are mostly singular and testable against files, routes, copy, and Firestore writes. Solution choices in requirements 10, 11, 13, and 14 are constraints justified in Decisions/Non-goals, not smuggled requirements. Ambiguities in hero copy and the unsubscribe promise are captured under spec-criteria and spec-questions."
+    },
+    {
+      "id": "spec-criteria",
+      "status": "fail",
+      "evidence": "F2: no acceptance criterion checks requirement 2 (hero value proposition plus direct Toolbelt/Academy links), requirement 11 (no @pokedojo/email dependency, no MailerSend contacts/list client, no new Cloud Run MailerSend secrets), requirement 12 positive copy (Dojo Dispatch purpose and consent/unsubscribe notice), or requirement 14 semantic Tailwind tokens; AC11 omits an automated check for the article empty state. F3: AC3's page-wide link assertions are satisfied by the root header nav for Academy, Articles, Newsletter, and Toolbelt, and a page-wide absence check for Dojo fails locally because localhost enables the dojo flag."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope boundaries and non-goals (lines 63-71) explicitly exclude monetization, flag-gated Deck Audit/Dojo/Gyms, live data previews, MailerSend contacts integration, sitemap/llms/cross-linking/nav restructure, and visual rebrand. Required work stays within the homepage refresh. The missing unsubscribe mechanism for requirement 12 is recorded under spec-questions and spec-consistency."
+    },
+    {
+      "id": "spec-tradeoffs",
+      "status": "pass",
+      "evidence": "Decisions (lines 73-81) record audience, highlighted tools, static presentation, omission of Dojo, existing Firestore waitlist storage to preserve the CLI send path, naming, and Router Link navigation. Rejected alternatives appear in Non-goals and Decisions; Risks and rollback (lines 87-93) cover legacy collection naming, E2E breakage, flag-gated routes, stale success state, and rollback."
+    },
+    {
+      "id": "spec-questions",
+      "status": "fail",
+      "evidence": "F1: Open questions says none are blocking (line 85), while the brief explicitly required the spec to define consent and unsubscribe handling. Requirement 12 mandates an unsubscribe notice, the send path has no unsubscribe link or header, and Non-goals excludes a web unsubscribe page, so a material product/implementation decision is missing."
+    },
+    {
+      "id": "spec-consistency",
+      "status": "fail",
+      "evidence": "F1 contradicts the brief's constraint that consent and unsubscribe handling be defined in the spec and the spec's own promise of an unsubscribe notice with no defined mechanism. F4 contradicts brief evidence that homepage already renders article previews and Articles/Glossary CTAs. F5 contradicts the product promise: requirement 12 asks for Dojo Dispatch copy while the existing newsletter template still pitches the waitlist and is branded PokeDojo Weekly."
+    },
+    {
+      "id": "spec-implementation",
+      "status": "pass",
+      "evidence": "Implementation constraints stay at the level needed for a product spec: existing Firestore collection, no new web/email dependency or secrets, Router Link navigation, @pokedojo/ui primitives, and Effect Schema validation. No code-level design beyond requirement constraints is prescribed. Module interfaces and types are left to the plan stage (see assumptions)."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter has title, status: draft, and date: 2026-12-19, matching a new pre-H2 spec. No shipped or superseded record was rewritten. Working tree changes to CONTEXT.md and docs/INDEX.md are current-state brief updates (v7 to v8 and surface terminology), verified by git diff; no existing spec challenge report exists for this key, so this is round 1."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "summary": "Requirement 12 makes newsletter signup copy promise a consent/unsubscribe notice, but the spec never defines unsubscribe handling and says no open questions are blocking. Trigger: the brief explicitly required the spec to define consent and unsubscribe handling (docs/briefs/2026-12-19-public-homepage-refresh.md:65,76); packages/email/src/templates/newsletter-edition.tsx:115-120 renders only 'You're receiving this because you signed up for PokeDojo updates.' with no unsubscribe link, and packages/email/src/mailersend-live.ts:40-58 posts html/text to /bulk-email with no unsubscribe header or settings. Only comments claim MailerSend handles personalized unsubscribe/suppression (packages/email/src/mailersend.ts:6, scripts/send-newsletter.mts:10). Consequence: accepting the spec ships signup copy that promises an opt-out the current product cannot visibly provide, with no owner or work item for unsubscribe handling. Fix direction: decide and specify how unsubscribe and consent are handled (for example add a MailerSend unsubscribe mechanism or List-Unsubscribe header to the CLI send path as explicit in-scope work with acceptance criteria and tests), or remove the unsubscribe promise from required copy; record the choice in Decisions and resolve the Open questions entry before H2.",
+      "evidence": "docs/specs/2026-12-19-public-homepage-refresh.md:42,69,85; docs/briefs/2026-12-19-public-homepage-refresh.md:65,76; packages/email/src/templates/newsletter-edition.tsx:102-120; packages/email/src/mailersend-live.ts:40-58; packages/email/src/mailersend.ts:5-14; scripts/send-newsletter.mts:10,80-82.",
+      "location": "docs/specs/2026-12-19-public-homepage-refresh.md (Requirement 12 line 42; Non-goals line 69; Open questions line 85)"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Acceptance criteria omit checks for several requirements. Trigger: requirement 2 requires a player-facing hero value proposition and direct Toolbelt and Academy links; requirement 11 forbids a MailerSend contacts/list client, an apps/web dependency on @pokedojo/email, and new Cloud Run MailerSend secrets; requirement 12 requires Dojo Dispatch purpose copy and a consent/unsubscribe notice; requirement 14 requires @pokedojo/ui primitives and semantic Tailwind tokens; requirement 6 includes an article empty state. None of these has a dedicated acceptance criterion (lines 50-61 only cover tool link routes, forbidden strings, surface links, article sort/cap, signup write/validation/storage failure, dry-run, links/focus, meta/JSON-LD, and test files), and AC11 does not require an automated test for the empty state. Consequence: the spec could be marked complete while hero content, dependency/secret constraints, newsletter copy, and token usage are unmet. Fix direction: add explicit acceptance criteria for hero copy and links, package/infra guard checks (apps/web/package.json lacks @pokedojo/email; infra/web.ts has no MailerSend secrets; packages/email has no contacts/list client), newsletter copy assertions (Dojo Dispatch purpose plus consent/unsubscribe wording), semantic token and primitive composition review, and empty-state test coverage.",
+      "evidence": "docs/specs/2026-12-19-public-homepage-refresh.md:32,41,42,44,46,48-61; apps/web/package.json:18-58 (no @pokedojo/email); infra/web.ts:33-41 (no MailerSend envs); packages/email/src/mailersend.ts:5-14 (sendBulk and sendEmail only); apps/web/app/routes/_index.tsx:149-177 (existing empty state).",
+      "location": "docs/specs/2026-12-19-public-homepage-refresh.md (Requirements 2, 11, 12, 14; Acceptance criteria lines 50-61)"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "AC3's whole-page link assertions cannot distinguish the homepage body from the global header nav and conflict with dev feature flags in E2E. Trigger: Academy, Articles, Newsletter, and Toolbelt already render as links in apps/web/app/root.tsx:94-105,193-208 on every page, so '`/` links to Academy, Articles, Newsletter, and Toolbelt' passes without the homepage hero links or the surface/content section required by requirements 2 and 5. Conversely, Playwright runs at http://localhost:5173 (apps/web/playwright.config.ts), where isDevContext returns true and feature-flags.server.ts:23-38,48-63 enables the dojo flag, so the header nav renders a Dojo link on `/` locally; a page-wide 'does not link Dojo' assertion fails even with a correct homepage. Consequence: E2E can pass while requirement 5 is unimplemented and fail on an unrelated shell link. Fix direction: scope link assertions to the homepage main landmark or named sections (hero, tool cards, surface/content section), assert the hero's own Toolbelt/Academy links, and state that absence of Deck Audit, Dojo, and Gyms links applies to homepage main content, not the shared nav that follows dev flags.",
+      "evidence": "docs/specs/2026-12-19-public-homepage-refresh.md:32,34,35,52,60; apps/web/app/root.tsx:94-105,193-208; apps/web/app/lib/feature-flags.server.ts:23-38,48-63; apps/web/playwright.config.ts (baseURL http://localhost:5173); apps/web/app/routes/_index.tsx:132-214 (no Toolbelt, Academy, or Newsletter links in body).",
+      "location": "docs/specs/2026-12-19-public-homepage-refresh.md (Acceptance criteria lines 52 and 60; Requirement 2 line 32; Requirement 5 line 35)"
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "summary": "Problem line 11 overstates that Articles are missing from the front door. Trigger: apps/web/app/routes/_index.tsx:148-190 already renders three article preview cards, a Browse Articles CTA to /articles, and an Explore Glossary CTA to /academy/glossary; live https://pokedojo.pro/ includes 'Browse Articles' and 'Explore Glossary', and the brief records those previews and buttons. The genuinely missing body content is the Toolbelt, Academy guides, and Newsletter, plus stale Archive/Dojo waitlist framing. Consequence: the evidence statement contradicts the brief and repo and can mislead planning into treating existing article previews as absent work. Fix direction: narrow the problem sentence to the surfaces actually missing from the homepage body (Toolbelt tools and surface entry points, Academy guides, Newsletter) while keeping that the existing article previews need publishedAt sorting.",
+      "evidence": "docs/specs/2026-12-19-public-homepage-refresh.md:11; docs/briefs/2026-12-19-public-homepage-refresh.md:15,17,21,31; apps/web/app/routes/_index.tsx:148-190; live curl https://pokedojo.pro/ on 2026-12-19 contains The Archive, The Dojo, Interactive training coming soon, Browse Articles, and Explore Glossary.",
+      "location": "docs/specs/2026-12-19-public-homepage-refresh.md (Problem line 11)"
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "summary": "The spec routes new homepage subscribers into the existing waitlist collection and keeps the CLI send path unchanged, but the email that path sends still pitches the waitlist and uses a different newsletter name. Trigger: packages/email/src/templates/newsletter-edition.tsx:102-120 renders 'Join the waitlist for early access.' as the CTA, the heading and preview say 'PokeDojo Weekly' (lines 30, 35), and scripts/send-newsletter.mts:114 sets subject '⚡ PokeDojo Weekly'. Requirement 12 instead mandates Dojo Dispatch purpose copy with no waitlist wording. Consequence: a visitor who signs up for Dojo Dispatch immediately receives a waitlist email, and no acceptance criterion covers email content. Fix direction: either bring the newsletter template and subject changes (remove waitlist CTA, align Dojo Dispatch naming, add unsubscribe per F1) into scope with acceptance criteria, or explicitly record them as accepted out-of-scope follow-up and avoid homepage copy that implies the existing email already matches.",
+      "evidence": "docs/specs/2026-12-19-public-homepage-refresh.md:19,40,42,69,79; packages/email/src/templates/newsletter-edition.tsx:30,35,102-120; scripts/send-newsletter.mts:111-118; docs/briefs/2026-12-19-public-homepage-refresh.md:54,76.",
+      "location": "docs/specs/2026-12-19-public-homepage-refresh.md (Decisions line 79; Goals line 19; Requirement 12 line 42)"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The waitlist collection is environment-scoped in Firestore; a dry-run check against a production homepage signup needs the same POKEDOJO_ENV=prod context to see the subscriber row.",
+      "impact": "low",
+      "validation": "Run scripts/send-newsletter.mts --dry-run with the matching environment or test the write/read in the emulator."
+    },
+    {
+      "text": "All 13 current article files include publishedAt, so publishedAt descending sorting is well-defined for current content; missing values decode to an empty string in ArticleFrontmatterSchema.",
+      "impact": "low",
+      "validation": "Add a unit test for ordering and an empty/undated case if the loader is refactored."
+    },
+    {
+      "text": "Interface-level contracts (newsletter action result union, Effect Schema, form component props, loader return type) are left to write-plan rather than this product spec.",
+      "impact": "medium",
+      "validation": "The plan must define these contracts before implementation per AGENTS.md Spec First."
+    }
+  ],
+  "openQuestions": [
+    "Blocking before H2: how is unsubscribe and consent handled for homepage newsletter signups (MailerSend unsubscribe link/header in the CLI send path as in-scope work, or no unsubscribe promise in copy)?",
+    "Is updating the existing newsletter email template and subject from waitlist/PokeDojo Weekly copy to Dojo Dispatch copy in this scope or an accepted follow-up?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "The spec, brief, discovery, cited source files, git diff, report history, and live routes for /, /toolbelt/deck-audit, /dojo, /gyms, and /toolbelt/workshop were checked on 2026-12-19. External MailerSend delivery behavior (whether the service injects unsubscribe at send time) and the exact deployed image SHA were not exercised.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "high-severity-finding: F1 consent/unsubscribe notice is required while unsubscribe handling is undefined and unsupported by the current send path",
+      "blocking-open-question: unsubscribe and consent handling must be decided before H2"
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.findings": 5,
+    "challenge.checks.pass": 6,
+    "challenge.checks.fail": 4,
+    "challenge.checks.not_run": 0,
+    "spec.requirements": 16,
+    "spec.acceptance_criteria": 12,
+    "spec.decisions": 7
+  }
+}

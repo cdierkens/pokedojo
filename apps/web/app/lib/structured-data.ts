@@ -67,7 +67,8 @@ export function webSiteJsonLd() {
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    description: "Pokémon TCG training, strategy guides, and competitive resources.",
+    description:
+      "Free Pokémon TCG deck tools, card search, guides, and strategy articles for competitive players.",
     name: SITE_NAME,
     url: SITE_URL,
   };

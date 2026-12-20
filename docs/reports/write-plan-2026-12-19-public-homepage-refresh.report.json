@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-plan",
+  "skillVersion": "814f9b8025ecc045e7eb195a1cce0bc8ab393c34fc9859c5ba521c6681846e5e",
+  "subject": "docs/plans/2026-12-19-public-homepage-refresh.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "docs/specs/2026-12-19-public-homepage-refresh.md is status active after H2 approval; docs/briefs/2026-12-19-public-homepage-refresh.md is status active and challenge round 4 passed."
+    },
+    {
+      "id": "repo-research",
+      "status": "pass",
+      "evidence": "Verified homepage route, loader/action, WaitlistForm, e2e specs, articles sorting, Toolbelt cards/routes, root nav/flags, Firestore waitlist helpers/filter, email template/render/sendBulk, CLI send script, infra env wiring, logic/db/web package scripts, and route-test patterns."
+    },
+    {
+      "id": "plan-structure",
+      "status": "pass",
+      "evidence": "Three vertical slices with value, scope, touches, acceptance criteria traced to spec, exact verification commands, docs updates, dependencies, and rollback/stop points; includes approach, rejected alternatives, repo facts, risks, and out-of-scope."
+    },
+    {
+      "id": "plan-artifact",
+      "status": "pass",
+      "evidence": "Wrote docs/plans/2026-12-19-public-homepage-refresh.md with status draft and this ReportSchema v1 report."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "NEWSLETTER_UNSUBSCRIBE_SECRET can be provisioned via Pulumi config secret and the local CLI environment without editing .envrc in this plan stage.",
+      "impact": "medium",
+      "validation": "Human confirms Pulumi dev/prod secret and local envrc value before Slice 2 deploy/send."
+    },
+    {
+      "text": "The static React Router flat route newsletter.unsubscribe.tsx outranks newsletter.$editionId.tsx for /newsletter/unsubscribe.",
+      "impact": "low",
+      "validation": "Covered by route test and manual check in Slice 2."
+    },
+    {
+      "text": "MailerSend bulk request shape can carry per-recipient html/text while keeping the existing /bulk-email payload structure.",
+      "impact": "low",
+      "validation": "Unit test the sendBulk payload and stop if provider shape rejects per-recipient content."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Active challenged spec and brief, direct repo inspection of all touched packages/routes/tests/scripts/infra, and H2-approved decisions. Secret provisioning and route precedence are explicit stop/verification points.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "plan.slices": 3
+  }
+}
