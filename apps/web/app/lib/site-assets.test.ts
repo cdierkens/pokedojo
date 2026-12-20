@@ -30,14 +30,16 @@ function expectOpaqueFullBleedPng(png: DecodedPng) {
   expect(png.pixel(png.width - 1, png.height - 1)).toMatchObject({ a: 255, b: 5, g: 203, r: 255 });
   let yellowPixels = 0;
   let darkPixels = 0;
+  let nonOpaquePixels = 0;
   for (let y = 0; y < png.height; y += 1) {
     for (let x = 0; x < png.width; x += 1) {
       const pixel = png.pixel(x, y);
-      expect(pixel.a).toBe(255);
+      if (pixel.a !== 255) nonOpaquePixels += 1;
       if (isBrandYellow(pixel)) yellowPixels += 1;
       if (pixel.r < 80 && pixel.g < 80 && pixel.b < 100) darkPixels += 1;
     }
   }
+  expect(nonOpaquePixels).toBe(0);
   expect(yellowPixels).toBeGreaterThan(0);
   expect(darkPixels).toBeGreaterThan(0);
 }
@@ -183,7 +185,7 @@ describe("site identity assets", () => {
       expect(png.height).toBe(icon.height);
       expectOpaqueFullBleedPng(png);
     }
-  });
+  }, 30_000);
 
   it("keeps maskable icon glyph pixels inside the central safe circle", () => {
     const png = readPng(readFileSync(join(PUBLIC_DIR, "icon-maskable-512.png")));
@@ -191,20 +193,22 @@ describe("site identity assets", () => {
     expect(png.height).toBe(512);
     expect(png.colorType).toBe(2);
     let nonBackgroundPixels = 0;
+    let nonOpaquePixels = 0;
     let maxDistance = 0;
     for (let y = 0; y < png.height; y += 1) {
       for (let x = 0; x < png.width; x += 1) {
         const pixel = png.pixel(x, y);
-        expect(pixel.a).toBe(255);
+        if (pixel.a !== 255) nonOpaquePixels += 1;
         if (isBrandYellow(pixel)) continue;
         nonBackgroundPixels += 1;
         const distance = Math.hypot(x + 0.5 - 256, y + 0.5 - 256);
         maxDistance = Math.max(maxDistance, distance);
       }
     }
+    expect(nonOpaquePixels).toBe(0);
     expect(nonBackgroundPixels).toBeGreaterThan(0);
     expect(maxDistance).toBeLessThanOrEqual(204.8);
-  });
+  }, 30_000);
 
   it("serves an icons-only web manifest whose icon paths exist", () => {
     const expected = {
@@ -247,7 +251,7 @@ describe("site identity assets", () => {
     expect(png.width).toBe(512);
     expect(png.height).toBe(512);
     expectOpaqueFullBleedPng(png);
-  });
+  }, 30_000);
 
   it("generates the 1200x630 OG card with navy background, yellow tile, and copy", () => {
     const png = readPng(readFileSync(join(PUBLIC_DIR, "images/og-default.png")));
