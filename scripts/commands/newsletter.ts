@@ -13,22 +13,18 @@ import {
   type NewsletterPublishError,
   NewsletterQueries,
   NewsletterQueriesLive,
-  ScopedDbLive,
 } from "@pokedojo/db";
-import {
-  MailerSendClientLive,
-  MailerSendConfig,
-} from "@pokedojo/email";
-import { Effect, Layer } from "effect";
+import { Effect } from "effect";
 
 import {
   formatNewsletterSendResult,
   formatResolveResult,
-  type NewsletterSendError,
-  type NewsletterSendResult,
+  parseSendScriptArgs,
   resolveNewsletter,
-  sendNewsletter,
+  runNewsletterSend,
 } from "../lib/newsletter-send.js";
+
+export { parseSendScriptArgs };
 
 export interface BackfillCandidate {
   readonly id: string;
@@ -95,14 +91,6 @@ export function formatEditionList(editions: readonly NewsletterEditionDoc[]): st
   return [header, ...rows].join("\n");
 }
 
-export function parseSendScriptArgs(
-  args: readonly string[],
-): null | { readonly confirm: boolean; readonly editionId: string } {
-  const editionId = args.find((arg) => !arg.startsWith("--"));
-  if (editionId === undefined) return null;
-  return { confirm: !args.includes("--dry-run"), editionId };
-}
-
 export function publishNewsletter(
   editionId: string,
   now: Date = new Date(),
@@ -113,22 +101,6 @@ export function publishNewsletter(
     yield* queries.publishEdition(editionId, publishedAt);
     return { editionId, publishedAt };
   });
-}
-
-export function runNewsletterSend(
-  options: Parameters<typeof sendNewsletter>[0],
-): Effect.Effect<NewsletterSendResult, NewsletterSendError> {
-  const mailerConfig = Layer.succeed(MailerSendConfig, {
-    apiKey: options.env.MAILERSEND_API_KEY ?? "",
-    fromEmail: options.env.MAILERSEND_FROM_EMAIL ?? "",
-    fromName: "PokeDojo",
-  });
-  const mailerSendLive = MailerSendClientLive.pipe(Layer.provide(mailerConfig));
-  return sendNewsletter(options).pipe(
-    Effect.provide(NewsletterQueriesLive),
-    Effect.provide(ScopedDbLive),
-    Effect.provide(mailerSendLive),
-  );
 }
 
 function pad(value: string, width: number): string {

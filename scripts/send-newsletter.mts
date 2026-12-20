@@ -10,23 +10,19 @@
  */
 import { Effect } from "effect";
 
-import { parseSendScriptArgs, runNewsletterSend } from "./commands/newsletter.js";
-import { formatNewsletterSendResult } from "./lib/newsletter-send.js";
+import {
+  formatNewsletterSendResult,
+  runSendNewsletterScript,
+} from "./lib/newsletter-send.js";
 
-const parsed = parseSendScriptArgs(process.argv.slice(2));
+const program = runSendNewsletterScript(process.argv.slice(2), process.env);
 
-if (parsed === null) {
+if (program === null) {
   process.stderr.write("Usage: pnpm tsx scripts/send-newsletter.mts <editionId> [--dry-run]\n");
   process.exit(1);
 }
 
-Effect.runPromise(
-  runNewsletterSend({
-    confirm: parsed.confirm,
-    editionId: parsed.editionId,
-    env: process.env,
-  }),
-)
+Effect.runPromise(program)
   .then((result) => {
     process.stdout.write(`${formatNewsletterSendResult(result)}\n`);
   })

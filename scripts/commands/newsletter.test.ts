@@ -74,6 +74,7 @@ function makeFakeQueries(editions: NewsletterEditionDoc[]) {
       }
       return Effect.void;
     },
+    transitionEditionStatus: () => Effect.void,
     updateEditionStatus: () => Effect.void,
   };
 

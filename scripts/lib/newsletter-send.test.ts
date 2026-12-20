@@ -1,7 +1,12 @@
 import type { NewsletterEditionDoc } from "@pokedojo/db";
 import type { MailerSendClientInterface, SendBulkOptions } from "@pokedojo/email";
 
-import { EditionNotFoundError, NewsletterQueries, ScopedDb } from "@pokedojo/db";
+import {
+  EditionNotFoundError,
+  EditionStatusConflictError,
+  NewsletterQueries,
+  ScopedDb,
+} from "@pokedojo/db";
 import {
   EmailRenderError,
   MailerSendApiError,
@@ -17,6 +22,7 @@ import {
   NewsletterSendError,
   RESOLVE_WARNING,
   resolveNewsletter,
+  runSendNewsletterScript,
   sendNewsletter,
 } from "./newsletter-send.js";
 
@@ -56,6 +62,7 @@ function makeEdition(overrides: Partial<NewsletterEditionDoc> = {}): NewsletterE
 
 function makeHarness(options: {
   buildMessages?: Parameters<typeof sendNewsletter>[0]["buildMessages"];
+  claimConflict?: boolean;
   edition?: NewsletterEditionDoc | null;
   emails?: readonly string[];
   sendOutcomes?: readonly Effect.Effect<
@@ -80,6 +87,39 @@ function makeHarness(options: {
     listEditions: () => Effect.succeed([]),
     publishEdition: () => Effect.void,
     setPublishedAt: () => Effect.void,
+    transitionEditionStatus: (id, expectedStatus, nextStatus, sentAt) => {
+      if (options.claimConflict === true) {
+        return Effect.fail(
+          new EditionStatusConflictError({
+            actualStatus: "sending",
+            editionId: id,
+            expectedStatus,
+          }),
+        );
+      }
+      if (edition?.id !== id) {
+        return Effect.fail(
+          new EditionStatusConflictError({
+            actualStatus: "missing",
+            editionId: id,
+            expectedStatus,
+          }),
+        );
+      }
+      if (edition.status !== expectedStatus) {
+        return Effect.fail(
+          new EditionStatusConflictError({
+            actualStatus: edition.status,
+            editionId: id,
+            expectedStatus,
+          }),
+        );
+      }
+      statusUpdates.push({ id, sentAt, status: nextStatus });
+      Object.assign(edition, { status: nextStatus });
+      if (sentAt !== undefined) Object.assign(edition, { sentAt });
+      return Effect.void;
+    },
     updateEditionStatus: (id, status, sentAt) => {
       statusUpdates.push({ id, sentAt, status });
       if (edition !== null && edition.id === id) {
@@ -278,6 +318,48 @@ describe("ops newsletter send", () => {
       expect(harness.sendBulkCalls).toEqual([]);
       expect(harness.statusUpdates).toEqual([]);
     }
+  });
+
+  it("fails before provider calls when the atomic send claim loses", async () => {
+    const harness = makeHarness({ claimConflict: true });
+
+    const error = await sendFailure(harness);
+
+    expect(error.kind).toBe("prerequisite");
+    expect(error.message).toContain("Could not claim edition");
+    expect(harness.sendBulkCalls).toEqual([]);
+    expect(harness.statusUpdates).toEqual([]);
+  });
+
+  it("wrapper --dry-run maps to no provider calls and no status writes with injected layers", async () => {
+    const harness = makeHarness({ emails: ["a@example.com", "b@example.com"] });
+    const seenOptions: Parameters<typeof sendNewsletter>[0][] = [];
+
+    const program = runSendNewsletterScript(
+      ["2026-12-19", "--dry-run"],
+      ENV,
+      (options) => {
+        seenOptions.push(options);
+        return provideSendServices(sendNewsletter(options), harness);
+      },
+    );
+
+    expect(program).not.toBeNull();
+    if (program === null) return;
+    const result = await Effect.runPromise(program);
+
+    expect(seenOptions[0]).toMatchObject({
+      confirm: false,
+      editionId: "2026-12-19",
+      env: ENV,
+    });
+    expect(result.kind).toBe("dry-run");
+    expect(harness.sendBulkCalls).toEqual([]);
+    expect(harness.statusUpdates).toEqual([]);
+  });
+
+  it("wrapper returns null for missing edition args", () => {
+    expect(runSendNewsletterScript([], ENV)).toBeNull();
   });
 
   it("marks sending, sends per-recipient batches, then marks sent with sentAt", async () => {

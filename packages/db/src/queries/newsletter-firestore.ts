@@ -12,7 +12,12 @@ import {
   classifyFirestoreError,
   type FirestoreInfraError,
 } from './errors.js';
-import { EditionNotFoundError, EditionPublishConflictError, NewsletterQueries } from './newsletter.js';
+import {
+  EditionNotFoundError,
+  EditionPublishConflictError,
+  EditionStatusConflictError,
+  NewsletterQueries,
+} from './newsletter.js';
 
 const COLLECTION = 'newsletter_editions';
 
@@ -93,6 +98,44 @@ export const makeNewsletterQueries = (db: FirebaseFirestore.Firestore): Newslett
       }),
     setPublishedAt: (id, publishedAt) =>
       updateFields(id, "setPublishedAt", { publishedAt }),
+    transitionEditionStatus: (id, expectedStatus, nextStatus, sentAt) =>
+      Effect.gen(function* () {
+        const result = yield* Effect.tryPromise({
+          catch: (err) => classifyAsQueryError('transitionEditionStatus', err),
+          try: () =>
+            db.runTransaction(async (transaction) => {
+              const ref = db.collection(COLLECTION).doc(id);
+              const snapshot = await transaction.get(ref);
+              if (!snapshot.exists) {
+                return { actualStatus: 'missing', kind: 'conflict' as const };
+              }
+              const rawStatus = snapshot.data()?.status;
+              if (rawStatus !== expectedStatus) {
+                return {
+                  actualStatus: typeof rawStatus === 'string' ? rawStatus : 'missing',
+                  kind: 'conflict' as const,
+                };
+              }
+              const update: Record<string, unknown> = { status: nextStatus };
+              if (sentAt !== undefined) update.sentAt = sentAt;
+              transaction.update(ref, update);
+              return { kind: 'updated' as const };
+            }),
+        });
+        if (result.kind === 'conflict') {
+          return yield* Effect.fail(
+            new EditionStatusConflictError({
+              actualStatus: result.actualStatus,
+              editionId: id,
+              expectedStatus,
+            }),
+          );
+        }
+      }).pipe(
+        Effect.withSpan("db.newsletter.transitionEditionStatus", {
+          attributes: { "db.newsletter.id": id },
+        }),
+      ),
     updateEditionStatus: (id, status, sentAt) => {
       const update: Record<string, unknown> = { status };
       if (sentAt) update.sentAt = sentAt;

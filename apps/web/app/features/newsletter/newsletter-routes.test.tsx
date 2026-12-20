@@ -54,6 +54,7 @@ vi.mock("@pokedojo/db", async (importOriginal) => {
     listEditions: () => Effect.succeed(fakeState.editions),
     publishEdition: () => Effect.void,
     setPublishedAt: () => Effect.void,
+    transitionEditionStatus: () => Effect.void,
     updateEditionStatus: () => Effect.void,
   };
 

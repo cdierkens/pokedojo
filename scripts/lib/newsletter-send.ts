@@ -1,16 +1,24 @@
 import type { NewsletterEditionDoc } from "@pokedojo/db";
 import type { NewsletterBulkMessage } from "@pokedojo/email";
 
-import { listWaitlistEmails, NewsletterQueries, ScopedDb } from "@pokedojo/db";
+import {
+  listWaitlistEmails,
+  NewsletterQueries,
+  NewsletterQueriesLive,
+  ScopedDb,
+  ScopedDbLive,
+} from "@pokedojo/db";
 import {
   buildNewsletterBulkMessages,
   MailerSendApiError,
   MailerSendClient,
+  MailerSendClientLive,
+  MailerSendConfig,
   MailerSendRateLimitError,
   newsletterSubject,
 } from "@pokedojo/email";
 import { isPublishedEdition } from "@pokedojo/logic";
-import { Data, Effect, Either } from "effect";
+import { Data, Effect, Either, Layer } from "effect";
 
 export interface NewsletterSendDryRunResult {
   readonly batchCount: number;
@@ -83,6 +91,42 @@ export class NewsletterSendError extends Data.TaggedError("NewsletterSendError")
   }
 }
 
+export function parseSendScriptArgs(
+  args: readonly string[],
+): null | { readonly confirm: boolean; readonly editionId: string } {
+  const editionId = args.find((arg) => !arg.startsWith("--"));
+  if (editionId === undefined) return null;
+  return { confirm: !args.includes("--dry-run"), editionId };
+}
+
+export function runNewsletterSend(
+  options: SendNewsletterOptions,
+): Effect.Effect<NewsletterSendResult, NewsletterSendError> {
+  const mailerConfig = Layer.succeed(MailerSendConfig, {
+    apiKey: options.env.MAILERSEND_API_KEY ?? "",
+    fromEmail: options.env.MAILERSEND_FROM_EMAIL ?? "",
+    fromName: "PokeDojo",
+  });
+  const mailerSendLive = MailerSendClientLive.pipe(Layer.provide(mailerConfig));
+  return sendNewsletter(options).pipe(
+    Effect.provide(NewsletterQueriesLive),
+    Effect.provide(ScopedDbLive),
+    Effect.provide(mailerSendLive),
+  );
+}
+
+export function runSendNewsletterScript(
+  args: readonly string[],
+  env: Readonly<Record<string, string | undefined>>,
+  runSend: (
+    options: SendNewsletterOptions,
+  ) => Effect.Effect<NewsletterSendResult, NewsletterSendError> = runNewsletterSend,
+): Effect.Effect<NewsletterSendResult, NewsletterSendError> | null {
+  const parsed = parseSendScriptArgs(args);
+  if (parsed === null) return null;
+  return runSend({ confirm: parsed.confirm, editionId: parsed.editionId, env });
+}
+
 export const RESOLVE_WARNING =
   "Before resolving, check MailerSend to confirm which batches and recipients were delivered.";
 
@@ -150,15 +194,23 @@ export function resolveNewsletter(
 
     const queries = yield* NewsletterQueries;
     const sentAt = options.status === "sent" ? (options.now ?? new Date()).toISOString() : undefined;
-    yield* queries.updateEditionStatus(options.editionId, options.status, sentAt).pipe(
-      Effect.mapError((error) =>
-        sendFailure(
+    yield* queries.transitionEditionStatus(options.editionId, "sending", options.status, sentAt).pipe(
+      Effect.mapError((error) => {
+        if (error._tag === "EditionStatusConflictError") {
+          return sendFailure(
+            "prerequisite",
+            options.editionId,
+            `Could not resolve edition "${options.editionId}" to "${options.status}": ${String(error)}`,
+            { cause: error },
+          );
+        }
+        return sendFailure(
           "infrastructure",
           options.editionId,
           `Failed to resolve edition "${options.editionId}" to "${options.status}": ${String(error)}`,
           { cause: error },
-        ),
-      ),
+        );
+      }),
     );
 
     return {
@@ -245,15 +297,23 @@ export function sendNewsletter(
       };
     }
 
-    yield* queries.updateEditionStatus(options.editionId, "sending").pipe(
-      Effect.mapError((error) =>
-        sendFailure(
+    yield* queries.transitionEditionStatus(options.editionId, "approved", "sending").pipe(
+      Effect.mapError((error) => {
+        if (error._tag === "EditionStatusConflictError") {
+          return sendFailure(
+            "prerequisite",
+            options.editionId,
+            `Could not claim edition "${options.editionId}" for sending: ${String(error)}`,
+            { cause: error, recipientCount },
+          );
+        }
+        return sendFailure(
           "infrastructure",
           options.editionId,
           `Failed to mark edition "${options.editionId}" sending: ${String(error)}`,
           { cause: error, recipientCount },
-        ),
-      ),
+        );
+      }),
     );
 
     let acceptedBatches = 0;
@@ -277,7 +337,7 @@ export function sendNewsletter(
         const errorText = describeProviderError(providerError);
 
         if (isDefinitiveProviderRejection(providerError) && acceptedBatches === 0) {
-          yield* queries.updateEditionStatus(options.editionId, "approved").pipe(
+          yield* queries.transitionEditionStatus(options.editionId, "sending", "approved").pipe(
             Effect.mapError((resetError) =>
               sendFailure(
                 "infrastructure",
@@ -323,7 +383,7 @@ export function sendNewsletter(
     }
 
     const sentAt = (options.now ?? new Date()).toISOString();
-    yield* queries.updateEditionStatus(options.editionId, "sent", sentAt).pipe(
+    yield* queries.transitionEditionStatus(options.editionId, "sending", "sent", sentAt).pipe(
       Effect.mapError((error) =>
         sendFailure(
           "partial",
