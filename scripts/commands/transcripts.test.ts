@@ -1,4 +1,6 @@
-import { Effect, Logger, Option } from "effect";
+import type { Exit } from "effect";
+
+import { Cause, Effect, Logger, Option } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { BigQueryIngest as BigQueryIngestService } from "../../apps/ingest/src/bigquery/ingest.js";
@@ -31,6 +33,12 @@ const makeRow = (id: string, title = `Video ${id}`): RawItemRow => ({
   tags: ["tcg"],
   title,
 });
+
+const failureOf = <A, E>(exit: Exit.Exit<A, E>): E | undefined => {
+  if (exit._tag !== "Failure") return undefined;
+  const failure = Cause.failureOption(exit.cause);
+  return Option.isSome(failure) ? failure.value : undefined;
+};
 
 const captureLogs = () => {
   const logs: string[] = [];
@@ -246,9 +254,14 @@ describe("ops transcripts backfill", () => {
 
     const exit = await Effect.runPromiseExit(harness.run().pipe(Effect.provide(logger)));
 
-    expect(exit._tag).toBe("Failure");
-    if (exit._tag === "Failure" && exit.cause._tag === "Fail") {
-      expect(exit.cause.error).toBeInstanceOf(TranscriptBackfillFailedError);
+    const error = failureOf(exit);
+    expect(error).toBeInstanceOf(TranscriptBackfillFailedError);
+    if (error instanceof TranscriptBackfillFailedError) {
+      expect(error.errors).toEqual([
+        { error: "Transcript fetch failed: timeout", videoId: "vid-err" },
+      ]);
+      expect(error.total).toBe(1);
+      expect(error.message).toBe("Transcript backfill recorded 1 error(s) while processing 1 video(s)");
     }
     expect(harness.appendCalls).toEqual([]);
     expect(logs.join("\n")).toContain("vid-err — error: Transcript fetch failed: timeout");
@@ -267,9 +280,12 @@ describe("ops transcripts backfill", () => {
       harness.run({ batch: 2, json: true }).pipe(Effect.provide(logger)),
     );
 
-    expect(exit._tag).toBe("Failure");
-    if (exit._tag === "Failure" && exit.cause._tag === "Fail") {
-      expect(exit.cause.error).toBeInstanceOf(TranscriptBackfillFailedError);
+    const error = failureOf(exit);
+    expect(error).toBeInstanceOf(TranscriptBackfillFailedError);
+    if (error instanceof TranscriptBackfillFailedError) {
+      expect(error.errors).toHaveLength(2);
+      expect(error.total).toBe(2);
+      expect(error.message).toBe("Transcript backfill recorded 2 error(s) while processing 2 video(s)");
     }
     expect(harness.appendCalls).toHaveLength(1);
     expect(logSpy).toHaveBeenCalledTimes(1);

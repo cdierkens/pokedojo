@@ -80,7 +80,7 @@ export class TranscriptBackfillFailedError extends Data.TaggedError("TranscriptB
   readonly total: number;
 }> {
   override get message(): string {
-    return `Transcript backfill recorded ${String(this.errors.length)} error(s) across ${String(this.total)} video(s)`;
+    return `Transcript backfill recorded ${String(this.errors.length)} error(s) while processing ${String(this.total)} video(s)`;
   }
 }
 
