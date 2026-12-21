@@ -83,6 +83,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta content="#001228" name="theme-color" />
         <Meta />
         <Links />
+        <script
+          data-domains="pokedojo.pro"
+          data-exclude-search="true"
+          data-website-id="5dacd898-1c17-4824-b421-5bd7447fd305"
+          defer
+          src="https://analytics.dierkens.dev/script.js"
+        />
       </head>
       <body className="bg-background text-foreground antialiased min-h-screen flex flex-col">
         <NotificationProvider>
