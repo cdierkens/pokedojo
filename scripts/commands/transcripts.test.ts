@@ -13,6 +13,7 @@ import {
   formatSummary,
   runTranscriptsBackfill,
   type TranscriptBackfillDeps,
+  TranscriptBackfillFailedError,
   transcriptsCommand,
 } from "./transcripts.js";
 
@@ -235,7 +236,7 @@ describe("ops transcripts backfill", () => {
     expect(logs.join("\n")).toContain("sentinel written");
   });
 
-  it("records transcript fetch errors without appending a row", async () => {
+  it("fails after reporting transcript fetch errors without appending a row", async () => {
     const harness = makeHarness({
       candidates: [makeRow("vid-err")],
       transcript: (videoId) =>
@@ -243,14 +244,18 @@ describe("ops transcripts backfill", () => {
     });
     const { logger, logs } = captureLogs();
 
-    await Effect.runPromiseExit(harness.run().pipe(Effect.provide(logger)));
+    const exit = await Effect.runPromiseExit(harness.run().pipe(Effect.provide(logger)));
 
+    expect(exit._tag).toBe("Failure");
+    if (exit._tag === "Failure" && exit.cause._tag === "Fail") {
+      expect(exit.cause.error).toBeInstanceOf(TranscriptBackfillFailedError);
+    }
     expect(harness.appendCalls).toEqual([]);
     expect(logs.join("\n")).toContain("vid-err — error: Transcript fetch failed: timeout");
     expect(logs.join("\n")).toContain("Errors:      1");
   });
 
-  it("marks every row in a batch as failed when the BigQuery append fails", async () => {
+  it("fails after printing JSON when the BigQuery append fails", async () => {
     const harness = makeHarness({
       appendFailure: new BigQueryWriteError({ message: "quota exceeded", retryable: true }),
       candidates: [makeRow("vid-1"), makeRow("vid-2")],
@@ -258,8 +263,14 @@ describe("ops transcripts backfill", () => {
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     const { logger } = captureLogs();
 
-    await Effect.runPromiseExit(harness.run({ batch: 2, json: true }).pipe(Effect.provide(logger)));
+    const exit = await Effect.runPromiseExit(
+      harness.run({ batch: 2, json: true }).pipe(Effect.provide(logger)),
+    );
 
+    expect(exit._tag).toBe("Failure");
+    if (exit._tag === "Failure" && exit.cause._tag === "Fail") {
+      expect(exit.cause.error).toBeInstanceOf(TranscriptBackfillFailedError);
+    }
     expect(harness.appendCalls).toHaveLength(1);
     expect(logSpy).toHaveBeenCalledTimes(1);
     const raw = logSpy.mock.calls[0]?.[0];
