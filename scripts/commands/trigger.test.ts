@@ -21,13 +21,13 @@ const captureLogs = () => {
   return { logger, logs };
 };
 
-const makeDeps = (options: { status?: number } = {}) => {
+const makeDeps = (options: { status?: number; statusFor?: (source: string) => number } = {}) => {
   const dispatched: { source: string; token: string }[] = [];
   let tokenCalls = 0;
   const deps: TriggerDeps = {
     dispatchSource: (source, token) => {
       dispatched.push({ source, token });
-      return Effect.succeed({ source, status: options.status ?? 200 });
+      return Effect.succeed({ source, status: options.statusFor?.(source) ?? options.status ?? 200 });
     },
     getIdentityToken: () => {
       tokenCalls++;
@@ -66,16 +66,23 @@ describe("ops trigger", () => {
     });
   });
 
-  it("logs an error and does not authenticate for an unknown source", async () => {
+  it("fails without authenticating for an unknown source", async () => {
     const fake = makeDeps();
     const { logger, logs } = captureLogs();
 
-    await Effect.runPromiseExit(
+    const exit = await Effect.runPromiseExit(
       runTrigger({ dryRun: false, source: "not-a-source" }, fake.deps).pipe(
         Effect.provide(logger),
       ),
     );
 
+    expect(exit._tag).toBe("Failure");
+    if (exit._tag === "Failure" && exit.cause._tag === "Fail") {
+      expect(exit.cause.error).toBeInstanceOf(Error);
+      if (exit.cause.error instanceof Error) {
+        expect(exit.cause.error.message).toContain("Unknown source: not-a-source");
+      }
+    }
     expect(fake.tokenCalls()).toBe(0);
     expect(fake.dispatched).toEqual([]);
     expect(logs.join("\n")).toContain("Unknown source: not-a-source");
@@ -123,16 +130,48 @@ describe("ops trigger", () => {
     expect(logs.join("\n")).toContain(`Triggered ${KNOWN_SOURCES.length} source(s).`);
   });
 
-  it("logs a failure icon for non-200 responses", async () => {
+  it("fails on a non-200 response while keeping the status output", async () => {
     const fake = makeDeps({ status: 500 });
     const { logger, logs } = captureLogs();
 
-    await Effect.runPromiseExit(
+    const exit = await Effect.runPromiseExit(
       runTrigger({ dryRun: false, source: firstSource }, fake.deps).pipe(Effect.provide(logger)),
     );
 
+    expect(exit._tag).toBe("Failure");
+    if (exit._tag === "Failure" && exit.cause._tag === "Fail") {
+      expect(exit.cause.error).toBeInstanceOf(Error);
+      if (exit.cause.error instanceof Error) {
+        expect(exit.cause.error.message).toContain(`${firstSource} (500)`);
+      }
+    }
     expect(fake.dispatched).toEqual([{ source: firstSource, token: "token-123" }]);
     expect(logs.join("\n")).toContain(`✗ ${firstSource} → 500`);
+    expect(logs.join("\n")).toContain("Triggered 1 source(s) with 1 failure(s).");
+  });
+
+  it("fails when an all-source dispatch has a mix of successes and failures", async () => {
+    const fake = makeDeps({
+      statusFor: (source) => (source === firstSource ? 500 : 200),
+    });
+    const { logger, logs } = captureLogs();
+
+    const exit = await Effect.runPromiseExit(
+      runTrigger({ dryRun: false, source: "all" }, fake.deps).pipe(Effect.provide(logger)),
+    );
+
+    expect(exit._tag).toBe("Failure");
+    if (exit._tag === "Failure" && exit.cause._tag === "Fail") {
+      expect(exit.cause.error).toBeInstanceOf(Error);
+      if (exit.cause.error instanceof Error) {
+        expect(exit.cause.error.message).toContain(`${firstSource} (500)`);
+      }
+    }
+    expect(fake.dispatched.map((entry) => entry.source)).toEqual([...KNOWN_SOURCES]);
+    expect(logs.join("\n")).toContain(`✗ ${firstSource} → 500`);
+    expect(logs.join("\n")).toContain(
+      `Triggered ${String(KNOWN_SOURCES.length)} source(s) with 1 failure(s).`,
+    );
   });
 
   it("propagates token failures without dispatching", async () => {
