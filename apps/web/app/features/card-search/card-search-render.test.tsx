@@ -1,6 +1,8 @@
 import type { CardFunctionResult } from "@pokedojo/logic";
 
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Deferred, Effect } from "effect";
 import { createRoutesStub } from "react-router";
 import { describe, expect, it } from "vitest";
 
@@ -62,7 +64,18 @@ const RESULT: CardFunctionResult = {
   types: null,
 };
 
-const EMPTY_SEARCH = {
+interface SearchLoaderData {
+  facets: string;
+  freeTextForVector: string;
+  q: string;
+  results: CardFunctionResult[];
+  ruleset: string;
+  textFacets: string;
+  tilt: string;
+  totalMatching: number;
+}
+
+const EMPTY_SEARCH: SearchLoaderData = {
   facets: "",
   freeTextForVector: "",
   q: "",
@@ -73,9 +86,7 @@ const EMPTY_SEARCH = {
   totalMatching: 0,
 };
 
-function renderSearch(
-  overrides: Partial<Omit<typeof EMPTY_SEARCH, "results">> & { results?: CardFunctionResult[] } = {},
-) {
+function renderSearch(overrides: Partial<SearchLoaderData> = {}) {
   const Stub = createRoutesStub([
     {
       Component: CardSearchRoute,
@@ -145,5 +156,60 @@ describe("Card Search render", () => {
     expect(within(activeFilters).getByText("Trainer")).toBeInTheDocument();
     expect(within(activeFilters).getByRole("button", { name: "Remove Trainer" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Clear all" })).toBeInTheDocument();
+  });
+
+  it("shows the searching state while a new search is loading", async () => {
+    const deferred = await Effect.runPromise(Deferred.make<SearchLoaderData>());
+    let calls = 0;
+    const Stub = createRoutesStub([
+      {
+        Component: CardSearchRoute,
+        HydrateFallback: () => null,
+        loader: () => {
+          calls += 1;
+          if (calls === 1) return EMPTY_SEARCH;
+          return Effect.runPromise(Deferred.await(deferred));
+        },
+        path: "/toolbelt/card-search",
+      },
+    ]);
+    render(<Stub initialEntries={["/toolbelt/card-search"]} />);
+
+    const user = userEvent.setup();
+    await user.type(await screen.findByPlaceholderText(/what accelerates energy/i), "heal");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+
+    expect(await screen.findByText("Searching…")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/what accelerates energy/i)).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Search" })).toBeDisabled();
+    expect(screen.queryByText("1 card")).not.toBeInTheDocument();
+
+    await Effect.runPromise(
+      Deferred.succeed(deferred, { ...EMPTY_SEARCH, q: "heal", results: [RESULT], totalMatching: 1 }),
+    );
+    expect(await screen.findByText("1 card")).toBeInTheDocument();
+  });
+
+  it("removes a clicked filter chip by navigating with the remaining facets", async () => {
+    const requestedUrls: string[] = [];
+    const Stub = createRoutesStub([
+      {
+        Component: CardSearchRoute,
+        HydrateFallback: () => null,
+        loader: ({ request }) => {
+          requestedUrls.push(new URL(request.url).search);
+          return { ...EMPTY_SEARCH, facets: "cat=trainer&fn=gust", totalMatching: 0 };
+        },
+        path: "/toolbelt/card-search",
+      },
+    ]);
+    render(<Stub initialEntries={["/toolbelt/card-search"]} />);
+
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Remove Trainer" }));
+
+    await waitFor(() => expect(requestedUrls).toHaveLength(2));
+    expect(requestedUrls[1]).not.toContain("cat=trainer");
+    expect(requestedUrls[1]).toContain("fn=gust");
   });
 });

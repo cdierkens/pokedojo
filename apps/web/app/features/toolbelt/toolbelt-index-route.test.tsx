@@ -29,6 +29,7 @@ function renderIndex(deckRadarEnabled: boolean) {
 }
 
 beforeEach(() => {
+  vi.stubEnv("NODE_ENV", "production");
   vi.stubEnv("POKEDOJO_ENV", "production");
 });
 

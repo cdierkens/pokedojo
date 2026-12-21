@@ -201,6 +201,54 @@ describe("Card Search loader", () => {
     });
   });
 
+  it("carries a rewritten vector query into the materialized redirect", async () => {
+    searchMock.mockReturnValue(
+      Effect.succeed({
+        parsedFreeTextForVector: "heal",
+        parsedTilt: "dense",
+        results: [RESULT],
+        textFacets: {},
+        totalMatching: 1,
+      }),
+    );
+
+    const result = await load("/toolbelt/card-search?q=heal%2030%20damage&ruleset=standard");
+
+    expect(result).toBeInstanceOf(Response);
+    if (!(result instanceof Response)) {
+      expect.fail("expected a redirect Response");
+    }
+    expect(result.status).toBe(302);
+    const location = new URL(result.headers.get("location") ?? "", "http://localhost");
+    expect(Object.fromEntries(location.searchParams)).toEqual({
+      m: "1",
+      q: "heal 30 damage",
+      ruleset: "standard",
+      t: "dense",
+      v: "heal",
+    });
+  });
+
+  it("redirects a query with no parser output to a materialized URL without tilt or vector text", async () => {
+    searchMock.mockReturnValue(
+      Effect.succeed({ results: [RESULT], textFacets: {}, totalMatching: 1 }),
+    );
+
+    const result = await load("/toolbelt/card-search?q=heal&ruleset=standard");
+
+    expect(result).toBeInstanceOf(Response);
+    if (!(result instanceof Response)) {
+      expect.fail("expected a redirect Response");
+    }
+    expect(result.status).toBe(302);
+    const location = new URL(result.headers.get("location") ?? "", "http://localhost");
+    expect(Object.fromEntries(location.searchParams)).toEqual({
+      m: "1",
+      q: "heal",
+      ruleset: "standard",
+    });
+  });
+
   it("does not redirect when the query is already materialized", async () => {
     searchMock.mockReturnValue(
       Effect.succeed({
@@ -280,6 +328,25 @@ describe("Card Search loader", () => {
       q: "",
       results: [],
       ruleset: "standard",
+      textFacets: "",
+      tilt: "none",
+      totalMatching: undefined,
+    });
+  });
+
+  it("degrades a count-only populated-ruleset failure to no count", async () => {
+    searchMock.mockReturnValue(
+      Effect.fail(new RulesetNotPopulatedErrorClass({ ruleset: "expanded" })),
+    );
+
+    const result = await expectData(load("/toolbelt/card-search?count=1&fn=gust&ruleset=expanded"));
+
+    expect(result).toEqual({
+      facets: "fn=gust",
+      freeTextForVector: "",
+      q: "",
+      results: [],
+      ruleset: "expanded",
       textFacets: "",
       tilt: "none",
       totalMatching: undefined,
