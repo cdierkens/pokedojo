@@ -78,7 +78,7 @@
     "@types/express": "^5.0.6",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "@vitest/coverage-v8": "4.1.7",
+    "@vitest/coverage-v8": "catalog:",
     "autoprefixer": "^10.5.0",
     "esbuild": "0.28.0",
     "jsdom": "^29.1.1",
