@@ -85,7 +85,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
         <script
           data-domains="pokedojo.pro"
+          data-errors="true"
           data-exclude-search="true"
+          data-performance="true"
           data-website-id="5dacd898-1c17-4824-b421-5bd7447fd305"
           defer
           src="https://analytics.dierkens.dev/script.js"
