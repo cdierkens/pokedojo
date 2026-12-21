@@ -1,5 +1,5 @@
-import { Option } from "effect";
-import { describe, expect, it } from "vitest";
+import { Effect, Option } from "effect";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type {
   ArchetypeSummary,
@@ -10,15 +10,28 @@ import type {
 import {
   formatFooter,
   metaArchetypeCommand,
+  metaCommand,
   metaStaplesCommand,
   metaTopCommand,
   metaVariantsCommand,
   renderTopTable,
+  runMetaTop,
   summarizeArchetype,
 } from "./meta.js";
-import { parseCommandArgs } from "./test-cli.js";
+import { parseCommandArgs, subcommandNames } from "./test-cli.js";
+
+const ORIGINAL_EXIT_CODE = process.exitCode;
+
+afterEach(() => {
+  process.exitCode = ORIGINAL_EXIT_CODE;
+  vi.restoreAllMocks();
+});
 
 describe("ops meta", () => {
+  it("registers all four lookup subcommands", () => {
+    expect(subcommandNames(metaCommand)).toEqual(["archetype", "staples", "top", "variants"]);
+  });
+
   it("parses the top subcommand options", async () => {
     expect(await parseCommandArgs(metaTopCommand, [])).toEqual({
       json: false,
@@ -109,6 +122,21 @@ describe("ops meta", () => {
       name: "Dragapult",
       window: 30,
     });
+  });
+
+  it("handles fetch failures with an error log and failing exit code", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    process.exitCode = undefined;
+
+    await Effect.runPromise(
+      runMetaTop(
+        { json: false, limit: 15, raw: false, window: 90 },
+        () => Promise.reject(new Error("bigquery down")),
+      ),
+    );
+
+    expect(errorSpy).toHaveBeenCalledWith("Error: Failed to fetch meta: Error: bigquery down");
+    expect(process.exitCode).toBe(1);
   });
 
   it("formats the decklist footer with latest ingest and prestige weights", () => {

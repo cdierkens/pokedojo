@@ -86,6 +86,7 @@ const ORIGINAL_EXIT_CODE = process.exitCode;
 
 afterEach(() => {
   process.exitCode = ORIGINAL_EXIT_CODE;
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -96,6 +97,9 @@ describe("ops status", () => {
   });
 
   it("formats durations and relative times", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-21T12:00:00.000Z"));
+
     expect(formatDuration(null)).toBe("—");
     expect(formatDuration(500)).toBe("500ms");
     expect(formatDuration(5_000)).toBe("5s");
@@ -103,9 +107,9 @@ describe("ops status", () => {
     expect(formatDuration(120_000)).toBe("2m");
 
     expect(formatTimeAgo(null)).toBe("never");
-    expect(formatTimeAgo(new Date(Date.now() - 5 * 60_000).toISOString())).toBe("5m ago");
-    expect(formatTimeAgo(new Date(Date.now() - 90 * 60_000).toISOString())).toBe("1h ago");
-    expect(formatTimeAgo(new Date(Date.now() - 3 * 24 * 60 * 60_000).toISOString())).toBe("3d ago");
+    expect(formatTimeAgo("2026-12-21T11:55:00.000Z")).toBe("5m ago");
+    expect(formatTimeAgo("2026-12-21T10:30:00.000Z")).toBe("1h ago");
+    expect(formatTimeAgo("2026-12-18T12:00:00.000Z")).toBe("3d ago");
   });
 
   it("renders the source health table with icons, item counts, and summary", () => {

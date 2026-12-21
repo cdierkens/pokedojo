@@ -144,6 +144,13 @@ describe("ops audit-kata", () => {
     );
 
     expect(exit._tag).toBe("Failure");
+    if (exit._tag !== "Failure" || exit.cause._tag !== "Fail") return;
+    expect(exit.cause.error).toBeInstanceOf(Error);
+    if (exit.cause.error instanceof Error) {
+      expect(exit.cause.error.message).toContain(
+        "Failed to fetch decklists: Error: bigquery unavailable",
+      );
+    }
   });
 
   it("error handler reports the failure and sets a failing exit code", async () => {

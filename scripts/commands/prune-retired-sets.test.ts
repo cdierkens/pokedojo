@@ -242,7 +242,6 @@ describe("ops prune-retired-sets", () => {
   it("dry-run reports the plan and deletes nothing", async () => {
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     const harness = makeHarness();
-    harness.deleted.length = 0;
 
     const exit = await harness.run();
 
@@ -307,24 +306,44 @@ describe("ops prune-retired-sets", () => {
     expect(harness.deleted[0]?.setId).toBe("swsh12.5tg");
   });
 
-  it("stops on a write failure and surfaces PruneWriteError", async () => {
+  it("stops on a write failure and does not delete later sets", async () => {
     vi.spyOn(console, "log").mockImplementation(() => {});
+    const secondRetired: SetDoc = {
+      ...OLD_SET,
+      id: "retired-b",
+      liveCode: "SWSH12TG",
+      name: "Silver Tempest Trainer Gallery",
+      tcgdexId: "retired-b",
+    };
     const harness = makeHarness({
-      deleteFailure: new PruneWriteError({ cause: new Error("permission denied"), setId: "swsh12.5tg" }),
+      deleteFailure: new PruneWriteError({ cause: new Error("permission denied"), setId: "retired-a" }),
+      sets: [
+        { ...OLD_SET, id: "retired-a", tcgdexId: "retired-a" },
+        secondRetired,
+        CURRENT_SET,
+      ],
     });
 
-    const exit = await harness.run({ confirm: true, set: ["swsh12.5tg"] });
+    const exit = await harness.run({
+      confirm: true,
+      force: true,
+      set: ["retired-a", "retired-b"],
+    });
 
     expect(errorOf(exit)).toMatchObject({
       _tag: "PruneWriteError",
-      setId: "swsh12.5tg",
+      setId: "retired-a",
     });
-    expect(harness.deleted).toHaveLength(1);
+    expect(harness.deleted.map((set) => set.setId)).toEqual(["retired-a"]);
   });
 
-  it("refuses to write when the upstream set list is malformed or empty", async () => {
+  it.each([
+    ["an empty list", "[]"],
+    ["invalid JSON", "{not-json"],
+    ["schema-mismatched rows", JSON.stringify([{ id: 123, name: "Bad" }])],
+  ])("refuses to write when the upstream set list is %s", async (_label, content) => {
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-    const harness = makeHarness({ fileContent: "[]" });
+    const harness = makeHarness({ fileContent: content });
 
     const exit = await harness.run({ upstreamSets: Option.some("sets.json") });
 

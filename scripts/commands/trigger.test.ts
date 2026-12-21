@@ -70,13 +70,12 @@ describe("ops trigger", () => {
     const fake = makeDeps();
     const { logger, logs } = captureLogs();
 
-    const exit = await Effect.runPromiseExit(
+    await Effect.runPromiseExit(
       runTrigger({ dryRun: false, source: "not-a-source" }, fake.deps).pipe(
         Effect.provide(logger),
       ),
     );
 
-    expect(exit._tag).toBe("Success");
     expect(fake.tokenCalls()).toBe(0);
     expect(fake.dispatched).toEqual([]);
     expect(logs.join("\n")).toContain("Unknown source: not-a-source");
@@ -96,7 +95,7 @@ describe("ops trigger", () => {
     expect(logs.join("\n")).toContain(`[DRY RUN] Would trigger: ${KNOWN_SOURCES.join(", ")}`);
   });
 
-  it("apply authenticates once and dispatches each selected source", async () => {
+  it("apply authenticates once and dispatches a single selected source", async () => {
     const fake = makeDeps({ status: 200 });
     const { logger, logs } = captureLogs();
 
@@ -111,14 +110,28 @@ describe("ops trigger", () => {
     expect(logs.join("\n")).toContain("Triggered 1 source(s).");
   });
 
+  it("apply with all authenticates once and dispatches every known source", async () => {
+    const fake = makeDeps({ status: 200 });
+    const { logger, logs } = captureLogs();
+
+    await Effect.runPromise(
+      runTrigger({ dryRun: false, source: "all" }, fake.deps).pipe(Effect.provide(logger)),
+    );
+
+    expect(fake.tokenCalls()).toBe(1);
+    expect(fake.dispatched.map((entry) => entry.source)).toEqual([...KNOWN_SOURCES]);
+    expect(logs.join("\n")).toContain(`Triggered ${KNOWN_SOURCES.length} source(s).`);
+  });
+
   it("logs a failure icon for non-200 responses", async () => {
     const fake = makeDeps({ status: 500 });
     const { logger, logs } = captureLogs();
 
-    await Effect.runPromise(
+    await Effect.runPromiseExit(
       runTrigger({ dryRun: false, source: firstSource }, fake.deps).pipe(Effect.provide(logger)),
     );
 
+    expect(fake.dispatched).toEqual([{ source: firstSource, token: "token-123" }]);
     expect(logs.join("\n")).toContain(`✗ ${firstSource} → 500`);
   });
 

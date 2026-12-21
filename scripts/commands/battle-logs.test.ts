@@ -5,12 +5,13 @@ import { homedir } from "node:os";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  battleLogsCommand,
   battleLogsParseCommand,
   battleLogsWatchCommand,
   handleBattleLogsError,
   parseBattleLogFile,
 } from "./battle-logs.js";
-import { parseCommandArgs } from "./test-cli.js";
+import { parseCommandArgs, subcommandNames } from "./test-cli.js";
 
 const FIXTURE = readFileSync(
   new URL(
@@ -70,6 +71,10 @@ afterEach(() => {
 });
 
 describe("ops battle-logs", () => {
+  it("registers parse and watch subcommands", () => {
+    expect(subcommandNames(battleLogsCommand)).toEqual(["parse", "watch"]);
+  });
+
   it("parses the parse subcommand arguments and options", async () => {
     expect(await parseCommandArgs(battleLogsParseCommand, ["match.txt"])).toEqual({
       file: "match.txt",

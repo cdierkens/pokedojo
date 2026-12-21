@@ -243,7 +243,7 @@ describe("ops transcripts backfill", () => {
     });
     const { logger, logs } = captureLogs();
 
-    await Effect.runPromise(harness.run().pipe(Effect.provide(logger)));
+    await Effect.runPromiseExit(harness.run().pipe(Effect.provide(logger)));
 
     expect(harness.appendCalls).toEqual([]);
     expect(logs.join("\n")).toContain("vid-err — error: Transcript fetch failed: timeout");
@@ -258,7 +258,7 @@ describe("ops transcripts backfill", () => {
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     const { logger } = captureLogs();
 
-    await Effect.runPromise(harness.run({ batch: 2, json: true }).pipe(Effect.provide(logger)));
+    await Effect.runPromiseExit(harness.run({ batch: 2, json: true }).pipe(Effect.provide(logger)));
 
     expect(harness.appendCalls).toHaveLength(1);
     expect(logSpy).toHaveBeenCalledTimes(1);

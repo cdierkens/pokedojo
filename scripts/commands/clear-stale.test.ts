@@ -25,6 +25,7 @@ const makeRun = (overrides: Partial<IngestRun> = {}): IngestRun => ({
 });
 
 const makeRunStore = (options: {
+  failRunFailure?: { readonly error: TrackerError; readonly runId: string };
   findStaleResult?: Effect.Effect<readonly IngestRun[], TrackerError>;
 } = {}) => {
   const failed: { errors: readonly string[]; runId: string }[] = [];
@@ -33,7 +34,9 @@ const makeRunStore = (options: {
     createCompletedRun: () => Effect.die("unexpected"),
     failRun: (runId, errors) => {
       failed.push({ errors, runId });
-      return Effect.void;
+      return options.failRunFailure?.runId === runId
+        ? Effect.fail(options.failRunFailure.error)
+        : Effect.void;
     },
     findStaleRuns: (ttlMs) => {
       ttlCalls.push(ttlMs);
@@ -149,6 +152,27 @@ describe("ops clear-stale", () => {
 
     expect(exit._tag).toBe("Failure");
     expect(store.failed).toEqual([]);
+  });
+
+  it("stops applying after a failRun error instead of writing later runs", async () => {
+    const stale = [makeRun({ id: "run-a" }), makeRun({ id: "run-b" })];
+    const store = makeRunStore({
+      failRunFailure: {
+        error: new RunTrackerError({ message: "write failed", operation: "failRun(run-a)" }),
+        runId: "run-a",
+      },
+      findStaleResult: Effect.succeed(stale),
+    });
+    const { logger } = captureLogs();
+    const exit = await Effect.runPromiseExit(
+      clearStaleRuns({ dryRun: false, ttl: 10 }).pipe(
+        Effect.provideService(RunStore, store.service),
+        Effect.provide(logger),
+      ),
+    );
+
+    expect(exit._tag).toBe("Failure");
+    expect(store.failed.map((entry) => entry.runId)).toEqual(["run-a"]);
   });
 
   it("command error handler reports the error and sets a failing exit code", async () => {

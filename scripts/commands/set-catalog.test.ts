@@ -147,7 +147,7 @@ describe("ops set-catalog", () => {
 
     expect(exit._tag).toBe("Success");
     expect(harness.writes).toHaveLength(1);
-    expect(harness.writes[0]?.path).toMatch(
+    expect(harness.writes[0]?.path.replaceAll("\\", "/")).toMatch(
       /packages\/logic\/src\/set-catalog\/catalog\.generated\.ts$/,
     );
     expect(harness.writes[0]?.data).toBe(renderSetCatalogModule(SET_CATALOG));

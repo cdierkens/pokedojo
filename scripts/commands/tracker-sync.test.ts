@@ -4,12 +4,13 @@ import { BackfillFailure } from "@pokedojo/db";
 import { Effect, Option } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { parseCommandArgs } from "./test-cli.js";
+import { parseCommandArgs, subcommandNames } from "./test-cli.js";
 import {
   announceTarget,
   handleTrackerSyncError,
   runTrackerSyncBackfill,
   trackerSyncBackfillCommand,
+  trackerSyncCommand,
   writeBackfillReport,
 } from "./tracker-sync.js";
 
@@ -71,6 +72,10 @@ afterEach(() => {
 });
 
 describe("ops tracker-sync backfill-records", () => {
+  it("registers the backfill-records subcommand", () => {
+    expect(subcommandNames(trackerSyncCommand)).toEqual(["backfill-records"]);
+  });
+
   it("parses defaults and explicit flags", async () => {
     const defaults = await parseCommandArgs(trackerSyncBackfillCommand, []);
     expect(defaults).toEqual({ dryRun: false, uid: Option.none() });

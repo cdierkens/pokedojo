@@ -8,6 +8,11 @@ import { Effect, Ref } from "effect";
  * Run a command parser with a capturing handler, bypassing the command's real
  * handler so argument parsing can be tested without touching live services.
  */
+export const subcommandNames = <Name extends string, R, E, A>(
+  command: Command.Command<Name, R, E, A>,
+): string[] =>
+  Array.from(CommandModule.getSubcommands(command), ([name]) => name).sort();
+
 export const parseCommandArgs = <Name extends string, R, E, A>(
   command: Command.Command<Name, R, E, A>,
   args: readonly string[],
