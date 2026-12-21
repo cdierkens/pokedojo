@@ -1,4 +1,6 @@
-import { Effect, Logger, Option } from "effect";
+import type { Exit } from "effect";
+
+import { Cause, Effect, Logger, Option } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { BigQueryIngest as BigQueryIngestService } from "../../apps/ingest/src/bigquery/ingest.js";
@@ -13,6 +15,7 @@ import {
   formatSummary,
   runTranscriptsBackfill,
   type TranscriptBackfillDeps,
+  TranscriptBackfillFailedError,
   transcriptsCommand,
 } from "./transcripts.js";
 
@@ -30,6 +33,12 @@ const makeRow = (id: string, title = `Video ${id}`): RawItemRow => ({
   tags: ["tcg"],
   title,
 });
+
+const failureOf = <A, E>(exit: Exit.Exit<A, E>): E | undefined => {
+  if (exit._tag !== "Failure") return undefined;
+  const failure = Cause.failureOption(exit.cause);
+  return Option.isSome(failure) ? failure.value : undefined;
+};
 
 const captureLogs = () => {
   const logs: string[] = [];
@@ -235,7 +244,7 @@ describe("ops transcripts backfill", () => {
     expect(logs.join("\n")).toContain("sentinel written");
   });
 
-  it("records transcript fetch errors without appending a row", async () => {
+  it("fails after reporting transcript fetch errors without appending a row", async () => {
     const harness = makeHarness({
       candidates: [makeRow("vid-err")],
       transcript: (videoId) =>
@@ -243,14 +252,23 @@ describe("ops transcripts backfill", () => {
     });
     const { logger, logs } = captureLogs();
 
-    await Effect.runPromiseExit(harness.run().pipe(Effect.provide(logger)));
+    const exit = await Effect.runPromiseExit(harness.run().pipe(Effect.provide(logger)));
 
+    const error = failureOf(exit);
+    expect(error).toBeInstanceOf(TranscriptBackfillFailedError);
+    if (error instanceof TranscriptBackfillFailedError) {
+      expect(error.errors).toEqual([
+        { error: "Transcript fetch failed: timeout", videoId: "vid-err" },
+      ]);
+      expect(error.total).toBe(1);
+      expect(error.message).toBe("Transcript backfill recorded 1 error(s) while processing 1 video(s)");
+    }
     expect(harness.appendCalls).toEqual([]);
     expect(logs.join("\n")).toContain("vid-err — error: Transcript fetch failed: timeout");
     expect(logs.join("\n")).toContain("Errors:      1");
   });
 
-  it("marks every row in a batch as failed when the BigQuery append fails", async () => {
+  it("fails after printing JSON when the BigQuery append fails", async () => {
     const harness = makeHarness({
       appendFailure: new BigQueryWriteError({ message: "quota exceeded", retryable: true }),
       candidates: [makeRow("vid-1"), makeRow("vid-2")],
@@ -258,8 +276,17 @@ describe("ops transcripts backfill", () => {
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     const { logger } = captureLogs();
 
-    await Effect.runPromiseExit(harness.run({ batch: 2, json: true }).pipe(Effect.provide(logger)));
+    const exit = await Effect.runPromiseExit(
+      harness.run({ batch: 2, json: true }).pipe(Effect.provide(logger)),
+    );
 
+    const error = failureOf(exit);
+    expect(error).toBeInstanceOf(TranscriptBackfillFailedError);
+    if (error instanceof TranscriptBackfillFailedError) {
+      expect(error.errors).toHaveLength(2);
+      expect(error.total).toBe(2);
+      expect(error.message).toBe("Transcript backfill recorded 2 error(s) while processing 2 video(s)");
+    }
     expect(harness.appendCalls).toHaveLength(1);
     expect(logSpy).toHaveBeenCalledTimes(1);
     const raw = logSpy.mock.calls[0]?.[0];

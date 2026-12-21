@@ -1,5 +1,5 @@
 import { Command, Options } from "@effect/cli";
-import { Duration, Effect, Layer, Option } from "effect";
+import { Data, Duration, Effect, Layer, Option } from "effect";
 import { randomUUID } from "node:crypto";
 
 /**
@@ -75,6 +75,15 @@ export interface TranscriptBackfillOptions {
   readonly limit: Option.Option<number>;
 }
 
+export class TranscriptBackfillFailedError extends Data.TaggedError("TranscriptBackfillFailedError")<{
+  readonly errors: readonly { readonly error: string; readonly videoId: string }[];
+  readonly total: number;
+}> {
+  override get message(): string {
+    return `Transcript backfill recorded ${String(this.errors.length)} error(s) while processing ${String(this.total)} video(s)`;
+  }
+}
+
 export function formatSummary(summary: BackfillSummary): string {
   const lines: string[] = [];
   lines.push("");
@@ -101,7 +110,11 @@ export function formatSummary(summary: BackfillSummary): string {
 export const runTranscriptsBackfill = (
   options: TranscriptBackfillOptions,
   deps: TranscriptBackfillDeps,
-): Effect.Effect<void, BigQueryDecodeError | BigQueryReadError, BigQueryIngest> =>
+): Effect.Effect<
+  void,
+  BigQueryDecodeError | BigQueryReadError | TranscriptBackfillFailedError,
+  BigQueryIngest
+> =>
   Effect.gen(function* () {
     const { batch, concurrency, delay, dryRun, json, limit } = options;
     const limitValue = limit._tag === "Some" ? limit.value : undefined;
@@ -205,6 +218,12 @@ export const runTranscriptsBackfill = (
       yield* Effect.sync(() => console.log(JSON.stringify(summary, null, 2)));
     } else {
       yield* Effect.log(formatSummary(summary));
+    }
+
+    if (errors.length > 0) {
+      return yield* Effect.fail(
+        new TranscriptBackfillFailedError({ errors, total: candidates.length }),
+      );
     }
   });
 
