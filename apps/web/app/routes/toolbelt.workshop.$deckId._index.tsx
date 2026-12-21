@@ -158,6 +158,8 @@ export async function action({ params, request }: ActionFunctionArgs) {
               case "FormatNotAllowedError":
               case "InvalidFormatWindowError":
                 return failure("invalid", error.message, "format");
+              case "InvalidDecklistError":
+                return failure("invalid", error.message, "decklistText");
               case "InvalidRulesetError":
                 return failure("invalid", error.message, error.field);
               case "SyncedLogStoreError":
@@ -397,6 +399,7 @@ function DeckForm({
   const isSaving = fetcher.state !== "idle";
   const saveError = fetcher.state === "idle" && fetcher.data?.ok === false ? fetcher.data.error : null;
   const saveField = fetcher.state === "idle" && fetcher.data?.ok === false ? fetcher.data.field : undefined;
+  const decklistError = saveField === "decklistText" && saveError !== null ? saveError : undefined;
   const saveFieldErrors =
     saveField === "format" && saveError !== null
       ? { format: saveError }
@@ -441,7 +444,7 @@ function DeckForm({
           <DeckList decklist={currentVersion.decklist} />
         </div>
       ) : null}
-      <Field htmlFor="deck-list" label="Decklist (paste TCG Live export)">
+      <Field error={decklistError} htmlFor="deck-list" label="Decklist (paste TCG Live export)">
         <Textarea
           className="font-mono"
           defaultValue={currentVersion ? serializeDecklist(currentVersion.decklist) : ""}

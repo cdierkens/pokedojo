@@ -296,6 +296,62 @@ describe("saveDeck", () => {
     expect(result.after).toHaveLength(result.before.length + 1);
     expect(result.second.currentVersionId).not.toBe(result.first.currentVersionId);
   });
+
+  it("rejects malformed decklists with InvalidDecklistError and writes nothing", async () => {
+    const result = await run(
+      Effect.gen(function* () {
+        const created = yield* createDeck("Malformed");
+        const store = yield* WorkspaceStore;
+        const beforeDeck = Option.getOrNull(yield* store.getDeck(created.id));
+        const beforeVersions = yield* store.listVersionsForDeck(created.id);
+        const exit = yield* Effect.exit(
+          saveDeck(created.id, {
+            archetype: "",
+            decklistText: "4 Exeggcute SVI 1",
+            name: "Changed",
+            notes: "changed",
+          }),
+        );
+        const afterDeck = Option.getOrNull(yield* store.getDeck(created.id));
+        const afterVersions = yield* store.listVersionsForDeck(created.id);
+        return { afterDeck, afterVersions, beforeDeck, beforeVersions, exit };
+      }),
+    );
+
+    expect(failureTag(result.exit)).toBe("InvalidDecklistError");
+    const error =
+      Exit.isFailure(result.exit) && Cause.isFailType(result.exit.cause) ? result.exit.cause.error : null;
+    expect(error).toMatchObject({
+      _tag: "InvalidDecklistError",
+      errors: [expect.objectContaining({ line: 1, rawLine: "4 Exeggcute SVI 1" })],
+      message: expect.stringContaining("Line 1"),
+    });
+    expect(result.afterVersions).toHaveLength(result.beforeVersions.length);
+    expect(result.afterDeck).toEqual(result.beforeDeck);
+  });
+
+  it("preserves a 30C entry when a clean decklist creates a version", async () => {
+    const result = await run(
+      Effect.gen(function* () {
+        const created = yield* createDeck("30C Deck");
+        const saved = yield* saveDeck(created.id, {
+          archetype: "",
+          decklistText: "Pokémon: 4\n4 Exeggcute 30C 1",
+          name: "30C Deck",
+          notes: "",
+        });
+        const store = yield* WorkspaceStore;
+        const version = Option.getOrNull(yield* store.getDeckVersion(saved.currentVersionId));
+        const versions = yield* store.listVersionsForDeck(created.id);
+        return { saved, version, versions };
+      }),
+    );
+
+    expect(result.versions).toHaveLength(2);
+    expect(result.version?.decklist.sections[0]?.entries).toEqual([
+      { count: 4, name: "Exeggcute", ref: { collectorNumber: "1", setCode: "30C" } },
+    ]);
+  });
 });
 
 describe("addGame", () => {

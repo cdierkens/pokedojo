@@ -190,4 +190,29 @@ test.describe("Deck Workshop", () => {
     await expect(page.getByText("Card preview")).toBeVisible();
     await expect(page.getByLabel(/Decklist/)).toHaveValue(/Slowking/);
   });
+
+  test("shows a decklist parse error inline and keeps the last saved version", async ({ page }) => {
+    await page.goto("/toolbelt/workshop");
+    await expect(page.getByText(/guest workspace/i)).toBeVisible({ timeout: 15_000 });
+    await page.getByPlaceholder("New deck name (optional)").fill("Malformed Save");
+    await page.getByRole("button", { name: /new deck/i }).click();
+    await expect(page.getByLabel("Deck name")).toHaveValue("Malformed Save");
+    await page.waitForLoadState("networkidle");
+
+    await page.getByLabel(/Decklist/).fill("Pokémon: 1\n1 Slowking SCR 58");
+    await page.getByRole("button", { name: /save deck/i }).click();
+    await expect(page.getByText("Deck saved")).toBeVisible();
+
+    await page.getByLabel(/Decklist/).fill("4 Exeggcute SVI 1");
+    await page.getByRole("button", { name: /save deck/i }).click();
+
+    const fieldError = page.getByRole("alert").filter({ hasText: "4 Exeggcute SVI 1" });
+    await expect(fieldError).toContainText("Line 1");
+    await expect(fieldError).toContainText("4 Exeggcute SVI 1");
+    await expect(page.getByLabel(/Decklist/)).toHaveValue("4 Exeggcute SVI 1");
+
+    await page.reload();
+    await expect(page.getByLabel(/Decklist/)).toHaveValue(/Slowking SCR 58/);
+    await expect(page.getByLabel(/Decklist/)).not.toHaveValue(/Exeggcute/);
+  });
 });
