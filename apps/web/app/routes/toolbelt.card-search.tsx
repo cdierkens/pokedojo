@@ -220,7 +220,7 @@ export default function CardSearchRoute() {
             {isSearching ? null : <Search className="h-5 w-5" />}
           </Button>
         </div>
-        <div className="flex gap-2">
+        <div className="flex items-end gap-2">
           <Field className="w-36 shrink-0" htmlFor="card-search-ruleset" label="Ruleset">
             <Select
               className="h-12"
