@@ -39,6 +39,46 @@ describe("migrateDeckVersion", () => {
     expect(result).toEqual(MODERN);
   });
 
+  it("preserves a 30C entry from legacy decklistText", async () => {
+    const result = await Effect.runPromise(
+      migrateDeckVersion({
+        changeNote: "initial import",
+        createdAt: 1_700_000_000_000,
+        deckId: "deck-1",
+        decklistText: "Pokémon: 4\n4 Exeggcute 30C 1",
+        id: "version-1",
+      }),
+    );
+
+    expect(result.decklist.sections).toEqual([
+      {
+        entries: [{ count: 4, name: "Exeggcute", ref: { collectorNumber: "1", setCode: "30C" } }],
+        type: "Pokémon",
+      },
+    ]);
+  });
+
+  it("fails with the offending line for malformed legacy decklistText", async () => {
+    const result = await Effect.runPromise(
+      Effect.either(
+        migrateDeckVersion({
+          changeNote: "initial import",
+          createdAt: 1_700_000_000_000,
+          deckId: "deck-1",
+          decklistText: "Pokémon: 2\n2 Boss's Orders PAL",
+          id: "version-1",
+        }),
+      ),
+    );
+
+    expect(result._tag).toBe("Left");
+    if (result._tag === "Left") {
+      expect(result.left).toBeInstanceOf(DeckVersionMigrationError);
+      expect(result.left.message).toContain("Line 2");
+      expect(result.left.message).toContain("2 Boss's Orders PAL");
+    }
+  });
+
   it("fails when neither decklist nor decklistText is present", async () => {
     const result = await Effect.runPromise(
       Effect.either(migrateDeckVersion({ createdAt: 1, id: "version-1" })),

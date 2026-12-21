@@ -166,6 +166,52 @@ describe("importBundleEffect", () => {
     }
   });
 
+  it("migrates clean 30C legacy decklistText and preserves the card", async () => {
+    const bundle = {
+      ...LEGACY_BUNDLE,
+      versions: [
+        {
+          ...LEGACY_BUNDLE.versions[0],
+          decklistText: "Pokémon: 4\n4 Exeggcute 30C 1",
+        },
+      ],
+    };
+    const { version } = await runImportWithRead(bundle);
+
+    expect(Option.isSome(version)).toBe(true);
+    if (Option.isSome(version)) {
+      expect(version.value.decklist.sections).toEqual([
+        {
+          entries: [{ count: 4, name: "Exeggcute", ref: { collectorNumber: "1", setCode: "30C" } }],
+          type: "Pokémon",
+        },
+      ]);
+    }
+  });
+
+  it("rejects malformed legacy decklistText with DeckVersionMigrationError and writes nothing", async () => {
+    const bundle = {
+      ...LEGACY_BUNDLE,
+      versions: [
+        {
+          ...LEGACY_BUNDLE.versions[0],
+          decklistText: "Pokémon: 2\n2 Boss's Orders PAL",
+        },
+      ],
+    };
+    const { decks, outcome } = await runImportRejected(bundle);
+
+    expect(outcome._tag).toBe("Left");
+    if (outcome._tag === "Left") {
+      expect(outcome.left._tag).toBe("DeckVersionMigrationError");
+      if (outcome.left._tag === "DeckVersionMigrationError") {
+        expect(outcome.left.message).toContain("Line 2");
+        expect(outcome.left.message).toContain("2 Boss's Orders PAL");
+      }
+    }
+    expect(decks).toEqual([]);
+  });
+
   it("rejects a v3 bundle carrying a legacy-shaped deck before writing anything", async () => {
     const bad = { ...MODERN_BUNDLE, decks: [LEGACY_DECK] };
     const { decks, outcome } = await runImportRejected(bad);

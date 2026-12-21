@@ -51,7 +51,18 @@ export function migrateDeckVersion(
       );
     }
 
-    const decklist = toDecklist(parseDecklist(text));
+    const parsed = parseDecklist(text);
+    const firstError = parsed.errors[0];
+    if (firstError !== undefined) {
+      return yield* Effect.fail(
+        new DeckVersionMigrationError({
+          cause: parsed.errors,
+          message: `Line ${firstError.line}: ${firstError.message} (${firstError.rawLine})`,
+        }),
+      );
+    }
+
+    const decklist = toDecklist(parsed);
     return yield* decodeDeckVersion({ ...record, decklist }).pipe(
       Effect.mapError((cause) =>
         new DeckVersionMigrationError({
