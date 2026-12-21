@@ -16,6 +16,7 @@ import { RouterContextProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EnvelopeError } from "~/features/tracker-sync/envelope";
+import { rejectionLogLine } from "~/features/tracker-sync/rejection-log-line.server";
 
 /**
  * Route wiring: flag gate, method guard, real program with in-memory stores
@@ -58,7 +59,7 @@ vi.mock("@pokedojo/db", async (importOriginal) => {
   };
 });
 
-const { action, loader, rejectionLogLine } = await import("~/routes/api.battle-logs");
+const { action, loader } = await import("~/routes/api.battle-logs");
 
 const LOG = readFileSync(
   new URL("../../../../../packages/logic/src/game-log/__tests__/fixtures/slowking-vs-greninja.log", import.meta.url),
