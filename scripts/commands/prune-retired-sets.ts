@@ -25,17 +25,28 @@ import type { RetiredSet } from "@pokedojo/logic";
  */
 import { Command, Options } from "@effect/cli";
 import { NodeHttpClient } from "@effect/platform-node";
-import { FirestoreClient, FirestoreClientLive, makeSetCatalogQueries } from "@pokedojo/db";
+import {
+  FirestoreClient,
+  FirestoreClientLive,
+  SetCatalogQueries,
+  SetCatalogQueriesLayer,
+} from "@pokedojo/db";
 import { isRetiredSetId, planSetRetirement } from "@pokedojo/logic";
-import { Data, Effect } from "effect";
+import { Context, Data, Effect, Layer, Option } from "effect";
 
 import { loadUpstreamLiveCode, loadUpstreamSets } from "../lib/upstream-sets.js";
 
 /** A bad upstream response must never wipe the read model. */
-const MAX_PRUNE = 10;
+export const MAX_PRUNE = 10;
 const BATCH_SIZE = 450; // Firestore allows 500 writes per batch
 
-class PruneBlockedError extends Data.TaggedError("PruneBlockedError")<{
+export interface PruneWriter {
+  readonly deleteSetAndCards: (
+    set: RetiredSet,
+  ) => Effect.Effect<{ cards: number; setDocExisted: boolean }, PruneWriteError>;
+}
+
+export class PruneBlockedError extends Data.TaggedError("PruneBlockedError")<{
   readonly reason: string;
 }> {
   override get message(): string {
@@ -43,7 +54,7 @@ class PruneBlockedError extends Data.TaggedError("PruneBlockedError")<{
   }
 }
 
-class PruneWriteError extends Data.TaggedError("PruneWriteError")<{
+export class PruneWriteError extends Data.TaggedError("PruneWriteError")<{
   readonly cause: unknown;
   readonly setId: string;
 }> {
@@ -52,6 +63,8 @@ class PruneWriteError extends Data.TaggedError("PruneWriteError")<{
     return `Failed to prune set ${this.setId}: ${detail}`;
   }
 }
+
+export const PruneWriter = Context.GenericTag<PruneWriter>("@pokedojo/scripts/PruneWriter");
 
 const confirmFlag = Options.boolean("confirm").pipe(
   Options.withDescription("Delete the named sets and their cards (without this the command only reports)"),
@@ -103,6 +116,19 @@ const deleteSetAndCards = (
     return { cards: cards.size, setDocExisted: setDoc.exists };
   });
 
+const PruneWriterLive = Layer.provide(
+  Layer.effect(
+    PruneWriter,
+    Effect.map(
+      FirestoreClient,
+      ({ db }): PruneWriter => ({
+        deleteSetAndCards: (set) => deleteSetAndCards(db, set),
+      }),
+    ),
+  ),
+  FirestoreClientLive,
+);
+
 /** Verify each selection's replacement is served upstream with the same Live code. */
 const verifySelections = (
   selections: readonly RetiredSet[],
@@ -119,6 +145,114 @@ const verifySelections = (
     { concurrency: "unbounded" },
   );
 
+export interface PruneRetiredSetsOptions {
+  readonly confirm: boolean;
+  readonly force: boolean;
+  readonly set: readonly string[];
+  readonly upstreamSets: Option.Option<string>;
+}
+
+export const runPruneRetiredSets = ({
+  confirm,
+  force,
+  set: requested,
+  upstreamSets,
+}: PruneRetiredSetsOptions) =>
+  Effect.gen(function* () {
+    const queries = yield* SetCatalogQueries;
+    const writer = yield* PruneWriter;
+    const [sets, upstream] = yield* Effect.all([queries.listAll(), loadUpstreamSets(upstreamSets)], {
+      concurrency: "unbounded",
+    });
+
+    const plan = planSetRetirement(
+      sets.map((set) => ({ docId: set.id, liveCode: set.liveCode, name: set.name, tcgdexId: set.tcgdexId })),
+      upstream,
+    );
+    if (plan.retired.length === 0) {
+      console.log(`No retired set ids: all ${sets.length} Firestore sets are still served upstream.`);
+      return;
+    }
+
+    const cardCounts = new Map(sets.map((set) => [set.tcgdexId, set.cardCount]));
+
+    const unknown = requested.filter((id) => !plan.retired.some((set) => set.setId === id));
+    if (unknown.length > 0) {
+      return yield* Effect.fail(
+        new PruneBlockedError({
+          reason: `--set ${unknown.join(", --set ")} is not a retired id in this plan; refusing to guess.`,
+        }),
+      );
+    }
+    if (confirm && requested.length === 0) {
+      return yield* Effect.fail(
+        new PruneBlockedError({
+          reason: "--confirm requires at least one --set <tcgdexId>; name the ids to delete.",
+        }),
+      );
+    }
+
+    const selections = plan.retired.filter((set) => requested.length === 0 || requested.includes(set.setId));
+    if (selections.length > MAX_PRUNE) {
+      return yield* Effect.fail(
+        new PruneBlockedError({
+          reason: `refusing to prune ${selections.length} sets (limit ${MAX_PRUNE}). Check the upstream set list before deleting the read model.`,
+        }),
+      );
+    }
+
+    const verified = yield* verifySelections(selections, new Set(force ? requested : []));
+    const verification = new Map(verified.map((entry) => [entry.set.setId, entry.verified]));
+
+    console.log(`Retired set ids (absent from the upstream set list): ${plan.retired.length}`);
+    for (const set of plan.retired) {
+      const successor = set.successorId === null ? "no same-name successor" : `→ ${set.successorId}`;
+      const state = !requested.includes(set.setId) && requested.length > 0
+        ? "skipped"
+        : verification.get(set.setId) === true
+          ? "replacement verified"
+          : "replacement NOT verified";
+      console.log(`  ${set.setId}  ${set.liveCode}  ${set.name} ${successor} (${cardCounts.get(set.setId) ?? "?"} cards) — ${state}`);
+      if (!isRetiredSetId(set.setId)) {
+        console.log(`    ! not in RETIRED_SET_IDS — add it to packages/logic/src/set-catalog/retired-ids.ts`);
+      }
+    }
+
+    const unverified = verified.filter((entry) => !entry.verified);
+    if (confirm && unverified.length > 0 && !force) {
+      return yield* Effect.fail(
+        new PruneBlockedError({
+          reason: `${unverified.length} selected set(s) have no verified replacement upstream (${unverified
+            .map((entry) => entry.set.setId)
+            .join(", ")}). Verify the rename by hand, then re-run with --force.`,
+        }),
+      );
+    }
+
+    if (!confirm) {
+      console.log(
+        `Dry run: nothing deleted. Re-run with --confirm --set <id> (one per set) to delete ${selections.length} set(s).`,
+      );
+      return;
+    }
+
+    for (const { set } of verified) {
+      const result = yield* writer.deleteSetAndCards(set);
+      console.log(
+        `Deleted sets/${set.docId}${result.setDocExisted ? "" : " (already absent)"} and ${result.cards} card(s).`,
+      );
+    }
+    console.log(`Pruned ${verified.length} set(s). Run \`pnpm ops set-catalog\` to refresh the committed catalog.`);
+  });
+
+export const handlePruneRetiredSetsError = (error: unknown) =>
+  Effect.sync(() => {
+    const message = error instanceof Error ? error.message : String(error);
+    process.stderr.write(`${message}
+`);
+    process.exitCode = 1;
+  });
+
 export const pruneRetiredSetsCommand = Command.make("prune-retired-sets", {
   confirm: confirmFlag,
   force: forceFlag,
@@ -126,103 +260,12 @@ export const pruneRetiredSetsCommand = Command.make("prune-retired-sets", {
   upstreamSets: upstreamSetsOption,
 }).pipe(
   Command.withDescription("Delete Firestore set docs whose tcgdex id is no longer served upstream"),
-  Command.withHandler(({ confirm, force, set: requested, upstreamSets }) =>
-    Effect.gen(function* () {
-      const { db } = yield* FirestoreClient;
-      const queries = makeSetCatalogQueries(db);
-      const [sets, upstream] = yield* Effect.all([queries.listAll(), loadUpstreamSets(upstreamSets)], {
-        concurrency: "unbounded",
-      });
-
-      const plan = planSetRetirement(
-        sets.map((set) => ({ docId: set.id, liveCode: set.liveCode, name: set.name, tcgdexId: set.tcgdexId })),
-        upstream,
-      );
-      if (plan.retired.length === 0) {
-        console.log(`No retired set ids: all ${sets.length} Firestore sets are still served upstream.`);
-        return;
-      }
-
-      const cardCounts = new Map(sets.map((set) => [set.tcgdexId, set.cardCount]));
-
-      const unknown = requested.filter((id) => !plan.retired.some((set) => set.setId === id));
-      if (unknown.length > 0) {
-        return yield* Effect.fail(
-          new PruneBlockedError({
-            reason: `--set ${unknown.join(", --set ")} is not a retired id in this plan; refusing to guess.`,
-          }),
-        );
-      }
-      if (confirm && requested.length === 0) {
-        return yield* Effect.fail(
-          new PruneBlockedError({
-            reason: "--confirm requires at least one --set <tcgdexId>; name the ids to delete.",
-          }),
-        );
-      }
-
-      const selections = plan.retired.filter((set) => requested.length === 0 || requested.includes(set.setId));
-      if (selections.length > MAX_PRUNE) {
-        return yield* Effect.fail(
-          new PruneBlockedError({
-            reason: `refusing to prune ${selections.length} sets (limit ${MAX_PRUNE}). Check the upstream set list before deleting the read model.`,
-          }),
-        );
-      }
-
-      const verified = yield* verifySelections(selections, new Set(force ? requested : []));
-      const verification = new Map(verified.map((entry) => [entry.set.setId, entry.verified]));
-
-      console.log(`Retired set ids (absent from the upstream set list): ${plan.retired.length}`);
-      for (const set of plan.retired) {
-        const successor = set.successorId === null ? "no same-name successor" : `→ ${set.successorId}`;
-        const state = !requested.includes(set.setId) && requested.length > 0
-          ? "skipped"
-          : verification.get(set.setId) === true
-            ? "replacement verified"
-            : "replacement NOT verified";
-        console.log(`  ${set.setId}  ${set.liveCode}  ${set.name} ${successor} (${cardCounts.get(set.setId) ?? "?"} cards) — ${state}`);
-        if (!isRetiredSetId(set.setId)) {
-          console.log(`    ! not in RETIRED_SET_IDS — add it to packages/logic/src/set-catalog/retired-ids.ts`);
-        }
-      }
-
-      const unverified = verified.filter((entry) => !entry.verified);
-      if (confirm && unverified.length > 0 && !force) {
-        return yield* Effect.fail(
-          new PruneBlockedError({
-            reason: `${unverified.length} selected set(s) have no verified replacement upstream (${unverified
-              .map((entry) => entry.set.setId)
-              .join(", ")}). Verify the rename by hand, then re-run with --force.`,
-          }),
-        );
-      }
-
-      if (!confirm) {
-        console.log(
-          `Dry run: nothing deleted. Re-run with --confirm --set <id> (one per set) to delete ${selections.length} set(s).`,
-        );
-        return;
-      }
-
-      for (const { set } of verified) {
-        const result = yield* deleteSetAndCards(db, set);
-        console.log(
-          `Deleted sets/${set.docId}${result.setDocExisted ? "" : " (already absent)"} and ${result.cards} card(s).`,
-        );
-      }
-      console.log(`Pruned ${verified.length} set(s). Run \`pnpm ops set-catalog\` to refresh the committed catalog.`);
-    }).pipe(
-      Effect.provide(FirestoreClientLive),
+  Command.withHandler(({ confirm, force, set, upstreamSets }) =>
+    runPruneRetiredSets({ confirm, force, set, upstreamSets }).pipe(
+      Effect.provide(SetCatalogQueriesLayer),
+      Effect.provide(PruneWriterLive),
       Effect.provide(NodeHttpClient.layer),
-      Effect.catchAll((error) =>
-        Effect.sync(() => {
-          const message = error instanceof Error ? error.message : String(error);
-          process.stderr.write(`${message}
-`);
-          process.exitCode = 1;
-        }),
-      ),
+      Effect.catchAll(handlePruneRetiredSetsError),
     ),
   ),
 );
