@@ -18,6 +18,7 @@ import {
 } from "firebase/auth";
 import { useCallback, useEffect, useState } from "react";
 
+import { track } from "~/lib/analytics";
 import { auth, ensureUser, resetAuthBootstrap } from "~/lib/firebase.client";
 
 import { clearSessionCookie, syncSessionCookie } from "./session-sync.client";
@@ -118,6 +119,7 @@ export function useAuth(): AuthState {
         try: () => completeEmailLinkOnce(email, href),
       }).pipe(
         Effect.flatMap((failure) => (failure === null ? Effect.void : Effect.fail(failure))),
+        Effect.tap(() => Effect.sync(() => track("sign-in", { method: "email-link" }))),
       ),
     );
   }, [run]);
@@ -154,6 +156,7 @@ export function useAuth(): AuthState {
           }
           return Effect.fail(failure);
         }),
+        Effect.tap(() => Effect.sync(() => track("sign-in", { method: "google" }))),
       ),
     );
   }, [run]);

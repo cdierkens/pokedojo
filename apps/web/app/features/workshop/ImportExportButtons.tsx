@@ -5,6 +5,8 @@ import { Form, useFetcher } from "react-router";
 
 import type { ActionResult } from "~/lib/workshop.server";
 
+import { track } from "~/lib/analytics";
+
 import type { ImportSummary } from "./import-bundle";
 
 export const EXPORT_PATH = "/toolbelt/workshop/export.json";
@@ -29,7 +31,12 @@ export function ImportExportButtons({ disabled = false }: { readonly disabled?: 
   return (
     <div className="flex flex-col gap-2">
       <div className="flex gap-2">
-        <Form action={EXPORT_PATH} method="get" reloadDocument>
+        <Form
+          action={EXPORT_PATH}
+          method="get"
+          onSubmit={() => track("deck-export")}
+          reloadDocument
+        >
           <Button disabled={disabled} size="sm" type="submit" variant="secondary">
             <Download className="h-4 w-4" />
             Export

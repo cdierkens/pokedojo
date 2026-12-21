@@ -4,6 +4,8 @@ import { Link, useFetcher } from "react-router";
 import type { AddGameOutcome } from "~/features/workshop/mutations";
 import type { ActionResult } from "~/lib/workshop.server";
 
+import { track } from "~/lib/analytics";
+
 /**
  * Paste-a-log form. The server detects players; when the log is ambiguous
  * it answers with the candidate names and the picker resubmits the same
@@ -24,7 +26,11 @@ export function AddGameForm() {
         : null;
 
   return (
-    <fetcher.Form className="space-y-4 mb-6 rounded-xl border border-border/50 bg-surface-raised p-6" method="post">
+    <fetcher.Form
+      className="space-y-4 mb-6 rounded-xl border border-border/50 bg-surface-raised p-6"
+      method="post"
+      onSubmit={() => track("battle-log-upload")}
+    >
       <Field htmlFor="raw-log" label="Paste game log">
         <Textarea
           className="font-mono text-xs"

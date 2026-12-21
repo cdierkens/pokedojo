@@ -10,6 +10,7 @@ import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { loadGameReview } from "~/features/workshop/loaders";
 import { useWorkspaceSession } from "~/features/workshop/useWorkspaceSession";
 import { WorkspaceGate } from "~/features/workshop/WorkspaceGate";
+import { track } from "~/lib/analytics";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { loadWorkspace } from "~/lib/workshop.server";
 
@@ -130,6 +131,7 @@ function CopyButton({ label, text }: { label: string; text: string }) {
       .writeText(text)
       .then(() => {
         setCopied(true);
+        track("share", { surface: "raw-log" });
         setTimeout(() => setCopied(false), 1500);
       })
       .catch(() => {

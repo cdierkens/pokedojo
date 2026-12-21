@@ -21,6 +21,7 @@ import { countInbox, loadCurrentFormatWindow, loadDecks } from "~/features/works
 import { createDeckWithMetadata, deleteDeck } from "~/features/workshop/mutations";
 import { useWorkspaceSession } from "~/features/workshop/useWorkspaceSession";
 import { WorkspaceGate } from "~/features/workshop/WorkspaceGate";
+import { track } from "~/lib/analytics";
 import { IdentityVerifierLive } from "~/lib/auth/identity.server";
 import { isEnabled } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
@@ -227,7 +228,11 @@ export default function WorkshopIndex() {
         </div>
       </div>
 
-      <createFetcher.Form className="mb-8 rounded-xl border border-border/50 bg-surface-raised p-4" method="post">
+      <createFetcher.Form
+        className="mb-8 rounded-xl border border-border/50 bg-surface-raised p-4"
+        method="post"
+        onSubmit={() => track("deck-create")}
+      >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <Field className="flex-1" htmlFor="new-deck-name" label="Deck name">
             <Input
