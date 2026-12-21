@@ -19,7 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ensureUser } from "~/lib/firebase.client";
 
 import { clearSessionCookie, SessionSyncError, syncSessionCookie } from "./session-sync.client";
-import { useAuth } from "./useAuth";
+import { resetEmailLinkCompletion, useAuth } from "./useAuth";
 
 // The mocked module's `auth` export is a plain object, not the real
 // (read-only-typed) Firebase `Auth`, so tests can freely reassign
@@ -67,6 +67,12 @@ function makeUser(isAnonymous: boolean): User {
   return Object.assign(Object.create(null), { isAnonymous, uid: "u1" });
 }
 
+afterEach(() => {
+  vi.mocked(isSignInWithEmailLink).mockReturnValue(false);
+  resetEmailLinkCompletion();
+  window.localStorage.clear();
+});
+
 describe("useAuth", () => {
   beforeEach(() => {
     vi.mocked(onAuthStateChanged).mockClear();
@@ -75,11 +81,6 @@ describe("useAuth", () => {
     vi.mocked(syncSessionCookie).mockClear();
     vi.mocked(clearSessionCookie).mockClear();
     vi.mocked(signOut).mockClear();
-  });
-
-  afterEach(() => {
-    vi.mocked(isSignInWithEmailLink).mockReturnValue(false);
-    window.localStorage.clear();
   });
 
   it("starts in loading status", () => {
@@ -133,6 +134,7 @@ describe("useAuth", () => {
 
 describe("useAuth email link completion", () => {
   beforeEach(() => {
+    resetEmailLinkCompletion();
     vi.mocked(linkWithCredential).mockReset();
     vi.mocked(signInWithEmailLink).mockReset();
     // Reset drops the implementation; these must return promises.
@@ -146,20 +148,45 @@ describe("useAuth email link completion", () => {
     // Regression: `currentUser` is still null on a cold load, so the hook
     // must await the bootstrap before choosing link-vs-signin.
     vi.mocked(ensureUser).mockResolvedValue(makeUser(true));
-    renderHook(() => useAuth());
+    const { result } = renderHook(() => useAuth());
     await waitFor(() => {
       expect(vi.mocked(linkWithCredential)).toHaveBeenCalledTimes(1);
+      expect(window.localStorage.getItem("pokedojo-workshop-email-for-link")).toBeNull();
+      expect(result.current.pending).toBe(false);
     });
     expect(vi.mocked(signInWithEmailLink)).not.toHaveBeenCalled();
   });
 
   it("signs in normally when the visitor is already a linked user", async () => {
     vi.mocked(ensureUser).mockResolvedValue(makeUser(false));
-    renderHook(() => useAuth());
+    const { result } = renderHook(() => useAuth());
     await waitFor(() => {
       expect(vi.mocked(signInWithEmailLink)).toHaveBeenCalledTimes(1);
+      expect(window.localStorage.getItem("pokedojo-workshop-email-for-link")).toBeNull();
+      expect(result.current.pending).toBe(false);
     });
     expect(vi.mocked(linkWithCredential)).not.toHaveBeenCalled();
+  });
+
+  it("completes the link once when header and page both use auth", async () => {
+    vi.mocked(ensureUser).mockResolvedValue(makeUser(true));
+    // A second completion would consume the one-time link and fail, surfacing
+    // the stale "Sign-in failed" error in the other consumer.
+    vi.mocked(linkWithCredential)
+      .mockResolvedValueOnce(Object.create(null))
+      .mockRejectedValueOnce(
+        new FirebaseError("auth/invalid-action-code", "credential already used"),
+      );
+    const { result } = renderHook(() => ({ header: useAuth(), page: useAuth() }));
+    await waitFor(() => {
+      expect(window.localStorage.getItem("pokedojo-workshop-email-for-link")).toBeNull();
+      expect(result.current.header.pending).toBe(false);
+      expect(result.current.page.pending).toBe(false);
+    });
+    expect(vi.mocked(linkWithCredential)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(signInWithEmailLink)).not.toHaveBeenCalled();
+    expect(result.current.header.error).toBeNull();
+    expect(result.current.page.error).toBeNull();
   });
 
   it.each([
@@ -179,11 +206,12 @@ describe("useAuth email link completion", () => {
     const { result } = renderHook(() => useAuth());
     await waitFor(() => {
       expect(vi.mocked(signInWithEmailLink)).toHaveBeenCalledTimes(1);
+      expect(result.current.error).toBeNull();
+      expect(result.current.pending).toBe(false);
+      expect(
+        window.localStorage.getItem("pokedojo-workshop-email-for-link"),
+      ).toBeNull();
     });
-    expect(result.current.error).toBeNull();
-    expect(
-      window.localStorage.getItem("pokedojo-workshop-email-for-link"),
-    ).toBeNull();
   });
 
   it("still surfaces unrelated sign-in failures", async () => {

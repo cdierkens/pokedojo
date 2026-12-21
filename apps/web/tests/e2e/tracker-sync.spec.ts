@@ -60,10 +60,11 @@ const signInWithEmailLink = async (page: Page, email: string) => {
   await expect(page.getByText(/link sent/i)).toBeVisible();
   const link = new URL(await latestSignInLink(page, email));
   await page.goto(`/account?${link.searchParams.toString()}`);
-  // Header and page each run useAuth's link completion; the loser can flash a stale error, so reload once linked.
   await expect(page.getByRole("link", { name: email })).toBeVisible({ timeout: 15_000 });
-  await page.goto("/account");
   await expect(page.getByText("Signed in", { exact: true })).toBeVisible({ timeout: 15_000 });
+  // Wait for the route's auth hook to settle before checking for a stale error.
+  await expect(page.getByRole("button", { name: /sign out/i })).toBeEnabled({ timeout: 15_000 });
+  await expect(page.getByText("Sign-in failed")).toHaveCount(0);
 };
 
 const openDeck = async (page: Page, deckPath: string) => {
