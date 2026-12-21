@@ -83,7 +83,7 @@ export const runTrigger = (
     if (resolved._tag === "Unknown") {
       yield* Effect.logError(`Unknown source: ${resolved.source}`);
       yield* Effect.logError(`Known sources: ${KNOWN_SOURCES.join(", ")}`);
-      return;
+      return yield* Effect.fail(new Error(`Unknown source: ${resolved.source}`));
     }
 
     const sources = resolved.sources;
@@ -94,14 +94,28 @@ export const runTrigger = (
 
     yield* Effect.log("Authenticating with gcloud...");
     const token = yield* deps.getIdentityToken();
+    const failures: { source: string; status: number }[] = [];
 
     for (const s of sources) {
       const result = yield* deps.dispatchSource(s, token);
       const icon = result.status === 200 ? "✓" : "✗";
+      if (result.status !== 200) failures.push({ source: result.source, status: result.status });
       yield* Effect.log(`  ${icon} ${result.source} → ${result.status}`);
     }
 
-    yield* Effect.log(`\nTriggered ${sources.length} source(s).`);
+    if (failures.length === 0) {
+      yield* Effect.log(`\nTriggered ${sources.length} source(s).`);
+      return;
+    }
+
+    yield* Effect.log(
+      `\nTriggered ${sources.length} source(s) with ${failures.length} failure(s).`,
+    );
+    return yield* Effect.fail(
+      new Error(
+        `Dispatch failed for ${failures.map((failure) => `${failure.source} (${String(failure.status)})`).join(", ")}`,
+      ),
+    );
   });
 
 export const triggerCommand = Command.make(
