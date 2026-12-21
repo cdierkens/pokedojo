@@ -5,45 +5,52 @@
  * UPDATE THIS when adding/removing major content sections (nav-level changes).
  * Individual pages are auto-discovered via sitemap.xml — this is the curated overview layer.
  */
+import type { LoaderFunctionArgs } from "react-router";
 
-export function loader() {
-  const content = `# PokeDojo
+import { isEnabled } from "~/lib/feature-flags.server";
+import { SITE_URL } from "~/lib/meta";
+import { enabledSiteRoutes, LLMS_SECTIONS } from "~/lib/site-routes";
 
-> Pokémon TCG training platform for competitive players. Strategy guides, glossary, deck analysis, and interactive training scenarios.
+export async function loader({ request }: LoaderFunctionArgs) {
+  const routes = await enabledSiteRoutes(request, isEnabled);
+  const llmsRoutes = routes.flatMap((route) =>
+    route.llms === undefined ? [] : [{ ...route.llms, path: route.path }],
+  );
 
-## Content Sections
+  const lines = [
+    "# PokeDojo",
+    "",
+    "> Pokémon TCG training platform for competitive players. Strategy guides, glossary, deck analysis, and interactive training scenarios.",
+    "",
+  ];
 
-- [Articles](https://pokedojo.pro/articles): Strategy guides, meta analysis, and competitive Pokémon TCG content
-- [Academy](https://pokedojo.pro/academy): Structured guides for learning competitive play, deckbuilding, and meta analysis
-- [Glossary](https://pokedojo.pro/academy/glossary): Comprehensive Pokémon TCG terminology reference
-- [Newsletter](https://pokedojo.pro/newsletter): Weekly competitive meta updates and strategy tips
+  for (const { heading, section } of LLMS_SECTIONS) {
+    const items = llmsRoutes.filter((route) => route.section === section);
+    if (items.length === 0) continue;
 
-## Training (The Lab)
+    lines.push(`## ${heading}`, "");
+    for (const item of items) {
+      lines.push(`- [${item.label}](${SITE_URL}${item.path}): ${item.description}`);
+    }
+    lines.push("");
+  }
 
-- [Dojo](https://pokedojo.pro/dojo): Belt-based progression system with katas for structured training
-- [Gyms](https://pokedojo.pro/gyms): Interactive decision-point scenarios from real tournament situations
+  lines.push(
+    "## Resources",
+    "",
+    `- [Sitemap](${SITE_URL}/sitemap.xml): Full URL listing`,
+    `- [RSS Feed](${SITE_URL}/feed.xml): Latest articles feed`,
+    "",
+    "## About",
+    "",
+    "PokeDojo helps Pokémon TCG players improve through structured training content. Our focus areas:",
+    "- Competitive deck strategy and matchup analysis",
+    "- Turn-by-turn decision training from real tournament games",
+    "- Meta-game analysis and tier lists",
+    "- Terminology and rules clarification for newer players",
+  );
 
-## Tools
-
-- [Toolbelt](https://pokedojo.pro/toolbelt): Deck analysis and validation tools
-- [Deck Check](https://pokedojo.pro/toolbelt/deck-check): Validate deck legality and format compliance
-- [Deck Audit](https://pokedojo.pro/toolbelt/deck-audit): Analyze deck composition and strategy
-
-## Resources
-
-- [Sitemap](https://pokedojo.pro/sitemap.xml): Full URL listing
-- [RSS Feed](https://pokedojo.pro/feed.xml): Latest articles feed
-
-## About
-
-PokeDojo helps Pokémon TCG players improve through structured training content. Our focus areas:
-- Competitive deck strategy and matchup analysis
-- Turn-by-turn decision training from real tournament games
-- Meta-game analysis and tier lists
-- Terminology and rules clarification for newer players
-`;
-
-  return new Response(content, {
+  return new Response(`${lines.join("\n")}\n`, {
     headers: {
       "Cache-Control": "public, max-age=86400",
       "Content-Type": "text/plain; charset=utf-8",
