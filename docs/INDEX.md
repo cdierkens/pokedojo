@@ -195,7 +195,7 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 
 ## 🎯 Open Issues (GitHub)
 
-Open work is tracked on GitHub and the Main project board. Selected open issues as of 2026-12-19:
+Open work is tracked on GitHub and the Main project board. Selected open issues as of 2026-12-21:
 
 | # | Title | Labels |
 |---|-------|--------|
@@ -203,7 +203,6 @@ Open work is tracked on GitHub and the Main project board. Selected open issues 
 | [#110](https://github.com/cdierkens/pokedojo/issues/110) | Navigation restructure: simplify to ~5 top-level items with paid content highlighted | `priority:P2`, `area:web` |
 | [#113](https://github.com/cdierkens/pokedojo/issues/113) | Internal cross-linking system: contextual links between content | `priority:P2`, `area:web` |
 | [#440](https://github.com/cdierkens/pokedojo/issues/440) | feat(deck-audit): map card functions onto the consistency-setup axis | `enhancement`, `area:web` |
-| [#511](https://github.com/cdierkens/pokedojo/issues/511) | fix(logic): parse digit-leading decklist set codes | `ready-for-agent` |
 
 Full list: [github.com/cdierkens/pokedojo/issues](https://github.com/cdierkens/pokedojo/issues)
 
