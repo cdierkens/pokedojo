@@ -1,7 +1,7 @@
 # PokeDojo — Project Index
 
 > **Start here.** This is the single source of truth for navigating the PokeDojo project.
-> Last updated: 2026-12-20
+> Last updated: 2026-12-21
 
 ---
 
@@ -91,7 +91,7 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 | Pulumi IaC (full stack) | 🟢 Built | [Infrastructure](infrastructure.md) |
 | CI/CD (typecheck, lint, test, conditional deploy) | 🟢 Built | `.github/workflows/ci.yml` |
 | Seed Pipeline (dev data) | 🟢 Built | [Seed Pipeline](superpowers/plans/2026-05-21-seed-pipeline.md) |
-| E2E Tests in CI | 🟡 Partial | Workflow exists but emulator reliability issues |
+| E2E Tests in CI | 🟢 Built | Playwright workshop and content projects run in the `e2e-test` job; passed on CI run `50730640030` |
 
 ### ⚠️ Known Risks
 

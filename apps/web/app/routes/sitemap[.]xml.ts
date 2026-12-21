@@ -12,26 +12,20 @@ import path from "path";
 
 import type { SitemapEntry } from "~/lib/sitemap";
 
+import { isEnabled } from "~/lib/feature-flags.server";
 import { SITE_URL } from "~/lib/meta";
 import { runLoader } from "~/lib/run-effect";
+import { enabledSiteRoutes } from "~/lib/site-routes";
 import { buildSitemapXml } from "~/lib/sitemap";
 
-export async function loader(_args: LoaderFunctionArgs) {
+export async function loader({ request }: LoaderFunctionArgs) {
   const entries: SitemapEntry[] = [];
 
-  // Static pages
-  entries.push(
-    { loc: `${SITE_URL}/`, priority: 1.0 },
-    { loc: `${SITE_URL}/articles`, priority: 0.8 },
-    { loc: `${SITE_URL}/academy`, priority: 0.8 },
-    { loc: `${SITE_URL}/academy/glossary`, priority: 0.8 },
-    { loc: `${SITE_URL}/dojo`, priority: 0.8 },
-    { loc: `${SITE_URL}/gyms`, priority: 0.8 },
-    { loc: `${SITE_URL}/newsletter`, priority: 0.7 },
-    { loc: `${SITE_URL}/toolbelt`, priority: 0.6 },
-    { loc: `${SITE_URL}/toolbelt/deck-check`, priority: 0.6 },
-    { loc: `${SITE_URL}/toolbelt/deck-audit`, priority: 0.6 },
-  );
+  // Static pages, gated by the same flags their route loaders enforce.
+  for (const route of await enabledSiteRoutes(request, isEnabled)) {
+    if (route.sitemapPriority === undefined) continue;
+    entries.push({ loc: `${SITE_URL}${route.path}`, priority: route.sitemapPriority });
+  }
 
   // Articles from filesystem
   const articlesDir = path.join(process.cwd(), "app/content/articles");
