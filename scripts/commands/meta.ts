@@ -59,7 +59,7 @@ const rawOption = Options.boolean("raw").pipe(
 const pad = (s: string, n: number): string => s + " ".repeat(Math.max(0, n - s.length));
 const rpad = (s: string, n: number): string => " ".repeat(Math.max(0, n - s.length)) + s;
 
-function formatFooter(result: FetchDecklistResult, windowDays: number): string {
+export function formatFooter(result: FetchDecklistResult, windowDays: number): string {
   const latest =
     result.latestIngest === null ? "never" : new Date(result.latestIngest).toISOString();
   return (
@@ -72,7 +72,7 @@ function formatFooter(result: FetchDecklistResult, windowDays: number): string {
   );
 }
 
-function renderTopTable(
+export function renderTopTable(
   rows: (ArchetypeSummary | WeightedArchetypeSummary)[],
   limit: number,
   weighted: boolean,
@@ -98,50 +98,60 @@ function renderTopTable(
   return lines.join("\n");
 }
 
+export const handleMetaError = (err: unknown) =>
+  Effect.sync(() => {
+    console.error(String(err));
+    process.exitCode = 1;
+  });
+
 // --- Subcommand: top ---
 
-const topCommand = Command.make(
+export interface MetaTopOptions {
+  readonly json: boolean;
+  readonly limit: number;
+  readonly raw: boolean;
+  readonly window: number;
+}
+
+export const runMetaTop = (
+  { json, limit, raw, window }: MetaTopOptions,
+  fetch: typeof fetchDecklists = fetchDecklists,
+): Effect.Effect<void> =>
+  Effect.tryPromise({
+    catch: (err) => new Error(`Failed to fetch meta: ${String(err)}`),
+    try: async () => {
+      const result = await fetch({ windowDays: window });
+      const ranked = raw
+        ? rankArchetypes(result.decklists)
+        : rankArchetypesWeighted(result.decklists);
+      if (json) {
+        console.log(
+          JSON.stringify(
+            {
+              latestIngest: result.latestIngest,
+              mode: raw ? "raw" : "weighted",
+              results: ranked.slice(0, limit),
+              totalDecklists: result.decklists.length,
+              tournamentCount: result.tournamentCount,
+              windowDays: window,
+            },
+            null,
+            2,
+          ),
+        );
+      } else {
+        console.log(renderTopTable(ranked, limit, !raw));
+        console.log(formatFooter(result, window));
+      }
+    },
+  }).pipe(Effect.catchAll(handleMetaError));
+
+export const metaTopCommand = Command.make(
   "top",
   { json: jsonOption, limit: limitOption, raw: rawOption, window: windowOption },
 ).pipe(
   Command.withDescription("Show top archetypes (prestige-weighted by default)"),
-  Command.withHandler(({ json, limit, raw, window }) =>
-    Effect.tryPromise({
-      catch: (err) => new Error(`Failed to fetch meta: ${String(err)}`),
-      try: async () => {
-        const result = await fetchDecklists({ windowDays: window });
-        const ranked = raw
-          ? rankArchetypes(result.decklists)
-          : rankArchetypesWeighted(result.decklists);
-        if (json) {
-          console.log(
-            JSON.stringify(
-              {
-                latestIngest: result.latestIngest,
-                mode: raw ? "raw" : "weighted",
-                results: ranked.slice(0, limit),
-                totalDecklists: result.decklists.length,
-                tournamentCount: result.tournamentCount,
-                windowDays: window,
-              },
-              null,
-              2,
-            ),
-          );
-        } else {
-          console.log(renderTopTable(ranked, limit, !raw));
-          console.log(formatFooter(result, window));
-        }
-      },
-    }).pipe(
-      Effect.catchAll((err) =>
-        Effect.sync(() => {
-          console.error(String(err));
-          process.exitCode = 1;
-        }),
-      ),
-    ),
-  ),
+  Command.withHandler((options) => runMetaTop(options)),
 );
 
 // --- Subcommand: staples ---
@@ -156,7 +166,58 @@ const tier1Option = Options.integer("tier1").pipe(
   Options.withDescription("Number of top archetypes to treat as tier-1 (default: 15)"),
 );
 
-const staplesCommand = Command.make(
+export interface MetaStaplesOptions {
+  readonly json: boolean;
+  readonly threshold: number;
+  readonly tier1: number;
+  readonly window: number;
+}
+
+export const runMetaStaples = (
+  { json, threshold, tier1, window }: MetaStaplesOptions,
+  fetch: typeof fetchDecklists = fetchDecklists,
+): Effect.Effect<void> =>
+  Effect.tryPromise({
+    catch: (err) => new Error(`Failed to fetch meta: ${String(err)}`),
+    try: async () => {
+      const result = await fetch({ windowDays: window });
+      const staples = computeUniversalStaples(result.decklists, {
+        threshold,
+        tier1Size: tier1,
+      });
+      if (json) {
+        console.log(
+          JSON.stringify(
+            {
+              latestIngest: result.latestIngest,
+              staples,
+              threshold,
+              tier1Size: tier1,
+              totalDecklists: result.decklists.length,
+              windowDays: window,
+            },
+            null,
+            2,
+          ),
+        );
+      } else {
+        const lines: string[] = [];
+        lines.push(
+          `${pad("Card", 40)} ${pad("Category", 10)} ${rpad("Presence", 10)} ${rpad("Count", 6)}`,
+        );
+        lines.push("─".repeat(70));
+        for (const s of staples) {
+          lines.push(
+            `${pad(s.cardName, 40)} ${pad(s.category, 10)} ${rpad(`${(s.presenceRate * 100).toFixed(1)}%`, 10)} ${rpad(String(s.tier1Count), 6)}`,
+          );
+        }
+        console.log(lines.join("\n"));
+        console.log(formatFooter(result, window));
+      }
+    },
+  }).pipe(Effect.catchAll(handleMetaError));
+
+export const metaStaplesCommand = Command.make(
   "staples",
   {
     json: jsonOption,
@@ -166,54 +227,7 @@ const staplesCommand = Command.make(
   },
 ).pipe(
   Command.withDescription("Cards appearing in >= threshold of tier-1 decks"),
-  Command.withHandler(({ json, threshold, tier1, window }) =>
-    Effect.tryPromise({
-      catch: (err) => new Error(`Failed to fetch meta: ${String(err)}`),
-      try: async () => {
-        const result = await fetchDecklists({ windowDays: window });
-        const staples = computeUniversalStaples(result.decklists, {
-          threshold,
-          tier1Size: tier1,
-        });
-        if (json) {
-          console.log(
-            JSON.stringify(
-              {
-                latestIngest: result.latestIngest,
-                staples,
-                threshold,
-                tier1Size: tier1,
-                totalDecklists: result.decklists.length,
-                windowDays: window,
-              },
-              null,
-              2,
-            ),
-          );
-        } else {
-          const lines: string[] = [];
-          lines.push(
-            `${pad("Card", 40)} ${pad("Category", 10)} ${rpad("Presence", 10)} ${rpad("Count", 6)}`,
-          );
-          lines.push("─".repeat(70));
-          for (const s of staples) {
-            lines.push(
-              `${pad(s.cardName, 40)} ${pad(s.category, 10)} ${rpad(`${(s.presenceRate * 100).toFixed(1)}%`, 10)} ${rpad(String(s.tier1Count), 6)}`,
-            );
-          }
-          console.log(lines.join("\n"));
-          console.log(formatFooter(result, window));
-        }
-      },
-    }).pipe(
-      Effect.catchAll((err) =>
-        Effect.sync(() => {
-          console.error(String(err));
-          process.exitCode = 1;
-        }),
-      ),
-    ),
-  ),
+  Command.withHandler((options) => runMetaStaples(options)),
 );
 
 // --- Subcommand: archetype ---
@@ -222,13 +236,13 @@ const archetypeArg = Args.text({ name: "name" }).pipe(
   Args.withDescription("Archetype name (case-insensitive substring match)"),
 );
 
-interface PlacementEntry {
+export interface PlacementEntry {
   eventType?: string;
   placement: number;
   tournamentName?: string;
 }
 
-function summarizeArchetype(decks: Decklist[]): {
+export function summarizeArchetype(decks: Decklist[]): {
   count: number;
   placementDist: Record<string, number>;
   recentPlacements: PlacementEntry[];
@@ -291,7 +305,7 @@ function summarizeArchetype(decks: Decklist[]): {
   };
 }
 
-const archetypeCommand = Command.make(
+export const metaArchetypeCommand = Command.make(
   "archetype",
   {
     card: Options.text("card").pipe(
@@ -443,7 +457,7 @@ const archetypeCommand = Command.make(
 
 // --- Subcommand: variants ---
 
-const variantsCommand = Command.make(
+export const metaVariantsCommand = Command.make(
   "variants",
   { json: jsonOption, name: archetypeArg, window: windowOption },
 ).pipe(
@@ -506,5 +520,10 @@ const variantsCommand = Command.make(
 
 export const metaCommand = Command.make("meta").pipe(
   Command.withDescription("Prestige-weighted meta lookups from Limitless data"),
-  Command.withSubcommands([topCommand, staplesCommand, archetypeCommand, variantsCommand]),
+  Command.withSubcommands([
+    metaTopCommand,
+    metaStaplesCommand,
+    metaArchetypeCommand,
+    metaVariantsCommand,
+  ]),
 );

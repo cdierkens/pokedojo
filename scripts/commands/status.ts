@@ -10,7 +10,7 @@ import { Command, Options } from "@effect/cli";
 import { decodeFirestoreDocOrFail, type FirestoreDecodeError, getDb, makeFirestoreReclassifyStore } from "@pokedojo/db";
 import { getStatusSummary, type StatusSummary } from "@pokedojo/ingest-framework";
 import { type IndexerReport, IndexerReportReadSchema } from "@pokedojo/types";
-import { Data, Effect } from "effect";
+import { Data, Effect, Either } from "effect";
 
 import { RunTrackerLayer } from "../lib/firestore.js";
 
@@ -30,7 +30,7 @@ const HEALTH_LABELS: Record<string, string> = {
   stale: "stale",
 };
 
-const formatDuration = (ms: null | number): string => {
+export const formatDuration = (ms: null | number): string => {
   if (ms === null) return "—";
   if (ms < 1000) return `${ms}ms`;
   const seconds = Math.floor(ms / 1000);
@@ -40,7 +40,7 @@ const formatDuration = (ms: null | number): string => {
   return remainingSeconds > 0 ? `${minutes}m ${remainingSeconds}s` : `${minutes}m`;
 };
 
-const formatTimeAgo = (isoDate: null | string): string => {
+export const formatTimeAgo = (isoDate: null | string): string => {
   if (!isoDate) return "never";
   const diff = Date.now() - new Date(isoDate).getTime();
   const hours = Math.floor(diff / (1000 * 60 * 60));
@@ -56,7 +56,7 @@ const formatTimeAgo = (isoDate: null | string): string => {
 const pad = (str: string, len: number): string =>
   str + " ".repeat(Math.max(0, len - str.length));
 
-const formatTable = (summary: StatusSummary): string => {
+export const formatTable = (summary: StatusSummary): string => {
   const lines: string[] = [];
 
   // Header
@@ -94,7 +94,7 @@ const formatTable = (summary: StatusSummary): string => {
 
 // --- Indexer report ---
 
-class IndexerReportReadError extends Data.TaggedError("IndexerReportReadError")<{
+export class IndexerReportReadError extends Data.TaggedError("IndexerReportReadError")<{
   readonly cause: unknown;
 }> {}
 
@@ -115,7 +115,7 @@ const readIndexerReport = (
     });
   });
 
-const describeIndexerError = (error: FirestoreDecodeError | IndexerReportReadError): string =>
+export const describeIndexerError = (error: FirestoreDecodeError | IndexerReportReadError): string =>
   error._tag === "FirestoreDecodeError"
     ? `report malformed (${error.issue})`
     : `report unavailable (${String(error.cause)})`;
@@ -123,7 +123,7 @@ const describeIndexerError = (error: FirestoreDecodeError | IndexerReportReadErr
 const readStandardZeroEntryCount = (): Effect.Effect<number, unknown> =>
   Effect.map(makeFirestoreReclassifyStore(getDb()).listEmptyLegalCardIds("standard"), (ids) => ids.length);
 
-const formatIndexer = (report: IndexerReport | null, zeroEntryClassified: number): string => {
+export const formatIndexer = (report: IndexerReport | null, zeroEntryClassified: number): string => {
   if (report === null) return "card-function-indexer (standard): never run";
   const gaps = report.legalCount - (report.classified.before + report.classified.added);
   return [
@@ -132,6 +132,52 @@ const formatIndexer = (report: IndexerReport | null, zeroEntryClassified: number
     `  unclassified ${Math.max(0, gaps)} · zero-entry ${zeroEntryClassified} · low-confidence ${report.lowConfidence}`,
   ].join("\n");
 };
+
+export const renderStatusJson = (
+  summary: StatusSummary,
+  indexer: Either.Either<IndexerReport | null, FirestoreDecodeError | IndexerReportReadError>,
+  zeroEntryCount: Either.Either<number, unknown>,
+): string => {
+  const indexerJson = Either.match(indexer, {
+    onLeft: (error) => ({ error: describeIndexerError(error) }),
+    onRight: (report) =>
+      report === null
+        ? null
+        : {
+          ...report,
+          zeroEntryClassified: Either.match(zeroEntryCount, {
+            onLeft: () => report.zeroEntryClassified,
+            onRight: (count) => count,
+          }),
+        },
+  });
+  return JSON.stringify({ ...summary, indexer: indexerJson }, null, 2);
+};
+
+export const renderStatusText = (
+  summary: StatusSummary,
+  indexer: Either.Either<IndexerReport | null, FirestoreDecodeError | IndexerReportReadError>,
+  zeroEntryCount: Either.Either<number, unknown>,
+): string => {
+  const line = Either.match(indexer, {
+    onLeft: (error) => `card-function-indexer: ${describeIndexerError(error)}`,
+    onRight: (report) =>
+      formatIndexer(
+        report,
+        Either.match(zeroEntryCount, {
+          onLeft: () => report?.zeroEntryClassified ?? 0,
+          onRight: (count) => count,
+        }),
+      ),
+  });
+  return `${formatTable(summary)}\n\n${line}`;
+};
+
+export const handleStatusError = (error: unknown) =>
+  Effect.sync(() => {
+    console.error("Failed to fetch status:", String(error));
+    process.exitCode = 1;
+  });
 
 // --- Command Definition ---
 
@@ -148,29 +194,13 @@ export const statusCommand = Command.make("status", { json: jsonFlag }).pipe(
       const indexer = yield* Effect.either(readIndexerReport("standard"));
       const zeroEntryCount = yield* Effect.either(readStandardZeroEntryCount());
 
-      if (json) {
-        const indexerJson = indexer._tag === "Right"
-          ? indexer.right === null
-            ? null
-            : { ...indexer.right, zeroEntryClassified: zeroEntryCount._tag === "Right" ? zeroEntryCount.right : indexer.right.zeroEntryClassified }
-          : { error: describeIndexerError(indexer.left) };
-        yield* Effect.sync(() => console.log(JSON.stringify({ ...summary, indexer: indexerJson }, null, 2)));
-      } else {
-        yield* Effect.sync(() => console.log(formatTable(summary)));
-        const line =
-          indexer._tag === "Right"
-            ? formatIndexer(indexer.right, zeroEntryCount._tag === "Right" ? zeroEntryCount.right : (indexer.right?.zeroEntryClassified ?? 0))
-            : `card-function-indexer: ${describeIndexerError(indexer.left)}`;
-        yield* Effect.sync(() => console.log(`\n${line}`));
-      }
+      const output = json
+        ? renderStatusJson(summary, indexer, zeroEntryCount)
+        : renderStatusText(summary, indexer, zeroEntryCount);
+      yield* Effect.sync(() => console.log(output));
     }).pipe(
       Effect.provide(RunTrackerLayer),
-      Effect.catchAll((error) =>
-        Effect.sync(() => {
-          console.error("Failed to fetch status:", String(error));
-          process.exitCode = 1;
-        })
-      ),
+      Effect.catchAll(handleStatusError),
     )
   ),
 );

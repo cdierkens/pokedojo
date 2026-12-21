@@ -52,38 +52,60 @@ const dispatchSource = (
     },
   });
 
-export const triggerCommand = Command.make("trigger", { dryRun: dryRunOption, source: sourceArg }, ({ dryRun, source }) =>
-  Effect.gen(function* () {
-    const sources =
-      source === "all"
-        ? [...KNOWN_SOURCES]
-        : [source];
+export interface TriggerDeps {
+  readonly dispatchSource: (
+    source: string,
+    token: string,
+  ) => Effect.Effect<{ source: string; status: number }, Error>;
+  readonly getIdentityToken: () => Effect.Effect<string, Error>;
+}
 
-    // Validate source names
-    for (const s of sources) {
-      if (!KNOWN_SOURCES.some((k) => k === s)) {
-        yield* Effect.logError(`Unknown source: ${s}`);
-        yield* Effect.logError(
-          `Known sources: ${KNOWN_SOURCES.join(", ")}`,
-        );
-        return;
-      }
+const defaultDeps: TriggerDeps = { dispatchSource, getIdentityToken };
+
+export type TriggerSourceResolution =
+  | { readonly _tag: "Ok"; readonly sources: readonly string[] }
+  | { readonly _tag: "Unknown"; readonly source: string };
+
+export const resolveTriggerSources = (source: string): TriggerSourceResolution => {
+  const sources = source === "all" ? [...KNOWN_SOURCES] : [source];
+  const unknown = sources.find((candidate) => !KNOWN_SOURCES.some((known) => known === candidate));
+  return unknown === undefined
+    ? { _tag: "Ok", sources }
+    : { _tag: "Unknown", source: unknown };
+};
+
+export const runTrigger = (
+  options: { readonly dryRun: boolean; readonly source: string },
+  deps: TriggerDeps = defaultDeps,
+): Effect.Effect<void, Error> =>
+  Effect.gen(function* () {
+    const resolved = resolveTriggerSources(options.source);
+    if (resolved._tag === "Unknown") {
+      yield* Effect.logError(`Unknown source: ${resolved.source}`);
+      yield* Effect.logError(`Known sources: ${KNOWN_SOURCES.join(", ")}`);
+      return;
     }
 
-    if (dryRun) {
+    const sources = resolved.sources;
+    if (options.dryRun) {
       yield* Effect.log(`[DRY RUN] Would trigger: ${sources.join(", ")}`);
       return;
     }
 
     yield* Effect.log("Authenticating with gcloud...");
-    const token = yield* getIdentityToken();
+    const token = yield* deps.getIdentityToken();
 
     for (const s of sources) {
-      const result = yield* dispatchSource(s, token);
+      const result = yield* deps.dispatchSource(s, token);
       const icon = result.status === 200 ? "✓" : "✗";
       yield* Effect.log(`  ${icon} ${result.source} → ${result.status}`);
     }
 
     yield* Effect.log(`\nTriggered ${sources.length} source(s).`);
-  }),
+  });
+
+export const triggerCommand = Command.make(
+  "trigger",
+  { dryRun: dryRunOption, source: sourceArg },
+  ({ dryRun, source }) => runTrigger({ dryRun, source }),
 ).pipe(Command.withDescription("Manually trigger an ingest source run"));

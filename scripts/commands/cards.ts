@@ -120,7 +120,7 @@ const STOP = new Set([
   "the", "this", "to", "was", "with", "you", "your",
 ]);
 
-function formatCard(card: CardSearchResult): string {
+export function formatCard(card: CardSearchResult): string {
   const lines: string[] = [];
   const hp = card.hp === null ? "" : ` — ${card.hp} HP`;
   const kind = card.stage === null
@@ -161,7 +161,7 @@ function formatCard(card: CardSearchResult): string {
  * Dedupe printings to one row per canonical card name, preferring the
  * highest regulation mark (newest legal), then setName as tiebreaker.
  */
-function keepLatestPerName(results: readonly CardSearchResult[]): CardSearchResult[] {
+export function keepLatestPerName(results: readonly CardSearchResult[]): CardSearchResult[] {
   const byName = new Map<string, CardSearchResult>();
   for (const r of results) {
     const existing = byName.get(r.name);
@@ -183,7 +183,7 @@ function keepLatestPerName(results: readonly CardSearchResult[]): CardSearchResu
 // ---------------------------------------------------------------------------
 
 /** Tokenize the same way the normalizer does — lowercased alphanumeric, stop-words stripped. */
-function tokenize(input: string): string[] {
+export function tokenize(input: string): string[] {
   return input
     .toLowerCase()
     .split(/[^a-z0-9]+/)
@@ -213,7 +213,7 @@ const CardsLayer = Layer.mergeAll(
  * `{ setCode, collectorNumber }`. Doc ids are tried verbatim first, so this
  * only runs when no doc matched.
  */
-function parseLiveRef(raw: string): null | { readonly collectorNumber: string; readonly setCode: string } {
+export function parseLiveRef(raw: string): null | { readonly collectorNumber: string; readonly setCode: string } {
   const match = /^([A-Za-z0-9]+)[-: ](\d+[A-Za-z]?)$/.exec(raw.trim());
   if (match === null) return null;
   const [, setCode, local] = match;
@@ -403,7 +403,7 @@ export const cardsCommand = Command.make(
 );
 
 /** Sets don't serialize; expand them for --json output. */
-function facetsToJson(facets: FacetSpec): Record<string, unknown> {
+export function facetsToJson(facets: FacetSpec): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(facets)) {
     out[key] = value instanceof Set ? [...value] : value;

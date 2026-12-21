@@ -5,13 +5,15 @@
  *   pnpm ops battle-logs parse <file> [--name <n>] [--out <dir>] [--json]
  *   pnpm ops battle-logs watch [--dir <dir>] [--name <n>]
  */
+import type { AnalyzeBattleLogError } from "@pokedojo/logic";
+
 import { Args, Command, Options } from "@effect/cli";
 import { FileSystem, Path } from "@effect/platform";
 import { analyzeBattleLog } from "@pokedojo/logic";
 import { Data, Duration, Effect, Option, Ref } from "effect";
 import { homedir } from "node:os";
 
-class BattleLogIoError extends Data.TaggedError("BattleLogIoError")<{
+export class BattleLogIoError extends Data.TaggedError("BattleLogIoError")<{
   readonly action: "read" | "write";
   readonly cause: unknown;
   readonly path: string;
@@ -56,37 +58,64 @@ const writeText = (fs: FileSystem.FileSystem, filePath: string, content: string)
     Effect.mapError((cause) => new BattleLogIoError({ action: "write", cause, path: filePath })),
   );
 
-const parseCommand = Command.make("parse", { file: fileArg, json: jsonOption, name: nameOption, out: outOption }).pipe(
+export interface BattleLogParseOptions {
+  readonly file: string;
+  readonly json: boolean;
+  readonly name: Option.Option<string>;
+  readonly out: Option.Option<string>;
+}
+
+export interface BattleLogParseOutput {
+  readonly stdout: (text: string) => void;
+}
+
+const processOutput: BattleLogParseOutput = {
+  stdout: (text) => {
+    process.stdout.write(text);
+  },
+};
+
+export const parseBattleLogFile = (
+  { file, json, name, out }: BattleLogParseOptions,
+  output: BattleLogParseOutput = processOutput,
+): Effect.Effect<void, AnalyzeBattleLogError | BattleLogIoError, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const raw = yield* readText(fs, file);
+    const analysis = yield* analyzeBattleLog(raw, { playerName: Option.getOrUndefined(name) });
+
+    if (json) {
+      output.stdout(`${JSON.stringify(analysis, null, 2)}\n`);
+      return;
+    }
+
+    const baseName = path.basename(file).replace(/\.(txt|log)$/i, "");
+    const outDir = Option.isSome(out) ? out.value : path.dirname(file);
+    const target = path.join(outDir, `${baseName}.json`);
+    yield* writeText(fs, target, `${JSON.stringify(analysis, null, 2)}\n`);
+    output.stdout(`Wrote ${path.relative(process.cwd(), target)} (${analysis.playerName} vs ${analysis.opponentName ?? "?"})\n`);
+  });
+
+export const handleBattleLogsError = (error: unknown) =>
+  Effect.sync(() => {
+    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+    process.exitCode = 1;
+  });
+
+export const battleLogsParseCommand = Command.make("parse", {
+  file: fileArg,
+  json: jsonOption,
+  name: nameOption,
+  out: outOption,
+}).pipe(
   Command.withDescription("Parse a PTCG Live battle-log .txt into JSON"),
   Command.withHandler(({ file, json, name, out }) =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const raw = yield* readText(fs, file);
-      const analysis = yield* analyzeBattleLog(raw, { playerName: Option.getOrUndefined(name) });
-
-      if (json) {
-        process.stdout.write(`${JSON.stringify(analysis, null, 2)}\n`);
-        return;
-      }
-
-      const baseName = path.basename(file).replace(/\.(txt|log)$/i, "");
-      const outDir = Option.isSome(out) ? out.value : path.dirname(file);
-      const target = path.join(outDir, `${baseName}.json`);
-      yield* writeText(fs, target, `${JSON.stringify(analysis, null, 2)}\n`);
-      process.stdout.write(`Wrote ${path.relative(process.cwd(), target)} (${analysis.playerName} vs ${analysis.opponentName ?? "?"})\n`);
-    }).pipe(
-      Effect.catchAll((error) =>
-        Effect.sync(() => {
-          process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
-          process.exitCode = 1;
-        }),
-      ),
-    ),
+    parseBattleLogFile({ file, json, name, out }).pipe(Effect.catchAll(handleBattleLogsError)),
   ),
 );
 
-const watchCommand = Command.make("watch", { dir: dirOption, name: nameOption }).pipe(
+export const battleLogsWatchCommand = Command.make("watch", { dir: dirOption, name: nameOption }).pipe(
   Command.withDescription("Watch a directory for .txt battle logs and parse each new one into JSON"),
   Command.withHandler(({ dir, name }) =>
     Effect.gen(function* () {
@@ -133,18 +162,11 @@ const watchCommand = Command.make("watch", { dir: dirOption, name: nameOption })
           yield* Effect.sleep(Duration.seconds(1));
         }),
       );
-    }).pipe(
-      Effect.catchAll((error) =>
-        Effect.sync(() => {
-          process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
-          process.exitCode = 1;
-        }),
-      ),
-    ),
+    }).pipe(Effect.catchAll(handleBattleLogsError)),
   ),
 );
 
 export const battleLogsCommand = Command.make("battle-logs").pipe(
   Command.withDescription("Parse captured PTCG Live battle logs into JSON"),
-  Command.withSubcommands([parseCommand, watchCommand]),
+  Command.withSubcommands([battleLogsParseCommand, battleLogsWatchCommand]),
 );

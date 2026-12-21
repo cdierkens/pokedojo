@@ -36,7 +36,7 @@ const coverageOption = Options.file("coverage").pipe(
   Options.optional,
 );
 
-class CoverageLoadError extends Data.TaggedError("CoverageLoadError")<{
+export class CoverageLoadError extends Data.TaggedError("CoverageLoadError")<{
   readonly cause: unknown;
   readonly source: string;
 }> {
@@ -46,7 +46,7 @@ class CoverageLoadError extends Data.TaggedError("CoverageLoadError")<{
   }
 }
 
-class SetCatalogStaleError extends Data.TaggedError("SetCatalogStaleError")<{
+export class SetCatalogStaleError extends Data.TaggedError("SetCatalogStaleError")<{
   readonly added: readonly string[];
   readonly changed: readonly string[];
   readonly removed: readonly string[];
@@ -89,64 +89,73 @@ const loadCoverage = (localPath: Option.Option<string>): Effect.Effect<unknown, 
     );
   });
 
+export interface SetCatalogOptions {
+  readonly check: boolean;
+  readonly coverage: Option.Option<string>;
+}
+
+export const runSetCatalog = ({ check, coverage }: SetCatalogOptions) =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const fs = yield* FileSystem.FileSystem;
+    const queries = yield* SetCatalogQueries;
+
+    const [sets, coverageRaw] = yield* Effect.all([queries.listAll(), loadCoverage(coverage)], {
+      concurrency: "unbounded",
+    });
+
+    const retired = sets.filter((set) => isRetiredSetId(set.tcgdexId));
+    if (retired.length > 0) {
+      console.log(`Ignoring ${retired.length} retired set id(s): ${retired.map((set) => set.tcgdexId).join(", ")}`);
+      console.log("Run `pnpm ops prune-retired-sets` to remove their documents.");
+    }
+
+    const selfHosted = yield* selfHostedSetIdsFromCoverage(coverageRaw);
+    const fresh = yield* buildSetCatalog(sets, selfHosted);
+    const diff = diffSetCatalog(SET_CATALOG, fresh);
+    const drift = diff.added.length + diff.changed.length + diff.removed.length;
+
+    if (check) {
+      if (drift > 0) return yield* Effect.fail(new SetCatalogStaleError(diff));
+      console.log(`Set catalog is up to date (${fresh.length} sets, ${selfHosted.size} self-hosted).`);
+      return;
+    }
+
+    const target = path.resolve(
+      import.meta.dirname,
+      "..",
+      "..",
+      "packages",
+      "logic",
+      "src",
+      "set-catalog",
+      "catalog.generated.ts",
+    );
+    yield* fs.writeFileString(target, renderSetCatalogModule(fresh));
+    console.log(
+      `Wrote ${fresh.length} sets (${fresh.filter((s) => s.selfHosted).length} self-hosted) to ${path.relative(process.cwd(), target)}` +
+        (drift > 0 ? ` — ${drift} entr${drift === 1 ? "y" : "ies"} changed.` : " — no changes."),
+    );
+  });
+
+export const handleSetCatalogError = (error: unknown) =>
+  Effect.sync(() => {
+    const message = error instanceof Error ? error.message : String(error);
+    process.stderr.write(`${message}
+`);
+    process.exitCode = 1;
+  });
+
 export const setCatalogCommand = Command.make("set-catalog", {
   check: checkFlag,
   coverage: coverageOption,
 }).pipe(
   Command.withDescription("Regenerate the committed set catalog from Firestore + the image coverage report"),
   Command.withHandler(({ check, coverage }) =>
-    Effect.gen(function* () {
-      const path = yield* Path.Path;
-      const fs = yield* FileSystem.FileSystem;
-      const queries = yield* SetCatalogQueries;
-
-      const [sets, coverageRaw] = yield* Effect.all([queries.listAll(), loadCoverage(coverage)], {
-        concurrency: "unbounded",
-      });
-
-      const retired = sets.filter((set) => isRetiredSetId(set.tcgdexId));
-      if (retired.length > 0) {
-        console.log(`Ignoring ${retired.length} retired set id(s): ${retired.map((set) => set.tcgdexId).join(", ")}`);
-        console.log("Run `pnpm ops prune-retired-sets` to remove their documents.");
-      }
-
-      const selfHosted = yield* selfHostedSetIdsFromCoverage(coverageRaw);
-      const fresh = yield* buildSetCatalog(sets, selfHosted);
-      const diff = diffSetCatalog(SET_CATALOG, fresh);
-      const drift = diff.added.length + diff.changed.length + diff.removed.length;
-
-      if (check) {
-        if (drift > 0) return yield* Effect.fail(new SetCatalogStaleError(diff));
-        console.log(`Set catalog is up to date (${fresh.length} sets, ${selfHosted.size} self-hosted).`);
-        return;
-      }
-
-      const target = path.resolve(
-        import.meta.dirname,
-        "..",
-        "..",
-        "packages",
-        "logic",
-        "src",
-        "set-catalog",
-        "catalog.generated.ts",
-      );
-      yield* fs.writeFileString(target, renderSetCatalogModule(fresh));
-      console.log(
-        `Wrote ${fresh.length} sets (${fresh.filter((s) => s.selfHosted).length} self-hosted) to ${path.relative(process.cwd(), target)}` +
-          (drift > 0 ? ` — ${drift} entr${drift === 1 ? "y" : "ies"} changed.` : " — no changes."),
-      );
-    }).pipe(
+    runSetCatalog({ check, coverage }).pipe(
       Effect.provide(SetCatalogQueriesLayer),
       Effect.provide(NodeHttpClient.layer),
-      Effect.catchAll((error) =>
-        Effect.sync(() => {
-          const message = error instanceof Error ? error.message : String(error);
-          process.stderr.write(`${message}
-`);
-          process.exitCode = 1;
-        }),
-      ),
+      Effect.catchAll(handleSetCatalogError),
     ),
   ),
 );
