@@ -100,6 +100,7 @@ test.describe("Tracker sync", () => {
   test("mint a device token, sync a log, file it from the Inbox, re-paste, delete, revoke", async ({ page }) => {
     await signInWithEmailLink(page, `tracker-${Date.now()}@example.com`);
 
+    // The email sign-in session cookie can take a moment to reach this page, so retry until it renders signed in.
     await expect(async () => {
       await page.goto("/account/tracker");
       await expect(page.getByLabel("Device label")).toBeVisible({ timeout: 2_000 });

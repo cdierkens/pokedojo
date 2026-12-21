@@ -1,11 +1,11 @@
 // @vitest-environment node
 import type { TrackerTokenCrypto } from "@pokedojo/logic";
 
-import { makeInMemoryTrackerTokenStore, TrackerTokenStore } from "@pokedojo/logic";
+import { makeInMemoryTrackerTokenStore, type TrackerTokenStoreService } from "@pokedojo/logic";
 import { Effect, Layer } from "effect";
 import { createHash, randomBytes } from "node:crypto";
 import { RouterContextProvider } from "react-router";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AUTH_COOKIE_NAME } from "~/lib/auth/identity.server";
 
@@ -19,7 +19,7 @@ const CRYPTO: TrackerTokenCrypto = {
   hashToken: (token) => createHash("sha256").update(token).digest("hex"),
 };
 
-const tokens = await Effect.runPromise(makeInMemoryTrackerTokenStore(CRYPTO));
+let tokens: TrackerTokenStoreService;
 
 const trackerSyncOff = vi.hoisted(() => ({ value: false }));
 
@@ -37,7 +37,12 @@ vi.mock("~/lib/feature-flags.server", async (importOriginal) => {
 
 vi.mock("@pokedojo/db", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@pokedojo/db")>();
-  return { ...actual, TrackerTokenStoreLive: Layer.succeed(TrackerTokenStore, tokens) };
+  const { Effect, Layer } = await import("effect");
+  const { TrackerTokenStore } = await import("@pokedojo/logic");
+  return {
+    ...actual,
+    TrackerTokenStoreLive: Layer.effect(TrackerTokenStore, Effect.sync(() => tokens)),
+  };
 });
 
 vi.mock("~/lib/auth/identity.server", async (importOriginal) => {
@@ -61,7 +66,7 @@ vi.mock("~/lib/auth/identity.server", async (importOriginal) => {
   };
 });
 
-const { action, loader } = await import("~/routes/account_.tracker");
+const { action, loader, shouldRevalidate } = await import("~/routes/account_.tracker");
 
 const request = (
   options: { readonly cookie?: string; readonly fields?: Record<string, string>; readonly host?: string; readonly site?: string } = {},
@@ -93,6 +98,10 @@ const resultOf = (response: unknown): { readonly result: unknown; readonly statu
   }
   return { result: response, status: -1 };
 };
+
+beforeEach(async () => {
+  tokens = await Effect.runPromise(makeInMemoryTrackerTokenStore(CRYPTO));
+});
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -147,5 +156,21 @@ describe("/account/tracker", () => {
     await expect(loader(args(request({ cookie: "user:x", host: "https://pokedojo.pro" })))).rejects.toMatchObject({
       status: 404,
     });
+  });
+
+  it("revalidates after 404 revoke and 409 mint failures so the device list refreshes", async () => {
+    expect(shouldRevalidate()).toBe(true);
+    const missing = await action(
+      args(request({ cookie: "user:revoker", fields: { id: "f".repeat(64), intent: "revoke" } })),
+    );
+    expect(resultOf(missing)).toMatchObject({ result: { ok: false, reason: "not-found" }, status: 404 });
+
+    await Effect.runPromise(
+      Effect.forEach(Array.from({ length: 10 }, (_, i) => i), (i) =>
+        tokens.mint({ label: `Device ${i}`, now: Date.now(), uid: "capped" }),
+      ),
+    );
+    const capped = await action(args(request({ cookie: "user:capped", fields: { intent: "mint", label: "One more" } })));
+    expect(resultOf(capped)).toMatchObject({ result: { ok: false, reason: "limit" }, status: 409 });
   });
 });

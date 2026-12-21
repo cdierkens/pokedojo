@@ -98,7 +98,7 @@ export const CopyButton = React.forwardRef<HTMLButtonElement, CopyButtonProps>(
         {...props}
       >
         <Icon aria-hidden="true" className="h-4 w-4" />
-        {labels[status]}
+        <span aria-live="polite">{labels[status]}</span>
       </Button>
     );
   },

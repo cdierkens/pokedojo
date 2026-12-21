@@ -1,6 +1,6 @@
 import { Button, Callout, ConfirmDialog, CopyButton, EmptyState, Field, Input, Panel } from "@pokedojo/ui";
 import { MonitorSmartphone, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useFetcher } from "react-router";
 
 import type { ConnectActionData, MintSucceeded, TrackerConnectLoaderData, TrackerDeviceRow } from "./connect-actions";
@@ -59,15 +59,14 @@ function AddDeviceForm({ atLimit, maxDevices }: { readonly atLimit: boolean; rea
   const minted = result?.ok === true && result.intent === "mint" ? result : null;
   const failure = result?.ok === false ? result : null;
 
+  useEffect(() => {
+    if (result?.ok === true && result.intent === "mint") setLabel("");
+  }, [result]);
+
   return (
     <Panel className="mt-6">
-      <form
-        className="space-y-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void fetcher.submit({ intent: "mint", label }, { method: "post" });
-        }}
-      >
+      <fetcher.Form className="space-y-3" method="post">
+        <Input name="intent" type="hidden" value="mint" />
         <Field
           description="A name you'll recognise later, like “Gaming PC”."
           error={failure?.reason === "invalid" ? failure.message : undefined}
@@ -80,6 +79,7 @@ function AddDeviceForm({ atLimit, maxDevices }: { readonly atLimit: boolean; rea
             maxLength={40}
             name="label"
             onChange={(event) => setLabel(event.target.value)}
+            required
             value={label}
           />
         </Field>
@@ -97,7 +97,7 @@ function AddDeviceForm({ atLimit, maxDevices }: { readonly atLimit: boolean; rea
             {failure.message}
           </Callout>
         ) : null}
-      </form>
+      </fetcher.Form>
       {minted !== null ? <MintedConfig minted={minted} /> : null}
     </Panel>
   );
@@ -164,7 +164,7 @@ function MintedConfig({ minted }: { readonly minted: MintSucceeded }) {
         In PTCGL Tracker, add a destination and paste this config.
       </p>
       <div className="flex flex-wrap gap-3">
-        <CopyButton failedLabel="Copy failed" label="Copy config" value={json} />
+        <CopyButton failedLabel="Copy failed" label="Copy config" value={json} variant="brand" />
         <Button aria-expanded={shown} onClick={() => setShown((open) => !open)} size="sm" type="button" variant="ghost">
           {shown ? "Hide" : "Show"}
         </Button>

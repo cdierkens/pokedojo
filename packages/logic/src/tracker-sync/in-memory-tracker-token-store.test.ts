@@ -110,11 +110,12 @@ describe("InMemoryTrackerTokenStore", () => {
     expect(Either.isRight(nextHour)).toBe(true);
   });
 
-  it("drops a revoked token's rate windows", async () => {
+  it("fails unknown after revoke instead of creating a rate window", async () => {
     const { store } = await setup();
     const { record } = await Effect.runPromise(store.mint({ label: "PC", now: NOW, uid: "alice" }));
     await Effect.runPromise(Effect.repeatN(store.consumeRate(record.id, NOW), TRACKER_RATE_LIMIT_PER_HOUR - 1));
     await Effect.runPromise(store.revoke("alice", record.id));
-    expect(Either.isRight(await Effect.runPromise(Effect.either(store.consumeRate(record.id, NOW))))).toBe(true);
+    const afterRevoke = await Effect.runPromise(Effect.either(store.consumeRate(record.id, NOW)));
+    expect(afterRevoke).toMatchObject({ _tag: "Left", left: { _tag: "TrackerTokenError", reason: "unknown" } });
   });
 });

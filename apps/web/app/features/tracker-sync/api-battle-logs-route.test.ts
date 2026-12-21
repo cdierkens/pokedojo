@@ -1,12 +1,21 @@
 // @vitest-environment node
 import type { TrackerTokenCrypto } from "@pokedojo/logic";
 
-import { makeInMemorySyncedLogStore, makeInMemoryTrackerTokenStore, SyncedLogStore, TrackerTokenStore } from "@pokedojo/logic";
-import { Effect, Layer } from "effect";
+import { hashTrackerToken } from "@pokedojo/db";
+import {
+  makeInMemorySyncedLogStore,
+  makeInMemoryTrackerTokenStore,
+  type SyncedLogStoreService,
+  TrackerTokenError,
+  type TrackerTokenStoreService,
+} from "@pokedojo/logic";
+import { Effect } from "effect";
 import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { RouterContextProvider } from "react-router";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { EnvelopeError } from "~/features/tracker-sync/envelope";
 
 /**
  * Route wiring: flag gate, method guard, real program with in-memory stores
@@ -18,8 +27,8 @@ const CRYPTO: TrackerTokenCrypto = {
   hashToken: (token) => createHash("sha256").update(token).digest("hex"),
 };
 
-const tokens = await Effect.runPromise(makeInMemoryTrackerTokenStore(CRYPTO));
-const logs = await Effect.runPromise(makeInMemorySyncedLogStore(() => Effect.void));
+let tokens: TrackerTokenStoreService;
+let logs: SyncedLogStoreService;
 
 const trackerSyncOff = vi.hoisted(() => ({ value: false }));
 
@@ -37,17 +46,19 @@ vi.mock("~/lib/feature-flags.server", async (importOriginal) => {
 
 vi.mock("@pokedojo/db", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@pokedojo/db")>();
+  const { Effect, Layer } = await import("effect");
+  const { SyncedLogStore, TrackerTokenStore } = await import("@pokedojo/logic");
   return {
     ...actual,
     ArchetypeProfileQueriesLayer: Layer.succeed(actual.ArchetypeProfileQueries, {
       listAll: () => Effect.succeed([]),
     }),
     SyncedLogStoreLive: () => Layer.succeed(SyncedLogStore, logs),
-    TrackerTokenStoreLive: Layer.succeed(TrackerTokenStore, tokens),
+    TrackerTokenStoreLive: Layer.effect(TrackerTokenStore, Effect.sync(() => tokens)),
   };
 });
 
-const { action, loader } = await import("~/routes/api.battle-logs");
+const { action, loader, rejectionLogLine } = await import("~/routes/api.battle-logs");
 
 const LOG = readFileSync(
   new URL("../../../../../packages/logic/src/game-log/__tests__/fixtures/slowking-vs-greninja.log", import.meta.url),
@@ -63,6 +74,11 @@ const args = (request: Request) => ({
 });
 
 const envelope = JSON.stringify({ appVersion: "1.4.0", log: LOG, savedAt: "2026-10-12T14:00:00Z", schemaVersion: 1 });
+
+beforeEach(async () => {
+  tokens = await Effect.runPromise(makeInMemoryTrackerTokenStore(CRYPTO));
+  logs = await Effect.runPromise(makeInMemorySyncedLogStore(() => Effect.void));
+});
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -107,5 +123,29 @@ describe("/api/battle-logs", () => {
     const anonymous = await action(args(post(null)));
     expect(anonymous.status).toBe(401);
     expect(await anonymous.json()).toEqual({ error: "TrackerTokenError", reason: "missing" });
+  });
+});
+
+describe("rejectionLogLine", () => {
+  it("logs status, reason and tokenId without the bearer token", () => {
+    const token = `pdj_${"a".repeat(43)}`;
+    const request = new Request("http://localhost/api/battle-logs", {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    const line = rejectionLogLine(request, new EnvelopeError({ message: "bad", reason: "not-json" }));
+    expect(line).toContain("status=422");
+    expect(line).toContain("reason=not-json");
+    expect(line).toContain(`tokenId=${hashTrackerToken(token)}`);
+    expect(line).not.toContain(token);
+  });
+
+  it("logs none for a missing token", () => {
+    const line = rejectionLogLine(
+      new Request("http://localhost/api/battle-logs"),
+      new TrackerTokenError({ reason: "missing" }),
+    );
+    expect(line).toContain("status=401");
+    expect(line).toContain("reason=missing");
+    expect(line).toContain("tokenId=none");
   });
 });

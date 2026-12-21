@@ -94,6 +94,16 @@ describeEmulator("Firestore TrackerTokenStore (emulator)", () => {
     expect(resolved).toMatchObject({ _tag: "Left", left: { _tag: "TrackerTokenError", reason: "unknown" } });
   });
 
+  it("consumeRate fails unknown after revoke and leaves no window document", async () => {
+    const uid = uidFor("revoke-race");
+    const { record } = await Effect.runPromise(store.mint({ label: "PC", now: NOW, uid }));
+    await Effect.runPromise(store.revoke(uid, record.id));
+    const result = await Effect.runPromise(Effect.either(store.consumeRate(record.id, NOW)));
+    expect(result).toMatchObject({ _tag: "Left", left: { _tag: "TrackerTokenError", reason: "unknown" } });
+    const windows = await db.collection("trackerTokens").doc(record.id).collection("windows").get();
+    expect(windows.size).toBe(0);
+  });
+
   it("reports malformed tokens and malformed ids without reading", async () => {
     const malformed = await Effect.runPromise(Effect.either(store.resolve("pdj_short", NOW)));
     expect(malformed).toMatchObject({ _tag: "Left", left: { _tag: "TrackerTokenError", reason: "malformed" } });

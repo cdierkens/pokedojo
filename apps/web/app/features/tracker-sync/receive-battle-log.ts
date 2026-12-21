@@ -12,7 +12,7 @@ import {
   TrackerTokenStore,
   type TrackerTokenStoreError,
 } from "@pokedojo/logic";
-import { Data, Effect, type Layer, Option } from "effect";
+import { Data, Effect, Either, type Layer, Option } from "effect";
 
 import {
   decodeEnvelope,
@@ -64,12 +64,17 @@ interface StoreLogArgs {
 const storeLog = ({ envelope, loadProfiles, logKey, now, tokenId }: StoreLogArgs) =>
   Effect.gen(function* () {
     const store = yield* SyncedLogStore;
-    const existing = yield* store.get(logKey);
-    if (Option.isSome(existing)) return found(existing.value);
+    const existing = yield* store.get(logKey).pipe(Effect.either);
+    if (Either.isRight(existing) && Option.isSome(existing.right)) return found(existing.right.value);
+    const readFailed = Either.isLeft(existing);
 
-    const pending = yield* store.countPending;
-    if (pending >= MAX_PENDING_SYNCED_LOGS) {
-      return yield* Effect.fail(new InboxFullError({ limit: MAX_PENDING_SYNCED_LOGS }));
+    // An existing record that no longer decodes still counts as delivered. `create` is the
+    // dedupe authority: it answers "exists" without decoding, so the re-post gets a 200.
+    if (!readFailed) {
+      const pending = yield* store.countPending;
+      if (pending >= MAX_PENDING_SYNCED_LOGS) {
+        return yield* Effect.fail(new InboxFullError({ limit: MAX_PENDING_SYNCED_LOGS }));
+      }
     }
 
     const playerName = envelope.playerName ?? null;
@@ -96,8 +101,9 @@ const storeLog = ({ envelope, loadProfiles, logKey, now, tokenId }: StoreLogArgs
       const created: ReceiveResult = { body: { id: logKey, status: log.status }, status: 201 };
       return created;
     }
-    const winner = yield* store.get(logKey);
-    return found(Option.getOrElse(winner, () => log));
+    const winner = yield* store.get(logKey).pipe(Effect.either);
+    if (Either.isRight(winner) && Option.isSome(winner.right)) return found(winner.right.value);
+    return found(log);
   });
 
 export const receiveBattleLog = ({

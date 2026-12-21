@@ -67,20 +67,25 @@ export function makeFirestoreTrackerTokenStore(db: Firestore): TrackerTokenStore
   return {
     consumeRate: (id, now) =>
       Effect.gen(function* () {
-        const window = col.doc(id).collection(WINDOWS).doc(rateWindowKey(now));
-        const allowed = yield* wrap(
+        const tokenRef = col.doc(id);
+        const window = tokenRef.collection(WINDOWS).doc(rateWindowKey(now));
+        const outcome = yield* wrap(
           () =>
-            db.runTransaction(async (tx) => {
-              const snapshot = await tx.get(window);
+            db.runTransaction(async (tx): Promise<"allowed" | "limited" | "unknown"> => {
+              const [tokenSnapshot, snapshot] = await tx.getAll(tokenRef, window);
+              if (tokenSnapshot?.exists !== true) return "unknown";
               const current: unknown = snapshot.get("count");
               const count = typeof current === "number" ? current : 0;
-              if (count >= TRACKER_RATE_LIMIT_PER_HOUR) return false;
+              if (count >= TRACKER_RATE_LIMIT_PER_HOUR) return "limited";
               tx.set(window, { count: count + 1 });
-              return true;
+              return "allowed";
             }),
           "consumeRate failed",
         );
-        if (!allowed) {
+        if (outcome === "unknown") {
+          return yield* Effect.fail(new TrackerTokenError({ reason: "unknown" }));
+        }
+        if (outcome === "limited") {
           return yield* Effect.fail(new RateLimitedError({ retryAfterSeconds: secondsUntilWindowEnd(now) }));
         }
       }).pipe(span("consumeRate")),

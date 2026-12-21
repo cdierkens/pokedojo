@@ -62,3 +62,8 @@ export function meta() {
     url: `${SITE_URL}/account/tracker`,
   });
 }
+
+// Failed actions answer 4xx, and React Router skips revalidation for those by default, leaving the device list stale.
+export function shouldRevalidate() {
+  return true;
+}

@@ -20,6 +20,7 @@ describe("CopyButton", () => {
 
     expect(writeText).toHaveBeenCalledWith("pnpm ops status");
     expect(screen.getByRole("button", { name: "Copied" })).toBeInTheDocument();
+    expect(screen.getByText("Copied")).toHaveAttribute("aria-live", "polite");
   });
 
   it("keeps the idle state when the clipboard is unavailable", async () => {

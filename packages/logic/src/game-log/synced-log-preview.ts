@@ -22,11 +22,18 @@ export interface SyncedLogPreviewResult {
 
 const WINNER = { opponent: "opponent", self: "local" } as const;
 
-const resolveLocalPlayer = (parsed: BattleLog, players: readonly string[], hint: null | string): null | string => {
-  if (hint !== null && players.includes(hint)) return hint;
+interface PreviewPlayers {
+  readonly localPlayerName: null | string;
+  readonly opponentName: null | string;
+}
+
+const resolvePreviewPlayers = (parsed: BattleLog, players: readonly string[], hint: null | string): PreviewPlayers => {
+  if (hint !== null && players.includes(hint)) {
+    return { localPlayerName: hint, opponentName: players.find((name) => name !== hint) ?? null };
+  }
   return Either.match(detectPlayers(parsed), {
-    onLeft: () => null,
-    onRight: (detected) => detected.localPlayerName,
+    onLeft: () => ({ localPlayerName: null, opponentName: null }),
+    onRight: (detected) => ({ localPlayerName: detected.localPlayerName, opponentName: detected.opponentName }),
   });
 };
 
@@ -47,7 +54,7 @@ export const buildSyncedLogPreview = (args: BuildSyncedLogPreviewArgs): Effect.E
     if (Either.isLeft(parsed)) return unreadable(parsed.left);
 
     const players = collectPlayerNames(parsed.right);
-    const localPlayerName = resolveLocalPlayer(parsed.right, players, args.playerName);
+    const { localPlayerName, opponentName } = resolvePreviewPlayers(parsed.right, players, args.playerName);
     if (localPlayerName === null) {
       return {
         parseError: null,
@@ -55,7 +62,6 @@ export const buildSyncedLogPreview = (args: BuildSyncedLogPreviewArgs): Effect.E
       };
     }
 
-    const opponentName = players.find((name) => name !== localPlayerName) ?? null;
     // Re-parse with the side fixed, as assigning does, so a log reads here only if it can be assigned.
     const sided = yield* Effect.either(parseBattleLog(args.rawLog, { localPlayerName }));
     if (Either.isLeft(sided)) return unreadable(sided.left);
