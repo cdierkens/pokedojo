@@ -59,7 +59,7 @@ const rawOption = Options.boolean("raw").pipe(
 const pad = (s: string, n: number): string => s + " ".repeat(Math.max(0, n - s.length));
 const rpad = (s: string, n: number): string => " ".repeat(Math.max(0, n - s.length)) + s;
 
-function formatFooter(result: FetchDecklistResult, windowDays: number): string {
+export function formatFooter(result: FetchDecklistResult, windowDays: number): string {
   const latest =
     result.latestIngest === null ? "never" : new Date(result.latestIngest).toISOString();
   return (
@@ -72,7 +72,7 @@ function formatFooter(result: FetchDecklistResult, windowDays: number): string {
   );
 }
 
-function renderTopTable(
+export function renderTopTable(
   rows: (ArchetypeSummary | WeightedArchetypeSummary)[],
   limit: number,
   weighted: boolean,
@@ -100,7 +100,7 @@ function renderTopTable(
 
 // --- Subcommand: top ---
 
-const topCommand = Command.make(
+export const metaTopCommand = Command.make(
   "top",
   { json: jsonOption, limit: limitOption, raw: rawOption, window: windowOption },
 ).pipe(
@@ -156,7 +156,7 @@ const tier1Option = Options.integer("tier1").pipe(
   Options.withDescription("Number of top archetypes to treat as tier-1 (default: 15)"),
 );
 
-const staplesCommand = Command.make(
+export const metaStaplesCommand = Command.make(
   "staples",
   {
     json: jsonOption,
@@ -222,13 +222,13 @@ const archetypeArg = Args.text({ name: "name" }).pipe(
   Args.withDescription("Archetype name (case-insensitive substring match)"),
 );
 
-interface PlacementEntry {
+export interface PlacementEntry {
   eventType?: string;
   placement: number;
   tournamentName?: string;
 }
 
-function summarizeArchetype(decks: Decklist[]): {
+export function summarizeArchetype(decks: Decklist[]): {
   count: number;
   placementDist: Record<string, number>;
   recentPlacements: PlacementEntry[];
@@ -291,7 +291,7 @@ function summarizeArchetype(decks: Decklist[]): {
   };
 }
 
-const archetypeCommand = Command.make(
+export const metaArchetypeCommand = Command.make(
   "archetype",
   {
     card: Options.text("card").pipe(
@@ -443,7 +443,7 @@ const archetypeCommand = Command.make(
 
 // --- Subcommand: variants ---
 
-const variantsCommand = Command.make(
+export const metaVariantsCommand = Command.make(
   "variants",
   { json: jsonOption, name: archetypeArg, window: windowOption },
 ).pipe(
@@ -506,5 +506,10 @@ const variantsCommand = Command.make(
 
 export const metaCommand = Command.make("meta").pipe(
   Command.withDescription("Prestige-weighted meta lookups from Limitless data"),
-  Command.withSubcommands([topCommand, staplesCommand, archetypeCommand, variantsCommand]),
+  Command.withSubcommands([
+    metaTopCommand,
+    metaStaplesCommand,
+    metaArchetypeCommand,
+    metaVariantsCommand,
+  ]),
 );
