@@ -1,9 +1,11 @@
+import { parseDecklist } from "@pokedojo/logic";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
   extractCardStripRefs,
+  extractDecklistRefs,
   extractMarkdownCardRefs,
   markdownCardRefKey,
   parseMarkdownCardRef,
@@ -85,5 +87,38 @@ describe("extractCardStripRefs", () => {
     expect(extractCardStripRefs('<CardStrip refs="JTG-98 zoroark" />')).toEqual([
       { collectorNumber: "98", setCode: "JTG" },
     ]);
+  });
+});
+
+describe("extractDecklistRefs", () => {
+  it("keeps valid entries without throwing when a decklist fence has parse errors", () => {
+    const markdown = "```decklist\nPokémon: 2\n1 Pikachu SVE 1\n2 Boss's Orders PAL\n```\n";
+
+    expect(extractDecklistRefs(markdown)).toEqual([{ collectorNumber: "1", setCode: "SVE" }]);
+  });
+
+  it("keeps every committed article decklist fence free of parse errors", () => {
+    const articlesDir = path.join(process.cwd(), "app/content/articles");
+    const invalid: string[] = [];
+    let fenceCount = 0;
+
+    for (const fileName of fs.readdirSync(articlesDir)) {
+      if (!fileName.endsWith(".mdx") && !fileName.endsWith(".md")) continue;
+      const markdown = fs.readFileSync(path.join(articlesDir, fileName), "utf8");
+      for (const match of markdown.matchAll(/```decklist\n?([\s\S]*?)```/g)) {
+        const text = match[1];
+        if (text === undefined) continue;
+        fenceCount += 1;
+        const result = parseDecklist(text);
+        if (result.errors.length > 0) {
+          invalid.push(
+            `${fileName}: ${result.errors.map((error) => `${error.line}:${error.rawLine}`).join(", ")}`,
+          );
+        }
+      }
+    }
+
+    expect(fenceCount).toBeGreaterThan(0);
+    expect(invalid).toEqual([]);
   });
 });
