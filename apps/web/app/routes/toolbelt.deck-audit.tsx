@@ -45,6 +45,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   const parsed = parseDecklist(decklistText);
 
+  const firstError = parsed.errors[0];
+  if (firstError !== undefined) {
+    return { error: `Line ${firstError.line}: ${firstError.message} (${firstError.rawLine})` };
+  }
+
   if (parsed.sections.length === 0) {
     return { error: "Could not parse any sections. Make sure you're using TCG Live export format." };
   }

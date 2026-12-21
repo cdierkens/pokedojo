@@ -1,5 +1,6 @@
 import type { CardFace } from "@pokedojo/logic";
 
+import { parseDecklist, toDecklist } from "@pokedojo/logic";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRoutesStub } from "react-router";
@@ -155,6 +156,19 @@ describe("DeckList", () => {
     ]);
     render(<EmptyStub initialEntries={["/"]} />);
     expect(screen.getByText("No cards")).toBeInTheDocument();
+  });
+
+  it("renders valid entries when a decklist parsed with errors has partial results", () => {
+    const parsed = parseDecklist("Pokémon: 2\n1 Pikachu SVE 1\n2 Boss's Orders PAL");
+    expect(parsed.errors).toHaveLength(1);
+    const decklist = toDecklist(parsed);
+    const ErrorStub = createRoutesStub([
+      { Component: () => <h1>Card detail page</h1>, path: "/cards/:setCode/:collectorNumber" },
+      { Component: () => <DeckList decklist={decklist} />, path: "/" },
+    ]);
+
+    render(<ErrorStub initialEntries={["/"]} />);
+    expect(screen.getByRole("link", { name: "Pikachu" })).toBeInTheDocument();
   });
 
   it("renders footer line when cards are provided", () => {
