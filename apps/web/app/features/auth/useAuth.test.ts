@@ -67,6 +67,12 @@ function makeUser(isAnonymous: boolean): User {
   return Object.assign(Object.create(null), { isAnonymous, uid: "u1" });
 }
 
+afterEach(() => {
+  vi.mocked(isSignInWithEmailLink).mockReturnValue(false);
+  resetEmailLinkCompletion();
+  window.localStorage.clear();
+});
+
 describe("useAuth", () => {
   beforeEach(() => {
     vi.mocked(onAuthStateChanged).mockClear();
@@ -75,12 +81,6 @@ describe("useAuth", () => {
     vi.mocked(syncSessionCookie).mockClear();
     vi.mocked(clearSessionCookie).mockClear();
     vi.mocked(signOut).mockClear();
-  });
-
-  afterEach(() => {
-    vi.mocked(isSignInWithEmailLink).mockReturnValue(false);
-    resetEmailLinkCompletion();
-    window.localStorage.clear();
   });
 
   it("starts in loading status", () => {
