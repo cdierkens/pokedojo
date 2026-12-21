@@ -31,7 +31,12 @@ export default defineConfig({
   webServer: {
     command: "pnpm run dev",
     reuseExistingServer: !process.env.CI,
+    // Surface dev-server output so a mid-run crash is visible in test output.
+    stderr: "pipe",
+    stdout: "pipe",
     url: "http://localhost:5173",
   },
-  workers: process.env.CI ? 1 : undefined,
+  // Five parallel Chromium workers can kill the local Vite dev server mid-run
+  // (#557). Keep local concurrency capped; CI already runs with one worker.
+  workers: process.env.CI ? 1 : 2,
 });
