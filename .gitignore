@@ -21,6 +21,7 @@ apps/web/app/content/glossary-generated/
 .worktrees
 apps/web/playwright-report/
 apps/web/test-results/
+apps/web/coverage/
 storybook-static/
 storybook-static/
 storybook-static/
