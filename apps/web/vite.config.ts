@@ -22,6 +22,13 @@ export default defineConfig({
     ],
   },
   test: {
+    coverage: {
+      exclude: ["**/*.test.*", "**/*.stories.*", "**/node_modules/**", "**/tests/**"],
+      include: ["app/routes/**/*.{ts,tsx}"],
+      provider: "v8",
+      reporter: ["text", "html"],
+      reportsDirectory: "./coverage",
+    },
     environment: "jsdom",
     exclude: ["**/node_modules/**", "**/tests/e2e/**", "**/tests/emulator/**"],
     globals: true,

@@ -14,6 +14,7 @@ export default tseslint.config(
       "**/storybook-static",
       "**/playwright-report",
       "**/test-results",
+      "**/coverage",
       "**/eslint.config.js",
       "**/tailwind.config.ts",
       "**/.storybook/**",
