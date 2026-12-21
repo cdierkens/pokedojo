@@ -95,6 +95,16 @@ describe("buildSyncedLogPreview", () => {
     });
   });
 
+  it("uses the detected opponent name when detection succeeds", () => {
+    const withExtraName = load("slowking-vs-greninja.log").replace(
+      "Kingofslowbros's Turn\n",
+      "Kingofslowbros's Turn\nAlpha drew a card.\n",
+    );
+    const result = build(withExtraName, null);
+    expect(result.preview?.players).toEqual(["Alpha", "cdierkens", "Kingofslowbros"]);
+    expect(result.preview?.opponentName).toBe("Kingofslowbros");
+  });
+
   it("detects the opponent archetype from the profiles once the side is known", () => {
     expect(build(load("slowking-vs-greninja.log"), "cdierkens", [GRENINJA]).preview?.opponentArchetypeDetected).toBe(
       "Mega Greninja ex",

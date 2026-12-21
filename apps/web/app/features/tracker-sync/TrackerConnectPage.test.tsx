@@ -33,7 +33,10 @@ const renderPage = (data: Partial<TrackerConnectLoaderData> = {}, respond: Conne
   const Stub = createRoutesStub([
     {
       action: async ({ request }) => {
-        submissions.push(Object.fromEntries(new URLSearchParams(await request.text())));
+        const form = await request.formData();
+        const submission: Record<string, string> = {};
+        for (const [key, value] of form.entries()) submission[key] = String(value);
+        submissions.push(submission);
         return respond;
       },
       Component: Page,
@@ -94,10 +97,22 @@ describe("TrackerConnectPage", () => {
     expect(screen.getByRole("button", { name: "Hide" })).toHaveAttribute("aria-expanded", "true");
   });
 
+  it("requires a device label and clears it after a successful mint", async () => {
+    const { submissions } = renderPage();
+    const input = await screen.findByLabelText(/device label/i);
+    expect(input).toBeRequired();
+    await mint("Gaming PC");
+    expect(await screen.findByText(SAVE_WARNING)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText(/device label/i)).toHaveValue(""));
+    expect(submissions).toEqual([{ intent: "mint", label: "Gaming PC" }]);
+  });
+
   it("copies the config JSON", async () => {
     renderPage();
     await mint();
-    fireEvent.click(await screen.findByRole("button", { name: "Copy config" }));
+    const copy = await screen.findByRole("button", { name: "Copy config" });
+    expect(copy).toHaveClass("bg-brand");
+    fireEvent.click(copy);
     expect(vi.mocked(navigator.clipboard.writeText)).toHaveBeenCalledWith(JSON.stringify(MINTED.config, null, 2));
     expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
   });

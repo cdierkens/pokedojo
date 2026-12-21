@@ -34,6 +34,8 @@ export const makeInMemoryTrackerTokenStore = (crypto: TrackerTokenCrypto): Effec
     const service: TrackerTokenStoreService = {
       consumeRate: (id, now) =>
         Effect.gen(function* () {
+          const records = yield* Ref.get(recordsRef);
+          if (!records.has(id)) return yield* Effect.fail(new TrackerTokenError({ reason: "unknown" }));
           const key = `${id}/${rateWindowKey(now)}`;
           const allowed = yield* Ref.modify(windowsRef, (windows): readonly [boolean, Map<string, number>] => {
             const count = windows.get(key) ?? 0;

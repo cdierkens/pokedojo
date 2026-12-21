@@ -37,7 +37,10 @@ export interface MintTrackerTokenArgs {
 }
 
 export interface TrackerTokenStoreService {
-  readonly consumeRate: (id: string, now: number) => Effect.Effect<void, RateLimitedError | TrackerTokenStoreError>;
+  readonly consumeRate: (
+    id: string,
+    now: number,
+  ) => Effect.Effect<void, RateLimitedError | TrackerTokenError | TrackerTokenStoreError>;
   readonly listForUid: (uid: string) => Effect.Effect<readonly TrackerToken[], TrackerTokenStoreError>;
   readonly mint: (args: MintTrackerTokenArgs) => Effect.Effect<MintedTrackerToken, TokenLimitError | TrackerTokenStoreError>;
   readonly resolve: (token: string, now: number) => Effect.Effect<TrackerToken, TrackerTokenError | TrackerTokenStoreError>;

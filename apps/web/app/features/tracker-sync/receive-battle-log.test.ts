@@ -1,7 +1,7 @@
 // @vitest-environment node
 import type { SyncedLog } from "@pokedojo/types";
 
-import { battleLogKey } from "@pokedojo/db";
+import { battleLogKey, FirestoreDecodeError } from "@pokedojo/db";
 import {
   makeInMemorySyncedLogStore,
   makeInMemoryTrackerTokenStore,
@@ -77,10 +77,17 @@ const setup = async () => {
   const { record, token } = await Effect.runPromise(tokens.mint({ label: "PC", now: NOW, uid: "alice" }));
   const storeFor = vi.fn((_uid: string) => Layer.succeed(SyncedLogStore, logs));
 
-  const request = (body: string, options: { readonly auth?: null | string; readonly headers?: Record<string, string> } = {}) => {
+  const request = (
+    body: string,
+    options: {
+      readonly auth?: null | string;
+      readonly headers?: Record<string, string>;
+      readonly stream?: ReadableStream<Uint8Array<ArrayBuffer>>;
+    } = {},
+  ) => {
     const auth = options.auth === undefined ? `Bearer ${token}` : options.auth;
     return {
-      body: new Response(body).body,
+      body: options.stream ?? new Response(body).body,
       headers: new Headers({ ...(auth === null ? {} : { authorization: auth }), ...options.headers }),
     };
   };
@@ -92,6 +99,7 @@ const setup = async () => {
       readonly headers?: Record<string, string>;
       readonly now?: number;
       readonly store?: SyncedLogStoreService;
+      readonly stream?: ReadableStream<Uint8Array<ArrayBuffer>>;
     } = {},
   ) =>
     Effect.runPromise(
@@ -283,6 +291,56 @@ describe("receiveBattleLog", () => {
     expect(await receive(envelopeFor({ log: LOG.replace(/\n/gu, "\r\n") }))).toMatchObject({
       right: { body: { id: battleLogKey(LOG) }, status: 200 },
     });
+  });
+
+  it("200 when the existing synced log no longer decodes", async () => {
+    const { logs, pending, receive } = await setup();
+    const key = battleLogKey(LOG);
+    await receive(envelopeFor());
+    const undecodableStore: SyncedLogStoreService = {
+      ...logs,
+      get: (logKey) =>
+        logKey === key
+          ? Effect.fail(
+              new SyncedLogStoreError({
+                cause: new FirestoreDecodeError({
+                  collection: "syncedLogs",
+                  docId: key,
+                  issue: "status is missing",
+                  operation: "get",
+                }),
+                message: "get failed",
+              }),
+            )
+          : logs.get(logKey),
+    };
+    expect(await receive(envelopeFor(), { store: undecodableStore })).toMatchObject({
+      _tag: "Right",
+      right: { body: { id: key, status: "pending" }, status: 200 },
+    });
+    expect(await pending()).toBe(1);
+    expect(Option.getOrNull(await Effect.runPromise(logs.get(key)))?.status).toBe("pending");
+  });
+
+  it("reads the body when Content-Length claims more bytes than the stream sends", async () => {
+    const { receive } = await setup();
+    const body = envelopeFor();
+    expect(await receive(body, { headers: { "content-length": String(body.length + 100) } })).toMatchObject({
+      right: { status: 201 },
+    });
+  });
+
+  it("422 when the body stream cannot be read", async () => {
+    const { pending, receive } = await setup();
+    const unreadable = new ReadableStream<Uint8Array<ArrayBuffer>>({
+      start(controller) {
+        controller.error(new Error("connection reset"));
+      },
+    });
+    expect(await receive("", { stream: unreadable })).toMatchObject({
+      left: { _tag: "EnvelopeError", reason: "not-json" },
+    });
+    expect(await pending()).toBe(0);
   });
 
   it("clamps a future savedAt to the receive time", async () => {

@@ -126,6 +126,21 @@ describe("readCappedBody", () => {
     expect(result).toMatchObject({ _tag: "Left", left: { _tag: "EnvelopeError", reason: "not-json" } });
   });
 
+  it("treats an unreadable body stream as not-json", async () => {
+    const body = new ReadableStream<Uint8Array<ArrayBuffer>>({
+      start(controller) {
+        controller.error(new Error("connection reset"));
+      },
+    });
+    const result = await Effect.runPromise(Effect.either(readCappedBody({ body, headers: new Headers() }, 10)));
+    expect(result).toMatchObject({ _tag: "Left", left: { _tag: "EnvelopeError", reason: "not-json" } });
+  });
+
+  it("reads the body when Content-Length claims more bytes than the stream sends", async () => {
+    const text = await Effect.runPromise(readCappedBody(source("tiny", { "content-length": "100" }), 100));
+    expect(text).toBe("tiny");
+  });
+
   it("caps at 256 KiB", () => {
     expect(MAX_BODY_BYTES).toBe(262_144);
   });
