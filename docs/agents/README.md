@@ -23,7 +23,7 @@ Code *patterns* live in `agent-patterns/`; these are the *facts* and *rules*.
 | `domain-grounding.md` | Card facts source of truth, game rules, legality/errata, gameplay taxonomy (gust/pivot/snipe/spread) |
 | `data-sources.md` | Registered sources, BQ writes, analytical query conventions |
 | `ui-guidelines.md` | Primitive-first UI, control contracts, semantic tokens |
-| `version-baseline.md` | Exact versions (Effect 3.21.2, React Router 7.15.1, Tailwind 3.4.19, …) |
+| `version-baseline.md` | Exact versions (Effect 3.21.2, React Router 8.3.1, Tailwind 3.4.19, …) |
 | `domain.md` | Domain-language contribution rules |
 | `issue-tracker.md` | Where issues live + agent workflow |
 | `triage-labels.md` | The five canonical triage labels |

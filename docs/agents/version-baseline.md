@@ -1,7 +1,7 @@
 # Version Baseline
 
-> Generated: 2026-08-30  
-> Source: `pnpm-lock.yaml` catalog + per-package `package.json` files
+> Generated: 2026-12-21  
+> Source: `pnpm-workspace.yaml` catalog + `pnpm-lock.yaml` resolved versions + per-package `package.json` files
 
 This document is the single source of truth for dependency versions in this repo. All pattern files, agent guidance, and coding standards MUST target these exact versions.
 
@@ -15,7 +15,7 @@ This document is the single source of truth for dependency versions in this repo
 | `react-router` | **8.3.1** | Stable | Replaces @remix-run/* packages. Core framework for routing, loaders, actions |
 | `@react-router/dev` | **8.3.1** | Stable | Vite plugin and dev tools |
 | `@react-router/node` | **8.3.1** | Stable | Node.js runtime adapter |
-| `@react-router/serve` | **8.3.1** | Stable | Production server |
+| `@react-router/express` | **8.3.1** | Stable | Express adapter for the production server (`apps/web/server.js`) |
 | `@react-router/fs-routes` | **8.3.1** | Stable | File-based route conventions |
 | `react` | **19.2.8** | Stable | Catalog-managed |
 | `react-dom` | **19.2.8** | Stable | Catalog-managed |
@@ -44,7 +44,7 @@ This document is the single source of truth for dependency versions in this repo
 | `autoprefixer` | **10.5.0+** | Stable | Pinned |
 | `postcss` | **8.5.15+** | Stable | Pinned |
 | `clsx` | **2.1.1+** | Stable | Used in `packages/ui` |
-| `lucide-react` | **0.473.0** | Stable | Catalog-managed |
+| `lucide-react` | **0.577.0** | Stable | Catalog-managed |
 
 ## Data & Validation
 
@@ -54,7 +54,7 @@ This document is the single source of truth for dependency versions in this repo
 | `zod` | **4.4.3+** | Legacy | Present but being migrated to `@effect/schema`. Do NOT add new Zod usage |
 | `zodix` | **0.4.4+** | Legacy | Being migrated. Do NOT add new Zod usage |
 | `@google-cloud/firestore` | **8.6.0+** | Stable | Used in `apps/web` and `packages/db` |
-| `@grpc/grpc-js` | **1.14.3+** | Stable | Used in `apps/web` |
+| `@grpc/grpc-js` | **1.14.4** | Stable | Used in `apps/web` |
 | `google-gax` | **5.0.6+** | Stable | Used in `apps/web` |
 | `protobufjs` | **8.4.0+** | Stable | Used in `apps/web` |
 
@@ -101,8 +101,8 @@ This document is the single source of truth for dependency versions in this repo
 
 | Package | Version | Status | Notes |
 |---------|---------|--------|-------|
-| `@types/node` | **22.19.19** | Stable | Catalog-managed |
-| `@types/react` | **19.2.14** | Stable | Catalog-managed |
+| `@types/node` | **24.12.4** | Stable | Catalog-managed |
+| `@types/react` | **19.2.15** | Stable | Catalog-managed |
 | `@types/react-dom` | **19.2.3** | Stable | Catalog-managed |
 
 ## Version Mismatches & Tensions
@@ -114,7 +114,7 @@ This document is the single source of truth for dependency versions in this repo
 
 ### 2. Zod vs @effect/schema
 - AGENTS.md mandates `@effect/schema` replaces Zod
-- `zod` 4.4.3 and `zodix` 0.4.4 still present in `apps/web` and `packages/types`
+- `zod` 4.4.3 and `zodix` 0.4.4 still present in `apps/web`
 - **Impact:** Agents should prefer `@effect/schema` for new code. Existing Zod usage should be migrated.
 
 ### 3. Tailwind v3 (not v4)
@@ -125,15 +125,19 @@ This document is the single source of truth for dependency versions in this repo
 - `effect`: **3.21.2**
 - **Impact:** Public Effect docs and blog posts increasingly reference v4. Agents must NOT use v4 APIs. Key differences: `@effect/schema` is bundled in v3, not a separate import in some cases.
 
-### 5. ESLint config version drift
-- `@remix-run/eslint-config`: pinned at `^2.17.4` (not catalog)
-- `eslint`: **10.4.0** (very recent, may have compatibility issues with older eslint configs)
-- **Impact:** Monitor for lint rule conflicts.
+### 5. ESLint 10
+- `eslint`: **10.4.0** with `typescript-eslint` **8.59.4** (root devDeps)
+- **Impact:** Follow the repo's flat config; public docs for older `.eslintrc` formats do not apply.
+
+### 6. Vitest version split
+- `vitest`: **4.1.7** catalog-managed across apps and packages
+- `packages/types` still specifies `^2.1.8` (lock resolves **2.1.9**)
+- **Impact:** Tests in `packages/types` run on Vitest 2. Keep shared test helpers compatible with either version until that package is migrated.
 
 ## Catalog Management
 
-All catalog-managed versions are defined in `pnpm-lock.yaml` under `catalogs.default`. To update:
-1. Edit the catalog specifier in the relevant `package.json` (e.g., change `^3.12.0` to `^4.0.0`)
+All catalog-managed versions are defined in `pnpm-workspace.yaml` under `catalogs.default` (mirrored in `pnpm-lock.yaml`). To update:
+1. Edit the catalog specifier in `pnpm-workspace.yaml` (e.g., change `^19.2.7` to `^20.0.0`)
 2. Run `pnpm install` to resolve
 3. Commit the updated `pnpm-lock.yaml`
 4. Update this document
