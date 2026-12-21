@@ -48,6 +48,13 @@ export interface AuthState {
 
 export type AuthStatus = "anonymous" | "loading" | "signed-in";
 
+let emailLinkCompletion: null | Promise<AuthError | null> = null;
+
+/** Clears the memoized email-link completion so tests can start fresh. */
+export function resetEmailLinkCompletion(): void {
+  emailLinkCompletion = null;
+}
+
 /**
  * Site-wide auth state. Anonymous-first: any visitor without a session gets
  * an anonymous account (same uid the workspace store writes under). Linking
@@ -104,44 +111,13 @@ export function useAuth(): AuthState {
     if (!isSignInWithEmailLink(auth, window.location.href)) return;
     const email = window.localStorage.getItem(EMAIL_FOR_LINK_KEY);
     if (email === null) return;
-    // Resolve the bootstrap first: on a cold load `currentUser` is still
-    // null here, and skipping the wait would sign the visitor into a brand
-    // new account instead of upgrading their guest workspace in place.
-    const complete = authAction(async () => {
-      const current = await ensureUser();
-      if (current.isAnonymous) {
-        return await linkWithCredential(
-          current,
-          EmailAuthProvider.credentialWithLink(email, window.location.href),
-        );
-      }
-      return await signInWithEmailLink(auth, email, window.location.href);
-    }, "completing email sign-in failed");
+    const href = window.location.href;
     run(
-      complete.pipe(
-        Effect.catchAll((failure) => {
-          // The anonymous bootstrap runs on page load, so every sign-in from
-          // a fresh browser attempts a link first. When the email already
-          // owns an account the link is rejected — sign into it instead of
-          // leaving the visitor stranded as a guest. Firebase reports this
-          // as email-already-in-use (server EMAIL_EXISTS) for an email-link
-          // credential, and credential-already-in-use for OAuth ones.
-          if (
-            failure.cause instanceof FirebaseError &&
-            LINK_REJECTED_CODES.has(failure.cause.code)
-          ) {
-            return authAction(
-              () => signInWithEmailLink(auth, email, window.location.href),
-              "completing email sign-in failed",
-            );
-          }
-          return Effect.fail(failure);
-        }),
-        Effect.tap(() =>
-          Effect.sync(() => {
-            window.localStorage.removeItem(EMAIL_FOR_LINK_KEY);
-          }),
-        ),
+      Effect.tryPromise({
+        catch: (cause) => new AuthError({ cause, message: "completing email sign-in failed" }),
+        try: () => completeEmailLinkOnce(email, href),
+      }).pipe(
+        Effect.flatMap((failure) => (failure === null ? Effect.void : Effect.fail(failure))),
       ),
     );
   }, [run]);
@@ -246,4 +222,56 @@ function authAction<A>(run: () => Promise<A>, message: string) {
     catch: (cause) => new AuthError({ cause, message }),
     try: run,
   });
+}
+
+/**
+ * Completes an email sign-in link at most once per page load. Every `useAuth`
+ * consumer (header, route) shares the same attempt: otherwise the first
+ * consumer consumes the one-time link and the next fails with a stale error.
+ */
+function completeEmailLinkOnce(email: string, href: string): Promise<AuthError | null> {
+  emailLinkCompletion ??= Effect.runPromise(
+    // Resolve the bootstrap first: on a cold load `currentUser` is still
+    // null here, and skipping the wait would sign the visitor into a brand
+    // new account instead of upgrading their guest workspace in place.
+    authAction(async () => {
+      const current = await ensureUser();
+      if (current.isAnonymous) {
+        return await linkWithCredential(
+          current,
+          EmailAuthProvider.credentialWithLink(email, href),
+        );
+      }
+      return await signInWithEmailLink(auth, email, href);
+    }, "completing email sign-in failed").pipe(
+      Effect.catchAll((failure) => {
+        // The anonymous bootstrap runs on page load, so every sign-in from
+        // a fresh browser attempts a link first. When the email already
+        // owns an account the link is rejected — sign into it instead of
+        // leaving the visitor stranded as a guest. Firebase reports this
+        // as email-already-in-use (server EMAIL_EXISTS) for an email-link
+        // credential, and credential-already-in-use for OAuth ones.
+        if (
+          failure.cause instanceof FirebaseError &&
+          LINK_REJECTED_CODES.has(failure.cause.code)
+        ) {
+          return authAction(
+            () => signInWithEmailLink(auth, email, href),
+            "completing email sign-in failed",
+          );
+        }
+        return Effect.fail(failure);
+      }),
+      Effect.tap(() =>
+        Effect.sync(() => {
+          window.localStorage.removeItem(EMAIL_FOR_LINK_KEY);
+        }),
+      ),
+      Effect.match({
+        onFailure: (failure) => failure,
+        onSuccess: () => null,
+      }),
+    ),
+  );
+  return emailLinkCompletion;
 }
