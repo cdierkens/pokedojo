@@ -202,9 +202,9 @@ describe("makeTwitterSource", () => {
       const source = makeTwitterSource({ bqIngest, browserScraper });
       const watermark = await Effect.runPromise(
         source.computeWatermark!({ params: {},
+          previousWatermark: { processedIds: ["old1"], syncedAt: "2025-01-01T00:00:00Z" },
           run: makeLastRun({
             metadata: { discoveredIds: ["new1", "new2"] },
-            watermark: { processedIds: ["old1"], syncedAt: "2025-01-01T00:00:00Z" },
           }),
           succeededIds: ["new1", "new2"],
         }),
@@ -223,9 +223,9 @@ describe("makeTwitterSource", () => {
 
       const watermark = await Effect.runPromise(
         source.computeWatermark!({ params: {},
+          previousWatermark: { processedIds: oldIds, syncedAt: "2025-01-01T00:00:00Z" },
           run: makeLastRun({
             metadata: { discoveredIds: ["new1", "new2"] },
-            watermark: { processedIds: oldIds, syncedAt: "2025-01-01T00:00:00Z" },
           }),
           succeededIds: ["new1", "new2"],
         }),

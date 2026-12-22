@@ -35,6 +35,7 @@ const mockRunStore = (overrides: Partial<Context.Tag.Service<typeof RunStore>> =
       failRun: () => Effect.succeed(undefined),
       findStaleRuns: () => Effect.succeed([]),
       getLastCompletedRun: () => Effect.succeed(null),
+      getLastCompletedRunWithWatermark: () => Effect.succeed(null),
       getLastRun: () => Effect.succeed(null),
       getLatestRun: () => Effect.succeed(null),
       getRun: () => Effect.succeed(null),

@@ -480,6 +480,10 @@ describe("limitless-decklists source", () => {
       const result = Effect.runSync(
         source.computeWatermark!({
           params: {},
+          previousWatermark: {
+            processedIds: ["27400", "27401"],
+            syncedAt: "2026-05-20T00:00:00Z",
+          },
           run: {
             completedAt: new Date(),
             errors: [],
@@ -490,7 +494,6 @@ describe("limitless-decklists source", () => {
             source: "limitless-decklists",
             startedAt: new Date(),
             status: "completed",
-            watermark: { processedIds: ["27400", "27401"], syncedAt: "2026-05-20T00:00:00Z" },
           },
           succeededIds: ["27431", "27432"],
         })

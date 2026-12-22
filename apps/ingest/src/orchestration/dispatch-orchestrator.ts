@@ -120,18 +120,21 @@ function executeDispatch(
   unitTracker: Context.Tag.Service<typeof UnitTracker>,
 ): Effect.Effect<DispatchResult, DiscoverError | TrackerError, BatchLoader> {
   return Effect.gen(function* () {
-    const lastCompletedRun = yield* runStore.getLastCompletedRun(source);
+    const lastWatermarkedRun = yield* runStore.getLastCompletedRunWithWatermark(source);
 
     const discoverContext = {
-      lastRun: lastCompletedRun,
+      lastRun: lastWatermarkedRun,
       params,
     };
     const units = yield* sourceImpl.discover(discoverContext).pipe(
       Effect.tap((u) =>
         Effect.all([
           Effect.annotateCurrentSpan("discover.count", u.length),
-          Effect.annotateCurrentSpan("discover.lastRunId", lastCompletedRun?.id ?? "none"),
-          Effect.annotateCurrentSpan("discover.hasWatermark", Boolean(lastCompletedRun?.watermark)),
+          Effect.annotateCurrentSpan(
+            "discover.lastWatermarkedRunId",
+            lastWatermarkedRun?.id ?? "none"
+          ),
+          Effect.annotateCurrentSpan("discover.hasWatermark", Boolean(lastWatermarkedRun?.watermark)),
         ])
       ),
       Effect.withSpan("dispatch.discover", { attributes: { source } })
@@ -142,7 +145,7 @@ function executeDispatch(
     }
 
     if (units.length === 0) {
-      yield* runCompletion.markRunComplete(runId, lastCompletedRun?.watermark);
+      yield* runCompletion.markRunComplete(runId, lastWatermarkedRun?.watermark);
       return {
         discovered: 0,
         dispatched: 0,
