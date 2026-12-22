@@ -756,6 +756,21 @@ describe("selectSourcesForEdition", () => {
     expect(result.allowedOverage.creators).not.toContain("youtube");
   });
 
+  it("does not treat a mid-label (YouTube) substring as YouTube", () => {
+    const items: NewsletterItem[] = [
+      makeItem({ source: "pokebeach", sourceLabel: "Interview (YouTube) Drama", title: "Article", url: "https://pokebeach.com/a" }),
+      makeItem({ source: "reddit", sourceLabel: "r/pkmntcg", title: "Thread", url: "https://reddit.com/r/pkmntcg/x" }),
+    ];
+
+    const result = selectSourcesForEdition([
+      { clusterId: "story-1", items, llmRanked: undefined, pinnedUrls: [] },
+    ]);
+
+    expect(result.stories[0]?.sources).toHaveLength(2);
+    expect(result.allowedOverage.youtube).toBe(false);
+    expect(result.warnings).toHaveLength(0);
+  });
+
   it("detects trailing-dot YouTube hostnames", () => {
     const items: NewsletterItem[] = [
       makeItem({ source: "rss", sourceLabel: "RSS", title: "FQDN video", url: "https://www.youtube.com./watch?v=fqdn" }),
@@ -876,6 +891,15 @@ describe("validateEditionSourceMix", () => {
       { label: "r/pkmntcg", url: "https://reddit.com/r/pkmntcg/x" },
       { label: "TCGPlayer", url: "https://tcgplayer.com/guide" },
       { label: "PokéBeach", url: "https://pokebeach.com/article" },
+    ]);
+
+    expect(validateEditionSourceMix(edition)).toHaveLength(0);
+  });
+
+  it("does not report a violation for a mid-label (YouTube) substring", () => {
+    const edition = makeEditionWithSources([
+      { label: "Interview (YouTube) Drama", url: "https://pokebeach.com/a" },
+      { label: "r/pkmntcg", url: "https://reddit.com/r/pkmntcg/x" },
     ]);
 
     expect(validateEditionSourceMix(edition)).toHaveLength(0);

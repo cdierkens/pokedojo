@@ -712,7 +712,7 @@ function isYouTubeItem(item: NewsletterItem): boolean {
 
 function isYouTubeSourceLike(label: string, url: string): boolean {
   const normalizedLabel = label.trim().toLowerCase();
-  if (normalizedLabel === "youtube" || normalizedLabel.includes("(youtube)")) {
+  if (normalizedLabel === "youtube" || normalizedLabel.endsWith("(youtube)")) {
     return true;
   }
   if (!URL.canParse(url)) return false;
