@@ -38,6 +38,14 @@ export interface RunStore {
   readonly getLatestRun: (
     source: string
   ) => Effect.Effect<IngestRun | null, TrackerError>;
+  /**
+   * Most recent runs for a source, newest first, bounded by `limit`.
+   * Used for output-freshness classification (consecutive zero-item runs).
+   */
+  readonly getRecentRuns: (
+    source: string,
+    limit: number
+  ) => Effect.Effect<readonly IngestRun[], TrackerError>;
   readonly getRun: (
     runId: string
   ) => Effect.Effect<IngestRun | null, TrackerError>;
@@ -188,6 +196,20 @@ export const RunStoreLive = (client: IngestFirestoreClient) =>
             const runs = snapshot.docs.map(docToIngestRun);
             runs.sort((a: IngestRun, b: IngestRun) => b.startedAt.getTime() - a.startedAt.getTime());
             return runs[0] ?? null;
+          },
+        }),
+      getRecentRuns: (source, limit) =>
+        Effect.tryPromise({
+          catch: (cause) => classifyFirestoreError(cause, `getRecentRuns(${source})`),
+          try: async () => {
+            const snapshot = await client.db
+              .collection(INGEST_RUNS_COLLECTION)
+              .where("source", "==", source)
+              .orderBy("startedAt", "desc")
+              .limit(limit)
+              .get();
+
+            return snapshot.docs.map(docToIngestRun);
           },
         }),
       getRun: (runId) =>

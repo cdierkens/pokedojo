@@ -48,6 +48,7 @@ function buildLayers(opts: { discover: Source["discover"] }) {
         getLastCompletedRun: () => Effect.succeed(null),
         getLastRun: () => Effect.succeed(null),
         getLatestRun: () => Effect.succeed(null),
+        getRecentRuns: () => Effect.succeed([]),
         getRun: () => Effect.succeed(null),
         listSucceededUnitIds: () => Effect.succeed([]),
         markRunDispatched: () => Effect.void,

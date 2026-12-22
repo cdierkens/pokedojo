@@ -56,6 +56,7 @@ function makeMockRunStore() {
         getLastCompletedRun: () => Effect.succeed(null),
         getLastRun: (_source) => Effect.succeed(null),
         getLatestRun: () => Effect.succeed(null),
+        getRecentRuns: () => Effect.succeed([]),
         getRun: () => Effect.succeed(null),
         listSucceededUnitIds: () => Effect.succeed([]),
         markRunDispatched: () => Effect.void,

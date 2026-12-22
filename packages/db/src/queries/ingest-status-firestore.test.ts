@@ -29,19 +29,40 @@ const toDoc = (r: RunRow) => ({ data: () => rowToData(r), id: r.id });
 
 function buildMockDb(rows: RunRow[]) {
   type Predicate = (row: RunRow) => boolean;
+  interface Order {
+    readonly direction: "asc" | "desc";
+    readonly field: "startedAt";
+  }
   const eq = (field: "source" | "status", value: string): Predicate => (row) => row[field] === value;
   const inArr = (field: "source" | "status", values: readonly string[]): Predicate => (row) =>
     values.includes(row[field]);
 
-  const chain = (predicates: Predicate[]) => ({
-    get: async () => ({ docs: rows.filter((r) => predicates.every((p) => p(r))).map(toDoc) }),
-    limit: (n: number) => ({
-      get: async () => ({ docs: rows.filter((r) => predicates.every((p) => p(r))).slice(0, n).map(toDoc) }),
-    }),
-    orderBy: () => chain(predicates),
-    where: (field: string, op: string, value: unknown) =>
-      chain([...predicates, op === "in" ? inArr(field as "status", value as readonly string[]) : eq(field as "source" | "status", value as string)]),
-  });
+  const chain = (predicates: Predicate[], order: null | Order = null, max: null | number = null) => {
+    const read = () => {
+      let matched = rows.filter((r) => predicates.every((p) => p(r)));
+      if (order) {
+        const direction = order.direction === "desc" ? -1 : 1;
+        matched = [...matched].sort(
+          (a, b) => direction * (a[order.field].getTime() - b[order.field].getTime()),
+        );
+      }
+      if (max !== null) matched = matched.slice(0, max);
+      return { docs: matched.map(toDoc) };
+    };
+    return {
+      get: async () => read(),
+      limit: (n: number) => chain(predicates, order, n),
+      orderBy: (field: "startedAt", direction: "asc" | "desc" = "asc") =>
+        chain(predicates, { direction, field }, max),
+      where: (field: string, op: string, value: unknown) =>
+        chain([
+          ...predicates,
+          op === "in"
+            ? inArr(field as "status", value as readonly string[])
+            : eq(field as "source" | "status", value as string),
+        ]),
+    };
+  };
 
   return { collection: () => chain([]) } as unknown as FirebaseFirestore.Firestore;
 }
@@ -103,9 +124,70 @@ describe("IngestStatusQueries (Firestore)", () => {
     expect(status?.activeRun?.itemsProcessed).toBe(7);
   });
 
+  it("reports a weekly source healthy between runs and stale after cadence plus grace", async () => {
+    const fiveDaysAgo = new Date(now.getTime() - 5 * 24 * 3_600_000);
+    const healthyGet = statusOf(
+      [{ completedAt: fiveDaysAgo, id: "r1", itemsProcessed: 12, source: "limitless-meta", startedAt: fiveDaysAgo, status: "completed" }],
+      "limitless-meta",
+    );
+    expect((await healthyGet())?.health).toBe("healthy");
+
+    const nineDaysAgo = new Date(now.getTime() - 9 * 24 * 3_600_000);
+    const staleGet = statusOf(
+      [{ completedAt: nineDaysAgo, id: "r2", itemsProcessed: 12, source: "limitless-meta", startedAt: nineDaysAgo, status: "completed" }],
+      "limitless-meta",
+    );
+    expect((await staleGet())?.health).toBe("stale");
+  });
+
+  it("reports a source with sustained zero output as zero-output", async () => {
+    const zeroRuns = [1, 2, 3].map((daysAgo) => {
+      const at = new Date(now.getTime() - daysAgo * 24 * 3_600_000);
+      return {
+        completedAt: at,
+        id: `r-${daysAgo}`,
+        itemsProcessed: 0,
+        source: "twitter",
+        startedAt: new Date(at.getTime() - 60_000),
+        status: "completed",
+      };
+    });
+    const status = await statusOf(zeroRuns, "twitter")();
+    expect(status?.health).toBe("healthy");
+    expect(status?.output.state).toBe("zero-output");
+    expect(status?.output.consecutiveZeroRuns).toBe(3);
+    expect(status?.output.lastOutputAt).toBeNull();
+  });
+
+  it("reports intentionally quiet sources as quiet instead of zero-output", async () => {
+    const zeroRuns = [1, 2, 3].map((daysAgo) => {
+      const at = new Date(now.getTime() - daysAgo * 24 * 3_600_000);
+      return {
+        completedAt: at,
+        id: `r-${daysAgo}`,
+        itemsProcessed: 0,
+        source: "tcgdex",
+        startedAt: new Date(at.getTime() - 60_000),
+        status: "completed",
+      };
+    });
+    const status = await statusOf(zeroRuns, "tcgdex")();
+    expect(status?.output.state).toBe("quiet");
+  });
+
   it("returns a status row for every tracked source", async () => {
     const statuses = await Effect.runPromise(makeIngestStatusQueries(buildMockDb([])).listSourceStatus());
-    expect(statuses).toHaveLength(13);
+    expect(statuses).toHaveLength(17);
+    const ids = statuses.map((s) => s.source);
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        "limitless-play-decklists",
+        "pokegym-articles",
+        "rss-feeds",
+        "youtube-creators",
+      ]),
+    );
     expect(statuses.every((s) => s.health === "stale")).toBe(true);
+    expect(statuses.every((s) => s.output.state === "unknown")).toBe(true);
   });
 });
