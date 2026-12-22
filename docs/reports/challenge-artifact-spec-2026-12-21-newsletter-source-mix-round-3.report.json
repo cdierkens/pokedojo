@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "62dacc97f4a607f839810f52e86c069fe2bb345d9524a8cedbfa6383a89a2ee5",
+  "subject": "docs/specs/2026-12-21-newsletter-source-mix.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Spec header (line 10) cites the plan; docs/plans/2026-12-21-newsletter-source-mix.md is status active and its challenge round 3 report is pass/proceed at confidence 88 (in the primary checkout). Spec decisions 1-7 (spec:22-28) map to plan decisions (plan:22-30), and both plan slices map to the spec's Touchpoints and Tests. Ticket #234's done criteria (deterministic enforcement, pins and creator limits, fallback, tests, lint/typecheck/test) all appear. No plan scope is dropped. The human approval record for the plan/spec is absent (plan:15 asserts it); carried as an assumption."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "Decisions 1-7 (spec:22-28) are all recorded in the plan (plan:22-30) and none exceeds it. The written-platform creator cap follows from the plan's recorded identity facts plus the max-2 creator decision, and 'selected freely' is explicitly scoped to the YouTube cap (spec:26). The cap's policy nature is now surfaced for explicit human confirmation in Open gaps (spec:115) instead of being silently decided, so no product decision is smuggled in."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Touchpoints (spec:54-61) name every changed code file. `git diff --stat origin/main...HEAD` at 38220729: 11 files, all accounted for (youtube.ts, schema.test.ts, schema.ts, pipeline.ts, write.test.ts, write.ts, docs/INDEX.md, the plan and the spec, plus the discovery and its report as source docs). Verified symbols in code: SOURCE_LABELS write.ts:125, SourceMixError:225, selectSourcesForEdition:232, selectTopSources:335, sourceMixErrorForEdition:395, validateEditionOrFail:410, validateEditionSourceMix:421, creatorIdentity:531, isYouTubeSourceLike:713, selectSourcesForEdition call:986, validateEditionOrFail call:1027; pipeline.ts:19,30; youtube.ts:264,268; schema.ts:135-151,176-180,240-241."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Verified in code: SourceMixError is a tagged error carrying message/totalLinks/youtubeLinks/violations (write.ts:225); selectSourcesForEdition takes clusterId/candidates/llmRanked/pinnedUrls and returns StorySource[] plus warnings/allowedOverage (youtube boolean, creators list) (write.ts:171-191,232); creatorIdentity (531) and the YouTube predicate (713) are the single shared key and predicate used by both limit and validator. Minor imprecision: spec:41 writes `${genericLabel}:${url}` while the code lowercases both parts, but the key is produced internally and never supplied by a caller, so it is not a defect."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Ran `pnpm --filter @pokedojo/ingest exec vitest run src/summarize/write.test.ts src/bigquery/schema.test.ts --reporter=verbose`: 89 tests (69 write.test.ts + 20 schema.test.ts). Every named case exists, for example 'selectSourcesForEdition > caps a YouTube-heavy pool at 40% and keeps written sources', 'reruns creator enforcement after YouTube cleanup frees a replacement', and 'uses creatorName for unlabeled YouTube creator identity'. The integration-boundary paragraph (spec:99) explains why the writeEdition SourceMixError path cannot be fixtured without mocking the selector. The 2,000/20,000 randomized parity probes are review-time evidence in review-change-571-round-3, not committed tests; recorded as a residual risk, not a defect."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Reran at 38220729. F1 fixed: the second command reports 89 tests (spec:106 accurate), and `test -- write` reports 73 over 2 files (spec:105 now explains it also matches append-writer.test.ts). F2 fixed: TURBO_FORCE=1 pnpm typecheck -> 11/11 successful, 0 cached (spec:107); package-isolated runs -> ingest 122 files/1131 tests, web 78 files/681 tests, site-assets.test.ts 13/13 (spec:108), with the forced full run correctly labelled load-sensitive. 9 lint scripts exist (spec:109) and CI Lint passed. The 'CI green at the head' parenthetical is backed by a completed successful CI run at the parent code commit 8b144133 (run 50981380531); the doc-only head run 50982464821 was in progress at check time with Type Check, Lint and Set Catalog Drift already passing."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "docs/INDEX.md:149 carries the spec row (Implemented). Compatibility/migration (spec:125-130) is accurate: metadata is a JSON blob (schema.ts:6,76); creatorName/sourceLabel are optional so old rows still decode (schema.ts:135-151,240-241); pass-write.ts maps write errors to PassExecutionError (pass-write.ts:69); prompt ranking is unchanged. Rollback (spec:132-135) is present and correct."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "All specified work maps to plan Slice 1 (selector, validator, pipeline wiring) and Slice 2 (creator metadata persistence). Cross-story augmenting-path relocation is explicitly excluded (spec:28, plan:38/88). The creator-history divergence appears only in Rollback as pre-existing (spec:136) and in Open gaps as a follow-up advisory (spec:117), not as work. No out-of-ticket cleanup was found."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "F3 fixed: `## Open gaps` (spec:112-117) routes each item instead of hiding it: the unchecked Manual QA (a human may still inspect and tick, spec:114), the written-platform creator cap needing human confirmation (spec:115), cross-story relocation as documented out-of-scope (spec:116), and the shared creator identity/label mapping as a follow-up advisory (spec:117). Each gap carries an owner or route."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter title, date 2026-12-21, and status implemented (spec:1-5) match docs/INDEX.md:149 'Implemented'. No earlier round report was overwritten: spec rounds 1 and 2 remain in the primary checkout and this is round 3. The in-place revision at 38220729 is the challenge revise-and-recheck loop, not a rewrite of a passed dated record."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The plan and spec were approved by the human as plan:15 asserts; no approval transcript or ticket record exists.",
+      "impact": "medium",
+      "validation": "Would need the ticket comment or session record. If false, the written-platform creator cap is a product decision still awaiting confirmation (now flagged in Open gaps)."
+    },
+    {
+      "text": "The review report cited at spec:13 (review-change-571-round-3.report.json) exists in the primary checkout but is not on the branch, so a branch-only reader cannot open it.",
+      "impact": "low",
+      "validation": "ls of the primary checkout docs/reports shows rounds 1-3; `git ls-files` in the worktree shows none."
+    },
+    {
+      "text": "'CI green at the head' (spec:108) is shorthand for the green CI at the parent code commit; the doc-only head run was still in progress at check time.",
+      "impact": "low",
+      "validation": "gh run list --commit 8b144133a328... -> run 50981380531 completed success; the head run 50982464821 had Type Check, Lint and Set Catalog Drift passing and Unit Tests/E2E pending."
+    },
+    {
+      "text": "`status: implemented` follows the repo's INDEX convention (docs/specs hold implemented, shipped and active), so it is not a lifecycle violation.",
+      "impact": "low",
+      "validation": "docs/INDEX.md:149 shows the matching Implemented row."
+    }
+  ],
+  "openQuestions": [
+    "Is ticket #234's Manual QA dry-run accepted as covered by the writeEdition fixtures, or does a human still need to inspect the rendered source mix and tick it?",
+    "Did the human explicitly confirm that the 2-link creator cap applies to written platform labels (no platform contributes more than two links per edition)?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Tested: all 10 spec checks against the revised spec at 38220729, the plan, ticket #234, docs/INDEX.md, the cited code, and the verification commands (targeted suites, forced typecheck, isolated ingest/web/site-assets runs, CI history). Risks: the Manual QA dry-run and the written-platform cap confirmation remain human-owned, and the cited review/challenge reports are not on the branch. Missing audits: none required for spec approval (the load-sensitive full-suite run is now documented rather than claimed green). What would raise confidence: a completed green CI run at the head plus the two human confirmations.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Manual QA dry-run and written-platform creator-cap confirmation are still human-owned",
+      "The spec approval gate precedes implement-ticket"
+    ]
+  },
+  "metrics": {
+    "challenge.round": 3,
+    "challenge.confidence": 88,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}
