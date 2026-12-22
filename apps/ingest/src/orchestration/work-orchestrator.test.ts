@@ -23,17 +23,23 @@ function makeRun(overrides: Partial<IngestRun> = {}): IngestRun {
 
 function makeRunStore(overrides: {
   readonly lastCompletedRun?: IngestRun | null;
+  readonly lastCompletedRunWithWatermark?: IngestRun | null;
   readonly run?: IngestRun | null;
   readonly succeededIds?: readonly string[];
 }): Context.Tag.Service<typeof RunStore> {
   const run = overrides.run === undefined ? makeRun() : overrides.run;
   const lastCompletedRun = overrides.lastCompletedRun ?? null;
+  const lastCompletedRunWithWatermark =
+    overrides.lastCompletedRunWithWatermark === undefined
+      ? lastCompletedRun
+      : overrides.lastCompletedRunWithWatermark;
   const succeededIds = overrides.succeededIds ?? [];
   return {
     createCompletedRun: () => Effect.die("not used"),
     failRun: () => Effect.void,
     findStaleRuns: () => Effect.succeed([]),
     getLastCompletedRun: () => Effect.succeed(lastCompletedRun),
+    getLastCompletedRunWithWatermark: () => Effect.succeed(lastCompletedRunWithWatermark),
     getLastRun: () => Effect.succeed(null),
     getLatestRun: () => Effect.succeed(null),
     getRun: () => Effect.succeed(run),
@@ -82,6 +88,46 @@ describe("computeWatermarkForRun", () => {
     expect(watermark).toEqual({
       processedIds: ["previous", "current"],
       syncedAt: "2026-01-02T00:00:00.000Z",
+    });
+  });
+
+  it("skips a prior completed run with no watermark and keeps the last accumulated watermark", async () => {
+    let receivedPreviousWatermark: Record<string, unknown> | undefined;
+    const source: Source = {
+      computeWatermark: (ctx) => {
+        receivedPreviousWatermark = ctx.previousWatermark;
+        return Effect.succeed({
+          processedIds: [...ctx.succeededIds],
+          syncedAt: "2026-01-02T00:00:00.000Z",
+        });
+      },
+      discover: () => Effect.succeed([]),
+      displayName: "Test",
+      name: "test-source",
+      work: () => Effect.succeed({ rowsWritten: 0 }),
+    };
+    const runStore = makeRunStore({
+      lastCompletedRun: makeRun({
+        id: "swept-run",
+        status: "completed_with_errors",
+        watermark: undefined,
+      }),
+      lastCompletedRunWithWatermark: makeRun({
+        id: "earlier-run",
+        status: "completed",
+        watermark: {
+          processedIds: ["accumulated"],
+          syncedAt: "2026-01-01T00:00:00.000Z",
+        },
+      }),
+      succeededIds: ["current"],
+    });
+
+    await Effect.runPromise(computeWatermarkForRun(source, "current-run", runStore));
+
+    expect(receivedPreviousWatermark).toEqual({
+      processedIds: ["accumulated"],
+      syncedAt: "2026-01-01T00:00:00.000Z",
     });
   });
 

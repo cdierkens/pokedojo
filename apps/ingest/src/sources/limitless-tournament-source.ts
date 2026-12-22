@@ -57,11 +57,16 @@ export const makeLimitlessTournamentSource = (deps: {
       ? rawDiscoveredIds.filter((id): id is string => typeof id === "string")
       : [];
 
+    const merged: string[] = [];
+    const seen = new Set<string>();
+    for (const id of [...previousIds, ...discoveredIds]) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      merged.push(id);
+    }
+
     return Effect.succeed({
-      processedIds: [
-        ...previousIds,
-        ...discoveredIds,
-      ],
+      processedIds: merged,
       syncedAt: new Date().toISOString(),
     });
   },

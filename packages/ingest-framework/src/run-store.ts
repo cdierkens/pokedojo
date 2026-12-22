@@ -26,6 +26,14 @@ export interface RunStore {
   readonly getLastCompletedRun: (
     source: string
   ) => Effect.Effect<IngestRun | null, TrackerError>;
+  /**
+   * Most recent completed run for a source that persisted a watermark.
+   * Skips completed runs whose completion omitted a watermark (for example a
+   * stale-unit sweep) so watermark accumulation does not reset.
+   */
+  readonly getLastCompletedRunWithWatermark: (
+    source: string
+  ) => Effect.Effect<IngestRun | null, TrackerError>;
   readonly getLastRun: (
     source: string
   ) => Effect.Effect<IngestRun | null, TrackerError>;
@@ -157,6 +165,37 @@ export const RunStoreLive = (client: IngestFirestoreClient) =>
 
             if (snapshot.empty) return null;
             return docToIngestRun(snapshot.docs[0]);
+          },
+        }),
+      getLastCompletedRunWithWatermark: (source) =>
+        Effect.tryPromise({
+          catch: (cause) =>
+            classifyFirestoreError(cause, `getLastCompletedRunWithWatermark(${source})`),
+          try: async (): Promise<IngestRun | null> => {
+            const PAGE_SIZE = 20;
+            let cursor: unknown = null;
+
+            for (;;) {
+              let query = client.db
+                .collection(INGEST_RUNS_COLLECTION)
+                .where("source", "==", source)
+                .where("status", "in", ["completed", "completed_with_errors"])
+                .orderBy("startedAt", "desc")
+                .limit(PAGE_SIZE);
+              if (cursor != null) {
+                query = query.startAfter(cursor);
+              }
+
+              const snapshot = await query.get();
+              const docs: readonly { data(): Record<string, unknown>; id: string }[] =
+                snapshot.docs;
+              for (const doc of docs) {
+                const run = docToIngestRun(doc);
+                if (run.watermark !== undefined) return run;
+              }
+              if (snapshot.docs.length < PAGE_SIZE) return null;
+              cursor = snapshot.docs[snapshot.docs.length - 1];
+            }
           },
         }),
       getLastRun: (source) =>

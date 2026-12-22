@@ -120,7 +120,7 @@ function executeDispatch(
   unitTracker: Context.Tag.Service<typeof UnitTracker>,
 ): Effect.Effect<DispatchResult, DiscoverError | TrackerError, BatchLoader> {
   return Effect.gen(function* () {
-    const lastCompletedRun = yield* runStore.getLastCompletedRun(source);
+    const lastCompletedRun = yield* runStore.getLastCompletedRunWithWatermark(source);
 
     const discoverContext = {
       lastRun: lastCompletedRun,

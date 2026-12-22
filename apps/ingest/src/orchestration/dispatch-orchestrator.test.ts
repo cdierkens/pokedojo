@@ -46,6 +46,7 @@ function buildLayers(opts: { discover: Source["discover"] }) {
         failRun,
         findStaleRuns: () => Effect.succeed([]),
         getLastCompletedRun: () => Effect.succeed(null),
+        getLastCompletedRunWithWatermark: () => Effect.succeed(null),
         getLastRun: () => Effect.succeed(null),
         getLatestRun: () => Effect.succeed(null),
         getRun: () => Effect.succeed(null),

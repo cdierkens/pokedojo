@@ -197,7 +197,7 @@ describe("youtube-creators-source", () => {
   });
 
   describe("computeWatermark", () => {
-    it("retains the alternating discovery union beyond the default 1,000-id cap", async () => {
+    it("retains the observed 1,603-id discovery union beyond the default 1,000-id cap", async () => {
       const source = makeYouTubeCreatorsSource({
         bqIngest: mockBq,
         config,
