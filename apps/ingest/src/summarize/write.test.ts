@@ -14,6 +14,7 @@ import {
   selectSourcesForEdition,
   selectTopSources,
   sourceLabel,
+  sourceMixErrorForEdition,
   validateEditionSourceMix,
   writeEdition,
 } from "./write.js";
@@ -514,6 +515,68 @@ describe("selectSourcesForEdition", () => {
     expect(result.allowedOverage.creators).toContain("Creator A (YouTube)");
     expect(result.warnings.length).toBeGreaterThan(0);
   });
+
+  it("keeps a YouTube-only story intact when another story has written alternatives", () => {
+    const youtubeOnly: NewsletterItem[] = [
+      makeItem({ source: "youtube", sourceLabel: "Creator A (YouTube)", title: "Video A", url: "https://youtube.com/watch?v=a" }),
+      makeItem({ source: "youtube", sourceLabel: "Creator B (YouTube)", title: "Video B", url: "https://youtube.com/watch?v=b" }),
+      makeItem({ source: "youtube", sourceLabel: "Creator C (YouTube)", title: "Video C", url: "https://youtube.com/watch?v=c" }),
+    ];
+    const written: NewsletterItem[] = [
+      makeItem({ source: "reddit", sourceLabel: "r/pkmntcg", title: "Thread", url: "https://reddit.com/r/pkmntcg/x" }),
+    ];
+
+    const result = selectSourcesForEdition([
+      { clusterId: "story-1", items: youtubeOnly, llmRanked: undefined, pinnedUrls: [] },
+      { clusterId: "story-2", items: written, llmRanked: undefined, pinnedUrls: [] },
+    ]);
+
+    expect(result.stories[0]?.sources).toHaveLength(3);
+    expect(result.stories[1]?.sources).toHaveLength(1);
+    expect(result.allowedOverage.youtube).toBe(true);
+    expect(result.warnings.length).toBeGreaterThan(0);
+  });
+
+  it("does not break per-story platform diversity with a duplicate-platform swap", () => {
+    const items: NewsletterItem[] = [
+      makeItem({ source: "youtube", sourceLabel: "Creator A (YouTube)", title: "Video", url: "https://youtube.com/watch?v=a" }),
+      makeItem({ source: "reddit", sourceLabel: "r/pkmntcg", title: "Thread", url: "https://reddit.com/r/pkmntcg/x" }),
+      makeItem({ source: "pokebeach", sourceLabel: "PokéBeach", title: "PokeBeach", url: "https://pokebeach.com/x" }),
+      makeItem({ source: "pokegym", sourceLabel: "PokeGym", title: "PokeGym", url: "https://pokegym.net/x" }),
+      makeItem({ source: "tcgplayer", sourceLabel: "TCGPlayer", title: "Guide 1", url: "https://tcgplayer.com/1" }),
+      makeItem({ source: "tcgplayer", sourceLabel: "TCGPlayer", title: "Guide 2", url: "https://tcgplayer.com/2" }),
+    ];
+
+    const result = selectSourcesForEdition([
+      {
+        clusterId: "story-1",
+        items,
+        llmRanked: items.slice(0, 5).map((item) => ({ reason: "LLM pick", url: item.url })),
+        pinnedUrls: [],
+      },
+    ]);
+
+    const sources = result.stories[0]?.sources ?? [];
+    expect(sources).toHaveLength(5);
+    expect(sources.some((source) => source.label === "PokeGym")).toBe(true);
+    expect(sources.some((source) => source.title === "Guide 2")).toBe(false);
+    expect(new Set(sources.map((source) => source.label)).size).toBe(5);
+  });
+
+  it("treats a non-YouTube source with a YouTube URL consistently", () => {
+    const items: NewsletterItem[] = [
+      makeItem({ source: "rss", sourceLabel: "RSS", title: "Video via RSS", url: "https://youtube.com/watch?v=rss" }),
+      makeItem({ source: "youtube", sourceLabel: "Creator A (YouTube)", title: "Video", url: "https://youtube.com/watch?v=a" }),
+      makeItem({ source: "reddit", sourceLabel: "r/pkmntcg", title: "Thread", url: "https://reddit.com/r/pkmntcg/x" }),
+    ];
+
+    const result = selectSourcesForEdition([
+      { clusterId: "story-1", items, llmRanked: undefined, pinnedUrls: [] },
+    ]);
+
+    const sources = result.stories[0]?.sources ?? [];
+    expect(sources.map((source) => source.url)).toEqual(["https://reddit.com/r/pkmntcg/x"]);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -562,6 +625,16 @@ describe("validateEditionSourceMix", () => {
     ).toHaveLength(0);
   });
 
+  it("reports a YouTube cap violation when a non-YouTube source links to YouTube", () => {
+    const edition = makeEditionWithSources([
+      { label: "RSS", url: "https://youtube.com/watch?v=rss" },
+      { label: "r/pkmntcg", url: "https://reddit.com/r/pkmntcg/x" },
+    ]);
+
+    const violations = validateEditionSourceMix(edition);
+    expect(violations.some((violation) => violation.kind === "youtube-cap")).toBe(true);
+  });
+
   it("reports a creator limit violation when overage is not allowed", () => {
     const edition = makeEditionWithSources([
       { label: "TCGPlayer", url: "https://tcgplayer.com/1" },
@@ -574,6 +647,23 @@ describe("validateEditionSourceMix", () => {
     expect(
       validateEditionSourceMix(edition, { allowCreatorOverage: ["TCGPlayer"] }),
     ).toHaveLength(0);
+  });
+
+  it("builds a SourceMixError when violations remain", () => {
+    const edition = makeEditionWithSources([
+      { label: "Creator A (YouTube)", url: "https://youtube.com/watch?v=a" },
+      { label: "Creator B (YouTube)", url: "https://youtube.com/watch?v=b" },
+      { label: "r/pkmntcg", url: "https://reddit.com/r/pkmntcg/x" },
+    ]);
+
+    const error = sourceMixErrorForEdition(edition);
+    expect(error?._tag).toBe("SourceMixError");
+    expect(error?.youtubeLinks).toBe(2);
+    expect(error?.totalLinks).toBe(3);
+    expect(error?.violations).toHaveLength(1);
+    expect(
+      sourceMixErrorForEdition(edition, { allowYouTubeOverage: true }),
+    ).toBeUndefined();
   });
 });
 

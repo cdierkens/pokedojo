@@ -12,9 +12,10 @@
 
 1. **Cap scope:** the 40% YouTube cap applies to every link in the edition, including pinned highlights.
 2. **Enforcement:** selection is deterministic and edition-aware, followed by a final validator. Gemini ranking remains advisory. If the validator finds a violation that was not an allowed fallback, `writeEdition` fails with `SourceMixError`.
-3. **Fallback:** when the pool has no non-YouTube alternatives, allow the YouTube overage and log a warning. Pinned highlights are always preserved in order. Fewer than 5 links per story is acceptable rather than padding with low-quality links.
-4. **Creator limit:** the same creator may appear at most twice across the edition, counting pinned highlights. Skip over-cap supporting picks when alternatives exist; allow overage only when no alternative remains and warn.
-5. **Written sources:** the priority set is `tcgplayer`, `pokemoncard`, `pokemon.com`, and `limitless`. All non-YouTube platforms count toward the 40% balance and can be selected freely.
+3. **Fallback:** when a story's pool has no non-YouTube alternatives, keep its YouTube links and allow the overage with a warning. Pinned highlights are always preserved in order and never dropped. A story with only one source is not emptied by YouTube trimming. Overall overage is allowed only when forced by pins, YouTube-only stories, or single-source stories; otherwise the validator rejects it. Fewer than 5 links per story is acceptable rather than padding with low-quality links.
+4. **Creator limit:** the same creator may appear at most twice across the edition, counting pinned highlights. Skip over-cap supporting picks when alternatives exist; allow overage only when no alternative remains (or pins force it) and warn.
+5. **Written sources:** the priority set is `tcgplayer`, `pokemoncard`, `pokemon.com`, and `limitless`. All non-YouTube platforms count toward the 40% balance and can be selected freely. Replacements prefer a platform not already present in the story; optional written preference only swaps onto a new platform, while required creator/YouTube fixes fall back to a duplicate platform only when no new-platform candidate exists.
+6. **YouTube predicate:** selection and validation share one label/URL predicate (`YouTube` label, `(YouTube)` suffix, or a YouTube URL).
 
 ## Interfaces and types
 
