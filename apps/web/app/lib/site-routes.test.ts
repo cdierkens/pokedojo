@@ -31,12 +31,13 @@ const { loader: llmsLoader } = await import("~/routes/llms[.]txt");
 const ROUTES_DIR = join(dirname(fileURLToPath(import.meta.url)), "../routes");
 
 // Static routes that exist in app/routes but are intentionally not discoverable:
-// account pages, the unsubscribe utility, the noindex showcase, and authenticated
-// workshop inbox views.
+// account pages, the unsubscribe utility, the noindex showcase, the privacy
+// notice, and authenticated workshop inbox views.
 const NON_INDEXABLE_STATIC_PAGES = new Set([
   "/account",
   "/account/tracker",
   "/newsletter/unsubscribe",
+  "/privacy",
   "/showcase",
   "/toolbelt/workshop/inbox",
   "/toolbelt/workshop/inbox-decklist",

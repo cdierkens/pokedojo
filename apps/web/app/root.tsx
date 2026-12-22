@@ -4,7 +4,7 @@ import "@pokedojo/ui/src/globals.css";
 import { BrandLogo, Button, NavigationProgressBar } from "@pokedojo/ui";
 import { Menu, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { isRouteErrorResponse, Links, Meta, NavLink, Outlet, Scripts, ScrollRestoration, useNavigation, useRouteError, useRouteLoaderData } from "react-router";
+import { isRouteErrorResponse, Link, Links, Meta, NavLink, Outlet, Scripts, ScrollRestoration, useNavigation, useRouteError, useRouteLoaderData } from "react-router";
 
 import type { NavItem } from "~/lib/feature-flags.server";
 
@@ -66,7 +66,7 @@ export function FeedbackLink({ onClick }: { onClick?: () => void }) {
     <a
       className="text-content-subtle hover:text-foreground transition-colors"
       data-umami-event="feedback-click"
-      href="https://feedback.dierkens.dev"
+      href="https://feedback.pokedojo.pro"
       onClick={onClick}
       rel="noopener noreferrer"
       target="_blank"
@@ -134,8 +134,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
             {children}
           </main>
           <footer className="border-t border-border/30 py-12 bg-surface-sunken/50">
-            <div className="container mx-auto px-6 text-center text-content-subtle text-sm">
+            <div className="container mx-auto px-6 flex flex-col items-center gap-2 text-center text-content-subtle text-sm">
               <p>© {new Date().getFullYear()} PokeDojo. Master every matchup.</p>
+              <PrivacyLink />
             </div>
           </footer>
           <NotificationArea />
@@ -166,6 +167,17 @@ export function meta({ loaderData }: { loaderData: { isDev: boolean } }) {
     tags.push({ content: "noindex, nofollow", name: "robots" });
   }
   return tags;
+}
+
+export function PrivacyLink() {
+  return (
+    <Link
+      className="text-content-subtle hover:text-foreground transition-colors"
+      to="/privacy"
+    >
+      Privacy
+    </Link>
+  );
 }
 
 // Root data (isDev flag, navItems) is derived from hostname/env and in-memory
