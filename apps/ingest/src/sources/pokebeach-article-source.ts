@@ -94,7 +94,6 @@ export const makePokeBeachArticleSource = (deps: {
           return { rowsWritten: 0, skipped: "off-topic" };
         }
 
-        const publishedAt = typeof meta.publishedAt === "string" ? meta.publishedAt : new Date().toISOString().slice(0, 10);
         const category = typeof meta.category === "string" ? meta.category : inferCategory(title);
 
         // Fetch full article page via BrowserScraper (handles Cloudflare)
@@ -108,7 +107,11 @@ export const makePokeBeachArticleSource = (deps: {
           );
 
         // Extract article body text from scraped HTML
-        const { author, bodyText, wordCount } = extractArticleBody(scrapeResult.html);
+        const { author, bodyText, publishedAt: pagePublishedAt, wordCount } = extractArticleBody(scrapeResult.html);
+
+        // Prefer the article page timestamp; fall back to discovery's listing/URL date.
+        const discoveredPublishedAt = typeof meta.publishedAt === "string" ? meta.publishedAt : undefined;
+        const publishedAt = pagePublishedAt ?? discoveredPublishedAt;
 
         // Build metadata for BQ
         const articleMetadata = {
@@ -126,7 +129,7 @@ export const makePokeBeachArticleSource = (deps: {
           content_type: "article",
           ingested_at: new Date().toISOString(),
           metadata: articleMetadata,
-          published_at: new Date(publishedAt).toISOString(),
+          published_at: publishedAt === undefined ? null : new Date(publishedAt).toISOString(),
           row_id: `pokebeach:article:${unit.id}`,
           run_id: ctx.runId,
           source: "pokebeach",

@@ -42,9 +42,37 @@ const HOMEPAGE_HTML = `
 </html>
 `;
 
+const HOMEPAGE_HTML_WITH_DATES = `
+<html>
+<body>
+  <article id="post-1">
+    <h2><a href="https://www.pokebeach.com/2026/12/december-first-article" rel="bookmark">December First Article Title</a></h2>
+    <ul class="entry-meta">
+      <li><a href="https://www.pokebeach.com/2026/12/december-first-article" rel="bookmark">Dec 1, 2026 at 9:00 AM</a></li>
+    </ul>
+  </article>
+  <article id="post-2">
+    <h2><a href="https://www.pokebeach.com/2026/12/mid-december-article-title" rel="bookmark">Mid December Article Title</a></h2>
+    <ul class="entry-meta">
+      <li><a href="https://www.pokebeach.com/2026/12/mid-december-article-title" rel="bookmark">Dec 16, 2026 at 6:00 PM</a></li>
+    </ul>
+  </article>
+  <article id="post-3">
+    <h2><a href="https://www.pokebeach.com/2026/12/late-december-article-title" rel="bookmark">Late December Article Title</a></h2>
+    <ul class="entry-meta">
+      <li><a href="https://www.pokebeach.com/2026/12/late-december-article-title" rel="bookmark">Dec 21, 2026 at 11:38 AM</a></li>
+    </ul>
+  </article>
+</body>
+</html>
+`;
+
 const ARTICLE_HTML = `
 <html>
-<head><title>New Cards Revealed — PokeBeach</title></head>
+<head>
+  <meta property="article:published_time" content="2026-12-16T18:00:42+00:00">
+  <title>New Cards Revealed — PokeBeach</title>
+</head>
 <body>
   <nav><a href="/">Home</a></nav>
   <header><h1>PokeBeach</h1></header>
@@ -65,6 +93,21 @@ const ARTICLE_HTML = `
 </body>
 </html>
 `;
+
+const ARTICLE_HTML_WITHOUT_DATE = `
+<html>
+<head><title>New Cards Revealed — PokeBeach</title></head>
+<body>
+  <article>
+    <p>Article content without any publication date metadata at all.</p>
+  </article>
+</body>
+</html>
+`;
+
+function articleHtmlWithPublishedTime(content: string): string {
+  return `<html><head><meta property="article:published_time" content="${content}"></head><body><article><p>Body</p></article></body></html>`;
+}
 
 // --- Tests ---
 
@@ -105,10 +148,19 @@ describe("parseArticleListing", () => {
     expect(articles).toHaveLength(2);
   });
 
-  it("extracts date from URL path", () => {
+  it("falls back to first of month when listing has no article date", () => {
     const articles = parseArticleListing(HOMEPAGE_HTML, 20);
     expect(articles[0].publishedAt).toBe("2026-05-01");
     expect(articles[2].publishedAt).toBe("2026-04-01");
+  });
+
+  it("parses the real publication day from the listing for several days in one month", () => {
+    const articles = parseArticleListing(HOMEPAGE_HTML_WITH_DATES, 20);
+    expect(articles.map((a) => a.publishedAt)).toEqual([
+      "2026-12-01",
+      "2026-12-16",
+      "2026-12-21",
+    ]);
   });
 });
 
@@ -130,6 +182,24 @@ describe("extractArticleBody", () => {
   it("extracts author from byline", () => {
     const result = extractArticleBody(ARTICLE_HTML);
     expect(result.author).toBe("WaterPokemonMaster");
+  });
+
+  it("extracts publishedAt from article page metadata", () => {
+    const result = extractArticleBody(ARTICLE_HTML);
+    expect(result.publishedAt).toBe("2026-12-16T18:00:42.000Z");
+  });
+
+  it("parses publishedAt for several days in one month", () => {
+    expect(extractArticleBody(articleHtmlWithPublishedTime("2026-12-01T18:00:00+00:00")).publishedAt)
+      .toBe("2026-12-01T18:00:00.000Z");
+    expect(extractArticleBody(articleHtmlWithPublishedTime("2026-12-16T18:00:42+00:00")).publishedAt)
+      .toBe("2026-12-16T18:00:42.000Z");
+    expect(extractArticleBody(articleHtmlWithPublishedTime("2026-12-21T11:38:00-08:00")).publishedAt)
+      .toBe("2026-12-21T19:38:00.000Z");
+  });
+
+  it("returns undefined publishedAt when article metadata is missing", () => {
+    expect(extractArticleBody(ARTICLE_HTML_WITHOUT_DATE).publishedAt).toBeUndefined();
   });
 
   it("counts words correctly", () => {

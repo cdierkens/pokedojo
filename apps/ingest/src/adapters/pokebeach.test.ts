@@ -1,0 +1,59 @@
+import { Effect } from "effect";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { scrapeLatestArticles } from "./pokebeach.js";
+
+const DATED_HOMEPAGE_HTML = `
+<html><body>
+  <article>
+    <h2><a href="https://www.pokebeach.com/2026/12/december-first-article" rel="bookmark">December First Article Title</a></h2>
+    <a href="https://www.pokebeach.com/2026/12/december-first-article" rel="bookmark">Dec 1, 2026 at 9:00 AM</a>
+  </article>
+  <article>
+    <h2><a href="https://www.pokebeach.com/2026/12/mid-december-article-title" rel="bookmark">Mid December Article Title</a></h2>
+    <a href="https://www.pokebeach.com/2026/12/mid-december-article-title" rel="bookmark">Dec 16, 2026 at 6:00 PM</a>
+  </article>
+  <article>
+    <h2><a href="https://www.pokebeach.com/2026/12/late-december-article-title" rel="bookmark">Late December Article Title</a></h2>
+    <a href="https://www.pokebeach.com/2026/12/late-december-article-title" rel="bookmark">Dec 21, 2026 at 11:38 AM</a>
+  </article>
+</body></html>
+`;
+
+const UNDATED_HOMEPAGE_HTML = `
+<html><body>
+  <a href="https://www.pokebeach.com/2026/05/best-decks-for-format">Best Decks for the Current Format — Strategy Guide</a>
+</body></html>
+`;
+
+describe("scrapeLatestArticles", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("parses the real publication day from the listing for several days in one month", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve({ ok: true, text: () => Promise.resolve(DATED_HOMEPAGE_HTML) })),
+    );
+
+    const items = await Effect.runPromise(scrapeLatestArticles());
+
+    expect(items.map((item) => item.publishedAt)).toEqual([
+      "2026-12-01",
+      "2026-12-16",
+      "2026-12-21",
+    ]);
+  });
+
+  it("falls back to first of month when listing has no article date", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve({ ok: true, text: () => Promise.resolve(UNDATED_HOMEPAGE_HTML) })),
+    );
+
+    const items = await Effect.runPromise(scrapeLatestArticles());
+
+    expect(items[0]?.publishedAt).toBe("2026-05-01");
+  });
+});
