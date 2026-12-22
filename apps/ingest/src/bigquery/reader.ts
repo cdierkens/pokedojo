@@ -33,7 +33,8 @@ export const readLatestRawItems = (
 ): Effect.Effect<readonly RawItemRow[], BigQueryDecodeError | BigQueryReadError> => {
   const relation = latestRawItems(client, query.slice);
   const where = query.where && query.where.length > 0 ? query.where.join(" AND ") : "TRUE";
-  const sql = `SELECT * FROM ${relation.sql} WHERE ${where} ORDER BY ${query.orderBy ?? "ingested_at"} DESC LIMIT @limit`;
+  const orderBy = query.orderBy === "published_at" ? "COALESCE(published_at, ingested_at)" : (query.orderBy ?? "ingested_at");
+  const sql = `SELECT * FROM ${relation.sql} WHERE ${where} ORDER BY ${orderBy} DESC LIMIT @limit`;
   const params = { ...query.params, ...relation.params, limit: query.limit ?? 1000 };
 
   return Effect.tryPromise({

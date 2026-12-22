@@ -163,7 +163,7 @@ describe("clusterItems", () => {
     expect(result[0].signals.recencyHours).toBe(2);
   });
 
-  it("should not produce NaN recency when dates are unparseable", async () => {
+  it("should omit recency when dates are unparseable", async () => {
     const items = [
       makeItem({ publishedAt: "" }),
       makeItem({ publishedAt: "" }),
@@ -175,6 +175,6 @@ describe("clusterItems", () => {
       clusterItems(items).pipe(Effect.provide(layer)),
     );
 
-    expect(result[0].signals.recencyHours).toBe(0);
+    expect(result[0].signals.recencyHours).toBeUndefined();
   });
 });

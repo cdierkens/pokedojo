@@ -64,7 +64,7 @@ describe("readLatestRawItems", () => {
     await Effect.runPromise(
       readLatestRawItems(clientReturning(Promise.resolve([]), captured), { limit: 5, orderBy: "published_at" }),
     );
-    expect(normalize(captured.query)).toContain("WHERE TRUE ORDER BY published_at DESC LIMIT @limit");
+    expect(normalize(captured.query)).toContain("WHERE TRUE ORDER BY COALESCE(published_at, ingested_at) DESC LIMIT @limit");
     expect(captured.params?.limit).toBe(5);
   });
 
