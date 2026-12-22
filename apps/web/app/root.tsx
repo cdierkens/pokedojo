@@ -61,6 +61,21 @@ export function headers() {
 // only genuinely slow navigations should surface the indicator.
 const NAV_PROGRESS_SHOW_DELAY_MS = 150;
 
+export function FeedbackLink({ onClick }: { onClick?: () => void }) {
+  return (
+    <a
+      className="text-content-subtle hover:text-foreground transition-colors"
+      data-umami-event="feedback-click"
+      href="https://feedback.dierkens.dev"
+      onClick={onClick}
+      rel="noopener noreferrer"
+      target="_blank"
+    >
+      Feedback
+    </a>
+  );
+}
+
 export function Layout({ children }: { children: React.ReactNode }) {
   const navigation = useNavigation();
   const isNavigating = navigation.state !== "idle";
@@ -109,6 +124,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </NavLink>
               <div className="hidden gap-8 items-center text-sm font-medium md:flex">
                 <NavItems />
+                <FeedbackLink />
                 <AccountMenu />
               </div>
               <MobileNav />
@@ -191,6 +207,7 @@ function MobileNav() {
                 {item.label}
               </NavLink>
             ))}
+            <FeedbackLink onClick={() => setOpen(false)} />
             <AccountMenu onClick={() => setOpen(false)} />
           </nav>
         </div>
