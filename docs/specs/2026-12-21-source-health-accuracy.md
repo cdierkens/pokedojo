@@ -62,6 +62,7 @@ export type SourceOutput = S.Schema.Type<typeof SourceOutputSchema>;
 export interface SourceRunHealthSnapshot {
   readonly completedAt: Date | null;
   readonly itemsProcessed: number;
+  readonly rowsWritten?: number;
   readonly startedAt: Date;
   readonly status: SourceRunStatus;
 }
@@ -139,20 +140,29 @@ unchanged.
 
 ## Tests
 
+- `packages/logic/src/ingest-health.test.ts`: cadence/output boundaries, rowsWritten
+  precedence and legacy fallback, quiet/unknown states.
 - `packages/ingest-framework/src/status.test.ts`: weekly source is healthy
   within its cadence (5 days) and stale after cadence + grace; zero-output
   source reports `zero-output`; quiet source reports `quiet`; all 17 tracked
-  sources appear.
+  sources appear; summary zero-output count.
+- `packages/ingest-framework/src/unit-tracker.test.ts`, `runner.test.ts`:
+  rowsWritten aggregation through unit transitions and local runner stats.
+- `packages/ingest-framework/src/run-completion.test.ts`, `zero-output.test.ts`:
+  completion persists rowsWritten and emits/skips the zero-output warning.
 - `packages/db/src/queries/ingest-status-firestore.test.ts`: same cadence and
   zero-output coverage through the Firestore read path, including 17 tracked
   sources.
-- `apps/ingest/src/orchestration/dispatch-orchestrator.test.ts`: zero-unit run
-  logs the alertable zero-output warning when threshold is met; quiet source
-  does not.
+- `apps/ingest/src/orchestration/dispatch-orchestrator.test.ts`: compose error
+  and enqueue-failure completion paths; `work-orchestrator.test.ts`: final
+  unit success/failure completion.
 - `apps/web/app/features/showcase/demo-artifacts.test.ts`: 18 catalog entries
   with the 17 tracked ids matching `TRACKED_SOURCES`.
-- `apps/web/app/features/showcase/showcase-loader.test.ts`: fixture includes
-  the additive `output` field.
+- `apps/web/app/features/showcase/showcase-loader.test.ts`,
+  `showcase-render.test.tsx`: loader returns `now`; fixtures include the
+  additive `output` field; zero-output/quiet badges include last-output age.
+- `scripts/commands/status.test.ts`: quiet and zero-output table rows with
+  last-output age and empty-state text.
 
 ## Verification
 

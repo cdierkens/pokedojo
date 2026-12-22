@@ -173,4 +173,39 @@ describe("UnitTracker — rowsWritten aggregation", () => {
     expect(captured()?.rowsWritten).toBe(2);
     expect(captured()?.itemsFailed).toBe(1);
   });
+
+  it("leaves rowsWritten absent on legacy runs when new units write zero rows", async () => {
+    const { captured, client } = makeTransitionClient({
+      itemsFailed: 0,
+      itemsProcessed: 2,
+      status: "dispatched",
+      totalDispatched: 3,
+    });
+
+    await Effect.runPromise(
+      Effect.flatMap(UnitTracker, (t) =>
+        t.transitionUnit("run-1", "unit-1", { rowsWritten: 0, status: "succeeded" }),
+      ).pipe(Effect.provide(UnitTrackerLive(client))),
+    );
+
+    expect(captured()?.rowsWritten).toBeUndefined();
+    expect(captured()?.itemsProcessed).toBe(3);
+  });
+
+  it("writes rowsWritten once a legacy run's new unit writes rows", async () => {
+    const { captured, client } = makeTransitionClient({
+      itemsFailed: 0,
+      itemsProcessed: 2,
+      status: "dispatched",
+      totalDispatched: 3,
+    });
+
+    await Effect.runPromise(
+      Effect.flatMap(UnitTracker, (t) =>
+        t.transitionUnit("run-1", "unit-1", { rowsWritten: 4, status: "succeeded" }),
+      ).pipe(Effect.provide(UnitTrackerLive(client))),
+    );
+
+    expect(captured()?.rowsWritten).toBe(4);
+  });
 });

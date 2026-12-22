@@ -3,7 +3,6 @@ import type { Source } from "@pokedojo/ingest-framework/src/source.js";
 import {
   BatchLoader,
   type DiscoverError,
-  reportZeroOutputIfNeeded,
   RunCompletion,
   RunStore,
   SourceMutex,
@@ -144,7 +143,6 @@ function executeDispatch(
 
     if (units.length === 0) {
       yield* runCompletion.markRunComplete(runId, lastCompletedRun?.watermark);
-      yield* reportZeroOutputIfNeeded(source, runStore);
       return {
         discovered: 0,
         dispatched: 0,

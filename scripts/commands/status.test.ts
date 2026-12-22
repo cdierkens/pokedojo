@@ -51,6 +51,6 @@ describe("status table", () => {
     const twitterRow = output.split("\n").find((line) => line.startsWith("twitter"));
     expect(twitterRow).toBeDefined();
     expect(twitterRow).toContain("zero-output");
-    expect(twitterRow).toContain("—");
+    expect(twitterRow).toContain("none recent");
   });
 });

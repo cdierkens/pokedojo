@@ -149,3 +149,42 @@ describe("RunCompletion.markRunComplete — watermark fallback", () => {
     expect(captured.update).toBeNull();
   });
 });
+
+describe("RunCompletion.completeRun", () => {
+  it("persists run stats including rowsWritten", async () => {
+    const captured: { update: null | Record<string, unknown> } = { update: null };
+    const client: IngestFirestoreClient = {
+      db: {
+        batch: () => ({}),
+        collection: () => ({
+          doc: () => ({
+            get: async () => ({ data: () => ({}) }),
+            update: async (update: Record<string, unknown>) => {
+              captured.update = update;
+            },
+          }),
+        }),
+        runTransaction: () => Promise.reject(new Error("unused")),
+      },
+    };
+
+    await Effect.runPromise(
+      Effect.flatMap(RunCompletion, (rc) =>
+        rc.completeRun("run-c", {
+          errors: ["one error"],
+          itemsFailed: 2,
+          itemsProcessed: 5,
+          rowsWritten: 7,
+        }),
+      ).pipe(Effect.provide(RunCompletionLive(client))),
+    );
+
+    expect(captured.update).toMatchObject({
+      errors: ["one error"],
+      itemsFailed: 2,
+      itemsProcessed: 5,
+      rowsWritten: 7,
+      status: "completed",
+    });
+  });
+});

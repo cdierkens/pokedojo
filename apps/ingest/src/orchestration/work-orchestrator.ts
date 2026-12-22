@@ -1,6 +1,5 @@
 import {
   type WorkResult as FrameworkWorkResult,
-  reportZeroOutputIfNeeded,
   RunCompletion,
   RunStore,
   type Source,
@@ -128,7 +127,6 @@ export const WorkOrchestratorLive = Layer.effect(
             if (transition.isComplete) {
               const watermark = yield* computeWatermarkForRun(sourceImpl, runId, runStore);
               yield* runCompletion.markRunComplete(runId, watermark);
-              yield* reportZeroOutputIfNeeded(source, runStore);
             }
 
             return {
@@ -151,7 +149,6 @@ export const WorkOrchestratorLive = Layer.effect(
           if (transition.isComplete) {
             const watermark = yield* computeWatermarkForRun(sourceImpl, runId, runStore);
             yield* runCompletion.markRunComplete(runId, watermark);
-            yield* reportZeroOutputIfNeeded(source, runStore);
           }
 
           return {

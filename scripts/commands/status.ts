@@ -85,7 +85,7 @@ export const formatTable = (summary: StatusSummary): string => {
     const label = HEALTH_LABELS[s.health] ?? s.health;
     const outputIcon = OUTPUT_ICONS[s.output.state] ?? "?";
     const outputLabel = OUTPUT_LABELS[s.output.state] ?? s.output.state;
-    const lastOutput = s.output.lastOutputAt ? formatTimeAgo(s.output.lastOutputAt) : "—";
+    const lastOutput = s.output.lastOutputAt ? formatTimeAgo(s.output.lastOutputAt) : "none recent";
     const lastRunTime = s.lastRun ? formatTimeAgo(s.lastRun.completedAt ?? s.lastRun.startedAt) : "never";
     const duration = s.lastRun ? formatDuration(s.lastRun.durationMs) : "—";
     const items = s.lastRun

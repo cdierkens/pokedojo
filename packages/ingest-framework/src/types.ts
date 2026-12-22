@@ -126,7 +126,7 @@ export interface RunStats {
   readonly errors: readonly string[];
   readonly itemsFailed: number;
   readonly itemsProcessed: number;
-  readonly rowsWritten?: number;
+  readonly rowsWritten: number;
 }
 
 // --- Runner Configuration ---

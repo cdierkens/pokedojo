@@ -11,6 +11,7 @@ function makeLayers(opts: {
   activeRun: IngestRun | null;
   lastRun: IngestRun | null;
   recentRuns?: readonly IngestRun[];
+  recentRunsBySource?: Readonly<Record<string, readonly IngestRun[]>>;
 }) {
   const runStore = Layer.succeed(
     RunStore,
@@ -22,8 +23,12 @@ function makeLayers(opts: {
       // last completed run. Keep this null so failures surface from recentRuns.
       getLastCompletedRun: () => Effect.succeed(null),
       getLastRun: () => Effect.succeed(null),
-      getRecentRuns: () =>
-        Effect.succeed(opts.recentRuns ?? (opts.lastRun ? [opts.lastRun] : [])),
+      getRecentRuns: (source) =>
+        Effect.succeed(
+          opts.recentRunsBySource?.[source] ??
+            opts.recentRuns ??
+            (opts.lastRun ? [opts.lastRun] : []),
+        ),
       getRun: () => Effect.succeed(null),
       listSucceededUnitIds: () => Effect.succeed([]),
       markRunDispatched: () => Effect.void,
@@ -140,7 +145,11 @@ describe("getStatusSummary", () => {
     const summary = await Effect.runPromise(
       getStatusSummary.pipe(
         Effect.provide(
-          makeLayers({ activeRun: null, lastRun: zeroRuns[0] ?? null, recentRuns: zeroRuns }),
+          makeLayers({
+            activeRun: null,
+            lastRun: zeroRuns[0] ?? null,
+            recentRunsBySource: { twitter: zeroRuns },
+          }),
         ),
       ),
     );
@@ -150,6 +159,7 @@ describe("getStatusSummary", () => {
     expect(twitter?.output.state).toBe("zero-output");
     expect(twitter?.output.consecutiveZeroRuns).toBe(3);
     expect(twitter?.output.lastOutputAt).toBeNull();
+    expect(summary.summary.zeroOutput).toBe(1);
   });
 
   it("reports intentionally quiet sources as quiet instead of zero-output", async () => {
