@@ -49,7 +49,7 @@ describe("/showcase render", () => {
     ]);
     render(<Stub initialEntries={["/showcase"]} />);
 
-    expect(await screen.findByText("zero output")).toBeInTheDocument();
-    expect(screen.getAllByText("quiet").length).toBeGreaterThan(0);
+    expect(await screen.findByText(/zero output · none recent/)).toBeInTheDocument();
+    expect(screen.getAllByText(/quiet · none recent/).length).toBeGreaterThan(0);
   });
 });

@@ -209,6 +209,39 @@ describe("getStatusSummary", () => {
     expect(rss?.output.consecutiveZeroRuns).toBe(5);
   });
 
+  it("flags three consecutive zero runs before the age threshold is reached", async () => {
+    const now = Date.now();
+    const lastOutput = makeRun({
+      completedAt: new Date(now - 71 * 60 * 60 * 1000),
+      itemsProcessed: 5,
+      source: "twitter",
+      startedAt: new Date(now - 71 * 60 * 60 * 1000 - 60_000),
+      status: "completed",
+    });
+    const zeroRuns = [20, 40, 60].map((hoursAgo) =>
+      makeRun({
+        completedAt: new Date(now - hoursAgo * 60 * 60 * 1000),
+        itemsProcessed: 0,
+        source: "twitter",
+        startedAt: new Date(now - hoursAgo * 60 * 60 * 1000 - 60_000),
+        status: "completed",
+      }),
+    );
+    const recentRuns = [...zeroRuns, lastOutput];
+    const summary = await Effect.runPromise(
+      getStatusSummary.pipe(
+        Effect.provide(
+          makeLayers({ activeRun: null, lastRun: zeroRuns[0] ?? null, recentRuns }),
+        ),
+      ),
+    );
+
+    const twitter = summary.sources.find((s) => s.source === "twitter");
+    expect(twitter?.output.lastOutputAt).toBe(lastOutput.completedAt?.toISOString());
+    expect(twitter?.output.consecutiveZeroRuns).toBe(3);
+    expect(twitter?.output.state).toBe("zero-output");
+  });
+
   it("tracks every scheduled source, including the four previously missing ids", async () => {
     const summary = await Effect.runPromise(
       getStatusSummary.pipe(Effect.provide(makeLayers({ activeRun: null, lastRun: null }))),

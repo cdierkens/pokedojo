@@ -145,8 +145,19 @@ function executeDispatch(
 
     if (units.length === 0) {
       yield* runCompletion.markRunComplete(runId, lastCompletedRun?.watermark);
-      const recentRuns = yield* runStore.getRecentRuns(source, RECENT_RUNS_LIMIT);
-      yield* logZeroOutputIfNeeded(source, recentRuns);
+      const recentRuns = yield* Effect.either(
+        runStore.getRecentRuns(source, RECENT_RUNS_LIMIT),
+      );
+      if (recentRuns._tag === "Left") {
+        yield* Effect.logWarning("Zero-output check skipped").pipe(
+          Effect.annotateLogs({
+            error: String(recentRuns.left),
+            source,
+          }),
+        );
+      } else {
+        yield* logZeroOutputIfNeeded(source, recentRuns.right);
+      }
       return {
         discovered: 0,
         dispatched: 0,

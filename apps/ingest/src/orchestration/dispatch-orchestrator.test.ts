@@ -5,7 +5,9 @@ import {
   DiscoverError,
   RunCompletion,
   RunStore,
+  RunTrackerError,
   SourceMutex,
+  type TrackerError,
   UnitTracker,
 } from "@pokedojo/ingest-framework";
 import { Effect, HashMap, Layer, Logger, LogLevel } from "effect";
@@ -18,6 +20,7 @@ import { DispatchOrchestrator, DispatchOrchestratorLive } from "./dispatch-orche
 function buildLayers(opts: {
   discover: Source["discover"];
   recentRuns?: readonly IngestRun[];
+  recentRunsError?: TrackerError;
   sourceName?: string;
 }) {
   const sourceName = opts.sourceName ?? "tcgdex";
@@ -53,7 +56,10 @@ function buildLayers(opts: {
         getLastCompletedRun: () => Effect.succeed(null),
         getLastRun: () => Effect.succeed(null),
         getLatestRun: () => Effect.succeed(null),
-        getRecentRuns: () => Effect.succeed(opts.recentRuns ?? []),
+        getRecentRuns: () =>
+          opts.recentRunsError
+            ? Effect.fail(opts.recentRunsError)
+            : Effect.succeed(opts.recentRuns ?? []),
         getRun: () => Effect.succeed(null),
         listSucceededUnitIds: () => Effect.succeed([]),
         markRunDispatched: () => Effect.void,
@@ -159,6 +165,29 @@ describe("DispatchOrchestrator.dispatch", () => {
     expect(warning).toBeDefined();
     expect(warning?.annotations.source).toBe("twitter");
     expect(warning?.annotations.consecutiveZeroRuns).toBe(3);
+  });
+
+  it("still completes the dispatch when the zero-output diagnostic read fails", async () => {
+    const { layers } = buildLayers({
+      discover: () => Effect.succeed([]),
+      recentRunsError: new RunTrackerError({
+        message: "diagnostic read failed",
+        operation: "getRecentRuns",
+      }),
+    });
+
+    const result = await Effect.runPromise(
+      Effect.gen(function* () {
+        const svc = yield* DispatchOrchestrator;
+        return yield* svc.dispatch("tcgdex", {});
+      }).pipe(
+        Effect.provide(DispatchOrchestratorLive),
+        Effect.provide(layers),
+      ),
+    );
+
+    expect(result.discovered).toBe(0);
+    expect(result.runId).toBe("tcgdex-run");
   });
 
   it("does not log a zero-output warning for intentionally quiet sources", async () => {

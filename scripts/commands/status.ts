@@ -70,14 +70,14 @@ const formatTimeAgo = (isoDate: null | string): string => {
 const pad = (str: string, len: number): string =>
   str + " ".repeat(Math.max(0, len - str.length));
 
-const formatTable = (summary: StatusSummary): string => {
+export const formatTable = (summary: StatusSummary): string => {
   const lines: string[] = [];
 
   // Header
   lines.push(
-    `${pad("Source", 26)} ${pad("Status", 12)} ${pad("Output", 13)} ${pad("Last Run", 12)} ${pad("Duration", 10)} Items`
+    `${pad("Source", 26)} ${pad("Status", 12)} ${pad("Output", 13)} ${pad("Last Output", 12)} ${pad("Last Run", 12)} ${pad("Duration", 10)} Items`
   );
-  lines.push("─".repeat(88));
+  lines.push("─".repeat(101));
 
   // Rows
   for (const s of summary.sources) {
@@ -85,6 +85,7 @@ const formatTable = (summary: StatusSummary): string => {
     const label = HEALTH_LABELS[s.health] ?? s.health;
     const outputIcon = OUTPUT_ICONS[s.output.state] ?? "?";
     const outputLabel = OUTPUT_LABELS[s.output.state] ?? s.output.state;
+    const lastOutput = s.output.lastOutputAt ? formatTimeAgo(s.output.lastOutputAt) : "—";
     const lastRunTime = s.lastRun ? formatTimeAgo(s.lastRun.completedAt ?? s.lastRun.startedAt) : "never";
     const duration = s.lastRun ? formatDuration(s.lastRun.durationMs) : "—";
     const items = s.lastRun
@@ -94,7 +95,7 @@ const formatTable = (summary: StatusSummary): string => {
         : "—";
 
     lines.push(
-      `${pad(s.source, 26)} ${icon} ${pad(label, 10)} ${outputIcon} ${pad(outputLabel, 11)} ${pad(lastRunTime, 12)} ${pad(duration, 10)} ${items}`
+      `${pad(s.source, 26)} ${icon} ${pad(label, 10)} ${outputIcon} ${pad(outputLabel, 11)} ${pad(lastOutput, 12)} ${pad(lastRunTime, 12)} ${pad(duration, 10)} ${items}`
     );
   }
 

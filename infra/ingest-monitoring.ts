@@ -245,7 +245,7 @@ export function createIngestMonitoring(args: {
             autoClose: "604800s", // Weekly sources re-log on their next run
         },
         documentation: {
-            content: "A source with an output expectation has completed runs producing zero items for its cadence window (daily: 3 days, weekly: 14 days), and continued to log zero output.\n\nThe source is in the alert label `metric.labels.source`. Quiet sources such as `tcgdex` are excluded by policy.\n\nCheck `/showcase` or run `pnpm ops status` to see the source's `Output` column, then Cloud Logging:\n```\nresource.labels.service_name = \"pokedojo-ingest\"\njsonPayload.message = \"Source completed with zero output\"\n```",
+            content: "A source with an output expectation has completed runs producing zero items for its cadence window (daily: 3 days, weekly: 14 days), and continued to log zero output.\n\nThe source is in the alert label `metric.labels.source`. Quiet sources such as `tcgdex` do not emit this warning because the classifier policy marks them quiet.\n\nCheck `/showcase` or run `pnpm ops status` to see the source's `Output` and `Last Output` columns, then Cloud Logging:\n```\nresource.labels.service_name = \"pokedojo-ingest\"\njsonPayload.message = \"Source completed with zero output\"\n```",
             mimeType: "text/markdown",
         },
     });

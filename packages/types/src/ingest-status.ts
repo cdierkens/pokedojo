@@ -205,9 +205,8 @@ export const classifySourceOutput = (args: {
     };
   }
 
-  const isZeroOutput = lastOutputAt !== null
-    ? !outputIsFresh
-    : consecutiveZeroRuns >= zeroOutputRunThreshold(args.cadence, args.outputCadence);
+  const isZeroOutput = consecutiveZeroRuns >= zeroOutputRunThreshold(args.cadence, args.outputCadence) ||
+    (lastOutputAt !== null && !outputIsFresh);
 
   return {
     consecutiveZeroRuns,

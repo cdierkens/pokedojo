@@ -34,6 +34,18 @@ const HEALTH_LABEL: Readonly<Record<SourceHealth, string>> = {
   stale: "stale",
 };
 
+const formatOutputAge = (isoDate: null | string): string => {
+  if (!isoDate) return "none recent";
+  const diff = Date.now() - new Date(isoDate).getTime();
+  const hours = Math.floor(diff / (1000 * 60 * 60));
+  if (hours < 1) {
+    const minutes = Math.floor(diff / (1000 * 60));
+    return `${minutes}m ago`;
+  }
+  if (hours < 48) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
+};
+
 export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/", label: "Back to home" }} />;
 }
@@ -212,9 +224,11 @@ function OracleSection({ statusBySource }: { statusBySource: ReadonlyMap<string,
                 {tracked ? (
                   <div className="flex items-center gap-2">
                     {tracked.output.state === "zero-output" ? (
-                      <Badge variant="critical">zero output</Badge>
+                      <Badge variant="critical">
+                        zero output · {formatOutputAge(tracked.output.lastOutputAt)}
+                      </Badge>
                     ) : tracked.output.state === "quiet" ? (
-                      <Badge>quiet</Badge>
+                      <Badge>quiet · {formatOutputAge(tracked.output.lastOutputAt)}</Badge>
                     ) : null}
                     <Badge variant={HEALTH_VARIANT[tracked.health]}>{HEALTH_LABEL[tracked.health]}</Badge>
                   </div>
