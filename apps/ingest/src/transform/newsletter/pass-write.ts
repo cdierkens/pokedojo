@@ -70,11 +70,6 @@ export function createWritePass(db?: FirebaseFirestore.Firestore): Pass<RankedSt
           ),
         );
 
-        // Record this edition's creator appearances for future lookups
-        if (db && edition) {
-          yield* Effect.either(recordCreatorAppearances(db, edition));
-        }
-
         return [edition];
       }).pipe(
         Effect.provide(GeminiServiceLive),
@@ -93,47 +88,12 @@ export function createWritePass(db?: FirebaseFirestore.Firestore): Pass<RankedSt
 // Creator history helpers
 // ---------------------------------------------------------------------------
 
-function countAppearances(
-  edition: NewsletterEdition,
-): readonly { readonly creatorId: string; readonly storyCount: number }[] {
-  const counts = new Map<string, number>();
-  for (const section of edition.sections) {
-    for (const story of section.stories) {
-      for (const source of story.sources) {
-        counts.set(source.label, (counts.get(source.label) ?? 0) + 1);
-      }
-    }
-  }
-  return Array.from(counts.entries())
-    .map(([creatorId, storyCount]) => ({ creatorId, storyCount }))
-    .sort((a, b) => b.storyCount - a.storyCount || a.creatorId.localeCompare(b.creatorId));
-}
-
 function loadCreatorHistory(
   db: FirebaseFirestore.Firestore,
 ): Effect.Effect<readonly CreatorAppearance[], PassExecutionError> {
   return Effect.gen(function* () {
     const service = yield* CreatorHistory;
     return yield* service.getRecentAppearances(HISTORY_LOOKBACK_WEEKS);
-  }).pipe(
-    Effect.provide(CreatorHistoryLive.pipe(
-      Layer.provide(Layer.succeed(FirestoreClient, { instance: db })),
-    )),
-    Effect.mapError(
-      (e) => new PassExecutionError({ message: String(e), pass: "write" }),
-    ),
-  );
-}
-
-function recordCreatorAppearances(
-  db: FirebaseFirestore.Firestore,
-  edition: NewsletterEdition,
-): Effect.Effect<void, PassExecutionError> {
-  const counts = countAppearances(edition);
-  if (counts.length === 0) return Effect.void;
-  return Effect.gen(function* () {
-    const service = yield* CreatorHistory;
-    yield* service.recordAppearances(edition.id, counts);
   }).pipe(
     Effect.provide(CreatorHistoryLive.pipe(
       Layer.provide(Layer.succeed(FirestoreClient, { instance: db })),
