@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "62dacc97f4a607f839810f52e86c069fe2bb345d9524a8cedbfa6383a89a2ee5",
+  "subject": "docs/plans/2026-12-21-newsletter-source-mix.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Ticket #234 (gh issue view 234) problem (tcgplayer/pokemoncard articles absent from source links), intended outcome (honor platform balance, include written sources, fail or retry deterministically on a cap violation), and done criteria (deterministic enforcement, pins/creator limits, explicit fallback, tests, lint/typecheck/test) all map to the plan: approach lines 20-28, fallback/validator line 24, Slice 1 lines 52-61, Slice 2 lines 63-72. The one unchecked ticket item is the Manual QA dry-run, which is not a tracked done criterion; the spec (line 110) maps it to the writeEdition fixtures, and it is carried as a minor open question, not a plan defect. No dropped, contradicted, or broadened requirement was found."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "Approach is stated (lines 20-28): deterministic edition-level selector after Gemini's advisory ranking plus a final validator. Main tradeoffs and rejected alternatives are recorded with grounds (lines 32-38): prompt tuning already failed in production (92/68/70% YouTube), retry is non-deterministic, fail-without-fallback blocks a YouTube-only pool, dropping pins violates the pinned-highlight contract, and a global relocation solver is out of scope. Grounded in the worktree code: selectTopSources at write.ts:335, selectSourcesForEdition at write.ts:232, validateEditionOrFail called from writeEdition at write.ts:1027, SOURCE_SELECT_SYSTEM at write.ts:808, WRITTEN_SOURCE_PRIORITY at write.ts:150."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "pass",
+      "evidence": "Material citations resolve. Edition counts 23/25 (92%), 17/25 (68%), 21/30 (70%) match discovery line 27. The round-1 challenge report cited at plan line 16 exists in the primary checkout with verdict 'revise'. Discovery and discover report are on the branch (docs/reports/discover-2026-12-21-ingest-source-health.report.json is tracked; discovery is in the worktree). The previously inaccurate retry claim now matches source: pokedojo-newsletter-weekly at infra/ingest.ts:846 with retryConfig retryCount 3, minBackoffDuration 60s, maxBackoffDuration 300s (lines 863-866), and transform.ts:89 returning HTTP 500 on a failed pipeline."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Plan lines 22-30 match spec decisions 1-7: 40% cap includes pins, deterministic selection plus validator, fallback with warnings, creator max 2 counting pins, written priority tcgplayer/pokemoncard/pokemon.com/limitless (matches WRITTEN_SOURCE_PRIORITY at write.ts:150), one shared YouTube predicate, and bounded fixed-point greedy passes. Rejected alternatives are recorded (lines 32-38). No settled answer or accepted decision is contradicted."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "The product-owned choices are recorded rather than silently assumed: spec decisions 1-5 answer the discovery's open question at line 142 (cap scope and enforcement mode), and plan line 30 restates them. Plan line 15 states they were confirmed with the human before coding. No open branch is silently decided in the artifact. Whether the confirmation happened is not derivable from the repo and is recorded as an assumption."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "pass",
+      "evidence": "The round-2 finding F1 is resolved at HEAD 8b144133 ('docs(ingest): record scheduler retries in source mix plan'). Plan line 28 now states the transform handler returns HTTP 500 for a failed pipeline (verified transform.ts:89), pokedojo-newsletter-weekly has retryCount 3 with 60s to 300s backoff (verified infra/ingest.ts:846, 863-866), a retry draws a fresh Gemini ranking and can still pass, and the operator reruns only after all attempts fail. Sink writes no edition on failure (transformer-runner.ts:154 guards on status !== 'failed') and the watermark does not advance (transformer-runner.ts:179 keeps the previous lastWatermark on failure). pass-write.ts:67-71 maps writeEdition errors to PassExecutionError. Fallback, warnings, pins, and validator failure are covered (lines 23-24, 28). No remaining under-specified path found."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Both slices are vertical outcomes with observable value: Slice 1 (lines 52-61) delivers edition-level deterministic selection and validation with its own tests; Slice 2 (lines 63-72) delivers creator metadata persistence and identity normalization with round-trip tests. Each lists value, scope, touches, acceptance criteria, verification, docs updates, dependencies, and rollback/stop. Ordering is valid: Slice 2 depends on Slice 1."
+    },
+    {
+      "id": "plan-verification",
+      "status": "pass",
+      "evidence": "Independently run in the worktree this round: `pnpm --filter @pokedojo/ingest exec vitest run src/summarize/write.test.ts src/bigquery/schema.test.ts` -> 2 files, 89 tests passed; `pnpm --filter @pokedojo/ingest typecheck` -> clean (tsc --noEmit, no errors). Each slice names tests or commands, and the spec enumerates meaningful edge and failure cases (YouTube-heavy pool, pins over cap, YouTube-only fallback, creator max, exact 40% boundary, host parsing, validator error, schema round-trip). The plan's forced full-suite note (line 80) about an unrelated web site-assets timeout is consistent with a parallel-load flake, not this change."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "Risks and stop points (lines 74-81) cover missing legacy creator metadata with URL fallback, greedy relocation limits, pins forcing overage, no production writes or email, the forced-run audit, and BigQuery JSON metadata round trips. Each slice has an explicit rollback or stop (lines 61, 72): revert selector/validator leaving prompt selection intact; revert adapter/schema with URL identity fallback. Stop conditions are concrete (selection vs validator disagreement, pin preservation vs cap, metadata column rejection, old-row decode failure). No schedule or infrastructure change is part of the slices."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Docs updates are named per slice (lines 59, 70): record policy and interfaces in the spec; add the INDEX row; update spec decisions 4 and 6 for metadata persistence and hostname normalization. Verified: docs/INDEX.md:149 has the 'Newsletter Source Mix Enforcement' Technical Specs row, and the spec records decisions 1-7 including the metadata and hostname text. No glossary term or ADR is required for this internal selection policy, and no current-state doc contradicts the plan."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Frontmatter title and date match the artifact and status is 'active' (line 3), correct while PR #571 is OPEN and ticket #234 is OPEN in the 'In review' project; the write-plan contract reserves 'shipped' for a later release stage. HEAD commit 8b144133 touches only the plan (the F1 fix), and no earlier dated record was rewritten."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The spec's product decisions (cap includes pins, deterministic selector plus validator, creator max 2, YouTube-only fallback, written priority set) were confirmed with the human as plan line 15 claims; the repo holds no transcript.",
+      "impact": "low",
+      "validation": "Point the plan at the ticket comment or session record where they were confirmed."
+    },
+    {
+      "text": "Ticket #234's Manual QA dry-run is treated as satisfied by the automated writeEdition fixtures (spec line 110); no human sign-off is recorded.",
+      "impact": "low",
+      "validation": "Ask the ticket owner to check the Manual QA box or run the dry-run."
+    },
+    {
+      "text": "Challenge reports are local artifacts in the primary checkout: the round-1 report cited at plan line 16 exists there with verdict 'revise' but is not committed to the branch, matching most challenge reports in this workspace.",
+      "impact": "low",
+      "validation": "Commit challenge reports alongside plans if they should be readable from the branch."
+    }
+  ],
+  "openQuestions": [
+    "Was ticket #234's Manual QA dry-run performed, or intentionally replaced by the writeEdition fixtures?",
+    "Did the human confirm the source-mix policy decisions (cap includes pins, creator max 2, fallback) that the plan says were settled before coding?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Tested this round: the revised plan against ticket #234, the spec, the discovery, the round-2 report, and the worktree sources infra/ingest.ts (retryConfig), handlers/transform.ts (500), pass-write.ts, transformer-runner.ts (sink skip and watermark retention), write.ts (selector, validator, writeEdition wiring), schema.ts, and the YouTube adapter. Fresh commands: the two targeted vitest files (89 tests pass) and ingest typecheck (clean). F1 is resolved at HEAD 8b144133, so no supported finding remains. Round-cap note: rounds 1 and 2 were revise, but this round is pass, so the three-consecutive-revise cap does not trigger. Open risks: only low-impact process items (Manual QA disposition, human confirmation of policy). Missing audits: none material. What would raise confidence: confirm the Manual QA disposition and the human policy confirmation.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 3,
+    "challenge.confidence": 88,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 0,
+    "challenge.audits_missing": 0
+  }
+}

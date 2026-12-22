@@ -1,9 +1,10 @@
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
+import type { EnrichedNewsletterItem } from "../adapters/newsletter-item.js";
 import type { RawItemRow } from "./schema.js";
 
-import { ContentTypeLiteral, RawItemRowSchema, toNewsletterItem } from "./schema.js";
+import { ContentTypeLiteral, RawItemRowSchema, toNewsletterItem, toRawItemRow } from "./schema.js";
 
 describe("RawItemRowSchema", () => {
   it("requires content_type field", () => {
@@ -164,6 +165,27 @@ describe("toNewsletterItem — URL resolution", () => {
       source_item_id: "tourney1",
     });
     expect(toNewsletterItem(row).url).toBe("");
+  });
+});
+
+describe("toRawItemRow → toNewsletterItem round trip", () => {
+  it("preserves YouTube creator metadata", () => {
+    const item: EnrichedNewsletterItem = {
+      category: "community",
+      creatorName: "AzulGG",
+      publishedAt: "2026-12-21",
+      source: "youtube",
+      sourceItemId: "abc123",
+      sourceLabel: "AzulGG (YouTube)",
+      summary: "Summary",
+      title: "Title",
+      url: "https://youtube.com/watch?v=abc123",
+    };
+
+    const decoded = toNewsletterItem(toRawItemRow(item, "run-1"));
+
+    expect(decoded.creatorName).toBe("AzulGG");
+    expect(decoded.sourceLabel).toBe("AzulGG (YouTube)");
   });
 });
 

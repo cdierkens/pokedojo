@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "skill": "discover",
+  "skillVersion": "b559431c35a700fcf7c6b9643242688e805992a226ce33826d9b84ef8f2f917f",
+  "subject": "docs/discoveries/2026-12-21-ingest-source-health.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "repo-context",
+      "status": "pass",
+      "evidence": "Read AGENTS.md, CONTEXT.md, docs/INDEX.md, docs/agents/README.md, docs/agents/data-sources.md, docs/agents/issue-tracker.md, existing discoveries, newsletter specs/plans, ingest sources, framework status/watermark code, infra schedules/alerts, and git history at main 5130e191837cf28c6a548a55ae0d9a475968ae5b with green CI and Release (Production). Production audit used direnv personal GCP credentials and ran read-only queries against Firestore (default), BigQuery pokedojo_ingest.raw_items, Cloud Scheduler, and Cloud Run logs on 2026-12-21/22 UTC."
+    },
+    {
+      "id": "issue-scan",
+      "status": "pass",
+      "evidence": "gh authenticated as cdierkens. Scanned all open issues including #234 (newsletter source links), #327 (transformer watermark on failed run), #172 (content-hash dedup), #116 (browser scraping on Cloud Run), #231 (Gemini retries), #198 and #197 (new sources), plus merged newsletter work #525-#540 and PRs. Linked duplicates and distinct issues in the discovery."
+    },
+    {
+      "id": "pattern-matching",
+      "status": "pass",
+      "evidence": "Recorded not applicable for internal ingestion operations: no public comparable product exposes comparable source-health thresholds, watermark semantics, or newsletter window behavior; upstream content sites are data sources only, not product comparables. All candidates are internal defects or blind spots."
+    },
+    {
+      "id": "evidence",
+      "status": "pass",
+      "evidence": "Evidence-backed data collected: pnpm ops status 12 healthy/1 stale/0 failing over 13 tracked sources; 506 ingest_runs over 17 sources in 30 days; 4 scheduled sources missing from tracking; 53 and 80 consecutive zero-item runs for twitter and youtube-vods; Thursday 06:00 UTC newsletter blind-spot counts 31/36/25/23 of 191/175/215/210 eligible rows; 14:00 UTC residual 4/4/4/1 of 190/176/214/211; Dec 17 duplicate scheduler POSTs and two pipeline runs; PokeBeach first-of-month parser bug over 15 December articles; edition link mix 92%/68%/70% YouTube; watermark ids limited to current run across framework and four custom sources including limitless-play-decklists; BigQuery 82,801 rows/76,924 identities with 5,877 superseded rows awaiting next compaction. Three challenge rounds verified evidence; round 3 hit the three-round cap on two small corrections that were applied afterward but not re-challenged."
+    },
+    {
+      "id": "ranking",
+      "status": "pass",
+      "evidence": "Ranked five candidates by impact, confidence, effort, risk, reversibility, and hidden cost: PokeBeach publication dates, cumulative source watermarks, newsletter trigger timing (narrowed to residual 0.5%-2.3% unless overlap dedupe ships), newsletter source mix enforcement, and truthful source health. Every candidate includes outcome, evidence, impact, confidence, effort, risk, reversibility, unknowns, and what would change the ranking."
+    },
+    {
+      "id": "artifact",
+      "status": "pass",
+      "evidence": "Wrote docs/discoveries/2026-12-21-ingest-source-health.md and set status: active after human selection. Challenge reports round 1 (partial/revise, confidence 88), round 2 (partial/revise, confidence 90), and round 3 (fail/escalate at round cap, confidence 88) exist under docs/reports/challenge-artifact-discovery-2026-12-21-ingest-source-health-round-*.report.json. Human selected all five candidates on 2026-12-22 UTC despite the cap; the two round-3 findings were corrected afterward. Created tickets #566, #565, #568, and #567, updated existing #234 with discovery context, and placed all five on Main project board 4 as Ready with Priority and Size set."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "PokeBeach article dates are parsed as the first of the month, excluding mid-month articles from the weekly newsletter window.",
+      "evidence": "apps/ingest/src/pokebeach/scraper.ts:133-136 sets publishedAt to year-month-01; scraper.test.ts:110-111 asserts it; all 15 distinct December PokeBeach articles ingested Dec 19-21 have published_at 2026-12-01; December editions cite zero pokebeach.com links.",
+      "location": "apps/ingest/src/pokebeach/scraper.ts"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Ingest source watermarks keep only the current run's discovered ids, so rotating discovery sets re-fetch and re-write already processed items.",
+      "evidence": "packages/ingest-framework/src/source.ts:56-78, apps/ingest/src/orchestration/work-orchestrator.ts:37-53, watermarked-source.ts:118-138, source-mutex.ts:128-146; pokemoncard-articles watermark ids 2,1,4,4,1,4 across Dec 16-21; youtube-creators alternates 971/627-id sets with 1,603 union and 524,836 ms average run; 12 factory sources plus four custom callers including limitless-play-decklists read current run watermark.",
+      "location": "packages/ingest-framework/src/watermarked-source.ts"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "The Thursday 06:00 UTC newsletter job misses items published after the last source scrape before the cutoff, and on Dec 17 Cloud Scheduler delivered two overlapping runs.",
+      "evidence": "infra/ingest.ts schedules newsletter at 0 6 * * 4 while daily sources run 08:00-13:00 UTC; BQ current-distinct blind-spot counts 31/191, 36/175, 25/215, 23/210; 14:00 UTC residual 4/190, 4/176, 4/214, 1/211; two Cloud Run POSTs on Dec 17 06:00:27 and 06:01:57 (both 200) produced two pipeline starts and two sink writes to the same edition; sink uses unconditional .set.",
+      "location": "apps/ingest/src/transform/newsletter/pipeline.ts"
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "summary": "Newsletter source selection relies on prompt rules that are not enforced, leaving recent editions 68%-92% YouTube with 0-2 written links.",
+      "evidence": "apps/ingest/src/summarize/write.ts:244-321 sets 40% YouTube cap and written-source boosts; selectTopSources at 159-238 checks only per-story platform presence; approved editions Dec 17/10/03 have 23/25, 17/25, 21/30 YouTube links; open issue #234 matches.",
+      "location": "apps/ingest/src/summarize/write.ts"
+    },
+    {
+      "id": "F5",
+      "severity": "medium",
+      "summary": "Source health is misleading: four scheduled sources are untracked, weekly limitless-meta is falsely stale, and zero-output twitter/youtube-vods stay healthy.",
+      "evidence": "TRACKED_INGEST_SOURCES has 13 ids vs 17 sources with 30-day runs; missing limitless-play-decklists, pokegym-articles, rss-feeds, youtube-creators; 48h thresholds in status.ts:48 and ingest-status-firestore.ts:14 vs weekly limitless-meta schedule; status only checks latest run at status.ts:91-116; twitter 53 and youtube-vods 80 consecutive zero-item completed runs; BQ last ingests Oct 29 and Oct 2.",
+      "location": "packages/types/src/ingest-status.ts"
+    },
+    {
+      "id": "F6",
+      "severity": "medium",
+      "summary": "Browser-backed sources are fragile and one has been dark for weeks.",
+      "evidence": "pokemon-news failed 6 attempts per day on Nov 25, Dec 6, 8, and 14 with StaleContextError from browser-scrape.ts:286; twitter has 53 zero-item runs and last BQ ingest Oct 29 while its scheduler is enabled daily despite a PAUSED comment in twitter-source.ts; youtube-vods has 80 zero-item runs and last BQ ingest Oct 2.",
+      "location": "apps/ingest/src/browser-scrape.ts"
+    },
+    {
+      "id": "F7",
+      "severity": "low",
+      "summary": "RSS podcast content is ingested but excluded from the newsletter content types.",
+      "evidence": "rss-feeds has 535 distinct podcast rows (latest published Dec 16) and 23 articles (latest Nov 16); NEWSLETTER_CONTENT_TYPES at apps/ingest/src/transform/newsletter/pipeline.ts:15-22 includes article, community_video, post, tournament_result, tweet, and vod_transcript but not podcast.",
+      "location": "apps/ingest/src/transform/newsletter/pipeline.ts"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Audit time is 2026-12-21 local; production reads landed 2026-12-21 through 2026-12-22 UTC against project pokemon-496719, Firestore (default), and BigQuery pokedojo_ingest.",
+      "impact": "low",
+      "validation": "Re-run counts if production changes before selection."
+    },
+    {
+      "text": "BigQuery window percentages use current distinct rows and are conservative lower bounds for historical availability because compaction removes earlier versions.",
+      "impact": "low",
+      "validation": "Use the cited query windows if re-checking."
+    },
+    {
+      "text": "The weekly newsletter is intended to cover the last 7 days of publication dates, and a Thursday morning draft deadline is not confirmed.",
+      "impact": "medium",
+      "validation": "Confirm editorial deadline and window policy before implementing candidate 3."
+    }
+  ],
+  "openQuestions": [
+    "For PokeBeach, is the publication day available on the listing or only on the article page, and should old misdated rows be backfilled?",
+    "For watermarks, should the fix preserve youtube-community refresh and what cap or pruning handles youtube-creators' 1,603-id union?",
+    "For scheduling, is 14:00 UTC Thursday acceptable, is the residual 1 to 4 items per week acceptable, or should zero-gap overlapping lookback and cross-edition dedupe ship with it?",
+    "For source mix, should the 40% YouTube cap cover all links including pinned highlights, and should enforcement be deterministic post-processing, retry, or both?",
+    "For health, where should cadence metadata live, and should zero-output be a displayed health state or an alert?",
+    "Should podcast be added to NEWSLETTER_CONTENT_TYPES or should RSS podcast ingestion be retired from newsletter scope?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Three challenge rounds verified production Firestore, BigQuery, Cloud Scheduler, Cloud Logging, source code, and GitHub evidence. Round 3 hit the three-round cap with two findings (limitless-play-decklists watermark low bound 23 not 27, and candidate 3 residual gap after a 14:00 UTC shift at 4/190, 4/176, 4/214, 1/211); both were corrected in the artifact after the round-3 report without a fresh challenge, and the human selected all five candidates. Risks left open: production snapshot drift, live PokeBeach date availability, and editorial deadline policy. No required audits are missing.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "discovery.candidates": 5,
+    "discovery.comparables": 0,
+    "discovery.tickets_created": 5,
+    "discovery.confidence": 88,
+    "discovery.audits_missing": 0
+  }
+}

@@ -16,7 +16,7 @@ import type { NewsletterEdition } from "./types.js";
 import { clusterItems } from "./cluster.js";
 import { GeminiApiError, GeminiAuthError, GeminiParseError, GeminiServiceLive } from "./gemini.js";
 import { rankClusters } from "./rank.js";
-import { writeEdition } from "./write.js";
+import { SourceMixError, writeEdition } from "./write.js";
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -26,7 +26,8 @@ export type SummarizeError =
   | GeminiApiError
   | GeminiAuthError
   | GeminiParseError
-  | InsufficientItemsError;
+  | InsufficientItemsError
+  | SourceMixError;
 
 export interface SummarizeOptions {
   readonly creatorHistory?: readonly CreatorAppearance[];

@@ -138,7 +138,9 @@ export function toNewsletterItem(row: RawItemRow): NewsletterItem {
       ? `@${meta.author_handle}`
       : typeof meta.author_name === "string"
         ? meta.author_name
-        : undefined;
+        : typeof meta.creatorName === "string"
+          ? meta.creatorName
+          : undefined;
 
   return {
     category: narrowCategory(row.category),
@@ -171,9 +173,11 @@ export function toRawItemRow(
     metadata: {
       canonicalUrl: canonical,
       comments: item.comments ?? null,
+      creatorName: item.creatorName ?? null,
       imageUrl: item.imageUrl ?? null,
       originalUrl: item.url,
       score: item.score ?? null,
+      sourceLabel: item.sourceLabel ?? null,
       summary: item.summary || null,
       views: item.views ?? null,
     },
@@ -233,6 +237,9 @@ function resolveItemUrl(row: RawItemRow, meta: Record<string, unknown>): string 
 
 /** Build a human-readable source label from metadata (e.g., "TrickyGym (YouTube)") */
 function resolveSourceLabel(row: RawItemRow, meta: Record<string, unknown>): string | undefined {
+  if (typeof meta.sourceLabel === "string" && meta.sourceLabel.length > 0) {
+    return meta.sourceLabel;
+  }
   // Prefer display name written at ingest time by the source
   if (typeof meta.sourceDisplayName === "string") {
     // For YouTube/Twitter, include creator name for specificity
