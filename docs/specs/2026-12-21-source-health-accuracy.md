@@ -31,13 +31,14 @@ export type SourceCadence = "daily" | "weekly";
 export type SourceOutputPolicy = "quiet" | "required";
 
 export interface IngestSourceHealthConfig {
-  readonly cadence: SourceCadence;
+  readonly cadence: SourceCadence;       // run schedule
+  readonly outputCadence: SourceCadence; // expected output cadence (rss-feeds runs daily, outputs weekly)
   readonly outputPolicy: SourceOutputPolicy;
 }
 
 export const TRACKED_INGEST_SOURCES: readonly string[]; // derived from config, 17 ids
 
-export const RECENT_RUNS_LIMIT = 10;
+export const RECENT_RUNS_LIMIT = 15;
 
 export const SourceOutputStateSchema = S.Literal(
   "healthy",
@@ -74,7 +75,9 @@ Thresholds:
 
 - Run staleness: `cadence interval + 24h` (`daily` = 48h, `weekly` = 8d).
 - Output freshness for `required` sources: `daily` = 72h / 3
-  consecutive zero runs; `weekly` = 14d / 2 consecutive zero runs.
+  consecutive zero runs; `weekly` = 14d / 2 weekly runs. `rss-feeds` keeps
+  the daily run cadence but has the weekly output cadence because its podcast
+  feed updates weekly.
 - Output history uses completed/`completed_with_errors` runs, newest first.
   `lastOutputAt` is the completion/start anchor of the newest run with
   `itemsProcessed > 0` in the recent-run window. A completed run is the raw

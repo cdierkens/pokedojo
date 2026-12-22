@@ -234,6 +234,7 @@ function logZeroOutputIfNeeded(source: string, recentRuns: readonly IngestRun[])
   const output = classifySourceOutput({
     cadence: config.cadence,
     now: new Date(),
+    outputCadence: config.outputCadence,
     outputPolicy: config.outputPolicy,
     recentRuns,
   });

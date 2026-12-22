@@ -174,6 +174,41 @@ describe("getStatusSummary", () => {
     expect(tcgdex?.output.state).toBe("quiet");
   });
 
+  it("gives weekly-output sources like rss-feeds a weekly output window", async () => {
+    const now = Date.now();
+    const lastOutputAt = new Date(now - 6 * 24 * 60 * 60 * 1000);
+    const lastOutput = makeRun({
+      completedAt: lastOutputAt,
+      itemsProcessed: 4,
+      source: "rss-feeds",
+      startedAt: new Date(lastOutputAt.getTime() - 60_000),
+      status: "completed",
+    });
+    const zeroRuns = [1, 2, 3, 4, 5].map((daysAgo) =>
+      makeRun({
+        completedAt: new Date(now - daysAgo * 24 * 60 * 60 * 1000),
+        itemsProcessed: 0,
+        source: "rss-feeds",
+        startedAt: new Date(now - daysAgo * 24 * 60 * 60 * 1000 - 60_000),
+        status: "completed",
+      }),
+    );
+    const recentRuns = [...zeroRuns, lastOutput];
+    const summary = await Effect.runPromise(
+      getStatusSummary.pipe(
+        Effect.provide(
+          makeLayers({ activeRun: null, lastRun: zeroRuns[0] ?? null, recentRuns }),
+        ),
+      ),
+    );
+
+    const rss = summary.sources.find((s) => s.source === "rss-feeds");
+    expect(rss?.health).toBe("healthy");
+    expect(rss?.output.state).toBe("healthy");
+    expect(rss?.output.lastOutputAt).toBe(lastOutputAt.toISOString());
+    expect(rss?.output.consecutiveZeroRuns).toBe(5);
+  });
+
   it("tracks every scheduled source, including the four previously missing ids", async () => {
     const summary = await Effect.runPromise(
       getStatusSummary.pipe(Effect.provide(makeLayers({ activeRun: null, lastRun: null }))),

@@ -11,14 +11,33 @@ export type SourceCadence = S.Schema.Type<typeof SourceCadenceSchema>;
 export const SourceOutputPolicySchema = S.Literal("quiet", "required");
 export interface IngestSourceHealthConfig {
   readonly cadence: SourceCadence;
+  /** Expected cadence of actual output rows; can be slower than the run schedule. */
+  readonly outputCadence: SourceCadence;
   readonly outputPolicy: SourceOutputPolicy;
 }
 
 export type SourceOutputPolicy = S.Schema.Type<typeof SourceOutputPolicySchema>;
 
-const DAILY_REQUIRED: IngestSourceHealthConfig = { cadence: "daily", outputPolicy: "required" };
-const DAILY_QUIET: IngestSourceHealthConfig = { cadence: "daily", outputPolicy: "quiet" };
-const WEEKLY_REQUIRED: IngestSourceHealthConfig = { cadence: "weekly", outputPolicy: "required" };
+const DAILY_REQUIRED: IngestSourceHealthConfig = {
+  cadence: "daily",
+  outputCadence: "daily",
+  outputPolicy: "required",
+};
+const DAILY_WEEKLY_OUTPUT: IngestSourceHealthConfig = {
+  cadence: "daily",
+  outputCadence: "weekly",
+  outputPolicy: "required",
+};
+const DAILY_QUIET: IngestSourceHealthConfig = {
+  cadence: "daily",
+  outputCadence: "daily",
+  outputPolicy: "quiet",
+};
+const WEEKLY_REQUIRED: IngestSourceHealthConfig = {
+  cadence: "weekly",
+  outputCadence: "weekly",
+  outputPolicy: "required",
+};
 
 export const INGEST_SOURCE_HEALTH_CONFIG: Readonly<Record<string, IngestSourceHealthConfig>> = {
   "limitless-decklists": DAILY_REQUIRED,
@@ -31,7 +50,7 @@ export const INGEST_SOURCE_HEALTH_CONFIG: Readonly<Record<string, IngestSourceHe
   "pokemon-news": DAILY_REQUIRED,
   "pokemoncard-articles": DAILY_REQUIRED,
   "reddit-posts": DAILY_REQUIRED,
-  "rss-feeds": DAILY_REQUIRED,
+  "rss-feeds": DAILY_WEEKLY_OUTPUT,
   tcgdex: DAILY_QUIET,
   "tcgplayer-articles": DAILY_REQUIRED,
   twitter: DAILY_REQUIRED,
@@ -125,7 +144,7 @@ const DAY_MS = 24 * HOUR_MS;
 const RUN_STALE_GRACE_MS = DAY_MS;
 
 /** Recent-run window used for zero-output detection; also caps consecutive count. */
-export const RECENT_RUNS_LIMIT = 10;
+export const RECENT_RUNS_LIMIT = 15;
 
 const CADENCE_INTERVAL_MS: Readonly<Record<SourceCadence, number>> = {
   daily: DAY_MS,
@@ -137,16 +156,14 @@ const OUTPUT_STALE_AFTER_MS: Readonly<Record<SourceCadence, number>> = {
   weekly: 14 * DAY_MS,
 };
 
-const ZERO_OUTPUT_RUN_THRESHOLD: Readonly<Record<SourceCadence, number>> = {
-  daily: 3,
-  weekly: 2,
-};
-
 export const runStaleAfterMs = (cadence: SourceCadence): number =>
   CADENCE_INTERVAL_MS[cadence] + RUN_STALE_GRACE_MS;
 
-export const outputStaleAfterMs = (cadence: SourceCadence): number =>
-  OUTPUT_STALE_AFTER_MS[cadence];
+export const outputStaleAfterMs = (outputCadence: SourceCadence): number =>
+  OUTPUT_STALE_AFTER_MS[outputCadence];
+
+const zeroOutputRunThreshold = (cadence: SourceCadence, outputCadence: SourceCadence): number =>
+  Math.max(1, Math.ceil(outputStaleAfterMs(outputCadence) / CADENCE_INTERVAL_MS[cadence]));
 
 const isCompletedStatus = (status: SourceRunStatus): boolean =>
   status === "completed" || status === "completed_with_errors";
@@ -154,6 +171,7 @@ const isCompletedStatus = (status: SourceRunStatus): boolean =>
 export const classifySourceOutput = (args: {
   readonly cadence: SourceCadence;
   readonly now: Date;
+  readonly outputCadence: SourceCadence;
   readonly outputPolicy: SourceOutputPolicy;
   readonly recentRuns: readonly SourceRunHealthSnapshot[];
 }): SourceOutput => {
@@ -177,7 +195,7 @@ export const classifySourceOutput = (args: {
 
   const lastOutputAtIso = lastOutputAt?.toISOString() ?? null;
   const ageMs = lastOutputAt ? args.now.getTime() - lastOutputAt.getTime() : null;
-  const outputIsFresh = ageMs !== null && ageMs <= outputStaleAfterMs(args.cadence);
+  const outputIsFresh = ageMs !== null && ageMs <= outputStaleAfterMs(args.outputCadence);
 
   if (args.outputPolicy === "quiet") {
     return {
@@ -189,7 +207,7 @@ export const classifySourceOutput = (args: {
 
   const isZeroOutput = lastOutputAt !== null
     ? !outputIsFresh
-    : consecutiveZeroRuns >= ZERO_OUTPUT_RUN_THRESHOLD[args.cadence];
+    : consecutiveZeroRuns >= zeroOutputRunThreshold(args.cadence, args.outputCadence);
 
   return {
     consecutiveZeroRuns,
@@ -228,6 +246,7 @@ export const classifySourceHealth = (args: {
     output: classifySourceOutput({
       cadence: config.cadence,
       now: args.now,
+      outputCadence: config.outputCadence,
       outputPolicy: config.outputPolicy,
       recentRuns: args.recentRuns,
     }),
