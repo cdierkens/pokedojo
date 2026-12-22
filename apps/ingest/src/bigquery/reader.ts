@@ -33,7 +33,8 @@ export const readLatestRawItems = (
 ): Effect.Effect<readonly RawItemRow[], BigQueryDecodeError | BigQueryReadError> => {
   const relation = latestRawItems(client, query.slice);
   const where = query.where && query.where.length > 0 ? query.where.join(" AND ") : "TRUE";
-  const sql = `SELECT * FROM ${relation.sql} WHERE ${where} ORDER BY ${query.orderBy ?? "ingested_at"} DESC LIMIT @limit`;
+  const orderBy = query.orderBy === "published_at" ? "COALESCE(published_at, ingested_at)" : (query.orderBy ?? "ingested_at");
+  const sql = `SELECT * FROM ${relation.sql} WHERE ${where} ORDER BY ${orderBy} DESC LIMIT @limit`;
   const params = { ...query.params, ...relation.params, limit: query.limit ?? 1000 };
 
   return Effect.tryPromise({
@@ -76,11 +77,11 @@ export function toLatestRawItemsQuery(params: QueryParams): LatestRawItemsQuery 
   const where: string[] = [];
   const bind: Record<string, unknown> = {};
   if (params.publishedSince) {
-    where.push("published_at >= @publishedSince");
+    where.push("COALESCE(published_at, ingested_at) >= @publishedSince");
     bind.publishedSince = params.publishedSince.toISOString();
   }
   if (params.publishedUntil) {
-    where.push("published_at < @publishedUntil");
+    where.push("COALESCE(published_at, ingested_at) < @publishedUntil");
     bind.publishedUntil = params.publishedUntil.toISOString();
   }
   if (params.category) {

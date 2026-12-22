@@ -21,6 +21,7 @@ import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 import type { BrowserScraper } from "../browser-scrape.js";
 
+import { parsePublishedTimestamp } from "../article-date.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { isOnTopic } from "../content-filter.js";
 import { CARD_CONTAINER_SELECTOR, extractArticleBody, parseArticleListing } from "../tcgplayer/scraper.js";
@@ -94,7 +95,9 @@ export const makeTcgplayerArticleSource = (deps: {
             new WorkError(`Missing article URL for work unit ${unit.id}`),
           );
         }
-        const publishedAt = typeof meta.publishedAt === "string" ? meta.publishedAt : undefined;
+        const publishedAt = typeof meta.publishedAt === "string"
+          ? parsePublishedTimestamp(meta.publishedAt)
+          : undefined;
         const category = typeof meta.category === "string" ? meta.category : "news";
 
         // Fetch full article page via BrowserScraper
@@ -140,7 +143,7 @@ export const makeTcgplayerArticleSource = (deps: {
           content_type: "article",
           ingested_at: new Date().toISOString(),
           metadata: articleMetadata,
-          published_at: publishedAt === undefined ? null : new Date(publishedAt).toISOString(),
+          published_at: publishedAt ?? null,
           row_id: `tcgplayer:article:${unit.id}`,
           run_id: ctx.runId,
           source: "tcgplayer",

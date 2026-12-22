@@ -74,6 +74,27 @@ describe("ContentTypeLiteral", () => {
   });
 });
 
+describe("toNewsletterItem — published date fallback", () => {
+  it("falls back to ingested_at when published_at is null", () => {
+    const row: RawItemRow = {
+      category: "news",
+      content_hash: "abc123",
+      content_type: "article",
+      ingested_at: "2026-12-21T09:03:24.000Z",
+      metadata: null,
+      published_at: null,
+      row_id: "pokebeach:article:test",
+      run_id: "run-1",
+      source: "pokebeach",
+      source_item_id: "test",
+      tags: [],
+      title: "Test Article",
+    };
+
+    expect(toNewsletterItem(row).publishedAt).toBe("2026-12-21");
+  });
+});
+
 // --- toNewsletterItem URL resolution ---
 
 function makeRow(overrides: Partial<RawItemRow>): RawItemRow {

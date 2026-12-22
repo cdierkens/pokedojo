@@ -94,8 +94,12 @@ function buildPrompt(items: NewsletterItem[]): string {
 function computeSignals(items: NewsletterItem[]): StoryCluster["signals"] {
   const sources = new Set(items.map((i) => i.source));
   const now = Date.now();
-  const mostRecent = Math.max(...items.map((i) => new Date(i.publishedAt).getTime()));
-  const recencyHours = Math.round((now - mostRecent) / (1000 * 60 * 60));
+  const timestamps = items
+    .map((i) => new Date(i.publishedAt).getTime())
+    .filter((timestamp) => Number.isFinite(timestamp));
+  const recencyHours = timestamps.length > 0
+    ? Math.round((now - Math.max(...timestamps)) / (1000 * 60 * 60))
+    : undefined;
 
   // Extract Reddit scores from summary (we embed "Score: N" in Reddit adapter summaries)
   const redditScores = items
@@ -108,7 +112,7 @@ function computeSignals(items: NewsletterItem[]): StoryCluster["signals"] {
 
   return {
     ...(redditScores.length > 0 && { maxRedditScore: Math.max(...redditScores) }),
-    recencyHours,
+    ...(recencyHours !== undefined && { recencyHours }),
     sourceCount: sources.size,
   };
 }

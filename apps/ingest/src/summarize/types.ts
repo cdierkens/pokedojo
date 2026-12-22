@@ -18,8 +18,8 @@ export const ClusterSignalsSchema = S.Struct({
   maxRedditScore: S.optional(S.Number),
   /** Highest YouTube view count among items */
   maxYouTubeViews: S.optional(S.Number),
-  /** Hours since the most recent item in the cluster */
-  recencyHours: S.Number,
+  /** Hours since the most recent item in the cluster; omitted when dates are unknown */
+  recencyHours: S.optional(S.Number),
   /** How many different sources cover this story */
   sourceCount: S.Number,
 });

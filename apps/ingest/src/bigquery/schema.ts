@@ -144,7 +144,7 @@ export function toNewsletterItem(row: RawItemRow): NewsletterItem {
     category: narrowCategory(row.category),
     creatorName,
     imageUrl,
-    publishedAt: row.published_at ? String(row.published_at).slice(0, 10) : "",
+    publishedAt: String(row.published_at ?? row.ingested_at).slice(0, 10),
     source: fromBqSource(row.source),
     sourceLabel: resolveSourceLabel(row, meta),
     summary,
