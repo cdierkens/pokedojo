@@ -40,14 +40,13 @@ export interface RunStore {
     source: string
   ) => Effect.Effect<IngestRun | null, TrackerError>;
   /**
-   * Most recent run for a source, regardless of status (includes `failed`).
-   * Unlike `getLastCompletedRun` this surfaces failures so health checks and
-   * alerts can see them. Fetches by source and sorts client-side to avoid a
-   * composite index on (source, startedAt).
+   * Most recent runs for a source, newest first, bounded by `limit`.
+   * Used for both latest-run health and output-freshness classification.
    */
-  readonly getLatestRun: (
-    source: string
-  ) => Effect.Effect<IngestRun | null, TrackerError>;
+  readonly getRecentRuns: (
+    source: string,
+    limit: number
+  ) => Effect.Effect<readonly IngestRun[], TrackerError>;
   readonly getRun: (
     runId: string
   ) => Effect.Effect<IngestRun | null, TrackerError>;
@@ -98,6 +97,7 @@ export const RunStoreLive = (client: IngestFirestoreClient) =>
               itemsFailed: 0,
               itemsProcessed: 0,
               params: meta.params,
+              rowsWritten: 0,
               source,
               startedAt: new Date(),
               status: "completed",
@@ -217,19 +217,18 @@ export const RunStoreLive = (client: IngestFirestoreClient) =>
             return docToIngestRun(snapshot.docs[0]);
           },
         }),
-      getLatestRun: (source) =>
+      getRecentRuns: (source, limit) =>
         Effect.tryPromise({
-          catch: (cause) => classifyFirestoreError(cause, `getLatestRun(${source})`),
+          catch: (cause) => classifyFirestoreError(cause, `getRecentRuns(${source})`),
           try: async () => {
             const snapshot = await client.db
               .collection(INGEST_RUNS_COLLECTION)
               .where("source", "==", source)
+              .orderBy("startedAt", "desc")
+              .limit(limit)
               .get();
 
-            if (snapshot.empty) return null;
-            const runs = snapshot.docs.map(docToIngestRun);
-            runs.sort((a: IngestRun, b: IngestRun) => b.startedAt.getTime() - a.startedAt.getTime());
-            return runs[0] ?? null;
+            return snapshot.docs.map(docToIngestRun);
           },
         }),
       getRun: (runId) =>
@@ -302,6 +301,7 @@ export const RunStoreLive = (client: IngestFirestoreClient) =>
               id,
               itemsFailed: 0,
               itemsProcessed: 0,
+              rowsWritten: 0,
               source,
               startedAt: new Date(),
               status: "running",
@@ -325,6 +325,7 @@ export const RunStoreLive = (client: IngestFirestoreClient) =>
               itemsFailed: 0,
               itemsProcessed: 0,
               params,
+              rowsWritten: 0,
               source,
               startedAt: new Date(),
               status: "running",

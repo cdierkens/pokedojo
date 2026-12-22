@@ -50,7 +50,7 @@ export const SOURCE_CATALOG: readonly SourceCatalogEntry[] = [
     description: "Online (Play Limitless) decklists, gated on a valid 60-card parse.",
     id: "limitless-play-decklists",
     name: "Limitless Play Decklists",
-    tracked: false,
+    tracked: true,
   },
   {
     contentType: "article",
@@ -64,7 +64,7 @@ export const SOURCE_CATALOG: readonly SourceCatalogEntry[] = [
     description: "Articles via RSS (full HTML rides in content:encoded).",
     id: "pokegym-articles",
     name: "PokéGym",
-    tracked: false,
+    tracked: true,
   },
   {
     contentType: "article",
@@ -99,7 +99,7 @@ export const SOURCE_CATALOG: readonly SourceCatalogEntry[] = [
     description: "Substack strategy feeds and competitive podcasts.",
     id: "rss-feeds",
     name: "RSS Feeds",
-    tracked: false,
+    tracked: true,
   },
   {
     contentType: "article",
@@ -127,7 +127,7 @@ export const SOURCE_CATALOG: readonly SourceCatalogEntry[] = [
     description: "Fixed creator channels (AzulGG, OmniPoke, Tricky Gym, …).",
     id: "youtube-creators",
     name: "YouTube Creators",
-    tracked: false,
+    tracked: true,
   },
   {
     contentType: "vod_transcript",
@@ -179,7 +179,7 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   },
   {
     command: "pnpm ops status",
-    note: "Per-source pipeline health: healthy / failing / stale / running, plus the classifier indexer report.",
+    note: "Per-source pipeline health: healthy / failing / stale / running, output freshness, plus the classifier indexer report.",
     title: "Pipeline health",
   },
   {
@@ -194,7 +194,7 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   },
   {
     command: "pnpm ops trigger all --dry-run",
-    note: "Dry-run dispatch of the 13 health-tracked sources (the full registry also includes 5 untracked ones) through the Cloud Run /dispatch endpoint.",
+    note: "Dry-run dispatch of the 17 health-tracked sources (the full registry also includes 1 untracked one) through the Cloud Run /dispatch endpoint.",
     title: "Trigger all sources (dry run)",
   },
 ];

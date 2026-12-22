@@ -150,6 +150,7 @@ export const runIngest = <TConfig, TInput>(
       errors,
       itemsFailed: itemsFailed + loadResult.failed,
       itemsProcessed,
+      rowsWritten: loadResult.written,
     };
 
     yield* runCompletion.completeRun(run.id, stats);

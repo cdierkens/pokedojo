@@ -119,6 +119,28 @@ export function createIngestMonitoring(args: {
         },
     });
 
+    // Required-output sources log this once their recent-run history shows
+    // sustained zero output. Quiet sources (e.g. tcgdex) never emit it.
+    const zeroOutputMetric = new gcp.logging.Metric("ingest-zero-output", {
+        name: "pokedojo/ingest_zero_output",
+        description: "Count of source runs that completed with sustained zero output",
+        filter: [
+            'resource.type = "cloud_run_revision"',
+            'resource.labels.service_name = "pokedojo-ingest"',
+            'jsonPayload.message = "Source completed with zero output"',
+        ].join("\n AND "),
+        labelExtractors: {
+            source: 'EXTRACT(jsonPayload.source)',
+        },
+        metricDescriptor: {
+            metricKind: "DELTA",
+            valueType: "INT64",
+            labels: [
+                { key: "source", valueType: "STRING", description: "Source name" },
+            ],
+        },
+    });
+
     // --- Alert Policies ---
 
     const errorSpikeAlert = new gcp.monitoring.AlertPolicy("ingest-error-spike", {
@@ -197,6 +219,33 @@ export function createIngestMonitoring(args: {
         },
         documentation: {
             content: "The daily raw_items compaction has not completed cleanly in ~25 hours (a run was missed). raw_items is append-only (ADR 0011), so without compaction superseded rows accumulate (reads still dedupe, but storage and scan bytes grow).\n\nCheck Cloud Logging:\n```\nresource.labels.service_name = \"pokedojo-ingest\"\njsonPayload.mode = \"compact\"\n```\n\nAlso check the `pokedojo-raw-items-compaction` Cloud Scheduler job. Re-run by forcing the scheduler job.",
+            mimeType: "text/markdown",
+        },
+    });
+
+    const sourceZeroOutputAlert = new gcp.monitoring.AlertPolicy("ingest-source-zero-output", {
+        displayName: "Ingest source completed with zero output",
+        combiner: "OR",
+        conditions: [{
+            displayName: "A required-output source has sustained zero output",
+            conditionThreshold: {
+                filter: pulumi.interpolate`metric.type = "logging.googleapis.com/user/${zeroOutputMetric.name}" AND resource.type = "cloud_run_revision"`,
+                comparison: "COMPARISON_GT",
+                thresholdValue: 0,
+                duration: "0s",
+                aggregations: [{
+                    alignmentPeriod: "3600s",
+                    perSeriesAligner: "ALIGN_SUM",
+                    groupByFields: ["metric.labels.source"],
+                }],
+            },
+        }],
+        notificationChannels: [emailChannel.name],
+        alertStrategy: {
+            autoClose: "604800s", // Weekly sources re-log on their next run
+        },
+        documentation: {
+            content: "A source with an output expectation has completed runs producing zero items for its cadence window (daily: 3 days, weekly: 14 days), and continued to log zero output.\n\nThe source is in the alert label `metric.labels.source`. Quiet sources such as `tcgdex` do not emit this warning because the classifier policy marks them quiet.\n\nCheck `/showcase` or run `pnpm ops status` to see the source's `Output` and `Last Output` columns, then Cloud Logging:\n```\nresource.labels.service_name = \"pokedojo-ingest\"\njsonPayload.message = \"Source completed with zero output\"\n```",
             mimeType: "text/markdown",
         },
     });
@@ -438,5 +487,7 @@ export function createIngestMonitoring(args: {
         ingestDispatchMetric,
         ingestErrorMetric,
         noDispatchAlert,
+        sourceZeroOutputAlert,
+        zeroOutputMetric,
     };
 }

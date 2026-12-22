@@ -216,16 +216,26 @@ export const UnitTrackerLive = (client: IngestFirestoreClient) =>
 
               const currentCompleted = Number(runData.itemsProcessed ?? 0);
               const currentFailed = Number(runData.itemsFailed ?? 0);
+              const existingRowsWritten = typeof runData.rowsWritten === "number"
+                ? runData.rowsWritten
+                : null;
               const total = Number(runData.totalDispatched ?? 0);
 
               const newCompleted = currentCompleted + (result.status === "succeeded" ? 1 : 0);
               const newFailed = currentFailed + (result.status === "failed" ? 1 : 0);
+              const newRowsWritten = (existingRowsWritten ?? 0) +
+                (result.status === "succeeded" ? (result.rowsWritten ?? 0) : 0);
 
               const runUpdate: Record<string, unknown> = {
                 itemsFailed: newFailed,
                 itemsProcessed: newCompleted,
                 lastActivity: new Date(),
               };
+              // Preserve the legacy itemsProcessed fallback for pre-rollout runs
+              // until a post-rollout unit actually writes rows.
+              if (existingRowsWritten !== null || newRowsWritten > 0) {
+                runUpdate.rowsWritten = newRowsWritten;
+              }
               // NOTE: We deliberately do NOT write succeededIds/errors arrays
               // on the run doc. Appending to an array in a transaction (read →
               // append → write) is O(n²) in bytes per run and blows past

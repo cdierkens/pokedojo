@@ -1,3 +1,6 @@
+import type { SourceOutput } from "@pokedojo/types";
+
+import { classifySourceHealth, RECENT_RUNS_LIMIT } from "@pokedojo/logic";
 import { TRACKED_INGEST_SOURCES } from "@pokedojo/types";
 import { Effect } from "effect";
 
@@ -31,6 +34,7 @@ export interface SourceStatus {
   readonly activeRun: ActiveRunSummary | null;
   readonly health: SourceHealth;
   readonly lastRun: null | RunSummary;
+  readonly output: SourceOutput;
   readonly source: string;
 }
 
@@ -42,29 +46,11 @@ export interface StatusSummary {
     readonly running: number;
     readonly stale: number;
     readonly totalSources: number;
+    readonly zeroOutput: number;
   };
 }
 
-const STALE_THRESHOLD_MS = 48 * 60 * 60 * 1000;
-
 export const KNOWN_SOURCES = TRACKED_INGEST_SOURCES;
-
-const classifyHealth = (
-  lastRun: IngestRun | null,
-  activeRun: IngestRun | null,
-  now: Date,
-): SourceHealth => {
-  if (activeRun) return "running";
-  if (!lastRun) return "stale";
-  if (lastRun.status === "failed" || lastRun.status === "completed_with_errors") {
-    return "failing";
-  }
-  // Non-terminal statuses (dispatched/dispatching/running) that somehow aren't
-  // reported as active — treat as still running rather than healthy/stale.
-  if (lastRun.status !== "completed") return "running";
-  const age = now.getTime() - (lastRun.completedAt ?? lastRun.startedAt).getTime();
-  return age > STALE_THRESHOLD_MS ? "stale" : "healthy";
-};
 
 const toRunSummary = (run: IngestRun): RunSummary => ({
   completedAt: run.completedAt?.toISOString() ?? null,
@@ -96,17 +82,25 @@ export const getStatusSummary = Effect.gen(function* () {
   const sourceStatuses = yield* Effect.all(
     KNOWN_SOURCES.map((source) =>
       Effect.gen(function* () {
-        const [lastRun, activeRun] = yield* Effect.all([
-          runStore.getLatestRun(source),
+        const [activeRun, recentRuns] = yield* Effect.all([
           sourceMutex.getActiveRun(source),
+          runStore.getRecentRuns(source, RECENT_RUNS_LIMIT),
         ]);
+        const lastRun = recentRuns[0] ?? null;
 
-        const health = classifyHealth(lastRun, activeRun, now);
+        const { health, output } = classifySourceHealth({
+          activeRun,
+          lastRun,
+          now,
+          recentRuns,
+          source,
+        });
 
         const result: SourceStatus = {
           activeRun: activeRun ? toActiveRunSummary(activeRun) : null,
           health,
           lastRun: lastRun ? toRunSummary(lastRun) : null,
+          output,
           source,
         };
         return result;
@@ -121,6 +115,7 @@ export const getStatusSummary = Effect.gen(function* () {
     running: sourceStatuses.filter((s) => s.health === "running").length,
     stale: sourceStatuses.filter((s) => s.health === "stale").length,
     totalSources: sourceStatuses.length,
+    zeroOutput: sourceStatuses.filter((s) => s.output.state === "zero-output").length,
   };
 
   return { sources: sourceStatuses, summary } satisfies StatusSummary;

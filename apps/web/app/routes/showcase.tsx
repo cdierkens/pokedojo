@@ -34,6 +34,18 @@ const HEALTH_LABEL: Readonly<Record<SourceHealth, string>> = {
   stale: "stale",
 };
 
+const formatOutputAge = (isoDate: null | string, nowMs: number): string => {
+  if (!isoDate) return "none recent";
+  const diff = nowMs - new Date(isoDate).getTime();
+  const hours = Math.floor(diff / (1000 * 60 * 60));
+  if (hours < 1) {
+    const minutes = Math.floor(diff / (1000 * 60));
+    return `${minutes}m ago`;
+  }
+  if (hours < 48) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
+};
+
 export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/", label: "Back to home" }} />;
 }
@@ -54,7 +66,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const status = await runLoader(program.pipe(Effect.provide(IngestStatusQueriesLayer)), {
     spanName: "loader.showcase",
   });
-  return { status };
+  return { now: new Date().toISOString(), status };
 }
 
 export function meta() {
@@ -71,8 +83,9 @@ export function meta() {
 }
 
 export default function ShowcaseRoute() {
-  const { status } = useLoaderData<typeof loader>();
+  const { now, status } = useLoaderData<typeof loader>();
   const statusBySource = new Map(status.map((s) => [s.source, s]));
+  const nowMs = new Date(now).getTime();
 
   return (
     <div className="container mx-auto max-w-5xl px-6 py-12">
@@ -88,7 +101,7 @@ export default function ShowcaseRoute() {
         </p>
       </header>
 
-      <OracleSection statusBySource={statusBySource} />
+      <OracleSection nowMs={nowMs} statusBySource={statusBySource} />
 
       <div className="grid gap-8 lg:grid-cols-2">
         <CardSearchSection />
@@ -193,7 +206,13 @@ function CliSection() {
   );
 }
 
-function OracleSection({ statusBySource }: { statusBySource: ReadonlyMap<string, SourceStatus> }) {
+function OracleSection({
+  nowMs,
+  statusBySource,
+}: {
+  nowMs: number;
+  statusBySource: ReadonlyMap<string, SourceStatus>;
+}) {
   return (
     <section className="mb-14">
       <SectionHeading kicker="The Oracle" title="18 ingest sources → BigQuery → LLM transformers → Firestore" />
@@ -210,7 +229,16 @@ function OracleSection({ statusBySource }: { statusBySource: ReadonlyMap<string,
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-semibold">{source.name}</h3>
                 {tracked ? (
-                  <Badge variant={HEALTH_VARIANT[tracked.health]}>{HEALTH_LABEL[tracked.health]}</Badge>
+                  <div className="flex items-center gap-2">
+                    {tracked.output.state === "zero-output" ? (
+                      <Badge variant="critical">
+                        zero output · {formatOutputAge(tracked.output.lastOutputAt, nowMs)}
+                      </Badge>
+                    ) : tracked.output.state === "quiet" ? (
+                      <Badge>quiet · {formatOutputAge(tracked.output.lastOutputAt, nowMs)}</Badge>
+                    ) : null}
+                    <Badge variant={HEALTH_VARIANT[tracked.health]}>{HEALTH_LABEL[tracked.health]}</Badge>
+                  </div>
                 ) : (
                   <Badge>not monitored</Badge>
                 )}

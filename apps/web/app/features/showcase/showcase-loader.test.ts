@@ -13,7 +13,13 @@ vi.mock("@pokedojo/db", async (importOriginal) => {
     ...actual,
     IngestStatusQueriesLayer: Layer.succeed(actual.IngestStatusQueries, {
       listSourceStatus: () =>
-        Effect.succeed([{ activeRun: null, health: "healthy" as const, lastRun: null, source: "tcgdex" }]),
+        Effect.succeed([{
+          activeRun: null,
+          health: "healthy" as const,
+          lastRun: null,
+          output: { consecutiveZeroRuns: 0, lastOutputAt: null, state: "healthy" as const },
+          source: "tcgdex",
+        }]),
     }),
   };
 });

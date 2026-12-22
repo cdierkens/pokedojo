@@ -11,6 +11,7 @@ import {
   type IngestFirestoreClient,
   type TrackerError,
 } from "./run-tracker-shared.js";
+import { reportZeroOutputForSource } from "./zero-output.js";
 
 export interface SourceMutex {
   readonly failRun: (
@@ -69,6 +70,7 @@ export const SourceMutexLive = (client: IngestFirestoreClient) =>
           // Active run phase: 10 min TTL (no unit has completed in this window)
           const ACTIVE_RUN_TTL_MS = 10 * 60 * 1000;
 
+          let completedSource: null | string = null;
           const result = yield* Effect.tryPromise({
             catch: (cause) => classifyFirestoreError(cause, `startRunAtomic(${source})`),
             try: async () => {
@@ -109,6 +111,7 @@ export const SourceMutexLive = (client: IngestFirestoreClient) =>
                   if (isActuallyComplete) {
                     const status = failed > 0 ? "completed_with_errors" : "completed";
                     tx.update(staleRef, { completedAt: new Date(), status });
+                    completedSource = typeof staleData.source === "string" ? staleData.source : source;
                   } else {
                     tx.update(staleRef, {
                       completedAt: new Date(),
@@ -135,6 +138,7 @@ export const SourceMutexLive = (client: IngestFirestoreClient) =>
                 itemsProcessed: 0,
                 lastActivity: now,
                 params,
+                rowsWritten: 0,
                 source,
                 startedAt: now,
                 status: "dispatching",
@@ -156,6 +160,9 @@ export const SourceMutexLive = (client: IngestFirestoreClient) =>
                 source,
               })
             );
+          }
+          if (completedSource) {
+            yield* reportZeroOutputForSource(client, completedSource);
           }
           return result.run;
         }),

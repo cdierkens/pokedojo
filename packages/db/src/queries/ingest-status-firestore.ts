@@ -1,5 +1,6 @@
-import type { SourceActiveRun, SourceHealth, SourceRunStatus, SourceRunSummary, SourceStatus } from "@pokedojo/types";
+import type { SourceActiveRun, SourceRunStatus, SourceRunSummary, SourceStatus } from "@pokedojo/types";
 
+import { classifySourceHealth, RECENT_RUNS_LIMIT } from "@pokedojo/logic";
 import { SourceRunStatusSchema, TRACKED_INGEST_SOURCES } from "@pokedojo/types";
 import { Effect, Layer, Schema } from "effect";
 
@@ -9,9 +10,6 @@ import { classifyFirestoreError, type FirestoreInfraError } from "./errors.js";
 import { IngestStatusQueries } from "./ingest-status.js";
 
 const INGEST_RUNS_COLLECTION = "ingest_runs";
-
-/** A run is stale when it completed more than 48h ago (mirrors ingest-framework). */
-export const STALE_THRESHOLD_MS = 48 * 60 * 60 * 1000;
 
 /**
  * Sources tracked by the ingest health dashboard. Shared with the pipeline
@@ -37,6 +35,7 @@ const IngestRunDocSchema = Schema.Struct({
   errors: Schema.optionalWith(Schema.Array(Schema.String), { default: () => [] }),
   itemsFailed: Schema.optionalWith(Schema.Number, { default: () => 0 }),
   itemsProcessed: Schema.optionalWith(Schema.Number, { default: () => 0 }),
+  rowsWritten: Schema.optional(Schema.Number),
   source: Schema.String,
   startedAt: FirestoreTimestampSchema,
   status: SourceRunStatusSchema,
@@ -48,6 +47,7 @@ interface IngestRunDoc {
   readonly id: string;
   readonly itemsFailed: number;
   readonly itemsProcessed: number;
+  readonly rowsWritten?: number;
   readonly source: string;
   readonly startedAt: Date;
   readonly status: SourceRunStatus;
@@ -81,20 +81,27 @@ const decodeRuns = (params: {
     return runs;
   });
 
-const latestRun = (db: FirebaseFirestore.Firestore, source: string): Effect.Effect<IngestRunDoc | null, FirestoreInfraError> =>
+const recentRuns = (
+  db: FirebaseFirestore.Firestore,
+  source: string,
+  limit: number,
+): Effect.Effect<readonly IngestRunDoc[], FirestoreInfraError> =>
   Effect.gen(function* () {
-    // Bounded read: backed by the ingest-runs-source-started composite index
-    // (infra/ingest.ts), so a page load never fetches every historical run.
     const snapshot = yield* Effect.tryPromise({
-      catch: (err) => classifyFirestoreError(`ingestStatus.latestRun(${source})`, err),
-      try: () => db.collection(INGEST_RUNS_COLLECTION).where("source", "==", source).orderBy("startedAt", "desc").limit(1).get(),
+      catch: (err) => classifyFirestoreError(`ingestStatus.recentRuns(${source})`, err),
+      try: () =>
+        db
+          .collection(INGEST_RUNS_COLLECTION)
+          .where("source", "==", source)
+          .orderBy("startedAt", "desc")
+          .limit(limit)
+          .get(),
     });
-    const runs = yield* decodeRuns({
+    return yield* decodeRuns({
       collection: INGEST_RUNS_COLLECTION,
       docs: snapshot.docs.map((doc) => ({ data: doc.data(), id: doc.id })),
-      operation: `ingestStatus.latestRun(${source})`,
+      operation: `ingestStatus.recentRuns(${source})`,
     });
-    return runs[0] ?? null;
   });
 
 const activeRun = (db: FirebaseFirestore.Firestore, source: string): Effect.Effect<IngestRunDoc | null, FirestoreInfraError> =>
@@ -116,19 +123,6 @@ const activeRun = (db: FirebaseFirestore.Firestore, source: string): Effect.Effe
     });
     return runs[0] ?? null;
   });
-
-const classifyHealth = (
-  lastRun: IngestRunDoc | null,
-  activeRun: IngestRunDoc | null,
-  now: Date,
-): SourceHealth => {
-  if (activeRun) return "running";
-  if (lastRun === null) return "stale";
-  if (lastRun.status === "failed" || lastRun.status === "completed_with_errors") return "failing";
-  if (lastRun.status !== "completed") return "running";
-  const anchor = lastRun.completedAt ?? lastRun.startedAt;
-  return now.getTime() - anchor.getTime() > STALE_THRESHOLD_MS ? "stale" : "healthy";
-};
 
 const toRunSummary = (run: IngestRunDoc): SourceRunSummary => ({
   completedAt: run.completedAt?.toISOString() ?? null,
@@ -156,12 +150,23 @@ export const makeIngestStatusQueries = (db: FirebaseFirestore.Firestore): Ingest
       const statuses = yield* Effect.all(
         TRACKED_SOURCES.map((source) =>
           Effect.gen(function* () {
-            const [last, active] = yield* Effect.all([latestRun(db, source), activeRun(db, source)]);
-            const health = classifyHealth(last, active, now);
+            const [active, recent] = yield* Effect.all([
+              activeRun(db, source),
+              recentRuns(db, source, RECENT_RUNS_LIMIT),
+            ]);
+            const last = recent[0] ?? null;
+            const { health, output } = classifySourceHealth({
+              activeRun: active,
+              lastRun: last,
+              now,
+              recentRuns: recent,
+              source,
+            });
             return {
               activeRun: active !== null ? toActiveRunSummary(active) : null,
               health,
               lastRun: last !== null ? toRunSummary(last) : null,
+              output,
               source,
             } satisfies SourceStatus;
           }),

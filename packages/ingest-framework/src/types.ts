@@ -31,6 +31,8 @@ export interface IngestRun {
   readonly metadata?: Record<string, unknown>;
   /** Trigger params (for debugging/replay) */
   readonly params?: Record<string, unknown>;
+  /** Actual rows written to raw_items. Optional for legacy run docs. */
+  readonly rowsWritten?: number;
   readonly source: string;
   readonly startedAt: Date;
   readonly status: "completed" | "completed_with_errors" | "dispatched" | "dispatching" | "failed" | "running";
@@ -124,6 +126,7 @@ export interface RunStats {
   readonly errors: readonly string[];
   readonly itemsFailed: number;
   readonly itemsProcessed: number;
+  readonly rowsWritten: number;
 }
 
 // --- Runner Configuration ---

@@ -123,20 +123,34 @@ export {
 } from "./indexer-report.js";
 
 export type { IndexerCounts, IndexerReport, LegacyIndexerReport } from "./indexer-report.js";
-export { TRACKED_INGEST_SOURCES } from "./ingest-status.js";
+export {
+  getSourceHealthConfig,
+  INGEST_SOURCE_HEALTH_CONFIG,
+  TRACKED_INGEST_SOURCES,
+} from "./ingest-status.js";
 
 export {
   SourceActiveRunSchema,
+  SourceCadenceSchema,
   SourceCatalogEntrySchema,
   SourceHealthSchema,
+  SourceOutputPolicySchema,
+  SourceOutputSchema,
+  SourceOutputStateSchema,
   SourceRunStatusSchema,
   SourceRunSummarySchema,
   SourceStatusSchema,
 } from "./ingest-status.js";
 export type {
+  IngestSourceHealthConfig,
   SourceActiveRun,
+  SourceCadence,
   SourceCatalogEntry,
   SourceHealth,
+  SourceOutput,
+  SourceOutputPolicy,
+  SourceOutputState,
+  SourceRunHealthSnapshot,
   SourceRunStatus,
   SourceRunSummary,
   SourceStatus,
