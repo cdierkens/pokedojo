@@ -6,11 +6,19 @@ import { describe, expect, it } from "vitest";
 import { CLI_COMMANDS, DECKLISTS, GAME_LOGS, SEARCH_QUERIES, SOURCE_CATALOG, TALKING_POINTS } from "./demo-artifacts";
 
 describe("showcase demo artifacts", () => {
-  it("catalogs 18 sources with exactly the 13 tracked ones", () => {
+  it("catalogs 18 sources with exactly the 17 tracked ones", () => {
     expect(SOURCE_CATALOG).toHaveLength(18);
     const trackedIds = SOURCE_CATALOG.filter((s) => s.tracked).map((s) => s.id);
-    expect(trackedIds).toHaveLength(13);
+    expect(trackedIds).toHaveLength(17);
     expect(trackedIds.sort()).toEqual([...TRACKED_SOURCES].sort());
+    expect(trackedIds).toEqual(
+      expect.arrayContaining([
+        "limitless-play-decklists",
+        "pokegym-articles",
+        "rss-feeds",
+        "youtube-creators",
+      ]),
+    );
     expect(SOURCE_CATALOG.every((s) => s.id.length > 0 && s.name.length > 0)).toBe(true);
   });
 

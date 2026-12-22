@@ -22,4 +22,34 @@ describe("/showcase render", () => {
     expect(screen.getByRole("heading", { name: "Copy-paste commands" })).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Copy" }).length).toBeGreaterThan(0);
   });
+
+  it("surfaces zero-output and quiet output signals", async () => {
+    const base = { activeRun: null, lastRun: null };
+    const Stub = createRoutesStub([
+      {
+        Component: ShowcaseRoute,
+        loader: () => ({
+          status: [
+            {
+              ...base,
+              health: "healthy",
+              output: { consecutiveZeroRuns: 3, lastOutputAt: null, state: "zero-output" },
+              source: "twitter",
+            },
+            {
+              ...base,
+              health: "healthy",
+              output: { consecutiveZeroRuns: 5, lastOutputAt: null, state: "quiet" },
+              source: "tcgdex",
+            },
+          ],
+        }),
+        path: "/showcase",
+      },
+    ]);
+    render(<Stub initialEntries={["/showcase"]} />);
+
+    expect(await screen.findByText("zero output")).toBeInTheDocument();
+    expect(screen.getAllByText("quiet").length).toBeGreaterThan(0);
+  });
 });

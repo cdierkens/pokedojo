@@ -1,3 +1,4 @@
+import type { IngestRun } from "@pokedojo/ingest-framework";
 import type { Source } from "@pokedojo/ingest-framework/src/source.js";
 
 import {
@@ -11,6 +12,7 @@ import {
   UnitTracker,
   type UnknownSourceError,
 } from "@pokedojo/ingest-framework";
+import { classifySourceOutput, getSourceHealthConfig, RECENT_RUNS_LIMIT } from "@pokedojo/types";
 import { Cause, Context, Effect, Layer } from "effect";
 
 import { Dispatcher, type DispatchResult as DispatcherResult } from "../services/dispatcher.js";
@@ -143,6 +145,8 @@ function executeDispatch(
 
     if (units.length === 0) {
       yield* runCompletion.markRunComplete(runId, lastCompletedRun?.watermark);
+      const recentRuns = yield* runStore.getRecentRuns(source, RECENT_RUNS_LIMIT);
+      yield* logZeroOutputIfNeeded(source, recentRuns);
       return {
         discovered: 0,
         dispatched: 0,
@@ -222,4 +226,23 @@ function executeDispatch(
       runId,
     };
   });
+}
+
+/** Emit an alertable structured warning when a required-output source stays empty. */
+function logZeroOutputIfNeeded(source: string, recentRuns: readonly IngestRun[]): Effect.Effect<void> {
+  const config = getSourceHealthConfig(source);
+  const output = classifySourceOutput({
+    cadence: config.cadence,
+    now: new Date(),
+    outputPolicy: config.outputPolicy,
+    recentRuns,
+  });
+  if (output.state !== "zero-output") return Effect.void;
+  return Effect.logWarning("Source completed with zero output").pipe(
+    Effect.annotateLogs({
+      consecutiveZeroRuns: output.consecutiveZeroRuns,
+      lastOutputAt: output.lastOutputAt ?? "never",
+      source,
+    }),
+  );
 }

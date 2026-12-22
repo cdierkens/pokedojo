@@ -210,7 +210,14 @@ function OracleSection({ statusBySource }: { statusBySource: ReadonlyMap<string,
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-semibold">{source.name}</h3>
                 {tracked ? (
-                  <Badge variant={HEALTH_VARIANT[tracked.health]}>{HEALTH_LABEL[tracked.health]}</Badge>
+                  <div className="flex items-center gap-2">
+                    {tracked.output.state === "zero-output" ? (
+                      <Badge variant="critical">zero output</Badge>
+                    ) : tracked.output.state === "quiet" ? (
+                      <Badge>quiet</Badge>
+                    ) : null}
+                    <Badge variant={HEALTH_VARIANT[tracked.health]}>{HEALTH_LABEL[tracked.health]}</Badge>
+                  </div>
                 ) : (
                   <Badge>not monitored</Badge>
                 )}
