@@ -74,6 +74,13 @@ export interface Source<TParams = unknown> {
 export interface WatermarkContext {
   /** Params that triggered this run */
   readonly params: Record<string, unknown>;
+  /**
+   * Watermark persisted by the previous completed run for this source.
+   * Undefined on the first run or when the previous run stored no watermark.
+   * Sources should accumulate against this instead of `run.watermark`, which
+   * belongs to the current run and is not persisted until after this call.
+   */
+  readonly previousWatermark: Record<string, unknown> | undefined;
   /** The run that just completed */
   readonly run: IngestRun;
   /**

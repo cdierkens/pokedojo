@@ -130,6 +130,35 @@ describe("limitless-tournaments source", () => {
     });
   });
 
+  describe("computeWatermark", () => {
+    it("accumulates processed ids from previous watermark and discovery metadata", async () => {
+      const source = makeLimitlessTournamentSource({ bqIngest: mockBqIngest });
+      const watermark = await Effect.runPromise(
+        source.computeWatermark!({
+          params: {},
+          previousWatermark: {
+            processedIds: ["100", "200"],
+            syncedAt: "2025-05-20T00:00:00Z",
+          },
+          run: {
+            completedAt: new Date("2025-05-21T00:00:00Z"),
+            errors: [],
+            id: "run-2",
+            itemsFailed: 0,
+            itemsProcessed: 1,
+            metadata: { discoveredIds: ["300"] },
+            source: "limitless-tournaments",
+            startedAt: new Date("2025-05-21T00:00:00Z"),
+            status: "completed",
+          },
+          succeededIds: ["300"],
+        }),
+      );
+
+      expect(watermark.processedIds).toEqual(["100", "200", "300"]);
+    });
+  });
+
   describe("work", () => {
     beforeEach(() => {
       vi.stubGlobal("fetch", vi.fn());

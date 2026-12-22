@@ -196,6 +196,44 @@ describe("youtube-creators-source", () => {
     });
   });
 
+  describe("computeWatermark", () => {
+    it("retains the alternating discovery union beyond the default 1,000-id cap", async () => {
+      const source = makeYouTubeCreatorsSource({
+        bqIngest: mockBq,
+        config,
+        transcript: mockTranscript,
+        youtube: mockYouTube,
+      });
+      const previousIds = Array.from({ length: 971 }, (_, i) => `prev-${String(i)}`);
+      const newIds = Array.from({ length: 632 }, (_, i) => `new-${String(i)}`);
+      const result = await Effect.runPromise(
+        source.computeWatermark!({
+          params: {},
+          previousWatermark: {
+            processedIds: previousIds,
+            syncedAt: "2026-12-20T12:00:00.000Z",
+          },
+          run: {
+            completedAt: new Date("2026-12-21T12:00:00.000Z"),
+            errors: [],
+            id: "run-2",
+            itemsFailed: 0,
+            itemsProcessed: 632,
+            source: "youtube-creators",
+            startedAt: new Date("2026-12-21T12:00:00.000Z"),
+            status: "completed",
+          },
+          succeededIds: newIds,
+        }),
+      );
+
+      expect(result.processedIds).toHaveLength(1603);
+      const processedIds = Array.isArray(result.processedIds) ? result.processedIds : [];
+      expect(processedIds[0]).toBe("prev-0");
+      expect(processedIds[1602]).toBe("new-631");
+    });
+  });
+
   describe("work", () => {
     it("fetches details + transcript and writes a community_video row", async () => {
       vi.mocked(mockYouTube.getVideoDetails).mockReturnValue(

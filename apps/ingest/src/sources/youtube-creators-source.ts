@@ -145,6 +145,9 @@ export const makeYouTubeCreatorsSource = (deps: {
       }),
 
     displayName: "YouTube",
+    // Alternating discovery sets observed at 971 and 627 ids (union 1,603)
+    // exceed the 1,000-id default and would evict ids for refetch.
+    maxWatermarkIds: 5000,
     name: "youtube-creators",
 
     work: (unit: WorkUnit, ctx: WorkContext): Effect.Effect<WorkResult, WorkError> =>

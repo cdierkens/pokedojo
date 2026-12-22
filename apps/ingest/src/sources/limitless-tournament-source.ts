@@ -47,14 +47,19 @@ export const makeLimitlessTournamentSource = (deps: {
   bqIngest: BigQueryIngest;
 }): Source => ({
   computeWatermark: (ctx: WatermarkContext) => {
-    const prevWatermark = ctx.run.watermark as LimitlessTournamentWatermark | undefined; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- opaque watermark from previous run
-    const discoveredIds = Array.isArray(ctx.run.metadata?.discoveredIds)
-      ? (ctx.run.metadata.discoveredIds as string[]) // eslint-disable-line @typescript-eslint/consistent-type-assertions -- array from getDiscoveryMetadata
+    const previousIds = Array.isArray(ctx.previousWatermark?.processedIds)
+      ? ctx.previousWatermark.processedIds.filter(
+          (id): id is string => typeof id === "string"
+        )
+      : [];
+    const rawDiscoveredIds = ctx.run.metadata?.discoveredIds;
+    const discoveredIds = Array.isArray(rawDiscoveredIds)
+      ? rawDiscoveredIds.filter((id): id is string => typeof id === "string")
       : [];
 
     return Effect.succeed({
       processedIds: [
-        ...(prevWatermark?.processedIds ?? []),
+        ...previousIds,
         ...discoveredIds,
       ],
       syncedAt: new Date().toISOString(),

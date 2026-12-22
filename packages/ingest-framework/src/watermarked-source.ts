@@ -116,7 +116,7 @@ export function createWatermarkedSource<TParams = unknown>(
 
   return {
     computeWatermark: (ctx: WatermarkContext) => {
-      const prevWatermark = readWatermark(ctx.run);
+      const prevWatermark = readWatermarkValue(ctx.previousWatermark);
       // Only watermark IDs that succeeded — failed IDs will be retried on
       // next discover. Prefer succeededIds from context (sourced from units
       // subcollection). Fall back to run.succeededIds for legacy docs written
@@ -126,7 +126,13 @@ export function createWatermarkedSource<TParams = unknown>(
           ? ctx.succeededIds
           : (ctx.run.succeededIds ?? []);
 
-      const merged = [...prevWatermark.processedIds, ...succeededIds];
+      const merged: string[] = [];
+      const seen = new Set<string>();
+      for (const id of [...prevWatermark.processedIds, ...succeededIds]) {
+        if (seen.has(id)) continue;
+        seen.add(id);
+        merged.push(id);
+      }
       // Cap: keep only the most recent IDs
       const capped = merged.length > maxIds ? merged.slice(-maxIds) : merged;
 
@@ -167,10 +173,13 @@ export function createWatermarkedSource<TParams = unknown>(
 // --- Helpers ---
 
 function readWatermark(run: IngestRun | null): StandardWatermark {
-  if (run?.watermark == null) {
+  return readWatermarkValue(run?.watermark);
+}
+
+function readWatermarkValue(wm: Record<string, unknown> | undefined): StandardWatermark {
+  if (wm == null) {
     return { processedIds: [], syncedAt: "" };
   }
-  const wm = run.watermark;
   // Support legacy field names (processedSlugs, processedVideoIds) for backward compat
   const raw = Array.isArray(wm.processedIds)
     ? wm.processedIds

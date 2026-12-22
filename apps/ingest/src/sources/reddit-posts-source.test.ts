@@ -213,6 +213,7 @@ describe("reddit-posts-source", () => {
       const watermark = await Effect.runPromise(
         source.computeWatermark!({
           params: {},
+          previousWatermark: { processedIds: ["old1"], syncedAt: "2024-01-01" },
           run: {
             completedAt: new Date(),
             errors: [],
@@ -223,7 +224,6 @@ describe("reddit-posts-source", () => {
             source: "reddit-posts",
             startedAt: new Date(),
             status: "completed",
-            watermark: { processedIds: ["old1"], syncedAt: "2024-01-01" },
           },
           succeededIds: ["abc123", "def456"],
         }),

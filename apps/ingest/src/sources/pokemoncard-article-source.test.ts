@@ -168,6 +168,7 @@ describe("makePokemonCardArticleSource", () => {
       const watermark = await Effect.runPromise(
         source.computeWatermark!({
           params: {},
+          previousWatermark: { processedIds: ["old-slug"], syncedAt: "2026-01-01" },
           run: {
             completedAt: new Date(),
             errors: [],
@@ -178,7 +179,6 @@ describe("makePokemonCardArticleSource", () => {
             source: "pokemoncard-articles",
             startedAt: new Date(),
             status: "completed",
-            watermark: { processedIds: ["old-slug"], syncedAt: "2026-01-01" },
           },
           succeededIds: ["pokemon-monthly-meta-report-may-2026", "tournament-results-euic-2026"],
         }),

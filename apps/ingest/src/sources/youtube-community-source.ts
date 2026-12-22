@@ -86,6 +86,24 @@ function parseDuration(iso: string): number {
   return hours * 3600 + minutes * 60 + seconds;
 }
 
+function readCommunityWatermark(
+  raw: Record<string, unknown> | undefined
+): CommunityWatermark | undefined {
+  if (raw == null) return undefined;
+  const discoveredVideos = Array.isArray(raw.discoveredVideos)
+    ? raw.discoveredVideos.flatMap((entry) => {
+        if (entry == null || typeof entry !== "object") return [];
+        const record: Record<string, unknown> = { ...entry };
+        return typeof record.discoveredAt === "string" &&
+          typeof record.videoId === "string"
+          ? [{ discoveredAt: record.discoveredAt, videoId: record.videoId }]
+          : [];
+      })
+    : [];
+  const syncedAt = typeof raw.syncedAt === "string" ? raw.syncedAt : "";
+  return { discoveredVideos, syncedAt };
+}
+
 /** Slugify a string for tags */
 function slugify(s: string): string {
   return s
@@ -103,7 +121,7 @@ export const makeYouTubeCommunitySource = (deps: {
   youtube: YouTubeApiClient;
 }): Source => ({
   computeWatermark: (ctx: WatermarkContext) => {
-    const prevWatermark = ctx.run.watermark as CommunityWatermark | undefined; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- opaque watermark
+    const prevWatermark = readCommunityWatermark(ctx.previousWatermark);
     const discoveredIds = Array.isArray(ctx.run.metadata?.discoveredIds)
       ? (ctx.run.metadata.discoveredIds as string[]) // eslint-disable-line @typescript-eslint/consistent-type-assertions -- array from getDiscoveryMetadata
       : [];
@@ -136,7 +154,7 @@ export const makeYouTubeCommunitySource = (deps: {
 
   discover: (ctx: DiscoverContext<unknown>) =>
     Effect.gen(function* () {
-      const watermark = ctx.lastRun?.watermark as CommunityWatermark | undefined; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- opaque watermark
+      const watermark = readCommunityWatermark(ctx.lastRun?.watermark);
 
       const seenIds = new Set<string>();
       const candidates: Record<string, unknown>[] = [];

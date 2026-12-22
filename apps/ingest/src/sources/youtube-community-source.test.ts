@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { YouTubeApiClient } from "../youtube/index.js";
@@ -125,6 +125,56 @@ describe("youtube-community-source", () => {
         })
         .filter((id): id is string => id !== null);
       expect(refreshVideoIds).toEqual(["refresh1"]);
+    });
+  });
+
+  describe("computeWatermark", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("accumulates videos from previous watermark and prunes entries older than the refresh window", async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-12-21T12:00:00.000Z"));
+      const source = makeYouTubeCommunitySource({
+        bqIngest: mockBq,
+        config,
+        transcript: mockTranscript,
+        youtube: mockYouTube,
+      });
+
+      const result = await Effect.runPromise(
+        source.computeWatermark!({
+          params: {},
+          previousWatermark: {
+            discoveredVideos: [
+              { discoveredAt: "2026-12-18T12:00:00.000Z", videoId: "retained" },
+              { discoveredAt: "2026-12-10T12:00:00.000Z", videoId: "expired" },
+              { discoveredAt: "2026-12-20T12:00:00.000Z", videoId: "rediscovered" },
+            ],
+            syncedAt: "2026-12-20T12:00:00.000Z",
+          },
+          run: {
+            completedAt: new Date("2026-12-21T12:00:00.000Z"),
+            errors: [],
+            id: "run-2",
+            itemsFailed: 0,
+            itemsProcessed: 1,
+            metadata: { discoveredIds: ["rediscovered", "fresh"] },
+            source: "youtube-community",
+            startedAt: new Date("2026-12-21T12:00:00.000Z"),
+            status: "completed",
+          },
+          succeededIds: ["batch-0"],
+        }),
+      );
+
+      expect(result.discoveredVideos).toEqual([
+        { discoveredAt: "2026-12-18T12:00:00.000Z", videoId: "retained" },
+        { discoveredAt: "2026-12-21T12:00:00.000Z", videoId: "rediscovered" },
+        { discoveredAt: "2026-12-21T12:00:00.000Z", videoId: "fresh" },
+      ]);
+      expect(result.syncedAt).toBe("2026-12-21T12:00:00.000Z");
     });
   });
 

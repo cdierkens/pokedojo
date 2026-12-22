@@ -56,10 +56,16 @@ export const makePokemonRulesSource = (deps: {
   llm?: GeminiServiceApi;
 }): Source => ({
   computeWatermark: (ctx: WatermarkContext) => {
-    const prevWatermark = ctx.run.watermark as PokemonRulesWatermark | undefined; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- opaque watermark from previous run
+    const rawHashes = ctx.previousWatermark?.contentHashes;
+    const contentHashes: Record<string, string> = {};
+    if (rawHashes != null && typeof rawHashes === "object" && !Array.isArray(rawHashes)) {
+      for (const [key, value] of Object.entries(rawHashes)) {
+        if (typeof value === "string") contentHashes[key] = value;
+      }
+    }
 
     return Effect.succeed({
-      contentHashes: prevWatermark?.contentHashes ?? {},
+      contentHashes,
       syncedAt: new Date().toISOString(),
     });
   },

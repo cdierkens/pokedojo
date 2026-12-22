@@ -257,6 +257,12 @@ describe("limitless-play-decklists", () => {
     const source = makeLimitlessPlayDecklistSource({ bqIngest });
     const result = await Effect.runPromise(source.computeWatermark!({
       params: {},
+      previousWatermark: {
+        completedTournamentIds: [
+          { date: "2026-09-19", id: "recent" },
+          { date: "2026-07-01", id: "old" },
+        ],
+      },
       run: {
         completedAt: new Date("2026-09-20T00:00:00Z"),
         errors: [],
@@ -267,12 +273,6 @@ describe("limitless-play-decklists", () => {
         source: "limitless-play-decklists",
         startedAt: new Date("2026-09-20T00:00:00Z"),
         status: "completed",
-        watermark: {
-          completedTournamentIds: [
-            { date: "2026-09-19", id: "recent" },
-            { date: "2026-07-01", id: "old" },
-          ],
-        },
       },
       succeededIds: ["6aad6f9ce905c1db687444f5:bubblekai"],
     }));
@@ -287,6 +287,7 @@ describe("limitless-play-decklists", () => {
     const source = makeLimitlessPlayDecklistSource({ bqIngest });
     const result = await Effect.runPromise(source.computeWatermark!({
       params: {},
+      previousWatermark: {},
       run: {
         completedAt: new Date("2026-09-20T00:00:00Z"),
         errors: ["Empty decklist aaa:p2"],
@@ -297,12 +298,53 @@ describe("limitless-play-decklists", () => {
         source: "limitless-play-decklists",
         startedAt: new Date("2026-09-20T00:00:00Z"),
         status: "completed_with_errors",
-        watermark: {},
       },
       succeededIds: ["aaa:p1", "bbb:p1"],
     }));
 
     expect(result.completedTournamentIds).toEqual([{ date: "2026-09-20", id: "bbb" }]);
+  });
+
+  it("accumulates completed tournament IDs across consecutive runs", async () => {
+    const source = makeLimitlessPlayDecklistSource({ bqIngest });
+    const first = await Effect.runPromise(source.computeWatermark!({
+      params: {},
+      previousWatermark: undefined,
+      run: {
+        completedAt: new Date("2026-09-19T00:00:00Z"),
+        errors: [],
+        id: "run-1",
+        itemsFailed: 0,
+        itemsProcessed: 1,
+        metadata: { discoveredIds: ["aaa:p1"] },
+        source: "limitless-play-decklists",
+        startedAt: new Date("2026-09-19T00:00:00Z"),
+        status: "completed",
+      },
+      succeededIds: ["aaa:p1"],
+    }));
+
+    const second = await Effect.runPromise(source.computeWatermark!({
+      params: {},
+      previousWatermark: first,
+      run: {
+        completedAt: new Date("2026-09-20T00:00:00Z"),
+        errors: [],
+        id: "run-2",
+        itemsFailed: 0,
+        itemsProcessed: 1,
+        metadata: { discoveredIds: ["bbb:p1"] },
+        source: "limitless-play-decklists",
+        startedAt: new Date("2026-09-20T00:00:00Z"),
+        status: "completed",
+      },
+      succeededIds: ["bbb:p1"],
+    }));
+
+    expect(second.completedTournamentIds).toEqual([
+      { date: "2026-09-19", id: "aaa" },
+      { date: "2026-09-20", id: "bbb" },
+    ]);
   });
 
   describe("discovery de-duplication", () => {

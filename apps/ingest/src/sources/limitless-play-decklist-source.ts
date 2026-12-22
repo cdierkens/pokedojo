@@ -262,14 +262,18 @@ export const makeLimitlessPlayDecklistSource = (deps: {
 
   return {
       ...source,
-      computeWatermark: (ctx: WatermarkContext) => Effect.succeed(computeCompletedTournamentWatermark(ctx.run, ctx.succeededIds)),
+      computeWatermark: (ctx: WatermarkContext) => Effect.succeed(computeCompletedTournamentWatermark(ctx.run, ctx.succeededIds, ctx.previousWatermark)),
   };
 };
 
-function computeCompletedTournamentWatermark(run: IngestRun, succeededIds: readonly string[]): Record<string, unknown> {
+function computeCompletedTournamentWatermark(
+  run: IngestRun,
+  succeededIds: readonly string[],
+  previousWatermark: Record<string, unknown> | undefined
+): Record<string, unknown> {
   const now = run.completedAt ?? new Date();
   const cutoff = new Date(now.getTime() - 35 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const previous = (readWatermark(run).completedTournamentIds ?? []).filter((entry) => entry.date >= cutoff);
+  const previous = (readWatermarkValue(previousWatermark).completedTournamentIds ?? []).filter((entry) => entry.date >= cutoff);
   const byId = new Map(previous.map((entry) => [entry.id, entry]));
   const today = now.toISOString().slice(0, 10);
   // A tournament is complete only when every list discovered for it succeeded;
@@ -381,8 +385,12 @@ function readTournamentMetadata(unit: WorkUnit): PlayTournamentMetadata {
 
 
 function readWatermark(run: IngestRun | null): LimitlessPlayWatermark {
-  if (run?.watermark == null) return {};
-  const raw = run.watermark.completedTournamentIds;
+  return readWatermarkValue(run?.watermark);
+}
+
+function readWatermarkValue(watermark: Record<string, unknown> | undefined): LimitlessPlayWatermark {
+  if (watermark == null) return {};
+  const raw = watermark.completedTournamentIds;
   if (!Array.isArray(raw)) return {};
   return {
     completedTournamentIds: raw.flatMap((entry): CompletedTournamentWatermarkEntry[] => {
