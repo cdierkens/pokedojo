@@ -7,10 +7,16 @@ import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
 import type { NewsletterItem } from "../adapters/newsletter-item.js";
-import type { RankedStory, StoryCluster } from "./types.js";
+import type { NewsletterEdition, RankedStory, StoryCluster } from "./types.js";
 
 import { makeTestGeminiService } from "./gemini.test.js";
-import { selectTopSources, sourceLabel, writeEdition } from "./write.js";
+import {
+  selectSourcesForEdition,
+  selectTopSources,
+  sourceLabel,
+  validateEditionSourceMix,
+  writeEdition,
+} from "./write.js";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -326,5 +332,418 @@ describe("selectTopSources", () => {
     expect(result[0].url).toBe("https://youtube.com/watch?v=111");
     expect(result[1].url).toBe("https://youtube.com/watch?v=222");
     expect(result[2].url).toBe("https://youtube.com/watch?v=333");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Edition-level source mix enforcement
+// ---------------------------------------------------------------------------
+
+describe("selectSourcesForEdition", () => {
+  it("caps a YouTube-heavy pool at 40% and keeps written sources", () => {
+    const items: NewsletterItem[] = [
+      makeItem({ source: "youtube", sourceLabel: "Creator A (YouTube)", title: "Video A", url: "https://youtube.com/watch?v=a" }),
+      makeItem({ source: "youtube", sourceLabel: "Creator B (YouTube)", title: "Video B", url: "https://youtube.com/watch?v=b" }),
+      makeItem({ source: "youtube", sourceLabel: "Creator C (YouTube)", title: "Video C", url: "https://youtube.com/watch?v=c" }),
+      makeItem({ source: "reddit", sourceLabel: "r/pkmntcg", title: "Thread", url: "https://reddit.com/r/pkmntcg/x" }),
+      makeItem({ source: "tcgplayer", sourceLabel: "TCGPlayer", title: "Guide", url: "https://tcgplayer.com/content/guide" }),
+    ];
+
+    const result = selectSourcesForEdition([
+      {
+        clusterId: "story-1",
+        items,
+        llmRanked: items.slice(0, 3).map((item) => ({ reason: "LLM pick", url: item.url })),
+        pinnedUrls: [],
+      },
+    ]);
+
+    const sources = result.stories[0]?.sources ?? [];
+    expect(sources.length).toBeLessThan(5);
+    const youtubeCount = sources.filter((source) => source.url.includes("youtube.com")).length;
+    expect(youtubeCount * 5).toBeLessThanOrEqual(sources.length * 2);
+    expect(sources.some((source) => source.label === "TCGPlayer")).toBe(true);
+    expect(sources.some((source) => source.label === "r/pkmntcg")).toBe(true);
+    expect(result.allowedOverage.youtube).toBe(false);
+  });
+
+  it("prefers an underrepresented boosted written source", () => {
+    const items: NewsletterItem[] = [
+      makeItem({ source: "youtube", sourceLabel: "Creator A (YouTube)", title: "Video", url: "https://youtube.com/watch?v=a" }),
+      makeItem({ source: "reddit", sourceLabel: "r/pkmntcg", title: "Thread", url: "https://reddit.com/r/pkmntcg/x" }),
+      makeItem({ source: "pokebeach", sourceLabel: "PokéBeach", title: "PokéBeach", url: "https://pokebeach.com/x" }),
+      makeItem({ source: "pokegym", sourceLabel: "PokeGym", title: "PokeGym", url: "https://pokegym.net/x" }),
+      makeItem({ source: "rss", sourceLabel: "RSS", title: "RSS", url: "https://example.substack.com/x" }),
+      makeItem({ source: "tcgplayer", sourceLabel: "TCGPlayer", title: "Guide", url: "https://tcgplayer.com/content/guide" }),
+    ];
+
+    const result = selectSourcesForEdition([
+      {
+        clusterId: "story-1",
+        items,
+        llmRanked: items.slice(0, 5).map((item) => ({ reason: "LLM pick", url: item.url })),
+        pinnedUrls: [],
+      },
+    ]);
+
+    const sources = result.stories[0]?.sources ?? [];
+    expect(sources.some((source) => source.label === "TCGPlayer")).toBe(true);
+  });
+
+  it("preserves pinned highlights in order and counts them toward the cap", () => {
+    const items: NewsletterItem[] = [
+      makeItem({ source: "youtube", sourceLabel: "Creator A (YouTube)", title: "Pinned", url: "https://youtube.com/watch?v=pinned" }),
+      makeItem({ source: "youtube", sourceLabel: "Creator B (YouTube)", title: "Video B", url: "https://youtube.com/watch?v=b" }),
+      makeItem({ source: "youtube", sourceLabel: "Creator C (YouTube)", title: "Video C", url: "https://youtube.com/watch?v=c" }),
+      makeItem({ source: "reddit", sourceLabel: "r/pkmntcg", title: "Thread", url: "https://reddit.com/r/pkmntcg/x" }),
+      makeItem({ source: "tcgplayer", sourceLabel: "TCGPlayer", title: "Guide", url: "https://tcgplayer.com/x" }),
+    ];
+
+    const result = selectSourcesForEdition([
+      {
+        clusterId: "story-1",
+        items,
+        llmRanked: items.slice(1).map((item) => ({ reason: "LLM pick", url: item.url })),
+        pinnedUrls: ["https://youtube.com/watch?v=pinned"],
+      },
+    ]);
+
+    const sources = result.stories[0]?.sources ?? [];
+    expect(sources[0]?.url).toBe("https://youtube.com/watch?v=pinned");
+    const youtubeCount = sources.filter((source) => source.url.includes("youtube.com")).length;
+    expect(youtubeCount * 5).toBeLessThanOrEqual(sources.length * 2);
+    expect(sources.some((source) => source.label === "TCGPlayer")).toBe(true);
+    expect(sources.some((source) => source.label === "r/pkmntcg")).toBe(true);
+  });
+
+  it("preserves pinned highlights even when pins alone exceed the cap", () => {
+    const items: NewsletterItem[] = [
+      makeItem({ source: "youtube", sourceLabel: "Creator A (YouTube)", title: "Pinned 1", url: "https://youtube.com/watch?v=1" }),
+      makeItem({ source: "youtube", sourceLabel: "Creator B (YouTube)", title: "Pinned 2", url: "https://youtube.com/watch?v=2" }),
+      makeItem({ source: "youtube", sourceLabel: "Creator C (YouTube)", title: "Pinned 3", url: "https://youtube.com/watch?v=3" }),
+      makeItem({ source: "reddit", sourceLabel: "r/pkmntcg", title: "Thread", url: "https://reddit.com/r/pkmntcg/x" }),
+    ];
+
+    const result = selectSourcesForEdition([
+      {
+        clusterId: "story-1",
+        items,
+        llmRanked: undefined,
+        pinnedUrls: [
+          "https://youtube.com/watch?v=1",
+          "https://youtube.com/watch?v=2",
+          "https://youtube.com/watch?v=3",
+        ],
+      },
+    ]);
+
+    const sources = result.stories[0]?.sources ?? [];
+    expect(sources.slice(0, 3).map((source) => source.url)).toEqual([
+      "https://youtube.com/watch?v=1",
+      "https://youtube.com/watch?v=2",
+      "https://youtube.com/watch?v=3",
+    ]);
+    expect(result.allowedOverage.youtube).toBe(true);
+    expect(result.warnings.length).toBeGreaterThan(0);
+  });
+
+  it("allows a YouTube-only pool with a warning instead of failing", () => {
+    const items: NewsletterItem[] = [
+      makeItem({ source: "youtube", sourceLabel: "Creator A (YouTube)", title: "Video A", url: "https://youtube.com/watch?v=a" }),
+      makeItem({ source: "youtube", sourceLabel: "Creator B (YouTube)", title: "Video B", url: "https://youtube.com/watch?v=b" }),
+      makeItem({ source: "youtube", sourceLabel: "Creator C (YouTube)", title: "Video C", url: "https://youtube.com/watch?v=c" }),
+    ];
+
+    const result = selectSourcesForEdition([
+      { clusterId: "story-1", items, llmRanked: undefined, pinnedUrls: [] },
+    ]);
+
+    expect(result.stories[0]?.sources).toHaveLength(3);
+    expect(result.allowedOverage.youtube).toBe(true);
+    expect(result.warnings.length).toBeGreaterThan(0);
+  });
+
+  it("enforces the creator limit across stories including pinned highlights", () => {
+    const story1Items: NewsletterItem[] = [
+      makeItem({ source: "youtube", sourceLabel: "Creator A (YouTube)", title: "Pinned A", url: "https://youtube.com/watch?v=pin" }),
+      makeItem({ source: "reddit", sourceLabel: "r/pkmntcg", title: "Thread 1", url: "https://reddit.com/1" }),
+      makeItem({ source: "tcgplayer", sourceLabel: "TCGPlayer", title: "Guide 1", url: "https://tcgplayer.com/1" }),
+    ];
+    const story2Items: NewsletterItem[] = [
+      makeItem({ source: "youtube", sourceLabel: "Creator A (YouTube)", title: "Video A2", url: "https://youtube.com/watch?v=a2" }),
+      makeItem({ source: "youtube", sourceLabel: "Creator A (YouTube)", title: "Video A3", url: "https://youtube.com/watch?v=a3" }),
+      makeItem({ source: "youtube", sourceLabel: "Creator B (YouTube)", title: "Video B", url: "https://youtube.com/watch?v=b" }),
+      makeItem({ source: "youtube", sourceLabel: "Creator B (YouTube)", title: "Video B2", url: "https://youtube.com/watch?v=b2" }),
+      makeItem({ source: "tcgplayer", sourceLabel: "TCGPlayer", title: "Guide 2", url: "https://tcgplayer.com/2" }),
+      makeItem({ source: "pokebeach", sourceLabel: "PokéBeach", title: "Article", url: "https://pokebeach.com/2" }),
+    ];
+
+    const result = selectSourcesForEdition([
+      {
+        clusterId: "story-1",
+        items: story1Items,
+        llmRanked: undefined,
+        pinnedUrls: ["https://youtube.com/watch?v=pin"],
+      },
+      {
+        clusterId: "story-2",
+        items: story2Items,
+        llmRanked: story2Items.slice(0, 3).map((item) => ({ reason: "LLM pick", url: item.url })),
+        pinnedUrls: [],
+      },
+    ]);
+
+    const allSources = result.stories.flatMap((story) => story.sources);
+    const creatorACount = allSources.filter((source) => source.label === "Creator A (YouTube)").length;
+    expect(creatorACount).toBeLessThanOrEqual(2);
+    expect(result.stories[0]?.sources[0]?.url).toBe("https://youtube.com/watch?v=pin");
+  });
+
+  it("allows creator overage only when no alternative creator exists", () => {
+    const items: NewsletterItem[] = [
+      makeItem({ source: "youtube", sourceLabel: "Creator A (YouTube)", title: "Video 1", url: "https://youtube.com/watch?v=1" }),
+      makeItem({ source: "youtube", sourceLabel: "Creator A (YouTube)", title: "Video 2", url: "https://youtube.com/watch?v=2" }),
+      makeItem({ source: "youtube", sourceLabel: "Creator A (YouTube)", title: "Video 3", url: "https://youtube.com/watch?v=3" }),
+    ];
+
+    const result = selectSourcesForEdition([
+      { clusterId: "story-1", items, llmRanked: undefined, pinnedUrls: [] },
+    ]);
+
+    expect(result.stories[0]?.sources).toHaveLength(3);
+    expect(result.allowedOverage.creators).toContain("Creator A (YouTube)");
+    expect(result.warnings.length).toBeGreaterThan(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// validateEditionSourceMix
+// ---------------------------------------------------------------------------
+
+function makeEditionWithSources(
+  sources: readonly { label: string; url: string }[],
+): NewsletterEdition {
+  return {
+    generatedAt: "2026-12-21T00:00:00.000Z",
+    id: "2026-12-21",
+    intro: "Test edition",
+    sections: [
+      {
+        category: "news",
+        emoji: "📰",
+        stories: [
+          {
+            blurb: "Test blurb",
+            headline: "Test headline",
+            sources: sources.map((source) => ({
+              label: source.label,
+              title: source.label,
+              url: source.url,
+            })),
+          },
+        ],
+      },
+    ],
+  };
+}
+
+describe("validateEditionSourceMix", () => {
+  it("reports a YouTube cap violation when overage is not allowed", () => {
+    const edition = makeEditionWithSources([
+      { label: "Creator A (YouTube)", url: "https://youtube.com/watch?v=a" },
+      { label: "Creator B (YouTube)", url: "https://youtube.com/watch?v=b" },
+      { label: "r/pkmntcg", url: "https://reddit.com/r/pkmntcg/x" },
+    ]);
+
+    const violations = validateEditionSourceMix(edition);
+    expect(violations.some((violation) => violation.kind === "youtube-cap")).toBe(true);
+    expect(
+      validateEditionSourceMix(edition, { allowYouTubeOverage: true }),
+    ).toHaveLength(0);
+  });
+
+  it("reports a creator limit violation when overage is not allowed", () => {
+    const edition = makeEditionWithSources([
+      { label: "TCGPlayer", url: "https://tcgplayer.com/1" },
+      { label: "TCGPlayer", url: "https://tcgplayer.com/2" },
+      { label: "TCGPlayer", url: "https://tcgplayer.com/3" },
+    ]);
+
+    const violations = validateEditionSourceMix(edition);
+    expect(violations.some((violation) => violation.kind === "creator-limit")).toBe(true);
+    expect(
+      validateEditionSourceMix(edition, { allowCreatorOverage: ["TCGPlayer"] }),
+    ).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// writeEdition source mix integration
+// ---------------------------------------------------------------------------
+
+describe("writeEdition source mix", () => {
+  it("corrects a YouTube-heavy fixture selection and includes a written source", async () => {
+    const items: NewsletterItem[] = [
+      makeItem({ source: "youtube", sourceLabel: "Creator A (YouTube)", title: "Video A", url: "https://youtube.com/watch?v=a" }),
+      makeItem({ source: "youtube", sourceLabel: "Creator B (YouTube)", title: "Video B", url: "https://youtube.com/watch?v=b" }),
+      makeItem({ source: "youtube", sourceLabel: "Creator C (YouTube)", title: "Video C", url: "https://youtube.com/watch?v=c" }),
+      makeItem({ source: "reddit", sourceLabel: "r/pkmntcg", title: "Thread", url: "https://reddit.com/r/pkmntcg/x" }),
+      makeItem({ source: "tcgplayer", sourceLabel: "TCGPlayer", title: "Guide", url: "https://tcgplayer.com/content/guide" }),
+    ];
+    const clusters: StoryCluster[] = [
+      {
+        category: "news",
+        id: "story-1",
+        itemIndices: [0, 1, 2, 3, 4],
+        signals: { recencyHours: 1, sourceCount: 5 },
+        topic: "Story 1",
+      },
+    ];
+    const ranked: RankedStory[] = [
+      { clusterId: "story-1", rank: 1, reason: "Top story" },
+    ];
+    const llmResponse = {
+      intro: "Intro",
+      sections: [
+        {
+          category: "news",
+          emoji: "📰",
+          stories: [
+            {
+              blurb: "Blurb",
+              clusterId: "story-1",
+              headline: "Headline",
+            },
+          ],
+        },
+      ],
+    };
+    const sourceSelectResponse = {
+      picks: [
+        {
+          clusterId: "story-1",
+          sources: items.slice(0, 3).map((item) => ({ reason: "LLM pick", url: item.url })),
+        },
+      ],
+    };
+    const layer = makeTestGeminiService([llmResponse, sourceSelectResponse]);
+
+    const result = await Effect.runPromise(
+      writeEdition(ranked, clusters, items).pipe(Effect.provide(layer)),
+    );
+
+    const sources = result.sections[0]?.stories[0]?.sources ?? [];
+    expect(sources.length).toBeGreaterThan(0);
+    const youtubeCount = sources.filter((source) => source.url.includes("youtube.com")).length;
+    expect(youtubeCount * 5).toBeLessThanOrEqual(sources.length * 2);
+    expect(sources.some((source) => source.label === "TCGPlayer")).toBe(true);
+  });
+
+  it("passes through a YouTube-only fixture with a warning", async () => {
+    const items: NewsletterItem[] = [
+      makeItem({ source: "youtube", sourceLabel: "Creator A (YouTube)", title: "Video A", url: "https://youtube.com/watch?v=a" }),
+      makeItem({ source: "youtube", sourceLabel: "Creator B (YouTube)", title: "Video B", url: "https://youtube.com/watch?v=b" }),
+      makeItem({ source: "youtube", sourceLabel: "Creator C (YouTube)", title: "Video C", url: "https://youtube.com/watch?v=c" }),
+    ];
+    const clusters: StoryCluster[] = [
+      {
+        category: "news",
+        id: "story-1",
+        itemIndices: [0, 1, 2],
+        signals: { recencyHours: 1, sourceCount: 3 },
+        topic: "Story 1",
+      },
+    ];
+    const ranked: RankedStory[] = [
+      { clusterId: "story-1", rank: 1, reason: "Top story" },
+    ];
+    const llmResponse = {
+      intro: "Intro",
+      sections: [
+        {
+          category: "news",
+          emoji: "📰",
+          stories: [
+            {
+              blurb: "Blurb",
+              clusterId: "story-1",
+              headline: "Headline",
+            },
+          ],
+        },
+      ],
+    };
+    const sourceSelectResponse = {
+      picks: [
+        {
+          clusterId: "story-1",
+          sources: items.map((item) => ({ reason: "LLM pick", url: item.url })),
+        },
+      ],
+    };
+    const layer = makeTestGeminiService([llmResponse, sourceSelectResponse]);
+
+    const result = await Effect.runPromise(
+      writeEdition(ranked, clusters, items).pipe(Effect.provide(layer)),
+    );
+
+    expect(result.sections[0]?.stories[0]?.sources).toHaveLength(3);
+  });
+
+  it("preserves pinned highlights through source mix enforcement", async () => {
+    const items: NewsletterItem[] = [
+      makeItem({ source: "youtube", sourceLabel: "Creator A (YouTube)", title: "Pinned", url: "https://youtube.com/watch?v=pinned" }),
+      makeItem({ source: "youtube", sourceLabel: "Creator B (YouTube)", title: "Video B", url: "https://youtube.com/watch?v=b" }),
+      makeItem({ source: "reddit", sourceLabel: "r/pkmntcg", title: "Thread", url: "https://reddit.com/r/pkmntcg/x" }),
+      makeItem({ source: "tcgplayer", sourceLabel: "TCGPlayer", title: "Guide", url: "https://tcgplayer.com/x" }),
+    ];
+    const clusters: StoryCluster[] = [
+      {
+        category: "news",
+        id: "story-1",
+        itemIndices: [0, 1, 2, 3],
+        signals: { recencyHours: 1, sourceCount: 4 },
+        topic: "Story 1",
+      },
+    ];
+    const ranked: RankedStory[] = [
+      { clusterId: "story-1", rank: 1, reason: "Top story" },
+    ];
+    const llmResponse = {
+      intro: "Intro",
+      sections: [
+        {
+          category: "news",
+          emoji: "📰",
+          stories: [
+            {
+              blurb: "Blurb",
+              clusterId: "story-1",
+              headline: "Headline",
+              highlights: [
+                { reason: "Editor pick", url: "https://youtube.com/watch?v=pinned" },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const sourceSelectResponse = {
+      picks: [
+        {
+          clusterId: "story-1",
+          sources: items.map((item) => ({ reason: "LLM pick", url: item.url })),
+        },
+      ],
+    };
+    const layer = makeTestGeminiService([llmResponse, sourceSelectResponse]);
+
+    const result = await Effect.runPromise(
+      writeEdition(ranked, clusters, items).pipe(Effect.provide(layer)),
+    );
+
+    const story = result.sections[0]?.stories[0];
+    expect(story?.sources[0]?.url).toBe("https://youtube.com/watch?v=pinned");
+    expect(story?.highlights?.[0]?.url).toBe("https://youtube.com/watch?v=pinned");
   });
 });

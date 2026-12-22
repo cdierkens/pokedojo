@@ -5,11 +5,11 @@
  * with their source items and produces the final NewsletterEdition with
  * punchy headlines, 2-3 sentence blurbs, and source links.
  */
-import { Effect, Schema } from "effect";
+import { Data, Effect, Schema } from "effect";
 
 import type { NewsletterItem } from "../adapters/newsletter-item.js";
 import type { CreatorAppearance } from "../editions/creator-history.js";
-import type { GeminiRankedSource, NewsletterEdition, RankedStory, StoryCluster } from "./types.js";
+import type { GeminiRankedSource, NewsletterEdition, RankedStory, StoryCluster, StorySource } from "./types.js";
 
 import { GeminiApiError, GeminiAuthError, GeminiParseError, GeminiService } from "./gemini.js";
 import { GeminiWriteResponseSchema, SECTION_META } from "./types.js";
@@ -142,14 +142,155 @@ export function sourceLabel(source: string): string {
 // ---------------------------------------------------------------------------
 
 const MAX_SOURCES = 5;
+const MAX_CREATOR_LINKS = 2;
+const YOUTUBE_CAP_NUMERATOR = 2;
+const YOUTUBE_CAP_DENOMINATOR = 5;
+const WRITTEN_SOURCE_PRIORITY: ReadonlySet<string> = new Set([
+  "limitless",
+  "pokemon.com",
+  "pokemoncard",
+  "tcgplayer",
+]);
+
+export interface EditionSourceSelectionResult {
+  readonly allowedOverage: SourceSelectionAllowedOverage;
+  readonly stories: readonly SourceSelectionStoryResult[];
+  readonly warnings: readonly string[];
+}
+
+export interface SourceMixViolation {
+  readonly actual: number;
+  readonly kind: "creator-limit" | "youtube-cap";
+  readonly limit: number;
+  readonly message: string;
+  readonly subject: string;
+}
+
+export interface SourceSelectionAllowedOverage {
+  readonly creators: readonly string[];
+  readonly youtube: boolean;
+}
+
+export interface SourceSelectionStoryInput {
+  readonly clusterId: string;
+  readonly items: readonly NewsletterItem[];
+  readonly llmRanked?: readonly GeminiRankedSource[];
+  readonly pinnedUrls?: readonly string[];
+}
+
+export interface SourceSelectionStoryResult {
+  readonly clusterId: string;
+  readonly sources: readonly StorySource[];
+}
+
+export interface ValidateSourceMixOptions {
+  readonly allowCreatorOverage?: readonly string[];
+  readonly allowYouTubeOverage?: boolean;
+}
 
 export interface WriteEditionOptions {
   readonly creatorHistory?: readonly CreatorAppearance[];
 }
 
+interface EditionStats {
+  readonly creatorCounts: ReadonlyMap<string, number>;
+  readonly total: number;
+  readonly youtube: number;
+}
+
 // ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
+
+interface SelectedSource {
+  allowCreatorOverage: boolean;
+  readonly item: NewsletterItem;
+  readonly label: string;
+  readonly pinned: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Edition-level source mix enforcement
+// ---------------------------------------------------------------------------
+
+interface StorySelectionState {
+  readonly clusterId: string;
+  readonly orderedCandidates: readonly NewsletterItem[];
+  selected: SelectedSource[];
+}
+
+export class SourceMixError extends Data.TaggedError("SourceMixError")<{
+  readonly message: string;
+  readonly totalLinks: number;
+  readonly violations: readonly string[];
+  readonly youtubeLinks: number;
+}> {}
+
+export function selectSourcesForEdition(
+  inputs: readonly SourceSelectionStoryInput[],
+): EditionSourceSelectionResult {
+  const states: StorySelectionState[] = inputs.map((input) => {
+    const validItems = input.items.filter(isValidUrlItem);
+    const itemsByUrl = new Map(validItems.map((item) => [item.url.toLowerCase(), item]));
+    const resolvedPins = resolvePinnedUrls(input.pinnedUrls, itemsByUrl);
+    const pinnedUrls = new Set(resolvedPins.map((url) => url.toLowerCase()));
+    const baseSources = selectTopSources(input.llmRanked, input.items, resolvedPins);
+    const selected: SelectedSource[] = [];
+
+    for (const source of baseSources) {
+      const item = itemsByUrl.get(source.url.toLowerCase());
+      if (item) {
+        selected.push(selectedFromItem(item, pinnedUrls.has(item.url.toLowerCase())));
+      }
+    }
+
+    return {
+      clusterId: input.clusterId,
+      orderedCandidates: buildOrderedCandidates(input.llmRanked, validItems),
+      selected,
+    };
+  });
+
+  applyWrittenPreference(states);
+  enforceCreatorLimit(states);
+  enforceYouTubeCap(states);
+
+  const finalStats = computeEditionStats(states);
+  const warnings: string[] = [];
+  const allowedCreators: string[] = [];
+
+  for (const [label, count] of finalStats.creatorCounts.entries()) {
+    if (count > MAX_CREATOR_LINKS) {
+      allowedCreators.push(label);
+      warnings.push(
+        `Creator "${label}" appears ${String(count)} times (limit ${String(MAX_CREATOR_LINKS)}); no eligible alternative available.`,
+      );
+    }
+  }
+
+  const allowedYouTube = youtubeExceedsCap(finalStats.total, finalStats.youtube);
+  if (allowedYouTube) {
+    warnings.push(
+      `YouTube is ${String(finalStats.youtube)} of ${String(finalStats.total)} links (40% cap); no non-YouTube alternative or pinned highlights force overage.`,
+    );
+  }
+
+  return {
+    allowedOverage: {
+      creators: allowedCreators,
+      youtube: allowedYouTube,
+    },
+    stories: states.map((story) => ({
+      clusterId: story.clusterId,
+      sources: story.selected.map((source) => ({
+        label: source.label,
+        title: source.item.title,
+        url: source.item.url,
+      })),
+    })),
+    warnings,
+  };
+}
 
 /**
  * Pick up to MAX_SOURCES items, enforcing pinned-first ordering and platform diversity:
@@ -237,6 +378,317 @@ export function selectTopSources(
   return result;
 }
 
+export function validateEditionSourceMix(
+  edition: NewsletterEdition,
+  options: ValidateSourceMixOptions = {},
+): readonly SourceMixViolation[] {
+  const stats = editionStatsFromStories(edition);
+  const violations: SourceMixViolation[] = [];
+
+  if (youtubeExceedsCap(stats.total, stats.youtube) && !options.allowYouTubeOverage) {
+    violations.push({
+      actual: stats.total === 0 ? 0 : Math.round((stats.youtube / stats.total) * 100),
+      kind: "youtube-cap",
+      limit: (YOUTUBE_CAP_NUMERATOR / YOUTUBE_CAP_DENOMINATOR) * 100,
+      message: `YouTube links (${String(stats.youtube)}/${String(stats.total)}) exceed the 40% cap.`,
+      subject: "YouTube",
+    });
+  }
+
+  const allowedCreators = new Set(options.allowCreatorOverage ?? []);
+  for (const [label, count] of stats.creatorCounts.entries()) {
+    if (count > MAX_CREATOR_LINKS && !allowedCreators.has(label)) {
+      violations.push({
+        actual: count,
+        kind: "creator-limit",
+        limit: MAX_CREATOR_LINKS,
+        message: `Creator "${label}" appears ${String(count)} times (limit ${String(MAX_CREATOR_LINKS)}).`,
+        subject: label,
+      });
+    }
+  }
+
+  return violations;
+}
+
+function applyWrittenPreference(states: readonly StorySelectionState[]): void {
+  for (const story of states) {
+    for (let step = 0; step < MAX_SOURCES; step += 1) {
+      const targetIndex = findWrittenTargetIndex(story);
+      if (targetIndex < 0) break;
+      const target = story.selected[targetIndex];
+      if (!target) break;
+      const { creatorCounts } = computeEditionStats(states);
+      const replacement = findReplacementCandidate(story, creatorCounts, target.label, {
+        requireBoostedWritten: true,
+      });
+      if (!replacement) break;
+      story.selected[targetIndex] = selectedFromItem(replacement, false);
+    }
+  }
+}
+
+function buildOrderedCandidates(
+  llmRanked: readonly GeminiRankedSource[] | undefined,
+  validItems: readonly NewsletterItem[],
+): NewsletterItem[] {
+  const itemsByUrl = new Map(validItems.map((item) => [item.url.toLowerCase(), item]));
+  const ordered: NewsletterItem[] = [];
+  const seen = new Set<string>();
+
+  if (llmRanked && llmRanked.length > 0) {
+    for (const ranked of llmRanked) {
+      if (!ranked.url) continue;
+      const url = ranked.url.toLowerCase();
+      const item = itemsByUrl.get(url);
+      if (item && !seen.has(url)) {
+        ordered.push(item);
+        seen.add(url);
+      }
+    }
+  }
+
+  for (const item of validItems) {
+    const url = item.url.toLowerCase();
+    if (!seen.has(url)) {
+      ordered.push(item);
+      seen.add(url);
+    }
+  }
+
+  return ordered;
+}
+
+function candidateWithinCreatorLimit(
+  item: NewsletterItem,
+  creatorCounts: ReadonlyMap<string, number>,
+  removingLabel: string,
+): boolean {
+  const label = itemLabel(item);
+  const current = creatorCounts.get(label) ?? 0;
+  const effectiveCount = label === removingLabel ? current - 1 : current;
+  return effectiveCount < MAX_CREATOR_LINKS;
+}
+
+function computeEditionStats(states: readonly StorySelectionState[]): EditionStats {
+  let total = 0;
+  let youtube = 0;
+  const creatorCounts = new Map<string, number>();
+
+  for (const story of states) {
+    for (const source of story.selected) {
+      total += 1;
+      if (isYouTubeItem(source.item)) youtube += 1;
+      creatorCounts.set(source.label, (creatorCounts.get(source.label) ?? 0) + 1);
+    }
+  }
+
+  return { creatorCounts, total, youtube };
+}
+
+function dropOneYouTube(states: readonly StorySelectionState[]): boolean {
+  for (let storyIndex = states.length - 1; storyIndex >= 0; storyIndex -= 1) {
+    const story = states[storyIndex];
+    if (!story) continue;
+    for (let index = story.selected.length - 1; index >= 0; index -= 1) {
+      const source = story.selected[index];
+      if (!source || source.pinned || !isYouTubeItem(source.item)) continue;
+      story.selected.splice(index, 1);
+      return true;
+    }
+  }
+  return false;
+}
+
+function editionStatsFromStories(edition: NewsletterEdition): EditionStats {
+  let total = 0;
+  let youtube = 0;
+  const creatorCounts = new Map<string, number>();
+
+  for (const section of edition.sections) {
+    for (const story of section.stories) {
+      for (const source of story.sources) {
+        total += 1;
+        if (isYouTubeStorySource(source)) youtube += 1;
+        creatorCounts.set(source.label, (creatorCounts.get(source.label) ?? 0) + 1);
+      }
+    }
+  }
+
+  return { creatorCounts, total, youtube };
+}
+
+function enforceCreatorLimit(states: readonly StorySelectionState[]): void {
+  const maxIterations = states.reduce((sum, story) => sum + story.selected.length, 0) * 4 + 16;
+  for (let iteration = 0; iteration < maxIterations; iteration += 1) {
+    const { creatorCounts } = computeEditionStats(states);
+    let targetStory: StorySelectionState | undefined;
+    let targetIndex = -1;
+
+    for (let storyIndex = states.length - 1; storyIndex >= 0; storyIndex -= 1) {
+      const story = states[storyIndex];
+      if (!story) continue;
+      for (let index = story.selected.length - 1; index >= 0; index -= 1) {
+        const source = story.selected[index];
+        if (!source || source.pinned || source.allowCreatorOverage) continue;
+        if ((creatorCounts.get(source.label) ?? 0) <= MAX_CREATOR_LINKS) continue;
+        targetStory = story;
+        targetIndex = index;
+        break;
+      }
+      if (targetStory) break;
+    }
+
+    if (!targetStory) return;
+    const excess = targetStory.selected[targetIndex];
+    if (!excess) return;
+    const replacement = findReplacementCandidate(targetStory, creatorCounts, excess.label);
+    if (replacement) {
+      targetStory.selected[targetIndex] = selectedFromItem(replacement, false);
+    } else {
+      excess.allowCreatorOverage = true;
+    }
+  }
+}
+
+function enforceYouTubeCap(states: readonly StorySelectionState[]): void {
+  const hasNonYouTubeCandidate = states.some((story) =>
+    story.orderedCandidates.some((item) => !isYouTubeItem(item)),
+  );
+  if (!hasNonYouTubeCandidate) return;
+
+  const maxIterations = states.reduce((sum, story) => sum + story.selected.length, 0) * 4 + 16;
+  for (let iteration = 0; iteration < maxIterations; iteration += 1) {
+    const stats = computeEditionStats(states);
+    if (!youtubeExceedsCap(stats.total, stats.youtube)) return;
+    if (swapYouTubeForAlternative(states, stats.creatorCounts)) continue;
+    if (dropOneYouTube(states)) continue;
+    return;
+  }
+}
+
+function findReplacementCandidate(
+  story: StorySelectionState,
+  creatorCounts: ReadonlyMap<string, number>,
+  removingLabel: string,
+  options?: {
+    readonly requireBoostedWritten?: boolean;
+    readonly requireNonYouTube?: boolean;
+  },
+): NewsletterItem | undefined {
+  const selectedUrls = selectedUrlSet(story);
+  const candidates = story.orderedCandidates.filter((item) => {
+    if (selectedUrls.has(item.url.toLowerCase())) return false;
+    if (options?.requireNonYouTube && isYouTubeItem(item)) return false;
+    if (options?.requireBoostedWritten && !isBoostedWrittenItem(item)) return false;
+    return candidateWithinCreatorLimit(item, creatorCounts, removingLabel);
+  });
+
+  if (candidates.length === 0) return undefined;
+  if (options?.requireBoostedWritten) return candidates[0];
+
+  const nonYouTube = candidates.filter((item) => !isYouTubeItem(item));
+  const pool = nonYouTube.length > 0 ? nonYouTube : candidates;
+  const boosted = pool.find((item) => isBoostedWrittenItem(item));
+  return boosted ?? pool[0];
+}
+
+function findWrittenTargetIndex(story: StorySelectionState): number {
+  for (let index = story.selected.length - 1; index >= 0; index -= 1) {
+    const source = story.selected[index];
+    if (!source || source.pinned) continue;
+    if (!isBoostedWrittenItem(source.item) && !isYouTubeItem(source.item)) return index;
+  }
+  for (let index = story.selected.length - 1; index >= 0; index -= 1) {
+    const source = story.selected[index];
+    if (!source || source.pinned) continue;
+    if (!isBoostedWrittenItem(source.item)) return index;
+  }
+  return -1;
+}
+
+function isBoostedWrittenItem(item: NewsletterItem): boolean {
+  return WRITTEN_SOURCE_PRIORITY.has(item.source);
+}
+
+function isValidUrlItem(item: NewsletterItem): boolean {
+  return item.url.length > 0;
+}
+
+function isYouTubeItem(item: NewsletterItem): boolean {
+  return item.source === "youtube";
+}
+
+function isYouTubeStorySource(source: StorySource): boolean {
+  return (
+    source.label === "YouTube" ||
+    source.label.includes("(YouTube)") ||
+    /youtube\.com\//i.test(source.url) ||
+    /youtu\.be\//i.test(source.url)
+  );
+}
+
+function itemLabel(item: NewsletterItem): string {
+  return item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source;
+}
+
+function resolvePinnedUrls(
+  pinnedUrls: readonly string[] | undefined,
+  itemsByUrl: ReadonlyMap<string, NewsletterItem>,
+): readonly string[] {
+  if (!pinnedUrls || pinnedUrls.length === 0) return [];
+  const resolved: string[] = [];
+  const seen = new Set<string>();
+  for (const url of pinnedUrls) {
+    if (resolved.length >= MAX_SOURCES) break;
+    const key = url.toLowerCase();
+    if (seen.has(key)) continue;
+    const item = itemsByUrl.get(key);
+    if (item) {
+      seen.add(key);
+      resolved.push(item.url);
+    }
+  }
+  return resolved;
+}
+
+function selectedFromItem(item: NewsletterItem, pinned: boolean): SelectedSource {
+  return {
+    allowCreatorOverage: false,
+    item,
+    label: itemLabel(item),
+    pinned,
+  };
+}
+
+function selectedUrlSet(story: StorySelectionState): Set<string> {
+  return new Set(story.selected.map((source) => source.item.url.toLowerCase()));
+}
+
+function swapYouTubeForAlternative(
+  states: readonly StorySelectionState[],
+  creatorCounts: ReadonlyMap<string, number>,
+): boolean {
+  for (const story of states) {
+    for (let index = story.selected.length - 1; index >= 0; index -= 1) {
+      const source = story.selected[index];
+      if (!source || source.pinned || !isYouTubeItem(source.item)) continue;
+      const replacement = findReplacementCandidate(story, creatorCounts, source.label, {
+        requireNonYouTube: true,
+      });
+      if (replacement) {
+        story.selected[index] = selectedFromItem(replacement, false);
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function youtubeExceedsCap(total: number, youtube: number): boolean {
+  return total > 0 && youtube * YOUTUBE_CAP_DENOMINATOR > total * YOUTUBE_CAP_NUMERATOR;
+}
+
 // ---------------------------------------------------------------------------
 // Source selection pass — picks sources with full newsletter context
 // ---------------------------------------------------------------------------
@@ -248,9 +700,9 @@ Your job: pick the best 5 source links for each story in the newsletter. You see
 HARD RULES (violations = failure):
 1. PINNED HIGHLIGHTS COME FIRST: Every URL in the story's "pinnedHighlightUrls" MUST appear in your picks for that story, in the same order, before any supporting sources. Never drop, reorder, or replace a pinned highlight — the editor already chose them.
 2. PER-STORY PLATFORM MIX IS MANDATORY (for supporting picks): After the pinned highlights, if a story's remaining available items include multiple platforms, you MUST pick supporting sources from different platforms. Three YouTube links for the same story is NEVER acceptable when other platforms are available.
-3. Pick up to 5 sources per story (pinned + supporting combined). Fewer only if the cluster has < 5 items with valid URLs.
+3. Pick up to 5 sources per story (pinned + supporting combined). Fewer is fine when the cluster has fewer valid items or the global balance rules leave no eligible alternative.
 4. GLOBAL CREATOR DIVERSITY: Don't feature the same creator more than twice in the entire newsletter. Pinned highlights count toward this total.
-5. GLOBAL PLATFORM BALANCE: Count all your picks (pinned + supporting). If YouTube exceeds 40% of total picks, you MUST pick non-YouTube supporting sources for remaining stories where alternatives exist.
+5. GLOBAL PLATFORM BALANCE: Count all your picks (pinned + supporting). YouTube must not exceed 40% of total picks. Pick non-YouTube supporting sources for remaining stories where alternatives exist; when none exist, leave slots open rather than padding with YouTube.
 6. URLs must EXACTLY match the provided item URLs (copy-paste, don't modify)
 7. NEVER pick items with empty URLs
 8. UNDERREPRESENTED SOURCE BOOST: For supporting picks, slightly prefer links from TCGPlayer, PokemonCard.io, pokemon.com, and Limitless when they are available and relevant. These sources are often overlooked in favor of YouTube/Reddit but provide high-quality written analysis.
@@ -332,7 +784,7 @@ export const writeEdition = (
   options?: WriteEditionOptions,
 ): Effect.Effect<
   NewsletterEdition,
-  GeminiApiError | GeminiAuthError | GeminiParseError,
+  GeminiApiError | GeminiAuthError | GeminiParseError | SourceMixError,
   GeminiService
 > =>
   Effect.gen(function* () {
@@ -402,23 +854,35 @@ export const writeEdition = (
     );
 
     // --- Merge: attach sources to stories, preserving editor highlights ---
-    const sections = geminiResponse.sections.map((section) => {
-      const stories = section.stories.map((story) => {
+    const storyInputs = geminiResponse.sections.flatMap((section) =>
+      section.stories.map((story) => {
         const clusterRealItems: NewsletterItem[] = story.clusterId
           ? (clusterMap.get(story.clusterId)?.itemIndices.map((idx) => items[idx]).filter(Boolean) ?? [])
           : [];
-        const picked = story.clusterId
-          ? pickedByCluster.get(story.clusterId)
-          : undefined;
-
+        const picked = story.clusterId ? pickedByCluster.get(story.clusterId) : undefined;
         const editorHighlights = (story.highlights ?? []).slice(0, 3);
-        const pinnedUrls = editorHighlights.map((h) => h.url);
 
-        const sources = selectTopSources(
-          picked?.map((p) => ({ reason: p.reason, url: p.url })),
-          clusterRealItems,
-          pinnedUrls,
-        );
+        return {
+          clusterId: story.clusterId ?? "",
+          items: clusterRealItems,
+          llmRanked: picked?.map((p) => ({ reason: p.reason, url: p.url })),
+          pinnedUrls: editorHighlights.map((h) => h.url),
+        };
+      }),
+    );
+
+    const selection = selectSourcesForEdition(storyInputs);
+    for (const warning of selection.warnings) {
+      yield* Effect.logWarning(warning);
+    }
+
+    let storyCursor = 0;
+    const sections = geminiResponse.sections.map((section) => {
+      const stories = section.stories.map((story) => {
+        const selectedStory = selection.stories[storyCursor];
+        storyCursor += 1;
+        const sources = selectedStory ? [...selectedStory.sources] : [];
+        const editorHighlights = (story.highlights ?? []).slice(0, 3);
 
         // Keep only highlights whose URL survived into the final sources list
         const finalHighlightUrls = new Set(sources.map((s) => s.url.toLowerCase()));
@@ -441,12 +905,29 @@ export const writeEdition = (
     });
 
     const editionId = new Date().toISOString().slice(0, 10);
-
-    return {
+    const edition: NewsletterEdition = {
       generatedAt: new Date().toISOString(),
       id: editionId,
       intro: geminiResponse.intro,
       sections,
     };
+
+    const violations = validateEditionSourceMix(edition, {
+      allowCreatorOverage: selection.allowedOverage.creators,
+      allowYouTubeOverage: selection.allowedOverage.youtube,
+    });
+    if (violations.length > 0) {
+      const stats = editionStatsFromStories(edition);
+      return yield* Effect.fail(
+        new SourceMixError({
+          message: violations.map((violation) => violation.message).join(" "),
+          totalLinks: stats.total,
+          violations: violations.map((violation) => violation.message),
+          youtubeLinks: stats.youtube,
+        }),
+      );
+    }
+
+    return edition;
   });
 
