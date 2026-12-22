@@ -11,6 +11,7 @@ date: 2026-12-21
 **Discovery:** `docs/discoveries/2026-12-21-ingest-source-health.md` (candidate 4)
 **Discovery report:** `docs/reports/discover-2026-12-21-ingest-source-health.report.json`
 **Review:** `docs/reports/review-change-571-round-3.report.json` (PR #571)
+**Challenge:** `docs/reports/challenge-artifact-plan-2026-12-21-newsletter-source-mix-round-3.report.json` (plan, pass round 3); `docs/reports/challenge-artifact-spec-2026-12-21-newsletter-source-mix-round-3.report.json` (spec, pass round 3)
 **Date:** 2026-12-21
 
 ## Problem
