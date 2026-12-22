@@ -1,6 +1,6 @@
 ---
 title: Newsletter source mix enforcement plan
-status: shipped
+status: active
 date: 2026-12-21
 ---
 
@@ -9,10 +9,11 @@ date: 2026-12-21
 ## Source
 
 - Ticket: [#234](https://github.com/cdierkens/pokedojo/issues/234)
-- Discovery: `docs/discoveries/2026-12-21-ingest-source-health.md` (candidate 4)
+- Discovery: `docs/discoveries/2026-12-21-ingest-source-health.md` (candidate 4; committed on this branch with its report)
+- Discovery report: `docs/reports/discover-2026-12-21-ingest-source-health.report.json` (committed on this branch)
 - Spec: `docs/specs/2026-12-21-newsletter-source-mix.md`
 - Brief: None. The ticket and discovery supplied the problem and the settled decisions were confirmed with the human before coding.
-- Challenge: `docs/reports/challenge-artifact-plan-2026-12-21-newsletter-source-mix-round-1.report.json`
+- Challenge: `docs/reports/challenge-artifact-plan-2026-12-21-newsletter-source-mix-round-1.report.json` (revise, round 1); round 2 follows the revision.
 
 ## Approach and decisions
 
@@ -24,6 +25,7 @@ Enforce the configured source mix deterministically after Gemini's advisory rank
 - Share one YouTube predicate between selection and validation: normalized `YouTube`/`Twitter` generic labels with creator metadata, `(YouTube)` suffix, and parsed YouTube hostnames after stripping trailing dots.
 - Derive creator identity from creator-specific labels, generic labels with `creatorName`, or link URL fallback for unresolved generic labels. Persist legacy YouTube channel metadata through `toRawItemRow` and restore it in `toNewsletterItem` so creator limits work after BigQuery round-trips.
 - Creator and YouTube passes iterate to a fixed point with a bounded loop. Enforcement is greedy per pass; cross-story augmenting-path relocation is out of scope.
+- **Failure behavior:** when `writeEdition` returns `SourceMixError`, the weekly caller `apps/ingest/src/transform/newsletter/pass-write.ts` maps it to `PassExecutionError`, the write pass fails, and the sink writes no edition and advances no watermark. There is no automatic retry; the run surfaces as failed through the run tracker, and an operator reruns after the mix is fixed or the fallback is accepted. `SourceMixError` is a defensive fail-closed check: the selector's `allowedOverage` flags should already explain every remaining violation.
 
 User decisions recorded in the spec: the 40% cap covers every link including pins, enforcement is deterministic selection plus a final validator, creator max is 2 counting pins, fallback keeps YouTube-only stories with warnings, and the written priority set is `tcgplayer`, `pokemoncard`, `pokemon.com`, `limitless`.
 
@@ -75,6 +77,7 @@ User decisions recorded in the spec: the 40% cap covers every link including pin
 - **Greedy enforcement:** a cross-story augmenting-path relocation could fix some mixes that per-story swaps miss. The spec documents this limitation and tests cover the required scenarios.
 - **Pins can force overage:** pinned highlights are never dropped; the validator allows the matching overage flag and warns. Stop if product wants pins to count differently than decided.
 - **No production writes or email:** all verification uses fixtures and dry-run/render test paths.
+- **Fresh-run audit:** forced Turbo runs (`TURBO_FORCE=1`) confirmed typecheck 11/11 and the ingest suite 122 files / 1131 tests. The forced full test run hit one unrelated `apps/web/app/lib/site-assets.test.ts` timeout under parallel load; it passes in isolation (13/13) and this branch does not touch web assets.
 - **Stale metadata round-trips:** BigQuery `metadata` is a JSON column, so added keys do not require a column migration; old rows decode with optional fields.
 
 ## Out of scope
