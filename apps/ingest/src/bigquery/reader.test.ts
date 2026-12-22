@@ -106,8 +106,8 @@ describe("toLatestRawItemsQuery", () => {
       sources: ["pokebeach"],
     });
     expect(query.where).toEqual([
-      "published_at >= @publishedSince",
-      "published_at < @publishedUntil",
+      "COALESCE(published_at, ingested_at) >= @publishedSince",
+      "COALESCE(published_at, ingested_at) < @publishedUntil",
       "category = @category",
     ]);
     expect(query.params).toEqual({

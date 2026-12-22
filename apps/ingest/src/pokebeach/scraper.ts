@@ -118,12 +118,9 @@ export function inferCategory(title: string): ArticleCategory {
  */
 export function parseArticleListing(html: string, maxResults: number): DiscoveredArticle[] {
   const $ = cheerio.load(html);
-  const articles: DiscoveredArticle[] = [];
-  const seen = new Set<string>();
+  const articlesBySlug = new Map<string, DiscoveredArticle>();
 
   $('a[href*="pokebeach.com/202"]').each((_, el) => {
-    if (articles.length >= maxResults) return;
-
     const $el = $(el);
     const href = $el.attr("href") ?? "";
     const text = $el.text().trim();
@@ -134,8 +131,8 @@ export function parseArticleListing(html: string, maxResults: number): Discovere
     if (text.length < 15) return;
 
     const slug = match[3];
-    if (seen.has(slug)) return;
-    seen.add(slug);
+    const existing = articlesBySlug.get(slug);
+    if (existing === undefined && articlesBySlug.size >= maxResults) return;
 
     const $article = $el.closest("article");
     let publishedAt: string | undefined;
@@ -155,9 +152,17 @@ export function parseArticleListing(html: string, maxResults: number): Discovere
         if (publishedAt !== undefined) break;
       }
     }
+
+    if (existing !== undefined) {
+      if (existing.publishedAt === undefined && publishedAt !== undefined) {
+        articlesBySlug.set(slug, { ...existing, publishedAt });
+      }
+      return;
+    }
+
     const category = inferCategory(text);
 
-    articles.push({
+    articlesBySlug.set(slug, {
       category,
       publishedAt,
       slug,
@@ -166,5 +171,5 @@ export function parseArticleListing(html: string, maxResults: number): Discovere
     });
   });
 
-  return articles;
+  return Array.from(articlesBySlug.values());
 }

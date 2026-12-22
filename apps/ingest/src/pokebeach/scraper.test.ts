@@ -198,6 +198,25 @@ describe("parseArticleListing", () => {
     expect(articles.map((a) => a.publishedAt)).toEqual(["2026-12-21", "2026-12-21"]);
   });
 
+  it("fills the date from a later duplicate slug when the first anchor is undated", () => {
+    const html = `
+      <html><body>
+        <nav>
+          <a href="https://www.pokebeach.com/2026/12/duplicate-slug-article">Duplicate Slug Article Title In Nav</a>
+        </nav>
+        <article>
+          <h2><a href="https://www.pokebeach.com/2026/12/duplicate-slug-article" rel="bookmark">Duplicate Slug Article Title In Listing</a></h2>
+          <ul class="entry-meta">
+            <li><a href="https://www.pokebeach.com/2026/12/duplicate-slug-article" rel="bookmark">Dec 16, 2026 at 6:00 PM</a></li>
+          </ul>
+        </article>
+      </body></html>
+    `;
+    const articles = parseArticleListing(html, 20);
+    expect(articles).toHaveLength(1);
+    expect(articles[0]?.publishedAt).toBe("2026-12-16");
+  });
+
   it("parses the real publication day from the listing for several days in one month", () => {
     const articles = parseArticleListing(HOMEPAGE_HTML_WITH_DATES, 20);
     expect(articles.map((a) => a.publishedAt)).toEqual([

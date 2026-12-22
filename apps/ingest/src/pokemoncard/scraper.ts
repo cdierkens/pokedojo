@@ -132,11 +132,15 @@ export function parseArticleListing(html: string, maxResults = 12): DiscoveredAr
     if (SKIP_CATEGORIES.has(parsed.category.toLowerCase())) return;
 
     const category = mapCategory(parsed.category);
+    const timeElement = $el.find("time").first();
+    const timePublishedAt = timeElement.length > 0
+      ? parseListingDate(timeElement.attr("datetime") ?? "") ?? parseListingDate(timeElement.text())
+      : undefined;
 
     articles.push({
       author: parsed.author,
       category,
-      publishedAt: parsed.publishedAt,
+      publishedAt: timePublishedAt ?? parsed.publishedAt,
       slug,
       title: parsed.title,
       url: href.startsWith("http") ? href : `https://pokemoncard.io/article/${slug}`,
@@ -174,41 +178,11 @@ function parseCardText(text: string): undefined | {
 
   const category = lines[0];
   const title = lines[1];
-
-  let publishedAt: string | undefined;
-  let author: string | undefined;
-  let dateLineIndex = -1;
-
-  for (let i = 2; i < lines.length; i++) {
-    const parsedDate = parseListingDate(lines[i]);
-    if (parsedDate === undefined) continue;
-    publishedAt = parsedDate;
-    dateLineIndex = i;
-    // Prefer the date line next to the metadata separator; snippet dates can
-    // appear earlier in the card text.
-    if (lines[i - 1] === "·") break;
-  }
-
-  if (dateLineIndex >= 0) {
-    // Author is typically just before the "·" separator
-    if (dateLineIndex >= 3 && lines[dateLineIndex - 1] === "·" && dateLineIndex >= 4) {
-      author = lines[dateLineIndex - 2];
-    } else if (dateLineIndex >= 2 && lines[dateLineIndex - 1] !== "·") {
-      // Sometimes author is on the line before date with "·" between
-      const prevLine = lines[dateLineIndex - 1];
-      if (prevLine === "·" && dateLineIndex >= 3) {
-        author = lines[dateLineIndex - 2];
-      }
-    }
-  }
-
-  // If we didn't find author via date, look for line before "·"
-  if (!author) {
-    const dotIndex = lines.indexOf("·");
-    if (dotIndex > 2) {
-      author = lines[dotIndex - 1];
-    }
-  }
+  const separatorIndex = lines.indexOf("·");
+  const author = separatorIndex > 2 ? lines[separatorIndex - 1] : undefined;
+  const publishedAt = separatorIndex >= 0
+    ? parseListingDate(lines[separatorIndex + 1] ?? "")
+    : undefined;
 
   if (!title || title.length < 5) return undefined;
 

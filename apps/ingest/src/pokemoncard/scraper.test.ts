@@ -205,6 +205,52 @@ describe("pokemoncard.io scraper", () => {
 
       expect(articles[0]?.publishedAt).toBe("2026-07-12");
     });
+
+    it("ignores a snippet date when the metadata date is missing or impossible", () => {
+      const html = `
+        <html><body>
+          <a href="https://pokemoncard.io/article/snippet-only-date">
+            Meta Report
+            Snippet Only Date Title
+            Results from the Jun 5, 2026 Regional...
+            Author
+            ·
+            100
+          </a>
+          <a href="https://pokemoncard.io/article/snippet-and-impossible-date">
+            Meta Report
+            Snippet And Impossible Date Title
+            Results from the Jun 5, 2026 Regional...
+            Author
+            ·
+            Feb 30, 2026
+            100
+          </a>
+        </body></html>
+      `;
+      const articles = parseArticleListing(html);
+
+      expect(articles.map((a) => a.publishedAt)).toEqual([undefined, undefined]);
+    });
+
+    it("uses the time datetime attribute when the visible text is relative", () => {
+      const html = `
+        <html><body>
+          <a href="https://pokemoncard.io/article/relative-time-article">
+            Meta Report
+            Relative Time Article Title
+            snippet
+            Author
+            ·
+            <time datetime="2026-12-21T12:39:43.000000Z">13 hours ago</time>
+            100
+          </a>
+        </body></html>
+      `;
+      const articles = parseArticleListing(html);
+
+      expect(articles[0]?.publishedAt).toBe("2026-12-21");
+    });
   });
 
   describe("extractArticleBody", () => {

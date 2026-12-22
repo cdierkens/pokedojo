@@ -76,11 +76,11 @@ export function toLatestRawItemsQuery(params: QueryParams): LatestRawItemsQuery 
   const where: string[] = [];
   const bind: Record<string, unknown> = {};
   if (params.publishedSince) {
-    where.push("published_at >= @publishedSince");
+    where.push("COALESCE(published_at, ingested_at) >= @publishedSince");
     bind.publishedSince = params.publishedSince.toISOString();
   }
   if (params.publishedUntil) {
-    where.push("published_at < @publishedUntil");
+    where.push("COALESCE(published_at, ingested_at) < @publishedUntil");
     bind.publishedUntil = params.publishedUntil.toISOString();
   }
   if (params.category) {
