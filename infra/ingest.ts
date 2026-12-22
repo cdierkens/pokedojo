@@ -844,8 +844,8 @@ export function createIngestInfra(args: {
 
     new gcp.cloudscheduler.Job("newsletter-weekly", {
         name: "pokedojo-newsletter-weekly",
-        description: "Weekly newsletter draft — clusters/ranks items ingested since last run, writes draft edition to Firestore newsletter_editions",
-        schedule: "0 6 * * 4", // 06:00 UTC every Thursday
+        description: "Weekly newsletter draft: runs after daily source scrapes, writes a draft edition to Firestore newsletter_editions",
+        schedule: "0 14 * * 4", // 14:00 UTC every Thursday, after the 13:00 UTC RSS scrape
         timeZone: "Etc/UTC",
         region,
         // The run takes ~3-5 minutes (more with LLM retries). The 180s default

@@ -20,12 +20,15 @@ import { BigQueryClientLive } from "./bigquery/client.js";
 import { BigQueryReader, BigQueryReaderLive } from "./bigquery/reader.js";
 import { toNewsletterItem } from "./bigquery/schema.js";
 import {
+  countCreatorAppearances,
   CreatorHistory,
   CreatorHistoryLive,
 } from "./editions/creator-history.js";
 import { EditionStore, EditionStoreLive, FirestoreClient } from "./editions/store.js";
 import { summarize } from "./summarize/pipeline.js";
 import { NEWSLETTER_CONTENT_TYPES } from "./transform/newsletter/pipeline.js";
+
+export { countCreatorAppearances };
 
 const LOOKBACK_DAYS = 7;
 const HISTORY_LOOKBACK_WEEKS = 4;
@@ -98,28 +101,6 @@ export const parseDaysFlag = (
 
     return days;
   });
-
-export function countCreatorAppearances(
-  edition: Pick<EditionDocument, "sections">,
-): readonly { readonly creatorId: string; readonly storyCount: number }[] {
-  const counts = new Map<string, number>();
-
-  for (const section of edition.sections) {
-    for (const story of section.stories) {
-      for (const source of story.sources) {
-        counts.set(source.label, (counts.get(source.label) ?? 0) + 1);
-      }
-    }
-  }
-
-  return Array.from(counts.entries())
-    .map(([creatorId, storyCount]) => ({ creatorId, storyCount }))
-    .sort(
-      (left, right) =>
-        right.storyCount - left.storyCount
-        || left.creatorId.localeCompare(right.creatorId),
-    );
-}
 
 export function resolveQueryWindow(
   runDate: Date | undefined,
