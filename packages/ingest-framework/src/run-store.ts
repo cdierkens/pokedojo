@@ -29,10 +29,12 @@ export interface RunStore {
   /**
    * Most recent completed run for a source that persisted a watermark.
    * Skips completed runs whose completion omitted a watermark (for example a
-   * stale-unit sweep) so watermark accumulation does not reset.
+   * stale-unit sweep) so watermark accumulation does not reset. Optionally
+   * excludes a specific run id, such as the current run.
    */
   readonly getLastCompletedRunWithWatermark: (
-    source: string
+    source: string,
+    excludeRunId?: string
   ) => Effect.Effect<IngestRun | null, TrackerError>;
   readonly getLastRun: (
     source: string
@@ -167,7 +169,7 @@ export const RunStoreLive = (client: IngestFirestoreClient) =>
             return docToIngestRun(snapshot.docs[0]);
           },
         }),
-      getLastCompletedRunWithWatermark: (source) =>
+      getLastCompletedRunWithWatermark: (source, excludeRunId) =>
         Effect.tryPromise({
           catch: (cause) =>
             classifyFirestoreError(cause, `getLastCompletedRunWithWatermark(${source})`),
@@ -190,6 +192,7 @@ export const RunStoreLive = (client: IngestFirestoreClient) =>
               const docs: readonly { data(): Record<string, unknown>; id: string }[] =
                 snapshot.docs;
               for (const doc of docs) {
+                if (doc.id === excludeRunId) continue;
                 const run = docToIngestRun(doc);
                 if (run.watermark !== undefined) return run;
               }

@@ -6,7 +6,10 @@ import type { IngestRun, WorkUnit } from "./types.js";
 // --- Source Interface (replaces IngestSource for distributed orchestration) ---
 
 export interface DiscoverContext<TParams = unknown> {
-  /** Last completed run for this source (null on first run) */
+  /**
+   * Most recent completed run carrying a persisted watermark for this source
+   * (null on first run or when no completed run has stored a watermark).
+   */
   readonly lastRun: IngestRun | null;
   /** Parameters from the trigger (limits, date ranges, cursors, etc.) */
   readonly params: TParams;
@@ -32,7 +35,7 @@ export interface Source<TParams = unknown> {
 
   /**
    * Discover work units to process.
-   * Receives the last completed run (watermark) and trigger params.
+   * Receives the last completed run carrying a watermark and trigger params.
    * Returns work units to be dispatched — one Cloud Task per unit.
    */
   readonly discover: (
@@ -75,8 +78,8 @@ export interface WatermarkContext {
   /** Params that triggered this run */
   readonly params: Record<string, unknown>;
   /**
-   * Watermark persisted by the previous completed run for this source.
-   * Undefined on the first run or when the previous run stored no watermark.
+   * Watermark persisted by the most recent completed run carrying a watermark.
+   * Undefined on the first run or when no completed run stored a watermark.
    * Sources should accumulate against this instead of `run.watermark`, which
    * belongs to the current run and is not persisted until after this call.
    */

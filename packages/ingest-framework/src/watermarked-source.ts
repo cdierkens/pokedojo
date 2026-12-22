@@ -10,7 +10,10 @@ import { WorkError } from "./source.js";
 
 /** Context passed to discoverItems — includes lastRun for sources that need it */
 export interface WatermarkedDiscoverContext<TParams = unknown> {
-  /** Last completed run (null on first run) */
+  /**
+   * Most recent completed run carrying a persisted watermark for this source
+   * (null on first run or when no completed run has stored a watermark).
+   */
   readonly lastRun: IngestRun | null;
   /** Parameters from the trigger */
   readonly params: TParams;
