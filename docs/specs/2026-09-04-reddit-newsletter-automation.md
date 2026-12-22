@@ -1,5 +1,9 @@
 # Reddit Ingest & Newsletter Automation
 
+> Schedule updated: weekly newsletter generation now runs Thursday 14:00 UTC
+> after daily source scrapes. See
+> [2026-12-21-newsletter-after-source-scrapes.md](2026-12-21-newsletter-after-source-scrapes.md).
+
 **Date:** 2026-09-04
 **Status:** Draft
 **Depends on:** Proven Cloud Run reddit run (`reddit-posts-1788578589293`, 25/25 rows in BQ, 0 errors)
@@ -24,8 +28,8 @@ The weekly newsletter flow has two manual steps that should be automated:
 - Unpause the **daily** reddit cron at `0 11 * * *` so the week's top posts
   are ingested continuously (no manual dispatch).
 - Expose the newsletter pipeline as `/transform/newsletter` and run it on a
-  **weekly** cron (Thursday `06:00` UTC) that writes a draft edition to
-  Firestore.
+  **weekly** cron (Thursday `14:00` UTC, after daily source scrapes; originally
+  `06:00` UTC) that writes a draft edition to Firestore.
 - Leave curation manual — editions land as `status: "draft"` in
   `newsletter_editions`, unchanged from today.
 
@@ -43,7 +47,7 @@ The weekly newsletter flow has two manual steps that should be automated:
 |----------|--------|-----------|
 | Reddit cadence | Daily `0 11 * * *` (unpause existing job) | Watermark dedup (`watermarked-source.ts`) skips already-processed post IDs, so daily runs capture the *union* of posts in the r/pkmntcg top-25 across the week — "most popular over the week" |
 | Reddit unpause mechanism | Add explicit `paused: false` to the Pulumi job | Live state was flipped outside Pulumi; an explicit field forces the desired state on `pulumi up` |
-| Newsletter cadence | Weekly Thursday `06:00` UTC (`0 6 * * 4`) | User ships Thursday; the run covers the prior Wed→Wed window and leaves time to curate |
+| Newsletter cadence | Weekly Thursday `14:00` UTC (`0 14 * * 4`) | Moved from `06:00` UTC so daily source scrapes finish first; see [Newsletter After Source Scrapes](2026-12-21-newsletter-after-source-scrapes.md) |
 | Newsletter trigger | Cloud Scheduler → `POST /transform/newsletter` | Reuses the existing transform handler + `TransformerRunner` (BQ→passes→sink) |
 | First-run semantics | `TransformerRunner` with no watermark = full backfill, `LIMIT 100` | Matches how all other transform pipelines behave on first run; incremental from week 2 |
 | Newsletter sink | Existing `createNewsletterSink(db)` → `newsletter_editions/{edition.id}` as `draft` | Unchanged; idempotent per edition ID (date-based) |
@@ -76,7 +80,7 @@ required layers (Gemini, BQ, Firestore) are already provided by the handler.
 New job, modeled on `archetype-profiler-weekly`:
 
 - **Name:** `pokedojo-newsletter-weekly`
-- **Schedule:** `0 6 * * 4` (Thursday `06:00` UTC), timeZone `Etc/UTC`
+- **Schedule:** `0 14 * * 4` (Thursday `14:00` UTC), timeZone `Etc/UTC`
 - **Target:** `${ingestService.uri}/transform/newsletter`, `POST`, body `{}`
 - **OIDC:** `ingestSa.email`
 - **Retry:** `retryCount: 3`, backoff `60s`/`300s`, maxDoublings `2`

@@ -26,6 +26,12 @@ const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 const MAX_ITEMS = 1000;
 
 /**
+ * Thursday 14:00 UTC, after the last daily source scrape (RSS at 13:00 UTC).
+ * Matches the `pokedojo-newsletter-weekly` Cloud Scheduler job in `infra/ingest.ts`.
+ */
+export const NEWSLETTER_SCHEDULE = "0 14 * * 4";
+
+/**
  * The newsletter is "the last week of news", so the window is on published_at,
  * not the ingest watermark — otherwise a newly added or backfilled source floods
  * the pool with whatever it ingested most recently.
@@ -51,7 +57,7 @@ export const newsletterPipeline: Pipeline = {
   inputQuery: (params) => newsletterInputQuery(params),
   name: "newsletter",
   passes: [clusterPass, rankPass, writePass],
-  schedule: "0 6 * * 4", // Thursday 06:00 UTC (matches infra/ingest.ts)
+  schedule: NEWSLETTER_SCHEDULE,
   useWatermark: false,
 };
 

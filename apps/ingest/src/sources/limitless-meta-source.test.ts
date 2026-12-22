@@ -122,6 +122,7 @@ describe("limitless-meta source", () => {
     const watermark = await Effect.runPromise(
       source.computeWatermark!({
         params: {},
+        previousWatermark: undefined,
         run: {
           completedAt: null,
           errors: [],
@@ -132,7 +133,6 @@ describe("limitless-meta source", () => {
           source: "limitless-meta",
           startedAt: new Date(),
           status: "running",
-          watermark: undefined,
         },
         succeededIds: [],
       }),

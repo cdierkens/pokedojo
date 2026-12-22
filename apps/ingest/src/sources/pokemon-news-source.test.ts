@@ -178,6 +178,7 @@ describe("makePokemonNewsSource", () => {
       const watermark = await Effect.runPromise(
         source.computeWatermark!({
           params: {},
+          previousWatermark: { processedIds: ["old-slug"], syncedAt: "2026-01-01" },
           run: {
             completedAt: new Date(),
             errors: [],
@@ -188,7 +189,6 @@ describe("makePokemonNewsSource", () => {
             source: "pokemon-news",
             startedAt: new Date(),
             status: "completed",
-            watermark: { processedIds: ["old-slug"], syncedAt: "2026-01-01" },
           },
           succeededIds: ["new-expansion-announced", "worlds-2026-location"],
         }),

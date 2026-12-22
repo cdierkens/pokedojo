@@ -22,6 +22,7 @@ function makeLayers(opts: {
       // The status check uses recent runs including failures, not only the
       // last completed run. Keep this null so failures surface from recentRuns.
       getLastCompletedRun: () => Effect.succeed(null),
+      getLastCompletedRunWithWatermark: () => Effect.succeed(null),
       getLastRun: () => Effect.succeed(null),
       getRecentRuns: (source) =>
         Effect.succeed(

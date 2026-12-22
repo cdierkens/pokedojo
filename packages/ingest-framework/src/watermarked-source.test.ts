@@ -13,6 +13,20 @@ function discoveredIdsOf(source: { getDiscoveryMetadata?: () => Record<string, u
   return source.getDiscoveryMetadata?.().discoveredIds;
 }
 
+function makeRun(overrides: Partial<IngestRun> = {}): IngestRun {
+  return {
+    completedAt: new Date("2026-01-01T01:00:00.000Z"),
+    errors: [],
+    id: "run-1",
+    itemsFailed: 0,
+    itemsProcessed: 0,
+    source: "test-source",
+    startedAt: new Date("2026-01-01T00:00:00.000Z"),
+    status: "completed",
+    ...overrides,
+  };
+}
+
 function sourceReturning(units: readonly WorkUnit[]) {
   return createWatermarkedSource({
     discoverItems: () => Effect.succeed(units),
@@ -83,6 +97,141 @@ describe("createWatermarkedSource discovery dedup", () => {
     const discovered = await Effect.runPromise(source.discover(discoverCtx()));
 
     expect(discovered).toHaveLength(1);
+  });
+});
+
+describe("createWatermarkedSource watermark accumulation", () => {
+  it("accumulates processed ids across three consecutive runs with rotating discovery", async () => {
+    let candidates = ["a", "b"];
+    const source = createWatermarkedSource({
+      discoverItems: () => Effect.succeed(candidates.map(unit)),
+      displayName: "Test",
+      name: "test-source",
+      work: () => Effect.succeed({ rowsWritten: 1 }),
+    });
+
+    const run1 = makeRun({ id: "run-1" });
+    const discovered1 = await Effect.runPromise(source.discover(discoverCtx(null)));
+    expect(discovered1.map((u) => u.id)).toEqual(["a", "b"]);
+    const watermark1 = await Effect.runPromise(
+      source.computeWatermark!({
+        params: {},
+        previousWatermark: undefined,
+        run: run1,
+        succeededIds: ["a", "b"],
+      })
+    );
+    expect(watermark1.processedIds).toEqual(["a", "b"]);
+
+    candidates = ["b", "c"];
+    const discovered2 = await Effect.runPromise(
+      source.discover(discoverCtx(makeRun({ id: "run-1", watermark: watermark1 })))
+    );
+    expect(discovered2.map((u) => u.id)).toEqual(["c"]);
+    const watermark2 = await Effect.runPromise(
+      source.computeWatermark!({
+        params: {},
+        previousWatermark: watermark1,
+        run: makeRun({ id: "run-2" }),
+        succeededIds: ["c"],
+      })
+    );
+    expect(watermark2.processedIds).toEqual(["a", "b", "c"]);
+
+    candidates = ["a", "c", "d"];
+    const discovered3 = await Effect.runPromise(
+      source.discover(discoverCtx(makeRun({ id: "run-2", watermark: watermark2 })))
+    );
+    expect(discovered3.map((u) => u.id)).toEqual(["d"]);
+    const watermark3 = await Effect.runPromise(
+      source.computeWatermark!({
+        params: {},
+        previousWatermark: watermark2,
+        run: makeRun({ id: "run-3" }),
+        succeededIds: ["d"],
+      })
+    );
+    expect(watermark3.processedIds).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("retains previous ids when discovery is empty or narrowed to already-processed ids", async () => {
+    let candidates: string[] = [];
+    const source = createWatermarkedSource({
+      discoverItems: () => Effect.succeed(candidates.map(unit)),
+      displayName: "Test",
+      name: "test-source",
+      work: () => Effect.succeed({ rowsWritten: 1 }),
+    });
+    const previousWatermark = {
+      processedIds: ["a", "b"],
+      syncedAt: "2026-01-01T00:00:00.000Z",
+    };
+    const previousRun = makeRun({ watermark: previousWatermark });
+
+    expect(
+      (await Effect.runPromise(source.discover(discoverCtx(previousRun)))).map((u) => u.id)
+    ).toEqual([]);
+    const emptyResult = await Effect.runPromise(
+      source.computeWatermark!({
+        params: {},
+        previousWatermark,
+        run: makeRun({ id: "run-2" }),
+        succeededIds: [],
+      })
+    );
+    expect(emptyResult.processedIds).toEqual(["a", "b"]);
+
+    candidates = ["a"];
+    expect(
+      (await Effect.runPromise(source.discover(discoverCtx(previousRun)))).map((u) => u.id)
+    ).toEqual([]);
+    const narrowedResult = await Effect.runPromise(
+      source.computeWatermark!({
+        params: {},
+        previousWatermark,
+        run: makeRun({ id: "run-3" }),
+        succeededIds: [],
+      })
+    );
+    expect(narrowedResult.processedIds).toEqual(["a", "b"]);
+  });
+
+  it("deduplicates ids when merging previous and succeeded ids", async () => {
+    const source = sourceReturning([unit("a")]);
+    const result = await Effect.runPromise(
+      source.computeWatermark!({
+        params: {},
+        previousWatermark: {
+          processedIds: ["a", "b"],
+          syncedAt: "2026-01-01T00:00:00.000Z",
+        },
+        run: makeRun(),
+        succeededIds: ["b", "c"],
+      })
+    );
+    expect(result.processedIds).toEqual(["a", "b", "c"]);
+  });
+
+  it("retains only the newest ids when maxWatermarkIds is exceeded", async () => {
+    const source = createWatermarkedSource({
+      discoverItems: () => Effect.succeed([]),
+      displayName: "Test",
+      maxWatermarkIds: 3,
+      name: "test-source",
+      work: () => Effect.succeed({ rowsWritten: 1 }),
+    });
+    const result = await Effect.runPromise(
+      source.computeWatermark!({
+        params: {},
+        previousWatermark: {
+          processedIds: ["a", "b"],
+          syncedAt: "2026-01-01T00:00:00.000Z",
+        },
+        run: makeRun(),
+        succeededIds: ["c", "d"],
+      })
+    );
+    expect(result.processedIds).toEqual(["b", "c", "d"]);
   });
 });
 

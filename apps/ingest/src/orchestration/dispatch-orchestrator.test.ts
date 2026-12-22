@@ -23,6 +23,8 @@ function buildLayers(opts: {
     runId: string,
     units: readonly { readonly id: string }[],
   ) => Effect.Effect<DispatchResult, EnqueueError>;
+  lastCompletedRun?: IngestRun | null;
+  lastCompletedRunWithWatermark?: IngestRun | null;
   sourceName?: string;
 }) {
   const sourceName = opts.sourceName ?? "tcgdex";
@@ -38,7 +40,13 @@ function buildLayers(opts: {
     Effect.sync(() => {
       failCalls.push([...errors]);
     });
-  const markRunCompleteCalls: string[] = [];
+  const markCompleteCalls: {
+    runId: string;
+    watermark?: Record<string, unknown>;
+  }[] = [];
+  const lastCompletedRun = opts.lastCompletedRun ?? null;
+  const lastCompletedRunWithWatermark =
+    opts.lastCompletedRunWithWatermark ?? null;
 
   const layers = Layer.mergeAll(
     makeSourceRegistry({ [sourceName]: source }),
@@ -56,7 +64,9 @@ function buildLayers(opts: {
         createCompletedRun: () => Effect.succeed(makeRun({ source: sourceName })),
         failRun,
         findStaleRuns: () => Effect.succeed([]),
-        getLastCompletedRun: () => Effect.succeed(null),
+        getLastCompletedRun: () => Effect.succeed(lastCompletedRun),
+        getLastCompletedRunWithWatermark: () =>
+          Effect.succeed(lastCompletedRunWithWatermark),
         getLastRun: () => Effect.succeed(null),
         getRecentRuns: () => Effect.succeed([]),
         getRun: () => Effect.succeed(null),
@@ -72,9 +82,9 @@ function buildLayers(opts: {
       RunCompletion,
       RunCompletion.of({
         completeRun: () => Effect.void,
-        markRunComplete: (runId) =>
+        markRunComplete: (runId, watermark) =>
           Effect.sync(() => {
-            markRunCompleteCalls.push(runId);
+            markCompleteCalls.push({ runId, watermark });
           }),
       }),
     ),
@@ -102,7 +112,7 @@ function buildLayers(opts: {
     ),
   );
 
-  return { failCalls, layers, markRunCompleteCalls };
+  return { failCalls, layers, markCompleteCalls };
 }
 
 function makeRun(overrides: Partial<IngestRun> = {}): IngestRun {
@@ -145,7 +155,7 @@ describe("DispatchOrchestrator.dispatch", () => {
   });
 
   it("completes the run when discovery finds no units", async () => {
-    const { layers, markRunCompleteCalls } = buildLayers({
+    const { layers, markCompleteCalls } = buildLayers({
       discover: () => Effect.succeed([]),
     });
 
@@ -160,11 +170,11 @@ describe("DispatchOrchestrator.dispatch", () => {
     );
 
     expect(result.discovered).toBe(0);
-    expect(markRunCompleteCalls).toEqual(["tcgdex-run"]);
+    expect(markCompleteCalls).toEqual([{ runId: "tcgdex-run", watermark: undefined }]);
   });
 
   it("completes the run when enqueueing fails", async () => {
-    const { layers, markRunCompleteCalls } = buildLayers({
+    const { layers, markCompleteCalls } = buildLayers({
       discover: () =>
         Effect.succeed([{ id: "unit-1", metadata: {} }]),
       dispatch: () =>
@@ -183,6 +193,48 @@ describe("DispatchOrchestrator.dispatch", () => {
 
     expect(result.dispatched).toBe(0);
     expect(result.failed).toBe(1);
-    expect(markRunCompleteCalls).toEqual(["tcgdex-run"]);
+    expect(markCompleteCalls).toEqual([{ runId: "tcgdex-run", watermark: undefined }]);
+  });
+
+  it("uses the last watermarked completed run for discovery and empty-run watermark preservation", async () => {
+    const watermark = {
+      processedIds: ["old"],
+      syncedAt: "2026-01-01T00:00:00.000Z",
+    };
+    const olderRun = makeRun({
+      id: "older-watermarked-run",
+      status: "completed",
+      watermark,
+    });
+    const newerSweptRun = makeRun({
+      id: "newer-swept-run",
+      status: "completed_with_errors",
+      watermark: undefined,
+    });
+    const seenLastRuns: (IngestRun | null)[] = [];
+    const { layers, markCompleteCalls } = buildLayers({
+      discover: (ctx) => {
+        seenLastRuns.push(ctx.lastRun);
+        return Effect.succeed([]);
+      },
+      lastCompletedRun: newerSweptRun,
+      lastCompletedRunWithWatermark: olderRun,
+    });
+
+    const result = await Effect.runPromise(
+      Effect.gen(function* () {
+        const svc = yield* DispatchOrchestrator;
+        return yield* svc.dispatch("tcgdex", {}).pipe(Effect.either);
+      }).pipe(
+        Effect.provide(DispatchOrchestratorLive),
+        Effect.provide(layers),
+      ),
+    );
+
+    expect(result._tag).toBe("Right");
+    expect(seenLastRuns).toHaveLength(1);
+    expect(seenLastRuns[0]?.id).toBe("older-watermarked-run");
+    expect(seenLastRuns[0]?.watermark).toEqual(watermark);
+    expect(markCompleteCalls).toEqual([{ runId: "tcgdex-run", watermark }]);
   });
 });

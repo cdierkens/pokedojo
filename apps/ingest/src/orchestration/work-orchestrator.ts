@@ -45,8 +45,13 @@ export function computeWatermarkForRun(
     const run = yield* runStore.getRun(runId);
     if (!run) return undefined;
     const succeededIds = yield* runStore.listSucceededUnitIds(runId);
+    const previousRun = yield* runStore.getLastCompletedRunWithWatermark(
+      run.source,
+      runId
+    );
     return yield* source.computeWatermark!({
       params: run.params ?? {},
+      previousWatermark: previousRun?.watermark,
       run,
       succeededIds,
     });
