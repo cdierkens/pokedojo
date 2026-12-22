@@ -7,15 +7,15 @@ const DATED_HOMEPAGE_HTML = `
 <html><body>
   <article>
     <h2><a href="https://www.pokebeach.com/2026/12/december-first-article" rel="bookmark">December First Article Title</a></h2>
-    <a href="https://www.pokebeach.com/2026/12/december-first-article" rel="bookmark">Dec 1, 2026 at 9:00 AM</a>
+    <ul class="entry-meta"><li><a href="https://www.pokebeach.com/2026/12/december-first-article" rel="bookmark">Dec 1, 2026 at 9:00 AM</a></li></ul>
   </article>
   <article>
     <h2><a href="https://www.pokebeach.com/2026/12/mid-december-article-title" rel="bookmark">Mid December Article Title</a></h2>
-    <a href="https://www.pokebeach.com/2026/12/mid-december-article-title" rel="bookmark">Dec 16, 2026 at 6:00 PM</a>
+    <ul class="entry-meta"><li><a href="https://www.pokebeach.com/2026/12/mid-december-article-title" rel="bookmark">Dec 16, 2026 at 6:00 PM</a></li></ul>
   </article>
   <article>
     <h2><a href="https://www.pokebeach.com/2026/12/late-december-article-title" rel="bookmark">Late December Article Title</a></h2>
-    <a href="https://www.pokebeach.com/2026/12/late-december-article-title" rel="bookmark">Dec 21, 2026 at 11:38 AM</a>
+    <ul class="entry-meta"><li><a href="https://www.pokebeach.com/2026/12/late-december-article-title" rel="bookmark">Dec 21, 2026 at 11:38 AM</a></li></ul>
   </article>
 </body></html>
 `;

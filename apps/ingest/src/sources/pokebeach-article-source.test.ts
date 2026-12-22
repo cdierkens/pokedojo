@@ -24,11 +24,11 @@ const DATED_HOMEPAGE_HTML = `
   <html><body>
     <article>
       <h2><a href="https://www.pokebeach.com/2026/05/best-decks-for-format" rel="bookmark">Best Decks for the Current Format — Strategy Guide</a></h2>
-      <a href="https://www.pokebeach.com/2026/05/best-decks-for-format" rel="bookmark">May 16, 2026 at 6:00 PM</a>
+      <ul class="entry-meta"><li><a href="https://www.pokebeach.com/2026/05/best-decks-for-format" rel="bookmark">May 16, 2026 at 6:00 PM</a></li></ul>
     </article>
     <article>
       <h2><a href="https://www.pokebeach.com/2026/05/new-cards-revealed" rel="bookmark">New Cards Revealed from Upcoming Set</a></h2>
-      <a href="https://www.pokebeach.com/2026/05/new-cards-revealed" rel="bookmark">May 21, 2026 at 9:30 AM</a>
+      <ul class="entry-meta"><li><a href="https://www.pokebeach.com/2026/05/new-cards-revealed" rel="bookmark">May 21, 2026 at 9:30 AM</a></li></ul>
     </article>
   </body></html>
 `;
@@ -274,6 +274,46 @@ describe("makePokeBeachArticleSource", () => {
             id: "test-article",
             metadata: {
               category: "strategy",
+              title: "Test Article Title",
+              url: "https://www.pokebeach.com/2026/05/test-article",
+            },
+          },
+          { runId: "run-123", source: "pokebeach-articles" },
+        ),
+      );
+
+      expect(fallbackBqIngest.appendItems).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          expect.objectContaining({
+            published_at: null,
+            source_item_id: "test-article",
+          }),
+        ]),
+      );
+    });
+
+    it("writes null published_at when discovery metadata is malformed", async () => {
+      const fallbackBqIngest: BigQueryIngest = {
+        appendItems: vi.fn(() => Effect.succeed({ appendedCount: 1, collapsedCount: 0 })),
+      };
+      const fallbackScraper: BrowserScraper = {
+        scrapeMultiple: vi.fn(() => Effect.succeed([])),
+        scrapeWithContext: vi.fn((_site: string, url: string) =>
+          Effect.succeed({ html: ARTICLE_HTML_WITHOUT_DATE, statusCode: 200, url }),
+        ),
+      };
+      const fallbackSource = makePokeBeachArticleSource({
+        bqIngest: fallbackBqIngest,
+        browserScraper: fallbackScraper,
+      });
+
+      await Effect.runPromise(
+        fallbackSource.work(
+          {
+            id: "test-article",
+            metadata: {
+              category: "strategy",
+              publishedAt: "not-a-date",
               title: "Test Article Title",
               url: "https://www.pokebeach.com/2026/05/test-article",
             },

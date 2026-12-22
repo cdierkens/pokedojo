@@ -53,7 +53,7 @@ export function extractArticleBody(html: string): ExtractedArticle {
   const $ = cheerio.load(html);
 
   const rawPublishedAt = $('meta[property="article:published_time"]').first().attr("content")?.trim();
-  const publishedAt = parseArticleTimestamp(rawPublishedAt);
+  const publishedAt = parsePublishedTimestamp(rawPublishedAt);
 
   // Remove non-content elements
   $("nav, header, footer, aside, script, style, .sidebar, .comments, .ad, .advertisement, .social-share, .related-posts").remove();
@@ -143,7 +143,11 @@ export function parseArticleListing(html: string, maxResults: number): Discovere
     const $article = $el.closest("article");
     let listingDate: string | undefined;
     if ($article.length > 0) {
-      for (const candidate of $article.find("time, a[rel='bookmark']").toArray()) {
+      const metadataCandidates = $article.find(".entry-meta time, .entry-meta a[rel='bookmark']");
+      const dateCandidates = metadataCandidates.length > 0
+        ? metadataCandidates
+        : $article.find("time");
+      for (const candidate of dateCandidates.toArray()) {
         const $candidate = $(candidate);
         const raw = $candidate.attr("datetime") ?? $candidate.text().trim();
         listingDate = parseListingDateText(raw);
@@ -168,7 +172,7 @@ export function parseArticleListing(html: string, maxResults: number): Discovere
 
 // --- Internal helpers ---
 
-function parseArticleTimestamp(raw: string | undefined): string | undefined {
+export function parsePublishedTimestamp(raw: string | undefined): string | undefined {
   if (!raw) return undefined;
   const parsed = new Date(raw);
   if (Number.isNaN(parsed.getTime())) return undefined;

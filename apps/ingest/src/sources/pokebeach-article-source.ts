@@ -25,7 +25,7 @@ import type { BrowserScraper } from "../browser-scrape.js";
 
 import { stableContentHash } from "../bigquery/schema.js";
 import { isOnTopic } from "../content-filter.js";
-import { extractArticleBody, inferCategory, parseArticleListing, POKEBEACH_HOME } from "../pokebeach/scraper.js";
+import { extractArticleBody, inferCategory, parseArticleListing, parsePublishedTimestamp, POKEBEACH_HOME } from "../pokebeach/scraper.js";
 
 // --- Factory ---
 
@@ -111,7 +111,7 @@ export const makePokeBeachArticleSource = (deps: {
 
         // Prefer the article page timestamp; fall back to discovery's listing/URL date.
         const discoveredPublishedAt = typeof meta.publishedAt === "string" ? meta.publishedAt : undefined;
-        const publishedAt = pagePublishedAt ?? discoveredPublishedAt;
+        const publishedAt = pagePublishedAt ?? parsePublishedTimestamp(discoveredPublishedAt);
 
         // Build metadata for BQ
         const articleMetadata = {
@@ -129,7 +129,7 @@ export const makePokeBeachArticleSource = (deps: {
           content_type: "article",
           ingested_at: new Date().toISOString(),
           metadata: articleMetadata,
-          published_at: publishedAt === undefined ? null : new Date(publishedAt).toISOString(),
+          published_at: publishedAt ?? null,
           row_id: `pokebeach:article:${unit.id}`,
           run_id: ctx.runId,
           source: "pokebeach",

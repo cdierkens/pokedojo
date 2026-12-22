@@ -52,7 +52,7 @@ const HOMEPAGE_HTML_WITH_DATES = `
     </ul>
   </article>
   <article id="post-2">
-    <h2><a href="https://www.pokebeach.com/2026/12/mid-december-article-title" rel="bookmark">Mid December Article Title</a></h2>
+    <h2><a href="https://www.pokebeach.com/2026/12/mid-december-article-title" rel="bookmark">Announcing the Dec 21, 2026 Ban List</a></h2>
     <ul class="entry-meta">
       <li><a href="https://www.pokebeach.com/2026/12/mid-december-article-title" rel="bookmark">Dec 16, 2026 at 6:00 PM</a></li>
     </ul>
@@ -61,6 +61,12 @@ const HOMEPAGE_HTML_WITH_DATES = `
     <h2><a href="https://www.pokebeach.com/2026/12/late-december-article-title" rel="bookmark">Late December Article Title</a></h2>
     <ul class="entry-meta">
       <li><a href="https://www.pokebeach.com/2026/12/late-december-article-title" rel="bookmark">Dec 21, 2026 at 11:38 AM</a></li>
+    </ul>
+  </article>
+  <article id="post-4">
+    <h2><a href="https://www.pokebeach.com/2026/12/time-element-article-title" rel="bookmark">Time Element Article Title</a></h2>
+    <ul class="entry-meta">
+      <li><time datetime="2026-12-17T12:00:00Z">December 17, 2026</time></li>
     </ul>
   </article>
 </body>
@@ -160,6 +166,7 @@ describe("parseArticleListing", () => {
       "2026-12-01",
       "2026-12-16",
       "2026-12-21",
+      "2026-12-17",
     ]);
   });
 });
