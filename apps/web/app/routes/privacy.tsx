@@ -44,12 +44,13 @@ export default function PrivacyRoute() {
           <H2 className="text-2xl">Information we collect</H2>
           <ul className={listClass}>
             <li>
-              <strong className="text-content-primary">Account and guest workspace.</strong> When
-              you use Account or Deck Workshop, Firebase Authentication creates an anonymous guest
-              ID and stores it in your browser. That ID is linked to the decks and other content
-              you save. If you sign in, your guest workspace is linked to your account. Google
-              sign-in provides your name, email address, and profile image. Email-link sign-in
-              provides your email address. A session cookie keeps you signed in.
+              <strong className="text-content-primary">Account and guest workspace.</strong> On
+              your first visit, Firebase Authentication creates an anonymous guest ID and stores
+              it in your browser; the site-wide header starts this session. That ID is linked to
+              the decks and other content you save. If you sign in, your guest workspace is linked
+              to your account. Google sign-in provides your name, email address, and profile
+              image. Email-link sign-in provides your email address. A session cookie keeps you
+              signed in.
             </li>
             <li>
               <strong className="text-content-primary">Workshop and app content.</strong> We store

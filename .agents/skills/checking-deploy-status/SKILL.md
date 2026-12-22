@@ -24,7 +24,7 @@ gh run list --workflow=ci.yml --limit=1 --json databaseId -q '.[0].databaseId' |
 `pokedojo.pro` is served by Cloud Run `pokedojo-web-prod`, which is deployed **only** by `release.yml` when a `v*` tag is pushed. CI on `main` deploys `pokedojo-web-dev`. Merging to `main` does not change what users see — tag a release:
 
 ```bash
-git tag v0.X.Y <sha> && git push origin v0.X.Y
+pnpm release patch   # or: pnpm release minor|major|vX.Y.Z
 gh run list --workflow=release.yml --limit=1 | cat
 ```
 

@@ -191,6 +191,7 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 | [Domain Language](agents/domain.md) | Agent-facing domain glossary |
 | [Triage Labels](agents/triage-labels.md) | GitHub issue label taxonomy |
 | [Issue Tracker](agents/issue-tracker.md) | Agent workflow for issue management |
+| [Release Contract](agents/release.md) | Release tag flow, environments, rollback and follow-up window |
 
 ---
 
