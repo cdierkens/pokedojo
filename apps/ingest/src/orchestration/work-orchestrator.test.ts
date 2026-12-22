@@ -24,6 +24,10 @@ function makeRun(overrides: Partial<IngestRun> = {}): IngestRun {
 function makeRunStore(overrides: {
   readonly lastCompletedRun?: IngestRun | null;
   readonly lastCompletedRunWithWatermark?: IngestRun | null;
+  readonly lookupCalls?: {
+    excludeRunId?: string;
+    source: string;
+  }[];
   readonly run?: IngestRun | null;
   readonly succeededIds?: readonly string[];
 }): Context.Tag.Service<typeof RunStore> {
@@ -39,7 +43,10 @@ function makeRunStore(overrides: {
     failRun: () => Effect.void,
     findStaleRuns: () => Effect.succeed([]),
     getLastCompletedRun: () => Effect.succeed(lastCompletedRun),
-    getLastCompletedRunWithWatermark: () => Effect.succeed(lastCompletedRunWithWatermark),
+    getLastCompletedRunWithWatermark: (source, excludeRunId) => {
+      overrides.lookupCalls?.push({ excludeRunId, source });
+      return Effect.succeed(lastCompletedRunWithWatermark);
+    },
     getLastRun: () => Effect.succeed(null),
     getLatestRun: () => Effect.succeed(null),
     getRun: () => Effect.succeed(run),
@@ -68,12 +75,14 @@ describe("computeWatermarkForRun", () => {
       name: "test-source",
       work: () => Effect.succeed({ rowsWritten: 0 }),
     };
+    const lookupCalls: { excludeRunId?: string; source: string }[] = [];
     const runStore = makeRunStore({
       lastCompletedRun: makeRun({
         id: "previous-run",
         status: "completed",
         watermark: { processedIds: ["previous"], syncedAt: "2026-01-01T00:00:00.000Z" },
       }),
+      lookupCalls,
       succeededIds: ["current"],
     });
 
@@ -81,6 +90,9 @@ describe("computeWatermarkForRun", () => {
       computeWatermarkForRun(source, "current-run", runStore),
     );
 
+    expect(lookupCalls).toEqual([
+      { excludeRunId: "current-run", source: "test-source" },
+    ]);
     expect(receivedPreviousWatermark).toEqual({
       processedIds: ["previous"],
       syncedAt: "2026-01-01T00:00:00.000Z",
