@@ -1,3 +1,9 @@
+---
+title: Newsletter source mix enforcement
+status: implemented
+date: 2026-12-21
+---
+
 # Newsletter source mix enforcement
 
 **Ticket:** [#234](https://github.com/cdierkens/pokedojo/issues/234)
