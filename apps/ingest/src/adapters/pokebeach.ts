@@ -65,15 +65,18 @@ export const scrapeLatestArticles = (options?: {
             message: `Failed to parse PokéBeach HTML: ${String(e)}`,
           }),
         try: () =>
-          parseArticleListing(html, maxResults).map((article): EnrichedNewsletterItem => ({
-            category: article.category,
-            publishedAt: article.publishedAt,
-            source: "pokebeach",
-            sourceItemId: article.slug,
-            summary: article.title,
-            title: article.title,
-            url: article.url,
-          })),
+          parseArticleListing(html, maxResults).flatMap((article): EnrichedNewsletterItem[] => {
+            if (article.publishedAt === undefined) return [];
+            return [{
+              category: article.category,
+              publishedAt: article.publishedAt,
+              source: "pokebeach",
+              sourceItemId: article.slug,
+              summary: article.title,
+              title: article.title,
+              url: article.url,
+            }];
+          }),
       }),
     ),
   );

@@ -46,7 +46,7 @@ describe("scrapeLatestArticles", () => {
     ]);
   });
 
-  it("falls back to first of month when listing has no article date", async () => {
+  it("omits articles without a listing date instead of inventing one", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(() => Promise.resolve({ ok: true, text: () => Promise.resolve(UNDATED_HOMEPAGE_HTML) })),
@@ -54,6 +54,6 @@ describe("scrapeLatestArticles", () => {
 
     const items = await Effect.runPromise(scrapeLatestArticles());
 
-    expect(items[0]?.publishedAt).toBe("2026-05-01");
+    expect(items).toEqual([]);
   });
 });

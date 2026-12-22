@@ -156,6 +156,40 @@ describe("makePokemonCardArticleSource", () => {
         ]),
       );
     });
+
+    it("writes null published_at when discovery metadata has no date", async () => {
+      const fallbackBqIngest: BigQueryIngest = {
+        appendItems: vi.fn(() => Effect.succeed({ appendedCount: 1, collapsedCount: 0 })),
+      };
+      const fallbackSource = makePokemonCardArticleSource({
+        bqIngest: fallbackBqIngest,
+        browserScraper: mockBrowserScraper,
+      });
+
+      await Effect.runPromise(
+        fallbackSource.work(
+          {
+            id: "pokemon-monthly-meta-report-may-2026",
+            metadata: {
+              author: "Genesis",
+              category: "meta-analysis",
+              title: "Pokémon Monthly Meta Report - May 2026",
+              url: "https://pokemoncard.io/article/pokemon-monthly-meta-report-may-2026",
+            },
+          },
+          { runId: "run-123", source: "pokemoncard-articles" },
+        ),
+      );
+
+      expect(fallbackBqIngest.appendItems).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          expect.objectContaining({
+            published_at: null,
+            source_item_id: "pokemon-monthly-meta-report-may-2026",
+          }),
+        ]),
+      );
+    });
   });
 
   describe("computeWatermark", () => {

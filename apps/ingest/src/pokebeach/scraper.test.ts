@@ -124,7 +124,7 @@ describe("parseArticleListing", () => {
 
     expect(articles[0]).toEqual({
       category: "set-reveal",
-      publishedAt: "2026-05-01",
+      publishedAt: undefined,
       slug: "new-cards-revealed-from-upcoming-set",
       title: "New Cards Revealed from Upcoming Set — Exclusive First Look",
       url: "https://www.pokebeach.com/2026/05/new-cards-revealed-from-upcoming-set",
@@ -154,10 +154,25 @@ describe("parseArticleListing", () => {
     expect(articles).toHaveLength(2);
   });
 
-  it("falls back to first of month when listing has no article date", () => {
+  it("returns undefined when listing has no article date", () => {
     const articles = parseArticleListing(HOMEPAGE_HTML, 20);
-    expect(articles[0].publishedAt).toBe("2026-05-01");
-    expect(articles[2].publishedAt).toBe("2026-04-01");
+    expect(articles[0].publishedAt).toBeUndefined();
+    expect(articles[2].publishedAt).toBeUndefined();
+  });
+
+  it("returns undefined when listing date is an impossible calendar date", () => {
+    const html = `
+      <html><body>
+        <article>
+          <h2><a href="https://www.pokebeach.com/2026/12/impossible-date-article" rel="bookmark">Impossible Date Article Title</a></h2>
+          <ul class="entry-meta">
+            <li><a href="https://www.pokebeach.com/2026/12/impossible-date-article" rel="bookmark">Feb 30, 2026 at 9:00 AM</a></li>
+          </ul>
+        </article>
+      </body></html>
+    `;
+    const articles = parseArticleListing(html, 20);
+    expect(articles[0]?.publishedAt).toBeUndefined();
   });
 
   it("parses the real publication day from the listing for several days in one month", () => {

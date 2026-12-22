@@ -21,6 +21,7 @@ import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 import type { BrowserScraper } from "../browser-scrape.js";
 
+import { parsePublishedTimestamp } from "../article-date.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { isOnTopic } from "../content-filter.js";
 import { extractArticleBody, parseArticleListing } from "../pokemoncard/scraper.js";
@@ -50,7 +51,7 @@ export const makePokemonCardArticleSource = (deps: {
             metadata: {
               author: a.author,
               category: a.category,
-              publishedAt: a.publishedAt,
+              ...(a.publishedAt === undefined ? {} : { publishedAt: a.publishedAt }),
               title: a.title,
               url: a.url,
             },
@@ -86,7 +87,9 @@ export const makePokemonCardArticleSource = (deps: {
         }
 
         const url = typeof meta.url === "string" ? meta.url : `https://pokemoncard.io/article/${unit.id}`;
-        const publishedAt = typeof meta.publishedAt === "string" ? meta.publishedAt : new Date().toISOString().slice(0, 10);
+        const publishedAt = typeof meta.publishedAt === "string"
+          ? parsePublishedTimestamp(meta.publishedAt)
+          : undefined;
         const category = typeof meta.category === "string" ? meta.category : "news";
 
         // Fetch full article page via BrowserScraper (handles Cloudflare)
@@ -114,13 +117,19 @@ export const makePokemonCardArticleSource = (deps: {
 
         const hash = stableContentHash(articleMetadata);
 
+        if (publishedAt === undefined) {
+          yield* Effect.logWarning(
+            `No parseable publish date for ${unit.id}; writing published_at=null`,
+          );
+        }
+
         const row: RawItemRow = {
           category: normalizeCategory(category),
           content_hash: hash,
           content_type: "article",
           ingested_at: new Date().toISOString(),
           metadata: articleMetadata,
-          published_at: new Date(publishedAt).toISOString(),
+          published_at: publishedAt ?? null,
           row_id: `pokemoncard:article:${unit.id}`,
           run_id: ctx.runId,
           source: "pokemoncard",

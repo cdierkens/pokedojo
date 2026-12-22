@@ -23,9 +23,10 @@ import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 import type { BrowserScraper } from "../browser-scrape.js";
 
+import { parsePublishedTimestamp } from "../article-date.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { isOnTopic } from "../content-filter.js";
-import { extractArticleBody, inferCategory, parseArticleListing, parsePublishedTimestamp, POKEBEACH_HOME } from "../pokebeach/scraper.js";
+import { extractArticleBody, inferCategory, parseArticleListing, POKEBEACH_HOME } from "../pokebeach/scraper.js";
 
 // --- Factory ---
 
@@ -68,7 +69,7 @@ export const makePokeBeachArticleSource = (deps: {
           id: a.slug,
           metadata: {
             category: a.category,
-            publishedAt: a.publishedAt,
+            ...(a.publishedAt === undefined ? {} : { publishedAt: a.publishedAt }),
             title: a.title,
             url: a.url,
           },
@@ -109,7 +110,7 @@ export const makePokeBeachArticleSource = (deps: {
         // Extract article body text from scraped HTML
         const { author, bodyText, publishedAt: pagePublishedAt, wordCount } = extractArticleBody(scrapeResult.html);
 
-        // Prefer the article page timestamp; fall back to discovery's listing/URL date.
+        // Prefer the article page timestamp; fall back to discovery's listing date.
         const discoveredPublishedAt = typeof meta.publishedAt === "string" ? meta.publishedAt : undefined;
         const publishedAt = pagePublishedAt ?? parsePublishedTimestamp(discoveredPublishedAt);
 

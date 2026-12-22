@@ -8,6 +8,8 @@
  */
 import * as cheerio from "cheerio";
 
+import { parseListingDate } from "../article-date.js";
+
 // --- Types ---
 
 export type ArticleCategory =
@@ -21,7 +23,7 @@ export type ArticleCategory =
 export interface DiscoveredArticle {
   readonly author: string | undefined;
   readonly category: ArticleCategory;
-  readonly publishedAt: string;
+  readonly publishedAt: string | undefined;
   readonly slug: string;
   readonly title: string;
   readonly url: string;
@@ -162,7 +164,7 @@ function extractSlug(url: string): string | undefined {
 function parseCardText(text: string): undefined | {
   author: string | undefined;
   category: string;
-  publishedAt: string;
+  publishedAt: string | undefined;
   title: string;
 } {
   // Split by newlines, filter empty
@@ -173,18 +175,13 @@ function parseCardText(text: string): undefined | {
   const category = lines[0];
   const title = lines[1];
 
-  // Find date — look for "Mon DD, YYYY" or "Mon YYYY" pattern
-  const datePattern = /([A-Z][a-z]{2}\s+\d{1,2},?\s+\d{4})/;
-  let publishedAt = new Date().toISOString().slice(0, 10);
+  let publishedAt: string | undefined;
   let author: string | undefined;
 
   for (let i = 2; i < lines.length; i++) {
-    const dateMatch = datePattern.exec(lines[i]);
-    if (dateMatch) {
-      const parsed = new Date(dateMatch[1]);
-      if (!isNaN(parsed.getTime())) {
-        publishedAt = parsed.toISOString().slice(0, 10);
-      }
+    const parsedDate = parseListingDate(lines[i]);
+    if (parsedDate !== undefined) {
+      publishedAt = parsedDate;
       // Author is typically just before the "·" separator
       if (i >= 3 && lines[i - 1] === "·" && i >= 4) {
         author = lines[i - 2];

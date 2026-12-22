@@ -159,6 +159,33 @@ describe("pokemoncard.io scraper", () => {
 
       expect(articles).toHaveLength(1);
     });
+
+    it("returns undefined publishedAt when the listing date is missing or impossible", () => {
+      const html = `
+        <html><body>
+          <a href="https://pokemoncard.io/article/missing-date-article">
+            Meta Report
+            Missing Date Article Title
+            snippet
+            Author
+            ·
+            100
+          </a>
+          <a href="https://pokemoncard.io/article/impossible-date-article">
+            Meta Report
+            Impossible Date Article Title
+            snippet
+            Author
+            ·
+            Feb 30, 2026
+            100
+          </a>
+        </body></html>
+      `;
+      const articles = parseArticleListing(html);
+
+      expect(articles.map((a) => a.publishedAt)).toEqual([undefined, undefined]);
+    });
   });
 
   describe("extractArticleBody", () => {

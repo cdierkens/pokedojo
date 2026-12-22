@@ -82,6 +82,17 @@ describe("tcgplayer/scraper", () => {
       expect(result[0].publishedAt).toBeUndefined();
     });
 
+    it("leaves publishedAt undefined for impossible calendar dates", () => {
+      const html = `
+        <html><body>
+          ${card({ date: "Feb 30, 2026", slug: "Impossible-Date", title: "Article With Impossible Calendar Date", uuid: "bad-date-1" })}
+        </body></html>
+      `;
+
+      const result = parseArticleListing(html);
+      expect(result[0].publishedAt).toBeUndefined();
+    });
+
     it("finds the author when the name sits beside the author marker", () => {
       const html = `
         <html><body>

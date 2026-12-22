@@ -83,16 +83,15 @@ describe("makePokeBeachArticleSource", () => {
   });
 
   describe("discover", () => {
-    it("returns work units for new articles", async () => {
+    it("returns work units for new articles without inventing a missing date", async () => {
       const units = await Effect.runPromise(
         source.discover({ lastRun: null, params: {} }),
       );
 
       expect(units).toHaveLength(2);
       expect(units[0].id).toBe("best-decks-for-format");
-      expect(units[0].metadata).toEqual({
+      expect(units[0].metadata).toStrictEqual({
         category: "strategy",
-        publishedAt: "2026-05-01",
         title: "Best Decks for the Current Format — Strategy Guide",
         url: "https://www.pokebeach.com/2026/05/best-decks-for-format",
       });
@@ -327,6 +326,86 @@ describe("makePokeBeachArticleSource", () => {
           expect.objectContaining({
             published_at: null,
             source_item_id: "test-article",
+          }),
+        ]),
+      );
+    });
+
+    it("writes null published_at when discovery metadata has an impossible calendar date", async () => {
+      const fallbackBqIngest: BigQueryIngest = {
+        appendItems: vi.fn(() => Effect.succeed({ appendedCount: 1, collapsedCount: 0 })),
+      };
+      const fallbackScraper: BrowserScraper = {
+        scrapeMultiple: vi.fn(() => Effect.succeed([])),
+        scrapeWithContext: vi.fn((_site: string, url: string) =>
+          Effect.succeed({ html: ARTICLE_HTML_WITHOUT_DATE, statusCode: 200, url }),
+        ),
+      };
+      const fallbackSource = makePokeBeachArticleSource({
+        bqIngest: fallbackBqIngest,
+        browserScraper: fallbackScraper,
+      });
+
+      await Effect.runPromise(
+        fallbackSource.work(
+          {
+            id: "test-article",
+            metadata: {
+              category: "strategy",
+              publishedAt: "2026-02-30",
+              title: "Test Article Title",
+              url: "https://www.pokebeach.com/2026/05/test-article",
+            },
+          },
+          { runId: "run-123", source: "pokebeach-articles" },
+        ),
+      );
+
+      expect(fallbackBqIngest.appendItems).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          expect.objectContaining({
+            published_at: null,
+            source_item_id: "test-article",
+          }),
+        ]),
+      );
+    });
+
+    it("writes null published_at when discovery and article page both lack a date", async () => {
+      const fallbackBqIngest: BigQueryIngest = {
+        appendItems: vi.fn(() => Effect.succeed({ appendedCount: 1, collapsedCount: 0 })),
+      };
+      const fallbackScraper: BrowserScraper = {
+        scrapeMultiple: vi.fn(() => Effect.succeed([])),
+        scrapeWithContext: vi.fn((_site: string, url: string) =>
+          Effect.succeed({
+            html: url === "https://www.pokebeach.com/" ? HOMEPAGE_HTML : ARTICLE_HTML_WITHOUT_DATE,
+            statusCode: 200,
+            url,
+          }),
+        ),
+      };
+      const fallbackSource = makePokeBeachArticleSource({
+        bqIngest: fallbackBqIngest,
+        browserScraper: fallbackScraper,
+      });
+
+      const units = await Effect.runPromise(
+        fallbackSource.discover({ lastRun: null, params: {} }),
+      );
+      const unit = units[0];
+      expect(unit).toBeDefined();
+      if (unit === undefined) return;
+
+      await Effect.runPromise(
+        fallbackSource.work(unit, { runId: "run-123", source: "pokebeach-articles" }),
+      );
+
+      expect(fallbackBqIngest.appendItems).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          expect.objectContaining({
+            published_at: null,
+            source_item_id: "best-decks-for-format",
           }),
         ]),
       );

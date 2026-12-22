@@ -6,6 +6,8 @@
  */
 import * as cheerio from "cheerio";
 
+import { parseListingDate, parsePublishedTimestamp } from "../article-date.js";
+
 // --- Types ---
 
 export type ArticleCategory =
@@ -20,7 +22,7 @@ export type ArticleCategory =
 
 export interface DiscoveredArticle {
   readonly category: ArticleCategory;
-  readonly publishedAt: string;
+  readonly publishedAt: string | undefined;
   readonly slug: string;
   readonly title: string;
   readonly url: string;
@@ -39,9 +41,6 @@ export const POKEBEACH_HOME = "https://www.pokebeach.com/";
 
 // Article URL pattern: pokebeach.com/YYYY/MM/slug
 const ARTICLE_URL_RE = /pokebeach\.com\/(\d{4})\/(\d{2})\/([\w-]+)/;
-
-// Listing dates look like "Dec 21, 2026 at 11:38 AM".
-const LISTING_DATE_RE = /([A-Z][a-z]{2,8}\s+\d{1,2},?\s+\d{4})/;
 
 // --- Public API ---
 
@@ -138,10 +137,8 @@ export function parseArticleListing(html: string, maxResults: number): Discovere
     if (seen.has(slug)) return;
     seen.add(slug);
 
-    const year = match[1];
-    const month = match[2];
     const $article = $el.closest("article");
-    let listingDate: string | undefined;
+    let publishedAt: string | undefined;
     if ($article.length > 0) {
       const metadataCandidates = $article.find(".entry-meta time, .entry-meta a[rel='bookmark']");
       const dateCandidates = metadataCandidates.length > 0
@@ -150,12 +147,10 @@ export function parseArticleListing(html: string, maxResults: number): Discovere
       for (const candidate of dateCandidates.toArray()) {
         const $candidate = $(candidate);
         const raw = $candidate.attr("datetime") ?? $candidate.text().trim();
-        listingDate = parseListingDateText(raw);
-        if (listingDate !== undefined) break;
+        publishedAt = parseListingDate(raw);
+        if (publishedAt !== undefined) break;
       }
     }
-    // Fallback when the listing has no date: URL only carries year and month.
-    const publishedAt = listingDate ?? `${year}-${month}-01`;
     const category = inferCategory(text);
 
     articles.push({
@@ -168,23 +163,4 @@ export function parseArticleListing(html: string, maxResults: number): Discovere
   });
 
   return articles;
-}
-
-// --- Internal helpers ---
-
-export function parsePublishedTimestamp(raw: string | undefined): string | undefined {
-  if (!raw) return undefined;
-  const parsed = new Date(raw);
-  if (Number.isNaN(parsed.getTime())) return undefined;
-  return parsed.toISOString();
-}
-
-function parseListingDateText(raw: string): string | undefined {
-  const iso = /\d{4}-\d{2}-\d{2}/.exec(raw);
-  if (iso) return iso[0];
-  const named = LISTING_DATE_RE.exec(raw);
-  if (!named) return undefined;
-  const parsed = new Date(`${named[1]} UTC`);
-  if (Number.isNaN(parsed.getTime())) return undefined;
-  return parsed.toISOString().slice(0, 10);
 }
