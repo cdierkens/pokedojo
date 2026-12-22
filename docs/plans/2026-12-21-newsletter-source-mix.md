@@ -13,7 +13,7 @@ date: 2026-12-21
 - Discovery report: `docs/reports/discover-2026-12-21-ingest-source-health.report.json` (committed on this branch)
 - Spec: `docs/specs/2026-12-21-newsletter-source-mix.md`
 - Brief: None. The ticket and discovery supplied the problem and the settled decisions were confirmed with the human before coding.
-- Challenge: `docs/reports/challenge-artifact-plan-2026-12-21-newsletter-source-mix-round-1.report.json` (revise, round 1); round 2 follows the revision.
+- Challenge: `docs/reports/challenge-artifact-plan-2026-12-21-newsletter-source-mix-round-3.report.json` (pass, round 3; rounds 1 and 2 were revise).
 
 ## Approach and decisions
 

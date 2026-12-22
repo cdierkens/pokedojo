@@ -102,12 +102,19 @@ Integration boundary: `writeEdition`'s fail-closed call is defensively unreachab
 
 From the worktree root:
 
-- `pnpm --filter @pokedojo/ingest test -- write`: 2 files, 73 tests pass.
-- `pnpm --filter @pokedojo/ingest exec vitest run src/summarize/write.test.ts src/bigquery/schema.test.ts`: 2 files, 73 tests pass.
+- `pnpm --filter @pokedojo/ingest test -- write`: 2 files, 73 tests pass (this filter also matches `append-writer.test.ts`, so it is not the count for the two source-mix files).
+- `pnpm --filter @pokedojo/ingest exec vitest run src/summarize/write.test.ts src/bigquery/schema.test.ts`: 2 files, 89 tests pass (69 in `write.test.ts`, 20 in `schema.test.ts`).
 - `TURBO_FORCE=1 pnpm typecheck`: 11/11 packages pass with no cache replay.
-- `TURBO_FORCE=1 pnpm test`: 10/11 packages pass; `@pokedojo/ingest` 122 files / 1131 tests. The one web failure is `app/lib/site-assets.test.ts > leaves existing assets untouched when generation fails before rendering`, a 5s timeout under parallel load unrelated to this change; it passes in isolation (13/13).
+- `TURBO_FORCE=1 pnpm test`: load-sensitive and not a stable signal. Forced samples each timed out a different unrelated suite under parallel load (`apps/web/app/lib/site-assets.test.ts`, then an ingest transform handler test); every package passes when run alone: `@pokedojo/ingest` 122 files / 1131 tests, `web` 78 files / 681 tests, and `site-assets.test.ts` 13/13. Use `pnpm test` (CI green at the head) plus isolated package runs as the stable evidence.
 - `pnpm lint`: 9 lint tasks pass (`--fix` may rewrite files; commit any rewrite).
 - Manual QA dry-run: the `writeEdition source mix` fixtures exercise the dry-run/render path against a YouTube-heavy pool and a YouTube-only pool. Inspecting the resulting mix is `pnpm --filter @pokedojo/ingest test -- write`; no email is sent and no production edition is modified.
+
+## Open gaps
+
+- Ticket #234's Manual QA checkbox is still unchecked. The fixture tests cover the same dry-run path programmatically; a human may still inspect the rendered mix and tick it.
+- The creator limit applying to written platform labels (at most 2 links from one platform per edition) is settled here in decision 4 but is a policy choice worth explicit human confirmation.
+- Cross-story augmenting-path relocation is out of scope per decision 7; the greedy limitation is documented rather than solved.
+- Shared creator identity/label mapping across `write.ts`, `schema.ts`, `curate-newsletter.ts`, and `pass-write.ts` remains a review advisory for a follow-up.
 
 ## Docs updates
 
