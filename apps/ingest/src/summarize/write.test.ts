@@ -719,6 +719,58 @@ describe("selectSourcesForEdition", () => {
     expect(result.allowedOverage.youtube).toBe(false);
     expect(result.warnings).toHaveLength(0);
   });
+
+  it("uses creatorName when a generic sourceLabel is present", () => {
+    const items: NewsletterItem[] = [
+      makeItem({ creatorName: "@a", source: "twitter", sourceLabel: "Twitter", title: "A1", url: "https://x.com/a/1" }),
+      makeItem({ creatorName: "@a", source: "twitter", sourceLabel: "Twitter", title: "A2", url: "https://x.com/a/2" }),
+      makeItem({ creatorName: "@a", source: "twitter", sourceLabel: "Twitter", title: "A3", url: "https://x.com/a/3" }),
+      makeItem({ creatorName: "@b", source: "twitter", sourceLabel: "Twitter", title: "B1", url: "https://x.com/b/1" }),
+      makeItem({ creatorName: "@c", source: "twitter", sourceLabel: "Twitter", title: "C1", url: "https://x.com/c/1" }),
+      makeItem({ creatorName: "@d", source: "twitter", sourceLabel: "Twitter", title: "D1", url: "https://x.com/d/1" }),
+    ];
+
+    const result = selectSourcesForEdition([
+      { clusterId: "story-1", items, llmRanked: undefined, pinnedUrls: [] },
+    ]);
+
+    const labels = (result.stories[0]?.sources ?? []).map((source) => source.label);
+    expect(labels.filter((label) => label === "@a (Twitter)")).toHaveLength(2);
+    expect(labels).toContain("@d (Twitter)");
+    expect(result.allowedOverage.creators).not.toContain("Twitter");
+    expect(result.allowedOverage.creators).not.toContain("@a (Twitter)");
+  });
+
+  it("does not collapse lowercase generic creator labels into one creator", () => {
+    const items: NewsletterItem[] = [
+      makeItem({ source: "youtube", sourceLabel: "youtube", title: "Video 1", url: "https://youtube.com/watch?v=1" }),
+      makeItem({ source: "youtube", sourceLabel: "youtube", title: "Video 2", url: "https://youtube.com/watch?v=2" }),
+      makeItem({ source: "youtube", sourceLabel: "youtube", title: "Video 3", url: "https://youtube.com/watch?v=3" }),
+    ];
+
+    const result = selectSourcesForEdition([
+      { clusterId: "story-1", items, llmRanked: undefined, pinnedUrls: [] },
+    ]);
+
+    expect(result.stories[0]?.sources).toHaveLength(3);
+    expect(result.allowedOverage.creators).not.toContain("youtube");
+  });
+
+  it("detects trailing-dot YouTube hostnames", () => {
+    const items: NewsletterItem[] = [
+      makeItem({ source: "rss", sourceLabel: "RSS", title: "FQDN video", url: "https://www.youtube.com./watch?v=fqdn" }),
+      makeItem({ source: "rss", sourceLabel: "RSS", title: "FQDN short", url: "https://youtu.be./short" }),
+      makeItem({ source: "reddit", sourceLabel: "r/pkmntcg", title: "Thread", url: "https://reddit.com/r/pkmntcg/x" }),
+    ];
+
+    const result = selectSourcesForEdition([
+      { clusterId: "story-1", items, llmRanked: undefined, pinnedUrls: [] },
+    ]);
+
+    expect(result.stories[0]?.sources.map((source) => source.url)).toEqual([
+      "https://reddit.com/r/pkmntcg/x",
+    ]);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -827,6 +879,17 @@ describe("validateEditionSourceMix", () => {
     ]);
 
     expect(validateEditionSourceMix(edition)).toHaveLength(0);
+  });
+
+  it("reports a YouTube cap violation for trailing-dot YouTube hostnames", () => {
+    const edition = makeEditionWithSources([
+      { label: "RSS", url: "https://www.youtube.com./watch?v=fqdn" },
+      { label: "RSS", url: "https://youtu.be./short" },
+      { label: "r/pkmntcg", url: "https://reddit.com/r/pkmntcg/x" },
+    ]);
+
+    const violations = validateEditionSourceMix(edition);
+    expect(violations.some((violation) => violation.kind === "youtube-cap")).toBe(true);
   });
 
   it("fails through validateEditionOrFail with SourceMixError", async () => {

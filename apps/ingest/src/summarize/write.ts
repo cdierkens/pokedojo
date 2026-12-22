@@ -125,9 +125,11 @@ Remember: group by section, pick the best image from each story's items (prefer 
 const SOURCE_LABELS: Record<string, string> = {
   "limitless": "Limitless TCG",
   "pokebeach": "PokéBeach",
+  "pokegym": "PokéGym",
   "pokemon.com": "Pokémon.com",
   "pokemoncard": "PokémonCard.io",
   "reddit": "r/pkmntcg",
+  "rss": "RSS",
   "tcgplayer": "TCGPlayer",
   "twitter": "Twitter",
   "youtube": "YouTube",
@@ -527,8 +529,8 @@ function computeEditionStats(states: readonly StorySelectionState[]): EditionSta
 }
 
 function creatorIdentity(label: string, url: string): string {
-  if (label === "YouTube" || label === "Twitter") {
-    return `${label}:${url.toLowerCase()}`;
+  if (isGenericCreatorLabel(label)) {
+    return `${label.trim().toLowerCase()}:${url.toLowerCase()}`;
   }
   return label;
 }
@@ -695,6 +697,11 @@ function isBoostedWrittenItem(item: NewsletterItem): boolean {
   return WRITTEN_SOURCE_PRIORITY.has(item.source);
 }
 
+function isGenericCreatorLabel(label: string): boolean {
+  const normalized = label.trim().toLowerCase();
+  return normalized === "youtube" || normalized === "twitter";
+}
+
 function isValidUrlItem(item: NewsletterItem): boolean {
   return item.url.length > 0;
 }
@@ -704,12 +711,12 @@ function isYouTubeItem(item: NewsletterItem): boolean {
 }
 
 function isYouTubeSourceLike(label: string, url: string): boolean {
-  const normalizedLabel = label.toLowerCase();
+  const normalizedLabel = label.trim().toLowerCase();
   if (normalizedLabel === "youtube" || normalizedLabel.includes("(youtube)")) {
     return true;
   }
   if (!URL.canParse(url)) return false;
-  const hostname = new URL(url).hostname.toLowerCase();
+  const hostname = new URL(url).hostname.toLowerCase().replace(/\.+$/, "");
   return (
     hostname === "youtube.com" ||
     hostname.endsWith(".youtube.com") ||
@@ -723,13 +730,16 @@ function isYouTubeStorySource(source: StorySource): boolean {
 }
 
 function itemLabel(item: NewsletterItem): string {
-  if (item.sourceLabel) return item.sourceLabel;
-  if (item.source === "youtube" && item.creatorName) {
-    return `${item.creatorName} (YouTube)`;
+  const sourceLabel = item.sourceLabel?.trim();
+  if (sourceLabel && !isGenericCreatorLabel(sourceLabel)) return sourceLabel;
+  const creatorName = item.creatorName?.trim();
+  if (creatorName && item.source === "youtube") {
+    return `${creatorName} (YouTube)`;
   }
-  if (item.source === "twitter" && item.creatorName) {
-    return `${item.creatorName} (Twitter)`;
+  if (creatorName && item.source === "twitter") {
+    return `${creatorName} (Twitter)`;
   }
+  if (sourceLabel) return sourceLabel;
   return SOURCE_LABELS[item.source] ?? item.source;
 }
 
