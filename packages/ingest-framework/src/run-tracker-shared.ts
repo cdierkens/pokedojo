@@ -124,6 +124,7 @@ export const docToIngestRun = (doc: {
     params: typeof data.params === "object" && data.params != null
       ? (data.params as Record<string, unknown>) // eslint-disable-line @typescript-eslint/consistent-type-assertions -- narrowed above
       : undefined,
+    rowsWritten: typeof data.rowsWritten === "number" ? data.rowsWritten : undefined,
     source: String(data.source),
     startedAt,
     status,

@@ -135,6 +135,7 @@ export const SourceMutexLive = (client: IngestFirestoreClient) =>
                 itemsProcessed: 0,
                 lastActivity: now,
                 params,
+                rowsWritten: 0,
                 source,
                 startedAt: now,
                 status: "dispatching",

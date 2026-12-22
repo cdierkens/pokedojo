@@ -18,12 +18,12 @@ function makeLayers(opts: {
       createCompletedRun: () => Effect.succeed(makeRun()),
       failRun: () => Effect.void,
       findStaleRuns: () => Effect.succeed([]),
-      // The status check must use the latest run (incl. failures), not the last
-      // completed one. Keep this null so "failed" runs can only surface via getLatestRun.
+      // The status check uses recent runs including failures, not only the
+      // last completed run. Keep this null so failures surface from recentRuns.
       getLastCompletedRun: () => Effect.succeed(null),
       getLastRun: () => Effect.succeed(null),
-      getLatestRun: () => Effect.succeed(opts.lastRun),
-      getRecentRuns: () => Effect.succeed(opts.recentRuns ?? []),
+      getRecentRuns: () =>
+        Effect.succeed(opts.recentRuns ?? (opts.lastRun ? [opts.lastRun] : [])),
       getRun: () => Effect.succeed(null),
       listSucceededUnitIds: () => Effect.succeed([]),
       markRunDispatched: () => Effect.void,
@@ -240,6 +240,33 @@ describe("getStatusSummary", () => {
     expect(twitter?.output.lastOutputAt).toBe(lastOutput.completedAt?.toISOString());
     expect(twitter?.output.consecutiveZeroRuns).toBe(3);
     expect(twitter?.output.state).toBe("zero-output");
+  });
+
+  it("reports zero-output when units succeeded but wrote zero rows", async () => {
+    const now = Date.now();
+    const zeroRowRuns = [1, 2, 3].map((daysAgo) =>
+      makeRun({
+        completedAt: new Date(now - daysAgo * 24 * 60 * 60 * 1000),
+        itemsProcessed: 5,
+        rowsWritten: 0,
+        source: "pokegym-articles",
+        startedAt: new Date(now - daysAgo * 24 * 60 * 60 * 1000 - 60_000),
+      }),
+    );
+    const summary = await Effect.runPromise(
+      getStatusSummary.pipe(
+        Effect.provide(
+          makeLayers({
+            activeRun: null,
+            lastRun: zeroRowRuns[0] ?? null,
+            recentRuns: zeroRowRuns,
+          }),
+        ),
+      ),
+    );
+
+    const pokegym = summary.sources.find((s) => s.source === "pokegym-articles");
+    expect(pokegym?.output.state).toBe("zero-output");
   });
 
   it("tracks every scheduled source, including the four previously missing ids", async () => {

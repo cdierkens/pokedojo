@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@pokedojo/db": "workspace:*",
+    "@pokedojo/logic": "workspace:*",
     "@pokedojo/types": "workspace:*",
     "effect": "catalog:"
   },

@@ -1,10 +1,8 @@
 import type { SourceOutput } from "@pokedojo/types";
+import type { Context } from "effect";
 
-import {
-  classifySourceHealth,
-  RECENT_RUNS_LIMIT,
-  TRACKED_INGEST_SOURCES,
-} from "@pokedojo/types";
+import { classifySourceHealth, classifySourceOutput, RECENT_RUNS_LIMIT } from "@pokedojo/logic";
+import { getSourceHealthConfig, TRACKED_INGEST_SOURCES } from "@pokedojo/types";
 import { Effect } from "effect";
 
 import type { IngestRun } from "./types.js";
@@ -55,6 +53,45 @@ export interface StatusSummary {
 
 export const KNOWN_SOURCES = TRACKED_INGEST_SOURCES;
 
+/** Emit the alertable warning when a required-output source has sustained zero output. */
+export const reportZeroOutputIfNeeded = (
+  source: string,
+  runStore: Context.Tag.Service<typeof RunStore>,
+  now: Date = new Date(),
+): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    const recentRuns = yield* Effect.either(
+      runStore.getRecentRuns(source, RECENT_RUNS_LIMIT),
+    );
+    if (recentRuns._tag === "Left") {
+      yield* Effect.logWarning("Zero-output check skipped").pipe(
+        Effect.annotateLogs({
+          error: String(recentRuns.left),
+          source,
+        }),
+      );
+      return;
+    }
+
+    const config = getSourceHealthConfig(source);
+    const output = classifySourceOutput({
+      cadence: config.cadence,
+      now,
+      outputCadence: config.outputCadence,
+      outputPolicy: config.outputPolicy,
+      recentRuns: recentRuns.right,
+    });
+    if (output.state !== "zero-output") return;
+
+    yield* Effect.logWarning("Source completed with zero output").pipe(
+      Effect.annotateLogs({
+        consecutiveZeroRuns: output.consecutiveZeroRuns,
+        lastOutputAt: output.lastOutputAt ?? "never",
+        source,
+      }),
+    );
+  });
+
 const toRunSummary = (run: IngestRun): RunSummary => ({
   completedAt: run.completedAt?.toISOString() ?? null,
   durationMs:
@@ -85,11 +122,11 @@ export const getStatusSummary = Effect.gen(function* () {
   const sourceStatuses = yield* Effect.all(
     KNOWN_SOURCES.map((source) =>
       Effect.gen(function* () {
-        const [lastRun, activeRun, recentRuns] = yield* Effect.all([
-          runStore.getLatestRun(source),
+        const [activeRun, recentRuns] = yield* Effect.all([
           sourceMutex.getActiveRun(source),
           runStore.getRecentRuns(source, RECENT_RUNS_LIMIT),
         ]);
+        const lastRun = recentRuns[0] ?? null;
 
         const { health, output } = classifySourceHealth({
           activeRun,

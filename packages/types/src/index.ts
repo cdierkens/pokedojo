@@ -124,13 +124,8 @@ export {
 
 export type { IndexerCounts, IndexerReport, LegacyIndexerReport } from "./indexer-report.js";
 export {
-  classifySourceHealth,
-  classifySourceOutput,
   getSourceHealthConfig,
   INGEST_SOURCE_HEALTH_CONFIG,
-  outputStaleAfterMs,
-  RECENT_RUNS_LIMIT,
-  runStaleAfterMs,
   TRACKED_INGEST_SOURCES,
 } from "./ingest-status.js";
 

@@ -40,6 +40,7 @@ export const RunCompletionLive = (client: IngestFirestoreClient) =>
                 errors: stats.errors,
                 itemsFailed: stats.itemsFailed,
                 itemsProcessed: stats.itemsProcessed,
+                rowsWritten: stats.rowsWritten ?? 0,
                 status: "completed",
               });
           },

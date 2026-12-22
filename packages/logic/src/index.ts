@@ -17,6 +17,7 @@ export * from "./game-log/normalize-battle-log.js";
 export * from "./game-log/npm-adapter.js";
 export * from "./game-log/synced-log-preview.js";
 export * from "./glossary.js";
+export * from "./ingest-health.js";
 export * from "./kata-audit/index.js";
 export * from "./newsletter/index.js";
 export * from "./ruleset/index.js";

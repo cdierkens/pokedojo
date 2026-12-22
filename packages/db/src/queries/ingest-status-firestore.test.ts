@@ -10,6 +10,7 @@ interface RunRow {
   readonly id: string;
   readonly itemsFailed?: number;
   readonly itemsProcessed?: number;
+  readonly rowsWritten?: number;
   readonly source: string;
   readonly startedAt: Date;
   readonly status: string;
@@ -20,6 +21,7 @@ const rowToData = (r: RunRow): Record<string, unknown> => ({
   errors: [],
   itemsFailed: r.itemsFailed ?? 0,
   itemsProcessed: r.itemsProcessed ?? 0,
+  ...(r.rowsWritten !== undefined ? { rowsWritten: r.rowsWritten } : {}),
   source: r.source,
   startedAt: Timestamp.fromDate(r.startedAt),
   status: r.status,
@@ -189,5 +191,22 @@ describe("IngestStatusQueries (Firestore)", () => {
     );
     expect(statuses.every((s) => s.health === "stale")).toBe(true);
     expect(statuses.every((s) => s.output.state === "unknown")).toBe(true);
+  });
+
+  it("reports zero-output when units succeeded but wrote zero rows", async () => {
+    const zeroRuns = [1, 2, 3].map((daysAgo) => {
+      const at = new Date(now.getTime() - daysAgo * 24 * 3_600_000);
+      return {
+        completedAt: at,
+        id: `r-${daysAgo}`,
+        itemsProcessed: 5,
+        rowsWritten: 0,
+        source: "pokegym-articles",
+        startedAt: new Date(at.getTime() - 60_000),
+        status: "completed",
+      };
+    });
+    const status = await statusOf(zeroRuns, "pokegym-articles")();
+    expect(status?.output.state).toBe("zero-output");
   });
 });

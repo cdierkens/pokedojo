@@ -55,7 +55,6 @@ function buildLayers(opts: {
         findStaleRuns: () => Effect.succeed([]),
         getLastCompletedRun: () => Effect.succeed(null),
         getLastRun: () => Effect.succeed(null),
-        getLatestRun: () => Effect.succeed(null),
         getRecentRuns: () =>
           opts.recentRunsError
             ? Effect.fail(opts.recentRunsError)
@@ -128,6 +127,74 @@ describe("DispatchOrchestrator.dispatch", () => {
     expect(recorded).toContain("DiscoverError");
     expect(recorded).toContain("fetch failed");
     expect(recorded).not.toContain("Dispatch fiber crashed before completion");
+  });
+
+  it("logs a warning when units finish without writing rows", async () => {
+    const now = Date.now();
+    const zeroRuns = [1, 2, 3].map((daysAgo) =>
+      makeRun({
+        completedAt: new Date(now - daysAgo * 24 * 60 * 60 * 1000),
+        itemsProcessed: 5,
+        rowsWritten: 0,
+        source: "pokegym-articles",
+        startedAt: new Date(now - daysAgo * 24 * 60 * 60 * 1000 - 60_000),
+        status: "completed",
+      }),
+    );
+    const logs = captureLogs();
+    const { layers } = buildLayers({
+      discover: () => Effect.succeed([]),
+      recentRuns: zeroRuns,
+      sourceName: "pokegym-articles",
+    });
+
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const svc = yield* DispatchOrchestrator;
+        return yield* svc.dispatch("pokegym-articles", {});
+      }).pipe(
+        Effect.provide(DispatchOrchestratorLive),
+        Effect.provide(layers),
+        Effect.provide(Logger.replace(Logger.defaultLogger, logs.logger)),
+        Logger.withMinimumLogLevel(LogLevel.Debug),
+      ),
+    );
+
+    expect(logs.entries.find((e) => e.message === "Source completed with zero output")).toBeDefined();
+  });
+
+  it("does not log a warning before the zero-output threshold is reached", async () => {
+    const now = Date.now();
+    const zeroRuns = [1, 2].map((daysAgo) =>
+      makeRun({
+        completedAt: new Date(now - daysAgo * 24 * 60 * 60 * 1000),
+        itemsProcessed: 5,
+        rowsWritten: 0,
+        source: "pokegym-articles",
+        startedAt: new Date(now - daysAgo * 24 * 60 * 60 * 1000 - 60_000),
+        status: "completed",
+      }),
+    );
+    const logs = captureLogs();
+    const { layers } = buildLayers({
+      discover: () => Effect.succeed([]),
+      recentRuns: zeroRuns,
+      sourceName: "pokegym-articles",
+    });
+
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const svc = yield* DispatchOrchestrator;
+        return yield* svc.dispatch("pokegym-articles", {});
+      }).pipe(
+        Effect.provide(DispatchOrchestratorLive),
+        Effect.provide(layers),
+        Effect.provide(Logger.replace(Logger.defaultLogger, logs.logger)),
+        Logger.withMinimumLogLevel(LogLevel.Debug),
+      ),
+    );
+
+    expect(logs.entries.find((e) => e.message === "Source completed with zero output")).toBeUndefined();
   });
 
   it("logs an alertable warning when a required-output source completes with no output", async () => {

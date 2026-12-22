@@ -1,9 +1,9 @@
-import type { IngestRun } from "@pokedojo/ingest-framework";
 import type { Source } from "@pokedojo/ingest-framework/src/source.js";
 
 import {
   BatchLoader,
   type DiscoverError,
+  reportZeroOutputIfNeeded,
   RunCompletion,
   RunStore,
   SourceMutex,
@@ -12,7 +12,6 @@ import {
   UnitTracker,
   type UnknownSourceError,
 } from "@pokedojo/ingest-framework";
-import { classifySourceOutput, getSourceHealthConfig, RECENT_RUNS_LIMIT } from "@pokedojo/types";
 import { Cause, Context, Effect, Layer } from "effect";
 
 import { Dispatcher, type DispatchResult as DispatcherResult } from "../services/dispatcher.js";
@@ -145,19 +144,7 @@ function executeDispatch(
 
     if (units.length === 0) {
       yield* runCompletion.markRunComplete(runId, lastCompletedRun?.watermark);
-      const recentRuns = yield* Effect.either(
-        runStore.getRecentRuns(source, RECENT_RUNS_LIMIT),
-      );
-      if (recentRuns._tag === "Left") {
-        yield* Effect.logWarning("Zero-output check skipped").pipe(
-          Effect.annotateLogs({
-            error: String(recentRuns.left),
-            source,
-          }),
-        );
-      } else {
-        yield* logZeroOutputIfNeeded(source, recentRuns.right);
-      }
+      yield* reportZeroOutputIfNeeded(source, runStore);
       return {
         discovered: 0,
         dispatched: 0,
@@ -237,24 +224,4 @@ function executeDispatch(
       runId,
     };
   });
-}
-
-/** Emit an alertable structured warning when a required-output source stays empty. */
-function logZeroOutputIfNeeded(source: string, recentRuns: readonly IngestRun[]): Effect.Effect<void> {
-  const config = getSourceHealthConfig(source);
-  const output = classifySourceOutput({
-    cadence: config.cadence,
-    now: new Date(),
-    outputCadence: config.outputCadence,
-    outputPolicy: config.outputPolicy,
-    recentRuns,
-  });
-  if (output.state !== "zero-output") return Effect.void;
-  return Effect.logWarning("Source completed with zero output").pipe(
-    Effect.annotateLogs({
-      consecutiveZeroRuns: output.consecutiveZeroRuns,
-      lastOutputAt: output.lastOutputAt ?? "never",
-      source,
-    }),
-  );
 }

@@ -160,7 +160,6 @@ describe("Pipeline E2E: dispatch → work all passes → run complete", () => {
         findStaleRuns: () => Effect.succeed([]),
         getLastCompletedRun: () => Effect.succeed(null),
         getLastRun: () => Effect.succeed(null),
-        getLatestRun: () => Effect.succeed(null),
         getRecentRuns: () => Effect.succeed([]),
         getRun: () => Effect.succeed(null),
         listSucceededUnitIds: () => Effect.succeed([]),

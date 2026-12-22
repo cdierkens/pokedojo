@@ -30,17 +30,8 @@ export interface RunStore {
     source: string
   ) => Effect.Effect<IngestRun | null, TrackerError>;
   /**
-   * Most recent run for a source, regardless of status (includes `failed`).
-   * Unlike `getLastCompletedRun` this surfaces failures so health checks and
-   * alerts can see them. Fetches by source and sorts client-side to avoid a
-   * composite index on (source, startedAt).
-   */
-  readonly getLatestRun: (
-    source: string
-  ) => Effect.Effect<IngestRun | null, TrackerError>;
-  /**
    * Most recent runs for a source, newest first, bounded by `limit`.
-   * Used for output-freshness classification (consecutive zero-item runs).
+   * Used for both latest-run health and output-freshness classification.
    */
   readonly getRecentRuns: (
     source: string,
@@ -96,6 +87,7 @@ export const RunStoreLive = (client: IngestFirestoreClient) =>
               itemsFailed: 0,
               itemsProcessed: 0,
               params: meta.params,
+              rowsWritten: 0,
               source,
               startedAt: new Date(),
               status: "completed",
@@ -183,21 +175,6 @@ export const RunStoreLive = (client: IngestFirestoreClient) =>
             return docToIngestRun(snapshot.docs[0]);
           },
         }),
-      getLatestRun: (source) =>
-        Effect.tryPromise({
-          catch: (cause) => classifyFirestoreError(cause, `getLatestRun(${source})`),
-          try: async () => {
-            const snapshot = await client.db
-              .collection(INGEST_RUNS_COLLECTION)
-              .where("source", "==", source)
-              .get();
-
-            if (snapshot.empty) return null;
-            const runs = snapshot.docs.map(docToIngestRun);
-            runs.sort((a: IngestRun, b: IngestRun) => b.startedAt.getTime() - a.startedAt.getTime());
-            return runs[0] ?? null;
-          },
-        }),
       getRecentRuns: (source, limit) =>
         Effect.tryPromise({
           catch: (cause) => classifyFirestoreError(cause, `getRecentRuns(${source})`),
@@ -282,6 +259,7 @@ export const RunStoreLive = (client: IngestFirestoreClient) =>
               id,
               itemsFailed: 0,
               itemsProcessed: 0,
+              rowsWritten: 0,
               source,
               startedAt: new Date(),
               status: "running",
@@ -305,6 +283,7 @@ export const RunStoreLive = (client: IngestFirestoreClient) =>
               itemsFailed: 0,
               itemsProcessed: 0,
               params,
+              rowsWritten: 0,
               source,
               startedAt: new Date(),
               status: "running",

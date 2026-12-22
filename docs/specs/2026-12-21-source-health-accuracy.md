@@ -19,12 +19,16 @@ produce:
   are unchanged. The signal is shown by `pnpm ops status` and `/showcase`, and
   a sustained zero-output run emits a structured warning that Pulumi monitoring
   alerts on.
+- `pnpm ops trigger all` now covers the 17 tracked sources instead of 13.
 - Sources may declare an intentionally quiet output policy (`tcgdex`). Quiet
   sources still show run health and last-output age, but do not enter the
   zero-output state on normal quiet days.
 - Source schedules and data collection behavior do not change.
 
-## Shared types and pure logic (`packages/types/src/ingest-status.ts`)
+## Shared types and pure logic (`packages/types/src/ingest-status.ts`, `packages/logic/src/ingest-health.ts`)
+
+`@pokedojo/types` owns the shared cadence/config map and schemas. The pure
+threshold and classification logic lives in `@pokedojo/logic/src/ingest-health.ts`.
 
 ```ts
 export type SourceCadence = "daily" | "weekly";
@@ -79,9 +83,10 @@ Thresholds:
   the daily run cadence but has the weekly output cadence because its podcast
   feed updates weekly.
 - Output history uses completed/`completed_with_errors` runs, newest first.
-  `lastOutputAt` is the completion/start anchor of the newest run with
-  `itemsProcessed > 0` in the recent-run window. A completed run is the raw
-  output signal for `raw_items` work units.
+  Runs aggregate actual `rowsWritten` from succeeded units (and local runner
+  loads). Legacy run docs without `rowsWritten` fall back to
+  `itemsProcessed > 0`. `lastOutputAt` is the completion/start anchor of the
+  newest run that wrote at least one raw row in the recent-run window.
 - `quiet` sources report `quiet` once output is older than the freshness
   window, never `zero-output`.
 - No completed run in the recent window => `unknown`.
@@ -91,21 +96,35 @@ unchanged.
 
 ## Read paths
 
+- `packages/logic/src/ingest-health.ts`: shared `classifySourceHealth`,
+  `classifySourceOutput`, `RECENT_RUNS_LIMIT`, and cadence thresholds.
+- `packages/types/src/ingest-status.ts`: shared source cadence/output config
+  map, schemas, and `SourceRunHealthSnapshot` type.
 - `packages/ingest-framework/src/run-store.ts`: add
   `getRecentRuns(source, limit): Effect.Effect<readonly IngestRun[], TrackerError>`
   querying `source == source`, ordered by `startedAt desc`, limited.
-- `packages/ingest-framework/src/status.ts`: fetch recent runs alongside latest
-  and active runs; classify through `classifySourceHealth`.
+- `packages/ingest-framework/src/status.ts`: fetch active and recent runs;
+  derive the latest run from `recentRuns[0]`; classify through
+  `classifySourceHealth`.
 - `packages/db/src/queries/ingest-status-firestore.ts`: fetch decoded recent
-  runs using the same bounded query; classify through the same
-  `classifySourceHealth`. Remove the flat `STALE_THRESHOLD_MS`.
+  runs using the same bounded query and derive the latest run from
+  `recentRuns[0]`; classify through the same `classifySourceHealth`. Remove
+  the flat `STALE_THRESHOLD_MS` and duplicate latest-run query.
+- `packages/ingest-framework/src/unit-tracker.ts` and `run-completion.ts`:
+  aggregate `rowsWritten` on the run document from succeeded units and local
+  runner loads.
 
 ## Output alerting
 
 - `apps/ingest/src/orchestration/dispatch-orchestrator.ts`: when a dispatch
-  discovers zero units (a completed zero-output run), read recent runs and
-  classify output. If state is `zero-output`, log warning
-  `"Source completed with zero output"` with `source` and count annotations.
+  discovers zero units (a completed zero-output run), report output status.
+- `apps/ingest/src/orchestration/work-orchestrator.ts`: when the final unit of
+  a run completes, report output status so runs that process units but write
+  zero rows also surface.
+- `packages/ingest-framework/src/status.ts`: shared `reportZeroOutputIfNeeded`
+  recovers diagnostic read failures and logs warning
+  `"Source completed with zero output"` with `source` and count annotations
+  only when state is `zero-output`.
 - `infra/ingest-monitoring.ts`: log-based metric `pokedojo/ingest_zero_output`
   plus an alert policy on that metric. No scheduler/source changes.
 

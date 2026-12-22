@@ -10,7 +10,11 @@ import ShowcaseRoute from "~/routes/showcase";
 describe("/showcase render", () => {
   it("renders the engine tour sections", async () => {
     const Stub = createRoutesStub([
-      { Component: ShowcaseRoute, loader: () => ({ status: [] }), path: "/showcase" },
+      {
+        Component: ShowcaseRoute,
+        loader: () => ({ now: new Date().toISOString(), status: [] }),
+        path: "/showcase",
+      },
     ]);
     render(<Stub initialEntries={["/showcase"]} />);
 
@@ -23,12 +27,15 @@ describe("/showcase render", () => {
     expect(screen.getAllByRole("button", { name: "Copy" }).length).toBeGreaterThan(0);
   });
 
-  it("surfaces zero-output and quiet output signals", async () => {
+  it("surfaces zero-output and quiet output signals with last-output age", async () => {
+    const now = new Date("2026-12-22T12:00:00.000Z");
+    const lastOutputAt = new Date(now.getTime() - 5 * 24 * 60 * 60 * 1000).toISOString();
     const base = { activeRun: null, lastRun: null };
     const Stub = createRoutesStub([
       {
         Component: ShowcaseRoute,
         loader: () => ({
+          now: now.toISOString(),
           status: [
             {
               ...base,
@@ -39,7 +46,7 @@ describe("/showcase render", () => {
             {
               ...base,
               health: "healthy",
-              output: { consecutiveZeroRuns: 5, lastOutputAt: null, state: "quiet" },
+              output: { consecutiveZeroRuns: 5, lastOutputAt, state: "quiet" },
               source: "tcgdex",
             },
           ],
@@ -50,6 +57,6 @@ describe("/showcase render", () => {
     render(<Stub initialEntries={["/showcase"]} />);
 
     expect(await screen.findByText(/zero output · none recent/)).toBeInTheDocument();
-    expect(screen.getAllByText(/quiet · none recent/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/quiet · 5d ago/).length).toBeGreaterThan(0);
   });
 });

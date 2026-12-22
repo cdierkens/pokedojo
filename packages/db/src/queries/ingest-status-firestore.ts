@@ -1,11 +1,7 @@
 import type { SourceActiveRun, SourceRunStatus, SourceRunSummary, SourceStatus } from "@pokedojo/types";
 
-import {
-  classifySourceHealth,
-  RECENT_RUNS_LIMIT,
-  SourceRunStatusSchema,
-  TRACKED_INGEST_SOURCES,
-} from "@pokedojo/types";
+import { classifySourceHealth, RECENT_RUNS_LIMIT } from "@pokedojo/logic";
+import { SourceRunStatusSchema, TRACKED_INGEST_SOURCES } from "@pokedojo/types";
 import { Effect, Layer, Schema } from "effect";
 
 import { decodeFirestoreDoc } from "../decode.js";
@@ -39,6 +35,7 @@ const IngestRunDocSchema = Schema.Struct({
   errors: Schema.optionalWith(Schema.Array(Schema.String), { default: () => [] }),
   itemsFailed: Schema.optionalWith(Schema.Number, { default: () => 0 }),
   itemsProcessed: Schema.optionalWith(Schema.Number, { default: () => 0 }),
+  rowsWritten: Schema.optional(Schema.Number),
   source: Schema.String,
   startedAt: FirestoreTimestampSchema,
   status: SourceRunStatusSchema,
@@ -50,6 +47,7 @@ interface IngestRunDoc {
   readonly id: string;
   readonly itemsFailed: number;
   readonly itemsProcessed: number;
+  readonly rowsWritten?: number;
   readonly source: string;
   readonly startedAt: Date;
   readonly status: SourceRunStatus;
@@ -81,22 +79,6 @@ const decodeRuns = (params: {
       if (run !== null) runs.push({ ...run, id });
     }
     return runs;
-  });
-
-const latestRun = (db: FirebaseFirestore.Firestore, source: string): Effect.Effect<IngestRunDoc | null, FirestoreInfraError> =>
-  Effect.gen(function* () {
-    // Bounded read: backed by the ingest-runs-source-started composite index
-    // (infra/ingest.ts), so a page load never fetches every historical run.
-    const snapshot = yield* Effect.tryPromise({
-      catch: (err) => classifyFirestoreError(`ingestStatus.latestRun(${source})`, err),
-      try: () => db.collection(INGEST_RUNS_COLLECTION).where("source", "==", source).orderBy("startedAt", "desc").limit(1).get(),
-    });
-    const runs = yield* decodeRuns({
-      collection: INGEST_RUNS_COLLECTION,
-      docs: snapshot.docs.map((doc) => ({ data: doc.data(), id: doc.id })),
-      operation: `ingestStatus.latestRun(${source})`,
-    });
-    return runs[0] ?? null;
   });
 
 const recentRuns = (
@@ -168,11 +150,11 @@ export const makeIngestStatusQueries = (db: FirebaseFirestore.Firestore): Ingest
       const statuses = yield* Effect.all(
         TRACKED_SOURCES.map((source) =>
           Effect.gen(function* () {
-            const [last, active, recent] = yield* Effect.all([
-              latestRun(db, source),
+            const [active, recent] = yield* Effect.all([
               activeRun(db, source),
               recentRuns(db, source, RECENT_RUNS_LIMIT),
             ]);
+            const last = recent[0] ?? null;
             const { health, output } = classifySourceHealth({
               activeRun: active,
               lastRun: last,

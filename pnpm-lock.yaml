@@ -567,6 +567,9 @@ importers:
       '@pokedojo/db':
         specifier: workspace:*
         version: link:../db
+      '@pokedojo/logic':
+        specifier: workspace:*
+        version: link:../logic
       '@pokedojo/types':
         specifier: workspace:*
         version: link:../types

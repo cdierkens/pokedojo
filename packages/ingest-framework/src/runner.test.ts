@@ -1,7 +1,7 @@
 import { Effect, Layer, Stream } from "effect";
 import { describe, expect, it } from "vitest";
 
-import type { IngestRun, IngestSource, OutputItem, WorkUnit } from "./types.js";
+import type { IngestRun, IngestSource, OutputItem, RunStats, WorkUnit } from "./types.js";
 
 import { BatchLoader } from "./batch-loader.js";
 import { FetchError, TransformError } from "./errors.js";
@@ -31,18 +31,21 @@ function makeMockLoader() {
 
 function makeMockRunStore() {
   const calls: string[] = [];
+  const stats: RunStats[] = [];
   return {
     calls,
     completionLayer: Layer.succeed(
       RunCompletion,
       RunCompletion.of({
-        completeRun: (runId, _stats) =>
+        completeRun: (runId, runStats) =>
           Effect.sync(() => {
             calls.push(`complete:${runId}`);
+            stats.push(runStats);
           }),
         markRunComplete: () => Effect.void,
       })
     ),
+    stats,
     storeLayer: Layer.succeed(
       RunStore,
       RunStore.of({
@@ -55,7 +58,6 @@ function makeMockRunStore() {
         findStaleRuns: () => Effect.succeed([]),
         getLastCompletedRun: () => Effect.succeed(null),
         getLastRun: (_source) => Effect.succeed(null),
-        getLatestRun: () => Effect.succeed(null),
         getRecentRuns: () => Effect.succeed([]),
         getRun: () => Effect.succeed(null),
         listSucceededUnitIds: () => Effect.succeed([]),
@@ -129,6 +131,19 @@ describe("runIngest", () => {
     expect(result.itemsFailed).toBe(0);
     expect(result.errors).toHaveLength(0);
     expect(result.source).toBe("test-source");
+  });
+
+  it("reports rowsWritten to RunCompletion from the loader result", async () => {
+    const units: WorkUnit[] = [
+      { id: "a", metadata: {} },
+      { id: "b", metadata: {} },
+    ];
+    const source = makeSource(units);
+
+    const { tracker } = await run(source, { concurrency: 2, maxErrors: 10 });
+
+    expect(tracker.stats).toHaveLength(1);
+    expect(tracker.stats[0]?.rowsWritten).toBe(2);
   });
 
   it("collects errors per-item without aborting", async () => {

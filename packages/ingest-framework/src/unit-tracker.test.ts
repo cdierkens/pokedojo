@@ -105,3 +105,72 @@ describe("UnitTracker — markEnqueueFailures", () => {
     expect(runUpdate).toEqual({ itemsFailed: 1203 });
   });
 });
+
+function makeTransitionClient(runData: Record<string, unknown>) {
+  let captured: Record<string, unknown> | undefined;
+  const unitRef = { id: "unit-1" };
+  const runRef = {
+    collection: () => ({ doc: () => unitRef }),
+    id: "run-1",
+  };
+  const tx = {
+    get: (ref: unknown) =>
+      Promise.resolve({ data: () => (ref === unitRef ? { status: "processing" } : runData) }),
+    set: () => undefined,
+    update: (ref: unknown, data: Record<string, unknown>) => {
+      if (ref === runRef) captured = data;
+    },
+  };
+  const client = {
+    db: {
+      batch: () => ({}),
+      collection: () => ({ doc: () => runRef }),
+      runTransaction: (fn: (t: typeof tx) => Promise<unknown>) => fn(tx),
+    },
+  };
+  return { captured: () => captured, client };
+}
+
+describe("UnitTracker — rowsWritten aggregation", () => {
+  it("adds rowsWritten from succeeded units to the run document", async () => {
+    const { captured, client } = makeTransitionClient({
+      itemsFailed: 0,
+      itemsProcessed: 1,
+      rowsWritten: 4,
+      status: "dispatched",
+      totalDispatched: 2,
+    });
+
+    await Effect.runPromise(
+      Effect.flatMap(UnitTracker, (t) =>
+        t.transitionUnit("run-1", "unit-1", { rowsWritten: 3, status: "succeeded" }),
+      ).pipe(Effect.provide(UnitTrackerLive(client))),
+    );
+
+    expect(captured()?.rowsWritten).toBe(7);
+    expect(captured()?.itemsProcessed).toBe(2);
+  });
+
+  it("does not add rowsWritten for failed units", async () => {
+    const { captured, client } = makeTransitionClient({
+      itemsFailed: 0,
+      itemsProcessed: 0,
+      rowsWritten: 2,
+      status: "dispatched",
+      totalDispatched: 2,
+    });
+
+    await Effect.runPromise(
+      Effect.flatMap(UnitTracker, (t) =>
+        t.transitionUnit("run-1", "unit-1", {
+          error: "failed",
+          rowsWritten: 9,
+          status: "failed",
+        }),
+      ).pipe(Effect.provide(UnitTrackerLive(client))),
+    );
+
+    expect(captured()?.rowsWritten).toBe(2);
+    expect(captured()?.itemsFailed).toBe(1);
+  });
+});
