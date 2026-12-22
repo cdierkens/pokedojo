@@ -162,4 +162,19 @@ describe("clusterItems", () => {
     // ≤3 items so bypasses LLM, but still computes signals
     expect(result[0].signals.recencyHours).toBe(2);
   });
+
+  it("should not produce NaN recency when dates are unparseable", async () => {
+    const items = [
+      makeItem({ publishedAt: "" }),
+      makeItem({ publishedAt: "" }),
+    ];
+
+    const layer = makeTestGeminiService([]);
+
+    const result = await Effect.runPromise(
+      clusterItems(items).pipe(Effect.provide(layer)),
+    );
+
+    expect(result[0].signals.recencyHours).toBe(0);
+  });
 });

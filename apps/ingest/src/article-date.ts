@@ -10,10 +10,20 @@ const DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const ISO_TIMESTAMP_RE =
   /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/;
 const NAMED_DATE_RE = /([A-Z][a-z]{2,8})\s+(\d{1,2}),?\s+(\d{4})/;
-const MONTH_KEYS: readonly string[] = [
-  "jan", "feb", "mar", "apr", "may", "jun",
-  "jul", "aug", "sep", "oct", "nov", "dec",
-];
+const MONTHS: Readonly<Record<string, number>> = {
+  apr: 4, april: 4,
+  aug: 8, august: 8,
+  dec: 12, december: 12,
+  feb: 2, february: 2,
+  jan: 1, january: 1,
+  jul: 7, july: 7,
+  jun: 6, june: 6,
+  mar: 3, march: 3,
+  may: 5,
+  nov: 11, november: 11,
+  oct: 10, october: 10,
+  sep: 9, sept: 9, september: 9,
+};
 
 /**
  * Parse a listing date from named text ("Dec 21, 2026 at 11:38 AM") or an ISO
@@ -45,7 +55,9 @@ function daysInMonth(year: number, month: number): number {
 }
 
 function isValidCalendarDate(year: number, month: number, day: number): boolean {
-  if (!Number.isInteger(year) || month < 1 || month > 12 || day < 1) return false;
+  if (!Number.isInteger(year) || year < 1 || year > 9999 || month < 1 || month > 12 || day < 1) {
+    return false;
+  }
   return day <= daysInMonth(year, month);
 }
 
@@ -84,6 +96,8 @@ function parseIsoTimestamp(raw: string): string | undefined {
 
   const parsed = new Date(trimmed);
   if (Number.isNaN(parsed.getTime())) return undefined;
+  const normalizedYear = parsed.getUTCFullYear();
+  if (normalizedYear < 1 || normalizedYear > 9999) return undefined;
   return parsed.toISOString();
 }
 
@@ -91,8 +105,8 @@ function parseNamedListingDate(raw: string): string | undefined {
   const match = NAMED_DATE_RE.exec(raw);
   if (!match) return undefined;
 
-  const month = MONTH_KEYS.indexOf(match[1].slice(0, 3).toLowerCase()) + 1;
-  if (month === 0) return undefined;
+  const month = MONTHS[match[1].toLowerCase()];
+  if (month === undefined) return undefined;
 
   const day = Number(match[2]);
   const year = Number(match[3]);

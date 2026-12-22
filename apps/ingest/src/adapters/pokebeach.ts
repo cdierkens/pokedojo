@@ -8,7 +8,7 @@ import { Effect, Schema } from "effect";
 
 import type { EnrichedNewsletterItem } from "./newsletter-item.js";
 
-import { parseArticleListing } from "../pokebeach/scraper.js";
+import { parseArticleListing, POKEBEACH_HOME } from "../pokebeach/scraper.js";
 
 // --- Errors ---
 
@@ -21,10 +21,6 @@ export class PokeBeachParseError extends Schema.TaggedError<PokeBeachParseError>
   "PokeBeachParseError",
   { message: Schema.String },
 ) {}
-
-// --- URLs ---
-
-const POKEBEACH_HOME = "https://www.pokebeach.com/";
 
 // --- Public API ---
 
@@ -65,18 +61,20 @@ export const scrapeLatestArticles = (options?: {
             message: `Failed to parse PokéBeach HTML: ${String(e)}`,
           }),
         try: () =>
-          parseArticleListing(html, maxResults).flatMap((article): EnrichedNewsletterItem[] => {
-            if (article.publishedAt === undefined) return [];
-            return [{
-              category: article.category,
-              publishedAt: article.publishedAt,
-              source: "pokebeach",
-              sourceItemId: article.slug,
-              summary: article.title,
-              title: article.title,
-              url: article.url,
-            }];
-          }),
+          parseArticleListing(html, Number.POSITIVE_INFINITY)
+            .flatMap((article): EnrichedNewsletterItem[] => {
+              if (article.publishedAt === undefined) return [];
+              return [{
+                category: article.category,
+                publishedAt: article.publishedAt,
+                source: "pokebeach",
+                sourceItemId: article.slug,
+                summary: article.title,
+                title: article.title,
+                url: article.url,
+              }];
+            })
+            .slice(0, maxResults),
       }),
     ),
   );

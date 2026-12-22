@@ -186,6 +186,25 @@ describe("pokemoncard.io scraper", () => {
 
       expect(articles.map((a) => a.publishedAt)).toEqual([undefined, undefined]);
     });
+
+    it("prefers the date line after the separator over a date in the snippet", () => {
+      const html = `
+        <html><body>
+          <a href="https://pokemoncard.io/article/snippet-date-article">
+            Meta Report
+            Snippet Date Article Title
+            Results from the Jun 5, 2026 Regional...
+            Author
+            ·
+            Jul 12, 2026
+            100
+          </a>
+        </body></html>
+      `;
+      const articles = parseArticleListing(html);
+
+      expect(articles[0]?.publishedAt).toBe("2026-07-12");
+    });
   });
 
   describe("extractArticleBody", () => {

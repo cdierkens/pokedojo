@@ -177,22 +177,28 @@ function parseCardText(text: string): undefined | {
 
   let publishedAt: string | undefined;
   let author: string | undefined;
+  let dateLineIndex = -1;
 
   for (let i = 2; i < lines.length; i++) {
     const parsedDate = parseListingDate(lines[i]);
-    if (parsedDate !== undefined) {
-      publishedAt = parsedDate;
-      // Author is typically just before the "·" separator
-      if (i >= 3 && lines[i - 1] === "·" && i >= 4) {
-        author = lines[i - 2];
-      } else if (i >= 2 && lines[i - 1] !== "·") {
-        // Sometimes author is on the line before date with "·" between
-        const prevLine = lines[i - 1];
-        if (prevLine === "·" && i >= 3) {
-          author = lines[i - 2];
-        }
+    if (parsedDate === undefined) continue;
+    publishedAt = parsedDate;
+    dateLineIndex = i;
+    // Prefer the date line next to the metadata separator; snippet dates can
+    // appear earlier in the card text.
+    if (lines[i - 1] === "·") break;
+  }
+
+  if (dateLineIndex >= 0) {
+    // Author is typically just before the "·" separator
+    if (dateLineIndex >= 3 && lines[dateLineIndex - 1] === "·" && dateLineIndex >= 4) {
+      author = lines[dateLineIndex - 2];
+    } else if (dateLineIndex >= 2 && lines[dateLineIndex - 1] !== "·") {
+      // Sometimes author is on the line before date with "·" between
+      const prevLine = lines[dateLineIndex - 1];
+      if (prevLine === "·" && dateLineIndex >= 3) {
+        author = lines[dateLineIndex - 2];
       }
-      break;
     }
   }
 

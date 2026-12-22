@@ -172,7 +172,30 @@ describe("parseArticleListing", () => {
       </body></html>
     `;
     const articles = parseArticleListing(html, 20);
+    expect(articles).toHaveLength(1);
+    expect(articles[0]?.slug).toBe("impossible-date-article");
     expect(articles[0]?.publishedAt).toBeUndefined();
+  });
+
+  it("falls back to time text when the datetime attribute is empty or unparseable", () => {
+    const html = `
+      <html><body>
+        <article>
+          <h2><a href="https://www.pokebeach.com/2026/12/empty-datetime-article" rel="bookmark">Empty Datetime Article Title</a></h2>
+          <ul class="entry-meta">
+            <li><time datetime="">Dec 21, 2026</time></li>
+          </ul>
+        </article>
+        <article>
+          <h2><a href="https://www.pokebeach.com/2026/12/offsetless-datetime-article" rel="bookmark">Offsetless Datetime Article Title</a></h2>
+          <ul class="entry-meta">
+            <li><time datetime="2026-12-21T11:38:00">Dec 21, 2026</time></li>
+          </ul>
+        </article>
+      </body></html>
+    `;
+    const articles = parseArticleListing(html, 20);
+    expect(articles.map((a) => a.publishedAt)).toEqual(["2026-12-21", "2026-12-21"]);
   });
 
   it("parses the real publication day from the listing for several days in one month", () => {

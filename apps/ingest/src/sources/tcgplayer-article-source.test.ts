@@ -146,4 +146,28 @@ describe("makeTcgplayerArticleSource work", () => {
     expect(row?.published_at).toBeNull();
     expect(row?.row_id).toBe("tcgplayer:article:uuid-2");
   });
+
+  it("writes published_at null for malformed, impossible, or offset-less metadata dates", async () => {
+    for (const publishedAt of ["not-a-date", "2026-02-30", "2026-12-17T12:00:00"]) {
+      const bqIngest: BigQueryIngest = {
+        appendItems: vi.fn(() => Effect.succeed({ appendedCount: 1, collapsedCount: 0 })),
+      };
+      const source = makeTcgplayerArticleSource({ bqIngest, browserScraper: articleScraper });
+
+      await Effect.runPromise(source.work(
+        {
+          id: "uuid-3",
+          metadata: {
+            publishedAt,
+            title: "Dragapult ex Deck Guide",
+            url: "https://www.tcgplayer.com/content/article/Deck-Guide/uuid-3/",
+          },
+        },
+        { runId: "run-123", source: "tcgplayer-articles" },
+      ));
+
+      const row = vi.mocked(bqIngest.appendItems).mock.calls[0][0][0];
+      expect(row?.published_at).toBeNull();
+    }
+  });
 });

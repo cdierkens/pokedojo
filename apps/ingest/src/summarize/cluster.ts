@@ -94,7 +94,10 @@ function buildPrompt(items: NewsletterItem[]): string {
 function computeSignals(items: NewsletterItem[]): StoryCluster["signals"] {
   const sources = new Set(items.map((i) => i.source));
   const now = Date.now();
-  const mostRecent = Math.max(...items.map((i) => new Date(i.publishedAt).getTime()));
+  const timestamps = items
+    .map((i) => new Date(i.publishedAt).getTime())
+    .filter((timestamp) => Number.isFinite(timestamp));
+  const mostRecent = timestamps.length > 0 ? Math.max(...timestamps) : now;
   const recencyHours = Math.round((now - mostRecent) / (1000 * 60 * 60));
 
   // Extract Reddit scores from summary (we embed "Score: N" in Reddit adapter summaries)

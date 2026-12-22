@@ -124,6 +124,12 @@ export const makePokeBeachArticleSource = (deps: {
 
         const hash = stableContentHash(articleMetadata);
 
+        if (publishedAt === undefined) {
+          yield* Effect.logWarning(
+            `No parseable publish date for ${unit.id}; writing published_at=null`,
+          );
+        }
+
         const row: RawItemRow = {
           category: normalizeCategory(category),
           content_hash: hash,

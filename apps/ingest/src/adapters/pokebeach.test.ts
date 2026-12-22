@@ -56,4 +56,30 @@ describe("scrapeLatestArticles", () => {
 
     expect(items).toEqual([]);
   });
+
+  it("filters undated articles before applying maxResults", async () => {
+    const html = `
+      <html><body>
+        <article>
+          <h2><a href="https://www.pokebeach.com/2026/12/undated-article" rel="bookmark">Undated Article Title</a></h2>
+        </article>
+        <article>
+          <h2><a href="https://www.pokebeach.com/2026/12/dated-first" rel="bookmark">Dated First Article Title</a></h2>
+          <ul class="entry-meta"><li><a href="https://www.pokebeach.com/2026/12/dated-first" rel="bookmark">Dec 16, 2026</a></li></ul>
+        </article>
+        <article>
+          <h2><a href="https://www.pokebeach.com/2026/12/dated-second" rel="bookmark">Dated Second Article Title</a></h2>
+          <ul class="entry-meta"><li><a href="https://www.pokebeach.com/2026/12/dated-second" rel="bookmark">Dec 21, 2026</a></li></ul>
+        </article>
+      </body></html>
+    `;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve({ ok: true, text: () => Promise.resolve(html) })),
+    );
+
+    const items = await Effect.runPromise(scrapeLatestArticles({ maxResults: 2 }));
+
+    expect(items.map((item) => item.sourceItemId)).toEqual(["dated-first", "dated-second"]);
+  });
 });

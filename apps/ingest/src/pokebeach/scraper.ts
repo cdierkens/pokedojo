@@ -146,8 +146,12 @@ export function parseArticleListing(html: string, maxResults: number): Discovere
         : $article.find("time");
       for (const candidate of dateCandidates.toArray()) {
         const $candidate = $(candidate);
-        const raw = $candidate.attr("datetime") ?? $candidate.text().trim();
-        publishedAt = parseListingDate(raw);
+        const rawCandidates = [$candidate.attr("datetime"), $candidate.text().trim()];
+        for (const raw of rawCandidates) {
+          if (!raw) continue;
+          publishedAt = parseListingDate(raw);
+          if (publishedAt !== undefined) break;
+        }
         if (publishedAt !== undefined) break;
       }
     }
