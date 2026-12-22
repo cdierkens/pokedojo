@@ -82,7 +82,7 @@ function buildPrompt(
       .map((item) => ({
         imageUrl: item.imageUrl,
         source: item.source,
-        sourceLabel: item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source,
+        sourceLabel: itemLabel(item),
         summary: item.summary,
         title: item.title,
         url: item.url,
@@ -204,7 +204,6 @@ interface EditionStats {
 
 interface SelectedSource {
   allowCreatorOverage: boolean;
-  allowYouTubeOverage: boolean;
   readonly item: NewsletterItem;
   readonly label: string;
   readonly pinned: boolean;
@@ -216,6 +215,7 @@ interface SelectedSource {
 
 interface StorySelectionState {
   readonly clusterId: string;
+  readonly hasNonYouTubeCandidate: boolean;
   readonly orderedCandidates: readonly NewsletterItem[];
   selected: SelectedSource[];
 }
@@ -243,42 +243,40 @@ export function selectSourcesForEdition(
     for (const source of baseSources) {
       const item = itemsByUrl.get(source.url.toLowerCase());
       if (!item) continue;
-      const selectedSource = selectedFromItem(item, pinnedUrls.has(item.url.toLowerCase()));
-      if (isYouTubeItem(item) && !hasNonYouTubeCandidate) {
-        selectedSource.allowYouTubeOverage = true;
-      }
-      selected.push(selectedSource);
+      selected.push(selectedFromItem(item, pinnedUrls.has(item.url.toLowerCase())));
     }
 
     return {
       clusterId: input.clusterId,
+      hasNonYouTubeCandidate,
       orderedCandidates,
       selected,
     };
   });
 
   applyWrittenPreference(states);
-  enforceCreatorLimit(states);
-  enforceYouTubeCap(states);
+  enforceSourceMix(states);
 
   const finalStats = computeEditionStats(states);
   const allSelected = states.flatMap((story) => story.selected);
   const warnings: string[] = [];
   const allowedCreators: string[] = [];
 
-  for (const [label, count] of finalStats.creatorCounts.entries()) {
+  for (const [creatorKey, count] of finalStats.creatorCounts.entries()) {
     if (count <= MAX_CREATOR_LINKS) continue;
-    const occurrences = allSelected.filter((source) => source.label === label);
+    const occurrences = allSelected.filter(
+      (source) => creatorIdentity(source.label, source.item.url) === creatorKey,
+    );
     const unavoidable = occurrences.every(
       (source) => source.pinned || source.allowCreatorOverage,
     );
     if (!unavoidable) continue;
-    allowedCreators.push(label);
+    allowedCreators.push(creatorKey);
     const pinnedCount = occurrences.filter((source) => source.pinned).length;
     warnings.push(
       pinnedCount > 0
-        ? `Creator "${label}" appears ${String(count)} times (limit ${String(MAX_CREATOR_LINKS)}); pinned highlights or no eligible alternative force overage.`
-        : `Creator "${label}" appears ${String(count)} times (limit ${String(MAX_CREATOR_LINKS)}); no eligible alternative available.`,
+        ? `Creator "${creatorKey}" appears ${String(count)} times (limit ${String(MAX_CREATOR_LINKS)}); pinned highlights or no eligible alternative force overage.`
+        : `Creator "${creatorKey}" appears ${String(count)} times (limit ${String(MAX_CREATOR_LINKS)}); no eligible alternative available.`,
     );
   }
 
@@ -288,11 +286,15 @@ export function selectSourcesForEdition(
     const remainingYouTube = states.flatMap((story) =>
       story.selected
         .filter((source) => isYouTubeItem(source.item))
-        .map((source) => ({ source, storySize: story.selected.length })),
+        .map((source) => ({
+          hasNonYouTubeCandidate: story.hasNonYouTubeCandidate,
+          source,
+          storySize: story.selected.length,
+        })),
     );
     const unavoidable = remainingYouTube.every(
-      ({ source, storySize }) =>
-        source.pinned || source.allowYouTubeOverage || storySize === 1,
+      ({ hasNonYouTubeCandidate, source, storySize }) =>
+        source.pinned || !hasNonYouTubeCandidate || storySize === 1,
     );
     if (unavoidable) {
       allowedYouTube = true;
@@ -347,7 +349,7 @@ export function selectTopSources(
     pickedPlatforms.add(item.source);
     pickedUrls.add(item.url.toLowerCase());
     result.push({
-      label: item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source,
+      label: itemLabel(item),
       title: item.title,
       url: item.url,
     });
@@ -364,26 +366,9 @@ export function selectTopSources(
 
   // Build priority-ordered candidate list for supporting picks:
   // LLM picks first, then remaining cluster items
-  const candidates: NewsletterItem[] = [];
-  const seenInCandidates = new Set<string>();
-
-  if (llmRanked && llmRanked.length > 0) {
-    for (const ranked of llmRanked) {
-      if (!ranked.url) continue;
-      const item = itemsByUrl.get(ranked.url.toLowerCase());
-      if (item && !seenInCandidates.has(item.url.toLowerCase()) && !pickedUrls.has(item.url.toLowerCase())) {
-        candidates.push(item);
-        seenInCandidates.add(item.url.toLowerCase());
-      }
-    }
-  }
-
-  for (const item of validItems) {
-    if (!seenInCandidates.has(item.url.toLowerCase()) && !pickedUrls.has(item.url.toLowerCase())) {
-      candidates.push(item);
-      seenInCandidates.add(item.url.toLowerCase());
-    }
-  }
+  const candidates = buildOrderedCandidates(llmRanked, validItems).filter(
+    (item) => !pickedUrls.has(item.url.toLowerCase()),
+  );
 
   // Pass 1: fill from unique platforms
   for (const item of candidates) {
@@ -420,6 +405,17 @@ export function sourceMixErrorForEdition(
   });
 }
 
+export function validateEditionOrFail(
+  edition: NewsletterEdition,
+  options: ValidateSourceMixOptions = {},
+): Effect.Effect<NewsletterEdition, SourceMixError> {
+  return Effect.gen(function* () {
+    const error = sourceMixErrorForEdition(edition, options);
+    if (error) return yield* Effect.fail(error);
+    return edition;
+  });
+}
+
 export function validateEditionSourceMix(
   edition: NewsletterEdition,
   options: ValidateSourceMixOptions = {},
@@ -438,14 +434,14 @@ export function validateEditionSourceMix(
   }
 
   const allowedCreators = new Set(options.allowCreatorOverage ?? []);
-  for (const [label, count] of stats.creatorCounts.entries()) {
-    if (count > MAX_CREATOR_LINKS && !allowedCreators.has(label)) {
+  for (const [creatorKey, count] of stats.creatorCounts.entries()) {
+    if (count > MAX_CREATOR_LINKS && !allowedCreators.has(creatorKey)) {
       violations.push({
         actual: count,
         kind: "creator-limit",
         limit: MAX_CREATOR_LINKS,
-        message: `Creator "${label}" appears ${String(count)} times (limit ${String(MAX_CREATOR_LINKS)}).`,
-        subject: label,
+        message: `Creator "${creatorKey}" appears ${String(count)} times (limit ${String(MAX_CREATOR_LINKS)}).`,
+        subject: creatorKey,
       });
     }
   }
@@ -505,11 +501,11 @@ function buildOrderedCandidates(
 function candidateWithinCreatorLimit(
   item: NewsletterItem,
   creatorCounts: ReadonlyMap<string, number>,
-  removingLabel: string,
+  removingKey: string,
 ): boolean {
-  const label = itemLabel(item);
-  const current = creatorCounts.get(label) ?? 0;
-  const effectiveCount = label === removingLabel ? current - 1 : current;
+  const key = creatorIdentity(itemLabel(item), item.url);
+  const current = creatorCounts.get(key) ?? 0;
+  const effectiveCount = key === removingKey ? current - 1 : current;
   return effectiveCount < MAX_CREATOR_LINKS;
 }
 
@@ -522,27 +518,28 @@ function computeEditionStats(states: readonly StorySelectionState[]): EditionSta
     for (const source of story.selected) {
       total += 1;
       if (isYouTubeItem(source.item)) youtube += 1;
-      creatorCounts.set(source.label, (creatorCounts.get(source.label) ?? 0) + 1);
+      const key = creatorIdentity(source.label, source.item.url);
+      creatorCounts.set(key, (creatorCounts.get(key) ?? 0) + 1);
     }
   }
 
   return { creatorCounts, total, youtube };
 }
 
+function creatorIdentity(label: string, url: string): string {
+  if (label === "YouTube" || label === "Twitter") {
+    return `${label}:${url.toLowerCase()}`;
+  }
+  return label;
+}
+
 function dropOneYouTube(states: readonly StorySelectionState[]): boolean {
   for (let storyIndex = states.length - 1; storyIndex >= 0; storyIndex -= 1) {
     const story = states[storyIndex];
-    if (!story || story.selected.length <= 1) continue;
+    if (!story || !story.hasNonYouTubeCandidate || story.selected.length <= 1) continue;
     for (let index = story.selected.length - 1; index >= 0; index -= 1) {
       const source = story.selected[index];
-      if (
-        !source ||
-        source.pinned ||
-        source.allowYouTubeOverage ||
-        !isYouTubeItem(source.item)
-      ) {
-        continue;
-      }
+      if (!source || source.pinned || !isYouTubeItem(source.item)) continue;
       story.selected.splice(index, 1);
       return true;
     }
@@ -560,7 +557,8 @@ function editionStatsFromStories(edition: NewsletterEdition): EditionStats {
       for (const source of story.sources) {
         total += 1;
         if (isYouTubeStorySource(source)) youtube += 1;
-        creatorCounts.set(source.label, (creatorCounts.get(source.label) ?? 0) + 1);
+        const key = creatorIdentity(source.label, source.url);
+        creatorCounts.set(key, (creatorCounts.get(key) ?? 0) + 1);
       }
     }
   }
@@ -568,7 +566,8 @@ function editionStatsFromStories(edition: NewsletterEdition): EditionStats {
   return { creatorCounts, total, youtube };
 }
 
-function enforceCreatorLimit(states: readonly StorySelectionState[]): void {
+function enforceCreatorLimit(states: readonly StorySelectionState[]): boolean {
+  let changed = false;
   const maxIterations = states.reduce((sum, story) => sum + story.selected.length, 0) * 4 + 16;
   for (let iteration = 0; iteration < maxIterations; iteration += 1) {
     const { creatorCounts } = computeEditionStats(states);
@@ -581,7 +580,8 @@ function enforceCreatorLimit(states: readonly StorySelectionState[]): void {
       for (let index = story.selected.length - 1; index >= 0; index -= 1) {
         const source = story.selected[index];
         if (!source || source.pinned || source.allowCreatorOverage) continue;
-        if ((creatorCounts.get(source.label) ?? 0) <= MAX_CREATOR_LINKS) continue;
+        const key = creatorIdentity(source.label, source.item.url);
+        if ((creatorCounts.get(key) ?? 0) <= MAX_CREATOR_LINKS) continue;
         targetStory = story;
         targetIndex = index;
         break;
@@ -589,27 +589,51 @@ function enforceCreatorLimit(states: readonly StorySelectionState[]): void {
       if (targetStory) break;
     }
 
-    if (!targetStory) return;
+    if (!targetStory) return changed;
     const excess = targetStory.selected[targetIndex];
-    if (!excess) return;
+    if (!excess) return changed;
     const replacement = findReplacementCandidate(targetStory, creatorCounts, excess);
     if (replacement) {
       targetStory.selected[targetIndex] = selectedFromItem(replacement, false);
+      changed = true;
     } else {
       excess.allowCreatorOverage = true;
     }
   }
+  return changed;
 }
 
-function enforceYouTubeCap(states: readonly StorySelectionState[]): void {
+function enforceSourceMix(states: readonly StorySelectionState[]): void {
+  const maxOuterIterations = states.reduce((sum, story) => sum + story.selected.length, 0) * 4 + 32;
+  for (let iteration = 0; iteration < maxOuterIterations; iteration += 1) {
+    for (const story of states) {
+      for (const source of story.selected) {
+        source.allowCreatorOverage = false;
+      }
+    }
+    const creatorChanged = enforceCreatorLimit(states);
+    const youtubeChanged = enforceYouTubeCap(states);
+    if (!creatorChanged && !youtubeChanged) return;
+  }
+}
+
+function enforceYouTubeCap(states: readonly StorySelectionState[]): boolean {
+  let changed = false;
   const maxIterations = states.reduce((sum, story) => sum + story.selected.length, 0) * 4 + 16;
   for (let iteration = 0; iteration < maxIterations; iteration += 1) {
     const stats = computeEditionStats(states);
-    if (!youtubeExceedsCap(stats.total, stats.youtube)) return;
-    if (swapYouTubeForAlternative(states, stats.creatorCounts)) continue;
-    if (dropOneYouTube(states)) continue;
-    return;
+    if (!youtubeExceedsCap(stats.total, stats.youtube)) return changed;
+    if (swapYouTubeForAlternative(states, stats.creatorCounts)) {
+      changed = true;
+      continue;
+    }
+    if (dropOneYouTube(states)) {
+      changed = true;
+      continue;
+    }
+    return changed;
   }
+  return changed;
 }
 
 function findReplacementCandidate(
@@ -623,30 +647,29 @@ function findReplacementCandidate(
   },
 ): NewsletterItem | undefined {
   const selectedUrls = selectedUrlSet(story);
+  const removingKey = creatorIdentity(removingSource.label, removingSource.item.url);
   const eligible = story.orderedCandidates.filter((item) => {
     if (selectedUrls.has(item.url.toLowerCase())) return false;
     if (options?.requireNonYouTube && isYouTubeItem(item)) return false;
     if (options?.requireBoostedWritten && !isBoostedWrittenItem(item)) return false;
-    return candidateWithinCreatorLimit(item, creatorCounts, removingSource.label);
+    return candidateWithinCreatorLimit(item, creatorCounts, removingKey);
   });
   if (eligible.length === 0) return undefined;
-
-  let pool = eligible;
-  if (!options?.requireNonYouTube) {
-    const nonYouTube = eligible.filter((item) => !isYouTubeItem(item));
-    if (nonYouTube.length > 0) pool = nonYouTube;
-  }
 
   const existingPlatforms = new Set(
     story.selected
       .filter((source) => source !== removingSource)
       .map((source) => source.item.source),
   );
-  const newPlatform = pool.filter((item) => !existingPlatforms.has(item.source));
-  if (newPlatform.length > 0) {
-    pool = newPlatform;
-  } else if (options?.requireNewPlatform) {
+  const newPlatform = eligible.filter((item) => !existingPlatforms.has(item.source));
+  if (newPlatform.length === 0 && options?.requireNewPlatform) {
     return undefined;
+  }
+
+  let pool = newPlatform.length > 0 ? newPlatform : eligible;
+  if (!options?.requireNonYouTube) {
+    const nonYouTube = pool.filter((item) => !isYouTubeItem(item));
+    if (nonYouTube.length > 0) pool = nonYouTube;
   }
 
   if (options?.requireBoostedWritten) return pool[0];
@@ -681,11 +704,17 @@ function isYouTubeItem(item: NewsletterItem): boolean {
 }
 
 function isYouTubeSourceLike(label: string, url: string): boolean {
+  const normalizedLabel = label.toLowerCase();
+  if (normalizedLabel === "youtube" || normalizedLabel.includes("(youtube)")) {
+    return true;
+  }
+  if (!URL.canParse(url)) return false;
+  const hostname = new URL(url).hostname.toLowerCase();
   return (
-    label === "YouTube" ||
-    label.includes("(YouTube)") ||
-    /youtube\.com\//i.test(url) ||
-    /youtu\.be\//i.test(url)
+    hostname === "youtube.com" ||
+    hostname.endsWith(".youtube.com") ||
+    hostname === "youtu.be" ||
+    hostname.endsWith(".youtu.be")
   );
 }
 
@@ -694,7 +723,14 @@ function isYouTubeStorySource(source: StorySource): boolean {
 }
 
 function itemLabel(item: NewsletterItem): string {
-  return item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source;
+  if (item.sourceLabel) return item.sourceLabel;
+  if (item.source === "youtube" && item.creatorName) {
+    return `${item.creatorName} (YouTube)`;
+  }
+  if (item.source === "twitter" && item.creatorName) {
+    return `${item.creatorName} (Twitter)`;
+  }
+  return SOURCE_LABELS[item.source] ?? item.source;
 }
 
 function resolvePinnedUrls(
@@ -720,7 +756,6 @@ function resolvePinnedUrls(
 function selectedFromItem(item: NewsletterItem, pinned: boolean): SelectedSource {
   return {
     allowCreatorOverage: false,
-    allowYouTubeOverage: false,
     item,
     label: itemLabel(item),
     pinned,
@@ -736,16 +771,10 @@ function swapYouTubeForAlternative(
   creatorCounts: ReadonlyMap<string, number>,
 ): boolean {
   for (const story of states) {
+    if (!story.hasNonYouTubeCandidate) continue;
     for (let index = story.selected.length - 1; index >= 0; index -= 1) {
       const source = story.selected[index];
-      if (
-        !source ||
-        source.pinned ||
-        source.allowYouTubeOverage ||
-        !isYouTubeItem(source.item)
-      ) {
-        continue;
-      }
+      if (!source || source.pinned || !isYouTubeItem(source.item)) continue;
       const replacement = findReplacementCandidate(story, creatorCounts, source, {
         requireNonYouTube: true,
       });
@@ -891,7 +920,7 @@ export const writeEdition = (
           .filter((item) => item.url.length > 0)
           .map((item) => ({
             source: item.source,
-            sourceLabel: item.sourceLabel ?? SOURCE_LABELS[item.source] ?? item.source,
+            sourceLabel: itemLabel(item),
             title: item.title,
             url: item.url,
           }));
@@ -985,14 +1014,9 @@ export const writeEdition = (
       sections,
     };
 
-    const sourceMixError = sourceMixErrorForEdition(edition, {
+    return yield* validateEditionOrFail(edition, {
       allowCreatorOverage: selection.allowedOverage.creators,
       allowYouTubeOverage: selection.allowedOverage.youtube,
     });
-    if (sourceMixError) {
-      return yield* Effect.fail(sourceMixError);
-    }
-
-    return edition;
   });
 
