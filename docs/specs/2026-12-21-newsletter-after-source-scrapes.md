@@ -53,6 +53,11 @@ the second run overwrote the first draft.
   unconditional `.set` can overwrite a draft; a Firestore transaction that
   creates the edition only when absent is small, atomic, and directly prevents
   the overwrite.
+- **Scheduler overlap (Chris, 2026-12-21):** accept the minute overlap with the
+  hourly `pokedojo-stale-unit-sweep` job, which also fires at minute 0 on
+  Thursday 14:00 UTC. Reason: it is a lightweight sweep on `/sweep` and does
+  not block the newsletter draft. Rejected: shifting the newsletter to 14:15
+  UTC solely to avoid the overlap.
 
 ## Requirements
 
