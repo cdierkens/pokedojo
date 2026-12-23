@@ -15,7 +15,8 @@
     "test:emulator": "vitest run --config vitest.emulator.config.ts",
     "test:e2e": "playwright test",
     "storybook": "storybook dev -p 6007",
-    "build-storybook": "storybook build"
+    "build-storybook": "storybook build",
+    "article:capture": "node scripts/capture-article-shots.mts"
   },
   "dependencies": {
     "@effect/opentelemetry": "^0.63.0",

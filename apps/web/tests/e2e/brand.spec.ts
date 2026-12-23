@@ -46,7 +46,7 @@ test("landing page shows live tools, guides, newsletter signup, and no waitlist 
     "href",
     "/toolbelt/deck-check",
   );
-  await expect(main.getByRole("link", { name: /Deck Workshop/i })).toHaveAttribute(
+  await expect(main.getByRole("link", { name: /^Deck Workshop\b/i })).toHaveAttribute(
     "href",
     "/toolbelt/workshop",
   );

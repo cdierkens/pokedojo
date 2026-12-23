@@ -1,0 +1,153 @@
+---
+title: "Tracking Matches in the Deck Workshop"
+category: "Practice Tools"
+description: "Start with the manual flow: paste battle logs, read your games, and build a matchup record. Then connect PTCGL Tracker and let your logs land in the Inbox by themselves."
+publishedAt: "2026-12-23"
+---
+
+# Tracking Matches in the Deck Workshop
+
+Every match is a data point you forget within a day. The Deck Workshop exists to stop that: it keeps your decks, your games and your matchup record in one place, so a loss can still teach you something a week later.
+
+You can run the whole thing by hand. That's where to start, because the manual flow is the entire model, and the tracker only removes the copy and paste. Here's the manual flow first, then where the tracker takes over.
+
+## Before you start
+
+You need two things:
+
+1. PokeDojo, at [pokedojo.pro](https://pokedojo.pro). Open the [Deck Workshop](https://pokedojo.pro/toolbelt/workshop) from the [Toolbelt](https://pokedojo.pro/toolbelt). You can start as a guest, but a guest workspace lives on one browser and anonymous accounts are temporary, so [sign in](https://pokedojo.pro/account) if you want your record on every device.
+2. A battle log from Pokémon TCG Live. On the results screen, open the Battle Log tab and click Export. That copies the full play-by-play to your clipboard.
+
+## Part 1: The manual flow
+
+### Create a deck
+
+In the Workshop, enter the deck name, set the format window if you know it, pick your archetype, and click **New deck**. On the deck page, paste your TCG Live list into **Decklist (paste TCG Live export)** and click **Save deck**. The list is the source of truth. Everything else hangs off it.
+
+### Log a game
+
+Open the deck and click **Add game**. Paste the log into the textarea and click **Parse & save**.
+
+- The Workshop reads both player names from the log and works out which side is yours. If it can't tell, it asks "Which player are you?" and you pick your name.
+- Result, turns, prizes and knockouts come from the log itself. You don't type any of it.
+- If you already saved that log, it tells you so and links to the existing game instead of creating a second one. Same match pasted twice is still one game.
+
+<Figure
+  src="/images/articles/track-matches-deck-workshop/01-paste-game.png"
+  alt="The Slowking deck page with the Add game panel open and a winning battle log pasted in"
+  caption="Pasting a TCG Live log on the deck page. Result and stats are read from the log."
+  width={2560}
+  height={1800}
+/>
+
+### Read the game
+
+Click a game to open it. You get the summary numbers first (result, turns, prizes, knockouts), then the whole game in order, phase by phase: every draw, play, attack, knockout and prize, written out in plain language.
+
+Nothing here is coaching. It's a faithful playback, and that's enough. Most misplays are obvious once you see the turn written down.
+
+<Figure
+  src="/images/articles/track-matches-deck-workshop/02-game-review.png"
+  alt="The game review page for a Slowking win against MysticMoth, showing the result summary and turn-by-turn playback"
+  caption="The game review: result, turns, prizes and knockouts first, then the full play-by-play."
+  width={2560}
+  height={1800}
+/>
+
+**Copy raw log** is there if you want to take the text somewhere else.
+
+### Tag the opponent
+
+Each game detects the opponent's archetype. Confirm or correct it from the game row on the deck page. This one tag is what turns a pile of games into a matchup record.
+
+### Watch the matchup table
+
+The deck page keeps a **Matchups** table across the whole deck lineage: matchup, record, win rate, expected win rate from tournament baselines, average turns, and how often you took the first knockout.
+
+A 2-0 start against a deck is not a 100% matchup. The expected column is there to keep you honest, and the game count is there to remind you when the sample is too small to mean anything.
+
+<Figure
+  src="/images/articles/track-matches-deck-workshop/03-matchups.png"
+  alt="The Matchups table on the Slowking deck page, with records, win rates, expected win rates from baselines, and average turns for four opponent archetypes"
+  caption="The Matchups table across the deck lineage, with each matchup's record, win rate, tournament baseline and average turns."
+  width={1696}
+  height={654}
+/>
+
+### Iterate the list
+
+Edit the list on the deck page whenever you change it. A change saves as a new version, and every old game keeps the exact list it was played with. You can compare "before the edit" against "after" without losing the before.
+
+### Back up
+
+The Workshop header has **Export**, which downloads everything as JSON, and **Import**, which merges a backup back in. If you're a guest, export before you clear the browser or switch machines, because that workspace only lives in this browser.
+
+## Where manual wears thin
+
+Manual works, but every game costs a window switch: export in the game, find the deck page, paste, save. Miss one and the log is gone unless it's still on your clipboard.
+
+That's fine for one game you care about. It's a chore for a whole evening of testing, and the evening is exactly when you have the most games worth keeping.
+
+## Part 2: The tracker
+
+[PTCGL Tracker](https://github.com/cdierkens/ptcgl-battle-log-tracker) is a desktop companion for Pokémon TCG Live on macOS and Windows. It's not a phone app and there's no App Store listing: you download the installer from [GitHub Releases](https://github.com/cdierkens/ptcgl-battle-log-tracker/releases). The builds are unsigned for now, so on macOS the first launch needs right-click → **Open**, and on Windows the installer needs **More info** → **Run anyway**.
+
+The tracker watches the PTCG Live window, notices the results screen, and helps you keep the battle log. It only reads the screen. It never clicks, types or plays the game for you.
+
+### Connect it once
+
+1. Sign in on PokeDojo. Tracker tokens belong to a real account, not a guest.
+2. Open [Connect PTCGL Tracker](https://pokedojo.pro/account/tracker) and click **Add device**. Give it a label you'll recognize later, like "Gaming PC".
+3. Copy the config. It's shown exactly once. If you lose it, revoke the device and add it again.
+4. In the tracker, open **Settings**, find **Sync**, click **Paste config**, paste the JSON, click **Continue**, then **Add**.
+
+The config is a URL plus a write-only token. The token can send logs; it can't read your Workshop. The tracker then lists PokeDojo as a destination with a switch you can turn off.
+
+There's also a **Send deck identity** toggle, off by default. Turn it on and the tracker attaches the saved decklist, format and archetypes to each match.
+
+<Figure
+  src="/images/articles/track-matches-deck-workshop/05-connect-tracker.png"
+  alt="The Connect PTCGL Tracker page with a Gaming PC device, the minted config JSON, and the connected device list"
+  caption="Adding a device shows the destination config once. Paste it into the tracker's Sync settings."
+  width={2560}
+  height={2252}
+/>
+
+### Play, then clear the Inbox
+
+Play like normal. When a match ends, export the log in the game and save it in the tracker's capture drawer. If you turn on clipboard autosave, the tracker saves it for you.
+
+The tracker delivers the log to PokeDojo, and it shows up in your [Workshop Inbox](https://pokedojo.pro/toolbelt/workshop/inbox).
+
+The Inbox is where the tracker and the Workshop meet:
+
+- Each row is a match: date, opponent, detected archetype, result, and which device sent it.
+- Select rows, choose a deck, and click **Assign**, or create a new deck right there.
+- If the log doesn't say which side is yours, the row shows the same "Which player are you?" picker.
+- A deck hint may appear when the tracker sent one. It's a hint only and never picks a deck for you.
+- Delete rows you don't want. The tracker won't bring a dismissed log back.
+
+<Figure
+  src="/images/articles/track-matches-deck-workshop/04-inbox.png"
+  alt="The Workshop Inbox with four pending tracker logs, the first showing a Beedrill deck hint, and two rows selected for assignment to the Slowking deck"
+  caption="Logs delivered by PTCGL Tracker wait in the Inbox until you assign them to a deck."
+  width={2560}
+  height={1800}
+/>
+
+Assigning turns each log into a normal game, on the deck you chose, with the list version that was current when the match was saved. From there it's the same review and the same matchup table as the manual flow. The tracker doesn't change the second half of the workflow. It just feeds it.
+
+### Keep it healthy
+
+- Up to 10 devices per account. Revoke old ones from [Connect PTCGL Tracker](https://pokedojo.pro/account/tracker).
+- If a token is revoked or rejected, the tracker pauses that destination and flags it. Paste a fresh config to resume.
+- Your logs also stay on your machine in `~/.ptcgl-battle-logs`. PokeDojo keeps your Workshop in your account; the [privacy notice](https://pokedojo.pro/privacy) explains what's kept and for how long.
+
+## A routine that sticks
+
+1. After each session, clear the Inbox.
+2. Tag every opponent archetype.
+3. Read one loss all the way through.
+4. Only edit the list when a game gave you a reason.
+
+The tracker removes the paste. The Workshop is still where the thinking happens.
