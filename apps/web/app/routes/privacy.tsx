@@ -127,11 +127,13 @@ export default function PrivacyRoute() {
             Account information and Workshop content are kept while your account is active. Guest
             workspaces are kept until they are deleted or no longer needed. If you ask me to delete
             your account, I will delete or anonymize the associated content unless I need to keep
-            something for legal or security reasons. Newsletter email is kept until you
-            unsubscribe. Feedback posts are kept while the board is public or as long as needed to
-            handle the request. Analytics events are kept only as long as they are useful for
-            understanding usage and performance, and are reviewed at least once a year. Hosting
-            logs are kept for a short period set by the hosting provider.
+            something for legal or security reasons. Newsletter email is kept while you are
+            subscribed. After you unsubscribe, the address stays in a suppression record so you
+            are never emailed again, and you can ask me to delete it. Feedback posts are kept
+            while the board is public or as long as needed to handle the request. Analytics
+            events are kept only as long as they are useful for understanding usage and
+            performance, and are reviewed at least once a year. Hosting logs are kept for a short
+            period set by the hosting provider.
           </P>
         </section>
 
