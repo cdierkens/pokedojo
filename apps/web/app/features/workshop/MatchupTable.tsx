@@ -19,7 +19,7 @@ export function MatchupTable({ deckId, games, rows }: {
   const gameMap = new Map(games.map((g) => [g.id, g]));
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border/50 bg-surface-raised">
+    <div className="overflow-x-auto rounded-xl border border-border/50 bg-surface-raised">
       <table className="w-full text-sm">
         <thead className="bg-surface-sunken text-left text-xs uppercase tracking-wide text-content-subtle">
           <tr>

@@ -18,12 +18,44 @@ fi
 
 EMULATOR_PID=""
 
+collect_descendants() {
+  local pid=$1
+  echo "$pid"
+  local child
+  for child in $(pgrep -P "$pid" 2>/dev/null || true); do
+    collect_descendants "$child"
+  done
+}
+
 cleanup() {
-  if [ -n "$EMULATOR_PID" ] && kill -0 "$EMULATOR_PID" 2>/dev/null; then
-    echo "Stopping Firebase emulators (PID: $EMULATOR_PID)..."
-    kill "$EMULATOR_PID" 2>/dev/null || true
-    wait "$EMULATOR_PID" 2>/dev/null || true
-  fi
+  [ -n "$EMULATOR_PID" ] || return 0
+  local pids
+  pids=$(collect_descendants "$EMULATOR_PID" 2>/dev/null || true)
+  [ -n "$pids" ] || return 0
+  echo "Stopping Firebase emulators (PID: $EMULATOR_PID)..."
+  kill $pids 2>/dev/null || true
+  local attempt alive pid
+  for attempt in $(seq 1 50); do
+    alive=0
+    for pid in $pids; do
+      if kill -0 "$pid" 2>/dev/null; then
+        alive=1
+        break
+      fi
+    done
+    if [ "$alive" -eq 0 ]; then
+      break
+    fi
+    sleep 0.2
+  done
+  for pid in $pids; do
+    if kill -0 "$pid" 2>/dev/null; then
+      echo "Firebase emulators did not stop after 10s; sending SIGKILL."
+      kill -9 $pids 2>/dev/null || true
+      break
+    fi
+  done
+  wait "$EMULATOR_PID" 2>/dev/null || true
 }
 trap cleanup EXIT
 

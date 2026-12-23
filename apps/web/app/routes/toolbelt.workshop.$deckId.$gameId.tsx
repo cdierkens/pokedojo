@@ -148,8 +148,11 @@ function CopyButton({ label, text }: { label: string; text: string }) {
 
 function EntryRow({ raw, templateKey }: { raw: string; templateKey: string }) {
   return (
-    <div className="text-sm flex items-baseline gap-2">
-      <span className="text-xs font-mono text-content-subtle w-56 truncate" title={templateKey}>
+    <div className="text-sm flex flex-col gap-0.5 md:flex-row md:items-baseline md:gap-2">
+      <span
+        className="text-xs font-mono text-content-subtle truncate md:w-56 md:shrink-0"
+        title={templateKey}
+      >
         {templateKey}
       </span>
       <span className="flex-1">{raw}</span>

@@ -4,7 +4,16 @@ import React from "react";
 import { cn } from "../lib/utils";
 import { Skeleton } from "./Skeleton";
 
-export type ImageProps = Omit<React.ImgHTMLAttributes<HTMLImageElement>, "onError" | "onLoad">;
+export type ImageProps = Omit<React.ImgHTMLAttributes<HTMLImageElement>, "onError" | "onLoad"> & {
+  readonly sources?: readonly ImageSource[];
+};
+
+export interface ImageSource {
+  readonly height: number;
+  readonly media: string;
+  readonly srcSet: string;
+  readonly width: number;
+}
 
 type ImageStatus = "error" | "loaded" | "loading";
 
@@ -14,7 +23,7 @@ type ImageStatus = "error" | "loaded" | "loading";
  * it and stays invisible until loaded. Callers pass `alt` — use `""` for
  * decorative images where adjacent text already carries the semantics.
  */
-export function Image({ alt, className, src, ...props }: ImageProps) {
+export function Image({ alt, className, sources, src, ...props }: ImageProps) {
   const [status, setStatus] = React.useState<ImageStatus>(() => (src ? "loading" : "error"));
 
   // Callback ref fires when the element mounts (and on src change via the keyed
@@ -26,6 +35,18 @@ export function Image({ alt, className, src, ...props }: ImageProps) {
       setStatus(statusFromNode(node, Boolean(src)));
     },
     [src],
+  );
+
+  const image = (
+    <img
+      alt={alt}
+      className={cn("h-full w-full object-contain", status === "loaded" ? "visible" : "invisible")}
+      onError={() => setStatus("error")}
+      onLoad={() => setStatus("loaded")}
+      ref={imgRef}
+      src={src}
+      {...props}
+    />
   );
 
   return (
@@ -42,15 +63,22 @@ export function Image({ alt, className, src, ...props }: ImageProps) {
           <ImageIcon className="h-6 w-6" />
         </span>
       ) : null}
-      <img
-        alt={alt}
-        className={cn("h-full w-full object-contain", status === "loaded" ? "visible" : "invisible")}
-        onError={() => setStatus("error")}
-        onLoad={() => setStatus("loaded")}
-        ref={imgRef}
-        src={src}
-        {...props}
-      />
+      {sources !== undefined && sources.length > 0 ? (
+        <picture className="contents">
+          {sources.map((source) => (
+            <source
+              height={source.height}
+              key={`${source.media}:${source.srcSet}`}
+              media={source.media}
+              srcSet={source.srcSet}
+              width={source.width}
+            />
+          ))}
+          {image}
+        </picture>
+      ) : (
+        image
+      )}
     </span>
   );
 }

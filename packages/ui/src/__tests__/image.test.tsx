@@ -68,4 +68,30 @@ describe("Image", () => {
     expect(screen.getByAltText("Charizard ex")).toHaveClass("invisible");
     expect(screen.getByTestId("image-fallback")).toBeInTheDocument();
   });
+
+  it("renders art-directed picture sources before the fallback image", () => {
+    const { container } = render(
+      <Image
+        alt="Slideshow"
+        sources={[
+          {
+            height: 1688,
+            media: "(max-width: 767px)",
+            srcSet: "/mobile.png",
+            width: 780,
+          },
+        ]}
+        src="/desktop.png"
+      />,
+    );
+
+    const picture = container.querySelector("picture");
+    expect(picture).not.toBeNull();
+    const source = picture?.querySelector("source");
+    expect(source).toHaveAttribute("media", "(max-width: 767px)");
+    expect(source).toHaveAttribute("srcset", "/mobile.png");
+    expect(source).toHaveAttribute("width", "780");
+    expect(source).toHaveAttribute("height", "1688");
+    expect(picture?.querySelector("img")).toHaveAttribute("src", "/desktop.png");
+  });
 });

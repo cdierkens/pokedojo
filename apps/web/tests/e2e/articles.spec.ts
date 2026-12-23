@@ -72,6 +72,12 @@ test("tracking matches article renders its figures and absolute links", async ({
     await expect(image).toHaveAttribute("alt", /[A-Za-z]/u);
     await expect(image).toHaveAttribute("width", /^\d+$/u);
     await expect(image).toHaveAttribute("height", /^\d+$/u);
+    const source = figure.locator("picture source");
+    await expect(source).toHaveAttribute("media", "(max-width: 767px)");
+    await expect(source).toHaveAttribute(
+      "srcset",
+      /\/images\/articles\/track-matches-deck-workshop\/mobile\/0[1-5]-[a-z-]+\.png$/u,
+    );
     await expect.poll(() =>
       image.evaluate(
         (element) => element instanceof HTMLImageElement && element.complete && element.naturalWidth > 0,
@@ -90,6 +96,22 @@ test("tracking matches article renders its figures and absolute links", async ({
       url.hostname === "pokedojo.pro" ||
       (url.hostname === "github.com" && url.pathname.startsWith("/cdierkens/"));
     expect(allowed, `unexpected link target ${link}`).toBe(true);
+  }
+
+  await page.setViewportSize({ height: 844, width: 390 });
+  for (let index = 0; index < 5; index += 1) {
+    const figure = figures.nth(index);
+    await figure.scrollIntoViewIfNeeded();
+    const image = figure.locator("img");
+    await expect.poll(() =>
+      image.evaluate(
+        (element) =>
+          element instanceof HTMLImageElement &&
+          element.currentSrc.includes("/images/articles/track-matches-deck-workshop/mobile/") &&
+          element.complete &&
+          element.naturalWidth > 0,
+      ),
+    ).toBe(true);
   }
 });
 

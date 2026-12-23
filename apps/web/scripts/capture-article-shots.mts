@@ -1,4 +1,10 @@
-import { type Browser, chromium, expect, type Page } from "@playwright/test";
+import {
+  type Browser,
+  type BrowserContextOptions,
+  chromium,
+  expect,
+  type Page,
+} from "@playwright/test";
 import { Data, Effect, Either } from "effect";
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -45,6 +51,41 @@ const REQUIRED_ENV = [
 const SERVER_START_TIMEOUT_MS = 60_000;
 const SIGN_IN_LINK_TIMEOUT_MS = 15_000;
 const SCREENSHOT_DIR = "apps/web/public/images/articles/track-matches-deck-workshop";
+const MOBILE_OUTPUT_DIR = resolve(OUTPUT_DIR, "mobile");
+const SHOT_COUNT = 5;
+
+interface CaptureProfile {
+  readonly contextOptions: BrowserContextOptions;
+  readonly label: string;
+  readonly outputDir: string;
+}
+
+const CAPTURE_PROFILES: readonly CaptureProfile[] = [
+  {
+    contextOptions: {
+      baseURL: APP_URL,
+      deviceScaleFactor: 2,
+      permissions: ["local-network-access"],
+      reducedMotion: "reduce",
+      viewport: { height: 900, width: 1280 },
+    },
+    label: "desktop",
+    outputDir: OUTPUT_DIR,
+  },
+  {
+    contextOptions: {
+      baseURL: APP_URL,
+      deviceScaleFactor: 2,
+      hasTouch: true,
+      isMobile: true,
+      permissions: ["local-network-access"],
+      reducedMotion: "reduce",
+      viewport: { height: 844, width: 390 },
+    },
+    label: "mobile",
+    outputDir: MOBILE_OUTPUT_DIR,
+  },
+];
 
 type CaptureError =
   | BrowserLaunchError
@@ -423,7 +464,10 @@ const signIn = (page: Page): Effect.Effect<void, SignInError | StepError> =>
     const searchParams = yield* attemptSync("read the sign-in link", () => new URL(link).searchParams.toString());
     yield* attempt("complete sign-in", async () => {
       await page.goto(`/account?${searchParams}`);
+      const mobile = (page.viewportSize()?.width ?? 1280) < 768;
+      if (mobile) await page.getByRole("button", { name: "Open navigation" }).click();
       await expect(page.getByRole("link", { name: TRACKER_EMAIL })).toBeVisible({ timeout: 15_000 });
+      if (mobile) await page.getByRole("button", { name: "Close navigation" }).click();
       await expect(page.getByText("Signed in", { exact: true })).toBeVisible({ timeout: 15_000 });
       await expect(page.getByRole("button", { name: /sign out/iu })).toBeEnabled({ timeout: 15_000 });
       await expect(page.getByText("Sign-in failed")).toHaveCount(0);
@@ -475,6 +519,7 @@ const createDeckWithList = (page: Page): Effect.Effect<string, StepError> =>
 
 const capturePasteShot = (
   page: Page,
+  outputDir: string,
   deckId: string,
   fixture: GameLogFixture,
 ): Effect.Effect<void, StepError> =>
@@ -491,7 +536,7 @@ const capturePasteShot = (
     await settle(page);
     await page.screenshot({
       animations: "disabled",
-      path: resolve(OUTPUT_DIR, "01-paste-game.png"),
+      path: resolve(outputDir, "01-paste-game.png"),
       type: "png",
     });
     await page.getByRole("button", { name: /parse & save/iu }).click();
@@ -504,7 +549,7 @@ const capturePasteShot = (
     await page.waitForLoadState("networkidle");
   });
 
-const captureReviewShot = (page: Page): Effect.Effect<void, StepError> =>
+const captureReviewShot = (page: Page, outputDir: string): Effect.Effect<void, StepError> =>
   attempt("capture the game-review screenshot", async () => {
     await expect(page.getByText("WIN", { exact: true })).toBeVisible();
     await page.mouse.move(0, 0);
@@ -514,7 +559,7 @@ const captureReviewShot = (page: Page): Effect.Effect<void, StepError> =>
     await settle(page);
     await page.screenshot({
       animations: "disabled",
-      path: resolve(OUTPUT_DIR, "02-game-review.png"),
+      path: resolve(outputDir, "02-game-review.png"),
       type: "png",
     });
   });
@@ -563,7 +608,7 @@ const tagOpponent = (
     await page.waitForLoadState("networkidle");
   });
 
-const captureMatchupsShot = (page: Page): Effect.Effect<void, StepError> =>
+const captureMatchupsShot = (page: Page, outputDir: string): Effect.Effect<void, StepError> =>
   attempt("capture the matchups screenshot", async () => {
     const section = page
       .locator("section")
@@ -583,7 +628,7 @@ const captureMatchupsShot = (page: Page): Effect.Effect<void, StepError> =>
     await settle(page);
     await section.screenshot({
       animations: "disabled",
-      path: resolve(OUTPUT_DIR, "03-matchups.png"),
+      path: resolve(outputDir, "03-matchups.png"),
       type: "png",
     });
   });
@@ -593,7 +638,7 @@ interface TrackerConfig {
   readonly url: string;
 }
 
-const captureConnectShot = (page: Page): Effect.Effect<TrackerConfig, StepError> =>
+const captureConnectShot = (page: Page, outputDir: string): Effect.Effect<TrackerConfig, StepError> =>
   Effect.gen(function* () {
     yield* attempt("open the tracker connect page", async () => {
       await expect(async () => {
@@ -636,7 +681,7 @@ const captureConnectShot = (page: Page): Effect.Effect<TrackerConfig, StepError>
       await page.screenshot({
         animations: "disabled",
         fullPage: true,
-        path: resolve(OUTPUT_DIR, "05-connect-tracker.png"),
+        path: resolve(outputDir, "05-connect-tracker.png"),
         type: "png",
       });
     });
@@ -668,7 +713,12 @@ const postInboxLogs = (
     }),
   );
 
-const captureInboxShot = (page: Page, deckId: string, opponents: readonly string[]): Effect.Effect<void, StepError> =>
+const captureInboxShot = (
+  page: Page,
+  outputDir: string,
+  deckId: string,
+  opponents: readonly string[],
+): Effect.Effect<void, StepError> =>
   attempt("capture the Inbox screenshot", async () => {
     await page.goto("/toolbelt/workshop/inbox");
     await expect(page.getByRole("heading", { exact: true, name: "Inbox" })).toBeVisible({
@@ -695,19 +745,20 @@ const captureInboxShot = (page: Page, deckId: string, opponents: readonly string
     await settle(page);
     await page.screenshot({
       animations: "disabled",
-      path: resolve(OUTPUT_DIR, "04-inbox.png"),
+      path: resolve(outputDir, "04-inbox.png"),
       type: "png",
     });
   });
 
 const captureShots = (
   page: Page,
+  outputDir: string,
   gameLogs: readonly GameLogFixture[],
   inboxLogs: readonly InboxLogFixture[],
 ): Effect.Effect<void, SignInError | StepError> =>
   Effect.gen(function* () {
     yield* attempt("prepare the screenshot folder", async () => {
-      await mkdir(OUTPUT_DIR, { recursive: true });
+      await mkdir(outputDir, { recursive: true });
     });
     yield* signIn(page);
     const deckId = yield* createDeckWithList(page);
@@ -715,8 +766,8 @@ const captureShots = (
       return yield* Effect.fail(new StepError({ cause: "empty game-log fixtures", step: "find a game log to paste" }));
     }
     const firstGame = gameLogs[0];
-    yield* capturePasteShot(page, deckId, firstGame);
-    yield* captureReviewShot(page);
+    yield* capturePasteShot(page, outputDir, deckId, firstGame);
+    yield* captureReviewShot(page, outputDir);
     for (const fixture of gameLogs.slice(1)) {
       yield* gotoDeck(page, deckId);
       yield* pasteGameFromDeck(page, deckId, fixture);
@@ -725,11 +776,12 @@ const captureShots = (
     for (const fixture of gameLogs) {
       yield* tagOpponent(page, deckId, fixture);
     }
-    yield* captureMatchupsShot(page);
-    const trackerConfig = yield* captureConnectShot(page);
+    yield* captureMatchupsShot(page, outputDir);
+    const trackerConfig = yield* captureConnectShot(page, outputDir);
     yield* postInboxLogs(page, trackerConfig, inboxLogs);
     yield* captureInboxShot(
       page,
+      outputDir,
       deckId,
       ["TideCaller", "MoonlitMira"],
     );
@@ -745,8 +797,6 @@ const program = Effect.gen(function* () {
   const baseLogs = yield* readBaseLogs;
   const gameLogs = buildGameLogs(baseLogs);
   const inboxLogs = buildInboxLogs(baseLogs);
-  yield* resetEmulatorState;
-  yield* seedFirestore;
 
   const server = startViteServer;
   yield* Effect.acquireUseRelease(
@@ -757,28 +807,27 @@ const program = Effect.gen(function* () {
         return yield* Effect.acquireUseRelease(
           launchBrowser,
           (browser) =>
-            Effect.acquireUseRelease(
-              Effect.tryPromise({
-                catch: (cause) => new BrowserLaunchError({ cause }),
-                try: () =>
-                  browser.newContext({
-                    baseURL: APP_URL,
-                    deviceScaleFactor: 2,
-                    permissions: ["local-network-access"],
-                    reducedMotion: "reduce",
-                    viewport: { height: 900, width: 1280 },
-                  }),
-              }),
-              (context) =>
-                Effect.acquireUseRelease(
+            Effect.forEach(CAPTURE_PROFILES, (profile) =>
+              Effect.gen(function* () {
+                yield* resetEmulatorState;
+                yield* seedFirestore;
+                yield* Effect.acquireUseRelease(
                   Effect.tryPromise({
                     catch: (cause) => new BrowserLaunchError({ cause }),
-                    try: () => context.newPage(),
+                    try: () => browser.newContext(profile.contextOptions),
                   }),
-                  (page) => captureShots(page, gameLogs, inboxLogs),
-                  (page) => Effect.promise(() => page.close()),
-                ),
-              (context) => Effect.promise(() => context.close()),
+                  (context) =>
+                    Effect.acquireUseRelease(
+                      Effect.tryPromise({
+                        catch: (cause) => new BrowserLaunchError({ cause }),
+                        try: () => context.newPage(),
+                      }),
+                      (page) => captureShots(page, profile.outputDir, gameLogs, inboxLogs),
+                      (page) => Effect.promise(() => page.close()),
+                    ),
+                  (context) => Effect.promise(() => context.close()),
+                );
+              }),
             ),
           (browser) => Effect.promise(() => browser.close()),
         );
@@ -795,5 +844,7 @@ if (Either.isLeft(result)) {
   process.stderr.write(`${formatError(result.left)}\n`);
   process.exitCode = 1;
 } else {
-  process.stdout.write(`Captured 5 article screenshots in ${SCREENSHOT_DIR}.\n`);
+  process.stdout.write(
+    `Captured ${String(CAPTURE_PROFILES.length * SHOT_COUNT)} article screenshots in ${SCREENSHOT_DIR}.\n`,
+  );
 }
