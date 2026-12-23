@@ -4,6 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import { FeedbackLink, PrivacyLink } from "./root";
 
+vi.mock("~/features/auth/AccountMenu", () => ({
+  AccountMenu: () => null,
+}));
+
 describe("FeedbackLink", () => {
   it("renders a tracked external feedback link and calls onClick", () => {
     const onClick = vi.fn();
