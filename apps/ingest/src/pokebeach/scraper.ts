@@ -6,6 +6,8 @@
  */
 import * as cheerio from "cheerio";
 
+import { parseListingDate, parsePublishedTimestamp } from "../article-date.js";
+
 // --- Types ---
 
 export type ArticleCategory =
@@ -20,7 +22,7 @@ export type ArticleCategory =
 
 export interface DiscoveredArticle {
   readonly category: ArticleCategory;
-  readonly publishedAt: string;
+  readonly publishedAt: string | undefined;
   readonly slug: string;
   readonly title: string;
   readonly url: string;
@@ -29,6 +31,7 @@ export interface DiscoveredArticle {
 export interface ExtractedArticle {
   readonly author: string | undefined;
   readonly bodyText: string;
+  readonly publishedAt: string | undefined;
   readonly wordCount: number;
 }
 
@@ -47,6 +50,9 @@ const ARTICLE_URL_RE = /pokebeach\.com\/(\d{4})\/(\d{2})\/([\w-]+)/;
  */
 export function extractArticleBody(html: string): ExtractedArticle {
   const $ = cheerio.load(html);
+
+  const rawPublishedAt = $('meta[property="article:published_time"]').first().attr("content")?.trim();
+  const publishedAt = parsePublishedTimestamp(rawPublishedAt);
 
   // Remove non-content elements
   $("nav, header, footer, aside, script, style, .sidebar, .comments, .ad, .advertisement, .social-share, .related-posts").remove();
@@ -76,7 +82,7 @@ export function extractArticleBody(html: string): ExtractedArticle {
 
   const wordCount = bodyText.split(/\s+/).filter(Boolean).length;
 
-  return { author, bodyText, wordCount };
+  return { author, bodyText, publishedAt, wordCount };
 }
 
 /**
@@ -112,12 +118,9 @@ export function inferCategory(title: string): ArticleCategory {
  */
 export function parseArticleListing(html: string, maxResults: number): DiscoveredArticle[] {
   const $ = cheerio.load(html);
-  const articles: DiscoveredArticle[] = [];
-  const seen = new Set<string>();
+  const articlesBySlug = new Map<string, DiscoveredArticle>();
 
   $('a[href*="pokebeach.com/202"]').each((_, el) => {
-    if (articles.length >= maxResults) return;
-
     const $el = $(el);
     const href = $el.attr("href") ?? "";
     const text = $el.text().trim();
@@ -128,15 +131,38 @@ export function parseArticleListing(html: string, maxResults: number): Discovere
     if (text.length < 15) return;
 
     const slug = match[3];
-    if (seen.has(slug)) return;
-    seen.add(slug);
+    const existing = articlesBySlug.get(slug);
+    if (existing === undefined && articlesBySlug.size >= maxResults) return;
 
-    const year = match[1];
-    const month = match[2];
-    const publishedAt = `${year}-${month}-01`;
+    const $article = $el.closest("article");
+    let publishedAt: string | undefined;
+    if ($article.length > 0) {
+      const metadataCandidates = $article.find(".entry-meta time, .entry-meta a[rel='bookmark']");
+      const dateCandidates = metadataCandidates.length > 0
+        ? metadataCandidates
+        : $article.find("time");
+      for (const candidate of dateCandidates.toArray()) {
+        const $candidate = $(candidate);
+        const rawCandidates = [$candidate.attr("datetime"), $candidate.text().trim()];
+        for (const raw of rawCandidates) {
+          if (!raw) continue;
+          publishedAt = parseListingDate(raw);
+          if (publishedAt !== undefined) break;
+        }
+        if (publishedAt !== undefined) break;
+      }
+    }
+
+    if (existing !== undefined) {
+      if (existing.publishedAt === undefined && publishedAt !== undefined) {
+        articlesBySlug.set(slug, { ...existing, publishedAt });
+      }
+      return;
+    }
+
     const category = inferCategory(text);
 
-    articles.push({
+    articlesBySlug.set(slug, {
       category,
       publishedAt,
       slug,
@@ -145,5 +171,5 @@ export function parseArticleListing(html: string, maxResults: number): Discovere
     });
   });
 
-  return articles;
+  return Array.from(articlesBySlug.values());
 }

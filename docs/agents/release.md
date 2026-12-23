@@ -1,18 +1,76 @@
-# Release Contract
+# Release contract
 
-This contract is the current source of truth for release commands in this repo.
+How PokeDojo changes reach running environments, how to roll them back, and
+what to watch afterward. Written 2026-12-22 from the actual GitHub Actions
+workflows (`.github/workflows/ci.yml`, `release.yml`, `deploy-infra.yml`).
 
-- **Release action:** merge approved changes to `main`, then run `pnpm release [patch|minor|major|vX.Y.Z]` (`scripts/release.sh`), which computes the next tag, tags, and pushes it. The Release (Production) workflow runs typecheck, lint and unit tests, builds the web Docker image, pushes it to Artifact Registry as `pokedojo/web:<tag>`, and updates Cloud Run `pokedojo-web-prod`. Infrastructure deploys automatically from `main` through CI when `infra/**` changes (`ci.yml` `deploy-infra` job); the manual Deploy Infrastructure workflow is only for forced or repeat runs.
-- **Environments:** production Cloud Run `pokedojo-web-prod` (and ingest services) in GCP project `pokemon-496719`, region `us-central1`, served at `https://pokedojo.pro`; dev services deploy from `main`. GitHub Actions authenticates with Workload Identity Federation.
-- **Commands:**
-  - PR checks (CI): `pnpm typecheck`, `pnpm lint`, `pnpm test -- --filter='!web'`, `pnpm --filter web test:coverage`, the set-catalog drift check and the E2E suite.
-  - Merge the approved PR on GitHub.
-  - Release: `pnpm release patch` (or `minor`, `major`, or an explicit `vX.Y.Z`), then watch the Release (Production) workflow.
-  - Infrastructure: automatic on `main` when `infra/**` changes. `gh workflow run deploy-infra.yml` only for a forced or repeat deploy.
-- **Feature flags and rollout:** the tag deploy is the rollout, but the web app has route flags (`dojo`, `deck-radar` in `apps/web/app/lib/feature-flags.server.ts`) that default off and return 404 when required. A release does not enable them. Record any flag a release depends on in the release record.
-- **Rollback path:** find the previous release tag and redeploy its image:
-  `gcloud run services update pokedojo-web-prod --image us-central1-docker.pkg.dev/pokemon-496719/pokedojo/web:vPREVIOUS --region us-central1 --project pokemon-496719`.
-  Artifact Registry keeps `v`-tagged images. Then revert the bad commit on `main` and ship a new tag. An infrastructure revert merged to `main` is applied by CI automatically; do not also run the manual workflow for it.
-- **Observability and health signals:** GitHub Actions Release run status, Cloud Run revision health in the console, `https://pokedojo.pro` response, and Umami traffic and error events.
-- **Post-release checks and success signals:** the Release workflow is green; `curl -I https://pokedojo.pro` returns a healthy response; the changed route or link behaves as the ticket expects (and any required flag is on); the Cloud Run revision serves the new tag; no new errors in Cloud Run logs; Umami shows no drop in traffic. On rollback, repeat the checks against the restored revision.
-- **Follow-up window:** immediate post-deploy check plus one business-day health check.
+## How this repo releases
+
+There are three paths. A merge to `main` deploys services; a `v*` tag cuts the
+production web release.
+
+| Change | Path | Workflow | Target |
+|---|---|---|---|
+| Any merged PR | Push to `main` | CI (`ci.yml`) with change detection | `pokedojo-web-dev`, `pokedojo-ingest`, Pulumi infra when touched |
+| Production web | Push `v*` tag on a `main` commit | Release (Production) (`release.yml`) | `pokedojo-web-prod` |
+| Infrastructure | Manual dispatch | Deploy Infrastructure (Manual) (`deploy-infra.yml`) | Pulumi stack `dev` in `infra/` |
+
+- CI on `main` runs typecheck, lint, unit tests, E2E, then change-detected
+  deploy jobs: `Deploy Web` (`pokedojo-web-dev`), `Deploy Ingest`
+  (`pokedojo-ingest`), `Deploy Infra` (`pulumi up --stack dev`). Deploy jobs
+  only run on `main` pushes or a forced `deploy_target` dispatch.
+- The Release workflow runs typecheck, lint, and unit tests on the tag, then
+  builds the web image tagged with the tag name and updates
+  `pokedojo-web-prod`. It does not deploy ingest or infra.
+- Tags are lightweight semver-ish tags on `main` commits, cut by a human:
+  patch bumps for fixes, minor bumps for feature sets. Example: `v0.19.3` on
+  `a7e41f01`. Never retag or move a pushed tag; cut a new one instead.
+
+## Commands
+
+- Merge: `gh pr merge <number> --repo cdierkens/pokedojo --squash` after checks pass.
+- Production web release: `git tag vX.Y.Z <main-sha> && git push origin vX.Y.Z`.
+- Infra: `gh workflow run deploy-infra.yml --repo cdierkens/pokedojo`.
+- Inspect: `gh pr checks <number>`, `gh run list --branch main`, `gh run watch <run-id>`.
+
+## Feature flags and rollout
+
+`apps/web/app/lib/feature-flags.server.ts` defines the flags (`academy`,
+`card-search`, `deck-radar`, `dojo`, `tracker-sync`) through OpenFeature with an
+in-memory provider whose defaults live in code. Dev contexts (localhost, `dev.`
+hostnames, `POKEDOJO_ENV=dev`, `NODE_ENV=development`) see every flag enabled.
+
+There is no runtime flag service, so changing a flag default is a code change
+and a deploy. A deploy replaces the Cloud Run image and sends traffic to the new
+revision, so rollout is all-at-once unless a flag default is changed in a
+separate PR before the release. Rollback is the previous revision or image.
+
+## Rollback path
+
+- Code: revert the merge commit on `main`; CI redeploys the affected services.
+- Production web: re-run the previous tag's Release workflow, or update
+  `pokedojo-web-prod` back to the previous image tag with `gcloud run services update`.
+- Ingest: update `pokedojo-ingest` back to the previous commit-SHA image tag, or revert and let CI redeploy.
+- Infra: revert the infra commit and run the manual Pulumi workflow.
+- Data: there is no automatic data rollback; migrations and writes must be reversible by design or restored from backup.
+
+## Observability and health signals
+
+- GitHub Actions run result for the merge or release.
+- Cloud Run revision status and logs for `pokedojo-web-prod`, `pokedojo-web-dev`, and `pokedojo-ingest`.
+- Ingest run records in Firestore and `pnpm ops status` for source health.
+- Newsletter: `/transform/newsletter` logs and the draft edition in `newsletter_editions`.
+- Web analytics events in Umami for user-facing changes.
+
+## Post-release checks and success signals
+
+1. The deploy run is green and the Cloud Run revision is serving.
+2. Load the site; for newsletter changes check `/newsletter` and `/sitemap.xml`.
+3. For ingest changes, confirm the next scheduled source run succeeds and no watermark regresses.
+4. For newsletter changes, confirm the next edition generates with the expected source mix.
+
+## Follow-up window
+
+- Web production releases: 24 hours after the tag deploy.
+- Ingest and infra changes: until the next scheduled source run and the next weekly newsletter edition (up to 7 days).
+- Follow-up starts when the deploy run succeeds. Close the ticket after the follow-up checks pass, and open a linked ticket for anything that does not.

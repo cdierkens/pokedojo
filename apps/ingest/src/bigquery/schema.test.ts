@@ -1,9 +1,10 @@
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
+import type { EnrichedNewsletterItem } from "../adapters/newsletter-item.js";
 import type { RawItemRow } from "./schema.js";
 
-import { ContentTypeLiteral, RawItemRowSchema, toNewsletterItem } from "./schema.js";
+import { ContentTypeLiteral, RawItemRowSchema, toNewsletterItem, toRawItemRow } from "./schema.js";
 
 describe("RawItemRowSchema", () => {
   it("requires content_type field", () => {
@@ -71,6 +72,27 @@ describe("ContentTypeLiteral", () => {
 
   it("rejects unknown content types", () => {
     expect(() => Schema.decodeUnknownSync(ContentTypeLiteral)("video")).toThrow();
+  });
+});
+
+describe("toNewsletterItem — published date fallback", () => {
+  it("falls back to ingested_at when published_at is null", () => {
+    const row: RawItemRow = {
+      category: "news",
+      content_hash: "abc123",
+      content_type: "article",
+      ingested_at: "2026-12-21T09:03:24.000Z",
+      metadata: null,
+      published_at: null,
+      row_id: "pokebeach:article:test",
+      run_id: "run-1",
+      source: "pokebeach",
+      source_item_id: "test",
+      tags: [],
+      title: "Test Article",
+    };
+
+    expect(toNewsletterItem(row).publishedAt).toBe("2026-12-21");
   });
 });
 
@@ -143,6 +165,27 @@ describe("toNewsletterItem — URL resolution", () => {
       source_item_id: "tourney1",
     });
     expect(toNewsletterItem(row).url).toBe("");
+  });
+});
+
+describe("toRawItemRow → toNewsletterItem round trip", () => {
+  it("preserves YouTube creator metadata", () => {
+    const item: EnrichedNewsletterItem = {
+      category: "community",
+      creatorName: "AzulGG",
+      publishedAt: "2026-12-21",
+      source: "youtube",
+      sourceItemId: "abc123",
+      sourceLabel: "AzulGG (YouTube)",
+      summary: "Summary",
+      title: "Title",
+      url: "https://youtube.com/watch?v=abc123",
+    };
+
+    const decoded = toNewsletterItem(toRawItemRow(item, "run-1"));
+
+    expect(decoded.creatorName).toBe("AzulGG");
+    expect(decoded.sourceLabel).toBe("AzulGG (YouTube)");
   });
 });
 

@@ -23,6 +23,7 @@ import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 import type { BrowserScraper } from "../browser-scrape.js";
 
+import { parsePublishedTimestamp } from "../article-date.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { isOnTopic } from "../content-filter.js";
 import { extractArticleBody, inferCategory, parseArticleListing, POKEBEACH_HOME } from "../pokebeach/scraper.js";
@@ -68,7 +69,7 @@ export const makePokeBeachArticleSource = (deps: {
           id: a.slug,
           metadata: {
             category: a.category,
-            publishedAt: a.publishedAt,
+            ...(a.publishedAt === undefined ? {} : { publishedAt: a.publishedAt }),
             title: a.title,
             url: a.url,
           },
@@ -94,7 +95,6 @@ export const makePokeBeachArticleSource = (deps: {
           return { rowsWritten: 0, skipped: "off-topic" };
         }
 
-        const publishedAt = typeof meta.publishedAt === "string" ? meta.publishedAt : new Date().toISOString().slice(0, 10);
         const category = typeof meta.category === "string" ? meta.category : inferCategory(title);
 
         // Fetch full article page via BrowserScraper (handles Cloudflare)
@@ -108,7 +108,11 @@ export const makePokeBeachArticleSource = (deps: {
           );
 
         // Extract article body text from scraped HTML
-        const { author, bodyText, wordCount } = extractArticleBody(scrapeResult.html);
+        const { author, bodyText, publishedAt: pagePublishedAt, wordCount } = extractArticleBody(scrapeResult.html);
+
+        // Prefer the article page timestamp; fall back to discovery's listing date.
+        const discoveredPublishedAt = typeof meta.publishedAt === "string" ? meta.publishedAt : undefined;
+        const publishedAt = pagePublishedAt ?? parsePublishedTimestamp(discoveredPublishedAt);
 
         // Build metadata for BQ
         const articleMetadata = {
@@ -120,13 +124,19 @@ export const makePokeBeachArticleSource = (deps: {
 
         const hash = stableContentHash(articleMetadata);
 
+        if (publishedAt === undefined) {
+          yield* Effect.logWarning(
+            `No parseable publish date for ${unit.id}; writing published_at=null`,
+          );
+        }
+
         const row: RawItemRow = {
           category: normalizeCategory(category),
           content_hash: hash,
           content_type: "article",
           ingested_at: new Date().toISOString(),
           metadata: articleMetadata,
-          published_at: new Date(publishedAt).toISOString(),
+          published_at: publishedAt ?? null,
           row_id: `pokebeach:article:${unit.id}`,
           run_id: ctx.runId,
           source: "pokebeach",

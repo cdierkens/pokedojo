@@ -261,9 +261,11 @@ function toNewsletterItem(item: YouTubeSearchItem): EnrichedNewsletterItem {
 
   return {
     category: inferCategory(item),
+    creatorName: item.snippet.channelTitle,
     publishedAt,
     source: "youtube",
     sourceItemId: item.id.videoId,
+    sourceLabel: `${item.snippet.channelTitle} (YouTube)`,
     summary: summary || item.snippet.title,
     title: `${item.snippet.title} — ${item.snippet.channelTitle}`,
     url: `https://youtube.com/watch?v=${item.id.videoId}`,

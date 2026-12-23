@@ -8,6 +8,8 @@
  */
 import * as cheerio from "cheerio";
 
+import { parseListingDate } from "../article-date.js";
+
 // --- Types ---
 
 export interface DiscoveredArticle {
@@ -150,7 +152,7 @@ export function parseArticleListing(html: string, maxResults = 15): DiscoveredAr
     const dateText = $card.find("[data-testid='GridCard__GridArticleCard__date']").first().text().trim()
       || $card.find("[data-testid*=date]").first().text().trim()
       || $card.find("time").first().text().trim();
-    const publishedAt = parseDateText(dateText);
+    const publishedAt = parseListingDate(dateText);
 
     // Determine category from title heuristics
     const category = categorize(title);
@@ -179,22 +181,4 @@ function categorize(title: string): "meta-analysis" | "news" | "strategy" {
   if (lower.includes("meta") || lower.includes("tier list") || lower.includes("ranking")) return "meta-analysis";
   if (lower.includes("deck") || lower.includes("guide") || lower.includes("how to") || lower.includes("strategy")) return "strategy";
   return "news";
-}
-
-/**
- * Parse a date string like "Jun 4, 2026" into YYYY-MM-DD.
- *
- * The listing prints bare calendar dates with no zone. Parsing them as UTC
- * keeps the result independent of the runner's timezone; parsing them as local
- * midnight shifted the day west of UTC. Returns `undefined` rather than
- * inventing today's date, which would change the row's `published_at` on
- * every run.
- */
-function parseDateText(text: string): string | undefined {
-  const datePattern = /([A-Z][a-z]{2,8}\s+\d{1,2},?\s+\d{4})/;
-  const match = datePattern.exec(text);
-  if (!match) return undefined;
-  const parsed = new Date(`${match[1]} UTC`);
-  if (isNaN(parsed.getTime())) return undefined;
-  return parsed.toISOString().slice(0, 10);
 }

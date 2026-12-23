@@ -8,6 +8,8 @@
  */
 import * as cheerio from "cheerio";
 
+import { parseListingDate } from "../article-date.js";
+
 // --- Types ---
 
 export type ArticleCategory =
@@ -21,7 +23,7 @@ export type ArticleCategory =
 export interface DiscoveredArticle {
   readonly author: string | undefined;
   readonly category: ArticleCategory;
-  readonly publishedAt: string;
+  readonly publishedAt: string | undefined;
   readonly slug: string;
   readonly title: string;
   readonly url: string;
@@ -130,11 +132,15 @@ export function parseArticleListing(html: string, maxResults = 12): DiscoveredAr
     if (SKIP_CATEGORIES.has(parsed.category.toLowerCase())) return;
 
     const category = mapCategory(parsed.category);
+    const timeElement = $el.find("time").first();
+    const timePublishedAt = timeElement.length > 0
+      ? parseListingDate(timeElement.attr("datetime") ?? "") ?? parseListingDate(timeElement.text())
+      : undefined;
 
     articles.push({
       author: parsed.author,
       category,
-      publishedAt: parsed.publishedAt,
+      publishedAt: timePublishedAt ?? parsed.publishedAt,
       slug,
       title: parsed.title,
       url: href.startsWith("http") ? href : `https://pokemoncard.io/article/${slug}`,
@@ -162,7 +168,7 @@ function extractSlug(url: string): string | undefined {
 function parseCardText(text: string): undefined | {
   author: string | undefined;
   category: string;
-  publishedAt: string;
+  publishedAt: string | undefined;
   title: string;
 } {
   // Split by newlines, filter empty
@@ -172,40 +178,11 @@ function parseCardText(text: string): undefined | {
 
   const category = lines[0];
   const title = lines[1];
-
-  // Find date — look for "Mon DD, YYYY" or "Mon YYYY" pattern
-  const datePattern = /([A-Z][a-z]{2}\s+\d{1,2},?\s+\d{4})/;
-  let publishedAt = new Date().toISOString().slice(0, 10);
-  let author: string | undefined;
-
-  for (let i = 2; i < lines.length; i++) {
-    const dateMatch = datePattern.exec(lines[i]);
-    if (dateMatch) {
-      const parsed = new Date(dateMatch[1]);
-      if (!isNaN(parsed.getTime())) {
-        publishedAt = parsed.toISOString().slice(0, 10);
-      }
-      // Author is typically just before the "·" separator
-      if (i >= 3 && lines[i - 1] === "·" && i >= 4) {
-        author = lines[i - 2];
-      } else if (i >= 2 && lines[i - 1] !== "·") {
-        // Sometimes author is on the line before date with "·" between
-        const prevLine = lines[i - 1];
-        if (prevLine === "·" && i >= 3) {
-          author = lines[i - 2];
-        }
-      }
-      break;
-    }
-  }
-
-  // If we didn't find author via date, look for line before "·"
-  if (!author) {
-    const dotIndex = lines.indexOf("·");
-    if (dotIndex > 2) {
-      author = lines[dotIndex - 1];
-    }
-  }
+  const separatorIndex = lines.indexOf("·");
+  const author = separatorIndex > 2 ? lines[separatorIndex - 1] : undefined;
+  const publishedAt = separatorIndex >= 0
+    ? parseListingDate(lines[separatorIndex + 1] ?? "")
+    : undefined;
 
   if (!title || title.length < 5) return undefined;
 
