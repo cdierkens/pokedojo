@@ -13,6 +13,7 @@ import { data, Link, useLoaderData } from "react-router";
 
 import { JsonLd } from "~/components/json-ld";
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
+import { ArticleFigure } from "~/features/articles/ArticleFigure";
 import { YouTubeEmbed } from "~/features/articles/YouTubeEmbed";
 import { ArticleCardLink } from "~/features/card-detail/ArticleCardLink";
 import { ArticleCardStrip } from "~/features/card-detail/ArticleCardStrip";
@@ -38,6 +39,7 @@ const MDXComponents = {
   Card: ArticleCard,
   CardStrip: ArticleCardStripFromLoader,
   code: InlineCode,
+  Figure: ArticleFigure,
   h1: (props: Record<string, unknown>) => <H2 className="mt-8 mb-4" {...props} />,
   h2: (props: Record<string, unknown>) => <H3 className="mt-6 mb-2" {...props} />,
   h3: (props: Record<string, unknown>) => <H4 className="mt-4 mb-2" {...props} />,

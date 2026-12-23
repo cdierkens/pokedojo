@@ -1,6 +1,6 @@
 ---
 title: Deck Workshop tracker article screenshots and visuals
-status: active
+status: shipped
 date: 2026-12-23
 ---
 

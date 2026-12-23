@@ -32,11 +32,27 @@ Open the deck and click **Add game**. Paste the log into the textarea and click 
 - Result, turns, prizes and knockouts come from the log itself. You don't type any of it.
 - If you already saved that log, it tells you so and links to the existing game instead of creating a second one. Same match pasted twice is still one game.
 
+<Figure
+  src="/images/articles/track-matches-deck-workshop/01-paste-game.png"
+  alt="The Slowking deck page with the Add game panel open and a winning battle log pasted in"
+  caption="Pasting a TCG Live log on the deck page. Result and stats are read from the log."
+  width={2560}
+  height={1800}
+/>
+
 ### Read the game
 
 Click a game to open it. You get the summary numbers first (result, turns, prizes, knockouts), then the whole game in order, phase by phase: every draw, play, attack, knockout and prize, written out in plain language.
 
 Nothing here is coaching. It's a faithful playback, and that's enough. Most misplays are obvious once you see the turn written down.
+
+<Figure
+  src="/images/articles/track-matches-deck-workshop/02-game-review.png"
+  alt="The game review page for a Slowking win against MysticMoth, showing the result summary and turn-by-turn playback"
+  caption="The game review: result, turns, prizes and knockouts first, then the full play-by-play."
+  width={2560}
+  height={1800}
+/>
 
 **Copy raw log** is there if you want to take the text somewhere else.
 
@@ -49,6 +65,14 @@ Each game detects the opponent's archetype. Confirm or correct it from the game 
 The deck page keeps a **Matchups** table across the whole deck lineage: matchup, record, win rate, expected win rate from tournament baselines, average turns, and how often you took the first knockout.
 
 A 2-0 start against a deck is not a 100% matchup. The expected column is there to keep you honest, and the game count is there to remind you when the sample is too small to mean anything.
+
+<Figure
+  src="/images/articles/track-matches-deck-workshop/03-matchups.png"
+  alt="The Matchups table on the Slowking deck page, with records, win rates, expected win rates from baselines, and average turns for four opponent archetypes"
+  caption="The Matchups table across the deck lineage, with each matchup's record, win rate, tournament baseline and average turns."
+  width={1696}
+  height={654}
+/>
 
 ### Iterate the list
 
@@ -81,6 +105,14 @@ The config is a URL plus a write-only token. The token can send logs; it can't r
 
 There's also a **Send deck identity** toggle, off by default. Turn it on and the tracker attaches the saved decklist, format and archetypes to each match.
 
+<Figure
+  src="/images/articles/track-matches-deck-workshop/05-connect-tracker.png"
+  alt="The Connect PTCGL Tracker page with a Gaming PC device, the minted config JSON, and the connected device list"
+  caption="Adding a device shows the destination config once. Paste it into the tracker's Sync settings."
+  width={2560}
+  height={2252}
+/>
+
 ### Play, then clear the Inbox
 
 Play like normal. When a match ends, export the log in the game and save it in the tracker's capture drawer. If you turn on clipboard autosave, the tracker saves it for you.
@@ -94,6 +126,14 @@ The Inbox is where the tracker and the Workshop meet:
 - If the log doesn't say which side is yours, the row shows the same "Which player are you?" picker.
 - A deck hint may appear when the tracker sent one. It's a hint only and never picks a deck for you.
 - Delete rows you don't want. The tracker won't bring a dismissed log back.
+
+<Figure
+  src="/images/articles/track-matches-deck-workshop/04-inbox.png"
+  alt="The Workshop Inbox with four pending tracker logs, the first showing a Beedrill deck hint, and two rows selected for assignment to the Slowking deck"
+  caption="Logs delivered by PTCGL Tracker wait in the Inbox until you assign them to a deck."
+  width={2560}
+  height={1800}
+/>
 
 Assigning turns each log into a normal game, on the deck you chose, with the list version that was current when the match was saved. From there it's the same review and the same matchup table as the manual flow. The tracker doesn't change the second half of the workflow. It just feeds it.
 

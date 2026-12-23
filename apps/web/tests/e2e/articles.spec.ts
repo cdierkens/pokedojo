@@ -59,6 +59,40 @@ test("article detail page shows category and date", async ({ page }) => {
   await expect(page.getByText("Why the order of your plays matters")).toBeVisible();
 });
 
+test("tracking matches article renders its figures and absolute links", async ({ page }) => {
+  await page.goto("/articles/track-matches-deck-workshop");
+  await expect(page.locator("h1")).toContainText("Tracking Matches in the Deck Workshop");
+
+  const figures = page.locator("figure");
+  await expect(figures).toHaveCount(5);
+  for (let index = 0; index < 5; index += 1) {
+    const figure = figures.nth(index);
+    await figure.scrollIntoViewIfNeeded();
+    const image = figure.locator("img");
+    await expect(image).toHaveAttribute("alt", /[A-Za-z]/u);
+    await expect(image).toHaveAttribute("width", /^\d+$/u);
+    await expect(image).toHaveAttribute("height", /^\d+$/u);
+    await expect.poll(() =>
+      image.evaluate(
+        (element) => element instanceof HTMLImageElement && element.complete && element.naturalWidth > 0,
+      ),
+    ).toBe(true);
+  }
+
+  const links = await page.locator("article a[href]").evaluateAll((anchors) =>
+    anchors.map((anchor) => anchor.getAttribute("href") ?? ""),
+  );
+  expect(links.length).toBeGreaterThan(0);
+  for (const link of links) {
+    const url = new URL(link);
+    expect(url.protocol).toBe("https:");
+    const allowed =
+      url.hostname === "pokedojo.pro" ||
+      (url.hostname === "github.com" && url.pathname.startsWith("/cdierkens/"));
+    expect(allowed, `unexpected link target ${link}`).toBe(true);
+  }
+});
+
 test("article detail back link navigates to articles index", async ({ page }) => {
   await page.goto("/articles/sequencing-guide");
   await page.waitForLoadState("networkidle");
