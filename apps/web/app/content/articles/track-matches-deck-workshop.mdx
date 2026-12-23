@@ -15,18 +15,18 @@ You can run the whole thing by hand. That's where to start, because the manual f
 
 You need two things:
 
-1. PokeDojo, at [pokedojo.pro](https://pokedojo.pro). Open the Deck Workshop from the Toolbelt at `/toolbelt/workshop`. You can start as a guest, but a guest workspace lives on one browser and anonymous accounts are temporary, so sign in if you want your record on every device.
+1. PokeDojo, at [pokedojo.pro](https://pokedojo.pro). Open the [Deck Workshop](https://pokedojo.pro/toolbelt/workshop) from the [Toolbelt](https://pokedojo.pro/toolbelt). You can start as a guest, but a guest workspace lives on one browser and anonymous accounts are temporary, so [sign in](https://pokedojo.pro/account) if you want your record on every device.
 2. A battle log from Pokémon TCG Live. On the results screen, open the Battle Log tab and click Export. That copies the full play-by-play to your clipboard.
 
 ## Part 1: The manual flow
 
 ### Create a deck
 
-Click **Create deck** in the Workshop. Name it, paste your TCG Live list, set the format window if you know it, and pick your archetype. The list is the source of truth. Everything else hangs off it.
+In the Workshop, enter the deck name, set the format window if you know it, pick your archetype, and click **New deck**. On the deck page, paste your TCG Live list into **Decklist (paste TCG Live export)** and click **Save deck**. The list is the source of truth. Everything else hangs off it.
 
 ### Log a game
 
-Open the deck and click **Add game**. Paste the log and save.
+Open the deck and click **Add game**. Paste the log into the textarea and click **Parse & save**.
 
 - The Workshop reads both player names from the log and works out which side is yours. If it can't tell, it asks "Which player are you?" and you pick your name.
 - Result, turns, prizes and knockouts come from the log itself. You don't type any of it.
@@ -56,7 +56,7 @@ Edit the list on the deck page whenever you change it. A change saves as a new v
 
 ### Back up
 
-The Workshop header has **Export workspace**, which downloads everything as JSON. **Import workspace** merges a backup back in. Run an export before you clear a browser or switch machines.
+The Workshop header has **Export**, which downloads everything as JSON, and **Import**, which merges a backup back in. If you're a guest, export before you clear the browser or switch machines, because that workspace only lives in this browser.
 
 ## Where manual wears thin
 
@@ -66,16 +66,16 @@ That's fine for one game you care about. It's a chore for a whole evening of tes
 
 ## Part 2: The tracker
 
-PTCGL Tracker is a desktop companion for Pokémon TCG Live on macOS and Windows. It's not a phone app and there's no App Store listing: you download the installer from [GitHub Releases](https://github.com/cdierkens/ptcgl-battle-log-tracker/releases). The builds are unsigned for now, so on macOS the first launch needs right-click → **Open**, and on Windows the installer needs **More info** → **Run anyway**.
+[PTCGL Tracker](https://github.com/cdierkens/ptcgl-battle-log-tracker) is a desktop companion for Pokémon TCG Live on macOS and Windows. It's not a phone app and there's no App Store listing: you download the installer from [GitHub Releases](https://github.com/cdierkens/ptcgl-battle-log-tracker/releases). The builds are unsigned for now, so on macOS the first launch needs right-click → **Open**, and on Windows the installer needs **More info** → **Run anyway**.
 
 The tracker watches the PTCG Live window, notices the results screen, and helps you keep the battle log. It only reads the screen. It never clicks, types or plays the game for you.
 
 ### Connect it once
 
 1. Sign in on PokeDojo. Tracker tokens belong to a real account, not a guest.
-2. Open `/account/tracker` and click **Add device**. Give it a label you'll recognize later, like "Gaming PC".
+2. Open [Connect PTCGL Tracker](https://pokedojo.pro/account/tracker) and click **Add device**. Give it a label you'll recognize later, like "Gaming PC".
 3. Copy the config. It's shown exactly once. If you lose it, revoke the device and add it again.
-4. In the tracker, open **Settings**, find **Sync**, click **Paste config**, paste the JSON, then **Continue** and confirm.
+4. In the tracker, open **Settings**, find **Sync**, click **Paste config**, paste the JSON, click **Continue**, then **Add**.
 
 The config is a URL plus a write-only token. The token can send logs; it can't read your Workshop. The tracker then lists PokeDojo as a destination with a switch you can turn off.
 
@@ -85,12 +85,12 @@ There's also a **Send deck identity** toggle, off by default. Turn it on and the
 
 Play like normal. When a match ends, export the log in the game and save it in the tracker's capture drawer. If you turn on clipboard autosave, the tracker saves it for you.
 
-The tracker delivers the log to PokeDojo, and it shows up at `/toolbelt/workshop/inbox`.
+The tracker delivers the log to PokeDojo, and it shows up in your [Workshop Inbox](https://pokedojo.pro/toolbelt/workshop/inbox).
 
 The Inbox is where the tracker and the Workshop meet:
 
 - Each row is a match: date, opponent, detected archetype, result, and which device sent it.
-- Select rows and **Assign to deck**, or create a new deck right there.
+- Select rows, choose a deck, and click **Assign**, or create a new deck right there.
 - If the log doesn't say which side is yours, the row shows the same "Which player are you?" picker.
 - A deck hint may appear when the tracker sent one. It's a hint only and never picks a deck for you.
 - Delete rows you don't want. The tracker won't bring a dismissed log back.
@@ -99,7 +99,7 @@ Assigning turns each log into a normal game, on the deck you chose, with the lis
 
 ### Keep it healthy
 
-- Up to 10 devices per account. Revoke old ones from `/account/tracker`.
+- Up to 10 devices per account. Revoke old ones from [Connect PTCGL Tracker](https://pokedojo.pro/account/tracker).
 - If a token is revoked or rejected, the tracker pauses that destination and flags it. Paste a fresh config to resume.
 - Your logs also stay on your machine in `~/.ptcgl-battle-logs`. PokeDojo keeps your Workshop in your account; the [privacy notice](https://pokedojo.pro/privacy) explains what's kept and for how long.
 
