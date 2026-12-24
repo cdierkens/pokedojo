@@ -143,6 +143,7 @@ describe("addPrinting / increment / decrement", () => {
     ]);
     const incDecklist: Decklist = {
       sections: [
+        { entries: [], type: "Trainer" },
         {
           entries: [
             { count: 1, name: "Slowking", ref: { collectorNumber: "058", setCode: "SCR" } },
@@ -153,10 +154,21 @@ describe("addPrinting / increment / decrement", () => {
         },
       ],
     };
-    const inc = incrementPrintingAt(incDecklist, { entryIndex: 2, sectionIndex: 0 });
+    const inc = incrementPrintingAt(incDecklist, { entryIndex: 2, sectionIndex: 1 });
     expect(inc.outcome).toBe("incremented");
-    expect(inc.decklist.sections[0]?.entries[2]?.count).toBe(2);
-    expect(inc.decklist.sections[0]?.entries[0]?.count).toBe(1);
+    expect(inc.decklist.sections[1]?.entries[2]?.count).toBe(2);
+    expect(inc.decklist.sections[1]?.entries[0]?.count).toBe(1);
+    expect(inc.decklist.sections[1]?.entries[1]?.count).toBe(1);
+    const energy: Decklist = {
+      sections: [
+        { entries: [{ count: 5, name: "Grass Energy", ref: { collectorNumber: "9", setCode: "SVE" } }], type: "Energy" },
+      ],
+    };
+    expect(incrementPrintingAt(energy, { entryIndex: 0, sectionIndex: 0 }).decklist.sections[0]?.entries[0]?.count).toBe(6);
+    const singleRow: Decklist = {
+      sections: [{ entries: [{ count: 1, name: "Ultra Ball", ref: { collectorNumber: "264", setCode: "ASC" } }], type: "Trainer" }],
+    };
+    expect(removePrintingAt(singleRow, { entryIndex: 0, sectionIndex: 0 })).toEqual({ sections: [] });
     const removed = removePrintingAt(decklist, { entryIndex: 2, sectionIndex: 1 });
     expect(removed.sections[0]?.entries).toEqual([
       { count: 2, name: "Slowking", ref: { collectorNumber: "058", setCode: "SCR" } },

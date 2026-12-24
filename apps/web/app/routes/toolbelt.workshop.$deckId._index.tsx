@@ -43,7 +43,6 @@ import {
   createDeckDraft,
   isDeckDraftDirty,
   isStandardRuleset,
-  savedDecklist,
   saveDecklistText,
   visibleEditorMode,
 } from "~/features/workshop/builder/draft";
@@ -620,12 +619,7 @@ function DeckEditor({
   };
 
   const handlePasteImport = (text: string) => {
-    const stored = baseline.version?.decklist ?? { sections: [] };
-    const decklistDirty =
-      effectiveMode === "builder"
-        ? !decklistsEqual(toDecklist(parseDecklist(serializeDecklist(draft.decklist))), savedDecklist(baseline.version))
-        : draft.pasteText !== serializeDecklist(stored);
-    if (decklistDirty) {
+    if (dirty) {
       setPendingPasteText(text);
       return;
     }

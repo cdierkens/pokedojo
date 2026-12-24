@@ -67,6 +67,7 @@ function renderRoute(action: () => Promise<{ ok: true; value: Deck }> = async ()
         loader: () => LOADER_DATA,
         path: "/toolbelt/workshop/:deckId",
       },
+      { element: <div>Workshop home</div>, path: "/toolbelt/workshop" },
     ],
     { initialEntries: ["/toolbelt/workshop/deck-1"] },
   );
@@ -87,9 +88,14 @@ describe("deck route component harness", () => {
     const user = userEvent.setup();
     renderRoute();
     expect(await screen.findByLabelText("Deck name")).toHaveValue("Route Harness");
+    // Replace the builder draft before disabling search so the fallback must serialize the live draft.
+    await user.click(screen.getByRole("button", { name: "Paste TCG Live list" }));
+    await user.clear(screen.getByLabelText("Decklist"));
+    await user.type(screen.getByLabelText("Decklist"), "Pokémon: 1\n1 Pidgeot SCR 1");
+    await user.click(screen.getByRole("button", { name: "Use this list" }));
     await user.click(screen.getByRole("button", { name: "Search cards" }));
     await waitFor(() => expect(screen.getByText(/Card search is unavailable right now/)).toBeInTheDocument());
-    expect(screen.getByLabelText(/Decklist/)).toHaveValue("Pokémon: 1\n1 Slowking SCR 58\n\nTotal Cards: 1");
+    expect(screen.getByLabelText(/Decklist/)).toHaveValue("Pokémon: 1\n1 Pidgeot SCR 1\n\nTotal Cards: 1");
   });
 
   it("opens the unsaved guard when a dirty builder tab is changed and cancels cleanly", async () => {
@@ -120,5 +126,16 @@ describe("deck route component harness", () => {
     await Effect.runPromise(Deferred.succeed(gate, { ok: true as const, value: DECK }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Save deck" })).not.toBeDisabled());
     expect(router.state.location.search).not.toContain("tab=track");
+  });
+
+  it("proceeds after Discard on a blocked navigation", async () => {
+    const user = userEvent.setup();
+    renderRoute();
+    const name = await screen.findByLabelText("Deck name");
+    await user.clear(name);
+    await user.type(name, "Blocked");
+    await user.click(screen.getByRole("link", { name: /back to workshop/i }));
+    await user.click(await screen.findByRole("button", { name: "Discard and continue" }));
+    expect(await screen.findByText("Workshop home")).toBeInTheDocument();
   });
 });

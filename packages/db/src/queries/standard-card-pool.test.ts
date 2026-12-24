@@ -327,18 +327,19 @@ describe("makeStandardCardPool", () => {
       getSetByLiveCode: () => Effect.die("unused"),
       getStandardPrintsByName: () => Effect.die("unused"),
     };
-    const layer = StandardCardPoolLayer.pipe(
-      Layer.provide(Layer.succeed(CardSearchTag, cards)),
-      Layer.provide(Layer.succeed(CardRepositoryTag, repository)),
-    );
-    const same = await Effect.runPromise(
-      Effect.gen(function* () {
-        const first = yield* StandardCardPool;
-        const second = yield* StandardCardPool;
-        return first === second;
-      }).pipe(Effect.provide(layer)),
-    );
-    expect(same).toBe(true);
+    const makeLayer = () =>
+      StandardCardPoolLayer.pipe(
+        Layer.provide(Layer.succeed(CardSearchTag, cards)),
+        Layer.provide(Layer.succeed(CardRepositoryTag, repository)),
+      );
+    const getService = (layer: ReturnType<typeof makeLayer>) =>
+      Effect.runPromise(Effect.gen(function* () { return yield* StandardCardPool; }).pipe(Effect.provide(layer)));
+    const first = await getService(makeLayer());
+    const second = await getService(makeLayer());
+    expect(first).toBe(second);
+    resetStandardPoolCacheForTests();
+    const third = await getService(makeLayer());
+    expect(third).not.toBe(first);
     resetStandardPoolCacheForTests();
   });
 });

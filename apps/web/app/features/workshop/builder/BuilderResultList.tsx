@@ -1,7 +1,7 @@
 import type { CardFunctionResult } from "@pokedojo/logic";
 import type { Decklist } from "@pokedojo/types";
 
-import { copyCountForName, isBasicEnergyName, sectionForCategory } from "@pokedojo/logic";
+import { copyCountForName, copyLimitForName, sectionForCategory } from "@pokedojo/logic";
 import { Badge, Button, CardFace } from "@pokedojo/ui";
 import { Plus } from "lucide-react";
 
@@ -71,8 +71,9 @@ function addDisabledReason(result: CardFunctionResult, draftDecklist: Decklist):
         : "Collector number not supported by decklist export";
   }
   if (sectionForCategory(result.category) === null) return "Unsupported card category";
-  if (!isBasicEnergyName(result.name) && copyCountForName(draftDecklist, result.name) >= 4) {
-    return "4-copy limit reached";
+  const limit = copyLimitForName(result.name);
+  if (limit !== null && copyCountForName(draftDecklist, result.name) >= limit) {
+    return `${String(limit)}-copy limit reached`;
   }
   return null;
 }

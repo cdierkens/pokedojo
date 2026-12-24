@@ -216,7 +216,7 @@ describe("BuilderDecklist", () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole("button", { name: /add one grass energy/i })).toBeEnabled();
-    expect(screen.queryByText(/Ultra Ball:/)).not.toBeInTheDocument();
+    expect(screen.queryByText("4-copy limit reached")).not.toBeInTheDocument();
     expect(screen.getByText("5/60 cards")).toBeInTheDocument();
   });
 
@@ -437,7 +437,7 @@ describe("BuilderSearchPanel", () => {
     expect(secondUrl).toContain("v=burn");
   });
 
-  it("disables controls while searching and ignores a superseded response", async () => {
+  it("disables controls while searching and renders the settled response", async () => {
     const gate = Effect.runSync(Deferred.make<{ json: () => Promise<unknown>; ok: boolean }>());
     const fetchMock = vi.fn()
       .mockReturnValueOnce(Effect.runPromise(Deferred.await(gate)))
@@ -545,6 +545,8 @@ describe("BuilderFilterDialog", () => {
       </MemoryRouter>,
     );
     expect(screen.getByLabelText("Rarity")).toHaveValue("Double Rare");
+    expect(screen.getByRole("button", { name: "Pokémon" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Pokémon" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("checkbox", { name: "Has an Ability" })).toBeChecked();
     expect(screen.getByLabelText("HP minimum")).toHaveValue(100);
     expect(screen.getByLabelText("HP maximum")).toHaveValue(200);

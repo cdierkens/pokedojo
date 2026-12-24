@@ -24,12 +24,12 @@
     {
       "id": "tests-pass",
       "status": "pass",
-      "evidence": "logic 91 files / 673 tests, db 38 / 331, web 86 / 739 pass; Workshop E2E 13 passed. Added case-insensitive copy/readiness tests and materialized Function URL test."
+      "evidence": "logic 91/673, db 38/331, web 86/743 tests pass. Round-7 fixes/tests: route metadata-dirty paste confirm, BuilderResultList copyLimitForName, route harness blocked Discard, disabled fallback live draft serialization, tightened tests."
     },
     {
       "id": "repo-checks",
       "status": "pass",
-      "evidence": "pnpm lint 9/9, pnpm typecheck 11/11, pnpm test 11/11 pass."
+      "evidence": "pnpm lint 9/9, pnpm typecheck 11/11, pnpm test 11/11 pass on round-7 HEAD."
     },
     {
       "id": "scope",
@@ -44,7 +44,7 @@
     {
       "id": "coverage-followup",
       "status": "partial",
-      "evidence": "Route component harness tests (R4-F1) and residual R4-F2 test fidelity remain a separate follow-up authorized as uncovered; content E2E not run locally."
+      "evidence": "Coverage follow-up expanded: route component harness (disabled fallback with live draft, unsaved Cancel, gated save Cancel, blocked Discard), panel/filter lifecycle tests, DB searchByToken/singleton/interruption tests. Content E2E still deferred to CI."
     }
   ],
   "findings": [],
@@ -69,9 +69,9 @@
   },
   "metrics": {
     "implement.tests_failed_before": 0,
-    "implement.tests_passed": 734,
+    "implement.tests_passed": 743,
     "implement.files_changed": 29,
-    "implement.fix_round": 6,
+    "implement.fix_round": 7,
     "implement.confidence": 88,
     "implement.audits_missing": 0
   }
