@@ -664,7 +664,7 @@ function DeckEditor({
           <Tab id="track">Track</Tab>
         </TabList>
 
-        <TabPanel id="build">
+        <TabPanel className="overflow-visible" id="build">
           <div className="space-y-6 pt-6">
             <Field htmlFor="deck-name" label="Deck name">
               <Input
@@ -685,8 +685,15 @@ function DeckEditor({
             />
 
             {effectiveMode === "builder" ? (
-              <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
-                <div className="order-2 space-y-6 lg:order-1">
+              <div className="grid gap-6 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
+                <div className="sticky top-20 z-10 max-h-[38vh] overflow-y-auto rounded-xl bg-background lg:max-h-[calc(100vh-6rem)] lg:self-start">
+                  <BuilderDecklist
+                    copyText={saveDecklistText(draft, "builder")}
+                    decklist={draft.decklist}
+                    onChange={(decklist) => setDraft({ ...draft, decklist })}
+                  />
+                </div>
+                <div className="space-y-6">
                   <BuilderSearchPanel
                     draftDecklist={draft.decklist}
                     onAdd={handleAdd}
@@ -708,13 +715,6 @@ function DeckEditor({
                       Paste TCG Live list
                     </Button>
                   </div>
-                </div>
-                <div className="order-1 sticky top-2 z-10 max-h-[38vh] overflow-y-auto rounded-xl lg:order-2 lg:top-6 lg:max-h-[calc(100vh-3rem)]">
-                  <BuilderDecklist
-                    copyText={saveDecklistText(draft, "builder")}
-                    decklist={draft.decklist}
-                    onChange={(decklist) => setDraft({ ...draft, decklist })}
-                  />
                 </div>
               </div>
             ) : (
@@ -893,13 +893,19 @@ function DeckEditor({
       <Dialog
         footer={
           <>
-            <Button onClick={closeUnsaved} type="button" variant="outline">
+            <Button className="whitespace-nowrap" onClick={closeUnsaved} type="button" variant="outline">
               Cancel
             </Button>
-            <Button disabled={isSaving} onClick={discardAndContinue} type="button" variant="outline">
+            <Button
+              className="whitespace-nowrap"
+              disabled={isSaving}
+              onClick={discardAndContinue}
+              type="button"
+              variant="outline"
+            >
               Discard and continue
             </Button>
-            <Button isLoading={isSaving} onClick={() => submitSave(continueAfterSave)} type="button">
+            <Button className="whitespace-nowrap" isLoading={isSaving} onClick={() => submitSave(continueAfterSave)} type="button">
               Save and continue
             </Button>
           </>
