@@ -55,6 +55,7 @@ export const NewsletterPublishedAtSchema = S.String.pipe(S.filter(isValidIsoDate
 // --- Main schema ---
 
 export const NewsletterEditionDocSchema = S.Struct({
+  approvalNotifiedAt: S.optional(NewsletterPublishedAtSchema),
   createdAt: S.optional(S.String),
   generatedAt: S.String,
   id: S.String,
