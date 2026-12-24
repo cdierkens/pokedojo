@@ -148,9 +148,9 @@ describe("BuilderResultList", () => {
     expect(screen.getByText("Uncommon")).toBeInTheDocument();
     expect(screen.getByText("Item")).toBeInTheDocument();
     expect(screen.getByText("in ~42% of decks")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Show details for Ultra Ball" }));
+    await user.click(screen.getByRole("button", { name: /show details for ultra ball/i }));
     expect(screen.getByText("Search your deck for a card.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Hide details for Ultra Ball" }));
+    await user.click(screen.getByRole("button", { name: /hide details for ultra ball/i }));
     expect(screen.queryByText("Search your deck for a card.")).not.toBeInTheDocument();
   });
 

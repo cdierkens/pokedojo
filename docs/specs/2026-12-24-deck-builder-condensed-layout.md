@@ -2,6 +2,10 @@
 title: Deck builder condensed layout and mobile deck sheet
 status: active
 date: 2026-12-24
+Amends: docs/specs/2026-12-24-deck-builder-review-3.md
+Ticket: https://github.com/cdierkens/pokedojo/issues/125
+Pull request: https://github.com/cdierkens/pokedojo/pull/584
+Approval: human design decision 2026-12-24 (mobile bottom bar + deck sheet)
 ---
 
 # Deck builder condensed layout and mobile deck sheet

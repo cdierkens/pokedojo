@@ -69,7 +69,7 @@ export function BuilderResultList({ draftDecklist, onAdd, results }: BuilderResu
                 </Button>
                 <Button
                   aria-expanded={expandedId === result.cardId}
-                  aria-label={`${expandedId === result.cardId ? "Hide" : "Show"} details for ${result.name}`}
+                  aria-label={`${expandedId === result.cardId ? "Hide" : "Show"} details for ${result.name} ${result.printing.liveCode ?? ""} ${result.printing.collectorNumber ?? ""}`}
                   onClick={() => setExpandedId((current) => (current === result.cardId ? null : result.cardId))}
                   size="sm"
                   type="button"
