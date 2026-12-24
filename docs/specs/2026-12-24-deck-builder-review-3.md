@@ -22,21 +22,26 @@ Everything in the prior spec stays in force except the deltas below.
 ### R4-F4 (block, fix): row actions target the exact stored printing, not canonical key
 
 - Add indexed row helpers in `packages/logic/src/deck-builder/decklist.ts`: `PrintingRow = { sectionIndex: number; entryIndex: number }`, `decrementPrintingAt(decklist, row)`, `incrementPrintingAt(decklist, row)`, `removePrintingAt(decklist, row)`. They operate on the exact array position (cloned immutable decklist), decrement removing the entry at zero, increment respecting `copyLimitForName`/`copyCountForName`, remove deleting only that one entry and pruning empty sections. Export from `packages/logic/src/deck-builder/index.ts`.
-- `BuilderDecklist` maps sections/entries with indexes, uses unique React key `${sectionIndex}-${entryIndex}-${setCode}-${collectorNumber}`, and calls the indexed helpers for Minus/Plus/Trash. Existing key-based helpers remain exported but BuilderDecklist no longer calls them.
-- Tests (logic): decklist with `SCR:058` and `SCR:58` entries and duplicate identical raw-ref entries with different counts; indexed decrement/increment/remove on second row changes/removes only second row, first row untouched; copy-limit still enforced across counts. Component test: render duplicate raw-ref rows, click Minus/Trash on second row payload only changes second row, and row buttons remain distinct.
+- `BuilderDecklist` maps the unfiltered `decklist.sections` array with the original `sectionIndex` (do not use the filtered render-list index; empty sections still consume an index), then filters empty sections for rendering and maps entries with `entryIndex`. Row key is `${sectionIndex}-${entryIndex}-${setCode}-${collectorNumber}`; Minus/Plus/Trash call indexed helpers. Existing key-based helpers remain exported but BuilderDecklist no longer calls them.
+- Tests (logic): decklist with `SCR:058` and `SCR:58` entries, duplicate identical raw-ref entries with different counts, and a leading empty section before the target rows; indexed decrement/increment/remove on second row changes/removes only second row, first row untouched; copy-limit still enforced across counts. Component test: render duplicate raw-ref rows after an empty section, click Minus/Trash on second row payload only changes second row, and row buttons remain distinct.
 
 ### R4-F3 (medium, fix): Discard during in-flight save cannot navigate or leave stale draft
 
 - While `isSaving`, the unsaved dialog disables `Discard and continue` (Cancel stays enabled and clears `pendingContinueRef`).
 - `discardAndContinue` when `isSaving` clears `pendingContinueRef`, sets `pendingTab` null, sets `pendingDiscardTab` null, resets `blocker` when blocked (so clean-save completion cannot call `blocker.proceed()`), and returns without changing draft or scheduling navigation.
 - After a clean save completes, any pending save continuation is cleared and no stale discard navigation exists.
-- Tests: in `apps/web/app/features/workshop/workshop-deck-route-component.test.tsx` (createMemoryRouter + RouterProvider, fixture loader/action with gated Deferred save, mocked `useWorkspaceSession` and `useNotify`), assert Discard button disabled while `isSaving`; invoke route discard-during-save guard and assert draft, URL, and blocker remain put after gated save resolves. A pure helper exported from the route module or a new `builder/deck-route-state.ts` (`canDiscardWhileSaving`/`discardDuringSave`) is the test seam if button disabled prevents UI click.
+- Add pure helper module `apps/web/app/features/workshop/builder/deck-route-state.ts` with exact signature:
+  `export interface DiscardPlan { readonly applyDraft: boolean; readonly clearPendingContinue: boolean; readonly clearPendingTab: boolean; readonly clearPendingDiscardTab: boolean; readonly resetBlockedBlocker: boolean; readonly navigateTab: "build" | "track" | null; }`
+  `export function planDiscardDuringSave(input: { readonly isSaving: boolean; readonly pendingTab: "build" | "track" | null }): DiscardPlan`.
+  When `isSaving` true: `applyDraft: false`, `clearPendingContinue: true`, `clearPendingTab: true`, `clearPendingDiscardTab: true`, `resetBlockedBlocker: true`, `navigateTab: null`. When false: `applyDraft: true`, `clearPendingContinue: true`, `clearPendingTab: true`, `clearPendingDiscardTab: false`, `resetBlockedBlocker: false`, `navigateTab: input.pendingTab`.
+- Route `discardAndContinue` calls `planDiscardDuringSave({ isSaving, pendingTab })`: clears `pendingContinueRef`; if `!applyDraft`, applies the clear/reset flags and returns without changing draft/navigation; if `applyDraft`, resets draft to baseline, sets editorIntent, and if `navigateTab` is non-null and blocker is not blocked calls `setPendingDiscardTab(navigateTab)`.
+- Tests in `apps/web/app/features/workshop/workshop-deck-route-component.test.tsx` (createMemoryRouter + RouterProvider, fixture loader/action with gated Deferred save, mocked `useWorkspaceSession` and `useNotify`): Discard button disabled while `isSaving`; pure `planDiscardDuringSave` unit test; route click path during gated save leaves draft unchanged, dialog closed, blocker not blocked, URL unchanged after the gated save resolves, and no navigation occurs on completion.
 
 ### R4-F5 (low, fix): external reset signal resets controlled Custom mode even with same value
 
 - Add optional `resetSignal?: number` prop to `DeckMetadataFieldsProps`. Track `lastResetSignalRef`; when controlled and `resetSignal` changes, set `controlledCustomActive(false)` and clear internal custom text regardless of value equality.
 - Deck route keeps `metadataResetSignal` state and increments it after Discard, after save completion (clean reseed), and in the render-phase loader baseline reseed path when the draft is reseeded from loader props; passes it to `DeckMetadataFields`.
-- Tests (`builder-components.test.tsx`): controlled Custom mode selected on `TEF-30C`, rerender with same `value` and incremented `resetSignal` hides Custom input and shows TEF-30C; without signal change same value keeps Custom active. Route component test asserts Discard and loader baseline reseed increment signal/reset Custom mode.
+- Tests (`builder-components.test.tsx`): controlled Custom mode selected on `TEF-30C`, rerender with same `value` and incremented `resetSignal` hides Custom input and shows TEF-30C; without signal change same value keeps Custom active. Route component test asserts Discard, clean-save completion, and loader baseline reseed each increment signal/reset Custom mode.
 
 ### R4-F6 (low, fix): controlled open-ruleset inputs preserve typing spaces
 
@@ -45,10 +50,11 @@ Everything in the prior spec stays in force except the deltas below.
 
 ## Code touchpoints
 
-- `packages/logic/src/decklist/printing.ts`, `packages/logic/src/decklist/index.ts`, `packages/logic/src/deck-builder/decklist.ts`, `apps/web/app/features/workshop/builder/BuilderDecklist.tsx`
+- `packages/logic/src/deck-builder/decklist.ts`, `packages/logic/src/deck-builder/index.ts`
+- `apps/web/app/features/workshop/builder/BuilderDecklist.tsx`, `apps/web/app/features/workshop/builder/deck-route-state.ts` (new)
 - `apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx`
 - `apps/web/app/features/workshop/DeckMetadataFields.tsx`
-- Tests: `packages/logic/src/deck-builder/decklist.test.ts`, `packages/logic/src/decklist/printing.test.ts`, `apps/web/app/features/workshop/builder/builder-components.test.tsx`
+- Tests: `packages/logic/src/deck-builder/decklist.test.ts`, `apps/web/app/features/workshop/builder/builder-components.test.tsx`, `apps/web/app/features/workshop/workshop-deck-route-component.test.tsx` (new)
 
 ## Verification commands
 
