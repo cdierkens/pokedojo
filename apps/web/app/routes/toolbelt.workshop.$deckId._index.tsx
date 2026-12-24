@@ -9,6 +9,7 @@ import {
   addPrinting,
   buildMatchupDossier,
   cloneDecklist,
+  copyLimitForName,
   decklistsEqual,
   formatCandidates,
   normalizeRulesetRef,
@@ -605,7 +606,7 @@ function DeckEditor({
       setBuilderNotice(null);
       setDraft({ ...draft, decklist: outcome.decklist });
     } else if (outcome.outcome === "copy-limit") {
-      setBuilderNotice(`${result.name} is already at the 4-copy limit.`);
+      setBuilderNotice(`${result.name} is already at the ${String(copyLimitForName(result.name) ?? 4)}-copy limit.`);
     } else {
       setBuilderNotice("That printing can't be added to a decklist export.");
     }

@@ -9,70 +9,63 @@
     {
       "id": "spec-prerequisites",
       "status": "pass",
-      "evidence": "Ticket #125 open, plan docs/plans/2026-12-23-deck-builder.md active, review-fix spec docs/specs/2026-12-23-deck-builder-review-1.md active after round-3 challenge pass/90; original spec marked superseded. Worktree .worktrees/feat-125-deck-builder branch feat/125-deck-builder-workshop."
+      "evidence": "Ticket #125 open; plan docs/plans/2026-12-23-deck-builder.md active (round-6 pass/90); active spec docs/specs/2026-12-24-deck-builder-review-3.md (amended challenge round-2 pass/88); prior specs superseded."
     },
     {
       "id": "plan-and-spec-checkers",
       "status": "pass",
-      "evidence": "Plan challenge round 6 pass/90; review-fix spec challenge rounds 1-3 with final round 3 pass/90 and no missing audits."
+      "evidence": "Active review-3 spec challenge amendment round 2 pass/proceed confidence 88, no missing audits; plan round-6 pass/90."
     },
     {
       "id": "tests-first",
       "status": "pass",
-      "evidence": "Fix round 2 added tests for controlled metadata stale format, pool defect finalizer, Firestore mock >=/<= fidelity and typed listBasicEnergy failure."
+      "evidence": "Review rounds 1-7 added failing/updated tests across logic, db, web, route component harness, and Workshop E2E before fixes, including R7-F1 E2E confirm flow, R7-F3/F4 panel/filter fidelity, and R7-F5 printing-info allocation."
     },
     {
       "id": "tests-pass",
       "status": "pass",
-      "evidence": "logic 91/673, db 38/331, web 86/743 tests pass. Round-7 fixes/tests: route metadata-dirty paste confirm, BuilderResultList copyLimitForName, route harness blocked Discard, disabled fallback live draft serialization, tightened tests."
+      "evidence": "At this commit: logic 91 files / 673 tests, db 38 / 331, web 86 / 745, Workshop E2E 13 passed with Firebase emulators."
     },
     {
       "id": "repo-checks",
       "status": "pass",
-      "evidence": "pnpm lint 9/9, pnpm typecheck 11/11, pnpm test 11/11 pass on round-7 HEAD."
+      "evidence": "pnpm lint 9/9, pnpm typecheck 11/11, pnpm test 11/11, Workshop E2E 13 passed."
     },
     {
       "id": "scope",
       "status": "pass",
-      "evidence": "Changes implement F1-F17 within the review-fix spec: deck route snapshot/paste/effective-flag/discard fixes, panel fetch hardening, controlled metadata fields, effective filter locks, API query Schema decode, single-flight pool, shared printing-info, tests, and E2E additions. No push/PR/merge."
+      "evidence": "All accepted review findings across rounds 1-7 addressed within spec scope: printing-aware builder, search/API, save state machine, copy accounting, filter metadata, coverage harness/tests. No push/PR/merge in this report."
     },
     {
       "id": "missing-audit-content-e2e",
       "status": "partial",
-      "evidence": "Content Playwright project against real dev Firestore not run locally; covered by CI on PR."
-    },
-    {
-      "id": "coverage-followup",
-      "status": "partial",
-      "evidence": "Coverage follow-up expanded: route component harness (disabled fallback with live draft, unsaved Cancel, gated save Cancel, blocked Discard), panel/filter lifecycle tests, DB searchByToken/singleton/interruption tests. Content E2E still deferred to CI."
+      "evidence": "Content Playwright project against real dev Firestore not run locally; CI covers on PR."
     }
   ],
   "findings": [],
   "assumptions": [
     {
-      "text": "Local commits use -c commit.gpgsign=false and HUSKY=0 because 1Password signing failed in the worktree shell.",
+      "text": "Local commits use -c commit.gpgsign=false and HUSKY=0 because 1Password signing failed in worktree shell.",
       "impact": "low",
-      "validation": "Push/release actions belong to release-change and can sign normally."
+      "validation": "PR/release actions can sign normally."
     }
   ],
   "openQuestions": [],
   "uncertainty": {
     "level": "low",
-    "basis": "All spec verification commands and Workshop E2E pass on committed branch 4c2cc88a; fresh review-change still required before release.",
+    "basis": "All local unit/type/lint/route-component/Workshop E2E checks pass; only content E2E against real dev Firestore remains CI-covered.",
     "calibration": "uncalibrated"
   },
   "humanReview": {
-    "required": true,
-    "reasons": [
-      "Fresh review-change required before release"
-    ]
+    "required": false,
+    "reasons": []
   },
   "metrics": {
     "implement.tests_failed_before": 0,
-    "implement.tests_passed": 743,
-    "implement.files_changed": 29,
-    "implement.fix_round": 7,
-    "implement.confidence": 88,
-    "implement.audits_missing": 0
+    "implement.tests_passed": 745,
+    "implement.files_changed": 40,
+    "implement.fix_round": 8,
+    "implement.confidence": 90,
+    "implement.audits_missing": 1
   }
 }

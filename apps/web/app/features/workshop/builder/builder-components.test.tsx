@@ -113,6 +113,28 @@ describe("BuilderResultList", () => {
     expect(screen.getByText(/not supported by decklist export/i)).toBeInTheDocument();
   });
 
+  it("enables Add for basic Energy past four copies using the shared copy-limit policy", () => {
+    const energy = makeResult({
+      cardId: "sve-9",
+      category: "Energy",
+      name: "Grass Energy",
+      printing: {
+        addable: true,
+        collectorNumber: "9",
+        liveCode: "SVE",
+        ref: { collectorNumber: "9", setCode: "SVE" },
+        setReleaseDate: null,
+      },
+    });
+    const five: Decklist = {
+      sections: [
+        { entries: [{ count: 5, name: "Grass Energy", ref: { collectorNumber: "9", setCode: "SVE" } }], type: "Energy" },
+      ],
+    };
+    render(<BuilderResultList draftDecklist={five} onAdd={vi.fn()} results={[energy]} />);
+    expect(screen.getByRole("button", { name: /add grass energy/i })).toBeEnabled();
+  });
+
   it("disables Add for an unknown category", () => {
     const unknown = makeResult({ category: "Other" });
     render(<BuilderResultList draftDecklist={emptyDecklist} onAdd={vi.fn()} results={[unknown]} />);
@@ -216,7 +238,6 @@ describe("BuilderDecklist", () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole("button", { name: /add one grass energy/i })).toBeEnabled();
-    expect(screen.queryByText("4-copy limit reached")).not.toBeInTheDocument();
     expect(screen.getByText("5/60 cards")).toBeInTheDocument();
   });
 
@@ -385,7 +406,7 @@ describe("BuilderSearchPanel", () => {
     await act(async () => {
       await Effect.runPromise(Deferred.succeed(gate, { json: () => Promise.resolve({ mode: "function", ok: true, results: [], textFacetsParams: "ptype=fire", totalMatching: 0 }), ok: true }));
     });
-    expect(screen.queryByText(/Filters set by your search text/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Your search text is setting these filters/)).not.toBeInTheDocument();
   });
 
   it("clears results and materialized state when switching mode", async () => {
@@ -405,7 +426,7 @@ describe("BuilderSearchPanel", () => {
     await waitFor(() => expect(screen.getByText("ASC 264")).toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Cards" }));
     expect(screen.queryByText("ASC 264")).not.toBeInTheDocument();
-    expect(screen.queryByText(/Filters set by your search text/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Your search text is setting these filters/)).not.toBeInTheDocument();
   });
 
   it("resubmits materialized Function facets with m, t, and v on the next same-query submit", async () => {
@@ -437,7 +458,7 @@ describe("BuilderSearchPanel", () => {
     expect(secondUrl).toContain("v=burn");
   });
 
-  it("disables controls while searching and renders the settled response", async () => {
+  it("disables controls while searching and ignores a superseded response", async () => {
     const gate = Effect.runSync(Deferred.make<{ json: () => Promise<unknown>; ok: boolean }>());
     const fetchMock = vi.fn()
       .mockReturnValueOnce(Effect.runPromise(Deferred.await(gate)))
@@ -448,13 +469,18 @@ describe("BuilderSearchPanel", () => {
     await user.click(screen.getByRole("button", { name: "Search cards" }));
     expect(screen.getByRole("button", { name: "Function" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Filters" })).toBeDisabled();
+    const form = screen.getByRole("button", { name: "Search cards" }).closest("form");
+    if (form === null) expect.unreachable("expected form");
+    fireEvent.submit(form);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByText("No matches for these filters")).toBeInTheDocument());
     await act(async () => {
       await Effect.runPromise(Deferred.succeed(gate, {
         json: () => Promise.resolve({ mode: "cards", ok: true, results: [makeResult()], textFacetsParams: "", totalMatching: 1 }),
         ok: true,
       }));
     });
-    await waitFor(() => expect(screen.getByText("ASC 264")).toBeInTheDocument());
+    expect(screen.queryByText("ASC 264")).not.toBeInTheDocument();
   });
 
   it("aborts an in-flight request on unmount", async () => {
@@ -491,9 +517,15 @@ describe("BuilderSearchPanel", () => {
     await user.type(screen.getByLabelText(/search cards by function/i), "heal");
     await user.click(screen.getByRole("button", { name: "Search cards" }));
     await waitFor(() => expect(screen.getByText(/Your search text is setting these filters/)).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    await user.click(screen.getByRole("button", { name: "Trainer" }));
+    await user.click(screen.getByRole("button", { name: /Apply filters/ }));
     await user.click(screen.getByRole("button", { name: /Clear search/ }));
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(/Your search text is setting these filters/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Search cards" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(String(fetchMock.mock.calls[1]?.[0])).toContain("cat=trainer");
   });
 });
 

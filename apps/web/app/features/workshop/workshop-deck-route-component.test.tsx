@@ -138,4 +138,19 @@ describe("deck route component harness", () => {
     await user.click(await screen.findByRole("button", { name: "Discard and continue" }));
     expect(await screen.findByText("Workshop home")).toBeInTheDocument();
   });
+
+  it("confirms paste replacement when only metadata is dirty", async () => {
+    const user = userEvent.setup();
+    renderRoute();
+    const name = await screen.findByLabelText("Deck name");
+    await user.clear(name);
+    await user.type(name, "Metadata dirty");
+    await user.click(screen.getByRole("button", { name: "Paste TCG Live list" }));
+    await user.clear(screen.getByLabelText("Decklist"));
+    await user.type(screen.getByLabelText("Decklist"), "Pokémon: 1\n1 Pidgeot SCR 1");
+    await user.click(screen.getByRole("button", { name: "Use this list" }));
+    expect(await screen.findByRole("heading", { name: "Replace current draft?" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByLabelText("Deck name")).toHaveValue("Metadata dirty");
+  });
 });

@@ -22,6 +22,7 @@ import {
   POPULATED_RULESETS,
   resolveFacets,
   RulesetNotPopulatedError,
+  setReleaseDateForSetId,
   sparseTokenScore,
   stripAbsorbedFacets,
   tokenize,
@@ -78,11 +79,16 @@ const isFresh = <T>(entry: null | Timed<T> | undefined, now: number): entry is T
   entry !== null && entry !== undefined && now - entry.loadedAt < POOL_TTL_MS;
 
 interface ScoredCandidate {
+  readonly card: CardSearchResult;
   readonly dense: number | undefined;
+  readonly matchedArchetypes: CardFunctionResult["matchedArchetypes"];
   readonly matchedEntries: readonly CardFunctionEntry[];
   readonly matchedStrength: number;
-  readonly result: CardFunctionResult;
+  readonly name: string;
+  readonly playRate: number;
+  readonly regulationMark: null | string;
   readonly score: number;
+  readonly setName: string;
   readonly sparse: number | undefined;
   readonly usage: number | undefined;
 }
@@ -284,25 +290,16 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
           const playRate = playRates.get(card.name) ?? 0;
 
           scored.push({
+            card,
             dense,
+            matchedArchetypes: usage !== undefined ? [{ archetype: query.usageArchetype ?? "", inclusion: usage }] : [],
             matchedEntries,
             matchedStrength,
-            result: {
-              card: toCardFace(card),
-              cardId: card.docId,
-              category: card.category,
-              matchedArchetypes: usage !== undefined ? [{ archetype: query.usageArchetype ?? "", inclusion: usage }] : [],
-              matchedEntries,
-              name: card.name,
-              playRate,
-              printing: toPrintingInfo(card),
-              regulationMark: card.regulationMark,
-              score,
-              setName: card.setName,
-              stage: card.stage,
-              types: card.types,
-            },
+            name: card.name,
+            playRate,
+            regulationMark: card.regulationMark,
             score,
+            setName: card.setName,
             sparse,
             usage,
           });
@@ -316,7 +313,7 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         scored.sort((a, b) => {
           const relevance =
             (b.score - a.score)
-            || (b.result.playRate - a.result.playRate)
+            || (b.playRate - a.playRate)
             || ((b.dense ?? -1) - (a.dense ?? -1))
             || ((b.sparse ?? -1) - (a.sparse ?? -1))
             || ((b.usage ?? -1) - (a.usage ?? -1))
@@ -325,33 +322,48 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
           return printingMode
             ? comparePrintingResults(
                 {
-                  docId: a.result.cardId,
-                  liveCode: a.result.printing.liveCode,
-                  localId: a.result.card.localId,
-                  name: a.result.name,
-                  regulationMark: a.result.regulationMark,
-                  setName: a.result.setName,
-                  setReleaseDate: a.result.printing.setReleaseDate,
+                  docId: a.card.docId,
+                  liveCode: a.card.liveCode,
+                  localId: a.card.localId,
+                  name: a.name,
+                  regulationMark: a.regulationMark,
+                  setName: a.setName,
+                  setReleaseDate: setReleaseDateForSetId(a.card.setId),
                 },
                 {
-                  docId: b.result.cardId,
-                  liveCode: b.result.printing.liveCode,
-                  localId: b.result.card.localId,
-                  name: b.result.name,
-                  regulationMark: b.result.regulationMark,
-                  setName: b.result.setName,
-                  setReleaseDate: b.result.printing.setReleaseDate,
+                  docId: b.card.docId,
+                  liveCode: b.card.liveCode,
+                  localId: b.card.localId,
+                  name: b.name,
+                  regulationMark: b.regulationMark,
+                  setName: b.setName,
+                  setReleaseDate: setReleaseDateForSetId(b.card.setId),
                 },
                 { exactA: false, exactB: false },
               )
-            : compareRegMark(b.result.regulationMark, a.result.regulationMark) ||
-                a.result.name.localeCompare(b.result.name);
+            : compareRegMark(b.regulationMark, a.regulationMark) ||
+                a.name.localeCompare(b.name);
         });
 
-        const ordered = printingMode ? scored.map((s) => s.result) : keepLatestPerName(scored.map((s) => s.result));
+        const ordered = printingMode ? scored : keepLatestPerName(scored);
+        const results: CardFunctionResult[] = ordered.slice(0, limit).map((candidate) => ({
+          card: toCardFace(candidate.card),
+          cardId: candidate.card.docId,
+          category: candidate.card.category,
+          matchedArchetypes: candidate.matchedArchetypes,
+          matchedEntries: candidate.matchedEntries,
+          name: candidate.name,
+          playRate: candidate.playRate,
+          printing: toPrintingInfo(candidate.card),
+          regulationMark: candidate.regulationMark,
+          score: candidate.score,
+          setName: candidate.setName,
+          stage: candidate.card.stage,
+          types: candidate.card.types,
+        }));
         return {
           ...(parsed === null ? {} : { parsedFreeTextForVector: parsed.freeTextForVector, parsedTilt: parsed.tilt }),
-          results: ordered.slice(0, limit),
+          results,
           textFacets,
           totalMatching: ordered.length,
         } satisfies CardFunctionSearchResponse;

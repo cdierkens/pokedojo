@@ -187,6 +187,8 @@ test.describe("Deck Workshop", () => {
     await page.getByRole("button", { name: "Paste TCG Live list" }).click();
     await page.getByLabel("Decklist").fill("Pokémon: 1\n1 Slowking SCR 58");
     await page.getByRole("button", { name: "Use this list" }).click();
+    await expect(page.getByRole("heading", { name: "Replace current draft?" })).toBeVisible();
+    await page.getByRole("button", { name: "Replace draft" }).click();
     await page.getByRole("button", { name: /save deck/i }).click();
 
     await expect(page.getByText("Deck saved")).toBeVisible();
