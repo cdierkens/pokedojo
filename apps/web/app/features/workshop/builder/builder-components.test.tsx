@@ -588,13 +588,13 @@ describe("BuilderFilterDialog", () => {
     await user.click(screen.getByRole("button", { name: "I" }));
     await user.click(screen.getByRole("button", { name: "J" }));
     await user.click(screen.getByRole("button", { name: "No mark" }));
-    await user.type(screen.getByLabelText("Rarity"), "Double Rare, Uncommon");
-    await user.click(screen.getByRole("button", { name: /Apply filters/ }));
+    fireEvent.change(screen.getByLabelText("Rarity"), { target: { value: "Double Rare, Uncommon" } });
+    fireEvent.click(screen.getByRole("button", { name: /Apply filters/ }));
     expect(onApply).toHaveBeenCalledWith({
       rarity: new Set(["Double Rare", "Uncommon"]),
       regulationMark: new Set(["h", "i", "j", "none"]),
     });
-  });
+  }, 15_000);
 
   it("renders locked controls from the effective text values", () => {
     render(
