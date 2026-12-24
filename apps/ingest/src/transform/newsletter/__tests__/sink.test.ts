@@ -2,7 +2,9 @@ import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
 import type { NewsletterEdition } from "../../../summarize/types.js";
+import type { DraftApprovalEdition, DraftApprovalNotifierService } from "../notify.js";
 
+import { DraftApprovalNotificationError } from "../notify.js";
 import { createNewsletterSink } from "../sink.js";
 
 // ---------------------------------------------------------------------------
@@ -17,6 +19,7 @@ interface MockDocRef {
 interface MockFirestoreOptions {
   readonly existing?: Readonly<Record<string, Record<string, unknown>>>;
   readonly transactionError?: Error;
+  readonly updateError?: Error;
 }
 
 interface MockTransaction {
@@ -49,6 +52,34 @@ function makeEdition(overrides: Partial<NewsletterEdition> = {}): NewsletterEdit
   };
 }
 
+function makeFakeNotifier(options: {
+  readonly failWith?: DraftApprovalNotificationError;
+  readonly onNotify?: () => void;
+} = {}) {
+  const calls: DraftApprovalEdition[] = [];
+  let failNext = options.failWith;
+
+  const notifier: DraftApprovalNotifierService = {
+    notifyDraftReady: (edition) => {
+      calls.push(edition);
+      options.onNotify?.();
+      if (failNext) {
+        const error = failNext;
+        return Effect.fail(error);
+      }
+      return Effect.void;
+    },
+  };
+
+  return {
+    calls,
+    notifier,
+    setFailure: (error: DraftApprovalNotificationError | undefined) => {
+      failNext = error;
+    },
+  };
+}
+
 function makeMockFirestore(options: MockFirestoreOptions = {}) {
   const editions = new Map<string, Record<string, unknown>>(
     Object.entries(options.existing ?? {}).map(([id, data]) => [id, { ...data }]),
@@ -56,6 +87,7 @@ function makeMockFirestore(options: MockFirestoreOptions = {}) {
   const appearances = new Map<string, Record<string, unknown>>();
   const written: Record<string, unknown>[] = [];
   const appearanceWrites: Record<string, unknown>[] = [];
+  const updates: Record<string, unknown>[] = [];
 
   const writeDoc = (collection: string, id: string, data: Record<string, unknown>) => {
     if (collection === "creator_appearances") {
@@ -93,7 +125,19 @@ function makeMockFirestore(options: MockFirestoreOptions = {}) {
   // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Minimal mock for unit tests
   const db = {
     collection: (name: string) => ({
-      doc: (id: string): MockDocRef => ({ collection: name, id }),
+      doc: (id: string) => ({
+        collection: name,
+        id,
+        update: async (data: Record<string, unknown>) => {
+          if (options.updateError) return Promise.reject(options.updateError);
+          const docs = mapFor(name);
+          const current = docs.get(id);
+          if (!current) return Promise.reject(new Error(`Document ${name}/${id} not found`));
+          docs.set(id, { ...current, ...data });
+          updates.push({ ...data, _docId: id });
+          return Promise.resolve();
+        },
+      }),
     }),
     runTransaction: async (fn: (transaction: MockTransaction) => Promise<unknown>) => {
       if (options.transactionError) return Promise.reject(options.transactionError);
@@ -101,7 +145,7 @@ function makeMockFirestore(options: MockFirestoreOptions = {}) {
     },
   } as unknown as FirebaseFirestore.Firestore;
 
-  return { appearances, appearanceWrites, db, stored: editions, written };
+  return { appearances, appearanceWrites, db, stored: editions, updates, written };
 }
 
 // ---------------------------------------------------------------------------
@@ -279,8 +323,286 @@ describe("Newsletter Sink", () => {
     expect(result._tag).toBe("Left");
     if (result._tag === "Left") {
       expect(result.left._tag).toBe("SinkWriteError");
-      expect(result.left.collection).toBe("newsletter_editions");
-      expect(result.left.message).toContain("2026-05-28");
+      if (result.left._tag === "SinkWriteError") {
+        expect(result.left.collection).toBe("newsletter_editions");
+        expect(result.left.message).toContain("2026-05-28");
+      }
     }
+  });
+
+  it("notifies once for a new draft and records approvalNotifiedAt", async () => {
+    const { db, stored, written } = makeMockFirestore();
+    const { calls, notifier } = makeFakeNotifier();
+    const sink = createNewsletterSink(db, notifier);
+
+    const result = await Effect.runPromise(
+      sink.write([makeEdition()], { params: {}, pipelineName: "newsletter", runId: "run-notify" }),
+    );
+
+    expect(result.documentsWritten).toBe(1);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.id).toBe("2026-05-28");
+    expect(written[0]?.approvalNotifiedAt).toBeUndefined();
+    const marker = stored.get("2026-05-28")?.approvalNotifiedAt;
+    expect(typeof marker).toBe("string");
+    expect(typeof marker === "string" && marker.length > 0).toBe(true);
+  });
+
+  it("re-attempts an existing unnotified draft without rewriting it", async () => {
+    const existing = {
+      createdAt: "2026-05-28T10:00:00Z",
+      generatedAt: "2026-05-28T10:00:00Z",
+      id: "2026-05-28",
+      intro: "Original draft",
+      sections: [],
+      status: "draft",
+    };
+    const { appearanceWrites, db, stored, updates, written } = makeMockFirestore({
+      existing: { "2026-05-28": existing },
+    });
+    const { calls, notifier } = makeFakeNotifier();
+    const sink = createNewsletterSink(db, notifier);
+
+    const result = await Effect.runPromise(
+      sink.write([makeEdition({ intro: "Retry attempt" })], {
+        params: {},
+        pipelineName: "newsletter",
+        runId: "run-retry-existing",
+      }),
+    );
+
+    expect(result.documentsWritten).toBe(0);
+    expect(written).toHaveLength(0);
+    expect(appearanceWrites).toHaveLength(0);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.id).toBe("2026-05-28");
+    expect(stored.get("2026-05-28")?.intro).toBe("Original draft");
+    expect(typeof stored.get("2026-05-28")?.approvalNotifiedAt).toBe("string");
+    expect(updates).toHaveLength(1);
+  });
+
+  it("skips an existing draft that already has approvalNotifiedAt", async () => {
+    const notifiedAt = "2026-05-28T10:05:00.000Z";
+    const existing = {
+      approvalNotifiedAt: notifiedAt,
+      id: "2026-05-28",
+      intro: "Already notified",
+      sections: [],
+      status: "draft",
+    };
+    const { db, stored, updates } = makeMockFirestore({
+      existing: { "2026-05-28": existing },
+    });
+    const { calls, notifier } = makeFakeNotifier();
+    const sink = createNewsletterSink(db, notifier);
+
+    const result = await Effect.runPromise(
+      sink.write([makeEdition()], { params: {}, pipelineName: "newsletter", runId: "run-skip" }),
+    );
+
+    expect(result.documentsWritten).toBe(0);
+    expect(calls).toHaveLength(0);
+    expect(updates).toHaveLength(0);
+    expect(stored.get("2026-05-28")?.approvalNotifiedAt).toBe(notifiedAt);
+  });
+
+  it("skips existing non-draft editions without approvalNotifiedAt", async () => {
+    for (const status of ["approved", "sending", "sent"]) {
+      const { db, stored, updates } = makeMockFirestore({
+        existing: {
+          "2026-05-28": {
+            id: "2026-05-28",
+            intro: "Old edition",
+            sections: [],
+            status,
+          },
+        },
+      });
+      const { calls, notifier } = makeFakeNotifier();
+      const sink = createNewsletterSink(db, notifier);
+
+      const result = await Effect.runPromise(
+        sink.write([makeEdition()], {
+          params: {},
+          pipelineName: "newsletter",
+          runId: `run-skip-${status}`,
+        }),
+      );
+
+      expect(result.documentsWritten).toBe(0);
+      expect(calls).toHaveLength(0);
+      expect(updates).toHaveLength(0);
+      expect(stored.get("2026-05-28")?.approvalNotifiedAt).toBeUndefined();
+    }
+  });
+
+  it("fails typed when notification fails and preserves the draft", async () => {
+    const { appearanceWrites, db, stored } = makeMockFirestore();
+    const notificationError = new DraftApprovalNotificationError({
+      editionId: "2026-05-28",
+      kind: "provider",
+      message: "provider down",
+    });
+    const { notifier } = makeFakeNotifier({ failWith: notificationError });
+    const sink = createNewsletterSink(db, notifier);
+
+    const result = await Effect.runPromise(
+      Effect.either(
+        sink.write([makeEdition()], {
+          params: {},
+          pipelineName: "newsletter",
+          runId: "run-notify-fail",
+        }),
+      ),
+    );
+
+    expect(result._tag).toBe("Left");
+    if (result._tag === "Left") {
+      expect(result.left._tag).toBe("DraftApprovalNotificationError");
+      if (result.left._tag === "DraftApprovalNotificationError") {
+        expect(result.left.kind).toBe("provider");
+      }
+    }
+    expect(stored.get("2026-05-28")?.status).toBe("draft");
+    expect(stored.get("2026-05-28")?.approvalNotifiedAt).toBeUndefined();
+    expect(appearanceWrites).toHaveLength(1);
+  });
+
+  it("fails with SinkWriteError when recording approvalNotifiedAt fails", async () => {
+    const { db, stored } = makeMockFirestore({
+      updateError: new Error("update unavailable"),
+    });
+    const { calls, notifier } = makeFakeNotifier();
+    const sink = createNewsletterSink(db, notifier);
+
+    const result = await Effect.runPromise(
+      Effect.either(
+        sink.write([makeEdition()], {
+          params: {},
+          pipelineName: "newsletter",
+          runId: "run-marker-fail",
+        }),
+      ),
+    );
+
+    expect(calls).toHaveLength(1);
+    expect(result._tag).toBe("Left");
+    if (result._tag === "Left") {
+      expect(result.left._tag).toBe("SinkWriteError");
+      if (result.left._tag === "SinkWriteError") {
+        expect(result.left.collection).toBe("newsletter_editions");
+        expect(result.left.message).toContain("2026-05-28");
+      }
+    }
+    expect(stored.get("2026-05-28")?.approvalNotifiedAt).toBeUndefined();
+  });
+
+  it("notifies only pending editions in a mixed batch", async () => {
+    const alreadyNotifiedAt = "2026-05-21T10:05:00.000Z";
+    const { appearanceWrites, db, stored } = makeMockFirestore({
+      existing: {
+        "2026-05-21": {
+          approvalNotifiedAt: alreadyNotifiedAt,
+          id: "2026-05-21",
+          intro: "Notified",
+          sections: [],
+          status: "draft",
+        },
+        "2026-05-22": {
+          id: "2026-05-22",
+          intro: "Pending",
+          sections: [],
+          status: "draft",
+        },
+      },
+    });
+    const { calls, notifier } = makeFakeNotifier();
+    const sink = createNewsletterSink(db, notifier);
+
+    const result = await Effect.runPromise(
+      sink.write(
+        [
+          makeEdition({ id: "2026-05-21", intro: "Notified attempt", sections: [] }),
+          makeEdition({ id: "2026-05-22", intro: "Pending attempt", sections: [] }),
+          makeEdition({ id: "2026-05-28", intro: "New edition" }),
+        ],
+        { params: {}, pipelineName: "newsletter", runId: "run-mixed" },
+      ),
+    );
+
+    expect(result.documentsWritten).toBe(1);
+    expect(calls.map((edition) => edition.id)).toEqual(["2026-05-22", "2026-05-28"]);
+    expect(stored.get("2026-05-21")?.approvalNotifiedAt).toBe(alreadyNotifiedAt);
+    expect(typeof stored.get("2026-05-22")?.approvalNotifiedAt).toBe("string");
+    expect(typeof stored.get("2026-05-28")?.approvalNotifiedAt).toBe("string");
+    expect(appearanceWrites).toHaveLength(1);
+  });
+
+  it("recovers from a failed notification on retry without rewriting the draft", async () => {
+    const { appearanceWrites, db, stored } = makeMockFirestore();
+    const notificationError = new DraftApprovalNotificationError({
+      editionId: "2026-05-28",
+      kind: "provider",
+      message: "provider down",
+    });
+    const { calls, notifier, setFailure } = makeFakeNotifier({ failWith: notificationError });
+    const sink = createNewsletterSink(db, notifier);
+
+    const first = await Effect.runPromise(
+      Effect.either(
+        sink.write([makeEdition({ intro: "First write" })], {
+          params: {},
+          pipelineName: "newsletter",
+          runId: "run-retry-1",
+        }),
+      ),
+    );
+    expect(first._tag).toBe("Left");
+    expect(stored.get("2026-05-28")?.intro).toBe("First write");
+    expect(stored.get("2026-05-28")?.approvalNotifiedAt).toBeUndefined();
+
+    setFailure(undefined);
+    const second = await Effect.runPromise(
+      sink.write([makeEdition({ intro: "Second write" })], {
+        params: {},
+        pipelineName: "newsletter",
+        runId: "run-retry-2",
+      }),
+    );
+
+    expect(second.documentsWritten).toBe(0);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]?.id).toBe("2026-05-28");
+    expect(stored.get("2026-05-28")?.intro).toBe("First write");
+    expect(typeof stored.get("2026-05-28")?.approvalNotifiedAt).toBe("string");
+    expect(appearanceWrites).toHaveLength(1);
+  });
+
+  it("leaves old drafts outside the current run untouched", async () => {
+    const { db, stored } = makeMockFirestore({
+      existing: {
+        "2026-01-01": {
+          id: "2026-01-01",
+          intro: "Old draft",
+          sections: [],
+          status: "draft",
+        },
+      },
+    });
+    const { calls, notifier } = makeFakeNotifier();
+    const sink = createNewsletterSink(db, notifier);
+
+    const result = await Effect.runPromise(
+      sink.write([makeEdition({ id: "2026-05-28" })], {
+        params: {},
+        pipelineName: "newsletter",
+        runId: "run-old-unrelated",
+      }),
+    );
+
+    expect(result.documentsWritten).toBe(1);
+    expect(calls.map((edition) => edition.id)).toEqual(["2026-05-28"]);
+    expect(stored.get("2026-01-01")?.approvalNotifiedAt).toBeUndefined();
+    expect(typeof stored.get("2026-05-28")?.approvalNotifiedAt).toBe("string");
   });
 });

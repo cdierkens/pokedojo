@@ -5,6 +5,7 @@
  * Architecture: RawItemRow[] → cluster → rank → write → NewsletterEdition
  */
 import type { Pipeline, PipelineInputQuery, PipelineParams } from "../types.js";
+import type { DraftApprovalNotifierService } from "./notify.js";
 
 import { clusterPass } from "./pass-cluster.js";
 import { rankPass } from "./pass-rank.js";
@@ -62,10 +63,13 @@ export const newsletterPipeline: Pipeline = {
 };
 
 /** Create newsletter pipeline with Firestore sink and creator history wired in */
-export function createNewsletterPipeline(db: FirebaseFirestore.Firestore): Pipeline {
+export function createNewsletterPipeline(
+  db: FirebaseFirestore.Firestore,
+  notifier?: DraftApprovalNotifierService,
+): Pipeline {
   return {
     ...newsletterPipeline,
     passes: [clusterPass, rankPass, createWritePass(db)],
-    sink: createNewsletterSink(db),
+    sink: createNewsletterSink(db, notifier),
   };
 }

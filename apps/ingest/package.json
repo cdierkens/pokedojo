@@ -39,6 +39,7 @@
     "@opentelemetry/sdk-trace-base": "^2.7.1",
     "@opentelemetry/sdk-trace-node": "^2.7.1",
     "@pokedojo/db": "workspace:^",
+    "@pokedojo/email": "workspace:^",
     "@pokedojo/ingest-framework": "workspace:*",
     "@pokedojo/logic": "workspace:*",
     "@pokedojo/types": "workspace:*",

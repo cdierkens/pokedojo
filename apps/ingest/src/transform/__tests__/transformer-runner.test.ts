@@ -8,6 +8,7 @@ import type { WatermarkFirestoreClient as WFCType } from "../watermark.js";
 
 import { geminiCacheStubs } from "../../test-helpers/gemini-stubs.js";
 import { PassExecutionError } from "../errors.js";
+import { DraftApprovalNotificationError } from "../newsletter/notify.js";
 import {
   TransformerBQReader,
   TransformerLLM,
@@ -188,6 +189,33 @@ describe("TransformerRunner", () => {
 
     expect(sinkCalled).toBe(false);
     expect(result.pipelineResult.status).toBe("completed");
+  });
+
+  it("propagates DraftApprovalNotificationError from the sink", async () => {
+    const sinkError = new DraftApprovalNotificationError({
+      editionId: "2026-05-28",
+      kind: "provider",
+      message: "provider down",
+    });
+    const sink: PipelineSink = {
+      write: () => Effect.fail(sinkError),
+    };
+    const layer = buildLayer([mockItem]);
+
+    const result = await Effect.runPromise(
+      Effect.either(
+        TransformerRunner.pipe(
+          Effect.flatMap((runner) => runner.run({
+            pipeline: makePassThroughPipeline(sink),
+          })),
+        ),
+      ).pipe(Effect.provide(layer)),
+    );
+
+    expect(result._tag).toBe("Left");
+    if (result._tag === "Left") {
+      expect(result.left._tag).toBe("DraftApprovalNotificationError");
+    }
   });
 
   it("updates watermark after successful run", async () => {

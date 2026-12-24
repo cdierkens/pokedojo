@@ -1,5 +1,6 @@
 import { HttpServerRequest, HttpServerResponse } from "@effect/platform";
 import { HttpRouter } from "@effect/platform";
+import { MailerSendClientLive, MailerSendConfig } from "@pokedojo/email";
 import { Effect, Layer, Schema } from "effect";
 import { randomUUID } from "node:crypto";
 
@@ -16,6 +17,11 @@ import { makeDecisionTrainerPipeline } from "../transform/decision-trainer/pipel
 import { createDecisionTrainerSink } from "../transform/decision-trainer/sink.js";
 import { createFormatWindowPipelineWithSink } from "../transform/format-window/pipeline.js";
 import { createMatchupBaselinePipelineWithSink } from "../transform/matchup-baseline/pipeline.js";
+import {
+  DraftApprovalNotifier,
+  DraftApprovalNotifierLive,
+  DraftApprovalRecipientConfig,
+} from "../transform/newsletter/notify.js";
 import { createNewsletterPipeline } from "../transform/newsletter/pipeline.js";
 import { runPipeline } from "../transform/runner.js";
 import { TransformerLLM, TransformerRunner, TransformerRunnerLive } from "../transform/transformer-runner.js";
@@ -33,6 +39,16 @@ const TransformerLLMLive = Layer.effect(
   Effect.map(GeminiService, (service) => ({ service })),
 );
 
+const MailerSendConfigFromEnv = Layer.sync(MailerSendConfig, () => ({
+  apiKey: process.env.MAILERSEND_API_KEY ?? "",
+  fromEmail: process.env.MAILERSEND_FROM_EMAIL ?? "",
+  fromName: "PokeDojo",
+}));
+
+const ApprovalRecipientFromEnv = Layer.sync(DraftApprovalRecipientConfig, () => ({
+  recipientEmail: process.env.NEWSLETTER_APPROVAL_EMAIL ?? "",
+}));
+
 const TransformBody = Schema.Struct({
   input: Schema.optional(Schema.Array(Schema.Unknown)),
   params: Schema.optional(Schema.Record({ key: Schema.String, value: Schema.Unknown })),
@@ -47,13 +63,14 @@ export const transformHandler = Effect.gen(function* () {
 
   // Build pipeline with sink when available
   const firestoreClient = yield* FirestoreClient;
+  const notifier = yield* DraftApprovalNotifier;
   const pipelines: Record<string, Pipeline> = {
     "archetype-profiler": createArchetypeProfilerPipelineWithSink(firestoreClient.db),
     "card-normalizer": makeCardNormalizerPipeline(createCardNormalizerSink(firestoreClient.db)),
     "decision-trainer": makeDecisionTrainerPipeline(createDecisionTrainerSink(firestoreClient.db)),
     "format-window": createFormatWindowPipelineWithSink(firestoreClient.db),
     "matchup-baseline": createMatchupBaselinePipelineWithSink(firestoreClient.db),
-    "newsletter": createNewsletterPipeline(firestoreClient.db),
+    "newsletter": createNewsletterPipeline(firestoreClient.db, notifier),
   };
 
   const pipeline = pipelines[pipelineName];
@@ -122,6 +139,10 @@ export const transformHandler = Effect.gen(function* () {
   );
 }).pipe(
   Effect.provide(TransformerRunnerLive),
+  Effect.provide(DraftApprovalNotifierLive),
+  Effect.provide(MailerSendClientLive),
+  Effect.provide(MailerSendConfigFromEnv),
+  Effect.provide(ApprovalRecipientFromEnv),
   Effect.provide(TransformerLLMLive),
   Effect.provide(TransformerBQReaderLive),
   Effect.provide(BigQueryClientLive),

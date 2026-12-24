@@ -31,4 +31,11 @@ describe("Transform handler", () => {
     expect(source).toContain("createCardNormalizerSink");
     expect(source).toContain('"card-normalizer": makeCardNormalizerPipeline(createCardNormalizerSink(firestoreClient.db))');
   });
+
+  it("wires newsletter to the Draft Ready notifier", () => {
+    const source = readFileSync(fileURLToPath(new URL("../transform.ts", import.meta.url)), "utf8");
+    expect(source).toContain("DraftApprovalNotifier");
+    expect(source).toContain("DraftApprovalNotifierLive");
+    expect(source).toContain("createNewsletterPipeline(firestoreClient.db, notifier)");
+  });
 });
