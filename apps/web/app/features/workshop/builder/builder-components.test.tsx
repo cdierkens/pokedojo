@@ -202,6 +202,32 @@ describe("BuilderDecklist", () => {
       ],
     });
   });
+
+  it("targets identical raw-ref rows independently", () => {
+    const dup: Decklist = {
+      sections: [
+        {
+          entries: [
+            { count: 1, name: "Slowking", ref: { collectorNumber: "58", setCode: "SCR" } },
+            { count: 2, name: "Slowking", ref: { collectorNumber: "58", setCode: "SCR" } },
+          ],
+          type: "Pokémon",
+        },
+      ],
+    };
+    const onChange = vi.fn();
+    render(
+      <MemoryRouter>
+        <BuilderDecklist copyText="x" decklist={dup} onChange={onChange} />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getAllByRole("button", { name: /^Remove Slowking$/ })[1]!);
+    expect(onChange).toHaveBeenLastCalledWith({
+      sections: [
+        { entries: [{ count: 1, name: "Slowking", ref: { collectorNumber: "58", setCode: "SCR" } }], type: "Pokémon" },
+      ],
+    });
+  });
 });
 
 describe("DeckReadinessSummary", () => {
@@ -363,6 +389,26 @@ describe("BuilderSearchPanel", () => {
     await user.click(screen.getByRole("button", { name: "Cards" }));
     expect(screen.queryByText("ASC 264")).not.toBeInTheDocument();
     expect(screen.queryByText(/Filters set by your search text/)).not.toBeInTheDocument();
+  });
+
+  it("disables controls while searching and ignores a superseded response", async () => {
+    const gate = Effect.runSync(Deferred.make<{ json: () => Promise<unknown>; ok: boolean }>());
+    const fetchMock = vi.fn()
+      .mockReturnValueOnce(Effect.runPromise(Deferred.await(gate)))
+      .mockReturnValueOnce(okResponse({ mode: "cards", ok: true, results: [], textFacetsParams: "", totalMatching: 0 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(screen.getByRole("button", { name: "Search cards" }));
+    expect(screen.getByRole("button", { name: "Function" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Filters" })).toBeDisabled();
+    await act(async () => {
+      await Effect.runPromise(Deferred.succeed(gate, {
+        json: () => Promise.resolve({ mode: "cards", ok: true, results: [makeResult()], textFacetsParams: "", totalMatching: 1 }),
+        ok: true,
+      }));
+    });
+    await waitFor(() => expect(screen.getByText("ASC 264")).toBeInTheDocument());
   });
 });
 
@@ -566,6 +612,28 @@ describe("DeckMetadataFields controlled Custom format", () => {
     );
     expect(screen.queryByLabelText("Custom format")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Format")).toHaveValue("TEF-30C");
+  });
+
+  it("keeps Custom active when rerendered with the same value and unchanged signal", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <DeckMetadataFields
+        currentWindow={windowAvailable}
+        onChange={vi.fn()}
+        resetSignal={0}
+        value={{ format: "TEF-30C", ruleset: { id: "standard", label: "Standard" } }}
+      />,
+    );
+    await user.selectOptions(screen.getByLabelText("Format"), "__custom");
+    rerender(
+      <DeckMetadataFields
+        currentWindow={windowAvailable}
+        onChange={vi.fn()}
+        resetSignal={0}
+        value={{ format: "TEF-30C", ruleset: { id: "standard", label: "Standard" } }}
+      />,
+    );
+    expect(screen.getByLabelText("Custom format")).toBeVisible();
   });
 
   it("preserves spaces while typing controlled open-ruleset id and label", async () => {

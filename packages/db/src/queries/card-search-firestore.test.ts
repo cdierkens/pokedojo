@@ -241,6 +241,15 @@ describe("card-search-firestore", () => {
     });
   });
 
+  describe("searchByToken", () => {
+    it("filters docs by array-contains token", async () => {
+      const db = buildMockDb([LEGACY_ENERGY, CHARIZARD_EX]);
+      const search = makeCardSearch(db);
+      const results = await Effect.runPromise(search.searchByToken("prize"));
+      expect(results.map((r) => r.docId)).toEqual(["TWM-167"]);
+    });
+  });
+
   describe("listStandard", () => {
     it("filters regulation mark bounds with mixed marks", async () => {
       const newer = { ...CHARIZARD_EX, docId: "SSP-100", regulationMark: "I" };

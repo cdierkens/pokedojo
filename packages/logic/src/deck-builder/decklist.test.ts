@@ -128,7 +128,7 @@ describe("addPrinting / increment / decrement", () => {
           entries: [
             { count: 2, name: "Slowking", ref: { collectorNumber: "058", setCode: "SCR" } },
             { count: 2, name: "Slowking", ref: { collectorNumber: "58", setCode: "SCR" } },
-            { count: 2, name: "Slowking", ref: { collectorNumber: "58", setCode: "SCR" } },
+            { count: 1, name: "Slowking", ref: { collectorNumber: "58", setCode: "SCR" } },
           ],
           type: "Pokémon",
         },
@@ -139,7 +139,7 @@ describe("addPrinting / increment / decrement", () => {
     expect(dec.sections[0]?.entries).toEqual([
       { count: 2, name: "Slowking", ref: { collectorNumber: "058", setCode: "SCR" } },
       { count: 1, name: "Slowking", ref: { collectorNumber: "58", setCode: "SCR" } },
-      { count: 2, name: "Slowking", ref: { collectorNumber: "58", setCode: "SCR" } },
+      { count: 1, name: "Slowking", ref: { collectorNumber: "58", setCode: "SCR" } },
     ]);
     const incDecklist: Decklist = {
       sections: [
@@ -158,7 +158,22 @@ describe("addPrinting / increment / decrement", () => {
     expect(inc.decklist.sections[0]?.entries[2]?.count).toBe(2);
     expect(inc.decklist.sections[0]?.entries[0]?.count).toBe(1);
     const removed = removePrintingAt(decklist, { entryIndex: 2, sectionIndex: 1 });
-    expect(removed.sections[0]?.entries).toHaveLength(2);
+    expect(removed.sections[0]?.entries).toEqual([
+      { count: 2, name: "Slowking", ref: { collectorNumber: "058", setCode: "SCR" } },
+      { count: 2, name: "Slowking", ref: { collectorNumber: "58", setCode: "SCR" } },
+    ]);
+    const atLimit: Decklist = {
+      sections: [
+        {
+          entries: [
+            { count: 2, name: "Slowking", ref: { collectorNumber: "058", setCode: "SCR" } },
+            { count: 2, name: "Slowking", ref: { collectorNumber: "58", setCode: "SCR" } },
+          ],
+          type: "Pokémon",
+        },
+      ],
+    };
+    expect(incrementPrintingAt(atLimit, { entryIndex: 1, sectionIndex: 0 }).outcome).toBe("copy-limit");
     const onlyOne: Decklist = {
       sections: [
         { entries: [{ count: 1, name: "Slowking", ref: { collectorNumber: "58", setCode: "SCR" } }], type: "Pokémon" },

@@ -1,12 +1,20 @@
 import type { CardRepository } from "@pokedojo/logic";
 
-import { Deferred, Effect, Fiber } from "effect";
+import { CardRepository as CardRepositoryTag } from "@pokedojo/logic";
+import { Deferred, Effect, Fiber, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 
 import type { CardSearch, CardSearchResult } from "./card-search.js";
 
+import { CardSearch as CardSearchTag } from "./card-search.js";
 import { FirestoreConnectionError } from "./errors.js";
-import { makeStandardCardPool, STANDARD_POOL_TTL_MS } from "./standard-card-pool.js";
+import {
+  makeStandardCardPool,
+  resetStandardPoolCacheForTests,
+  STANDARD_POOL_TTL_MS,
+  StandardCardPool,
+  StandardCardPoolLayer,
+} from "./standard-card-pool.js";
 
 const card = (overrides: Partial<CardSearchResult> = {}): CardSearchResult => ({
   abilities: null,
@@ -298,5 +306,39 @@ describe("makeStandardCardPool", () => {
     if (result.waiterResult._tag === "Left") expect(result.waiterResult.left._tag).toBe("FirestoreConnectionError");
     expect(result.retry.cards).toHaveLength(1);
     expect(attempts).toBe(2);
+  });
+
+  it("shares one cached service singleton across layer construction and resets", async () => {
+    resetStandardPoolCacheForTests();
+    const cards: CardSearch = {
+      getByDocId: () => Effect.succeed(null),
+      getByRef: () => Effect.succeed(null),
+      getByRefs: () => Effect.succeed([]),
+      listBasicEnergy: () => Effect.succeed([]),
+      listStandard: () => Effect.succeed([card()]),
+      searchByToken: () => Effect.succeed([]),
+      searchByTokens: () => Effect.succeed([]),
+    };
+    const repository: CardRepository = {
+      getAllSets: () => Effect.die("unused"),
+      getAllStandardCardNames: () => Effect.succeed(["Attacker"]),
+      getCard: () => Effect.die("unused"),
+      getCardsByName: () => Effect.die("unused"),
+      getSetByLiveCode: () => Effect.die("unused"),
+      getStandardPrintsByName: () => Effect.die("unused"),
+    };
+    const layer = StandardCardPoolLayer.pipe(
+      Layer.provide(Layer.succeed(CardSearchTag, cards)),
+      Layer.provide(Layer.succeed(CardRepositoryTag, repository)),
+    );
+    const same = await Effect.runPromise(
+      Effect.gen(function* () {
+        const first = yield* StandardCardPool;
+        const second = yield* StandardCardPool;
+        return first === second;
+      }).pipe(Effect.provide(layer)),
+    );
+    expect(same).toBe(true);
+    resetStandardPoolCacheForTests();
   });
 });

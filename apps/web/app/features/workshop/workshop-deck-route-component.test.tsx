@@ -2,6 +2,7 @@ import type { Deck, DeckVersion } from "@pokedojo/types";
 
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Deferred, Effect } from "effect";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -57,11 +58,11 @@ const LOADER_DATA = {
   sessionUid: "uid-test",
 };
 
-function renderRoute() {
+function renderRoute(action: () => Promise<{ ok: true; value: Deck }> = async () => ({ ok: true, value: DECK })) {
   const router = createMemoryRouter(
     [
       {
-        action: async () => ({ ok: true, value: DECK }),
+        action,
         element: <DeckDetailRoute />,
         loader: () => LOADER_DATA,
         path: "/toolbelt/workshop/:deckId",
@@ -69,7 +70,7 @@ function renderRoute() {
     ],
     { initialEntries: ["/toolbelt/workshop/deck-1"] },
   );
-  return render(<RouterProvider router={router} />);
+  return { router, ...render(<RouterProvider router={router} />) };
 }
 
 describe("deck route component harness", () => {
@@ -102,5 +103,22 @@ describe("deck route component harness", () => {
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("heading", { name: "Unsaved changes" })).not.toBeInTheDocument();
     expect(screen.getByLabelText("Deck name")).toHaveValue("Edited");
+  });
+
+  it("disables Discard during save and Cancel prevents navigation after save resolves", async () => {
+    const gate = Effect.runSync(Deferred.make<{ ok: true; value: Deck }>());
+    const action = () => Effect.runPromise(Deferred.await(gate));
+    const user = userEvent.setup();
+    const { router } = renderRoute(action);
+    const name = await screen.findByLabelText("Deck name");
+    await user.clear(name);
+    await user.type(name, "Pending save");
+    await user.click(screen.getByRole("tab", { name: "Track" }));
+    await user.click(await screen.findByRole("button", { name: "Save and continue" }));
+    expect(screen.getByRole("button", { name: "Discard and continue" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await Effect.runPromise(Deferred.succeed(gate, { ok: true as const, value: DECK }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save deck" })).not.toBeDisabled());
+    expect(router.state.location.search).not.toContain("tab=track");
   });
 });
