@@ -150,3 +150,34 @@ describe("newsletter schedule regression", () => {
     expect("2026-12-10T13:59:59.999Z" < publishedSince).toBe(true);
   });
 });
+
+describe("newsletter approval notification infrastructure", () => {
+  const infraSource = readFileSync(INFRA_INGEST, "utf8");
+  const webPackage = readFileSync(
+    fileURLToPath(new URL("../../../../../../apps/web/package.json", import.meta.url)),
+    "utf8",
+  );
+  const infraWeb = readFileSync(
+    fileURLToPath(new URL("../../../../../../infra/web.ts", import.meta.url)),
+    "utf8",
+  );
+
+  it("wires MailerSend and approval recipient secrets into the ingest service", () => {
+    expect(infraSource).toContain(
+      '{ name: "MAILERSEND_API_KEY", value: config.requireSecret("mailerSendApiKey") }',
+    );
+    expect(infraSource).toContain(
+      '{ name: "MAILERSEND_FROM_EMAIL", value: config.requireSecret("mailerSendFromEmail") }',
+    );
+    expect(infraSource).toContain(
+      '{ name: "NEWSLETTER_APPROVAL_EMAIL", value: config.requireSecret("alertEmail") }',
+    );
+  });
+
+  it("keeps web free of MailerSend secrets and the email package", () => {
+    expect(webPackage).not.toContain("@pokedojo/email");
+    expect(infraWeb).not.toContain("MAILERSEND_API_KEY");
+    expect(infraWeb).not.toContain("MAILERSEND_FROM_EMAIL");
+    expect(infraWeb).not.toContain("NEWSLETTER_APPROVAL_EMAIL");
+  });
+});
