@@ -203,6 +203,23 @@ describe("BuilderDecklist", () => {
     });
   });
 
+  it("allows basic Energy over four copies in the UI", () => {
+    const energy: Decklist = {
+      sections: [
+        { entries: [{ count: 5, name: "Grass Energy", ref: { collectorNumber: "9", setCode: "SVE" } }], type: "Energy" },
+      ],
+    };
+    render(
+      <MemoryRouter>
+        <BuilderDecklist copyText="x" decklist={energy} onChange={vi.fn()} />
+        <DeckReadinessSummary decklist={energy} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("button", { name: /add one grass energy/i })).toBeEnabled();
+    expect(screen.queryByText(/Ultra Ball:/)).not.toBeInTheDocument();
+    expect(screen.getByText("5/60 cards")).toBeInTheDocument();
+  });
+
   it("targets identical raw-ref rows independently", () => {
     const dup: Decklist = {
       sections: [
@@ -439,6 +456,45 @@ describe("BuilderSearchPanel", () => {
     });
     await waitFor(() => expect(screen.getByText("ASC 264")).toBeInTheDocument());
   });
+
+  it("aborts an in-flight request on unmount", async () => {
+    const gate = Effect.runSync(Deferred.make<{ json: () => Promise<unknown>; ok: boolean }>());
+    let signal: AbortSignal | undefined;
+    const fetchMock = vi.fn().mockImplementation((_url: string, init: { signal?: AbortSignal }) => {
+      signal = init.signal;
+      return Effect.runPromise(Deferred.await(gate));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    const router = createMemoryRouter([
+      { element: <BuilderSearchPanel draftDecklist={emptyDecklist} onAdd={vi.fn()} />, path: "/" },
+    ]);
+    const { unmount } = render(<RouterProvider router={router} />);
+    await user.click(screen.getByRole("button", { name: "Search cards" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    unmount();
+    expect(signal?.aborted).toBe(true);
+  });
+
+  it("Clear after a settled Function response issues no new request", async () => {
+    const fetchMock = vi.fn().mockReturnValue(okResponse({
+      mode: "function",
+      ok: true,
+      results: [],
+      textFacetsParams: "ptype=fire",
+      totalMatching: 0,
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(screen.getByRole("button", { name: "Function" }));
+    await user.type(screen.getByLabelText(/search cards by function/i), "heal");
+    await user.click(screen.getByRole("button", { name: "Search cards" }));
+    await waitFor(() => expect(screen.getByText(/Your search text is setting these filters/)).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: /Clear search/ }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/Your search text is setting these filters/)).not.toBeInTheDocument();
+  });
 });
 
 describe("BuilderFilterDialog", () => {
@@ -458,11 +514,14 @@ describe("BuilderFilterDialog", () => {
       </MemoryRouter>,
     );
     await user.click(screen.getByRole("button", { name: "H" }));
+    await user.click(screen.getByRole("button", { name: "I" }));
+    await user.click(screen.getByRole("button", { name: "J" }));
+    await user.click(screen.getByRole("button", { name: "No mark" }));
     await user.type(screen.getByLabelText("Rarity"), "Double Rare, Uncommon");
     await user.click(screen.getByRole("button", { name: /Apply filters/ }));
     expect(onApply).toHaveBeenCalledWith({
       rarity: new Set(["Double Rare", "Uncommon"]),
-      regulationMark: new Set(["h"]),
+      regulationMark: new Set(["h", "i", "j", "none"]),
     });
   });
 
@@ -477,8 +536,9 @@ describe("BuilderFilterDialog", () => {
           open
           textFacets={{
             category: new Set(["pokemon"]),
+            functions: new Set([{ function: "heal" }]),
             hasAbility: true,
-            hp: { min: 100 },
+            hp: { max: 200, min: 100 },
             rarity: new Set(["Double Rare"]),
           }}
         />
@@ -486,6 +546,10 @@ describe("BuilderFilterDialog", () => {
     );
     expect(screen.getByLabelText("Rarity")).toHaveValue("Double Rare");
     expect(screen.getByRole("checkbox", { name: "Has an Ability" })).toBeChecked();
+    expect(screen.getByLabelText("HP minimum")).toHaveValue(100);
+    expect(screen.getByLabelText("HP maximum")).toHaveValue(200);
+    expect(screen.getByRole("button", { name: "Heal" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Heal" })).toHaveAttribute("aria-pressed", "true");
   });
 });
 
