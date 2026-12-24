@@ -1,8 +1,8 @@
 import type { CardFunctionResult } from "@pokedojo/logic";
 import type { Decklist } from "@pokedojo/types";
 
-import { copyCountForName, copyLimitForName, sectionForCategory } from "@pokedojo/logic";
-import { Badge, Button, CardFace } from "@pokedojo/ui";
+import { cardImageUrlFromRef, copyCountForName, copyLimitForName, sectionForCategory } from "@pokedojo/logic";
+import { Badge, Button, Image } from "@pokedojo/ui";
 import { Plus } from "lucide-react";
 
 export interface BuilderResultListProps {
@@ -13,38 +13,50 @@ export interface BuilderResultListProps {
 
 export function BuilderResultList({ draftDecklist, onAdd, results }: BuilderResultListProps) {
   return (
-    <ul className="space-y-3">
+    <ul className="space-y-2">
       {results.map((result) => {
         const reason = addDisabledReason(result, draftDecklist);
         const primary = result.matchedEntries.find((entry) => entry.primary) ?? result.matchedEntries[0];
+        const imageUrl =
+          result.card.image ?? (result.printing.ref === null ? null : cardImageUrlFromRef(result.printing.ref));
+        const typeLine = [result.stage ?? result.card.trainerType ?? result.category, result.card.types?.join("/")]
+          .filter((value): value is string => value !== null && value !== undefined && value !== "")
+          .join(" · ");
         return (
-          <li
-            className="rounded-xl border border-border/50 bg-surface-raised p-5"
-            key={result.cardId}
-          >
-            <CardFace card={result.card} zoomOnHover />
-            <div className="mt-3 flex items-start justify-between gap-3">
-              <div className="flex flex-wrap gap-2">
-                {primary ? (
-                  <Badge variant="brand">
-                    ★ {primary.function}
-                    {primary.target ? ` → ${primary.target}` : ""}
-                  </Badge>
-                ) : null}
-                {result.printing.liveCode && result.printing.collectorNumber ? (
-                  <Badge variant="secondary">
-                    {result.printing.liveCode} {result.printing.collectorNumber}
-                  </Badge>
-                ) : null}
-                {result.card.rarity ? <Badge variant="secondary">{result.card.rarity}</Badge> : null}
-                {result.playRate > 0 ? (
-                  <span className="text-sm text-content-subtle">
-                    in ~{Math.round(result.playRate * 100)}% of decks
-                  </span>
-                ) : null}
+          <li className="rounded-lg border border-border/50 bg-surface-raised p-3" key={result.cardId}>
+            <div className="flex items-start gap-3">
+              {imageUrl !== null ? (
+                <Image alt="" className="h-14 w-10 shrink-0 rounded-sm" loading="lazy" src={imageUrl} />
+              ) : null}
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="font-semibold text-content-primary">{result.name}</span>
+                  {result.printing.liveCode && result.printing.collectorNumber ? (
+                    <Badge variant="secondary">
+                      {result.printing.liveCode} {result.printing.collectorNumber}
+                    </Badge>
+                  ) : null}
+                  {result.card.rarity ? (
+                    <span className="text-xs text-content-subtle">{result.card.rarity}</span>
+                  ) : null}
+                </div>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-content-subtle">
+                  {typeLine !== "" ? <span>{typeLine}</span> : null}
+                  {primary ? (
+                    <Badge variant="brand">
+                      ★ {primary.function}
+                      {primary.target ? ` → ${primary.target}` : ""}
+                    </Badge>
+                  ) : null}
+                  {result.playRate > 0 ? (
+                    <span>in ~{Math.round(result.playRate * 100)}% of decks</span>
+                  ) : null}
+                </div>
+                {reason !== null ? <p className="text-xs text-content-subtle">{reason}</p> : null}
               </div>
               <Button
                 aria-label={`Add ${result.name} ${result.printing.liveCode ?? ""} ${result.printing.collectorNumber ?? ""}`}
+                className="shrink-0"
                 disabled={reason !== null}
                 onClick={() => onAdd(result)}
                 size="sm"
@@ -54,7 +66,6 @@ export function BuilderResultList({ draftDecklist, onAdd, results }: BuilderResu
                 Add
               </Button>
             </div>
-            {reason !== null ? <p className="mt-2 text-sm text-content-subtle">{reason}</p> : null}
           </li>
         );
       })}

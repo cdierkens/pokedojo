@@ -153,4 +153,16 @@ describe("deck route component harness", () => {
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.getByLabelText("Deck name")).toHaveValue("Metadata dirty");
   });
+
+  it("opens the mobile deck sheet from the bottom bar with the current deck", async () => {
+    const user = userEvent.setup();
+    renderRoute();
+    expect((await screen.findAllByText(/1\/60 cards/)).length).toBeGreaterThan(0);
+    await user.click(screen.getByRole("button", { name: "View deck" }));
+    expect(await screen.findByRole("dialog", { name: "Decklist" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { name: "Decklist" }).length).toBeGreaterThan(0);
+    const closeButtons = screen.getAllByRole("button", { name: "Close" });
+    await user.click(closeButtons[closeButtons.length - 1]!);
+    expect(screen.queryByRole("dialog", { name: "Decklist" })).not.toBeInTheDocument();
+  });
 });
