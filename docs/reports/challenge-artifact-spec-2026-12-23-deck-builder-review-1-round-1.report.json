@@ -1,0 +1,164 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "docs/specs/2026-12-23-deck-builder-review-1.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "fail",
+      "evidence": "Revision traces plan lines/acceptance well for F1-F4 and F6-F17 (F1 visible-mode preservation plan line 48; F8 disabled fallback plan line 67; F10 Schema plan line 115). Fail on CH3: the plan pins the fetcher transport twice (line 115 'loader-only JSON resource route used by the builder fetcher'; line 205 'reuse useFetcher().load') and the original spec pins useFetcher().load at line 108, but revision line 17 amends to direct fetch on an asserted single-fetch mechanism with no demonstrated blocker, while in-repo precedent InboxPage.tsx:248 fetcher.load() to the data() resource route toolbelt.workshop.inbox-decklist.tsx:48-51 works for the same pattern. Review report F5/assumptions allowed either restore or a write-spec amendment, so the amendment route is legitimate, but as written the justification overstates the implement-ticket source (docs/reports/implement-ticket-125.report.json claims only inline errors plus deterministic E2E mock, not failures surfacing as route errors) and no spec'd test exercises direct fetch against the real React Router transport."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, scope, or behavior decision is taken beyond the review dispositions. F5 transport is a behavior-preserving implementation detail (explicit submit, pending, inline errors retained) and revision line 141 routes rejection back to planning ('Stop and return to planning if the direct-fetch amendment is rejected'), which is the correct gate for the plan-pinned detail it amends; CH3 is an evidence/traceability defect under spec-plan-fit, not a silent product decision. All other fixes (F1 paste preservation, F2 snapshot baseline, F3 fold guards, F6 intent reset, F7 paste Copy list, F8 disabled fallback per plan line 67, F9 locked display per accepted T4, F10 Schema per plan line 115, F11-F12 pool/printing refactors, F13-F17 tests) implement recorded behavior."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "fail",
+      "evidence": "Cited paths verified present at HEAD adbdc1c1: deck route (updateMetadata :479-496, submitSave :467-470, completion effect :353-378, discardAndContinue :422-428, paste branch :612-646), BuilderSearchPanel.tsx (fetch :51-72, fold :76-92, clearSearch :129-134, guard :274-281), DeckMetadataFields.tsx (:112-116 half-controlled state), BuilderFilterDialog.tsx (lockedKeys :63, draft rendering :175-332, local asserts :338-341), api.card-search.ts (:30 parseInt), standard-card-pool.ts (:54-85 sequential loads), both toPrintingInfo copies (card-builder-search.ts:197, card-function-search-live.ts:406), precedence.ts asserts (:103-107, unexported), FilterDialog mergedSet (:308-314) and asserts (:283), clipboard.ts writeDecklistToClipboard, draft.ts visibleEditorMode/saveDecklistText. Fail on CH1 (F8 touchpoint omits the paste-branch Callout condition change at route :614-620) and CH7 (F9 does not enumerate locked display for rarity/functions/range controls in BuilderFilterDialog)."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "fail",
+      "evidence": "Pinned shapes verified: snapshot {decklistText, draftSnapshot} and savedVersion.decklist derivation (revision line 28) match route :359-365 construction; optimistic key format matches baselineKey at route :300 and Deck.updatedAt is S.Number in packages/types/src/deck.ts:31,47 so String() forms agree; isFacetAsserted export matches precedence asserts semantics (undefined false, empty Set false, else true) and both dialogs' local asserts are identical in shape. Fail on CH2 (abort/finally sequencing against the fold effect at BuilderSearchPanel.tsx:71,76-92), CH4 (single-flight Deferred failure eviction unspecified vs standard-card-pool.ts:54-85 current retry-on-error), and CH8 (draft-equality operator and seedKey handling in the equal-key branch unspecified)."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Delta tests 1-12 plus F13-F17 bullets (lines 83-90) are specific for most dispositions: F1 paste preservation (test 1), F2 edits-during-save stays dirty (test 2), F3 clear/mode-switch (test 3), F5 abort signals/malformed body/disabled callback (test 5), F6 discard intent (test 6), F7 clipboard payload (test 7), F10 limit matrix and textFacetsParams round-trip (test 9, feasible against api-card-search-route.test.ts which already hoists flags/searchMock), F15 filter-honoring where mock and prints order/limit (line 85). Fail on CH5 (F17 iterate-names test cannot fail when r is removed from SYMBOLS), CH6 (F4 test asserts display only, not the onChange payload after an external value change, which is the resurrection half of review F4), CH9 (test 11 names no observable seam for 'derives printing only for sliced rows'), and the CH3 transport-test absence (F13 mocks fetch, E2E mocks the route, route tests call the loader directly)."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Verification commands at revision lines 126-131 name repo commands verified in package scripts: pnpm --filter @pokedojo/logic test, @pokedojo/db test, web test, bash scripts/with-firebase-emulators.sh pnpm --filter web test:e2e --project=workshop, pnpm lint && pnpm typecheck && pnpm test, and web test:coverage. Expected outcomes are carried by delta tests 1-12 and the F13-F16 bullets. The missing real-transport assertion is counted under CH3/spec-tests, not as a missing command."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Revision lines 135-136 correctly state docs/INDEX.md needs no further change (original implementation updated it) and that the original spec becomes superseded by frontmatter only after this revision passes. Rollback at line 140 (revert fix commits, no migration) and stop points at line 141 (planning return if direct fetch rejected or snapshot handling cannot keep edits dirty) are present and mechanical."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "No behavior or scope beyond the plan slices is smuggled: F8 implements plan line 67's disabled-as-paste-fallback, F11/F12 are pool/printing refinements inside the shared-pool scope, F9 dedupe is confined to the locked-display defect, and F13-F17 only add tests the review named. F5 changes transport mechanism, not scope or user-visible behavior (see CH3 for the plan-traceability defect). Line 17's 'everything else stays in force' plus the Code touchpoints (delta) list keep mechanical scope bounded."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps 'None' (line 145) hides no product decision: the one genuinely open choice (direct fetch vs restored fetcher) is routed to this challenge/human gate with an explicit planning-return stop point at line 141, per the review report's sanctioned either-route assumption. Residual underspecification (CH2/CH4/CH8) is defect-level mechanics counted under spec-shapes/spec-tests, not a concealed planning gap."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter status: draft, date: 2026-12-24, Supersedes pointer to the original spec (lines 1-6), consistent with a pre-approval revision. The original spec docs/specs/2026-12-23-deck-builder.md is untouched since 3b736cc0 and its status change is deferred until this revision passes (line 136), so no dated record was rewritten. HEAD adbdc1c1 added only the revision and the review report. No earlier challenge report exists for this artifact key, so this is round 1."
+    }
+  ],
+  "findings": [
+    {
+      "id": "CH1",
+      "severity": "medium",
+      "summary": "F8 as written sends the panel's paste-fallback note to dead UI and leaves the wrong paste-branch message: revision lines 61-63 say the panel renders a fallback note without Retry while the route simultaneously flips the effective flag so visibleEditorMode returns paste and the panel unmounts in the same commit, and the route paste Callout at toolbelt.workshop.$deckId._index.tsx:614-620 keys 'Card search is unavailable' off the loader flag cardSearchEnabled, so with searchDisabled=true and loader flag still true and a clean parse the user lands in paste mode under 'That pasted list has errors' (the F6 false-note class). Fix direction: specify the Callout condition through the effective enabled flag (cardSearchEnabled && !searchDisabled), drop or bound the in-panel note, and add a route-level test that a disabled envelope lands in the paste editor with the unavailable note and no visible Retry.",
+      "evidence": "Revision lines 61-63 and touchpoint line 94 (no Callout change listed); route :326 effectiveMode, :593-646 builder/paste branches with panel unmount on paste, :615-619 Callout branches; draft.ts:86-90 visibleEditorMode single call site at route :326.",
+      "location": "docs/specs/2026-12-23-deck-builder-review-1.md:61-63,94; apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:614-620"
+    },
+    {
+      "id": "CH2",
+      "severity": "medium",
+      "summary": "F5 abort handling protects setData for AbortError but never guards the finally/setIsSearching(false) write of a superseded request, so the specified sequence (abort previous on new submit, ignore aborted response) can flicker isSearching false after the new load set it true; the fold effect (BuilderSearchPanel.tsx:76-92) gates on !isSearching && data.ok && appliedParamsRef !== lastParamsRef with submittedQ already updated synchronously at submit (:116), so the flicker can fold the previous response under the new q, reintroducing the F3 wrong-materialized class through the F5 fix. Fix direction: pin a latest-request sequence/ref guard (only the current request may setData or clear isSearching; superseded finally is a no-op) and add the test: first request rejects AbortError after the second submit, assert still searching, no fold, and the second response renders.",
+      "evidence": "Revision lines 48-51 specify abort triggers and AbortError handling for error state only; current load() at BuilderSearchPanel.tsx:51-72 has unguarded .finally(() => setIsSearching(false)) at :71; fold effect :76-92 and submit :102-118 show the q/data skew window.",
+      "location": "docs/specs/2026-12-23-deck-builder-review-1.md:44-51,115; apps/web/app/features/workshop/builder/BuilderSearchPanel.tsx:51-92,102-118"
+    },
+    {
+      "id": "CH3",
+      "severity": "medium",
+      "summary": "The F5 direct-fetch amendment is not justified as written and its real-transport safety is untested: revision line 17 claims single-fetch encoding 'made expected search failures surface as route errors', but the cited implement-ticket report claims only inline-error retention and a deterministic E2E mock, the in-repo precedent InboxPage fetcher.load(url) against the data() resource route inbox-decklist works for the same pattern, and every spec'd test mocks the transport (F13 mocked fetch, workshop.spec.ts mocked route, api route tests call loader() directly), so nothing would catch direct fetch misdecoding the real React Router response. Fix direction: either demonstrate the blocker concretely (observed fetcher.load failure or why the inbox precedent differs) and add one real-transport assertion (unmocked fetch against the running app asserting a decodable envelope renders), or restore useFetcher().load per the plan pin and solve the E2E mock encoding; record the evidence in the spec either way.",
+      "evidence": "Plan lines 115 and 205 pin useFetcher().load; original spec line 108 pins it; revision lines 17,44-51 assert the mechanism without evidence; docs/reports/implement-ticket-125.report.json assumptions/openQuestions state the weaker rationale; grep shows InboxPage.tsx:248 fetcher.load to toolbelt.workshop.inbox-decklist.tsx:48-51 data() returns; BuilderSearchPanel.tsx:53 is the only app fetch() call.",
+      "location": "docs/specs/2026-12-23-deck-builder-review-1.md:17,44-51,141; docs/plans/2026-12-23-deck-builder.md:115,205"
+    },
+    {
+      "id": "CH4",
+      "severity": "medium",
+      "summary": "F11 single-flight semantics omit failure eviction: 'keeps an in-flight Deferred per cache key' does not say the entry is removed (and no value cached) when the load fails, so a literal implementation can retain a failed Deferred and reject every later get() for that key until restart, whereas today's standard-card-pool.ts propagates the error, leaves the cache unset (:83 only on success), and retries next call. The spec also calls legal-names an independent Effect.all load although the non-standard branch derives names from listStandard results (:62-65) and cannot parallelize. Fix direction: pin delete-on-failure plus retry semantics, carve out the non-standard names derivation, and add a test where a concurrent batch fails once and a subsequent get() reloads successfully with load count 2.",
+      "evidence": "Revision line 75 and test line 120 (success-path counts only); packages/db/src/queries/standard-card-pool.ts:54-85 sequential loads, cache.set only after success at :83, dependency at :62-65.",
+      "location": "docs/specs/2026-12-23-deck-builder-review-1.md:73-75,120; packages/db/src/queries/standard-card-pool.ts:54-85"
+    },
+    {
+      "id": "CH5",
+      "severity": "low",
+      "summary": "F17's fix direction does not fix the stated defect: iterating the exported BASIC_ENERGY_NAMES cannot fail when 'r' is deleted from SYMBOLS, because BASIC_ENERGY_NAMES and the matcher set are both derived from SYMBOLS (basic-energy.ts:12-26), so the {R} exemption can regress green exactly as review F17 described. Fix direction: pin explicit expectations independent of the implementation list, e.g. assert isBasicEnergyName('Basic {R} Energy') is true for all eight symbol forms (or assert the exported list contains each of the 24 expected spellings), in addition to removing the duplicate {F} case and the two vacuous expect(vi) lines.",
+      "evidence": "Revision line 90; packages/logic/src/decklist/basic-energy.ts TYPES/SYMBOLS/BASIC_ENERGY_NAMES/BASIC_ENERGY_SET derivation; basic-energy.test.ts:12,20 duplicate {F} cases; review report F17 evidence.",
+      "location": "docs/specs/2026-12-23-deck-builder-review-1.md:88-90,102; packages/logic/src/decklist/basic-energy.ts:1-26"
+    },
+    {
+      "id": "CH6",
+      "severity": "low",
+      "summary": "F4 specifies display derivation from value but neither pins that controlled-mode handlers compute emit() inputs from value-derived locals nor tests the resurrection half of the defect: current handlers read internal state (DeckMetadataFields.tsx:135-171,240,254,279), so an implementation that only re-derives rendered choices can still emit stale open-id/label/format after an external value change, and test 4 (revision line 114) asserts only that selects reflect the new value without remount. Fix direction: state that in controlled mode every handler input (rulesetChoice, open id/label, format choice/custom) is computed from value per render with useState used only when uncontrolled, and extend the rerender test to change a field after the external update and assert the onChange payload.",
+      "evidence": "Revision lines 40-42,114; DeckMetadataFields.tsx:112-116 seeded useState, :135-165 changeRuleset reading rulesetChoice/safeFormatValue, :238-279 open/custom handlers reading state.",
+      "location": "docs/specs/2026-12-23-deck-builder-review-1.md:40-42,114; apps/web/app/features/workshop/DeckMetadataFields.tsx:112-171"
+    },
+    {
+      "id": "CH7",
+      "severity": "low",
+      "summary": "F9's locked-display rule enumerates 'set controls', hasAbility, and ranges but BuilderFilterDialog also renders a rarity text Input (:243-249, locks via locked('rarity')), a functions chip group derived from draft selectors (:324-332), regulationMark/setId chip groups (:220-237), and retreat/attackCostCount RangeInputs (:280-305); the spec never says what a locked rarity Input shows (joined textFacets.rarity) or how locked functions display text selectors, leaving the exact controls most likely to be misaligned unspecified. Fix direction: enumerate locked rendering for every control in the dialog (rarity joined text values when locked, functions from textFacets selectors, both extra ranges and regulationMark/setId sets from textFacets) mirroring FilterDialog.tsx:179-274.",
+      "evidence": "Revision line 67; BuilderFilterDialog.tsx:63-64 lockedKeys with draft-value rendering at :178-332, rarity Input :243-249, functions :330; FilterDialog.tsx mergedSet usage :179-274 as the pattern to mirror.",
+      "location": "docs/specs/2026-12-23-deck-builder-review-1.md:65-67; apps/web/app/features/workshop/builder/BuilderFilterDialog.tsx:175-332"
+    },
+    {
+      "id": "CH8",
+      "severity": "low",
+      "summary": "F2 leaves the equality operator and one branch undefined: 'compare the live draft with the snapshot: if equal' never says equality over which fields with which comparator (deep-equal JSON vs decklistsEqual plus pasteText plus normalized metadata, cf. isDeckDraftDirty in draft.ts:42), the deep-clone mechanism is unnamed although draft.ts has a private cloneDecklist pattern, and 'skips when baselineKey === optimisticBaselineKey … and otherwise syncs seedKey' does not state that seedKey is still synced in the equal branch (route :319-324 sets seedKey first, so a literal whole-block skip leaves seedKey permanently behind baselineKey). Fix direction: pin the comparator (e.g. draft fields deep-equal via decklistsEqual(decklist) && pasteText && normalized metadata equality), name the clone approach, and state setSeedKey(baselineKey) runs in both branches while baseline/draft reseeding runs only when keys differ.",
+      "evidence": "Revision lines 25-30; route :300 baselineKey, :319-324 render-phase reseed, :353-378 completion effect; draft.ts:20-27 cloneDecklist pattern and :42 isDeckDraftDirty.",
+      "location": "docs/specs/2026-12-23-deck-builder-review-1.md:25-30,111-112; apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:319-378"
+    },
+    {
+      "id": "CH9",
+      "severity": "low",
+      "summary": "Test 11's F12 assertion has no observable seam as written: 'derives printing only for sliced rows (spy on round-trip helper behavior via addable reasons unchanged)' names no spy target, and derivePrintingIdentity is pure with no externally visible side effect, so the parenthetical cannot be implemented literally; the parity half (same printing from both services) is observable but conflated with the derivation-count half. Fix direction: name the seam (e.g. vi.mock counting derivePrintingIdentity calls in card-builder-search tests, asserting calls equal returned rows) or reduce the test to parity plus a code-level slice-before-map assertion via matchedEntries computation counts.",
+      "evidence": "Revision lines 79,121; card-builder-search.ts:120-145 current map-then-slice with toPrintingInfo at :135,197-212; derivePrintingIdentity round trip in packages/logic printing module per review F12 evidence.",
+      "location": "docs/specs/2026-12-23-deck-builder-review-1.md:77-79,121; packages/db/src/queries/card-builder-search.ts:107-145"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "F1, F3, F6, F7, F10, and the bulk of F13-F16 are mechanically sufficient as written: F1's visible-editor condition maps to the single effectiveMode at route :326, F3's mode/data guards cover both fold paths in BuilderSearchPanel.tsx:76-134, F6 mirrors the save-success intent reset at :368, F7 reuses writeDecklistToClipboard with saveDecklistText(draft,'paste'), and F10's Schema constructs plus F14's hoisted-flag harness match the existing api-card-search-route.test.ts seams. These were verified against code at HEAD adbdc1c1 and carry no finding.",
+      "impact": "low",
+      "validation": "Fresh-context reads of the cited code sections listed in spec-touchpoints evidence; re-check in the fix round only if the revision rewrites these sections."
+    },
+    {
+      "text": "No earlier challenge report exists for artifact key 2026-12-23-deck-builder-review-1 (glob of docs/reports found none), so this is round 1 with a revise streak of 1 and the round cap does not apply.",
+      "impact": "low",
+      "validation": "ls docs/reports/challenge-artifact-spec-2026-12-23-deck-builder-review-1* returned no files before writing."
+    },
+    {
+      "text": "React Router resource-route transport behavior for direct fetch vs fetcher.load was assessed from in-repo precedent and source reports, not by booting the app; whether a plain fetch to /api/card-search decodes against the real single-fetch server is exactly the unverified claim in CH3.",
+      "impact": "medium",
+      "validation": "A runtime probe (unmocked request against the emulator-backed app or a documented RR resource-route guarantee) recorded in the revised spec would close CH3's evidence gap."
+    }
+  ],
+  "openQuestions": [
+    "For F5/CH3: will the producer demonstrate the single-fetch blocker (and why the inbox-decklist fetcher.load precedent does not apply) plus add a real-transport assertion, or restore useFetcher().load and solve the E2E mock encoding?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context round 1 read the revision, original spec, and active plan in full, the review report F1-F17 in full, ticket #125 via gh, and code at every cited touchpoint at HEAD adbdc1c1 (deck route sections, BuilderSearchPanel, DeckMetadataFields, BuilderFilterDialog, api.card-search, standard-card-pool, both db search services, precedence, FilterDialog, draft.ts, clipboard.ts, basic-energy impl/test, both route test harnesses). Verified sound without finding: F1, F3, F6, F7, F10 directions and most of F13-F16 test bullets against existing seams. Risks open (9 findings: 4 medium CH1-CH4, 5 low CH5-CH9), each with a named fix direction. Missing audit (1): no runtime probe of direct fetch vs fetcher.load against the real React Router server was performed, so CH3 rests on source precedent rather than observed transport behavior; content-project E2E was likewise not run (noted in the review, not required for a spec check). What would raise confidence: a revision round pinning CH1's Callout/effective-flag wiring, CH2's latest-request guard, CH3's transport evidence or fetcher restoration with a real-transport test, CH4's failure eviction, and the CH5-CH9 low pins, followed by a fresh-context re-check.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Verdict is revise (partial/revise) at confidence 68, below the 80 pass threshold, with 4 medium findings (CH1-CH4) that must be fixed and re-checked in a fresh context before implement-ticket.",
+      "CH3 asks the human gate to confirm the F5 transport direction: demonstrate the blocker and add real-transport evidence, or restore the plan-pinned useFetcher().load."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 68,
+    "challenge.findings_total": 9,
+    "challenge.risks_open": 9,
+    "challenge.audits_missing": 1
+  }
+}
