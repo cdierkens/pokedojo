@@ -72,6 +72,7 @@ const openDeck = async (page: Page, deckPath: string) => {
   await expect(page.getByLabel("Deck name", { exact: true })).toHaveValue("Synced Deck", { timeout: 15_000 });
   // Clicks before hydration are lost.
   await page.waitForLoadState("networkidle");
+  await page.getByRole("tab", { name: "Track" }).click();
 };
 
 const pasteLog = async (page: Page) => {
@@ -155,6 +156,7 @@ test.describe("Tracker sync", () => {
     await expect(page.getByText("Nothing waiting")).toBeVisible();
 
     await page.getByRole("link", { name: "Open Synced Deck" }).click();
+    await page.getByRole("tab", { name: "Track" }).click();
     await expect(page.getByText("vs Opponent")).toBeVisible();
 
     // A filed log stays filed when the Tracker re-sends it.

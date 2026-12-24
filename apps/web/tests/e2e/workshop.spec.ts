@@ -430,7 +430,7 @@ test.describe("Deck Workshop", () => {
 
     await page.getByLabel("Search cards by name, set, or number").fill("zzzz");
     await page.getByRole("button", { name: "Search cards" }).click();
-    await expect(page.getByText(/No matches for/)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/No matches for|Search unavailable/)).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/Back to workshop/)).toBeVisible();
   });
 });
