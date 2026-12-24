@@ -636,7 +636,7 @@ function DeckEditor({
       : parsedPaste.computedTotal;
 
   return (
-    <div className="container mx-auto max-w-4xl px-6 py-12">
+    <div className="container mx-auto max-w-6xl px-6 py-12">
       <Link
         className="inline-flex items-center gap-1 text-sm text-content-subtle hover:text-brand mb-4"
         to="/toolbelt/workshop"
@@ -664,7 +664,7 @@ function DeckEditor({
           <Tab id="track">Track</Tab>
         </TabList>
 
-        <TabPanel id="build">
+        <TabPanel className="overflow-visible" id="build">
           <div className="space-y-6 pt-6">
             <Field htmlFor="deck-name" label="Deck name">
               <Input
@@ -685,34 +685,38 @@ function DeckEditor({
             />
 
             {effectiveMode === "builder" ? (
-              <>
-                <BuilderSearchPanel
-                  draftDecklist={draft.decklist}
-                  onAdd={handleAdd}
-                  onDisabled={() => {
-                    if (effectiveMode === "builder") {
-                      setDraft((prev) => ({ ...prev, pasteText: serializeDecklist(prev.decklist) }));
-                      setEditorIntent("paste");
-                    }
-                    setSearchDisabled(true);
-                  }}
-                />
-                {builderNotice !== null ? (
-                  <Callout title="Couldn't add that card" variant="caution">
-                    {builderNotice}
-                  </Callout>
-                ) : null}
-                <div className="flex justify-end">
-                  <Button onClick={() => setPasteOpen(true)} type="button" variant="outline">
-                    Paste TCG Live list
-                  </Button>
+              <div className="grid gap-6 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
+                <div className="sticky top-20 z-10 max-h-[38vh] overflow-y-auto rounded-xl bg-background lg:max-h-[calc(100vh-6rem)] lg:self-start">
+                  <BuilderDecklist
+                    copyText={saveDecklistText(draft, "builder")}
+                    decklist={draft.decklist}
+                    onChange={(decklist) => setDraft({ ...draft, decklist })}
+                  />
                 </div>
-                <BuilderDecklist
-                  copyText={saveDecklistText(draft, "builder")}
-                  decklist={draft.decklist}
-                  onChange={(decklist) => setDraft({ ...draft, decklist })}
-                />
-              </>
+                <div className="space-y-6">
+                  <BuilderSearchPanel
+                    draftDecklist={draft.decklist}
+                    onAdd={handleAdd}
+                    onDisabled={() => {
+                      if (effectiveMode === "builder") {
+                        setDraft((prev) => ({ ...prev, pasteText: serializeDecklist(prev.decklist) }));
+                        setEditorIntent("paste");
+                      }
+                      setSearchDisabled(true);
+                    }}
+                  />
+                  {builderNotice !== null ? (
+                    <Callout title="Couldn't add that card" variant="caution">
+                      {builderNotice}
+                    </Callout>
+                  ) : null}
+                  <div className="flex justify-end">
+                    <Button onClick={() => setPasteOpen(true)} type="button" variant="outline">
+                      Paste TCG Live list
+                    </Button>
+                  </div>
+                </div>
+              </div>
             ) : (
               <>
                 {pasteNotice !== null ? (
@@ -889,13 +893,19 @@ function DeckEditor({
       <Dialog
         footer={
           <>
-            <Button onClick={closeUnsaved} type="button" variant="outline">
+            <Button className="whitespace-nowrap" onClick={closeUnsaved} type="button" variant="outline">
               Cancel
             </Button>
-            <Button disabled={isSaving} onClick={discardAndContinue} type="button" variant="outline">
+            <Button
+              className="whitespace-nowrap"
+              disabled={isSaving}
+              onClick={discardAndContinue}
+              type="button"
+              variant="outline"
+            >
               Discard and continue
             </Button>
-            <Button isLoading={isSaving} onClick={() => submitSave(continueAfterSave)} type="button">
+            <Button className="whitespace-nowrap" isLoading={isSaving} onClick={() => submitSave(continueAfterSave)} type="button">
               Save and continue
             </Button>
           </>

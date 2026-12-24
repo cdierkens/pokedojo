@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "subject": "cdierkens/pokedojo#583 fix/deck-builder-dev-feedback",
+  "outcome": "fail",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Reviewed branch fix/deck-builder-dev-feedback at 18139a572128b61b0ea7ba991b25cb78ebf9963c against origin/main 2e2135cb1d3a2c2aa5fc2344b9eaeceb29d8e5f6; diff is exactly the four files named in PR #583."
+    },
+    {
+      "id": "working-tree-clean",
+      "status": "pass",
+      "evidence": "git status --porcelain --untracked-files=all was empty before writing this report."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh general subagents ran independently on the diff and full surrounding files: behavior/plan conformance, architecture/maintainability, tests/edge cases, and security/data safety."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "A separate fresh judge subagent received the diff, PR body, and all four lens reports; it merged duplicates, rejected two findings, assigned final severity/disposition, and returned revise at confidence 88 with six accepted findings (two high-severity block, two high/medium fix, one medium fix, one low advisory)."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected: Filters button hardcoded h-12 (BuilderSearchPanel.tsx:237) because it is a consistency preference and the stated goal is height matching, with existing h-12 overrides on the Input and Search Button; GameRow w-56 as standalone defect (route:950) because the width is unchanged and its consequence is already captured by the whitespace-nowrap finding F3."
+    },
+    {
+      "id": "concern-behavior",
+      "status": "fail",
+      "evidence": "The PR's core sticky decklist behavior is broken: TabPanel applies overflow-y-auto with no bounded height (Tabs.tsx:42, route:667), so the sticky wrapper at route:712 never sticks; its top-2/lg:top-6 offsets also sit under the 64px sticky z-50 header (root.tsx:120-121). No linked issue/plan/spec exists for this polish PR, so the PR body was used as the scope baseline."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "fail",
+      "evidence": "Global whitespace-nowrap added to Button BASE_STYLES (Button.tsx:24) affects every Button/ButtonLink, including full-width left-aligned dynamic choice buttons in QuizPlayer.tsx:97, GymLeaderPlayer.tsx:113/139/165, SequencingPlayer.tsx:127, and ArchetypeSelect.tsx:111 in a fixed w-56 column; labels that relied on wrapping now overflow. Mobile order utilities also invert visual order against DOM order."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "Targeted tests pass (packages/ui: 26 files / 84 tests; builder-components.test.tsx: 32 tests; workshop-deck-route-component.test.tsx: 5 tests; ui and web typecheck/lint pass), but no test covers the new sticky/order classes, Button wrapping, or narrow Dialog footer; Playwright config only uses Desktop Chrome, so the layout regressions passed CI unchanged."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "pass",
+      "evidence": "No input handling, permission, secret, XSS, side-effect, or data-integrity changes in the four-file CSS/layout diff. Accessibility-adjacent defects (header occlusion, focus order, label overflow) are recorded under F2/F3/F4."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "summary": "Disposition: block. Sticky decklist is defeated by ancestor TabPanel overflow-y-auto; the wrapper at route:712 sits inside a TabPanel whose `min-h-0 flex-1 overflow-y-auto` establishes a non-scrolling scrollport, so the decklist scrolls away with the page instead of sticking on desktop or mobile.",
+      "evidence": "Tabs.tsx:42 sets `overflow-y-auto` on every TabPanel; Tabs.tsx:48 has no height constraint; route line 667 renders the Build TabPanel with no overflow override, and line 712 sets `sticky top-2 ... lg:top-6` inside it. Fix direction: make this TabPanel overflow-visible or give the builder a bounded scrolling container so the sticky element sticks relative to the intended scroller.",
+      "location": "apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:661,667,712; packages/ui/src/components/Tabs.tsx:42,48"
+    },
+    {
+      "id": "F2",
+      "severity": "high",
+      "summary": "Disposition: block. Sticky decklist offsets and max-height ignore the 64px sticky site header. Once sticky engages, `top-2` (mobile) or `lg:top-6` (desktop) at `z-10` places the top 40-56px of the decklist, including the Decklist heading and Copy list button, under the `sticky top-0 z-50` `h-16` header; `lg:max-h-[calc(100vh-3rem)]` also fails to subtract the header.",
+      "evidence": "root.tsx:120-121 header is `sticky top-0 z-50` with nav `h-16` (64px); route:712 uses `sticky top-2 z-10 ... lg:top-6 ... lg:max-h-[calc(100vh-3rem)]`. Fix direction: offset by header height plus gap (e.g. top-20/lg:top-24) and compute max-height accordingly while staying below header z-index.",
+      "location": "apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:712; apps/web/app/root.tsx:120-121"
+    },
+    {
+      "id": "F3",
+      "severity": "high",
+      "summary": "Disposition: fix. Global Button whitespace-nowrap causes overflow in existing full-width and fixed-width button labels that rely on wrapping. Dynamic Dojo answer choices and ArchetypeSelect labels now stay on one line, overflow their button boxes, and can create horizontal scroll or overlap adjacent controls.",
+      "evidence": "Button.tsx:24 adds `whitespace-nowrap` to BASE_STYLES. QuizPlayer.tsx:97, GymLeaderPlayer.tsx:113/139/165, and SequencingPlayer.tsx:127 render `w-full justify-start text-left font-normal` Buttons with arbitrary choice/action text and no wrapping override; ArchetypeSelect.tsx:111 uses the same pattern in a fixed `w-56` GameRow column (route:952). Fix direction: remove nowrap from BASE_STYLES or add `whitespace-normal` overrides at wrapping consumers and scope nowrap to dialog-footer buttons.",
+      "location": "packages/ui/src/components/Button.tsx:24; apps/web/app/features/dojo/QuizPlayer.tsx:97; apps/web/app/features/dojo/GymLeaderPlayer.tsx:113,139,165; apps/web/app/features/dojo/SequencingPlayer.tsx:127; apps/web/app/features/workshop/ArchetypeSelect.tsx:111"
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "summary": "Disposition: fix. Mobile CSS order utilities invert visual order relative to DOM, keyboard, and screen-reader order. Below lg, decklist (`order-1`) appears above search panel (`order-2`) while DOM order is search first, so Tab focus jumps from search down/up to decklist and back, failing WCAG 2.4.3 focus order.",
+      "evidence": "route:690 search wrapper `order-2 space-y-6 lg:order-1`; route:708 decklist wrapper `order-1 sticky ... lg:order-2`; DOM contains BuilderSearchPanel before BuilderDecklist. Fix direction: keep DOM and visual order aligned at every breakpoint (e.g., place decklist first in DOM and use explicit grid columns for desktop).",
+      "location": "apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:690,708"
+    },
+    {
+      "id": "F5",
+      "severity": "medium",
+      "summary": "Disposition: fix. Empty mobile decklist becomes a transparent sticky overlay over search content. BuilderDecklist returns EmptyState without Panel or background, and the sticky wrapper has z-10 but no background, so once sticky engages the empty state pins transparently over search results and intercepts pointer events.",
+      "evidence": "BuilderDecklist.tsx:53-54 returns `<EmptyState ...>` directly; EmptyState.tsx:25 root has no background class; route:712 wrapper has `sticky ... z-10 ... rounded-xl` with no `bg-*`. Fix direction: give the sticky wrapper/empty state an opaque surface background, or disable sticky treatment when the decklist is empty or below lg.",
+      "location": "apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:712; apps/web/app/features/workshop/builder/BuilderDecklist.tsx:53-54; packages/ui/src/components/EmptyState.tsx:25"
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "summary": "Disposition: advisory. No regression coverage for responsive layout, sticky behavior, Button wrapping, or narrow Dialog footers; existing unit/E2E tests pass identically before and after the CSS-only changes and Playwright only runs Desktop Chrome.",
+      "evidence": "Diff touches no test files; no assertions on sticky/order/whitespace-nowrap/flex-wrap in web or ui tests; playwright.config.ts:14,19 use only `devices[\"Desktop Chrome\"]`. Targeted runs: ui 84 tests, builder-components 32 tests, workshop-deck-route-component 5 tests pass, ui/web typecheck and lint pass. Fix direction: add focused primitive tests and a mobile-viewport Playwright check including scroll and narrow dialog footer.",
+      "location": "apps/web/app/features/workshop/builder/builder-components.test.tsx; apps/web/app/features/workshop/workshop-deck-route-component.test.tsx; apps/web/tests/e2e/workshop.spec.ts; packages/ui/src/components/Dialog.test.tsx; packages/ui/src/components/Button.test.tsx; apps/web/playwright.config.ts:14,19"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The PR #583 body is the intended behavior baseline because no linked issue, approved plan, or spec exists for this polish follow-up.",
+      "impact": "medium",
+      "validation": "PR body describes the four polish goals; gh pr view 583 showed no closingIssuesReferences and no matching ticket in docs/specs or docs/plans."
+    },
+    {
+      "text": "The decklist is intended to stick relative to the page viewport at both mobile and desktop breakpoints, as implied by the PR body and applied sticky/top classes.",
+      "impact": "medium",
+      "validation": "route:712 applies `sticky top-2 ... lg:top-6` at all breakpoints; no override removes sticky below lg."
+    }
+  ],
+  "openQuestions": [
+    "Is the decklist meant to be sticky on mobile at all, or only in the desktop two-column layout? The current classes make it sticky at every breakpoint, driving F4 and F5.",
+    "Should ArchetypeSelect truncate long archetype names with a tooltip or wrap to a second line?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Findings were verified against the diff, full surrounding source, and targeted test/lint/typecheck runs (ui 26 files/84 tests; web builder-components 32 tests; workshop-deck-route-component 5 tests; ui and web typecheck/lint pass). No live browser run or mobile E2E was executed by this review; F1/F2 rely on CSS sticky scroll-container semantics and F3 impact is demonstrated from code structure rather than a measured production string. No linked ticket/plan/spec or plan/spec checker reports exist for this feedback-polish PR; the PR body served as scope baseline. Confidence would rise with a mobile/desktop browser check of sticky behavior, screenshots of long quiz/archetype labels before and after, and a mobile-viewport Playwright test.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "review.round": 1,
+    "review.lenses": 4,
+    "review.findings_reported": 6,
+    "review.findings_accepted": 6,
+    "review.findings_rejected": 2,
+    "review.confidence": 88,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}
