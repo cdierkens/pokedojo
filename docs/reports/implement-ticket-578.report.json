@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "skillVersion": "da7d35e5bbcb056bcfe033a1fe981f2b2e9843bc7f2c3f07f7f81294cb6a91f6",
+  "subject": "cdierkens/pokedojo#578 send Draft Ready email when weekly newsletter draft is saved",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2026-12-23-newsletter-approval-notification.md and spec docs/specs/2026-12-23-newsletter-approval-notification.md are active and were approved by the user in-session."
+    },
+    {
+      "id": "plan-and-spec-checkers",
+      "status": "pass",
+      "evidence": "User approved the plan and spec directly in session; no separate challenge-artifact report was recorded for this branch."
+    },
+    {
+      "id": "tests-first",
+      "status": "pass",
+      "evidence": "Initial RED runs: packages/db newsletter-schema.test.ts failed 2 tests (valid approvalNotifiedAt decoded as undefined and malformed values accepted); packages/email draft-ready.test.tsx failed 2 tests because renderDraftReadyEmail did not exist; ingest suites failed because notify.ts was missing and the transform handler wiring assertion failed."
+    },
+    {
+      "id": "tests-pass",
+      "status": "pass",
+      "evidence": "Targeted green runs: packages/db newsletter-schema.test.ts 7 tests passed; packages/email 12 tests passed across 5 files; ingest sink/notify/transformer-runner/transform-handler suites 35 tests passed across 4 files."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "pnpm lint passed 9 tasks; pnpm typecheck passed 11 tasks; pnpm test passed 11 tasks (ingest 125 files / 1180 tests, web 82 files / 696 tests, email 5 files / 12 tests, plus all other workspace packages)."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "Changes are limited to the spec touchpoints: db schema/test, email template/renderer/exports/tests, ingest notifier/sink/pipeline/runner/types/handler/tests, ingest package dependency, lockfile, and apps/ingest tsconfig jsx needed to compile the @pokedojo/email TSX source. Optional notifier arguments preserve legacy callers in apps/ingest/src/index.ts. No web, infra, or unrelated files changed."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "apps/ingest/tsconfig.json adds jsx: react-jsx because the ingest package now imports the @pokedojo/email package root, which re-exports TSX templates.",
+      "impact": "low",
+      "validation": "apps/ingest typecheck passes under NodeNext with @pokedojo/email linked."
+    },
+    {
+      "text": "Plan and spec were directly approved by the user in session; separate challenge-artifact reports were not generated before implementation.",
+      "impact": "low",
+      "validation": "User approved the design, spec, and two-ticket breakdown in session; both docs are committed on the branch."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Targeted RED/GREEN runs, full workspace lint, typecheck, and test passed on the branch with real Firestore-free mocks and fake MailerSend clients; no production send or infra rollout is part of ticket #578.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "implement-ticket.tests_failed_before": 5,
+    "implement-ticket.tests_passed": 54,
+    "implement-ticket.files_changed": 19,
+    "implement-ticket.fix_round": 0,
+    "implement-ticket.confidence": 95,
+    "implement-ticket.audits_missing": 0
+  }
+}
