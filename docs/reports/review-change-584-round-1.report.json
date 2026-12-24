@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "subject": "cdierkens/pokedojo#584 feat/deck-builder-condensed-layout @ cc2cae7abe87069f9cc488884683bf00895e9d86",
+  "outcome": "fail",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Reviewed commit cc2cae7abe87069f9cc488884683bf00895e9d86 against origin/main bd64f1d2. git diff origin/main..cc2cae7a touches only BuilderResultList.tsx, workshop-deck-route-component.test.tsx, and toolbelt.workshop.$deckId._index.tsx. During review the branch advanced to 8f00e9a3df521ee9d0f7e56527f7dea67b768ecd ('fix(workshop): polish mobile builder spacing and deck rows'), whose parent is cc2cae7a; its diff only moves the builder bottom padding to the TabPanel wrapper and wraps BuilderDecklist rows. Findings are adjudicated against the reviewed SHA cc2cae7a; F2 is already fixed on 8f00e9a3."
+    },
+    {
+      "id": "working-tree-clean",
+      "status": "pass",
+      "evidence": "Worktree was clean at cc2cae7a and clean again at 8f00e9a3 after the concurrent follow-up commit; only the untracked round-1 report was written by this review."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh general subagents ran independently on the committed diff and full surrounding files, plan, spec, and PR #583 prior reports: behavior and plan conformance (2 findings), architecture and maintainability (4 findings), tests and edge cases (5 findings), and security and data safety (0 findings)."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "A separate fresh judge received the diff, plan/spec, prior #583 reports, all four lens reports, and the 8f00e9a3 follow-up diff. It merged 11 raw findings into 8 unique findings (3 duplicate pairs), rejected 1, accepted 7 (2 medium/fix, 5 low/fix), and returned revise at confidence 88 with no missing audits or escalations."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected L3-F3 (BuilderResultList.tsx:20-21 `result.card.image ?? fallback` mishandles empty-string image): no reachable trigger because resolveCardImage in packages/db/src/queries/card-search-firestore.ts:300 normalizes stored empty strings to null before CardFunctionSearch maps card.image; CardFace used truthiness only defensively. Merged duplicates: L1-F1+L2-F4 -> F1; L1-F2+L3-F1 -> F3; L2-F3+L3-F5 -> F5."
+    },
+    {
+      "id": "concern-behavior",
+      "status": "fail",
+      "evidence": "Accepted F1 (compact rows drop CardFace, card link, and zoom/full-card-text inspection, drifting from active spec docs/specs/2026-12-23-deck-builder.md:110,206 and plan docs/plans/2026-12-23-deck-builder.md:65 without a spec/plan update) and F2 (at cc2cae7a the ~65px fixed bottom bar covered the bottom ~17px of Save deck because only the grid had pb-20 and the page bottom had 48px padding; fixed by follow-up 8f00e9a3)."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "fail",
+      "evidence": "Accepted F5 (two buttons named Close in the mobile deck sheet: Dialog header X and route footer Close) and F6 (BuilderDecklist mounted twice with identical props; hidden desktop copy stays mounted on mobile and open dialog adds a second copy), both low impact. No boundary, layering, or state-sharing defect; both BuilderDecklist instances share draft state through onChange."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "Accepted F3 (new mobile sheet test never asserts sheet deck contents, bottom-bar count, or edit wiring and passes with an empty dialog body), F4 (Playwright workshop suite runs only Desktop Chrome 1280x720; no mobile/responsive visibility, padding, or overlap coverage), and F7 (compact-row thumbnail/type line/rarity/playRate/printing identity branches have no assertions). Targeted Vitest at cc2cae7a and 8f00e9a3: 2 files / 38 tests pass; web typecheck pass; direct eslint clean; pnpm lint 9/9 cached (lens evidence). Playwright E2E 13/13 from PR body was not independently rerun."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "pass",
+      "evidence": "No input handling, permission, secret, XSS, or data-integrity changes. No dangerous sinks; image sources stay constrained to cardImageUrlFromRef or card.image; action schema, save payload, dirty comparison, and add/remove logic unchanged; duplicate BuilderDecklist has no ids/form inputs and shares draft state; modal unmounts when closed."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Disposition: fix. Compact result rows drop CardFace and every card-detail/link affordance, drifting from the active spec and plan without a spec/plan update. Users can no longer read ability/attack/effect text or open a zoom preview from results, especially in Function mode where matching is based on card effects.",
+      "evidence": "At cc2cae7a BuilderResultList.tsx:28-33 renders only a decorative 40x56 Image (alt=\"\") plus a non-interactive span for the name; the prior <CardFace card={result.card} zoomOnHover /> and its focusable Zoom trigger were removed. Active spec docs/specs/2026-12-23-deck-builder.md:110 says 'Printing rows render CardFace', :206 test 19 says 'CardFace/card link renders', and plan docs/plans/2026-12-23-deck-builder.md:65 says 'card image/face, name, live set code, collector, rarity, Add'. PR #584 adds no spec/plan change. Follow-up 8f00e9a3 does not address this.",
+      "location": "apps/web/app/features/workshop/builder/BuilderResultList.tsx:20-55; docs/specs/2026-12-23-deck-builder.md:110,206; docs/plans/2026-12-23-deck-builder.md:65"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Disposition: fix. At reviewed SHA cc2cae7a, the fixed mobile bottom bar (~65px, z-40) covers the bottom ~17px of the Save deck button at the end of the Build page and intercepts taps there. Already fixed by follow-up commit 8f00e9a3 on current branch HEAD.",
+      "evidence": "Route container at cc2cae7a:640 uses px-6 py-12, giving 48px bottom padding. The bar at :722-729 is fixed inset-x-0 bottom-0 z-40 border-t px-4 py-3; height is py-3 (24px) + md Button h-10 (40px) + 1px border = 65px. The only pb-20 is on the builder grid at :690, followed by DeckReadinessSummary, notes, archetype, and Save deck at :826-830 inside the same wrapper, so page-end clearance is only 48px and 17px of the 40px Save button sits under the bar. Follow-up 8f00e9a3 moves pb-28 lg:pb-0 onto the Build TabPanel wrapper conditional on builder mode and removes pb-20 from the grid, giving 112px plus 48px clearance.",
+      "location": "apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:640,669,690,722-729,826-830 (at cc2cae7a); fixed at 8f00e9a3df521ee9d0f7e56527f7dea67b768ecd"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "Disposition: fix. The new mobile deck sheet route test passes for the wrong reasons: it never asserts the sheet contains the seeded deck row or that edits from the sheet update draft state/count, and an empty dialog body, broken edit wiring, or removed footer Close would still pass.",
+      "evidence": "workshop-deck-route-component.test.tsx:157-167 asserts only that some text matches /1\\/60 cards/ (satisfied by the page header summary), clicks View deck, finds a dialog named Decklist and any Decklist heading (satisfied by the Dialog title alone), then clicks closeButtons[closeButtons.length - 1] among all buttons named Close. It never uses within(dialog), never asserts Slowking/SCR 58 content, never asserts the bottom-bar count, and never edits from the sheet. jsdom does not evaluate Tailwind classes, so lg:hidden/hidden/lg:block visibility cannot be observed by this test. Not addressed by 8f00e9a3.",
+      "location": "apps/web/app/features/workshop/workshop-deck-route-component.test.tsx:157-167 (at cc2cae7a); apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:714-746"
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "summary": "Disposition: fix. Playwright runs the workshop E2E suite only at Desktop Chrome 1280x720; no test covers the mobile View deck bar/sheet, responsive visibility classes, or bottom padding/overlap, so removing lg:hidden, hidden, lg:block, or the bottom padding leaves CI green.",
+      "evidence": "apps/web/playwright.config.ts:10-20 defines only a workshop project using devices['Desktop Chrome'] with no viewport override; apps/web/tests/e2e/workshop.spec.ts has no mobile viewport or responsive assertions. The F2 overlap shipped at cc2cae7a without any E2E failure.",
+      "location": "apps/web/playwright.config.ts:10-20; apps/web/tests/e2e/workshop.spec.ts"
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "summary": "Disposition: fix. The mobile deck sheet exposes two buttons with the same accessible name Close: the Dialog header X button and the custom footer Close button. That creates a redundant tab stop and ambiguous role queries, which the new test works around by clicking the last DOM match.",
+      "evidence": "packages/ui/src/components/Dialog.tsx:53 renders a header Button with aria-label='Close'. Route:730-735 passes a footer Button with text 'Close'. Test:164-165 uses getAllByRole('button', { name: 'Close' }) and clicks closeButtons[closeButtons.length - 1]. Not addressed by 8f00e9a3.",
+      "location": "apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:730-735 (at cc2cae7a); packages/ui/src/components/Dialog.tsx:53; apps/web/app/features/workshop/workshop-deck-route-component.test.tsx:164-165"
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "summary": "Disposition: fix. BuilderDecklist is rendered twice with identical props: a hidden lg:block desktop wrapper stays mounted on mobile, and opening the sheet mounts a second interactive copy in the Dialog. No current visible defect; cost is duplicate DOM/render work on mobile and two prop wirings to keep in sync.",
+      "evidence": "Route:714-720 renders BuilderDecklist inside a hidden lg:block wrapper; route:741-745 renders a second BuilderDecklist in Dialog with the same copyText, decklist, and onChange. The hidden copy is display:none (not exposed to the accessibility tree), and react-aria does not render dialog content while closed, so mobile-with-sheet-open is the only double-mounted state. Not addressed by 8f00e9a3.",
+      "location": "apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:714-720,741-745 (at cc2cae7a)"
+    },
+    {
+      "id": "F7",
+      "severity": "low",
+      "summary": "Disposition: fix. The new compact-row display branches have no assertions: deleting the thumbnail, type line, rarity, playRate badge, or printing identity badge would leave existing tests green. Narrower than the lens stated: existing tests do cover Add disabled at the copy limit, unsupported collector number, basic Energy exemption, unknown category, and BuilderDecklist's ASC 264 line.",
+      "evidence": "BuilderResultList.tsx:20-55 adds imageUrl/thumbnail, typeLine, rarity span, playRate span, and printing badge. builder-components.test.tsx:81-155 asserts only Add enable/disable and disabled reasons plus BuilderDecklist rows; it never asserts an img src/thumbnail, type line, rarity, playRate text, or the missing set code / missing collector number reason strings in BuilderResultList.",
+      "location": "apps/web/app/features/workshop/builder/BuilderResultList.tsx:20-55; apps/web/app/features/workshop/builder/builder-components.test.tsx:81-155"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The active spec and plan are the behavior baseline, and PR #584's dev-feedback changes are intentional but undocumented deltas.",
+      "impact": "medium",
+      "validation": "PR body lists compact result rows and mobile sheet; no spec/plan update in the diff; active spec:110,206 and plan:65 still require CardFace/card link; plan challenge round 6 pass/90 and spec challenge round 7 pass/proceed exist for the base plan/spec."
+    },
+    {
+      "text": "Follow-up commit 8f00e9a3 is out of reviewed scope but its diff was inspected to note resolution of F2.",
+      "impact": "low",
+      "validation": "git show 8f00e9a3 confirms pb-28 lg:pb-0 moved to the TabPanel wrapper conditional on builder mode, grid pb-20 removed, and BuilderDecklist row classes changed to flex-wrap/min-w-28/ml-auto."
+    }
+  ],
+  "openQuestions": [
+    "Should compact result rows keep a compact inspect affordance (hover/focus preview or card link) to satisfy the active spec, or should the spec and plan be amended to accept thumbnail-only rows and the loss of zoom? (F1)",
+    "Is #584 intended to ship without spec/plan coverage for the mobile bottom bar/deck sheet and compact rows, or should the spec delta be written before verify-change?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Verified against git diff origin/main..cc2cae7a, full route and test files at cc2cae7a, BuilderResultList, Dialog.tsx, Playwright config, spec/plan lines, and the 8f00e9a3 diff. Targeted Vitest (2 files/38 tests), web typecheck, direct eslint, and pnpm lint (9/9 cached) are lens evidence; Playwright E2E 13/13 claimed in the PR body was not rerun. F2 overlap and F1 spec drift were verified statically from Tailwind classes, primitive sizes, and spec text rather than browser measurement. Residual risks: Workshop E2E not rerun locally; no spec/plan update accompanies PR #584 so verify-change checks against stale CardFace/card-link criteria; jsdom does not guard responsive visibility/spacing; 8f00e9a3 changes BuilderDecklist row wrapping outside the reviewed SHA without new tests. Confidence would rise with a mobile-viewport Playwright test (View deck bar/sheet, Save clearance, responsive hiding), a dialog-scoped route test asserting seeded deck row and edit-in-sheet state updates, resolution of F1 with human sign-off, and rerunning targeted tests plus Workshop E2E at current branch HEAD.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "F1 is behavior/scope drift from the approved spec and plan (CardFace and card link removed from result rows, no spec/plan update). Resolving it either restores the inspect affordance or requires human approval to amend the spec/plan and accept thumbnail-only rows with no zoom/full card text.",
+      "PR #584 introduces mobile bar/sheet and compact row behavior with no spec/plan delta; verify-change should not proceed on stale acceptance criteria without a decision."
+    ]
+  },
+  "metrics": {
+    "review.round": 1,
+    "review.lenses": 4,
+    "review.findings_reported": 8,
+    "review.lens_findings_raw": 11,
+    "review.duplicates_merged": 3,
+    "review.findings_accepted": 7,
+    "review.findings_rejected": 1,
+    "review.confidence": 88,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}
