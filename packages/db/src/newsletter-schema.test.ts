@@ -76,4 +76,28 @@ describe("NewsletterEditionDocSchema", () => {
       expect(exit._tag).toBe("Failure");
     }
   });
+
+  it("decodes a valid ISO approvalNotifiedAt timestamp", async () => {
+    const result = await Effect.runPromise(
+      Schema.decodeUnknown(NewsletterEditionDocSchema)({
+        ...baseEdition,
+        approvalNotifiedAt: "2026-12-24T14:05:00.000Z",
+      }),
+    );
+    expect(result.approvalNotifiedAt).toBe("2026-12-24T14:05:00.000Z");
+  });
+
+  it("rejects malformed approvalNotifiedAt values", async () => {
+    for (const approvalNotifiedAt of [
+      "2026-12-24",
+      "not-a-date",
+      "2026-12-24T14:05:00",
+      "2026-02-30T05:00:00.000Z",
+    ]) {
+      const exit = await Effect.runPromiseExit(
+        Schema.decodeUnknown(NewsletterEditionDocSchema)({ ...baseEdition, approvalNotifiedAt }),
+      );
+      expect(exit._tag).toBe("Failure");
+    }
+  });
 });

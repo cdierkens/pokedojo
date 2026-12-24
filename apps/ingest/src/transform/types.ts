@@ -4,6 +4,7 @@ import type { Schema } from "effect";
 import type { RawItemRow } from "../bigquery/schema.js";
 import type { GeminiServiceApi } from "../summarize/gemini.js";
 import type { PassExecutionError, SinkWriteError } from "./errors.js";
+import type { DraftApprovalNotificationError } from "./newsletter/notify.js";
 
 // ---------------------------------------------------------------------------
 // Pass
@@ -124,7 +125,7 @@ export interface PipelineSink {
   readonly write: (
     outputs: readonly unknown[],
     ctx: SinkContext,
-  ) => Effect.Effect<SinkResult, SinkWriteError>;
+  ) => Effect.Effect<SinkResult, DraftApprovalNotificationError | SinkWriteError>;
 }
 
 // ---------------------------------------------------------------------------

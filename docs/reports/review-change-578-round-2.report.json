@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "642d490ca30fb6a0630a09414efee41c7e6582fd47eae1198621616bdf419767",
+  "subject": "cdierkens/pokedojo#578 feat/newsletter-approval-notification round-2 multi-lens @ 88a8285f73ba2126d27c32a368ecb08c756f4c78",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Round-2 review ran against clean worktree HEAD 88a8285f73ba2126d27c32a368ecb08c756f4c78 matching PR #580 headRefOid; fix commit 59dbfb2799ad65f84fef2c4966b93abb7e7616f3 was independently verified and full checks re-ran."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Five fresh-context lenses ran: behavior and plan conformance, architecture and maintainability, tests and edge cases, security and data safety, and data compatibility/deployment sequencing."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Separate judge merged duplicates, accepted F1-F7 (F1-F6 code/test fixes, F7 release sequencing), set confidence 82/100, and returned verdict pass with no block/escalate findings and no missing audits. Fresh verification pass on fix commit returned pass confidence 92/100."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected one deployment-lens finding: Pulumi.dev.yaml lacks encrypted mailerSendApiKey/mailerSendFromEmail, which belongs to unimplemented follow-up #579 and is absent from this diff; tracked there."
+    },
+    {
+      "id": "concern-behavior",
+      "status": "pass",
+      "evidence": "F1 fixed: sink uses shared strict ISO validator and fails explicitly on malformed stored sections. F2 fixed: notifier.enabled gate prevents disabled notifier marking approvalNotifiedAt. F3 fixed: approvalNotificationEligible marker keeps manual curate drafts silent while scheduled retries notify."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "pass",
+      "evidence": "F4 fixed: handleTransformError logs cause tag, statusCode, message, retryAfter plus structured annotations. F5 fixed: exported env layer factories tested with explicit env maps; source wiring check now targets Effect.provide calls."
+    },
+    {
+      "id": "concern-tests",
+      "status": "pass",
+      "evidence": "F6 fixed with ISO timestamp assertions; added tests for schema-rejected parseable markers, malformed sections, disabled notifier marker suppression, manual curate draft silence, env config layers, and provider cause logging."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "pass",
+      "evidence": "No secrets committed; malformed markers re-attempt notification; malformed sections fail closed as SinkWriteError; disabled/manual paths do not write approvalNotifiedAt; accepted duplicate window remains documented."
+    },
+    {
+      "id": "concern-deployment",
+      "status": "pass",
+      "evidence": "F7 remains a release sequencing gate: CI auto-deploys ingest on main, so #579 env/secrets and encrypted Pulumi.dev.yaml values must land with or before #578. Recorded in PR body and assumption below."
+    },
+    {
+      "id": "emulator-smoke",
+      "status": "pass",
+      "evidence": "Real Firestore emulator smoke passed: first sink write failed provider notification leaving draft stored with no marker; retry succeeded once using stored 1-section/1-story counts, set valid ISO approvalNotifiedAt, and skipped third write; manual draft without eligibility marker stayed unnotified; test docs cleaned up."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "After fixes: pnpm lint (9 tasks), pnpm typecheck (11 tasks), pnpm test (11 tasks; ingest 125 files / 1188 tests, web 82 files / 696 tests), and pnpm --filter @pokedojo/ingest build all passed."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Disposition: fix (resolved in 59dbfb27). Sink used Date.parse for approvalNotifiedAt and silently zeroed malformed sections.",
+      "evidence": "sink.ts now uses exported isValidNewsletterIsoDateTime from @pokedojo/db; approvalEditionFromStored returns undefined on malformed sections and sink fails SinkWriteError; tests cover schema-rejected parseable markers and malformed sections.",
+      "location": "apps/ingest/src/transform/newsletter/sink.ts, packages/db/src/newsletter-schema.ts"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Disposition: fix (resolved in 59dbfb27). No-op notifier still allowed marker write and false notified state.",
+      "evidence": "DraftApprovalNotifierService has enabled boolean; DisabledDraftApprovalNotifier has enabled false; sink gates notify and marker on notifier.enabled; disabled-notifier test asserts approvalNotifiedAt stays absent.",
+      "location": "apps/ingest/src/transform/newsletter/notify.ts, sink.ts"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "Disposition: fix (resolved in 59dbfb27). Manual curate-newsletter draft for same edition id could be emailed by scheduled sink.",
+      "evidence": "Sink writes approvalNotificationEligible: true on scheduled draft creation and only treats existing docs with that marker as pending; manual curate draft test and emulator smoke confirm silence.",
+      "location": "apps/ingest/src/transform/newsletter/sink.ts"
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "summary": "Disposition: fix (resolved in 59dbfb27). Handler dropped typed provider cause from logs.",
+      "evidence": "handleTransformError logs causeTag, causeStatusCode, causeMessage, causeRetryAfter in message and annotations; logger capture test asserts MailerSendApiError and statusCode=503.",
+      "location": "apps/ingest/src/handlers/transform.ts"
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "summary": "Disposition: fix (resolved in 59dbfb27). Handler wiring/env tests were source-string checks only.",
+      "evidence": "Added exported createMailerSendConfigLayer/createApprovalRecipientLayer with explicit env map tests; wiring assertion now requires exact Effect.provide calls.",
+      "location": "apps/ingest/src/handlers/transform.ts, apps/ingest/src/handlers/__tests__/transform.test.ts"
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "summary": "Disposition: fix (resolved in 59dbfb27). Sink tests asserted only non-empty marker strings, not valid ISO timestamps.",
+      "evidence": "Added expectIsoTimestamp helper checking canonical ISO pattern and toISOString equality across retry, mixed-batch, malformed-marker, and old-draft tests.",
+      "location": "apps/ingest/src/transform/newsletter/__tests__/sink.test.ts"
+    },
+    {
+      "id": "F7",
+      "severity": "medium",
+      "summary": "Disposition: fix release sequencing (no code change in diff). Merging #578 auto-deploys ingest without MailerSend/approval env until #579 provisions infra.",
+      "evidence": "CI deploy-ingest runs on main push; infra/ingest.ts lacks the three env values; #579 owns them and has Pulumi secret provisioning gate. PR body records merge ordering.",
+      "location": ".github/workflows/ci.yml, infra/ingest.ts, apps/ingest/src/handlers/transform.ts"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Release gate: #579 env wiring plus encrypted mailerSendApiKey/mailerSendFromEmail and alertEmail values in Pulumi must be provisioned and deployed with or before merging #578 to main.",
+      "impact": "high",
+      "validation": "Documented in PR #580 body; #579 remains the linked infra ticket; do not merge #578 until this is satisfied."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Five fresh lens reviews, separate judge pass, fresh verification of fix commit, 43 targeted ingest tests, full workspace lint/typecheck/test (ingest 125 files / 1188 tests, web 82 files / 696 tests), ingest build, and real Firestore emulator smoke all passed. Remaining risk is release sequencing only.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "review.round": 2,
+    "review.lenses": 5,
+    "review.findings_reported": 7,
+    "review.findings_accepted": 7,
+    "review.findings_rejected": 1,
+    "review.confidence": 92,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}

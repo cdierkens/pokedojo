@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "642d490ca30fb6a0630a09414efee41c7e6582fd47eae1198621616bdf419767",
+  "subject": "cdierkens/pokedojo#578 feat/newsletter-approval-notification",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Reviewed branch feat/newsletter-approval-notification at d35f046f5e2fb2469569aa783d2c4b6ddc1da3a5 against origin/main 41c38245; follow-up fixes committed at e56df04e91f7bd8f0f4d77c80ab4280b035f528b and full checks re-run on clean worktree."
+    },
+    {
+      "id": "working-tree-clean",
+      "status": "pass",
+      "evidence": "git status --porcelain --untracked-files=all was empty before review and after fix commit before this report."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Fresh review covered spec and plan conformance, Effect code quality, test coverage, error/schema break-it paths, real Firestore document compatibility, ticket trace, and deployment sequencing."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Fresh general subagent reviewed the diff independently and returned no Critical findings, four Important findings (three code/test fixes plus one release-sequencing note), and two minor code/test findings. All code findings were fixed in e56df04e."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No findings rejected. One candidate (non-transactional marker update duplicate window) was confirmed as an accepted spec risk, not a defect."
+    },
+    {
+      "id": "concern-behavior",
+      "status": "pass",
+      "evidence": "All ticket #578 acceptance criteria covered; handler failure now logs structured tag/kind/editionId/message and returns HTTP 500 with details; retry counts come from the stored draft edition."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "pass",
+      "evidence": "Notifier is required on newsletter sink/pipeline; NewsletterSinkLive now requires DraftApprovalNotifier; legacy manual CLI call sites pass explicit NoopDraftApprovalNotifier."
+    },
+    {
+      "id": "concern-tests",
+      "status": "pass",
+      "evidence": "Added runtime handler mapping test and retry stored-counts/malformed-marker sink tests; targeted ingest suites 37 tests and full ingest 125 files / 1182 tests pass."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "pass",
+      "evidence": "No new secrets committed, config read via Effect layers, malformed approvalNotifiedAt re-attempts notification, marker writes are typed SinkWriteError, and accepted duplicate window is documented."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Disposition: fix (resolved in e56df04e). Transform catchAll returned 500 without an ERROR log and dropped tag/kind/editionId details for DraftApprovalNotificationError.",
+      "evidence": "Added handleTransformError with Effect.logError annotateLogs(tag, kind, editionId) and response details; runtime test asserts HTTP 500 JSON.",
+      "location": "apps/ingest/src/handlers/transform.ts"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Disposition: fix (resolved in e56df04e). Optional notifier and notifier-less NewsletterSinkLive allowed silent skip of Draft Ready email.",
+      "evidence": "Made notifier required in sink/pipeline, made NewsletterSinkLive require DraftApprovalNotifier, added explicit NoopDraftApprovalNotifier for legacy/manual index.ts callers.",
+      "location": "apps/ingest/src/transform/newsletter/sink.ts, pipeline.ts, apps/ingest/src/index.ts"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "Disposition: fix (resolved in e56df04e). Handler failure mapping was tested only by source-string assertions.",
+      "evidence": "Added runtime handleTransformError test asserting status 500 and body { editionId, error, kind, tag } for DraftApprovalNotificationError.",
+      "location": "apps/ingest/src/handlers/__tests__/transform.test.ts"
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "summary": "Disposition: fix (resolved in e56df04e). Retry notification used regenerated edition counts instead of stored draft sections.",
+      "evidence": "Existing draft path now builds DraftApprovalEdition from stored document sections; retry test feeds a different second-run edition and asserts the email uses stored counts.",
+      "location": "apps/ingest/src/transform/newsletter/sink.ts"
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "summary": "Disposition: fix (resolved in e56df04e). Raw marker check treated malformed values inconsistently.",
+      "evidence": "Only parseable non-empty approvalNotifiedAt suppresses notification; malformed marker test asserts re-attempt and valid marker overwrite.",
+      "location": "apps/ingest/src/transform/newsletter/sink.ts"
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "summary": "Disposition: fix (resolved in e56df04e). Unused onNotify helper option in sink test.",
+      "evidence": "Removed from makeFakeNotifier.",
+      "location": "apps/ingest/src/transform/newsletter/__tests__/sink.test.ts"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Merge and deploy sequencing: CI auto-deploys pokedojo-ingest on merge to main, so #579 env wiring (or manual Pulumi secrets/env) must land with or before #578 to avoid Thursday draft runs failing config and retrying LLM passes.",
+      "impact": "high",
+      "validation": "Recorded in PR body; #579 remains linked as the follow-up infra ticket blocked by #578."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh subagent review of diff and spec/ticket, targeted 37-test ingest suite, full pnpm lint/typecheck/test (ingest 125 files / 1182 tests, web 82 files / 696 tests), and ingest build all pass after fixes. Residual risk is deployment ordering only, tracked in PR body.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "review.round": 1,
+    "review.lenses": 6,
+    "review.findings_reported": 6,
+    "review.findings_accepted": 6,
+    "review.findings_rejected": 0,
+    "review.confidence": 92,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}

@@ -13,5 +13,10 @@ export {
   newsletterSubject,
 } from "./newsletter-batch.js";
 export type { NewsletterBulkMessage } from "./newsletter-batch.js";
-export { renderEditionEmail } from "./render.js";
+export { renderDraftReadyEmail, type RenderedDraftReadyEmail, renderEditionEmail } from "./render.js";
+export {
+  DraftReadyEmail,
+  type DraftReadyEmailProps,
+  draftReadySubject,
+} from "./templates/draft-ready.js";
 export { NewsletterEditionEmail } from "./templates/newsletter-edition.js";

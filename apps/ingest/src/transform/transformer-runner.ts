@@ -14,6 +14,7 @@ import type { BigQueryReadError } from "../bigquery/errors.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 import type { GeminiServiceApi } from "../summarize/gemini.js";
 import type { PassExecutionError, SinkWriteError, WatermarkError } from "./errors.js";
+import type { DraftApprovalNotificationError } from "./newsletter/notify.js";
 import type { Pipeline, PipelineParams, PipelineRunResult, TransformerRun } from "./types.js";
 
 import { runPipeline } from "./runner.js";
@@ -52,7 +53,14 @@ export const TransformerLLM = Context.GenericTag<TransformerLLM>(
 export interface TransformerRunner {
   readonly run: (
     options: TransformerRunOptions,
-  ) => Effect.Effect<TransformerRunResult, BigQueryReadError | PassExecutionError | SinkWriteError | WatermarkError>;
+  ) => Effect.Effect<
+    TransformerRunResult,
+    | BigQueryReadError
+    | DraftApprovalNotificationError
+    | PassExecutionError
+    | SinkWriteError
+    | WatermarkError
+  >;
 }
 
 // ---------------------------------------------------------------------------

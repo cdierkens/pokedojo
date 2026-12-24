@@ -23,7 +23,11 @@ export { VertexAiService } from './llm/vertex.js';
 export type { VertexModel } from './llm/vertex.js';
 
 export type { NewsletterEditionDoc } from './newsletter-schema.js';
-export { NewsletterEditionDocSchema, NewsletterPublishedAtSchema } from './newsletter-schema.js';
+export {
+  isValidNewsletterIsoDateTime,
+  NewsletterEditionDocSchema,
+  NewsletterPublishedAtSchema,
+} from './newsletter-schema.js';
 export type { HighlightVerb } from './newsletter-verb.js';
 export { highlightVerb } from './newsletter-verb.js';
 export { ArchetypeProfileQueriesLayer, ArchetypeProfileQueriesLive } from './queries/archetype-profiles-firestore.js';

@@ -17,6 +17,7 @@ import { GeminiService, GeminiServiceLive } from "./summarize/gemini.js";
 import { parseDecklistsFromTranscript, toPassContextDecklists } from "./transform/decision-trainer/decklist-parser.js";
 import { decisionTrainerPipeline } from "./transform/decision-trainer/pipeline.js";
 import { PassExecutionError } from "./transform/errors.js";
+import { DisabledDraftApprovalNotifier } from "./transform/newsletter/notify.js";
 import { createNewsletterPipeline } from "./transform/newsletter/pipeline.js";
 import { runPipeline } from "./transform/runner.js";
 import { YouTubeService, YouTubeServiceLive } from "./youtube.js";
@@ -398,7 +399,7 @@ program
       const result = yield* runPipeline({
         ctx,
         input: rawItems,
-        passes: createNewsletterPipeline(undefined!).passes, // sink handled separately
+        passes: createNewsletterPipeline(undefined!, DisabledDraftApprovalNotifier).passes, // sink handled separately
         startFromPass: 0,
         writeToBQ: (_table, _rows) => Effect.succeed(undefined),
       });
@@ -440,7 +441,7 @@ program
           try: () => import("@pokedojo/db").then(m => ({ getDb: m.getDb })),
         });
         const db = getDb();
-        const sink = createNewsletterPipeline(db).sink!;
+        const sink = createNewsletterPipeline(db, DisabledDraftApprovalNotifier).sink!;
         const sinkResult = yield* sink.write(result.outputs, {
           params: {},
           pipelineName: "newsletter",

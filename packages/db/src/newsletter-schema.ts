@@ -32,7 +32,7 @@ const SectionSchema = S.Struct({
 
 const ISO_DATE_TIME_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 
-function isValidIsoDateTime(value: string): boolean {
+export function isValidNewsletterIsoDateTime(value: string): boolean {
   const match = ISO_DATE_TIME_PATTERN.exec(value);
   if (match === null) return false;
   const [, year = "", month = "", day = "", hour = "", minute = "", second = "", zone = ""] = match;
@@ -50,11 +50,14 @@ function isValidIsoDateTime(value: string): boolean {
   return !Number.isNaN(Date.parse(value));
 }
 
-export const NewsletterPublishedAtSchema = S.String.pipe(S.filter(isValidIsoDateTime));
+export const NewsletterPublishedAtSchema = S.String.pipe(
+  S.filter(isValidNewsletterIsoDateTime),
+);
 
 // --- Main schema ---
 
 export const NewsletterEditionDocSchema = S.Struct({
+  approvalNotifiedAt: S.optional(NewsletterPublishedAtSchema),
   createdAt: S.optional(S.String),
   generatedAt: S.String,
   id: S.String,
