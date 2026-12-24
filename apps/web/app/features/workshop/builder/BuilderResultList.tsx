@@ -81,7 +81,7 @@ export function BuilderResultList({ draftDecklist, onAdd, results }: BuilderResu
             </div>
             {expandedId === result.cardId ? (
               <div className="mt-3 border-t border-border/50 pt-3">
-                <CardFace card={result.card} zoomOnHover />
+                <CardFace card={{ ...result.card, image: imageUrl }} zoomOnHover />
               </div>
             ) : null}
           </li>
