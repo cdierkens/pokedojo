@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "f6ff2c6f69520038a152cf061b8243ec2414869c",
+  "subject": "docs/specs/2026-12-23-deck-builder.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Re-read the full revised spec and active plan docs/plans/2026-12-23-deck-builder.md plus ticket #125 and round-6 plan report. Every slice traces: Build/Track tabs, URL ?tab=track and game back link (spec 17, 118-121; plan 23-48); in-memory draft, normalized baseline, visible-editor save payload and three-action guard (spec 107, 115, 119, 194-195; plan 52-56); Cards/Function printing search, shared filters and regulation-mark extension (spec 88-93, 99-100, 108-110, 198; plan 61-67); basic Energy pool, listBasicEnergy, shared cache and includeBasicEnergy/unique defaults (spec 27-38, 62, 73-84; plan 71-84); paste dialog, Copy list and clipboard extraction (spec 112-114, 193; plan 88-90); advisory readiness and Deck Check legality note (spec 48, 113, 195; plan 94-95, 255-261); docs, rollback and stop points (spec 211-230; plan 229, 247, 264-266). Round-1 S1-F2 is resolved by the explicit deferred-to-deck-check legality note and tests; S1-F7 is resolved by extracting the clipboard helper, adding Copy list to BuilderDecklist/paste toolbar and test 21. Remaining defects are contract/test defects recorded in S2-F1..S2-F5, not dropped plan scope."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "Round-1 S1-F3 alternatives are removed: sectionForCategory now maps unknown/null to null with addPrinting returning unaddable (line 42); regulation-mark param values, labels and chip behavior are fixed (lines 56, 62-66); non-standard ruleset is explicitly invalid in the route (line 99); Cards mode explicitly ignores textFacets/p*/m/t/v (lines 89-90, 99); isExactLiteralMatch empty text returns false (line 51); both search modes use explicit submit only (line 108). Behavior choices trace to plan Decisions lines 139-163 or accept the additive search contracts. Residual ambiguity about filter-change submission is recorded as a concrete contract/test defect in S2-F5 rather than an unguided product choice."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "fail",
+      "evidence": "Most named files and exports exist and match repo shape: packages/logic decklist parser/serializer/equality, card-function types/facets/precedence, set-catalog SET_BY_TCGDEX_ID/lookup and releaseDate/liveCode fields, packages/db CardSearch/CardFunctionSearch/StandardCardPool prerequisites, apps/web facet codec/chips, DeckMetadataFields, DeckList clipboard helper, workshop deck/game routes, UI primitives, feature flags and runLoader. Three touchpoint defects remain: StandardCardPoolLive omits FirestoreClientLive and CardBuilderSearchLive singleton wiring is unspecified (S2-F1); derivePrintingIdentity callers lack a sectionType source/default (S2-F3); BuilderSearchPanel/BuilderResultList props have no draft copy-count path for the Add cap required by test 19 (S2-F4)."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "fail",
+      "evidence": "Round-1 shape gaps are largely resolved: CardSearchApiResponse now carries textFacetsParams as an encoded string (lines 101, 165; matches facet-params.ts facetsToParams/parseFacetParams); CardFunctionResult Cards mapping fields are specified (line 90); BuilderEntryInput.sectionType is consistently nullable (lines 40, 139); incrementPrinting has a result union with copy-limit/not-found (line 46); DeckMetadataValue and normalizeRulesetRef normalization are stated (lines 102-105); StandardCardPoolService and CardBuilderSearch shapes are present (lines 156-161). Remaining shape defects: addPrinting increments before cap and defines cap as 'at 4' instead of >= 4 before both insert and increment (S2-F2); derivePrintingIdentity sectionType is optional with no default while the round-trip needs a section header and line 82's sectionType source is undefined (S2-F3); explicit-submit-only conflicts with filter-change materialized submission (S2-F5); StandardCardPoolLive output shape is itself incomplete because the written pipe still requires FirestoreClient (S2-F1)."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "All 25 tests are numbered with explicit failure paths and retained coverage for basic Energy, printing identity, padded refs, helpers, readiness, literal matching, regulation-mark precedence/codec/chips, listBasicEnergy, shared pool TTL/default regression, Function names/prints modes, CardBuilderSearch Cards/Function modes, route envelopes, loader flag, metadata controls, tabs/dirty guard, paste/copy, fallback save, validation, E2E and precedence parity. Round-1 S1-F11 is fixed (test 1 no longer claims a false fail-before). Gaps remain: test 4/19 do not pin addPrinting at cap on an existing printing or pasted over-limit increment, and cap threshold is only stated as 'at 4' (S2-F2); no test specifies how BuilderResultList disables Add at 4 while its props lack copy-count data (S2-F4); test 20's filter-change assertion conflicts with the explicit-submit rule (S2-F5); no type-level or repeated-provide test pins StandardCardPoolLive/CardBuilderSearchLive singleton and entries-cache behavior (S2-F1)."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "All verification commands exist and match repo/CI: packages/logic name @pokedojo/logic with test script; packages/db test script; web package has test, test:coverage and test:e2e; root has lint, typecheck, test; scripts/with-firebase-emulators.sh exists and CI runs the emulator-wrapped workshop E2E and web coverage. Manual QA matches ticket #125. The route wire-format test and Function precedence E2E named in round 1 are present (tests 14, 20, 25)."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Docs updates cover docs/INDEX.md Deck Workshop feature row and Technical Specs table, additive notes to 2026-08-25-card-function-search-regulation-mark.md and 2026-09-18-card-search-v2.md without rewriting accepted bodies, unchanged 2026-09-27 precedence authority, plan remains active until release, no generated catalog or set-catalog run, and rollback plus stop points at spec 211-230."
+    },
+    {
+      "id": "spec-scope",
+      "status": "fail",
+      "evidence": "Scope boundaries against the plan are clear (Standard-only builder, no new page route, no schema migration, additive shared search changes), but mechanical scope remains unclear in the new defects: exact self-contained layer composition and cache ownership (S2-F1), when the copy cap blocks addPrinting and what 'at 4' means over pasted over-limit rows (S2-F2), sectionType default/round-trip anchor (S2-F3), Add cap disabled-state data flow (S2-F4), and whether filter clicks submit or only stage materialized state (S2-F5)."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "fail",
+      "evidence": "Open gaps still says 'None' at line 234 even though unresolved interface and interaction gaps remain: StandardCardPoolLive misses FirestoreClientLive and CardBuilderSearchLive memoization is unstated (lines 78, 90, 93); addPrinting cap order/threshold is unresolved (lines 45-46); sectionType has no default/source (lines 33-36, 82); result list lacks copy-count props required by test 19 (lines 108, 110, 191); explicit submit conflicts with filter materialized submission (lines 108, 192). These should be settled in the spec or routed back before implementation."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "docs/specs/2026-12-23-deck-builder.md has frontmatter title, status: draft, date: 2026-12-23; it is a new dated spec with only the round-1 report prior. docs/plans/2026-12-23-deck-builder.md remains status: active with plan challenge round 6 passed at confidence 90. This is a new round-2 report at the new path and does not edit the spec, plan, tracker, code, or earlier reports."
+    }
+  ],
+  "findings": [
+    {
+      "id": "S2-F1",
+      "severity": "high",
+      "summary": "StandardCardPoolLive is not fully wired: its written pipe omits FirestoreClientLive, so CardBuilderSearchLive retains an unresolved FirestoreClient requirement, and the entry-cache singleton claim for CardBuilderSearchLive is not backed by a memoization definition. Location: spec lines 78, 80, 90, 93. Trigger: implementing the layer formula exactly; CardSearchLayer and CardRepositoryLayer both require FirestoreClient (only CardSearchLive/CardRepositoryLive include FirestoreClientLive). Accepting this leaves StandardCardPoolLive and CardBuilderSearchLive unable to typecheck as `Layer.Layer<..., unknown, never>` or forces route code to provide an undocumented FirestoreClientLive layer; separately line 90 says CardBuilderSearchLive is a singleton so entries are process-shared, but line 93 only defines the pool singleton, so a plain Layer.effect rebuilds the service per provide and drops the entries cache. Fix direction: declare StandardCardPoolLive fully wired by adding Layer.provide(FirestoreClientLive) or by using CardSearchLive/CardRepositoryLive; state whether CardFunctionSearchLayer remains a test seam or how it obtains the pool; add module-level memoization for CardBuilderSearchLive (same pattern as makeCachedSearch) if the entries cache must survive per-request provides; add a `Layer.Layer<CardBuilderSearch, unknown, never>` assertion plus call-count tests for shared pool, repeated provides and entries TTL.",
+      "evidence": "docs/specs/2026-12-23-deck-builder.md:78,80,90,93; packages/db/src/queries/card-search-firestore.ts:310-318 (CardSearchLayer requires FirestoreClient; CardSearchLive provides FirestoreClientLive); packages/db/src/queries/card-repository-firestore.ts:381-391 (CardRepositoryLayer requires FirestoreClient; CardRepositoryLive provides FirestoreClientLive); packages/db/src/queries/card-function-search-live.ts:437-453 (cachedSearch memoization and final Layer.provide(FirestoreClientLive)); packages/db/src/queries/card-functions-firestore.ts (CardFunctionQueriesLayer provides FirestoreClientLive).",
+      "location": "docs/specs/2026-12-23-deck-builder.md lines 78, 80, 90, 93"
+    },
+    {
+      "id": "S2-F2",
+      "severity": "high",
+      "summary": "addPrinting checks the existing-entry match and increments before the 4-copy cap, and the cap rule says 'at 4' rather than at or above 4. Location: spec lines 45-46, with tests 4 and 23 at lines 176 and 195. Trigger: adding a printing already in the deck at 4 copies, or adding a second printing when two printings total 4, takes the match-and-increment branch and returns `incremented`; a pasted over-limit row at 5 can pass an `=== 4` check and increment further. Consequence: the plan's mandatory per-name 4-copy cap (plan lines 81, 84, 94) is bypassed, pasted over-limit lists can grow, and test 4 can pass using only a new printing while the existing-printing path remains broken. Fix direction: evaluate copyLimitForName(name) and copyCountForName(decklist, name) >= limit before both the increment and insert branches (except basic Energy), returning copy-limit with unchanged decklist for either path; state >= 4 and remove `not-found` from addPrinting's outcome union if it is never returned; add tests for addPrinting on an existing printing at 4, mixed-printing total at 4, pasted 5-copy over-limit increment, and basic Energy exemption.",
+      "evidence": "docs/specs/2026-12-23-deck-builder.md:45-46,176,195; docs/plans/2026-12-23-deck-builder.md:81,84,94; packages/types/src/decklist.ts DecklistEntry count/name/ref shape.",
+      "location": "docs/specs/2026-12-23-deck-builder.md lines 45-46"
+    },
+    {
+      "id": "S2-F3",
+      "severity": "medium",
+      "summary": "derivePrintingIdentity leaves sectionType optional with no default or caller source, although the serialize/parse round trip needs a section header, and Cards mode printing derivation is not defined. Location: spec lines 33-36, 82, 90, 136, 174. Trigger: implementing the helper and callers; test 2 calls derivePrintingIdentity without sectionType, line 82 passes an undefined `sectionType` in the CardFunctionSearch mapping, and line 90 says only 'printing info' for Cards mode. serializeDecklist emits section headers from sections and parseDecklist errors on card lines before a header, so an omitted or undefined section produces a parse error instead of addable for a valid numeric reference. Consequence: implementers must guess a synthetic section or risk making all printings unaddable, and Cards/Function printing metadata can diverge. Fix direction: pin one rule (require sectionType and pass `sectionForCategory(card.category) ?? \"Pokémon\"` from both search mappings, or document a fixed round-trip anchor section independent of the stored section), state that both search paths use derivePrintingIdentity plus setReleaseDateForSetId for printing metadata, and add tests with and without sectionType and a non-Pokémon category.",
+      "evidence": "docs/specs/2026-12-23-deck-builder.md:33-36,82,90,136,174; packages/logic/src/decklist/parser.ts:25-32,128-140 (section header required before card lines; CARD_LINE_RE); packages/logic/src/decklist/serialize.ts:14-44 (sections drive headers).",
+      "location": "docs/specs/2026-12-23-deck-builder.md lines 33-36, 82, 90"
+    },
+    {
+      "id": "S2-F4",
+      "severity": "medium",
+      "summary": "Test 19 requires the 4-copy cap to disable Add in search results, but BuilderSearchPanel/BuilderResultList have no draft copy-count input and only specify disabling Add for !printing.addable. Location: spec lines 108, 110, 111, 191. Trigger: implementing the result list; BuilderSearchPanel props are only `{ disabled?: boolean; onAdd }`, and BuilderResultList has no decklist/copy count/limit prop, while the disabled state requires copyCountForName/copyLimitForName or a parent-provided canAdd decision. Consequence: Add remains enabled at 4 copies or only reacts after a click returns copy-limit, so the stated UI behavior and label cannot be implemented as specified. Fix direction: define the Add cap data flow (pass draft copy counts or a copyLimitReached/canAdd callback through BuilderSearchPanel to BuilderResultList, or explicitly make the parent control disabled), specify behavior for an existing printing at 4, two printings of the same name and basic Energy exemption, and add component coverage for the disabled Add state.",
+      "evidence": "docs/specs/2026-12-23-deck-builder.md:108,110,111,191; docs/plans/2026-12-23-deck-builder.md:81; packages/logic/src/deck-builder helpers required by spec lines 44-46.",
+      "location": "docs/specs/2026-12-23-deck-builder.md lines 108, 110, 111, 191"
+    },
+    {
+      "id": "S2-F5",
+      "severity": "medium",
+      "summary": "The search interaction contract contradicts itself on filter changes: line 108 requires explicit submit only (button or Enter, no fetcher on keystroke), while test 20 says changing a non-shadowed filter sends materialized state and does not re-parse. Location: spec lines 108, 192; plan lines 63, 149. Trigger: implementing BuilderFilterDialog and BuilderSearchPanel; an implementer cannot tell whether a filter change should call the search fetcher immediately or only stage state for the next explicit submit. Consequence: either the explicit-submit-only test fails or the materialized-filter behavior is untested or divergent between modes. Fix direction: settle one behavior in the spec (recommended: filter changes only update the pending query/filter state, and the next explicit submit sends facetsMaterialized true with preserved parsed facets/tilt/vector, matching line 108 and plan line 149), reword test 20 to assert no request until submit, and add a component test that the submitted query carries materialized state without invoking the parser.",
+      "evidence": "docs/specs/2026-12-23-deck-builder.md:108,192; docs/plans/2026-12-23-deck-builder.md:63,149; test 20 line 192.",
+      "location": "docs/specs/2026-12-23-deck-builder.md lines 108, 192"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Round-1 findings S1-F1 through S1-F11 were rechecked against the revised spec: F1/F4/F5/F6/F7/F8/F9/F10/F11 have corresponding resolved text or tests; F2 is treated as resolved by the explicit deferred-to-deck-check legality note and tests; F3 alternatives are removed. Residual defects are recorded as new findings S2-F1 through S2-F5.",
+      "impact": "medium",
+      "validation": "F2 acceptance assumes the plan Slice 3 missing-basic/legality note means the static Deck Check note; if the plan intended actual missing Basic Pokémon detection, that scope needs a planning amendment."
+    },
+    {
+      "text": "The plan remains active after its round-6 pass at confidence 90; ticket #125 matches the plan; local checkout baseline bc081347 is the repo state checked; no implementation code exists for this spec yet, so unit/E2E suites were not run in this challenge.",
+      "impact": "low",
+      "validation": "Re-run a fresh spec challenge after producer fixes and before implementation."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context spec round 2 read the full revised spec, active plan, ticket #125, round-1 spec report, and round-6 plan report; verified accepted specs 2026-07-06/2026-08-18/2026-08-25/2026-09-18/2026-09-27 and current repo files: decklist parser/serializer/equality/types, card-function types/facets/precedence, set-catalog lookup/types/generated, CardSearch/CardFunctionSearchLive/CardFunctionQueries layers, facet-params/facet-chips, DeckMetadataFields, DeckList clipboard helper, workshop route/actions/loaders/mutations, UI primitives, feature flags, run-effect, package scripts, CI workflow, emulator script, and existing test patterns. S1-F1..S1-F11 were each compared to the revised clauses. Two high and three medium defects remain (S2-F1..S2-F5). No material source audit is missing; unit suites were not run because the spec is unimplemented. Confidence 55 reflects concrete high/medium defects and the layer/cap/contract fixes still needed, not unavailable evidence. What would raise confidence: fix S2-F1 through S2-F5, add the named layer/type, cap, sectionType and submit tests, and run a fresh-context round-3 challenge.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "This is a revise result with high-severity findings S2-F1 (StandardCardPoolLive/CardBuilderSearchLive layer wiring) and S2-F2 (addPrinting copy-cap bypass), plus medium findings S2-F3 through S2-F5.",
+      "The spec is not clear for implementation until the producer settles the layer/cache wiring, copy-cap ordering and Add disabled-state data flow, sectionType round-trip rule, and explicit-submit/filter-change behavior.",
+      "A human should confirm the plan Slice 3 missing-basic/legality note interpretation if actual Basic Pokémon detection was intended."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 55,
+    "challenge.findings_total": 5,
+    "challenge.risks_open": 5,
+    "challenge.audits_missing": 0
+  }
+}

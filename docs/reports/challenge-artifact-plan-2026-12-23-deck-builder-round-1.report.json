@@ -1,0 +1,192 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "41e94865618a5de914f85e3e2bd9ae610f3c486a",
+  "subject": "docs/plans/2026-12-23-deck-builder.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Ticket #125 (open, body updated, In progress on project board) asks for Standard-only deck building inside the Workshop deck detail page: persistent header with name/ruleset/format/count/save-state, Build and Track tabs, Cards and Function search modes, printing-level rows with image/name/set code/collector number/rarity/Add, 4-copy cap per name with basic Energy exempt, exact printing entries, in-memory draft and one explicit Save creating one DeckVersion, paste import dialog with parser errors and dirty confirmation, advisory X/60 validation and readiness, non-Standard paste fallback with Standard-only note, no LLM on keystrokes, no new page/storage model, no regressions to import/export, tracker sync, or game logging, and tests/E2E/manual QA. The plan's Problem, Intended outcome, Scope/non-goals, Behavior, Acceptance criteria, Rollback, and Manual QA references cover every ticket item and add no contradictory product scope."
+    },
+    {
+      "id": "plan-approach",
+      "status": "fail",
+      "evidence": "The ownership and interaction approach fits the repo: Workshop owns workspaces, saveDeck versioning, and game tracking; DecklistEntry already has refs; Tabs/Dialog/Textarea/CardFace exist in packages/ui; see lines 99-112 and decisions 118-136. The approach still fails on feasibility details: the planned Standard legal pool excludes null-mark basic Energy printings (F-01), the cached pool cannot be reused by a new builder service without an extraction seam (F-05), the shared filter model lacks regulation mark and a live-set mapping (F-06), and the search failure contract conflicts with runLoader's thrown Response and fetcher error handling (F-08)."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "fail",
+      "evidence": "Most repo facts resolve: route and saveDeck ranges, loaders, DeckMetadataFields, DeckList, toolbelt.card-search, card-function-search-live, facet codec/primitives, deck-check BASIC_ENERGY_NAMES, the three cited specs, Playwright project split, and #496. Baseline checked: local HEAD 1c48346a, origin/main 41c38245, `pnpm --filter web test` passed 80 files / 685 tests, `pnpm typecheck` 11/11 cached. Unsupported or contradicted claims remain: Standard legal pool reuse excludes basic Energy (F-01), non-digit collector round-trip (F-03), nonexistent `unique: \"prints\"` option and undefined printing response/count contract (F-04), private poolCache (F-05), missing regulation-mark/set model (F-06), and newest-print ordering without release dates (F-09)."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "fail",
+      "evidence": "Human-settled decisions are recorded on lines 118-126. However, Slice 2 lines 190-191 require parsed facets to be visible and removable and that chips can be cleared, while line 59 says shared filters stay independent. Accepted docs/specs/2026-09-27-card-search-text-authoritative-facets.md (T1/T4) says text wins per key and parsed query facets are non-removable badges, with clearing the search text as the only escape hatch; packages/logic/src/card-function/precedence.ts and toolbelt.card-search.tsx:261-269 implement that. The plan neither cites the superseding 2026-09-27 spec nor records a human decision to diverge (F-02)."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "fail",
+      "evidence": "All headline ticket decisions carry (human): surface, Build/Track, draft/save, printing granularity, Standard-only, practice scope, validation/cap, paste import, and search modes. Still missing or silently assumed: the Function-mode parsed-facet/revocation behavior that contradicts the accepted card-search spec is a product UX change, not an agent-owned detail (F-02); the ruleset-switch list-preservation behavior for an unsaved draft is unstated (F-07); `?tab=track` is left as optional 'may' even though returning from game review is a stated behavior (F-10); and flag-off behavior for builder search is not stated."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "fail",
+      "evidence": "The plan covers idle/loading/empty/error, add/remove/cap, dirty save/discard/cancel, paste valid/invalid, save failure preservation, unload warning, non-Standard fallback, and advisory validation. Missing or under-specified paths: basic Energy cannot enter via the Standard pool (F-01); no-digit collector numbers and null liveCode/localId on Add (F-03); Function-mode response/totalMatching semantics in prints mode (F-04); metadata draft/dirty tracking and Standard-to-non-Standard draft preservation (F-07); inline search error handling when the resource loader throws Response (F-08); Track return link/redirect preserving tab (F-10)."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Three slices each provide an observable vertical outcome: Slice 1 delivers literal Cards search, draft editing, save, paste, and non-Standard fallback; Slice 2 adds Function search and shared filters on top of Slice 1's draft/Add; Slice 3 adds advisory validation, polish, docs, and E2E coverage. Each slice has Value, Scope, Behavior/failure paths, Acceptance criteria, Verification, Docs updates, Depends on, and Rollback/stop. Ordering is valid (Slice 2 depends on Slice 1; Slice 3 depends on Slices 1 and 2) and no slice is a purely horizontal layer. Missing contract details belong to the other checks; Slice 1 is broad but still independently valuable."
+    },
+    {
+      "id": "plan-verification",
+      "status": "fail",
+      "evidence": "Every slice names targeted tests plus `pnpm lint`, `pnpm typecheck`, `pnpm test`, and route/component/E2E categories. Gaps: no named zero-LLM assertion for Cards mode even though acceptance line 177 and risk line 214 require it; no basic Energy null-mark search/add/over-4 test; no explicit builder-side save create-one-version/no-op test; no metadata-dirty or ruleset-switch round-trip test; ticket #125 asks tests and E2E to cover create/edit/save/version, add/remove/copy cap, printing selection, paste, validation warnings, and unsaved guard, while Slice 1/3 E2E wording covers the full loop, paste, unsaved guard, and non-Standard fallback only (F-11)."
+    },
+    {
+      "id": "plan-risk",
+      "status": "fail",
+      "evidence": "Risk and stop sections exist and each slice has rollback. The register misses the null-mark basic Energy pool conflict (F-01), the shared-cache extraction cost (F-05), the resource-route error/response contract (F-08), and the metadata-state dependency on DeckMetadataFields (F-07). The printing-identity stop point on line 213 claims verification for numeric and non-numeric ids, but the proposed verbatim rule fails parser grammar for no-digit ids (F-03), so the stop condition is not actually satisfied as written."
+    },
+    {
+      "id": "plan-docs",
+      "status": "fail",
+      "evidence": "Frontmatter and Slice 3 docs plan are present (spec in docs/specs/2026-12-23-deck-builder.md, docs/INDEX.md feature row and spec reference, plan status after release). The plan contradicts accepted docs/specs/2026-09-27-card-search-text-authoritative-facets.md by making parsed facets removable and filters independent without citing or amending that spec (F-02). It also describes shared filters including regulation mark while accepted 2026-08-25 and 2026-09-18 decisions defer or drop regulation-mark facet support, with no recorded amendment (F-06)."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "docs/plans/2026-12-23-deck-builder.md is a new dated plan with frontmatter `title`, `status: draft`, `date: 2026-12-23`; no earlier dated plan was rewritten. No existing challenge report exists for artifact type plan and key 2026-12-23-deck-builder, so this is correctly round 1. Subject status aligns with open ticket #125."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1-F1",
+      "severity": "high",
+      "location": "docs/plans/2026-12-23-deck-builder.md:55-60,67,92,173,177",
+      "summary": "Location: docs/plans/2026-12-23-deck-builder.md lines 55-60, 67, 92, 173, 177. Trigger: implementing Cards and Function search against the existing Standard legal pool while promising basic Energy printings can be added and can exceed the four-copy cap. Missing evidence: the plan assumes the cached Standard pool contains basic Energy, but `CardSearch.listStandard` queries `regulationMark >= 'H'` and `getLegalPool` filters `legalNames.has(name) && isLegalPrinting(card, 'standard')`; `isLegalPrinting` returns false for null marks. `pnpm ops cards --id MEE-1 --json` and `--id SVE-9 --json` return name Grass Energy, category Energy, regulationMark null (doc ids mee-001, sve-009), while `toolbelt.deck-check.tsx` treats Grass Energy as always legal via BASIC_ENERGY_NAMES. Consequence: search cannot return basic Energy printings from the Standard pool, so players cannot add basic Energy through the builder and the acceptance criterion 'basic Energy exceeds four' is unreachable via search, or requires an unspecified workaround. Fix direction: define how the builder pool includes basic Energy printings (for example by the shared basic-Energy name rule or a dedicated Basic Energy picker), specify how the regulation-mark filter interacts with them, and add db/component tests adding a null-mark Grass Energy and exceeding four.",
+      "evidence": "apps/web/app/routes/toolbelt.deck-check.tsx:39-78 (BASIC_ENERGY_NAMES always legal); packages/db/src/queries/card-search-firestore.ts:165-180 (listStandard where regulationMark >= min); packages/db/src/queries/card-function-search-live.ts:132-146 (getLegalPool filters legalNames and isLegalPrinting); packages/logic/src/ruleset/ruleset.ts:58-65 (null mark returns false); commands `pnpm ops cards --id MEE-1 --json` and `pnpm ops cards --id SVE-9 --json` on 2026-12-23 returned regulationMark null for Grass Energy."
+    },
+    {
+      "id": "R1-F2",
+      "severity": "high",
+      "location": "docs/plans/2026-12-23-deck-builder.md:59,160,190-191",
+      "summary": "Location: docs/plans/2026-12-23-deck-builder.md lines 59, 160, 190-191. Trigger: building Function mode so parsed facets are visible and removable and shared filters stay independent. Missing evidence: the plan cites only the 2026-08-18 and 2026-09-18 card-search specs and omits docs/specs/2026-09-27-card-search-text-authoritative-facets.md, which supersedes D5 and decides T1 (text wins per key, clicked filters only add silent keys) and T4 (per-key revocation was removed; parsed facets render as non-removable badges; clearing search text is the escape hatch). The live code and `resolveFacets` follow that decision. Consequence: the builder contradicts an accepted decision and would behave differently from /toolbelt/card-search, or its UI would show clicked filters as active when the text shadows them; this is a hidden product decision. Fix direction: either align builder Function mode with T4 (non-removable parsed facet badges, clear-query escape hatch, text-wins precedence with shadowed clicks) or record an explicit human decision and update/amend the accepted card-search spec, with tests for conflicting clicked and parsed facets.",
+      "evidence": "docs/specs/2026-09-27-card-search-text-authoritative-facets.md (Decision table T1/T4, URL shape, How a locked facet reads); packages/logic/src/card-function/precedence.ts (resolveFacets, shadowedKeys); apps/web/app/routes/toolbelt.card-search.tsx:148-156,259-283 (query chips as Badge, Clear search); packages/logic/src/card-function/precedence.test.ts."
+    },
+    {
+      "id": "R1-F3",
+      "severity": "medium",
+      "location": "docs/plans/2026-12-23-deck-builder.md:69,131,213",
+      "summary": "Location: docs/plans/2026-12-23-deck-builder.md lines 69, 131, 213. Trigger: adding a printing whose collector number is non-numeric without a digit (the repo documents PR-SW and tests padLocalId/card docs with it) or whose card document has null liveCode or localId, then saving. Missing evidence: the plan says canonicalization keeps non-numeric ids verbatim and claims a round-trip test for numeric and non-numeric ids, but `parseDecklist`'s CARD_LINE_RE requires the final token to contain a digit (`[A-Z0-9]*[0-9][A-Z0-9]*`). `CardSearchResult.liveCode` and `localId` are nullable, and `saveDeck` rejects any parse error with InvalidDecklistError. Consequence: a card added from search can serialize into a line the server parser rejects, making the draft unsaveable and violating the stated risk stop point. Fix direction: define addable-printing eligibility (exclude/disable refs that cannot round-trip, or extend parser grammar with explicit spec change), handle null liveCode/localId, and add round-trip tests for padded numeric, TG017, a no-digit id such as PR-SW, and nullable fields.",
+      "evidence": "packages/logic/src/decklist/parser.ts:31 (CARD_LINE_RE collector number requires a digit); packages/logic/src/card-registry/types.ts:39-43 (documents PR-SW); packages/logic/src/card-identity/card-id.test.ts:21 and apps/ingest/src/transform/card-normalizer/__tests__/pass-normalize.test.ts:586-619 (PR-SW localId fixtures); packages/db/src/queries/card-search-firestore.ts:255-258 (liveCode/localId nullable); apps/web/app/features/workshop/mutations.ts:230-237 (saveDeck rejects parse errors)."
+    },
+    {
+      "id": "R1-F4",
+      "severity": "medium",
+      "location": "docs/plans/2026-12-23-deck-builder.md:92-93,187,191-192",
+      "summary": "Location: docs/plans/2026-12-23-deck-builder.md lines 92-93, 187, 191-192. Trigger: implementing Slice 2 from 'the `unique: \"prints\"` option on the existing function search path' and 'returning refs and liveCode for each printing'. Missing evidence: no `unique` field exists in CardFunctionQuery; CardFunctionResult carries CardFace (which has no ref/liveCode), and totalMatching is documented and computed as distinct names after dedupe before limit. The plan does not define the new query option name/shape, the printing result type carrying ref/liveCode, totalMatching in prints mode, ordering/limit behavior for multiple printings of one name, or how to keep /toolbelt/card-search's default name-level response unchanged. Consequence: implementers must invent an API and count semantics; result counts can disagree with printing rows and regress existing card-search tests. Fix direction: name one additive query option and exact response/result fields, define totalMatching as printing count in prints mode, preserve deduped name-level default, specify limit/order after grouping, and add db/route tests for both modes.",
+      "evidence": "packages/logic/src/card-function/types.ts:80-134 (CardFunctionQuery has no unique field; CardFunctionResult.card is CardFace; totalMatching documented as distinct names after facets before limit); packages/db/src/queries/card-function-search-live.ts:315-353 (toCardFace, keepLatestPerName dedupe, totalMatching = deduped.length); packages/types/src/card-face.ts:26-48 (no liveCode/ref); packages/db/src/queries/card-function-search-live.test.ts:311-333 (dedupe/count test)."
+    },
+    {
+      "id": "R1-F5",
+      "severity": "medium",
+      "location": "docs/plans/2026-12-23-deck-builder.md:92,156,173,178,214",
+      "summary": "Location: docs/plans/2026-12-23-deck-builder.md lines 92, 156, 173, 178, 214. Trigger: implementing the new printing-level builder search service in packages/db 'reusing the cached Standard legal pool'. Missing evidence: that cache is a closure-scoped `poolCache` inside `makeCardFunctionSearch` with a module-level memoized `cachedSearch`; no shared service, helper, or layer exports the pool or its TTL to another caller. The plan includes no extraction seam, wiring change, or test for sharing the cache across the two search paths. Consequence: the new service either duplicates Firestore reads and caching (hidden cold-start and per-request cost) or requires an unplanned refactor of the function search service. Fix direction: specify extracting a shared Standard pool loader/cache module or service used by both paths with TTL tests, or drop the reuse claim and specify the builder service's own cache and cost; add the extraction to the slice scope and verification.",
+      "evidence": "packages/db/src/queries/card-function-search-live.ts:131-146 (closure-local poolCache and getLegalPool), 419-434 (module-level cachedSearch and makeCachedSearch); packages/db/src/index.ts:43-45 (exports makeCardFunctionSearch and CardFunctionSearchLive only); plan line 214 risks LLM calls but not cold-pool/cache cost."
+    },
+    {
+      "id": "R1-F6",
+      "severity": "medium",
+      "location": "docs/plans/2026-12-23-deck-builder.md:60,158,189",
+      "summary": "Location: docs/plans/2026-12-23-deck-builder.md lines 60, 158, 189. Trigger: applying shared filters including set and regulation mark consistently in both Cards and Function modes. Missing evidence: FacetSpec has no regulationMark field, FacetCardInput/matchesFacets never read regulationMark, and facet-params has no regulation-mark key; accepted 2026-08-25 and 2026-09-18 decisions defer or drop regulation-mark facet support. The existing set facet is `setId` (tcgdex set id such as sv08), whereas search and row display use live set code and set name, and FilterDialog exposes only category/trainerType/type/stage/mechanic/ability/HP/weakness/resistance/function (not set, rarity, attack cost, retreat). Consequence: regulation mark and human-facing set filters cannot work in Function mode without extending the shared FacetSpec/matching/codec and filter UI, which is missing from the stated boundaries. Fix direction: specify the model extension or a separate builder filter pass (including live-code/name to setId mapping), list packages/logic and packages/ui/codec changes in a slice, and add tests proving both modes apply the same facet semantics.",
+      "evidence": "packages/logic/src/card-function/types.ts:14-40 (FacetSpec fields); packages/logic/src/card-function/facets.ts:44-96 (FacetCardInput/matchesFacets); apps/web/app/features/card-search/facet-params.ts:70-125 (keys include set, rarity, no regulationMark); apps/web/app/features/card-search/FilterDialog.tsx:190-270 (dialog sections); docs/specs/2026-08-25-card-function-search-regulation-mark.md (reg-mark facet UI out of scope); docs/specs/2026-09-18-card-search-v2.md D12."
+    },
+    {
+      "id": "R1-F7",
+      "severity": "medium",
+      "location": "docs/plans/2026-12-23-deck-builder.md:46,50-53,153,174-175,217",
+      "summary": "Location: docs/plans/2026-12-23-deck-builder.md lines 46, 50-53, 153, 174-175, 217. Trigger: implementing draft metadata, dirty-state detection, and ruleset switching with the existing DeckMetadataFields form. Missing evidence: DeckMetadataFields owns rulesetChoice/formatChoice/open-ruleset state internally with no value/onChange prop or lifted state; the current form reads FormData only at submit. The plan does not say how metadata changes enter the draft/dirty calculation, how Save-and-continue submits the metadata, or whether switching Standard to a non-Standard ruleset with unsaved builder edits shows the serialized draft or the last saved list (and what happens switching back). Consequence: metadata edits can miss the unsaved guard, Save-and-continue can submit stale fields, or draft cards can be lost; the risk entry only mentions testing DeckMetadataFields. Fix direction: specify lifted/controlled metadata state (or callbacks), the dirty predicate covering metadata and decklist, the save-and-continue form payload path, and explicit Standard-to-non-Standard-to-Standard behavior for a dirty draft; add tests for each.",
+      "evidence": "apps/web/app/features/workshop/DeckMetadataFields.tsx:76-140 (internal state, no value/onChange props); apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:416-423 (FormData read on submit), 425-455 (uncontrolled name/notes/textarea); plan line 313 mentions keyed remount only in repo facts."
+    },
+    {
+      "id": "R1-F8",
+      "severity": "medium",
+      "location": "docs/plans/2026-12-23-deck-builder.md:84,93,178",
+      "summary": "Location: docs/plans/2026-12-23-deck-builder.md lines 84, 93, 178. Trigger: a search service failure, flag rejection, or validation failure on the new /api/card-search loader route used by a fetcher. Missing evidence: the plan says the route uses explicit error mapping and that search failures render an inline Callout with retry, not a thrown boundary. The existing runLoader helper throws a Response for failures; a fetcher loader error surfaces through the route error boundary rather than as inline fetcher data unless the route catches and returns a normal error payload or the client uses a direct caught fetch. The plan does not define that contract, nor flag-off 404 behavior for a Workshop route that is not itself flagged. Consequence: search failures can blank/ErrorBoundary the builder instead of showing inline retry, failing the stated error path. Fix direction: define a JSON success/error envelope returned normally from /api/card-search (or a direct fetch with catch), map service and flag-off errors inline with retry, and add route/component tests rendering the error state.",
+      "evidence": "apps/web/app/lib/run-effect.ts:44-63 (runLoader throws Response with mapped status); apps/web/app/routes/cards.$setCode.$collectorNumber[.]json.ts and api.battle-logs.ts (existing resource-route patterns); apps/web/app/routes/toolbelt.card-search.tsx:71-74 (runLoader errorMap pattern); apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx (Workshop route is not flag-gated)."
+    },
+    {
+      "id": "R1-F9",
+      "severity": "low",
+      "location": "docs/plans/2026-12-23-deck-builder.md:58,173",
+      "summary": "Location: docs/plans/2026-12-23-deck-builder.md lines 58, 173. Trigger: implementing predictable ordering 'exact name/number matches first, then newest set/print order' from CardSearchResult fields. Missing evidence: CardSearchResult has no releaseDate or set-order field; keepLatestPerName explicitly notes card docs do not carry release dates and tie-breaks alphabetically by setName. The sets collection has releaseDate, but the plan does not say to join it or what fallback order to use. Consequence: 'newest set/print order' becomes arbitrary or alphabetical, and tests may encode an unintended order. Fix direction: attach set release date/order from the sets catalog or define an explicit deterministic sort using available fields (for example regulation mark, set release date, numeric collector number, docId) and test same-name printings at the boundary.",
+      "evidence": "packages/db/src/queries/card-search.ts:96-123 (CardSearchResult fields); packages/logic/src/card-registry/keep-latest-per-name.ts:1-27 (no release date; alphabetical setName tie-break); packages/logic/src/set-catalog/catalog.generated.ts (sets carry releaseDate); packages/db/src/queries/set-catalog*.ts."
+    },
+    {
+      "id": "R1-F10",
+      "severity": "low",
+      "location": "docs/plans/2026-12-23-deck-builder.md:44,94-95,135",
+      "summary": "Location: docs/plans/2026-12-23-deck-builder.md lines 44, 94-95, 135. Trigger: logging a game from Track, landing on game review, then using the Back to deck link. Missing evidence: the plan says tab state 'may' be reflected in ?tab=track so returning from a game review can land on Track, but the game review route hardcodes its back link to /toolbelt/workshop/${deck.id} and is not listed in System boundaries or Slices; Add game also redirects to the game review route. Consequence: after tracking a game, Back returns to Build instead of Track; the stated return behavior is not implemented. Fix direction: make ?tab=track concrete in Slice 1, update the game review back link (and any Add game redirect if needed) to preserve the tab, and assert the round trip in a component/E2E test.",
+      "evidence": "apps/web/app/routes/toolbelt.workshop.$deckId.$gameId.tsx:43 (hardcoded back link); apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:101 (add-game redirects to game review); packages/ui/src/components/Tabs.tsx."
+    },
+    {
+      "id": "R1-F11",
+      "severity": "medium",
+      "location": "docs/plans/2026-12-23-deck-builder.md:177-178,191-192,203-206",
+      "summary": "Location: docs/plans/2026-12-23-deck-builder.md lines 177-178, 191-192, 203-206. Trigger: verifying the plan against ticket #125's done criterion that tests and E2E cover create/edit/save/version, add/remove/copy cap, printing selection, paste import, validation warnings, and unsaved-changes guard. Missing evidence: verification lists generic categories but no named assertion for zero parser/embed calls in Cards mode, no null-mark basic Energy search/add test, no builder-side save one-version/no-op test, no metadata-dirty/ruleset-switch round-trip test, and Slice 1/3 E2E wording covers the loop, paste, unsaved guard, and non-Standard fallback but not version count, add/remove/cap, printing selection, or validation warnings. Consequence: the implementation can pass listed tests while missing several ticket acceptance criteria. Fix direction: map every ticket test/E2E item to a named slice test (including an export-bundle version-count assertion for one new version and unchanged metadata-only save), and name the commands to run.",
+      "evidence": "Ticket #125 Constraints and done criteria; docs/plans/2026-12-23-deck-builder.md acceptance lines 177, 191, 205-206 and verification lines 178, 192, 206; apps/web/app/features/workshop/route-actions.test.ts:437-525 (existing server save version tests); apps/web/tests/e2e/workshop.spec.ts (existing E2E coverage)."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The two Firestore reads MEE-1 and SVE-9 via `pnpm ops cards` on 2026-12-23 represent the standard pool's basic Energy behavior; other basic Energy cards likely also have regulationMark null.",
+      "impact": "high",
+      "validation": "Run a targeted read of all basic Energy printings or add test fixtures covering the BASIC_ENERGY_NAMES cases in the builder pool."
+    },
+    {
+      "text": "Reviewed against local checkout 1c48346a, which is two commits behind origin/main 41c38245; the cited-file diff on origin/main touches only MatchupTable.tsx and Image.tsx, not the behavior used in this review.",
+      "impact": "low",
+      "validation": "Start the implementation worktree on origin/main as the plan says and re-check the cited paths after rebase."
+    },
+    {
+      "text": "The `card-search` feature flag defaults on and there is no runtime flag service, so production is not currently flag-off; the builder's flag-off UI fallback is nevertheless undefined in the plan.",
+      "impact": "low",
+      "validation": "Confirm intended flag-off behavior with the release owner or define a paste fallback for the disabled state."
+    },
+    {
+      "text": "The parsed-facet precedence finding is judged against accepted spec 2026-09-27; if the builder is intentionally meant to diverge from card-search behavior, that is still a product decision needing human sign-off and a spec amendment.",
+      "impact": "medium",
+      "validation": "Human decision on builder Function-mode chip/precedence behavior."
+    }
+  ],
+  "openQuestions": [
+    "Should builder Function mode adopt the accepted text-authoritative facet behavior (non-removable query chips, clear-search escape hatch, text-wins precedence) or intentionally diverge with a recorded human decision and spec amendment?",
+    "When the `card-search` flag is off, should Build hide the search panel and fall back to paste editing, or show a disabled search panel with a note?",
+    "When changing a Standard deck with unsaved builder edits to a non-Standard or open ruleset, should the paste editor show the serialized draft or the last saved list, and what should switching back do?",
+    "Should `?tab=track` be canonical URL state, including the game review back link and Add game redirects, or is tab state local only?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context check on 2026-12-23 read the plan in full, ticket #125 via gh (body, comments, state, project status), issue #496/#113, repo sources (Workshop route/loaders/mutations/form, DeckList, CardSearch/CardFunctionSearch services, card-function and facet types, card-search route/FilterDialog/facet codec, Deck Check route, decklist parser/serializer/equality, UI primitives, Playwright/CI config), prior plans/specs (2026-07-06, 2026-08-18, 2026-08-22, 2026-08-25, 2026-09-18, 2026-09-27, 2026-12-20), and git baseline. Commands run: `pnpm --filter web test` (80 files, 685 tests pass), `pnpm typecheck` (11/11 cached pass), `pnpm ops cards --id MEE-1 --json`, `--id SVE-9 --json`, `--all`, `gh issue view 125/496/113`, and git status/log. Risks left open: how basic Energy should enter the builder pool and its production data prevalence, the intended human decision for parsed-facet divergence, metadata draft/ruleset-switch UX, and flag-off/tab-return behavior. Missing audits: none material; the review did not run browser/E2E against the proposed implementation or inspect every production card document. What would raise confidence: revisions that resolve R1-F1 through R1-F11, explicit contract definitions for the search result/pool/filter model, and targeted tests for null-mark basic Energy, non-digit refs, zero-LLM Cards mode, save versioning, metadata dirty/ruleset switch, and the accepted precedence rules.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "High-severity findings: basic Energy printings are excluded from the planned Standard legal pool, and parsed-facet behavior contradicts the accepted text-authoritative card-search spec.",
+      "The plan makes product/UI decisions that are not recorded as settled human decisions (parsed facet removal and filter independence, ruleset-switch draft behavior, flag-off behavior, optional tab URL state).",
+      "The producer needs to revise findings R1-F1 through R1-F11 before a fresh challenge round or gate."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 58,
+    "challenge.findings_total": 11,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0
+  }
+}

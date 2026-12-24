@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "2a26cc55eb2306170e64a2cd5aaaa6a301360c859617f775e59026af49aea052",
+  "subject": "docs/specs/2026-12-23-deck-builder.md",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Fresh-context re-verification against active plan docs/plans/2026-12-23-deck-builder.md (status active, plan challenge round 6 pass at confidence 90) and ticket #125 (open; comments record plan approval and 2026-12-24 spec approval). S5-F1 fixed: line 59 gives an explicit CardPrintingInfo mapping from PrintingIdentity with no spread, conditional unaddableReason from identity.reason, ref/liveCode/collectorNumber from identity.ref, and setReleaseDate from setReleaseDateForSetId. S5-F3 fixed: line 63 requires an explicit put(resolved, \"regulationMark\", pick(clicked, text, \"regulationMark\")) line in resolveFacets. S5-F4 fixed: line 80 and Data shapes lines 163-172 pin CardFunctionSearchDeps with readonly pool: StandardCardPoolService plus cards/functions/index/parser/profiles/vertex. S5-F2 seam fixed in substance: line 78 names module-level sharedPool, makeCachedStandardCardPool, internal StandardCardPoolLayer (not package root), self-contained StandardCardPoolLive, and resetStandardPoolCacheForTests; line 159 pins StandardCardPoolLayer: Layer<StandardCardPool, never, CardSearch | CardRepository>; test 13 states functions.listAll() once per service (2 total). Plan slices still trace: tabs/URL state, Cards and Function search, paste dialog, readiness, docs, and rollback. One residual low test-prose defect remains under spec-tests."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No product, scope, or behavior decision remains open. Previously settled behavior verified in current spec and plan: sectionForCategory null/unaddable (line 42), reg param and chip labels (lines 65-66), nonstandard ruleset invalid envelope (line 99), Cards mode ignores p/m/t/v text state (lines 90, 99), explicit-submit-only search with q-scoped materialized state (line 108), empty-text exact match false (line 51), visibleEditorMode for render/dirty/save/copy (lines 107, 119), rarity Input with existing exact matching (line 109), and round-tripped savedDecklist baseline (line 107). The residual finding is test instruction placement, not an unrecorded planning choice."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Named touchpoints re-verified at HEAD bc081347931267fb9fb0b5fe4e9bd416678f577b: decklist parser CARD_LINE_RE digit requirement (parser.ts:32) and set-code letter check (parser.ts:132), serializeDecklist/toDecklist (serialize.ts:14,48), decklistsEqual (equality.ts:20), saveDeck round trip (mutations.ts:254-255), Deck Check BASIC_ENERGY_NAMES list (toolbelt.deck-check.tsx:39-64, used line 76), card-function FACET_KEYS and manual resolveFacets put list (precedence.ts:22-39, 68-84), Set handling in facetValueText (precedence.ts:50-54), FacetCardInput without name/regulationMark (facets.ts:13-29), CardSearch interface/tag/listStandard (card-search.ts:37-87,134), CardSearchLayer/CardSearchLive (card-search-firestore.ts:310-317), CardRepositoryLayer/CardRepositoryLive (card-repository-firestore.ts:381-391), CardFunctionSearchLayer internal seam and self-contained Live (card-function-search-live.ts:437-453), SET_BY_TCGDEX_ID lookup (lookup.ts:25-27), facet-params list/guarded/plain helpers (facet-params.ts:89-104), facet-chips SET_KEYS (facet-chips.ts:22-24), DeckMetadataFields form names ruleset/format/rulesetId/rulesetLabel/customFormat (lines 149,171,201,212,234), DeckList clipboard helper classes (DeckList.tsx:25-43), workshop save-deck/add-game intents (lines 38,47), isEnabled (feature-flags.server.ts:35), and all cited @pokedojo/ui primitives (packages/ui/src/index.ts:1-33). S5-F3 and S5-F4 touchpoints are corrected; the named StandardCardPoolLayer seam now exists in the spec."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Shapes re-verified: PrintingIdentity reason field (line 133) versus CardPrintingInfo unaddableReason (line 151), with line 59 now mapping explicitly as { addable, collectorNumber: identity.ref?.collectorNumber ?? null, liveCode: identity.ref?.setCode ?? null, ref: identity.ref, setReleaseDate, ...(identity.reason === undefined ? {} : { unaddableReason: identity.reason }) } and an explicit do-not-spread note, so S5-F1 is resolved. CardFunctionSearchDeps is pinned in Data shapes (lines 163-172) with pool: StandardCardPoolService, cards retained for sparse retrieval, repository dropped, matching current deps at card-function-search-live.ts:65-73 whose cards.searchByTokens call is at line 246. StandardCardPoolLayer/Live types pinned at lines 159-161 and test 13 type assertions at line 200. CardBuilderSearch, DeckDraft/visibleEditorMode, CardSearchApiResponse, FacetSpec.regulationMark, and DeckReadiness legality shapes remain as verified in round 5."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Tests 1-25 (with 7b) are numbered with fail-before rationale and failure paths. Round-5 fixes verified in test text: test 7 covers resolveFacets regulationMark text-wins (line 193), test 12 asserts printing ref and unaddableReason including PR-SW (line 199), test 13 pins pool field fixtures and exact entries counts of one listAll per service, 2 total (line 200). Residual defect S6-F1: lines 78 and 200 instruct building StandardCardPoolLayer twice with resetStandardPoolCacheForTests() between the builds while asserting the second build reuses the first service / one load, but line 78 defines the reset as clearing sharedPool, so a literal implementation re-creates the service and loads again. The existing memoization test pattern this mirrors builds across separate provides and asserts identity with no intervening reset (card-function-search-live.test.ts:401-425)."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Verification commands exist in repo scripts and CI: @pokedojo/logic test, @pokedojo/db test, web test (all vitest run in package.json), web test:coverage (ci.yml:67), bash scripts/with-firebase-emulators.sh pnpm --filter web test:e2e --project=workshop (script exists, ci.yml:135, playwright.config.ts workshop project testMatch workshop|tracker-sync at lines 12-13), root lint/typecheck/test. Manual QA from ticket #125 is named at line 224."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "docs/INDEX.md Deck Workshop feature row exists at line 62. Accepted specs docs/specs/2026-08-18-card-function-search.md, 2026-08-25-card-function-search-regulation-mark.md (facet UI deferred at line 102), 2026-09-18-card-search-v2.md (deck-builder deferral at line 28, D12 at line 301), and 2026-09-27-card-search-text-authoritative-facets.md all exist. Spec lines 228-232 keep additive notes in those specs without rewriting accepted bodies, keep 2026-09-27 as precedence authority, keep plan active until release, and require no generated catalog run. Rollback and stop points at lines 234-246 stand."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope traces to the approved plan: Standard-only builder, one loader-only /api/card-search route, no storage migration, additive query/facet/pool fields with current defaults preserved, existing paste fallback preserved through visibleEditorMode, and no new page route beyond the plan allowance. The residual defect is a test instruction contradiction, not smuggled scope or undefined product behavior."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "fail",
+      "evidence": "Open gaps says None at line 250 while low test-seam defect S6-F1 (reset placement in the module-singleton test, lines 78 and 200) remains unsettled in the spec text. It requires no planning decision, but the spec should resolve it before implementation."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec frontmatter has title, status: active, date: 2026-12-23 (lines 1-5). Active plan docs/plans/2026-12-23-deck-builder.md is status: active (line 3) and its round-6 challenge passed at confidence 90. Ticket #125 is open with comments recording plan approval, spec approval on 2026-12-24, and round-4 fixes accepted at approval. This is a new report at round 6 following rounds 1-5; no spec, plan, tracker, code, docs, or earlier report was edited."
+    }
+  ],
+  "findings": [
+    {
+      "id": "S6-F1",
+      "severity": "low",
+      "summary": "Test 13 module-singleton instructions contradict themselves on reset placement. Location: docs/specs/2026-12-23-deck-builder.md lines 78 and 200 (reset definition line 78; builder reset line 93). Trigger: the spec says to build StandardCardPoolLayer twice with resetStandardPoolCacheForTests() between the builds, asserting the second build reuses the first service and one load, while also defining the reset as clearing the module-level sharedPool that makeCachedStandardCardPool returns on the second build. Consequence: an implementer following the text literally gets a fresh service on the second build (identity assertion fails, underlying listStandard/listBasicEnergy load count becomes 2 when get() is called on both), and must guess that the reset belongs in test setup/teardown instead; the same placement ambiguity applies to resetCardBuilderSearchCacheForTests(). Fix direction: state that the reset runs before the first build (and optionally after the test for isolation), not between the two builds; assert the two separately provided services are identical (toBe) and that calling get() on both keeps fake listStandard/listBasicEnergy/getAllStandardCardNames counts at one load for the same options key; mirror the same placement for the builder-search singleton.",
+      "evidence": "docs/specs/2026-12-23-deck-builder.md:78,93,200; packages/db/src/queries/card-function-search-live.ts:419-437 (module cachedSearch short-circuit pattern the spec mirrors); packages/db/src/queries/card-function-search-live.test.ts:401-425 (existing memoization test builds across separate provides and asserts a.toBe(b) with no intervening reset).",
+      "location": "docs/specs/2026-12-23-deck-builder.md lines 78, 200"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Round-5 findings S5-F1 through S5-F4 were each re-verified against the current spec and repo. S5-F1 resolved (explicit non-spread CardPrintingInfo mapping, line 59). S5-F3 resolved (explicit resolveFacets put line for regulationMark, line 63, against manual put list at precedence.ts:68-84). S5-F4 resolved (CardFunctionSearchDeps.pool pinned in line 80 and Data shapes lines 163-172). S5-F2 resolved in substance (StandardCardPoolLayer seam, self-contained StandardCardPoolLive, layer types lines 159-161, entries count of one listAll per service / 2 total in test 13), with one residual low defect S6-F1 on reset placement inside that same singleton test.",
+      "impact": "medium",
+      "validation": "Fresh-context read of the current spec, active plan, ticket #125 body and comments via gh, rounds 1-5 spec reports, plan round-6 report, and repo files at bc081347931267fb9fb0b5fe4e9bd416678f577b. No producer summary was used as evidence."
+    },
+    {
+      "text": "No implementation code exists for this spec, so unit and E2E suites were not run; baseline scripts, package.json commands, CI workflow, Playwright config, and existing tests were inspected instead. Confidence reflects that the spec is substantively implementable with one low test-wording fix remaining.",
+      "impact": "low",
+      "validation": "Re-verify after the S6-F1 text fix and run the named verification commands when implementation exists."
+    },
+    {
+      "text": "Round cap: round 3 was outcome fail/escalate, rounds 4 and 5 were partial/revise, and this round would return revise on S6-F1. That is the third consecutive revise in the post-round-3 streak, so the outcome maps to fail with recommendation escalate and humanReview required for reason challenge-round-cap, per the skill round-cap rule.",
+      "impact": "low",
+      "validation": "Outcomes read from docs/reports/challenge-artifact-spec-2026-12-23-deck-builder-round-1..5.report.json (partial, partial, fail, partial, partial)."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context round 6 read the full spec (250 lines), active plan, ticket #125 via gh including approval comments, spec challenge rounds 1-5, plan round-6 report (pass, confidence 90), and current repo files at bc081347: decklist parser/serialize/equality/types, basic-energy list in toolbelt.deck-check, card-function types/facets/precedence, card-search and card-search-firestore layers, card-repository layer, card-function-search-live deps/layers/memoization test, card-functions listAll contract, ruleset rules, set-catalog lookup, facet-params and facet-chips, DeckMetadataFields field names, DeckList clipboard helper, workshop route intents, feature flags, UI primitive exports, package scripts, CI workflow, Playwright config, emulator script, docs/INDEX, and the four accepted search specs. S5-F1, S5-F3, and S5-F4 verified resolved; S5-F2 verified in substance with one residual low defect S6-F1 (reset placement). No high or medium defect and no missing source audit remains. Missing audits: none recorded; suites were not run because the spec is unimplemented, so verification rests on inspected commands and existing tests. Confidence 86 reflects substantive readiness with a single one-phrase test fix outstanding; what would raise confidence: fix S6-F1 wording (reset before first build, identity and load-count assertions across separate provides) and either obtain human acceptance of that low item or run one fresh-context check. The fail outcome is driven by the round cap after three consecutive revise rounds in this streak, not by a high-severity defect.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "challenge-round-cap: rounds 4 and 5 were partial/revise and round 6 would also return revise on the single remaining low finding, making three consecutive revise rounds since the round-3 fail/escalate reset. Per skill mapping this round is outcome fail, recommendation escalate.",
+      "S6-F1 (low): test 13 singleton instructions place resetStandardPoolCacheForTests() between the two StandardCardPoolLayer builds while asserting service reuse and one load, contradicting the reset definition that clears sharedPool (spec lines 78, 200). A one-phrase fix (reset before the first build and optionally after the test) resolves it; no planning decision is needed.",
+      "No high or critical findings remain and all round-5 fixes S5-F1..S5-F4 are verified in substance. A human should either accept the S6-F1 text fix as mechanical, accept the documented limitation, or authorize one more fresh check after the fix; no artifact, plan, tracker, code, or earlier report was edited by this check."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 6,
+    "challenge.confidence": 86,
+    "challenge.findings_total": 1,
+    "challenge.risks_open": 1,
+    "challenge.audits_missing": 0
+  }
+}

@@ -1,0 +1,177 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "f6ff2c6f69520038a152cf061b8243ec2414869c",
+  "subject": "docs/specs/2026-12-23-deck-builder.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "fail",
+      "evidence": "The spec traces the main plan slices: Standard-only builder inside the deck detail page, Build/Track tabs with ?tab=track, printing search in Cards and Function modes, draft and visible-editor Save, additive basic-energy/includeBasicEnergy/unique-prints contracts, shared pool/cache, regulation-mark facet, paste dialog, advisory validation, docs updates, and rollback. Two plan commitments are dropped or under-defined: plan Slice 3 lines 255 and 261 require a missing-basic/legality readiness note with tests, but the spec's DeckReadiness shape (lines 40, 47) and readiness UI/test (lines 111, 168, 186) have no missing-basic condition or copy; plan lines 90 and 256 keep Copy list in the decklist toolbar, but the spec's BuilderDecklist and Build toolbar touchpoints (lines 109, 115) omit the Copy list implementation even though test 21 line 184 asserts it remains. See F2 and F7."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "fail",
+      "evidence": "The spec leaves multiple behavior choices as unresolved alternatives in the touchpoints instead of settled decisions: line 42 contains a running deliberation over sectionForCategory (`default Energy for energy-like/null?`, `Hmm`, `else \"Trainer\"?`, `instead return null?`) before choosing null/unaddable; line 64 asks whether unknown reg values are filtered like other enums; line 65 offers `No mark` or `Regulation H`; line 98 asks whether a non-standard ruleset is invalid; line 106 asks `explicit/debounced?` for Cards mode fetch; line 50 asks whether empty isExactLiteralMatch is true. The plan settles product behavior at lines 139-163 but does not settle unknown category mapping (unaddable), Cards mode search trigger, regulation-mark codec validation, or chip copy. An implementer would have to make product/UI decisions the spec says are its job to pin down. See F3."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "fail",
+      "evidence": "Named files and exports mostly exist and match: packages/logic decklist parser/serializer/equality, card-function types/facets/precedence, SET_CATALOG/SET_BY_TCGDEX_ID, CardSearch/CardFunctionSearch live files, DeckMetadataFields, workshop deck route/action, game route back link, facet-params/facet-chips, accepted specs, and all 15 cited UI primitives are present. Missing or wrong touchpoints remain. CardBuilderSearch deps `{ pool, functionSearch }` (line 87) and StandardCardPoolData (line 74) have no source for CardFunctionEntry values, yet Cards mode calls matchesFacets with the builder's `functions` filter (lines 89, 107) and matchesFacets checks `FacetCardInput.entries` (packages/logic/src/card-function/facets.ts:13-29, 86-96); CardSearchResult has no entries field and card-function-search-live joins CardFunctionQueries separately (card-function-search-live.ts:282-296). StandardCardPool cache ownership/layer wiring is also underspecified against the existing self-contained, module-memoized CardFunctionSearchLive (card-function-search-live.ts:385-426). Copy list has no builder touchpoint. See F1, F6, F7."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "fail",
+      "evidence": "Most data shapes are concrete: Basic Energy names, printing identity/ref union, BuilderEntryInput/DeckReadiness, CardPrintingInfo, CardFunctionQuery includeBasicEnergy/unique, FacetSpec regulationMark, StandardCardPoolService, CardBuilderSearch, and CardSearchApiResponse. Open shape defects remain. Line 89 defines Cards mode effective facets as resolveFacets(query.facets, query.textFacets) while also saying Cards mode uses clicked facets only, text is literal, and response textFacets is empty; the route line 98 always decodes p-prefixed text facets and line 100 forwards them. `textFacets: FacetSpec` in the JSON envelope (lines 154-157) contains ReadonlySet fields with no wire codec, while the existing card-search loader converts sets to URL param strings (toolbelt.card-search.tsx:72-105). Cards mode mapping to CardFunctionResult does not specify required fields (card face, matchedArchetypes, matchedEntries, playRate, score). makeStandardCardPool cache scope and DeckMetadataFields onChange RulesetRef canonicalization are undefined. incrementPrinting returns only Decklist and cannot report copy-limit unlike addPrinting. See F1, F4, F5, F6, F8, F9, F10."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "All 25 test cases are numbered, name failure paths and `Fails before` rationale, and cover basic Energy, printing identity, padded refs, add/remove/cap, readiness, literal matching, regulation-mark precedence/codec/chips, db pool/cache, Function defaults/prints, builder modes, route envelopes, tabs/draft/baseline, search states, paste, fallback payload, validation, E2E, and precedence parity. Gaps remain: no test asserts a FunctionSelector facet (`functions`) in Cards mode, which is where F1 breaks; no test pins p-prefixed text facets being ignored in Cards mode (F4); no wire-format round-trip test for FacetSpec Sets in the route response or Playwright mock (F5); no test covers DeckMetadataFields controlled onChange emitting canonical labels and unchanged/reverted metadata staying clean (F8); no row increment cap outcome/feedback test (F10); no missing-basic note test because the behavior is dropped (F2); test 1 line 164 gives an inaccurate fail-before reason because the local BASIC_ENERGY_NAMES already contains all three forms for all 8 types and only lacks trim (toolbelt.deck-check.tsx:39-62). See F1, F2, F3, F4, F5, F8, F10, F11."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Verification commands exist in the repo: packages/logic has name @pokedojo/logic and test script vitest run; packages/db has test script vitest run; apps/web is named web and has test, test:coverage, and test:e2e; root has lint, typecheck, test; scripts/with-firebase-emulators.sh exists and CI runs `bash scripts/with-firebase-emulators.sh pnpm --filter web test:e2e --project=workshop` at .github/workflows/ci.yml:135; CI also runs `pnpm --filter web test:coverage` at ci.yml:67. Manual QA matches ticket #125. No missing command. The route wire-format test gap is recorded under F5."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Docs and generated updates are covered: docs/INDEX.md exists with a Deck Workshop feature row at line 62 and a Technical Specs table at line 128; the named accepted specs 2026-08-18, 2026-08-25, 2026-09-18, and 2026-09-27 exist; the spec records additive notes without rewriting accepted bodies, states no generated catalog change or ops set-catalog run, keeps plan active until release, and includes rollback and stop points at lines 210-219. No current-state doc contradiction found."
+    },
+    {
+      "id": "spec-scope",
+      "status": "fail",
+      "evidence": "Scope boundaries against the plan are mostly clear (Standard-only builder, no new page route, no storage migration, shared additive search changes). Mechanical scope is unclear in the same places as F3/F4/F10: unknown-category unaddable behavior is not in the plan, Cards mode request trigger and p* facet handling are undecided, row increment cap behavior is undefined, and missing-basic readiness scope from the plan is omitted rather than explicitly removed. The spec says open gaps none at line 223 despite these unresolved choices. See F2, F3, F4, F10."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "fail",
+      "evidence": "Open gaps says None at line 223, but the spec hides unresolved items: sectionForCategory alternatives and unknown-category add behavior (line 42), Cards mode textFacets contradiction (line 89), missing entries source for function facets in Cards mode (lines 74, 87, 89, 107), JSON encoding of Set-valued FacetSpec (lines 154-157), cache ownership across layers (lines 76, 79, 92), and the dropped plan missing-basic readiness note (plan lines 255, 261). These are design/source gaps that should be settled in the spec or routed back to planning rather than leaving Open gaps as None. See F1-F10."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "docs/specs/2026-12-23-deck-builder.md has frontmatter title, status: draft, date: 2026-12-23, and is a new dated spec in this checkout with no earlier spec challenge report for key 2026-12-23-deck-builder; no dated record was rewritten. The approved plan docs/plans/2026-12-23-deck-builder.md has status: active and round 6 passed at confidence 90 in docs/reports/challenge-artifact-plan-2026-12-23-deck-builder-round-6.report.json. This report is round 1 at the new spec report path and preserves earlier plan reports."
+    }
+  ],
+  "findings": [
+    {
+      "id": "S1-F1",
+      "severity": "high",
+      "summary": "Cards mode has no source for card function entries, so the shared `functions` filter cannot work as specified. Location: spec lines 40, 74, 87-89, 107; plan line 63. Trigger: a Cards mode query with a functions facet (for example draw) calls matchesFacets, which requires `entries`; CardSearchResult and StandardCardPoolData carry only card docs, CardBuilderSearch deps are `{ pool, functionSearch }`, and no CardFunctionQueries is injected. Consequence: Cards mode either excludes every card when functions is active or silently ignores a filter that the plan says both modes apply identically, so filter parity and acceptance criteria fail. Fix direction: add CardFunctionQueries (or entry lookup on the pool) to CardBuilderSearch deps and CardBuilderSearchLive, specify caching/joining of entries per card, and add a Cards mode test with a functions facet proving matchesFacets sees entries and makes zero parser/Vertex calls. If functions are intentionally Function-mode-only, change the plan/spec and remove functions from the Cards filter panel with an explicit decision.",
+      "evidence": "packages/logic/src/card-function/facets.ts:13-29 defines FacetCardInput.entries and lines 86-96 check spec.functions against card.entries; packages/db/src/queries/card-search.ts:104-131 CardSearchResult has no entries; packages/db/src/queries/card-function-search-live.ts:282-296 joins entriesByCard from CardFunctionQueries; docs/specs/2026-12-23-deck-builder.md:74,87-89,107; docs/plans/2026-12-23-deck-builder.md:63-64,204-206.",
+      "location": "docs/specs/2026-12-23-deck-builder.md lines 74, 87-89, 107"
+    },
+    {
+      "id": "S1-F2",
+      "severity": "high",
+      "summary": "The plan's Slice 3 missing-basic/legality readiness note is missing from the spec, and DeckReadiness has no representation for it. Location: spec lines 40, 47, 111, 168, 186; plan lines 255, 261. Trigger: implementing the readiness summary from the plan; the plan names a missing-basic/legality note linked to Deck Check plus tests, while the spec's DeckReadiness only has total, sectionCounts, copyViolations, and isReady, and the UI note only links to Deck Check. Consequence: required plan scope is silently dropped or an implementer has to invent what missing-basic means (Basic Pokémon versus basic Energy), how to detect it from Decklist rows, and what copy to show, then add untested behavior. Fix direction: define the missing-basic condition and message in the spec (card data or name/stage rule, where it renders, whether it affects isReady), trace it to a plan decision, and add logic/UI tests; or obtain a planning amendment removing it from Slice 3.",
+      "evidence": "docs/plans/2026-12-23-deck-builder.md:255,261; docs/specs/2026-12-23-deck-builder.md:40,47,111,168,186; packages/types/src/decklist.ts DecklistEntry carries count/name/ref only, no category or stage, so a Basic Pokémon check needs an additional data source.",
+      "location": "docs/specs/2026-12-23-deck-builder.md lines 40, 47, 111, 168, 186 (plan lines 255, 261)"
+    },
+    {
+      "id": "S1-F3",
+      "severity": "medium",
+      "summary": "The spec contains unresolved design alternatives instead of settled behavior, including a self-deliberation in sectionForCategory and unresolved questions in route, codec, chip, and panel behavior. Location: spec lines 42, 50, 64, 65, 98, 106. Trigger: implementation reaches sectionForCategory unknown categories (`default Energy? ... Hmm ... else Trainer? ... instead return null?`), regulation-mark param validation (`unknown values filtered same as other enums?`), chip label (`No mark` or `Regulation H`), non-standard ruleset handling (`invalid if ...?`), Cards mode fetch trigger (`explicit/debounced?`), and empty isExactLiteralMatch semantics. Consequence: implementers make product and UI decisions the spec was supposed to pin down, tests may assert different behavior, and review cannot check compliance against a single contract. Fix direction: replace each alternative with one explicit behavior and rationale; route any user-visible choice not already in plan Decisions back to planning; keep only final rules in the mechanical spec.",
+      "evidence": "docs/specs/2026-12-23-deck-builder.md:42,50,64,65,98,106; docs/plans/2026-12-23-deck-builder.md:139-163 settled decisions do not cover these choices.",
+      "location": "docs/specs/2026-12-23-deck-builder.md lines 42, 50, 64, 65, 98, 106"
+    },
+    {
+      "id": "S1-F4",
+      "severity": "medium",
+      "summary": "Cards mode facet precedence is internally contradictory: one clause applies textFacets through resolveFacets while another says Cards mode uses clicked facets only and returns empty textFacets. Location: spec lines 89-90, 98, 100; plan line 63. Trigger: a Cards mode request whose URL contains p-prefixed facets (for example after switching from Function search or reusing a URL); the route decodes textFacets with parseSearchParams and forwards them, while Cards mode is supposed to treat text as literal and ignore parser facets. Consequence: the effective filters and response textFacets depend on whether the implementation follows resolveFacets or the clicked-only clause, producing either silent extra filters or mismatched response state, and no test pins it. Fix direction: state that Cards mode effective facets are query.facets only (or explicitly define another rule), route drops or documents p* handling in cards mode, response textFacets is empty, and add a test with p* params in cards mode.",
+      "evidence": "docs/specs/2026-12-23-deck-builder.md:89-90,98,100; apps/web/app/features/card-search/facet-params.ts:127-139 parses p-prefixed textFacets; docs/specs/2026-12-23-deck-builder.md test 12 does not cover p* params.",
+      "location": "docs/specs/2026-12-23-deck-builder.md lines 89-90, 98-100"
+    },
+    {
+      "id": "S1-F5",
+      "severity": "medium",
+      "summary": "The `/api/card-search` response type puts Set-valued FacetSpec in a JSON envelope without a wire encoding, and the E2E mock contract is not aligned with React Router resource-route serialization. Location: spec lines 100, 154-157, tests 14 and 24; plan lines 67, 158, 193, 227. Trigger: serializing `textFacets: FacetSpec` with ReadonlySet fields through Response.json or mocking the route in Playwright. Consequence: plain JSON loses set members (`new Set([\"fire\"])` becomes `{}`), Function parsed badges and shadowing break on the client, or the Playwright mock does not match the actual `.data`/encoding shape; the response type overstates what clients receive. Fix direction: choose and document one wire shape (for example the existing URL-param string from facetsToParams/parseFacetParams, or arrays with a codec), state whether the route uses React Router data() or Response.json, update CardSearchApiResponse and BuilderSearchPanel decoding, and add a route test plus E2E mock example over the actual encoded shape.",
+      "evidence": "packages/logic/src/card-function/types.ts:103-127 FacetSpec uses ReadonlySet; apps/web/app/routes/toolbelt.card-search.tsx:72-105 serializes facets to param strings and parses them back; apps/web/app/features/card-search/facet-params.ts:74-124 facetsToParams/parseFacetParams; apps/web/app/routes/toolbelt.workshop.inbox-decklist.tsx:48-51 uses React Router data(); apps/web/app/features/workshop/inbox-decklist-route.test.ts:104-120 examines DataResponse wrapper.",
+      "location": "docs/specs/2026-12-23-deck-builder.md lines 100, 154-157"
+    },
+    {
+      "id": "S1-F6",
+      "severity": "medium",
+      "summary": "StandardCardPool cache ownership and layer sharing are ambiguous against the existing memoized CardFunctionSearch service. Location: spec lines 76, 79, 92, 93; plan lines 73, 135, 156, 278. Trigger: wiring CardFunctionSearchLive and CardBuilderSearchLive; the spec says CardFunctionSearchLive provides StandardCardPoolLive, CardBuilderSearchLive provides StandardCardPoolLive plus CardFunctionSearchLive, makeStandardCardPool takes an optional cache and now, and a module-level resetStandardPoolCacheForTests exists, but it does not say whether the cache is module-scoped or the two services share one layer instance. Consequence: composing layers naively creates separate pool caches and duplicate listStandard/getAllStandardCardNames/listBasicEnergy reads, defeating the shared-cache requirement and making the reset helper ineffective or misleading. Fix direction: define the cache scope and ownership explicitly, show the layer dependency graph that gives both services one shared pool/cache, state factory input/default clock/cache types, and add a test that both services reuse one load and that reset/TTL works across layers.",
+      "evidence": "packages/db/src/queries/card-function-search-live.ts:131-146 closure-private poolCache; lines 385-426 module-memoized cachedSearch and self-contained CardFunctionSearchLive; docs/specs/2026-12-23-deck-builder.md:76,79,92; docs/plans/2026-12-23-deck-builder.md:73,135,156.",
+      "location": "docs/specs/2026-12-23-deck-builder.md lines 76, 79, 92"
+    },
+    {
+      "id": "S1-F7",
+      "severity": "medium",
+      "summary": "Copy list remains a plan requirement and a test assertion but has no builder touchpoint. Location: spec lines 109, 111, 115, 184; plan lines 90, 183, 256. Trigger: implementing the Build decklist; the existing Copy list button and clipboard Effect live in read-only DeckList.tsx, which the spec says remains for articles/non-builder use, while BuilderDecklist does not list a Copy list control or shared clipboard helper, and the paste fallback toolbar is not specified. Consequence: Copy list can be dropped from the builder or reimplemented ad hoc, and test 21 cannot pass as specified. Fix direction: state where Copy list lives in Build for builder and paste fallback, reuse/extract the existing clipboard Effect rather than duplicating it, list the touchpoint, and add a component test for copied text.",
+      "evidence": "docs/plans/2026-12-23-deck-builder.md:90,183,256; docs/specs/2026-12-23-deck-builder.md:109,111,115,184; apps/web/app/features/decklist/DeckList.tsx:39-119 contains writeDecklistToClipboard and Copy list; spec BuilderDecklist line 109 has no Copy list.",
+      "location": "docs/specs/2026-12-23-deck-builder.md lines 109, 115, 184"
+    },
+    {
+      "id": "S1-F8",
+      "severity": "medium",
+      "summary": "DeckMetadataFields controlled onChange payload normalization is undefined while the dirty predicate compares ruleset.id/label literally. Location: spec lines 102-105, tests 16 and 18; plan lines 52-54, 207, 281. Trigger: controlled component emits a RulesetRef for a known ruleset (for example `{ id: \"standard\", label: null }`) or an open/custom value while isDeckDraftDirty compares against stored canonical `{ id: \"standard\", label: \"Standard\" }`; format-only edits or reverting metadata can remain dirty because labels differ. Consequence: spurious dirty state, failed disabled/save behavior, or repeated metadata saves; the test suite does not pin the controlled contract. Fix direction: define DeckMetadataValue and the controlled onChange normalization (known ids use KNOWN_RULESET_LABELS via normalizeRulesetRef, open ids/labels trimmed, custom format resolved to null or string), state whether dirty compares normalized values, and add tests for format-only change, revert-to-clean, open ruleset, and unchanged standard seed.",
+      "evidence": "packages/types/src/ruleset.ts:41-61 RulesetRefSchema canonicalizes known ids to KNOWN_RULESET_LABELS; packages/logic/src/ruleset/ruleset.ts normalizeRulesetRef; apps/web/app/features/workshop/DeckMetadataFields.tsx:73-120 internal string state with no controlled props; docs/specs/2026-12-23-deck-builder.md:102-105,179,181.",
+      "location": "docs/specs/2026-12-23-deck-builder.md lines 102-105"
+    },
+    {
+      "id": "S1-F9",
+      "severity": "medium",
+      "summary": "Cards mode result mapping to CardFunctionResult and BuilderEntryInput is under-specified. Location: spec lines 40, 89, 139. Trigger: Cards mode returns a pool card converted to CardFunctionResult; required fields card: CardFace, cardId, category, matchedArchetypes, matchedEntries, name, playRate, regulationMark, score, setName, stage, types are not assigned values, and BuilderEntryInput.sectionType is DecklistSectionType in line 40 but DecklistSectionType | null in line 139, while sectionForCategory returns null for unknown categories. Consequence: implementers choose arbitrary sentinel values for score/playRate/matchedEntries and may hit type errors or different UI behavior between Cards and Function rows; UI conversion from CardFunctionResult.printing to BuilderEntryInput is not stated. Fix direction: define the Cards mode CardFunctionResult mapping explicitly (reuse toCardFace, state empty arrays and numeric defaults, printing derivation including ref/sectionType), make sectionType nullable consistently, and define the onAdd(result) to BuilderEntryInput conversion touchpoint.",
+      "evidence": "packages/logic/src/card-function/types.ts:63-92 CardFunctionResult required fields; packages/logic/src/card-function/facets.ts:13-29 FacetCardInput fields; docs/specs/2026-12-23-deck-builder.md:40,89,139.",
+      "location": "docs/specs/2026-12-23-deck-builder.md lines 40, 89, 139"
+    },
+    {
+      "id": "S1-F10",
+      "severity": "medium",
+      "summary": "incrementPrinting cannot report copy-limit outcome and row-cap feedback is unspecified. Location: spec lines 45-46, 109, tests 4 and 19; plan lines 81, 84. Trigger: user clicks + on a deck row at 4 copies (or with coexisting printings totaling 4). The helper returns only Decklist with no outcome, unlike addPrinting's AddPrintingOutcome; the spec does not say whether the row + is disabled, what label/feedback appears, or whether over-limit pasted rows may decrement/increment back down. Consequence: silent no-op buttons or inconsistent cap behavior, with no test pinning row + at cap. Fix direction: give incrementPrinting a result union (for example decklist plus outcome) or specify a separate canIncrement check and disable/label behavior; state over-limit paste row behavior and add component/logic tests.",
+      "evidence": "docs/specs/2026-12-23-deck-builder.md:45-46,109,167,182; docs/plans/2026-12-23-deck-builder.md:81,84; packages/types/src/decklist.ts Decklist has no outcome channel.",
+      "location": "docs/specs/2026-12-23-deck-builder.md lines 45-46, 109, 167, 182"
+    },
+    {
+      "id": "S1-F11",
+      "severity": "low",
+      "summary": "Test 1's fail-before claim is inaccurate: the current local BASIC_ENERGY_NAMES already covers all 8 basic Energy types in all three accepted forms; only trim behavior differs. Location: spec lines 27, 164; apps/web/app/routes/toolbelt.deck-check.tsx:39-62,76. Trigger: running the new mixed-case/whitespace test against the old route-local set; mixed case passes because of toLowerCase, while leading/trailing whitespace fails only because there is no trim, not because forms are missing. Consequence: the baseline evidence in the test is wrong and can mislead the implementer about required behavior. Fix direction: reword the fail-before rationale to say the shared helper/export is absent and the local set lacks trim, and keep the existing-form parity assertion.",
+      "evidence": "apps/web/app/routes/toolbelt.deck-check.tsx:39-62 lists basic darkness/fighting/fire/grass/lightning/metal/psychic/water energy, basic <type> energy, and basic {letter} energy; line 76 only lowercases and does not trim; docs/specs/2026-12-23-deck-builder.md:27,164.",
+      "location": "docs/specs/2026-12-23-deck-builder.md lines 27, 164"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The spec is a new untracked artifact at docs/specs/2026-12-23-deck-builder.md with no earlier spec challenge reports; the plan is untracked and marked active, and the latest plan challenge round 6 passed at confidence 90.",
+      "impact": "low",
+      "validation": "Round 1 was resolved from the report directory listing; no earlier spec report path existed."
+    },
+    {
+      "text": "Local checkout HEAD bc081347 is slightly ahead of the plan's stated baseline 1c48346a/41c38245, but cited builder files and API shapes match the plan's repo facts for the items checked in this round.",
+      "impact": "low",
+      "validation": "Re-run the spec after the producer revision if origin/main has changed cited files."
+    },
+    {
+      "text": "The missing-basic note in plan Slice 3 was read as a required readiness/legality note, possibly Basic Pokémon absence, because the plan does not define whether it means Basic Pokémon or basic Energy.",
+      "impact": "medium",
+      "validation": "Have the producer or planner state the intended meaning and trace it to an explicit spec rule or plan amendment."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context spec round 1 on 2026-12-24 read docs/specs/2026-12-23-deck-builder.md and docs/plans/2026-12-23-deck-builder.md in full, ticket #125 via gh, plan challenge round 6 report, accepted specs 2026-07-06/2026-08-18/2026-08-25/2026-09-18/2026-09-27, and current repo files: decklist parser/serialize/equality/types, card-function types/facets/precedence/absorbed-words, set-catalog lookup/generated, card-search and card-function-search-live, card-function parser and mocks, toolbelt.deck-check, facet-params/facet-chips/FilterDialog, DeckList, DeckMetadataFields, workshop mutations/loaders/deck route/game route/index route, feature flags/run-loader, UI primitives, package scripts, Playwright config, emulator script, CI workflow, and existing route/unit test patterns. Verified the verification commands exist and match CI. Did not run the unit suites in this round because the spec is not implemented yet; no material source audit is missing for this gate. Confidence 45 reflects concrete high and medium defects, not unavailable evidence. What would raise confidence: producer resolves F1-F10, adds the named tests and wire-format decision, and a new fresh-context spec check verifies the revised artifact against repo.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "This is a revise result with four high-impact or material interface findings and several medium findings, so the spec is not clear for implementation or gate approval.",
+      "High severity findings S1-F1 (missing function-entry source for Cards mode filters) and S1-F2 (plan-required missing-basic readiness scope dropped) need producer fixes and likely a planning decision on the missing-basic definition.",
+      "Unresolved design alternatives (S1-F3) and the missing Open gaps routing mean a human should confirm the chosen behaviors before implementation."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 45,
+    "challenge.findings_total": 11,
+    "challenge.risks_open": 6,
+    "challenge.audits_missing": 0
+  }
+}
