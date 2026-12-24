@@ -2,11 +2,20 @@ import type { CardBuilderQuery } from "@pokedojo/logic";
 import type { LoaderFunctionArgs } from "react-router";
 
 import { CardBuilderSearch, CardBuilderSearchLive } from "@pokedojo/db";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { data } from "react-router";
 
 import { facetsToParams, parseSearchParams, TEXT_PREFIX } from "~/features/card-search/facet-params";
 import { isEnabled } from "~/lib/feature-flags.server";
+
+const SearchQuerySchema = Schema.Struct({
+  limit: Schema.optionalWith(
+    Schema.NumberFromString.pipe(Schema.int(), Schema.between(1, 100)),
+    { default: () => 50 },
+  ),
+  mode: Schema.optionalWith(Schema.Literal("cards", "function"), { default: () => "cards" }),
+  q: Schema.optionalWith(Schema.String, { default: () => "" }),
+});
 
 /**
  * Loader-only JSON resource route for builder card search. Expected failures
@@ -24,22 +33,26 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
 
   const params = new URL(request.url).searchParams;
-  const modeParam = params.get("mode") ?? "cards";
-  const rulesetParam = params.get("ruleset");
+  const modeRaw = params.get("mode");
   const limitRaw = params.get("limit");
-  const limit = limitRaw === null ? 50 : Number.parseInt(limitRaw, 10);
-  if (
-    (modeParam !== "cards" && modeParam !== "function") ||
-    (rulesetParam !== null && rulesetParam !== "standard") ||
-    !Number.isInteger(limit) ||
-    limit < 1 ||
-    limit > 100
-  ) {
+  const qRaw = params.get("q");
+  const decoded = await Effect.runPromise(
+    Effect.either(
+      Schema.decodeUnknown(SearchQuerySchema)({
+        ...(limitRaw === null ? {} : { limit: limitRaw }),
+        ...(modeRaw === null ? {} : { mode: modeRaw }),
+        ...(qRaw === null ? {} : { q: qRaw }),
+      }),
+    ),
+  );
+  const rulesetParam = params.get("ruleset");
+  if (decoded._tag === "Left" || (rulesetParam !== null && rulesetParam !== "standard")) {
     return data(
       { error: { code: "invalid", message: "That search request was invalid." }, ok: false },
       { headers },
     );
   }
+  const { limit, mode: modeParam, q } = decoded.right;
 
   const state = parseSearchParams(params);
   const query: CardBuilderQuery =
@@ -49,7 +62,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
           limit,
           mode: "cards",
           ruleset: "standard",
-          text: state.q,
+          text: q.trim(),
         }
       : {
           facets: state.facets,
@@ -58,7 +71,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
           limit,
           mode: "function",
           ruleset: "standard",
-          text: state.q,
+          text: q.trim(),
           textFacets: state.textFacets,
           tilt: state.tilt,
         };

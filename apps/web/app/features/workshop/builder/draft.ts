@@ -84,9 +84,9 @@ export function saveDecklistText(draft: DeckDraft, effectiveMode: EditorMode): s
 
 /** The one effective visible mode: builder only when enabled, Standard, and requested. */
 export function visibleEditorMode(
-  cardSearchEnabled: boolean,
+  effectiveEnabled: boolean,
   ruleset: RulesetRef,
   editorMode: EditorMode,
 ): EditorMode {
-  return cardSearchEnabled && isStandardRuleset(ruleset) && editorMode === "builder" ? "builder" : "paste";
+  return effectiveEnabled && isStandardRuleset(ruleset) && editorMode === "builder" ? "builder" : "paste";
 }

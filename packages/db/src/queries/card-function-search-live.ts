@@ -14,7 +14,6 @@ import type { CardFunctionEntry } from "@pokedojo/types";
 
 import {
   comparePrintingResults,
-  derivePrintingIdentity,
   entryMatchesSelector,
   fuseScore,
   hasAnyFacet,
@@ -23,8 +22,6 @@ import {
   POPULATED_RULESETS,
   resolveFacets,
   RulesetNotPopulatedError,
-  sectionForCategory,
-  setReleaseDateForSetId,
   sparseTokenScore,
   stripAbsorbedFacets,
   tokenize,
@@ -54,6 +51,7 @@ import { CardFunctionQueriesLayer } from "./card-functions-firestore.js";
 import { CardFunctionQueries as CardFunctionQueriesTag } from "./card-functions.js";
 import { CardSearchLayer } from "./card-search-firestore.js";
 import { CardSearch as CardSearchTag } from "./card-search.js";
+import { toPrintingInfo } from "./printing-info.js";
 import { StandardCardPool, StandardCardPoolLive } from "./standard-card-pool.js";
 
 const DENSE_TOPK = 200;
@@ -401,23 +399,6 @@ function compareRegMark(a: null | string, b: null | string): number {
   const x = a ?? "";
   const y = b ?? "";
   return x === y ? 0 : x > y ? 1 : -1;
-}
-
-function toPrintingInfo(card: CardSearchResult): CardFunctionResult["printing"] {
-  const identity = derivePrintingIdentity({
-    liveCode: card.liveCode,
-    localId: card.localId,
-    name: card.name,
-    sectionType: sectionForCategory(card.category) ?? "Pokémon",
-  });
-  return {
-    addable: identity.addable,
-    collectorNumber: identity.ref?.collectorNumber ?? null,
-    liveCode: identity.ref?.setCode ?? null,
-    ref: identity.ref,
-    setReleaseDate: setReleaseDateForSetId(card.setId),
-    ...(identity.reason === undefined ? {} : { unaddableReason: identity.reason }),
-  };
 }
 
 function usageBoost(

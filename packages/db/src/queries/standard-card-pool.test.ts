@@ -1,10 +1,11 @@
 import type { CardRepository } from "@pokedojo/logic";
 
-import { Effect } from "effect";
-import { describe, expect, it, vi } from "vitest";
+import { Deferred, Effect, Fiber } from "effect";
+import { describe, expect, it } from "vitest";
 
 import type { CardSearch, CardSearchResult } from "./card-search.js";
 
+import { FirestoreConnectionError } from "./errors.js";
 import { makeStandardCardPool, STANDARD_POOL_TTL_MS } from "./standard-card-pool.js";
 
 const card = (overrides: Partial<CardSearchResult> = {}): CardSearchResult => ({
@@ -123,6 +124,99 @@ describe("makeStandardCardPool", () => {
     const { calls, pool } = fixture(nowRef);
     await Effect.runPromise(pool.get({ includeBasicEnergy: false, ruleset: "standard" }));
     expect(calls.basic).toBe(0);
-    expect(vi).toBeDefined();
+  });
+
+  it("shares one in-flight load across concurrent cold gets and runs sources in parallel", async () => {
+    const gate = Effect.runSync(Deferred.make<void>());
+    const entered = Effect.runSync(Deferred.make<void>());
+    const calls = { basic: 0, names: 0, standard: 0 };
+    const cards: CardSearch = {
+      getByDocId: () => Effect.succeed(null),
+      getByRef: () => Effect.succeed(null),
+      getByRefs: () => Effect.succeed([]),
+      listBasicEnergy: () =>
+        Effect.sync(() => {
+          calls.basic++;
+          return [GRASS];
+        }),
+      listStandard: () =>
+        Effect.gen(function* () {
+          calls.standard++;
+          yield* Deferred.succeed(entered, undefined);
+          yield* Deferred.await(gate);
+          return [card()];
+        }),
+      searchByToken: () => Effect.succeed([]),
+      searchByTokens: () => Effect.succeed([]),
+    };
+    const repository: CardRepository = {
+      getAllSets: () => Effect.die("unused"),
+      getAllStandardCardNames: () =>
+        Effect.sync(() => {
+          calls.names++;
+          return ["Attacker"];
+        }),
+      getCard: () => Effect.die("unused"),
+      getCardsByName: () => Effect.die("unused"),
+      getSetByLiveCode: () => Effect.die("unused"),
+      getStandardPrintsByName: () => Effect.die("unused"),
+    };
+    const pool = makeStandardCardPool({ cards, repository });
+    const result = await Effect.runPromise(
+      Effect.gen(function* () {
+        const f1 = yield* Effect.fork(pool.get({ includeBasicEnergy: true, ruleset: "standard" }));
+        yield* Deferred.await(entered);
+        const f2 = yield* Effect.fork(pool.get({ includeBasicEnergy: true, ruleset: "standard" }));
+        yield* Effect.yieldNow();
+        expect(calls.standard).toBe(1);
+        expect(calls.basic).toBe(1);
+        expect(calls.names).toBe(1);
+        yield* Deferred.succeed(gate, undefined);
+        return yield* Effect.all([Fiber.join(f1), Fiber.join(f2)]);
+      }),
+    );
+    expect(result[0].cards).toHaveLength(2);
+    expect(result[1].cards).toHaveLength(2);
+  });
+
+  it("evicts a failed single-flight load so the next get retries", async () => {
+    let attempts = 0;
+    const cards: CardSearch = {
+      getByDocId: () => Effect.succeed(null),
+      getByRef: () => Effect.succeed(null),
+      getByRefs: () => Effect.succeed([]),
+      listBasicEnergy: () => Effect.succeed([]),
+      listStandard: () =>
+        Effect.suspend(() => {
+          attempts++;
+          return attempts === 1
+            ? Effect.fail(new FirestoreConnectionError("listStandard", new Error("boom")))
+            : Effect.succeed([card()]);
+        }),
+      searchByToken: () => Effect.succeed([]),
+      searchByTokens: () => Effect.succeed([]),
+    };
+    const repository: CardRepository = {
+      getAllSets: () => Effect.die("unused"),
+      getAllStandardCardNames: () => Effect.succeed(["Attacker"]),
+      getCard: () => Effect.die("unused"),
+      getCardsByName: () => Effect.die("unused"),
+      getSetByLiveCode: () => Effect.die("unused"),
+      getStandardPrintsByName: () => Effect.die("unused"),
+    };
+    const pool = makeStandardCardPool({ cards, repository });
+    const batch = await Effect.runPromise(
+      Effect.either(
+        Effect.all(
+          [pool.get({ includeBasicEnergy: false, ruleset: "standard" }), pool.get({ includeBasicEnergy: false, ruleset: "standard" })],
+          { concurrency: "unbounded" },
+        ),
+      ),
+    );
+    expect(batch._tag).toBe("Left");
+    expect(attempts).toBe(1);
+    const retry = await Effect.runPromise(pool.get({ includeBasicEnergy: false, ruleset: "standard" }));
+    expect(retry.cards).toHaveLength(1);
+    expect(attempts).toBe(2);
   });
 });

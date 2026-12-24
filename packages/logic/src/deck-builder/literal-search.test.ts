@@ -73,6 +73,35 @@ describe("comparePrintingResults", () => {
     ).toBeLessThan(0);
   });
 
+  it("breaks remaining ties by set name, collector, and docId", () => {
+    const baseCompare = { exactA: false, exactB: false };
+    expect(
+      comparePrintingResults(
+        card({ docId: "a", localId: "001", name: "A", setName: "Alpha", setReleaseDate: "2025-01-01" }),
+        card({ docId: "b", localId: "001", name: "B", setName: "Beta", setReleaseDate: "2025-01-01" }),
+        baseCompare,
+      ),
+    ).toBeLessThan(0);
+    expect(
+      comparePrintingResults(
+        card({ docId: "a", localId: "001", setName: "Same", setReleaseDate: "2025-01-01" }),
+        card({ docId: "b", localId: "002", setName: "Same", setReleaseDate: "2025-01-01" }),
+        baseCompare,
+      ),
+    ).toBeLessThan(0);
+    expect(
+      comparePrintingResults(
+        card({ docId: "a", localId: "001", setName: "Same", setReleaseDate: "2025-01-01" }),
+        card({ docId: "b", localId: "001", setName: "Same", setReleaseDate: "2025-01-01" }),
+        baseCompare,
+      ),
+    ).toBeLessThan(0);
+  });
+
+  it("matches searchTokens-only queries", () => {
+    expect(matchesLiteralCardQuery(card({ name: "Potion", searchTokens: ["heal"], setName: "Base" }), "heal")).toBe(true);
+  });
+
   it("resolves release dates from the set catalog by TCGdex set id", () => {
     expect(setReleaseDateForSetId("sv08")).toBe("2024-11-08");
     expect(setReleaseDateForSetId("not-a-set")).toBeNull();

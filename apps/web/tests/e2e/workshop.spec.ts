@@ -343,4 +343,64 @@ test.describe("Deck Workshop", () => {
 
     await expect(page.getByRole("alert").filter({ hasText: "4 Exeggcute SVI 1" })).toContainText("Line 1");
   });
+
+  test("disabled search envelope flips the builder to the paste fallback", async ({ page }) => {
+    await page.route("**/api/card-search**", async (route) => {
+      await route.fulfill({
+        body: JSON.stringify({ error: { code: "disabled", message: "Card search is unavailable." }, ok: false }),
+        contentType: "application/json",
+      });
+    });
+    await page.goto("/toolbelt/workshop");
+    await expect(page.getByText(/guest workspace/i)).toBeVisible({ timeout: 15_000 });
+    await page.getByPlaceholder("New deck name (optional)").fill("Disabled Search");
+    await page.getByRole("button", { name: /new deck/i }).click();
+    await expect(page.getByLabel("Deck name")).toHaveValue("Disabled Search");
+    await page.waitForLoadState("networkidle");
+
+    await page.getByRole("button", { name: "Search cards" }).click();
+    await expect(page.getByText(/Card search is unavailable right now/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
+    await expect(page.getByLabel(/Decklist/)).toBeVisible();
+  });
+
+  test("paste replace confirmation and Discard relieve the unsaved guard", async ({ page }) => {
+    await page.goto("/toolbelt/workshop");
+    await expect(page.getByText(/guest workspace/i)).toBeVisible({ timeout: 15_000 });
+    await page.getByPlaceholder("New deck name (optional)").fill("Paste Guard");
+    await page.getByRole("button", { name: /new deck/i }).click();
+    await expect(page.getByLabel("Deck name")).toHaveValue("Paste Guard");
+    await page.waitForLoadState("networkidle");
+
+    await page.getByRole("button", { name: "Paste TCG Live list" }).click();
+    await page.getByLabel("Decklist").fill("Pokémon: 1\n1 Slowking SCR 58");
+    await page.getByRole("button", { name: "Use this list" }).click();
+    await expect(page.getByText("SCR 58")).toBeVisible();
+
+    await page.getByRole("button", { name: "Paste TCG Live list" }).click();
+    await page.getByLabel("Decklist").fill("Pokémon: 1\n1 Pidgeot SCR 1");
+    await page.getByRole("button", { name: "Use this list" }).click();
+    await expect(page.getByRole("heading", { name: "Replace current draft?" })).toBeVisible();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByText("SCR 58")).toBeVisible();
+
+    await page.getByRole("tab", { name: "Track" }).click();
+    await expect(page.getByRole("heading", { name: "Unsaved changes" })).toBeVisible();
+    await page.getByRole("button", { name: "Discard and continue" }).click();
+    await expect(page.getByRole("heading", { name: "Matchups" })).toBeVisible();
+  });
+
+  test("real card-search transport returns a decodable empty envelope", async ({ page }) => {
+    await page.goto("/toolbelt/workshop");
+    await expect(page.getByText(/guest workspace/i)).toBeVisible({ timeout: 15_000 });
+    await page.getByPlaceholder("New deck name (optional)").fill("Transport Test");
+    await page.getByRole("button", { name: /new deck/i }).click();
+    await expect(page.getByLabel("Deck name")).toHaveValue("Transport Test");
+    await page.waitForLoadState("networkidle");
+
+    await page.getByLabel("Search cards by name, set, or number").fill("zzzz");
+    await page.getByRole("button", { name: "Search cards" }).click();
+    await expect(page.getByText(/No matches for/)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Back to workshop/)).toBeVisible();
+  });
 });

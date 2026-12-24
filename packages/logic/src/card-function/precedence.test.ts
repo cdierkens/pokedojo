@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { FacetSpec } from "./types.js";
 
-import { resolveFacets, shadowedKeys } from "./precedence.js";
+import { isFacetAsserted, resolveFacets, shadowedKeys } from "./precedence.js";
 
 describe("resolveFacets", () => {
   it("returns the clicked spec when the text is silent", () => {
@@ -82,5 +82,14 @@ describe("shadowedKeys", () => {
 
   it("reports a regulationMark conflict", () => {
     expect(shadowedKeys({ regulationMark: new Set(["h"]) }, { regulationMark: new Set(["i"]) })).toEqual(["regulationMark"]);
+  });
+});
+
+describe("isFacetAsserted", () => {
+  it("treats undefined and an empty set as unasserted", () => {
+    expect(isFacetAsserted(undefined)).toBe(false);
+    expect(isFacetAsserted(new Set<"fire">())).toBe(false);
+    expect(isFacetAsserted(new Set<"fire">(["fire"]))).toBe(true);
+    expect(isFacetAsserted(false)).toBe(true);
   });
 });

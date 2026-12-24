@@ -8,8 +8,10 @@ import { ArchetypeProfileQueries, ArchetypeProfileQueriesLayer, FormatWindowQuer
 import {
   addPrinting,
   buildMatchupDossier,
+  cloneDecklist,
   decklistsEqual,
   formatCandidates,
+  normalizeRulesetRef,
   parseDecklist,
   resolveLineage,
   rulesetLabel,
@@ -34,6 +36,7 @@ import { AddGameForm } from "~/features/workshop/AddGameForm";
 import { ArchetypeSelect } from "~/features/workshop/ArchetypeSelect";
 import { BuilderDecklist } from "~/features/workshop/builder/BuilderDecklist";
 import { BuilderSearchPanel } from "~/features/workshop/builder/BuilderSearchPanel";
+import { CopyListButton } from "~/features/workshop/builder/CopyListButton";
 import { DeckReadinessSummary } from "~/features/workshop/builder/DeckReadinessSummary";
 import {
   createDeckDraft,
@@ -314,16 +317,23 @@ function DeckEditor({
   const deleteFetcher = useFetcher<ActionResult<void>>();
   const saveFetcher = useFetcher<ActionResult<Deck>>();
   const pendingContinueRef = useRef<(() => void) | null>(null);
+  const pendingSaveRef = useRef<null | { decklistText: string; draftSnapshot: DeckDraft; effectiveMode: EditorMode }>(null);
+  const [searchDisabled, setSearchDisabled] = useState(false);
+  const [optimisticBaselineKey, setOptimisticBaselineKey] = useState<null | string>(null);
+  const [pendingDiscardTab, setPendingDiscardTab] = useState<"build" | "track" | null>(null);
 
   // Reseed the draft when the saved baseline changes (after a successful save).
   if (seedKey !== baselineKey) {
     setSeedKey(baselineKey);
-    setBaseline({ deck, version: currentVersion });
-    setDraft(createDeckDraft(deck, currentVersion));
-    setEditorIntent(cardSearchEnabled && isStandardRuleset(deck.ruleset) ? "builder" : "paste");
+    if (baselineKey !== optimisticBaselineKey) {
+      setBaseline({ deck, version: currentVersion });
+      setDraft(createDeckDraft(deck, currentVersion));
+      setEditorIntent(cardSearchEnabled && isStandardRuleset(deck.ruleset) ? "builder" : "paste");
+    }
   }
 
-  const effectiveMode = visibleEditorMode(cardSearchEnabled, draft.ruleset, editorIntent);
+  const effectiveEnabled = cardSearchEnabled && !searchDisabled;
+  const effectiveMode = visibleEditorMode(effectiveEnabled, draft.ruleset, editorIntent);
   const dirty = isDeckDraftDirty(draft, baseline.deck, baseline.version, effectiveMode);
   const blocker = useBlocker(dirty);
   const unsavedOpen = pendingTab !== null || blocker.state === "blocked";
@@ -353,19 +363,42 @@ function DeckEditor({
   useEffect(() => {
     if (saveFetcher.state === "idle" && saveFetcher.data?.ok === true) {
       notify("Deck saved", { type: "success" });
-      // Reseed baseline/draft immediately so navigation is not blocked while
-      // loader revalidation catches up with the just-saved deck.
       const savedDeck = saveFetcher.data.value;
+      const snapshot = pendingSaveRef.current;
+      if (snapshot === null) return;
+      // Build the new baseline from the snapshot, not the live draft.
       const savedVersion = {
         changeNote: null,
         createdAt: savedDeck.updatedAt,
-        deckId: savedDeck.id,
-        decklist: effectiveMode === "builder" ? draft.decklist : toDecklist(parseDecklist(draft.pasteText)),
+        deckId: savedDeck.currentVersionId,
+        decklist: toDecklist(parseDecklist(snapshot.decklistText)),
         id: savedDeck.currentVersionId,
       };
+      setOptimisticBaselineKey(`${savedDeck.currentVersionId}:${savedDeck.updatedAt}`);
       setBaseline({ deck: savedDeck, version: savedVersion });
-      setDraft(createDeckDraft(savedDeck, savedVersion));
-      setEditorIntent(cardSearchEnabled && isStandardRuleset(savedDeck.ruleset) ? "builder" : "paste");
+      // Compare the live draft with the snapshot: if equal, reseed from the new baseline (clean);
+      // if different (edits during flight), keep the live draft unchanged so it stays dirty against
+      // the new baseline and the unsaved guard still applies.
+      const liveDecklist =
+        effectiveMode === "builder" ? draft.decklist : toDecklist(parseDecklist(draft.pasteText));
+      const snapshotDecklist = toDecklist(parseDecklist(snapshot.decklistText));
+      const liveRuleset = normalizeRulesetRef(draft.ruleset);
+      const snapRuleset = normalizeRulesetRef(snapshot.draftSnapshot.ruleset);
+      const metadataEqual =
+        draft.name === snapshot.draftSnapshot.name &&
+        draft.notes === snapshot.draftSnapshot.notes &&
+        draft.archetype === snapshot.draftSnapshot.archetype &&
+        (draft.format ?? "") === (snapshot.draftSnapshot.format ?? "") &&
+        liveRuleset.id === snapRuleset.id &&
+        liveRuleset.label === snapRuleset.label &&
+        draft.pasteText === snapshot.draftSnapshot.pasteText;
+      if (metadataEqual && decklistsEqual(liveDecklist, snapshotDecklist)) {
+        setDraft(createDeckDraft(savedDeck, savedVersion));
+        setEditorIntent(cardSearchEnabled && isStandardRuleset(savedDeck.ruleset) ? "builder" : "paste");
+      } else {
+        // Edits during flight: keep the live draft unchanged so it stays dirty against the new baseline.
+        setEditorIntent(cardSearchEnabled && isStandardRuleset(savedDeck.ruleset) ? "builder" : "paste");
+      }
       const proceed = pendingContinueRef.current;
       pendingContinueRef.current = null;
       if (proceed !== null) proceed();
@@ -375,7 +408,7 @@ function DeckEditor({
       pendingContinueRef.current = null;
     }
     // draft/effectiveMode are read at save-completion time for the new baseline.
-  }, [saveFetcher.data, saveFetcher.state, notify]);
+  }, [saveFetcher.data, saveFetcher.state, notify, pendingSaveRef]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -404,6 +437,15 @@ function DeckEditor({
     setSearchParams(next, { replace: true });
   };
 
+  useEffect(() => {
+    if (pendingDiscardTab === null || dirty) return;
+    const next = new URLSearchParams(searchParams);
+    if (pendingDiscardTab === "track") next.set("tab", "track");
+    else next.delete("tab");
+    setPendingDiscardTab(null);
+    setSearchParams(next, { replace: true });
+  }, [dirty, pendingDiscardTab, searchParams, setSearchParams]);
+
   const handleTabChange = (key: Key) => {
     const nextTab = String(key) === "track" ? "track" : "build";
     if (nextTab === selectedTab) return;
@@ -421,52 +463,68 @@ function DeckEditor({
 
   const discardAndContinue = () => {
     setDraft(createDeckDraft(baseline.deck, baseline.version));
+    setEditorIntent(
+      cardSearchEnabled && baseline.deck.ruleset && isStandardRuleset(baseline.deck.ruleset)
+        ? "builder"
+        : "paste",
+    );
     const tab = pendingTab;
     setPendingTab(null);
     if (blocker.state === "blocked") blocker.proceed();
-    if (tab !== null) setTab(tab);
+    else if (tab !== null) setPendingDiscardTab(tab);
   };
 
-  const buildSaveFormData = (): FormData => {
+  const buildSaveFormData = (draftSnapshot: DeckDraft, mode: EditorMode): FormData => {
     const form = new FormData();
     form.set("intent", "save-deck");
-    form.set("name", draft.name);
-    form.set("notes", draft.notes);
-    form.set("archetype", draft.archetype);
-    form.set("decklistText", saveDecklistText(draft, effectiveMode));
+    form.set("name", draftSnapshot.name);
+    form.set("notes", draftSnapshot.notes);
+    form.set("archetype", draftSnapshot.archetype);
+    form.set("decklistText", saveDecklistText(draftSnapshot, mode));
 
-    const rulesetId = draft.ruleset.id.toLowerCase();
+    const rulesetId = draftSnapshot.ruleset.id.toLowerCase();
     if (isKnownRulesetId(rulesetId)) {
       form.set("ruleset", rulesetId);
     } else {
       form.set("ruleset", "__open");
-      form.set("rulesetId", draft.ruleset.id);
-      form.set("rulesetLabel", draft.ruleset.label ?? "");
+      form.set("rulesetId", draftSnapshot.ruleset.id);
+      form.set("rulesetLabel", draftSnapshot.ruleset.label ?? "");
     }
 
     const knownNonStandard = isKnownRulesetId(rulesetId) && rulesetId !== "standard";
     if (knownNonStandard) {
       form.set("format", "");
-    } else if (draft.format === null) {
+    } else if (draftSnapshot.format === null) {
       form.set("format", "");
     } else {
       const currentLabel = currentFormatWindow.window?.label ?? null;
       const options = [currentLabel, ...candidateFormats, deck.format].filter(
         (label): label is string => label !== null && label !== "",
       );
-      if (options.includes(draft.format)) {
-        form.set("format", draft.format);
+      if (options.includes(draftSnapshot.format)) {
+        form.set("format", draftSnapshot.format);
       } else {
         form.set("format", "__custom");
-        form.set("customFormat", draft.format);
+        form.set("customFormat", draftSnapshot.format);
       }
     }
     return form;
   };
 
   const submitSave = (continueAfter?: () => void) => {
+    const decklistText = saveDecklistText(draft, effectiveMode);
+    const draftSnapshot: DeckDraft = {
+      archetype: draft.archetype,
+      decklist: cloneDecklist(draft.decklist),
+      format: draft.format,
+      name: draft.name,
+      notes: draft.notes,
+      pasteText: draft.pasteText,
+      ruleset: draft.ruleset,
+    };
+    pendingSaveRef.current = { decklistText, draftSnapshot, effectiveMode };
     pendingContinueRef.current = continueAfter ?? null;
-    void saveFetcher.submit(buildSaveFormData(), { method: "post" });
+    void saveFetcher.submit(buildSaveFormData(draftSnapshot, effectiveMode), { method: "post" });
   };
 
   const continueAfterSave = () => {
@@ -479,9 +537,15 @@ function DeckEditor({
   const updateMetadata = (next: DeckMetadataValue) => {
     const wasStandard = isStandardRuleset(draft.ruleset);
     const nextStandard = isStandardRuleset(next.ruleset);
+    const currentMode = visibleEditorMode(effectiveEnabled, draft.ruleset, editorIntent);
     let nextDraft: DeckDraft = { ...draft, format: next.format, ruleset: next.ruleset };
     if (wasStandard && !nextStandard) {
-      nextDraft = { ...nextDraft, pasteText: serializeDecklist(draft.decklist) };
+      if (currentMode === "builder") {
+        nextDraft = { ...nextDraft, pasteText: serializeDecklist(draft.decklist) };
+      } else {
+        // Visible editor is already "paste" — preserve pasteText verbatim;
+        // do not overwrite it with a serialized decklist.
+      }
       setEditorIntent("paste");
     } else if (!wasStandard && nextStandard) {
       const parsed = parseDecklist(nextDraft.pasteText);
@@ -592,7 +656,11 @@ function DeckEditor({
 
             {effectiveMode === "builder" ? (
               <>
-                <BuilderSearchPanel draftDecklist={draft.decklist} onAdd={handleAdd} />
+                <BuilderSearchPanel
+                  draftDecklist={draft.decklist}
+                  onAdd={handleAdd}
+                  onDisabled={() => setSearchDisabled(true)}
+                />
                 {builderNotice !== null ? (
                   <Callout title="Couldn't add that card" variant="caution">
                     {builderNotice}
@@ -612,11 +680,13 @@ function DeckEditor({
             ) : (
               <>
                 <Callout title="Paste editing" variant="info">
-                  {!cardSearchEnabled
+                  {!effectiveEnabled
                     ? "Card search is unavailable right now. Paste a TCG Live export to edit this deck."
                     : !isStandardRuleset(draft.ruleset)
                       ? "Card search is Standard-only for now. Paste a TCG Live export to edit this deck."
-                      : "That pasted list has errors. Fix them below, then save."}
+                      : parsedPaste.errors.length > 0
+                        ? "That pasted list has errors. Fix them below, then save."
+                        : null}
                 </Callout>
                 <Field
                   error={saveField === "decklistText" ? saveError : undefined}
@@ -631,6 +701,9 @@ function DeckEditor({
                     value={draft.pasteText}
                   />
                 </Field>
+                <div className="flex justify-end">
+                  <CopyListButton copyText={saveDecklistText(draft, "paste")} />
+                </div>
                 {parsedPaste.errors.length > 0 ? (
                   <Callout title="Couldn't read that list" variant="caution">
                     <ul className="list-disc space-y-1 pl-5">

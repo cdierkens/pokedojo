@@ -69,22 +69,64 @@ export function DeckMetadataFields({
   value,
 }: DeckMetadataFieldsProps) {
   const idPrefix = useId();
-  const initialRuleset: RulesetRef = value?.ruleset ?? defaultRuleset ?? {
+  const controlled = value !== undefined;
+  const fallbackRuleset: RulesetRef = defaultRuleset ?? {
     id: "standard",
     label: KNOWN_RULESET_LABELS.standard,
   };
-  const initialKnownId = initialRuleset.id.toLowerCase();
+  const initialKnownId = fallbackRuleset.id.toLowerCase();
   const initialKnown = isKnownRulesetId(initialKnownId);
   const currentLabel = currentWindow.window?.label ?? null;
   const formatOptions = uniqueLabels([currentLabel, ...candidateFormats, existingFormat]);
   const seededFormat =
-    value !== undefined
-      ? value.format
-      : defaultFormat === undefined
-        ? initialKnownId === "standard"
-          ? currentLabel
-          : null
-        : defaultFormat;
+    defaultFormat === undefined
+      ? initialKnownId === "standard"
+        ? currentLabel
+        : null
+      : defaultFormat;
+  const seededInOptions = seededFormat === null || seededFormat === "" || formatOptions.includes(seededFormat);
+
+  const [internalRulesetChoice, setInternalRulesetChoice] = useState(
+    initialKnown ? initialKnownId : OPEN_RULESET,
+  );
+  const [internalOpenRulesetId, setInternalOpenRulesetId] = useState(initialKnown ? "" : fallbackRuleset.id);
+  const [internalOpenRulesetLabel, setInternalOpenRulesetLabel] = useState(
+    initialKnown ? "" : fallbackRuleset.label ?? "",
+  );
+  const [internalFormatChoice, setInternalFormatChoice] = useState(
+    seededInOptions ? seededFormat ?? "" : CUSTOM_FORMAT,
+  );
+  const [internalCustomFormat, setInternalCustomFormat] = useState(seededInOptions ? "" : seededFormat ?? "");
+
+  const valueRulesetId = value?.ruleset.id.toLowerCase() ?? "";
+  const valueRulesetKnown = value !== undefined && isKnownRulesetId(valueRulesetId);
+  const rulesetChoice = controlled
+    ? valueRulesetKnown
+      ? valueRulesetId
+      : OPEN_RULESET
+    : internalRulesetChoice;
+  const openRulesetId = controlled
+    ? valueRulesetKnown
+      ? ""
+      : value?.ruleset.id ?? ""
+    : internalOpenRulesetId;
+  const openRulesetLabel = controlled
+    ? valueRulesetKnown
+      ? ""
+      : value?.ruleset.label ?? ""
+    : internalOpenRulesetLabel;
+  const controlledFormat = value?.format ?? null;
+  const hasControlledFormat = controlled && controlledFormat !== null && controlledFormat !== "";
+  const formatChoice = hasControlledFormat
+    ? formatOptions.includes(controlledFormat)
+      ? controlledFormat
+      : CUSTOM_FORMAT
+    : internalFormatChoice;
+  const customFormat = hasControlledFormat
+    ? formatOptions.includes(controlledFormat)
+      ? ""
+      : controlledFormat
+    : internalCustomFormat;
 
   const emit = (
     nextChoice: string,
@@ -106,14 +148,6 @@ export function DeckMetadataFields({
         : nextFormatChoice;
     onChange({ format: rawFormat.trim() === "" ? null : rawFormat.trim(), ruleset });
   };
-  const seededInOptions =
-    seededFormat === null || seededFormat === "" || formatOptions.includes(seededFormat);
-
-  const [rulesetChoice, setRulesetChoice] = useState(initialKnown ? initialKnownId : OPEN_RULESET);
-  const [openRulesetId, setOpenRulesetId] = useState(initialKnown ? "" : initialRuleset.id);
-  const [openRulesetLabel, setOpenRulesetLabel] = useState(initialKnown ? "" : initialRuleset.label ?? "");
-  const [formatChoice, setFormatChoice] = useState(seededInOptions ? seededFormat ?? "" : CUSTOM_FORMAT);
-  const [customFormat, setCustomFormat] = useState(seededInOptions ? "" : seededFormat ?? "");
 
   const knownNonStandard = isKnownRulesetId(rulesetChoice) && rulesetChoice !== "standard";
   const formatValue = knownNonStandard ? "" : formatChoice;
@@ -145,28 +179,28 @@ export function DeckMetadataFields({
             currentFormat.trim() === "" ? null : currentFormat,
             currentLabel,
           );
-    setRulesetChoice(next);
+    setInternalRulesetChoice(next);
 
     if (nextFormat === null || nextFormat === "") {
-      setFormatChoice("");
-      setCustomFormat("");
+      setInternalFormatChoice("");
+      setInternalCustomFormat("");
       emit(next, openRulesetId, openRulesetLabel, "", "");
       return;
     }
     if (formatOptions.includes(nextFormat)) {
-      setFormatChoice(nextFormat);
-      setCustomFormat("");
+      setInternalFormatChoice(nextFormat);
+      setInternalCustomFormat("");
       emit(next, openRulesetId, openRulesetLabel, nextFormat, "");
       return;
     }
-    setFormatChoice(CUSTOM_FORMAT);
-    setCustomFormat(nextFormat);
+    setInternalFormatChoice(CUSTOM_FORMAT);
+    setInternalCustomFormat(nextFormat);
     emit(next, openRulesetId, openRulesetLabel, CUSTOM_FORMAT, nextFormat);
   };
 
   const changeFormat = (next: string) => {
-    setFormatChoice(next);
-    if (next !== CUSTOM_FORMAT) setCustomFormat("");
+    setInternalFormatChoice(next);
+    if (next !== CUSTOM_FORMAT) setInternalCustomFormat("");
     emit(rulesetChoice, openRulesetId, openRulesetLabel, next, next === CUSTOM_FORMAT ? customFormat : "");
   };
 
@@ -236,7 +270,7 @@ export function DeckMetadataFields({
               id={`${idPrefix}-ruleset-id`}
               name="rulesetId"
               onChange={(event) => {
-                setOpenRulesetId(event.target.value);
+                setInternalOpenRulesetId(event.target.value);
                 emit(rulesetChoice, event.target.value, openRulesetLabel, formatChoice, customFormat);
               }}
               placeholder="trial:2024-worlds-rematch"
@@ -250,7 +284,7 @@ export function DeckMetadataFields({
               id={`${idPrefix}-ruleset-label`}
               name="rulesetLabel"
               onChange={(event) => {
-                setOpenRulesetLabel(event.target.value);
+                setInternalOpenRulesetLabel(event.target.value);
                 emit(rulesetChoice, openRulesetId, event.target.value, formatChoice, customFormat);
               }}
               placeholder="Trainer Trial"
@@ -275,7 +309,7 @@ export function DeckMetadataFields({
             id={`${idPrefix}-custom-format`}
             name="customFormat"
             onChange={(event) => {
-              setCustomFormat(event.target.value);
+              setInternalCustomFormat(event.target.value);
               emit(rulesetChoice, openRulesetId, openRulesetLabel, formatChoice, event.target.value);
             }}
             placeholder="TEF-30C"

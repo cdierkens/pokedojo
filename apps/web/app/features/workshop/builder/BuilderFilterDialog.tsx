@@ -1,6 +1,6 @@
 import type { FacetKey, FacetSpec } from "@pokedojo/logic";
 
-import { FACET_KEYS } from "@pokedojo/logic";
+import { FACET_KEYS, isFacetAsserted } from "@pokedojo/logic";
 import { SET_CATALOG } from "@pokedojo/logic";
 import { CARD_FUNCTION_VERBS } from "@pokedojo/types";
 import { Button, Callout, Checkbox, Dialog, Field, Input, Label, RangeInput, ToggleChipGroup } from "@pokedojo/ui";
@@ -27,6 +27,7 @@ export interface BuilderFilterDialogProps {
 }
 
 type Draft = { -readonly [K in keyof FacetSpec]?: FacetSpec[K] };
+type SetKey = "category" | "mechanic" | "regulationMark" | "resistance" | "setId" | "stage" | "trainerType" | "type" | "weakness";
 
 const EMPTY: ReadonlySet<never> = new Set();
 const isVerb = Schema.is(Schema.Literal(...CARD_FUNCTION_VERBS));
@@ -60,8 +61,9 @@ export function BuilderFilterDialog({
     }
   }, [facets, open]);
 
-  const lockedKeys = new Set(FACET_KEYS.filter((key) => asserts(textFacets[key])));
+  const lockedKeys = new Set(FACET_KEYS.filter((key) => isFacetAsserted(textFacets[key])));
   const locked = (key: FacetKey) => lockedKeys.has(key);
+  const lockedSet = (key: SetKey) => mergedSet(draft[key], textFacets[key], locked(key));
 
   const setSet =
     (key: "mechanic" | "regulationMark" | "resistance" | "setId" | "type" | "weakness") =>
@@ -178,7 +180,7 @@ export function BuilderFilterDialog({
             isDisabled={locked("category")}
             onChange={setCategory}
             options={CATEGORY_OPTIONS}
-            value={draft.category ?? EMPTY}
+            value={lockedSet("category")}
           />
         </Section>
         <Section label="Trainer type">
@@ -187,7 +189,7 @@ export function BuilderFilterDialog({
             isDisabled={locked("trainerType")}
             onChange={setTrainerType}
             options={TRAINER_TYPE_OPTIONS}
-            value={draft.trainerType ?? EMPTY}
+            value={lockedSet("trainerType")}
           />
         </Section>
         <Section label="Type">
@@ -196,7 +198,7 @@ export function BuilderFilterDialog({
             isDisabled={locked("type")}
             onChange={setSet("type")}
             options={ENERGY_TYPE_OPTIONS}
-            value={draft.type ?? EMPTY}
+            value={lockedSet("type")}
           />
         </Section>
         <Section label="Stage">
@@ -205,7 +207,7 @@ export function BuilderFilterDialog({
             isDisabled={locked("stage")}
             onChange={setStage}
             options={STAGE_OPTIONS}
-            value={draft.stage ?? EMPTY}
+            value={lockedSet("stage")}
           />
         </Section>
         <Section label="Mechanic">
@@ -214,7 +216,7 @@ export function BuilderFilterDialog({
             isDisabled={locked("mechanic")}
             onChange={setSet("mechanic")}
             options={MECHANIC_OPTIONS}
-            value={draft.mechanic ?? EMPTY}
+            value={lockedSet("mechanic")}
           />
         </Section>
         <Section label="Regulation mark">
@@ -223,7 +225,7 @@ export function BuilderFilterDialog({
             isDisabled={locked("regulationMark")}
             onChange={setSet("regulationMark")}
             options={REGULATION_OPTIONS}
-            value={draft.regulationMark ?? EMPTY}
+            value={lockedSet("regulationMark")}
           />
         </Section>
         <Section label="Set">
@@ -232,7 +234,7 @@ export function BuilderFilterDialog({
             isDisabled={locked("setId")}
             onChange={setSet("setId")}
             options={SET_OPTIONS}
-            value={draft.setId ?? EMPTY}
+            value={lockedSet("setId")}
           />
         </Section>
         <Field
@@ -245,13 +247,13 @@ export function BuilderFilterDialog({
             id="builder-rarity"
             onChange={(event) => setRarityText(event.target.value)}
             placeholder="Double Rare, Uncommon"
-            value={rarityText}
+            value={locked("rarity") ? [...(textFacets.rarity ?? [])].join(", ") : rarityText}
           />
         </Field>
         <Section label="Ability">
           <Checkbox
             isDisabled={locked("hasAbility")}
-            isSelected={draft.hasAbility === true}
+            isSelected={locked("hasAbility") ? textFacets.hasAbility === true : draft.hasAbility === true}
             onChange={(selected) =>
               setDraft((prev) => {
                 const next = { ...prev };
@@ -275,7 +277,7 @@ export function BuilderFilterDialog({
               return next;
             })
           }
-          value={draft.hp ?? {}}
+          value={locked("hp") && textFacets.hp !== undefined ? textFacets.hp : draft.hp ?? {}}
         />
         <RangeInput
           isDisabled={locked("retreat")}
@@ -288,7 +290,7 @@ export function BuilderFilterDialog({
               return next;
             })
           }
-          value={draft.retreat ?? {}}
+          value={locked("retreat") && textFacets.retreat !== undefined ? textFacets.retreat : draft.retreat ?? {}}
         />
         <RangeInput
           isDisabled={locked("attackCostCount")}
@@ -301,7 +303,7 @@ export function BuilderFilterDialog({
               return next;
             })
           }
-          value={draft.attackCostCount ?? {}}
+          value={locked("attackCostCount") && textFacets.attackCostCount !== undefined ? textFacets.attackCostCount : draft.attackCostCount ?? {}}
         />
         <Section label="Weak to">
           <ToggleChipGroup
@@ -309,7 +311,7 @@ export function BuilderFilterDialog({
             isDisabled={locked("weakness")}
             onChange={setSet("weakness")}
             options={ENERGY_TYPE_OPTIONS}
-            value={draft.weakness ?? EMPTY}
+            value={lockedSet("weakness")}
           />
         </Section>
         <Section label="Resists">
@@ -318,7 +320,7 @@ export function BuilderFilterDialog({
             isDisabled={locked("resistance")}
             onChange={setSet("resistance")}
             options={ENERGY_TYPE_OPTIONS}
-            value={draft.resistance ?? EMPTY}
+            value={lockedSet("resistance")}
           />
         </Section>
         <Section label="Function">
@@ -327,7 +329,7 @@ export function BuilderFilterDialog({
             isDisabled={locked("functions")}
             onChange={toggleFunction}
             options={FUNCTION_OPTIONS}
-            value={new Set([...(draft.functions ?? [])].map((selector) => selector.function))}
+            value={new Set([...(locked("functions") ? textFacets.functions ?? [] : draft.functions ?? [])].map((selector) => selector.function))}
           />
         </Section>
       </div>
@@ -335,9 +337,13 @@ export function BuilderFilterDialog({
   );
 }
 
-function asserts(value: FacetSpec[FacetKey] | undefined): boolean {
-  if (value === undefined) return false;
-  return !(value instanceof Set) || value.size > 0;
+function mergedSet<T>(
+  draft: ReadonlySet<T> | undefined,
+  fromQuery: ReadonlySet<T> | undefined,
+  locked: boolean,
+): ReadonlySet<T> {
+  if (!locked || fromQuery === undefined) return draft ?? EMPTY;
+  return new Set<T>([...fromQuery, ...(draft ?? [])]);
 }
 
 function Section({ children, label }: { readonly children: React.ReactNode; readonly label: string }) {

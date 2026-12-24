@@ -1,4 +1,4 @@
-import type { CardReference } from "@pokedojo/types";
+import type { CardReference, Decklist } from "@pokedojo/types";
 
 import type { DecklistSectionType } from "./types.js";
 
@@ -27,6 +27,16 @@ export function canonicalCollectorNumber(localId: string): string {
 /** Canonical identity key for one physical printing, independent of zero padding. */
 export function canonicalPrintingKey(ref: CardReference): string {
   return `${ref.setCode.trim().toUpperCase()}:${canonicalCollectorNumber(ref.collectorNumber)}`;
+}
+
+/** Return a shallow clone of a decklist, copying refs to avoid mutation. */
+export function cloneDecklist(decklist: Decklist): Decklist {
+  return {
+    sections: decklist.sections.map((section) => ({
+      entries: section.entries.map((entry) => ({ ...entry, ref: { ...entry.ref } })),
+      type: section.type,
+    })),
+  };
 }
 
 /**

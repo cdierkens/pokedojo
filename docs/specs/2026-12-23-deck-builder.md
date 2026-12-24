@@ -1,6 +1,6 @@
 ---
 title: Printing-aware deck builder in Workshop (code-change spec)
-status: active
+status: superseded
 date: 2026-12-23
 ---
 

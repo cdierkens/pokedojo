@@ -70,6 +70,7 @@ interface Fixture {
 }
 
 interface FixtureOptions {
+  readonly basicEnergy?: readonly CardSearchResult[];
   readonly dense?: readonly { readonly cardId: string; readonly score: number }[];
   readonly entries?: ReadonlyMap<string, readonly CardFunctionEntry[]>;
   readonly legalNames?: readonly string[];
@@ -89,7 +90,7 @@ function fixture(opts: FixtureOptions = {}): Fixture {
     getByDocId: (id) => Effect.succeed(pool.find((c) => c.docId === id) ?? null),
     getByRef: () => Effect.succeed(null),
     getByRefs: () => Effect.succeed([]),
-    listBasicEnergy: () => Effect.succeed([]),
+    listBasicEnergy: () => Effect.succeed([...(opts.basicEnergy ?? [])]),
     listStandard: () => Effect.sync(() => { calls.listStandard++; return [...pool]; }),
     searchByToken: () => Effect.succeed([]),
     searchByTokens: () => Effect.succeed([...(opts.sparse ?? [HEAL_CARD])]),
@@ -336,6 +337,46 @@ describe("CardFunctionSearch", () => {
     const names = await run(deps, { limit: 10, ruleset: "standard", text: "heal" });
     expect(names.results.map((r) => r.cardId)).toEqual(["SSP-999"]);
     expect(names.totalMatching).toBe(1);
+  });
+
+  it("orders prints-mode ties with the printing comparator and slices after totalMatching", async () => {
+    const c1 = { ...HEAL_CARD, docId: "A", liveCode: "SSP", localId: "001", regulationMark: "H", setId: "sv08", setName: "Surging Sparks" };
+    const c2 = { ...HEAL_CARD, docId: "B", liveCode: "SSP", localId: "099", regulationMark: "I", setId: "sv08", setName: "Surging Sparks" };
+    const c3 = { ...HEAL_CARD, docId: "C", liveCode: "SSP", localId: "050", regulationMark: "I", setId: "sv08", setName: "Surging Sparks" };
+    const { deps } = fixture({
+      entries: new Map([["A", [HEAL_ENTRY]], ["B", [HEAL_ENTRY]], ["C", [HEAL_ENTRY]]]),
+      parsed: { facets: {}, freeTextForVector: "heal", tilt: "none" },
+      pool: [c1, c2, c3],
+      sparse: [c1, c2, c3],
+    });
+    const full = await run(deps, { limit: 10, ruleset: "standard", text: "heal", unique: "prints" });
+    expect(full.results.map((r) => r.cardId)).toEqual(["C", "B", "A"]);
+    const sliced = await run(deps, { limit: 2, ruleset: "standard", text: "heal", unique: "prints" });
+    expect(sliced.results.map((r) => r.cardId)).toEqual(["C", "B"]);
+    expect(sliced.totalMatching).toBe(3);
+  });
+
+  it("includes basic Energy when the query opts in", async () => {
+    const grass = {
+      ...HEAL_CARD,
+      category: "Energy",
+      docId: "MEE-001",
+      energyType: "Normal",
+      liveCode: "MEE",
+      localId: "001",
+      name: "Grass Energy",
+      regulationMark: null,
+      setId: "mee",
+      setName: "Mega Evolution Energy",
+    };
+    const { deps } = fixture({ basicEnergy: [grass], pool: [HEAL_CARD] });
+    const { results } = await run(deps, {
+      facets: { category: new Set(["energy"]) },
+      includeBasicEnergy: true,
+      ruleset: "standard",
+      unique: "prints",
+    });
+    expect(results.map((r) => r.name)).toEqual(["Grass Energy"]);
   });
 
   it("applies limit after counting totalMatching", async () => {

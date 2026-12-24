@@ -1,14 +1,18 @@
 import type { CardFunctionResult } from "@pokedojo/logic";
 import type { Decklist } from "@pokedojo/types";
 
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { Deferred, Effect } from "effect";
+import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DeckMetadataFields } from "../DeckMetadataFields";
 import { BuilderDecklist } from "./BuilderDecklist";
+import { BuilderFilterDialog } from "./BuilderFilterDialog";
 import { BuilderResultList } from "./BuilderResultList";
+import { BuilderSearchPanel } from "./BuilderSearchPanel";
+import { CopyListButton } from "./CopyListButton";
 import { DeckReadinessSummary } from "./DeckReadinessSummary";
 import { PasteDecklistDialog } from "./PasteDecklistDialog";
 
@@ -124,6 +128,37 @@ describe("BuilderDecklist", () => {
     expect(screen.getByRole("button", { name: /add one ultra ball/i })).toBeDisabled();
     expect(screen.getByRole("button", { name: /remove one ultra ball/i })).toBeEnabled();
   });
+
+  it("emits plus, minus, and remove payloads and copies the list", async () => {
+    const two: Decklist = {
+      sections: [
+        {
+          entries: [{ count: 2, name: "Ultra Ball", ref: { collectorNumber: "264", setCode: "ASC" } }],
+          type: "Trainer",
+        },
+      ],
+    };
+    const onChange = vi.fn();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    render(
+      <MemoryRouter>
+        <BuilderDecklist copyText="Trainer: 2" decklist={two} onChange={onChange} />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /add one ultra ball/i }));
+    expect(onChange).toHaveBeenLastCalledWith({
+      sections: [{ entries: [{ count: 3, name: "Ultra Ball", ref: { collectorNumber: "264", setCode: "ASC" } }], type: "Trainer" }],
+    });
+    fireEvent.click(screen.getByRole("button", { name: /remove one ultra ball/i }));
+    expect(onChange).toHaveBeenLastCalledWith({
+      sections: [{ entries: [{ count: 1, name: "Ultra Ball", ref: { collectorNumber: "264", setCode: "ASC" } }], type: "Trainer" }],
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Remove Ultra Ball$/ }));
+    expect(onChange).toHaveBeenLastCalledWith({ sections: [] });
+    fireEvent.click(screen.getByRole("button", { name: "Copy list" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("Trainer: 2"));
+  });
 });
 
 describe("DeckReadinessSummary", () => {
@@ -186,5 +221,190 @@ describe("DeckMetadataFields controlled", () => {
       format: null,
       ruleset: { id: "standard", label: "Standard" },
     });
+  });
+});
+
+describe("BuilderSearchPanel", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const okResponse = (body: unknown) =>
+    Promise.resolve({ json: () => Promise.resolve(body), ok: true });
+
+  const renderPanel = (props: Partial<Parameters<typeof BuilderSearchPanel>[0]> = {}) => {
+    const router = createMemoryRouter([
+      { element: <BuilderSearchPanel draftDecklist={emptyDecklist} onAdd={vi.fn()} {...props} />, path: "/" },
+    ]);
+    return render(<RouterProvider router={router} />);
+  };
+
+  it("submits only on explicit submit and renders empty results", async () => {
+    const fetchMock = vi.fn().mockReturnValue(okResponse({ mode: "cards", ok: true, results: [], textFacetsParams: "", totalMatching: 0 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    renderPanel();
+    const input = screen.getByLabelText(/search cards by name/i);
+    await user.type(input, "Ultra Ball");
+    expect(fetchMock).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Search cards" }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain("mode=cards");
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain("q=Ultra+Ball");
+    await waitFor(() => expect(screen.getByText(/No matches for/)).toBeInTheDocument());
+  });
+
+  it("renders an unavailable Callout for malformed responses and maps disabled to onDisabled", async () => {
+    const fetchMock = vi.fn()
+      .mockReturnValueOnce(okResponse({ ok: true, results: [] }))
+      .mockReturnValueOnce(okResponse({ error: { code: "disabled", message: "off" }, ok: false }));
+    vi.stubGlobal("fetch", fetchMock);
+    const onDisabled = vi.fn();
+    const user = userEvent.setup();
+    renderPanel({ onDisabled });
+    await user.click(screen.getByRole("button", { name: "Search cards" }));
+    await waitFor(() => expect(screen.getByText("Search unavailable")).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Search cards" }));
+    await waitFor(() => expect(onDisabled).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+
+  it("clears searching state and aborts on Clear search during an in-flight Function response", async () => {
+    const gate = Effect.runSync(Deferred.make<{ json: () => Promise<unknown>; ok: boolean }>());
+    const pending = Effect.runPromise(Deferred.await(gate));
+    const fetchMock = vi.fn()
+      .mockReturnValueOnce(okResponse({
+        mode: "function",
+        ok: true,
+        results: [],
+        textFacetsParams: "ptype=fire",
+        totalMatching: 0,
+      }))
+      .mockReturnValueOnce(pending);
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(screen.getByRole("button", { name: "Function" }));
+    await user.type(screen.getByLabelText(/search cards by function/i), "heal");
+    await user.click(screen.getByRole("button", { name: "Search cards" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByText(/Your search text is setting these filters/)).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Search cards" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(screen.getByText("Searching…")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Clear search/ }));
+    expect(screen.queryByText("Searching…")).not.toBeInTheDocument();
+    const signal = fetchMock.mock.calls[1]?.[1]?.signal;
+    expect(signal?.aborted).toBe(true);
+    await act(async () => {
+      await Effect.runPromise(Deferred.succeed(gate, { json: () => Promise.resolve({ mode: "function", ok: true, results: [], textFacetsParams: "ptype=fire", totalMatching: 0 }), ok: true }));
+    });
+    expect(screen.queryByText(/Filters set by your search text/)).not.toBeInTheDocument();
+  });
+
+  it("clears results and materialized state when switching mode", async () => {
+    const fetchMock = vi.fn().mockReturnValue(okResponse({
+      mode: "function",
+      ok: true,
+      results: [makeResult()],
+      textFacetsParams: "ptype=fire",
+      totalMatching: 1,
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(screen.getByRole("button", { name: "Function" }));
+    await user.type(screen.getByLabelText(/search cards by function/i), "heal");
+    await user.click(screen.getByRole("button", { name: "Search cards" }));
+    await waitFor(() => expect(screen.getByText("ASC 264")).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Cards" }));
+    expect(screen.queryByText("ASC 264")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Filters set by your search text/)).not.toBeInTheDocument();
+  });
+});
+
+describe("BuilderFilterDialog", () => {
+  it("emits regulation chips and parses rarity comma input", async () => {
+    const onApply = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <BuilderFilterDialog
+          facets={{}}
+          onApply={onApply}
+          onClearSearch={vi.fn()}
+          onOpenChange={vi.fn()}
+          open
+          textFacets={{}}
+        />
+      </MemoryRouter>,
+    );
+    await user.click(screen.getByRole("button", { name: "H" }));
+    await user.type(screen.getByLabelText("Rarity"), "Double Rare, Uncommon");
+    await user.click(screen.getByRole("button", { name: /Apply filters/ }));
+    expect(onApply).toHaveBeenCalledWith({
+      rarity: new Set(["Double Rare", "Uncommon"]),
+      regulationMark: new Set(["h"]),
+    });
+  });
+
+  it("renders locked controls from the effective text values", () => {
+    render(
+      <MemoryRouter>
+        <BuilderFilterDialog
+          facets={{ category: new Set(["trainer"]) }}
+          onApply={vi.fn()}
+          onClearSearch={vi.fn()}
+          onOpenChange={vi.fn()}
+          open
+          textFacets={{
+            category: new Set(["pokemon"]),
+            hasAbility: true,
+            hp: { min: 100 },
+            rarity: new Set(["Double Rare"]),
+          }}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByLabelText("Rarity")).toHaveValue("Double Rare");
+    expect(screen.getByRole("checkbox", { name: "Has an Ability" })).toBeChecked();
+  });
+});
+
+describe("DeckMetadataFields controlled rerender", () => {
+  it("reflects a new controlled value without remount and emits from the new value", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <DeckMetadataFields
+        currentWindow={{ status: "missing", window: null }}
+        onChange={onChange}
+        value={{ format: null, ruleset: { id: "expanded", label: "Expanded" } }}
+      />,
+    );
+    rerender(
+      <DeckMetadataFields
+        currentWindow={{ status: "missing", window: null }}
+        onChange={onChange}
+        value={{ format: null, ruleset: { id: "standard", label: "Standard" } }}
+      />,
+    );
+    expect(screen.getByLabelText("Ruleset")).toHaveValue("standard");
+    await user.selectOptions(screen.getByLabelText("Format"), "");
+    expect(onChange).toHaveBeenCalledWith({
+      format: null,
+      ruleset: { id: "standard", label: "Standard" },
+    });
+  });
+});
+
+describe("CopyListButton", () => {
+  it("writes the visible list to the clipboard", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    render(<CopyListButton copyText={"Pokémon: 1\n1 Slowking SCR 58"} />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy list" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("Pokémon: 1\n1 Slowking SCR 58"));
+    expect(await screen.findByText("Copied")).toBeInTheDocument();
   });
 });

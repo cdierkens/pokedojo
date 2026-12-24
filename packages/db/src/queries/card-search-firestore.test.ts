@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any -- Firestore SDK mocks require type assertions */
+/* eslint-disable @typescript-eslint/consistent-type-assertions -- Firestore SDK mocks require type assertions */
 import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
 
@@ -12,14 +12,29 @@ function buildMockDb(
   queryResults: Record<string, unknown>[],
   docLookup?: Record<string, null | Record<string, unknown>>,
   setsDocLookup?: Record<string, null | Record<string, unknown>>,
+  cardQueryError?: unknown,
 ) {
-  const mockLimit = vi.fn().mockReturnThis();
-  const mockGet = vi.fn().mockResolvedValue({
-    docs: queryResults.map((data, i) => ({
-      data: () => data,
-      id: (data as any).docId ?? `doc-${i}`,
-    })),
-  });
+  const makeCardQuery = (
+    filters: readonly { readonly field: string; readonly op: string; readonly value: unknown }[],
+    limitCount: number,
+  ): unknown => {
+    const rows = queryResults.filter((data) => matchesFilters(data, filters)).slice(0, limitCount);
+    return {
+      get: vi.fn().mockImplementation(async () => {
+        if (cardQueryError !== undefined) return Promise.reject(cardQueryError);
+        return {
+          docs: rows.map((data, i) => ({
+            data: () => data,
+            id: typeof data.docId === "string" ? data.docId : `doc-${i}`,
+          })),
+        };
+      }),
+      limit: vi.fn().mockImplementation((n: number) => makeCardQuery(filters, n)),
+      where: vi.fn().mockImplementation((field: string, op: string, value: unknown) =>
+        makeCardQuery([...filters, { field, op, value }], limitCount),
+      ),
+    };
+  };
 
   const mockDoc = vi.fn().mockImplementation((docId: string) => {
     const data = docLookup?.[docId] ?? null;
@@ -75,16 +90,7 @@ function buildMockDb(
     }
     return {
       doc: mockDoc,
-      get: mockGet,
-      limit: mockLimit,
-      where: vi.fn().mockReturnValue({
-        get: mockGet,
-        limit: vi.fn().mockReturnValue({ get: mockGet }),
-        where: vi.fn().mockReturnValue({
-          get: mockGet,
-          limit: vi.fn().mockReturnValue({ get: mockGet }),
-        }),
-      }),
+      ...(makeCardQuery([], Number.POSITIVE_INFINITY) as Record<string, unknown>),
     };
   });
 
@@ -552,7 +558,7 @@ describe("card-search-firestore", () => {
   });
 
   describe("listBasicEnergy", () => {
-    it("returns basic Energy docs mapped to results", async () => {
+    it("returns only Normal-energy docs mapped to results", async () => {
       const db = buildMockDb([
         {
           category: "Energy",
@@ -565,6 +571,17 @@ describe("card-search-firestore", () => {
           setId: "mee",
           setName: "Mega Evolution Energy",
         },
+        {
+          category: "Energy",
+          docId: "sv08-001",
+          energyType: "Special",
+          liveCode: "SSP",
+          localId: "001",
+          name: "Legacy Energy",
+          regulationMark: "H",
+          setId: "sv08",
+          setName: "Surging Sparks",
+        },
       ]);
       const search = makeCardSearch(db);
 
@@ -573,6 +590,13 @@ describe("card-search-firestore", () => {
       expect(results.map((r) => r.docId)).toEqual(["mee-001"]);
       expect(results[0]?.regulationMark).toBeNull();
       expect(results[0]?.energyType).toBe("Normal");
+    });
+
+    it("maps a Firestore failure to CardSearchQueryError", async () => {
+      const db = buildMockDb([], undefined, undefined, new Error("boom"));
+      const search = makeCardSearch(db);
+      const exit = await Effect.runPromiseExit(search.listBasicEnergy());
+      expect(exit._tag).toBe("Failure");
     });
   });
 });

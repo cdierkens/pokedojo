@@ -15,6 +15,7 @@ import { BuilderResultList } from "./BuilderResultList";
 export interface BuilderSearchPanelProps {
   readonly draftDecklist: Decklist;
   readonly onAdd: (result: CardFunctionResult) => void;
+  readonly onDisabled?: () => void;
 }
 
 type CardSearchApiResponse =
@@ -36,7 +37,12 @@ interface MaterializedFunctionState {
   readonly vectorText: string;
 }
 
-export function BuilderSearchPanel({ draftDecklist, onAdd }: BuilderSearchPanelProps) {
+const UNAVAILABLE = {
+  error: { code: "unavailable", message: "Card search is unavailable right now. Try again." },
+  ok: false,
+} as const;
+
+export function BuilderSearchPanel({ draftDecklist, onAdd, onDisabled }: BuilderSearchPanelProps) {
   const [mode, setMode] = useState<CardBuilderMode>("cards");
   const [q, setQ] = useState("");
   const [clickedFacets, setClickedFacets] = useState<FacetSpec>({});
@@ -47,28 +53,50 @@ export function BuilderSearchPanel({ draftDecklist, onAdd }: BuilderSearchPanelP
   const appliedParamsRef = useRef("");
   const [isSearching, setIsSearching] = useState(false);
   const [data, setData] = useState<CardSearchApiResponse | undefined>(undefined);
+  const requestIdRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(
+    () => () => {
+      requestIdRef.current += 1;
+      abortRef.current?.abort();
+    },
+    [],
+  );
 
   const load = (path: string) => {
+    const thisRequestId = ++requestIdRef.current;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setIsSearching(true);
-    void fetch(path)
+    void fetch(path, { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) return null;
-        return response.json();
+        const body: unknown = await response.json();
+        return body;
       })
       .then((body: unknown) => {
-        setData(
-          isCardSearchApiResponse(body)
-            ? body
-            : { error: { code: "unavailable", message: "Card search is unavailable right now. Try again." }, ok: false },
-        );
+        if (requestIdRef.current !== thisRequestId) return;
+        if (!isCardSearchApiResponse(body)) {
+          setData(UNAVAILABLE);
+          setIsSearching(false);
+          return;
+        }
+        if (body.ok === false && body.error.code === "disabled") {
+          setData(body);
+          setIsSearching(false);
+          onDisabled?.();
+          return;
+        }
+        setData(body);
+        setIsSearching(false);
       })
       .catch(() => {
-        setData({
-          error: { code: "unavailable", message: "Card search is unavailable right now. Try again." },
-          ok: false,
-        });
-      })
-      .finally(() => setIsSearching(false));
+        if (requestIdRef.current !== thisRequestId) return;
+        setData(UNAVAILABLE);
+        setIsSearching(false);
+      });
   };
 
   // Fold a settled Function response into local materialized state (retaining
@@ -77,6 +105,7 @@ export function BuilderSearchPanel({ draftDecklist, onAdd }: BuilderSearchPanelP
     if (
       !isSearching &&
       data?.ok === true &&
+      data.mode === "function" &&
       mode === "function" &&
       appliedParamsRef.current !== lastParamsRef.current &&
       lastParamsRef.current !== ""
@@ -127,10 +156,27 @@ export function BuilderSearchPanel({ draftDecklist, onAdd }: BuilderSearchPanelP
   };
 
   const clearSearch = () => {
+    requestIdRef.current += 1;
+    abortRef.current?.abort();
+    setIsSearching(false);
+    setData(undefined);
     setQ("");
     setSubmittedQ("");
+    lastParamsRef.current = "";
     setMaterialized(null);
     appliedParamsRef.current = "";
+  };
+
+  const switchMode = (nextMode: CardBuilderMode) => {
+    if (nextMode === mode) return;
+    requestIdRef.current += 1;
+    abortRef.current?.abort();
+    setIsSearching(false);
+    setMode(nextMode);
+    setData(undefined);
+    lastParamsRef.current = "";
+    appliedParamsRef.current = "";
+    setMaterialized(null);
   };
 
   const retry = () => {
@@ -143,14 +189,16 @@ export function BuilderSearchPanel({ draftDecklist, onAdd }: BuilderSearchPanelP
     <div className="space-y-4">
       <div aria-label="Search mode" className="flex flex-wrap gap-2">
         <Button
-          onClick={() => setMode("cards")}
+          disabled={isSearching}
+          onClick={() => switchMode("cards")}
           type="button"
           variant={mode === "cards" ? "brand" : "outline"}
         >
           Cards
         </Button>
         <Button
-          onClick={() => setMode("function")}
+          disabled={isSearching}
+          onClick={() => switchMode("function")}
           type="button"
           variant={mode === "function" ? "brand" : "outline"}
         >
@@ -177,6 +225,7 @@ export function BuilderSearchPanel({ draftDecklist, onAdd }: BuilderSearchPanelP
           <Button
             aria-label="Search cards"
             className="h-12 w-12 shrink-0 rounded-l-none px-0"
+            disabled={isSearching}
             isLoading={isSearching}
             size="lg"
             type="submit"
@@ -185,6 +234,7 @@ export function BuilderSearchPanel({ draftDecklist, onAdd }: BuilderSearchPanelP
           </Button>
         </div>
         <Button
+          disabled={isSearching}
           onClick={() => setFilterOpen(true)}
           type="button"
           variant="outline"
@@ -235,10 +285,10 @@ export function BuilderSearchPanel({ draftDecklist, onAdd }: BuilderSearchPanelP
           <Skeleton className="h-24 w-full rounded-xl" />
           <Skeleton className="h-24 w-full rounded-xl" />
         </div>
-      ) : data?.ok === false ? (
+      ) : data?.ok === false && data.error.code === "disabled" ? null : data?.ok === false ? (
         <Callout
           actions={
-            <Button onClick={retry} size="sm" type="button" variant="outline">
+            <Button disabled={isSearching} onClick={retry} size="sm" type="button" variant="outline">
               Retry
             </Button>
           }
@@ -272,11 +322,27 @@ export function BuilderSearchPanel({ draftDecklist, onAdd }: BuilderSearchPanelP
 }
 
 function isCardSearchApiResponse(value: unknown): value is CardSearchApiResponse {
+  if (typeof value !== "object" || value === null || !("ok" in value) || typeof value.ok !== "boolean") return false;
+  if (value.ok === false) {
+    if (!("error" in value) || typeof value.error !== "object" || value.error === null) return false;
+    const error = value.error;
+    return (
+      "code" in error &&
+      typeof error.code === "string" &&
+      (error.code === "disabled" || error.code === "invalid" || error.code === "unavailable") &&
+      "message" in error &&
+      typeof error.message === "string"
+    );
+  }
   return (
-    typeof value === "object" &&
-    value !== null &&
-    "ok" in value &&
-    typeof value.ok === "boolean"
+    "mode" in value &&
+    (value.mode === "cards" || value.mode === "function") &&
+    "results" in value &&
+    Array.isArray(value.results) &&
+    "totalMatching" in value &&
+    typeof value.totalMatching === "number" &&
+    "textFacetsParams" in value &&
+    typeof value.textFacetsParams === "string"
   );
 }
 

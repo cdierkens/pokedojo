@@ -3,21 +3,18 @@ import type {
   CardBuilderQuery,
   CardFunctionResult,
   CardFunctionSearchResponse,
-  CardPrintingInfo,
   RulesetNotPopulatedError,
 } from "@pokedojo/logic";
 import type { CardFunctionEntry } from "@pokedojo/types";
 
 import {
   comparePrintingResults,
-  derivePrintingIdentity,
   entryMatchesSelector,
   isExactLiteralMatch,
   matchesFacets,
   matchesLiteralCardQuery,
   POPULATED_RULESETS,
   RulesetNotPopulatedError as RulesetNotPopulatedErrorClass,
-  sectionForCategory,
   setReleaseDateForSetId,
 } from "@pokedojo/logic";
 import { Context, Data, Effect, Layer } from "effect";
@@ -32,6 +29,7 @@ import { toCardFace } from "./card-function-search-live.js";
 import { CardFunctionSearch as CardFunctionSearchTag } from "./card-function-search.js";
 import { CardFunctionQueriesLayer } from "./card-functions-firestore.js";
 import { CardFunctionQueries as CardFunctionQueriesTag } from "./card-functions.js";
+import { toPrintingInfo } from "./printing-info.js";
 import { STANDARD_POOL_TTL_MS, StandardCardPool, StandardCardPoolLive } from "./standard-card-pool.js";
 
 export interface CardBuilderSearch {
@@ -117,7 +115,7 @@ export function makeCardBuilderSearch(deps: CardBuilderSearchDeps): CardBuilderS
           }),
         );
 
-        const results: CardFunctionResult[] = sorted.map(({ card, input }) => {
+        const results: CardFunctionResult[] = sorted.slice(0, limit).map(({ card, input }) => {
           const matchedEntries =
             effective.functions !== undefined && effective.functions.size > 0
               ? input.entries.filter((entry) =>
@@ -142,9 +140,9 @@ export function makeCardBuilderSearch(deps: CardBuilderSearchDeps): CardBuilderS
         });
 
         return {
-          results: results.slice(0, limit),
+          results,
           textFacets: {},
-          totalMatching: results.length,
+          totalMatching: sorted.length,
         } satisfies CardFunctionSearchResponse;
       }).pipe(
         Effect.catchIf(
@@ -191,23 +189,6 @@ function toBuilderInput(
     trainerType: card.trainerType,
     types: card.types,
     weaknesses: card.weaknesses,
-  };
-}
-
-function toPrintingInfo(card: CardSearchResult): CardPrintingInfo {
-  const identity = derivePrintingIdentity({
-    liveCode: card.liveCode,
-    localId: card.localId,
-    name: card.name,
-    sectionType: sectionForCategory(card.category) ?? "Pokémon",
-  });
-  return {
-    addable: identity.addable,
-    collectorNumber: identity.ref?.collectorNumber ?? null,
-    liveCode: identity.ref?.setCode ?? null,
-    ref: identity.ref,
-    setReleaseDate: setReleaseDateForSetId(card.setId),
-    ...(identity.reason === undefined ? {} : { unaddableReason: identity.reason }),
   };
 }
 

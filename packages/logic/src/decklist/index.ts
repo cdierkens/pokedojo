@@ -5,6 +5,7 @@ export { DeckVersionMigrationError, migrateDeckVersion } from "./migration.js";
 export { parseDecklist } from "./parser.js";
 export { canonicalCollectorNumber, canonicalPrintingKey, derivePrintingIdentity } from "./printing.js";
 export type { PrintingIdentity, PrintingUnaddableReason } from "./printing.js";
+export { cloneDecklist } from "./printing.js";
 export { serializeDecklist, toDecklist } from "./serialize.js";
 export type {
   DecklistEntry,

@@ -127,6 +127,36 @@ describe("addPrinting / increment / decrement", () => {
 });
 
 describe("deckReadiness", () => {
+  it("is ready at 60 cards with over-four basic Energy exempt and no violations", () => {
+    const decklist: Decklist = {
+      sections: [
+        { entries: [{ count: 10, name: "Grass Energy", ref: { collectorNumber: "9", setCode: "SVE" } }], type: "Energy" },
+        { entries: [{ count: 4, name: "Ultra Ball", ref: { collectorNumber: "264", setCode: "ASC" } }], type: "Trainer" },
+        {
+          entries: [
+            { count: 4, name: "Slowking", ref: { collectorNumber: "58", setCode: "SCR" } },
+            { count: 4, name: "Pidgeot", ref: { collectorNumber: "1", setCode: "SCR" } },
+            { count: 4, name: "Charizard", ref: { collectorNumber: "2", setCode: "SCR" } },
+            { count: 4, name: "Dragapult", ref: { collectorNumber: "3", setCode: "SCR" } },
+            { count: 4, name: "Dusknoir", ref: { collectorNumber: "4", setCode: "SCR" } },
+            { count: 4, name: "Fezandipiti", ref: { collectorNumber: "5", setCode: "SCR" } },
+            { count: 4, name: "Lumineon", ref: { collectorNumber: "6", setCode: "SCR" } },
+            { count: 4, name: "Mew", ref: { collectorNumber: "7", setCode: "SCR" } },
+            { count: 4, name: "Squawkabilly", ref: { collectorNumber: "8", setCode: "SCR" } },
+            { count: 4, name: "Flutter Mane", ref: { collectorNumber: "9", setCode: "SCR" } },
+            { count: 4, name: "Iron Hands", ref: { collectorNumber: "10", setCode: "SCR" } },
+            { count: 2, name: "Radiant Greninja", ref: { collectorNumber: "11", setCode: "SCR" } },
+          ],
+          type: "Pokémon",
+        },
+      ],
+    };
+    const readiness = deckReadiness(decklist);
+    expect(readiness.total).toBe(60);
+    expect(readiness.copyViolations).toEqual([]);
+    expect(readiness.isReady).toBe(true);
+  });
+
   it("reports totals, sections, violations, readiness, and the Deck Check note", () => {
     const decklist: Decklist = {
       sections: [

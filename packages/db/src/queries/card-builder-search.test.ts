@@ -8,8 +8,24 @@ import type { CardFunctionQueries } from "./card-functions.js";
 import type { CardSearchResult } from "./card-search.js";
 import type { StandardCardPoolService } from "./standard-card-pool.js";
 
-import { makeCardBuilderSearch } from "./card-builder-search.js";
+import { CardBuilderSearchError, makeCardBuilderSearch } from "./card-builder-search.js";
 import { CardFunctionSearch } from "./card-function-search.js";
+import { FirestoreConnectionError } from "./errors.js";
+import { STANDARD_POOL_TTL_MS } from "./standard-card-pool.js";
+
+const deriveCalls = vi.hoisted(() => ({ count: 0 }));
+
+vi.mock("@pokedojo/logic", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@pokedojo/logic")>();
+  const derive = actual.derivePrintingIdentity;
+  return {
+    ...actual,
+    derivePrintingIdentity: (input: Parameters<typeof derive>[0]) => {
+      deriveCalls.count++;
+      return derive(input);
+    },
+  };
+});
 
 const HEAL: CardFunctionEntry = {
   confidence: 0.9,
@@ -66,8 +82,9 @@ const GRASS = card({
 
 const PROMO = card({ docId: "swshp-PR-SW", liveCode: "SWSHP", localId: "PR-SW", name: "Promo Card" });
 
-function fixture(poolCards: readonly CardSearchResult[] = [card(), GRASS, PROMO]) {
+function fixture(poolCards: readonly CardSearchResult[] = [card(), GRASS, PROMO], failListAll = false) {
   const calls = { functionSearch: 0, listAll: 0, pool: 0 };
+  const nowRef = { value: 1_000_000 };
   const pool: StandardCardPoolService = {
     get: (options) =>
       Effect.sync(() => {
@@ -84,9 +101,11 @@ function fixture(poolCards: readonly CardSearchResult[] = [card(), GRASS, PROMO]
     getForCard: () => Effect.succeed(null),
     getForCards: () => Effect.succeed(new Map()),
     listAll: () =>
-      Effect.sync(() => {
+      Effect.suspend(() => {
         calls.listAll++;
-        return new Map([["sv08-076", [HEAL]]]);
+        return failListAll
+          ? Effect.fail(new FirestoreConnectionError("listAll", new Error("boom")))
+          : Effect.succeed(new Map([["sv08-076", [HEAL]]]));
       }),
     listClassifiedIds: () => Effect.succeed(new Set()),
     listLowConfidence: () => Effect.succeed([]),
@@ -104,8 +123,8 @@ function fixture(poolCards: readonly CardSearchResult[] = [card(), GRASS, PROMO]
         } satisfies CardFunctionSearchResponse;
       }),
   };
-  const search = makeCardBuilderSearch({ functions, functionSearch, now: () => 1_000_000, pool });
-  return { calls, search, seen };
+  const search = makeCardBuilderSearch({ functions, functionSearch, now: () => nowRef.value, pool });
+  return { calls, nowRef, search, seen };
 }
 
 describe("CardBuilderSearch cards mode", () => {
@@ -152,7 +171,6 @@ describe("CardBuilderSearch cards mode", () => {
     });
     expect(calls.functionSearch).toBe(0);
     expect(calls.listAll).toBe(1);
-    expect(vi).toBeDefined();
   });
 
   it("applies function facet filters from clicked facets", async () => {
@@ -177,9 +195,39 @@ describe("CardBuilderSearch function mode", () => {
     expect(seen[0]).toMatchObject({ includeBasicEnergy: true, ruleset: "standard", unique: "prints" });
   });
 
-  it("rejects non-standard rulesets", async () => {
+  it("rejects non-standard rulesets with RulesetNotPopulatedError", async () => {
     const { search } = fixture();
-    const exit = await Effect.runPromiseExit(search.search({ mode: "cards", ruleset: "expanded", text: "x" }));
-    expect(exit._tag).toBe("Failure");
+    const result = await Effect.runPromise(Effect.either(search.search({ mode: "cards", ruleset: "expanded", text: "x" })));
+    expect(result._tag).toBe("Left");
+    if (result._tag === "Left") expect(result.left._tag).toBe("RulesetNotPopulatedError");
+  });
+});
+
+describe("CardBuilderSearch cards mode paging and cache", () => {
+  it("slices to limit before deriving printing info and counts total matching", async () => {
+    const cards = [1, 2, 3].map((i) => card({ docId: `sv08-00${i}`, localId: `00${i}`, name: `Card ${i}` }));
+    const { search } = fixture(cards);
+    deriveCalls.count = 0;
+    const result = await Effect.runPromise(search.search({ limit: 1, mode: "cards", ruleset: "standard", text: "" }));
+    expect(result.results).toHaveLength(1);
+    expect(result.totalMatching).toBe(3);
+    expect(deriveCalls.count).toBe(1);
+  });
+
+  it("caches function entries for the TTL then refreshes", async () => {
+    const { calls, nowRef, search } = fixture();
+    await Effect.runPromise(search.search({ mode: "cards", ruleset: "standard", text: "ice" }));
+    await Effect.runPromise(search.search({ mode: "cards", ruleset: "standard", text: "ice" }));
+    expect(calls.listAll).toBe(1);
+    nowRef.value += STANDARD_POOL_TTL_MS + 1;
+    await Effect.runPromise(search.search({ mode: "cards", ruleset: "standard", text: "ice" }));
+    expect(calls.listAll).toBe(2);
+  });
+
+  it("maps function-entry failures to CardBuilderSearchError", async () => {
+    const { search } = fixture([card()], true);
+    const result = await Effect.runPromise(Effect.either(search.search({ mode: "cards", ruleset: "standard", text: "ice" })));
+    expect(result._tag).toBe("Left");
+    if (result._tag === "Left") expect(result.left).toBeInstanceOf(CardBuilderSearchError);
   });
 });

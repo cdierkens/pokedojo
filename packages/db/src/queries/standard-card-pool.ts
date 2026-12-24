@@ -1,7 +1,7 @@
 import type { CardRepository, RepositoryError, Ruleset } from "@pokedojo/logic";
 
 import { CardRepository as CardRepositoryTag, isBasicEnergyName, isLegalPrinting, RULESET_RULES } from "@pokedojo/logic";
-import { Context, Effect, Layer } from "effect";
+import { Context, Deferred, Effect, FiberId, Layer } from "effect";
 
 import type { CardSearch, CardSearchQueryError, CardSearchResult } from "./card-search.js";
 
@@ -49,6 +49,48 @@ interface Timed<T> {
 export function makeStandardCardPool(deps: StandardCardPoolDeps): StandardCardPoolService {
   const now = deps.now ?? (() => Date.now());
   const cache = deps.cache ?? new Map<string, Timed<StandardCardPoolData>>();
+  const inFlight = new Map<
+    string,
+    Deferred.Deferred<StandardCardPoolData, CardSearchQueryError | RepositoryError>
+  >();
+
+  const load = (options: StandardCardPoolOptions) =>
+    Effect.gen(function* () {
+      const rules = RULESET_RULES[options.ruleset];
+      const standardEffect = deps.cards.listStandard(
+        rules.regMarkMin === null ? {} : { regMarkMin: rules.regMarkMin },
+      );
+      const basicEffect = options.includeBasicEnergy
+        ? deps.cards.listBasicEnergy()
+        : Effect.succeed<CardSearchResult[]>([]);
+      const namesEffect =
+        options.ruleset === "standard"
+          ? deps.repository.getAllStandardCardNames()
+          : Effect.succeed<null | readonly string[]>(null);
+      const [all, basics, standardNames] = yield* Effect.all([standardEffect, basicEffect, namesEffect], {
+        concurrency: "unbounded",
+      });
+      const names =
+        standardNames ??
+        [...new Set(all.filter((c) => isLegalPrinting(c, options.ruleset)).map((c) => c.name))];
+      const legalNames = new Set(names);
+      const legal = all.filter((c) => legalNames.has(c.name) && isLegalPrinting(c, options.ruleset));
+
+      let cards = legal;
+      if (options.includeBasicEnergy) {
+        const filteredBasics = basics.filter((c) => isBasicEnergyName(c.name));
+        const byDocId = new Map(legal.map((c) => [c.docId, c]));
+        for (const basic of filteredBasics) {
+          if (!byDocId.has(basic.docId)) byDocId.set(basic.docId, basic);
+        }
+        cards = [...byDocId.values()];
+      }
+
+      return {
+        byId: new Map(cards.map((c) => [c.docId, c])),
+        cards,
+      } satisfies StandardCardPoolData;
+    });
 
   return {
     get: (options) =>
@@ -56,31 +98,24 @@ export function makeStandardCardPool(deps: StandardCardPoolDeps): StandardCardPo
         const key = `${options.ruleset}:${options.includeBasicEnergy ? "energy" : "no-energy"}`;
         const hit = cache.get(key);
         if (hit !== undefined && now() - hit.loadedAt < STANDARD_POOL_TTL_MS) return hit.value;
+        const existing = inFlight.get(key);
+        if (existing !== undefined) return yield* Deferred.await(existing);
 
-        const rules = RULESET_RULES[options.ruleset];
-        const all = yield* deps.cards.listStandard(rules.regMarkMin === null ? {} : { regMarkMin: rules.regMarkMin });
-        const names =
-          options.ruleset === "standard"
-            ? yield* deps.repository.getAllStandardCardNames()
-            : [...new Set(all.filter((c) => isLegalPrinting(c, options.ruleset)).map((c) => c.name))];
-        const legalNames = new Set(names);
-        const legal = all.filter((c) => legalNames.has(c.name) && isLegalPrinting(c, options.ruleset));
-
-        let cards = legal;
-        if (options.includeBasicEnergy) {
-          const basics = (yield* deps.cards.listBasicEnergy()).filter((c) => isBasicEnergyName(c.name));
-          const byDocId = new Map(legal.map((c) => [c.docId, c]));
-          for (const basic of basics) {
-            if (!byDocId.has(basic.docId)) byDocId.set(basic.docId, basic);
-          }
-          cards = [...byDocId.values()];
+        const deferred = Deferred.unsafeMake<
+          StandardCardPoolData,
+          CardSearchQueryError | RepositoryError
+        >(FiberId.none);
+        inFlight.set(key, deferred);
+        const attempt = yield* Effect.either(load(options));
+        if (attempt._tag === "Left") {
+          inFlight.delete(key);
+          yield* Deferred.fail(deferred, attempt.left);
+          return yield* Effect.fail(attempt.left);
         }
-
-        const data: StandardCardPoolData = {
-          byId: new Map(cards.map((c) => [c.docId, c])),
-          cards,
-        };
+        const data = attempt.right;
+        inFlight.delete(key);
         cache.set(key, { loadedAt: now(), value: data });
+        yield* Deferred.succeed(deferred, data);
         return data;
       }),
   };
