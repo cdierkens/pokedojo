@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "skillVersion": "da7d35e5bbcb056bcfe033a1fe981f2b2e9843bc7f2c3f07f7f81294cb6a91f6",
+  "subject": "cdierkens/pokedojo#579 wire MailerSend and approval recipient into the ingest service",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2026-12-23-newsletter-approval-notification.md and spec docs/specs/2026-12-23-newsletter-approval-notification.md are active on the stacked branch feat/newsletter-notify-env."
+    },
+    {
+      "id": "tests-first",
+      "status": "pass",
+      "evidence": "Added infra regression tests in apps/ingest/src/transform/newsletter/__tests__/pipeline.test.ts before editing infra; pipeline test failed on missing MAILERSEND_API_KEY env assertion, then passed 9 tests after implementation."
+    },
+    {
+      "id": "tests-pass",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/ingest test -- src/transform/newsletter/__tests__/pipeline.test.ts: 9 tests passed. Full pnpm test: 11 tasks passed; ingest 125 files / 1190 tests; web 82 files / 696 tests."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "pnpm lint (9 tasks), pnpm typecheck (11 tasks), pnpm test (11 tasks), and pnpm --filter @pokedojo/ingest build all passed."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "Changed infra/ingest.ts (three env entries), apps/ingest pipeline infra tests, and docs/INDEX.md newsletter rows plus Technical Specs row. Scheduler 0 14 * * 4 unchanged; apps/web dependency and infra/web.ts env unchanged."
+    },
+    {
+      "id": "pulumi-preview",
+      "status": "blocked",
+      "evidence": "Not run: scripts/doctor.sh failed identity-boundary checks in this worktree shell (CLOUDSDK_CONFIG, ADC, CLAUDE_CONFIG_DIR, NPM_CONFIG_USERCONFIG, GIT_AUTHOR_EMAIL unset; gcloud project riseworksprod/no ADC), and PULUMI_CONFIG_PASSPHRASE plus MailerSend values are unset. Expected diff is three env additions on pokedojo-ingest Cloud Run template."
+    },
+    {
+      "id": "secret-provisioning",
+      "status": "blocked",
+      "evidence": "infra/Pulumi.dev.yaml has only encrypted youtubeApiKey and alertEmail; MAILERSEND_API_KEY and MAILERSEND_FROM_EMAIL values are unavailable in the shell and no new encrypted values were added. Required human action before main merge: set mailerSendApiKey and mailerSendFromEmail in Pulumi dev config (from 1Password/local env) and commit the encrypted Pulumi.dev.yaml; alertEmail already exists."
+    }
+  ],
+  "findings": [
+    {
+      "id": "B1",
+      "severity": "high",
+      "summary": "Blocked on human Pulumi secret provisioning and preview: CI deploy-infra on main will fail missing mailerSendApiKey/mailerSendFromEmail until encrypted values are committed to infra/Pulumi.dev.yaml and pulumi preview --stack dev passes.",
+      "evidence": "infra/Pulumi.dev.yaml contains only youtubeApiKey and alertEmail; doctor.sh exit 1; PULUMI_CONFIG_PASSPHRASE and MAILERSEND env vars unset in agent shell; .envrc is policy-blocked.",
+      "location": "infra/Pulumi.dev.yaml, infra/ingest.ts"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Branch is stacked on feat/newsletter-approval-notification so #579 can merge into #578 before PR #580 merges to main, avoiding broken deploy ordering.",
+      "impact": "medium",
+      "validation": "PR base targets feat/newsletter-approval-notification; merge #579 into #578, then after secrets provisioned merge #580 to main."
+    }
+  ],
+  "openQuestions": [
+    "Who provisions mailerSendApiKey and mailerSendFromEmail in Pulumi dev config and commits the encrypted infra/Pulumi.dev.yaml values?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Code, tests, docs, lint, typecheck, and build passed; pulumi preview and Pulumi secret provisioning could not run due failed doctor boundary checks and unavailable secret values.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Pulumi secrets mailerSendApiKey and mailerSendFromEmail must be provisioned and committed before deploy-infra can succeed.",
+      "pulumi preview --stack dev must be verified in a properly configured environment before merging."
+    ]
+  },
+  "metrics": {
+    "implement-ticket.tests_failed_before": 1,
+    "implement-ticket.tests_passed": 9,
+    "implement-ticket.files_changed": 3,
+    "implement-ticket.fix_round": 0,
+    "implement-ticket.confidence": 70,
+    "implement-ticket.audits_missing": 1
+  }
+}
