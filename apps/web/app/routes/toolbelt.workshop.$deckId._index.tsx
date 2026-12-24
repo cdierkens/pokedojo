@@ -666,7 +666,7 @@ function DeckEditor({
         </TabList>
 
         <TabPanel className="overflow-visible" id="build">
-          <div className="space-y-6 pt-6">
+          <div className={`space-y-6 pt-6 ${effectiveMode === "builder" ? "pb-28 lg:pb-0" : ""}`}>
             <Field htmlFor="deck-name" label="Deck name">
               <Input
                 id="deck-name"
@@ -687,7 +687,7 @@ function DeckEditor({
 
             {effectiveMode === "builder" ? (
               <>
-                <div className="grid gap-6 pb-20 lg:grid-cols-[minmax(0,1fr)_27rem] lg:items-start lg:pb-0">
+                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_27rem] lg:items-start">
                   <div className="space-y-6">
                     <BuilderSearchPanel
                       draftDecklist={draft.decklist}
