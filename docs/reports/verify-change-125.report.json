@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "skill": "verify-change",
+  "subject": "cdierkens/pokedojo#125 feat/125-deck-builder-workshop @ 7923b83c",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Clean worktree at HEAD 7923b83c (code reviewed at 80f39869; report-only commit after review). Review round 8 pass/proceed confidence 90 with audits_missing 0."
+    },
+    {
+      "id": "command-lint",
+      "status": "pass",
+      "evidence": "pnpm lint exit 0, 9/9 turbo tasks."
+    },
+    {
+      "id": "command-typecheck",
+      "status": "pass",
+      "evidence": "pnpm typecheck exit 0, 11/11 turbo tasks."
+    },
+    {
+      "id": "command-test",
+      "status": "pass",
+      "evidence": "pnpm test exit 0, 11/11 turbo tasks (logic 91/673, db 38/331, web 86/745)."
+    },
+    {
+      "id": "command-coverage",
+      "status": "pass",
+      "evidence": "pnpm --filter web test:coverage exit 0, 86 files / 745 tests."
+    },
+    {
+      "id": "command-workshop-e2e",
+      "status": "pass",
+      "evidence": "bash scripts/with-firebase-emulators.sh pnpm --filter web test:e2e --project=workshop tests/e2e/workshop.spec.ts --workers=1 exit 0, 13/13 passed."
+    },
+    {
+      "id": "command-content-e2e-audit",
+      "status": "pass",
+      "evidence": "Review round 8 ran content Playwright project against real dev Firestore locally: 22/22 passed; audit cleared."
+    },
+    {
+      "id": "manual-qa",
+      "status": "pass",
+      "evidence": "No required manual QA; automated acceptance and E2E coverage exercised builder search, add/remove, Build/Track save flows, paste confirm, disabled fallback, and real card-search transport."
+    },
+    {
+      "id": "criterion-1",
+      "status": "pass",
+      "evidence": "Printing-level builder search and exact printing add/remove covered by logic/db/web/E2E."
+    },
+    {
+      "id": "criterion-2",
+      "status": "pass",
+      "evidence": "Build/Track Workshop detail, draft save via existing saveDeck versioning, unsaved guard covered by route component and Workshop E2E."
+    },
+    {
+      "id": "criterion-3",
+      "status": "pass",
+      "evidence": "Paste fallback, ruleset paste preservation, metadata dirty confirm, and disabled-search live draft preservation covered."
+    },
+    {
+      "id": "criterion-4",
+      "status": "pass",
+      "evidence": "Case-insensitive copy accounting, basic Energy exemption, filter metadata controls, route/reset behavior and review round 8 pass."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Report-only commit 7923b83c sits after reviewed code commit 80f39869; no code changed after review pass.",
+      "impact": "low",
+      "validation": "git diff 80f39869..7923b83c is report-only."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "All required local checks pass; review round 8 cleared content E2E audit.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "verify.checks_run": 6,
+    "verify.checks_failed": 0,
+    "verify.criteria_total": 4,
+    "verify.criteria_verified": 4,
+    "verify.manual_qa_required": 0,
+    "verify.confidence": 92,
+    "verify.audits_missing": 0
+  }
+}
