@@ -57,6 +57,53 @@ const TransformBody = Schema.Struct({
 
 // --- Handler ---
 
+export function handleTransformError(error: unknown) {
+  return Effect.gen(function* () {
+    const tag =
+      error && typeof error === "object" && "_tag" in error
+        ? String(error._tag)
+        : "UnknownError";
+
+    if (tag === "ParseError" || tag === "RequestError") {
+      return yield* HttpServerResponse.json(
+        { error: "Invalid request body" },
+        { status: 400 },
+      );
+    }
+
+    const message =
+      error && typeof error === "object" && "message" in error
+        ? String(error.message)
+        : "Unknown error";
+    const kind =
+      error && typeof error === "object" && "kind" in error
+        ? String(error.kind)
+        : undefined;
+    const editionId =
+      error && typeof error === "object" && "editionId" in error
+        ? String(error.editionId)
+        : undefined;
+
+    yield* Effect.logError(`Transform handler failed: ${message}`).pipe(
+      Effect.annotateLogs({
+        ...(editionId === undefined ? {} : { editionId }),
+        ...(kind === undefined ? {} : { kind }),
+        tag,
+      }),
+    );
+
+    return yield* HttpServerResponse.json(
+      {
+        ...(editionId === undefined ? {} : { editionId }),
+        error: message,
+        ...(kind === undefined ? {} : { kind }),
+        tag,
+      },
+      { status: 500 },
+    );
+  });
+}
+
 export const transformHandler = Effect.gen(function* () {
   const routeParams = yield* HttpRouter.params;
   const pipelineName = routeParams.pipeline ?? "";
@@ -150,23 +197,5 @@ export const transformHandler = Effect.gen(function* () {
   Effect.provide(WatermarkFirestoreClientLive),
   Effect.provide(FirestoreClientLive),
   Effect.provide(GeminiServiceLive),
-  Effect.catchAll((error) => {
-    if (error && typeof error === "object" && "_tag" in error) {
-      const tag = String(error._tag);
-      if (tag === "ParseError" || tag === "RequestError") {
-        return HttpServerResponse.json(
-          { error: "Invalid request body" },
-          { status: 400 },
-        );
-      }
-    }
-    const message =
-      error && typeof error === "object" && "message" in error
-        ? String(error.message)
-        : "Unknown error";
-    return HttpServerResponse.json(
-      { error: message, tag: "UnknownError" },
-      { status: 500 },
-    );
-  }),
+  Effect.catchAll(handleTransformError),
 );

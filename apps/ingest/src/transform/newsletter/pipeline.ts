@@ -65,7 +65,7 @@ export const newsletterPipeline: Pipeline = {
 /** Create newsletter pipeline with Firestore sink and creator history wired in */
 export function createNewsletterPipeline(
   db: FirebaseFirestore.Firestore,
-  notifier?: DraftApprovalNotifierService,
+  notifier: DraftApprovalNotifierService,
 ): Pipeline {
   return {
     ...newsletterPipeline,

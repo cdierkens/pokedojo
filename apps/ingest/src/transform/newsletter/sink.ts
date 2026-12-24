@@ -8,11 +8,12 @@ import { Context, Effect, Layer } from "effect";
 
 import type { NewsletterEdition } from "../../summarize/types.js";
 import type { PipelineSink, SinkContext, SinkResult } from "../types.js";
-import type { DraftApprovalNotifierService } from "./notify.js";
+import type { DraftApprovalEdition, DraftApprovalNotifierService } from "./notify.js";
 
 import { countCreatorAppearances, creatorAppearanceDocId } from "../../editions/creator-history.js";
 import { SinkWriteError } from "../errors.js";
 import { SinkFirestoreClient } from "../sink-client.js";
+import { DraftApprovalNotifier } from "./notify.js";
 
 // ---------------------------------------------------------------------------
 // Sink implementation
@@ -23,12 +24,35 @@ const COLLECTION = "newsletter_editions";
 
 interface SinkEditionOutcome {
   readonly notify: boolean;
+  readonly notifyEdition: DraftApprovalEdition;
   readonly wrote: boolean;
+}
+
+function approvalEditionFromStored(editionId: string, data: unknown): DraftApprovalEdition {
+  if (typeof data !== "object" || data === null) {
+    return { id: editionId, sections: [] };
+  }
+  const sectionsValue = "sections" in data ? data.sections : undefined;
+  if (!Array.isArray(sectionsValue)) {
+    return { id: editionId, sections: [] };
+  }
+  const sections = sectionsValue.map((section) => {
+    if (typeof section !== "object" || section === null) {
+      return { stories: [] };
+    }
+    const storiesValue = "stories" in section ? section.stories : undefined;
+    return { stories: Array.isArray(storiesValue) ? storiesValue : [] };
+  });
+  return { id: editionId, sections };
+}
+
+function isRecordedApprovalNotification(value: unknown): boolean {
+  return typeof value === "string" && value.length > 0 && !Number.isNaN(Date.parse(value));
 }
 
 function makeNewsletterSink(
   db: FirebaseFirestore.Firestore,
-  notifier?: DraftApprovalNotifierService,
+  notifier: DraftApprovalNotifierService,
 ): PipelineSink {
   return {
     write: (outputs: readonly unknown[], _ctx: SinkContext) =>
@@ -53,10 +77,10 @@ function makeNewsletterSink(
                   const data = existing.data();
                   const status = data?.status;
                   const notifiedAt = data?.approvalNotifiedAt;
+                  const storedEdition = approvalEditionFromStored(edition.id, data);
                   return {
-                    notify:
-                      status === "draft" &&
-                      (typeof notifiedAt !== "string" || notifiedAt.length === 0),
+                    notify: status === "draft" && !isRecordedApprovalNotification(notifiedAt),
+                    notifyEdition: storedEdition,
                     wrote: false,
                   };
                 }
@@ -90,12 +114,16 @@ function makeNewsletterSink(
                     storyCount: appearance.storyCount,
                   });
                 }
-                return { notify: true, wrote: true };
+                return {
+                  notify: true,
+                  notifyEdition: { id: edition.id, sections: edition.sections },
+                  wrote: true,
+                };
               }),
           });
 
-          if (outcome.notify && notifier) {
-            yield* notifier.notifyDraftReady(edition);
+          if (outcome.notify) {
+            yield* notifier.notifyDraftReady(outcome.notifyEdition);
 
             yield* Effect.tryPromise({
               catch: (cause) =>
@@ -129,13 +157,17 @@ function makeNewsletterSink(
 
 export const NewsletterSinkLive = Layer.effect(
   Context.GenericTag<PipelineSink>("@pokedojo/NewsletterSink"),
-  Effect.map(SinkFirestoreClient, (client) => makeNewsletterSink(client.db)),
+  Effect.gen(function* () {
+    const client = yield* SinkFirestoreClient;
+    const notifier = yield* DraftApprovalNotifier;
+    return makeNewsletterSink(client.db, notifier);
+  }),
 );
 
 /** Construct the newsletter sink directly (for pipeline definition) */
 export function createNewsletterSink(
   db: FirebaseFirestore.Firestore,
-  notifier?: DraftApprovalNotifierService,
+  notifier: DraftApprovalNotifierService,
 ): PipelineSink {
   return makeNewsletterSink(db, notifier);
 }

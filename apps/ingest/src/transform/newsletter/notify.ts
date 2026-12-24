@@ -47,6 +47,10 @@ export const DraftApprovalRecipientConfig = Context.GenericTag<DraftApprovalReci
   "@pokedojo/DraftApprovalRecipientConfig",
 );
 
+export const NoopDraftApprovalNotifier: DraftApprovalNotifierService = {
+  notifyDraftReady: () => Effect.void,
+};
+
 export interface DraftApprovalMailerConfig {
   readonly apiKey: string;
   readonly fromEmail: string;
