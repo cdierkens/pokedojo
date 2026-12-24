@@ -24,7 +24,7 @@
     {
       "id": "tests-pass",
       "status": "pass",
-      "evidence": "logic 91/672, db 38/330, web 86/741 tests pass as of round-6 follow-up; Workshop E2E 13 passed earlier. Added case-insensitive copy/readiness tests and materialized Function URL test."
+      "evidence": "logic 91 files / 673 tests, db 38 / 331, web 86 / 739 pass; Workshop E2E 13 passed. Added case-insensitive copy/readiness tests and materialized Function URL test."
     },
     {
       "id": "repo-checks",
