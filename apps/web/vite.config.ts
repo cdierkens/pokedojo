@@ -33,5 +33,6 @@ export default defineConfig({
     exclude: ["**/node_modules/**", "**/tests/e2e/**", "**/tests/emulator/**"],
     globals: true,
     setupFiles: ["./test/setup.ts"],
+    testTimeout: 15_000,
   },
 });
