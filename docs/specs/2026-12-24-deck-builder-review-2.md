@@ -1,6 +1,6 @@
 ---
 title: Printing-aware deck builder in Workshop (review fix round 2)
-status: active
+status: superseded
 date: 2026-12-24
 Supersedes: docs/specs/2026-12-23-deck-builder-review-1.md
 ---

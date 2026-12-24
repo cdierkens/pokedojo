@@ -27,6 +27,7 @@ export interface DeckMetadataFieldsProps {
   readonly existingFormat?: null | string;
   readonly fieldErrors?: DeckMetadataFieldErrors;
   readonly onChange?: (next: DeckMetadataValue) => void;
+  readonly resetSignal?: number;
   readonly value?: DeckMetadataValue;
 }
 
@@ -66,6 +67,7 @@ export function DeckMetadataFields({
   existingFormat = null,
   fieldErrors = {},
   onChange,
+  resetSignal,
   value,
 }: DeckMetadataFieldsProps) {
   const idPrefix = useId();
@@ -98,6 +100,12 @@ export function DeckMetadataFields({
   );
   const [internalCustomFormat, setInternalCustomFormat] = useState(seededInOptions ? "" : seededFormat ?? "");
   const [controlledCustomActive, setControlledCustomActive] = useState(false);
+  const lastResetSignalRef = useRef(resetSignal);
+  if (controlled && resetSignal !== lastResetSignalRef.current) {
+    lastResetSignalRef.current = resetSignal;
+    setControlledCustomActive(false);
+    setInternalCustomFormat("");
+  }
 
   const valueRulesetId = value?.ruleset.id.toLowerCase() ?? "";
   const valueRulesetKnown = value !== undefined && isKnownRulesetId(valueRulesetId);
@@ -156,7 +164,7 @@ export function DeckMetadataFields({
     if (onChange === undefined) return;
     const ruleset =
       nextChoice === OPEN_RULESET
-        ? normalizeRulesetRef({ id: nextOpenId, label: nextOpenLabel })
+        ? { id: nextOpenId, label: nextOpenLabel }
         : normalizeRulesetRef({ id: nextChoice });
     const nextKnownNonStandard = isKnownRulesetId(nextChoice) && nextChoice !== "standard";
     const rawFormat = nextKnownNonStandard

@@ -7,6 +7,11 @@ import { canonicalPrintingKey } from "../decklist/printing.js";
 
 const SECTION_ORDER: readonly DecklistSection["type"][] = ["Pokémon", "Trainer", "Energy"];
 
+export interface PrintingRow {
+  readonly entryIndex: number;
+  readonly sectionIndex: number;
+}
+
 interface MutableDecklist { sections: MutableSection[] }
 
 interface MutableEntry {
@@ -72,6 +77,7 @@ export function copyLimitForName(name: string): null | number {
   return isBasicEnergyName(name) ? null : 4;
 }
 
+
 /** Advisory readiness summary; full legality stays with Deck Check. */
 export function deckReadiness(decklist: Decklist): DeckReadiness {
   const sectionCounts: Record<DecklistSection["type"], number> = { Energy: 0, Pokémon: 0, Trainer: 0 };
@@ -122,6 +128,17 @@ export function decrementPrinting(decklist: Decklist, key: string): Decklist {
   return decklist;
 }
 
+/** Decrement one exact stored row, pruning the section when it empties. */
+export function decrementPrintingAt(decklist: Decklist, row: PrintingRow): Decklist {
+  const next = clone(decklist);
+  const section = next.sections[row.sectionIndex];
+  const entry = section?.entries[row.entryIndex];
+  if (section === undefined || entry === undefined) return decklist;
+  if (entry.count <= 1) section.entries.splice(row.entryIndex, 1);
+  else entry.count -= 1;
+  return pruneEmptySections(next);
+}
+
 /** Increment one printing by canonical key, respecting the name copy cap. */
 export function incrementPrinting(
   decklist: Decklist,
@@ -143,6 +160,22 @@ export function incrementPrinting(
   return { decklist, outcome: "not-found" };
 }
 
+/** Increment one exact stored row, respecting the card-name copy cap. */
+export function incrementPrintingAt(
+  decklist: Decklist,
+  row: PrintingRow,
+): { readonly decklist: Decklist; readonly outcome: PrintingChangeOutcome } {
+  const next = clone(decklist);
+  const entry = next.sections[row.sectionIndex]?.entries[row.entryIndex];
+  if (entry === undefined) return { decklist, outcome: "not-found" };
+  const limit = copyLimitForName(entry.name);
+  if (limit !== null && copyCountForName(next, entry.name) >= limit) {
+    return { decklist, outcome: "copy-limit" };
+  }
+  entry.count += 1;
+  return { decklist: next, outcome: "incremented" };
+}
+
 /** Remove every copy of one printing by canonical key. */
 export function removePrinting(decklist: Decklist, key: string): Decklist {
   const canonicalKey = canonicalPrintingKey(parseKey(key));
@@ -152,6 +185,15 @@ export function removePrinting(decklist: Decklist, key: string): Decklist {
       (entry) => canonicalPrintingKey(entry.ref) !== canonicalKey,
     );
   }
+  return pruneEmptySections(next);
+}
+
+/** Remove one exact stored row (all its copies), pruning empty sections. */
+export function removePrintingAt(decklist: Decklist, row: PrintingRow): Decklist {
+  const next = clone(decklist);
+  const section = next.sections[row.sectionIndex];
+  if (section?.entries[row.entryIndex] === undefined) return decklist;
+  section.entries.splice(row.entryIndex, 1);
   return pruneEmptySections(next);
 }
 

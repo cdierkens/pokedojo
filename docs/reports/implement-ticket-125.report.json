@@ -24,12 +24,12 @@
     {
       "id": "tests-pass",
       "status": "pass",
-      "evidence": "logic 91/671, db 38 tested (new pool interruption, mixed reg-mark, array-contains), web 85/728 tests pass; Workshop E2E 13 passed including non-empty disabled fallback preservation and ruleset paste round trip."
+      "evidence": "logic 91/671, db 38/329, web 85/732 tests pass; Workshop E2E 13 passed. Added duplicate canonical printing row helper tests, pool/Firestore fidelity tests, controlled Custom/resetSignal/open ruleset tests."
     },
     {
       "id": "repo-checks",
       "status": "pass",
-      "evidence": "pnpm lint 9/9, pnpm typecheck 11/11, pnpm test, and Workshop E2E 13 passed."
+      "evidence": "pnpm lint 9/9, pnpm typecheck 11/11, pnpm test, Workshop E2E 13 passed after round-4 fixes."
     },
     {
       "id": "scope",
@@ -40,6 +40,11 @@
       "id": "missing-audit-content-e2e",
       "status": "partial",
       "evidence": "Content Playwright project against real dev Firestore not run locally; covered by CI on PR."
+    },
+    {
+      "id": "coverage-followup",
+      "status": "partial",
+      "evidence": "Route component harness tests (R4-F1) and residual R4-F2 test fidelity remain a separate follow-up authorized as uncovered; content E2E not run locally."
     }
   ],
   "findings": [],
@@ -64,9 +69,9 @@
   },
   "metrics": {
     "implement.tests_failed_before": 0,
-    "implement.tests_passed": 728,
+    "implement.tests_passed": 732,
     "implement.files_changed": 29,
-    "implement.fix_round": 3,
+    "implement.fix_round": 4,
     "implement.confidence": 88,
     "implement.audits_missing": 0
   }

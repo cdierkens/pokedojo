@@ -1,13 +1,12 @@
 import type { Decklist } from "@pokedojo/types";
 
 import {
-  canonicalPrintingKey,
   cardImageUrlFromRef,
   copyCountForName,
   copyLimitForName,
-  decrementPrinting,
-  incrementPrinting,
-  removePrinting,
+  decrementPrintingAt,
+  incrementPrintingAt,
+  removePrintingAt,
 } from "@pokedojo/logic";
 import { Button, Callout, EmptyState, Image, Panel } from "@pokedojo/ui";
 import { Effect } from "effect";
@@ -77,20 +76,21 @@ export function BuilderDecklist({ copyText, decklist, onChange }: BuilderDecklis
         </Callout>
       ) : null}
       {decklist.sections
-        .filter((section) => section.entries.length > 0)
-        .map((section) => (
+        .map((section, sectionIndex) => ({ section, sectionIndex }))
+        .filter(({ section }) => section.entries.length > 0)
+        .map(({ section, sectionIndex }) => (
           <div className="space-y-2" key={section.type}>
             <h3 className="text-sm font-semibold uppercase tracking-wide text-content-secondary">{section.type}</h3>
             <ul className="space-y-2">
-              {section.entries.map((entry) => {
-                const key = canonicalPrintingKey(entry.ref);
+              {section.entries.map((entry, entryIndex) => {
+                const row = { entryIndex, sectionIndex };
                 const limit = copyLimitForName(entry.name);
                 const atLimit = limit !== null && copyCountForName(decklist, entry.name) >= limit;
                 const imageUrl = cardImageUrlFromRef(entry.ref);
                 return (
                   <li
                     className="flex items-center gap-3 rounded-lg border border-border/50 bg-surface-raised p-3"
-                    key={`${entry.ref.setCode}-${entry.ref.collectorNumber}`}
+                    key={`${sectionIndex}-${entryIndex}-${entry.ref.setCode}-${entry.ref.collectorNumber}`}
                   >
                     {imageUrl !== null ? (
                       <Image alt="" className="h-10 w-7 shrink-0 rounded-sm" loading="lazy" src={imageUrl} />
@@ -104,7 +104,7 @@ export function BuilderDecklist({ copyText, decklist, onChange }: BuilderDecklis
                     <div className="flex items-center gap-1">
                       <Button
                         aria-label={`Remove one ${entry.name}`}
-                        onClick={() => onChange(decrementPrinting(decklist, key))}
+                        onClick={() => onChange(decrementPrintingAt(decklist, row))}
                         size="sm"
                         type="button"
                         variant="outline"
@@ -115,7 +115,7 @@ export function BuilderDecklist({ copyText, decklist, onChange }: BuilderDecklis
                       <Button
                         aria-label={`Add one ${entry.name}`}
                         disabled={atLimit}
-                        onClick={() => onChange(incrementPrinting(decklist, key).decklist)}
+                        onClick={() => onChange(incrementPrintingAt(decklist, row).decklist)}
                         size="sm"
                         type="button"
                         variant="outline"
@@ -124,7 +124,7 @@ export function BuilderDecklist({ copyText, decklist, onChange }: BuilderDecklis
                       </Button>
                       <Button
                         aria-label={`Remove ${entry.name}`}
-                        onClick={() => onChange(removePrinting(decklist, key))}
+                        onClick={() => onChange(removePrintingAt(decklist, row))}
                         size="sm"
                         type="button"
                         variant="ghost"

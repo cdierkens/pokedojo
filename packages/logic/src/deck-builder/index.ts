@@ -4,10 +4,14 @@ export {
   copyLimitForName,
   deckReadiness,
   decrementPrinting,
+  decrementPrintingAt,
   incrementPrinting,
+  incrementPrintingAt,
   removePrinting,
+  removePrintingAt,
   sectionForCategory,
 } from "./decklist.js";
+export type { PrintingRow } from "./decklist.js";
 export {
   comparePrintingResults,
   isExactLiteralMatch,

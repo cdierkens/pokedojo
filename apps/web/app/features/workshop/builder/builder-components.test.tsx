@@ -16,6 +16,7 @@ import { BuilderFilterDialog } from "./BuilderFilterDialog";
 import { BuilderResultList } from "./BuilderResultList";
 import { BuilderSearchPanel } from "./BuilderSearchPanel";
 import { CopyListButton } from "./CopyListButton";
+import { planDiscardDuringSave } from "./deck-route-state";
 import { DeckReadinessSummary } from "./DeckReadinessSummary";
 import { PasteDecklistDialog } from "./PasteDecklistDialog";
 
@@ -161,6 +162,45 @@ describe("BuilderDecklist", () => {
     expect(onChange).toHaveBeenLastCalledWith({ sections: [] });
     fireEvent.click(screen.getByRole("button", { name: "Copy list" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("Trainer: 2"));
+  });
+
+  it("targets duplicate canonical rows by unfiltered section and entry index", () => {
+    const dup: Decklist = {
+      sections: [
+        { entries: [], type: "Trainer" },
+        {
+          entries: [
+            { count: 1, name: "Slowking", ref: { collectorNumber: "058", setCode: "SCR" } },
+            { count: 2, name: "Slowking", ref: { collectorNumber: "58", setCode: "SCR" } },
+          ],
+          type: "Pokémon",
+        },
+      ],
+    };
+    const onChange = vi.fn();
+    render(
+      <MemoryRouter>
+        <BuilderDecklist copyText="x" decklist={dup} onChange={onChange} />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getAllByRole("button", { name: /remove one slowking/i })[1]!);
+    expect(onChange).toHaveBeenLastCalledWith({
+      sections: [
+        {
+          entries: [
+            { count: 1, name: "Slowking", ref: { collectorNumber: "058", setCode: "SCR" } },
+            { count: 1, name: "Slowking", ref: { collectorNumber: "58", setCode: "SCR" } },
+          ],
+          type: "Pokémon",
+        },
+      ],
+    });
+    fireEvent.click(screen.getAllByRole("button", { name: /^Remove Slowking$/ })[1]!);
+    expect(onChange).toHaveBeenLastCalledWith({
+      sections: [
+        { entries: [{ count: 1, name: "Slowking", ref: { collectorNumber: "058", setCode: "SCR" } }], type: "Pokémon" },
+      ],
+    });
   });
 });
 
@@ -502,6 +542,81 @@ describe("DeckMetadataFields controlled Custom format", () => {
     );
     expect(screen.queryByLabelText("Custom format")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Format")).toHaveValue("");
+  });
+
+  it("resets Custom mode when the external reset signal changes with the same value", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <DeckMetadataFields
+        currentWindow={windowAvailable}
+        onChange={vi.fn()}
+        resetSignal={0}
+        value={{ format: "TEF-30C", ruleset: { id: "standard", label: "Standard" } }}
+      />,
+    );
+    await user.selectOptions(screen.getByLabelText("Format"), "__custom");
+    expect(screen.getByLabelText("Custom format")).toBeVisible();
+    rerender(
+      <DeckMetadataFields
+        currentWindow={windowAvailable}
+        onChange={vi.fn()}
+        resetSignal={1}
+        value={{ format: "TEF-30C", ruleset: { id: "standard", label: "Standard" } }}
+      />,
+    );
+    expect(screen.queryByLabelText("Custom format")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Format")).toHaveValue("TEF-30C");
+  });
+
+  it("preserves spaces while typing controlled open-ruleset id and label", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    function OpenHarness() {
+      const [value, setValue] = useState<DeckMetadataValue>({
+        format: null,
+        ruleset: { id: "", label: "" },
+      });
+      return (
+        <DeckMetadataFields
+          currentWindow={windowAvailable}
+          onChange={(next) => {
+            onChange(next);
+            setValue(next);
+          }}
+          value={value}
+        />
+      );
+    }
+    render(<OpenHarness />);
+    await user.selectOptions(screen.getByLabelText("Ruleset"), "__open");
+    await user.type(screen.getByLabelText("Ruleset id"), "trial:2024 worlds");
+    await user.type(screen.getByLabelText("Display name"), "Trainer Trial");
+    expect(screen.getByLabelText("Ruleset id")).toHaveValue("trial:2024 worlds");
+    expect(screen.getByLabelText("Display name")).toHaveValue("Trainer Trial");
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ruleset: { id: "trial:2024 worlds", label: "Trainer Trial" } }),
+    );
+  });
+});
+
+describe("planDiscardDuringSave", () => {
+  it("clears pending navigation during save and applies discard otherwise", () => {
+    expect(planDiscardDuringSave({ isSaving: true, pendingTab: "track" })).toEqual({
+      applyDraft: false,
+      clearPendingContinue: true,
+      clearPendingDiscardTab: true,
+      clearPendingTab: true,
+      navigateTab: null,
+      resetBlockedBlocker: true,
+    });
+    expect(planDiscardDuringSave({ isSaving: false, pendingTab: "track" })).toEqual({
+      applyDraft: true,
+      clearPendingContinue: true,
+      clearPendingDiscardTab: false,
+      clearPendingTab: true,
+      navigateTab: "track",
+      resetBlockedBlocker: false,
+    });
   });
 });
 

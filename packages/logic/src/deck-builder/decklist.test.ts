@@ -8,8 +8,11 @@ import {
   copyCountForName,
   deckReadiness,
   decrementPrinting,
+  decrementPrintingAt,
   incrementPrinting,
+  incrementPrintingAt,
   removePrinting,
+  removePrintingAt,
   sectionForCategory,
 } from "./decklist.js";
 
@@ -115,6 +118,53 @@ describe("addPrinting / increment / decrement", () => {
     expect(addPrinting(empty, { ...grass, ref: null }).outcome).toBe("unaddable");
     expect(addPrinting(empty, { ...grass, sectionType: null }).outcome).toBe("unaddable");
     expect(incrementPrinting(empty, "SVE:9")).toEqual({ decklist: empty, outcome: "not-found" });
+  });
+
+  it("indexed row helpers target duplicate canonical printings and prune on decrement", () => {
+    const decklist: Decklist = {
+      sections: [
+        { entries: [], type: "Trainer" },
+        {
+          entries: [
+            { count: 2, name: "Slowking", ref: { collectorNumber: "058", setCode: "SCR" } },
+            { count: 2, name: "Slowking", ref: { collectorNumber: "58", setCode: "SCR" } },
+            { count: 2, name: "Slowking", ref: { collectorNumber: "58", setCode: "SCR" } },
+          ],
+          type: "Pokémon",
+        },
+      ],
+    };
+    const dec = decrementPrintingAt(decklist, { entryIndex: 1, sectionIndex: 1 });
+    expect(dec.sections).toHaveLength(1);
+    expect(dec.sections[0]?.entries).toEqual([
+      { count: 2, name: "Slowking", ref: { collectorNumber: "058", setCode: "SCR" } },
+      { count: 1, name: "Slowking", ref: { collectorNumber: "58", setCode: "SCR" } },
+      { count: 2, name: "Slowking", ref: { collectorNumber: "58", setCode: "SCR" } },
+    ]);
+    const incDecklist: Decklist = {
+      sections: [
+        {
+          entries: [
+            { count: 1, name: "Slowking", ref: { collectorNumber: "058", setCode: "SCR" } },
+            { count: 1, name: "Slowking", ref: { collectorNumber: "58", setCode: "SCR" } },
+            { count: 1, name: "Slowking", ref: { collectorNumber: "58", setCode: "SCR" } },
+          ],
+          type: "Pokémon",
+        },
+      ],
+    };
+    const inc = incrementPrintingAt(incDecklist, { entryIndex: 2, sectionIndex: 0 });
+    expect(inc.outcome).toBe("incremented");
+    expect(inc.decklist.sections[0]?.entries[2]?.count).toBe(2);
+    expect(inc.decklist.sections[0]?.entries[0]?.count).toBe(1);
+    const removed = removePrintingAt(decklist, { entryIndex: 2, sectionIndex: 1 });
+    expect(removed.sections[0]?.entries).toHaveLength(2);
+    const onlyOne: Decklist = {
+      sections: [
+        { entries: [{ count: 1, name: "Slowking", ref: { collectorNumber: "58", setCode: "SCR" } }], type: "Pokémon" },
+      ],
+    };
+    expect(decrementPrintingAt(onlyOne, { entryIndex: 0, sectionIndex: 0 })).toEqual({ sections: [] });
   });
 
   it("decrement and remove drop emptied sections so add-then-remove is clean", () => {

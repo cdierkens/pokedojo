@@ -37,6 +37,7 @@ import { ArchetypeSelect } from "~/features/workshop/ArchetypeSelect";
 import { BuilderDecklist } from "~/features/workshop/builder/BuilderDecklist";
 import { BuilderSearchPanel } from "~/features/workshop/builder/BuilderSearchPanel";
 import { CopyListButton } from "~/features/workshop/builder/CopyListButton";
+import { planDiscardDuringSave } from "~/features/workshop/builder/deck-route-state";
 import { DeckReadinessSummary } from "~/features/workshop/builder/DeckReadinessSummary";
 import {
   createDeckDraft,
@@ -321,6 +322,7 @@ function DeckEditor({
   const [searchDisabled, setSearchDisabled] = useState(false);
   const [optimisticBaselineKey, setOptimisticBaselineKey] = useState<null | string>(null);
   const [pendingDiscardTab, setPendingDiscardTab] = useState<"build" | "track" | null>(null);
+  const [metadataResetSignal, setMetadataResetSignal] = useState(0);
 
   // Reseed the draft when the saved baseline changes (after a successful save).
   const saveCompleting =
@@ -332,6 +334,7 @@ function DeckEditor({
       setBaseline({ deck, version: currentVersion });
       setDraft(createDeckDraft(deck, currentVersion));
       setEditorIntent(cardSearchEnabled && isStandardRuleset(deck.ruleset) ? "builder" : "paste");
+      setMetadataResetSignal((value) => value + 1);
     }
   }
 
@@ -402,6 +405,7 @@ function DeckEditor({
       pendingSaveRef.current = null;
       if (clean) {
         setDraft(createDeckDraft(savedDeck, savedVersion));
+        setMetadataResetSignal((value) => value + 1);
         setEditorIntent(cardSearchEnabled && isStandardRuleset(savedDeck.ruleset) ? "builder" : "paste");
         const proceed = pendingContinueRef.current;
         const pendingTabCapture = pendingTab;
@@ -487,17 +491,21 @@ function DeckEditor({
   };
 
   const discardAndContinue = () => {
-    pendingContinueRef.current = null;
+    const plan = planDiscardDuringSave({ isSaving, pendingTab });
+    if (plan.clearPendingContinue) pendingContinueRef.current = null;
+    if (plan.clearPendingDiscardTab) setPendingDiscardTab(null);
+    if (plan.clearPendingTab) setPendingTab(null);
+    if (plan.resetBlockedBlocker && blocker.state === "blocked") blocker.reset();
+    if (!plan.applyDraft) return;
     setDraft(createDeckDraft(baseline.deck, baseline.version));
+    setMetadataResetSignal((value) => value + 1);
     setEditorIntent(
       cardSearchEnabled && baseline.deck.ruleset && isStandardRuleset(baseline.deck.ruleset)
         ? "builder"
         : "paste",
     );
-    const tab = pendingTab;
-    setPendingTab(null);
     if (blocker.state === "blocked") blocker.proceed();
-    else if (tab !== null) setPendingDiscardTab(tab);
+    else if (plan.navigateTab !== null) setPendingDiscardTab(plan.navigateTab);
   };
 
   const buildSaveFormData = (draftSnapshot: DeckDraft, mode: EditorMode): FormData => {
@@ -677,6 +685,7 @@ function DeckEditor({
               existingFormat={deck.format}
               fieldErrors={saveFieldErrors}
               onChange={updateMetadata}
+              resetSignal={metadataResetSignal}
               value={{ format: draft.format, ruleset: draft.ruleset }}
             />
 
@@ -888,7 +897,7 @@ function DeckEditor({
             <Button onClick={closeUnsaved} type="button" variant="outline">
               Cancel
             </Button>
-            <Button onClick={discardAndContinue} type="button" variant="outline">
+            <Button disabled={isSaving} onClick={discardAndContinue} type="button" variant="outline">
               Discard and continue
             </Button>
             <Button isLoading={isSaving} onClick={() => submitSave(continueAfterSave)} type="button">
