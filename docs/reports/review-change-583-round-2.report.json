@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "subject": "cdierkens/pokedojo#583 fix/deck-builder-dev-feedback",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Reviewed branch fix/deck-builder-dev-feedback at 45d0a64722c5cd43f5b631c21050811e889555a4 against origin/main 2e2135cb1d3a2c2aa5fc2344b9eaeceb29d8e5f6. Diff touches BuilderSearchPanel.tsx, toolbelt.workshop.$deckId._index.tsx, Dialog.tsx, and the round-1 report JSON; commit 45d0a647 addresses round-1 findings F1-F6 in the route and Button.tsx."
+    },
+    {
+      "id": "working-tree-clean",
+      "status": "pass",
+      "evidence": "git status --porcelain --untracked-files=all was empty before writing this report."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh general subagents ran independently on the diff and full surrounding files: behavior and plan conformance, architecture and maintainability, tests and edge cases, and security and data safety."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "A separate fresh judge subagent received the diff, PR body, round-1 report, and all four lens reports; it merged A4 into F6, rejected A2 and A3, accepted F6 and A1 as low/advisory, and returned pass/proceed at confidence 88 with four required lenses evaluated and no missing audits or escalations."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected A2 (route:689 sticky offsets hard-code the 64px header height): maintainability preference, not a defect; top-20 and lg:max-h-[calc(100vh-6rem)] leave a 16px gap below the header and at the viewport bottom today and lens 1 verified pinning at 80px in Chromium at 390px and 1280px, and the repo has no shared header-height token. Rejected A3 (route:667 TabPanel overflow-visible override relies on twMerge): hypothetical fragility, not a defect; twMerge('min-h-0 flex-1 overflow-y-auto outline-none', 'overflow-visible') resolves to overflow-visible and TabPanel has a single apps/web consumer, while the Track tab at route:806 relies on the default overflow-y-auto."
+    },
+    {
+      "id": "concern-behavior",
+      "status": "pass",
+      "evidence": "All five behavioral round-1 findings are resolved at HEAD: F1 route:667 TabPanel className=\"overflow-visible\" overrides Tabs.tsx:42 overflow-y-auto via twMerge; F2 route:689 top-20 z-10 max-h-[38vh] ... lg:max-h-[calc(100vh-6rem)] clears the h-16 sticky header (root.tsx:120-121) and stays z-10 under z-50; F3 Button.tsx has zero diff vs origin/main and the unsaved dialog opts in per button at route:896,900,908; F4 decklist is first in DOM and desktop uses lg:grid-cols-[22rem_minmax(0,1fr)], matching visual and focus order at every breakpoint; F5 the sticky wrapper has opaque bg-background. Filters Button at BuilderSearchPanel.tsx:237 has h-12 matching the input and search button. Lens 1 verified sticky behavior in Chromium at 390px and 1280px."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "pass",
+      "evidence": "No architectural defect on HEAD. A1 (per-button nowrap instead of a Dialog footer contract) is a low-impact maintainability advisory with no current visible defect; A2 and A3 are rejected as hypothetical drift as recorded in judge-rejections. Removing nowrap from global Button restores the previous primitive contract."
+    },
+    {
+      "id": "concern-tests",
+      "status": "pass",
+      "evidence": "No test regressions; targeted suites pass (packages/ui Button/Dialog 5 files/18 tests, Dialog/Tabs 2 files/5 tests; apps/web builder-components + workshop-deck-route-component 2 files/37 tests; eslint clean; ui typecheck clean). Absence of new regression tests for the layout fixes is accepted low/advisory F6 (merged with A4); under the skill rule an advisory finding does not block pass."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "pass",
+      "evidence": "No input handling, permission, secret, XSS, or data-integrity changes. Sticky wrapper is opaque bg-background and sits in its own grid track/row so it does not intercept pointer events over the search panel, and z-10 sits under modal z-50. DOM reorder preserves props, form wiring, and clipboard behavior; Dialog footer buttons remain reachable and in DOM/visual order."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F6",
+      "severity": "low",
+      "summary": "Disposition: advisory. No regression coverage was added for the layout fixes; reverting any of F1-F5 would leave CI green, and Playwright still runs only Desktop Chrome.",
+      "evidence": "git diff --stat origin/main..HEAD lists only BuilderSearchPanel.tsx, toolbelt.workshop.$deckId._index.tsx, Dialog.tsx, and docs/reports/review-change-583-round-1.report.json; fix commit 45d0a647 touched only the route and Button.tsx. playwright.config.ts:14,19 still use devices[\"Desktop Chrome\"] only. Dialog.test.tsx:11 renders a raw button in the footer and asserts only presence. Lens 1 verified sticky behavior manually in a Chromium fixture at 390px and 1280px (pinned at 80px after 600px scroll), and targeted suites pass, so the gap is coverage, not a known failing behavior.",
+      "location": "apps/web/app/features/workshop/builder/builder-components.test.tsx; apps/web/app/features/workshop/workshop-deck-route-component.test.tsx; packages/ui/src/components/Dialog.test.tsx; packages/ui/src/__tests__/Button.test.tsx; apps/web/playwright.config.ts:14,19"
+    },
+    {
+      "id": "A1",
+      "severity": "low",
+      "summary": "Disposition: advisory. The no-wrap fix for dialog footer labels was applied per-button only in the unsaved-changes dialog instead of on the shared Dialog footer contract; three other Dialog footers get flex-wrap but no nowrap, and ConfirmDialog builds its own footer row without flex-wrap or nowrap.",
+      "evidence": "route:896,900,908 repeat className=\"whitespace-nowrap\" on the three unsaved dialog buttons. Dialog.tsx:59 adds only flex-wrap to the footer row. FilterDialog.tsx:152-163, BuilderFilterDialog.tsx:144-155, and PasteDecklistDialog.tsx:36-45 use untagged buttons. ConfirmDialog.tsx:52 has `mt-6 flex justify-end gap-3` with no flex-wrap or nowrap. Current labels in those footers are short and fit at 320px viewport, so there is no current visible defect.",
+      "location": "apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:896,900,908; packages/ui/src/components/Dialog.tsx:59; packages/ui/src/components/ConfirmDialog.tsx:52; apps/web/app/features/card-search/FilterDialog.tsx:152-163; apps/web/app/features/workshop/builder/BuilderFilterDialog.tsx:144-155; apps/web/app/features/workshop/builder/PasteDecklistDialog.tsx:36-45"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The PR #583 body is the intended behavior baseline because no linked issue, approved plan, or spec exists for this polish follow-up.",
+      "impact": "medium",
+      "validation": "PR body describes the three polish goals; gh pr view 583 showed no closingIssuesReferences and no matching ticket in docs/specs or docs/plans."
+    },
+    {
+      "text": "Round-1 accepted findings F1-F5 were the required fixes for this loop; F6 was low/advisory and does not block pass.",
+      "impact": "low",
+      "validation": "round-1 report findings list F6 as severity low with Disposition: advisory; skill rule requires no block or escalate disposition for pass."
+    }
+  ],
+  "openQuestions": [
+    "Should the no-wrap rule live on the shared Dialog footer (and ConfirmDialog) rather than per-button classNames on the unsaved dialog? (A1 advisory)",
+    "Is it worth adding a mobile-viewport Playwright project and component assertions for sticky/overflow/nowrap/flex-wrap now, or tracking F6 as a follow-up? (F6 advisory)"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Findings were verified against the diff, full surrounding source, twMerge behavior, and targeted test/lint/typecheck runs (packages/ui Button/Dialog 5 files/18 tests, Dialog/Tabs 2 files/5 tests; apps/web builder-components + workshop-deck-route-component 2 files/37 tests; eslint clean; ui typecheck clean). Lens 1 additionally verified sticky behavior in a Chromium fixture at 390px and 1280px. No live full-app browser run or mobile Playwright E2E was executed. Confidence would rise with a mobile-viewport Playwright test and component assertions on the layout classes (F6).",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "review.round": 2,
+    "review.lenses": 4,
+    "review.findings_reported": 4,
+    "review.findings_accepted": 2,
+    "review.findings_rejected": 2,
+    "review.confidence": 88,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}
