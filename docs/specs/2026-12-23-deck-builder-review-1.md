@@ -14,7 +14,7 @@ Supersedes: docs/specs/2026-12-23-deck-builder.md
 - Original spec: `docs/specs/2026-12-23-deck-builder.md` (status: active; spec challenge round 7 pass/90)
 - Review: `docs/reports/review-change-125-round-1.report.json` (fail/revise, confidence 84; findings F1–F17)
 
-This revision changes only the touchpoints below. Everything else in the original spec stays in force. No behavior or scope change beyond the fixes is introduced; F5 amends the search transport detail recorded in the original spec (direct fetch with hardening instead of `useFetcher().load`) because single-fetch encoding made expected search failures surface as route errors and made the deterministic E2E mock undecodable, while behavior (explicit submit, pending, inline errors) is preserved and hardened below.
+This revision changes only the touchpoints below. Everything else in the original spec stays in force. No behavior or scope change beyond the fixes is introduced; F5 amends the search transport detail recorded in the original spec (direct fetch with hardening instead of `useFetcher().load`). Evidence for the amendment: the route is loader-only, so a direct request returns its JSON envelope as-is (the same `data()` resource-route mechanism `toolbelt.workshop.inbox-decklist.tsx` uses), whereas `fetcher.load` goes through single-fetch `.data` turbo-stream encoding — in the first E2E run a plain-JSON mock for that `.data` request failed to decode and surfaced the route ErrorBoundary (500) instead of inline results, and expected failures could not be mocked deterministically. The fix round adds an unmocked real-transport E2E assertion (search against the emulator-backed app renders a decodable envelope/empty state) so direct fetch is proven against the real server, not only mocks.
 
 ## Change summary (by finding)
 
@@ -24,10 +24,10 @@ In `updateMetadata` (deck route): only copy the structured draft into `pasteText
 
 ### F2 (block): in-flight save must snapshot the submitted payload
 
-- `submitSave` captures a snapshot at submit time: `{ decklistText, draftSnapshot }` where `draftSnapshot` is a deep clone of the draft (decklist, pasteText, metadata) used to build the FormData. Store it in a ref (`pendingSaveRef`).
+- `submitSave` captures a snapshot at submit time: `{ decklistText, draftSnapshot }` where `draftSnapshot` is a deep clone of the draft (decklist via the exported `cloneDecklist` helper in `draft.ts`, pasteText, normalized metadata) used to build the FormData. Store it in a ref (`pendingSaveRef`).
 - The completion effect builds the new baseline from the **snapshot**, not the live draft: `savedVersion.decklist = toDecklist(parseDecklist(snapshot.decklistText))`.
-- After reseeding the baseline from the snapshot, compare the live draft with the snapshot: if equal, reseed the draft from the new baseline (clean); if different (edits during flight), keep the live draft unchanged so it stays dirty against the new baseline and the unsaved guard still applies.
-- Loader-reseed race: track `optimisticBaselineKey` (`` `${savedDeck.currentVersionId}:${savedDeck.updatedAt}` `` from the save result). The render-phase reseed from loader props skips when `baselineKey === optimisticBaselineKey` (baseline already applied) and otherwise syncs `seedKey` to it.
+- Snapshot equality is pinned: live draft equals snapshot iff normalized metadata (`name`, `notes`, `archetype`, `format`, `ruleset.id/label`) matches AND `pasteText` matches AND `decklistsEqual(toDecklist(parseDecklist(serializeDecklist(liveDecklist))), toDecklist(parseDecklist(serializeDecklist(snapshotDecklist))))`. If equal, reseed the draft from the new baseline (clean); if different (edits during flight), keep the live draft unchanged so it stays dirty against the new baseline and the unsaved guard still applies.
+- Loader-reseed race: track `optimisticBaselineKey` (`` `${savedDeck.currentVersionId}:${savedDeck.updatedAt}` `` from the save result). The render-phase reseed always calls `setSeedKey(baselineKey)` when `baselineKey` changes; it reseeds baseline/draft only when `baselineKey !== optimisticBaselineKey` (equal means the optimistic baseline already reflects this loader state).
 
 ### F3 (fix): materialized Function state must not resurrect or fold across modes
 
@@ -39,16 +39,17 @@ In `BuilderSearchPanel`:
 
 ### F4 (fix): `DeckMetadataFields` controlled mode derives from `value`
 
-When `value` is supplied, all rendered choices (ruleset choice, open id/label, format choice, custom format) derive from `value` on every render; internal `useState` is used only when uncontrolled. Handlers still call `onChange` with normalized values. Add a rerender test: controlled value changes from Expanded to Standard -> selects reflect Standard without remount.
+When `value` is supplied, all rendered choices (ruleset choice, open id/label, format choice, custom format) derive from `value` on every render, and every handler computes its `emit()` inputs from those value-derived locals; internal `useState` is used only when uncontrolled. Handlers still call `onChange` with normalized values. Add a rerender test: controlled value changes from Expanded to Standard -> selects reflect Standard without remount, then changing Format emits a payload built from the new Standard value (not stale internal state).
 
 ### F5 (fix, transport amendment): direct fetch with hardening
 
 Replace the original spec's `useFetcher().load` touchpoint with direct `fetch`:
 
-- `AbortController` per submit: abort the previous request on new submit, mode switch, unmount, and Clear search; ignore aborted responses (do not set error state for `AbortError`).
+- `AbortController` per submit plus a latest-request sequence guard (`requestIdRef` incremented on every `load`): abort the previous request on new submit, mode switch, unmount, and Clear search; ignore aborted/superseded responses entirely — only the latest request may call `setData` or `setIsSearching(false)`, and a superseded request's `finally` is a no-op (no searching flicker, no fold of stale data under a new `q`).
 - Mode buttons and filter trigger are disabled while searching.
 - Envelope guard validates the full shape: `ok: true` requires `mode`, `results` array, `totalMatching` number, `textFacetsParams` string; `ok: false` requires `error.code`/`error.message` strings. Anything else renders the unavailable Callout (no crash on `data.results`).
 - Retry reuses the last submitted path through the same `load` helper.
+- Real-transport evidence: add an unmocked Workshop E2E case (no `page.route` mock) that submits a Cards search against the emulator-backed app and asserts a decodable envelope renders (empty state on the empty pool, no ErrorBoundary), proving direct fetch against the real React Router resource route.
 
 ### F6 (fix): Discard resets editor intent
 
@@ -60,11 +61,11 @@ Paste branch renders a `Copy list` button using the shared clipboard helper, cop
 
 ### F8 (fix): disabled envelope maps to paste fallback
 
-`BuilderSearchPanel` gains `onDisabled?: () => void`. When the envelope is `{ ok: false, error: { code: "disabled" } }`, the panel calls `onDisabled` once per response and renders a paste-fallback note without Retry. The deck route holds `searchDisabled` state; effective flag = `cardSearchEnabled && !searchDisabled`, fed into `visibleEditorMode` (initial loader value still governs first render).
+`BuilderSearchPanel` gains `onDisabled?: () => void`. When the envelope is `{ ok: false, error: { code: "disabled" } }`, the panel calls `onDisabled` once per response and does **not** render its own fallback note or Retry (the panel unmounts in the same commit as the route flips mode, so an in-panel note would be dead UI). The deck route holds `searchDisabled` state; effective flag = `cardSearchEnabled && !searchDisabled`, fed into `visibleEditorMode` (initial loader value still governs first render). The route paste-branch Callout keys off the effective flag: unavailable note when `!effectiveEnabled`, Standard-only note when not Standard, and the invalid-paste note only when `parsedPaste.errors.length > 0`. Add a route/E2E test: disabled envelope (mocked fetch) flips to the paste editor showing the unavailable note with no visible Retry and no false invalid-paste message.
 
 ### F9 (fix): locked filter controls show effective text values
 
-`BuilderFilterDialog` renders locked keys from `textFacets` (merged-set semantics like `FilterDialog.mergedSet`): set controls show text values when locked, `hasAbility` shows `textFacets.hasAbility`, ranges show text ranges. Export `isFacetAsserted` from `packages/logic/src/card-function/precedence.ts` and use it in both dialogs (remove the duplicated local asserts helpers in the builder dialog; update `FilterDialog.tsx` to use the shared helper).
+`BuilderFilterDialog` renders locked keys from `textFacets` (merged-set semantics like `FilterDialog.mergedSet`) for **every** control: set groups (category, trainerType, type, stage, mechanic, regulationMark, setId, weakness, resistance) show text values when locked; `hasAbility` checkbox shows `textFacets.hasAbility`; HP/retreat/attackCostCount ranges show text ranges; rarity Input shows `[...(textFacets.rarity ?? [])].join(", ")` when locked; Function group shows selectors from `textFacets.functions`. Export `isFacetAsserted` from `packages/logic/src/card-function/precedence.ts` and use it in both dialogs (remove the duplicated local asserts helpers in the builder dialog; update `FilterDialog.tsx` to use the shared helper).
 
 ### F10 (fix): Schema-decode `/api/card-search` query
 
@@ -72,11 +73,11 @@ Decode query with an Effect Schema at the route boundary: `mode` (`Schema.Litera
 
 ### F11 (advisory): single-flight pool loads
 
-`StandardCardPool.get` keeps an in-flight `Deferred` per cache key: concurrent first/TTL-expiry calls share one load. Independent loads (`listStandard`, legal names, `listBasicEnergy`) run via `Effect.all` with unbounded concurrency. Tests assert one underlying load under concurrent `get()` calls.
+`StandardCardPool.get` keeps an in-flight `Deferred` per cache key: concurrent first/TTL-expiry calls share one load. On failure the in-flight entry is deleted and nothing is cached, so all waiters receive the error and the next `get()` retries (matching today's retry-on-error behavior). `listStandard` and (when requested) `listBasicEnergy` run via `Effect.all` with unbounded concurrency; legal names load in parallel only for Standard — non-Standard derives names from the `listStandard` result and cannot parallelize that step. Tests assert one underlying load under concurrent `get()` calls, failure eviction (concurrent batch fails, subsequent `get()` reloads successfully, load count 2).
 
 ### F12 (fix): one printing-info mapping, slice before deriving
 
-Extract `toPrintingInfo(card: CardSearchResult): CardPrintingInfo` into `packages/db/src/queries/printing-info.ts`, imported by both search services. `CardBuilderSearch` Cards mode sorts pairs first, slices to `limit`, and only then maps `toPrintingInfo` for returned rows.
+Extract `toPrintingInfo(card: CardSearchResult): CardPrintingInfo` into `packages/db/src/queries/printing-info.ts`, imported by both search services. `CardBuilderSearch` Cards mode sorts pairs first, slices to `limit`, and only then maps `toPrintingInfo` for returned rows. Test seam: `vi.mock` counting `derivePrintingIdentity` calls in `card-builder-search.test.ts` (partial mock of `@pokedojo/logic` preserving other exports), asserting calls equal returned rows when filtered count exceeds `limit`, plus service parity assertions already present.
 
 ### F13–F16 (fix): missing tests to add
 
@@ -87,7 +88,7 @@ Extract `toPrintingInfo(card: CardSearchResult): CardPrintingInfo` into `package
 
 ### F17 (fix): test hygiene
 
-Basic-energy test iterates the exported `BASIC_ENERGY_NAMES` (covering `{R}`) instead of a hand-duplicated `{F}` case; delete both vacuous `expect(vi).toBeDefined()` assertions.
+Basic-energy test uses explicit independent expectations for all eight symbol spellings (including `Basic {R} Energy`) and all eight type names in both forms, not iteration over the implementation's exported list; delete both vacuous `expect(vi).toBeDefined()` assertions.
 
 ## Code touchpoints (delta)
 
@@ -112,13 +113,13 @@ Basic-energy test iterates the exported `BASIC_ENERGY_NAMES` (covering `{R}`) in
 2. Edit during in-flight save: submit save, edit decklist/metadata before completion, completion reseeds baseline from snapshot and live edits remain dirty (not marked saved); loader reseed does not overwrite them.
 3. Clear search after a Function response: no request issued, facets stay cleared on next submit; mode switch Cards->Function does not fold Cards response.
 4. Controlled `DeckMetadataFields` rerender with new `value` reflects new choices without remount; uncontrolled create form unchanged.
-5. Panel: abort on unmount/new submit (fake fetch records signals), mode buttons disabled while searching, malformed `ok:true` body renders unavailable Callout not a crash, disabled envelope calls `onDisabled` and shows fallback note without Retry.
+5. Panel: abort on unmount/new submit/mode switch (fake fetch records signals), latest-request guard (first request rejects `AbortError` after second submit: still searching, no fold, second response renders), mode buttons disabled while searching, malformed `ok:true` body renders unavailable Callout not a crash, disabled envelope calls `onDisabled` once and does not render its own note/Retry (route flips to paste with the unavailable Callout).
 6. Discard resets intent: clean Standard deck after Discard renders builder, no false invalid-paste note.
 7. Paste-mode Copy list copies paste text to clipboard (mocked `navigator.clipboard.writeText`).
 8. Filter dialog locked controls render text values for a locked facet; `isFacetAsserted` shared helper tests (empty set unasserted).
 9. `/api/card-search?limit=25abc` -> invalid envelope; `limit=0`/`101` invalid; Function success round-trips `textFacetsParams`.
 10. Pool single-flight: two concurrent cold `get()` calls share one underlying load; parallel load counts stay 1 per source.
-11. Builder Cards mode with >limit filtered rows derives printing only for sliced rows (spy on round-trip helper behavior via addable reasons unchanged) and shared `toPrintingInfo` parity between services.
+11. Builder Cards mode with >limit filtered rows derives printing only for sliced rows (`vi.mock` counting `derivePrintingIdentity` calls in `card-builder-search.test.ts`, asserting calls equal returned rows) and shared `toPrintingInfo` parity between services.
 12. Panel/filter component tests and route/E2E additions listed under F13–F16 above, including Discard/Cancel, paste-confirm, Copy payload, row plus/minus/remove payloads, comparator tails, readiness at 60.
 
 ## Verification commands
