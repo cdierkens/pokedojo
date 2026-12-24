@@ -15,27 +15,28 @@ Supersedes: docs/specs/2026-12-24-deck-builder-review-2.md
 - Review: `docs/reports/review-change-125-round-4.report.json` (fail/escalate; R4-F4, R4-F3, R4-F5, R4-F6)
 - Human authorization 2026-12-24: narrow code-fix round for R4-F4, R4-F3, R4-F5, R4-F6; coverage gaps (R4-F1/R4-F2) tracked separately.
 
+Everything in the prior spec stays in force except the deltas below.
+
 ## Change summary
 
 ### R4-F4 (block, fix): row actions target the exact stored printing, not canonical key
 
-- Add `exactPrintingKey(ref: CardReference): string` in `packages/logic/src/decklist/printing.ts`: `${ref.setCode}:${ref.collectorNumber}` verbatim (no case/padding normalization). Export it from `packages/logic/src/decklist/index.ts`.
-- Change `decrementPrinting`, `incrementPrinting`, `removePrinting` in `packages/logic/src/deck-builder/decklist.ts` to match entries by exact ref values parsed from the key (setCode and collectorNumber raw equality), not `canonicalPrintingKey`. `addPrinting` keeps canonical matching for adding a printing already present in a padded form.
-- `BuilderDecklist` computes row key with `exactPrintingKey(entry.ref)` for Minus/Plus/Trash actions; React key stays raw ref.
-- Tests (logic): decklist with `SCR:058` and `SCR:58` entries: increment/decrement/remove on `SCR:58` changes only that row; padded row untouched; same for duplicate identical lines where two entries share raw key: row actions change the first matching raw entry only and remove deletes only one matching raw entry. Component test: render two rows sharing canonical key, click Minus/Trash on second row payload only changes second row.
+- Add indexed row helpers in `packages/logic/src/deck-builder/decklist.ts`: `PrintingRow = { sectionIndex: number; entryIndex: number }`, `decrementPrintingAt(decklist, row)`, `incrementPrintingAt(decklist, row)`, `removePrintingAt(decklist, row)`. They operate on the exact array position (cloned immutable decklist), decrement removing the entry at zero, increment respecting `copyLimitForName`/`copyCountForName`, remove deleting only that one entry and pruning empty sections. Export from `packages/logic/src/deck-builder/index.ts`.
+- `BuilderDecklist` maps sections/entries with indexes, uses unique React key `${sectionIndex}-${entryIndex}-${setCode}-${collectorNumber}`, and calls the indexed helpers for Minus/Plus/Trash. Existing key-based helpers remain exported but BuilderDecklist no longer calls them.
+- Tests (logic): decklist with `SCR:058` and `SCR:58` entries and duplicate identical raw-ref entries with different counts; indexed decrement/increment/remove on second row changes/removes only second row, first row untouched; copy-limit still enforced across counts. Component test: render duplicate raw-ref rows, click Minus/Trash on second row payload only changes second row, and row buttons remain distinct.
 
 ### R4-F3 (medium, fix): Discard during in-flight save cannot navigate or leave stale draft
 
 - While `isSaving`, the unsaved dialog disables `Discard and continue` (Cancel stays enabled and clears `pendingContinueRef`).
-- `discardAndContinue` when `isSaving` returns after clearing `pendingContinueRef` and `pendingTab` without changing draft, scheduling navigation, or clearing blocker; no `pendingDiscardTab` is set.
+- `discardAndContinue` when `isSaving` clears `pendingContinueRef`, sets `pendingTab` null, sets `pendingDiscardTab` null, resets `blocker` when blocked (so clean-save completion cannot call `blocker.proceed()`), and returns without changing draft or scheduling navigation.
 - After a clean save completes, any pending save continuation is cleared and no stale discard navigation exists.
-- Tests: route component or helper test asserting Discard disabled while `isSaving`; discardAndContinue during in-flight save leaves draft and URL unchanged after save resolves.
+- Tests: in `apps/web/app/features/workshop/workshop-deck-route-component.test.tsx` (createMemoryRouter + RouterProvider, fixture loader/action with gated Deferred save, mocked `useWorkspaceSession` and `useNotify`), assert Discard button disabled while `isSaving`; invoke route discard-during-save guard and assert draft, URL, and blocker remain put after gated save resolves. A pure helper exported from the route module or a new `builder/deck-route-state.ts` (`canDiscardWhileSaving`/`discardDuringSave`) is the test seam if button disabled prevents UI click.
 
 ### R4-F5 (low, fix): external reset signal resets controlled Custom mode even with same value
 
 - Add optional `resetSignal?: number` prop to `DeckMetadataFieldsProps`. Track `lastResetSignalRef`; when controlled and `resetSignal` changes, set `controlledCustomActive(false)` and clear internal custom text regardless of value equality.
-- Deck route keeps `metadataResetSignal` state incremented after Discard and after save completion (clean reseed), and passes it to `DeckMetadataFields`.
-- Tests (`builder-components.test.tsx`): controlled Custom mode selected on `TEF-30C`, rerender with same `value` and incremented `resetSignal` hides Custom input and shows TEF-30C; without signal change same value keeps Custom active.
+- Deck route keeps `metadataResetSignal` state and increments it after Discard, after save completion (clean reseed), and in the render-phase loader baseline reseed path when the draft is reseeded from loader props; passes it to `DeckMetadataFields`.
+- Tests (`builder-components.test.tsx`): controlled Custom mode selected on `TEF-30C`, rerender with same `value` and incremented `resetSignal` hides Custom input and shows TEF-30C; without signal change same value keeps Custom active. Route component test asserts Discard and loader baseline reseed increment signal/reset Custom mode.
 
 ### R4-F6 (low, fix): controlled open-ruleset inputs preserve typing spaces
 
@@ -58,7 +59,7 @@ Supersedes: docs/specs/2026-12-24-deck-builder-review-2.md
 
 ## Rollback and stop points
 
-- Roll back the round-3 fix commit on `feat/125-deck-builder-workshop`; no data migration.
+- Roll back the round-4 review-fix commit on `feat/125-deck-builder-workshop`; no data migration.
 - Stop if exact-key operations require changing the `Decklist` schema or parser output, or if `resetSignal` requires changing controlled save payloads.
 
 ## Docs and status
