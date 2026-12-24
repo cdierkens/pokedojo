@@ -1,0 +1,201 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "642d490ca30fb6a0630a09414efee41c7e6582fd47eae1198621616bdf419767",
+  "subject": "cdierkens/pokedojo#125 feat/125-deck-builder-workshop round-7 multi-lens @ a455dea555ef3ec0fafb616660da72f950a0ff7c",
+  "outcome": "fail",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Clean worktree (git status --porcelain --untracked-files=all empty) at HEAD a455dea555ef3ec0fafb616660da72f950a0ff7c on branch feat/125-deck-builder-workshop. Reviewed full diff origin/main..HEAD (103 files, 11204 insertions, 357 deletions) plus commit a455dea5 addressing round-6 report findings R6-F1..R6-F7 (7 files: BuilderResultList.tsx, builder-components.test.tsx, workshop-deck-route-component.test.tsx, route toolbelt.workshop.$deckId._index.tsx, implement-ticket-125.report.json, standard-card-pool.test.ts, decklist.test.ts)."
+    },
+    {
+      "id": "plan-spec-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2026-12-23-deck-builder.md active; plan challenge round 7 pass/proceed confidence 90, findings 0, missing audits 0 (round 6 pass/90 also on disk). Active spec docs/specs/2026-12-24-deck-builder-review-3.md with amended deferral boundary lines 75-83; amendment challenge round 2 pass/proceed confidence 88, findings 0, missing audits 0 (spec review-3 round-3 challenge fail/escalate predates amendment; round 6 report accepted amendment round 2 as active prerequisite). Ticket #125 open."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh-context subagent lenses ran end to end against HEAD a455dea5: behavior and plan conformance (2 findings B1-B2), architecture and maintainability (4 findings A1-A4), tests and edge cases (7 findings T1-T7), security and data safety (0 findings). 13 raw findings total; judge independently inspected source/tests and reran repo checks, coverage, targeted logic/db tests, and Workshop E2E."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Judge merged duplicates (B1 with T4/T5/T6/T7, B2/A4/T3 with T2 report claim, T1 with T2 metadata-paste coverage) into 6 accepted findings R7-F1..R7-F6, rejected 1 architecture finding (A1), and assigned severity/disposition from confidence/impact. Judge independently reran at HEAD a455dea5: pnpm lint 9/9 pass; pnpm typecheck 11/11 pass; pnpm test 11/11 pass (logic 91/673, db 38/331, web 86/743, types 15/121, ui 26/84, ingest 125/1190); targeted logic decklist test 11/11 pass; targeted db standard-card-pool test 8/8 pass; pnpm --filter web test:coverage 86 files/743 tests pass; Workshop Playwright under emulators 12 passed, 1 failed (deterministic rerun of failing test also failed)."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "A1 module-level StandardCardPool singleton bypasses Effect Layer dependencies and resetStandardPoolCacheForTests does not clear cachedBuilderSearch/cachedSearch: rejected because plan line 73 explicitly requires one shared TTL-cached pool module consumed by both CardFunctionSearch and CardBuilderSearch, new round-6 test deliberately asserts cross-layer singleton identity, and module-level memoization mirrors existing VertexAiLive pattern (packages/db/src/queries/card-function-search-live.ts:423-438); test-only reset seam and public barrel export remain follow-up candidates, no production trigger."
+    },
+    {
+      "id": "concern-behavior",
+      "status": "partial",
+      "evidence": "R6-F3 resolved (indexed incremental/remove/prune assertions match decklist.ts), R6-F4 resolved (separate layers share then reset singleton), R6-F6 resolved in production code (handlePasteImport uses full dirty per plan line 89; dirty includes name/notes/archetype/format/ruleset), R6-F7 resolved in BuilderResultList (copyLimitForName). R6-F1 partially resolved (blocked Discard navigation test added; metadataResetSignal/in-flight discard assertions still absent but active spec defers route-level assertions). R6-F2 partially resolved. New behavior change in R6-F6 breaks the existing Workshop E2E test and lacks a route-level test (R7-F1); report remains stale/falsely claims test (R7-F2); remaining test fidelity gaps R7-F3/R7-F4."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "partial",
+      "evidence": "Boundaries stay clean: packages/logic pure immutable helpers; packages/db Firestore reads only; no BigQuery app path; authorizeMutation and saveDeck validation intact; no new production type assertions, lint suppressions, secrets, migrations, or unsafe boundary decodes in a455dea5. Two residual architecture items accepted: CardFunctionSearch derives printing info for all candidates before slice/dedupe including limit 0 (R7-F5, low/fix); copy-limit policy duplication remains in deckReadiness limit:4 and route notice (R7-F6, low/advisory). A1 rejected as plan-sanctioned shared cache."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "Targeted fixes genuine for logic/db tests and disabled-search/filter-lock/blocked-Discard route tests. But required Workshop E2E fails deterministically 1/13 at workshop.spec.ts:176 due to new metadata-dirty paste confirm overlay blocking Save (R7-F1); route metadata-dirty paste test is missing while implement report claims it exists (R7-F1/R7-F2); builder component tests still have vacuous assertions queryByText aria-label and unmounted '4-copy limit reached' text plus no BuilderResultList basic-Energy test (R7-F3); superseded-response guard and Clear clicked-facet retention remain untested (R7-F4)."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "pass",
+      "evidence": "Security lens found no supported defects: handlePasteImport dirty check is strict superset adding confirmation for metadata-only edits, cannot lose draft data; shared standard pool cache keyed by ruleset:includeBasicEnergy, holds only public card catalog data with TTL/single-flight/failure eviction; /api/card-search flag-gated, Cache-Control no-store on every branch, Schema decode of mode/limit/q, standard-only ruleset, generic error envelopes; route action authorizeMutation (same-origin, body-size cap, verified uid) and uid-scoped stores; saveDeck parses/validates decklist and metadata server-side; no new secrets, unsafe side effects, migrations, or production assertions."
+    },
+    {
+      "id": "special-printing-identity",
+      "status": "pass",
+      "evidence": "R4-F4 indexed helpers and unfiltered sectionIndex mapping intact; R6-F3 test gaps closed: leading empty section, increment targeting second row with first/middle untouched, basic-Energy increment 5->6, removePrintingAt single-row prune to {sections: []} verified in decklist.test.ts:144-171; targeted logic test 11/11 pass. BuilderResultList now uses copyLimitForName (R6-F7) though its basic-Energy path remains untested (R7-F3)."
+    },
+    {
+      "id": "special-dirty-blocker",
+      "status": "partial",
+      "evidence": "R4-F3 wiring intact and new route test at workshop-deck-route-component.test.tsx:131-140 proves blocked navigation Discard calls blocker.proceed and lands on Workshop home. In-flight discard guard and metadataResetSignal route increments remain untested (active spec defers them). New handlePasteImport dirty check changes confirmation for metadata-dirty drafts and breaks existing Workshop E2E rename-then-paste flow (R7-F1)."
+    },
+    {
+      "id": "special-paste-fallback-payloads",
+      "status": "pass",
+      "evidence": "Paste fallback production behavior intact; round-6 route test at workshop-deck-route-component.test.tsx:91-98 now edits live draft to Pidgeot SCR 1 before disabled response and asserts serialized full list including Total Cards: 1, so onDisabled serialization branch is genuinely protected (R6-F2 fixed)."
+    },
+    {
+      "id": "special-direct-fetch",
+      "status": "partial",
+      "evidence": "Direct-fetch hardening intact (AbortController per load, requestIdRef guard, envelope guard, onDisabled mapping, clear/mode resets, unmount abort test, Clear no-request test). Superseded-response guard remains untested despite renamed test with unused second mock (R7-F4); in-flight Clear and mode-switch tests use queryByText on an aria-label string so those assertions are vacuous (R7-F3)."
+    },
+    {
+      "id": "special-cardfunction-defaults",
+      "status": "pass",
+      "evidence": "Unchanged by round-7 commit; default Card Search unique names and includeBasicEnergy false preserved, tests green. Performance cost of computing printing info for all candidates including limit 0 recorded as R7-F5."
+    },
+    {
+      "id": "special-basic-energy",
+      "status": "partial",
+      "evidence": "Basic Energy exemption in copyLimitForName/deckReadiness and indexed helper verified; BuilderResultList now delegates to copyLimitForName. R6-F3 logic test closes increment exemption and remove prune. UI test still vacuous ('4-copy limit reached' string not rendered by mounted components) and BuilderResultList basic-Energy path untested (R7-F3)."
+    },
+    {
+      "id": "special-e2e-mocks",
+      "status": "fail",
+      "evidence": "Workshop Playwright project rerun locally under emulators at a455dea5: 12 passed, 1 failed (59.0s). Failing test 'saving a deck records a new version and shows the result inline' (workshop.spec.ts:176-194) times out clicking Save deck because the Replace current draft? modal overlay intercepts pointer events after metadata rename + paste. Targeted rerun of that test alone failed identically. Content Playwright project not run locally."
+    },
+    {
+      "id": "r5-r4-findings-resolution",
+      "status": "partial",
+      "evidence": "R6-F3 resolved; R6-F4 resolved; R6-F6 resolved in code but broke existing E2E and lacks route test (R7-F1); R6-F7 resolved in code but untested (R7-F3). R6-F1 partially resolved with blocked Discard test; remaining route assertions deferred by spec review-3. R6-F2 partially resolved: disabled-search and filter-lock tests improved, but basic-Energy assertion still vacuous, superseded guard and Clear clicked-facet coverage unresolved (R7-F3/R7-F4). R6-F5 unresolved: implement report still cites old commit/spec/challenge and falsely claims metadata-dirty test and passing E2E (R7-F2)."
+    },
+    {
+      "id": "repo-checks-evidence",
+      "status": "fail",
+      "evidence": "Judge reran at HEAD a455dea5: pnpm lint 9/9 pass; pnpm typecheck 11/11 pass; pnpm test 11/11 pass (logic 91/673, db 38/331, web 86/743, types 15/121, ui 26/84, ingest 125/1190); pnpm --filter web test:coverage 86 files/743 tests pass; targeted logic 11/11 pass; targeted db 8/8 pass; required Workshop E2E verification command fails 12 passed/1 failed at workshop.spec.ts:176-194. Green unit/coverage suites do not catch failing E2E or vacuous assertions R7-F3."
+    },
+    {
+      "id": "audit-content-e2e",
+      "status": "fail",
+      "evidence": "Content Playwright project against real dev Firestore was not run locally; implement-ticket-125.report.json still marks missing-audit-content-e2e partial (covered by CI on PR). Remains missing locally."
+    },
+    {
+      "id": "spec-challenge-prerequisite",
+      "status": "pass",
+      "evidence": "Active spec review-3 amendment has fresh challenge report docs/reports/challenge-artifact-spec-2026-12-24-deck-builder-review-3-amendment-round-2.report.json: pass/proceed, confidence 88, findings none, missing audits none. Plan has round-7 challenge report pass/proceed confidence 90, findings 0, missing audits 0."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R7-F1",
+      "severity": "high",
+      "summary": "Disposition: block. handlePasteImport now opens the Replace current draft? confirmation for metadata-only dirty drafts (matching plan line 89), but the existing Workshop E2E test that renames the deck before pasting was not updated, so the modal overlay intercepts the Save click and the required Workshop E2E command fails deterministically (12 passed, 1 failed). The metadata-dirty paste path also has no route-level test despite implement report claiming one.",
+      "evidence": "bash scripts/with-firebase-emulators.sh pnpm --filter web test:e2e --project=workshop tests/e2e/workshop.spec.ts --workers=1 at HEAD a455dea5: 1 failed, 12 passed (59.0s); targeted single-test rerun failed identically. Failure apps/web/tests/e2e/workshop.spec.ts:176-194: fills Deck name 'Renamed Deck' (line 186), pastes a list and clicks Use this list (line 189), then clicks Save deck (line 190); Playwright error shows <div data-rac class='fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4'> intercepts pointer events until 30s timeout. Route apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:621-627 now checks dirty; isDeckDraftDirty in draft.ts:42-69 returns true on name change. No route harness test edits metadata then pastes (workshop-deck-route-component.test.tsx:77-141 has disabled fallback, unsaved Cancel, gated save Cancel, blocked Discard); implement report line 27 claims a route metadata-dirty paste confirm test exists.",
+      "location": "apps/web/tests/e2e/workshop.spec.ts:176-194; apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:621-627; apps/web/app/features/workshop/builder/draft.ts:42-69; apps/web/app/features/workshop/workshop-deck-route-component.test.tsx:77-141; docs/reports/implement-ticket-125.report.json:27"
+    },
+    {
+      "id": "R7-F2",
+      "severity": "low",
+      "summary": "Disposition: fix. implement-ticket-125.report.json remains stale after a455dea5 despite R6-F5: it cites the superseded review-1 spec and challenge, old commit 4c2cc88a, old F1-F17 scope, and now falsely claims a route metadata-dirty paste confirm test and passing Workshop E2E.",
+      "evidence": "Line 12 says docs/specs/2026-12-23-deck-builder-review-1.md active after round-3 challenge pass/90; line 17 cites review-fix spec challenge rounds 1-3 pass/90 (active spec is docs/specs/2026-12-24-deck-builder-review-3.md, amendment round 2 pass/88); line 37 says F1-F17 within review-fix spec; line 22 tests-first still says Fix round 2; line 27 claims route metadata-dirty paste confirm test that does not exist; line 61 uncertainty.basis still says verification passed on committed branch 4c2cc88a and Workshop E2E pass while HEAD is a455dea5 and Workshop E2E fails 1/13; metrics implement.tests_passed 743 equals only web count while tests-pass evidence lists logic 673 + db 331 + web 743 plus other suites.",
+      "location": "docs/reports/implement-ticket-125.report.json:12,17,22,27,37,61,72-76"
+    },
+    {
+      "id": "R7-F3",
+      "severity": "low",
+      "summary": "Disposition: fix. Several round-6 builder test assertions are still vacuous or target unmounted output: queryByText(/Filters set by your search text/) matches only an aria-label and always passes; the basic-Energy UI test checks absence of '4-copy limit reached' while rendering BuilderDecklist and DeckReadinessSummary, neither of which renders that string; no test renders BuilderResultList with basic Energy so the R6-F7 copyLimitForName path is unprotected.",
+      "evidence": "BuilderSearchPanel.tsx:261 has aria-label='Filters set by your search text' on the chip list div; the visible Callout title at 255 is 'Your search text is setting these filters'. builder-components.test.tsx:388 and 408 assert queryByText(/Filters set by your search text/) not in document, which never matches text content and always passes; removing requestIdRef guard or materialized-state clear still passes those checks. Line 219 asserts queryByText('4-copy limit reached') absent after rendering BuilderDecklist and DeckReadinessSummary; grep shows '4-copy limit reached' renders only in BuilderResultList.tsx:76, and DeckReadinessSummary.tsx:22 uses 'Copy limit exceeded'. Reverting BuilderResultList.tsx:74-77 to the hardcoded 4/basic-Energy check leaves all suites green; the test at 206-221 only asserts Add-one enabled and 5/60 cards.",
+      "location": "apps/web/app/features/workshop/builder/builder-components.test.tsx:206-221,388,408; apps/web/app/features/workshop/builder/BuilderSearchPanel.tsx:255-261; apps/web/app/features/workshop/builder/BuilderResultList.tsx:74-77; apps/web/app/features/workshop/builder/DeckReadinessSummary.tsx:22"
+    },
+    {
+      "id": "R7-F4",
+      "severity": "low",
+      "summary": "Disposition: fix. R6-F2 residual panel coverage remains open: the superseded-response test was only renamed and still stubs a second unused response without issuing a second request, so requestIdRef stale-response guards are untested; Clear-search tests still never apply clicked filters, so clearSearch dropping clickedFacets would pass. Active spec review-3 defers residual R5-F2 named tests to coverage follow-up, so human may explicitly accept/track instead.",
+      "evidence": "builder-components.test.tsx:440-458 calls mockReturnValueOnce twice (lines 441-444) but clicks Search cards once; no test issues two overlapping requests or resolves out of order; removing requestIdRef checks at BuilderSearchPanel.tsx:80,96 leaves suites green. Clear tests at 358-389 and 479-497 never open Filters or apply a clicked facet; BuilderSearchPanel.tsx:158-168 clearSearch preserves clickedFacets but no panel test asserts it survives; only isolated BuilderFilterDialog onApply test exists. Spec review-3 lines 75-79 defer residual R5-F2 named tests to coverage follow-up.",
+      "location": "apps/web/app/features/workshop/builder/builder-components.test.tsx:358-389,440-458,479-497; apps/web/app/features/workshop/builder/BuilderSearchPanel.tsx:80,96,158-168; docs/specs/2026-12-24-deck-builder-review-3.md:75-79"
+    },
+    {
+      "id": "R7-F5",
+      "severity": "low",
+      "summary": "Disposition: fix. CardFunctionSearch computes full printing info for every candidate before sorting, dedupe, and slice, including facet-only queries and limit 0 count-only requests, adding O(pool) serialize/parse work per function search; builder Cards mode already slices before deriving printing info.",
+      "evidence": "packages/db/src/queries/card-function-search-live.ts:298 sets printing: toPrintingInfo(card) inside the for (const card of candidates) scoring loop; ordered.slice(0, limit) happens after sorting/dedupe. printing-info.ts:8-22 calls derivePrintingIdentity (serialize/parse round trip) plus setReleaseDateForSetId per card. apps/web/app/routes/toolbelt.card-search.tsx uses limit: countOnly ? 0 : 25; facet-only queries set candidates to the whole legal pool filtered by facets (card-function-search-live.ts:249-256). Builder path slices before mapping (card-builder-search.ts:118) and has a named test.",
+      "location": "packages/db/src/queries/card-function-search-live.ts:265-307; packages/db/src/queries/printing-info.ts:8-22; packages/db/src/queries/card-builder-search.ts:118"
+    },
+    {
+      "id": "R7-F6",
+      "severity": "low",
+      "summary": "Disposition: advisory. Copy-limit policy duplication remains after R6-F7 fixed BuilderResultList: deckReadiness reconstructs copyViolations with literal limit: 4 after filtering via copyLimitForName, and route handleAdd hardcodes '4-copy limit' in the builder notice.",
+      "evidence": "packages/logic/src/deck-builder/decklist.ts:96-102 filters with copyLimitForName(name) then maps ({ count, name }) => ({ count, limit: 4, name }), discarding the computed limit. apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:607-608 sets builderNotice with `${result.name} is already at the 4-copy limit.`. BuilderResultList.tsx:74-77 and BuilderDecklist.tsx:87-88 now call copyLimitForName. No current behavior divergence, but a policy change desyncs readiness and notice warnings.",
+      "location": "packages/logic/src/deck-builder/decklist.ts:96-102; apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:607-608"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Plan prerequisite is valid (round-7 challenge pass/90, findings 0, missing audits 0); active spec review-3 prerequisite is valid (amendment round-2 challenge pass/88, findings 0, missing audits none). Active spec defers route-level R4-F3/R4-F5/R5-F1 assertions and residual R5-F2 named tests to coverage follow-up lines 75-83.",
+      "impact": "medium",
+      "validation": "Round-7 commit resolves R6-F3/R6-F4 and improves R6-F1/R6-F2 coverage, but leaves R7-F3/R7-F4 fidelity gaps deferred by spec and introduces R7-F1 failing E2E; human should decide whether to fix now or formally accept remaining deferral."
+    },
+    {
+      "text": "R6-F6 production behavior matches plan line 89: a valid paste replaces the draft decklist after confirmation whenever the draft is dirty, including metadata-only edits. The breakage in workshop.spec.ts is a test-update omission rather than production behavior regression, but it fails the spec verification command and must be fixed before release.",
+      "impact": "high",
+      "validation": "Reran Workshop E2E twice (full and targeted) at a455dea5; failure is deterministic at workshop.spec.ts:176-194 due to ConfirmDialog overlay."
+    },
+    {
+      "text": "Round 7 is beyond the skill's 3-round fix-and-check cap; prior rounds 3-6 escalated and human authorized this fix/coverage round. New blocking finding R7-F1 is an unverified E2E regression from the R6-F6 fix, not a new product scope change.",
+      "impact": "medium",
+      "validation": "Human should authorize a minimal follow-up commit updating the Workshop E2E and adding the route metadata-dirty paste test, fixing report evidence, and optionally tightening R7-F3/R7-F4 tests; then rerun full Workshop E2E before next review."
+    }
+  ],
+  "openQuestions": [
+    "Should the remaining deferred coverage assertions (R6-F1 route metadataResetSignal/in-flight discard, R7-F4 superseded-response and Clear clicked-facet tests) be implemented now or explicitly accepted/tracked as the coverage follow-up?",
+    "Should the Content Playwright project against real dev Firestore be run locally before release or accepted as CI-only coverage (audit-content-e2e missing)?",
+    "Should R7-F5 printing-info pre-slice performance optimization be included in this fix round or scheduled as a follow-up?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Four fresh-context lenses (13 raw findings: behavior 2, architecture 4, tests 7, security 0) plus judge source verification and reruns at HEAD a455dea5: lint 9/9, typecheck 11/11, test 11/11 (logic 91/673, db 38/331, web 86/743), web coverage 86/743, targeted logic 11/11, targeted db 8/8, Workshop E2E 12 passed 1 failed (failing test deterministic on targeted rerun). Verified fixes: R6-F3 logic fixtures, R6-F4 singleton/reset test, R6-F6 dirty check in code, R6-F7 BuilderResultList copyLimitForName, blocked Discard route test, disabled-fallback live-draft test, filter-lock assertion. Missing evidence: content Playwright against real dev Firestore not run locally; implement report stale and falsely claims route metadata-dirty test and Workshop E2E pass; several builder tests still vacuous (R7-F3). What would raise confidence: update E2E for replace confirmation and rerun 13/13 green, add missing route test, fix stale report, tighten vacuous assertions, run content E2E or record CI waiver.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Blocking finding R7-F1 (high severity, block): required Workshop E2E verification command fails deterministically 12/13 because the new metadata-only dirty paste confirmation leaves the Replace current draft? modal open in workshop.spec.ts:176-194; route metadata-dirty paste test is absent.",
+      "Implement report fidelity R7-F2 remains stale/false after R6-F5 (old commit 4c2cc88a, superseded review-1 spec/challenge, nonexistent test claim, false E2E pass claim).",
+      "Remaining low-severity fixes/advisories R7-F3..R7-F6: vacuous builder assertions and untested BuilderResultList basic-Energy path; superseded-response/Clear clicked-facet coverage; CardFunctionSearch printing-info pre-slice cost; copy-limit duplication in readiness/notice.",
+      "Missing audit: content Playwright project against real dev Firestore not run locally.",
+      "Fix-and-check cap: round 7 is beyond the 3-round cap escalated in rounds 3-6; human authorized this round and must decide on minimal E2E/report follow-up or acceptance of residual documented gaps."
+    ]
+  },
+  "metrics": {
+    "review.round": 7,
+    "review.lenses": 4,
+    "review.findings_reported": 13,
+    "review.findings_accepted": 6,
+    "review.findings_rejected": 1,
+    "review.confidence": 90,
+    "review.audits_missing": 1,
+    "review.escalations": 0
+  }
+}
