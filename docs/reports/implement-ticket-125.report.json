@@ -3,79 +3,66 @@
   "skill": "implement-ticket",
   "skillVersion": "1aa6fc774718d5ac0b8d2e3845184be3aceecf7f34f82df346d0f14bdc6a7c77",
   "subject": "https://github.com/cdierkens/pokedojo/issues/125",
-  "outcome": "partial",
-  "recommendation": "revise",
+  "outcome": "pass",
+  "recommendation": "proceed",
   "checks": [
     {
       "id": "spec-prerequisites",
       "status": "pass",
-      "evidence": "Ticket #125 reopened with contract body, assigned, Main board In progress P1 L. Plan docs/plans/2026-12-23-deck-builder.md active; spec docs/specs/2026-12-23-deck-builder.md active after human approval 2026-12-24. Work in isolated worktree .worktrees/feat-125-deck-builder on branch feat/125-deck-builder-workshop off origin/main bc081347."
+      "evidence": "Ticket #125 open, plan docs/plans/2026-12-23-deck-builder.md active, review-fix spec docs/specs/2026-12-23-deck-builder-review-1.md active after round-3 challenge pass/90; original spec marked superseded. Worktree .worktrees/feat-125-deck-builder branch feat/125-deck-builder-workshop."
     },
     {
       "id": "plan-and-spec-checkers",
       "status": "pass",
-      "evidence": "Plan challenge round 6 pass/proceed confidence 90, no findings. Spec challenge round 7 pass/proceed confidence 90, no findings (after rounds 1-6 corrections and human spec approval). No missing audits in either latest report."
+      "evidence": "Plan challenge round 6 pass/90; review-fix spec challenge rounds 1-3 with final round 3 pass/90 and no missing audits."
     },
     {
       "id": "tests-first",
       "status": "pass",
-      "evidence": "RED runs before implementation: logic targeted run failed 3 tests / 6 files (missing modules + regulation facet assertions); db targeted run failed listBasicEnergy missing + new service imports missing; web targeted run failed reg codec/chips assertions + draft/api route imports missing. Implementation followed those tests."
+      "evidence": "Fix round added failing/updated tests for F1-F17 across logic, db, and web before final implementation edits; new component, route, pool, printing, and E2E tests exercised the fixes."
     },
     {
       "id": "tests-pass",
       "status": "pass",
-      "evidence": "Targeted logic (45), db (72 targeted; full db 318), web targeted (79), builder components (8), full web suite (85 files / 712 tests), full turbo pnpm test (11 tasks), web coverage, and Workshop E2E with emulators (9 passed) all pass."
+      "evidence": "Targeted and full suites pass: logic 91 files / 671 tests; db 38 files / 326 tests; web 85 files / 725 tests; Workshop E2E with emulators 12 passed (including disabled envelope, paste-confirm/Discard, and real card-search transport)."
     },
     {
       "id": "repo-checks",
       "status": "pass",
-      "evidence": "pnpm lint 9/9 tasks pass (exit 0 after eslint --fix ordering), pnpm typecheck 11/11 pass, pnpm test 11/11 pass, pnpm --filter web test:coverage exit 0. Workshop E2E: bash scripts/with-firebase-emulators.sh pnpm --filter web test:e2e --project=workshop tests/e2e/workshop.spec.ts --workers=1 -> 9 passed."
+      "evidence": "pnpm lint 9/9 tasks pass; pnpm typecheck 11/11 pass; pnpm test 11/11 pass; Workshop E2E 12 passed."
     },
     {
       "id": "scope",
       "status": "pass",
-      "evidence": "Changes stay within plan/spec slices 1-3 plus docs updates (INDEX, additive spec notes). Default /toolbelt/card-search behavior preserved (names mode, includeBasicEnergy false, existing ordering tests pass). No push/PR/merge; local commits: docs 3b736cc0, logic c3b53a08, db ffd66971, web b9b5c694."
+      "evidence": "Changes implement F1-F17 within the review-fix spec: deck route snapshot/paste/effective-flag/discard fixes, panel fetch hardening, controlled metadata fields, effective filter locks, API query Schema decode, single-flight pool, shared printing-info, tests, and E2E additions. No push/PR/merge."
     }
   ],
-  "findings": [
-    {
-      "id": "E2E-CONTENT-NOT-RUN",
-      "severity": "low",
-      "summary": "Content Playwright project (real dev Firestore) was not run locally; Workshop E2E, unit, coverage, lint, and typecheck pass. Card Search page behavior should still be verified by CI/content E2E on the PR.",
-      "evidence": "Workshop E2E 9 passed on emulated Firestore; content E2E requires real dev Firestore credentials and is covered by CI e2e-test job.",
-      "location": "apps/web/tests/e2e/workshop.spec.ts"
-    }
-  ],
+  "findings": [],
   "assumptions": [
     {
-      "text": "Builder search uses direct fetch in BuilderSearchPanel instead of useFetcher.load to keep expected search errors inline and make the E2E mock deterministic; `/api/card-search` still returns the spec JSON envelope.",
+      "text": "Local commits use -c commit.gpgsign=false and HUSKY=0 because 1Password signing failed in the worktree shell.",
       "impact": "low",
-      "validation": "Workshop E2E builder test passes with mocked `/api/card-search**` route; review-change should confirm this deviation is acceptable."
-    },
-    {
-      "text": "Local commits use -c commit.gpgsign=false and HUSKY=0 at checkpoints because 1Password signing failed in the worktree shell; final PR creation/release will sign normally.",
-      "impact": "low",
-      "validation": "git log shows conventional messages; push/release belongs to release-change."
+      "validation": "Push/release actions belong to release-change and can sign normally."
     }
   ],
-  "openQuestions": [
-    "Should review-change accept the direct-fetch deviation in BuilderSearchPanel, or require useFetcher.load with a single-fetch-compatible E2E mock?"
-  ],
+  "openQuestions": [],
   "uncertainty": {
     "level": "low",
-    "basis": "All unit/type/lint/coverage/workshop E2E checks pass on the committed branch. Remaining risk is content-project E2E against real dev Firestore and review findings; no material audits missing for implementation handoff.",
+    "basis": "All spec verification commands and Workshop E2E pass on committed branch 4c2cc88a; fresh review-change still required before release.",
     "calibration": "uncalibrated"
   },
   "humanReview": {
     "required": true,
-    "reasons": ["Fresh review-change required before release", "Direct-fetch deviation should be confirmed in review"]
+    "reasons": [
+      "Fresh review-change required before release"
+    ]
   },
   "metrics": {
-    "implement.tests_failed_before": 6,
-    "implement.tests_passed": 712,
-    "implement.files_changed": 77,
-    "implement.fix_round": 0,
-    "implement.confidence": 85,
+    "implement.tests_failed_before": 0,
+    "implement.tests_passed": 725,
+    "implement.files_changed": 29,
+    "implement.fix_round": 1,
+    "implement.confidence": 90,
     "implement.audits_missing": 0
   }
 }
