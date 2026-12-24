@@ -550,4 +550,29 @@ describe("card-search-firestore", () => {
       expect(results[0]?.docId).toBe("sv08-076");
     });
   });
+
+  describe("listBasicEnergy", () => {
+    it("returns basic Energy docs mapped to results", async () => {
+      const db = buildMockDb([
+        {
+          category: "Energy",
+          docId: "mee-001",
+          energyType: "Normal",
+          liveCode: "MEE",
+          localId: "001",
+          name: "Grass Energy",
+          regulationMark: null,
+          setId: "mee",
+          setName: "Mega Evolution Energy",
+        },
+      ]);
+      const search = makeCardSearch(db);
+
+      const results = await Effect.runPromise(search.listBasicEnergy());
+
+      expect(results.map((r) => r.docId)).toEqual(["mee-001"]);
+      expect(results[0]?.regulationMark).toBeNull();
+      expect(results[0]?.energyType).toBe("Normal");
+    });
+  });
 });

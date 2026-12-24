@@ -116,6 +116,7 @@ const makeLayer = () => {
     },
     getByRefs: () => Effect.succeed([]),
     listStandard: () => Effect.succeed([]),
+    listBasicEnergy: () => Effect.succeed([]),
     searchByToken: () => Effect.succeed([]),
     searchByTokens: () => Effect.succeed([]),
   };

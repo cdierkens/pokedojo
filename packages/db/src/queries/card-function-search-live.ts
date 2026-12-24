@@ -7,26 +7,24 @@ import type {
   CardFace,
   CardFunctionResult,
   CardFunctionSearchResponse,
-  CardRepository,
   FacetSpec,
   ParsedCardFunctionQuery,
-  Ruleset,
 } from "@pokedojo/logic";
 import type { CardFunctionEntry } from "@pokedojo/types";
 
 import {
-  CardRepository as CardRepositoryTag,
+  comparePrintingResults,
+  derivePrintingIdentity,
   entryMatchesSelector,
   fuseScore,
   hasAnyFacet,
-  isLegalPrinting,
   keepLatestPerName,
   matchesFacets,
   POPULATED_RULESETS,
-  RepositoryError,
   resolveFacets,
-  RULESET_RULES,
   RulesetNotPopulatedError,
+  sectionForCategory,
+  setReleaseDateForSetId,
   sparseTokenScore,
   stripAbsorbedFacets,
   tokenize,
@@ -40,8 +38,9 @@ import type { ArchetypeProfileDoc, ArchetypeProfileQueries } from "./archetype-p
 import type { CardFunctionQueryParser } from "./card-function-parser.js";
 import type { CardFunctionSearch } from "./card-function-search.js";
 import type { CardFunctionQueries } from "./card-functions.js";
-import type { CardSearch, CardSearchQueryError, CardSearchResult } from "./card-search.js";
+import type { CardSearch, CardSearchResult } from "./card-search.js";
 import type { FirestoreInfraError } from "./errors.js";
+import type { StandardCardPoolService } from "./standard-card-pool.js";
 
 import { EmbeddingIndexLive, EmbeddingIndex as EmbeddingIndexTag } from "../embeddings/embedding-index.js";
 import { FirestoreClientLive } from "../firestore-client.js";
@@ -53,9 +52,9 @@ import { CardFunctionQueryParser as ParserTag } from "./card-function-parser.js"
 import { CardFunctionSearchError, CardFunctionSearch as CardFunctionSearchTag } from "./card-function-search.js";
 import { CardFunctionQueriesLayer } from "./card-functions-firestore.js";
 import { CardFunctionQueries as CardFunctionQueriesTag } from "./card-functions.js";
-import { CardRepositoryLayer } from "./card-repository-firestore.js";
 import { CardSearchLayer } from "./card-search-firestore.js";
 import { CardSearch as CardSearchTag } from "./card-search.js";
+import { StandardCardPool, StandardCardPoolLive } from "./standard-card-pool.js";
 
 const DENSE_TOPK = 200;
 const MAX_CANDIDATES = 500;
@@ -67,14 +66,9 @@ export interface CardFunctionSearchDeps {
   readonly functions: CardFunctionQueries;
   readonly index: EmbeddingIndex;
   readonly parser: CardFunctionQueryParser;
+  readonly pool: StandardCardPoolService;
   readonly profiles: ArchetypeProfileQueries;
-  readonly repository: CardRepository;
   readonly vertex: VertexAiService;
-}
-
-interface LegalPool {
-  readonly byId: ReadonlyMap<string, CardSearchResult>;
-  readonly cards: readonly CardSearchResult[];
 }
 
 interface Timed<T> {
@@ -123,27 +117,11 @@ export function computePlayRates(
 }
 
 export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFunctionSearch {
-  const { cards, functions, index, parser, profiles, repository, vertex } = deps;
+  const { cards, functions, index, parser, pool, profiles, vertex } = deps;
 
-  // The legal pool (~3k docs) and the classification map only change on set
-  // release / the daily indexer, so cache both with a TTL. Every facet filter
-  // then runs in memory; dense/sparse retrieval is the only per-query I/O.
-  const poolCache = new Map<Ruleset, Timed<LegalPool>>();
-  const getLegalPool = (ruleset: Ruleset): Effect.Effect<LegalPool, CardSearchQueryError | RepositoryError> =>
-    Effect.gen(function* () {
-      const hit = poolCache.get(ruleset);
-      if (isFresh(hit, Date.now())) return hit.value;
-      const rules = RULESET_RULES[ruleset];
-      const [all, names] = yield* Effect.all([
-        cards.listStandard(rules.regMarkMin === null ? {} : { regMarkMin: rules.regMarkMin }),
-        repository.getAllStandardCardNames(),
-      ]);
-      const legalNames = new Set(names);
-      const legal = all.filter((c) => legalNames.has(c.name) && isLegalPrinting(c, ruleset));
-      const pool: LegalPool = { byId: new Map(legal.map((c) => [c.docId, c])), cards: legal };
-      poolCache.set(ruleset, { loadedAt: Date.now(), value: pool });
-      return pool;
-    });
+  // The classification map changes on set release / the daily indexer, so cache
+  // it with a TTL. The legal pool is owned by the shared StandardCardPool.
+  // Every facet filter then runs in memory; retrieval is the only per-query I/O.
 
   let entriesCache: null | Timed<ReadonlyMap<string, readonly CardFunctionEntry[]>> = null;
   const getEntries = (): Effect.Effect<ReadonlyMap<string, readonly CardFunctionEntry[]>, FirestoreInfraError> =>
@@ -239,7 +217,7 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         );
 
         // Phase 1 — retrieval and cached lookups in parallel.
-        const [sparseCards, denseScored, pool, entriesByCard, playRates, allProfiles] =
+        const [sparseCards, denseScored, poolData, entriesByCard, playRates, allProfiles] =
           yield* Effect.all(
             [
               tokens.length > 0
@@ -254,7 +232,7 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
                     Effect.map((attempt) => attempt._tag === "Right" ? attempt.right : []),
                   )
                 : Effect.succeed<readonly ScoredCard[]>([]),
-              getLegalPool(query.ruleset),
+              pool.get({ includeBasicEnergy: query.includeBasicEnergy === true, ruleset: query.ruleset }),
               getEntries(),
               getPlayRates(),
               query.usageArchetype ? profiles.listAll() : Effect.succeed<readonly ArchetypeProfileDoc[]>([]),
@@ -267,7 +245,7 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         // Without facets, keep the bounded retrieve-then-score window.
         let candidates: readonly CardSearchResult[];
         if (facetsActive) {
-          candidates = pool.cards.filter((card) =>
+          candidates = poolData.cards.filter((card) =>
             matchesFacets({ ...card, entries: entriesByCard.get(card.docId) ?? [] }, effective),
           );
         } else {
@@ -277,7 +255,7 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
           candidates = [...ids]
             .slice(0, MAX_CANDIDATES)
             .flatMap((id) => {
-              const card = pool.byId.get(id);
+              const card = poolData.byId.get(id);
               return card === undefined ? [] : [card];
             });
         }
@@ -319,6 +297,7 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
               matchedEntries,
               name: card.name,
               playRate,
+              printing: toPrintingInfo(card),
               regulationMark: card.regulationMark,
               score,
               setName: card.setName,
@@ -333,23 +312,50 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
 
         // Facet-only queries have no relevance signal: play rate, newest
         // printing, then name (§2.3.4). Text queries rank by fused score first.
-        scored.sort((a, b) =>
-          (b.score - a.score)
-          || (b.result.playRate - a.result.playRate)
-          || ((b.dense ?? -1) - (a.dense ?? -1))
-          || ((b.sparse ?? -1) - (a.sparse ?? -1))
-          || ((b.usage ?? -1) - (a.usage ?? -1))
-          || (b.matchedStrength - a.matchedStrength)
-          || compareRegMark(b.result.regulationMark, a.result.regulationMark)
-          || a.result.name.localeCompare(b.result.name),
-        );
+        // Prints mode (builder only) keeps printing rows and uses release-date
+        // tie-breakers after the relevance chain; names mode is unchanged.
+        const printingMode = query.unique === "prints";
+        scored.sort((a, b) => {
+          const relevance =
+            (b.score - a.score)
+            || (b.result.playRate - a.result.playRate)
+            || ((b.dense ?? -1) - (a.dense ?? -1))
+            || ((b.sparse ?? -1) - (a.sparse ?? -1))
+            || ((b.usage ?? -1) - (a.usage ?? -1))
+            || (b.matchedStrength - a.matchedStrength);
+          if (relevance !== 0) return relevance;
+          return printingMode
+            ? comparePrintingResults(
+                {
+                  docId: a.result.cardId,
+                  liveCode: a.result.printing.liveCode,
+                  localId: a.result.card.localId,
+                  name: a.result.name,
+                  regulationMark: a.result.regulationMark,
+                  setName: a.result.setName,
+                  setReleaseDate: a.result.printing.setReleaseDate,
+                },
+                {
+                  docId: b.result.cardId,
+                  liveCode: b.result.printing.liveCode,
+                  localId: b.result.card.localId,
+                  name: b.result.name,
+                  regulationMark: b.result.regulationMark,
+                  setName: b.result.setName,
+                  setReleaseDate: b.result.printing.setReleaseDate,
+                },
+                { exactA: false, exactB: false },
+              )
+            : compareRegMark(b.result.regulationMark, a.result.regulationMark) ||
+                a.result.name.localeCompare(b.result.name);
+        });
 
-        const deduped = keepLatestPerName(scored.map((s) => s.result));
+        const ordered = printingMode ? scored.map((s) => s.result) : keepLatestPerName(scored.map((s) => s.result));
         return {
           ...(parsed === null ? {} : { parsedFreeTextForVector: parsed.freeTextForVector, parsedTilt: parsed.tilt }),
-          results: deduped.slice(0, limit),
+          results: ordered.slice(0, limit),
           textFacets,
-          totalMatching: deduped.length,
+          totalMatching: ordered.length,
         } satisfies CardFunctionSearchResponse;
       }).pipe(
         Effect.catchIf(
@@ -361,6 +367,23 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
             })),
         ),
       ),
+  };
+}
+
+function toPrintingInfo(card: CardSearchResult): CardFunctionResult["printing"] {
+  const identity = derivePrintingIdentity({
+    liveCode: card.liveCode,
+    localId: card.localId,
+    name: card.name,
+    sectionType: sectionForCategory(card.category) ?? "Pokémon",
+  });
+  return {
+    addable: identity.addable,
+    collectorNumber: identity.ref?.collectorNumber ?? null,
+    liveCode: identity.ref?.setCode ?? null,
+    ref: identity.ref,
+    setReleaseDate: setReleaseDateForSetId(card.setId),
+    ...(identity.reason === undefined ? {} : { unaddableReason: identity.reason }),
   };
 }
 
@@ -420,16 +443,16 @@ let cachedSearch: CardFunctionSearch | null = null;
 
 const makeCachedSearch = Effect.gen(function* () {
   if (cachedSearch !== null) return cachedSearch;
-  const [cards, functions, index, profiles, parser, vertex, repository] = yield* Effect.all([
+  const [cards, functions, index, parser, pool, profiles, vertex] = yield* Effect.all([
     CardSearchTag,
     CardFunctionQueriesTag,
     EmbeddingIndexTag,
-    ArchetypeProfilesTag,
     ParserTag,
+    StandardCardPool,
+    ArchetypeProfilesTag,
     VertexAiTag,
-    CardRepositoryTag,
   ]);
-  cachedSearch = makeCardFunctionSearch({ cards, functions, index, parser, profiles, repository, vertex });
+  cachedSearch = makeCardFunctionSearch({ cards, functions, index, parser, pool, profiles, vertex });
   return cachedSearch;
 });
 
@@ -442,11 +465,11 @@ export const CardFunctionSearchLayer = Layer.effect(CardFunctionSearchTag, makeC
  * search service must not break callers.
  */
 export const CardFunctionSearchLive = CardFunctionSearchLayer.pipe(
+  Layer.provide(StandardCardPoolLive),
   Layer.provide(CardFunctionQueriesLayer),
   Layer.provide(EmbeddingIndexLive),
   Layer.provide(ArchetypeProfileQueriesLayer),
   Layer.provide(CardFunctionQueryParserLive),
-  Layer.provide(CardRepositoryLayer),
   Layer.provide(CardSearchLayer),
   Layer.provide(VertexAiLive),
   Layer.provide(FirestoreClientLive),

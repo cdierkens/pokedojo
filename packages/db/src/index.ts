@@ -49,6 +49,15 @@ export { CardFunctionSearchLive, makeCardFunctionSearch } from "./queries/card-f
 export type { CardFunctionSearchDeps } from "./queries/card-function-search-live.js";
 export { CardFunctionSearch } from "./queries/card-function-search.js";
 export { CardFunctionSearchError } from "./queries/card-function-search.js";
+export { CardBuilderSearch, CardBuilderSearchError, CardBuilderSearchLive, makeCardBuilderSearch } from "./queries/card-builder-search.js";
+export {
+  STANDARD_POOL_TTL_MS,
+  StandardCardPool,
+  StandardCardPoolLive,
+  makeStandardCardPool,
+  resetStandardPoolCacheForTests,
+} from "./queries/standard-card-pool.js";
+export type { StandardCardPoolData, StandardCardPoolOptions, StandardCardPoolService } from "./queries/standard-card-pool.js";
 
 export { CardFunctionQueriesLayer, CardFunctionQueriesLive, makeCardFunctionQueries } from './queries/card-functions-firestore.js';
 export { CardFunctionQueries } from './queries/card-functions.js';

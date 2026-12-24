@@ -46,6 +46,7 @@ const CARD_SEARCH_FAKE: CardSearch = {
   getByRef: () => Effect.succeed(null),
   getByRefs: () => Effect.succeed([]),
   listStandard: () => Effect.succeed([]),
+  listBasicEnergy: () => Effect.succeed([]),
   searchByToken: () => Effect.succeed([]),
   searchByTokens: () => Effect.succeed([]),
 };

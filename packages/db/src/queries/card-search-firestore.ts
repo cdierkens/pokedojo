@@ -179,6 +179,15 @@ export function makeCardSearch(db: FirebaseFirestore.Firestore): CardSearch {
         },
       }).pipe(Effect.withSpan("db.cardSearch.listStandard")),
 
+    listBasicEnergy: () =>
+      Effect.tryPromise({
+        catch: (err) => classifyFirestoreError("cardSearch.listBasicEnergy", err),
+        try: async () => {
+          const snap = await db.collection(CARDS_COLLECTION).where("energyType", "==", "Normal").get();
+          return snap.docs.map((doc) => docToResult(doc.id, doc.data() ?? {}));
+        },
+      }).pipe(Effect.withSpan("db.cardSearch.listBasicEnergy")),
+
     searchByToken: (token, opts) =>
       executeTokenQuery(token, opts).pipe(
         Effect.withSpan("db.cardSearch.searchByToken", { attributes: { "db.cardSearch.token": token } }),

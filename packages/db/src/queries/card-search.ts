@@ -73,6 +73,9 @@ export interface CardSearch {
     opts?: { readonly regMarkMax?: string; readonly regMarkMin?: string },
   ) => Effect.Effect<CardSearchResult[], CardSearchQueryError>;
 
+  /** Enumerate basic Energy printings (stored `energyType: "Normal"`), which may have null regulation marks. */
+  readonly listBasicEnergy: () => Effect.Effect<CardSearchResult[], CardSearchQueryError>;
+
   /** Search cards by a single keyword token (indexed, fast) */
   readonly searchByToken: (
     token: string,

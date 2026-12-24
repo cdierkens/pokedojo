@@ -19,6 +19,7 @@ import {
 import { CardFunctionSearch } from "./card-function-search.js";
 import { CardFunctionQueries } from "./card-functions.js";
 import { CardSearch, type CardSearchResult } from "./card-search.js";
+import { makeStandardCardPool, StandardCardPool } from "./standard-card-pool.js";
 
 const HEAL_ENTRY: CardFunctionEntry = {
   confidence: 0.85,
@@ -89,6 +90,7 @@ function fixture(opts: FixtureOptions = {}): Fixture {
     getByRef: () => Effect.succeed(null),
     getByRefs: () => Effect.succeed([]),
     listStandard: () => Effect.sync(() => { calls.listStandard++; return [...pool]; }),
+    listBasicEnergy: () => Effect.succeed([]),
     searchByToken: () => Effect.succeed([]),
     searchByTokens: () => Effect.succeed([...(opts.sparse ?? [HEAL_CARD])]),
   };
@@ -126,7 +128,8 @@ function fixture(opts: FixtureOptions = {}): Fixture {
   };
   const profiles: ArchetypeProfileQueries = { listAll: () => Effect.succeed(opts.profiles ?? []) };
 
-  return { calls, deps: { cards, functions, index, parser, profiles, repository, vertex } };
+  const poolService = makeStandardCardPool({ cards, repository });
+  return { calls, deps: { cards, functions, index, parser, pool: poolService, profiles, vertex } };
 }
 
 const run = (deps: CardFunctionSearchDeps, query: Parameters<CardFunctionSearch["search"]>[0]) =>
@@ -319,6 +322,22 @@ describe("CardFunctionSearch", () => {
     expect(totalMatching).toBe(1);
   });
 
+  it("returns every printing in prints mode with printing counts, preserving names-mode dedupe by default", async () => {
+    const reprint = { ...HEAL_CARD, docId: "SSP-999", liveCode: "SSP", localId: "999", regulationMark: "I", setName: "Newer Set" };
+    const { deps } = fixture({
+      entries: new Map([["SSP-076", [HEAL_ENTRY]], ["SSP-999", [HEAL_ENTRY]]]),
+      pool: [{ ...HEAL_CARD, liveCode: "SSP", localId: "076" }, reprint, ATTACKER_CARD],
+    });
+    const prints = await run(deps, { limit: 10, ruleset: "standard", text: "heal", unique: "prints" });
+    expect(prints.results.map((r) => r.cardId).sort()).toEqual(["SSP-076", "SSP-999"]);
+    expect(prints.totalMatching).toBe(2);
+    expect(prints.results[0]?.printing.ref).not.toBeNull();
+
+    const names = await run(deps, { limit: 10, ruleset: "standard", text: "heal" });
+    expect(names.results.map((r) => r.cardId)).toEqual(["SSP-999"]);
+    expect(names.totalMatching).toBe(1);
+  });
+
   it("applies limit after counting totalMatching", async () => {
     const pool = [1, 2, 3].map((i) => ({ ...ATTACKER_CARD, docId: `F-${i}`, name: `Fire ${i}` }));
     const { deps } = fixture({ pool });
@@ -407,7 +426,7 @@ describe("CardFunctionSearch", () => {
       Layer.succeed(ArchetypeProfileQueries, PROFILES),
       Layer.succeed(CardFunctionQueryParser, deps.parser),
       Layer.succeed(VertexAiService, VERTEX),
-      Layer.succeed(CardRepository, deps.repository),
+      Layer.succeed(StandardCardPool, deps.pool),
     );
     const live = CardFunctionSearchLayer.pipe(Layer.provide(layer));
 
