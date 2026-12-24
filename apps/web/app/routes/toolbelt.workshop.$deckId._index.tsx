@@ -636,7 +636,7 @@ function DeckEditor({
       : parsedPaste.computedTotal;
 
   return (
-    <div className="container mx-auto max-w-4xl px-6 py-12">
+    <div className="container mx-auto max-w-6xl px-6 py-12">
       <Link
         className="inline-flex items-center gap-1 text-sm text-content-subtle hover:text-brand mb-4"
         to="/toolbelt/workshop"
@@ -685,34 +685,38 @@ function DeckEditor({
             />
 
             {effectiveMode === "builder" ? (
-              <>
-                <BuilderSearchPanel
-                  draftDecklist={draft.decklist}
-                  onAdd={handleAdd}
-                  onDisabled={() => {
-                    if (effectiveMode === "builder") {
-                      setDraft((prev) => ({ ...prev, pasteText: serializeDecklist(prev.decklist) }));
-                      setEditorIntent("paste");
-                    }
-                    setSearchDisabled(true);
-                  }}
-                />
-                {builderNotice !== null ? (
-                  <Callout title="Couldn't add that card" variant="caution">
-                    {builderNotice}
-                  </Callout>
-                ) : null}
-                <div className="flex justify-end">
-                  <Button onClick={() => setPasteOpen(true)} type="button" variant="outline">
-                    Paste TCG Live list
-                  </Button>
+              <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+                <div className="order-2 space-y-6 lg:order-1">
+                  <BuilderSearchPanel
+                    draftDecklist={draft.decklist}
+                    onAdd={handleAdd}
+                    onDisabled={() => {
+                      if (effectiveMode === "builder") {
+                        setDraft((prev) => ({ ...prev, pasteText: serializeDecklist(prev.decklist) }));
+                        setEditorIntent("paste");
+                      }
+                      setSearchDisabled(true);
+                    }}
+                  />
+                  {builderNotice !== null ? (
+                    <Callout title="Couldn't add that card" variant="caution">
+                      {builderNotice}
+                    </Callout>
+                  ) : null}
+                  <div className="flex justify-end">
+                    <Button onClick={() => setPasteOpen(true)} type="button" variant="outline">
+                      Paste TCG Live list
+                    </Button>
+                  </div>
                 </div>
-                <BuilderDecklist
-                  copyText={saveDecklistText(draft, "builder")}
-                  decklist={draft.decklist}
-                  onChange={(decklist) => setDraft({ ...draft, decklist })}
-                />
-              </>
+                <div className="order-1 sticky top-2 z-10 max-h-[38vh] overflow-y-auto rounded-xl lg:order-2 lg:top-6 lg:max-h-[calc(100vh-3rem)]">
+                  <BuilderDecklist
+                    copyText={saveDecklistText(draft, "builder")}
+                    decklist={draft.decklist}
+                    onChange={(decklist) => setDraft({ ...draft, decklist })}
+                  />
+                </div>
+              </div>
             ) : (
               <>
                 {pasteNotice !== null ? (

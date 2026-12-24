@@ -56,7 +56,7 @@ export function Dialog({ children, description, footer, onOpenChange, open, size
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">{children}</div>
               {footer ? (
-                <div className="flex items-center justify-end gap-3 border-t border-border px-6 py-4">{footer}</div>
+                <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border px-6 py-4">{footer}</div>
               ) : null}
             </>
           )}

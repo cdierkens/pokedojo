@@ -234,6 +234,7 @@ export function BuilderSearchPanel({ draftDecklist, onAdd, onDisabled }: Builder
           </Button>
         </div>
         <Button
+          className="h-12"
           disabled={isSearching}
           onClick={() => setFilterOpen(true)}
           type="button"
