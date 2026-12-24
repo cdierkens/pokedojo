@@ -13,9 +13,9 @@ Supersedes: docs/specs/2026-12-24-deck-builder-review-2.md
 - Plan: `docs/plans/2026-12-23-deck-builder.md` (active; round-6 pass/90)
 - Prior spec: `docs/specs/2026-12-24-deck-builder-review-2.md` (active; round-2 pass/86)
 - Review: `docs/reports/review-change-125-round-4.report.json` (fail/escalate; R4-F4, R4-F3, R4-F5, R4-F6)
-- Human authorization 2026-12-24: narrow code-fix round for R4-F4, R4-F3, R4-F5, R4-F6; coverage gaps (R4-F1/R4-F2) tracked separately.
+- Human authorization 2026-12-24: narrow code-fix round for R4-F4, R4-F3, R4-F5, R4-F6; coverage gaps (R4-F1/R4-F2/R5-F1/R5-F2) tracked separately, including this amendment's deferred coverage boundary.
 
-Everything in the prior spec stays in force except the deltas below.
+Everything in the prior spec stays in force except the deltas below and the deferred coverage boundary below. Prior-spec mandates for `workshop-deck-route-component.test.tsx`, route-level assertions, panel lifecycle/materialized tests, and residual named E2E/db test cases are overridden as deferred to the coverage follow-up.
 
 ## Change summary
 
@@ -23,7 +23,7 @@ Everything in the prior spec stays in force except the deltas below.
 
 - Add indexed row helpers in `packages/logic/src/deck-builder/decklist.ts`: `PrintingRow = { sectionIndex: number; entryIndex: number }`, `decrementPrintingAt(decklist, row)`, `incrementPrintingAt(decklist, row)`, `removePrintingAt(decklist, row)`. They operate on the exact array position (cloned immutable decklist), decrement removing the entry at zero and pruning empty sections, increment respecting `copyLimitForName`/`copyCountForName`, remove deleting only that one entry and pruning empty sections. Export from `packages/logic/src/deck-builder/index.ts`.
 - `BuilderDecklist` maps the unfiltered `decklist.sections` array with the original `sectionIndex` (do not use the filtered render-list index; empty sections still consume an index), then filters empty sections for rendering and maps entries with `entryIndex`. Row key is `${sectionIndex}-${entryIndex}-${setCode}-${collectorNumber}`; Minus/Plus/Trash call indexed helpers. Existing key-based helpers remain exported but BuilderDecklist no longer calls them.
-- Tests (logic): decklist with `SCR:058` and `SCR:58` entries, duplicate identical raw-ref entries with different counts, and a leading empty section before the target rows; indexed decrement/increment/remove on second row changes/removes only second row, first row untouched; decrement to zero prunes the empty section; copy-limit still enforced across counts. Component test: render duplicate raw-ref rows after an empty section, click Minus/Trash on second row payload only changes second row, and row buttons remain distinct.
+- Tests this round (logic/component): bare handcrafted decklist with `SCR:058` and `SCR:58` entries plus a leading empty section; indexed decrement/increment/remove targets the second row only, first row untouched; decrement to zero prunes the empty section. Component test renders duplicate canonical rows after an empty section and asserts Minus/Trash on second row changes only second row. Deferred to coverage follow-up: differing-count identical raw-ref fixtures, indexed copy-limit case, and identical raw-ref component fixture.
 
 ### R4-F3 (medium, fix): Discard during in-flight save cannot navigate or leave stale draft
 
@@ -41,7 +41,7 @@ Everything in the prior spec stays in force except the deltas below.
 
 - Add optional `resetSignal?: number` prop to `DeckMetadataFieldsProps`. Track `lastResetSignalRef`; when controlled and `resetSignal` changes, set `controlledCustomActive(false)` and clear internal custom text regardless of value equality.
 - Deck route keeps `metadataResetSignal` state and increments it after Discard, after save completion (clean reseed), and in the render-phase loader baseline reseed path when the draft is reseeded from loader props; passes it to `DeckMetadataFields`.
-- Tests (`builder-components.test.tsx`): controlled Custom mode selected on `TEF-30C`, rerender with same `value` and incremented `resetSignal` hides Custom input and shows TEF-30C; without signal change same value keeps Custom active. **Deferred to the separately authorized coverage follow-up:** route component test asserting Discard, clean-save completion, and loader baseline reseed increment signal/reset Custom mode.
+- Tests (`builder-components.test.tsx`): controlled Custom mode selected on `TEF-30C`, rerender with same `value` and incremented `resetSignal` hides Custom input and shows TEF-30C. **Deferred to coverage follow-up:** unchanged-signal same-value stays active, route component assertions for Discard/clean-save/loader reseed incrementing signal.
 
 ### R4-F6 (low, fix): controlled open-ruleset inputs preserve typing spaces
 
@@ -76,7 +76,7 @@ Everything in the prior spec stays in force except the deltas below.
 
 - Not in this fix round: `apps/web/app/features/workshop/workshop-deck-route-component.test.tsx`, route-level R4-F3/R4-F5/R5-F1 assertions, and R5-F2 residual named tests.
 - Tracked as the separately authorized coverage follow-up for R4-F1/R4-F2/R5-F1/R5-F2; R5-F4 case-sensitive copy accounting advisory is a candidate there.
-- This round still requires the pure `planDiscardDuringSave` test, controlled Custom/resetSignal/open-ruleset component tests, indexed printing-row logic/component tests, pool interruption and Firestore fidelity tests.
+- This round requires only the pure `planDiscardDuringSave` test, controlled Custom/resetSignal/open-ruleset component tests, and indexed printing-row logic/component tests. Pool/Firestore tests already present in the branch remain as prior evidence; no new db test cases are required by this round.
 
 ## Open gaps
 

@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "docs/specs/2026-12-24-deck-builder-review-3.md (amendment at HEAD 7ea1c53f)",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "fail",
+      "evidence": "The amendment still traces to ticket #125, active plan docs/plans/2026-12-23-deck-builder.md, prior spec docs/specs/2026-12-24-deck-builder-review-2.md (carry-forward line 18), review-change round 5 (R5-F1/R5-F2/R5-F3) and the authorized narrow scope for R4-F4/R4-F3/R4-F5/R4-F6 plus deferral of R4-F1/R4-F2/R5-F1/R5-F2. However Source line 16 still records human authorization only for 'coverage gaps (R4-F1/R4-F2) tracked separately', while the amendment defers R5-F1/R5-F2 as well at lines 38, 44, 57, 77-78, 83 and calls that follow-up 'separately authorized'. The expanded deferral is not traceable to the recorded authorization in the spec itself (F2)."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "The amendment introduces no new product, schema, storage, or behavior decision. It keeps the four mechanical fixes pinned in prior rounds: indexed PrintingRow helpers with exact unfiltered section/entry indices (line 24-25), disabled Discard plus exact DiscardPlan/planDiscardDuringSave flags and route application order including blocker.proceed (lines 30-37), optional resetSignal on DeckMetadataFields with three route increments (lines 42-43), and raw OPEN_RULESET emission with known-id normalization retained (line 48). The deferral section is an explicit scope boundary authorized by the caller/human, not a new design choice."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "All remaining production and test touchpoints exist at HEAD 7ea1c53f: packages/logic/src/deck-builder/decklist.ts and index.ts (PrintingRow plus decrementPrintingAt/incrementPrintingAt/removePrintingAt exported), apps/web/app/features/workshop/builder/BuilderDecklist.tsx (unfiltered sections map, row key at line 93, indexed helpers at lines 107/118/127), apps/web/app/features/workshop/builder/deck-route-state.ts (new DiscardPlan and planDiscardDuringSave, lines 1-32), apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx (discardAndContinue lines 493-510, metadataResetSignal lines 325/369/408/503/688, disabled Discard line 900), apps/web/app/features/workshop/DeckMetadataFields.tsx (resetSignal lines 30/103-108, raw open-ruleset emit lines 165-168), packages/logic/src/deck-builder/decklist.test.ts, and apps/web/app/features/workshop/builder/builder-components.test.tsx. The route component harness path is listed as deferred rather than required. Line 79's mention of Firestore fidelity tests has no packages/db touchpoint and is called out under F1 as a scope contradiction rather than a missing production path."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "The pinned shapes match current code and are implementable without schema or payload changes. PrintingRow is { readonly sectionIndex: number; readonly entryIndex: number } in decklist.ts:10-13; indexed helpers operate on exact cloned array positions, decrement removes at zero and prunes via pruneEmptySections, increment returns { decklist, outcome } and enforces copyLimitForName/copyCountForName, remove deletes one row and prunes (decklist.ts:132-198). DiscardPlan at deck-route-state.ts:1-32 matches spec line 34-36 field-for-field and planDiscardDuringSave returns the exact true/false flag sets. discardAndContinue at route lines 493-510 applies all plan flags on both paths, resets draft and editorIntent only when applyDraft, calls blocker.proceed when blocked or sets pendingDiscardTab otherwise, and returns without draft/navigation changes while saving. resetSignal is optional/additive on DeckMetadataFieldsProps and resets controlledCustomActive/internalCustomFormat on change; open-ruleset emit passes raw nextOpenId/nextOpenLabel while known rulesets still normalize through normalizeRulesetRef. No DeckMetadataValue or save-payload change."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Core tests for the four fixes are present and fail-before-fix sound: decklist.test.ts:123-168 covers padded/unpadded duplicate canonical rows, leading empty section, second-row decrement/increment/remove, increment copy mutation, and decrement-to-zero pruning; builder-components.test.tsx:167-204 covers second-row Minus/Trash after an empty section; builder-components.test.tsx:547-569 covers resetSignal 0->1 same-value Custom reset; 571-599 covers controlled open-ruleset space retention/raw emission; 602-621 covers both planDiscardDuringSave branches; existing workshop.spec.ts:395-419 is the E2E Discard smoke. Fail on F1: the amendment defers R5-F2 residual named tests (lines 38, 77-78) while body line 26 still requires 'duplicate identical raw-ref entries with different counts', 'copy-limit still enforced across counts', and component duplicate raw-ref rows after an empty section, and line 44 still requires unchanged-signal Custom-active. Line 79 also still requires 'pool interruption and Firestore fidelity tests' while lines 78/83 defer R4-F2 coverage fidelity. Current tests lack exactly those named residual cases (decklist.test.ts:127-131 uses counts 2/2/2 and 144-159 has no increment copy-limit; decklist.test.ts:160-161 asserts only remaining length; builder-components.test.tsx:572-575 uses padded vs unpadded refs, not identical raw refs; no unchanged-resetSignal rerender), so required vs deferred scope is not mechanical."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Verification commands at lines 61-64 match repo scripts and test paths at HEAD 7ea1c53f: packages/logic/package.json has test=vitest run; apps/web/package.json has test=vitest run and test:e2e=playwright test; scripts/with-firebase-emulators.sh exists; apps/web/tests/e2e/workshop.spec.ts exists; root pnpm has lint, typecheck, and test (turbo) covering logic, db, and web. The E2E command uses --project=workshop and --workers=1. Deferred route component tests are not expected by these commands, consistent with the remaining pure/component/logic scope."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Frontmatter lines 1-6 correctly show status: draft during challenge, date 2026-12-24, and Supersedes docs/specs/2026-12-24-deck-builder-review-2.md. Line 73's post-challenge step sets review-2 superseded (already superseded at bd4b92d1) and this spec active after a passing challenge. Rollback line 68 names the round-4 review-fix commit on feat/125-deck-builder-workshop, matching bd4b92d1 (fix(workshop): resolve deck builder review round 4), with no data migration. Amendment commit 7ea1c53f modifies only this spec (status review-3 active->draft, deferral text and lines 75-79) and rewrites no earlier dated spec or report."
+    },
+    {
+      "id": "spec-scope",
+      "status": "fail",
+      "evidence": "The intended deferral of R4-F1/R4-F2/R5-F1/R5-F2 and retention of the four authorized code deltas are clear at lines 16, 38, 44, 57, and 75-83, and no new production scope is smuggled in. Fail on F1 because the stated scope boundary is internally contradictory: line 77 says 'Not in this fix round: ... R5-F2 residual named tests', yet lines 26 and 44 retain the exact R5-F2-named test requirements as mandatory, and line 79 says this round still requires indexed printing-row logic/component tests and Firestore fidelity tests even though R4-F2 is deferred. In addition, line 18's blanket 'Everything in the prior spec stays in force except the deltas below' leaves prior spec review-2 lines 30-35 and 39-41 (workshop-deck-route-component.test.tsx route tests, component/E2E matrix, db fidelity and singleton tests) formally in force while the amendment declares the same route harness and residual coverage out of round; the delta does not explicitly override those prior clauses."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "fail",
+      "evidence": "R4-F1/R4-F2/R5-F1/R5-F2 and R5-F4 are now openly listed as deferred (lines 75-83), and the prior CH11-CH13 mechanics gaps are closed in the body (line 24 decrement pruning, lines 36-37 blocker.proceed/clearPendingTab wiring). Fail on F1: the deferral is not reconciled with retained requirements in lines 18, 26, 44, and 79, leaving an unresolved scope gap rather than one mechanical boundary. Line 16 also records authorization only for R4-F1/R4-F2, not R5-F1/R5-F2 (F2)."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter title/status/date/Supersedes are consistent for a pre-pass draft at HEAD 7ea1c53f. Existing challenge reports for key 2026-12-24-deck-builder-review-3 are rounds 1-3 (rounds 1-2 partial/revise, round 3 fail/escalate with challenge-round-cap at confidence 72); this post-amendment check is a fresh check requested after human authorization and written to the caller-specified amendment report path. Commit 7ea1c53f only edits this spec, and no prior report or dated spec was overwritten. Prior round-3 outcome is fail/escalate, not a partial/revise report, so the consecutive-revise cap is not reapplied to this amendment check."
+    }
+  ],
+  "findings": [
+    {
+      "id": "CH14",
+      "severity": "medium",
+      "summary": "The deferral boundary contradicts retained test requirements inside the spec and in prior-spec carry-forward. Location: docs/specs/2026-12-24-deck-builder-review-3.md lines 18, 26, 38, 44, 57, 77-79. Trigger: lines 38/77 declare R5-F2 residual named tests deferred and lines 78/83 defer R4-F2 coverage fidelity, but line 26 still mandates duplicate identical raw-ref entries with different counts, incrementPrintingAt copy-limit across counts, exact remove assertions and identical raw-ref component fixtures; line 44 still mandates unchanged-signal Custom-active; line 79 says this round still requires indexed printing-row logic/component tests, pool interruption and Firestore fidelity tests; and line 18 keeps all prior spec review-2 requirements in force, including review-2 lines 30-35/39-41 that require the very route harness, component/E2E matrix, and db fidelity/singleton tests now declared out of round. Current tests still lack the R5-F2 residual named cases (decklist.test.ts:123-168, builder-components.test.tsx:167-204,547-569), so both 'required' and 'deferred' readings are live. Consequence: implementer/reviewer cannot mechanically decide whether to add missing named tests or treat them as deferred; a review could fail again for missing R5-F2/R4-F2 cases or implementation could spend scope on deferred work, and Firestore fidelity work has no code touchpoint while still named required. Fix direction: annotate or trim lines 26 and 44 so deferred R5-F2 cases are explicitly marked deferred and required cases remain exact; rewrite line 79 to list only tests actually required this round (drop or qualify Firestore fidelity/pool tests as already-present regression checks if R4-F2 stays deferred); and state in the Deferred coverage follow-up section that it overrides prior spec review-2 R3-F2/R3-F3 (and R4-F1/R4-F2/R5-F1/R5-F2) coverage requirements for this round."
+    },
+    {
+      "id": "CH15",
+      "severity": "low",
+      "summary": "The recorded human authorization is narrower than the deferral now taken. Location: docs/specs/2026-12-24-deck-builder-review-3.md line 16 vs lines 38, 44, 57, 75-83. Trigger: line 16 records authorization only for 'a narrow code-fix round for R4-F4, R4-F3, R4-F5, R4-F6; coverage gaps (R4-F1/R4-F2) tracked separately', while the amended deferral extends to R5-F1 and R5-F2 and calls itself 'separately authorized'. The caller confirms human authorization explicitly defers R4-F1/R4-F2/R5-F1/R5-F2, but the spec itself does not record that expanded authorization, and docs/reports/implement-ticket-125.report.json coverage-followup still names only R4-F1/R4-F2. Consequence: a fresh reviewer cannot trace why R5-F1/R5-F2 route and residual named tests were removed from this round back to a recorded human decision, weakening R5-F3/R5-F1 resolution evidence. Fix direction: update the Source human authorization bullet to record the follow-up authorization for R4-F1/R4-F2/R5-F1/R5-F2 (and R5-F4 advisory candidate) and align the implement report follow-up note if it is cited as evidence."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The human authorization stated by the caller (2026-12-24) explicitly defers route component harness and residual coverage R4-F1/R4-F2/R5-F1/R5-F2 to a separately authorized follow-up while keeping the four code-fix deltas R4-F4/R4-F3/R4-F5/R4-F6 and pure/component/logic tests. That authorization is accepted as the scope baseline; CH15 is only about the spec's incomplete recording of it.",
+      "impact": "medium",
+      "validation": "No contrary repo source found. If the deferral scope is disputed, confirm whether R5-F1/R5-F2 are also deferred in addition to R4-F1/R4-F2."
+    },
+    {
+      "text": "Code fixing R4-F4/R4-F3/R4-F5/R4-F6 was already landed in bd4b92d1 at HEAD 7ea1c53f and was verified by source inspection; this amendment adds only spec/status/deferral text and no production code. The spec challenge therefore judges mechanical fit against existing code and tests, not an unimplemented spec.",
+      "impact": "medium",
+      "validation": "Fresh review-change and repo checks should rerun after the spec is finalized; no runtime test commands were run for this spec-stage challenge."
+    },
+    {
+      "text": "The residual named test cases flagged as R5-F2 (increment copy-limit/basic-Energy, duplicate identical raw-ref rows with different counts, exact remove/prune assertions, identical raw-ref component fixture, unchanged-signal Custom-active) are the cases deferred by lines 38/77/78 if the deferral boundary is interpreted as overriding the retained R4-F4/R4-F5 bullets. CH14 exists because that override is not stated explicitly.",
+      "impact": "medium",
+      "validation": "Reconciling CH14 will settle whether these cases are out of scope for this round or required before the next review."
+    }
+  ],
+  "openQuestions": [
+    "For CH14, should the deferred boundary explicitly rescind prior spec review-2 R3-F2/R3-F3 coverage requirements for this round and mark the R5-F2 residual named cases in lines 26/44/79 as deferred, or are some of those named cases (e.g., copy-limit on incrementPrintingAt, Firestore fidelity cases) still required now?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context challenge read the amended spec at HEAD 7ea1c53f, the 7ea1c53f diff, prior challenge reports round 1-3, review-change round 4 and round 5 reports, prior spec review-2, active plan, ticket context, implement-ticket-125 report, and current code/tests: decklist.ts and decklist.test.ts, BuilderDecklist.tsx, DeckMetadataFields.tsx, deck-route-state.ts, toolbelt.workshop.$deckId._index.tsx, builder-components.test.tsx, workshop.spec.ts, standard-card-pool.test.ts, card-search-firestore.test.ts, and package scripts. Verified the four code deltas and core tests are mechanically present, CH11-CH13 are closed, and CH14/CH15 are scope-coherence/traceability gaps in the new deferral text. No runtime commands were run because this is a spec-stage challenge; missing audits for a spec challenge: none (the release-stage content Playwright audit remains separate). What would raise confidence: reconcile the deferral boundary and line 79, record the R5-F1/R5-F2 authorization in Source, then run a fresh spec challenge.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Verdict is partial/revise at confidence 76, below the 80 pass threshold, with one medium finding (CH14) and one low finding (CH15).",
+      "CH14 (medium): deferred R5-F2 residual named tests and deferred R4-F2 Firestore fidelity tests remain mandated in lines 26/44/79 and prior spec review-2 carry-forward line 18, leaving required vs deferred scope non-mechanical.",
+      "CH15 (low): Source line 16 records human authorization only for R4-F1/R4-F2, not the expanded R5-F1/R5-F2 deferral."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 4,
+    "challenge.confidence": 76,
+    "challenge.findings_total": 2,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0
+  }
+}
