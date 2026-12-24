@@ -1,6 +1,6 @@
 ---
 title: Printing-aware deck builder in Workshop (review fix round 3)
-status: active
+status: draft
 date: 2026-12-24
 Supersedes: docs/specs/2026-12-24-deck-builder-review-2.md
 ---
@@ -35,13 +35,13 @@ Everything in the prior spec stays in force except the deltas below.
   `export function planDiscardDuringSave(input: { readonly isSaving: boolean; readonly pendingTab: "build" | "track" | null }): DiscardPlan`.
   When `isSaving` true: `applyDraft: false`, `clearPendingContinue: true`, `clearPendingTab: true`, `clearPendingDiscardTab: true`, `resetBlockedBlocker: true`, `navigateTab: null`. When false: `applyDraft: true`, `clearPendingContinue: true`, `clearPendingTab: true`, `clearPendingDiscardTab: false`, `resetBlockedBlocker: false`, `navigateTab: input.pendingTab`.
 - Route `discardAndContinue` calls `planDiscardDuringSave({ isSaving, pendingTab })` and applies every plan flag on both paths: clears `pendingContinueRef`; when `clearPendingDiscardTab` sets pending discard tab null; when `clearPendingTab` sets pending tab null; when `resetBlockedBlocker` and blocker blocked calls `blocker.reset()`; if `!applyDraft` returns without changing draft; if `applyDraft` resets draft to baseline and sets editorIntent, then if blocker is blocked calls `blocker.proceed()`, else if `navigateTab` is non-null calls `setPendingDiscardTab(navigateTab)`.
-- Tests in `apps/web/app/features/workshop/workshop-deck-route-component.test.tsx` (createMemoryRouter + RouterProvider, fixture loader/action with gated Deferred save, mocked `useWorkspaceSession` and `useNotify`): Discard button disabled while `isSaving`; pure `planDiscardDuringSave` unit test; normal blocked-navigation Discard calls `blocker.proceed()` and lands on the target; in-flight-save path asserts Discard is disabled/inert, clicks Cancel (or uses the seam), asserts pending continue/tab flags cleared and blocker unblocked, resolves the gated save, and asserts the URL stays put with no navigation.
+- Tests for this round: pure `planDiscardDuringSave` unit test in `builder-components.test.tsx`; component/E2E smoke for Discard flow. **Deferred to the separately authorized coverage follow-up (R4-F1/R4-F2/R5-F1/R5-F2):** `apps/web/app/features/workshop/workshop-deck-route-component.test.tsx` data-router harness, route-level in-flight save/Discard/blocker assertions, and residual named coverage cases. The route wiring is reviewed in review-change and exercised by the existing Workshop E2E.
 
 ### R4-F5 (low, fix): external reset signal resets controlled Custom mode even with same value
 
 - Add optional `resetSignal?: number` prop to `DeckMetadataFieldsProps`. Track `lastResetSignalRef`; when controlled and `resetSignal` changes, set `controlledCustomActive(false)` and clear internal custom text regardless of value equality.
 - Deck route keeps `metadataResetSignal` state and increments it after Discard, after save completion (clean reseed), and in the render-phase loader baseline reseed path when the draft is reseeded from loader props; passes it to `DeckMetadataFields`.
-- Tests (`builder-components.test.tsx`): controlled Custom mode selected on `TEF-30C`, rerender with same `value` and incremented `resetSignal` hides Custom input and shows TEF-30C; without signal change same value keeps Custom active. Route component test asserts Discard, clean-save completion, and loader baseline reseed each increment signal/reset Custom mode.
+- Tests (`builder-components.test.tsx`): controlled Custom mode selected on `TEF-30C`, rerender with same `value` and incremented `resetSignal` hides Custom input and shows TEF-30C; without signal change same value keeps Custom active. **Deferred to the separately authorized coverage follow-up:** route component test asserting Discard, clean-save completion, and loader baseline reseed increment signal/reset Custom mode.
 
 ### R4-F6 (low, fix): controlled open-ruleset inputs preserve typing spaces
 
@@ -54,7 +54,7 @@ Everything in the prior spec stays in force except the deltas below.
 - `apps/web/app/features/workshop/builder/BuilderDecklist.tsx`, `apps/web/app/features/workshop/builder/deck-route-state.ts` (new)
 - `apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx`
 - `apps/web/app/features/workshop/DeckMetadataFields.tsx`
-- Tests: `packages/logic/src/deck-builder/decklist.test.ts`, `apps/web/app/features/workshop/builder/builder-components.test.tsx`, `apps/web/app/features/workshop/workshop-deck-route-component.test.tsx` (new)
+- Tests: `packages/logic/src/deck-builder/decklist.test.ts`, `apps/web/app/features/workshop/builder/builder-components.test.tsx`; route component harness deferred to coverage follow-up
 
 ## Verification commands
 
@@ -72,6 +72,12 @@ Everything in the prior spec stays in force except the deltas below.
 
 - After this revision passes challenge, set `docs/specs/2026-12-24-deck-builder-review-2.md` frontmatter `status: superseded` and this spec `status: active`.
 
+## Deferred coverage follow-up (explicit scope boundary)
+
+- Not in this fix round: `apps/web/app/features/workshop/workshop-deck-route-component.test.tsx`, route-level R4-F3/R4-F5/R5-F1 assertions, and R5-F2 residual named tests.
+- Tracked as the separately authorized coverage follow-up for R4-F1/R4-F2/R5-F1/R5-F2; R5-F4 case-sensitive copy accounting advisory is a candidate there.
+- This round still requires the pure `planDiscardDuringSave` test, controlled Custom/resetSignal/open-ruleset component tests, indexed printing-row logic/component tests, pool interruption and Firestore fidelity tests.
+
 ## Open gaps
 
-- R4-F1/R4-F2 coverage fidelity remains a separate follow-up task authorized separately.
+- R4-F1/R4-F2/R5-F1/R5-F2 coverage fidelity (route component harness, panel lifecycle/materialized tests, residual named cases) is deferred to the separately authorized coverage follow-up. R5-F4 case-sensitive copy accounting advisory is recorded there as a candidate.
