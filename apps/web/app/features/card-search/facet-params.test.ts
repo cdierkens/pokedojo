@@ -37,6 +37,15 @@ describe("parseFacetParams", () => {
     expect(parseFacetParams(new URLSearchParams("hp=abc")).hp).toBeUndefined();
   });
 
+  it("parses regulation marks including none and drops empty values", () => {
+    const spec = parseFacetParams(new URLSearchParams("reg=H,i,none,,"));
+    expect([...(spec.regulationMark ?? [])]).toEqual(["h", "i", "none"]);
+    expect(facetsToParams({ regulationMark: new Set(["h", "none"]) }).get("reg")?.split(",").sort()).toEqual([
+      "h",
+      "none",
+    ]);
+  });
+
   it("parses hasAbility and function selectors", () => {
     const spec = parseFacetParams(new URLSearchParams("ability=1&fn=lock:item,draw,not-a-verb"));
     expect(spec.hasAbility).toBe(true);

@@ -57,6 +57,13 @@ const RESULT: CardFunctionResult = {
   ],
   name: "Boss's Orders",
   playRate: 0.42,
+  printing: {
+    addable: true,
+    collectorNumber: "114",
+    liveCode: "ME01",
+    ref: { collectorNumber: "114", setCode: "ME01" },
+    setReleaseDate: null,
+  },
   regulationMark: "I",
   score: 0.9,
   setName: "Mega Evolution",

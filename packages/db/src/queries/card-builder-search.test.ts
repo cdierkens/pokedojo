@@ -1,9 +1,8 @@
+import type { CardFunctionQuery, CardFunctionSearchResponse } from "@pokedojo/logic";
 import type { CardFunctionEntry } from "@pokedojo/types";
 
 import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
-
-import type { CardFunctionQuery, CardFunctionSearchResponse } from "@pokedojo/logic";
 
 import type { CardFunctionQueries } from "./card-functions.js";
 import type { CardSearchResult } from "./card-search.js";
@@ -105,7 +104,7 @@ function fixture(poolCards: readonly CardSearchResult[] = [card(), GRASS, PROMO]
         } satisfies CardFunctionSearchResponse;
       }),
   };
-  const search = makeCardBuilderSearch({ functionSearch, functions, now: () => 1_000_000, pool });
+  const search = makeCardBuilderSearch({ functions, functionSearch, now: () => 1_000_000, pool });
   return { calls, search, seen };
 }
 

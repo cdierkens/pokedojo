@@ -269,8 +269,8 @@ const CARD_SEARCH: CardSearch = {
   getByDocId: (id) => Effect.succeed(byId.get(id)?.card ?? null),
   getByRef: () => Effect.succeed(null),
   getByRefs: () => Effect.succeed([]),
-  listStandard: () => Effect.succeed(CORPUS.map((c) => c.card)),
   listBasicEnergy: () => Effect.succeed([]),
+  listStandard: () => Effect.succeed(CORPUS.map((c) => c.card)),
   searchByToken: () => Effect.succeed([]),
   searchByTokens: (tokens) =>
     Effect.succeed(

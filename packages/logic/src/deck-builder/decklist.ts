@@ -7,6 +7,19 @@ import { canonicalPrintingKey } from "../decklist/printing.js";
 
 const SECTION_ORDER: readonly DecklistSection["type"][] = ["Pokémon", "Trainer", "Energy"];
 
+interface MutableDecklist { sections: MutableSection[] }
+
+interface MutableEntry {
+  count: number;
+  name: string;
+  ref: { collectorNumber: string; setCode: string };
+}
+
+interface MutableSection {
+  entries: MutableEntry[];
+  type: DecklistSection["type"];
+}
+
 /** Add one copy of a printing, checking the copy cap before any increment. */
 export function addPrinting(
   decklist: Decklist,
@@ -157,34 +170,12 @@ export function sectionForCategory(category: null | string): DecklistSection["ty
   }
 }
 
-type MutableEntry = {
-  count: number;
-  name: string;
-  ref: { collectorNumber: string; setCode: string };
-};
-
-type MutableSection = {
-  entries: MutableEntry[];
-  type: DecklistSection["type"];
-};
-
-type MutableDecklist = { sections: MutableSection[] };
-
 function clone(decklist: Decklist): MutableDecklist {
   return {
     sections: decklist.sections.map((section) => ({
       entries: section.entries.map(
         (entry): MutableEntry => ({ count: entry.count, name: entry.name, ref: { ...entry.ref } }),
       ),
-      type: section.type,
-    })),
-  };
-}
-
-function toDecklist(decklist: MutableDecklist): Decklist {
-  return {
-    sections: decklist.sections.map((section) => ({
-      entries: section.entries.map((entry) => ({ ...entry, ref: { ...entry.ref } })),
       type: section.type,
     })),
   };
@@ -200,4 +191,13 @@ function pruneEmptySections(decklist: MutableDecklist): Decklist {
   return toDecklist({
     sections: decklist.sections.filter((section) => section.entries.length > 0),
   });
+}
+
+function toDecklist(decklist: MutableDecklist): Decklist {
+  return {
+    sections: decklist.sections.map((section) => ({
+      entries: section.entries.map((entry) => ({ ...entry, ref: { ...entry.ref } })),
+      type: section.type,
+    })),
+  };
 }

@@ -42,8 +42,8 @@ const CARD_SEARCH_FAKE: CardSearch = {
   getByDocId: (id) => Effect.succeed(makeCard(id)),
   getByRef: () => Effect.succeed(null),
   getByRefs: () => Effect.succeed([]),
-  listStandard: () => Effect.succeed([]),
   listBasicEnergy: () => Effect.succeed([]),
+  listStandard: () => Effect.succeed([]),
   searchByToken: () => Effect.succeed([]),
   searchByTokens: () => Effect.succeed([]),
 };
@@ -98,8 +98,8 @@ describe("runCardFunctionEval", () => {
       getByDocId: () => Effect.succeed(null),
       getByRef: () => Effect.succeed(null),
       getByRefs: () => Effect.succeed([]),
-      listStandard: () => Effect.succeed([]),
-  listBasicEnergy: () => Effect.succeed([]),
+      listBasicEnergy: () => Effect.succeed([]),
+  listStandard: () => Effect.succeed([]),
       searchByToken: () => Effect.succeed([]),
       searchByTokens: () => Effect.succeed([]),
     };

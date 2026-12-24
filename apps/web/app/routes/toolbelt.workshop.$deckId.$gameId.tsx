@@ -40,7 +40,7 @@ export default function GameReview() {
     <div className="container mx-auto px-6 py-12 max-w-4xl">
       <Link
         className="inline-flex items-center gap-1 text-sm text-content-subtle hover:text-brand mb-4"
-        to={`/toolbelt/workshop/${deck.id}`}
+        to={`/toolbelt/workshop/${deck.id}?tab=track`}
       >
         <ArrowLeft className="h-4 w-4" />
         Back to {deck.name}

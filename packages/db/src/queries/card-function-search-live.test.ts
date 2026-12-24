@@ -89,8 +89,8 @@ function fixture(opts: FixtureOptions = {}): Fixture {
     getByDocId: (id) => Effect.succeed(pool.find((c) => c.docId === id) ?? null),
     getByRef: () => Effect.succeed(null),
     getByRefs: () => Effect.succeed([]),
-    listStandard: () => Effect.sync(() => { calls.listStandard++; return [...pool]; }),
     listBasicEnergy: () => Effect.succeed([]),
+    listStandard: () => Effect.sync(() => { calls.listStandard++; return [...pool]; }),
     searchByToken: () => Effect.succeed([]),
     searchByTokens: () => Effect.succeed([...(opts.sparse ?? [HEAL_CARD])]),
   };

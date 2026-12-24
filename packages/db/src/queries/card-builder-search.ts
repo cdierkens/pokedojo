@@ -28,16 +28,11 @@ import type { CardSearchResult } from "./card-search.js";
 import type { StandardCardPoolService } from "./standard-card-pool.js";
 
 import { CardFunctionSearchLive } from "./card-function-search-live.js";
+import { toCardFace } from "./card-function-search-live.js";
+import { CardFunctionSearch as CardFunctionSearchTag } from "./card-function-search.js";
 import { CardFunctionQueriesLayer } from "./card-functions-firestore.js";
 import { CardFunctionQueries as CardFunctionQueriesTag } from "./card-functions.js";
-import { CardFunctionSearch as CardFunctionSearchTag } from "./card-function-search.js";
 import { STANDARD_POOL_TTL_MS, StandardCardPool, StandardCardPoolLive } from "./standard-card-pool.js";
-import { toCardFace } from "./card-function-search-live.js";
-
-export class CardBuilderSearchError extends Data.TaggedError("CardBuilderSearchError")<{
-  readonly cause?: unknown;
-  readonly message: string;
-}> {}
 
 export interface CardBuilderSearch {
   readonly search: (
@@ -45,11 +40,16 @@ export interface CardBuilderSearch {
   ) => Effect.Effect<CardFunctionSearchResponse, CardBuilderSearchError | RulesetNotPopulatedError>;
 }
 
+export class CardBuilderSearchError extends Data.TaggedError("CardBuilderSearchError")<{
+  readonly cause?: unknown;
+  readonly message: string;
+}> {}
+
 export const CardBuilderSearch = Context.GenericTag<CardBuilderSearch>("@pokedojo/CardBuilderSearch");
 
 export interface CardBuilderSearchDeps {
-  readonly functionSearch: CardFunctionSearch;
   readonly functions: CardFunctionQueries;
+  readonly functionSearch: CardFunctionSearch;
   readonly now?: () => number;
   readonly pool: StandardCardPoolService;
 }
@@ -57,54 +57,6 @@ export interface CardBuilderSearchDeps {
 interface TimedEntries {
   readonly loadedAt: number;
   readonly value: ReadonlyMap<string, readonly CardFunctionEntry[]>;
-}
-
-function toPrintingInfo(card: CardSearchResult): CardPrintingInfo {
-  const identity = derivePrintingIdentity({
-    liveCode: card.liveCode,
-    localId: card.localId,
-    name: card.name,
-    sectionType: sectionForCategory(card.category) ?? "Pokémon",
-  });
-  return {
-    addable: identity.addable,
-    collectorNumber: identity.ref?.collectorNumber ?? null,
-    liveCode: identity.ref?.setCode ?? null,
-    ref: identity.ref,
-    setReleaseDate: setReleaseDateForSetId(card.setId),
-    ...(identity.reason === undefined ? {} : { unaddableReason: identity.reason }),
-  };
-}
-
-function toBuilderInput(
-  card: CardSearchResult,
-  entries: readonly CardFunctionEntry[],
-): BuilderCardInput {
-  return {
-    abilities: card.abilities,
-    attacks: card.attacks,
-    category: card.category,
-    docId: card.docId,
-    energyType: card.energyType,
-    entries,
-    hp: card.hp,
-    liveCode: card.liveCode,
-    localId: card.localId,
-    name: card.name,
-    rarity: card.rarity,
-    regulationMark: card.regulationMark,
-    resistances: card.resistances,
-    retreat: card.retreat,
-    searchTokens: card.searchTokens,
-    setId: card.setId,
-    setName: card.setName,
-    setReleaseDate: setReleaseDateForSetId(card.setId),
-    stage: card.stage,
-    suffix: card.suffix,
-    trainerType: card.trainerType,
-    types: card.types,
-    weaknesses: card.weaknesses,
-  };
 }
 
 /**
@@ -211,6 +163,54 @@ export function makeCardBuilderSearch(deps: CardBuilderSearchDeps): CardBuilderS
   };
 }
 
+function toBuilderInput(
+  card: CardSearchResult,
+  entries: readonly CardFunctionEntry[],
+): BuilderCardInput {
+  return {
+    abilities: card.abilities,
+    attacks: card.attacks,
+    category: card.category,
+    docId: card.docId,
+    energyType: card.energyType,
+    entries,
+    hp: card.hp,
+    liveCode: card.liveCode,
+    localId: card.localId,
+    name: card.name,
+    rarity: card.rarity,
+    regulationMark: card.regulationMark,
+    resistances: card.resistances,
+    retreat: card.retreat,
+    searchTokens: card.searchTokens,
+    setId: card.setId,
+    setName: card.setName,
+    setReleaseDate: setReleaseDateForSetId(card.setId),
+    stage: card.stage,
+    suffix: card.suffix,
+    trainerType: card.trainerType,
+    types: card.types,
+    weaknesses: card.weaknesses,
+  };
+}
+
+function toPrintingInfo(card: CardSearchResult): CardPrintingInfo {
+  const identity = derivePrintingIdentity({
+    liveCode: card.liveCode,
+    localId: card.localId,
+    name: card.name,
+    sectionType: sectionForCategory(card.category) ?? "Pokémon",
+  });
+  return {
+    addable: identity.addable,
+    collectorNumber: identity.ref?.collectorNumber ?? null,
+    liveCode: identity.ref?.setCode ?? null,
+    ref: identity.ref,
+    setReleaseDate: setReleaseDateForSetId(card.setId),
+    ...(identity.reason === undefined ? {} : { unaddableReason: identity.reason }),
+  };
+}
+
 let cachedBuilderSearch: CardBuilderSearch | null = null;
 
 const makeCachedBuilderSearch = Effect.gen(function* () {
@@ -220,7 +220,7 @@ const makeCachedBuilderSearch = Effect.gen(function* () {
     CardFunctionQueriesTag,
     CardFunctionSearchTag,
   ]);
-  cachedBuilderSearch = makeCardBuilderSearch({ functionSearch, functions, pool });
+  cachedBuilderSearch = makeCardBuilderSearch({ functions, functionSearch, pool });
   return cachedBuilderSearch;
 });
 

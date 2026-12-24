@@ -2,7 +2,13 @@ import type { DecklistEntry, DecklistSection } from "@pokedojo/logic";
 import type { ActionFunctionArgs } from "react-router";
 
 import { CardRepositoryLive } from "@pokedojo/db";
-import { type AmbiguousLiveCodeError, CardRepository, parseDecklist, type RepositoryError } from "@pokedojo/logic";
+import {
+  type AmbiguousLiveCodeError,
+  CardRepository,
+  isBasicEnergyName,
+  parseDecklist,
+  type RepositoryError,
+} from "@pokedojo/logic";
 import { Button, Callout, Field, Textarea } from "@pokedojo/ui";
 import { Effect } from "effect";
 import { AlertCircle, CheckCircle2, ClipboardPaste, ExternalLink, XCircle } from "lucide-react";
@@ -35,34 +41,6 @@ export function meta() {
   });
 }
 
-// Basic energy card names — always legal regardless of set/print
-const BASIC_ENERGY_NAMES = new Set([
-  "basic darkness energy",
-  "basic fighting energy",
-  "basic fire energy",
-  "basic grass energy",
-  "basic lightning energy",
-  "basic metal energy",
-  "basic psychic energy",
-  "basic water energy",
-  "basic {d} energy",
-  "basic {f} energy",
-  "basic {g} energy",
-  "basic {l} energy",
-  "basic {m} energy",
-  "basic {p} energy",
-  "basic {r} energy",
-  "basic {w} energy",
-  "darkness energy",
-  "fighting energy",
-  "fire energy",
-  "grass energy",
-  "lightning energy",
-  "metal energy",
-  "psychic energy",
-  "water energy",
-]);
-
 function resolveCardLegality(
   setCode: string,
   collectorNumber: string,
@@ -73,7 +51,7 @@ function resolveCardLegality(
   CardRepository
 > {
   // Basic energies are always legal in every format
-  if (BASIC_ENERGY_NAMES.has(cardName.toLowerCase())) {
+  if (isBasicEnergyName(cardName)) {
     return Effect.succeed({ expanded: true, standard: true });
   }
 

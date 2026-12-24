@@ -12,14 +12,14 @@ import { CardSearch as CardSearchTag } from "./card-search.js";
 
 export const STANDARD_POOL_TTL_MS = 60 * 60 * 1000;
 
-export interface StandardCardPoolOptions {
-  readonly includeBasicEnergy: boolean;
-  readonly ruleset: Ruleset;
-}
-
 export interface StandardCardPoolData {
   readonly byId: ReadonlyMap<string, CardSearchResult>;
   readonly cards: readonly CardSearchResult[];
+}
+
+export interface StandardCardPoolOptions {
+  readonly includeBasicEnergy: boolean;
+  readonly ruleset: Ruleset;
 }
 
 export interface StandardCardPoolService {
@@ -30,16 +30,16 @@ export interface StandardCardPoolService {
 
 export const StandardCardPool = Context.GenericTag<StandardCardPoolService>("@pokedojo/StandardCardPool");
 
-interface Timed<T> {
-  readonly loadedAt: number;
-  readonly value: T;
-}
-
 export interface StandardCardPoolDeps {
   readonly cache?: Map<string, Timed<StandardCardPoolData>>;
   readonly cards: CardSearch;
   readonly now?: () => number;
   readonly repository: CardRepository;
+}
+
+interface Timed<T> {
+  readonly loadedAt: number;
+  readonly value: T;
 }
 
 /**
@@ -86,7 +86,7 @@ export function makeStandardCardPool(deps: StandardCardPoolDeps): StandardCardPo
   };
 }
 
-let sharedPool: StandardCardPoolService | null = null;
+let sharedPool: null | StandardCardPoolService = null;
 
 const makeCachedStandardCardPool = Effect.gen(function* () {
   if (sharedPool !== null) return sharedPool;

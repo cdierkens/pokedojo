@@ -1,28 +1,56 @@
 import type { ArchetypeProfileDoc, MatchupBaselineDoc } from "@pokedojo/db";
-import type { Deck, DeckVersion, Game } from "@pokedojo/types";
-import type { ActionFunctionArgs, FetcherWithComponents, LoaderFunctionArgs } from "react-router";
+import type { CardFunctionResult } from "@pokedojo/logic";
+import type { Deck, Game } from "@pokedojo/types";
+import type { Key } from "react";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
 import { ArchetypeProfileQueries, ArchetypeProfileQueriesLayer, FormatWindowQueriesLayer, MatchupBaselineQueries, MatchupBaselineQueriesLayer } from "@pokedojo/db";
-import { buildMatchupDossier, formatCandidates, resolveLineage, rulesetLabel, serializeDecklist } from "@pokedojo/logic";
-import { Badge, Button, Callout, ConfirmDialog, EmptyState, Field, Input, Textarea } from "@pokedojo/ui";
+import {
+  addPrinting,
+  buildMatchupDossier,
+  decklistsEqual,
+  formatCandidates,
+  parseDecklist,
+  resolveLineage,
+  rulesetLabel,
+  sectionForCategory,
+  serializeDecklist,
+  toDecklist,
+} from "@pokedojo/logic";
+import { isKnownRulesetId } from "@pokedojo/types";
+import { Badge, Button, Callout, ConfirmDialog, Dialog, EmptyState, Field, Input, Tab, TabList, TabPanel, Tabs, Textarea } from "@pokedojo/ui";
 import { Effect, Schema } from "effect";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Link, redirect, useFetcher, useLoaderData } from "react-router";
+import { useEffect, useRef, useState } from "react";
+import { Link, redirect, useBlocker, useFetcher, useLoaderData, useSearchParams } from "react-router";
 
+import type { DeckDraft, EditorMode } from "~/features/workshop/builder/draft";
+import type { DeckMetadataValue } from "~/features/workshop/DeckMetadataFields";
 import type { CurrentFormatWindow, DeckDetail as DeckDetailData } from "~/features/workshop/loaders";
 import type { ActionResult } from "~/lib/workshop.server";
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
-import { DeckList } from "~/features/decklist";
 import { AddGameForm } from "~/features/workshop/AddGameForm";
 import { ArchetypeSelect } from "~/features/workshop/ArchetypeSelect";
+import { BuilderDecklist } from "~/features/workshop/builder/BuilderDecklist";
+import { BuilderSearchPanel } from "~/features/workshop/builder/BuilderSearchPanel";
+import { DeckReadinessSummary } from "~/features/workshop/builder/DeckReadinessSummary";
+import {
+  createDeckDraft,
+  isDeckDraftDirty,
+  isStandardRuleset,
+  savedDecklist,
+  saveDecklistText,
+  visibleEditorMode,
+} from "~/features/workshop/builder/draft";
+import { PasteDecklistDialog } from "~/features/workshop/builder/PasteDecklistDialog";
 import { DeckMetadataFields } from "~/features/workshop/DeckMetadataFields";
 import { loadCurrentFormatWindow, loadDeckDetail } from "~/features/workshop/loaders";
 import { MatchupTable } from "~/features/workshop/MatchupTable";
 import { addGame, confirmOpponentArchetype, deleteGame, saveDeck } from "~/features/workshop/mutations";
 import { useWorkspaceSession } from "~/features/workshop/useWorkspaceSession";
 import { WorkspaceGate } from "~/features/workshop/WorkspaceGate";
+import { isEnabled } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { useNotify } from "~/lib/notify";
 import { runLoader } from "~/lib/run-effect";
@@ -178,7 +206,7 @@ export async function action({ params, request }: ActionFunctionArgs) {
 }
 
 export default function DeckDetail() {
-  const { baselines, candidateFormats, currentFormatWindow, detail, profiles, sessionUid } =
+  const { baselines, candidateFormats, cardSearchEnabled, currentFormatWindow, detail, profiles, sessionUid } =
     useLoaderData<typeof loader>();
   const sessionStatus = useWorkspaceSession(sessionUid);
 
@@ -197,6 +225,7 @@ export default function DeckDetail() {
     <DeckEditor
       baselines={baselines}
       candidateFormats={candidateFormats}
+      cardSearchEnabled={cardSearchEnabled}
       currentFormatWindow={currentFormatWindow}
       detail={detail}
       profiles={profiles}
@@ -210,7 +239,7 @@ export function ErrorBoundary() {
 
 export async function loader({ params, request }: LoaderFunctionArgs) {
   const deckId = params.deckId ?? "";
-  const [{ baselines, profiles }, currentFormatWindow] = await runLoader(
+  const [{ baselines, profiles }, currentFormatWindow, cardSearchEnabled] = await runLoader(
     Effect.all(
       [
         Effect.gen(function* () {
@@ -227,6 +256,7 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
           Effect.provide(MatchupBaselineQueriesLayer),
         ),
         loadCurrentFormatWindow().pipe(Effect.provide(FormatWindowQueriesLayer)),
+        Effect.promise(() => isEnabled("card-search", request)),
       ],
       { concurrency: "unbounded" },
     ),
@@ -237,7 +267,7 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     spanName: "workshop.deck",
   });
   const candidateFormats = detail?.currentVersion ? formatCandidates(detail.currentVersion.decklist) : [];
-  return { baselines, candidateFormats, currentFormatWindow, detail, profiles, sessionUid };
+  return { baselines, candidateFormats, cardSearchEnabled, currentFormatWindow, detail, profiles, sessionUid };
 }
 
 export function meta() {
@@ -251,28 +281,68 @@ export function meta() {
 function DeckEditor({
   baselines,
   candidateFormats,
+  cardSearchEnabled,
   currentFormatWindow,
   detail,
   profiles,
 }: {
   readonly baselines: readonly MatchupBaselineDoc[];
   readonly candidateFormats: readonly string[];
+  readonly cardSearchEnabled: boolean;
   readonly currentFormatWindow: CurrentFormatWindow;
   readonly detail: DeckDetailData;
   readonly profiles: readonly ArchetypeProfileDoc[];
 }) {
   const { allDecks, currentVersion, deck, games } = detail;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedTab = searchParams.get("tab") === "track" ? "track" : "build";
+
+  const baselineKey = `${deck.currentVersionId}:${String(deck.updatedAt)}`;
+  const [seedKey, setSeedKey] = useState(baselineKey);
+  const [baseline, setBaseline] = useState({ deck, version: currentVersion });
+  const [draft, setDraft] = useState<DeckDraft>(() => createDeckDraft(deck, currentVersion));
+  const [editorIntent, setEditorIntent] = useState<EditorMode>(() =>
+    cardSearchEnabled && isStandardRuleset(deck.ruleset) ? "builder" : "paste",
+  );
   const [showAddGame, setShowAddGame] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<null | string>(null);
+  const [pendingTab, setPendingTab] = useState<"build" | "track" | null>(null);
+  const [pendingPasteText, setPendingPasteText] = useState<null | string>(null);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [builderNotice, setBuilderNotice] = useState<null | string>(null);
   const notify = useNotify();
   const deleteFetcher = useFetcher<ActionResult<void>>();
-  // Owned here, not by the keyed DeckForm, so the result outlives the remount a save triggers.
   const saveFetcher = useFetcher<ActionResult<Deck>>();
+  const pendingContinueRef = useRef<(() => void) | null>(null);
+
+  // Reseed the draft when the saved baseline changes (after a successful save).
+  if (seedKey !== baselineKey) {
+    setSeedKey(baselineKey);
+    setBaseline({ deck, version: currentVersion });
+    setDraft(createDeckDraft(deck, currentVersion));
+    setEditorIntent(cardSearchEnabled && isStandardRuleset(deck.ruleset) ? "builder" : "paste");
+  }
+
+  const effectiveMode = visibleEditorMode(cardSearchEnabled, draft.ruleset, editorIntent);
+  const dirty = isDeckDraftDirty(draft, baseline.deck, baseline.version, effectiveMode);
+  const blocker = useBlocker(dirty);
+  const unsavedOpen = pendingTab !== null || blocker.state === "blocked";
 
   // Hide the game while its delete is in flight; the list reconciles on revalidation.
   const deletingId = deleteFetcher.state !== "idle" ? deleteFetcher.formData?.get("gameId") : null;
   const visibleGames = games.filter((game) => game.id !== deletingId);
   const deleteError = deleteFetcher.state === "idle" && deleteFetcher.data?.ok === false ? deleteFetcher.data.error : null;
+  const saveError = saveFetcher.state === "idle" && saveFetcher.data?.ok === false ? saveFetcher.data.error : null;
+  const saveField = saveFetcher.state === "idle" && saveFetcher.data?.ok === false ? saveFetcher.data.field : undefined;
+  const saveFieldErrors =
+    saveField === "format" && saveError !== null
+      ? { format: saveError }
+      : saveField === "rulesetId" && saveError !== null
+        ? { rulesetId: saveError }
+        : saveField === "rulesetLabel" && saveError !== null
+          ? { rulesetLabel: saveError }
+          : {};
+  const isSaving = saveFetcher.state !== "idle";
 
   useEffect(() => {
     if (deleteFetcher.state === "idle" && deleteFetcher.data?.ok === true) {
@@ -281,8 +351,40 @@ function DeckEditor({
   }, [deleteFetcher.data, deleteFetcher.state, notify]);
 
   useEffect(() => {
-    if (saveFetcher.state === "idle" && saveFetcher.data?.ok === true) notify("Deck saved", { type: "success" });
+    if (saveFetcher.state === "idle" && saveFetcher.data?.ok === true) {
+      notify("Deck saved", { type: "success" });
+      // Reseed baseline/draft immediately so navigation is not blocked while
+      // loader revalidation catches up with the just-saved deck.
+      const savedDeck = saveFetcher.data.value;
+      const savedVersion = {
+        changeNote: null,
+        createdAt: savedDeck.updatedAt,
+        deckId: savedDeck.id,
+        decklist: effectiveMode === "builder" ? draft.decklist : toDecklist(parseDecklist(draft.pasteText)),
+        id: savedDeck.currentVersionId,
+      };
+      setBaseline({ deck: savedDeck, version: savedVersion });
+      setDraft(createDeckDraft(savedDeck, savedVersion));
+      setEditorIntent(cardSearchEnabled && isStandardRuleset(savedDeck.ruleset) ? "builder" : "paste");
+      const proceed = pendingContinueRef.current;
+      pendingContinueRef.current = null;
+      if (proceed !== null) proceed();
+      else if (blocker.state === "blocked") blocker.proceed();
+    }
+    if (saveFetcher.state === "idle" && saveFetcher.data?.ok === false) {
+      pendingContinueRef.current = null;
+    }
+    // draft/effectiveMode are read at save-completion time for the new baseline.
   }, [saveFetcher.data, saveFetcher.state, notify]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   const lineage = resolveLineage(deck.id, allDecks);
   const lineageDeckIds = new Set(lineage.decks.map((lineageDeck) => lineageDeck.id));
@@ -292,8 +394,156 @@ function DeckEditor({
     games: games.filter((game) => lineageDeckIds.has(game.deckId)),
   });
 
+  const parsedPaste = parseDecklist(draft.pasteText);
+  const visibleDecklist = effectiveMode === "builder" ? draft.decklist : toDecklist(parsedPaste);
+
+  const setTab = (tab: "build" | "track") => {
+    const next = new URLSearchParams(searchParams);
+    if (tab === "track") next.set("tab", "track");
+    else next.delete("tab");
+    setSearchParams(next, { replace: true });
+  };
+
+  const handleTabChange = (key: Key) => {
+    const nextTab = String(key) === "track" ? "track" : "build";
+    if (nextTab === selectedTab) return;
+    if (dirty) {
+      setPendingTab(nextTab);
+      return;
+    }
+    setTab(nextTab);
+  };
+
+  const closeUnsaved = () => {
+    setPendingTab(null);
+    if (blocker.state === "blocked") blocker.reset();
+  };
+
+  const discardAndContinue = () => {
+    setDraft(createDeckDraft(baseline.deck, baseline.version));
+    const tab = pendingTab;
+    setPendingTab(null);
+    if (blocker.state === "blocked") blocker.proceed();
+    if (tab !== null) setTab(tab);
+  };
+
+  const buildSaveFormData = (): FormData => {
+    const form = new FormData();
+    form.set("intent", "save-deck");
+    form.set("name", draft.name);
+    form.set("notes", draft.notes);
+    form.set("archetype", draft.archetype);
+    form.set("decklistText", saveDecklistText(draft, effectiveMode));
+
+    const rulesetId = draft.ruleset.id.toLowerCase();
+    if (isKnownRulesetId(rulesetId)) {
+      form.set("ruleset", rulesetId);
+    } else {
+      form.set("ruleset", "__open");
+      form.set("rulesetId", draft.ruleset.id);
+      form.set("rulesetLabel", draft.ruleset.label ?? "");
+    }
+
+    const knownNonStandard = isKnownRulesetId(rulesetId) && rulesetId !== "standard";
+    if (knownNonStandard) {
+      form.set("format", "");
+    } else if (draft.format === null) {
+      form.set("format", "");
+    } else {
+      const currentLabel = currentFormatWindow.window?.label ?? null;
+      const options = [currentLabel, ...candidateFormats, deck.format].filter(
+        (label): label is string => label !== null && label !== "",
+      );
+      if (options.includes(draft.format)) {
+        form.set("format", draft.format);
+      } else {
+        form.set("format", "__custom");
+        form.set("customFormat", draft.format);
+      }
+    }
+    return form;
+  };
+
+  const submitSave = (continueAfter?: () => void) => {
+    pendingContinueRef.current = continueAfter ?? null;
+    void saveFetcher.submit(buildSaveFormData(), { method: "post" });
+  };
+
+  const continueAfterSave = () => {
+    const tab = pendingTab;
+    setPendingTab(null);
+    if (blocker.state === "blocked") blocker.proceed();
+    if (tab !== null) setTab(tab);
+  };
+
+  const updateMetadata = (next: DeckMetadataValue) => {
+    const wasStandard = isStandardRuleset(draft.ruleset);
+    const nextStandard = isStandardRuleset(next.ruleset);
+    let nextDraft: DeckDraft = { ...draft, format: next.format, ruleset: next.ruleset };
+    if (wasStandard && !nextStandard) {
+      nextDraft = { ...nextDraft, pasteText: serializeDecklist(draft.decklist) };
+      setEditorIntent("paste");
+    } else if (!wasStandard && nextStandard) {
+      const parsed = parseDecklist(nextDraft.pasteText);
+      if (cardSearchEnabled && parsed.errors.length === 0) {
+        nextDraft = { ...nextDraft, decklist: toDecklist(parsed) };
+        setEditorIntent("builder");
+      } else {
+        setEditorIntent("paste");
+      }
+    }
+    setDraft(nextDraft);
+  };
+
+  const handleAdd = (result: CardFunctionResult) => {
+    const sectionType = sectionForCategory(result.category);
+    const outcome = addPrinting(draft.decklist, {
+      addable: result.printing.addable && sectionType !== null,
+      name: result.name,
+      ...(result.printing.unaddableReason === undefined ? {} : { reason: result.printing.unaddableReason }),
+      ref: result.printing.ref,
+      sectionType,
+    });
+    if (outcome.outcome === "added" || outcome.outcome === "incremented") {
+      setBuilderNotice(null);
+      setDraft({ ...draft, decklist: outcome.decklist });
+    } else if (outcome.outcome === "copy-limit") {
+      setBuilderNotice(`${result.name} is already at the 4-copy limit.`);
+    } else {
+      setBuilderNotice("That printing can't be added to a decklist export.");
+    }
+  };
+
+  const applyPaste = (text: string) => {
+    const parsed = parseDecklist(text);
+    if (parsed.errors.length > 0) return;
+    setDraft({ ...draft, decklist: toDecklist(parsed), pasteText: text });
+    setBuilderNotice(null);
+  };
+
+  const handlePasteImport = (text: string) => {
+    const stored = baseline.version?.decklist ?? { sections: [] };
+    const decklistDirty =
+      effectiveMode === "builder"
+        ? !decklistsEqual(toDecklist(parseDecklist(serializeDecklist(draft.decklist))), savedDecklist(baseline.version))
+        : draft.pasteText !== serializeDecklist(stored);
+    if (decklistDirty) {
+      setPendingPasteText(text);
+      return;
+    }
+    applyPaste(text);
+  };
+
+  const totalCards =
+    effectiveMode === "builder"
+      ? draft.decklist.sections.reduce(
+          (sum, section) => sum + section.entries.reduce((count, entry) => count + entry.count, 0),
+          0,
+        )
+      : parsedPaste.computedTotal;
+
   return (
-    <div className="container mx-auto px-6 py-12 max-w-4xl">
+    <div className="container mx-auto max-w-4xl px-6 py-12">
       <Link
         className="inline-flex items-center gap-1 text-sm text-content-subtle hover:text-brand mb-4"
         to="/toolbelt/workshop"
@@ -302,65 +552,181 @@ function DeckEditor({
         Back to workshop
       </Link>
 
-      {/* Keyed on the saved revision so the fields re-seed after a save without
-          remounting the add-game panel below. */}
-      <DeckForm
-        candidateFormats={candidateFormats}
-        currentFormatWindow={currentFormatWindow}
-        currentVersion={currentVersion}
-        deck={deck}
-        fetcher={saveFetcher}
-        key={`${deck.currentVersionId}:${String(deck.updatedAt)}`}
-        profiles={profiles}
-      />
-
-      <section className="border-t border-border/30 pt-8 mb-8">
-        <div className="mb-4">
-          <h2 className="text-2xl font-bold">Matchups</h2>
-          <p className="text-sm text-content-subtle mt-1">Aggregated across this deck lineage.</p>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">{draft.name || deck.name}</h1>
+          <p className="mt-1 text-sm text-content-subtle">
+            {rulesetLabel(draft.ruleset)}
+            {draft.format !== null ? ` · ${draft.format}` : ""} · {totalCards}/60 cards
+          </p>
         </div>
-        <MatchupTable deckId={deck.id} games={games} rows={matchupRows} />
-      </section>
-
-      <div className="border-t border-border/30 pt-8">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-2xl font-bold">Games ({visibleGames.length})</h2>
-          <Button
-            onClick={() => setShowAddGame((v) => !v)}
-            type="button"
-          >
-            <Plus className="h-4 w-4" />
-            Add game
-          </Button>
-        </div>
-
-        {showAddGame && <AddGameForm />}
-
-        {deleteError !== null ? (
-          <Callout className="mb-4" title="Couldn't delete game" variant="critical">
-            {deleteError}
-          </Callout>
-        ) : null}
-
-        {visibleGames.length === 0 ? (
-          <EmptyState
-            className="rounded-xl border border-border/30 bg-surface-raised/50"
-            title="No games saved yet"
-          />
-        ) : (
-          <ul className="space-y-3">
-            {visibleGames.map((game) => (
-              <GameRow
-                deckId={deck.id}
-                game={game}
-                key={game.id}
-                onDelete={() => setPendingDeleteId(game.id)}
-                profiles={profiles}
-              />
-            ))}
-          </ul>
-        )}
+        <Badge variant={dirty ? "brand" : "secondary"}>
+          {isSaving ? "Saving…" : dirty ? "Unsaved changes" : "Saved"}
+        </Badge>
       </div>
+
+      <Tabs onSelectionChange={handleTabChange} selectedKey={selectedTab}>
+        <TabList aria-label="Deck sections">
+          <Tab id="build">Build</Tab>
+          <Tab id="track">Track</Tab>
+        </TabList>
+
+        <TabPanel id="build">
+          <div className="space-y-6 pt-6">
+            <Field htmlFor="deck-name" label="Deck name">
+              <Input
+                id="deck-name"
+                onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                value={draft.name}
+              />
+            </Field>
+            <DeckMetadataFields
+              candidateFormats={candidateFormats}
+              currentWindow={currentFormatWindow}
+              disabled={isSaving}
+              existingFormat={deck.format}
+              fieldErrors={saveFieldErrors}
+              onChange={updateMetadata}
+              value={{ format: draft.format, ruleset: draft.ruleset }}
+            />
+
+            {effectiveMode === "builder" ? (
+              <>
+                <BuilderSearchPanel draftDecklist={draft.decklist} onAdd={handleAdd} />
+                {builderNotice !== null ? (
+                  <Callout title="Couldn't add that card" variant="caution">
+                    {builderNotice}
+                  </Callout>
+                ) : null}
+                <div className="flex justify-end">
+                  <Button onClick={() => setPasteOpen(true)} type="button" variant="outline">
+                    Paste TCG Live list
+                  </Button>
+                </div>
+                <BuilderDecklist
+                  copyText={saveDecklistText(draft, "builder")}
+                  decklist={draft.decklist}
+                  onChange={(decklist) => setDraft({ ...draft, decklist })}
+                />
+              </>
+            ) : (
+              <>
+                <Callout title="Paste editing" variant="info">
+                  {!cardSearchEnabled
+                    ? "Card search is unavailable right now. Paste a TCG Live export to edit this deck."
+                    : !isStandardRuleset(draft.ruleset)
+                      ? "Card search is Standard-only for now. Paste a TCG Live export to edit this deck."
+                      : "That pasted list has errors. Fix them below, then save."}
+                </Callout>
+                <Field
+                  error={saveField === "decklistText" ? saveError : undefined}
+                  htmlFor="deck-list"
+                  label="Decklist (paste TCG Live export)"
+                >
+                  <Textarea
+                    className="font-mono"
+                    id="deck-list"
+                    onChange={(event) => setDraft({ ...draft, pasteText: event.target.value })}
+                    rows={12}
+                    value={draft.pasteText}
+                  />
+                </Field>
+                {parsedPaste.errors.length > 0 ? (
+                  <Callout title="Couldn't read that list" variant="caution">
+                    <ul className="list-disc space-y-1 pl-5">
+                      {parsedPaste.errors.map((error) => (
+                        <li key={`${error.line}-${error.rawLine}`}>
+                          Line {error.line}: {error.message}
+                        </li>
+                      ))}
+                    </ul>
+                  </Callout>
+                ) : null}
+              </>
+            )}
+
+            <DeckReadinessSummary decklist={visibleDecklist} />
+
+            <Field htmlFor="deck-notes" label="Notes">
+              <Textarea
+                id="deck-notes"
+                onChange={(event) => setDraft({ ...draft, notes: event.target.value })}
+                rows={4}
+                value={draft.notes}
+              />
+            </Field>
+            <Field htmlFor="deck-archetype" label="Archetype">
+              <ArchetypeSelect
+                id="deck-archetype"
+                onChange={(archetype) => setDraft({ ...draft, archetype })}
+                profiles={profiles}
+                value={draft.archetype}
+              />
+            </Field>
+
+            {saveError !== null && saveField !== "format" && saveField !== "rulesetId" && saveField !== "rulesetLabel" ? (
+              <Callout title="Couldn't save deck" variant="critical">
+                {saveError}
+              </Callout>
+            ) : null}
+
+            <div className="flex justify-end">
+              <Button isLoading={isSaving} onClick={() => submitSave()} type="button">
+                {isSaving ? "Saving…" : "Save deck"}
+              </Button>
+            </div>
+          </div>
+        </TabPanel>
+
+        <TabPanel id="track">
+          <div className="space-y-10 pt-6">
+            <section>
+              <div className="mb-4">
+                <h2 className="text-2xl font-bold">Matchups</h2>
+                <p className="text-sm text-content-subtle mt-1">Aggregated across this deck lineage.</p>
+              </div>
+              <MatchupTable deckId={deck.id} games={games} rows={matchupRows} />
+            </section>
+
+            <section>
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-2xl font-bold">Games ({visibleGames.length})</h2>
+                <Button onClick={() => setShowAddGame((v) => !v)} type="button">
+                  <Plus className="h-4 w-4" />
+                  Add game
+                </Button>
+              </div>
+
+              {showAddGame && <AddGameForm />}
+
+              {deleteError !== null ? (
+                <Callout className="mb-4" title="Couldn't delete game" variant="critical">
+                  {deleteError}
+                </Callout>
+              ) : null}
+
+              {visibleGames.length === 0 ? (
+                <EmptyState
+                  className="rounded-xl border border-border/30 bg-surface-raised/50"
+                  title="No games saved yet"
+                />
+              ) : (
+                <ul className="space-y-3">
+                  {visibleGames.map((game) => (
+                    <GameRow
+                      deckId={deck.id}
+                      game={game}
+                      key={game.id}
+                      onDelete={() => setPendingDeleteId(game.id)}
+                      profiles={profiles}
+                    />
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+        </TabPanel>
+      </Tabs>
 
       <ConfirmDialog
         confirmLabel="Delete game"
@@ -376,98 +742,54 @@ function DeckEditor({
         open={pendingDeleteId !== null}
         title="Delete this game?"
       />
-    </div>
-  );
-}
 
-function DeckForm({
-  candidateFormats,
-  currentFormatWindow,
-  currentVersion,
-  deck,
-  fetcher,
-  profiles,
-}: {
-  readonly candidateFormats: readonly string[];
-  readonly currentFormatWindow: CurrentFormatWindow;
-  readonly currentVersion: DeckVersion | null;
-  readonly deck: Deck;
-  readonly fetcher: FetcherWithComponents<ActionResult<Deck>>;
-  readonly profiles: readonly ArchetypeProfileDoc[];
-}) {
-  const [archetype, setArchetype] = useState(deck.archetype ?? "");
-  const isSaving = fetcher.state !== "idle";
-  const saveError = fetcher.state === "idle" && fetcher.data?.ok === false ? fetcher.data.error : null;
-  const saveField = fetcher.state === "idle" && fetcher.data?.ok === false ? fetcher.data.field : undefined;
-  const decklistError = saveField === "decklistText" && saveError !== null ? saveError : undefined;
-  const saveFieldErrors =
-    saveField === "format" && saveError !== null
-      ? { format: saveError }
-      : saveField === "rulesetId" && saveError !== null
-        ? { rulesetId: saveError }
-        : saveField === "rulesetLabel" && saveError !== null
-          ? { rulesetLabel: saveError }
-          : {};
-
-  return (
-    <fetcher.Form
-      className="space-y-4 mb-10"
-      method="post"
-      onSubmit={(e) => {
-        // The archetype combobox has no native field; append its value.
-        e.preventDefault();
-        const body = new FormData(e.currentTarget);
-        body.set("intent", "save-deck");
-        body.set("archetype", archetype);
-        void fetcher.submit(body, { method: "post" });
-      }}
-    >
-      <Field htmlFor="deck-name" label="Deck name">
-        <Input defaultValue={deck.name} id="deck-name" name="name" />
-      </Field>
-      <p className="text-sm text-content-subtle">
-        {rulesetLabel(deck.ruleset)}
-        {deck.format !== null ? ` · ${deck.format}` : ""}
-      </p>
-      <DeckMetadataFields
-        candidateFormats={candidateFormats}
-        currentWindow={currentFormatWindow}
-        defaultFormat={deck.format}
-        defaultRuleset={deck.ruleset}
-        disabled={isSaving}
-        existingFormat={deck.format}
-        fieldErrors={saveFieldErrors}
+      <PasteDecklistDialog
+        initialText={saveDecklistText(draft, effectiveMode)}
+        onImport={handlePasteImport}
+        onOpenChange={setPasteOpen}
+        open={pasteOpen}
       />
-      {currentVersion ? (
-        <div>
-          <p className="mb-2 text-sm font-medium text-content-secondary">Card preview</p>
-          <DeckList decklist={currentVersion.decklist} />
-        </div>
-      ) : null}
-      <Field error={decklistError} htmlFor="deck-list" label="Decklist (paste TCG Live export)">
-        <Textarea
-          className="font-mono"
-          defaultValue={currentVersion ? serializeDecklist(currentVersion.decklist) : ""}
-          id="deck-list"
-          name="decklistText"
-          rows={12}
-        />
-      </Field>
-      <Field htmlFor="deck-notes" label="Notes">
-        <Textarea defaultValue={deck.notes} id="deck-notes" name="notes" rows={4} />
-      </Field>
-      <Field htmlFor="deck-archetype" label="Archetype">
-        <ArchetypeSelect id="deck-archetype" onChange={setArchetype} profiles={profiles} value={archetype} />
-      </Field>
-      {saveError !== null && saveField === undefined ? (
-        <Callout title="Couldn't save deck" variant="critical">
-          {saveError}
-        </Callout>
-      ) : null}
-      <Button isLoading={isSaving} type="submit">
-        {isSaving ? "Saving…" : "Save deck"}
-      </Button>
-    </fetcher.Form>
+
+      <ConfirmDialog
+        cancelLabel="Cancel"
+        confirmLabel="Replace draft"
+        description="Pasting this list will replace the cards currently in the builder draft."
+        onConfirm={() => {
+          if (pendingPasteText !== null) applyPaste(pendingPasteText);
+          setPendingPasteText(null);
+        }}
+        onOpenChange={(open) => {
+          if (!open) setPendingPasteText(null);
+        }}
+        open={pendingPasteText !== null}
+        title="Replace current draft?"
+      />
+
+      <Dialog
+        footer={
+          <>
+            <Button onClick={closeUnsaved} type="button" variant="outline">
+              Cancel
+            </Button>
+            <Button onClick={discardAndContinue} type="button" variant="outline">
+              Discard and continue
+            </Button>
+            <Button isLoading={isSaving} onClick={() => submitSave(continueAfterSave)} type="button">
+              Save and continue
+            </Button>
+          </>
+        }
+        onOpenChange={(open) => {
+          if (!open) closeUnsaved();
+        }}
+        open={unsavedOpen}
+        title="Unsaved changes"
+      >
+        <p className="text-sm text-content-secondary">
+          You have unsaved deck changes. Save them before leaving Build, or discard them and continue.
+        </p>
+      </Dialog>
+    </div>
   );
 }
 

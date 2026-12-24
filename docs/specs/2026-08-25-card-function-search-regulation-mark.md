@@ -101,3 +101,10 @@ pushes the range into `where("regulationMark", ">=", min).where("regulationMark"
 - Expanding below Standard (Expanded legality).
 - A regulation-mark facet UI (folds into the future facet slice).
 - Composite indexes (regulation mark is a single-field range; no composite needed).
+
+## Follow-up (2026-12-23 deck builder)
+
+The Workshop deck builder adds a `regulationMark` facet (`h`/`i`/`j`/`none`) for its
+builder search and filter panel. See `docs/specs/2026-12-23-deck-builder.md`. Default
+Card Search behavior is unchanged; the facet is additive and basic Energy always
+matches a regulation-mark selection.

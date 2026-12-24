@@ -370,23 +370,6 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
   };
 }
 
-function toPrintingInfo(card: CardSearchResult): CardFunctionResult["printing"] {
-  const identity = derivePrintingIdentity({
-    liveCode: card.liveCode,
-    localId: card.localId,
-    name: card.name,
-    sectionType: sectionForCategory(card.category) ?? "Pokémon",
-  });
-  return {
-    addable: identity.addable,
-    collectorNumber: identity.ref?.collectorNumber ?? null,
-    liveCode: identity.ref?.setCode ?? null,
-    ref: identity.ref,
-    setReleaseDate: setReleaseDateForSetId(card.setId),
-    ...(identity.reason === undefined ? {} : { unaddableReason: identity.reason }),
-  };
-}
-
 /** Project a search result into its physical card face. */
 export function toCardFace(card: CardSearchResult): CardFace {
   return {
@@ -418,6 +401,23 @@ function compareRegMark(a: null | string, b: null | string): number {
   const x = a ?? "";
   const y = b ?? "";
   return x === y ? 0 : x > y ? 1 : -1;
+}
+
+function toPrintingInfo(card: CardSearchResult): CardFunctionResult["printing"] {
+  const identity = derivePrintingIdentity({
+    liveCode: card.liveCode,
+    localId: card.localId,
+    name: card.name,
+    sectionType: sectionForCategory(card.category) ?? "Pokémon",
+  });
+  return {
+    addable: identity.addable,
+    collectorNumber: identity.ref?.collectorNumber ?? null,
+    liveCode: identity.ref?.setCode ?? null,
+    ref: identity.ref,
+    setReleaseDate: setReleaseDateForSetId(card.setId),
+    ...(identity.reason === undefined ? {} : { unaddableReason: identity.reason }),
+  };
 }
 
 function usageBoost(
