@@ -1,0 +1,106 @@
+import type { Deck, DeckVersion } from "@pokedojo/types";
+
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("~/features/workshop/useWorkspaceSession", () => ({
+  useWorkspaceSession: () => "ready",
+}));
+
+vi.mock("~/lib/notify", () => ({
+  useNotify: () => vi.fn(),
+}));
+
+vi.mock("~/lib/feature-flags.server", () => ({
+  isEnabled: async () => true,
+}));
+
+const { default: DeckDetailRoute } = await import("~/routes/toolbelt.workshop.$deckId._index");
+
+const DECK: Deck = {
+  archetype: null,
+  createdAt: 1,
+  currentVersionId: "v1",
+  format: null,
+  id: "deck-1",
+  name: "Route Harness",
+  notes: "",
+  parentDeckId: null,
+  ruleset: { id: "standard", label: "Standard" },
+  updatedAt: 1,
+};
+
+const VERSION: DeckVersion = {
+  changeNote: null,
+  createdAt: 1,
+  deckId: "deck-1",
+  decklist: {
+    sections: [
+      {
+        entries: [{ count: 1, name: "Slowking", ref: { collectorNumber: "58", setCode: "SCR" } }],
+        type: "Pokémon",
+      },
+    ],
+  },
+  id: "v1",
+};
+
+const LOADER_DATA = {
+  baselines: [],
+  candidateFormats: [],
+  cardSearchEnabled: true,
+  currentFormatWindow: { status: "missing" as const, window: null },
+  detail: { allDecks: [DECK], currentVersion: VERSION, deck: DECK, games: [] },
+  profiles: [],
+  sessionUid: "uid-test",
+};
+
+function renderRoute() {
+  const router = createMemoryRouter(
+    [
+      {
+        action: async () => ({ ok: true, value: DECK }),
+        element: <DeckDetailRoute />,
+        loader: () => LOADER_DATA,
+        path: "/toolbelt/workshop/:deckId",
+      },
+    ],
+    { initialEntries: ["/toolbelt/workshop/deck-1"] },
+  );
+  return render(<RouterProvider router={router} />);
+}
+
+describe("deck route component harness", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("renders the saved deck builder and preserves edits when search is disabled", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      json: () => Promise.resolve({ error: { code: "disabled", message: "off" }, ok: false }),
+      ok: true,
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    renderRoute();
+    expect(await screen.findByLabelText("Deck name")).toHaveValue("Route Harness");
+    await user.click(screen.getByRole("button", { name: "Search cards" }));
+    await waitFor(() => expect(screen.getByText(/Card search is unavailable right now/)).toBeInTheDocument());
+    expect(screen.getByLabelText(/Decklist/)).toHaveValue("Pokémon: 1\n1 Slowking SCR 58\n\nTotal Cards: 1");
+  });
+
+  it("opens the unsaved guard when a dirty builder tab is changed and cancels cleanly", async () => {
+    const user = userEvent.setup();
+    renderRoute();
+    const name = await screen.findByLabelText("Deck name");
+    await user.clear(name);
+    await user.type(name, "Edited");
+    await user.click(screen.getByRole("tab", { name: "Track" }));
+    expect(await screen.findByRole("heading", { name: "Unsaved changes" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("heading", { name: "Unsaved changes" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Deck name")).toHaveValue("Edited");
+  });
+});

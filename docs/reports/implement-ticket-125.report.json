@@ -24,12 +24,12 @@
     {
       "id": "tests-pass",
       "status": "pass",
-      "evidence": "logic 91/671, db 38/329, web 85/732 tests pass; Workshop E2E 13 passed. Added duplicate canonical printing row helper tests, pool/Firestore fidelity tests, controlled Custom/resetSignal/open ruleset tests."
+      "evidence": "logic 91/671, db 38/329, web 86/734 tests pass; Workshop E2E 13 passed. Added route component harness covering disabled fallback edit preservation and unsaved Cancel."
     },
     {
       "id": "repo-checks",
       "status": "pass",
-      "evidence": "pnpm lint 9/9, pnpm typecheck 11/11, pnpm test, Workshop E2E 13 passed after round-4 fixes."
+      "evidence": "pnpm lint 9/9, pnpm typecheck 11/11, pnpm test 11/11 pass."
     },
     {
       "id": "scope",
@@ -69,9 +69,9 @@
   },
   "metrics": {
     "implement.tests_failed_before": 0,
-    "implement.tests_passed": 732,
+    "implement.tests_passed": 734,
     "implement.files_changed": 29,
-    "implement.fix_round": 4,
+    "implement.fix_round": 5,
     "implement.confidence": 88,
     "implement.audits_missing": 0
   }
