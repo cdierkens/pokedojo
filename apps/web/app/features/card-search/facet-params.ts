@@ -75,6 +75,7 @@ export function facetsToParams(spec: FacetSpec, prefix = ""): URLSearchParams {
   set("res", spec.resistance);
   set("set", spec.setId);
   set("rarity", spec.rarity);
+  set("reg", spec.regulationMark);
   set("ae", spec.attackEnergy);
   range("hp", spec.hp);
   range("retreat", spec.retreat);
@@ -114,6 +115,7 @@ export function parseFacetParams(params: URLSearchParams, prefix = ""): FacetSpe
   assign(out, "hp", parseRange(params.get(prefix + "hp")));
   assign(out, "mechanic", guarded("mech", isAnyString, lower));
   assign(out, "rarity", plain("rarity"));
+  assign(out, "regulationMark", guarded("reg", isAnyString, lower));
   assign(out, "resistance", energy("res"));
   assign(out, "retreat", parseRange(params.get(prefix + "retreat")));
   assign(out, "setId", plain("set"));

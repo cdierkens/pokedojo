@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "41e94865618a5de914f85e3e2bd9ae610f3c486a",
+  "subject": "docs/plans/2026-12-23-deck-builder.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Ticket #125 verified via gh on 2026-12-23: OPEN, project status In progress, labels enhancement and area:web. Its body asks for a Standard-only builder inside the Workshop deck detail page with persistent header, Build/Track tabs, Cards and Function search, printing rows with image/name/set code/collector number/rarity/Add, filters including set and regulation mark, 4-copy cap with basic Energy exempt, in-memory draft with one explicit Save creating one DeckVersion, unsaved prompt, advisory validation, paste dialog, non-Standard paste fallback, no new page or storage model except a loader-only search resource route, tests/E2E for create/edit/save/version/add/remove/cap/printing selection/paste/validation/guard, and manual QA. The plan's Problem, Intended outcome, Scope/non-goals, Behavior, Slices, Acceptance criteria, Verification, and Manual QA references cover every ticket item without dropping or broadening the product requirement."
+    },
+    {
+      "id": "plan-approach",
+      "status": "fail",
+      "evidence": "The main approach fits the repo: Workshop owns workspace storage, saveDeck versioning, and game tracking; DecklistEntry already carries exact refs; Tabs, Dialog, ConfirmDialog, CardFace, ToggleChipGroup, RangeInput, Checkbox, Field, Button, Badge, Callout, EmptyState, Skeleton exist in packages/ui; the slices are vertical outcomes. Feasibility still fails on two points: the shared Standard pool extraction includes basic Energy and is consumed by CardFunctionSearch, which changes existing /toolbelt/card-search results while the plan declares that behavior unchanged (R2-F1), and the regulation-mark FacetSpec extension does not name the required precedence.ts and facet codec/chip updates, so reused resolveFacets/shadowedKeys would silently drop or fail to lock regulation-mark clicks (R2-F2)."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "fail",
+      "evidence": "Most cited repo facts resolve on local HEAD 1c48346a and origin/main 41c38245: route/mutations/loaders/DeckMetadataFields/DeckList ranges, toolbelt.card-search, card-function-search-live poolCache and keepLatestPerName, card-function types/facets/precedence/facet-params/FilterDialog/facet-chips, toolbelt.deck-check BASIC_ENERGY_NAMES, decklist parser CARD_LINE_RE digit requirement, SET_CATALOG fields and lookups, the cited 2026-07-06/2026-08-18/2026-08-25/2026-09-18/2026-09-27 specs, Playwright workshop/content project split and open #496, open #113 in Ready, and the game review back link at toolbelt.workshop.$deckId.$gameId.tsx:43 (origin/main changed only EntryRow layout in that file). Baseline re-run: `pnpm --filter web test -- --run` passed 80 files / 685 tests; `pnpm typecheck` passed 11/11 cached; `pnpm ops cards --id MEE-1 --json` and `--id SVE-9 --json` returned Grass Energy with regulationMark null, category Energy, energyType Normal. Unsupported or contradicted claims remain: 'all /toolbelt/card-search responses' preserved conflicts with adding basic Energy to the shared CardFunctionSearch pool (R2-F1); plan boundaries omit precedence.ts/facet-params.ts/facet-chips.ts despite extending FacetSpec with regulationMark and reusing resolveFacets/shadowedKeys (R2-F2); the deck detail route has no flag check or initial flag source for the promised flag-off fallback (R2-F3)."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "fail",
+      "evidence": "Round 1 decision findings were addressed: Function mode now aligns with accepted docs/specs/2026-09-27-card-search-text-authoritative-facets.md T1/T4 (text wins per key, non-removable parsed badges, locked controls, Clear search keeps clicked filters); the additive regulation-mark facet, set-to-setId mapping, addability guard, shared pool cache extraction, JSON error envelope, SET_CATALOG release-date ordering, concrete ?tab=track, shared basic Energy helper, and controlled DeckMetadataFields are recorded. Still unresolved: the plan states 'Do not change the existing /toolbelt/card-search page behavior' (line 37) and preserves 'all /toolbelt/card-search responses' (line 96), but its shared pool decision puts basic Energy into the CardFunctionSearch Standard pool consumed by that page (R2-F1). That is a hidden behavior change needing either a parameterized pool that preserves the page or a recorded human/spec amendment. The regulation-mark extension also records only FacetSpec/matchesFacets changes while reusing resolveFacets/shadowedKeys, which enumerate keys explicitly (R2-F2)."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "fail",
+      "evidence": "All headline ticket decisions carry (human): surface, persistent header with Build/Track, in-memory draft/one-save, printing granularity, Standard-only, practice scope, advisory validation and cap, paste dialog, and search modes. Round 1 gaps are now recorded (T1/T4 alignment, Standard/non-Standard dirty switch serialization and re-parse, canonical ?tab=track and game back link, flag-off fallback via API envelope). New issue: deciding whether existing /toolbelt/card-search should gain basic Energy printings, or whether only the builder path should include them, is a scope and behavior choice that the plan silently assumes through the shared pool while stating the page must not change (R2-F1). Needs either a behavior-preserving parameterization or an explicit human decision plus spec update."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "fail",
+      "evidence": "The plan now covers idle/searching/empty/error/retry, flag-off and disabled JSON envelopes, null-ref/no-digit addability with reasons, basic Energy null-mark add and over-cap exemption, dirty metadata/decklist predicate, Save-and-continue/Discard/Cancel, beforeunload, Standard to non-Standard dirty serialization and re-parse with parser-error visibility, invalid paste preserving draft, save failure preserving draft, non-Standard fallback, and advisory validation not blocking save. Remaining gaps: shared pool behavior change for existing card-search is unacknowledged (R2-F1); regulation-mark clicked/text precedence and lock behavior is under-specified because resolveFacets/shadowedKeys do not know the new key (R2-F2); flag-off initial render of a Standard deck is not wired because the plan only checks the flag in /api/card-search and relies on a disabled envelope after a search request, while the deck detail loader currently does not check any flag (R2-F3)."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Three slices each deliver an observable vertical outcome and are correctly ordered: Slice 1 delivers Cards literal search, draft editing, add/remove/cap, paste, save, Track, and non-Standard fallback; Slice 2 adds Function mode, unique prints contract, shared filters, and T4 precedence on top of Slice 1's draft/Add; Slice 3 adds advisory validation, polish, docs, and full E2E/manual QA. Each has Value, Scope, Behavior and failure paths, Acceptance criteria, Verification, Docs updates, Depends on, and Rollback or stop. Missing contract touchpoints belong to other checks, not slice ordering."
+    },
+    {
+      "id": "plan-verification",
+      "status": "fail",
+      "evidence": "Round 1 verification findings (including R1-F11) are substantially resolved: Slice 1 names logic tests for builder helpers, basic Energy names, ref canonicalization (076->76, TG017, PR-SW disabled, null refs), FacetSpec regulation-mark/none, basic Energy mark bypass, release-date sorting, copy cap; db tests for listBasicEnergy, shared pool TTL/reuse, CardBuilderSearch Cards mode literal matching/filter parity, zero parser/embed calls via spies/throws, null-mark basic Energy, error mapping; route envelope tests for success/invalid/unavailable/disabled; component tests for tabs, dirty predicate, Save-and-continue payload, ruleset switch both ways, paste dialog, add/remove/cap/unaddable, search states, flag-off fallback; Playwright flow with mocked search covering create/add/cap/save one version/metadata-only no-op/Track/log game/Back ?tab=track/paste/guard/non-Standard; Slice 2 unique prints/count/ordering/null release/text-wins tests; Slice 3 readiness/warnings/manual QA and lint/typecheck/test. Gaps tied to findings: no regression test that default /toolbelt/card-search pool or responses remain unchanged under the shared pool (R2-F1); no named regulation-mark precedence/lock/clear test for resolveFacets/shadowedKeys (R2-F2); flag-off test wording covers fallback response but not initial deck render or loader flag (R2-F3)."
+    },
+    {
+      "id": "plan-risk",
+      "status": "fail",
+      "evidence": "The plan has explicit stop points and per-slice rollback for printing identity drift, basic Energy pool omission, accepted facet semantics, shared cache extraction cost, zero-LLM typing paths, search error contract, metadata/ruleset switch, E2E data gap, unsaved-changes complexity, and scope pressure. It misses the risk that the shared pool extraction changes existing /toolbelt/card-search behavior and its response contract (R2-F1), and the silent-drop failure mode for regulation-mark facets through resolveFacets/shadowedKeys and the URL/chip codec (R2-F2). Flag-off initial render is a smaller missing behavior path (R2-F3)."
+    },
+    {
+      "id": "plan-docs",
+      "status": "fail",
+      "evidence": "Frontmatter and Slice 3 docs updates are present (new write-spec at docs/specs/2026-12-23-deck-builder.md, docs/INDEX.md feature row and spec reference, plan status after release). The plan records updating accepted facet docs in write-spec for the additive regulation-mark facet and T4 alignment. But adding basic Energy to the shared Standard pool consumed by CardFunctionSearch changes pool semantics described by accepted docs/specs/2026-09-18-card-search-v2.md D12 and 2026-08-25-card-function-search-regulation-mark.md (H-on legal names intersect isLegalPrinting), with no documentation or amendment unless the pool is parameterized to preserve card-search behavior (R2-F1). The precedence/codec updates needed by the regulation-mark extension are also absent from the stated docs/scope (R2-F2)."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "docs/plans/2026-12-23-deck-builder.md is a new dated plan with frontmatter title, status: draft, date: 2026-12-23; no earlier dated plan was rewritten. Round 1 report exists at docs/reports/challenge-artifact-plan-2026-12-23-deck-builder-round-1.report.json; this round 2 report uses the next round path and does not overwrite it. Ticket #125 is open and In progress, consistent with draft plan status."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R2-F1",
+      "severity": "high",
+      "location": "docs/plans/2026-12-23-deck-builder.md:37,62-63,70-73,96,98,110,150,198,219-222",
+      "summary": "Location: docs/plans/2026-12-23-deck-builder.md lines 37, 62-63, 70-73, 96, 98, 110, 150, 198, 219-222. Trigger: implementing the shared TTL-cached Standard pool as 'listStandard + legal names + basic Energy' consumed by both CardFunctionSearch and CardBuilderSearch, with Function mode delegating to CardFunctionSearch and basic Energy inclusion matching Cards mode. Missing evidence: the plan promises 'Do not change the existing /toolbelt/card-search page behavior' and 'all /toolbelt/card-search responses' preserved, but today CardFunctionSearch's getLegalPool keeps only legalNames.has(name) && isLegalPrinting, and isLegalPrinting rejects null regulationMark; basic Energy printings (MEE-1, SVE-9) have null marks. Adding basic Energy to the shared pool used by CardFunctionSearch makes those printings appear in /toolbelt/card-search Standard results (facet-only and text queries), changing responses and counts in direct contradiction to the non-goal and response-preservation claim. Accepted 2026-09-18 D12 and 2026-08-25 also describe the H-on legal pool as excluding null marks. Consequence: either the implementation silently changes an existing tool beyond stated scope, or implementers must invent an option to keep card-search behavior and no test catches the regression. Fix direction: choose and record one approach: parameterize the shared pool (for example an includeBasicEnergy option or a builder-only pool view beside the unchanged legal pool) so default /toolbelt/card-search responses stay identical, or record an explicit human/product decision and spec amendment that card search also gains basic Energy printings. Scope the new deterministic ordering to prints/literal queries or prove default names-mode ordering/dedupe stays unchanged, and add a regression test for default card-search pool/results alongside the builder basic Energy tests."
+      ,
+      "evidence": "packages/db/src/queries/card-function-search-live.ts:131-146 (getLegalPool filters legalNames.has and isLegalPrinting; closure poolCache), 300-352 (matchesFacets, keepLatestPerName, totalMatching); packages/logic/src/ruleset/ruleset.ts:58-65 (null regulationMark is not legal in Standard); packages/db/src/queries/card-search-firestore.ts:165-180 (listStandard regulationMark >= H floor); apps/web/app/routes/toolbelt.card-search.tsx:56-73 (uses CardFunctionSearch for standard); `pnpm ops cards --id MEE-1 --json` and `--id SVE-9 --json` on 2026-12-23 returned regulationMark null, category Energy, energyType Normal; docs/specs/2026-09-18-card-search-v2.md D12 and docs/specs/2026-08-25-card-function-search-regulation-mark.md describe the Standard H-on pool; plan lines 37, 72, 96."
+    },
+    {
+      "id": "R2-F2",
+      "severity": "medium",
+      "location": "docs/plans/2026-12-23-deck-builder.md:61-63,109,150,182,197,205,220,226",
+      "summary": "Location: docs/plans/2026-12-23-deck-builder.md lines 61-63, 109, 150, 182, 197, 205, 220, 226. Trigger: adding regulationMark (and none) to shared FacetSpec and reusing resolveFacets, shadowedKeys, and the query-lock model for Function mode shared filters. Missing evidence: packages/logic/src/card-function/precedence.ts enumerates keys explicitly: resolveFacets only copies the current 16 keys (so a clicked regulationMark facet is silently dropped from the effective spec), FACET_KEYS omits regulationMark (so shadowedKeys and locked controls ignore it), and facetValueText/resolveFacets do not know it; apps/web/app/features/card-search/facet-params.ts and facet-chips.ts also have no regulation-mark param or chip. The plan's System boundaries name only FacetSpec/matchesFacets extension, not precedence.ts or the codec/chip modules, while claiming both modes apply the same effective filters and text-wins precedence. Consequence: Function mode regulation-mark clicks can vanish before matching, text-vs-click conflict and locking can fail, and shared filter state/chips cannot round-trip the new facet, breaking Cards/Function parity. Fix direction: add precedence.ts to scope (FACET_KEYS, resolveFacets, shadowedKeys, facetValueText handling for regulationMark) and extend facet-params.ts/facet-chips.ts (or explicitly define a builder-local state/chip codec) with tests for clicked regulationMark reaching matchesFacets, text-wins shadowing/locking, Clear search keeping clicked regulation mark, and both-mode filter parity."
+      ,
+      "evidence": "packages/logic/src/card-function/precedence.ts:22-38 (FACET_KEYS explicit list), 66-99 (resolveFacets explicit put list; shadowedKeys filters FACET_KEYS); packages/logic/src/card-function/facets.ts:44-96 (matchesFacets current fields); apps/web/app/features/card-search/facet-params.ts:70-125 (facetsToParams/parseFacetParams have set/rarity etc, no regulationMark); apps/web/app/features/card-search/facet-chips.ts:21,28-34,66-80 (SET_KEYS/SET_PREFIX no regulationMark); plan lines 61-63, 109, 182."
+    },
+    {
+      "id": "R2-F3",
+      "severity": "low",
+      "location": "docs/plans/2026-12-23-deck-builder.md:46,66,111-112,208,257",
+      "summary": "Location: docs/plans/2026-12-23-deck-builder.md lines 46, 66, 111-112, 208, 257. Trigger: a Standard deck is opened while the card-search flag is off; the plan requires Standard decks to use the paste editor with a note that card search is unavailable, but only specifies that /api/card-search checks the flag with isEnabled and returns disabled for the builder to handle as fallback. Missing evidence: the Workshop deck detail route is not flag-gated and its current loader has no isEnabled call; the resource route is only called on a search submission. Without a deck-loader flag check or an explicit mount probe, a flag-off Standard deck initially renders the builder search UI until a request returns disabled. Fix direction: specify the flag-off source for initial render, for example have toolbelt.workshop.$deckId._index.tsx loader call isEnabled('card-search', request) and pass cardSearchEnabled to the component (keeping the API disabled envelope as a second guard), add the loader check to Slice 1 scope/boundaries, and test initial flag-off render in addition to the disabled response fallback."
+      ,
+      "evidence": "apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:195-249 (loader loads profiles/window/deck only, no flag check); apps/web/app/routes/toolbelt.workshop._index.tsx:26,158 (existing isEnabled pattern in workshop route); apps/web/app/lib/feature-flags.server.ts:3,7,35-44 (card-search flag default on, isEnabled/requireFlag); plan lines 46, 66, 111-112, 208."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "MEE-1 and SVE-9 are representative of basic Energy printings having null regulationMark; the review verified these two documents only and did not enumerate every basic Energy doc.",
+      "impact": "medium",
+      "validation": "Add fixture coverage for every basic Energy name in the shared basic-Energy helper and check representative printings in the builder pool tests."
+    },
+    {
+      "text": "The review used local checkout 1c48346a and origin/main 41c38245. The diff from local to origin/main touches MatchupTable.tsx, Image.tsx, article assets, and EntryRow layout in toolbelt.workshop.$deckId.$gameId.tsx; the cited game-review back link at line 43 is unchanged, and the other cited files resolve as described.",
+      "impact": "low",
+      "validation": "Start the implementation worktree from origin/main as the plan says and re-check line references after rebase."
+    },
+    {
+      "text": "External research claims about Limitless, RK9, and PokemonCard.io were treated as stated research and not re-fetched live in this round.",
+      "impact": "low",
+      "validation": "Optional spot-check of the three external pages if their exact feature wording matters to the spec."
+    }
+  ],
+  "openQuestions": [
+    "Should existing /toolbelt/card-search gain basic Energy printings in its Standard pool, or should the shared pool/API preserve current card-search results and include basic Energy only for the builder path (R2-F1)?",
+    "Should the card-search flag be read in the deck detail loader so flag-off Standard decks render paste mode immediately, or is a first-request disabled fallback acceptable (R2-F3)?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context round 2 on 2026-12-23 read the revised plan in full, round 1 report, ticket #125 via gh (state OPEN, project In progress, labels, body, comments), issues #496 and #113, accepted specs (2026-07-06 deck-workshop, 2026-08-18 card-function-search, 2026-08-25 regulation-mark, 2026-09-18 card-search-v2, 2026-09-27 text-authoritative facets), and repo code: card-function-search-live.ts, card-function types/facets/precedence, facet-params/FilterDialog/facet-chips, toolbelt.card-search.tsx, card-search-firestore.ts, card-search.ts, ruleset.ts, deck-check.tsx, decklist parser/serializer/pad, set-catalog catalog/lookup/live-addressable, deck detail and game review routes, DeckMetadataFields, DeckList, loaders/mutations, feature-flags.server.ts, UI components, Playwright config, and baseline commits. Ran `pnpm ops cards --id MEE-1 --json` and `--id SVE-9 --json`, `pnpm --filter web test -- --run` (80 files, 685 tests pass), `pnpm typecheck` (11/11 cached pass), and git diff/log checks. Round 1 findings R1-F1 through R1-F11 are resolved by the revised plan: basic Energy pool and listBasicEnergy, T1/T4 alignment, addability guard and null handling, unique names/prints plus printing fields and ordering, shared cache extraction with TTL/clock tests, FacetSpec regulation-mark and set catalog mapping, controlled metadata and ruleset-switch draft preservation, JSON envelope error contract, SET_CATALOG release dates, concrete ?tab=track and back link, and named verification across slices. Open risks are the three remaining findings: shared pool changes card-search behavior against the non-goal (R2-F1), regulation-mark extension omits precedence/codec touchpoints (R2-F2), and flag-off initial render lacks a flag source (R2-F3). Missing audits: none material for a plan gate; did not run browser/E2E against a not-yet-existing implementation, did not enumerate every basic Energy document, and did not fetch external research pages live. What would raise confidence: a recorded decision or parameterized design for R2-F1, explicit precedence.ts/facet-params.ts/facet-chips.ts scope and tests for R2-F2, loader-level flag wiring for R2-F3, and revision of the affected risk/verification/docs lines.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "High-severity finding R2-F1: the shared Standard pool puts basic Energy into CardFunctionSearch and changes /toolbelt/card-search results while the plan states that page behavior and all responses stay unchanged; this needs either a behavior-preserving parameterization or an explicit human decision and spec amendment.",
+      "Medium finding R2-F2: the regulation-mark facet extension omits the precedence.ts and facet codec/chip updates needed for resolveFacets/shadowedKeys and Cards/Function filter parity.",
+      "Low finding R2-F3 and open questions remain on flag-off initial render and the card-search pool decision; confidence 72 is below the default 80 threshold.",
+      "This is the second consecutive revise round (round 1 was partial/revise); the producer should resolve R2-F1 through R2-F3 before a fresh challenge round."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 72,
+    "challenge.findings_total": 3,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}

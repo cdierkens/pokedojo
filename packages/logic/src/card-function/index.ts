@@ -8,7 +8,7 @@ export { entryMatchesSelector, hasAnyFacet, matchesFacets } from "./facets.js";
 export type { FacetCardInput } from "./facets.js";
 export { DEFAULT_WEIGHTS, fuseScore, weightsForTilt } from "./fusion.js";
 export type { FusionWeights, ModalityScores } from "./fusion.js";
-export { FACET_KEYS, facetMemberText, facetValueText, isFacetRange, resolveFacets, shadowedKeys } from "./precedence.js";
+export { FACET_KEYS, facetMemberText, facetValueText, isFacetAsserted, isFacetRange, resolveFacets, shadowedKeys } from "./precedence.js";
 export type { FacetKey } from "./precedence.js";
 export { sparseTokenScore, tokenize } from "./sparse.js";
 export { CARD_FUNCTION_DEFINITIONS, isSourceAllowedForVerb, isTargetAllowedForVerb, renderTaxonomyPrompt } from "./taxonomy.js";
@@ -23,6 +23,7 @@ export type {
   CardFunctionQuery,
   CardFunctionResult,
   CardFunctionSearchResponse,
+  CardPrintingInfo,
   FacetSpec,
   FunctionSelector,
   NumericRange,

@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "b70d71e6bee36928098dc3073ead9413fd100977",
+  "subject": "docs/plans/2026-12-23-deck-builder.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Ticket #125 verified via gh on 2026-12-24: OPEN, project Pokedojo status In progress, labels enhancement and area:web. Its body asks for a Standard-only builder inside the Workshop deck detail page with persistent header, Build/Track tabs, Cards and Function search, printing rows with image/name/set code/collector number/rarity/Add, filters including set and regulation mark, 4-copy cap with basic Energy exempt, in-memory draft and one explicit Save creating one DeckVersion, unsaved prompt, advisory validation, paste dialog, non-Standard paste fallback, no new page route or storage model except a loader-only search resource route, tests/E2E for create/edit/save/version/add/remove/cap/printing/paste/validation/guard, and no breakage to non-Standard paste editing, import/export, tracker sync, or game logging. The plan covers each requirement. Round-4 findings R4-F1 (visible-editor Save payload including the Standard invalid-paste state, plan lines 55-56, 207, 212-213, 261) and R4-F2 (canonical printing-key matching for padded saved refs with preserved stored refs and unchanged baseline, plan lines 80, 210, 213, 263) are resolved in the plan. Ticket comment from cdierkens at 2026-12-24T05:17:46Z records human approval and status active."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "The approach is grounded in the repo: Workshop owns workspace storage, saveDeck versioning at apps/web/app/features/workshop/mutations.ts:216-278, and game tracking; DecklistEntry carries setCode plus collectorNumber in packages/types/src/decklist.ts; Tabs, Dialog, ConfirmDialog, CardFace, ToggleChipGroup, RangeInput, Checkbox, Field, Button, Badge, Callout, EmptyState, Skeleton exist in packages/ui; the Standard pool cache in packages/db/src/queries/card-function-search-live.ts:131-146 and CardSearch.listStandard can be extracted (listBasicEnergy does not exist yet); the additive includeBasicEnergy flag preserves default Card Search (lines 71-75, 98, 110, 219-222); precedence.ts plus facet-params.ts/facet-chips.ts are named in scope (lines 64, 111, 113, 156); the deck loader flag source is explicitly isEnabled('card-search', request) with isEnabled in apps/web/app/lib/feature-flags.server.ts:35 (lines 47, 115, 157, 259). The R4-F1/R4-F2 corrections are consistent with the chosen approach; the remaining issue is the missing planning-lenses section recorded under plan-reuse (R5-F1)."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "pass",
+      "evidence": "Material repo claims re-verified on 2026-12-24 at local HEAD 1c48346a and current origin/main bc081347 (fetched; advanced from the plan's stated 41c38245 baseline). Because the cited facts hold, checked: toolbelt.workshop.$deckId._index.tsx loader/action/schema has no flag check and posts name='decklistText', save-deck maps InvalidDecklistError to decklistText; DeckMetadataFields.tsx uses internal useState for ruleset/format with no controlled props; toolbelt.workshop.$deckId.$gameId.tsx:43 hardcodes /toolbelt/workshop/${deck.id}; saveDeck parses input.decklistText, compares toDecklist(parseDecklist(serializeDecklist(currentDecklist))) with decklistsEqual, and creates one version only on change (mutations.ts:216-278); parser CARD_LINE_RE at packages/logic/src/decklist/parser.ts:32 requires a digit and preserves collectorNumber verbatim at 136-138 (PR-SW rejected, padded 058 accepted); serialize.ts writes refs verbatim; equality.ts uses raw count/name/setCode/collectorNumber keys; CardSearchResult fields and listStandard at card-search-firestore.ts:165-180 and card-search.ts:96-123; no listBasicEnergy exists; CardFunctionQuery has no unique/includeBasicEnergy and CardFunctionResult carries CardFace plus totalMatching as distinct names before keepLatestPerName/limit (card-function/types.ts:53-130; card-function-search-live.ts:300-353); poolCache/getLegalPool closure-private at card-function-search-live.ts:131-146; facet-only ordering at 334-345; precedence.ts enumerates FACET_KEYS/resolveFacets keys explicitly without regulationMark; facet-params.ts and facet-chips.ts lack regulation-mark handling while facet-chips already handles setId/rarity/attackCostCount/retreat; FilterDialog exposes category/trainerType/type/stage/mechanic/ability/HP/weakness/resistance/function; SET_CATALOG entries carry releaseDate/liveCode/tcgdexId/paddingWidth with SET_BY_LIVE_CODE/SET_BY_TCGDEX_ID (including duplicate live code 30C); deck-check.tsx holds BASIC_ENERGY_NAMES at lines 39-64 and computes totals at 173-183 without copy-limit enforcement; accepted specs 2026-07-06 (non-goal), 2026-08-18 (future caller), 2026-08-25 (deferred regulation-mark facet UI line 102), 2026-09-18 (D12), 2026-09-27 (T1/T4 lines 40-43, 110-118) and shipped 2026-12-20 exist and match; issues #113 (OPEN, Ready on Pokedojo board) and #496 (OPEN) match; Playwright config splits workshop (emulated) vs content (real dev Firestore). Ran tests on 2026-12-24: pnpm --filter @pokedojo/logic test -- --run passed 87 files / 644 tests, pnpm --filter @pokedojo/db test -- --run passed 36 files / 306 tests, pnpm --filter web test -- --run passed 80 files / 685 tests. origin/main diff from 41c38245 to bc081347 touches newsletter/email/infra/docs/INDEX.md, packages/db/src/index.ts newsletter exports, packages/ui Image, and scripts; none changes the cited builder files or claims."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Human-settled and agent-recorded decisions are present (lines 138-162), and prior findings are addressed: T1/T4 alignment, additive regulation-mark facet, shared pool parameterization with unchanged default Card Search, addability guard, controlled DeckMetadataFields, JSON envelope, concrete tab state, paste-fallback Save payload for non-Standard, flag-off, and now Standard invalid-paste after ruleset round-trip (line 55, tests lines 207/212-213), printing-order scope, and canonical printing-key matching preserving stored refs and baseline (line 80, tests lines 210/213). No remaining self-contradiction found in the revised behavior contract."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "All product and scope choices carry (human) in Decisions lines 140-148: surface, header with Build/Track, in-memory draft and one Save, printing granularity, Standard-only scope, build/track practice scope, advisory validation with copy cap and basic Energy exemption, paste dialog, and search modes. Agent-recorded decisions cover accepted-spec alignment and routine implementation details. The R4-F1 and R4-F2 corrections are behavior/contract clarifications under the settled draft/Save and printing-granularity decisions, not new human-owned product choices; ticket comment at 2026-12-24T05:17:46Z records human approval of the corrected plan as active."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "pass",
+      "evidence": "The plan covers search idle/loading/empty/error/retry, flag-off and disabled envelopes, null-ref and no-digit addability, basic Energy null-mark add and over-cap exemption, metadata and decklist dirty predicate, Save-and-continue/Discard/Cancel, beforeunload, Standard to non-Standard dirty serialization and back-parse, invalid paste preserving draft, save failure preserving draft, non-Standard and flag-off fallback, advisory validation not blocking save, visible-editor Save payload including the Standard invalid-paste state (line 55), and canonical printing-key matching with preserved stored refs and unchanged baseline for padded saved refs (line 80). No under-specified reachable path remains from the prior rounds."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Three vertical slices with observable value and valid ordering: Slice 1 delivers literal Cards search, in-memory draft, add/remove/cap, paste import, one-version Save, Track, and non-Standard fallback; Slice 2 adds Function search, unique prints contract, shared filter panel, and T4 precedence on top of Slice 1; Slice 3 adds advisory validation, polish, docs, E2E, and manual QA. Each has Value, Scope, Behavior/failure paths, Acceptance criteria, Verification, Docs updates, Depends on, and Rollback/stop. No slice is a purely horizontal layer. Contract gaps are assigned to other checks."
+    },
+    {
+      "id": "plan-verification",
+      "status": "pass",
+      "evidence": "Verification covers prior gaps and both round-4 findings: Slice 1 names logic tests for builder helpers, basic Energy names, canonicalization including 076, TG017, PR-SW disabled and null refs, canonical printing-key matching against padded saved refs (SSP 058 + SSP 58), FacetSpec regulation mark/none, precedence, sorting, copy cap; db tests for listBasicEnergy, shared pool TTL/reuse, default Card Search exclusion, CardBuilderSearch literal matching, zero parser/embed calls, null-mark basic Energy, error mapping; route envelope tests; component tests for tabs, dirty predicate, Save-and-continue, ruleset switch both ways including Standard->non-Standard->Standard invalid-paste state save/save-and-continue, padded saved-ref seed/add/no-op/one-version behavior, paste dialog, paste-fallback Save valid/invalid for non-Standard and flag-off, add/remove/cap/unaddable, search states, flag-off fallback; Playwright workshop flow with mocked search covering create/add/cap/save version count/metadata-only no-op/Track/log game/Back tab; Slice 2 unique prints/count/order/default preservation/facet-only regression/text-wins tests; Slice 3 readiness/warnings/manual QA; lint/typecheck/test. No finding remains in this check."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "The risk register has concrete stop points and per-slice rollback for printing identity drift, Basic Energy pool omission and Card Search regression, regulation-mark facet drop, flag-off initial render, paste-fallback payload regression (including Standard-invalid-paste save-and-continue, line 261), default Card Search ordering change, padded saved-ref duplication/version churn (line 263), accepted facet semantics, shared cache extraction, parser/embedding call cost, search error contract, metadata draft and ruleset switching, E2E data gap, unsaved-changes complexity, and scope pressure. Each slice has Rollback or stop lines 218, 236, 253. No missing irreversible or data-safety risk."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Plan includes write-spec and docs updates: Slice 1 says plan/spec only; Slice 2 updates facet documentation for regulation mark, T4 alignment, and includeBasicEnergy default exclusion; Slice 3 names docs/specs/2026-12-23-deck-builder.md, docs/INDEX.md feature row/spec reference, and plan status after release. No new domain term or ADR is claimed or needed. The plan aligns with accepted specs 2026-09-27 T1/T4 (text wins per key, non-removable parsed badges, Clear search escape hatch), records the additive regulation-mark facet, and preserves 2026-09-18/2026-08-25 default Standard pool behavior through includeBasicEnergy false. The shipped 2026-12-20 decklist-digit-set-codes spec is consistent with the parser facts and the addability guard. No current-state doc contradiction found."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "fail",
+      "evidence": "The plan has no `## Planning lenses` section, which references/plan.md requires for every plan. It has reuse citations and justifications scattered in Repo facts (lines 176-194) and Decisions (lines 151-163), but no lens declaration with trigger paths and reasons, no inventory of existing shared pieces, and no explicit mapping of missing shared pieces to early slices or justification for each new shared piece (shared pool cache module, CardSearch.listBasicEnergy, shared isBasicEnergyName helper, CardBuilderSearch service, FacetSpec regulation-mark extension, /api/card-search route). The updated skill (skillVersion b70d71e, commit fa4af1a adding task-surface planning lenses) includes this check; earlier rounds 1-4 omitted plan-reuse from their check lists. This is recorded as R5-F1."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "docs/plans/2026-12-23-deck-builder.md is a new dated plan with frontmatter title, status: active, date: 2026-12-23. Human approval comment on #125 at 2026-12-24T05:17:46Z confirms status active and plan approval. No earlier dated record was rewritten. Existing challenge reports are rounds 1-4 for key 2026-12-23-deck-builder; this round-5 report uses a new path and preserves earlier reports. Ticket #125 is open and In progress, consistent with active plan status."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R5-F1",
+      "severity": "low",
+      "location": "docs/plans/2026-12-23-deck-builder.md (missing `## Planning lenses` section; reuse content scattered at lines 151-163 and 176-194)",
+      "summary": "Location: docs/plans/2026-12-23-deck-builder.md, entire document. Trigger: applying the current plan checklist (skillVersion b70d71e) which requires every plan to include a `## Planning lenses` section with selected lens trigger paths and reasons, reuse inventory citations, missing shared pieces mapped to early slices, and justification for new shared pieces, or an explicit `None` with a reason. Missing evidence: the plan has no `## Planning lenses` heading or section; earlier challenge rounds 1-4 omitted the plan-reuse check. Consequence: the plan lacks the required planning-lens traceability record for a UI/API/data change that adds shared pieces (shared Standard pool cache, CardSearch.listBasicEnergy, shared isBasicEnergyName helper, CardBuilderSearch service, FacetSpec regulation-mark extension, /api/card-search route, builder feature components), so write-spec can proceed without an explicit inventory/mapping contract even though some reuse citations exist elsewhere in Repo facts and Decisions. Fix direction: add a `## Planning lenses` section selecting the applicable UI, API, and data lenses (or recording lens choices with trigger paths/reasons), inventorying the existing pieces with citations, listing each missing shared piece and mapping it to Slice 1 or the relevant early slice, and recording justification for new shared pieces (with `None` and a reason only if no lens applies).",
+      "evidence": "docs/plans/2026-12-23-deck-builder.md has no `## Planning lenses` heading (grep for 'Planning lenses' finds no match); references/plan.md plan-reuse check: 'Every plan includes `## Planning lenses`. Fails when a selected lens lacks trigger paths or reasons, a missing shared piece is not mapped to an early slice, reuse is claimed without a citation, ... or a plan proposes a new shared primitive, component, schema, contract, handler, or store without inventory citation or recorded justification.' Existing reuse evidence is at docs/plans/2026-12-23-deck-builder.md:151-163 (Decisions) and 176-194 (Repo facts), with new shared pieces at lines 71-75, 101, 110-118. Skill repo commit fa4af1a (task-surface planning lenses) / b70d71e updated references/plan.md to include plan-reuse; prior reports round-1..4 check lists lack plan-reuse."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The plan's Repo facts baseline records origin/main 41c38245 at writing time. On 2026-12-24 `git fetch origin main` moved origin/main to bc081347; the diff from 41c38245 touches newsletter/email/infra/docs/INDEX.md, packages/db/src/index.ts newsletter exports, packages/ui Image, and scripts, and none of the cited builder files or claims.",
+      "impact": "low",
+      "validation": "Start the implementation worktree from latest origin/main as the plan says and re-check cited line numbers after rebase."
+    },
+    {
+      "text": "The challenge-artifact skill references/plan.md now includes the plan-reuse check requiring `## Planning lenses`, added in skill commit fa4af1a/b70d71e after the plan and rounds 1-4 were written; the earlier reports did not evaluate plan-reuse.",
+      "impact": "medium",
+      "validation": "Add the required section to the plan and run a fresh plan check including plan-reuse."
+    },
+    {
+      "text": "The two Firestore reads MEE-1 and SVE-9 via `pnpm ops cards` on 2026-12-23/24 represent basic Energy printings having null regulationMark; not every basic Energy document was enumerated in this round.",
+      "impact": "low",
+      "validation": "Add fixture coverage for every basic Energy name in the shared helper and representative printings in the builder pool tests."
+    },
+    {
+      "text": "External research claims about Limitless, RK9, and PokemonCard.io were treated as stated research and not re-fetched live in this round.",
+      "impact": "low",
+      "validation": "Optional spot-check of the three external pages if exact feature wording matters to the spec."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context round 5 on 2026-12-24 read the active plan in full, rounds 1-4 reports, ticket #125 via gh (state OPEN, project Pokedojo In progress, body, comments, labels), issues #113 and #496, accepted specs 2026-07-06, 2026-08-18, 2026-08-25, 2026-09-18, 2026-09-27, and shipped 2026-12-20, and repo sources: toolbelt.workshop.$deckId._index.tsx, toolbelt.workshop.$deckId.$gameId.tsx, DeckMetadataFields.tsx, mutations.ts, card-search.ts, card-search-firestore.ts, card-function-search-live.ts, card-function types/facets/precedence, facet-params.ts, facet-chips.ts, FilterDialog.tsx, toolbelt.card-search.tsx, toolbelt.deck-check.tsx, decklist parser/serializer/equality, set-catalog catalog/lookup/types, UI primitives, feature-flags.server.ts, Playwright config, and git baseline. Ran pnpm --filter @pokedojo/logic test -- --run (87 files, 644 tests passed), pnpm --filter @pokedojo/db test -- --run (36 files, 306 tests passed), pnpm --filter web test -- --run (80 files, 685 tests passed), git fetch origin main, and diff/log checks. Round-4 findings R4-F1 and R4-F2 are confirmed resolved in the plan (lines 55, 80, 207, 210, 212-213, 261, 263). The only remaining finding is the low-severity missing `## Planning lenses` section (R5-F1) introduced by the updated plan checklist. Missing audits: none material for a plan gate; did not run browser/E2E against a not-yet-existing implementation, did not enumerate every basic Energy document, did not re-fetch external research pages live, and did not run pnpm typecheck in this round (round 4 recorded 11/11 cached). What would raise confidence: add the required Planning lenses section and re-run a fresh check.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "No human escalation is required by the report policy: the single finding R5-F1 is low severity, confidence 82 is above the default 80 threshold, no audit is missing, no check is not_run, and this is not the third consecutive revise after the round-4 human-authorized reset.",
+      "The producer should add the required `## Planning lenses` section to the active plan and request a fresh challenge before write-spec."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 5,
+    "challenge.confidence": 82,
+    "challenge.findings_total": 1,
+    "challenge.risks_open": 1,
+    "challenge.audits_missing": 0
+  }
+}

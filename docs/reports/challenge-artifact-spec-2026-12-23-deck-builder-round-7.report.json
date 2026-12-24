@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "2a26cc55eb2306170e64a2cd5aaaa6a301360c859617f775e59026afaf49aea052",
+  "subject": "docs/specs/2026-12-23-deck-builder.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Fresh-context re-verification against active plan docs/plans/2026-12-23-deck-builder.md (status: active) whose round-6 challenge passed at confidence 90 (pass/proceed, no findings), and ticket #125 via gh (OPEN; comments record plan approval 2026-12-24 and spec approval 2026-12-24 with status: active). Spec traces all plan slices: persistent header and Build/Track ?tab tabs, in-memory draft with one Save through save-deck/saveDeck, loader-only /api/card-search, Cards and Function modes, printing rows, paste dialog/fallback, dirty guards, and advisory readiness (spec lines 17-19, 106-122). Round-5 fixes remain: explicit non-spread CardPrintingInfo mapping (line 59), explicit resolveFacets put line for regulationMark (line 63), pinned CardFunctionSearchDeps.pool (line 80 and lines 163-172). S6-F1 fix at lines 78 and 200 changes only test reset placement and does not alter scope."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No product, scope, or behavior decision remains open in the spec. Settled items re-verified: sectionForCategory null/unaddable (line 42), reg param and chip labels (lines 65-66), nonstandard ruleset invalid envelope (line 99), Cards mode ignores p/m/t/v text state (lines 90, 99), explicit-submit-only search with q-scoped materialized state (line 108), empty-text exact match false (line 51), visibleEditorMode single effective mode for render/dirty/save/copy (lines 107, 119), rarity Input with existing exact matching (line 109), and round-tripped savedDecklist baseline (line 107). The S6-F1 reset placement is mechanical test setup, not an unrecorded planning choice: reset before the first singleton build (lines 78, 200)."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Cited paths re-verified present at HEAD bc081347931267fb9fb0b5fe4e9bd416678f577b: deck-check BASIC_ENERGY_NAMES, workshop $deckId._index and $gameId routes, facet-params.ts, facet-chips.ts, DeckMetadataFields.tsx, DeckList.tsx, card-function types/facets/precedence, decklist parser/serialize/equality, set-catalog lookup (SET_BY_TCGDEX_ID at lookup.ts:25), card-search and card-search-firestore, card-function-search-live, card-repository-firestore, packages/ui/src/index.ts, with-firebase-emulators.sh, and playwright.config.ts. Spot-checked claims: parser CARD_LINE_RE requires a digit (parser.ts:32), precedence FACET_KEYS and manual resolveFacets puts (precedence.ts:22-39, 66-84), CardSearch interface has listStandard and no listBasicEnergy yet (card-search.ts:37-87), CardFunctionQueriesLayer is self-contained via FirestoreClientLive (card-functions-firestore.ts:116-124) so the spec's CardBuilderSearchLive never-requirement type in test 13 holds, and the mirrored memoization pattern exists at card-function-search-live.ts:419-437 with test card-function-search-live.test.ts:401-425. Ran that existing memoization test in this round: 1 passed, 30 skipped."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Shapes re-verified: PrintingIdentity reason field (line 133) versus CardPrintingInfo unaddableReason (line 151), with line 59 mapping explicitly without spreading identity. CardFunctionSearchDeps pinned at lines 163-172 with pool: StandardCardPoolService, cards retained for sparse retrieval, repository dropped. StandardCardPoolLayer type Layer<StandardCardPool, never, CardSearch | CardRepository> and StandardCardPoolLive Layer<..., unknown, never> at lines 159-161, with CardBuilderSearchLive and CardFunctionSearchLive never-requirement assertions in test 13 (line 200); CardFunctionQueriesLayer self-containment (card-functions-firestore.ts:121-124) supports the builder Live type. CardBuilderSearch, DeckDraft/visibleEditorMode, CardSearchApiResponse, FacetSpec.regulationMark, and DeckReadiness legality shapes remain pinned (lines 138-180, 183)."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "S6-F1 verified resolved. Line 78 now instructs: call resetStandardPoolCacheForTests() before the first build (and optionally again after the test for isolation), build/provide twice, assert the two services are identical (toBe), and calling get() on both keeps fake listStandard/listBasicEnergy/getAllStandardCardNames counts at one load for the same options key. Line 200 mirrors this for the builder: resetCardBuilderSearchCacheForTests() before the first CardBuilderSearchLayer build, optionally after, asserting builder-search identity across provides. This matches the existing memoization test pattern (card-function-search-live.test.ts:401-425, builds across separate provides, asserts a.toBe(b) with no intervening reset), which passes in this round. Tests 1-25 (with 7b) remain numbered with fail-before rationale and failure paths, including test 7 regulationMark precedence, test 12 printing ref/unaddableReason for PR-SW, and test 13 exact entries counts of one listAll per service (2 total)."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Verification commands exist in repo scripts and CI: @pokedojo/logic test, @pokedojo/db test, web test, web test:coverage and test:e2e (package.json scripts verified), bash scripts/with-firebase-emulators.sh pnpm --filter web test:e2e --project=workshop (script exists; ci.yml contains project=workshop and test:coverage), root lint/typecheck/test. Spec lines 214-224 name all of these plus manual QA from #125. In this round the existing db memoization test was run and passed (1 passed, 30 skipped); the new spec's own suites do not exist yet because the spec is unimplemented."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "docs/INDEX.md Deck Workshop feature row exists at line 62. Accepted search specs docs/specs/2026-08-18-card-function-search.md, 2026-08-25-card-function-search-regulation-mark.md, 2026-09-18-card-search-v2.md, and 2026-09-27-card-search-text-authoritative-facets.md (Status: approved, T1/T4 authority) all exist. Spec lines 226-232 keep additive notes in those specs without rewriting accepted bodies, keep 2026-09-27 as precedence authority, keep the plan active until release, and require no generated catalog run. Rollback and stop points at lines 234-246 stand."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope traces to the approved plan: Standard-only builder, one loader-only /api/card-search route, no storage migration, additive query/facet/pool fields with current defaults preserved (unique names, includeBasicEnergy false), existing paste fallback preserved through visibleEditorMode, and no new page route beyond the plan allowance. The S6-F1 correction is test instruction placement only; no work beyond the plan was smuggled in and no mechanical scope is left unclear."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps says None (lines 248-250), now accurate: the sole round-6 defect S6-F1 is resolved in the test text (reset before first build with toBe identity and one-load assertions at lines 78 and 200, mirrored for builder-search), and no other open gap was found in this fresh round. Rollback/stop points (lines 234-246) cover the remaining implementation risks without hiding decisions."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec frontmatter has title, status: active, date: 2026-12-23 (lines 1-5), consistent with ticket #125 approval comment 2026-12-24 recording spec status active. Active plan docs/plans/2026-12-23-deck-builder.md is status: active and its round-6 challenge passed at confidence 90. This is a new report at round 7 following rounds 1-6; no spec, plan, tracker, code, docs, or earlier report was edited by this check, and the round-7 path did not overwrite any earlier round."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "S6-F1 is resolved: spec line 78 now places resetStandardPoolCacheForTests() before the first StandardCardPoolLayer build (optionally again after the test), builds/provides twice, asserts toBe identity, and asserts one underlying load across get() on both services for the same options key; line 200 mirrors the same placement and identity assertion for resetCardBuilderSearchCacheForTests() (definition at line 93). No planning decision was needed or taken.",
+      "impact": "low",
+      "validation": "Fresh-context read of spec lines 78, 93, and 200 against round-6 report docs/reports/challenge-artifact-spec-2026-12-23-deck-builder-round-6.report.json and the existing memoization pattern/test at card-function-search-live.ts:419-437 and card-function-search-live.test.ts:401-425, the latter run green in this round."
+    },
+    {
+      "text": "Round-6 outcome was fail/escalate only because it would have been the third consecutive revise since the round-3 fail (rounds 4 and 5 partial/revise), per the skill round-cap mapping. This round returns pass with no findings, so the cap does not apply and the artifact is clear for its next stage; the S6-F1 text fix was applied by the producer before this fresh check, as instructed by the caller.",
+      "impact": "low",
+      "validation": "Outcomes read from docs/reports/challenge-artifact-spec-2026-12-23-deck-builder-round-1..6.report.json (partial, partial, fail, partial, partial, fail)."
+    },
+    {
+      "text": "No implementation code exists for this spec, so the spec's new unit/E2E suites were not run; repo scripts, CI workflow, Playwright config, existing tests, and the mirrored memoization test were inspected/run instead. Confidence reflects that the spec is implementable as written with no supported finding remaining.",
+      "impact": "low",
+      "validation": "Re-run the named verification commands (spec lines 214-224) once implementation exists."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context round 7 read the full spec (250 lines), the active plan in full, ticket #125 via gh including approval comments, spec challenge rounds 1-6, plan round-6 report (pass, confidence 90), and current repo files at bc081347: existence-checked every cited touchpoint path, spot-verified parser digit requirement, precedence FACET_KEYS/manual puts, CardSearch interface, SET_BY_TCGDEX_ID, deck-check BASIC_ENERGY_NAMES, feature flag card-search, docs/INDEX Deck Workshop row (line 62), the four accepted search specs, package scripts, CI workshop/coverage wiring, and the emulator script. Newly verified in this round: CardFunctionQueriesLayer is self-contained (card-functions-firestore.ts:121-124), supporting the CardBuilderSearchLive never-requirement assertion. Ran the existing memoization test that the corrected singleton test mirrors: pnpm --filter @pokedojo/db test for card-function-search-live.test.ts -t memoizes across separate provides passed (1 passed, 30 skipped). S6-F1 verified resolved in both the touchpoint prose (line 78) and test 13 (line 200), mirrored for builder-search. No supported finding remains across the 10 spec checks. Missing audits: none recorded; suites for the unimplemented spec were not run, so verification rests on inspected commands, existing tests, and the one pattern test run here. Confidence 90 reflects a clean fresh pass on a spec whose prior defects are all verified fixed; what would raise confidence further is implementation-stage evidence when the named verification commands are run against real code.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "No human escalation is required: all 10 spec checks pass, findings are empty, confidence 90 is above the default 80 threshold, no check is not_run, no audit is missing, and this round is not a revise, so the round cap from round 6 does not apply. The artifact passed its challenge gate; spec approval by the human was already recorded on ticket #125 on 2026-12-24 before this round."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 7,
+    "challenge.confidence": 90,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 0,
+    "challenge.audits_missing": 0
+  }
+}

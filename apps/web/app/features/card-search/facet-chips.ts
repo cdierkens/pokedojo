@@ -19,9 +19,9 @@ export interface FacetOption {
 
 type RangeFacetKey = "attackCostCount" | "hp" | "retreat";
 
-type SetFacetKey = "attackEnergy" | "category" | "energyType" | "mechanic" | "rarity" | "resistance" | "setId" | "stage" | "trainerType" | "type" | "weakness";
+type SetFacetKey = "attackEnergy" | "category" | "energyType" | "mechanic" | "rarity" | "regulationMark" | "resistance" | "setId" | "stage" | "trainerType" | "type" | "weakness";
 
-const SET_KEYS: readonly SetFacetKey[] = ["category", "trainerType", "type", "stage", "mechanic", "weakness", "resistance", "energyType", "setId", "rarity", "attackEnergy"];
+const SET_KEYS: readonly SetFacetKey[] = ["category", "trainerType", "type", "stage", "mechanic", "weakness", "resistance", "energyType", "setId", "rarity", "regulationMark", "attackEnergy"];
 
 const RANGE_LABEL: Record<RangeFacetKey, string> = {
   attackCostCount: "Attack cost",
@@ -114,6 +114,7 @@ function selectorLabel(selector: FunctionSelector): string {
 }
 
 function setLabel(key: SetFacetKey, value: string): string {
+  if (key === "regulationMark") return value === "none" ? "No mark" : `Regulation ${value.toUpperCase()}`;
   const pretty = key === "mechanic" ? value : key === "setId" || key === "rarity" ? value : titleCase(value);
   const prefix = SET_PREFIX[key];
   return prefix === undefined ? pretty : `${prefix} ${pretty}`;

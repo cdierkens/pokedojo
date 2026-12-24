@@ -64,6 +64,9 @@ export interface CardSearch {
     refs: readonly CardReference[],
   ) => Effect.Effect<CardSearchResult[], CardSearchQueryError>;
 
+  /** Enumerate basic Energy printings (stored `energyType: "Normal"`), which may have null regulation marks. */
+  readonly listBasicEnergy: () => Effect.Effect<CardSearchResult[], CardSearchQueryError>;
+
   /**
    * Enumerate Standard-legal (H-on) cards, optionally narrowed to a regulation
    * mark range pushed into the Firestore query. Used as the candidate pool for

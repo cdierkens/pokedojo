@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "docs/specs/2026-12-24-deck-builder-review-3.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "fail",
+      "evidence": "The four deltas trace to review round 4 findings R4-F4/R4-F3/R4-F5/R4-F6 (docs/reports/review-change-125-round-4.report.json), plan docs/plans/2026-12-23-deck-builder.md (active), and ticket #125 (OPEN). But the revision sets Supersedes to docs/specs/2026-12-24-deck-builder-review-2.md (line 5), plans to mark review-2 superseded (line 66), and omits the carry-forward clause review-2 line 17 and review-1 line 17 both used ('Everything in the prior spec stays in force except the deltas below'). After activation the only active spec would contain four deltas without the prior builder/search/save/metrics/test requirements. CH1."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, scope, or behavior decision is introduced beyond fixing the four authorized findings. R4-F4 pins the exact-key option offered by the review's open question, R4-F5 adds an explicit resetSignal prop without changing DeckMetadataValue or save payloads (stop point line 62), R4-F3 disables Discard while saving and leaves Cancel as the cancel path, and R4-F6 passes raw open-ruleset fields only in controlled mode. The residual duplicate-row and blocked-dialog defects are mechanics gaps (CH2, CH3), not hidden product choices."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "fail",
+      "evidence": "Production touchpoints exist at HEAD 2548b3ba: printing.ts/index.ts, packages/logic/src/deck-builder/decklist.ts, BuilderDecklist.tsx, toolbelt.workshop.$deckId._index.tsx, DeckMetadataFields.tsx, and the three listed test files. However the R4-F3 test bullet (line 32) requires a 'route component or helper test' with no file path, no harness, and no helper seam; no apps/web/app/features/workshop/workshop-deck-route-component.test.tsx or discard helper exists (existing workshop-deck-route.test.ts covers only loader). Code touchpoints (lines 45-50) list no route/helper test file, and no route test covers R4-F5 metadataResetSignal wiring. CH4."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "fail",
+      "evidence": "R4-F6 raw open-ruleset emit and R4-F5 resetSignal prop mechanics match current code: emit at DeckMetadataFields.tsx:149-170 can pass raw open id/label while normalizeRulesetRef stays for known ids, and the render-phase lastResetSignalRef check fits the existing lastAnchoredRef reset at lines 121-129. R4-F4 exact key fixes padded/unpadded refs. Fail on CH2: exactPrintingKey(ref) = setCode:collectorNumber is identical for duplicate identical raw-ref entries, so the specified first-match targeting cannot target the clicked row when duplicate lines have different counts, and the raw-ref React key collides. Fail on CH3: the R4-F3 guard explicitly leaves blocker blocked, so the clean-save completion branch at route lines 403-416 calls blocker.proceed() when pendingContinueRef and pendingTab are null, contradicting the required no-navigation guard result."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "R4-F4 logic/component tests are mostly concrete and fail before the exact-key fix when padded and unpadded rows are ordered padded-first; R4-F6 controlled typing test and R4-F5 component resetSignal test fail before their fixes. Fail on CH2 (duplicate test accepts first matching raw entry removal, so it cements rather than catches wrong-row decrement/removal for duplicate raw refs with differing counts; padded-first ordering is also unstated for increment/decrement failure-before-fix). Fail on CH4 (no route/helper test file or harness is named; Discard is disabled while isSaving so a DOM click cannot invoke the guard path, and a helper test of discardAndContinue while saving is not defined; R4-F5 route increments after Discard and clean save are untested; blocked-dialog and loader-reseed cases are untested). Fail on CH3 (no test drives a blocked navigation dialog through the guard and completion fallback)."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Commands at lines 54-57 exist and use valid package names: @pokedojo/logic has test script, web has test and test:e2e, scripts/with-firebase-emulators.sh exists, and root lint/typecheck/test scripts exist. The expected outcomes are the delta tests and the R4 fix behaviors, all satisfiable in the named logic/web suites plus the existing workshop E2E project; the missing route test harness is counted under spec-touchpoints/spec-tests, not the command list."
+    },
+    {
+      "id": "spec-docs",
+      "status": "fail",
+      "evidence": "The status delta at line 66 covers review-2 becoming superseded and this spec active, matching prior status handling. Fail on CH1: no carry-forward clause keeps review-2's in-force content after it becomes superseded. Fail on CH6: rollback line 61 names 'the round-3 fix commit', while commit 8f2ccfdd already carries that label (fix(workshop): resolve deck builder review round 3) and is the reviewed HEAD of round 4; this revision's fixes would be the round-4 fix commit(s), so the rollback target is stale/ambiguous."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "All four fixes stay within existing builder logic, route, metadata component, and tests; no new route, storage schema, data migration, or parser grammar change is added. R4-F1/R4-F2 are explicitly left as separate follow-up work in Open gaps (line 70) per the stated human authorization. The gaps found in CH2-CH5 are mechanical completeness and testability defects inside the chosen narrow scope, not smuggled extra work."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "fail",
+      "evidence": "R4-F1/R4-F2 are honestly listed as separate gaps, but fail on hidden gaps inside the claimed fixes: R4-F4 duplicate identical raw-ref rows still target the first entry and collide React keys (CH2); R4-F3 blocked-dialog guard still navigates through the completion fallback (CH3); R4-F3 requires a route/helper test that overlaps the deferred route-component test gap without naming a file or seam (CH4); R4-F5 omits the loader baseline reseed path at route lines 329-335 (CH5)."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter lines 1-6 have title, status: draft, date 2026-12-24, and Supersedes pointing to the currently active review-2 spec. Commit 2548b3ba at HEAD added only this spec (70 lines) after round-4 report commit ba0dddb6; no dated prior spec or report was rewritten. No prior challenge report exists for key 2026-12-24-deck-builder-review-3, so this is round 1."
+    }
+  ],
+  "findings": [
+    {
+      "id": "CH1",
+      "severity": "medium",
+      "summary": "The revision omits the carry-forward clause that both prior review specs used. Location: docs/specs/2026-12-24-deck-builder-review-3.md lines 5, 14, 66-70. Trigger: review-3 says Supersedes review-2 and instructs setting review-2 to status: superseded while review-3 lists only four deltas. Consequence: after activation the sole active spec loses the prior required behavior, touchpoints, and test matrix (including R3-F1..R3-F8 tests and saved-ref/save/draft contracts still enforced by code and prior review findings); R4-F1/R4-F2 missing coverage can read as dropped rather than carried follow-ups. Fix direction: add the same 'Everything in docs/specs/2026-12-24-deck-builder-review-2.md stays in force except the deltas below' line used by review-2 line 17 (and for the original spec/plan chain), or keep review-2 active as the base spec and record review-3 as a delta amendment.",
+      "evidence": "docs/specs/2026-12-24-deck-builder-review-3.md:5,14,66-70; docs/specs/2026-12-24-deck-builder-review-2.md:17; docs/specs/2026-12-23-deck-builder-review-1.md:17; docs/reports/review-change-125-round-4.report.json R4-F1/R4-F2.",
+      "location": "docs/specs/2026-12-24-deck-builder-review-3.md:5,14,66-70"
+    },
+    {
+      "id": "CH2",
+      "severity": "medium",
+      "summary": "R4-F4's exact-ref key still cannot target a specific row when two entries share the same raw ref. Location: docs/specs/2026-12-24-deck-builder-review-3.md lines 22-25. Trigger: paste or load two entries with the same raw ref but different counts, for example Slowking SCR 58 count 1 and Slowking SCR 58 count 2 (serialize.ts/toDecklist keeps both entries without dedupe; parser stores per-line counts). Clicking Trash on the second row (count 2) runs removePrinting on exact key SCR:58, and the specified 'remove deletes only one matching raw entry' plus first-match decrement/increment removes or mutates the first row (count 1), leaving the count 2 row; clicking Minus on the count 2 row decrements the count 1 row instead. React rows also both key on SCR-58. Consequence: the R4-F4 wrong-row data mismatch persists for duplicate raw-ref lines, and the new logic test explicitly accepts that behavior rather than catching it. Fix direction: identify row actions by entry position/index or a stable row id (e.g., pass section/entry index) instead of ref-string lookup, or collapse duplicate identical refs at paste/draft load; give rows unique React keys and add a test with duplicate raw refs of differing counts asserting the clicked row's count changes/removes.",
+      "evidence": "Spec lines 22-25; packages/logic/src/deck-builder/decklist.ts:107-156; apps/web/app/features/workshop/builder/BuilderDecklist.tsx:85-133; packages/logic/src/decklist/serialize.ts:48-54; packages/logic/src/decklist/parser.ts:127-139.",
+      "location": "docs/specs/2026-12-24-deck-builder-review-3.md:22-25"
+    },
+    {
+      "id": "CH3",
+      "severity": "medium",
+      "summary": "The R4-F3 discardAndContinue guard contradicts the clean-save completion fallback. Location: docs/specs/2026-12-24-deck-builder-review-3.md lines 29-32. Trigger: unsaved dialog opened by a blocked navigation (blocker.state === 'blocked', useBlocker at route:341/342), user starts Save and continue, then discardAndContinue is invoked during isSaving. The spec says the guard clears pendingContinueRef and pendingTab and returns without clearing blocker or scheduling navigation, and the test asserts URL unchanged after save resolves. When the clean save completes, route effect lines 403-416 sees proceed null and pendingTab null, then falls through to 'else if (blocker.state === \"blocked\") blocker.proceed()', navigating away. Consequence: the stated guard contract and test outcome are false for blocked-dialog flows; implementation following the literal spec either leaves navigation or must change completion behavior unstated. Fix direction: have the guard reset the blocker (and document dialog close) or add an explicit completion condition that suppresses blocker.proceed after a suppressed discard; add a blocked-dialog route/helper test asserting no navigation.",
+      "evidence": "Spec lines 29-32; apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:341-342,358,403-416,464-471,483-501,885-908.",
+      "location": "docs/specs/2026-12-24-deck-builder-review-3.md:29-32"
+    },
+    {
+      "id": "CH4",
+      "severity": "medium",
+      "summary": "Route-level tests required for R4-F3 and R4-F5 have no named file, harness, or helper seam, and the R4-F3 handler test cannot be driven through the disabled UI as specified. Location: docs/specs/2026-12-24-deck-builder-review-3.md lines 32, 37, 45-50. Trigger: implementer reaches the test requirement 'route component or helper test asserting Discard disabled while isSaving; discardAndContinue during in-flight save leaves draft and URL unchanged after save resolves' plus route wiring for metadataResetSignal. No route component test file or discard helper exists (workshop-deck-route-component.test.tsx is absent; workshop-deck-route.test.ts tests only loader), the Code touchpoints list only decklist.test.ts, printing.test.ts, and builder-components.test.tsx, and because the Discard button is disabled while isSaving a DOM click cannot call discardAndContinue during flight; a helper test needs an exported seam not specified. No test verifies that metadataResetSignal increments after Discard and clean save, so route wiring can be omitted and all named tests still pass. Consequence: implementer must invent test placement/harness and may leave route wiring unverified; R4-F1's deferred route test gap conflicts with R4-F3's new route test requirement. Fix direction: name the route component test file or an extracted pure helper and its harness/inputs, state how the guard is invoked while isSaving, add the route assertions for Discard disabled, no navigation after guarded discard and after Cancel, and metadataResetSignal increment after Discard and clean save completion.",
+      "evidence": "Spec lines 32, 37, 45-50, 70; apps/web/app/features/workshop/ refers no workshop-deck-route-component.test.tsx (exists only workshop-deck-route.test.ts); apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:358,489-501,885-898; docs/reports/review-change-125-round-4.report.json R4-F1/R4-F3/R4-F5.",
+      "location": "docs/specs/2026-12-24-deck-builder-review-3.md:32,37,45-50"
+    },
+    {
+      "id": "CH5",
+      "severity": "low",
+      "summary": "R4-F5 route wiring omits the loader baseline reseed path that also resets the draft. Location: docs/specs/2026-12-24-deck-builder-review-3.md lines 36-37. Trigger: seedKey differs from baselineKey and the render-phase reseed at route lines 329-335 runs (external baseline change, not save completion or Discard), while controlled Custom mode is active with the same format value. The spec only increments metadataResetSignal after Discard and clean save completion (lines 404 and 491). Consequence: draft is reseeded while controlledCustomActive can remain true with the same value, leaving the R4-F5 Custom-mode reset bug open on that reset path. Fix direction: increment/reset metadataResetSignal on every route draft reseed (including the loader reseed branch), or centralize draft reseeding behind one helper that bumps the signal; add a test covering loader reseed with unchanged format.",
+      "evidence": "Spec lines 36-38; apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:329-335,403-405,489-491; apps/web/app/features/workshop/DeckMetadataFields.tsx:100,121-129.",
+      "location": "docs/specs/2026-12-24-deck-builder-review-3.md:36-38"
+    },
+    {
+      "id": "CH6",
+      "severity": "low",
+      "summary": "Rollback names the wrong fix round. Location: docs/specs/2026-12-24-deck-builder-review-3.md line 61. Trigger: instruction says 'Roll back the round-3 fix commit on feat/125-deck-builder-workshop'. Commit 8f2ccfdd is already titled 'fix(workshop): resolve deck builder review round 3' and is the round-4 reviewed HEAD; this spec implements review round 4 findings. Consequence: an operator could revert the prior round's fixes instead of this revision's commits. Fix direction: name the commits implementing this review-3 spec (review round 4 fixes), or identify them by spec/commit range rather than 'round-3'.",
+      "evidence": "Spec line 61; git log HEAD 2548b3ba: 8f2ccfdd fix(workshop): resolve deck builder review round 3, ba0dddb6 docs(workshop): add deck builder review round 4 report; docs/reports/review-change-125-round-4.report.json subject 8f2ccfdd.",
+      "location": "docs/specs/2026-12-24-deck-builder-review-3.md:61"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Human authorization for a narrow code-fix round on R4-F4/R4-F3/R4-F5/R4-F6 with R4-F1/R4-F2 tracked separately is taken as stated in the spec Source line 16; plan remains active (round-6 pass/90), prior spec review-2 active (round-2 pass/86), ticket #125 OPEN.",
+      "impact": "medium",
+      "validation": "Confirm authorization separately if the round scope is disputed; this check found no contrary repo source."
+    },
+    {
+      "text": "R4-F6 raw open-ruleset emit and R4-F5 resetSignal prop mechanics are sufficient on their own: emit can bypass normalizeRulesetRef only for OPEN_RULESET while known ids still normalize, the existing lastAnchoredRef comparison stays consistent because the parent stores raw emitted values, and resetSignal can be implemented with a ref guard without changing DeckMetadataValue or save payload shape.",
+      "impact": "low",
+      "validation": "Component tests named in spec lines 38 and 43 should fail before those fixes and pass after; server write normalization already trims/lowercases open rulesets in normalizeRulesetForWrite."
+    },
+    {
+      "text": "No runtime commands were run because this is a spec-stage challenge with no implementation for the new behavior; current code was inspected at HEAD 2548b3ba (code unchanged from reviewed 8f2ccfdd). The route component/helper harness and React Router blocker behavior in jsdom were reasoned from source, not executed.",
+      "impact": "medium",
+      "validation": "Implement the revised spec's tests, run the four verification commands plus both E2E projects per release process, and confirm blocker state transitions in the named harness."
+    }
+  ],
+  "openQuestions": [
+    "For duplicate raw-ref entries, should the fix collapse duplicate canonical/raw entries at paste/draft load or make row actions target the clicked entry index/id (and give rows unique React keys)?",
+    "Where should the R4-F3/R4-F5 route tests live and what harness should they use: the previously specified apps/web/app/features/workshop/workshop-deck-route-component.test.tsx with a createMemoryRouter/RouterProvider loader/action fixture, or an extracted pure discard/route helper?",
+    "Should loader baseline reseeds also increment metadataResetSignal alongside Discard and clean save completion?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context challenge read the spec, plan, ticket #125, review-4 report, prior review-2 spec, printing/decklist/BuilderDecklist/DeckMetadataFields/route/draft code, parser/serialize/ruleset/mutations helpers, existing tests, and git state at HEAD 2548b3ba. Verified R4-F4 padded/unpadded exact-key mechanics, R4-F3 disabled button and completion effect, R4-F5 resetSignal prop path, R4-F6 raw emit, and all verification commands. Found six concrete defects: missing carry-forward (CH1), duplicate raw-ref row mismatch and React key collision (CH2), guard/blocker completion contradiction (CH3), unnamed/unrunnable route test seam and untested metadataResetSignal route wiring (CH4), loader reseed omission (CH5), stale rollback round reference (CH6). Risks: React Router blocker state behavior and jsdom route harness feasibility were not executed; no runtime commands were run for this unimplemented spec. Missing audits: none required for a spec check (the review-4 content Playwright audit remains a separate release-stage gap). What would raise confidence: fix CH1-CH6, name the route test file/harness, add blocked-dialog and route-wiring tests, then run a fresh spec challenge before implementation.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Verdict is revise (partial/revise) at confidence 72, below the 80 pass threshold, with four medium findings (CH1-CH4) requiring a spec revision and fresh check.",
+      "CH1: review-3 supersedes review-2 without carrying prior spec requirements forward, so the active spec would retain only four deltas.",
+      "CH2/CH3: the R4-F4 duplicate raw-ref row mismatch and the R4-F3 blocked-dialog guard navigation contradiction mean two claimed fixes are not mechanically sound as written.",
+      "CH4: route/helper tests required for R4-F3 and R4-F5 have no named file or harness, and the disabled Discard button prevents driving the specified guard test through the UI."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 72,
+    "challenge.findings_total": 6,
+    "challenge.risks_open": 6,
+    "challenge.audits_missing": 0
+  }
+}

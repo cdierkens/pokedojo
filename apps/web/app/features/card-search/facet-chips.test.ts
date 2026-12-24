@@ -20,6 +20,14 @@ describe("facetChips", () => {
     );
   });
 
+  it("renders regulation mark chips and removes them", () => {
+    const spec: FacetSpec = { regulationMark: new Set(["h", "none"]) };
+    const chips = facetChips(spec);
+    expect(chips.map((c) => c.label).sort()).toEqual(["No mark", "Regulation H"]);
+    const [hChip] = chips.filter((c) => c.label === "Regulation H");
+    expect([...(removeFacetChip(spec, hChip!).regulationMark ?? [])]).toEqual(["none"]);
+  });
+
   it("formats bounded and max-only ranges", () => {
     expect(facetChips({ hp: { max: 90, min: 60 } })[0]?.label).toBe("HP 60–90");
     expect(facetChips({ retreat: { max: 1 } })[0]?.label).toBe("Retreat ≤ 1");

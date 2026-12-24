@@ -1,0 +1,165 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "642d490ca30fb6a0630a09414efee41c7e6582fd47eae1198621616bdf419767",
+  "subject": "cdierkens/pokedojo#125 feat/125-deck-builder-workshop round-8 multi-lens @ 80f3986934f532e800bfad773c5cfbc340a43a46",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Clean worktree (git status --porcelain --untracked-files=all empty before writing this report) at HEAD 80f3986934f532e800bfad773c5cfbc340a43a46 on branch feat/125-deck-builder-workshop. Reviewed full diff origin/main..HEAD (104 files, 11475 insertions, 372 deletions) plus commit 80f39869 addressing round-7 findings R7-F1..R7-F6 (6 files: builder-components.test.tsx, workshop-deck-route-component.test.tsx, route toolbelt.workshop.$deckId._index.tsx, tests/e2e/workshop.spec.ts, implement-ticket-125.report.json, card-function-search-live.ts)."
+    },
+    {
+      "id": "plan-spec-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2026-12-23-deck-builder.md active; latest plan challenge report on disk is docs/reports/challenge-artifact-plan-2026-12-23-deck-builder-round-6.report.json pass/proceed confidence 90, findings 0, missing audits 0 (round-7 review report cited a plan round-7 report that is not present on disk; plan unchanged). Active spec docs/specs/2026-12-24-deck-builder-review-3.md status active with amended deferral boundary lines 16-18, 75-83; amendment challenge report docs/reports/challenge-artifact-spec-2026-12-24-deck-builder-review-3-amendment-round-2.report.json pass/proceed confidence 88, findings 0, missing audits 0 (earlier review-3 round-3 fail/escalate predates amendment; review-2 spec superseded). Ticket #125 open."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh-context subagent lenses ran end to end against HEAD 80f39869: behavior and plan conformance (2 findings B1-B2), architecture and maintainability (1 finding A1), tests and edge cases (7 findings T1-T7), security and data safety (0 findings). 10 raw findings total; judge independently inspected source/tests and reran repo checks, coverage, Workshop E2E, and content E2E."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Judge merged B1/A1 into R8-F1 and B2/T6/T7 into R8-F2, accepted T2 as R8-F3, and rejected T1/T3/T4/T5 with reasons. All three accepted findings are low-severity advisory residuals (no current product divergence with a concrete trigger); none is block/escalate/fix-needed production behavior. Judge independently reran at HEAD 80f39869: pnpm lint 9/9 pass; pnpm typecheck 11/11 pass; pnpm test 11/11 pass (logic 91/673, db 38/331, web 86/745, types 15/121, ui 26/84, ingest 125/1190); pnpm --filter web test:coverage 86 files/745 tests pass; Workshop Playwright under emulators 13/13 passed (26.7s); content Playwright with --client-only against real dev Firestore 22/22 passed (35.0s)."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected T1 (superseded-response rejection/catch branch untested): active spec review-3 lines 18 and 77-79 explicitly defer panel lifecycle/materialized and residual R5-F2 named tests; production catch guard at BuilderSearchPanel.tsx:95-98 exists, and the new two-request test genuinely exercises the line-80 stale-success guard. Rejected T3 (Clear-search tests do not assert q/data/stale-state reset): deferred residual panel coverage; R7-F4's clicked-facet retention is now tested (builder-components.test.tsx:505-529 asserts cat=trainer on the next submit), and clearSearch production clears request id/abort/data/q/materialized. Rejected T4 (basic-Energy test would also pass pre-R6-F7 hardcoded exemption): the lens cited a455dea5 as pre-fix, but copyLimitForName was already present there; the old hardcoded code was ffa77c41. The test now verifies the required user-visible behavior (basic Energy Add stays enabled past four copies); requiring a module spy to pin internal refactoring is not required by plan/spec and shared policy is tested in logic. Rejected T5 (rejection/non-ok/Retry coverage): deferred panel lifecycle tests; production catch/non-ok/retry paths exist and no current defect exists. T7 metrics subclaim on files_changed basis is ambiguous (38 non-test production files vs 40); report metrics concern is recorded as advisory R8-F2."
+    },
+    {
+      "id": "round-7-findings-resolution",
+      "status": "pass",
+      "evidence": "R7-F1 resolved: workshop.spec.ts:187-191 clicks Replace draft after metadata-dirty paste, E2E 13/13 passes, and route harness test at workshop-deck-route-component.test.tsx:142-155 verifies metadata-only dirty paste opens Replace current draft? and Cancel preserves the name. R7-F2 substantially resolved: implement report now cites active review-3 amendment round-2 challenge/88, plan round-6/90, real route test, real Workshop E2E 13/13, and updated counts; residual metric/scope overclaim is advisory R8-F2. R7-F3 resolved for behavior: BuilderResultList basic Energy test added at builder-components.test.tsx:116-136 and query assertions target visible Callout text 'Your search text is setting these filters' at lines 409/429; mode-switch materialized assertion remains weak (R8-F3 advisory). R7-F4 resolved: superseded-response test now issues two requests (lines 461-484) and Clear clicked-facet test applies Trainer and asserts cat=trainer (lines 505-529). R7-F5 resolved: card-function-search-live.ts:349-363 computes toCardFace/toPrintingInfo only after ordered.slice(0, limit); behavior equivalence of comparator/keepLatestPerName/totalMatching verified by architecture, behavior, and security lenses; no regression test is advisory R8-F2. R7-F6 partially fixed in production (route notice uses copyLimitForName with unreachable ?? 4 fallback; deckReadiness literal limit:4 remains advisory R8-F1, same advisory disposition as round 7)."
+    },
+    {
+      "id": "concern-behavior",
+      "status": "pass",
+      "evidence": "Every ticket/plan acceptance path remains implemented and verified: Standard-only builder with Cards/Function search, exact printing add/remove/copy cap/basic Energy exemption, paste dialog and dirty confirmation, draft/save/version via existing saveDeck, Build/Track tabs and ?tab=track guard, advisory readiness, non-Standard/open-ruleset and flag-off paste fallback, default /toolbelt/card-search preservation. Round-8 commit introduces no scope drift and changes only the expected behavior paths (E2E confirm click, metadata-dirty route test, route copy-limit notice, pre-slice printing derivation). Residual advisory items R8-F1..R8-F3 do not alter current behavior."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "pass",
+      "evidence": "packages/logic remains pure immutable helpers; packages/db remains read-only Firestore services with shared TTL pool keyed by ruleset:includeBasicEnergy; no BigQuery app path; no new production type assertions, lint suppressions, secrets, or migrations. card-function-search-live ScoredCandidate refactor is behavior-preserving: same relevance chain, reg-mark/name tie-breakers in names mode, keepLatestPerName fields (name/regulationMark/setName), totalMatching, limit slicing including 0, and comparator inputs; liveCode is unused by comparePrintingResults; setReleaseDateForSetId matches prior toPrintingInfo mapping. R8-F1 notes one advisory copy-limit literal in deckReadiness; R7-F6 route half fixed."
+    },
+    {
+      "id": "concern-tests",
+      "status": "pass",
+      "evidence": "Required spec verification commands pass at HEAD 80f39869: logic 91/673, db 38/331, web 86/745, Workshop Playwright 13/13 under emulators, lint 9/9, typecheck 11/11, test 11/11, and web coverage 86/745. Round-7 tests are genuine for E2E replace flow, metadata-dirty route confirmation, two-request superseded success response, Clear clicked-facet retention, visible Callout text, and basic-Energy Add-enabled behavior. Residual test-fidelity items are advisory and within/adjacent to the active spec's deferred coverage boundary: R8-F3 mode-switch materialized assertion still cannot fail if setMaterialized(null) were removed because activeTextFacets short-circuits to {} in Cards mode; R8-F2 no CardFunctionSearch post-slice allocation regression test; rejected T1/T3/T5 items are explicitly deferred panel lifecycle/materialized tests."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "pass",
+      "evidence": "Security lens found no supported defects and judge spot-checked: handlePasteImport dirty check only adds confirmation and cannot lose draft data; /api/card-search flag-gated with Cache-Control no-store on every branch, Schema decode of mode/limit/q, standard-only ruleset, generic error envelopes; standard-card-pool cache keys isolate includeBasicEnergy, public catalog data only, TTL/single-flight/failure eviction; route action authorizeMutation (same-origin, body cap, verified uid) and uid-scoped stores; saveDeck parses/validates decklist and metadata server-side; no secrets, unsafe side effects, migrations, or production assertions added."
+    },
+    {
+      "id": "special-printing-identity",
+      "status": "pass",
+      "evidence": "Indexed row helpers and unfiltered sectionIndex mapping intact; logic tests cover leading empty section, duplicate canonical/identical refs, second-row targeting, basic-Energy increment exemption, and prune behavior; BuilderDecklist and BuilderResultList use copyLimitForName/shared helpers; content E2E and Workshop E2E pass."
+    },
+    {
+      "id": "special-dirty-blocker",
+      "status": "pass",
+      "evidence": "Dirty predicate includes name/notes/archetype/format/ruleset plus decklist/paste text; metadata-only dirty paste opens Replace current draft? and Cancel preserves draft (new route test + E2E). Blocked Discard test and in-flight Discard disabled test pass. Remaining route-level metadataResetSignal/in-flight discard assertions stay deferred by active spec lines 18, 38, 77."
+    },
+    {
+      "id": "special-paste-fallback-payloads",
+      "status": "pass",
+      "evidence": "Paste fallback behavior unchanged and tested: route harness test edits live draft to Pidgeot SCR 1 before disabled response and asserts serialized full list including Total Cards: 1; Workshop E2E non-Standard, disabled-search, and ruleset round-trip tests all pass 13/13."
+    },
+    {
+      "id": "special-direct-fetch",
+      "status": "pass",
+      "evidence": "Direct-fetch hardening intact (AbortController per load, requestIdRef guards on success/catch, envelope guard, disabled mapping, clear/mode resets, unmount abort). New two-request test protects stale-success guard and new Clear test protects clicked-facet retention; catch-branch guard remains uncovered per deferred residual coverage recorded in rejected T1."
+    },
+    {
+      "id": "special-cardfunction-defaults",
+      "status": "pass",
+      "evidence": "Default /toolbelt/card-search behavior preserved: unique names dedupe, includeBasicEnergy false pool, facet-only ordering; printing mode opt-in only for builder. R7-F5 pre-slice printing allocation fixed with post-slice mapping; behavior equivalence verified; missing regression test recorded as advisory R8-F2."
+    },
+    {
+      "id": "special-basic-energy",
+      "status": "pass",
+      "evidence": "copyLimitForName/deckReadiness exemption and indexed helper intact; BuilderResultList renders basic Energy Add enabled past four copies (new test passes); BuilderDecklist basic-Energy Add test passes; logic tests cover exemption and prune. Shared-policy refactor guard and deckReadiness literal limit:4 remain advisory (R8-F1/R8-F2)."
+    },
+    {
+      "id": "special-e2e-mocks",
+      "status": "pass",
+      "evidence": "Workshop Playwright project at HEAD 80f39869 under emulators: 13 passed (26.7s), including updated replace-confirm save test. Content Playwright project with --client-only against real dev Firestore: 22 passed (35.0s), including Card Search and Deck Check against seeded data. No E2E failures."
+    },
+    {
+      "id": "repo-checks-evidence",
+      "status": "pass",
+      "evidence": "Judge reran at HEAD 80f39869: pnpm lint 9/9 pass; pnpm typecheck 11/11 pass; pnpm test 11/11 pass (logic 91/673, db 38/331, web 86/745, types 15/121, ui 26/84, ingest 125/1190); pnpm --filter web test:coverage 86 files/745 tests exit 0; Workshop E2E 13/13; content E2E 22/22. All required verification commands from active spec pass."
+    },
+    {
+      "id": "audit-content-e2e",
+      "status": "pass",
+      "evidence": "Content Playwright project run locally via bash scripts/with-firebase-emulators.sh --client-only pnpm --filter web test:e2e --project=content --workers=1: 22 passed (35.0s), read-only queries against existing real dev Firestore data. Prior missing audit cleared; review.audits_missing = 0."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R8-F1",
+      "severity": "low",
+      "summary": "Disposition: advisory. R7-F6 residual: deckReadiness still discards the computed copy limit and emits literal limit: 4, while the route builder notice now derives from copyLimitForName with an unreachable ?? 4 fallback. No current behavior divergence because copyLimitForName returns only null or 4 and basic Energy violations are filtered out; a future policy change would desync readiness warnings.",
+      "evidence": "packages/logic/src/deck-builder/decklist.ts:96-102 filters with const limit = copyLimitForName(name) then maps ({ count, name }) => ({ count, limit: 4, name }). apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:609 now uses copyLimitForName(result.name) ?? 4; addPrinting returns copy-limit only for non-exempt names where limit is 4. Round 7 classified the same residual as low/advisory.",
+      "location": "packages/logic/src/deck-builder/decklist.ts:96-102; apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:608-609"
+    },
+    {
+      "id": "R8-F2",
+      "severity": "low",
+      "summary": "Disposition: advisory. R7-F5 has no regression test pinning post-slice printing derivation in CardFunctionSearch, and implement-ticket-125.report.json overstates round-8 test coverage/scope and keeps ambiguous metrics (tests_passed 745 equals only the web suite while evidence lists logic/db/web and other packages; files_changed 40 does not match the 104-file branch diff or 38 non-test production files). Code fix itself is behaviorally equivalent and verified.",
+      "evidence": "Commit 80f39869 modifies card-function-search-live.ts but not card-function-search-live.test.ts; the only derivePrintingIdentity call counter is the pre-existing Cards-mode test at packages/db/src/queries/card-builder-search.test.ts:205-215. docs/reports/implement-ticket-125.report.json:22 claims tests-first included 'R7-F5 printing-info allocation'; :37 says all accepted findings across rounds 1-7 addressed despite R7-F6 deckReadiness remaining; :65-66 sets implement.tests_passed 745 and implement.files_changed 40. Judge reruns confirmed counts logic 91/673, db 38/331, web 86/745, types 15/121, ui 26/84, ingest 125/1190.",
+      "location": "packages/db/src/queries/card-function-search-live.ts:349-363; packages/db/src/queries/card-function-search-live.test.ts; docs/reports/implement-ticket-125.report.json:22,37,65-66"
+    },
+    {
+      "id": "R8-F3",
+      "severity": "low",
+      "summary": "Disposition: advisory. The mode-switch test named 'clears results and materialized state when switching mode' still passes if setMaterialized(null) were removed from switchMode: after clicking Cards, activeTextFacets returns {} for any non-Function mode, so the Callout absence assertion cannot observe stale materialized state. Production code clears materialized correctly; active spec lines 18 and 77-79 defer panel materialized-state tests to coverage follow-up.",
+      "evidence": "apps/web/app/features/workshop/builder/builder-components.test.tsx:412-430 waits for ASC 264, clicks Cards, and asserts the visible Callout title is absent; BuilderSearchPanel.tsx:123-129 returns {} whenever mode !== 'function', and switchMode at :172-181 calls setMaterialized(null). Unlike the Clear-search test at :379-410, the mode-switch test never asserts the Callout while in Function mode or switches back to verify materialized state is gone. Round-7 R7-F3 visible-text regex fix therefore protects the Clear-search assertion but not this materialized assertion.",
+      "location": "apps/web/app/features/workshop/builder/builder-components.test.tsx:412-430; apps/web/app/features/workshop/builder/BuilderSearchPanel.tsx:123-129,172-181"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Active plan prerequisite is the latest on-disk challenge report round 6 pass/proceed confidence 90, findings 0, missing audits 0; the round-7 review report cited a plan round-7 challenge report that does not exist on disk. Plan is unchanged since round 6, so round 6 is the valid prerequisite. Active spec review-3 amendment challenge round 2 pass/proceed confidence 88, findings 0, missing audits 0 is valid and its lines 16-18 and 75-83 defer route-level assertions, panel lifecycle/materialized tests, and residual named R5-F2 tests to the coverage follow-up.",
+      "impact": "medium",
+      "validation": "Listed docs/reports plan challenge files rounds 1-6 and verified round 6 outcome/confidence; verified active spec frontmatter and amendment report; content E2E run locally cleared prior missing audit."
+    },
+    {
+      "text": "Round-8 commit resolves all R7-F1..R7-F6 findings at production-behavior level: E2E confirmation update and route test, report refresh (substantive stale claims), basic-Energy UI coverage and visible Callout assertions, two-request superseded-success and Clear clicked-facet tests, post-slice printing derivation, and route copy-limit notice from shared policy. Remaining R8-F1..R8-F3 are advisory residuals with no current user-visible divergence and are suitable for the coverage follow-up or ideas capture.",
+      "impact": "low",
+      "validation": "Four fresh lenses plus judge source inspection; lint/typecheck/test 11/11; web coverage; Workshop E2E 13/13; content E2E 22/22."
+    },
+    {
+      "text": "Round 8 is beyond the skill's 3-round fix-and-check cap that rounds 3-7 escalated; the human authorized this round. Because this review passes with only non-blocking advisory residuals and no missing audits, no further escalation is required and the change proceeds to verify-change.",
+      "impact": "medium",
+      "validation": "Prior round reports round 3-7 outcomes; this report has outcome pass, confidence 90, audits_missing 0, no block/escalate dispositions."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Four fresh-context lenses (10 raw findings: behavior 2, architecture 1, tests 7, security 0) plus judge source verification and reruns at HEAD 80f39869: lint 9/9, typecheck 11/11, test 11/11 (logic 91/673, db 38/331, web 86/745, types 15/121, ui 26/84, ingest 125/1190), web coverage 86/745 pass, Workshop E2E 13/13 pass under emulators, content E2E 22/22 pass against real dev Firestore via --client-only. Verified R7-F1..R7-F6 fixes in code/tests/E2E; remaining items are advisory test-fidelity/report-metric residuals R8-F1..R8-F3 and explicitly deferred coverage. What would raise confidence further: add CardFunctionSearch post-slice allocation regression test, tighten mode-switch materialized assertion by switching back to Function, and derive deckReadiness copy limit from copyLimitForName.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "review.round": 8,
+    "review.lenses": 4,
+    "review.findings_reported": 10,
+    "review.findings_accepted": 3,
+    "review.findings_rejected": 4,
+    "review.confidence": 90,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}

@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "642d490ca30fb6a0630a09414efee41c7e6582fd47eae1198621616bdf419767",
+  "subject": "cdierkens/pokedojo#125 feat/125-deck-builder-workshop round-5 multi-lens @ bd4b92d156ddb14947fd4b6d7f70d4941e786411",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Clean worktree (git status --porcelain --untracked-files=all empty) at HEAD bd4b92d156ddb14947fd4b6d7f70d4941e786411 on branch feat/125-deck-builder-workshop. Reviewed full diff origin/main..HEAD (98 files) with focus on commit bd4b92d1 (fix(workshop): resolve deck builder review round 4, 11 files, 289 insertions/24 deletions) against docs/specs/2026-12-24-deck-builder-review-3.md and docs/reports/review-change-125-round-4.report.json. Prior context read: active plan docs/plans/2026-12-23-deck-builder.md (round-6 pass/90), prior spec docs/specs/2026-12-24-deck-builder-review-2.md (superseded, prior round-2 pass/86), active spec review-3, and ticket #125. Plan prerequisite passes; spec checker prerequisite fails (separate check)."
+    },
+    {
+      "id": "spec-checker-prerequisite",
+      "status": "fail",
+      "evidence": "Active spec docs/specs/2026-12-24-deck-builder-review-3.md has only three challenge reports: round 1 partial/revise confidence 72, round 2 partial/revise confidence 76, round 3 fail/escalate confidence 72 with open CH11-CH13 (docs/reports/challenge-artifact-spec-2026-12-24-deck-builder-review-3-round-1..3.report.json). Commit 304bfd3f amended the spec after round 3 to address CH11-CH13, but no fresh pass/proceed report at or above the 80 threshold exists. Commit bd4b92d1 flipped review-2 to superseded and review-3 to active despite spec line 73 saying activation follows a passing challenge. Review prerequisite is not satisfied."
+    },
+    {
+      "id": "r4-f1-f2-documentation",
+      "status": "pass",
+      "evidence": "R4-F1/R4-F2 coverage gaps remain documented as separate follow-up per human authorization: spec review-3 Source line 16 and Open gaps lines 75-77 state R4-F1/R4-F2 coverage fidelity is separate follow-up; docs/reports/implement-ticket-125.report.json added a coverage-followup partial check naming route component harness tests (R4-F1) and residual R4-F2 test fidelity. The deferral was accepted and not treated as a round-5 blocker. It does not cover the active spec's own R4-F3 and R4-F5 route test requirements (see R5-F1)."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh-context subagent lenses ran end to end against HEAD bd4b92d1: behavior and plan conformance (3 findings B1-B3), architecture and maintainability (1 finding A1), tests and edge cases (2 findings T1-T2), security and data safety (1 finding S1): 7 raw findings total. The judge independently verified load-bearing claims against DeckMetadataFields.tsx, BuilderDecklist.tsx, decklist.ts, decklist.test.ts, builder-components.test.tsx, deck-route-state.ts, toolbelt.workshop.$deckId._index.tsx, draft.ts, parser.ts, resolver/mutations normalization, spec review-3, implement report, and git show bd4b92d1."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Judge merged 7 raw lens findings into 4 accepted findings (R5-F1..R5-F4). R4-F4 code (indexed row helpers, unfiltered sectionIndex, exact row keys/actions), R4-F3 code (planDiscardDuringSave wiring, disabled Discard while saving, Cancel clears pending continue, blocker reset/proceed paths), R4-F5 code (resetSignal controlled Custom reset; route increments after Discard, clean save completion, loader baseline reseed), and R4-F6 code (raw controlled open-ruleset emission, server normalization) all verified present. Repo checks rerun by judge: pnpm lint 9/9 cached pass, pnpm typecheck 11/11 cached pass, pnpm test 11/11 cached pass (logic 91 files/672 tests, db 38/329, web 85/732), targeted builder-components 24 tests and decklist tests pass, pnpm --filter web test:coverage completed with route toolbelt.workshop.$deckId._index.tsx at 15.56% statements, 9.68% branches, 16.93% lines. Verdict fail/escalate because mandatory spec route tests and named test cases are missing, active spec challenge never passed, and round 5 exceeds the fix-and-check cap."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No findings were rejected as unsupported or duplicate after merge. B1, A1, and T1 merged into R5-F1 (missing mandated route component test file and route assertions). B2 and T2 merged into R5-F2 (residual named logic/component test gaps). B3 maps to R5-F3 (spec challenge prerequisite). S1 maps to R5-F4 (case-sensitive copy-limit accounting, kept as low/advisory at confidence 80, real code behavior confirmed in decklist.ts)."
+    },
+    {
+      "id": "concern-behavior",
+      "status": "fail",
+      "evidence": "R4-F4, R4-F3, R4-F5, and R4-F6 behavior is implemented in code and matches the narrow authorized scope; R4-F1/R4-F2 remain documented as deferred. But the active spec's mandatory workshop-deck-route-component.test.tsx and route-level R4-F3/R4-F5 assertions are absent (R5-F1), named component/logic test cases are incomplete (R5-F2), and the active spec challenge prerequisite failed at round 3 with no fresh pass (R5-F3)."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "fail",
+      "evidence": "Boundaries remain clean: packages/logic indexed helpers are pure immutable clones with exact-position targeting and pruning; BuilderDecklist maps unfiltered sections with original sectionIndex; packages/logic has no side effects; Firestore reads stay in @pokedojo/db; no BigQuery app path; no new production type assertions; resetSignal is optional/additive with render-phase update guard verified under React 19 StrictMode; open-ruleset raw emission stays client-side while server normalization remains authoritative. Sole architecture finding A1 is missing route component coverage for the new route wiring and is merged into R5-F1."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "R5-F1: apps/web/app/features/workshop/workshop-deck-route-component.test.tsx is absent; only loader tests exist in workshop-deck-route.test.ts and the pure planDiscardDuringSave test sits in builder-components.test.tsx. Deleting disabled={isSaving}, the planDiscardDuringSave wiring, or any metadataResetSignal increment still leaves all suites green. R5-F2: decklist.test.ts omits incrementPrintingAt copy-limit/basic-energy checks, uses identical counts for duplicate raw refs, asserts only result length for removePrintingAt without which-entry/prune assertions, and builder-components.test.tsx lacks unchanged resetSignal Custom-active and identical raw-ref component fixtures. Full unit suites green (logic 91/672, db 38/329, web 85/732) but the missing tests leave target branches unprotected."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "pass",
+      "evidence": "R4-F4 high data-integrity blocker is fixed: BuilderDecklist uses exact unfiltered section/entry indices, row keys include both indices, and indexed helpers mutate only the exact cloned row with empty-section pruning. R4-F3 stale-draft/navigation race is fixed in route code; R4-F5 same-value reset and R4-F6 raw open-ruleset inputs verified; server save-deck still authorizes via authorizeMutation, decodes DeckRouteSchema, and normalizes open ruleset id/label through normalizeRulesetForWrite; /api/card-search keeps flag gate, Schema query decode, generic error envelopes, Cache-Control no-store, abort/request-id lifecycle, and full envelope guard; no secrets or new assertions. R5-F4 advisory remains: copyCountForName/deckReadiness compare entry.name with exact equality, so differently-cased pasted names can bypass the 4-copy cap and hide readiness violations (low impact, out of the narrow authorized scope)."
+    },
+    {
+      "id": "special-direct-fetch",
+      "status": "pass",
+      "evidence": "R2-F5 direct-fetch hardening intact in BuilderSearchPanel.tsx: AbortController per load, requestIdRef latest-request guard, full envelope guard, onDisabled mapping, mode/clear resets, unmocked real-transport E2E present. Not touched by bd4b92d1."
+    },
+    {
+      "id": "special-dirty-blocker",
+      "status": "fail",
+      "evidence": "Code now satisfies R4-F3: planDiscardDuringSave returns pinned flags; discardAndContinue applies clearPendingContinue/clearPendingTab/clearPendingDiscardTab/resetBlockedBlocker, returns without draft change or navigation while saving, resets draft and preserves blocker.proceed on applyDraft; dialog disables Discard while isSaving and keeps Cancel clearing pendingContinueRef. Clean completion still handles pendingTab/proceed/blocker without stale navigation. But the spec-mandated route component tests proving these branches are absent (R5-F1)."
+    },
+    {
+      "id": "special-paste-fallback-payloads",
+      "status": "pass",
+      "evidence": "R2-F2 and R2-F6 fixes and R3-F8 paste guard intact in route (empty/header-only/non-zero-error paste stays in paste mode; onDisabled serializes builder decklist). R4-F1 E2E coverage gaps were explicitly deferred and remain documented as separate follow-up; no new paste regression from bd4b92d1."
+    },
+    {
+      "id": "special-printing-identity",
+      "status": "pass",
+      "evidence": "R4-F4 resolved: packages/logic/src/deck-builder/decklist.ts adds PrintingRow, decrementPrintingAt, incrementPrintingAt, removePrintingAt operating on exact array positions on cloned immutable decklists, pruning empty sections and enforcing copy limits; BuilderDecklist maps unfiltered sections with original sectionIndex, then filters empties and maps entryIndex, row key is sectionIndex-entryIndex-setCode-collectorNumber, and indexed helpers are exported through the logic barrel. Legacy key helpers remain exported but unused by BuilderDecklist."
+    },
+    {
+      "id": "special-cardfunction-defaults",
+      "status": "pass",
+      "evidence": "Unchanged by bd4b92d1; includeBasicEnergy defaults off, unique defaults names, builder delegation forces standard prints with basic Energy; relevant logic/db/web tests pass."
+    },
+    {
+      "id": "special-basic-energy",
+      "status": "pass",
+      "evidence": "Unchanged by bd4b92d1: basic Energy copy exemption and copyLimitForName behavior intact; note R5-F4 mixed-case copy accounting advisory applies to non-energy card names via pasted casing."
+    },
+    {
+      "id": "special-e2e-mocks",
+      "status": "pass",
+      "evidence": "R4-F1/R4-F2 coverage flow remains documented as separate follow-up (spec Open gaps lines 75-77; implement report coverage-followup partial) and is not re-blocked here per human authorization. Workshop E2E 13 passed is recorded from docs/reports/implement-ticket-125.report.json and was not rerun by the judge. New round-4 route assertions are not E2E work; they are missing from the mandated route component test file (R5-F1)."
+    },
+    {
+      "id": "r4-findings-resolution",
+      "status": "partial",
+      "evidence": "R4-F4 fixed in code and covered by logic/component tests (remaining named test cases in R5-F2). R4-F3 fixed in code and pure helper test present; mandatory route component tests missing (R5-F1). R4-F5 fixed in code (resetSignal prop and three route increments); component changed-signal test present, unchanged-signal and route reset tests missing (R5-F1/R5-F2). R4-F6 fixed in code and open-ruleset typing test present; known-ruleset normalization covered by existing controlled test. R4-F1/R4-F2 remain documented as deferred follow-up. Active spec challenge prerequisite failed and was not re-run after amendment (R5-F3)."
+    },
+    {
+      "id": "repo-checks-evidence",
+      "status": "pass",
+      "evidence": "Judge reran at HEAD bd4b92d1: pnpm lint 9/9 cached pass, pnpm typecheck 11/11 cached pass, pnpm test 11/11 cached pass (logic 91 files/672 tests, db 38 files/329 tests, web 85 files/732 tests), targeted builder-components 24 tests pass, pnpm --filter web test:coverage completed with route coverage 15.56% statements/9.68% branches/16.93% lines. Green unit suites do not catch R5-F1/R5-F2 because the missing route tests and named edge cases are absent, and do not catch R5-F4 mixed-case pasted-name copy accounting."
+    },
+    {
+      "id": "audit-content-e2e",
+      "status": "fail",
+      "evidence": "Content Playwright project against real dev Firestore was not run locally (still recorded partial in implement-ticket-125.report.json); E2E content audit remains missing."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R5-F1",
+      "severity": "medium",
+      "summary": "Disposition: fix. The active spec's mandatory route component test file and all route-level R4-F3/R4-F5 assertions are missing; the only new test is a pure planDiscardDuringSave return-value unit test placed in builder-components.test.tsx. The implement report's R4-F1 deferral does not cover tests explicitly required under R4-F3/R4-F5.",
+      "evidence": "docs/specs/2026-12-24-deck-builder-review-3.md lines 38, 44, and 57 require apps/web/app/features/workshop/workshop-deck-route-component.test.tsx (new) using createMemoryRouter/RouterProvider with gated Deferred save, mocked useWorkspaceSession/useNotify, asserting: Discard disabled while isSaving; normal blocked-navigation Discard calls blocker.proceed and lands on target; in-flight save path clears pending continue/tab/discard flags, unblocks blocker, keeps draft unchanged and URL put after gated save resolves with no navigation; Discard, clean-save completion, and loader baseline reseed each increment metadataResetSignal/reset controlled Custom mode. The file is absent (find apps/web returns only workshop-deck-route.test.ts loader-only and workshop-index-route.test.ts). git show --stat bd4b92d1 adds no route test. builder-components.test.tsx lines 547-620 only test DeckMetadataFields rerender with signal 0 to 1 and planDiscardDuringSave flag values. pnpm --filter web test:coverage shows toolbelt.workshop.$deckId._index.tsx at 15.56% statements, 9.68% branches, 16.93% lines. Route wiring added in bd4b92d1 (lines 334-338, 405-409, 493-510, 685-690, 900) is unprotected; deleting disabled={isSaving}, the planDiscardDuringSave wiring, or any setMetadataResetSignal increment leaves all suites green. Implement report coverage-followup partial mislabels route harness tests as R4-F1 deferral. Found by behavior B1 (99), architecture A1 (88), tests T1 (96).",
+      "location": "docs/specs/2026-12-24-deck-builder-review-3.md:38,44,57; apps/web/app/features/workshop/workshop-deck-route-component.test.tsx (missing); apps/web/app/features/workshop/builder/builder-components.test.tsx:547-620; apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:334-338,405-409,493-510,685-690,900"
+    },
+    {
+      "id": "R5-F2",
+      "severity": "low",
+      "summary": "Disposition: fix. Named round-4 logic and component test cases are incomplete: incrementPrintingAt copy-limit/basic-Energy behavior, duplicate raw-ref rows with different counts, exact remaining-entry/prune assertions for removePrintingAt, unchanged-signal Custom-active behavior, and an identical raw-ref component fixture are not covered.",
+      "evidence": "Spec review-3 line 26 requires duplicate identical raw-ref entries with different counts, indexed decrement/increment/remove on the second row changing/removing only that row with first untouched, decrement pruning, copy-limit enforced across counts, and component duplicate raw-ref rows after an empty section with row buttons distinct. decklist.test.ts lines 123-168 has three entries but duplicate raw refs all count 2 (and inc fixture all count 1); it calls incrementPrintingAt once at counts 1/1/1 (result incremented, no copy-limit assertion), asserts only removed.sections[0]?.entries length 2 for removePrintingAt without checking which entry remains or first-row preservation, and tests decrement prune only for a one-row section, not removePrintingAt prune. Existing copy-limit tests call only addPrinting/incrementPrinting. builder-components.test.tsx lines 547-569 tests only changed resetSignal; spec line 44 also requires without signal change same value keeps Custom active (existing Harness test does not rerender identical props explicitly). Component duplicate test lines 167-204 uses padded vs unpadded SCR 058/58 refs, not duplicate identical raw refs. A regression removing incrementPrintingAt copy-limit guard or mutating the wrong entry in removePrintingAt still passes the named tests. Found by behavior B2 (96), tests T2 (93).",
+      "location": "packages/logic/src/deck-builder/decklist.test.ts:123-168; packages/logic/src/deck-builder/decklist.ts:164-177,192-198; apps/web/app/features/workshop/builder/builder-components.test.tsx:167-204,547-600"
+    },
+    {
+      "id": "R5-F3",
+      "severity": "medium",
+      "summary": "Disposition: fix. The active review-3 spec was promoted to status active without a passing challenge/checker report; its latest challenge round 3 is fail/escalate at confidence 72 with CH11-CH13 open, and the post-round-3 amendment has no fresh pass/proceed report.",
+      "evidence": "docs/reports contains only challenge-artifact-spec-2026-12-24-deck-builder-review-3-round-1.report.json (partial/revise, 72), round-2 (partial/revise, 76), and round-3 (fail/escalate, 72, challenge-round-cap with CH11-CH13). Commit 304bfd3f amended docs/specs/2026-12-24-deck-builder-review-3.md to address CH11-CH13, but no round-4 report exists. Commit bd4b92d1 set review-2 status superseded and review-3 status active, while spec line 73 says activation follows passing challenge. Review prerequisites require spec checker pass with recommendation proceed and confidence at or above 80 with no missing audits; that prerequisite is unmet. Found by behavior B3 (97).",
+      "location": "docs/specs/2026-12-24-deck-builder-review-3.md:3,73; docs/reports/challenge-artifact-spec-2026-12-24-deck-builder-review-3-round-3.report.json"
+    },
+    {
+      "id": "R5-F4",
+      "severity": "low",
+      "summary": "Disposition: advisory. Copy-limit accounting is case-sensitive, so pasted card names with non-canonical casing can bypass the 4-copy cap and hide readiness copy violations.",
+      "evidence": "packages/logic/src/deck-builder/decklist.ts copyCountForName (lines 65-73) compares entry.name === name without trim/lowercase, while isBasicEnergyName normalizes casing and parseCardLine preserves entered name casing (parser.ts:127-139). deckReadiness groups countsByName by raw entry.name, so 'ultra ball' x4 plus builder-added 'Ultra Ball' x4 bypasses addPrinting cap (line 37) and yields no copyViolation; BuilderResultList/BuilderDecklist limit checks use copyCountForName. Fix direction: normalize card-name comparison (trim/lowercase) in copy accounting/readiness/limit checks or normalize pasted names on import, with mixed-case tests. Confidence 80; real behavior verified, low impact and outside the narrow authorized R4-F3/F4/F5/F6 fix scope, so advisory follow-up rather than a round blocker. Found by security S1 (80).",
+      "location": "packages/logic/src/deck-builder/decklist.ts:35-38,64-78,84-103,164-177; apps/web/app/features/workshop/builder/BuilderResultList.tsx:73-75; apps/web/app/features/workshop/builder/BuilderDecklist.tsx:87-88"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Human authorization recorded at spec review-3 line 16 authorizes a narrow code-fix round for R4-F4, R4-F3, R4-F5, R4-F6 with R4-F1/R4-F2 coverage gaps tracked separately. R4-F1/R4-F2 deferral is documented at spec lines 75-77 and implement report coverage-followup partial and was accepted without blocking.",
+      "impact": "medium",
+      "validation": "The deferral text does not cover the route component tests explicitly required under R4-F3/R4-F5, so R5-F1 stands. A human should confirm whether route component tests are also deferred or must land before release."
+    },
+    {
+      "text": "Plan round-6 pass/90 remains valid, but active spec review-3 has no passing challenge report. Its round-3 fail/escalate at confidence 72 is still the latest checker evidence despite the post-round-3 spec amendment and activation in bd4b92d1.",
+      "impact": "medium",
+      "validation": "Run a fresh spec challenge on the amended review-3 spec (or record explicit human waiver of the challenge prerequisite) before treating review-3 as approved evidence."
+    },
+    {
+      "text": "R4-F4, R4-F3, R4-F5, and R4-F6 are fixed in code and verified by source inspection plus green unit suites; route-level branches are not executed by tests. Round 5 is the fifth failed review round and exceeds the fix-and-check cap of 3 already hit in round 3.",
+      "impact": "high",
+      "validation": "Human must decide whether to authorize route test implementation, spec challenge, and advisory copy-casing follow-up, or accept documented risks; skill requires fail/escalate with humanReview.required true."
+    }
+  ],
+  "openQuestions": [
+    "Should the amended review-3 spec get a fresh spec challenge pass, or does the human record an explicit waiver of the failed round-3 challenge prerequisite before active use (R5-F3)?",
+    "Should the missing route component file and route-level R4-F3/R4-F5 assertions (R5-F1) be implemented now, or explicitly folded into the R4-F1 follow-up with human approval?",
+    "Should the case-sensitive pasted-name copy accounting defect (R5-F4) be fixed now or captured as a separate follow-up?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Four fresh-context lens reports (7 raw findings) plus judge source verification at HEAD bd4b92d1 and rerun lint/typecheck/full tests/coverage. Verified: R4-F4 indexed helpers and unfiltered section indexing; R4-F3 planDiscardDuringSave wiring and disabled Discard; R4-F5 resetSignal controlled reset and route increments; R4-F6 raw open-ruleset emit with server normalization; R4-F1/R4-F2 documented deferral. Missing evidence: mandated workshop-deck-route-component.test.tsx and route assertions (R5-F1), named logic/component test cases (R5-F2), passing spec challenge report for active review-3 (R5-F3), content Playwright project against real dev Firestore not run, Workshop E2E 13 passed recorded from implement report and not rerun by judge. What would raise confidence: add the mandated route tests and named cases, run fresh spec challenge pass, rerun full unit/coverage/E2E including content project, and address or explicitly defer R5-F4.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Fix-loop cap exceeded: round 5 is the fifth failed review round (rounds 1-5 fail; cap is 3 and was escalated in rounds 3 and 4).",
+      "Spec checker prerequisite failed: active review-3 spec was promoted to active without a passing challenge/proceed report at or above confidence 80; latest checker is round 3 fail/escalate at 72 with amended spec never re-checked.",
+      "R5-F1 (medium, fix): mandated route component test file and R4-F3/R4-F5 route assertions are absent, leaving route guard/reset wiring unprotected.",
+      "R5-F2 (low, fix): named round-4 logic/component test cases are incomplete (indexed copy-limit, differing-count duplicate rows, exact remove/prune assertions, unchanged-signal Custom-active, identical raw-ref component fixture).",
+      "R5-F4 (low, advisory): case-sensitive pasted-name copy accounting can bypass the 4-copy cap and hide readiness violations.",
+      "Missing audits (2): content Playwright project against real dev Firestore not run; no passing spec challenge report for active review-3."
+    ]
+  },
+  "metrics": {
+    "review.round": 5,
+    "review.lenses": 4,
+    "review.findings_reported": 7,
+    "review.findings_accepted": 4,
+    "review.findings_rejected": 0,
+    "review.confidence": 88,
+    "review.audits_missing": 2,
+    "review.escalations": 1
+  }
+}

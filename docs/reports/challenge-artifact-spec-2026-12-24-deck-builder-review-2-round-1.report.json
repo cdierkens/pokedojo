@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "docs/specs/2026-12-24-deck-builder-review-2.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "The revision traces every R3-F1..R3-F8 disposition in docs/reports/review-change-125-round-3.report.json and keeps the active plan docs/plans/2026-12-23-deck-builder.md (round-6 pass/90) in force: the fixes touch only the builder route, DeckMetadataFields, BuilderSearchPanel, standard-card-pool, and tests already in the plan slices. Ticket #125 is OPEN and its done criteria are unchanged. No plan scope is dropped."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, scope, or behavior decision is introduced. R3-F1..R3-F8 are defect and test-fidelity fixes already dispositioned as fix in the round-3 review; R3-F5 round-trip equality matches the pinned save baseline comparison and draft.ts isDeckDraftDirty; R3-F6 pendingTab -> pendingDiscardTab navigation uses the existing route effect at toolbelt.workshop.$deckId._index.tsx:452-459; R3-F7 typed failure instead of interrupt cause implements the review's interruption fix direction. The remaining gaps below are mechanical/touchpoint/test clarity, not hidden product choices."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "fail",
+      "evidence": "Cited production components exist at HEAD 4ccf6c7a (DeckMetadataFields.tsx, route toolbelt.workshop.$deckId._index.tsx, BuilderSearchPanel.tsx, standard-card-pool.ts, builder-components.test.tsx, workshop.spec.ts) and the prior spec keeps its touchpoint list in force. Fail on CH1 (R3-F1 reset rule does not name the seam distinguishing own emit from external value change, nor the external null/empty transition at route discardAndContinue :476-487 -> controlled value :659-667), CH2 (R3-F2 adds route component tests with no test file path and no harness seam for the route hooks), and CH3 (R3-F2 requires flag-gated back-to-Standard reparse in Playwright E2E even though feature-flags.server.ts isDevContext forces the flag on for localhost/dev)."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "fail",
+      "evidence": "Pinned shapes that verify cleanly: R3-F4 pendingSaveRef nulling matches the saveCompleting predicate at route :326-336 and completion effect :366-416; R3-F5 both-sides toDecklist(parseDecklist(serializeDecklist(...))) matches the prune-empty-section behavior in serialize.ts and the existing savedBaseline canonicalization in draft.ts; R3-F8 condition uses parseDecklist's computedTotal field (parser.ts:110-116). Fail on CH1 (controlled Custom reset trigger is not a mechanical predicate: 'external' is undefined and external null/empty resets are excluded) and CH4 (R3-F7 error shape is left as 'FirestoreConnectionError/retryable pool error' without pinning a concrete error tag/constructor within StandardCardPoolService's CardSearchQueryError | RepositoryError union)."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Most R3 test bullets name concrete scenarios (builder-components lifecycle/materialized/filter cases, route component scenarios, E2E additions, Firestore mock/listStandard/token fixtures, singleton identity, interruption). Fail on CH1 (no test for external in-options reset while Custom is active, no test for typing an in-options label inside Custom without resetting, no external-null reset case), CH2 (route component scenarios hinge on deterministic in-flight action/revalidation timing but no harness seam is stated), CH3 (workshop E2E flag-gated reparse is infeasible under current isDevContext), CH4 (interruption test does not assert the waiter failure tag or non-interrupted failure/defect waiter propagation), CH5 (R3-F4 save-failure clearing branch has no test), and CH6 (R3-F6 Track-during-save test says only 'closes on clean completion' and does not pin pendingDiscardTab navigation or edited-during-flight no-navigation; discardAndContinue pendingContinueRef clearing is untested)."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Commands at lines 74-79 exist in the repo and were verified by the prior spec challenge: pnpm --filter @pokedojo/logic test, pnpm --filter @pokedojo/db test, pnpm --filter web test, bash scripts/with-firebase-emulators.sh pnpm --filter web test:e2e --project=workshop tests/e2e/workshop.spec.ts --workers=1, pnpm lint && pnpm typecheck && pnpm test, pnpm --filter web test:coverage. Expected outcomes are carried by the delta tests and R3 bullets, except the infeasible E2E case counted under CH3."
+    },
+    {
+      "id": "spec-docs",
+      "status": "fail",
+      "evidence": "Rollback and stop points are present (lines 81-84). Fail on CH7: the new spec supersedes docs/specs/2026-12-23-deck-builder-review-1.md (frontmatter line 5) but has no docs/status delta stating that review-1 becomes status: superseded (frontmatter only) after this revision passes; the prior spec's docs line only names the original spec, which is already superseded. Review-1 currently remains status: active, leaving two active review specs after approval."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "All deltas are confined to R3-F1..R3-F8 code and test fixes in existing builder/pool files. No new user-facing behavior, routes, data migration, or schema change is added. R3-F1..R3-F8 test additions mirror the review's named gaps, including disabled fallback non-empty edits, route-level state-machine coverage, and pool/singleton fidelity. The E2E flag case is an infeasible test placement, not smuggled scope."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps is 'None' (line 88). No product decision is hidden; the remaining omissions are defective mechanics/test seams counted under CH1-CH7, and stop points at line 84 route controlled Custom and router harness blockers back to planning if encountered."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter status: draft, date: 2026-12-24, Supersedes pointer to review-1 (lines 1-6). HEAD 4ccf6c7a added only this spec (docs commit) after the round-3 report; no dated record was rewritten. No prior challenge report exists for key 2026-12-24-deck-builder-review-2, so this is round 1."
+    }
+  ],
+  "findings": [
+    {
+      "id": "CH1",
+      "severity": "medium",
+      "summary": "R3-F1's reset rule is not mechanical and misses external null/empty resets. Line 23 says reset controlled Custom mode only when the ruleset (id/label) changes or when an 'external non-empty value' switches to an in-options format while Custom active, but the component has no defined way to tell an external prop change from its own emitted value echoed by the parent. Two concrete failures: (1) typing a custom value that happens to equal an in-options label would satisfy a naive 'value switched to in-options' check and hide the input mid-edit unless the last emitted value is tracked; (2) an external parent reset to null/empty (Discard/reseed via route discardAndContinue setting draft.format back to a saved null while DeckMetadataFields remains mounted with controlled value from draft) is explicitly excluded from reset, leaving active Custom showing stale internalCustomFormat and able to re-emit it on the next ruleset/open-ruleset edit. Fix direction: specify a lastEmittedFormat ref (set in emit, compared on render) so Custom resets only when incoming value differs from the last emit and either the ruleset key changed, the incoming value is empty/null, or the incoming value is in-options; add tests for external in-options reset, external null reset after Discard, and typing an in-options label inside Custom without reset.",
+      "evidence": "Spec lines 23-27; DeckMetadataFields.tsx:100,119-146,186-224 (controlledCustomActive, controlledKey includes format, changeFormat/changeRuleset handlers); route :476-487 discardAndContinue resets draft to baseline; route :659-667 supplies value from draft; no last-emit tracking exists.",
+      "location": "docs/specs/2026-12-24-deck-builder-review-2.md:21-27"
+    },
+    {
+      "id": "CH2",
+      "severity": "medium",
+      "summary": "R3-F2's route component test plan has no file path or deterministic harness seam. The route component depends on useLoaderData/useSearchParams/useFetcher/useBlocker/useWorkspaceSession/useNotify/WorkspaceGate and the scenarios that matter depend on exact timing between an in-flight saveFetcher action, loader revalidation, and completion effect (edits during in-flight save + loader reseed, pendingSaveRef cleared so a later loader reseed applies, Cancel/Save-and-continue, Track clicked during save). Existing workshop-deck-route.test.ts imports only loader, and the spec's 'mocked fetchers/route context' does not say whether to render a memory router with a controllable loader/action and call router.revalidate(), or mock react-router hooks, nor which auth/feature/notify modules to mock. The stop point at line 84 ('if route component tests require a router harness outside apps/web test patterns') acknowledges this risk without resolving it, leaving the implementer to design the harness and test file. Fix direction: name the new route component test file, define the data-router harness (route path/params, synthetic loader data, controllable action promise, revalidate trigger, mocked useWorkspaceSession/WorkspaceGate/useNotify/feature flags), and pin how each race scenario is driven.",
+      "evidence": "Spec line 32 and line 84; route imports and hooks at toolbelt.workshop.$deckId._index.tsx:27,54-58,214,316-341,366-416,471-487,526-540; workshop-deck-route.test.ts imports only loader and mocks feature-flags.server/db/identity at lines 1-82.",
+      "location": "docs/specs/2026-12-24-deck-builder-review-2.md:29-34,81-84"
+    },
+    {
+      "id": "CH3",
+      "severity": "medium",
+      "summary": "R3-F2 requires a Playwright E2E case 'back-to-Standard reparses gated on flag' in workshop.spec.ts, which cannot be exercised by the workshop E2E setup as written. feature-flags.server.ts isDevContext returns true for localhost requests and NODE_ENV=development before consulting OpenFeature, and the Playwright config launches pnpm run dev with baseURL http://localhost:5173; isEnabled therefore always returns true regardless of provider variants. There is no E2E flag-override hook or production-build config in the spec. Accepting this bullet forces either an unimplementable/fake E2E or an unplanned test-only bypass seam. Fix direction: move the flag-off reparse assertion to route component tests that mock ~/lib/feature-flags.server (the existing pattern in workshop-deck-route.test.ts), or explicitly specify a test-only flag mechanism and accept the scope change; remove the contradicting E2E bullet.",
+      "evidence": "Spec line 34; apps/web/app/lib/feature-flags.server.ts:23-36 (isDevContext localhost/development -> true; isEnabled short-circuits true); apps/web/playwright.config.ts:26,31-33 (localhost:5173, pnpm run dev); existing flag-off unit pattern in workshop-deck-route.test.ts:24-26,137-144.",
+      "location": "docs/specs/2026-12-24-deck-builder-review-2.md:34"
+    },
+    {
+      "id": "CH4",
+      "severity": "low",
+      "summary": "R3-F7 leaves the waiter failure type ambiguous and the interruption test does not pin it. Line 58 says complete the Deferred with a typed failure ('FirestoreConnectionError/retryable pool error') without choosing a concrete tag/constructor or operation/cause, while StandardCardPoolService's error union is CardSearchQueryError | RepositoryError and FirestoreConnectionError is a concrete class requiring (operation, cause). Line 40's test only says waiters complete 'without unhandled interruption and later gets retry'; it does not assert that a concurrent waiter's Fiber.await is a Failure with the chosen typed tag rather than an interrupt cause, nor that a non-interrupted typed failure or defect still propagates identically to waiters. Fix direction: pin one error (for example new FirestoreConnectionError('standardCardPool.get', new Error('Pool load interrupted'))) and test: interrupt leader while waiter awaits -> waiter fails with that exact tag (not Interrupted), inFlight entry deleted, later get reloads; plus failure/defect leader cases assert waiters receive the same failure/defect.",
+      "evidence": "Spec lines 40,58; packages/db/src/queries/standard-card-pool.ts:52-55,101-121 (inFlight Deferred type and Deferred.done(deferred, exit)); packages/db/src/queries/errors.ts:10-18 (FirestoreConnectionError constructor); packages/db/src/queries/card-search.ts:111 (CardSearchQueryError union); standard-card-pool.test.ts:146-250 failure/defect tests do not cover waiters or interruption.",
+      "location": "docs/specs/2026-12-24-deck-builder-review-2.md:40,56-58"
+    },
+    {
+      "id": "CH5",
+      "severity": "low",
+      "summary": "R3-F4 requires clearing pendingSaveRef on save failure as well as completion, but no listed test covers the save-failure branch. The route test bullet pins only 'pendingSaveRef cleared after save so later loader reseed applies', which exercises ok:true completion; if the failure branch at route :412-414 forgets pendingSaveRef.current = null, saveCompleting would remain true after a failed save because saveFetcher.data is ok:false (predicate requires ok:true so maybe not stuck, but pendingSaveRef remains populated and could affect a later save completion or ref state), and later loader reseeds would be skipped only if saveCompleting logic changes. Add a route test: submit save, resolve action with {ok:false, error,...}, then trigger a loader revalidation/reseed and assert it applies and the next save starts from a fresh snapshot.",
+      "evidence": "Spec line 44 (clear on completion and on failure); route :326-336 saveCompleting predicate, :366-416 effect with failure branch :412-414; spec line 32 test list has only success-path pendingSaveRef test.",
+      "location": "docs/specs/2026-12-24-deck-builder-review-2.md:32,42-44"
+    },
+    {
+      "id": "CH6",
+      "severity": "low",
+      "summary": "R3-F6's race assertions are under-pinned in the route test list. Line 53 requires clean completion with a pending unsaved-tab dialog and no explicit Save-and-continue to clear pendingTab and schedule navigation via pendingDiscardTab, but line 32 only says 'Track clicked during in-flight save closes on clean completion', which is satisfiable by merely closing the dialog without navigating to ?tab=track; line 52 requires discardAndContinue to clear pendingContinueRef, but no test exercises Discard during an in-flight Save-and-continue; line 54's edited-during-flight completion does not pin URL stays on Build and draft remains dirty. Fix direction: extend the route test bullets to assert dialog closed and ?tab=track navigation after clean completion, discard-during-save does not later navigate, and edited-during-flight stays on Build with Unsaved changes and a subsequent loader revalidation not overwriting edits.",
+      "evidence": "Spec lines 52-54 versus test line 32; route :452-459 pendingDiscardTab effect, :471-487 closeUnsaved/discardAndContinue, :526-547 continueAfterSave, :398-410 completion branches.",
+      "location": "docs/specs/2026-12-24-deck-builder-review-2.md:32,50-54"
+    },
+    {
+      "id": "CH7",
+      "severity": "low",
+      "summary": "The revision has no docs/status delta for superseding the prior active review-1 spec. Line 5 says it supersedes docs/specs/2026-12-23-deck-builder-review-1.md, and line 17 keeps prior spec text in force, but the prior spec's docs section only instructs setting the original spec to superseded (already done); review-1 remains status: active. After this revision passes and is approved, two active specs for the same work remain. Add a Docs and generated updates line: set review-1 status to superseded (frontmatter only) after pass/approval; docs/INDEX needs no further change unless the active spec pointer is intended to move.",
+      "evidence": "Spec lines 5,17,81-88 (no docs section); docs/specs/2026-12-23-deck-builder-review-1.md:3,134-137 (status active; docs line names only original spec); docs/specs/2026-12-23-deck-builder.md:3 status superseded; docs/INDEX.md:62,153 already point to original spec.",
+      "location": "docs/specs/2026-12-24-deck-builder-review-2.md:1-6,81-88"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Everything in docs/specs/2026-12-23-deck-builder-review-1.md stays in force except the deltas in this revision, including original spec tests 1-25 and touchpoint lists; only the deltas were checked for mechanical gaps.",
+      "impact": "medium",
+      "validation": "Re-read after revision to ensure new delta clauses replacing prior behavior (especially F1/F2/F4/F5/F6/F8) do not silently contradict prior tests."
+    },
+    {
+      "text": "Static inspection at HEAD 4ccf6c7a found no behavior change beyond the review dispositions; the R3-F7 error choice and route harness design are implementation decisions that should be pinned before implement-ticket.",
+      "impact": "medium",
+      "validation": "Fresh spec challenge after producer revises CH1-CH7, before human approval and implementation."
+    }
+  ],
+  "openQuestions": [
+    "For R3-F7, should the pool interruption waiter failure be FirestoreConnectionError (which operation string and cause) or another existing retryable error in CardSearchQueryError | RepositoryError?",
+    "For the flag-off reparse case, should it move to route component tests with a mocked feature-flags.server or be supported by an explicit test-only flag override in the workshop E2E environment?",
+    "Where should route component tests live and which modules are acceptable to mock (useWorkspaceSession, WorkspaceGate, useNotify, feature-flags.server) so the harness stays within apps/web test patterns?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context round 1 read the revision, prior review-1 spec, original spec, active plan, round-3 review report, ticket #125 metadata, and code at every cited touchpoint at HEAD 4ccf6c7a (DeckMetadataFields, build route, BuilderSearchPanel, standard-card-pool, card-search-firestore test mock, builder component/route tests, workshop E2E, feature flags, Playwright config, parser/serialize/equality/draft). Verified: all R3-F1..R3-F8 findings have a disposition in the revision and all cited files exist. Gaps: CH1 reset semantics/tests, CH2 route harness/test file, CH3 infeasible flag E2E, CH4 typed error pin, CH5 failure-branch test, CH6 race assertions, CH7 supersede status. No runtime code was executed and no Playwright/browser harness was built to empirically confirm the R3-F2 route component harness, hence medium uncertainty. What would raise confidence: pin the reset predicate and error type, name and specify the route test harness, move or reseam the flag-off E2E case, add the missing failure/race assertions and review-1 status update, then re-run this spec challenge in a fresh context.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Verdict is revise (partial/revise) at confidence 74, below the 80 pass threshold, with three medium findings (CH1-CH3) that need a fresh spec revision and re-check before implement-ticket.",
+      "CH2 requires a human-approved route component test harness decision and CH3 requires deciding whether the flag-off E2E moves to a mocked component test or adds a test-only flag seam."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 74,
+    "challenge.findings_total": 7,
+    "challenge.risks_open": 7,
+    "challenge.audits_missing": 0
+  }
+}

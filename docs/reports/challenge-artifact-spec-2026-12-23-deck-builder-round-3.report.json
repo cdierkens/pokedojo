@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "f6ff2c6f69520038a152cf061b8243ec2414869c",
+  "subject": "docs/specs/2026-12-23-deck-builder.md",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "fail",
+      "evidence": "Round-2 findings S2-F1 through S2-F5 are resolved in the revised spec: StandardCardPoolLive now provides FirestoreClientLive (line 78), CardBuilderSearchLive has module-level cachedBuilderSearch memoization (line 93), addPrinting checks the copy cap before match/increment with >= 4 and removed not-found (line 45), derivePrintingIdentity defines the 'Pokémon' default and both search mappings pass sectionForCategory(card.category) ?? 'Pokémon' (lines 36, 82, 90), BuilderSearchPanel/BuilderResultList carry draftDecklist for the Add cap (lines 108, 110), and filter changes stage state for the next explicit submit (lines 108, 192). Main plan slices still trace. Remaining plan-fit defects: S3-F1 (Function materialized state on a changed query contradicts accepted T4 T3 in 2026-09-27-card-search-text-authoritative-facets.md and plan lines 239/279) and S3-F2 (empty-section pruning/dirty baseline against plan lines 54, 80 and decklistsEqual)."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No unresolved alternatives remain from round 1; behavior choices are stated (sectionForCategory null/unaddable, reg param/labels, non-standard ruleset invalid, Cards mode ignores p*/m/t/v, explicit-submit-only, exact-match empty text false). Remaining findings are contract omissions against accepted T4/plan or current code, recorded under shapes/touchpoints/tests rather than open product choices."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "fail",
+      "evidence": "All named files and exports were re-verified against bc081347: packages/logic decklist parser/serializer/equality/types, card-function types/facets/precedence, card-search/card-search-firestore, card-function-search-live, card-function-queries/listAll, ruleset/ruleset normalizeRulesetRef, ruleset RULESET_RULES/isLegalPrinting, set-catalog SET_BY_TCGDEX_ID/SetCatalogEntry, db index, apps/web facet-params/facet-chips, DeckMetadataFields, DeckList clipboard helper, workshop deck/game routes, feature flags isEnabled/requireFlag, UI primitives (Tabs, Dialog, ConfirmDialog, Field, Input, Textarea, Button, Badge, Callout, EmptyState, Skeleton, CardFace, ToggleChipGroup, RangeInput, Checkbox), accepted specs, and verification scripts. Two touchpoint gaps remain: BuilderResultList Add availability omits null sectionType/unknown category while addPrinting rejects it as unaddable (S3-F4); decrementPrinting/removePrinting do not state empty-section pruning although decklistsEqual treats an empty section as different from an absent one (S3-F2)."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "fail",
+      "evidence": "Round-2 shape fixes verified: addPrinting cap order and AddPrintingOutcome, PrintCharacter sectionType default and caller mapping, BuilderResultList draftDecklist data flow, textFacetsParams string codec, DeckMetadataValue/normalizeRulesetRef, layer wiring, and explicit-submit wording. Remaining shape defects: materialized Function state is undefined for a changed query text and for repeated materialized responses whose payload omits parsedTilt/parsedFreeTextForVector (S3-F1); dirty state depends on decklistsEqual but helper section-removal semantics are unstated (S3-F2); comparePrintingResults has untyped a/b parameters and BuilderCardInput lists setReleaseDate/entries not on CardSearchResult and omits docId used as the tie-breaker (S3-F5)."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Tests remain numbered with failure paths and cover all slices. Gaps: no test for editing q after a materialized Function response (must drop m/p*/t/v and re-parse) or for a second consecutive filter-change submit retaining parsed t/v (S3-F1); no test that add-then-remove of a card whose section was absent returns the draft to a clean baseline (S3-F2); test 13's shared-layer test names CardFunctionSearchLive + CardBuilderSearchLive with fake call counters, but those Live layers self-provide FirestoreClientLive and live parser/Vertex/embedding layers, so unit injection is not possible without module mocks or the internal seams (S3-F3); test 19 does not cover unknown/null category Add disabling (S3-F4)."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Verification commands all exist and match package scripts and CI: @pokedojo/logic test, @pokedojo/db test, web test, bash scripts/with-firebase-emulators.sh pnpm --filter web test:e2e --project=workshop (CI ci.yml:135 uses the same command; playwright workshop project testMatch workshop|tracker-sync), web test:coverage (ci.yml:67), root lint/typecheck/test; manual QA matches ticket #125. No missing command."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "docs/INDEX.md has the Deck Workshop feature row at line 62 and Technical Specs table at 128; accepted specs 2026-08-18, 2026-08-25, 2026-09-18, and 2026-09-27 exist; additive notes without rewriting accepted bodies, unchanged precedence authority, plan active until release, no generated catalog/set-catalog run, rollback and stop points at lines 219-231 all stand. No current-state doc contradiction found."
+    },
+    {
+      "id": "spec-scope",
+      "status": "fail",
+      "evidence": "Scope boundaries against the plan are clear (Standard-only builder, no new page route, no storage migration, additive shared search changes). Mechanical scope remains unclear in the remaining findings: Function materialized-state lifecycle on q changes and repeated filter submits (S3-F1), empty-section behavior for dirty baseline (S3-F2), fake-counter shared-layer test seam (S3-F3), unknown-category Add disabled state (S3-F4), and comparator/BuilderCardInput shape (S3-F5)."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "fail",
+      "evidence": "Open gaps still says 'None' at line 235 while the mechanical gaps above remain unsettled: changed-q materialized state and retained parsed t/v (S3-F1), empty-section pruning vs decklistsEqual (S3-F2), shared-layer test seam (S3-F3), null-section Add behavior (S3-F4), comparator/input shape (S3-F5). These should be settled in the spec or explicitly routed back before implementation."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "docs/specs/2026-12-23-deck-builder.md has frontmatter title, status: draft, date: 2026-12-23; plan docs/plans/2026-12-23-deck-builder.md remains status: active and plan challenge round 6 passed at confidence 90. This is a new round-3 report at the new path; no spec, plan, tracker, code, docs, or earlier report was edited."
+    }
+  ],
+  "findings": [
+    {
+      "id": "S3-F1",
+      "severity": "medium",
+      "summary": "Function mode's materialized-state contract is scoped to any active Function query and assumes parsed t/v are available from the last response, so changing the query text or submitting a second filter change can reuse stale state or drop parsed state. Location: spec lines 108, 192. Trigger 1: user runs a Function query, edits q, and submits; line 108 says the next submit while a Function query is active includes m=1, p*, t, v from the last response, which suppresses parsing of the new text and reuses old facets/tilt/vector, contradicting accepted T4 T3 ('a new query must re-parse') and plan lines 239/279. Trigger 2: user changes one non-shadowed filter, submits (materialized response), then changes another filter and submits; CardFunctionSearch ignores parsed state when facetsMaterialized is true and returns no parsedTilt/parsedFreeTextForVector, so if the client updates from 'the last response' it loses t/v and the next submit either omits them or sends none, degrading to tilt none and unstripped vector text. Consequence: wrong filters/ranking or a Gemini re-parse contrary to T3, and test 20 only covers one filter change after initial parse. Fix direction: state materialized state is sent only when q is unchanged from the query that produced the parsed response; editing q clears parsed local state and omits m/p*/t/v so the parser runs; keep the last parsed tilt/vector locally until q changes or Clear search (or echo them on materialized responses); add tests for changed-q re-parse and two consecutive filter-change submits preserving m/p*/t/v with no parser call."
+      ,
+      "evidence": "docs/specs/2026-12-23-deck-builder.md:108,192; docs/specs/2026-09-27-card-search-text-authoritative-facets.md T3 (line 42: new text search drops m, t, v; m=1 suppresses Gemini so a new query must re-parse); docs/plans/2026-12-23-deck-builder.md:63,239,279; packages/db/src/queries/card-function-search-live.ts:216-234,348-353 (parsed stays null when materialized, response omits parsed fields); apps/web/app/routes/toolbelt.card-search.tsx:166-170,188-190 (new query drops hidden p/m/t/v fields); packages/db/src/queries/card-builder-search.ts planned delegation at spec 91.",
+      "location": "docs/specs/2026-12-23-deck-builder.md lines 108, 192"
+    },
+    {
+      "id": "S3-F2",
+      "severity": "medium",
+      "summary": "decrementPrinting/removePrinting do not define empty-section pruning, and the dirty predicate compares decklistsEqual, which treats an empty section as unequal to an absent section. Location: spec lines 47, 107. Trigger: a seeded deck lacks a section (for example a Trainer-only list with no Energy section); user adds a card into that section via addPrinting, then removes it with decrementPrinting/removePrinting while leaving a { type, entries: [] } section if helpers do not prune. Consequence: draft is reported dirty (and navigation/tab guards prompt) even though serializeDecklist produces the identical saved text and saveDeck creates no new version, and no test covers add-then-remove returning to a clean baseline. Fix direction: state that decrementPrinting/removePrinting drop a section when its last entry is removed (and addPrinting creates sections in canonical order), or define dirty baseline comparison over the serialized/round-tripped decklist; add logic/draft test for add-then-remove of a card in a previously absent section returning isDeckDraftDirty false and no new version."
+      ,
+      "evidence": "docs/specs/2026-12-23-deck-builder.md:47,107,176,190; packages/logic/src/decklist/equality.ts:3-21 (canonical includes every section key, empty sections differ from absent); packages/types/src/decklist.ts:17-25; packages/logic/src/decklist/serialize.ts:27-39 (empty sections omitted); apps/web/app/features/workshop/mutations.ts:249-255 (round-tripped comparison); docs/specs/2026-12-23-deck-builder.md test 4/18.",
+      "location": "docs/specs/2026-12-23-deck-builder.md lines 47, 107"
+    },
+    {
+      "id": "S3-F3",
+      "severity": "low",
+      "summary": "Test 13's shared-layer test is written against the fully wired CardFunctionSearchLive and CardBuilderSearchLive with fake call counters, but those Live layers self-provide FirestoreClientLive and live parser/Vertex/embedding layers, so a unit test cannot inject fakes without module mocking. Location: spec lines 185, 78-93. Trigger: implementing the shared-layer test with a counting fake CardSearch; CardFunctionSearchLive pipes StandardCardPoolLive (which pipes CardSearchLayer/CardRepositoryLayer/FirestoreClientLive), CardFunctionQueriesLayer, EmbeddingIndexLive, CardFunctionQueryParserLive, VertexAiLive, and FirestoreClientLive, and the Live layers have RIn = never, so external fake layers are ignored. Consequence: test either hits real Firestore/needs emulator and credentials or has to be rewritten with internal seams/vitest module mocks, causing rework and weak coverage of the module singleton. Fix direction: specify the shared-load test through CardFunctionSearchLayer + CardBuilderSearchLayer (internal seams) provided with one fake StandardCardPool built from makeStandardCardPool with counting fakes, and add a separate module-singleton test for makeCachedStandardCardPool/resetStandardPoolCacheForTests across repeated Layer.build/provides; keep the type-level Live assertions."
+      ,
+      "evidence": "docs/specs/2026-12-23-deck-builder.md:78-93,185; packages/db/src/queries/card-function-search-live.ts:415-453 (module cachedSearch, self-contained Live); packages/db/src/queries/card-search-firestore.ts:310-317, card-repository-firestore.ts:381-391 (require FirestoreClient); packages/db/src/firestore-client.ts FirestoreClientLive uses getDb; packages/db/src/queries/card-function-search-live.test.ts:400-433 (existing memoization test uses internal CardFunctionSearchLayer with fake layers; Live test is type-only).",
+      "location": "docs/specs/2026-12-23-deck-builder.md line 185"
+    },
+    {
+      "id": "S3-F4",
+      "severity": "low",
+      "summary": "BuilderResultList Add availability omits unknown/null category even though sectionForCategory returns null for it and addPrinting rejects null sectionType as unaddable. Location: spec lines 42, 45, 110, 191. Trigger: a pool card with category null/unknown but an otherwise addable printing (derivePrintingIdentity uses the 'Pokémon' fixture so printing.addable is true) renders Add enabled; clicking calls onAdd, addPrinting returns unaddable, and the UI does nothing with no reason. Consequence: enabled Add button silently no-ops for malformed-category cards and test 19 only disables PR-SW/null-ref rows. Fix direction: include sectionForCategory(result.category) === null in the Add disabled predicate with an explicit reason (or fold section eligibility into derivePrintingIdentity/printing.addable), and add a component test for the disabled state."
+      ,
+      "evidence": "docs/specs/2026-12-23-deck-builder.md:42,45,110,191; packages/db/src/queries/card-search.ts:99 category is null|string; packages/logic/src/card-function/facets.ts:13-29 category nullable.",
+      "location": "docs/specs/2026-12-23-deck-builder.md lines 42, 45, 110"
+    },
+    {
+      "id": "S3-F5",
+      "severity": "low",
+      "summary": "The printing comparator and BuilderCardInput shapes are incomplete against CardSearchResult: comparePrintingResults(a, b, ...) has no parameter types, and BuilderCardInput lists setReleaseDate and entries (not on CardSearchResult) and omits docId used as the final tie-breaker. Location: spec lines 40, 52, 90, 178. Trigger: implementing literal-search.ts and CardBuilderSearch Cards mode; CardSearchResult has no setReleaseDate or entries, entries come from CardFunctionQueries.listAll, setReleaseDate comes from setReleaseDateForSetId, and docId is card.docId/cardId. Consequence: implementer must choose whether the comparator takes BuilderCardInput (missing docId) or CardFunctionResult (uses cardId/printing.setReleaseDate), and must infer BuilderCardInput assembly, risking mismatched Cards/Function sorting and test fixtures. Fix direction: define the comparator input type explicitly and state how Cards mode builds BuilderCardInput from CardSearchResult + entries map + setReleaseDateForSetId, including the docId/cardId field used by the tie-breaker."
+      ,
+      "evidence": "docs/specs/2026-12-23-deck-builder.md:40,52,90,178; packages/db/src/queries/card-search.ts:96-123 CardSearchResult fields; packages/db/src/queries/card-function-search-live.ts:148-155,291-327 entries join, toCardFace, cardId; packages/logic/src/set-catalog/lookup.ts SET_BY_TCGDEX_ID.",
+      "location": "docs/specs/2026-12-23-deck-builder.md lines 40, 52"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Round-2 findings S2-F1 through S2-F5 were each compared to the revised spec and repo; all five are resolved for the reasons in the checks evidence. Remaining findings are new round-3 defects S3-F1 through S3-F5.",
+      "impact": "medium",
+      "validation": "Fresh-context check of the revised spec; no producer defense was accepted as evidence."
+    },
+    {
+      "text": "Local checkout HEAD is bc081347; the approved plan is untracked status: active with plan challenge round 6 passed at confidence 90; ticket #125 is open and matches the plan. No implementation code exists for this spec, so unit/E2E suites were not run in this challenge.",
+      "impact": "low",
+      "validation": "Re-run checks after the spec is revised or before implementation."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context spec round 3 read the full spec, active plan, ticket #125 via gh, round-1 and round-2 spec reports, round-6 plan report, accepted search specs including 2026-09-27 T1-T6, and current repo files: decklist parser/serialize/equality/types, card-function types/facets/precedence, card-search/card-search-firestore, card-function-search-live, card-functions queries/listAll, ruleset normalizeRulesetRef/RULESET_RULES/isLegalPrinting, set-catalog lookup/types, facet-params/facet-chips, DeckMetadataFields, DeckList clipboard helper, workshop route/actions/loaders/mutations, game route, feature flags, runLoader, UI primitives, package scripts, Playwright config, emulator script, and CI workflow. S2-F1..S2-F5 verified resolved. Remaining findings: two medium (S3-F1 materialized-state lifecycle on changed q/repeated filter submits; S3-F2 empty-section dirty baseline) and three low (S3-F3 shared-layer test seam; S3-F4 unknown-category Add; S3-F5 comparator/BuilderCardInput shape). No material source audit is missing; unit suites were not run because the spec is unimplemented. Confidence 65 reflects the material medium findings still needed before implementation, not unavailable evidence. What would raise confidence: fix S3-F1..S3-F5 with the named tests, then a fresh-context round-4 check or human acceptance of the low items; note the round cap sends this to human review.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "challenge-round-cap: rounds 1 and 2 were both partial/revise and round 3 still has supported findings, so this is the third consecutive revise.",
+      "Two medium findings remain: S3-F1 (Function materialized state on changed query text and repeated filter submits, conflicting with accepted T4 T3 and plan lines 239/279) and S3-F2 (empty-section pruning and dirty baseline against decklistsEqual).",
+      "Three low findings remain: S3-F3 shared-layer test targeting self-provided Live layers, S3-F4 unknown-category Add enabled no-op, S3-F5 comparator/BuilderCardInput shape. A human should decide whether to send the producer back for a round-4 fix or accept the low findings and proceed."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 3,
+    "challenge.confidence": 65,
+    "challenge.findings_total": 5,
+    "challenge.risks_open": 5,
+    "challenge.audits_missing": 0
+  }
+}

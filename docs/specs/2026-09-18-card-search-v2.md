@@ -26,6 +26,9 @@
 - Populating Expanded or GLC pools (design for it; don't build it).
 - Client-side index / type-ahead (measured at 59 KB Standard / 410 KB all,
   gzipped — viable, but deferred until a deck-builder use case needs it).
+  The 2026-12-23 Workshop deck builder is that first builder caller; it reuses the
+  server-side search services (no client index) — see
+  `docs/specs/2026-12-23-deck-builder.md`.
 - Filter-relative ranking (ranking is over the format pool; facets narrow it).
 - Overriding tcgdex regulation marks. Cards with `regulationMark: null` are not
   Standard-legal until the source says otherwise (30th Celebration until ~Sep 25;

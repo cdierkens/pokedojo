@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "docs/specs/2026-12-24-deck-builder-review-3.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Traces to ticket #125, active plan docs/plans/2026-12-23-deck-builder.md, active prior spec docs/specs/2026-12-24-deck-builder-review-2.md, review-change-125-round-4 findings R4-F4/R4-F3/R4-F5/R4-F6, and the stated human authorization for a narrow fix round (spec lines 12-16). Line 18 now carries forward everything in the prior spec except the deltas, matching review-2 line 17, so the prior review-1/review-2/plan requirements stay in force after line 67 marks review-2 superseded. Closes CH1. R4-F1/R4-F2 remain explicit separate gaps at line 71."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "The revision pins directions offered by review-4's open questions within the narrow authorized scope: indexed position helpers for R4-F4 (line 24-25), disabled Discard with guard and blocker.reset for R4-F3 (lines 30-31), optional resetSignal for R4-F5 (line 37), and raw open-ruleset emit for R4-F6 (line 43). It adds no new product flow, schema, storage field, or save payload shape; line 63 keeps the stop point for schema/parser and payload changes. Residual defects CH7-CH10 are interface, test, and index-basis mechanics, not new product decisions."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "fail",
+      "evidence": "All existing production and test paths cited by the deltas exist at HEAD be72d1d0: packages/logic/src/decklist/printing.ts and index.ts, packages/logic/src/deck-builder/decklist.ts, apps/web/app/features/workshop/builder/BuilderDecklist.tsx, apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx, apps/web/app/features/workshop/DeckMetadataFields.tsx, decklist.test.ts, printing.test.ts, builder-components.test.tsx, and workshop-deck-route.test.ts. Revision names the absent route component test file and harness (line 33), closing the unnamed-file part of CH4, and names candidate helper functions. Fail on CH7: the helper seam is still either an export from the route module or a new apps/web/app/features/workshop/builder/deck-route-state.ts, with no chosen path, signature, or wiring contract. Fail on CH10: Code touchpoints lines 46-51 omit the new route component test file, the chosen helper file, and packages/logic/src/deck-builder/index.ts required by line 24, while listing printing.ts and decklist/index.ts that the indexed-helper delta does not change."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "fail",
+      "evidence": "Closed items fit current code: indexed PrintingRow helpers (line 24) replace first-match canonical key targeting and close CH2; the isSaving guard resetting blocker at line 31 matches existing blocker.reset use at route line 486 and prevents the blocked completion branch blocker.proceed at route lines 414-416 from navigating, closing CH3; resetSignal at line 37 fits the controlled lastAnchoredRef render-phase reset at DeckMetadataFields.tsx lines 121-129 without changing DeckMetadataValue; raw OPEN_RULESET emit at line 43 fits emit lines 149-170 while known ids keep normalizeRulesetRef. Still fail on CH7: the pure discard guard interface is undefined (either module, two names, no parameters or return) and route wiring to discardAndContinue is unstated. Fail on CH9: the spec does not say whether sectionIndex is the position in decklist.sections or in BuilderDecklist's filtered render list, which matters because BuilderDecklist.tsx lines 79-81 filter empty sections before mapping."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Concrete fail-before-fix tests are specified for R4-F4 indexed helpers with padded, unpadded, and duplicate raw-ref entries plus React component second-row Minus/Trash (lines 24, 26), R4-F5 same-value controlled resetSignal and route Discard/loader reseed reset (lines 39), R4-F6 controlled open-ruleset space retention and known-ruleset normalization (line 44), and R4-F3 Discard disabled while isSaving plus route guard (line 33). Fail on CH7: no test pins that the actual discardAndContinue handler delegates to the helper while preserving draft/URL after the gated save resolves, and the assertion 'blocker remain put' conflicts with the guard resetting blocker to unblocked. Fail on CH8: line 38 requires metadataResetSignal to increment after clean save completion, but line 39 route coverage names only Discard and loader baseline reseed, leaving the original R4-F5 save-completion trigger untested. Fail on CH9: no R4-F4 test covers a stored empty section preceding a rendered row, so a filtered-index implementation could pass the named tests."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Verification commands at lines 55-58 match repo scripts and files at HEAD be72d1d0: packages/logic/package.json has test=vitest run, apps/web/package.json has test=vitest run and test:e2e=playwright test, root has test=turbo test, scripts/with-firebase-emulators.sh and apps/web/tests/e2e/workshop.spec.ts exist. Commands cover decklist.test.ts, builder-components.test.tsx, the new web route component test file, and the workshop E2E project. Missing route cases are counted under spec-tests, not the command list."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Line 18 adds the carry-forward clause matching review-2 line 17, closing CH1. Line 62 rollback now names the round-4 review-fix commit, which matches this spec fixing review-4 findings; commit 8f2ccfdd was the prior round-3 fix, closing CH6. Line 67 status update correctly sets active review-2 to superseded and this spec active after challenge. No earlier spec or report was rewritten in be72d1d0."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "The revision stays on the four authorized findings R4-F4/R4-F3/R4-F5/R4-F6 using existing builder logic, route state, metadata component, and tests. No route, schema, parser, migration, or save payload change is added; line 63 stop point preserves that boundary. Adding route component tests only for R4-F3/R4-F5 reuses the previously specified test file path but does not claim the full R4-F1 coverage matrix, and R4-F1/R4-F2 stay tracked as separate work at line 71."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "fail",
+      "evidence": "R4-F1/R4-F2 are openly listed at line 71, and the prior CH1-CH6 items are closed. However, unresolved gaps remain hidden in the deltas: the R4-F3 discard guard leaves the helper seam as an either/or choice and does not route the actual handler wiring into a pinned interface (CH7); R4-F5 route coverage omits clean save completion even though line 38 requires it (CH8); R4-F4 leaves sectionIndex relative to filtered sections unstated (CH9). These are mechanics gaps left to implementation rather than explicit open items."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter lines 1-6 show title, status: draft, date 2026-12-24, and Supersedes pointing to the active review-2 spec. Commit be72d1d0 adds only this revision plus the round-1 challenge report; no prior dated spec or report was rewritten. A round-1 report exists for key 2026-12-24-deck-builder-review-3 at docs/reports/challenge-artifact-spec-2026-12-24-deck-builder-review-3-round-1.report.json, so this is round 2."
+    }
+  ],
+  "findings": [
+    {
+      "id": "CH7",
+      "severity": "medium",
+      "summary": "R4-F3 still leaves the route discard guard as an either/or pure helper with no wired contract. Location: docs/specs/2026-12-24-deck-builder-review-3.md lines 30-33 and 46-51. Trigger: while isSaving the Discard button is disabled, so the test must invoke a seam; the spec allows either a route-module export or a new builder/deck-route-state.ts helper named canDiscardWhileSaving or discardDuringSave, with no module choice, parameters, return, or requirement that discardAndContinue call it, and the test only says to invoke the guard while asserting draft, URL, and blocker 'remain put' even though the guard resets blocker to unblocked. Consequence: a pure helper test can pass while the actual route handler remains unguarded, leaving the R4-F3 stale-draft/navigation race open, and the blocker assertion contradicts the reset behavior. Fix direction: pin one exact module and exported signature (for example a pure discard-during-save state transition or route-exported handler), state how discardAndContinue uses it, and specify route assertions for Discard disabled, blocker reset/unblocked, pendingTab and pendingDiscardTab cleared, draft preserved while the save is in flight, and URL unchanged after the gated save resolves."
+    },
+    {
+      "id": "CH8",
+      "severity": "low",
+      "summary": "R4-F5 route test coverage omits the clean-save completion increment. Location: docs/specs/2026-12-24-deck-builder-review-3.md lines 38-39. Trigger: line 38 requires metadataResetSignal to increment after Discard, after clean save completion reseed, and on loader baseline reseed, but line 39 route test asserts only Discard and loader baseline reseed. Consequence: the increment can be omitted from the clean completion branch at route lines 403-416 and all named tests still pass, leaving Custom mode active after a clean save to the same TEF-30C, which is the original R4-F5 trigger. Fix direction: add a route component test case with controlled Custom active on an in-options same format, complete a clean gated save, and assert the metadata signal resets Custom mode (Custom input hidden, format select shows TEF-30C), or centralize all draft reseeds behind a helper whose route test covers the clean completion path."
+    },
+    {
+      "id": "CH9",
+      "severity": "medium",
+      "summary": "R4-F4 does not pin sectionIndex relative to BuilderDecklist's empty-section filtering. Location: docs/specs/2026-12-24-deck-builder-review-3.md lines 24-26. Trigger: BuilderDecklist.tsx lines 79-81 filter out sections with zero entries before mapping, while stored DeckVersions can retain empty sections from parseDecklist/toDecklist (parser.ts lines 76-80, draft.ts cloneDecklist) and review-2 line 49 explicitly recognizes stored empty-section cases. The spec says sections and entries map with indexes and helpers operate on exact array positions, but never says sectionIndex is the original decklist.sections index rather than the filtered render index, and tests cover only populated sections. Consequence: a natural implementation adding sectionIndex to the existing filtered map passes target wrong or empty sections when a leading empty section exists, making Minus/Plus/Trash no-op or mutate the wrong section. Fix direction: state that sectionIndex and entryIndex are positions in the original decklist.sections and section.entries before any empty-section filtering, and add a logic/component test where an empty or earlier section precedes the clicked row."
+    },
+    {
+      "id": "CH10",
+      "severity": "low",
+      "summary": "Code touchpoints are incomplete and stale against the revised file set. Location: docs/specs/2026-12-24-deck-builder-review-3.md lines 46-51. Trigger: the delta requires exporting helpers from packages/logic/src/deck-builder/index.ts (line 24), adds tests in apps/web/app/features/workshop/workshop-deck-route-component.test.tsx (line 33), and may add apps/web/app/features/workshop/builder/deck-route-state.ts (line 33), but none of those paths is in Code touchpoints; the list instead names packages/logic/src/decklist/printing.ts and decklist/index.ts, which this indexed-helper delta does not change. Consequence: an implementer or reviewer following the touchpoint inventory misses the required barrel export, new route test, and helper module, and the list is inaccurate against the deltas. Fix direction: update Code touchpoints to include packages/logic/src/deck-builder/index.ts, the route component test file, and the chosen guard helper path once CH7 names it, and remove unchanged printing files if no delta touches them."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The human authorization recorded at spec line 16 for a narrow code-fix round on R4-F4/R4-F3/R4-F5/R4-F6 with R4-F1/R4-F2 deferred is accepted as stated; plan round-6 pass/90, prior spec review-2 round-2 pass/86, and ticket #125 metadata were read and consistent.",
+      "impact": "medium",
+      "validation": "If scope of the authorized round is disputed, confirm separately; this challenge found no contrary repo source and did not edit the artifact."
+    },
+    {
+      "text": "Implementation code is unchanged from reviewed HEAD 8f2ccfdd at current HEAD be72d1d0; commits 2548b3ba and be72d1d0 add only the spec and challenge report. Mechanical fit was judged against current source, and runtime route harness behavior in jsdom was reasoned from React Router usage, not executed.",
+      "impact": "medium",
+      "validation": "After fixes, implement the specified route component tests and run pnpm --filter @pokedojo/logic test, pnpm --filter web test, the workshop E2E command, and pnpm lint, typecheck, test on the PR."
+    },
+    {
+      "text": "R4-F5 resetSignal and R4-F6 raw open-ruleset emit are mechanically sound as specified and stay inside the line 63 stop point (no save payload or DeckMetadataValue change); indexed helpers also avoid parser/schema changes as required.",
+      "impact": "low",
+      "validation": "Named component tests should fail before implementation and pass after; server normalization still handles open-ruleset writes."
+    }
+  ],
+  "openQuestions": [
+    "Should the R4-F3 discard guard live as an exported pure helper in the route module or in apps/web/app/features/workshop/builder/deck-route-state.ts, and what exact signature/return does discardAndContinue consume?",
+    "Should the route component tests include a clean-save completion case for metadataResetSignal in addition to Discard and loader reseed?",
+    "For stored decklists with empty sections, should sectionIndex be defined over decklist.sections before BuilderDecklist filtering, and should a test cover that ordering?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context round-2 challenge read the revised spec at HEAD be72d1d0, round-1 challenge report, review-change-125-round-4 report, prior review-2 spec, plan, ticket metadata, and current code: route toolbelt.workshop.$deckId._index.tsx (full file), BuilderDecklist.tsx, DeckMetadataFields.tsx, deck-builder/decklist.ts, decklist/printing.ts, parser.ts, serialize.ts, draft.ts, mutations.ts saveDeck, existing tests, and git diff be72d1d0. Verified CH1 carry-forward line 18, CH2 indexed duplicate-safe row helpers and unique keys, CH3 blocker.reset guard against route completion lines 403-416, CH4 named route test harness/file, CH5 loader reseed increment, CH6 round-4 rollback wording, and R4-F4/F5/F6 mechanics. Remaining supported findings: guard seam wiring/blocker assertion ambiguity (CH7), missing clean-save route test for metadataResetSignal (CH8), undefined sectionIndex basis versus filtered render list (CH9), and stale Code touchpoints (CH10). No runtime commands were run because the spec is unimplemented; jsdom createMemoryRouter/RouterProvider feasibility for the real route was not executed. Missing audits: none required for a spec challenge; the release-stage content Playwright audit remains separate. What would raise confidence: fix CH7-CH10, pin the helper interface and empty-section index rule, add the clean-save and empty-section tests, then run a fresh spec challenge before implementation.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Verdict is revise (partial/revise) at confidence 76, below the 80 pass threshold, with two medium findings (CH7, CH9) and two low findings (CH8, CH10) requiring another spec revision and fresh check.",
+      "CH7: R4-F3 guard helper remains either/or with no signature or proven wiring to discardAndContinue, and the route test's 'blocker remain put' assertion conflicts with resetting blocker.",
+      "CH9: R4-F4 sectionIndex is not pinned to the unfiltered decklist.sections array, which can make row actions target the wrong or empty section when a stored empty section precedes rendered rows.",
+      "CH8: R4-F5 route test omits the clean-save completion increment, leaving one of the three required metadataResetSignal reseed paths untested."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 76,
+    "challenge.findings_total": 4,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0
+  }
+}

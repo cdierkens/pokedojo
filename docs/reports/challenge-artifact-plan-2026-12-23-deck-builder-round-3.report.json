@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a5547ad46540fb5567b5569e2d404d5eca590aec",
+  "subject": "docs/plans/2026-12-23-deck-builder.md",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Ticket #125 verified via gh on 2026-12-24: OPEN, project status In progress, labels enhancement and area:web. Its body asks for a Standard-only builder in the Workshop deck detail page with persistent header, Build/Track tabs, Cards and Function search, printing rows with set code and collector number, filters including set and regulation mark, 4-copy cap with basic Energy exempt, in-memory draft and one explicit Save creating one DeckVersion, unsaved prompt, advisory validation, paste dialog, non-Standard paste fallback, no new page or storage model except a loader-only search resource route, tests/E2E for create/edit/save/version/add/remove/cap/printing/paste/validation/guard, and no breakage to non-Standard paste editing, import/export, tracker sync, or game logging. The plan covers each requirement. The paste-fallback save payload defect tracked as R3-F1 is a behavior-path gap inside the plan's stated scope, not a dropped or broadened ticket requirement."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "The approach is grounded in the repo: Workshop owns workspace storage, saveDeck versioning at mutations.ts:216-278, and game tracking; DecklistEntry carries setCode plus collectorNumber; Tabs, Dialog, ConfirmDialog, CardFace, ToggleChipGroup, RangeInput, Checkbox, Field, Button, Badge, Callout, EmptyState, Skeleton all exist in packages/ui; the Standard pool cache in card-function-search-live.ts:131-146 and CardSearch.listStandard can be extracted. Round 2 approach findings are resolved: R2-F1 by making the shared pool and CardFunctionQuery take an explicit includeBasicEnergy flag defaulting false and keying the cache by (ruleset, includeBasicEnergy) (lines 71-75, 98, 110, 219-222); R2-F2 by naming precedence.ts plus facet-params.ts and facet-chips.ts in scope and tests (lines 64, 111, 113, 156); R2-F3 by having the deck detail loader call isEnabled('card-search', request) and return cardSearchEnabled (lines 47, 115, 157, 259). Remaining defects are the fallback save contract (R3-F1) and ordering scope (R3-F2), recorded under behavior, decisions, and verification."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "pass",
+      "evidence": "Material repo claims re-verified on 2026-12-24 at local HEAD 1c48346a (origin/main 41c38245): deck route loader at toolbelt.workshop.$deckId._index.tsx:211-241 has no flag check; action SaveDeckSchema and save-deck mapping at lines 31-44 and 119-176; DeckMetadataFields internal state at DeckMetadataFields.tsx:80-84; game review back link at toolbelt.workshop.$deckId.$gameId.tsx:43; saveDeck parses decklistText and creates one version only on change at mutations.ts:216-278; decklist parser CARD_LINE_RE at parser.ts:32 requires a digit and rejects PR-SW; serialize.ts writes canonical lines; CardSearchResult fields and listStandard query at card-search-firestore.ts:165-180 and card-search.ts:96-123; no listBasicEnergy exists; CardFunctionQuery has no unique/includeBasicEnergy and CardFunctionResult carries CardFace plus totalMatching as distinct names before limit (card-function/types.ts:53-103; card-function-search-live.ts:347-353); poolCache and getLegalPool are closure-private at card-function-search-live.ts:131-146; fail-based ordering is at lines 334-345; precedence.ts enumerates FACET_KEYS and resolveFacets keys explicitly; facet-params.ts and facet-chips.ts lack regulation mark; FilterDialog exposes category/trainerType/type/stage/mechanic/ability/HP/weakness/resistance/function; SET_CATALOG entries carry releaseDate/liveCode/tcgdexId/paddingWidth and SET_BY_LIVE_CODE/SET_BY_TCGDEX_ID exist; deck-check.tsx:39-64 holds BASIC_ENERGY_NAMES and lines 170-174 compute totals without copy limits; accepted specs 2026-07-06, 2026-08-18, 2026-08-25, 2026-09-18, and 2026-09-27 match the plan's citations; issues #113 (open, Ready) and #496 (open, content E2E auth backend mismatch) match; Playwright config splits workshop emulated vs content real dev Firestore, and the seed registry has no cards/sets collections; `pnpm ops cards --id MEE-1 --json` and `--id SVE-9 --json` returned Grass Energy with regulationMark null, category Energy, energyType Normal, liveCode MEE/SVE, localId 001/009; baseline `pnpm --filter web test -- --run` passed 80 files / 685 tests and `pnpm typecheck` passed 11/11 cached."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "fail",
+      "evidence": "Human-settled and agent-recorded decisions are present (lines 138-162), and rounds 1-2 decision findings are addressed: T1/T4 alignment, additive regulation-mark facet, shared pool parameterization with unchanged default Card Search, addability guard, controlled DeckMetadataFields, JSON envelope, and concrete tab state. Two routine choices remain hidden or self-conflicting. Line 55 says Save always sends the draft's serialized structured Decklist as decklistText, while lines 46-52 keep the paste textarea text as separate paste-mode state and line 107 promises existing non-Standard paste editing stays unchanged; no rule records what paste mode saves (R3-F1). Lines 98-99 state default values preserve all /toolbelt/card-search responses and then define a new deterministic ordering for 'FacetSpec-only/literal queries' without scoping it to unique: 'prints' or the builder, conflicting with today's playRate-led facet-only ordering at card-function-search-live.ts:334-345 (R3-F2)."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "All product and scope choices carry (human) in Decisions lines 140-148: surface, header with Build/Track, in-memory draft and one Save, printing granularity, Standard-only scope, build/track practice scope, advisory validation with copy cap and basic Energy exemption, paste dialog, and search modes. Agent-recorded decisions cover accepted-spec alignment and routine implementation details. Round 2's card-search basic Energy scope question is settled by preserving default Card Search and opting only the builder in. R3-F1 and R3-F2 are routine behavior/contract details, not new human-owned product choices."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "fail",
+      "evidence": "The plan covers search idle/loading/empty/error/retry, flag-off and disabled envelopes, null-ref and no-digit addability, basic Energy null-mark add and over-cap exemption, metadata and decklist dirty predicate, Save-and-continue/Discard/Cancel, beforeunload, Standard to non-Standard dirty serialization and back-parse, invalid paste preserving draft, save failure preserving draft, non-Standard and flag-off fallback, and advisory validation not blocking save. The paste-fallback save path is missing: lines 46-52 treat paste-mode text as separate draft state, and line 55 says Save posts the serialized structured Decklist. If implemented literally, editing the non-Standard or flag-off paste textarea would not reach saveDeck, and invalid pasted text could not surface the existing decklistText error, breaking the preserved paste editor behavior (R3-F1). The ordering path for default names-mode facet-only searches is also ambiguous against the preservation claim (R3-F2)."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Three vertical slices with observable value and valid ordering: Slice 1 delivers literal Cards search, in-memory draft, add/remove/cap, paste import, one-version Save, Track, and non-Standard fallback; Slice 2 adds Function search, unique prints contract, shared filter panel, and T4 precedence on top of Slice 1; Slice 3 adds advisory validation, polish, docs, E2E, and manual QA. Each has Value, Scope, Behavior/failure paths, Acceptance criteria, Verification, Docs updates, Depends on, and Rollback/stop. No slice is a purely horizontal layer. Contract gaps are assigned to other checks."
+    },
+    {
+      "id": "plan-verification",
+      "status": "fail",
+      "evidence": "Verification is substantially stronger after round 2: Slice 1 names logic tests for builder helpers, basic Energy names, canonicalization including 076, TG017, PR-SW disabled and null refs, FacetSpec regulation mark/none, precedence, sorting, copy cap; db tests for listBasicEnergy, shared pool TTL/reuse, default Card Search exclusion, CardBuilderSearch literal matching, zero parser/embed calls, null-mark basic Energy, error mapping; route envelope tests; component tests for tabs, dirty predicate, Save-and-continue, ruleset switch, paste dialog, add/remove/cap/unaddable, search states, flag-off fallback; Playwright workshop flow with mocked search covering create/add/cap/save version count/metadata-only no-op/Track/log game/Back tab; Slice 2 unique prints/count/order/default preservation/text-wins tests; Slice 3 readiness/warnings/manual QA; lint/typecheck/test. Gaps tied to findings: no test that non-Standard and flag-off paste mode Save submits valid paste text (creating a version) or invalid paste text (showing decklistText error while preserving the draft) (R3-F1); no explicit facet-only default /toolbelt/card-search ordering regression test for names mode (R3-F2)."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "The risk register has concrete stop points and per-slice rollback for printing identity drift, Basic Energy pool omission and Card Search regression, regulation-mark facet drop, flag-off initial render, accepted facet semantics, shared cache extraction, parser/embedding call cost, search error contract, metadata draft and ruleset switching, E2E data gap, unsaved-changes complexity, and scope pressure. Each slice has Rollback or stop lines 217, 235, 252. R2-F1, R2-F2, and R2-F3 risks are now explicitly covered (lines 257-259). No missing irreversible or data-safety risk found; R3-F1 and R3-F2 are contract gaps tracked under behavior and verification."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Plan includes write-spec and docs updates: Slice 1 says plan/spec only; Slice 2 updates facet documentation for regulation mark, T4 alignment, and includeBasicEnergy default exclusion; Slice 3 names docs/specs/2026-12-23-deck-builder.md, docs/INDEX.md feature row/spec reference, and plan status after release. No new domain term or ADR is claimed or needed. The plan aligns with accepted specs 2026-09-27 T1/T4 (text wins per key, non-removable parsed badges, Clear search escape hatch), records the additive regulation-mark facet, and preserves 2026-09-18/2026-08-25 default Standard pool behavior through includeBasicEnergy false. No current-state doc contradiction found."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "docs/plans/2026-12-23-deck-builder.md is a new dated plan with frontmatter title, status: draft, date: 2026-12-23. No earlier dated record was rewritten. Existing challenge reports are round-1 and round-2 for key 2026-12-23-deck-builder; this round-3 report is a new path and does not overwrite either. Ticket #125 is open and In progress, consistent with draft plan status."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R3-F1",
+      "severity": "medium",
+      "location": "docs/plans/2026-12-23-deck-builder.md:46-55,105,107,207,212,248",
+      "summary": "Location: docs/plans/2026-12-23-deck-builder.md lines 46-55, 105, 107, 207, 212, 248. Trigger: a non-Standard or open-ruleset deck, or a Standard deck with the card-search flag off, renders the existing paste textarea as fallback, and the user edits that text and clicks Save. Missing evidence: lines 46-52 keep the paste-mode text as separate draft state alongside the structured Decklist, but line 55 says Save always sends the draft's serialized structured Decklist as decklistText. No rule says paste mode submits its paste text to the existing save-deck action, whose SaveDeckSchema reads name='decklistText' and whose saveDeck parses that raw text and returns InvalidDecklistError mapped to the decklistText field. Consequence: literal implementation ignores paste-text edits in fallback mode or silently saves the stale structured draft instead of showing existing parser errors, contradicting line 107's promise that existing non-Standard paste editing stays unchanged, line 105's decklistText error path, and ticket #125's no-breakage constraint. Fix direction: define the Save payload by active mode: in paste fallback submit the draft's paste text as decklistText so saveDeck remains the parser and error authority, while in builder mode submit serializeDecklist(draft.decklist); add component or E2E tests for non-Standard and flag-off paste Save with valid text creating one version and invalid text showing the decklistText error while preserving the draft."
+      ,
+      "evidence": "docs/plans/2026-12-23-deck-builder.md:46-55 (paste fallback and separate paste-mode text), 105 (Save field errors including decklistText), 107 (existing non-Standard paste editing unchanged), 205-212 and 243-248 (acceptance and verification do not cover fallback Save payload); apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:31-44 (SaveDeckSchema decklistText), 119-176 (save-deck action maps InvalidDecklistError to decklistText), 447-455 (existing Textarea name='decklistText'); apps/web/app/features/workshop/mutations.ts:230-237 (saveDeck parses input.decklistText and returns InvalidDecklistError); ticket #125 constraint 'Do not break existing non-Standard paste editing'."
+    },
+    {
+      "id": "R3-F2",
+      "severity": "low",
+      "location": "docs/plans/2026-12-23-deck-builder.md:98-99,229-230",
+      "summary": "Location: docs/plans/2026-12-23-deck-builder.md lines 98-99, 229-230. Trigger: implementing the deterministic ordering rule in the shared CardFunctionSearch path. Missing evidence: line 98 promises default values preserve keepLatestPerName behavior, totalMatching by names, and all /toolbelt/card-search responses, then line 99 defines a new deterministic order for 'FacetSpec-only/literal queries' (exact name/number, set release date, regulation mark, set name, collector number, docId) without scoping it to unique: 'prints' or the builder. Today default names-mode facet-only queries in card-function-search-live.ts:334-345 sort by score, playRate, dense, sparse, usage, matchedStrength, regulation mark, and name, then slice limit. Consequence: implementers can apply the new order to all FacetSpec-only searches and change existing /toolbelt/card-search result ordering, or guess which mode it covers; the stated default-preservation contract is not precise. Fix direction: scope the deterministic printing ordering explicitly to unique: 'prints' and builder Cards/Function searches, state that default unique: 'names' keeps the current sort and dedupe, and name a regression test asserting facet-only default /toolbelt/card-search ordering is unchanged."
+      ,
+      "evidence": "docs/plans/2026-12-23-deck-builder.md:98-99 (default response preservation and unscoped FacetSpec-only ordering), 229-230 (default preservation test wording); packages/db/src/queries/card-function-search-live.ts:334-353 (current facet-only ordering by playRate/dense/sparse/usage/matchedStrength/regMark/name and dedupe before limit); packages/logic/src/card-function/types.ts:53-103 (no unique or includeBasicEnergy today)."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The two Firestore reads MEE-1 and SVE-9 via `pnpm ops cards` on 2026-12-24 represent basic Energy printings having null regulationMark; not every basic Energy document was enumerated.",
+      "impact": "medium",
+      "validation": "Add fixture coverage for every basic Energy name in the shared helper and representative printings in the builder pool tests."
+    },
+    {
+      "text": "The review used local checkout 1c48346a and origin/main 41c38245. The diff on origin/main touches article assets, scripts, Image.tsx, and other unrelated files; the cited game review back link at line 43 is unchanged.",
+      "impact": "low",
+      "validation": "Start the implementation worktree from origin/main as the plan says and re-check cited line numbers after rebase."
+    },
+    {
+      "text": "External research claims about Limitless, RK9, and PokemonCard.io were treated as stated research and not re-fetched live in this round.",
+      "impact": "low",
+      "validation": "Optional spot-check of the three external pages if exact feature wording matters to the spec."
+    }
+  ],
+  "openQuestions": [
+    "In paste fallback mode (non-Standard, open ruleset, or flag-off), confirm that Save submits the paste textarea text as decklistText while builder mode submits serializeDecklist(draft.decklist).",
+    "Should the deterministic printing ordering apply only to unique: 'prints' (builder search), leaving default names-mode facet-only /toolbelt/card-search ordering unchanged?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context round 3 on 2026-12-24 read the revised plan in full, rounds 1-2 reports, ticket #125 via gh (state OPEN, project In progress, body, comments, labels), issues #113 and #496, accepted specs 2026-07-06, 2026-08-18, 2026-08-25, 2026-09-18, and 2026-09-27, and repo sources: toolbelt.workshop.$deckId._index.tsx (loader, action schema, save-deck, DeckForm textarea), toolbelt.workshop.$deckId.$gameId.tsx, DeckMetadataFields.tsx, mutations.ts, loaders.ts, card-search.ts, card-search-firestore.ts, card-function-search-live.ts, card-function-search.ts, card-function types/facets/precedence, keep-latest-per-name.ts, ruleset.ts, facet-params.ts, facet-chips.ts, FilterDialog.tsx, toolbelt.card-search.tsx, toolbelt.deck-check.tsx, decklist parser/serializer, card-identity pad/live-ref, set-catalog catalog/lookup, DeckList.tsx, UI primitives, Playwright config, CI workflow, seed registry, and git baseline. Ran `pnpm ops cards --id MEE-1 --json` and `--id SVE-9 --json`, `pnpm --filter web test -- --run` (80 files, 685 tests passed), `pnpm typecheck` (11/11 cached), and git diff/log checks. Round 2 findings R2-F1, R2-F2, and R2-F3 are resolved by the revised plan. Open risks are the paste-fallback save payload gap (R3-F1) and unscoped ordering contract (R3-F2). Missing audits: none material for a plan gate; did not run browser/E2E against a not-yet-existing implementation, did not enumerate every basic Energy document, and did not fetch external research pages live. What would raise confidence: specify the fallback save payload and its tests, scope ordering to prints mode with a default facet-only regression test, and re-run a fresh challenge."
+    ,
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "challenge-round-cap",
+      "Third consecutive revise: rounds 1 and 2 were partial/revise and this round has supported findings R3-F1 and R3-F2, so the artifact hits the three-consecutive-revise cap.",
+      "Round 2 findings R2-F1, R2-F2, and R2-F3 are resolved, and re-verified repo, ticket, spec, data, and baseline claims are consistent except for the two contract gaps in findings.",
+      "Medium finding R3-F1: the plan never states that paste-fallback mode saves the paste text as decklistText while line 55 says Save sends the serialized structured Decklist, risking ignored edits or lost parser errors in non-Standard and flag-off decks.",
+      "Low finding R3-F2: the deterministic ordering rule is not scoped to unique: 'prints', so it can be read to change default /toolbelt/card-search facet-only response ordering despite the preservation claim.",
+      "Confidence 74 is below the default 80 threshold, and the round cap requires a human decision on whether to correct the two items and accept the plan or stop."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 3,
+    "challenge.confidence": 74,
+    "challenge.findings_total": 2,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0
+  }
+}

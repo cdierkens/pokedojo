@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "b70d71e6bee36928098dc3073ead9413fd100977",
+  "subject": "docs/plans/2026-12-23-deck-builder.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Ticket #125 re-verified via gh on 2026-12-24: OPEN, project Pokedojo In progress, labels enhancement and area:web, with human approval comment at 2026-12-24T05:17:46Z. Its body asks for a Standard-only builder inside the Workshop deck detail page (persistent header, Build/Track tabs, Cards and Function search, printing rows with image/name/set code/collector number/rarity/Add, filters including set and regulation mark, 4-copy cap with basic Energy exempt, in-memory draft and one Save creating one DeckVersion, unsaved prompt, advisory validation, paste dialog, non-Standard paste fallback, no new page route or storage model except a loader-only search resource route, tests/E2E for create/edit/save/version/add/remove/cap/printing/paste/validation/guard, no breakage to existing non-Standard paste editing, import/export, tracker sync, or game logging). The plan matches each requirement; prior round-4 findings R4-F1 and R4-F2 remain resolved (lines 55-56, 80, 207, 210, 212-213, 261, 263)."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "Approach is grounded in the repo: Workshop owns workspace storage, saveDeck versioning at apps/web/app/features/workshop/mutations.ts:216-278, and game tracking; DecklistEntry carries setCode plus collectorNumber in packages/types/src/decklist.ts; the cited UI primitives exist in packages/ui/src/components; Standard pool cache is closure-private in packages/db/src/queries/card-function-search-live.ts:131-146; CardSearch.listStandard exists and listBasicEnergy does not; additive includeBasicEnergy/unique defaults preserve Card Search (lines 71-75, 98, 110, 219-222); precedence.ts plus facet-params.ts/facet-chips.ts are named in scope (lines 64, 111, 113, 156); the deck loader flag source is explicitly isEnabled('card-search', request) (lines 47, 115, 157). The new Planning lenses section (lines 196-207) also records the reuse and missing-shared-piece rationale."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "pass",
+      "evidence": "Material repo claims re-verified on 2026-12-24 at local HEAD/origin/main bc081347 (fetched; still ahead of the plan's stated 41c38245/1c48346a baseline only by newsletter/email/infra/docs/scripts changes that do not touch cited builder files). Verified: toolbelt.workshop.$deckId._index.tsx loader/action and WorkspaceGate/useNotify imports; toolbelt.workshop.$deckId.$gameId.tsx:43 back link; DeckMetadataFields.tsx internal useState for ruleset/format with no controlled props; saveDeck parses decklistText, compares toDecklist(parseDecklist(serializeDecklist())) with decklistsEqual, and creates one DeckVersion only on change; parser CARD_LINE_RE requires a digit in collector number; serialize/equality behavior; CardSearchResult fields; CardFunctionQuery has no unique/includeBasicEnergy and CardFunctionResult carries CardFace with totalMatching distinct names; poolCache closure-private; precedence/facet-params/facet-chips/FilterDialog/authored facets match; SET_CATALOG carries releaseDate/liveCode/tcgdexId/paddingWidth; toolbelt.deck-check.tsx holds BASIC_ENERGY_NAMES and computes totals without copy-limit enforcement; accepted specs 2026-07-06, 2026-08-18, 2026-08-25 (line 102 regulation-mark facet UI deferred), 2026-09-18, 2026-09-27 (T1 line 40, T4 line 43), and shipped 2026-12-20 exist and match. All paths cited in the new Planning lenses section exist and resolve to the described pieces, including InboxPage.tsx's decklistFetcher.load resource-route pattern, workshop.server.ts authorizeMutation/decodeForm/failure/runMutation, run-effect.ts, WorkshopStore save path, and all 15 cited UI primitives. Ran tests on 2026-12-24: pnpm --filter @pokedojo/logic test -- --run passed 87 files / 644 tests, pnpm --filter @pokedojo/db test -- --run passed 36 files / 308 tests, pnpm --filter web test -- --run passed 82 files / 696 tests."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Human-settled and agent-recorded decisions are present (lines 138-163), including T1/T4 alignment, additive regulation-mark facet, shared pool parameterization with unchanged default Card Search, addability guard, controlled DeckMetadataFields, JSON envelope, concrete tab state, visible-editor Save payload for all paste states, printing-order scope, and canonical printing-key matching preserving stored refs and baseline. The Planning lenses conflict note (line 207) records the uncontrolled-to-controlled metadata choice and why it preserves the existing create form. No self-contradiction found."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "All product and scope choices carry (human) in Decisions lines 140-148: surface, header with Build/Track, in-memory draft and one Save, printing granularity, Standard-only scope, build/track practice scope, advisory validation with copy cap and basic Energy exemption, paste dialog, and search modes. Agent-recorded decisions cover accepted-spec alignment and routine implementation details. Ticket comment at 2026-12-24T05:17:46Z records human approval of the corrected plan as active."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "pass",
+      "evidence": "Plan covers search idle/loading/empty/error/retry, flag-off and disabled envelopes, null-ref and no-digit addability, basic Energy null-mark add and over-cap exemption, metadata and decklist dirty predicate, Save-and-continue/Discard/Cancel, beforeunload, Standard to non-Standard dirty serialization and back-parse, invalid paste preserving draft, save failure preserving draft, non-Standard and flag-off fallback, advisory validation not blocking save, visible-editor Save payload including the Standard invalid-paste state (line 55), and canonical printing-key matching with preserved stored refs and unchanged baseline for padded saved refs (line 80)."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Three vertical slices with observable value and valid ordering: Slice 1 delivers literal Cards search, in-memory draft, add/remove/cap, paste import, one-version Save, Track, and non-Standard fallback; Slice 2 adds Function search, unique prints contract, shared filter panel, and T4 precedence on top of Slice 1; Slice 3 adds advisory validation, polish, docs, E2E, and manual QA. Each has Value, Scope, Behavior/failure paths, Acceptance criteria, Verification, Docs updates, Depends on, and Rollback/stop. Missing shared pieces are mapped to Slice 1/Slice 2 consistent with these slice boundaries."
+    },
+    {
+      "id": "plan-verification",
+      "status": "pass",
+      "evidence": "Verification covers prior gaps and round-4 findings: Slice 1 names logic tests for builder helpers, basic Energy names, canonicalization including 076, TG017, PR-SW disabled and null refs, canonical printing-key matching against padded saved refs (SSP 058 + SSP 58), FacetSpec regulation mark/none, precedence, sorting, copy cap; db tests for listBasicEnergy, shared pool TTL/reuse, default Card Search exclusion, CardBuilderSearch literal matching, zero parser/embed calls, null-mark basic Energy, error mapping; route envelope tests; component tests for tabs, dirty predicate, Save-and-continue, ruleset switch both ways including Standard->non-Standard->Standard invalid-paste state save/save-and-continue, padded saved-ref seed/add/no-op/one-version behavior, paste dialog, paste-fallback Save valid/invalid for non-Standard and flag-off, add/remove/cap/unaddable, search states, flag-off fallback; Playwright workshop flow with mocked search covering create/add/cap/save version count/metadata-only no-op/Track/log game/Back tab; Slice 2 unique prints/count/order/default preservation/facet-only regression/text-wins tests; Slice 3 readiness/warnings/manual QA; lint/typecheck/test."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "The risk register (lines 268-284) has concrete stop points and per-slice rollback for printing identity drift, Basic Energy pool omission and Card Search regression, regulation-mark facet drop, flag-off initial render, paste-fallback payload regression, default Card Search ordering change, padded saved-ref duplication/version churn, accepted facet semantics, search performance/cost, search error contract, metadata draft and ruleset switching, E2E data gap, unsaved-changes complexity, and scope pressure. Each slice has Rollback or stop (lines 231, 249, 266). No missing irreversible or data-safety risk."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Plan includes write-spec and docs updates: Slice 1 says plan/spec only; Slice 2 updates facet documentation for regulation mark, T4 alignment, and includeBasicEnergy default exclusion; Slice 3 names docs/specs/2026-12-23-deck-builder.md, docs/INDEX.md feature row/spec reference, and plan status after release. No new domain term or ADR is claimed or needed. The plan aligns with accepted specs 2026-09-27 T1/T4, records the additive regulation-mark facet, and preserves 2026-09-18/2026-08-25 default Standard pool behavior through includeBasicEnergy false. The shipped 2026-12-20 decklist-digit-set-codes spec is consistent with the parser facts and addability guard. No current-state doc contradiction found."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "R5-F1 is resolved: the plan now has a `## Planning lenses` section at lines 196-207. It declares UI, API, and data lenses with scope descriptions and explicit trigger paths (route, workshop feature, api.card-search route, card-* db queries, card-function logic, decklist logic). Reused pieces are listed per lens with citations that resolve to the repo: all 15 packages/ui components, DeckList.tsx, DeckMetadataFields.tsx, WorkspaceGate/useNotify, the workshop route loader/action and save-deck intent, workshop.server.ts helpers, run-effect.ts, InboxPage.tsx useFetcher().load, logic CardFunctionQuery/CardFunctionResult and CardFunctionSearch, decklist types/parser/serialize, WorkspaceStore/saveDeck, CardSearch/CardFunctionSearch services, facet matching/precedence, and set catalog lookups. Missing shared pieces are mapped to early slices: UI builder compositions and DeckMetadataFields controlled API to Slice 1 (Function mode bits Slice 2); /api/card-search route, CardBuilderSearch, includeBasicEnergy, and printing fields to Slice 1, with unique: 'prints' and accepted precedence in Slice 2; shared cached pool module, CardSearch.listBasicEnergy, shared isBasicEnergyName, regulation-mark facet extension, and SET_CATALOG sort key to Slice 1 (unique prints Slice 2). New shared pieces carry recorded justification: shared pool cache module explicitly justified because two services need the same pool and the existing cache is not exported; shared isBasicEnergyName because Deck Check and builder need one rule; additive FacetSpec/regulation-mark extension and facet docs update; addability guard instead of widening the parser; route is loader-only per ticket with normal JSON envelope; CardBuilderSearch is a thin adapter keeping one search logic owner. The pattern conflict note records the DeckMetadataFields uncontrolled-to-controlled choice and why it avoids a duplicate component. Verification and docs expectations for the missing pieces are stated per lens. No finding remains in this check."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "docs/plans/2026-12-23-deck-builder.md has frontmatter title, status: active, date: 2026-12-23; the file is untracked in this checkout as an in-progress planning artifact, consistent with rounds 1-5. Human approval comment on #125 at 2026-12-24T05:17:46Z confirms status active and plan approval. Existing challenge reports are rounds 1-5 for key 2026-12-23-deck-builder; this round-6 report uses a new path and preserves earlier reports. Ticket #125 is open and In progress, consistent with active plan status."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The plan's Repo facts baseline records local checkout 1c48346a and origin/main 41c38245 at writing time. On 2026-12-24 the checkout/origin/main is bc081347; the diff from 41c38245 touches newsletter/email/infra/docs/INDEX.md, packages/db/src/index.ts newsletter exports, packages/ui Image, and scripts, and none of the cited builder files or claims.",
+      "impact": "low",
+      "validation": "Start the implementation worktree from latest origin/main as the plan says and re-check cited line numbers after rebase."
+    },
+    {
+      "text": "The two Firestore reads MEE-1 and SVE-9 via `pnpm ops cards` on 2026-12-23/24 represent basic Energy printings having null regulationMark; not every basic Energy document was enumerated in this round.",
+      "impact": "low",
+      "validation": "Add fixture coverage for every basic Energy name in the shared helper and representative printings in the builder pool tests."
+    },
+    {
+      "text": "External research claims about Limitless, RK9, and PokemonCard.io were treated as stated research and not re-fetched live in this round.",
+      "impact": "low",
+      "validation": "Optional spot-check of the three external pages if exact feature wording matters to the spec."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context round 6 on 2026-12-24 read the active plan in full (including the new Planning lenses section), round-5 report, ticket #125 via gh (state OPEN, project Pokedojo In progress, body, comments, labels), accepted specs 2026-07-06, 2026-08-18, 2026-08-25, 2026-09-18, 2026-09-27, and shipped 2026-12-20, and verified the plan's cited repo paths including every path in the Planning lenses section (UI primitives, DeckList.tsx, DeckMetadataFields.tsx, workshop route/client files, InboxPage useFetcher().load, workshop.server helpers, run-effect, logic/db decklist and card-search files, facet types/facets/precedence, set catalog), plus parser/serializer/equality, deck-check BASIC_ENERGY_NAMES, mutations saveDeck versioning, and git baseline (local/origin main bc081347). Ran pnpm --filter @pokedojo/logic test -- --run (87 files, 644 tests passed), pnpm --filter @pokedojo/db test -- --run (36 files, 308 tests passed), pnpm --filter web test -- --run (82 files, 696 tests passed). R5-F1 is confirmed resolved by the Planning lenses section (lines 196-207). No finding remains across the 12 plan checks. Missing audits: none material for a plan gate; did not run browser/E2E against a not-yet-existing implementation, did not enumerate every basic Energy document, did not re-fetch external research pages live, and did not run pnpm lint/typecheck in this round (prior rounds recorded them passing). What would raise confidence: implementation-stage checks after write-spec, or a typecheck/lint re-run on the current HEAD."
+    ,
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "No human escalation is required: all 12 plan checks pass, findings are empty, confidence 90 is above the default 80 threshold, no audit is missing, no check is not_run, and this round is not a revise."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 6,
+    "challenge.confidence": 90,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 0,
+    "challenge.audits_missing": 0
+  }
+}

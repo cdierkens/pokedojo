@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
 
 const SAMPLE_LOG = `Setup
 Opponent chose tails for the opening coin flip.
@@ -56,7 +57,8 @@ test.describe("Deck Workshop", () => {
     // Now on the deck detail page.
     await expect(page.getByLabel("Deck name")).toHaveValue("Slowking Test");
 
-    // Add a game — player names are auto-detected from the log.
+    // Add a game from Track — player names are auto-detected from the log.
+    await page.getByRole("tab", { name: "Track" }).click();
     await page.getByRole("button", { name: /add game/i }).click();
     await page.getByLabel("Paste game log").fill(SAMPLE_LOG);
     await page.getByRole("button", { name: /parse & save/i }).click();
@@ -182,13 +184,16 @@ test.describe("Deck Workshop", () => {
     await page.waitForLoadState("networkidle");
 
     await page.getByLabel("Deck name").fill("Renamed Deck");
-    await page.getByLabel(/Decklist/).fill("Pokémon: 1\n1 Slowking SCR 58");
+    await page.getByRole("button", { name: "Paste TCG Live list" }).click();
+    await page.getByLabel("Decklist").fill("Pokémon: 1\n1 Slowking SCR 58");
+    await page.getByRole("button", { name: "Use this list" }).click();
+    await expect(page.getByRole("heading", { name: "Replace current draft?" })).toBeVisible();
+    await page.getByRole("button", { name: "Replace draft" }).click();
     await page.getByRole("button", { name: /save deck/i }).click();
 
     await expect(page.getByText("Deck saved")).toBeVisible();
     await expect(page.getByLabel("Deck name")).toHaveValue("Renamed Deck");
-    await expect(page.getByText("Card preview")).toBeVisible();
-    await expect(page.getByLabel(/Decklist/)).toHaveValue(/Slowking/);
+    await expect(page.getByText("SCR 58")).toBeVisible();
   });
 
   test("shows a decklist parse error inline and keeps the last saved version", async ({ page }) => {
@@ -199,20 +204,233 @@ test.describe("Deck Workshop", () => {
     await expect(page.getByLabel("Deck name")).toHaveValue("Malformed Save");
     await page.waitForLoadState("networkidle");
 
-    await page.getByLabel(/Decklist/).fill("Pokémon: 1\n1 Slowking SCR 58");
+    await page.getByRole("button", { name: "Paste TCG Live list" }).click();
+    await page.getByLabel("Decklist").fill("Pokémon: 1\n1 Slowking SCR 58");
+    await page.getByRole("button", { name: "Use this list" }).click();
     await page.getByRole("button", { name: /save deck/i }).click();
     await expect(page.getByText("Deck saved")).toBeVisible();
 
+    await page.getByRole("button", { name: "Paste TCG Live list" }).click();
+    await page.getByLabel("Decklist").fill("4 Exeggcute SVI 1");
+    await page.getByRole("button", { name: "Use this list" }).click();
+    await expect(page.getByText(/Couldn't read that list/)).toBeVisible();
+    await expect(page.getByText(/Line 1/)).toBeVisible();
+    await page.getByRole("button", { name: "Cancel" }).click();
+
+    await page.reload();
+    await expect(page.getByText("SCR 58")).toBeVisible();
+    await expect(page.getByText(/Exeggcute/)).toHaveCount(0);
+  });
+
+  test("builder search adds exact printings, guards unsaved changes, and saves one version", async ({ page }) => {
+    let searched = false;
+    await page.route("**/api/card-search**", async (route) => {
+      searched = true;
+      await route.fulfill({
+        body: JSON.stringify({
+          mode: "cards",
+          ok: true,
+          results: [
+            {
+              card: {
+                abilities: null,
+                attacks: null,
+                effect: "Search your deck for a card.",
+                energyType: null,
+                evolveFrom: null,
+                hp: null,
+                image: null,
+                localId: "264",
+                name: "Ultra Ball",
+                rarity: "Uncommon",
+                regulationMark: "I",
+                resistances: null,
+                retreat: null,
+                setId: "asc",
+                setName: "Ascended Heroes",
+                stage: null,
+                subtypes: null,
+                suffix: null,
+                trainerType: "Item",
+                types: null,
+                weaknesses: null,
+              },
+              cardId: "asc-264",
+              category: "Trainer",
+              matchedArchetypes: [],
+              matchedEntries: [],
+              name: "Ultra Ball",
+              playRate: 0,
+              printing: {
+                addable: true,
+                collectorNumber: "264",
+                liveCode: "ASC",
+                ref: { collectorNumber: "264", setCode: "ASC" },
+                setReleaseDate: "2026-01-30",
+              },
+              regulationMark: "I",
+              score: 0,
+              setName: "Ascended Heroes",
+              stage: null,
+              types: null,
+            },
+          ],
+          textFacetsParams: "",
+          totalMatching: 1,
+        }),
+        contentType: "application/json",
+      });
+    });
+
+    await page.goto("/toolbelt/workshop");
+    await expect(page.getByText(/guest workspace/i)).toBeVisible({ timeout: 15_000 });
+    await page.getByPlaceholder("New deck name (optional)").fill("Builder Test");
+    await page.getByRole("button", { name: /new deck/i }).click();
+    await expect(page.getByLabel("Deck name")).toHaveValue("Builder Test");
+    await page.waitForLoadState("networkidle");
+
+    const searchInput = page.getByLabel("Search cards by name, set, or number");
+    await searchInput.fill("ultra");
+    // Explicit submit only: typing must not search.
+    expect(searched).toBe(false);
+    await page.getByRole("button", { name: "Search cards" }).click();
+    await expect(page.getByText("ASC 264").first()).toBeVisible();
+
+    const addButton = page.getByRole("button", { name: /add ultra ball asc 264/i });
+    for (let i = 0; i < 4; i += 1) {
+      await addButton.click();
+    }
+    await expect(addButton).toBeDisabled();
+    await expect(page.getByText("4-copy limit reached")).toBeVisible();
+
+    // Leaving Build with unsaved changes prompts; Save and continue lands on Track.
+    await page.getByRole("tab", { name: "Track" }).click();
+    await expect(page.getByRole("heading", { name: "Unsaved changes" })).toBeVisible();
+    await page.getByRole("button", { name: "Save and continue" }).click();
+    await expect(page.getByText("Deck saved")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Matchups" })).toBeVisible();
+    await expect(page).toHaveURL(/\?tab=track/u);
+
+    // Exactly one new version was saved.
+    await page.getByRole("link", { name: /back to workshop/i }).click();
+    // eslint-disable-next-line no-restricted-syntax -- Playwright download capture needs Promise.all
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { exact: true, name: "Export" }).click(),
+    ]);
+    const bundleValue: unknown = JSON.parse(readFileSync(await download.path(), "utf8"));
+    const isRecord = (value: unknown): value is Record<string, unknown> =>
+      typeof value === "object" && value !== null;
+    const decks = isRecord(bundleValue) && Array.isArray(bundleValue.decks) ? bundleValue.decks : [];
+    const versions = isRecord(bundleValue) && Array.isArray(bundleValue.versions) ? bundleValue.versions : [];
+    const deckId = decks.find(isRecord)?.id;
+    expect(deckId).toBeDefined();
+    expect(
+      versions.filter((version) => isRecord(version) && version.deckId === deckId),
+    ).toHaveLength(2);
+  });
+
+  test("non-Standard deck keeps paste editing and surfaces save errors", async ({ page }) => {
+    await page.goto("/toolbelt/workshop");
+    await expect(page.getByText(/guest workspace/i)).toBeVisible({ timeout: 15_000 });
+    await page.getByPlaceholder("New deck name (optional)").fill("Expanded Test");
+    await page.getByRole("button", { name: /new deck/i }).click();
+    await expect(page.getByLabel("Deck name")).toHaveValue("Expanded Test");
+    await page.waitForLoadState("networkidle");
+
+    await page.getByLabel("Ruleset", { exact: true }).selectOption("expanded");
+    await expect(page.getByText(/Card search is Standard-only/i)).toBeVisible();
     await page.getByLabel(/Decklist/).fill("4 Exeggcute SVI 1");
     await page.getByRole("button", { name: /save deck/i }).click();
 
-    const fieldError = page.getByRole("alert").filter({ hasText: "4 Exeggcute SVI 1" });
-    await expect(fieldError).toContainText("Line 1");
-    await expect(fieldError).toContainText("4 Exeggcute SVI 1");
-    await expect(page.getByLabel(/Decklist/)).toHaveValue("4 Exeggcute SVI 1");
+    await expect(page.getByRole("alert").filter({ hasText: "4 Exeggcute SVI 1" })).toContainText("Line 1");
+  });
 
-    await page.reload();
+  test("disabled search envelope flips the builder to the paste fallback", async ({ page }) => {
+    await page.route("**/api/card-search**", async (route) => {
+      await route.fulfill({
+        body: JSON.stringify({ error: { code: "disabled", message: "Card search is unavailable." }, ok: false }),
+        contentType: "application/json",
+      });
+    });
+    await page.goto("/toolbelt/workshop");
+    await expect(page.getByText(/guest workspace/i)).toBeVisible({ timeout: 15_000 });
+    await page.getByPlaceholder("New deck name (optional)").fill("Disabled Search");
+    await page.getByRole("button", { name: /new deck/i }).click();
+    await expect(page.getByLabel("Deck name")).toHaveValue("Disabled Search");
+    await page.waitForLoadState("networkidle");
+
+    // Save a real list first so the disabled fallback has builder edits to preserve.
+    await page.getByRole("button", { name: "Paste TCG Live list" }).click();
+    await page.getByLabel("Decklist").fill("Pokémon: 1\n1 Slowking SCR 58");
+    await page.getByRole("button", { name: "Use this list" }).click();
+    await page.getByRole("button", { name: /save deck/i }).click();
+    await expect(page.getByText("Deck saved")).toBeVisible();
+
+    await page.getByRole("button", { name: "Search cards" }).click();
+    await expect(page.getByText(/Card search is unavailable right now/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
+    await expect(page.getByLabel(/Decklist/)).toHaveValue(/1 Slowking SCR 58/);
+  });
+
+  test("ruleset changes preserve paste edits and reparse Standard text", async ({ page }) => {
+    await page.goto("/toolbelt/workshop");
+    await expect(page.getByText(/guest workspace/i)).toBeVisible({ timeout: 15_000 });
+    await page.getByPlaceholder("New deck name (optional)").fill("Ruleset Paste");
+    await page.getByRole("button", { name: /new deck/i }).click();
+    await expect(page.getByLabel("Deck name")).toHaveValue("Ruleset Paste");
+    await page.waitForLoadState("networkidle");
+
+    await page.getByRole("button", { name: "Paste TCG Live list" }).click();
+    await page.getByLabel("Decklist").fill("Pokémon: 1\n1 Slowking SCR 58");
+    await page.getByRole("button", { name: "Use this list" }).click();
+    await expect(page.getByText("SCR 58")).toBeVisible();
+
+    await page.getByLabel("Ruleset", { exact: true }).selectOption("expanded");
     await expect(page.getByLabel(/Decklist/)).toHaveValue(/Slowking SCR 58/);
-    await expect(page.getByLabel(/Decklist/)).not.toHaveValue(/Exeggcute/);
+    await page.getByLabel(/Decklist/).fill("Pokémon: 1\n1 Pidgeot SCR 1");
+    await page.getByLabel("Ruleset", { exact: true }).selectOption("standard");
+    await expect(page.getByText("SCR 1")).toBeVisible();
+    await expect(page.getByText("SCR 58")).toHaveCount(0);
+  });
+
+  test("paste replace confirmation and Discard relieve the unsaved guard", async ({ page }) => {
+    await page.goto("/toolbelt/workshop");
+    await expect(page.getByText(/guest workspace/i)).toBeVisible({ timeout: 15_000 });
+    await page.getByPlaceholder("New deck name (optional)").fill("Paste Guard");
+    await page.getByRole("button", { name: /new deck/i }).click();
+    await expect(page.getByLabel("Deck name")).toHaveValue("Paste Guard");
+    await page.waitForLoadState("networkidle");
+
+    await page.getByRole("button", { name: "Paste TCG Live list" }).click();
+    await page.getByLabel("Decklist").fill("Pokémon: 1\n1 Slowking SCR 58");
+    await page.getByRole("button", { name: "Use this list" }).click();
+    await expect(page.getByText("SCR 58")).toBeVisible();
+
+    await page.getByRole("button", { name: "Paste TCG Live list" }).click();
+    await page.getByLabel("Decklist").fill("Pokémon: 1\n1 Pidgeot SCR 1");
+    await page.getByRole("button", { name: "Use this list" }).click();
+    await expect(page.getByRole("heading", { name: "Replace current draft?" })).toBeVisible();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByText("SCR 58")).toBeVisible();
+
+    await page.getByRole("tab", { name: "Track" }).click();
+    await expect(page.getByRole("heading", { name: "Unsaved changes" })).toBeVisible();
+    await page.getByRole("button", { name: "Discard and continue" }).click();
+    await expect(page.getByRole("heading", { name: "Matchups" })).toBeVisible();
+  });
+
+  test("real card-search transport returns a decodable empty envelope", async ({ page }) => {
+    await page.goto("/toolbelt/workshop");
+    await expect(page.getByText(/guest workspace/i)).toBeVisible({ timeout: 15_000 });
+    await page.getByPlaceholder("New deck name (optional)").fill("Transport Test");
+    await page.getByRole("button", { name: /new deck/i }).click();
+    await expect(page.getByLabel("Deck name")).toHaveValue("Transport Test");
+    await page.waitForLoadState("networkidle");
+
+    await page.getByLabel("Search cards by name, set, or number").fill("zzzz");
+    await page.getByRole("button", { name: "Search cards" }).click();
+    await expect(page.getByText(/No matches for|Search unavailable/)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Back to workshop/)).toBeVisible();
   });
 });

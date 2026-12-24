@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "docs/specs/2026-12-24-deck-builder-review-2.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Verified against docs/plans/2026-12-23-deck-builder.md (active) and ticket #125 (OPEN, enhancement, area:web). Every R3-F1..R3-F8 disposition in docs/reports/review-change-125-round-3.report.json maps to a delta in docs/specs/2026-12-24-deck-builder-review-2.md: R3-F1 lastAnchoredRef reset rules/tests (lines 21-28), R3-F2 route component test file/harness plus component and E2E lists (lines 30-35), R3-F3 mock/singleton/pool tests (lines 39-41), R3-F4 pendingSaveRef success/failure clear and tests (lines 43-45), R3-F5 serialized round-trip equality (lines 47-49), R3-F6 pendingContinue/pendingTab/discard race assertions (lines 51-57), R3-F7 interrupted-waiter typed failure with retry test (lines 59-61), R3-F8 non-empty valid paste guard (lines 63-65). Test cases delta lines 67-73 trace all additions, and no required scope is dropped from the prior spec (which stays in force per line 17)."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product or scope decision is smuggled in. R3-F1 pins the lastAnchoredRef key and external-reset predicate mechanically (lines 23-28) and keeps DeckMetadataValue and route contract fixed per the stop point line 88. R3-F2 moves the flag-off back-to-Standard assertion to route component tests with mocked feature-flags.server because localhost/dev force-enables card-search (apps/web/app/lib/feature-flags.server.ts:23-36; apps/web/playwright.config.ts:26,31-33), consistent with the round-1 review fix direction. R3-F7 pins FirestoreConnectionError('standardPool.get', ...) which is a valid CardSearchQueryError member (packages/db/src/queries/errors.ts:10-18; packages/db/src/queries/card-search.ts:97) and is handled as an unavailable inline envelope in apps/web/app/routes/api.card-search.ts:79-96."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "All cited touchpoints exist at HEAD bd2f698a. DeckMetadataFields.tsx has controlledKey/prevControlledKey/controlledCustomActive emission (lines 100,119-167,186-224) matching the new lastAnchoredRef delta. Route toolbelt.workshop.$deckId._index.tsx exports DeckDetail (line 211), uses useLoaderData/useSearchParams/useFetcher/useBlocker/useWorkspaceSession/useNotify (lines 27,54-58,211-214,316-341), completion effect (366-416), pendingDiscardTab (452-459), closeUnsaved/discardAndContinue (471-487), continueAfterSave (526-547), paste branch (700-736), and dialog buttons (856-877). New test file apps/web/app/features/workshop/workshop-deck-route-component.test.tsx is consistent with existing jsdom/compact test layout (builder-components.test.tsx uses createMemoryRouter/RouterProvider already at lines 7,236; existing route tests in apps/web/app/features/workshop). standard-card-pool.ts:52-55,101-121 and standard-card-pool.test.ts exist for R3-F7. No stale or missing touchpoint remains."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Controlled reset is now a concrete render predicate: lastAnchoredRef key `${ruleset.id}|${ruleset.label ?? ''}|${format ?? ''}`, initialized from initial controlled value, emit updates it to the exact next value before onChange, and any differing incoming key resets Custom mode/internal text and re-anchors (lines 23-24). This handles external Discard/null reset, external in-options reset, ruleset change, own in-options typing inside Custom, and clearing custom to null; formatChoice/customFormat derive from value while inactive (line 27). R3-F7 error shape is pinned to FirestoreConnectionError('standardPool.get', ...) within CardSearchQueryError (line 61), and non-interrupted failures/defects propagate unchanged. R3-F5 pins both-side normalization to toDecklist(parseDecklist(serializeDecklist(...))) (line 49). R3-F8 uses parseDecklist computedTotal > 0 (packages/logic/src/decklist/parser.ts:111-117; line 65). No ambiguous data or interface shape remains."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Each round-1 test gap is now named with assertions. R3-F1 tests cover prefilled Custom selection, clearing custom keeps input visible and emits null, typing an in-options label inside Custom keeps Custom active, external in-options reset, external null reset, and ruleset reset (line 28). R3-F2 names the route component test file and harness (createMemoryRouter + RouterProvider, test loader/action, mocked useWorkspaceSession/notify, mocked feature-flags.server, gated Deferred action, loader revalidation fixture) and covers updateMetadata paste preservation, edits during in-flight save + loader reseed, Discard reset/no false note, disabled fallback preserving non-empty pasteText, pendingSaveRef clearing after success and failed save, Cancel during Save-and-continue no navigation, Track during save navigating to ?tab=track and closing dialog on clean completion, Discard during in-flight save clearing pending continue with no navigation after completion, edited-during-flight dirty/stays put, empty-section equality clean navigation, and flag-off back-to-Standard reparse gating (line 33). Component tests list all missing panel lifecycle/materialized/filter/mark/locked/round-trip cases plus basic Energy over four (line 34); E2E list retains all required cases (line 35). R3-F3 tests cover array-contains/string-number filtering, mixed regulation-mark listStandard, non-matching searchByToken fixture, layer singleton identity/reset, and pool leader interruption typed waiter failure + in-flight cleanup + retry plus typed-failure/defect propagation (lines 39-41). R3-F6 assertions pin URL ?tab=track and dialog close on clean completion, no navigation after Cancel/Discard completion, and no proceed on edited-during-flight (lines 53-57). Paste textarea empty/header-only stays paste mode (line 73). Test expectations map to observable route/component/DB behavior at the cited code lines."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Verification commands at lines 75-82 are unchanged from the verified prior spec and exist in the repo: pnpm --filter @pokedojo/logic test, pnpm --filter @pokedojo/db test, pnpm --filter web test, bash scripts/with-firebase-emulators.sh pnpm --filter web test:e2e --project=workshop tests/e2e/workshop.spec.ts --workers=1, pnpm lint && pnpm typecheck && pnpm test, pnpm --filter web test:coverage. Expected outcomes are the delta tests at lines 67-73 and R3-F1..R3-F8 behavior, all satisfiable by the named test files; the infeasible flag-gated E2E is now replaced by a mocked route component test (line 33)."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "CH7 is closed: line 87 states that after this revision passes its spec challenge and approval, docs/specs/2026-12-23-deck-builder-review-1.md frontmatter becomes status: superseded and this revision becomes status: active. Prior spec frontmatter is currently status: active (docs/specs/2026-12-23-deck-builder-review-1.md:3), original spec is already superseded (docs/specs/2026-12-23-deck-builder.md:3), and docs/INDEX.md already points to the original spec; prior spec docs line says no INDEX change unless round 2 requires it (review-1 spec:136). Rollback and stop points remain present (lines 84-88) with no data migration and an explicit router-harness stop."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "All deltas stay within round-3 finding fixes in existing builder/route/db/test files plus one named route component test file. No new product behavior, schema/storage change, route, or migration is added. The flag-off E2E moved to a mocked route component test, resolving the CH3 infeasibility without adding a test-only flag seam to production/E2E config. Basic Energy, printing identity, search ordering, and defaults remain governed by the prior spec unchanged."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps is 'None' (line 90-92), and no product decision is hidden. Stop points at line 88 route failure back to planning for DeckMetadataValue/route contract changes or router harness outside apps/web patterns. The remaining observations (failed-save pendingSaveRef test is a regression guard because ok:false already makes saveCompleting false; route component harness not executed before implementation) are noted as assumptions/risks, not hidden scope or open design gaps."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "HEAD bd2f698a added the tightened revision (docs commit) on top of 4ccf6c7a's spec creation. Frontmatter has title, status: draft, date: 2026-12-24, Supersedes: docs/specs/2026-12-23-deck-builder-review-1.md (lines 1-6). The only existing challenge report for key 2026-12-24-deck-builder-review-2 is round 1 (partial/revise), so this report is round 2 and does not overwrite it. No dated prior spec or report was rewritten (git show HEAD --stat lists only the spec delta and round-1 report)."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Everything in docs/specs/2026-12-23-deck-builder-review-1.md and docs/specs/2026-12-23-deck-builder.md stays in force except the round-2 deltas; the deltas for R3-F1..R3-F8 were checked against the prior spec and do not contradict its pinned equality, snapshot, paste-fallback, or search contracts.",
+      "impact": "medium",
+      "validation": "Implementation tests and a fresh verification pass after coding should confirm no prior test regresses, especially prior F2 snapshot equality and F4 controlled DeckMetadataFields."
+    },
+    {
+      "text": "The failed-save pendingSaveRef reseed test (line 33, line 45) is a regression guard rather than a failing-before-fix test: saveCompleting at route:326-328 requires saveFetcher.data.ok === true, so after an {ok:false} save it is already false and a later loader reseed applies even before the failure clear is added. Clearing pendingSaveRef on failure remains harmless defensive hygiene and the test protects the invariant if the predicate changes.",
+      "impact": "low",
+      "validation": "No behavior change depends on pendingSaveRef being null after a failed save in current code; the success-path pendingSaveRef test does fail before the fix."
+    },
+    {
+      "text": "The new route component test harness is specified but not executed because this is a spec-stage check with no implementation code. It composes existing apps/web patterns (jsdom default in vite.config.ts, createMemoryRouter/RouterProvider already used in builder-components.test.tsx, vi.mock of feature-flags.server in workshop-deck-route.test.ts) and route exports default DeckDetail; if importing the route in jsdom requires additional server-module mocks, the stop point at line 88 routes that back to planning.",
+      "impact": "medium",
+      "validation": "Run pnpm --filter web test after implementation and confirm the route component test file exercises the named race scenarios in jsdom."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context round 2 re-read the revised spec at HEAD bd2f698a, round-1 challenge report, round-3 review report, prior review-1 spec, original spec, active plan, ticket #125 metadata, and all cited production/test code (DeckMetadataFields, deck route, feature flags, Playwright config, standard-card-pool, errors, card-search error union, card-search route, parser, BuilderSearchPanel, existing route/component tests). Verified each CH1-CH7 closure and R3-F1..R3-F8 mechanical fit: lastAnchoredRef reset predicate and all three new reset/typing tests present; route component test file/harness and mocked flag case specified; E2E flag case removed; interruption waiter typed FirestoreConnectionError test plus failure/defect waiter propagation specified; pendingSaveRef success and failed-save reseed test specified; explicit Track/Cancel/Discard/edited-during-flight race assertions present; review-1 status delta present. No runtime commands were run because no code change accompanies this spec revision; the only open risk is that the specified route harness has not been built and the failed-save ref-clear test is a regression guard rather than a pre-fix failure. What would raise confidence: implement the named tests and run the six verification commands, confirming the route component harness imports cleanly in jsdom and the race tests fail against pre-fix behavior where applicable.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 86,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0
+  }
+}

@@ -23,6 +23,7 @@ import type { CardSearch, CardSearchResult } from "./card-search.js";
 import { makeEmbeddingIndex } from "../embeddings/embedding-index.js";
 import { makeCardFunctionQueryParser } from "./card-function-parser-live.js";
 import { makeCardFunctionSearch } from "./card-function-search-live.js";
+import { makeStandardCardPool } from "./standard-card-pool.js";
 
 // ---------------------------------------------------------------------------
 // Corpus — 4 cards, 4-dim embeddings over [heal, draw, accel, pokemon]
@@ -268,6 +269,7 @@ const CARD_SEARCH: CardSearch = {
   getByDocId: (id) => Effect.succeed(byId.get(id)?.card ?? null),
   getByRef: () => Effect.succeed(null),
   getByRefs: () => Effect.succeed([]),
+  listBasicEnergy: () => Effect.succeed([]),
   listStandard: () => Effect.succeed(CORPUS.map((c) => c.card)),
   searchByToken: () => Effect.succeed([]),
   searchByTokens: (tokens) =>
@@ -349,8 +351,8 @@ function makeSearch() {
     functions: CARD_FUNCTIONS,
     index: makeIndex(),
     parser: PARSER,
+    pool: makeStandardCardPool({ cards: CARD_SEARCH, repository: REPOSITORY }),
     profiles: PROFILES,
-    repository: REPOSITORY,
     vertex: VERTEX,
   });
 }

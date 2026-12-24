@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "docs/specs/2026-12-24-deck-builder-review-3.md at HEAD 85a2f454 (amendment round 2)",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Revision traces to ticket #125, active plan docs/plans/2026-12-23-deck-builder.md (round-6 pass/90), prior spec docs/specs/2026-12-24-deck-builder-review-2.md (round-2 pass/86; now superseded), and review-change round 4 (R4-F4/R4-F3/R4-F5/R4-F6). Source line 16 now records human authorization for the narrow code-fix round for R4-F4/R4-F3/R4-F5/R4-F6 with coverage gaps (R4-F1/R4-F2/R5-F1/R5-F2) tracked separately, including this amendment's deferred coverage boundary. Line 18 explicitly keeps prior spec in force except the deltas and override boundary; lines 26/44/57/77-83 now align required tests and deferred coverage with that authorization. CH14 and CH15 from the previous amendment report are closed."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, schema, storage, or behavior decision is introduced. The four authorized mechanics remain pinned from prior rounds: exact stored-printing row helpers (line 24-26), disabled Discard plus exact DiscardPlan/planDiscardDuringSave flags and route application order (lines 30-37), optional resetSignal on DeckMetadataFields with three route increment paths (lines 42-44), and raw OPEN_RULESET emission with known-id normalization retained (line 48). The deferral is an explicit authorized scope boundary (lines 16, 18, 75-83), not a new design choice."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "All cited touchpoints exist at HEAD 85a2f454 and match the deltas. packages/logic/src/deck-builder/decklist.ts has PrintingRow (lines 10-13), decrementPrintingAt (132-140, prune via pruneEmptySections), incrementPrintingAt (164-177, copyLimitForName/copyCountForName), removePrintingAt (192-198, splice and prune); packages/logic/src/deck-builder/index.ts exports PrintingRow, decrementPrintingAt, incrementPrintingAt, removePrintingAt. apps/web/app/features/workshop/builder/BuilderDecklist.tsx maps unfiltered decklist.sections with sectionIndex then filters empties (lines 78-81), row key is sectionIndex-entryIndex-setCode-collectorNumber (line 93), and Minus/Plus/Trash call indexed helpers (lines 105-133). apps/web/app/features/workshop/builder/deck-route-state.ts has exact DiscardPlan and planDiscardDuringSave (lines 1-32). apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx imports planDiscardDuringSave (line 40), holds metadataResetSignal (line 325), increments on loader reseed (line 334), clean save completion (line 408), and Discard (line 503), passes resetSignal (line 688), disables Discard while isSaving (line 900), and applies all plan flags in discardAndContinue (lines 493-510). apps/web/app/features/workshop/DeckMetadataFields.tsx has optional resetSignal prop (line 30), controlled reset ref logic (lines 103-108), and raw OPEN_RULESET emit (lines 165-177). Listed test paths exist; apps/web/app/features/workshop/workshop-deck-route-component.test.tsx is not listed as a required touchpoint because line 57 defers the route component harness as intended."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Pinned shapes match current code without schema or payload change. PrintingRow in decklist.ts:10-13 is the two-index row shape; indexed helpers target exact cloned positions, prune emptied sections, and return PrintingChangeOutcome for increment. DiscardPlan in deck-route-state.ts:1-8 matches spec line 34 field-for-field, and planDiscardDuringSave true/false return values match line 36 exactly. Route discardAndContinue lines 493-510 applies clearPendingContinue, clearPendingTab, clearPendingDiscardTab, resetBlockedBlocker, returns without draft change while saving, and otherwise resets draft/editorIntent, calls blocker.proceed when blocked, or sets pendingDiscardTab from navigateTab. resetSignal is optional/additive and resets controlledCustomActive/internalCustomFormat regardless of value equality. OPEN_RULESET emit passes raw nextOpenId/nextOpenLabel while known ruleset ids still normalize through normalizeRulesetRef; no DeckMetadataValue or save-payload change."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Required and deferred test scope is now mechanical. Line 26 requires logic/component indexed cases (SCR:058 and SCR:58 entries plus leading empty section, second-row decrement/increment/remove targeting only the target row with first untouched, decrement-to-zero prune) and explicitly defers differing-count identical raw-ref fixtures, indexed copy-limit case, and identical raw-ref component fixture. Line 44 requires controlled TEF-30C Custom selection with same value and incremented resetSignal, and defers unchanged-signal same-value active and route component reset assertions. Line 38 defers the route component harness, route-level in-flight save/Discard/blocker assertions, and residual named coverage cases, noting the existing Workshop E2E smoke. Line 79 bounds this round to pure planDiscardDuringSave, controlled Custom/resetSignal/open-ruleset component tests, and indexed printing-row logic/component tests, and states no new db cases are required. Present targeted tests: packages/logic/src/deck-builder/decklist.test.ts:123-168 (ran: 10/10 passed); apps/web/app/features/workshop/builder/builder-components.test.tsx:167-204 (component duplicate canonical rows after empty section), :489-545 (controlled Custom prefill/clear/external reset), :547-569 (resetSignal same-value reset), :571-599 (open-ruleset typing spaces), :602-621 (planDiscardDuringSave both branches), plus :252-267 known-ruleset normalization (ran: 24/24 passed). Existing apps/web/tests/e2e/workshop.spec.ts:395-419 is the Discard E2E smoke referenced at line 38. Residual implementation alignment risk, not a spec ambiguity: current decklist.test.ts increments entryIndex 2 in a 3-entry fixture and asserts only remaining length for removePrintingAt, so implementing line 26 literally may require tightening those assertions at review."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Verification commands at lines 61-64 match repo scripts and paths at HEAD 85a2f454: packages/logic/package.json test is vitest run; apps/web/package.json test is vitest run and test:e2e is playwright test; scripts/with-firebase-emulators.sh exists; apps/web/tests/e2e/workshop.spec.ts exists and carries the workshop Playwright project; root package.json has lint (turbo lint), typecheck (turbo typecheck), and test (turbo test). The commands align with the bounded test scope because the deferred route component file is not expected by the suite commands; targeted logic and web unit suites were run for this challenge and passed."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Frontmatter lines 1-6 show status: draft during the pre-pass challenge, date 2026-12-24, Supersedes docs/specs/2026-12-24-deck-builder-review-2.md, and title review fix round 3. Prior spec review-2 is currently status: superseded (line 3) and line 73 directs setting it superseded and this spec active after a passing challenge, which is idempotent for review-2 and correct for this draft. Rollback line 68 names the round-4 review-fix commit on feat/125-deck-builder-workshop, matching bd4b92d1 (fix(workshop): resolve deck builder review round 4); no data migration. Revision commit 85a2f454 changes only this spec and adds the previous amendment report; no earlier dated spec or report was rewritten."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "CH14 is closed: line 18 explicitly overrides prior-spec mandates for workshop-deck-route-component.test.tsx, route-level assertions, panel lifecycle/materialized tests, and residual named E2E/db tests as deferred to the coverage follow-up. Lines 26 and 44 no longer require the deferred R5-F2 residual cases, unchanged-signal test, or route assertions; line 79 now lists only the three required test categories and removes the prior Firestore fidelity/pool test mandate while recording existing pool/Firestore tests as prior evidence only. Lines 77-83 state the deferred coverage boundary consistently with line 16. No work beyond the authorized review round or deferred boundary is smuggled in; code touchpoints list no deferred route harness file."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "CH14 and CH15 are closed and remaining gaps are openly deferred rather than hidden. Open gaps lines 81-83 name R4-F1/R4-F2/R5-F1/R5-F2 coverage fidelity as deferred to the separately authorized coverage follow-up, with R5-F4 case-sensitive copy accounting recorded as a candidate there. Source line 16 records the human authorization covering all four deferred finding IDs and this amendment's coverage boundary. The earlier CH11-CH13 mechanical gaps stay closed in lines 24, 36-37; no unresolved required-vs-deferred contradiction remains in the body or carry-forward override."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter title/status/date/Supersedes are consistent for a pre-pass draft at HEAD 85a2f454. Existing challenge reports for key 2026-12-24-deck-builder-review-3 are rounds 1-3 (rounds 1-2 partial/revise, round 3 fail/escalate at confidence 72) plus the amendment report (metrics round 4, partial/revise confidence 76). This caller-specified follow-up is amendment round 2 and is recorded with challenge.round 5; it does not overwrite any earlier report. The latest prior outcome is partial/revise, so this pass result does not trigger the round cap. Commit 85a2f454 only edits the review-3 spec and adds the prior amendment report; no dated prior spec or report was rewritten."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The human authorization recorded at spec line 16 defines the scope baseline: narrow code-fix round for R4-F4/R4-F3/R4-F5/R4-F6, with R4-F1/R4-F2/R5-F1/R5-F2 coverage follow-up tracked separately and this amendment's deferred boundary authorized. The separate coverage follow-up report docs/reports/implement-ticket-125.report.json still names only R4-F1/R4-F2 in its coverage-followup note, but the spec itself now records the expanded authorization and does not cite that report as evidence.",
+      "impact": "medium",
+      "validation": "No contrary authorization source found in the repo; if follow-up scope is disputed, the follow-up should cite R5-F1/R5-F2 alongside R4-F1/R4-F2."
+    },
+    {
+      "text": "Code and core tests for R4-F4/R4-F3/R4-F5/R4-F6 already landed in bd4b92d1 before this spec amendment; this round only revised spec scope and authorization. The spec challenge verified mechanical fit against current code and tests rather than requiring new implementation.",
+      "impact": "medium",
+      "validation": "Targeted suites ran green (decklist.test.ts 10/10, builder-components.test.tsx 24/24); full review-change and unit/E2E suites should rerun after this pass."
+    },
+    {
+      "text": "Line 26's required indexed test wording ('targets the second row only, first row untouched') is stricter than current decklist.test.ts for increment (entryIndex 2 in a 3-entry fixture) and remove (asserts only remaining length 2, not which entry remains). The spec itself is clear; implementation follow-through may need to tighten those assertions to satisfy line 26 during review.",
+      "impact": "low",
+      "validation": "Fresh review-change on the branch should check the indexed test assertions against spec line 26 or confirm the wording is satisfied by existing assertions."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context amendment round 2 read the revised spec at HEAD 85a2f454, the 85a2f454 diff, prior amendment report (CH14/CH15), rounds 1-3 reports, review-change round 4 and round 5 reports, prior spec review-2, active plan, implement-ticket-125 report, and current code/tests: decklist.ts, deck-builder/index.ts, BuilderDecklist.tsx, deck-route-state.ts, toolbelt.workshop.$deckId._index.tsx, DeckMetadataFields.tsx, decklist.test.ts, builder-components.test.tsx, workshop.spec.ts, package.json scripts, and scripts/with-firebase-emulators.sh. Verified CH14 closed via explicit prior-spec override line 18, bounded required tests line 79, deferred cases lines 26/44/77-83, and CH15 closed via expanded authorization line 16. Ran targeted unit tests: packages/logic/src/deck-builder/decklist.test.ts 10 passed; apps/web/app/features/workshop/builder/builder-components.test.tsx 24 passed. No missing audits for a spec-stage challenge; content Playwright and full E2E suites remain release/validation-stage audits and were not run. Residual risks: current indexed test assertions are slightly looser than line 26 wording for increment/remove, and the route component coverage remains deferred by authorization. What would raise confidence: align the indexed test assertions with line 26 if enforced literally, then rerun review-change and full verification on the branch.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 5,
+    "challenge.confidence": 88,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0
+  }
+}

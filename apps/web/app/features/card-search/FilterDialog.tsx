@@ -1,6 +1,6 @@
 import type { FacetKey, FacetSpec, Ruleset, SearchTilt } from "@pokedojo/logic";
 
-import { FACET_KEYS } from "@pokedojo/logic";
+import { FACET_KEYS, isFacetAsserted } from "@pokedojo/logic";
 import { CARD_FUNCTION_VERBS } from "@pokedojo/types";
 import { Button, Callout, Checkbox, Dialog, Label, RangeInput, ToggleChipGroup } from "@pokedojo/ui";
 import { Schema } from "effect";
@@ -88,7 +88,7 @@ export function FilterDialog({ facets, onApply, onClearSearch, onOpenChange, ope
     }
   }, [fetcher.data, fetcher.state]);
 
-  const lockedKeys = useMemo(() => new Set(FACET_KEYS.filter((key) => asserts(textFacets[key]))), [textFacets]);
+  const lockedKeys = useMemo(() => new Set(FACET_KEYS.filter((key) => isFacetAsserted(textFacets[key]))), [textFacets]);
   const queryChips = useMemo(() => facetChips(textFacets), [textFacets]);
   const locked = (key: FacetKey) => lockedKeys.has(key);
 
@@ -277,12 +277,6 @@ export function FilterDialog({ facets, onApply, onClearSearch, onOpenChange, ope
       </div>
     </Dialog>
   );
-}
-
-/** Does the query assert this key? An empty set is not an assertion. */
-function asserts(value: FacetSpec[FacetKey] | undefined): boolean {
-  if (value === undefined) return false;
-  return !(value instanceof Set) || value.size > 0;
 }
 
 function countParams(

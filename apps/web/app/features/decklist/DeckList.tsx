@@ -3,11 +3,12 @@ import type { Decklist } from "@pokedojo/types";
 
 import { cardImageUrlFromRef, serializeDecklist } from "@pokedojo/logic";
 import { Badge, Button, Callout, EmptyState, formatCardSetLine, Image, Panel } from "@pokedojo/ui";
-import { Data, Effect } from "effect";
+import { Effect } from "effect";
 import { useEffect, useRef, useState } from "react";
 
 import { cardCacheKey } from "../card-detail/card-cache";
 import { CardLink } from "../card-detail/CardLink";
+import { writeDecklistToClipboard } from "./clipboard";
 
 const SECTION_LABELS: Record<Decklist["sections"][number]["type"], string> = {
   Energy: "Energy",
@@ -21,29 +22,6 @@ export interface DeckListProps {
 }
 
 type CopyState = "copied" | "copying" | "error" | "idle";
-
-class ClipboardUnavailableError extends Data.TaggedError("ClipboardUnavailableError")<{
-  readonly reason: "unavailable";
-}> {}
-
-class ClipboardWriteError extends Data.TaggedError("ClipboardWriteError")<{
-  readonly message: string;
-}> {}
-
-const writeDecklistToClipboard = (
-  text: string,
-): Effect.Effect<void, ClipboardUnavailableError | ClipboardWriteError> =>
-  Effect.gen(function* () {
-    if (typeof navigator === "undefined" || navigator.clipboard === undefined) {
-      return yield* Effect.fail(new ClipboardUnavailableError({ reason: "unavailable" }));
-    }
-
-    const clipboard = navigator.clipboard;
-    return yield* Effect.tryPromise({
-      catch: (cause) => new ClipboardWriteError({ message: String(cause) }),
-      try: () => clipboard.writeText(text),
-    });
-  });
 
 /**
  * Visual decklist: sections of count + thumbnail + CardLink (hover preview).

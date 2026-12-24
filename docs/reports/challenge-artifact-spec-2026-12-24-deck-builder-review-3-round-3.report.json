@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "docs/specs/2026-12-24-deck-builder-review-3.md",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "The revision still traces to ticket #125, active plan docs/plans/2026-12-23-deck-builder.md, prior spec docs/specs/2026-12-24-deck-builder-review-2.md (line 18 carry-forward), review-change-125-round-4 findings R4-F4/R4-F3/R4-F5/R4-F6, and the stated human authorization (lines 12-16). R4-F1/R4-F2 stay explicit separate gaps at line 71. No delta departs from the authorized narrow scope."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "The revision stays on mechanics of the four authorized fixes: indexed row helpers (line 24), pinning planDiscardDuringSave and route wiring (lines 33-37), optional resetSignal on DeckMetadataFieldsProps (line 42), and raw open-ruleset emission (line 48). No new product flow, schema, or save payload shape is introduced; line 63 keeps the stop point. The residual wiring and test-flow defects (CH11-CH13) are missing mechanics, not new product decisions."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "CH10 is closed: Code touchpoints lines 53-57 now list packages/logic/src/deck-builder/decklist.ts, the required barrel packages/logic/src/deck-builder/index.ts (verified at HEAD 08b37700: it explicitly re-exports the key-based helpers that must also export the new indexed helpers and PrintingRow), BuilderDecklist.tsx, the chosen new builder/deck-route-state.ts, the route file, DeckMetadataFields.tsx, and the three tests including the new workshop-deck-route-component.test.tsx; unchanged printing files are removed. All cited production and test paths exist except the two marked new. Residual CH11-CH13 are contract and test-flow gaps, not missing file touchpoints."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "fail",
+      "evidence": "Closed items still fit current code: CH9 is closed because line 25 pins BuilderDecklist to map the unfiltered decklist.sections array with original sectionIndex before filtering empty sections and adds a leading-empty-section logic/component test (line 26), matching the current filtered map at BuilderDecklist.tsx:79-81 and pruneEmptySections at decklist.ts:190-194. CH7 module/signature fit: DiscardPlan and planDiscardDuringSave at lines 33-36 are implementable alongside existing route state (pendingContinueRef:319, pendingTab:312, pendingDiscardTab:323, blocker:341); R4-F5 resetSignal at line 42 fits DeckMetadataFields.tsx:100-129 without changing DeckMetadataValue; R4-F6 raw open emit at line 48 fits DeckMetadataFields.tsx:149-170. Fail on CH11: the rewritten discardAndContinue wiring at line 37 only describes resetBlockedBlocker and navigateTab on the applyDraft path ('if navigateTab is non-null and blocker is not blocked calls setPendingDiscardTab(navigateTab)') and omits both clearing pendingTab on applyDraft (clearPendingTab is true in both plan branches at line 36) and calling blocker.proceed() when applyDraft and blocker.state === 'blocked', which current code does at route:499 and is required because React Router useBlocker does not resume a blocked navigation when the block condition later changes to false. Fail on CH13: line 24 specifies pruning empty sections only for removePrintingAt while decrementPrintingAt only says 'removing the entry at zero', leaving the existing decrement-prune contract (decklist.ts:117-119; decklist.test.ts:120-125) unspecified for the indexed path."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Closed items: R4-F4 logic/component tests now cover padded/unpadded refs, duplicate identical raw-ref entries with different counts, and a leading empty section (lines 25-26), closing CH2/CH9 test gaps; R4-F5 route tests now include clean-save completion alongside Discard and loader baseline reseed (line 44), closing CH8; R4-F3 has a pure planDiscardDuringSave unit test covering both flag sets (lines 36-38), closing the helper-seam part of CH7. Fail on CH11/CH12: line 38's 'route click path during gated save leaves draft unchanged, dialog closed, blocker not blocked, URL unchanged after the gated save resolves, and no navigation occurs on completion' names no clicked control, yet line 30 disables Discard while isSaving, so a DOM click on Discard cannot close the dialog or clear pendingContinueRef; Save-and-continue clean completion actually navigates unless Cancel (closeUnsaved) or the guard cleared continuation. As written the route test is not implementable without choosing the flow, and no route test drives the blocked-navigation Discard path that would catch the missing blocker.proceed() in CH11. Fail on CH13: no logic test asserts decrementPrintingAt prunes a section emptied by decrementing its last entry."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Verification commands at lines 61-64 match repo scripts at HEAD 08b37700: @pokedojo/logic test, web test, web test:e2e with Playwright project workshop tests/e2e/workshop.spec.ts, scripts/with-firebase-emulators.sh, and root lint/typecheck/test. The new test files fall under the existing web test command; no command gap from the revision."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Line 18 carries forward the prior spec; rollback line 68 still names the round-4 review-fix commit on feat/125-deck-builder-workshop; status plan at line 73 sets review-2 superseded and this spec active only after challenge. Commit 08b37700 adds only this spec revision plus the round-2 report; no earlier dated spec or report was rewritten."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "The revision remains inside the four authorized findings R4-F4/R4-F3/R4-F5/R4-F6 using existing builder logic, route state, metadata component, and tests. No schema, parser, migration, route, or save payload change is added, and line 69 keeps the stop point. The route component test file reuses the path already mandated by review-2 line 33; R4-F1/R4-F2 stay deferred at line 77."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "fail",
+      "evidence": "R4-F1/R4-F2 are openly listed at line 77 and CH7-CH10 are substantially closed. Fail because hidden mechanics gaps remain in the revised R4-F3 wiring/test text: CH11 drops the blocked-blocker proceed and applyDraft pendingTab clear from discardAndContinue, and CH12 leaves the gated-save route click flow unnamed despite the disabled Discard button. CH13 leaves decrementPrintingAt section pruning ambiguous against the existing decrement contract."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter lines 1-6 show title, status: draft, date 2026-12-24, and Supersedes pointing to active review-2. Existing reports for key 2026-12-24-deck-builder-review-3 are round-1 and round-2 only, so this is round 3. Prior rounds are both outcome partial/recommendation revise (rounds 1 and 2), so this third consecutive revise maps to outcome fail/recommendation escalate with reason challenge-round-cap per the skill."
+    }
+  ],
+  "findings": [
+    {
+      "id": "CH11",
+      "severity": "medium",
+      "summary": "The rewritten discardAndContinue wiring drops the blocked-navigation proceed branch and the applyDraft pendingTab clear. Location: docs/specs/2026-12-24-deck-builder-review-3.md lines 36-37. Trigger: unsaved dialog is open because a navigation is blocked (blocker.state === 'blocked', useBlocker(dirty) at route:341-342), and the user clicks Discard and continue while not saving. planDiscardDuringSave returns applyDraft: true, clearPendingTab: true, resetBlockedBlocker: false, navigateTab: pendingTab (null for a blocker-opened dialog). Line 37 only says to reset draft, set editorIntent, and 'if navigateTab is non-null and blocker is not blocked calls setPendingDiscardTab(navigateTab)'. It never applies clearPendingTab (setPendingTab(null)) or calls blocker.proceed() when blocker is blocked, which current code does at route:497-500. React Router's useBlocker (hooks.js:1250-1280, router.js:1195-1199) updates the blocker function but does not resume or reset a blocked navigation when dirty turns false, so the draft resets, blocker stays blocked, the dialog stays open (unsavedOpen = pendingTab !== null || blocker.state === 'blocked'), and the navigation never proceeds. Consequence: following the spec literally regresses the normal 'Discard and continue' path for blocked navigation and leaves the dialog stuck; no route test covers blocked-discard proceeding. Fix direction: state that clearPendingContinue/clearPendingTab/clearPendingDiscardTab/resetBlockedBlocker flags from DiscardPlan are applied on every path or explicitly in each branch, and on applyDraft write 'if blocker is blocked calls blocker.proceed(); else if navigateTab is non-null calls setPendingDiscardTab(navigateTab)' (or add a proceedBlockedBlocker flag to DiscardPlan); add a route component test that opens the dialog from a blocked navigation, clicks Discard and continue, and asserts the draft resets, dialog closes, blocker becomes proceeding/unblocked, and navigation completes.",
+      "evidence": "docs/specs/2026-12-24-deck-builder-review-3.md:36-37; apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:323,341-342,464-471,483-501,885-908; node_modules/.pnpm/react-router@8.3.1_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/react-router/dist/development/lib/hooks.js:1250-1280 and lib/router/router.js:1195-1209.",
+      "location": "docs/specs/2026-12-24-deck-builder-review-3.md:36-37"
+    },
+    {
+      "id": "CH12",
+      "severity": "low",
+      "summary": "The R4-F3 route test flow is ambiguous and contradictory while Discard is disabled. Location: docs/specs/2026-12-24-deck-builder-review-3.md line 38 (with line 30). Trigger: line 30 disables 'Discard and continue' while isSaving, but line 38 requires a 'route click path during gated save' that ends with draft unchanged, dialog closed, blocker not blocked, URL unchanged after the gated save resolves, and no navigation on completion. A DOM click on the disabled Discard button is inert and cannot close the dialog; a clean Save-and-continue completion would navigate to pendingTab unless pendingContinueRef/pendingTab were cleared. The bullet names no clicked control or setup order, and it does not assert pendingTab/pendingDiscardTab clearing named in the plan flags. Consequence: the implementer must guess the scenario (likely open dialog, start gated Save and continue, attempt/assert disabled Discard, then click Cancel) and may write a test that passes through existing closeUnsaved behavior without proving the new guard wiring, or write an impossible assertion about clicking Discard. Fix direction: name the exact sequence and controls, for example: open the dialog from a pending tab or blocked navigation, click 'Save and continue' with a gated Deferred action, assert Discard disabled and an attempted click changes neither draft nor dialog, click Cancel (or invoke the guard seam), assert pendingTab/pendingDiscardTab cleared and blocker unblocked, resolve the gated save, and assert draft not reset to the old baseline, URL unchanged, and no navigation; keep the pure planDiscardDuringSave unit test as the guard-flag test and add the blocked-discard test from CH11.",
+      "evidence": "docs/specs/2026-12-24-deck-builder-review-3.md:30,36-38; apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:358,403-416,464-471,483-501,885-898.",
+      "location": "docs/specs/2026-12-24-deck-builder-review-3.md:38"
+    },
+    {
+      "id": "CH13",
+      "severity": "low",
+      "summary": "Indexed decrement pruning is left unspecified against the existing decrement contract. Location: docs/specs/2026-12-24-deck-builder-review-3.md lines 24-26. Trigger: decrementPrintingAt is described only as 'decrement removing the entry at zero', while removePrintingAt explicitly says 'and pruning empty sections'; existing decrementPrinting prunes via pruneEmptySections (decklist.ts:117-119), and the existing test 'decrement and remove drop emptied sections so add-then-remove is clean' (decklist.test.ts:120-125) enforces that for key-based decrement. The new logic test bullet does not assert prune behavior for decrementPrintingAt. Consequence: a literal implementer can leave an emptied section in draft.decklist on indexed decrement (a behavior change that keeps stale empty sections in the unfiltered array, which now also consumes sectionIndex), and no named test catches it. Fix direction: state that decrementPrintingAt also prunes a section emptied by removing its last entry, matching decrementPrinting, and add an indexed decrement-to-zero test asserting the empty section is dropped (while a leading empty section in the fixture is preserved until an action targets it if that is the intended fixture expectation).",
+      "evidence": "docs/specs/2026-12-24-deck-builder-review-3.md:24-26; packages/logic/src/deck-builder/decklist.ts:106-123,190-194; packages/logic/src/deck-builder/decklist.test.ts:120-125.",
+      "location": "docs/specs/2026-12-24-deck-builder-review-3.md:24"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The human authorization at spec line 16 for a narrow code-fix round on R4-F4/R4-F3/R4-F5/R4-F6 with R4-F1/R4-F2 tracked separately is accepted as stated; plan round-6 pass/90, prior spec review-2 round-2 pass/86, and ticket #125 context were read and consistent.",
+      "impact": "medium",
+      "validation": "If the authorized scope is disputed, confirm separately; this challenge found no contrary repo source and edited only its own round-3 report."
+    },
+    {
+      "text": "Implementation code is unchanged from reviewed HEAD 8f2ccfdd; commits 2548b3ba, be72d1d0, and 08b37700 add only the round-3 spec revisions and challenge reports. Mechanical fit was judged against current source at HEAD 08b37700, and React Router blocker behavior was checked in installed react-router 8.3.1 source rather than executed in jsdom.",
+      "impact": "medium",
+      "validation": "After fixing CH11-CH13, implement the specified route/metadata/indexed tests and run pnpm --filter @pokedojo/logic test, pnpm --filter web test, the workshop E2E command, and pnpm lint && pnpm typecheck && pnpm test."
+    },
+    {
+      "text": "R4-F4 indexed helpers, R4-F5 resetSignal, and R4-F6 raw open-ruleset emit are mechanically sound apart from CH11-CH13; resetSignal fits the existing controlled lastAnchoredRef reset at DeckMetadataFields.tsx:121-129 and raw open emit fits emit at lines 149-170 while known rulesets keep normalizeRulesetRef (ruleset.ts:70-82).",
+      "impact": "low",
+      "validation": "Named component tests should fail before those fixes and pass after; server save normalization still trims open ruleset ids/labels."
+    }
+  ],
+  "openQuestions": [
+    "For CH11, should DiscardPlan grow an explicit proceedBlockedBlocker flag (true when !isSaving) or should the route wiring state the blocked-proceed branch directly, and what route test proves blocked-navigation Discard still navigates?",
+    "For CH12, which exact control sequence should the gated-save route click test use after asserting Discard is disabled: Cancel (closeUnsaved) or an exported handler seam, and should it assert pendingTab/pendingDiscardTab are null?",
+    "For CH13, should decrementPrintingAt prune a section emptied by decrementing its last entry to match decrementPrinting, and how should the leading-empty-section fixture distinguish preservation of untouched stored empty sections from pruning the acted-on section?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context round-3 challenge read the revised spec at HEAD 08b37700, round-2 and round-1 challenge reports, review-change-125-round-4 report, prior review-2 spec, plan/ticket source references, and current code: route toolbelt.workshop.$deckId._index.tsx, BuilderDecklist.tsx, DeckMetadataFields.tsx, packages/logic deck-builder/decklist.ts and index.ts, root logic index.ts, ruleset.ts, draft.ts, parser.ts, serialize.ts, decklist.test.ts, installed react-router 8.3.1 useBlocker/router source, and git diff 08b37700. Verified CH7-CH10 closures: exact deck-route-state module, DiscardPlan and planDiscardDuringSave signature, route wiring and tests, clean-save route test, unfiltered-sectionIndex rule and leading-empty-section test, and updated Code touchpoints. Verified R4-F4/F3/F5/F6 mechanical fit where unaffected. Remaining supported findings: CH11 dropped blocker.proceed/clearPendingTab in rewritten discardAndContinue wiring (medium), CH12 ambiguous gated-save route click test while Discard is disabled (low), CH13 unspecified decrementPrintingAt pruning (low). This is the third consecutive revise round (rounds 1 and 2 were partial/revise), so the round cap maps the outcome to fail/escalate. No runtime test commands were run because the spec is unimplemented. Missing audits: none required for a spec challenge; the release-stage content Playwright audit remains separate. What would raise confidence: fix CH11-CH13, pin the blocked-proceed wiring and gated-save test flow, then run a fresh spec check after human review of the cap.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "challenge-round-cap: this is the third consecutive revise (partial) round for docs/specs/2026-12-24-deck-builder-review-3.md after rounds 1 and 2, so the result maps to outcome fail / recommendation escalate at confidence 72.",
+      "CH11 (medium): the rewritten discardAndContinue wiring in spec line 37 omits blocker.proceed() when applyDraft and blocker is blocked and omits clearing pendingTab on the applyDraft branch, regressing the normal Discard-and-continue path for blocked navigations and leaving the dialog stuck.",
+      "CH12 (low): the R4-F3 route click test flow is not named and conflicts with the disabled Discard button while isSaving; it can be implemented only after choosing the Cancel/guard sequence.",
+      "CH13 (low): decrementPrintingAt section pruning is unspecified, unlike existing decrementPrinting and removePrintingAt."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 3,
+    "challenge.confidence": 72,
+    "challenge.findings_total": 3,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}

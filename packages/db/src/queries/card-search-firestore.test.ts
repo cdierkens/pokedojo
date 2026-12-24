@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any -- Firestore SDK mocks require type assertions */
+/* eslint-disable @typescript-eslint/consistent-type-assertions -- Firestore SDK mocks require type assertions */
 import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
 
@@ -12,14 +12,29 @@ function buildMockDb(
   queryResults: Record<string, unknown>[],
   docLookup?: Record<string, null | Record<string, unknown>>,
   setsDocLookup?: Record<string, null | Record<string, unknown>>,
+  cardQueryError?: unknown,
 ) {
-  const mockLimit = vi.fn().mockReturnThis();
-  const mockGet = vi.fn().mockResolvedValue({
-    docs: queryResults.map((data, i) => ({
-      data: () => data,
-      id: (data as any).docId ?? `doc-${i}`,
-    })),
-  });
+  const makeCardQuery = (
+    filters: readonly { readonly field: string; readonly op: string; readonly value: unknown }[],
+    limitCount: number,
+  ): unknown => {
+    const rows = queryResults.filter((data) => matchesFilters(data, filters)).slice(0, limitCount);
+    return {
+      get: vi.fn().mockImplementation(async () => {
+        if (cardQueryError !== undefined) return Promise.reject(cardQueryError);
+        return {
+          docs: rows.map((data, i) => ({
+            data: () => data,
+            id: typeof data.docId === "string" ? data.docId : `doc-${i}`,
+          })),
+        };
+      }),
+      limit: vi.fn().mockImplementation((n: number) => makeCardQuery(filters, n)),
+      where: vi.fn().mockImplementation((field: string, op: string, value: unknown) =>
+        makeCardQuery([...filters, { field, op, value }], limitCount),
+      ),
+    };
+  };
 
   const mockDoc = vi.fn().mockImplementation((docId: string) => {
     const data = docLookup?.[docId] ?? null;
@@ -75,16 +90,7 @@ function buildMockDb(
     }
     return {
       doc: mockDoc,
-      get: mockGet,
-      limit: mockLimit,
-      where: vi.fn().mockReturnValue({
-        get: mockGet,
-        limit: vi.fn().mockReturnValue({ get: mockGet }),
-        where: vi.fn().mockReturnValue({
-          get: mockGet,
-          limit: vi.fn().mockReturnValue({ get: mockGet }),
-        }),
-      }),
+      ...(makeCardQuery([], Number.POSITIVE_INFINITY) as Record<string, unknown>),
     };
   });
 
@@ -100,10 +106,16 @@ function matchesFilters(
   return filters.every(({ field, op, value }) => {
     const fieldValue = data[field];
     if (op === "==") return fieldValue === value;
+    if (op === "array-contains") return Array.isArray(fieldValue) && fieldValue.includes(value);
+    const numbers = typeof fieldValue === "number" && typeof value === "number";
+    const strings = typeof fieldValue === "string" && typeof value === "string";
+    if (op === ">=") return (numbers && fieldValue >= value) || (strings && fieldValue >= value);
+    if (op === "<=") return (numbers && fieldValue <= value) || (strings && fieldValue <= value);
     if (op === ">") {
       if (field === "cardCount" && fieldValue === undefined) return true;
-      return typeof fieldValue === "number" && typeof value === "number" && fieldValue > value;
+      return (numbers && fieldValue > value) || (strings && fieldValue > value);
     }
+    if (op === "<") return (numbers && fieldValue < value) || (strings && fieldValue < value);
     return true;
   });
 }
@@ -229,7 +241,26 @@ describe("card-search-firestore", () => {
     });
   });
 
+  describe("searchByToken", () => {
+    it("filters docs by array-contains token", async () => {
+      const db = buildMockDb([LEGACY_ENERGY, CHARIZARD_EX]);
+      const search = makeCardSearch(db);
+      const results = await Effect.runPromise(search.searchByToken("prize"));
+      expect(results.map((r) => r.docId)).toEqual(["TWM-167"]);
+    });
+  });
+
   describe("listStandard", () => {
+    it("filters regulation mark bounds with mixed marks", async () => {
+      const newer = { ...CHARIZARD_EX, docId: "SSP-100", regulationMark: "I" };
+      const db = buildMockDb([LEGACY_ENERGY, CHARIZARD_EX, newer]);
+      const search = makeCardSearch(db);
+      const min = await Effect.runPromise(search.listStandard({ regMarkMin: "I" }));
+      expect(min.map((r) => r.docId)).toEqual(["SSP-100"]);
+      const range = await Effect.runPromise(search.listStandard({ regMarkMax: "H", regMarkMin: "H" }));
+      expect(range.map((r) => r.docId).sort()).toEqual(["SSP-076", "TWM-167"]);
+    });
+
     it("returns every standard-legal card, projected to full search results", async () => {
       const db = buildMockDb([LEGACY_ENERGY, CHARIZARD_EX]);
       const search = makeCardSearch(db);
@@ -548,6 +579,50 @@ describe("card-search-firestore", () => {
 
       expect(results).toHaveLength(1);
       expect(results[0]?.docId).toBe("sv08-076");
+    });
+  });
+
+  describe("listBasicEnergy", () => {
+    it("returns only Normal-energy docs mapped to results", async () => {
+      const db = buildMockDb([
+        {
+          category: "Energy",
+          docId: "mee-001",
+          energyType: "Normal",
+          liveCode: "MEE",
+          localId: "001",
+          name: "Grass Energy",
+          regulationMark: null,
+          setId: "mee",
+          setName: "Mega Evolution Energy",
+        },
+        {
+          category: "Energy",
+          docId: "sv08-001",
+          energyType: "Special",
+          liveCode: "SSP",
+          localId: "001",
+          name: "Legacy Energy",
+          regulationMark: "H",
+          setId: "sv08",
+          setName: "Surging Sparks",
+        },
+      ]);
+      const search = makeCardSearch(db);
+
+      const results = await Effect.runPromise(search.listBasicEnergy());
+
+      expect(results.map((r) => r.docId)).toEqual(["mee-001"]);
+      expect(results[0]?.regulationMark).toBeNull();
+      expect(results[0]?.energyType).toBe("Normal");
+    });
+
+    it("maps a Firestore failure to CardSearchQueryError", async () => {
+      const db = buildMockDb([], undefined, undefined, new Error("boom"));
+      const search = makeCardSearch(db);
+      const result = await Effect.runPromise(Effect.either(search.listBasicEnergy()));
+      expect(result._tag).toBe("Left");
+      if (result._tag === "Left") expect(result.left._tag).toBe("FirestoreUnknownError");
     });
   });
 });

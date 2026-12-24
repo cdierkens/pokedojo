@@ -16,6 +16,7 @@ const WINDOW: FormatWindowDoc = {
 };
 
 const windowFailure = vi.hoisted(() => ({ value: false }));
+const flagState = vi.hoisted(() => ({ cardSearch: true }));
 
 const sharedStore = await Effect.runPromise(
   WorkspaceStore.pipe(Effect.provide(InMemoryWorkspaceStoreLayer)),
@@ -41,6 +42,10 @@ vi.mock("@pokedojo/db", async (importOriginal) => {
     WorkspaceStoreLive: () => SharedStoreLayer,
   };
 });
+
+vi.mock("~/lib/feature-flags.server", () => ({
+  isEnabled: async () => flagState.cardSearch,
+}));
 
 vi.mock("~/lib/firebase.client", () => ({
   auth: {},
@@ -150,5 +155,12 @@ describe("deck detail loader", () => {
     const data = await load("deck-empty");
     expect(data.detail?.deck.id).toBe("deck-empty");
     expect(data.candidateFormats).toEqual([]);
+  });
+
+  it("returns cardSearchEnabled false when the card-search flag is off", async () => {
+    flagState.cardSearch = false;
+    const data = await load();
+    flagState.cardSearch = true;
+    expect(data.cardSearchEnabled).toBe(false);
   });
 });

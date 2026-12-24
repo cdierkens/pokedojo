@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "docs/specs/2026-12-23-deck-builder-review-1.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "CH3 closed. The revision still amends the plan-pinned fetcher transport (plan lines 115, 205; original spec line 108), but line 17 now gives the mechanism and the review sanctioned this route (review-change F5 special-direct-fetch and assumptions: restore fetcher or amend via write-spec and harden). Verified in installed react-router 8.3.1 dist (index-react-server.js:2430,2550-2591): a non-data request to a loader-only route with no Component/ErrorBoundary goes through generateResourceResponse and returns the data() body as-is, while fetcher.load sends a data request through the encoded render path; api.card-search.ts is loader-only with data() returns and toolbelt.workshop.inbox-decklist.tsx:48-51 is the same route shape. The spec pins an unmocked real-transport E2E (line 52) as implementation-stage proof and routes rejection back to planning (line 142). Ticket #125 (read via gh, OPEN) done criteria trace through the original spec, which stays in force except the listed delta."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product or scope decision beyond the review dispositions and the gated F5 amendment. CH1's Callout precedence (unavailable when !effectiveEnabled, Standard-only when not Standard, invalid-paste only when parsedPaste.errors.length > 0, revision line 64) preserves the existing route branch order at toolbelt.workshop.$deckId._index.tsx:614-620 with the effective flag substituted and the F6 false-note fallthrough removed. F8 in-panel note removal follows from the same-commit unmount the spec states. All other fixes implement recorded behavior from the plan/review."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "All cited paths verified present at HEAD 83896a70 (delta from adbdc1c1 touches only the revision): deck route (updateMetadata :479-496, submitSave :467-470, completion effect :353-378, discardAndContinue :422-428, paste branch :612-646, baselineKey :300, reseed :319-324), BuilderSearchPanel.tsx (load :51-72, fold :76-92, clearSearch :129-134, guard :274-281), DeckMetadataFields.tsx (seeded state :112-116, handlers :135-171,238-279), BuilderFilterDialog.tsx (lockedKeys :63, controls :175-332, local asserts :338-341), api.card-search.ts (parseInt :30), standard-card-pool.ts (:54-85, cache.set only on success :83, non-Standard names derivation :62-65), both toPrintingInfo copies (card-builder-search.ts:197-212, card-function-search-live.ts per review F12), precedence asserts (:103-107, unexported), FilterDialog mergedSet (:179-274,309-314), draft.ts (private cloneDecklist :22-27, isDeckDraftDirty :42-68, visibleEditorMode :86-92). All nine test files in the delta list exist (glob verified). CH7 closed: revision line 68 enumerates locked rendering for every control in BuilderFilterDialog.tsx (category, trainerType, type, stage, mechanic, regulationMark, setId, weakness, resistance, hasAbility, hp, retreat, attackCostCount, rarity joined text values, functions selectors). CH8 touchpoint prose pins the draft.ts export (line 27, exported cloneDecklist) and CH1 prose pins the route Callout change (line 64), even though the delta list at lines 95-103 names files rather than repeating those sub-items."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "fail",
+      "evidence": "CH1, CH2 (second-submit path), CH4, CH6, CH8, CH9 shapes verified: F8 effective flag feeds visibleEditorMode (draft.ts:86-92 single call site route :326) and the paste Callout; latest-request guard pins that only the latest request may setData or setIsSearching(false) with superseded finally a no-op (line 48); single-flight failure eviction pinned (line 76: entry deleted, nothing cached, waiters get the error, next get() retries) with the non-Standard legal-names carve-out matching standard-card-pool.ts:62-65; controlled handlers compute emit inputs from value-derived locals (line 42) against DeckMetadataFields.tsx emit signature :89-108; snapshot equality pinned field-by-field with decklistsEqual over serialize/parse round trips (line 29, matching isDeckDraftDirty at draft.ts:66) and setSeedKey in both baselineKey branches (line 30, matching route :319-324); F10 Schema constructs exist in effect 3.21.2 (NumberFromString, int, between, optionalWith verified in Schema.d.ts) and in-repo precedent at apps/ingest/src/bigquery/compact.ts:40. Fail on CH10: Clear-during-flight searching-state ownership is unpinned at the F3/F5 intersection (see findings)."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "CH3 real-transport case pinned (line 52: unmocked Cards search against the emulator-backed app asserts decodable envelope/empty state, no ErrorBoundary; workshop.spec.ts harness at :223-329 shows the page flow this extends, and an empty emulator pool returns an ok:true empty result through api.card-search.ts). CH5 closed: line 91 pins explicit independent expectations for all eight symbol spellings including Basic {R} Energy and all eight type names in both forms, not iteration over BASIC_ENERGY_NAMES (basic-energy.ts:12-26 derives both lists from SYMBOLS/TYPES, so the literal list fails if 'r' is removed). CH6 closed: line 42 pins the rerender-plus-payload test (Expanded to Standard, then Format change emits payload built from the new value). CH9 closed: lines 80,122 pin the vi.mock derivePrintingIdentity counting seam in card-builder-search.test.ts; derivePrintingIdentity is imported from the @pokedojo/logic root by card-builder-search.ts:13, so a partial mock wrapping the actual export intercepts the extracted printing-info.ts calls and fails RED against the current map-then-slice at card-builder-search.ts:120-145. CH4 failure-eviction test pinned at line 76. Fail on CH10: no test pins the searching state after Clear during a flight (test 3 line 114 clears after a settled response; test 5 line 116 covers supersede-by-second-submit only)."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Commands at revision lines 127-132 verified against package.json scripts at HEAD: @pokedojo/logic test, @pokedojo/db test, web test, web test:e2e, web test:coverage, root lint/typecheck/test, and scripts/with-firebase-emulators.sh exists. Expected outcomes are carried by delta tests 1-12 and the F13-F16 bullets (lines 84-91,112-123), including the new real-transport E2E running under the same emulator command with --project=workshop tests/e2e/workshop.spec.ts."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "docs/INDEX.md already carries the builder rows (lines 62,153, grep verified) and the additive pointers in 2026-08-25-card-function-search-regulation-mark.md:108 and 2026-09-18-card-search-v2.md:31 exist, so line 136 needs no further change. Original spec supersede is frontmatter-only after this revision passes (line 137). Rollback (line 141, revert fix commits, no migration) and stop points (line 142, planning return if direct fetch is rejected or snapshot handling cannot keep edits dirty) are mechanical."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Delta-only scope holds: line 17 keeps everything else in the original spec in force, the touchpoint list (lines 95-103) bounds mechanical scope to the F1-F17 fixes, F5 changes transport mechanism not user-visible behavior or scope, and F11/F12/F9 dedupes stay inside the shared pool/printing/filter scope the review named. Nothing beyond plan slices 1-3 is smuggled."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps 'None' (line 146) hides no product decision: the F5 transport choice is routed to this challenge and the human spec-approval gate with an explicit planning-return stop point (line 142), and CH10 is a defect-level sequencing pin (counted under spec-shapes/spec-tests), not a concealed planning gap. Residual touchpoint-list brevity (draft.ts export and Callout sub-item named in prose at lines 27,64 rather than repeated at lines 95-103) does not hide scope."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter status: draft, date: 2026-12-24, Supersedes pointer to the original spec (lines 1-6), consistent with a pre-approval revision. HEAD 83896a70 changed only the revision file (git diff adbdc1c1..83896a70: 1 file); the original spec remains status active and untouched, its supersede deferred until this revision passes (line 137), so no dated record was rewritten. Round 1 report exists on disk for this key, so this is round 2 with a revise streak of 1 entering the round; a revise here is the second consecutive, below the cap of 3."
+    }
+  ],
+  "findings": [
+    {
+      "id": "CH10",
+      "severity": "medium",
+      "summary": "Clear-search during an in-flight request has no pinned searching-state owner, so one natural reading of the F3+F5 pins leaves the panel stuck searching. Trigger: a Function response has rendered the Clear search button (BuilderSearchPanel.tsx:201-203, rendered above the searching skeleton regardless of isSearching), the user submits a filter change, and clicks Clear search while that request is in flight (mode buttons are disabled while searching per line 49, but Clear is not). F3 (line 37) lists what clearSearch clears (data, lastParamsRef, appliedParamsRef, submittedQ, materialized) without setIsSearching(false) or a guard increment, and F5 (line 48) increments requestIdRef only on every load while stating a superseded request's finally is a no-op. An implementer who supersedes on Clear (increments the guard, a natural reading of 'abort on Clear search' plus 'ignore aborted/superseded entirely') and follows the F3 list literally never clears isSearching: input and submit stay disabled behind the skeleton and the only recovery is a reload, which loses the in-memory draft (plan: no server draft). Fix direction: pin clear-during-flight ownership in one clause (recommended: Clear increments requestIdRef, aborts, and calls setIsSearching(false) itself) and add a test (submit, Clear before the fake fetch settles, assert searching stops, no data fold, and a later submit works).",
+      "evidence": "Revision lines 37,48-49,114,116; BuilderSearchPanel.tsx:48-72 (unguarded finally today), :129-138 (clearSearch/retry), :197-219 (Clear rendered during search), :161-195 (input/submit disabled while searching); supersede-by-second-submit is pinned and tested (lines 48,116) but Clear-during-flight is not.",
+      "location": "docs/specs/2026-12-23-deck-builder-review-1.md:37,48-49,114,116; apps/web/app/features/workshop/builder/BuilderSearchPanel.tsx:129-138,197-219"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "CH1-CH9 are fixed in substance as written: effective-flag Callout with no in-panel note (line 64), latest-request guard (line 48), real-transport E2E plus framework-verified mechanism (lines 17,52), single-flight failure eviction (line 76), explicit {R} expectations (line 91), controlled handler locals plus payload rerender test (line 42), enumerated locked rendering (line 68), snapshot equality/clone/seedKey branches (lines 27-30), and the vi.mock derivePrintingIdentity seam (lines 80,122). Each was re-verified against the revision diff (adbdc1c1..83896a70), the original spec, the active plan, review F1-F17, ticket #125 via gh, and code at the cited locations.",
+      "impact": "low",
+      "validation": "Fresh-context reads recorded in the checks above; CH10 is the only residual and is narrow (Clear during flight)."
+    },
+    {
+      "text": "The delta touchpoint list (lines 95-103) names files rather than repeating every sub-item; the normative pins for the draft.ts cloneDecklist export (line 27) and the route paste-branch Callout condition (line 64) are in the F2/F8 prose with their files named, so an implementer executing the spec sections gets both changes. No finding was raised for list brevity.",
+      "impact": "low",
+      "validation": "Producer may optionally echo both sub-items in the touchpoint list in the CH10 fix round; not required for the pin to be mechanical."
+    },
+    {
+      "text": "No runtime probe of direct fetch against a running server was performed in this spec-stage check; instead the installed react-router 8.3.1 server source was read (generateResourceResponse branch for non-data loader-only routes), and the spec pins the unmocked real-transport E2E as implementation-stage proof. The historical first-E2E-run claim at line 17 is corroborated in rationale only by docs/reports/implement-ticket-125.report.json assumptions (direct fetch chosen for a deterministic mock); the pinned E2E, not the anecdote, is the load-bearing evidence.",
+      "impact": "medium",
+      "validation": "The implement-ticket fix round must land the line-52 E2E green; if it fails, line 142 stop point (return to planning) applies."
+    }
+  ],
+  "openQuestions": [
+    "For CH10: should Clear search supersede-and-clear (increment requestIdRef, abort, setIsSearching(false) in clearSearch), or should Clear leave the request as latest so its guarded finally clears searching? Either pin works; the spec must state one and test Clear during flight."
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context round 2 read the revision in full and its diff from round 1 (adbdc1c1..83896a70, spec only), the original spec in full, the active plan (fetcher pins lines 115,205; disabled fallback line 67; Schema line 115), the review report F1-F17 in full, ticket #125 via gh, the implement-ticket report, and code at every cited touchpoint at HEAD 83896a70 (deck route, BuilderSearchPanel, DeckMetadataFields, BuilderFilterDialog, draft.ts, api.card-search.ts, standard-card-pool.ts, card-builder-search.ts, precedence.ts, FilterDialog mergedSet, basic-energy impl/test, both route test harnesses, builder-components test, workshop.spec.ts), plus the installed react-router 8.3.1 dist source for the CH3 transport claim and effect 3.21.2 Schema.d.ts for the F10 constructs. Verified closed: CH1-CH9 exactly as the round-1 fix directions specified, each against a named code seam. Open risk (1 finding): CH10, a medium-severity sequencing ambiguity at the F3/F5 intersection (Clear during flight) that the round-1 CH2 pin did not cover for the Clear trigger. Missing audits: 0 for the spec gate (framework-source audit substituted for a runtime probe; the runtime proof is pinned as a spec test for the implement stage). What would raise confidence: a one-clause CH10 pin plus a Clear-during-flight test, then a fresh-context round-3 re-check of that clause and a skim of the unchanged sections.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Verdict is revise (partial/revise) at confidence 76, below the 80 pass threshold, with one medium finding (CH10) that must be pinned and re-checked in a fresh context before implement-ticket.",
+      "This is the second consecutive revise round for this artifact; a third consecutive revise would hit the round cap (fail/escalate), so the CH10 fix round should be narrow."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 76,
+    "challenge.findings_total": 1,
+    "challenge.risks_open": 1,
+    "challenge.audits_missing": 0
+  }
+}

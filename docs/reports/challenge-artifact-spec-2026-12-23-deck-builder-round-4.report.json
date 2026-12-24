@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "docs/specs/2026-12-23-deck-builder.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "fail",
+      "evidence": "S3-F1 through S3-F5 are resolved in the revised spec: S3-F1 materialized state is scoped to unchanged q and editing q clears/omits m/p*/t/v (lines 108, 192); S3-F2 decrement/remove prune empty sections and test 19 checks add-then-remove clean baseline (lines 47, 191); S3-F3 test 13 uses internal CardFunctionSearchLayer/CardBuilderSearchLayer seams and module singleton resets (line 185); S3-F4 BuilderResultList disables unknown/null category Add (lines 110, 191); S3-F5 PrintingComparatorInput is typed with docId and Cards mode BuilderCardInput assembly is stated (lines 40, 52). Plan slices still trace for tabs, search, paste, readiness, docs, and rollback. Remaining plan-fit defects: S4-F1 (CardFunctionSearchLive omits CardSearchLayer while sparse retrieval still calls cards.searchByTokens, contradicting the plan's unchanged search path in lines 73, 99, 100, 113), S4-F2 (change to Standard enters builder mode even when cardSearchEnabled is false, so Save uses the builder payload instead of the visible paste editor, contradicting plan lines 48 and 55), and S4-F3 (dirty baseline does not match saveDeck's round-trip comparison required by plan line 80)."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No open product or scope alternative from round 1 remains. Behavior choices are fixed: sectionForCategory unknown/null to null/unaddable (line 42), reg param and chip labels (lines 65-66), nonstandard ruleset invalid envelope (line 99), Cards mode ignores p*/m/t/v (lines 90, 99), explicit-submit-only (line 108), exact match false on empty text (line 51). Remaining findings are contract, wiring, shape, and test defects recorded under touchpoints/shapes/tests, not unrecorded planning choices."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "fail",
+      "evidence": "Named repo touchpoints still exist and match current code: decklist parser/serialize/equality/types, card-function types/facets/precedence, card-search/card-search-firestore, card-function-search-live, card-functions queries/listAll, ruleset/RULESET_RULES/isLegalPrinting/normalizeRulesetRef, set-catalog SET_BY_TCGDEX_ID/SET_CATALOG, apps/web facet-params/facet-chips, DeckMetadataFields, DeckList clipboard helper, workshop deck/game routes, feature flags isEnabled/requireFlag, runLoader, UI primitives (Tabs, Dialog, ConfirmDialog, Field, Input, Textarea, Button, Badge, Callout, EmptyState, Skeleton, CardFace, ToggleChipGroup, RangeInput, Checkbox), accepted specs, ticket #125, scripts, and CI. Touchpoint defects remain: S4-F1 drops the CardSearch dependency/layer needed by cards.searchByTokens (line 80) and misses a CardSearch fake in test 13 (line 185); S4-F4 line 110 references a printing ref that CardPrintingInfo does not define (lines 59, 151); S4-F5 BuilderFilterDialog names a rarity control and regulationMark control but gives no option source and the repo has no rarity constant/catalog (line 109)."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "fail",
+      "evidence": "Round-2 and round-3 shape fixes are present: addPrinting cap-before-match with >= limit (line 45), derivePrintingIdentity sectionType default (line 36), BuilderResultList draftDecklist Add cap and unknown-category disable (line 110), textFacetsParams as URL-encoded string (lines 101, 165), DeckMetadataValue/normalizeRulesetRef normalization (lines 102-105), explicit layer wiring for StandardCardPoolLive and CardBuilderSearchLive (lines 78, 93), StandardCardPoolOptions/Service and CardBuilderSearch shapes (lines 156-161), and typed comparePrintingResults/PrintingComparatorInput with docId (lines 40, 52). Remaining shape defects: S4-F1 makes CardFunctionSearchDeps ambiguous (keep cards for sparse retrieval or remove it) and omits CardSearchLayer from CardFunctionSearchLive; S4-F3 leaves savedDecklist undefined and does not align it with saveDeck's round trip; S4-F4 leaves the derivePrintingIdentity -> CardPrintingInfo mapping and BuilderResultList ref construction unstated while line 110 relies on a nonexistent printing.ref; S4-F5 leaves rarity/regulationMark option values and control types undefined; S4-F2 ties save/copy/dirty behavior to editorMode instead of the effective visible mode."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "All 25 tests are numbered, carry failure paths, and fail-before conditions are stated; round-3 test gaps for changed-q re-parse, repeated materialized submits, add-then-remove baseline, unknown-category Add, and internal shared-layer seams were added. Remaining test defects: test 13's shared-layer test lists one fake StandardCardPool/CardFunctionQueries plus parser/embedding/Vertex fakes but no fake CardSearch (and no ArchetypeProfileQueries fake) even though CardFunctionSearchLayer still yields those services, and its CardFunctionSearchLive: Layer<CardFunctionSearch, unknown, never> assertion fails if CardSearchLayer is omitted (lines 80, 185); no test covers flag-off nonstandard->Standard ruleset switch valid-paste Save/Save-and-continue using paste text (S4-F2, line 194); no test seeds a stored version containing an empty section and asserts add/remove stays clean under saveDeck's round-trip baseline (S4-F3, lines 190-191); no test pins rarity/regulationMark filter control options and exact-value matching (S4-F5, lines 192, 186)."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Verification commands exist in repo scripts and CI: @pokedojo/logic test, @pokedojo/db test, web test, web test:coverage, web test:e2e --project=workshop, root lint/typecheck/test. scripts/with-firebase-emulators.sh exists and ci.yml:135 runs the same workshop E2E command under emulators; playwright.config.ts defines the workshop project matching workshop|tracker-sync specs. Manual QA matches ticket #125 steps."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "docs/INDEX.md has the Deck Workshop feature row at line 62 and the Technical Specs table at line 128, so the named doc updates are real. Accepted search spec files 2026-08-18, 2026-08-25, 2026-09-18, 2026-09-27 exist; additive notes without rewriting accepted bodies and keeping 2026-09-27 as precedence authority is consistent with current docs. Plan stays active until release; no generated catalog/set-catalog change is required; rollback and stop points at lines 219-231 match plan rollback and risks."
+    },
+    {
+      "id": "spec-scope",
+      "status": "fail",
+      "evidence": "Scope boundaries trace to the plan: Standard-only builder, no new page route (only loader-only /api/card-search), no storage migration, additive query/facet/pool changes, existing paste fallback preserved. Mechanical scope is still unclear in S4-F1 (whether CardSearch remains a deps/layer for sparse retrieval), S4-F2 (which mode drives save/copy/dirty under flag-off ruleset switching), S4-F3 (definition of savedDecklist baseline), S4-F4 (printing ref shape/mapping), and S4-F5 (rarity/regulationMark option source)."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "fail",
+      "evidence": "Open gaps says None at line 235 while the supported contract, wiring, shape, and test defects S4-F1 through S4-F5 remain unsettled. These must be resolved in the spec or routed back before implementation."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "docs/specs/2026-12-23-deck-builder.md has frontmatter title, status: draft, date: 2026-12-23. docs/plans/2026-12-23-deck-builder.md remains status: active; ticket #125 is open with the approved-plan/spec-draft comments. This is a new round-4 report at the new path; no spec, plan, tracker, code, or earlier report was edited. Round 3 was fail/escalate at the three-round cap and this fresh round was explicitly human-authorized."
+    }
+  ],
+  "findings": [
+    {
+      "id": "S4-F1",
+      "severity": "high",
+      "summary": "CardFunctionSearch dependency and layer wiring are inconsistent and omit the CardSearch service that sparse retrieval still requires. Location: docs/specs/2026-12-23-deck-builder.md lines 80 and 185. Trigger: implementing line 80 literally removes direct CardSearch/CardRepository deps and pipes only StandardCardPoolLive, CardFunctionQueriesLayer, EmbeddingIndexLive, ArchetypeProfileQueriesLayer, CardFunctionQueryParserLive, VertexAiLive, FirestoreClientLive; cards.searchByTokens(tokens, { limit: DENSE_TOPK }) still runs for every non-empty-token query. If cards is removed, sparse retrieval has no implementation; if cards stays, CardFunctionSearchLayer requires CardSearchTag and CardFunctionSearchLive has an unresolved CardSearch requirement, so the test 13 type assertion Layer<CardFunctionSearch, unknown, never> and callers fail unless an undocumented CardSearchLayer is provided. Test 13's shared-layer fake list also omits a fake CardSearch (and ArchetypeProfileQueries). Consequence: either text/sparse search behavior changes or breaks compile/typecheck and route wiring, contradicting plan lines 73/99/100/113 (reuse the existing path and preserve default results). Fix direction: state that cards: CardSearch remains in CardFunctionSearchDeps for searchByTokens while only repository and the listStandard legality path are removed; add Layer.provide(CardSearchLayer) (or CardSearchLive) to CardFunctionSearchLive; update test 13's fake dependency list to include CardSearch/ArchetypeProfileQueries and keep the type-level Live assertion; add a sparse-query regression test.",
+      "evidence": "docs/specs/2026-12-23-deck-builder.md:80,83-84,185; docs/plans/2026-12-23-deck-builder.md:73,99-100,113; packages/db/src/queries/card-function-search-live.ts:65-73 (deps include cards and repository), 137-142 (getLegalPool uses cards.listStandard and repository.getAllStandardCardNames), 246 (cards.searchByTokens), 437-453 (CardFunctionSearchLayer/Live pipe includes CardSearchLayer and CardRepositoryLayer); packages/db/src/queries/card-search-firestore.ts:310-317 (CardSearchLayer requires FirestoreClient); docs/specs/2026-12-23-deck-builder.md:78 (StandardCardPoolLive outputs only StandardCardPool).",
+      "location": "docs/specs/2026-12-23-deck-builder.md lines 80, 185"
+    },
+    {
+      "id": "S4-F2",
+      "severity": "medium",
+      "summary": "Ruleset switching to Standard sets builder mode regardless of cardSearchEnabled while rendering and save wording key payload/dirty/copy behavior to raw editorMode, so flag-off paste edits can be ignored. Location: docs/specs/2026-12-23-deck-builder.md lines 107, 111, 115, 119, 194. Trigger: a flag-off deck is in paste fallback; user switches ruleset nonstandard->Standard with valid paste text. Line 119 says valid -> replace draft decklist via toDecklist(parsed), builder mode, even though builder visibility requires cardSearchEnabled and paste remains visible for flag-off. Save/copy are described as saveDecklistText(draft, editorMode), which returns serializeDecklist(draft.decklist) in builder mode; later textarea edits only update pasteText, so Save and Copy list use the stale structured decklist instead of the visible editor, violating plan line 55 (payload follows visible editor; paste mode includes card-search flag off). Consequence: user edits are ignored and a save can persist an older list or create no expected version. Test 22 only covers initial flag-off paste and nonstandard paths, not flag-off nonstandard->Standard switching. Fix direction: compute one effective visible mode (builderVisible = cardSearchEnabled && isStandardRuleset(draft.ruleset) && editorMode === \"builder\"; effectiveMode = builderVisible ? \"builder\" : \"paste\") and use it for render, isDeckDraftDirty, saveDecklistText, Copy list, and save-and-continue; gate the valid-parse switch to builder mode on cardSearchEnabled (otherwise stay paste) and add tests for flag-off valid/invalid Standard switch Save and Save-and-continue.",
+      "evidence": "docs/specs/2026-12-23-deck-builder.md:107,111,115,119,194; docs/plans/2026-12-23-deck-builder.md:48,55,63; apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:186-220 (saveDeck action and metadata), apps/web/app/lib/feature-flags.server.ts:35-39 (isEnabled flag-off path); docs/specs/2026-12-23-deck-builder.md:117 (loader cardSearchEnabled).",
+      "location": "docs/specs/2026-12-23-deck-builder.md lines 107, 111, 115, 119, 194"
+    },
+    {
+      "id": "S4-F3",
+      "severity": "low",
+      "summary": "isDeckDraftDirty references savedDecklist without defining it, and the stated raw decklistsEqual baseline does not always match saveDeck's round-trip comparison. Location: docs/specs/2026-12-23-deck-builder.md lines 47, 107, 190-191. Trigger: a stored DeckVersion contains an empty section (possible from a fallback paste with an empty section header or an imported backup) or otherwise does not round-trip identically through serialize->parse; createDeckDraft seeds the raw version.decklist while saveDeck compares against toDecklist(parseDecklist(serializeDecklist(currentDecklist))), which drops empty sections because serializeDecklist skips zero-count sections. Adding a card to a seeded empty section then removing it prunes the section, so decklistsEqual(draft, raw saved) is false and the UI reports dirty although saveDeck sees an unchanged list and creates no version. Consequence: spurious dirty state/header and navigation prompts on a no-op list, and inconsistent baseline behavior across stored versions. Fix direction: explicitly define savedDecklist as the normalized/round-tripped baseline saveDeck uses (or prune empty sections when seeding the draft and baseline) and add logic/draft tests using a stored version with an empty section plus add-then-remove asserting isDeckDraftDirty false and zero new versions.",
+      "evidence": "docs/specs/2026-12-23-deck-builder.md:47,107,190-191; docs/plans/2026-12-23-deck-builder.md:54,80; packages/logic/src/decklist/equality.ts:6-21 (empty section contributes a map entry); packages/logic/src/decklist/serialize.ts:27-39 (zero-total sections omitted); packages/logic/src/decklist/parser.ts:71-85 (empty section headers still push sections); apps/web/app/features/workshop/mutations.ts:249-255 (roundTripped comparison).",
+      "location": "docs/specs/2026-12-23-deck-builder.md lines 107, 190-191"
+    },
+    {
+      "id": "S4-F4",
+      "severity": "low",
+      "summary": "CardPrintingInfo omits the ref field that BuilderResultList says it converts, and the mapping from PrintingIdentity to CardPrintingInfo is unstated. Location: docs/specs/2026-12-23-deck-builder.md lines 59, 82, 110, 151. Trigger: implementing the CardFunctionSearch mapping and BuilderResultList onAdd conversion. derivePrintingIdentity returns { ref: CardReference | null, addable, reason }, but CardPrintingInfo is flattened to independently nullable liveCode and collectorNumber plus addable/unaddableReason; line 82 only says printing is derived via derivePrintingIdentity and setReleaseDateForSetId, and line 110 says conversion uses printing ref/addable/reason even though printing has no ref. Consequence: implementer must guess whether liveCode/collectorNumber are raw or trimmed/canonical, how null-ref cases map, and whether to add an undocumented ref field or reconstruct it in BuilderResultList, risking malformed BuilderEntryInput refs or response shape drift. Fix direction: specify the exact flattening mapping (for example liveCode = identity.ref?.setCode ?? null, collectorNumber = identity.ref?.collectorNumber ?? null, addable = identity.addable, unaddableReason = identity.reason), and state BuilderResultList builds ref only when liveCode and collectorNumber are non-null (Add already requires printing.addable); or add ref to CardPrintingInfo and update shapes/API/tests.",
+      "evidence": "docs/specs/2026-12-23-deck-builder.md:33-37,59,82,110,151; packages/logic/src/decklist/types.ts and packages/logic/src/decklist/parser.ts:127-140 (CardReference shape); packages/db/src/queries/card-search.ts:96-123 (CardSearchResult liveCode/localId nullable); docs/specs/2026-12-23-deck-builder.md:160-166 (CardSearchApiResponse carries CardFunctionResult via mode/results).",
+      "location": "docs/specs/2026-12-23-deck-builder.md lines 59, 82, 110, 151"
+    },
+    {
+      "id": "S4-F5",
+      "severity": "low",
+      "summary": "BuilderFilterDialog specifies rarity and regulationMark controls without any option source or exact-value contract, and the repo has no rarity catalog to derive them from. Location: docs/specs/2026-12-23-deck-builder.md lines 109, 192, 186. Trigger: implementing the Rarity and Regulation mark sections of BuilderFilterDialog. setId options are named from SET_CATALOG and existing facet-chips constants cover category/type/stage/mechanic/functions/energy types, but rarity has no constant or data source anywhere in the repo, and regulation mark options are only described as marks such as h/i/j plus none; matchesFacets compares rarity case-sensitively against stored card.rarity and parseFacetParams keeps raw case for rarity. Consequence: implementer must invent labels or choose an unmentioned input type; a hardcoded label that differs from stored rarity strings (for example casing) silently yields zero results. Fix direction: specify canonical rarity option values or a free-text Input with documented exact-match normalization, define the regulationMark option set including none, and add component tests that render/select these controls and assert the resulting facet values match stored card fields.",
+      "evidence": "docs/specs/2026-12-23-deck-builder.md:56,65-66,109,192; docs/plans/2026-12-23-deck-builder.md:64,238; packages/logic/src/card-function/facets.ts:63 (rarity exact setMatches), packages/logic/src/card-function/facets.ts:56-89 (new regulationMark rule); apps/web/app/features/card-search/facet-params.ts:116 (rarity plain() preserves case); grep of apps/packages for rarity constants found no options list, only facet-params/facet-chips passthrough and test fixtures; packages/logic/src/set-catalog/types.ts (SetCatalogEntry has no rarity).",
+      "location": "docs/specs/2026-12-23-deck-builder.md lines 109, 192"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "S3-F1 through S3-F5 were each compared to the current spec and repo; all five are resolved: S3-F1 scoped materialized state to unchanged q and named re-parse/retained t,v tests (lines 108, 192); S3-F2 added empty-section pruning and add-then-remove baseline tests (lines 47, 191); S3-F3 named internal layer seams and module-singleton tests (line 185); S3-F4 disabled Add for unknown/null category (lines 110, 191); S3-F5 typed PrintingComparatorInput with docId and stated Cards-mode BuilderCardInput assembly (lines 40, 52). Remaining issues are new findings S4-F1 through S4-F5.",
+      "impact": "medium",
+      "validation": "Fresh-context read of the current spec, active plan, ticket #125, and repo files; no producer defense or summary was used as evidence."
+    },
+    {
+      "text": "Local checkout HEAD and origin/main are bc081347931267fb9fb0b5fe4e9bd416678f577b; docs/plans/2026-12-23-deck-builder.md is active and ticket #125 is open. The spec is not implemented yet, so unit and E2E suites were not run; baseline repo files, scripts, CI commands, and package scripts were inspected instead.",
+      "impact": "low",
+      "validation": "Re-verify after spec revision and before implementation; run the named verification commands when code exists."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context round 4 read the full revised spec, active plan, ticket #125, round-1 through round-3 spec reports, round-6 plan report, accepted search specs (including 2026-09-27 T1-T6 and 2026-08-25 regulation-mark notes), and current repo files: decklist parser/serialize/equality/types, card-function types/facets/precedence/absorbed-words, card-search/card-search-firestore, card-function-search-live and its tests, card-functions queries/layers, ruleset/normalizeRulesetRef/RULESET_RULES/isLegalPrinting, set-catalog lookup/generated/types, facet-params/facet-chips/FilterDialog, DeckMetadataFields, DeckList clipboard helper, workshop route/loaders/mutations/import-bundle, game route, feature flags, runLoader, UI primitives, package scripts, CI workflow, Playwright config, emulator script, and docs/INDEX. S3-F1 through S3-F5 verified resolved. New findings: one high (S4-F1 CardSearch dependency/layer wiring and test 13), two medium (S4-F2 flag-off ruleset-switch save payload, S4-F3 dirty baseline), two low (S4-F4 printing ref/mapping, S4-F5 filter option sources). No material source audit is missing; unit/E2E suites were not run because no implementation exists. Confidence 55 reflects the high wiring defect and medium save-payload/baseline defects still needed before implementation. What would raise confidence: fix S4-F1 through S4-F5, add the named tests, and run a fresh-context check; the prior three-round cap means another round is a human decision.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "High finding S4-F1: CardFunctionSearchLive's written wiring drops CardSearchLayer while sparse retrieval still calls cards.searchByTokens, so the stated Layer<CardFunctionSearch, unknown, never> assertion cannot pass without an unstated change or dependency.",
+      "Medium finding S4-F2: ruleset switch to Standard can set builder mode under flag-off, making Save/Copy list use stale structured draft text instead of the visible paste editor.",
+      "Medium finding S4-F3: savedDecklist is undefined and the raw equality baseline can disagree with saveDeck's round-trip comparison for stored empty sections.",
+      "Low findings S4-F4 (CardPrintingInfo ref/mapping) and S4-F5 (rarity/regulationMark option source) remain.",
+      "Round 3 ended in fail/escalate at the three-round cap; this round 4 ran under explicit human authorization, and findings remain. A human should decide whether to send back for a focused spec revision and another fresh check or accept the residual risks; no tracker or artifact edits were made."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 4,
+    "challenge.confidence": 55,
+    "challenge.findings_total": 5,
+    "challenge.risks_open": 5,
+    "challenge.audits_missing": 0
+  }
+}

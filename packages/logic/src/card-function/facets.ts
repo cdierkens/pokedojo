@@ -7,6 +7,7 @@ import type { CardFunctionEntry } from "@pokedojo/types";
 
 import type { FacetSpec, FunctionSelector, NumericRange } from "./types.js";
 
+import { isBasicEnergyName } from "../decklist/basic-energy.js";
 import { normalizeEnergyType } from "./energy-type.js";
 
 /** The card fields facets read, plus its function classification. */
@@ -17,7 +18,9 @@ export interface FacetCardInput {
   readonly energyType: null | string;
   readonly entries: readonly CardFunctionEntry[];
   readonly hp: null | number;
+  readonly name: string;
   readonly rarity: null | string;
+  readonly regulationMark: null | string;
   readonly resistances: null | readonly { readonly type?: string }[];
   readonly retreat: null | number;
   readonly setId: null | string;
@@ -61,6 +64,13 @@ export function matchesFacets(card: FacetCardInput, spec: FacetSpec): boolean {
   if (!setMatches(spec.mechanic, lower(card.suffix))) return false;
   if (!setMatches(spec.setId, card.setId ?? undefined)) return false;
   if (!setMatches(spec.rarity, card.rarity ?? undefined)) return false;
+  if (
+    spec.regulationMark !== undefined &&
+    spec.regulationMark.size > 0 &&
+    !isBasicEnergyName(card.name) &&
+    !spec.regulationMark.has(lower(card.regulationMark) ?? "none")
+  )
+    return false;
 
   if (!anyMatches(spec.type, (card.types ?? []).map(normalizeEnergyType))) return false;
   if (!anyMatches(spec.weakness, (card.weaknesses ?? []).map((w) => normalizeEnergyType(w.type)))) return false;

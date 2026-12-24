@@ -29,6 +29,7 @@ export const FACET_KEYS = [
   "hp",
   "mechanic",
   "rarity",
+  "regulationMark",
   "resistance",
   "retreat",
   "setId",
@@ -53,6 +54,13 @@ export function facetValueText(value: FacetSpec[FacetKey]): string {
   return facetMemberText(value);
 }
 
+/** True when a facet value asserts a filter. An empty set is not an assertion. */
+export function isFacetAsserted(value: FacetSpec[FacetKey] | undefined): boolean {
+  if (value === undefined) return false;
+  if (value instanceof Set) return value.size > 0;
+  return true;
+}
+
 /** Narrow a facet value to a numeric range — sets and booleans are not ranges. */
 export function isFacetRange(value: FacetSpec[FacetKey] | undefined): value is NumericRange {
   return typeof value === "object" && value !== null && !(value instanceof Set);
@@ -74,6 +82,7 @@ export function resolveFacets(clicked: FacetSpec, text: FacetSpec): FacetSpec {
   put(resolved, "hp", pick(clicked, text, "hp"));
   put(resolved, "mechanic", pick(clicked, text, "mechanic"));
   put(resolved, "rarity", pick(clicked, text, "rarity"));
+  put(resolved, "regulationMark", pick(clicked, text, "regulationMark"));
   put(resolved, "resistance", pick(clicked, text, "resistance"));
   put(resolved, "retreat", pick(clicked, text, "retreat"));
   put(resolved, "setId", pick(clicked, text, "setId"));
@@ -92,16 +101,10 @@ export function resolveFacets(clicked: FacetSpec, text: FacetSpec): FacetSpec {
 export function shadowedKeys(clicked: FacetSpec, text: FacetSpec): readonly FacetKey[] {
   return FACET_KEYS.filter(
     (key) =>
-      asserts(text[key])
+      isFacetAsserted(text[key])
       && clicked[key] !== undefined
       && facetValueText(clicked[key]) !== facetValueText(text[key]),
   );
-}
-
-function asserts(value: FacetSpec[FacetKey] | undefined): boolean {
-  if (value === undefined) return false;
-  if (value instanceof Set) return value.size > 0;
-  return true;
 }
 
 function isSelector(value: unknown): value is FunctionSelector {
@@ -110,7 +113,7 @@ function isSelector(value: unknown): value is FunctionSelector {
 
 function pick<K extends FacetKey>(clicked: FacetSpec, text: FacetSpec, key: K): FacetSpec[K] | undefined {
   const asserted = text[key];
-  return asserts(asserted) ? asserted : clicked[key];
+  return isFacetAsserted(asserted) ? asserted : clicked[key];
 }
 
 function put<K extends FacetKey>(out: MutableFacets, key: K, value: FacetSpec[K] | undefined): void {
