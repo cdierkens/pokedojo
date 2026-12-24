@@ -1,0 +1,249 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "642d490ca30fb6a0630a09414efee41c7e6582fd47eae1198621616bdf419767",
+  "subject": "cdierkens/pokedojo#125 feat/125-deck-builder-workshop @ eb13028a4a01c084eb30730ccc547301d04ef3c8",
+  "outcome": "fail",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Clean tree (git status --porcelain --untracked-files=all empty) at HEAD eb13028a4a01c084eb30730ccc547301d04ef3c8 on branch feat/125-deck-builder-workshop, base bc081347. Diff bc081347..HEAD is 78 files. Plan checker round 6 pass/proceed confidence 90 and spec checker round 7 pass/proceed confidence 90, both with no missing audits, were read in full. Ticket cdierkens/pokedojo#125 read via gh (OPEN, enhancement + area:web)."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh-context subagent lenses ran end to end: behavior and plan conformance (6 findings), architecture and maintainability (9), tests and edge cases (15), security and data safety (2). The judge (this session) independently re-verified every load-bearing claim against the code at the locations cited in findings before adjudicating."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Judge merged 32 lens findings into 17 findings (F1-F17): the ruleset paste overwrite appeared in three lenses, the in-flight save in two, the materialized fold in two, and half-controlled metadata in two. F1 and F2 are high severity blocks (silent draft data loss). Overall confidence 84 (above the 80 threshold) but verdict is fail/revise because block dispositions cannot pass. Route: write-spec with F1-F17, then implement-ticket fix round, then a fresh review. No code, spec, or plan was edited by this review."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected: (1) Architecture lens clipboard UI-state duplication (apps/web/app/features/decklist/clipboard.ts, BuilderDecklist.tsx, DeckList.tsx): spec only required extracting the writeDecklistToClipboard helper, which was done and is tested through DeckList; the remaining copied/error state duplication showed no user-visible divergence beyond a timeout-ref nit, so it is taste-level duplication without a concrete defect. (2) Architecture lens TracingRuntime sub-claim for /api/card-search (apps/web/app/routes/api.card-search.ts:66-73): neither plan nor spec requires TracingRuntime for this route, so inventing that requirement is unsupported; the valid Schema-decoding part of that lens finding is accepted separately as F10. All other lens findings were accepted or merged, including the E2E mock contract concern, which is merged into F5 and F13 rather than rejected."
+    },
+    {
+      "id": "concern-behavior",
+      "status": "fail",
+      "evidence": "F1 (ruleset switch overwrites paste draft), F3 (Clear search and mode-switch materialized fold defects), F4 (half-controlled metadata), F6 (discard leaves stale editor intent), F7 (no Copy list in paste mode), F8 (disabled envelope not mapped to paste fallback). Checked OK at judge level: printing identity/addability, CardFunctionSearch defaults (names mode, includeBasicEnergy off, ordering and totalMatching), basic Energy pool bypasses and copy exemption, explicit-submit-only search, and visible-mode save payloads in the non-broken states."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "fail",
+      "evidence": "F5 (direct fetch replaces the specified useFetcher().load contract), F9 (BuilderFilterDialog locked controls show draft values not effective text values, asserts logic in three places), F10 (ad-hoc parseInt query decoding instead of Schema), F11 (pool loads are sequential with no single-flight per cache key), F12 (toPrintingInfo duplicated verbatim in both db search services and applied before slicing). Checked OK: packages/logic stays pure, basic Energy has one shared owner, regulation-mark precedence has one server-side owner, UI uses @pokedojo/ui primitives, no type assertions or BigQuery in app paths."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "F13-F17. No component tests mount BuilderSearchPanel or BuilderFilterDialog, the loader flag has no test, listBasicEnergy passes for the wrong reason (where mock ignores field/operator/value), prints-mode ordering and limit slicing are unproven, spec 13 singleton/TTL/error-mapping cases for the builder layer are missing, dirty-guard Discard/Cancel/beforeunload and paste-confirm/Copy/row-click wiring are untested, and two vacuous expect(vi).toBeDefined() assertions plus a duplicated {F} symbol case omitting {R} sit in the new tests. Logic, hosted db, and web behavior that is tested does pass."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "fail",
+      "evidence": "F1 and F2 are data-safety defects (silent loss of unsaved draft edits). Everything else checked OK and was judge-verified: /api/card-search is flag-gated with isEnabled and Cache-Control no-store on every branch, generic error envelopes, mode enum and limit bounds, ruleset hardcoded to standard; save path still runs authorizeMutation and server-side Schema decode plus parseDecklist before any write, so a forged client addable flag cannot persist an unrepresentable printing; pool cache key is ruleset:energy with public card data only; no user input reaches Firestore query construction; no dangerouslySetInnerHTML; E2E mocks carry no credentials."
+    },
+    {
+      "id": "special-direct-fetch",
+      "status": "fail",
+      "evidence": "F5 with F3. Spec line 108 pins useFetcher().load('/api/card-search?...'); BuilderSearchPanel.tsx:51-72 uses raw fetch. Behavior is otherwise equivalent (explicit submit only at :161, pending disables input at :166, q-scoped materialized send at :102-109, inline error with retry at :238-249), which is why this is medium fix rather than block on its own. Concrete costs: no abort on navigate, mode buttons stay enabled during search (:145-158), and isCardSearchApiResponse checks only the ok boolean (:274-281) so a malformed ok:true body crashes at data.results (:251-260). Fix by restoring useFetcher().load as specified, or amend the spec through write-spec and harden whichever transport stays."
+    },
+    {
+      "id": "special-dirty-blocker",
+      "status": "fail",
+      "evidence": "F2 and F6. useBlocker(dirty) and beforeunload are wired (route :328, :380-387) and save failure preserves the draft (:374-376), but the completion effect builds the new baseline from the live draft at completion time (:363, comment at :377), so edits made during the save flight are marked saved without reaching the server, and Discard and continue (:422-428) never resets editorIntent, leaving a clean Standard deck in the paste editor with a bogus pasted-list-has-errors note (:614-620)."
+    },
+    {
+      "id": "special-paste-fallback-payloads",
+      "status": "fail",
+      "evidence": "F1 and F7, with the rest verified OK. visibleEditorMode is the single effective mode for render, dirty, and saveDecklistText (draft.ts, route :436); non-Standard and flag-off render paste with notes; flag-off never switches to builder (:488-493); invalid paste submits pasteText and surfaces the server field error. The break is updateMetadata (:479-496): wasStandard && !nextStandard unconditionally overwrites pasteText with serializeDecklist(draft.decklist), which is stale whenever paste was already visible. Paste mode also has no Copy list control, unlike BuilderDecklist.tsx:69-71."
+    },
+    {
+      "id": "special-printing-identity",
+      "status": "pass",
+      "evidence": "Judge-verified OK (lens agreement): canonicalCollectorNumber strips numeric padding and keeps TG017/PR-SW verbatim, canonicalPrintingKey uppercases the set code, derivePrintingIdentity requires a serialize/parse round trip so PR-SW and null refs are disabled with reasons, addPrinting checks the 4-cap before increment and preserves the stored padded ref (SSP 058 stays 058), and the seeded baseline stays clean through the round-trip comparison in draft.ts. No finding."
+    },
+    {
+      "id": "special-cardfunction-defaults",
+      "status": "pass",
+      "evidence": "Judge-verified OK (lens agreement): includeBasicEnergy defaults off (card-function-search-live.ts opt-in only), unique absent keeps keepLatestPerName and totalMatching as distinct names, the existing sort chain and sparse searchByTokens retrieval are untouched, printing is additive. Builder forces both flags on only in card-builder-search.ts delegation. No finding."
+    },
+    {
+      "id": "special-basic-energy",
+      "status": "pass",
+      "evidence": "Judge-verified OK (lens agreement): listBasicEnergy plus isBasicEnergyName filtering in the shared pool, null-mark basics included only when includeBasicEnergy is true, regulation-mark facet bypass in facets.ts, copy exemption via copyLimitForName returning null, honored in add, increment, readiness, and the result list. The only basic Energy defects are test-side (F15 wrong-reason query mock, F17 missing {R} symbol case)."
+    },
+    {
+      "id": "special-e2e-mocks",
+      "status": "fail",
+      "evidence": "F5, F13, F16. workshop.spec.ts fulfills **/api/card-search** with a faithful Cards envelope and asserts exactly one new version via workspace export after a builder save, which is good. But the mock ignores mode, query, and request count, typing is asserted only immediately after fill (a debounced fetch-on-keystroke passes), and Function parsed badges/locks/Clear, basic Energy over 4, metadata-only no-version, Discard path, dirty paste confirmation, and validation warnings from spec test 24 have no E2E case. The content Playwright project was not run locally (implementation report F finding E2E-CONTENT-NOT-RUN)."
+    },
+    {
+      "id": "repo-checks-evidence",
+      "status": "pass",
+      "evidence": "Implementation report at HEAD records pnpm lint 9/9, typecheck 11/11, full pnpm test 11/11 (web 85 files / 712 tests), web coverage exit 0, and Workshop E2E 9 passed on emulators. Test lens independently ran targeted suites green (logic 45, db 67, web 38 tests). The judge did not rerun the full workspace suite; see uncertainty and the one missing audit (content E2E)."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "summary": "Disposition: block. Switching ruleset away from Standard overwrites paste-mode draft edits with the stale structured decklist, silently losing user work.",
+      "evidence": "updateMetadata at toolbelt.workshop.$deckId._index.tsx:479-496 sets pasteText: serializeDecklist(draft.decklist) whenever wasStandard && !nextStandard, with no check of the visible editor. In paste-visible states (flag-off Standard, Standard invalid-paste round trip) draft.decklist is the stale seeded copy because the textarea only updates pasteText (:629), so typed edits are replaced by the saved list and dirty can flip clean. Violates plan line 48 (never silently reverts). Found independently by behavior, architecture, and security lenses (confidence 88-90); judge verified at :483-485.",
+      "location": "apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:479-496"
+    },
+    {
+      "id": "F2",
+      "severity": "high",
+      "summary": "Disposition: block. Edits made while a save is in flight are falsely marked saved or silently discarded by reseeding, with no unsaved-changes prompt.",
+      "evidence": "Completion effect at route :353-378 builds savedVersion.decklist from the live draft at completion time (:363, acknowledged in the :377 comment) instead of the submitted FormData snapshot built in submitSave (:467-470), then reseeds baseline and draft (:366-368). Only DeckMetadataFields (:586) and the Save buttons are disabled while isSaving (:345); decklist rows, notes, search Add, and the paste textarea stay editable. A second window exists after the optimistic baseline when loader revalidation reseeds over late edits (:319-324). Found by security and architecture lenses (confidence 75-82); judge verified :363 and :377.",
+      "location": "apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:319-378,430-470,577-632"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "Disposition: fix. The materialized-state fold effect resurrects cleared parsed facets and can fold a Cards response into Function state, so cleared or wrong facets apply invisibly.",
+      "evidence": "BuilderSearchPanel.tsx:76-92 folds whenever mode is function, not searching, data.ok, and appliedParamsRef differs from lastParamsRef. clearSearch (:129-134) clears materialized and appliedParamsRef but not lastParamsRef or data, so the effect refolds the stale response with q empty and activeTextFacets (:94-100) serves it again; the next empty-q submit sends m=1 with stale p*/t/v. Mode buttons (:145-158) touch no refs and stay enabled during search, so switching Function to Cards to Function folds the Cards response (empty textFacetsParams) into materialized state for the same q, dropping text-wins facets. Violates spec line 108 and test 20. Behavior lens confidence 90 and 75; judge traced both paths in code.",
+      "location": "apps/web/app/features/workshop/builder/BuilderSearchPanel.tsx:76-100,129-158"
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "summary": "Disposition: fix. DeckMetadataFields controlled mode is half-controlled: internal state seeds once from value and never resyncs, so discarded or saved metadata choices render stale and the next edit can resurrect them.",
+      "evidence": "DeckMetadataFields.tsx:112-116 initializes rulesetChoice, open id/label, formatChoice, and customFormat from initial value via useState with no derivation from later props and no remount key at the route call site (:589-590). Spec line 105 requires deriving choices from value. After Discard and continue or a save, the parent draft resets but the selects keep showing discarded choices, and emit() reads the stale internal state. Architecture lens confidence 90, test lens D11 corroborates the missing rerender coverage; judge verified there is no sync effect in the component.",
+      "location": "apps/web/app/features/workshop/DeckMetadataFields.tsx:72-124, apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:583-590"
+    },
+    {
+      "id": "F5",
+      "severity": "medium",
+      "summary": "Disposition: fix. BuilderSearchPanel uses raw fetch instead of the specified useFetcher().load contract, with no abort, mode switching enabled mid-search, and a shallow envelope guard that can crash rendering.",
+      "evidence": "Spec line 108 pins useFetcher().load('/api/card-search?...') for both modes; BuilderSearchPanel.tsx:51-72 does fetch(path).json() with isCardSearchApiResponse checking only a boolean ok (:274-281), then data.results is read unguarded (:251-260). In-flight fetches are never aborted on navigate or mode switch (:145-158). The implementation report itself flags this deviation as an open question for review (docs/reports/implement-ticket-125.report.json:51-62), and the deterministic plain-JSON E2E mock (workshop.spec.ts:225) locks the nonstandard transport in instead of exercising the router contract. Behavior is otherwise equivalent, so this is medium, not block, on its own.",
+      "location": "apps/web/app/features/workshop/builder/BuilderSearchPanel.tsx:51-72,145-158,238-262,274-281, apps/web/tests/e2e/workshop.spec.ts:223-329"
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "summary": "Disposition: fix. Discard and continue reseeds the draft but never resets editorIntent, so a clean Standard deck stays in the paste editor under a false pasted-list-has-errors note.",
+      "evidence": "discardAndContinue at route :422-428 sets draft, pendingTab, and blocker but not editorIntent, unlike the save-success reseed at :368 which restores builder intent for enabled Standard decks. visibleEditorMode therefore keeps rendering paste for the restored clean Standard deck, and the note branch (:614-620) falls through to the invalid-paste message despite zero parse errors. Behavior lens confidence 85; judge verified :422-428 against :368.",
+      "location": "apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:422-428,612-620"
+    },
+    {
+      "id": "F7",
+      "severity": "low",
+      "summary": "Disposition: fix. Paste fallback mode has no Copy list control, although the spec requires copy from the paste toolbar using the visible-mode payload.",
+      "evidence": "Spec line 111 and test 21 require Copy list to copy saveDecklistText(draft, mode) from BuilderDecklist or the paste toolbar; plan line 90 says Copy list remains available from the decklist toolbar. The paste branch at route :612-646 renders only callout, textarea, parse errors, and readiness, while copy exists only in BuilderDecklist.tsx:69-71. Non-Standard, flag-off, and Standard-invalid-paste users cannot copy their visible list. Behavior lens confidence 85; judge grep confirms no copy control in the paste branch.",
+      "location": "apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:612-646"
+    },
+    {
+      "id": "F8",
+      "severity": "low",
+      "summary": "Disposition: fix. A disabled envelope from /api/card-search renders a generic retry Callout instead of mapping to the paste fallback the spec requires.",
+      "evidence": "Spec line 108 says to map the disabled envelope to the paste fallback note and plan line 67 says the builder treats disabled as the paste-editor fallback. BuilderSearchPanel props (:15-18) carry no disabled callback and the error branch (:238-249) renders every error code identically with a Retry button that cannot succeed while the flag is off. Trigger is narrow (flag flips after page load, since the loader gates initial render), hence low severity. Behavior lens confidence 80; judge verified the props and branch.",
+      "location": "apps/web/app/features/workshop/builder/BuilderSearchPanel.tsx:15-18,238-249"
+    },
+    {
+      "id": "F9",
+      "severity": "low",
+      "summary": "Disposition: fix. Builder filter locked controls display the clicked draft values instead of the effective text-asserted values, misrepresenting the active filters, and the asserts rule now lives in three places.",
+      "evidence": "BuilderFilterDialog.tsx:63-64 computes lockedKeys but renders draft facet values into the disabled controls, while FilterDialog.tsx:179-274 uses mergedSet so a locked control shows the text value it is locked to (FilterDialog.tsx:308-314). Server resolveFacets still applies text correctly, so results are right and only the dialog lies. The local asserts helper (BuilderFilterDialog.tsx:338-350) duplicates FilterDialog.tsx:283 and precedence.ts:103-107, so precedence changes must be repeated. Architecture lens confidence 78; judge verified mergedSet is absent from the builder dialog.",
+      "location": "apps/web/app/features/workshop/builder/BuilderFilterDialog.tsx:29-31,63-118,161-182,338-350"
+    },
+    {
+      "id": "F10",
+      "severity": "low",
+      "summary": "Disposition: fix. /api/card-search decodes its query with ad-hoc parseInt instead of the Effect Schema the spec pins, so limit=25abc is silently accepted as 25.",
+      "evidence": "api.card-search.ts:30 uses Number.parseInt(limitRaw, 10), which accepts trailing garbage, and :31-42 hand-checks mode and ruleset. Spec line 99 requires an Effect Schema query (mode enum, limit integer 1..100). Impact is bounded (the parsed limit is still range-checked and ruleset is hardcoded standard at :51/:60), hence low. Architecture lens confidence 74 for the Schema part; judge verified :26-42.",
+      "location": "apps/web/app/routes/api.card-search.ts:16-73"
+    },
+    {
+      "id": "F11",
+      "severity": "low",
+      "summary": "Disposition: advisory. The shared Standard pool has no single-flight load per cache key and loads listStandard and legal names sequentially, so concurrent cold searches duplicate Firestore reads.",
+      "evidence": "standard-card-pool.ts:54-85 checks the cache, then yields listStandard (:61), getAllStandardCardNames (:64), and listBasicEnergy (:71) sequentially, setting the cache only after the load completes (:83). Two concurrent first searches (or TTL-expiry searches) both miss and both load the full pool, defeating part of the sharing purpose. Architecture lens confidence 72. Advisory because correctness and counts within one request are unaffected; fix with a per-key in-flight Deferred and Effect.all for independent loads.",
+      "location": "packages/db/src/queries/standard-card-pool.ts:54-85"
+    },
+    {
+      "id": "F12",
+      "severity": "low",
+      "summary": "Disposition: fix. toPrintingInfo is duplicated verbatim in both db search services, and builder Cards mode derives printing identity for every filtered card before slicing to the returned rows.",
+      "evidence": "Identical toPrintingInfo bodies at card-builder-search.ts:197-212 and card-function-search-live.ts:406-421; changing printing derivation in one service lets Cards and Function modes disagree on ref, addable, or collectorNumber for the same printing. Builder Cards mode also maps the whole filtered pool through derivePrintingIdentity (a serialize/parse round trip per card, printing.ts:49-54) before limit slicing when 25 rows are returned. Architecture lens confidence 85; judge verified both copies exist. Low severity: behavior matches today, the risk is drift and wasted work.",
+      "location": "packages/db/src/queries/card-builder-search.ts:120-145,197-212, packages/db/src/queries/card-function-search-live.ts:406-421"
+    },
+    {
+      "id": "F13",
+      "severity": "medium",
+      "summary": "Disposition: fix. BuilderSearchPanel and BuilderFilterDialog have no component tests at all, leaving the explicit-submit, materialized-state, Clear, and rarity/reg-chip behavior of spec tests 7b, 20, and 25 unproven.",
+      "evidence": "builder-components.test.tsx imports neither component (test lens grep: zero test imports of either name, confidence 98). Dropping m=1/p*/t/v on filter-change submits, breaking t/v retention across two submits, making Clear issue a request, or breaking the rarity comma split would keep every current test green; F3 shipped exactly inside this blind spot. Fix by mounting the panel with a mocked fetch and asserting request URLs per submit plus pending, empty, and error states, and mounting the filter dialog for reg values h/i/j/none, rarity Set, and locked keys.",
+      "location": "apps/web/app/features/workshop/builder/builder-components.test.tsx, BuilderSearchPanel.tsx:51-138, BuilderFilterDialog.tsx:34-43,220-250"
+    },
+    {
+      "id": "F14",
+      "severity": "medium",
+      "summary": "Disposition: fix. The /api/card-search route test proves only 3 of the spec 14 envelope cases and the deck loader flag (spec 15) has no test because the harness forces the flag on.",
+      "evidence": "api-card-search-route.test.ts:41-79 discards status and Cache-Control headers in bodyOf, asserts textFacetsParams only via toMatchObject on a Cards response with empty textFacets, and has no invalid-mode, invalid-limit, unavailable, or Function-success-with-encoded-textFacetsParams case; the query assertion omits facets and limit. workshop-deck-route.test.ts:132-154 is unchanged by the diff and feature-flags.server.ts returns true for localhost, so hardcoding cardSearchEnabled true would pass everything. Test lens confidence 96 and 95; judge verified the route test helpers.",
+      "location": "apps/web/app/features/workshop/api-card-search-route.test.ts:41-79, apps/web/app/features/workshop/workshop-deck-route.test.ts:132-154"
+    },
+    {
+      "id": "F15",
+      "severity": "medium",
+      "summary": "Disposition: fix. Db tests pass for the wrong reason or miss the spec 11/13 cases: listBasicEnergy query shape, prints-mode ordering and limit slicing, basic Energy in Function mode, builder singleton/TTL/error mapping, and Cards limit/totalMatching.",
+      "evidence": "card-search-firestore.test.ts:80-87 mock where ignores field/operator/value and returns every seeded doc, so querying energyType == Special would still pass, and error mapping is untested (confidence 97). card-function-search-live.test.ts prints test sorts cardIds before asserting and uses limit 10 with 2 results, so tie-breaker order, limit slicing, and Function-mode basic Energy inclusion are unproven (94). card-builder-search.test.ts has no reset/singleton-identity calls, a fixed clock so entries TTL expiry is untested, no failing pool/function mock for CardBuilderSearchError mapping, a nonstandard test asserting only _tag Failure, and no limit case (93). Current behavior was judge-verified correct in code; these are regression blind spots in exactly the shared-pool machinery this diff introduced.",
+      "location": "packages/db/src/queries/card-search-firestore.test.ts:80-87,554-577, card-function-search-live.test.ts:92,325-339, card-builder-search.test.ts:107,158-185"
+    },
+    {
+      "id": "F16",
+      "severity": "medium",
+      "summary": "Disposition: fix. Route-level interaction coverage is missing for the dirty dialog actions, visible-mode save payloads across ruleset round trips, paste confirmation and Copy payloads, decklist row wiring, and comparator/readiness boundaries (spec 4, 5, 6, 17, 19, 21, 22).",
+      "evidence": "Only Save-and-continue on tab switch is covered (workshop.spec.ts:304-310); Discard and continue, Cancel, useBlocker route-leave, and beforeunload have no test (test lens D7, confidence 95). No route-level test drives Standard to non-Standard serialization, back-to-Standard reparse gating on the flag, Standard-invalid-paste save/save-and-continue, flag-off valid paste save creating a version, metadata-only no-version through the draft, or save-failure tab preservation (D8, 92). Paste dirty-confirmation and the Copy click payload are unproven (D9, 90). BuilderDecklist tests never click the plus, minus, or remove controls or assert onChange payloads, no logic test adds a second distinct printing successfully, and basic Energy at 5 copies is unrendered in UI tests (D10, 90). Comparator setName/collector/docId tails, searchTokens-only matching, and readiness true-at-60 cases are untested (D12, 85). Pure draft.test.ts coverage exists and was credited by the lens; the gap is the route wiring where F1, F2, and F6 live.",
+      "location": "apps/web/tests/e2e/workshop.spec.ts:223-345, apps/web/app/features/workshop/builder/builder-components.test.tsx:73-190, packages/logic/src/deck-builder/literal-search.test.ts:35-81"
+    },
+    {
+      "id": "F17",
+      "severity": "low",
+      "summary": "Disposition: fix. Two test hygiene defects: the basic Energy symbol test lists Basic {F} Energy twice and omits {R}, and two new tests contain vacuous expect(vi).toBeDefined() assertions.",
+      "evidence": "basic-energy.test.ts lines 12 and 20 both assert Basic {F} Energy while SYMBOLS in basic-energy.ts:12 includes r, so deleting r from the implementation passes every test while Basic {R} Energy decklists lose the exemption (test lens confidence 99; judge verified both lines). standard-card-pool.test.ts:126 and card-builder-search.test.ts:155 contain expect(vi).toBeDefined(), which asserts nothing (confidence 100; judge verified both lines). Trivial fixes: swap the duplicate for {R} (or iterate the exported names) and delete both vacuous lines.",
+      "location": "packages/logic/src/decklist/basic-energy.test.ts:7-31, packages/db/src/queries/standard-card-pool.test.ts:126, packages/db/src/queries/card-builder-search.test.ts:155"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The direct-fetch deviation (F5) can route two ways in the fix round: restore useFetcher().load as the spec pins, or amend the spec via write-spec to bless direct fetch with abort handling, disabled mode switching during search, and full envelope validation. Either way F3 must be fixed in the fold logic; the transport choice does not fix F3 by itself.",
+      "impact": "medium",
+      "validation": "write-spec records the decision before implement-ticket applies it; the fresh review round re-checks BuilderSearchPanel behavior against the amended or original wording."
+    },
+    {
+      "text": "Implementation-report test evidence (full lint/typecheck/test, web coverage, Workshop E2E 9 passed) is accepted for the committed code at HEAD except the docs-only final commit, because the test lens independently reran targeted suites green and the judge spot-verified the load-bearing code paths. The full workspace suite was not rerun by the judge.",
+      "impact": "low",
+      "validation": "CI on the eventual PR and the verify-change stage rerun pnpm lint, typecheck, test, coverage, and both E2E projects."
+    }
+  ],
+  "openQuestions": [
+    "Should the fix round restore useFetcher().load in BuilderSearchPanel (F5), or amend the spec to accept direct fetch with the hardening listed there? The review recommends restoring the specified fetcher contract unless a concrete single-fetch blocker is demonstrated in the fix round."
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Four fresh-context lens reports (32 findings) plus judge re-verification of every block and medium claim in the code at HEAD eb13028a (route :319-496, BuilderSearchPanel.tsx full file, api.card-search.ts full file, DeckMetadataFields.tsx full file, standard-card-pool.ts full file, targeted greps for test imports, vacuous assertions, and the duplicated {F} case). Checked OK and judge-verified: printing identity/addability, CardFunctionSearch defaults, basic Energy pool semantics, API flag/envelope/no-store behavior, server save authority, and pool cache keying. Missing audit (1): the content Playwright project against real dev Firestore was not run by the implementation or this review, so Card Search page behavior in that environment rests on unit tests and CI. What would raise confidence: fix round for F1-F17 with the named tests added, a fresh review round verifying each fix, full lint/typecheck/test plus content E2E on the PR, and manual QA on ticket 125.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Two high-severity block findings (F1 ruleset-switch paste overwrite, F2 in-flight save false-saved edits) silently lose user draft data and require a spec fix loop before release.",
+      "F5 asks the human (via write-spec) to confirm restoring useFetcher().load or amending the spec to bless direct fetch.",
+      "Verdict is fail/revise at confidence 84: above the confidence threshold, but block dispositions cannot pass."
+    ]
+  },
+  "metrics": {
+    "review.round": 1,
+    "review.lenses": 4,
+    "review.findings_reported": 32,
+    "review.findings_accepted": 17,
+    "review.findings_rejected": 2,
+    "review.confidence": 84,
+    "review.audits_missing": 1,
+    "review.escalations": 0
+  }
+}
