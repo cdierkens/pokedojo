@@ -1,0 +1,189 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "642d490ca30fb6a0630a09414efee41c7e6582fd47eae1198621616bdf419767",
+  "subject": "cdierkens/pokedojo#125 feat/125-deck-builder-workshop round-2 multi-lens @ f843bcb182680629a0f3c3a2316dc17abc2e7066",
+  "outcome": "fail",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Clean worktree (git status --porcelain --untracked-files=all empty) at HEAD f843bcb182680629a0f3c3a2316dc17abc2e7066 on branch feat/125-deck-builder-workshop, base origin/main bc081347. Full diff bc081347..HEAD is 87 files; fix commit 4c2cc88a (29 files) and docs commit f843bcb1 were reviewed in full. Plan checker round 6 pass/proceed confidence 90 and review-fix spec checker round 3 pass confidence 90, both with no missing audits, were read. Ticket cdierkens/pokedojo#125 is OPEN (enhancement, area:web), Main project status In review before this round."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh-context subagent lenses ran end to end: behavior and plan conformance (7 findings B1-B7), architecture and maintainability (5 A1-A5), tests and edge cases (5 T1-T5), security and data safety (5). The judge (this session) independently re-verified every block and medium claim against source at HEAD and against installed React Router 8.3.1 dist/development/lib/router/router.js:936-940, and reran targeted suites green: logic 4 files / 32 tests, db 4 files / 75 tests, web 3 files / 27 tests."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Judge merged 22 lens findings into 8 accepted findings (R2-F1..R2-F8): F2 appeared in three lenses (loader reseed race plus guard dismissal), F8 in four, F4 in four, deckId in three, pool single-flight leak in two, test gaps in two, F15 fidelity in two. R2-F1 and R2-F2 are high severity blocks (silent loss of unsaved draft edits). Overall confidence 88 (above the 80 threshold) but verdict fail/revise because block dispositions cannot pass. Route: write-spec with R2-F1..R2-F8, then implement-ticket fix round, then a fresh review round 3 (last allowed before the fix-loop cap)."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected one finding: (A4, architecture lens) BuilderSearchPanel activeTextFacets not cleared when q is edited before submit (apps/web/app/features/workshop/builder/BuilderSearchPanel.tsx:123-156). Reason: spec scopes parsed facets to the submitted Function search and pins Clear search or a new submit as the state transitions; showing the last submitted search's badges and locks while the next query is typed keeps the UI consistent with the displayed results, and submit() re-parses on a changed q and drops materialized state (lines 131-156), so no wrong server filters result. This is a UX preference, not a contract defect. All other lens findings were accepted or merged as duplicates."
+    },
+    {
+      "id": "concern-behavior",
+      "status": "fail",
+      "evidence": "R2-F1 (F2 still loses edits during in-flight save and dismisses the unsaved guard), R2-F3 (F4 controlled null format still reads internal state), R2-F2 (F8 disabled fallback hides builder edits and flips dirty clean), R2-F6 (fixed invalid paste never reparses and renders an empty Callout). Verified resolved in code: F1 updateMetadata builder-vs-paste check, F3 fold/Clear/mode resets, F5 direct fetch per amended spec with abort/request-id/envelope guard, F6 discard intent reset, F7 paste CopyListButton, F9 effective locked values and shared isFacetAsserted."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "fail",
+      "evidence": "R2-F4 (single-flight pool Deferred has no interruption/defect finalizer), R2-F5 (optimistic baseline DeckVersion.deckId set to version id), plus F4/F2/F8 above. Verified resolved: F9 isFacetAsserted exported from @pokedojo/logic and used by both dialogs; F10 Schema query decode; F12 shared printing-info.ts and slice-before-derive. Boundaries clean: packages/logic pure, reads in @pokedojo/db, no BigQuery in app paths, no forbidden type assertions, UI uses @pokedojo/ui primitives."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "R2-F7 (F13/F16 and delta cases 1-8 only partially closed; no route tests for F1/F2/F6/F8; panel lifecycle/materialized tests and many E2E cases missing) and R2-F8 (F15 singleton identity, Firestore >=/<= mock fidelity, listBasicEnergy error class). F14 closed: invalid mode/limit, unavailable, Function textFacetsParams round-trip, status/Cache-Control, loader flag-off test. F17 closed: all eight types/symbols explicit including Basic {R} Energy and both vacuous expect(vi).toBeDefined() removed. Targeted logic/db/web suites reran green (32/75/27 tests); full workspace suite and Workshop E2E were not rerun by the judge."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "fail",
+      "evidence": "R2-F1 and R2-F2 are silent draft-data-loss defects. Verified OK: action calls authorizeMutation and Schema-decodes form before saveDeck server-side parse; /api/card-search checks isEnabled, sends Cache-Control no-store on every branch, Schema-decodes mode/limit/q, hardcodes ruleset standard, and returns generic error envelopes; direct fetch aborts on new submit/mode switch/Clear/unmount with request-id guards and full envelope validation before rendering; pool cache holds public card data only, typed failures evict and retry; E2E mocks contain no credentials or secrets."
+    },
+    {
+      "id": "special-direct-fetch",
+      "status": "pass",
+      "evidence": "F5 resolved per the amended review-fix spec: BuilderSearchPanel.tsx uses direct fetch with AbortController per load, requestIdRef incremented on every load/clear/switch/unmount with guarded then/catch, mode buttons and Filters disabled while searching, full isCardSearchApiResponse shape guard (mode, results array, totalMatching number, textFacetsParams string, error code/message), retry through load, and disabled envelope calls onDisabled once with no in-panel note or Retry. The unmocked E2E real-transport test passes a Cards search against the emulator-backed route and asserts the empty state renders without ErrorBoundary."
+    },
+    {
+      "id": "special-dirty-blocker",
+      "status": "fail",
+      "evidence": "R2-F1 and R2-F2. useBlocker(dirty), beforeunload, and the three-action dialog are wired and Discard now resets editorIntent (F6 resolved), but the render-phase reseed at route:326-333 runs on the same commit where React Router publishes revalidated loaderData plus the done save fetcher (router.js:936-940) while optimisticBaselineKey is still null, wiping edits made during flight before the completion effect can compare them. The edited-during-flight branch also still calls proceed()/blocker.proceed() at route:402-405, dismissing the guard for edits not in the snapshot. No route-level edit-during-save test exists."
+    },
+    {
+      "id": "special-paste-fallback-payloads",
+      "status": "fail",
+      "evidence": "R2-F2 and R2-F6. F1 is fixed in updateMetadata (builder mode serializes, paste mode preserves pasteText verbatim) and F7 paste CopyListButton copies saveDecklistText(draft, \"paste\"). But when the disabled envelope flips effectiveMode from builder to paste, draft.pasteText is still the seeded saved list and builder edits in draft.decklist are hidden, dirty flips clean in paste mode, and Save submits the stale list. Also after fixing invalid paste text in a Standard paste fallback there is no reparse back to builder intent and the Callout renders empty."
+    },
+    {
+      "id": "special-printing-identity",
+      "status": "pass",
+      "evidence": "Judge-verified OK: canonicalCollectorNumber and canonicalPrintingKey unchanged; derivePrintingIdentity round-trip guard unchanged; cloneDecklist moved to @pokedojo/logic and used for the save snapshot; shared toPrintingInfo in printing-info.ts used by both search services; CardBuilderSearch slices sorted filtered rows before mapping printing info and keeps totalMatching as the full filtered count. No finding."
+    },
+    {
+      "id": "special-cardfunction-defaults",
+      "status": "pass",
+      "evidence": "Judge-verified OK: includeBasicEnergy defaults off and unique defaults to names; names-mode dedupe, totalMatching and ordering untouched; builder delegation forces includeBasicEnergy true, ruleset standard, unique prints; tests for prints ordering/limit and basic Energy inclusion pass. No finding."
+    },
+    {
+      "id": "special-basic-energy",
+      "status": "pass",
+      "evidence": "Judge-verified OK: listBasicEnergy queries energyType == Normal and the Firestore mock now filters field/operator/value; shared pool includes filtered basic Energy only when requested; null-mark bypass and copy exemption unchanged; basic-energy test explicitly covers all eight types and symbols including Basic {R} Energy. Residual test fidelity gaps tracked in R2-F8."
+    },
+    {
+      "id": "special-e2e-mocks",
+      "status": "fail",
+      "evidence": "R2-F7. workshop.spec.ts now has 12 passing tests including disabled envelope (empty deck only, misses R2-F2), paste replace confirmation and Discard (navigation only, does not assert builder intent or absence of false invalid-paste note), and real unmocked card-search transport. Still missing: validation warnings, beforeunload, unsaved Cancel, Standard-invalid-paste Save/Save-and-continue, flag-off valid paste save version count, metadata-only no-version, paste Copy payload through the route, Standard-to-non-Standard paste preservation, Function mode parsed badges/locks/Clear, and basic Energy over four. Content Playwright project not run (missing audit)."
+    },
+    {
+      "id": "repo-checks-evidence",
+      "status": "pass",
+      "evidence": "Implementation report at HEAD records pnpm lint 9/9, typecheck 11/11, full pnpm test 11/11 (web 85 files / 725 tests), and Workshop E2E 12 passed on emulators. Judge independently reran targeted logic (4 files / 32 tests), db (4 files / 75 tests), and web (3 files / 27 tests) suites green. Full workspace suite, coverage, and both E2E projects were not rerun by the judge; the implementation report's claim that fix-round tests cover F1-F17 overstates the route/F13/F16 coverage (R2-F7). Missing audit (1): content Playwright project against real dev Firestore."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R2-F1",
+      "severity": "high",
+      "summary": "Disposition: block. F2 is not resolved: on save completion React Router publishes revalidated loader data and the done save fetcher in one state update, so the render-phase reseed wipes edits made during flight before optimisticBaselineKey is set, and the completion effect still calls proceed()/blocker.proceed() on the edited-during-flight branch, dismissing the unsaved guard.",
+      "evidence": "route:303-333 render-phase block runs when seedKey !== baselineKey and sees optimisticBaselineKey still null; setOptimisticBaselineKey and setBaseline run only in the post-commit effect at :377-378. Installed react-router 8.3.1 dist/development/lib/router/router.js:936-940 calls updateState({ errors, loaderData: mergeLoaderData(...), fetchers: finalFetchers }) where finalFetchers already holds getDoneFetcher(actionResult.data) from :922-923, so the component renders with both the new baselineKey and saveFetcher idle+ok before the effect runs. setDraft(createDeckDraft(deck, currentVersion)) replaces the live edited draft with the saved snapshot; the completion effect then compares equal and marks it clean. Separately, at route:398-405 the edits-during-flight else branch still runs proceed() or blocker.proceed(), navigating away with unsaved edits not in the snapshot. No route test covers delta test case 2 (workshop-deck-route.test.ts only added the loader flag test). Found by security lens (confidence 93), tests lens (86), and behavior lens B2 (90). Judge verified route lines and router source.",
+      "location": "apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:303-333,363-411,514-527"
+    },
+    {
+      "id": "R2-F2",
+      "severity": "high",
+      "summary": "Disposition: block. F8 disabled-envelope fallback flips builder to paste without serializing builder draft edits into pasteText, so unsaved builder edits disappear from the editor, dirty can flip to Saved, and Save submits the stale paste list.",
+      "evidence": "route:335-337 effectiveEnabled = cardSearchEnabled && !searchDisabled; effectiveMode = visibleEditorMode(effectiveEnabled, draft.ruleset, editorIntent); onDisabled at :662 only sets searchDisabled true. Builder edits update draft.decklist only (handleAdd :562-579), while draft.pasteText stays the seeded saved list from createDeckDraft (draft.ts:29-39). Paste branch renders Textarea value={draft.pasteText} (:696-703); isDeckDraftDirty in paste mode compares draft.pasteText !== serializeDecklist(stored) (draft.ts:63-65), so dirty flips false; Save in paste mode sends saveDecklistText(draft, \"paste\") = stale pasteText (draft.ts:81-83). Standard to non-Standard after the flip hits the currentMode === \"paste\" branch and preserves the stale paste per F1. The new E2E disabled test uses an empty new deck, so it misses the data loss. Found by security (90), architecture A1 (97), behavior B3 (90), and tests T3 (80); judge verified code paths.",
+      "location": "apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:335-337,540-549,657-719; apps/web/app/features/workshop/builder/draft.ts:63-65; apps/web/app/features/workshop/builder/BuilderSearchPanel.tsx:86-90"
+    },
+    {
+      "id": "R2-F3",
+      "severity": "medium",
+      "summary": "Disposition: fix. F4 is not resolved: controlled DeckMetadataFields falls back to internal format state whenever value.format is null or empty, so a Standard deck with an available current window shows a stale format and handlers can emit it (for example on ruleset change or after Discard).",
+      "evidence": "DeckMetadataFields.tsx:118-129 sets hasControlledFormat = controlled && controlledFormat !== null && controlledFormat !== \"\", then formatChoice falls back to internalFormatChoice and customFormat to internalCustomFormat. Internal state is still mutated by handlers (:169-205) and seeded from defaultFormat/currentLabel at mount (:89-99). Because the added rerender test uses currentWindow { status: \"missing\", window: null } (builder-components.test.tsx:374-401), its internal seed is empty and the bug is invisible. Controlled mode violates review-fix spec F4 line 42 (internal useState only when uncontrolled). Found by security (92), tests T2 (92), architecture A2 (97), and behavior B1 (95); user-visible stale format and resurrection on ruleset change.",
+      "location": "apps/web/app/features/workshop/DeckMetadataFields.tsx:101-129,169-205; apps/web/app/features/workshop/builder/builder-components.test.tsx:374-401"
+    },
+    {
+      "id": "R2-F4",
+      "severity": "medium",
+      "summary": "Disposition: fix. F11 single-flight StandardCardPool has no finalizer: if the leader load is interrupted or defects (or interruption lands between cache.set and Deferred.succeed), the inFlight key and pending Deferred remain forever, so waiters and all later get() calls for that cache key hang.",
+      "evidence": "standard-card-pool.ts:101-119 awaits Deferred for existing in-flight entries and only deletes the key and fails/succeeds the Deferred on the typed Left branch or after a successful load. Effect.either handles only typed failures; interruption or a defect bypasses both cleanup branches, and Deferred.await at :102 never resolves. Cache key never gets a value, so the TTL path cannot recover. Found by architecture A3 (confidence 95) and security (78); edge trigger but permanent process-wide search hang for that key. Fix with Effect.onExit/ensuring completing Deferred.done and deleting the inFlight entry for every exit, plus an interruption test.",
+      "location": "packages/db/src/queries/standard-card-pool.ts:101-119"
+    },
+    {
+      "id": "R2-F5",
+      "severity": "low",
+      "summary": "Disposition: fix. The optimistic baseline DeckVersion sets deckId to savedDeck.currentVersionId instead of savedDeck.id, regressing the DeckVersion identity contract.",
+      "evidence": "route:370-376 savedVersion = { ..., deckId: savedDeck.currentVersionId, ..., id: savedDeck.currentVersionId }. Fix commit 4c2cc88a changed this from deckId: savedDeck.id; mutations.ts saveDeckVersion writes deckId as the deck id. Latent today because only baseline.version.decklist is read, but any dirty/version logic or future consumer keyed by version.deckId sees a mismatched record. Found by security (98), architecture A5 (99), and behavior B5 (95).",
+      "location": "apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:370-376"
+    },
+    {
+      "id": "R2-F6",
+      "severity": "low",
+      "summary": "Disposition: fix. After a Standard paste fallback with invalid text, fixing the paste text never reparses it into the builder draft or restores builder intent, and the paste branch renders a titled Paste editing Callout with an empty body once errors clear.",
+      "evidence": "Plan line 48 says the paste editor stays visible with its errors until fixed. updateMetadata only reparses on ruleset change (route:550-557); the paste Textarea onChange only sets pasteText (route:699); editorIntent stays paste. Callout at route:682-690 is rendered unconditionally with title Paste editing and a body expression that returns null when effectiveEnabled, Standard, and parsedPaste.errors.length === 0. Found by behavior B4 (confidence 85). Fix reparse valid text on textarea change for Standard + enabled and guard the Callout on non-empty content.",
+      "location": "apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:550-557,682-703"
+    },
+    {
+      "id": "R2-F7",
+      "severity": "medium",
+      "summary": "Disposition: fix. F13/F16 and delta test cases 1-8 are only partially closed: route-level coverage for F1/F2/F6/F8 is absent, panel lifecycle and materialized-state tests omit most pinned cases, and multiple required E2E cases are missing.",
+      "evidence": "builder-components.test.tsx has 4 panel tests and 2 filter tests; only query assertions are mode=cards and q=Ultra+Ball (lines 242-371), the only abort assertion is after Clear search, and filter tests click only H plus locked rarity/hasAbility. Missing: abort on unmount/new submit/mode switch, latest-request guard, mode buttons/Filters disabled while searching, Function materialized submit URL carrying m=1/p*/t/v, reparse on changed q, two consecutive filter submits retaining t/v, Clear issuing no request, Cards->Function not folding, I/J/No mark chips, locked set/range/function controls. No route test drives updateMetadata paste preservation (F1), edits during in-flight save/loader reseed (F2), Discard intent/no false note (F6), or disabled fallback with non-empty edits (F8). workshop.spec.ts new tests are disabled envelope (empty deck), paste confirm/Cancel + Discard navigation only, and real transport; still missing validation warnings, beforeunload, unsaved Cancel, Standard-invalid-paste Save/Save-and-continue, flag-off valid paste save version count, metadata-only no-version, paste Copy payload from the route, ruleset roundtrip, Function parsed badges/locks/Clear, basic Energy over four. Implementation report claims fix-round tests cover F1-F17, which is not supported for these cases. Found by tests T4 (96), behavior B6 (98), and corroborated by security/architecture notes.",
+      "location": "apps/web/app/features/workshop/builder/builder-components.test.tsx:242-401; apps/web/tests/e2e/workshop.spec.ts:223-406; apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx (no route component test)"
+    },
+    {
+      "id": "R2-F8",
+      "severity": "low",
+      "summary": "Disposition: fix. F15 residual test fidelity: layer singleton identity is untested, the Firestore mock does not model >=/<= listStandard filters, and the listBasicEnergy error test asserts only Failure.",
+      "evidence": "No test imports or calls resetCardBuilderSearchCacheForTests, resetStandardPoolCacheForTests, CardBuilderSearchLayer, or StandardCardPoolLayer; grep returns only definitions and the route test's mocked CardBuilderSearchLive. card-search-firestore.test.ts matchesFilters handles only \"==\" and \">\" then returns true, so listStandard queries using >= and <= (card-search-firestore.ts:182-184) are not filtered and a projection regression passes for the wrong reason. listBasicEnergy failure test (card-search-firestore.test.ts:595-600) asserts only exit._tag === \"Failure\" without checking CardSearchQueryError. Found by tests T5 (95) and behavior B7 (95).",
+      "location": "packages/db/src/queries/card-builder-search.test.ts:1-28,206-233; packages/db/src/queries/standard-card-pool.test.ts:1-222; packages/db/src/queries/card-search-firestore.test.ts:102-115,595-600"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Plan round 6 pass/proceed confidence 90 and review-fix spec round 3 pass confidence 90 (both no missing audits) satisfy the review-change prerequisite gate; the review-fix spec is the active spec and the original spec is superseded.",
+      "impact": "low",
+      "validation": "Recorded in checks head-match; the next write-spec round should carry the F2/F4/F8/F11/baseline/test deltas without changing scope."
+    },
+    {
+      "text": "Targeted logic/db/web suites reran green and the implementation report records full lint/typecheck/test plus Workshop E2E 12 passed; the judge did not rerun the full workspace suite, coverage, or E2E.",
+      "impact": "low",
+      "validation": "CI on the PR and the verify-change stage rerun pnpm lint, typecheck, test, coverage, and both E2E projects after the fix round."
+    },
+    {
+      "text": "CSS comment in the route still says draft/effectiveMode are read at save-completion time for the new baseline; the judge treats that as a stale comment, not a behavior requirement, because spec test case 2 requires edits during flight to remain dirty and unclobbered.",
+      "impact": "low",
+      "validation": "Fix round should update the comment to match the snapshot/optimistic behavior."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Four fresh-context lens reports (22 findings) plus judge re-verification of every block and medium claim at HEAD f843bcb1: route:303-411 and :514-590, BuilderSearchPanel.tsx full file, DeckMetadataFields.tsx full file, draft.ts full file, standard-card-pool.ts full file, api.card-search.ts full file, printing-info.ts, BuilderFilterDialog.tsx, builder-components.test.tsx, api-card-search-route.test.ts, workshop-deck-route.test.ts, workshop.spec.ts, card-builder-search.test.ts, card-search-firestore.test.ts, plus installed React Router 8.3.1 router.js:804-943 showing loaderData and done fetcher applied together in updateState. Targeted logic/db/web suites reran green (32/75/27 tests). Verified OK: printing identity/addability, CardFunctionSearch defaults, basic Energy semantics, API flag/envelope/no-store/Schema decode, fetch hardenings, server save authority, and pool cache keying/TTL. Missing audit (1): content Playwright project against real dev Firestore was not run, so Card Search page behavior there rests on unit tests and CI. What would raise confidence: fix round for R2-F1..R2-F8 with the named route/panel/E2E tests, fresh review round 3, full lint/typecheck/test plus coverage and both E2E projects on the PR, and manual QA on ticket 125.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Two high-severity block findings (R2-F1 F2 edits during in-flight save still lost/dismissed; R2-F2 F8 disabled fallback hides builder edits and flips dirty clean) silently lose user draft work and require a spec fix loop before release.",
+      "Review round 2 of a fix-and-check loop returns fail/revise; round 3 is the last allowed round before the fix-loop cap escalates to the human.",
+      "One missing audit (content Playwright project against real dev Firestore) was not run by implementation or this review."
+    ]
+  },
+  "metrics": {
+    "review.round": 2,
+    "review.lenses": 4,
+    "review.findings_reported": 22,
+    "review.findings_accepted": 8,
+    "review.findings_rejected": 1,
+    "review.confidence": 88,
+    "review.audits_missing": 1,
+    "review.escalations": 0
+  }
+}
