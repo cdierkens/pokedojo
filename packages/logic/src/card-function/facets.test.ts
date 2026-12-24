@@ -19,7 +19,9 @@ const POKEMON: FacetCardInput = {
   energyType: null,
   entries: [HEAL, LOCK_ITEM],
   hp: 120,
+  name: "Shield Pokémon",
   rarity: "Double Rare",
+  regulationMark: "H",
   resistances: [{ type: "Fighting" }],
   retreat: 2,
   setId: "sv08",
@@ -103,6 +105,20 @@ describe("matchesFacets", () => {
     expect(matchesFacets(POKEMON, { setId: new Set(["sv08"]) })).toBe(true);
     expect(matchesFacets(POKEMON, { setId: new Set(["sv09"]) })).toBe(false);
     expect(matchesFacets(POKEMON, { rarity: new Set(["Double Rare"]) })).toBe(true);
+  });
+
+  it("filters on regulationMark case-insensitively normalized lower-case values, with none for null marks", () => {
+    expect(matchesFacets(POKEMON, { regulationMark: new Set(["h"]) })).toBe(true);
+    expect(matchesFacets(POKEMON, { regulationMark: new Set(["i"]) })).toBe(false);
+    expect(matchesFacets({ ...POKEMON, regulationMark: null }, { regulationMark: new Set(["none"]) })).toBe(true);
+    expect(matchesFacets({ ...POKEMON, regulationMark: "I" }, { regulationMark: new Set(["i"]) })).toBe(true);
+  });
+
+  it("treats basic Energy as always matching a regulationMark filter", () => {
+    const basicEnergy = { ...SPECIAL_ENERGY, energyType: "Normal", name: "Grass Energy", regulationMark: null };
+    expect(matchesFacets(basicEnergy, { regulationMark: new Set(["h"]) })).toBe(true);
+    expect(matchesFacets(basicEnergy, { regulationMark: new Set(["none"]) })).toBe(true);
+    expect(matchesFacets(basicEnergy, { regulationMark: new Set(["j"]) })).toBe(true);
   });
 
   it("matches function selectors by verb, honoring an optional target", () => {

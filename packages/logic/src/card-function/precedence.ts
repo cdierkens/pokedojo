@@ -29,6 +29,7 @@ export const FACET_KEYS = [
   "hp",
   "mechanic",
   "rarity",
+  "regulationMark",
   "resistance",
   "retreat",
   "setId",
@@ -74,6 +75,7 @@ export function resolveFacets(clicked: FacetSpec, text: FacetSpec): FacetSpec {
   put(resolved, "hp", pick(clicked, text, "hp"));
   put(resolved, "mechanic", pick(clicked, text, "mechanic"));
   put(resolved, "rarity", pick(clicked, text, "rarity"));
+  put(resolved, "regulationMark", pick(clicked, text, "regulationMark"));
   put(resolved, "resistance", pick(clicked, text, "resistance"));
   put(resolved, "retreat", pick(clicked, text, "retreat"));
   put(resolved, "setId", pick(clicked, text, "setId"));

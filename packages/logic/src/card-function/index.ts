@@ -23,6 +23,7 @@ export type {
   CardFunctionQuery,
   CardFunctionResult,
   CardFunctionSearchResponse,
+  CardPrintingInfo,
   FacetSpec,
   FunctionSelector,
   NumericRange,

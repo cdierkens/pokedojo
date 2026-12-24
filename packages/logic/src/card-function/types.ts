@@ -1,5 +1,6 @@
-import type { CardFunctionEntry, CardFunctionVerb } from "@pokedojo/types";
+import type { CardFunctionEntry, CardFunctionVerb, CardReference } from "@pokedojo/types";
 
+import type { PrintingUnaddableReason } from "../decklist/printing.js";
 import type { Ruleset } from "../ruleset/ruleset.js";
 
 /** The card's face — everything needed to render it like a physical card. */
@@ -57,6 +58,8 @@ export interface CardFunctionQuery {
   readonly facetsMaterialized?: boolean;
   /** Parser-stripped text to embed for a materialized query. Ignored before materialization. */
   readonly freeTextForVector?: string;
+  /** Include null-mark basic Energy printings in the Standard pool (builder only; default false). */
+  readonly includeBasicEnergy?: boolean;
   readonly limit?: number;
   readonly ruleset: Ruleset;
   readonly text?: string;
@@ -68,6 +71,8 @@ export interface CardFunctionQuery {
   readonly textFacets?: FacetSpec;
   /** Parser ranking tilt for a materialized query. Ignored before materialization. */
   readonly tilt?: SearchTilt;
+  /** `"names"` (default) dedupes to latest per name; `"prints"` returns one row per printing. */
+  readonly unique?: "names" | "prints";
   readonly usageArchetype?: string;
 }
 
@@ -80,6 +85,7 @@ export interface CardFunctionResult {
   readonly name: string;
   /** 0..1 — how much this card is actually played across the meta. */
   readonly playRate: number;
+  readonly printing: CardPrintingInfo;
   readonly regulationMark: null | string;
   readonly score: number;
   readonly setName: string;
@@ -98,8 +104,20 @@ export interface CardFunctionSearchResponse {
    * Empty when there is no query, or when the parse failed.
    */
   readonly textFacets: FacetSpec;
-  /** Distinct names matching after facets, before `limit`. */
+  /**
+   * Distinct names matching after facets before `limit` in names mode; matching
+   * printing rows after facets before `limit` in prints mode.
+   */
   readonly totalMatching: number;
+}
+
+export interface CardPrintingInfo {
+  readonly addable: boolean;
+  readonly collectorNumber: null | string;
+  readonly liveCode: null | string;
+  readonly ref: CardReference | null;
+  readonly setReleaseDate: null | string;
+  readonly unaddableReason?: PrintingUnaddableReason;
 }
 
 /**
@@ -120,6 +138,8 @@ export interface FacetSpec {
   /** Lower-cased `card.suffix` — `ex` today. */
   readonly mechanic?: ReadonlySet<string>;
   readonly rarity?: ReadonlySet<string>;
+  /** Canonical lower-case regulation marks (`h`/`i`/`j`); `none` matches unmarked cards. */
+  readonly regulationMark?: ReadonlySet<string>;
   readonly resistance?: ReadonlySet<string>;
   readonly retreat?: NumericRange;
   readonly setId?: ReadonlySet<string>;

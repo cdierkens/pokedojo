@@ -63,6 +63,11 @@ describe("resolveFacets", () => {
     const merged = resolveFacets({ type: new Set(["fire"]) }, { type: new Set() });
     expect([...(merged.type ?? [])]).toEqual(["fire"]);
   });
+
+  it("lets the text replace a clicked regulationMark and keeps silent clicked marks", () => {
+    expect([...(resolveFacets({ regulationMark: new Set(["h"]) }, { regulationMark: new Set(["i"]) }).regulationMark ?? [])]).toEqual(["i"]);
+    expect([...(resolveFacets({ regulationMark: new Set(["h"]) }, { type: new Set(["water"]) }).regulationMark ?? [])]).toEqual(["h"]);
+  });
 });
 
 describe("shadowedKeys", () => {
@@ -73,5 +78,9 @@ describe("shadowedKeys", () => {
   it("is empty when the text agrees or is silent", () => {
     expect(shadowedKeys({ type: new Set(["water"]) }, { type: new Set(["water"]) })).toEqual([]);
     expect(shadowedKeys({ type: new Set(["fire"]) }, {})).toEqual([]);
+  });
+
+  it("reports a regulationMark conflict", () => {
+    expect(shadowedKeys({ regulationMark: new Set(["h"]) }, { regulationMark: new Set(["i"]) })).toEqual(["regulationMark"]);
   });
 });

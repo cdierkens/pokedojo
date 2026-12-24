@@ -7,6 +7,7 @@ export type { MigrationCollision } from "./card-identity/index.js";
 export * from "./card-image/index.js";
 export * from "./card-registry/index.js";
 export * from "./deck-audit/index.js";
+export * from "./deck-builder/index.js";
 export * from "./deck-metadata/index.js";
 export * from "./decklist/index.js";
 export * from "./dojo/index.js";
