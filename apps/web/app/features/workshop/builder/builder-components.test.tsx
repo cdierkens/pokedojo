@@ -391,6 +391,35 @@ describe("BuilderSearchPanel", () => {
     expect(screen.queryByText(/Filters set by your search text/)).not.toBeInTheDocument();
   });
 
+  it("resubmits materialized Function facets with m, t, and v on the next same-query submit", async () => {
+    const fetchMock = vi.fn()
+      .mockReturnValueOnce(okResponse({
+        mode: "function",
+        ok: true,
+        parsedFreeTextForVector: "burn",
+        parsedTilt: "sparse",
+        results: [],
+        textFacetsParams: "ptype=fire",
+        totalMatching: 0,
+      }))
+      .mockReturnValueOnce(okResponse({ mode: "function", ok: true, results: [], textFacetsParams: "ptype=fire", totalMatching: 0 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(screen.getByRole("button", { name: "Function" }));
+    await user.type(screen.getByLabelText(/search cards by function/i), "heal");
+    await user.click(screen.getByRole("button", { name: "Search cards" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByText(/Your search text is setting these filters/)).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Search cards" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    const secondUrl = String(fetchMock.mock.calls[1]?.[0]);
+    expect(secondUrl).toContain("m=1");
+    expect(secondUrl).toContain("ptype=fire");
+    expect(secondUrl).toContain("t=sparse");
+    expect(secondUrl).toContain("v=burn");
+  });
+
   it("disables controls while searching and ignores a superseded response", async () => {
     const gate = Effect.runSync(Deferred.make<{ json: () => Promise<unknown>; ok: boolean }>());
     const fetchMock = vi.fn()

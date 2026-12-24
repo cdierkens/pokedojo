@@ -61,12 +61,13 @@ export function addPrinting(
   return { decklist: next, outcome: "added" };
 }
 
-/** Total copies of a card name across all printings in the decklist. */
+/** Total copies of a card name across all printings and casing variants. */
 export function copyCountForName(decklist: Decklist, name: string): number {
+  const key = cardNameKey(name);
   let total = 0;
   for (const section of decklist.sections) {
     for (const entry of section.entries) {
-      if (entry.name === name) total += entry.count;
+      if (cardNameKey(entry.name) === key) total += entry.count;
     }
   }
   return total;
@@ -81,20 +82,23 @@ export function copyLimitForName(name: string): null | number {
 /** Advisory readiness summary; full legality stays with Deck Check. */
 export function deckReadiness(decklist: Decklist): DeckReadiness {
   const sectionCounts: Record<DecklistSection["type"], number> = { Energy: 0, Pokémon: 0, Trainer: 0 };
-  const countsByName = new Map<string, number>();
+  const countsByName = new Map<string, { count: number; name: string }>();
   for (const section of decklist.sections) {
     for (const entry of section.entries) {
       sectionCounts[section.type] += entry.count;
-      countsByName.set(entry.name, (countsByName.get(entry.name) ?? 0) + entry.count);
+      const key = cardNameKey(entry.name);
+      const current = countsByName.get(key);
+      if (current === undefined) countsByName.set(key, { count: entry.count, name: entry.name });
+      else current.count += entry.count;
     }
   }
   const total = sectionCounts.Energy + sectionCounts.Pokémon + sectionCounts.Trainer;
-  const copyViolations = [...countsByName.entries()]
-    .filter(([name, count]) => {
+  const copyViolations = [...countsByName.values()]
+    .filter(({ count, name }) => {
       const limit = copyLimitForName(name);
       return limit !== null && count > limit;
     })
-    .map(([name, count]) => ({ count, limit: 4, name }))
+    .map(({ count, name }) => ({ count, limit: 4, name }))
     .sort((a, b) => a.name.localeCompare(b.name));
   return {
     copyViolations,
@@ -210,6 +214,10 @@ export function sectionForCategory(category: null | string): DecklistSection["ty
     default:
       return null;
   }
+}
+
+function cardNameKey(name: string): string {
+  return name.trim().toLowerCase();
 }
 
 function clone(decklist: Decklist): MutableDecklist {

@@ -24,7 +24,7 @@
     {
       "id": "tests-pass",
       "status": "pass",
-      "evidence": "logic 91/671, db 38/329, web 86/734 tests pass; Workshop E2E 13 passed. Added route component harness covering disabled fallback edit preservation and unsaved Cancel."
+      "evidence": "logic 91/672, db 38/330, web 86/741 tests pass as of round-6 follow-up; Workshop E2E 13 passed earlier. Added case-insensitive copy/readiness tests and materialized Function URL test."
     },
     {
       "id": "repo-checks",
@@ -71,7 +71,7 @@
     "implement.tests_failed_before": 0,
     "implement.tests_passed": 734,
     "implement.files_changed": 29,
-    "implement.fix_round": 5,
+    "implement.fix_round": 6,
     "implement.confidence": 88,
     "implement.audits_missing": 0
   }

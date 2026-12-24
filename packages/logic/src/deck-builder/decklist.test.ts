@@ -182,6 +182,34 @@ describe("addPrinting / increment / decrement", () => {
     expect(decrementPrintingAt(onlyOne, { entryIndex: 0, sectionIndex: 0 })).toEqual({ sections: [] });
   });
 
+  it("counts copy limits and readiness case-insensitively across name casing", () => {
+    const decklist: Decklist = {
+      sections: [
+        {
+          entries: [
+            { count: 2, name: "Ultra Ball", ref: { collectorNumber: "264", setCode: "ASC" } },
+            { count: 2, name: "ultra ball", ref: { collectorNumber: "196", setCode: "SVI" } },
+          ],
+          type: "Trainer",
+        },
+      ],
+    };
+    expect(copyCountForName(decklist, "ULTRA BALL")).toBe(4);
+    expect(addPrinting(decklist, { ...ultraBall, name: "Ultra BALL" })).toEqual({ decklist, outcome: "copy-limit" });
+    const over: Decklist = {
+      sections: [
+        {
+          entries: [
+            { count: 3, name: "Ultra Ball", ref: { collectorNumber: "264", setCode: "ASC" } },
+            { count: 2, name: "ULTRA BALL", ref: { collectorNumber: "196", setCode: "SVI" } },
+          ],
+          type: "Trainer",
+        },
+      ],
+    };
+    expect(deckReadiness(over).copyViolations).toEqual([{ count: 5, limit: 4, name: "Ultra Ball" }]);
+  });
+
   it("decrement and remove drop emptied sections so add-then-remove is clean", () => {
     const added = addPrinting(empty, ultraBall).decklist;
     expect(decrementPrinting(added, "ASC:264")).toEqual({ sections: [] });
