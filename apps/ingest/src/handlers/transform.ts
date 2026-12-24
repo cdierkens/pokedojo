@@ -39,15 +39,22 @@ const TransformerLLMLive = Layer.effect(
   Effect.map(GeminiService, (service) => ({ service })),
 );
 
-const MailerSendConfigFromEnv = Layer.sync(MailerSendConfig, () => ({
-  apiKey: process.env.MAILERSEND_API_KEY ?? "",
-  fromEmail: process.env.MAILERSEND_FROM_EMAIL ?? "",
-  fromName: "PokeDojo",
-}));
+export function createApprovalRecipientLayer(env: Readonly<Record<string, string | undefined>>) {
+  return Layer.sync(DraftApprovalRecipientConfig, () => ({
+    recipientEmail: env.NEWSLETTER_APPROVAL_EMAIL ?? "",
+  }));
+}
 
-const ApprovalRecipientFromEnv = Layer.sync(DraftApprovalRecipientConfig, () => ({
-  recipientEmail: process.env.NEWSLETTER_APPROVAL_EMAIL ?? "",
-}));
+export function createMailerSendConfigLayer(env: Readonly<Record<string, string | undefined>>) {
+  return Layer.sync(MailerSendConfig, () => ({
+    apiKey: env.MAILERSEND_API_KEY ?? "",
+    fromEmail: env.MAILERSEND_FROM_EMAIL ?? "",
+    fromName: "PokeDojo",
+  }));
+}
+
+const MailerSendConfigFromEnv = createMailerSendConfigLayer(process.env);
+const ApprovalRecipientFromEnv = createApprovalRecipientLayer(process.env);
 
 const TransformBody = Schema.Struct({
   input: Schema.optional(Schema.Array(Schema.Unknown)),
@@ -83,9 +90,40 @@ export function handleTransformError(error: unknown) {
       error && typeof error === "object" && "editionId" in error
         ? String(error.editionId)
         : undefined;
+    const cause =
+      error && typeof error === "object" && "cause" in error ? error.cause : undefined;
+    const causeTag =
+      cause && typeof cause === "object" && "_tag" in cause
+        ? String(cause._tag)
+        : undefined;
+    const causeMessage =
+      cause && typeof cause === "object" && "message" in cause
+        ? String(cause.message)
+        : undefined;
+    const causeStatusCode =
+      cause && typeof cause === "object" && "statusCode" in cause
+        ? String(cause.statusCode)
+        : undefined;
+    const causeRetryAfter =
+      cause && typeof cause === "object" && "retryAfter" in cause
+        ? String(cause.retryAfter)
+        : undefined;
 
-    yield* Effect.logError(`Transform handler failed: ${message}`).pipe(
+    const causeSummaryParts: string[] = [];
+    if (causeTag !== undefined) causeSummaryParts.push(`cause=${causeTag}`);
+    if (causeStatusCode !== undefined) causeSummaryParts.push(`statusCode=${causeStatusCode}`);
+    if (causeMessage !== undefined) causeSummaryParts.push(`causeMessage=${causeMessage}`);
+    if (causeRetryAfter !== undefined) causeSummaryParts.push(`retryAfter=${causeRetryAfter}`);
+    const causeSummary = causeSummaryParts.length > 0
+      ? ` (${causeSummaryParts.join(" ")})`
+      : "";
+
+    yield* Effect.logError(`Transform handler failed: ${message}${causeSummary}`).pipe(
       Effect.annotateLogs({
+        ...(causeMessage === undefined ? {} : { causeMessage }),
+        ...(causeRetryAfter === undefined ? {} : { causeRetryAfter }),
+        ...(causeStatusCode === undefined ? {} : { causeStatusCode }),
+        ...(causeTag === undefined ? {} : { causeTag }),
         ...(editionId === undefined ? {} : { editionId }),
         ...(kind === undefined ? {} : { kind }),
         tag,

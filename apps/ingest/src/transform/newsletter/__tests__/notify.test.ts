@@ -57,6 +57,7 @@ describe("DraftApprovalNotifier", () => {
       recipient: VALID_RECIPIENT,
     });
 
+    expect(notifier.enabled).toBe(true);
     await Effect.runPromise(notifier.notifyDraftReady(EDITION));
 
     expect(calls).toHaveLength(1);

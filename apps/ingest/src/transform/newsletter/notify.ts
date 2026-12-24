@@ -21,6 +21,7 @@ export interface DraftApprovalEdition {
 export type DraftApprovalNotificationKind = "config" | "provider" | "render";
 
 export interface DraftApprovalNotifierService {
+  readonly enabled: boolean;
   readonly notifyDraftReady: (
     edition: DraftApprovalEdition,
   ) => Effect.Effect<void, DraftApprovalNotificationError>;
@@ -47,7 +48,8 @@ export const DraftApprovalRecipientConfig = Context.GenericTag<DraftApprovalReci
   "@pokedojo/DraftApprovalRecipientConfig",
 );
 
-export const NoopDraftApprovalNotifier: DraftApprovalNotifierService = {
+export const DisabledDraftApprovalNotifier: DraftApprovalNotifierService = {
+  enabled: false,
   notifyDraftReady: () => Effect.void,
 };
 
@@ -75,6 +77,7 @@ export function makeDraftApprovalNotifier(
   const renderEmail = deps.renderEmail ?? renderDraftReadyEmail;
 
   return {
+    enabled: true,
     notifyDraftReady: (edition) =>
       Effect.gen(function* () {
         const apiKey = deps.mailerConfig.apiKey.trim();

@@ -4,6 +4,7 @@
  * Collection: `newsletter_editions`
  * Document ID: edition.id (date-based, e.g., "2026-05-28")
  */
+import { isValidNewsletterIsoDateTime } from "@pokedojo/db";
 import { Context, Effect, Layer } from "effect";
 
 import type { NewsletterEdition } from "../../summarize/types.js";
@@ -24,30 +25,37 @@ const COLLECTION = "newsletter_editions";
 
 interface SinkEditionOutcome {
   readonly notify: boolean;
-  readonly notifyEdition: DraftApprovalEdition;
+  readonly notifyEdition: DraftApprovalEdition | undefined;
   readonly wrote: boolean;
 }
 
-function approvalEditionFromStored(editionId: string, data: unknown): DraftApprovalEdition {
+function approvalEditionFromStored(
+  editionId: string,
+  data: unknown,
+): DraftApprovalEdition | undefined {
   if (typeof data !== "object" || data === null) {
-    return { id: editionId, sections: [] };
+    return undefined;
   }
   const sectionsValue = "sections" in data ? data.sections : undefined;
   if (!Array.isArray(sectionsValue)) {
-    return { id: editionId, sections: [] };
+    return undefined;
   }
-  const sections = sectionsValue.map((section) => {
+  const sections: { readonly stories: readonly unknown[] }[] = [];
+  for (const section of sectionsValue) {
     if (typeof section !== "object" || section === null) {
-      return { stories: [] };
+      return undefined;
     }
     const storiesValue = "stories" in section ? section.stories : undefined;
-    return { stories: Array.isArray(storiesValue) ? storiesValue : [] };
-  });
+    if (!Array.isArray(storiesValue)) {
+      return undefined;
+    }
+    sections.push({ stories: storiesValue });
+  }
   return { id: editionId, sections };
 }
 
 function isRecordedApprovalNotification(value: unknown): boolean {
-  return typeof value === "string" && value.length > 0 && !Number.isNaN(Date.parse(value));
+  return typeof value === "string" && isValidNewsletterIsoDateTime(value);
 }
 
 function makeNewsletterSink(
@@ -77,10 +85,13 @@ function makeNewsletterSink(
                   const data = existing.data();
                   const status = data?.status;
                   const notifiedAt = data?.approvalNotifiedAt;
-                  const storedEdition = approvalEditionFromStored(edition.id, data);
+                  const eligible = data?.approvalNotificationEligible === true;
                   return {
-                    notify: status === "draft" && !isRecordedApprovalNotification(notifiedAt),
-                    notifyEdition: storedEdition,
+                    notify:
+                      eligible &&
+                      status === "draft" &&
+                      !isRecordedApprovalNotification(notifiedAt),
+                    notifyEdition: approvalEditionFromStored(edition.id, data),
                     wrote: false,
                   };
                 }
@@ -99,6 +110,7 @@ function makeNewsletterSink(
 
                 const timestamp = new Date().toISOString();
                 tx.set(ref, {
+                  approvalNotificationEligible: true,
                   createdAt: timestamp,
                   generatedAt: edition.generatedAt,
                   id: edition.id,
@@ -122,7 +134,16 @@ function makeNewsletterSink(
               }),
           });
 
-          if (outcome.notify) {
+          if (outcome.notify && notifier.enabled) {
+            if (!outcome.notifyEdition) {
+              return yield* Effect.fail(
+                new SinkWriteError({
+                  collection: COLLECTION,
+                  message: `Edition ${edition.id} has malformed sections; cannot send Draft Ready email`,
+                }),
+              );
+            }
+
             yield* notifier.notifyDraftReady(outcome.notifyEdition);
 
             yield* Effect.tryPromise({

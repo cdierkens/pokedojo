@@ -4,17 +4,19 @@ import { describe, expect, it } from "vitest";
 import type { NewsletterEdition } from "../../../summarize/types.js";
 import type { DraftApprovalEdition, DraftApprovalNotifierService } from "../notify.js";
 
-import { DraftApprovalNotificationError, NoopDraftApprovalNotifier } from "../notify.js";
+import { DisabledDraftApprovalNotifier, DraftApprovalNotificationError } from "../notify.js";
 import { createNewsletterSink } from "../sink.js";
 
-// ---------------------------------------------------------------------------
-// Mock Firestore
-// ---------------------------------------------------------------------------
+const ISO_TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
 interface MockDocRef {
   readonly collection: string;
   readonly id: string;
 }
+
+// ---------------------------------------------------------------------------
+// Mock Firestore
+// ---------------------------------------------------------------------------
 
 interface MockFirestoreOptions {
   readonly existing?: Readonly<Record<string, Record<string, unknown>>>;
@@ -28,6 +30,13 @@ interface MockTransaction {
     readonly exists: boolean;
   }>;
   readonly set: (ref: MockDocRef, data: Record<string, unknown>) => void;
+}
+
+function expectIsoTimestamp(value: unknown): void {
+  expect(typeof value).toBe("string");
+  if (typeof value !== "string") return;
+  expect(value).toMatch(ISO_TIMESTAMP_PATTERN);
+  expect(new Date(value).toISOString()).toBe(value);
 }
 
 function makeEdition(overrides: Partial<NewsletterEdition> = {}): NewsletterEdition {
@@ -53,12 +62,14 @@ function makeEdition(overrides: Partial<NewsletterEdition> = {}): NewsletterEdit
 }
 
 function makeFakeNotifier(options: {
+  readonly enabled?: boolean;
   readonly failWith?: DraftApprovalNotificationError;
 } = {}) {
   const calls: DraftApprovalEdition[] = [];
   let failNext = options.failWith;
 
   const notifier: DraftApprovalNotifierService = {
+    enabled: options.enabled ?? true,
     notifyDraftReady: (edition) => {
       calls.push(edition);
       if (failNext) {
@@ -153,7 +164,7 @@ function makeMockFirestore(options: MockFirestoreOptions = {}) {
 describe("Newsletter Sink", () => {
   it("writes edition to Firestore", async () => {
     const { db, written } = makeMockFirestore();
-    const sink = createNewsletterSink(db, NoopDraftApprovalNotifier);
+    const sink = createNewsletterSink(db, DisabledDraftApprovalNotifier);
     const edition = makeEdition();
 
     const result = await Effect.runPromise(
@@ -173,7 +184,7 @@ describe("Newsletter Sink", () => {
 
   it("writes multiple editions", async () => {
     const { db, written } = makeMockFirestore();
-    const sink = createNewsletterSink(db, NoopDraftApprovalNotifier);
+    const sink = createNewsletterSink(db, DisabledDraftApprovalNotifier);
 
     const editions: NewsletterEdition[] = [
       makeEdition({ generatedAt: "2026-05-21T10:00:00Z", id: "2026-05-21", intro: "Week 1", sections: [] }),
@@ -190,7 +201,7 @@ describe("Newsletter Sink", () => {
 
   it("records creator appearances atomically with a new edition", async () => {
     const { appearances, appearanceWrites, db } = makeMockFirestore();
-    const sink = createNewsletterSink(db, NoopDraftApprovalNotifier);
+    const sink = createNewsletterSink(db, DisabledDraftApprovalNotifier);
 
     await Effect.runPromise(
       sink.write([makeEdition()], { params: {}, pipelineName: "newsletter", runId: "run-appearances" }),
@@ -218,7 +229,7 @@ describe("Newsletter Sink", () => {
     const { appearanceWrites, db, stored, written } = makeMockFirestore({
       existing: { "2026-05-28": original },
     });
-    const sink = createNewsletterSink(db, NoopDraftApprovalNotifier);
+    const sink = createNewsletterSink(db, DisabledDraftApprovalNotifier);
 
     const result = await Effect.runPromise(
       sink.write([makeEdition({ intro: "Duplicate run intro" })], {
@@ -237,7 +248,7 @@ describe("Newsletter Sink", () => {
 
   it("is idempotent when the same edition is written twice", async () => {
     const { appearances, appearanceWrites, db, stored, written } = makeMockFirestore();
-    const sink = createNewsletterSink(db, NoopDraftApprovalNotifier);
+    const sink = createNewsletterSink(db, DisabledDraftApprovalNotifier);
     const first = makeEdition({ generatedAt: "2026-05-28T10:00:00Z", intro: "First" });
     const second = makeEdition({
       generatedAt: "2026-05-28T10:05:00Z",
@@ -283,7 +294,7 @@ describe("Newsletter Sink", () => {
     const { db, stored, written } = makeMockFirestore({
       existing: { "2026-05-21": existing },
     });
-    const sink = createNewsletterSink(db, NoopDraftApprovalNotifier);
+    const sink = createNewsletterSink(db, DisabledDraftApprovalNotifier);
 
     const result = await Effect.runPromise(
       sink.write(
@@ -306,7 +317,7 @@ describe("Newsletter Sink", () => {
     const { db } = makeMockFirestore({
       transactionError: new Error("transaction unavailable"),
     });
-    const sink = createNewsletterSink(db, NoopDraftApprovalNotifier);
+    const sink = createNewsletterSink(db, DisabledDraftApprovalNotifier);
 
     const result = await Effect.runPromise(
       Effect.either(
@@ -341,13 +352,12 @@ describe("Newsletter Sink", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]?.id).toBe("2026-05-28");
     expect(written[0]?.approvalNotifiedAt).toBeUndefined();
-    const marker = stored.get("2026-05-28")?.approvalNotifiedAt;
-    expect(typeof marker).toBe("string");
-    expect(typeof marker === "string" && marker.length > 0).toBe(true);
+    expectIsoTimestamp(stored.get("2026-05-28")?.approvalNotifiedAt);
   });
 
   it("re-attempts an existing unnotified draft without rewriting it", async () => {
     const existing = {
+      approvalNotificationEligible: true,
       createdAt: "2026-05-28T10:00:00Z",
       generatedAt: "2026-05-28T10:00:00Z",
       id: "2026-05-28",
@@ -375,13 +385,14 @@ describe("Newsletter Sink", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]?.id).toBe("2026-05-28");
     expect(stored.get("2026-05-28")?.intro).toBe("Original draft");
-    expect(typeof stored.get("2026-05-28")?.approvalNotifiedAt).toBe("string");
+    expectIsoTimestamp(stored.get("2026-05-28")?.approvalNotifiedAt);
     expect(updates).toHaveLength(1);
   });
 
   it("skips an existing draft that already has approvalNotifiedAt", async () => {
     const notifiedAt = "2026-05-28T10:05:00.000Z";
     const existing = {
+      approvalNotificationEligible: true,
       approvalNotifiedAt: notifiedAt,
       id: "2026-05-28",
       intro: "Already notified",
@@ -500,6 +511,7 @@ describe("Newsletter Sink", () => {
     const { appearanceWrites, db, stored } = makeMockFirestore({
       existing: {
         "2026-05-21": {
+          approvalNotificationEligible: true,
           approvalNotifiedAt: alreadyNotifiedAt,
           id: "2026-05-21",
           intro: "Notified",
@@ -507,6 +519,7 @@ describe("Newsletter Sink", () => {
           status: "draft",
         },
         "2026-05-22": {
+          approvalNotificationEligible: true,
           id: "2026-05-22",
           intro: "Pending",
           sections: [],
@@ -531,8 +544,8 @@ describe("Newsletter Sink", () => {
     expect(result.documentsWritten).toBe(1);
     expect(calls.map((edition) => edition.id)).toEqual(["2026-05-22", "2026-05-28"]);
     expect(stored.get("2026-05-21")?.approvalNotifiedAt).toBe(alreadyNotifiedAt);
-    expect(typeof stored.get("2026-05-22")?.approvalNotifiedAt).toBe("string");
-    expect(typeof stored.get("2026-05-28")?.approvalNotifiedAt).toBe("string");
+    expectIsoTimestamp(stored.get("2026-05-22")?.approvalNotifiedAt);
+    expectIsoTimestamp(stored.get("2026-05-28")?.approvalNotifiedAt);
     expect(appearanceWrites).toHaveLength(1);
   });
 
@@ -605,17 +618,105 @@ describe("Newsletter Sink", () => {
     expect(calls[1]?.sections).toHaveLength(1);
     expect(calls[1]?.sections[0]?.stories).toHaveLength(1);
     expect(stored.get("2026-05-28")?.intro).toBe("First write");
-    expect(typeof stored.get("2026-05-28")?.approvalNotifiedAt).toBe("string");
+    expectIsoTimestamp(stored.get("2026-05-28")?.approvalNotifiedAt);
     expect(appearanceWrites).toHaveLength(1);
   });
 
   it("re-attempts when the stored approvalNotifiedAt is malformed", async () => {
+    for (const malformed of [
+      "not-a-date",
+      "2026-12-24",
+      "2026-12-24T14:05:00",
+      "2026-02-30T05:00:00.000Z",
+    ]) {
+      const { db, stored } = makeMockFirestore({
+        existing: {
+          "2026-05-28": {
+            approvalNotificationEligible: true,
+            approvalNotifiedAt: malformed,
+            id: "2026-05-28",
+            intro: "Existing draft",
+            sections: [],
+            status: "draft",
+          },
+        },
+      });
+      const { calls, notifier } = makeFakeNotifier();
+      const sink = createNewsletterSink(db, notifier);
+
+      const result = await Effect.runPromise(
+        sink.write([makeEdition()], {
+          params: {},
+          pipelineName: "newsletter",
+          runId: `run-malformed-marker-${malformed}`,
+        }),
+      );
+
+      expect(result.documentsWritten).toBe(0);
+      expect(calls).toHaveLength(1);
+      expectIsoTimestamp(stored.get("2026-05-28")?.approvalNotifiedAt);
+    }
+  });
+
+  it("fails explicitly when an unnotified stored draft has malformed sections", async () => {
     const { db, stored } = makeMockFirestore({
       existing: {
         "2026-05-28": {
-          approvalNotifiedAt: "not-a-date",
+          approvalNotificationEligible: true,
           id: "2026-05-28",
           intro: "Existing draft",
+          sections: "broken",
+          status: "draft",
+        },
+      },
+    });
+    const { calls, notifier } = makeFakeNotifier();
+    const sink = createNewsletterSink(db, notifier);
+
+    const result = await Effect.runPromise(
+      Effect.either(
+        sink.write([makeEdition()], {
+          params: {},
+          pipelineName: "newsletter",
+          runId: "run-malformed-sections",
+        }),
+      ),
+    );
+
+    expect(result._tag).toBe("Left");
+    if (result._tag === "Left") {
+      expect(result.left._tag).toBe("SinkWriteError");
+      if (result.left._tag === "SinkWriteError") {
+        expect(result.left.message).toContain("malformed sections");
+      }
+    }
+    expect(calls).toHaveLength(0);
+    expect(stored.get("2026-05-28")?.approvalNotifiedAt).toBeUndefined();
+  });
+
+  it("does not mark a draft notified when the notifier is disabled", async () => {
+    const { db, stored } = makeMockFirestore();
+    const sink = createNewsletterSink(db, DisabledDraftApprovalNotifier);
+
+    const result = await Effect.runPromise(
+      sink.write([makeEdition()], {
+        params: {},
+        pipelineName: "newsletter",
+        runId: "run-disabled-notifier",
+      }),
+    );
+
+    expect(result.documentsWritten).toBe(1);
+    expect(stored.get("2026-05-28")?.approvalNotifiedAt).toBeUndefined();
+    expect(stored.get("2026-05-28")?.approvalNotificationEligible).toBe(true);
+  });
+
+  it("skips existing manual curate drafts without the scheduled eligibility marker", async () => {
+    const { db, stored } = makeMockFirestore({
+      existing: {
+        "2026-05-28": {
+          id: "2026-05-28",
+          intro: "Manual curate draft",
           sections: [],
           status: "draft",
         },
@@ -628,15 +729,13 @@ describe("Newsletter Sink", () => {
       sink.write([makeEdition()], {
         params: {},
         pipelineName: "newsletter",
-        runId: "run-malformed-marker",
+        runId: "run-manual-draft",
       }),
     );
 
     expect(result.documentsWritten).toBe(0);
-    expect(calls).toHaveLength(1);
-    const marker = stored.get("2026-05-28")?.approvalNotifiedAt;
-    expect(typeof marker).toBe("string");
-    expect(marker).not.toBe("not-a-date");
+    expect(calls).toHaveLength(0);
+    expect(stored.get("2026-05-28")?.approvalNotifiedAt).toBeUndefined();
   });
 
   it("leaves old drafts outside the current run untouched", async () => {
@@ -664,6 +763,6 @@ describe("Newsletter Sink", () => {
     expect(result.documentsWritten).toBe(1);
     expect(calls.map((edition) => edition.id)).toEqual(["2026-05-28"]);
     expect(stored.get("2026-01-01")?.approvalNotifiedAt).toBeUndefined();
-    expect(typeof stored.get("2026-05-28")?.approvalNotifiedAt).toBe("string");
+    expectIsoTimestamp(stored.get("2026-05-28")?.approvalNotifiedAt);
   });
 });
