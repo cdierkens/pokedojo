@@ -19,22 +19,27 @@
     {
       "id": "tests-first",
       "status": "pass",
-      "evidence": "Fix round added failing/updated tests for F1-F17 across logic, db, and web before final implementation edits; new component, route, pool, printing, and E2E tests exercised the fixes."
+      "evidence": "Fix round 2 added tests for controlled metadata stale format, pool defect finalizer, Firestore mock >=/<= fidelity and typed listBasicEnergy failure."
     },
     {
       "id": "tests-pass",
       "status": "pass",
-      "evidence": "Targeted and full suites pass: logic 91 files / 671 tests; db 38 files / 326 tests; web 85 files / 725 tests; Workshop E2E with emulators 12 passed (including disabled envelope, paste-confirm/Discard, and real card-search transport)."
+      "evidence": "logic 91/671, db 38/326, web 85/726 tests pass; Workshop E2E 12 passed after round-2 route fixes."
     },
     {
       "id": "repo-checks",
       "status": "pass",
-      "evidence": "pnpm lint 9/9 tasks pass; pnpm typecheck 11/11 pass; pnpm test 11/11 pass; Workshop E2E 12 passed."
+      "evidence": "pnpm lint 9/9, pnpm typecheck 11/11, pnpm --filter @pokedojo/db test, pnpm --filter web test, and Workshop E2E 12 passed."
     },
     {
       "id": "scope",
       "status": "pass",
       "evidence": "Changes implement F1-F17 within the review-fix spec: deck route snapshot/paste/effective-flag/discard fixes, panel fetch hardening, controlled metadata fields, effective filter locks, API query Schema decode, single-flight pool, shared printing-info, tests, and E2E additions. No push/PR/merge."
+    },
+    {
+      "id": "missing-audit-content-e2e",
+      "status": "partial",
+      "evidence": "Content Playwright project against real dev Firestore not run locally; covered by CI on PR."
     }
   ],
   "findings": [],
@@ -59,10 +64,10 @@
   },
   "metrics": {
     "implement.tests_failed_before": 0,
-    "implement.tests_passed": 725,
+    "implement.tests_passed": 726,
     "implement.files_changed": 29,
-    "implement.fix_round": 1,
-    "implement.confidence": 90,
+    "implement.fix_round": 2,
+    "implement.confidence": 88,
     "implement.audits_missing": 0
   }
 }

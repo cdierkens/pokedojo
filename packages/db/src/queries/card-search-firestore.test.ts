@@ -106,10 +106,15 @@ function matchesFilters(
   return filters.every(({ field, op, value }) => {
     const fieldValue = data[field];
     if (op === "==") return fieldValue === value;
+    const numbers = typeof fieldValue === "number" && typeof value === "number";
+    const strings = typeof fieldValue === "string" && typeof value === "string";
+    if (op === ">=") return (numbers && fieldValue >= value) || (strings && fieldValue >= value);
+    if (op === "<=") return (numbers && fieldValue <= value) || (strings && fieldValue <= value);
     if (op === ">") {
       if (field === "cardCount" && fieldValue === undefined) return true;
-      return typeof fieldValue === "number" && typeof value === "number" && fieldValue > value;
+      return (numbers && fieldValue > value) || (strings && fieldValue > value);
     }
+    if (op === "<") return (numbers && fieldValue < value) || (strings && fieldValue < value);
     return true;
   });
 }
@@ -595,8 +600,9 @@ describe("card-search-firestore", () => {
     it("maps a Firestore failure to CardSearchQueryError", async () => {
       const db = buildMockDb([], undefined, undefined, new Error("boom"));
       const search = makeCardSearch(db);
-      const exit = await Effect.runPromiseExit(search.listBasicEnergy());
-      expect(exit._tag).toBe("Failure");
+      const result = await Effect.runPromise(Effect.either(search.listBasicEnergy()));
+      expect(result._tag).toBe("Left");
+      if (result._tag === "Left") expect(result.left._tag).toBe("FirestoreUnknownError");
     });
   });
 });

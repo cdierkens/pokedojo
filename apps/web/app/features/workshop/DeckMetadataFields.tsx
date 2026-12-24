@@ -3,7 +3,7 @@ import type { RulesetRef } from "@pokedojo/types";
 import { normalizeRulesetRef, resetFormatOnRulesetChange } from "@pokedojo/logic";
 import { isKnownRulesetId, KNOWN_RULESET_IDS, KNOWN_RULESET_LABELS } from "@pokedojo/types";
 import { Callout, Field, Input, Select } from "@pokedojo/ui";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import type { CurrentFormatWindow } from "./loaders";
 
@@ -97,6 +97,7 @@ export function DeckMetadataFields({
     seededInOptions ? seededFormat ?? "" : CUSTOM_FORMAT,
   );
   const [internalCustomFormat, setInternalCustomFormat] = useState(seededInOptions ? "" : seededFormat ?? "");
+  const [controlledCustomActive, setControlledCustomActive] = useState(false);
 
   const valueRulesetId = value?.ruleset.id.toLowerCase() ?? "";
   const valueRulesetKnown = value !== undefined && isKnownRulesetId(valueRulesetId);
@@ -117,16 +118,32 @@ export function DeckMetadataFields({
     : internalOpenRulesetLabel;
   const controlledFormat = value?.format ?? null;
   const hasControlledFormat = controlled && controlledFormat !== null && controlledFormat !== "";
+  const controlledKey = controlled
+    ? `${value?.ruleset.id ?? ""}|${value?.ruleset.label ?? ""}|${controlledFormat ?? ""}`
+    : "";
+  const prevControlledKey = useRef(controlledKey);
+  if (controlled && prevControlledKey.current !== controlledKey) {
+    prevControlledKey.current = controlledKey;
+    setControlledCustomActive(false);
+  }
   const formatChoice = hasControlledFormat
     ? formatOptions.includes(controlledFormat)
       ? controlledFormat
       : CUSTOM_FORMAT
-    : internalFormatChoice;
+    : controlled
+      ? controlledCustomActive
+        ? CUSTOM_FORMAT
+        : ""
+      : internalFormatChoice;
   const customFormat = hasControlledFormat
     ? formatOptions.includes(controlledFormat)
       ? ""
       : controlledFormat
-    : internalCustomFormat;
+    : controlled
+      ? controlledCustomActive
+        ? internalCustomFormat
+        : ""
+      : internalCustomFormat;
 
   const emit = (
     nextChoice: string,
@@ -180,6 +197,7 @@ export function DeckMetadataFields({
             currentLabel,
           );
     setInternalRulesetChoice(next);
+    if (controlled) setControlledCustomActive(false);
 
     if (nextFormat === null || nextFormat === "") {
       setInternalFormatChoice("");
@@ -200,6 +218,7 @@ export function DeckMetadataFields({
 
   const changeFormat = (next: string) => {
     setInternalFormatChoice(next);
+    if (controlled) setControlledCustomActive(next === CUSTOM_FORMAT);
     if (next !== CUSTOM_FORMAT) setInternalCustomFormat("");
     emit(rulesetChoice, openRulesetId, openRulesetLabel, next, next === CUSTOM_FORMAT ? customFormat : "");
   };

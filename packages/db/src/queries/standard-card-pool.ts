@@ -1,7 +1,7 @@
 import type { CardRepository, RepositoryError, Ruleset } from "@pokedojo/logic";
 
 import { CardRepository as CardRepositoryTag, isBasicEnergyName, isLegalPrinting, RULESET_RULES } from "@pokedojo/logic";
-import { Context, Deferred, Effect, FiberId, Layer } from "effect";
+import { Context, Deferred, Effect, Exit, FiberId, Layer } from "effect";
 
 import type { CardSearch, CardSearchQueryError, CardSearchResult } from "./card-search.js";
 
@@ -106,17 +106,19 @@ export function makeStandardCardPool(deps: StandardCardPoolDeps): StandardCardPo
           CardSearchQueryError | RepositoryError
         >(FiberId.none);
         inFlight.set(key, deferred);
-        const attempt = yield* Effect.either(load(options));
-        if (attempt._tag === "Left") {
-          inFlight.delete(key);
-          yield* Deferred.fail(deferred, attempt.left);
-          return yield* Effect.fail(attempt.left);
-        }
-        const data = attempt.right;
-        inFlight.delete(key);
-        cache.set(key, { loadedAt: now(), value: data });
-        yield* Deferred.succeed(deferred, data);
-        return data;
+        return yield* Effect.gen(function* () {
+          const exit = yield* Effect.exit(load(options));
+          if (Exit.isSuccess(exit)) {
+            cache.set(key, { loadedAt: now(), value: exit.value });
+            return exit.value;
+          }
+          return yield* Effect.failCause(exit.cause);
+        }).pipe(
+          Effect.onExit((exit) => {
+            inFlight.delete(key);
+            return Deferred.done(deferred, exit);
+          }),
+        );
       }),
   };
 }

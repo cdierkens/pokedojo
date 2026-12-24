@@ -323,9 +323,12 @@ function DeckEditor({
   const [pendingDiscardTab, setPendingDiscardTab] = useState<"build" | "track" | null>(null);
 
   // Reseed the draft when the saved baseline changes (after a successful save).
+  const saveCompleting =
+    saveFetcher.state !== "idle" ||
+    (saveFetcher.data?.ok === true && pendingSaveRef.current !== null);
   if (seedKey !== baselineKey) {
     setSeedKey(baselineKey);
-    if (baselineKey !== optimisticBaselineKey) {
+    if (!saveCompleting && baselineKey !== optimisticBaselineKey) {
       setBaseline({ deck, version: currentVersion });
       setDraft(createDeckDraft(deck, currentVersion));
       setEditorIntent(cardSearchEnabled && isStandardRuleset(deck.ruleset) ? "builder" : "paste");
@@ -370,7 +373,7 @@ function DeckEditor({
       const savedVersion = {
         changeNote: null,
         createdAt: savedDeck.updatedAt,
-        deckId: savedDeck.currentVersionId,
+        deckId: savedDeck.id,
         decklist: toDecklist(parseDecklist(snapshot.decklistText)),
         id: savedDeck.currentVersionId,
       };
@@ -392,17 +395,19 @@ function DeckEditor({
         liveRuleset.id === snapRuleset.id &&
         liveRuleset.label === snapRuleset.label &&
         draft.pasteText === snapshot.draftSnapshot.pasteText;
-      if (metadataEqual && decklistsEqual(liveDecklist, snapshotDecklist)) {
+      const clean = metadataEqual && decklistsEqual(liveDecklist, snapshotDecklist);
+      if (clean) {
         setDraft(createDeckDraft(savedDeck, savedVersion));
         setEditorIntent(cardSearchEnabled && isStandardRuleset(savedDeck.ruleset) ? "builder" : "paste");
+        const proceed = pendingContinueRef.current;
+        pendingContinueRef.current = null;
+        if (proceed !== null) proceed();
+        else if (blocker.state === "blocked") blocker.proceed();
       } else {
-        // Edits during flight: keep the live draft unchanged so it stays dirty against the new baseline.
+        // Edits during flight: keep the live draft unchanged and dirty; do not navigate away.
+        pendingContinueRef.current = null;
         setEditorIntent(cardSearchEnabled && isStandardRuleset(savedDeck.ruleset) ? "builder" : "paste");
       }
-      const proceed = pendingContinueRef.current;
-      pendingContinueRef.current = null;
-      if (proceed !== null) proceed();
-      else if (blocker.state === "blocked") blocker.proceed();
     }
     if (saveFetcher.state === "idle" && saveFetcher.data?.ok === false) {
       pendingContinueRef.current = null;
@@ -429,6 +434,13 @@ function DeckEditor({
 
   const parsedPaste = parseDecklist(draft.pasteText);
   const visibleDecklist = effectiveMode === "builder" ? draft.decklist : toDecklist(parsedPaste);
+  const pasteNotice = !effectiveEnabled
+    ? "Card search is unavailable right now. Paste a TCG Live export to edit this deck."
+    : !isStandardRuleset(draft.ruleset)
+      ? "Card search is Standard-only for now. Paste a TCG Live export to edit this deck."
+      : parsedPaste.errors.length > 0
+        ? "That pasted list has errors. Fix them below, then save."
+        : null;
 
   const setTab = (tab: "build" | "track") => {
     const next = new URLSearchParams(searchParams);
@@ -531,7 +543,7 @@ function DeckEditor({
     const tab = pendingTab;
     setPendingTab(null);
     if (blocker.state === "blocked") blocker.proceed();
-    if (tab !== null) setTab(tab);
+    else if (tab !== null) setPendingDiscardTab(tab);
   };
 
   const updateMetadata = (next: DeckMetadataValue) => {
@@ -659,7 +671,13 @@ function DeckEditor({
                 <BuilderSearchPanel
                   draftDecklist={draft.decklist}
                   onAdd={handleAdd}
-                  onDisabled={() => setSearchDisabled(true)}
+                  onDisabled={() => {
+                    if (effectiveMode === "builder") {
+                      setDraft((prev) => ({ ...prev, pasteText: serializeDecklist(prev.decklist) }));
+                      setEditorIntent("paste");
+                    }
+                    setSearchDisabled(true);
+                  }}
                 />
                 {builderNotice !== null ? (
                   <Callout title="Couldn't add that card" variant="caution">
@@ -679,15 +697,11 @@ function DeckEditor({
               </>
             ) : (
               <>
-                <Callout title="Paste editing" variant="info">
-                  {!effectiveEnabled
-                    ? "Card search is unavailable right now. Paste a TCG Live export to edit this deck."
-                    : !isStandardRuleset(draft.ruleset)
-                      ? "Card search is Standard-only for now. Paste a TCG Live export to edit this deck."
-                      : parsedPaste.errors.length > 0
-                        ? "That pasted list has errors. Fix them below, then save."
-                        : null}
-                </Callout>
+                {pasteNotice !== null ? (
+                  <Callout title="Paste editing" variant="info">
+                    {pasteNotice}
+                  </Callout>
+                ) : null}
                 <Field
                   error={saveField === "decklistText" ? saveError : undefined}
                   htmlFor="deck-list"
@@ -696,7 +710,18 @@ function DeckEditor({
                   <Textarea
                     className="font-mono"
                     id="deck-list"
-                    onChange={(event) => setDraft({ ...draft, pasteText: event.target.value })}
+                    onChange={(event) => {
+                      const text = event.target.value;
+                      if (cardSearchEnabled && !searchDisabled && isStandardRuleset(draft.ruleset)) {
+                        const parsed = parseDecklist(text);
+                        if (parsed.errors.length === 0) {
+                          setDraft({ ...draft, decklist: toDecklist(parsed), pasteText: text });
+                          setEditorIntent("builder");
+                          return;
+                        }
+                      }
+                      setDraft({ ...draft, pasteText: text });
+                    }}
                     rows={12}
                     value={draft.pasteText}
                   />

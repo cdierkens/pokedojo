@@ -398,6 +398,23 @@ describe("DeckMetadataFields controlled rerender", () => {
   });
 });
 
+describe("DeckMetadataFields controlled with current window", () => {
+  it("does not show or resurrect the current format when the controlled format is null", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <DeckMetadataFields
+        currentWindow={{ status: "available", window: { fetchedAt: "2026-01-01T00:00:00.000Z", label: "TEF-30C", ruleset: { id: "standard", label: "Standard" }, sourceUrl: "https://example.com" } }}
+        onChange={onChange}
+        value={{ format: null, ruleset: { id: "standard", label: "Standard" } }}
+      />,
+    );
+    expect(screen.getByLabelText("Format")).toHaveValue("");
+    await user.selectOptions(screen.getByLabelText("Ruleset"), "expanded");
+    expect(onChange).toHaveBeenCalledWith({ format: null, ruleset: { id: "expanded", label: "Expanded" } });
+  });
+});
+
 describe("CopyListButton", () => {
   it("writes the visible list to the clipboard", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);

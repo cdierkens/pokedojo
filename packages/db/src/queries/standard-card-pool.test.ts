@@ -219,4 +219,35 @@ describe("makeStandardCardPool", () => {
     expect(retry.cards).toHaveLength(1);
     expect(attempts).toBe(2);
   });
+
+  it("releases the in-flight entry on a defect so later gets retry", async () => {
+    let attempts = 0;
+    const cards: CardSearch = {
+      getByDocId: () => Effect.succeed(null),
+      getByRef: () => Effect.succeed(null),
+      getByRefs: () => Effect.succeed([]),
+      listBasicEnergy: () => Effect.succeed([]),
+      listStandard: () =>
+        Effect.suspend(() => {
+          attempts++;
+          return attempts === 1 ? Effect.die("boom") : Effect.succeed([card()]);
+        }),
+      searchByToken: () => Effect.succeed([]),
+      searchByTokens: () => Effect.succeed([]),
+    };
+    const repository: CardRepository = {
+      getAllSets: () => Effect.die("unused"),
+      getAllStandardCardNames: () => Effect.succeed(["Attacker"]),
+      getCard: () => Effect.die("unused"),
+      getCardsByName: () => Effect.die("unused"),
+      getSetByLiveCode: () => Effect.die("unused"),
+      getStandardPrintsByName: () => Effect.die("unused"),
+    };
+    const pool = makeStandardCardPool({ cards, repository });
+    const first = await Effect.runPromiseExit(pool.get({ includeBasicEnergy: false, ruleset: "standard" }));
+    expect(first._tag).toBe("Failure");
+    const retry = await Effect.runPromise(pool.get({ includeBasicEnergy: false, ruleset: "standard" }));
+    expect(retry.cards).toHaveLength(1);
+    expect(attempts).toBe(2);
+  });
 });
