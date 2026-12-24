@@ -15,3 +15,7 @@ config:
   pokedojo-infra:budgetEnabled: "true"
   pokedojo-infra:newsletterUnsubscribeSecret:
     secure: v1:w+IfZsgQaAJAEaIJ:ZSuPtEAtF2jSWwpfQ1gVbIjjMPMj3CU3DcEAArqFJufrEkdfFdSY36EFnkG5mqVfYO/5dFIz7elsGxcn
+  pokedojo-infra:mailerSendApiKey:
+    secure: v1:+dL2tzt9YrJKPSxa:X1Oojp+DpiWLkL5WZLLYUnIWUtzCr/h5L2pzqDL2Of3zFgXsL04NFsMnl/1DSqqUnEfsZBcfz782fFNqzcFmYps/zvcqYGzg9eBXAnkgSxIxSZ0+0A==
+  pokedojo-infra:mailerSendFromEmail:
+    secure: v1:2gM0YIea+lE4cpI6:SXsaQyG0xnVdGXaFuBf72HStqEZrzrJE8sJB8WXIKBX800Nuc5R0
