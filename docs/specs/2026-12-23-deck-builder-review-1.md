@@ -34,7 +34,7 @@ In `updateMetadata` (deck route): only copy the structured draft into `pasteText
 In `BuilderSearchPanel`:
 
 - The fold effect only applies when `data.ok && data.mode === "function" && mode === "function"`.
-- `clearSearch` also clears `data`, `lastParamsRef`, `appliedParamsRef`, `submittedQ`, and materialized state.
+- `clearSearch` also clears `data`, `lastParamsRef`, `appliedParamsRef`, `submittedQ`, and materialized state, and owns the searching state: it increments `requestIdRef`, aborts the in-flight controller, and sets `isSearching(false)` (the superseded request's guarded `finally` then no-ops).
 - Switching mode (`Cards` <-> `Function`) clears `data`, `lastParamsRef`, `appliedParamsRef`, and materialized state (clicked facets are kept).
 
 ### F4 (fix): `DeckMetadataFields` controlled mode derives from `value`
@@ -111,7 +111,7 @@ Basic-energy test uses explicit independent expectations for all eight symbol sp
 
 1. Ruleset switch Standard(builder, paste edited) -> non-Standard preserves paste edits; Save submits edited paste text.
 2. Edit during in-flight save: submit save, edit decklist/metadata before completion, completion reseeds baseline from snapshot and live edits remain dirty (not marked saved); loader reseed does not overwrite them.
-3. Clear search after a Function response: no request issued, facets stay cleared on next submit; mode switch Cards->Function does not fold Cards response.
+3. Clear search after a Function response: no request issued, facets stay cleared on next submit; mode switch Cards->Function does not fold Cards response; Clear search during an in-flight request aborts it, clears searching state immediately (no stuck spinner), and a late response does not resurrect results or facets.
 4. Controlled `DeckMetadataFields` rerender with new `value` reflects new choices without remount; uncontrolled create form unchanged.
 5. Panel: abort on unmount/new submit/mode switch (fake fetch records signals), latest-request guard (first request rejects `AbortError` after second submit: still searching, no fold, second response renders), mode buttons disabled while searching, malformed `ok:true` body renders unavailable Callout not a crash, disabled envelope calls `onDisabled` once and does not render its own note/Retry (route flips to paste with the unavailable Callout).
 6. Discard resets intent: clean Standard deck after Discard renders builder, no false invalid-paste note.
