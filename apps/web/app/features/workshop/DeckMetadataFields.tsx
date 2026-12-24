@@ -121,29 +121,30 @@ export function DeckMetadataFields({
   const controlledKey = controlled
     ? `${value?.ruleset.id ?? ""}|${value?.ruleset.label ?? ""}|${controlledFormat ?? ""}`
     : "";
-  const prevControlledKey = useRef(controlledKey);
-  if (controlled && prevControlledKey.current !== controlledKey) {
-    prevControlledKey.current = controlledKey;
+  const lastAnchoredRef = useRef(controlledKey);
+  if (controlled && controlledKey !== lastAnchoredRef.current) {
+    lastAnchoredRef.current = controlledKey;
     setControlledCustomActive(false);
+    setInternalCustomFormat("");
   }
-  const formatChoice = hasControlledFormat
-    ? formatOptions.includes(controlledFormat)
-      ? controlledFormat
-      : CUSTOM_FORMAT
-    : controlled
-      ? controlledCustomActive
-        ? CUSTOM_FORMAT
+  const formatChoice = controlled
+    ? controlledCustomActive
+      ? CUSTOM_FORMAT
+      : hasControlledFormat
+        ? formatOptions.includes(controlledFormat)
+          ? controlledFormat
+          : CUSTOM_FORMAT
         : ""
-      : internalFormatChoice;
-  const customFormat = hasControlledFormat
-    ? formatOptions.includes(controlledFormat)
-      ? ""
-      : controlledFormat
-    : controlled
-      ? controlledCustomActive
-        ? internalCustomFormat
+    : internalFormatChoice;
+  const customFormat = controlled
+    ? controlledCustomActive
+      ? hasControlledFormat && !formatOptions.includes(controlledFormat)
+        ? controlledFormat
+        : internalCustomFormat
+      : hasControlledFormat && !formatOptions.includes(controlledFormat)
+        ? controlledFormat
         : ""
-      : internalCustomFormat;
+    : internalCustomFormat;
 
   const emit = (
     nextChoice: string,
@@ -163,7 +164,9 @@ export function DeckMetadataFields({
       : nextFormatChoice === CUSTOM_FORMAT
         ? nextCustomFormat
         : nextFormatChoice;
-    onChange({ format: rawFormat.trim() === "" ? null : rawFormat.trim(), ruleset });
+    const nextFormatValue = rawFormat.trim() === "" ? null : rawFormat.trim();
+    lastAnchoredRef.current = `${ruleset.id}|${ruleset.label ?? ""}|${nextFormatValue ?? ""}`;
+    onChange({ format: nextFormatValue, ruleset });
   };
 
   const knownNonStandard = isKnownRulesetId(rulesetChoice) && rulesetChoice !== "standard";
@@ -217,10 +220,21 @@ export function DeckMetadataFields({
   };
 
   const changeFormat = (next: string) => {
+    if (next === CUSTOM_FORMAT) {
+      const seed =
+        controlled && safeFormatValue !== "" && safeFormatValue !== CUSTOM_FORMAT
+          ? safeFormatValue
+          : customFormat;
+      setInternalFormatChoice(CUSTOM_FORMAT);
+      setInternalCustomFormat(seed);
+      if (controlled) setControlledCustomActive(true);
+      emit(rulesetChoice, openRulesetId, openRulesetLabel, CUSTOM_FORMAT, seed);
+      return;
+    }
     setInternalFormatChoice(next);
-    if (controlled) setControlledCustomActive(next === CUSTOM_FORMAT);
-    if (next !== CUSTOM_FORMAT) setInternalCustomFormat("");
-    emit(rulesetChoice, openRulesetId, openRulesetLabel, next, next === CUSTOM_FORMAT ? customFormat : "");
+    if (controlled) setControlledCustomActive(false);
+    setInternalCustomFormat("");
+    emit(rulesetChoice, openRulesetId, openRulesetLabel, next, "");
   };
 
   return (

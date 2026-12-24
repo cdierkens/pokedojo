@@ -1,7 +1,7 @@
 import type { CardRepository, RepositoryError, Ruleset } from "@pokedojo/logic";
 
 import { CardRepository as CardRepositoryTag, isBasicEnergyName, isLegalPrinting, RULESET_RULES } from "@pokedojo/logic";
-import { Context, Deferred, Effect, Exit, FiberId, Layer } from "effect";
+import { Cause, Context, Deferred, Effect, Exit, FiberId, Layer } from "effect";
 
 import type { CardSearch, CardSearchQueryError, CardSearchResult } from "./card-search.js";
 
@@ -9,6 +9,7 @@ import { FirestoreClientLive } from "../firestore-client.js";
 import { CardRepositoryLayer } from "./card-repository-firestore.js";
 import { CardSearchLayer } from "./card-search-firestore.js";
 import { CardSearch as CardSearchTag } from "./card-search.js";
+import { FirestoreConnectionError } from "./errors.js";
 
 export const STANDARD_POOL_TTL_MS = 60 * 60 * 1000;
 
@@ -116,6 +117,12 @@ export function makeStandardCardPool(deps: StandardCardPoolDeps): StandardCardPo
         }).pipe(
           Effect.onExit((exit) => {
             inFlight.delete(key);
+            if (Exit.isFailure(exit) && Cause.isInterruptedOnly(exit.cause)) {
+              return Deferred.fail(
+                deferred,
+                new FirestoreConnectionError("standardPool.get", new Error("load interrupted")),
+              );
+            }
             return Deferred.done(deferred, exit);
           }),
         );

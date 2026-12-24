@@ -250,4 +250,53 @@ describe("makeStandardCardPool", () => {
     expect(retry.cards).toHaveLength(1);
     expect(attempts).toBe(2);
   });
+
+  it("converts leader interruption into a typed failure for waiters and retries later", async () => {
+    const gate = Effect.runSync(Deferred.make<void>());
+    const entered = Effect.runSync(Deferred.make<void>());
+    let attempts = 0;
+    const cards: CardSearch = {
+      getByDocId: () => Effect.succeed(null),
+      getByRef: () => Effect.succeed(null),
+      getByRefs: () => Effect.succeed([]),
+      listBasicEnergy: () => Effect.succeed([]),
+      listStandard: () =>
+        Effect.suspend(() => {
+          attempts++;
+          if (attempts > 1) return Effect.succeed([card()]);
+          return Effect.gen(function* () {
+            yield* Deferred.succeed(entered, undefined);
+            yield* Deferred.await(gate);
+            return [card()];
+          });
+        }),
+      searchByToken: () => Effect.succeed([]),
+      searchByTokens: () => Effect.succeed([]),
+    };
+    const repository: CardRepository = {
+      getAllSets: () => Effect.die("unused"),
+      getAllStandardCardNames: () => Effect.succeed(["Attacker"]),
+      getCard: () => Effect.die("unused"),
+      getCardsByName: () => Effect.die("unused"),
+      getSetByLiveCode: () => Effect.die("unused"),
+      getStandardPrintsByName: () => Effect.die("unused"),
+    };
+    const pool = makeStandardCardPool({ cards, repository });
+    const result = await Effect.runPromise(
+      Effect.gen(function* () {
+        const leader = yield* Effect.fork(pool.get({ includeBasicEnergy: false, ruleset: "standard" }));
+        yield* Deferred.await(entered);
+        const waiter = yield* Effect.fork(pool.get({ includeBasicEnergy: false, ruleset: "standard" }));
+        yield* Effect.yieldNow();
+        yield* Fiber.interrupt(leader);
+        const waiterResult = yield* Effect.either(Fiber.join(waiter));
+        const retry = yield* pool.get({ includeBasicEnergy: false, ruleset: "standard" });
+        return { retry, waiterResult };
+      }),
+    );
+    expect(result.waiterResult._tag).toBe("Left");
+    if (result.waiterResult._tag === "Left") expect(result.waiterResult.left._tag).toBe("FirestoreConnectionError");
+    expect(result.retry.cards).toHaveLength(1);
+    expect(attempts).toBe(2);
+  });
 });

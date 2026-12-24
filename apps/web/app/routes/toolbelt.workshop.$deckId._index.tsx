@@ -384,7 +384,10 @@ function DeckEditor({
       // the new baseline and the unsaved guard still applies.
       const liveDecklist =
         effectiveMode === "builder" ? draft.decklist : toDecklist(parseDecklist(draft.pasteText));
-      const snapshotDecklist = toDecklist(parseDecklist(snapshot.decklistText));
+      const liveRoundTrip = toDecklist(parseDecklist(serializeDecklist(liveDecklist)));
+      const snapshotRoundTrip = toDecklist(
+        parseDecklist(serializeDecklist(toDecklist(parseDecklist(snapshot.decklistText)))),
+      );
       const liveRuleset = normalizeRulesetRef(draft.ruleset);
       const snapRuleset = normalizeRulesetRef(snapshot.draftSnapshot.ruleset);
       const metadataEqual =
@@ -395,14 +398,22 @@ function DeckEditor({
         liveRuleset.id === snapRuleset.id &&
         liveRuleset.label === snapRuleset.label &&
         draft.pasteText === snapshot.draftSnapshot.pasteText;
-      const clean = metadataEqual && decklistsEqual(liveDecklist, snapshotDecklist);
+      const clean = metadataEqual && decklistsEqual(liveRoundTrip, snapshotRoundTrip);
+      pendingSaveRef.current = null;
       if (clean) {
         setDraft(createDeckDraft(savedDeck, savedVersion));
         setEditorIntent(cardSearchEnabled && isStandardRuleset(savedDeck.ruleset) ? "builder" : "paste");
         const proceed = pendingContinueRef.current;
+        const pendingTabCapture = pendingTab;
         pendingContinueRef.current = null;
-        if (proceed !== null) proceed();
-        else if (blocker.state === "blocked") blocker.proceed();
+        if (proceed !== null) {
+          proceed();
+        } else if (pendingTabCapture !== null) {
+          setPendingTab(null);
+          setPendingDiscardTab(pendingTabCapture);
+        } else if (blocker.state === "blocked") {
+          blocker.proceed();
+        }
       } else {
         // Edits during flight: keep the live draft unchanged and dirty; do not navigate away.
         pendingContinueRef.current = null;
@@ -411,6 +422,7 @@ function DeckEditor({
     }
     if (saveFetcher.state === "idle" && saveFetcher.data?.ok === false) {
       pendingContinueRef.current = null;
+      pendingSaveRef.current = null;
     }
     // draft/effectiveMode are read at save-completion time for the new baseline.
   }, [saveFetcher.data, saveFetcher.state, notify, pendingSaveRef]);
@@ -469,11 +481,13 @@ function DeckEditor({
   };
 
   const closeUnsaved = () => {
+    pendingContinueRef.current = null;
     setPendingTab(null);
     if (blocker.state === "blocked") blocker.reset();
   };
 
   const discardAndContinue = () => {
+    pendingContinueRef.current = null;
     setDraft(createDeckDraft(baseline.deck, baseline.version));
     setEditorIntent(
       cardSearchEnabled && baseline.deck.ruleset && isStandardRuleset(baseline.deck.ruleset)
@@ -712,9 +726,14 @@ function DeckEditor({
                     id="deck-list"
                     onChange={(event) => {
                       const text = event.target.value;
-                      if (cardSearchEnabled && !searchDisabled && isStandardRuleset(draft.ruleset)) {
+                      if (
+                        cardSearchEnabled &&
+                        !searchDisabled &&
+                        isStandardRuleset(draft.ruleset) &&
+                        text.trim() !== ""
+                      ) {
                         const parsed = parseDecklist(text);
-                        if (parsed.errors.length === 0) {
+                        if (parsed.errors.length === 0 && parsed.computedTotal > 0) {
                           setDraft({ ...draft, decklist: toDecklist(parsed), pasteText: text });
                           setEditorIntent("builder");
                           return;

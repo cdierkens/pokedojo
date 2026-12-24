@@ -106,6 +106,7 @@ function matchesFilters(
   return filters.every(({ field, op, value }) => {
     const fieldValue = data[field];
     if (op === "==") return fieldValue === value;
+    if (op === "array-contains") return Array.isArray(fieldValue) && fieldValue.includes(value);
     const numbers = typeof fieldValue === "number" && typeof value === "number";
     const strings = typeof fieldValue === "string" && typeof value === "string";
     if (op === ">=") return (numbers && fieldValue >= value) || (strings && fieldValue >= value);
@@ -241,6 +242,16 @@ describe("card-search-firestore", () => {
   });
 
   describe("listStandard", () => {
+    it("filters regulation mark bounds with mixed marks", async () => {
+      const newer = { ...CHARIZARD_EX, docId: "SSP-100", regulationMark: "I" };
+      const db = buildMockDb([LEGACY_ENERGY, CHARIZARD_EX, newer]);
+      const search = makeCardSearch(db);
+      const min = await Effect.runPromise(search.listStandard({ regMarkMin: "I" }));
+      expect(min.map((r) => r.docId)).toEqual(["SSP-100"]);
+      const range = await Effect.runPromise(search.listStandard({ regMarkMax: "H", regMarkMin: "H" }));
+      expect(range.map((r) => r.docId).sort()).toEqual(["SSP-076", "TWM-167"]);
+    });
+
     it("returns every standard-legal card, projected to full search results", async () => {
       const db = buildMockDb([LEGACY_ENERGY, CHARIZARD_EX]);
       const search = makeCardSearch(db);

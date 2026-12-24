@@ -4,8 +4,11 @@ import type { Decklist } from "@pokedojo/types";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Deferred, Effect } from "effect";
+import { useState } from "react";
 import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { DeckMetadataValue } from "../DeckMetadataFields";
 
 import { DeckMetadataFields } from "../DeckMetadataFields";
 import { BuilderDecklist } from "./BuilderDecklist";
@@ -412,6 +415,93 @@ describe("DeckMetadataFields controlled with current window", () => {
     expect(screen.getByLabelText("Format")).toHaveValue("");
     await user.selectOptions(screen.getByLabelText("Ruleset"), "expanded");
     expect(onChange).toHaveBeenCalledWith({ format: null, ruleset: { id: "expanded", label: "Expanded" } });
+  });
+});
+
+describe("DeckMetadataFields controlled Custom format", () => {
+  const windowAvailable = {
+    status: "available" as const,
+    window: {
+      fetchedAt: "2026-01-01T00:00:00.000Z",
+      label: "TEF-30C",
+      ruleset: { id: "standard", label: "Standard" },
+      sourceUrl: "https://example.com",
+    },
+  };
+
+  function Harness({ onChange }: { readonly onChange: (next: DeckMetadataValue) => void }) {
+    const [value, setValue] = useState<DeckMetadataValue>({
+      format: "TEF-30C",
+      ruleset: { id: "standard", label: "Standard" },
+    });
+    return (
+      <DeckMetadataFields
+        currentWindow={windowAvailable}
+        onChange={(next) => {
+          onChange(next);
+          setValue(next);
+        }}
+        value={value}
+      />
+    );
+  }
+
+  it("shows the custom input prefilled from an in-options value and keeps it visible when cleared", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+    await user.selectOptions(screen.getByLabelText("Format"), "__custom");
+    expect(screen.getByLabelText("Custom format")).toHaveValue("TEF-30C");
+    expect(onChange).toHaveBeenLastCalledWith({
+      format: "TEF-30C",
+      ruleset: { id: "standard", label: "Standard" },
+    });
+    await user.clear(screen.getByLabelText("Custom format"));
+    expect(onChange).toHaveBeenLastCalledWith({
+      format: null,
+      ruleset: { id: "standard", label: "Standard" },
+    });
+    expect(screen.getByLabelText("Custom format")).toBeVisible();
+    await user.type(screen.getByLabelText("Custom format"), "TEF-30C");
+    expect(screen.getByLabelText("Custom format")).toHaveValue("TEF-30C");
+    expect(screen.getByLabelText("Custom format")).toBeVisible();
+  });
+
+  it("resets Custom mode on an external null or in-options change", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <DeckMetadataFields
+        candidateFormats={["SVI-01"]}
+        currentWindow={windowAvailable}
+        onChange={onChange}
+        value={{ format: "TEF-30C", ruleset: { id: "standard", label: "Standard" } }}
+      />,
+    );
+    await user.selectOptions(screen.getByLabelText("Format"), "__custom");
+    expect(screen.getByLabelText("Custom format")).toHaveValue("TEF-30C");
+
+    rerender(
+      <DeckMetadataFields
+        candidateFormats={["SVI-01"]}
+        currentWindow={windowAvailable}
+        onChange={onChange}
+        value={{ format: "SVI-01", ruleset: { id: "standard", label: "Standard" } }}
+      />,
+    );
+    expect(screen.queryByLabelText("Custom format")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Format")).toHaveValue("SVI-01");
+
+    rerender(
+      <DeckMetadataFields
+        candidateFormats={["SVI-01"]}
+        currentWindow={windowAvailable}
+        onChange={onChange}
+        value={{ format: null, ruleset: { id: "standard", label: "Standard" } }}
+      />,
+    );
+    expect(screen.queryByLabelText("Custom format")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Format")).toHaveValue("");
   });
 });
 
