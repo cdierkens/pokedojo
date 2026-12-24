@@ -2,8 +2,9 @@ import type { CardFunctionResult } from "@pokedojo/logic";
 import type { Decklist } from "@pokedojo/types";
 
 import { cardImageUrlFromRef, copyCountForName, copyLimitForName, sectionForCategory } from "@pokedojo/logic";
-import { Badge, Button, Image } from "@pokedojo/ui";
+import { Badge, Button, CardFace, Image } from "@pokedojo/ui";
 import { Plus } from "lucide-react";
+import { useState } from "react";
 
 export interface BuilderResultListProps {
   readonly draftDecklist: Decklist;
@@ -12,6 +13,7 @@ export interface BuilderResultListProps {
 }
 
 export function BuilderResultList({ draftDecklist, onAdd, results }: BuilderResultListProps) {
+  const [expandedId, setExpandedId] = useState<null | string>(null);
   return (
     <ul className="space-y-2">
       {results.map((result) => {
@@ -54,18 +56,34 @@ export function BuilderResultList({ draftDecklist, onAdd, results }: BuilderResu
                 </div>
                 {reason !== null ? <p className="text-xs text-content-subtle">{reason}</p> : null}
               </div>
-              <Button
-                aria-label={`Add ${result.name} ${result.printing.liveCode ?? ""} ${result.printing.collectorNumber ?? ""}`}
-                className="shrink-0"
-                disabled={reason !== null}
-                onClick={() => onAdd(result)}
-                size="sm"
-                type="button"
-              >
-                <Plus className="h-4 w-4" />
-                Add
-              </Button>
+              <div className="flex shrink-0 flex-col items-end gap-1">
+                <Button
+                  aria-label={`Add ${result.name} ${result.printing.liveCode ?? ""} ${result.printing.collectorNumber ?? ""}`}
+                  disabled={reason !== null}
+                  onClick={() => onAdd(result)}
+                  size="sm"
+                  type="button"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add
+                </Button>
+                <Button
+                  aria-expanded={expandedId === result.cardId}
+                  aria-label={`${expandedId === result.cardId ? "Hide" : "Show"} details for ${result.name}`}
+                  onClick={() => setExpandedId((current) => (current === result.cardId ? null : result.cardId))}
+                  size="sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  {expandedId === result.cardId ? "Hide" : "Details"}
+                </Button>
+              </div>
             </div>
+            {expandedId === result.cardId ? (
+              <div className="mt-3 border-t border-border/50 pt-3">
+                <CardFace card={result.card} zoomOnHover />
+              </div>
+            ) : null}
           </li>
         );
       })}

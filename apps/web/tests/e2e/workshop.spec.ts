@@ -433,4 +433,53 @@ test.describe("Deck Workshop", () => {
     await expect(page.getByText(/No matches for|Search unavailable/)).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/Back to workshop/)).toBeVisible();
   });
+
+  test("mobile builder shows bottom deck bar and deck sheet", async ({ page }) => {
+    await page.setViewportSize({ height: 844, width: 390 });
+    await page.route("**/api/card-search**", async (route) => {
+      await route.fulfill({
+        body: JSON.stringify({
+          mode: "cards",
+          ok: true,
+          results: [
+            {
+              card: {
+                abilities: null, attacks: null, effect: "Search your deck for a card.", energyType: null,
+                evolveFrom: null, hp: null, image: null, localId: "264", name: "Ultra Ball", rarity: "Uncommon",
+                regulationMark: "I", resistances: null, retreat: null, setId: "asc", setName: "Ascended Heroes",
+                stage: null, subtypes: null, suffix: null, trainerType: "Item", types: null, weaknesses: null,
+              },
+              cardId: "asc-264", category: "Trainer", matchedArchetypes: [], matchedEntries: [],
+              name: "Ultra Ball", playRate: 0,
+              printing: {
+                addable: true, collectorNumber: "264", liveCode: "ASC",
+                ref: { collectorNumber: "264", setCode: "ASC" }, setReleaseDate: "2026-01-30",
+              },
+              regulationMark: "I", score: 0, setName: "Ascended Heroes", stage: null, types: null,
+            },
+          ],
+          textFacetsParams: "",
+          totalMatching: 1,
+        }),
+        contentType: "application/json",
+      });
+    });
+    await page.goto("/toolbelt/workshop");
+    await expect(page.getByText(/guest workspace/i)).toBeVisible({ timeout: 15_000 });
+    await page.getByPlaceholder("New deck name (optional)").fill("Mobile Deck");
+    await page.getByRole("button", { name: /new deck/i }).click();
+    await expect(page.getByLabel("Deck name")).toHaveValue("Mobile Deck");
+    await page.waitForLoadState("networkidle");
+
+    await page.getByLabel("Search cards by name, set, or number").fill("ultra");
+    await page.getByRole("button", { name: "Search cards" }).click();
+    await page.getByRole("button", { name: /add ultra ball asc 264/i }).click();
+    await expect(page.getByRole("button", { name: "View deck" })).toBeVisible();
+    await page.getByRole("button", { name: "View deck" }).click();
+    const sheet = page.getByRole("dialog", { name: "Decklist" });
+    await expect(sheet.getByText("Ultra Ball")).toBeVisible();
+    await expect(sheet.getByText("ASC 264")).toBeVisible();
+    await sheet.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByRole("button", { name: "View deck" })).toBeVisible();
+  });
 });
