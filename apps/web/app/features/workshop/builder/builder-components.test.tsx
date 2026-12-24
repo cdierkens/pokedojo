@@ -141,6 +141,45 @@ describe("BuilderResultList", () => {
     expect(screen.getByRole("button", { name: /add ultra ball/i })).toBeDisabled();
     expect(screen.getByText("Unsupported card category")).toBeInTheDocument();
   });
+
+  it("shows condensed metadata and expands details on demand", async () => {
+    const user = userEvent.setup();
+    render(<BuilderResultList draftDecklist={emptyDecklist} onAdd={vi.fn()} results={[makeResult({ playRate: 0.42 })]} />);
+    expect(screen.getByText("Uncommon")).toBeInTheDocument();
+    expect(screen.getByText("Item")).toBeInTheDocument();
+    expect(screen.getByText("in ~42% of decks")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /show details for ultra ball/i }));
+    expect(screen.getByText("Search your deck for a card.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /hide details for ultra ball/i }));
+    expect(screen.queryByText("Search your deck for a card.")).not.toBeInTheDocument();
+  });
+
+  it("labels missing printing codes in compact rows", () => {
+    const missingCode = makeResult({
+      printing: {
+        addable: false,
+        collectorNumber: "264",
+        liveCode: null,
+        ref: null,
+        setReleaseDate: null,
+        unaddableReason: "missing-live-code",
+      },
+    });
+    const missingNumber = makeResult({
+      cardId: "asc-x",
+      printing: {
+        addable: false,
+        collectorNumber: null,
+        liveCode: "ASC",
+        ref: null,
+        setReleaseDate: null,
+        unaddableReason: "missing-collector-number",
+      },
+    });
+    render(<BuilderResultList draftDecklist={emptyDecklist} onAdd={vi.fn()} results={[missingCode, missingNumber]} />);
+    expect(screen.getByText("Missing set code")).toBeInTheDocument();
+    expect(screen.getByText("Missing collector number")).toBeInTheDocument();
+  });
 });
 
 describe("BuilderDecklist", () => {

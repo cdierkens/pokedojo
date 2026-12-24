@@ -1,0 +1,195 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "subject": "cdierkens/pokedojo#584 feat/deck-builder-condensed-layout @ f8ff838a1753396a09b7bfe592f56fc6a7594db5",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD is f8ff838a1753396a09b7bfe592f56fc6a7594db5 on feat/deck-builder-condensed-layout and origin/main is bd64f1d2b2d97249946778467bfea99ded40db40; merge-base equals origin/main. Reviewed git diff origin/main..HEAD excluding docs/reports/*.report.json plus commits after ebc6a048 (98a05e32, 0a1a0480, f8ff838a). Read PR #584 metadata (open, no linked issue, no stage labels, no checks), repo AGENTS.md, active plan docs/plans/2026-12-23-deck-builder.md, active spec lineage docs/specs/2026-12-24-deck-builder-review-3.md plus base spec docs/specs/2026-12-23-deck-builder.md, docs/INDEX.md, and plan/spec checker reports (write-plan pass/proceed, challenge-artifact-plan round 6 pass/90, write-spec pass/proceed, challenge-artifact-spec review-3 amendment round 2 pass/proceed/88). Confirmed docs/specs/2026-12-24-deck-builder-condensed-layout.md and its partial challenge report were deleted in f8ff838a and docs/INDEX.md reverted to the original spec; no new active spec exists at HEAD."
+    },
+    {
+      "id": "working-tree-clean",
+      "status": "pass",
+      "evidence": "git status --porcelain --untracked-files=all returned empty output before writing this report; only this report file was created by the review."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh general subagents ran independently with repo access against HEAD f8ff838a and full surrounding files: behavior and plan conformance (1 finding L1-F1), architecture and maintainability (4 findings L2-F1..L2-F4), tests and edge cases (7 findings L3-F1..L3-F7 and L4-F1), and security and data safety (1 finding L4-F1). Raw lens findings: 13."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "A separate fresh judge received the diff, commits after ebc6a048, plan/spec/INDEX, checker reports, prior round-1/round-2 reports, and all four lens reports, then verified load-bearing claims against BuilderResultList.tsx, BuilderDecklist.tsx, route toolbelt.workshop.$deckId._index.tsx, Dialog.tsx, CardFace.tsx, card-image resolver and catalog, tests, Playwright config, and specs. It merged L1-F1+L2-F1 and the duplicate L4-F1 reports, rejected one unsupported sub-claim, accepted 11 unique findings (1 high/block, 10 low/fix), and returned fail/escalate at confidence 93 because of the behavior/scope spec conflict and the round-3 fix-loop cap."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected L2-F2-state-loss sub-claim (user-visible copy-state or scroll loss when opening the mobile sheet): on mobile the desktop wrapper is display:none and cannot be seen or scrolled, and on desktop the View deck trigger is lg:hidden so the sheet cannot open through the UI; the duplicate wiring, hidden mobile DOM build, and double saveDecklistText evaluation remain accepted as F2. Merged duplicates: L1-F1+L2-F1 -> F1; L3-F7 is a test gap tied to the L4-F2 code fix; duplicate L4-F1 from tests and security lenses -> F11."
+    },
+    {
+      "id": "concern-behavior",
+      "status": "fail",
+      "evidence": "Accepted F1 (block): shipped condensed result rows, search-left/27rem desktop grid, and mobile bottom bar/sheet have no governing active spec after f8ff838a deleted the addendum spec; active review-3 keeps base spec lines 110 and 206 (CardFace/card link) and plan line 65 (card image/face) in force, while HEAD renders only a thumbnail by default and mounts CardFace behind the Details toggle. Round-1 F1 remains unresolved as spec drift; Details toggle, resolved image fix, mobile bar/sheet open/close, shared draft state in the sheet, pb-28 clearance, Dialog z-50, and conditional mount have no separate behavior defect."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "fail",
+      "evidence": "Accepted F1 (block, same spec/governance issue), F2 (low/fix: duplicate BuilderDecklist call sites and wiring, hidden desktop wrapper still mounted on mobile while sheet closed, double saveDecklistText evaluation per render), F3 (low/fix: mobile Dialog title Decklist plus BuilderDecklist Panel h2 Decklist yields duplicate headings and nested panel chrome), F4 (low/fix: Add/Details aria-label template duplicated and produces doubled/trailing spaces when one printing code is null). No layering, boundary, or state-sharing defect beyond these."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "Accepted F5 (route test uses unscoped global 1/60 and 2/60 assertions satisfied by header/readiness, does not detect a second desktop BuilderDecklist, and has no post-Done persistence check), F6 (no compact thumbnail src/fallback or Details zoomOnHover assertion), F7 (matchedEntries always empty so primary function badge/target fallback untested), F8 (missing-code test asserts both reasons globally and never asserts Add disabled), F9 (mobile E2E smoke-only: no bar count, in-sheet edit persistence, post-Done dialog absence, Save clearance, desktop hiding, or wrapping assertions; Playwright config has only Desktop Chrome projects), F10 (Details printing-identity aria-label fix has no regression test; regex matches prefix on one result), and F11 (E2E non-hermetic image request). Orchestrator verification at HEAD: targeted Vitest 2 files / 40 tests passed, web typecheck passed, direct eslint on changed files clean. Playwright Workshop E2E was not rerun."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "fail",
+      "evidence": "Accepted F11 (low/fix: mobile and existing desktop builder E2E mocks return image null with ref ASC 264, which resolves to a real self-hosted GCS URL while only **/api/card-search** is routed). Round-2 L4-F2 is resolved: Details aria-label now includes liveCode and collectorNumber and React escaping is intact. No XSS, raw HTML, secrets, permission, action-schema, save payload, dirty comparison, or auth changes."
+    },
+    {
+      "id": "concern-conformance",
+      "status": "fail",
+      "evidence": "Required plan and spec checker reports exist and pass (plan round 6 pass/90, write-spec pass/proceed, review-3 amendment round 2 pass/proceed/88). No missing audit remains because the addendum was deleted. However, the shipped behavior is a scope/behavior deviation from the approved active spec and plan with no approved amendment; per review-change rules a block on behavior or scope change routes to write-plan and the human, not a mechanical fix loop."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "Missing audits: 0. The unaudited condensed-layout addendum spec and its partial challenge report were removed in f8ff838a; the active plan and review-3 lineage have passing checker reports with no missing audits."
+    },
+    {
+      "id": "round-1-and-2-findings",
+      "status": "fail",
+      "evidence": "Round-1 status: F1 code partly addressed by Details toggle but spec drift remains (F1); F2 fixed in 8f00e9a3; F3/F4/F6/F7 improved with residual gaps captured in F2/F5/F6/F7/F8/F9/F10/F11; F5 fixed by footer Done. Round-2 status: L2-F1 not fixed (addendum deleted; now F1 block); L2-F2 fixed in 0a1a0480; L2-F3 persists (F2); L3-F1 persists (F5); L3-F2 (F6); L3-F3 (F7); L3-F4 (F8); L3-F5+F6 (F9); L4-F1 (F11); L4-F2 fixed in 98a05e32 with regression test gap F10. New findings at HEAD: F3 duplicate Decklist headings in Dialog, F4 aria-label empty code segments/duplication."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "summary": "Disposition: block. At HEAD the shipped condensed result rows, search-left/27rem desktop grid, and mobile bottom bar/sheet have no governing active spec: commit f8ff838a deleted the addendum spec and its partial challenge report and reverted docs/INDEX.md. Active review-3 keeps prior spec requirements in force, including base spec:110,206 requiring CardFace and card link in printing rows, and plan:65 requires card image/face; HEAD renders a thumbnail plus text by default and mounts CardFace only behind the Details toggle. This is behavior/scope drift from the approved plan and spec that routes to write-plan and human authorization, not a mechanical fix-loop change; verify-change cannot proceed against stale acceptance criteria.",
+      "evidence": "docs/specs/2026-12-24-deck-builder-review-3.md:1,18 status active and 'Everything in the prior spec stays in force except the deltas below'; docs/specs/2026-12-23-deck-builder.md:110,206 CardFace/card link; docs/plans/2026-12-23-deck-builder.md:65 card image/face; BuilderResultList.tsx:30-32 renders only a thumbnail Image and :82-86 mounts CardFace only when expandedId matches; route:690 27rem grid, :714-748 mobile bar/sheet; git show f8ff838a deletes docs/specs/2026-12-24-deck-builder-condensed-layout.md and docs/reports/challenge-artifact-spec-2026-12-24-deck-builder-condensed-layout-report.json and reverts docs/INDEX.md; grep finds no condensed-layout entry in docs/INDEX.md or docs/specs. Found by behavior L1-F1 (94) and architecture L2-F1 (95).",
+      "location": "docs/specs/2026-12-24-deck-builder-review-3.md:18; docs/specs/2026-12-23-deck-builder.md:110,206; docs/plans/2026-12-23-deck-builder.md:65; apps/web/app/features/workshop/builder/BuilderResultList.tsx:22-32,82-86; apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:690,714-748; docs/INDEX.md:62,153"
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "summary": "Disposition: fix. The builder mounts BuilderDecklist at two JSX call sites with duplicated copyText/decklist/onChange wiring, and on mobile keeps the hidden desktop wrapper (display:none) mounted while the sheet is closed; opening the sheet unmounts that hidden copy and mounts a fresh one in Dialog, and saveDecklistText(draft, 'builder') is evaluated twice on every route render. Retained defect: duplicated prop wiring, unnecessary hidden DOM/image work on mobile, and double serialization; user-visible state/scroll loss is rejected separately.",
+      "evidence": "route:714-722 conditionally mounts the desktop wrapper only when !mobileDeckOpen; :715 className includes 'hidden ... lg:block', so it still mounts on mobile when the sheet is closed; :716-720 and :743-747 repeat identical BuilderDecklist props and :717/:744 both call saveDecklistText(draft, 'builder'); BuilderDecklist.tsx:27-36 owns local copyState/copiedTimeoutRef. Found by architecture L2-F2 (95).",
+      "location": "apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:714-748; apps/web/app/features/workshop/builder/BuilderDecklist.tsx:27-36"
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "summary": "Disposition: fix. Opening the mobile deck sheet renders Dialog title='Decklist' (Heading slot title) and inside it BuilderDecklist renders its own Panel and h2 'Decklist', producing two same-named headings, visible duplicate heading text, ambiguous heading-role queries, and nested panel chrome inside the dialog surface; BuilderDecklist has no embedded or headingless mode.",
+      "evidence": "packages/ui/src/components/Dialog.tsx:48-50 renders Heading slot='title' with title; route:741 passes title='Decklist' and :742-747 renders BuilderDecklist as dialog children; BuilderDecklist.tsx:59-61 returns Panel containing h2 'Decklist'; Panel.tsx renders a bordered bg-surface-raised div. Found by architecture L2-F3 (95).",
+      "location": "apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:732-748; packages/ui/src/components/Dialog.tsx:46-57; apps/web/app/features/workshop/builder/BuilderDecklist.tsx:59-61"
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "summary": "Disposition: fix. Add and Details aria-labels interpolate liveCode and collectorNumber with ?? '' into a single space-separated template, so printings with one missing code get doubled or trailing spaces (for example 'Add Ultra Ball  264' or 'Show details for Ultra Ball '), while the visible badge suppresses partial codes. The same identity template is duplicated across both buttons, so any formatting or disambiguation change must be applied twice.",
+      "evidence": "BuilderResultList.tsx:61 and :72 share the template `${result.name} ${result.printing.liveCode ?? \"\"} ${result.printing.collectorNumber ?? \"\"}`; :36-39 renders the badge only when both codes are truthy; builder-components.test.tsx:157-181 constructs missing-live-code and missing-collector-number fixtures. Found by architecture L2-F4 (88).",
+      "location": "apps/web/app/features/workshop/builder/BuilderResultList.tsx:36-39,60-61,70-72"
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "summary": "Disposition: fix. The new mobile sheet route test asserts /1\\/60 cards/ and /2\\/60 cards/ with findAllByText(...).length > 0 globally, so the page header and DeckReadinessSummary satisfy the assertions even if the fixed bottom bar count is removed or wrong; it clicks within(dialog), so a regression restoring a second desktop BuilderDecklist is not detected; after Done it asserts only dialog absence, not that the 2/60 count or draft edit persists.",
+      "evidence": "workshop-deck-route-component.test.tsx:160,166 unscoped findAllByText; :165 within(dialog) click; :168-169 Done then only queryByRole dialog absence; route:654 header '{totalCards}/60 cards'; route:726 bar count; DeckReadinessSummary.tsx:12 '{readiness.total}/60 cards'. Found by tests L3-F1 (95).",
+      "location": "apps/web/app/features/workshop/workshop-deck-route-component.test.tsx:157-170; apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:654,714-731; apps/web/app/features/workshop/builder/DeckReadinessSummary.tsx:12"
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "summary": "Disposition: fix. BuilderResultList tests never assert the compact thumbnail img src, the cardImageUrlFromRef fallback, or the Details CardFace zoom trigger; makeResult sets card.image null with ref ASC 264, and the expansion test asserts only rarity/type/playRate/effect text. Removing the thumbnail Image, the fallback, or zoomOnHover leaves the suite green.",
+      "evidence": "builder-components.test.tsx:32 image null, :58 ref ASC 264, :145-155 only metadata/effect assertions and regex button clicks; BuilderResultList.tsx:22-23 fallback, :30-32 thumbnail Image, :84 CardFace with resolved image and zoomOnHover; CardFace.tsx:38-53 zoom trigger requires zoomOnHover && card.image. Found by tests L3-F2 (95).",
+      "location": "apps/web/app/features/workshop/builder/builder-components.test.tsx:23-68,145-155; apps/web/app/features/workshop/builder/BuilderResultList.tsx:22-23,30-32,82-85; packages/ui/src/components/CardFace.tsx:25-48"
+    },
+    {
+      "id": "F7",
+      "severity": "low",
+      "summary": "Disposition: fix. Every BuilderResultList fixture sets matchedEntries: [], so the primary function badge block (function and target) and the primary-or-first entry fallback are never exercised in unit or E2E tests; deleting that rendering branch would leave tests green.",
+      "evidence": "builder-components.test.tsx:51 matchedEntries: [] in shared makeResult with no override; workshop.spec.ts:261,452 matchedEntries: []; BuilderResultList.tsx:21 find primary ?? matchedEntries[0] and :47-52 badge branch. Found by tests L3-F3 (96).",
+      "location": "apps/web/app/features/workshop/builder/builder-components.test.tsx:51,145-155; apps/web/app/features/workshop/builder/BuilderResultList.tsx:21,47-52; apps/web/tests/e2e/workshop.spec.ts:261,452"
+    },
+    {
+      "id": "F8",
+      "severity": "low",
+      "summary": "Disposition: fix. The missing-printing-code test renders both rows together and asserts 'Missing set code' and 'Missing collector number' with global getByText, so swapping the two reason mappings still passes because both strings remain present somewhere; it also never asserts that the unaddable rows' Add buttons are disabled.",
+      "evidence": "builder-components.test.tsx:157-182 renders missingCode and missingNumber together and asserts only global getByText at :180-181; BuilderResultList.tsx:95-100 maps unaddableReason to reason text and :62 sets disabled={reason !== null}; no toBeDisabled or within in the test. Found by tests L3-F4 (94).",
+      "location": "apps/web/app/features/workshop/builder/builder-components.test.tsx:157-182; apps/web/app/features/workshop/builder/BuilderResultList.tsx:94-101"
+    },
+    {
+      "id": "F9",
+      "severity": "low",
+      "summary": "Disposition: fix. The mobile Workshop E2E test is a smoke check only: it asserts View deck visibility, two strings in the sheet, and View deck visibility after Done. It never asserts the bar count, edits inside the sheet and checks persistence after Done, asserts the dialog is gone after Done, checks Save clearance above the fixed bar, checks desktop hides the mobile bar and shows the desktop decklist, or checks narrow-row wrapping/overflow; Playwright config has only Desktop Chrome projects and the test only calls setViewportSize(390x844). Removing pb-28, lg:hidden, hidden, lg:block, or flex-wrap, or breaking the bar count, leaves it green.",
+      "evidence": "workshop.spec.ts:437-484 assertions only at :477,480-481,483; :438 setViewportSize({height:844,width:390}); playwright.config.ts:10-20 two Desktop Chrome projects; route:669 pb-28 lg:pb-0, :715 hidden ... lg:block, :724 lg:hidden, :726 count; BuilderDecklist.tsx:92 flex-wrap. Found by tests L3-F5+F6 (93).",
+      "location": "apps/web/tests/e2e/workshop.spec.ts:437-484; apps/web/playwright.config.ts:10-20; apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:669,714-731; apps/web/app/features/workshop/builder/BuilderDecklist.tsx:92"
+    },
+    {
+      "id": "F10",
+      "severity": "low",
+      "summary": "Disposition: fix. The round-2 L4-F2 fix (Details aria-label includes liveCode and collectorNumber) has no regression test: the Details toggle test uses only one result and regex /show details for ultra ball/i, which passes even if the printing identity suffix is removed, and no test renders two same-name printings and asserts distinct Details accessible names.",
+      "evidence": "BuilderResultList.tsx:72 aria-label includes name plus liveCode/collectorNumber; builder-components.test.tsx:147 single makeResult, :151/:153 regex matching prefix only; makeResult always uses ASC 264 with no override. Found by tests L3-F7 (88).",
+      "location": "apps/web/app/features/workshop/builder/builder-components.test.tsx:145-155; apps/web/app/features/workshop/builder/BuilderResultList.tsx:70-72"
+    },
+    {
+      "id": "F11",
+      "severity": "low",
+      "summary": "Disposition: fix. The mobile and existing desktop builder E2E mocks return card.image: null with printing.ref {setCode:'ASC', collectorNumber:'264'} and route only **/api/card-search**. BuilderResultList resolves that ref via cardImageUrlFromRef to the self-hosted GCS URL and renders the compact thumbnail Image, so the browser makes a real outbound image GET during the test; the test is non-hermetic and can mask the unintended request because Image falls back silently.",
+      "evidence": "workshop.spec.ts:439 only route interception, :448 image null, :455-456 ref ASC 264; desktop test :227,:242,:268 same pattern; BuilderResultList.tsx:22-23 fallback and :30-32 Image; BuilderDecklist.tsx:89,95-96 same resolver; resolve.ts:10-12,35-37 routes selfHosted sets to cardImageUrl; url.ts:7,13-14 builds https://storage.googleapis.com/cdn.pokedojo.pro/me02.5/264.jpg; catalog.generated.ts:59-64 ASC selfHosted true tcgdexId me02.5; playwright.config.ts has no image interception. Found by tests L4-F1 and security L4-F1 (92, 96).",
+      "location": "apps/web/tests/e2e/workshop.spec.ts:439,448,455-456,227,242,268; apps/web/app/features/workshop/builder/BuilderResultList.tsx:22-23,30-32; apps/web/app/features/workshop/builder/BuilderDecklist.tsx:89,95-96"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "No missing audit exists at HEAD because the only unaudited artifact (the condensed-layout addendum spec and its partial challenge report) was deleted in f8ff838a; the active plan and review-3 lineage have passing checker reports.",
+      "impact": "medium",
+      "validation": "Verified docs/reports/write-plan-2026-12-23-deck-builder.report.json pass/proceed, challenge-artifact-plan-2026-12-23-deck-builder-round-6.report.json pass, write-spec-2026-12-23-deck-builder.report.json pass/proceed, and challenge-artifact-spec-2026-12-24-deck-builder-review-3-amendment-round-2.report.json pass/proceed; git show f8ff838a deletes the addendum spec and its challenge report and reverts docs/INDEX.md."
+    },
+    {
+      "text": "Deleting the addendum removes the missing audit but does not remove the behavior/scope divergence: the implementation still ships condensed rows, grid, and mobile sheet that contradict active spec and plan requirements.",
+      "impact": "high",
+      "validation": "Read BuilderResultList.tsx, route lines 669-748, active review-3 line 18, base spec lines 110 and 206, plan line 65, and docs/INDEX.md."
+    },
+    {
+      "text": "The E2E browser requests the resolved GCS card image URL when the compact result row renders, even though the test does not assert image load.",
+      "impact": "low",
+      "validation": "BuilderResultList.tsx:22-23 and :30-32 render Image with src from cardImageUrlFromRef; ASC maps to selfHosted me02.5 and url.ts builds https://storage.googleapis.com/cdn.pokedojo.pro/me02.5/264.jpg; only **/api/card-search** is intercepted."
+    }
+  ],
+  "openQuestions": [
+    "Should the shipped condensed layout be reverted to the active spec (CardFace/card link by default, existing desktop layout) or authorized through a governed spec/plan amendment with active ticket authority, checker reports, and docs/INDEX.md entry?",
+    "If the condensed layout is kept, should it amend review-3 (explicitly overriding base spec:110,206 and plan:65) or supersede it, and does PR #584 need a linked issue before that amendment?",
+    "Should the mobile E2E add a mobile Playwright project or keep setViewportSize plus bar count, edit persistence, desktop visibility, Save clearance, and wrapping assertions?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Verified all load-bearing claims against HEAD f8ff838a, git history, BuilderResultList, BuilderDecklist, route, Dialog, Panel, CardFace, card-image resolver and catalog, tests, Playwright config, specs/plan, INDEX, and checker reports. Orchestrator already verified targeted Vitest 2 files/40 tests pass, web typecheck pass, and direct eslint clean. Did not rerun Playwright Workshop E2E, full lint, full tests, or browser geometry measurements, so E2E behavior, responsive clearance, and the outbound image request are reasoned statically. Missing audits: 0. Residual risks: responsive layout, bottom-bar count, Save clearance above the fixed bar, and narrow-row wrapping have no browser geometry assertions and Workshop Playwright E2E was not rerun at HEAD; E2E tests remain non-hermetic until image hosts are intercepted; low-severity test gaps leave thumbnail fallback, Details zoom, function badges, scoped missing-code reasons with disabled Add, and Details printing-identity labels unprotected; the spec/plan lineage remains ungoverned at HEAD so verify-change must not proceed on stale acceptance criteria without a human decision. What would raise confidence: rerun Workshop Playwright E2E at HEAD with hermetic image mocking, add the missing route/component/E2E assertions, resolve duplicate Decklist headings and aria-label formatting, and obtain a human decision plus governed spec/plan amendment or revert.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "fix-loop-cap: this is round 3 of review-change-584 and rounds 1 (fail/revise) and 2 (blocked/escalate) did not pass, so the third failed round requires outcome fail, recommendation escalate, and human review.",
+      "Behavior/scope block: condensed result rows, the search-left/27rem desktop grid, and the mobile bottom bar/sheet ship with no governing active spec; active review-3 keeps base spec:110,206 CardFace/card-link requirements in force and plan:65 requires card image/face, while the only amendment and its partial challenge report were deleted in f8ff838a. A human must decide whether to revert to active spec behavior or authorize a governed spec/plan amendment via write-plan/write-spec with checker evidence and a docs/INDEX.md entry.",
+      "PR #584 is open with no linked issue and no labels, so there is no active ticket authority for a behavior/scope amendment to the approved plan."
+    ]
+  },
+  "metrics": {
+    "review.round": 3,
+    "review.lenses": 4,
+    "review.findings_reported": 11,
+    "review.lens_findings_raw": 13,
+    "review.duplicates_merged": 2,
+    "review.findings_accepted": 11,
+    "review.findings_rejected": 1,
+    "review.confidence": 93,
+    "review.audits_missing": 0,
+    "review.escalations": 1
+  }
+}

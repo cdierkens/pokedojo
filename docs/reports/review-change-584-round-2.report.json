@@ -1,0 +1,183 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "subject": "cdierkens/pokedojo#584 feat/deck-builder-condensed-layout @ dd808ae38edf66c067480db458ce05ad491d4543",
+  "outcome": "blocked",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD is dd808ae38edf66c067480db458ce05ad491d4543 on feat/deck-builder-condensed-layout and origin/main is bd64f1d2b2d97249946778467bfea99ded40db40; merge-base equals origin/main. Reviewed git diff origin/main..HEAD excluding docs/reports/*.report.json plus commits 8f00e9a3 and dd808ae3, which address round-1 findings F1-F7 in docs/reports/review-change-584-round-1.report.json. Read PR #584 metadata (open, no linked issue, no stage labels), base plan and spec checker reports (docs/reports/write-plan-2026-12-23-deck-builder.report.json pass/proceed, docs/reports/write-spec-2026-12-23-deck-builder.report.json pass/proceed), active review-3 spec lineage, new addendum spec docs/specs/2026-12-24-deck-builder-condensed-layout.md, and docs/INDEX.md."
+    },
+    {
+      "id": "working-tree-clean",
+      "status": "pass",
+      "evidence": "git status --porcelain --untracked-files=all returned empty output before writing this report; only this report file was created by the review."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh general subagents ran independently with repo access against HEAD dd808ae3 and full surrounding files: behavior and plan conformance (0 findings), architecture and maintainability (3 findings L2-F1..L2-F3), tests and edge cases (6 findings L3-F1..L3-F6), and security and data safety (2 findings L4-F1..L4-F2). Raw lens findings: 11."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "A separate fresh judge received the diff, round-1 report, plan/spec docs, checker reports, and all four lens reports, then verified load-bearing claims against BuilderResultList.tsx, BuilderDecklist.tsx, route toolbelt.workshop.$deckId._index.tsx, CardFace.tsx, Image, Dialog, card-image resolver, catalog.generated.ts, specs, and docs/INDEX.md. It merged L3-F5+L3-F6 into one residual mobile E2E coverage finding, accepted 10 unique findings (1 medium/fix, 9 low/fix), rejected 0, and returned blocked/escalate at confidence 87 because of one missing audit (no write-spec or challenge checker report for the new active addendum spec)."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No lens finding was rejected. One consequential claim in L2-F3 (copy-state/image reset being user-visible) was narrowed out of accepted impact because the unmounted desktop copy is hidden and desktop cannot open the sheet; the underlying duplicate BuilderDecklist wiring and hidden mobile mount remain accepted."
+    },
+    {
+      "id": "concern-behavior",
+      "status": "pass",
+      "evidence": "Round-1 F1 is resolved with the per-row Details toggle expanding CardFace with zoomOnHover and tests; duplicate cardId is unreachable because cardId is the unique card docId in both search modes. F2 is resolved by pb-28 lg:pb-0 on the Build TabPanel wrapper (route:669), clearing the ~65px fixed mobile bar. F5 is resolved with footer Done (route:734) leaving only the header Close. F6 is partially reduced by conditionally mounting the desktop wrapper only while !mobileDeckOpen. Condensed spec design bullets exist in code (search left / 27rem decklist right, mobile bar/sheet, rounded-lg wrapper, row wrapping, Filters h-12). Residual behavior-adjacent defects L2-F1/L2-F2 and test gaps are recorded separately."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "fail",
+      "evidence": "Accepted L2-F1 (new active condensed spec has no Supersedes/Amends/ticket/plan/approval lineage, conflicts with still-active review-3 lineage keeping original CardFace/card-link requirements in force, and is absent from docs/INDEX.md), L2-F2 (thumbnail resolves card.image ?? cardImageUrlFromRef fallback but expanded CardFace receives original result.card with null image, showing Skeleton and no zoom), and L2-F3 (residual duplicate BuilderDecklist prop wiring and hidden desktop copy still mounted on mobile while sheet is closed; unmounting on open only resets non-visible copy state)."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "Accepted L3-F1 (route sheet test asserts 1/60 and 2/60 globally, satisfied by page header or DeckReadinessSummary, so bottom-bar count is unprotected; no state check after Done), L3-F2 (no thumbnail src/fallback or Details zoomOnHover assertion), L3-F3 (matchedEntries always empty so primary function badge and target fallback never run), L3-F4 (missing-code test asserts both reasons globally without row scoping or Add disabled), and merged L3-F5+F6 (mobile E2E checks View deck/sheet texts only; no bar count, in-sheet edit persistence, desktop hiding, Save clearance, or narrow wrapping assertions; Playwright config has only Desktop Chrome project). Targeted Vitest at HEAD: 2 files / 40 tests passed; web typecheck passed; direct eslint on changed files clean. Playwright Workshop E2E was not rerun."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "fail",
+      "evidence": "Accepted L4-F1 (new E2E mock returns card.image null with ref ASC 264; ASC is self-hosted so compact row resolves a real GCS image URL while the test routes only **/api/card-search**, making the test non-hermetic with no credentials sent) and L4-F2 (Details aria-label uses only result.name; Function prints mode can return multiple printings of the same name, producing duplicate accessible names unlike Add which includes liveCode/collector). No XSS, raw HTML, permission, secret, save payload/dirty comparison, or action-schema changes; conditional unmount loses only local copy state; Dialog header Close is no longer duplicated by footer Done."
+    },
+    {
+      "id": "missing-audits",
+      "status": "fail",
+      "evidence": "Base plan checker pass/proceed (plan challenge round 6 pass/90) and base spec checker pass/proceed (spec challenge round 7 pass/90; review-3 amendment round 2 pass/88). However the new active addendum docs/specs/2026-12-24-deck-builder-condensed-layout.md has no write-spec report and no challenge-artifact checker report, and no human approval/lineage record. Missing audits: 1."
+    }
+  ],
+  "findings": [
+    {
+      "id": "L2-F1",
+      "severity": "medium",
+      "summary": "Disposition: fix. The new active condensed-layout spec has no Supersedes/Amends lineage, ticket, plan, or approval references, conflicts with the still-active review-3 lineage that keeps prior spec requirements (including CardFace/card link at original spec lines 110 and 206) in force, and is absent from docs/INDEX.md.",
+      "evidence": "docs/specs/2026-12-24-deck-builder-condensed-layout.md:1-24 has only title/status/date and no Supersedes/Amends, Source, Ticket, Plan, or approval link. docs/specs/2026-12-24-deck-builder-review-3.md:1-18 is status active and says everything in the prior spec stays in force except its deltas. docs/specs/2026-12-23-deck-builder.md:110 says printing rows render CardFace; :206 says CardFace/card link renders. docs/INDEX.md:4 says Last updated 2026-12-23, and :62 and :153 point only to specs/2026-12-23-deck-builder.md. No mention of the condensed spec exists elsewhere in the repo. Found by architecture L2-F1 (92).",
+      "location": "docs/specs/2026-12-24-deck-builder-condensed-layout.md:1-24; docs/specs/2026-12-24-deck-builder-review-3.md:1-18; docs/specs/2026-12-23-deck-builder.md:110,206; docs/INDEX.md:4,62,153"
+    },
+    {
+      "id": "L2-F2",
+      "severity": "low",
+      "summary": "Disposition: fix. BuilderResultList resolves imageUrl using card.image ?? cardImageUrlFromRef(ref) for the compact thumbnail, but the expanded Details view passes the original result.card to CardFace. When card.image is null and printing.ref resolves an image, the thumbnail loads while Details shows a Skeleton and no zoom trigger.",
+      "evidence": "BuilderResultList.tsx:22-23 computes imageUrl = result.card.image ?? (ref === null ? null : cardImageUrlFromRef(ref)); :84 passes card={result.card} to CardFace. CardFace.tsx:25-33 renders Skeleton when card.image is falsy, and zoomOnHover only renders a Zoom trigger when card.image is truthy. E2E mock at workshop.spec.ts:446-458 and builder-components.test.tsx makeResult both use image: null with ref ASC 264, so this is the exact fallback path. Found by architecture L2-F2 (88).",
+      "location": "apps/web/app/features/workshop/builder/BuilderResultList.tsx:22-23,84; packages/ui/src/components/CardFace.tsx:25-48"
+    },
+    {
+      "id": "L2-F3",
+      "severity": "low",
+      "summary": "Disposition: fix. The mobile fix only partially removes duplicate BuilderDecklist mounting: the hidden desktop wrapper stays mounted on mobile while the sheet is closed, and two identical BuilderDecklist prop wirings remain at separate JSX call sites. The claimed copy-state/image reset is not user-visible (desktop cannot open the sheet and the unmounted copy is hidden), so the accepted cost is duplicated wiring and an unnecessary hidden mobile mount.",
+      "evidence": "toolbelt.workshop.$deckId._index.tsx:714-722 conditionally mounts the hidden desktop wrapper when !mobileDeckOpen; :743-747 mounts a second BuilderDecklist with identical copyText, decklist, and onChange. BuilderDecklist.tsx:24-49 holds local copy state. The View deck button at :727 sits inside a lg:hidden bar, so desktop cannot set mobileDeckOpen true. Found by architecture L2-F3 (82).",
+      "location": "apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:714-748; apps/web/app/features/workshop/builder/BuilderDecklist.tsx:24-49"
+    },
+    {
+      "id": "L3-F1",
+      "severity": "low",
+      "summary": "Disposition: fix. The mobile sheet route test uses findAllByText for 1/60 and 2/60 cards without scoping to the bottom bar, so the page header or readiness summary satisfies those assertions. After clicking Done the test only checks the dialog closed and never asserts draft state persists.",
+      "evidence": "workshop-deck-route-component.test.tsx:160,166 use screen.findAllByText(/1\\/60 cards/) and /2\\/60 cards/ with length > 0. Route header at toolbelt.workshop.$deckId._index.tsx:654 and DeckReadinessSummary.tsx:12 also render X/60 cards, so a broken or hardcoded bottom-bar count still passes. Bottom-bar count is at route:726. Test lines 168-169 click Done and only assert dialog absence. Found by tests L3-F1 (95).",
+      "location": "apps/web/app/features/workshop/workshop-deck-route-component.test.tsx:160,166-169; apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:654,726; apps/web/app/features/workshop/builder/DeckReadinessSummary.tsx:12"
+    },
+    {
+      "id": "L3-F2",
+      "severity": "low",
+      "summary": "Disposition: fix. BuilderResultList tests never assert the compact-row thumbnail src or fallback, nor the Details zoom trigger. makeResult uses image: null, so removing the thumbnail Image or the Details zoomOnHover prop leaves the suite green.",
+      "evidence": "builder-components.test.tsx:23-68 makeResult sets card.image: null and ref ASC 264; :145-155 asserts only rarity, Item, playRate, and details text. No test in the file asserts img, src, image fallback, or Zoom. BuilderResultList.tsx:26-28 renders the thumbnail and :84 passes zoomOnHover to CardFace. Found by tests L3-F2 (95).",
+      "location": "apps/web/app/features/workshop/builder/builder-components.test.tsx:23-68,145-155; apps/web/app/features/workshop/builder/BuilderResultList.tsx:22-28,84"
+    },
+    {
+      "id": "L3-F3",
+      "severity": "low",
+      "summary": "Disposition: fix. matchedEntries is empty in every BuilderResultList fixture, so the primary function badge and target rendering branch never executes and is untested. The primary-fallback-to-first-entry path is also never exercised.",
+      "evidence": "builder-components.test.tsx:51 sets matchedEntries: [] in makeResult, and grep finds no test override of matchedEntries. BuilderResultList.tsx:27 computes primary = matchedEntries.find(primary) ?? matchedEntries[0]; :45-50 renders the brand badge with function and optional target only when primary exists. Found by tests L3-F3 (96).",
+      "location": "apps/web/app/features/workshop/builder/builder-components.test.tsx:23-68,145-155; apps/web/app/features/workshop/builder/BuilderResultList.tsx:27,45-50"
+    },
+    {
+      "id": "L3-F4",
+      "severity": "low",
+      "summary": "Disposition: fix. The missing-printing-code test renders both rows and asserts both reason strings globally without scoping per row and without asserting Add is disabled. Swapping the two messages still passes.",
+      "evidence": "builder-components.test.tsx:157-182 renders missingCode and missingNumber then uses screen.getByText(\"Missing set code\") and screen.getByText(\"Missing collector number\") without row containers or button assertions. BuilderResultList.tsx:86-95 maps missing-live-code to Missing set code and missing-collector-number to Missing collector number. Found by tests L3-F4 (90).",
+      "location": "apps/web/app/features/workshop/builder/builder-components.test.tsx:157-182; apps/web/app/features/workshop/builder/BuilderResultList.tsx:86-95"
+    },
+    {
+      "id": "L3-F5+F6",
+      "severity": "low",
+      "summary": "Disposition: fix. Merged residual mobile E2E coverage gap: the new mobile test checks only that View deck is visible, sheet contains Ultra Ball and ASC 264, and View deck remains visible after Done. It never asserts the bottom-bar count, edits inside the sheet, updated count after Done, desktop hiding of the mobile bar, mobile hiding of the desktop decklist, Save clearance above the fixed bar, or narrow-row wrapping/no overflow. Removing lg:hidden, hidden, lg:block, pb-28, or flex-wrap leaves the test green.",
+      "evidence": "workshop.spec.ts:437-484 sets 390x844, adds one Ultra Ball, opens the sheet, asserts two texts, clicks Done, asserts View deck visible. No count text assertion, no edit inside sheet, no desktop viewport test, no bounding-box/computed-style assertion. Playwright config:10-20 uses Desktop Chrome device only and no mobile project. The responsive classes are at toolbelt.workshop.$deckId._index.tsx:669,715,724 and BuilderDecklist.tsx:92. Found by tests L3-F5 (93) and L3-F6 (92); merged as duplicate coverage gap.",
+      "location": "apps/web/tests/e2e/workshop.spec.ts:437-484; apps/web/playwright.config.ts:10-20; apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:669,715,724; apps/web/app/features/workshop/builder/BuilderDecklist.tsx:92"
+    },
+    {
+      "id": "L4-F1",
+      "severity": "low",
+      "summary": "Disposition: fix. The new E2E mock returns card.image: null with printing ref ASC 264. BuilderResultList resolves that to the self-hosted GCS URL, and the test routes only **/api/card-search**, so the browser makes a real external image GET. No credentials are sent, but the test is not hermetic.",
+      "evidence": "workshop.spec.ts:439 routes only **/api/card-search**, and the mock at :446-458 has image: null, ref { collectorNumber: \"264\", setCode: \"ASC\" }. BuilderResultList.tsx:23 falls back to cardImageUrlFromRef. packages/logic/src/card-image/resolve.ts:10-12,35-37 and url.ts:8,13 produce https://storage.googleapis.com/cdn.pokedojo.pro/me02.5/264.jpg for self-hosted ASC (catalog.generated.ts:59-64 selfHosted: true). No other page.route intercepts images. Found by security L4-F1 (93).",
+      "location": "apps/web/tests/e2e/workshop.spec.ts:439-466; apps/web/app/features/workshop/builder/BuilderResultList.tsx:22-23; packages/logic/src/card-image/resolve.ts:10-12,35-37; packages/logic/src/card-image/url.ts:8-14"
+    },
+    {
+      "id": "L4-F2",
+      "severity": "low",
+      "summary": "Disposition: fix. The Details button accessible name includes only result.name. Function mode uses unique: \"prints\", which can return multiple printings of the same card name, producing duplicate Show details for X labels. This is ambiguous for screen readers and role-based automation, unlike the Add label which includes printing identity.",
+      "evidence": "BuilderResultList.tsx:70-73 sets aria-label to `${Show|Hide} details for ${result.name}`. Add label at :62 includes liveCode and collectorNumber. CardBuilderSearch function mode delegates with unique: \"prints\" at packages/db/src/queries/card-builder-search.ts:91-97, and the spec test case 11 says prints mode returns multiple printings of the same name. Found by security L4-F2 (88).",
+      "location": "apps/web/app/features/workshop/builder/BuilderResultList.tsx:62,70-73; packages/db/src/queries/card-builder-search.ts:91-97"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The new condensed-layout spec is intended to govern the new desktop/mobile layout behavior shown in this PR and therefore needs the same ticket/plan/lineage/approval and checker evidence as the prior spec lineage.",
+      "impact": "medium",
+      "validation": "Its title/status active and Approved design section describe the implemented behavior; no Supersedes/Amends or approval references exist, and docs/INDEX.md still points only to the superseded original spec."
+    },
+    {
+      "text": "The E2E test browser requests the resolved card image URL when the compact row renders, even though the test does not assert image load.",
+      "impact": "low",
+      "validation": "BuilderResultList renders Image with src from cardImageUrlFromRef; cardImageUrlFromRef returns the public GCS URL for ASC 264; only **/api/card-search** is routed."
+    },
+    {
+      "text": "Static Tailwind classes describe responsive behavior, but only a browser test can prove layout clearance and wrapping.",
+      "impact": "low",
+      "validation": "No bounding-box/computed-style test exists; Playwright config has one Desktop Chrome project and the mobile test does not assert geometry."
+    },
+    {
+      "text": "Round-1 findings F1, F2 (code), and F5 are resolved; F3, F4, F6, and F7 are improved but leave residual test or duplication gaps recorded as L2-F3 and L3-F1..L3-F5+F6.",
+      "impact": "medium",
+      "validation": "Verified in code at HEAD dd808ae3: Details toggle renders CardFace zoomOnHover; pb-28 lg:pb-0 is on the builder wrapper; footer action is Done; desktop wrapper is conditionally mounted on !mobileDeckOpen; new tests add compact metadata/missing-code assertions and a mobile Playwright test."
+    }
+  ],
+  "openQuestions": [
+    "Should docs/specs/2026-12-24-deck-builder-condensed-layout.md explicitly amend the review-3 lineage (or supersede it) and record ticket #125, plan docs/plans/2026-12-23-deck-builder.md, and human approval?",
+    "Should the condensed spec addendum get a write-spec/challenge checker report before verify-change, or is documented human acceptance of the addendum intended?",
+    "Should the new mobile E2E test mock/abort image hosts or use a data: image placeholder to stay hermetic?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Verified static claims against the full diff, commits 8f00e9a3 and dd808ae3, route, builder components, CardFace/Image/Dialog primitives, card image resolver, set catalog, active/prior specs, docs/INDEX, and checker reports. Ran targeted Vitest (2 files / 40 tests passed), web typecheck passed, and direct eslint on the six changed source/test files clean. Did not run Playwright emulator E2E, full pnpm lint, full monorepo tests, or browser measurements, so responsive visibility/clearance and E2E behavior are reasoned from source and config. Missing audit (1): no write-spec or challenge-artifact checker report for docs/specs/2026-12-24-deck-builder-condensed-layout.md. Residual risks: new spec governance and missing checker evidence need human resolution; responsive regressions and a11y naming are not browser-tested. What would raise confidence: resolve the addendum spec lineage/approval/checker audit, update docs/INDEX.md, add hermetic image mocking and missing bar-count/layout/thumbnail/function-badge assertions, fix Details image fallback and accessible naming, and rerun targeted tests plus Workshop Playwright E2E at HEAD.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Missing audit: new active spec addendum docs/specs/2026-12-24-deck-builder-condensed-layout.md has no write-spec or challenge-artifact checker report.",
+      "Spec lineage/INDEX gap: active addendum does not record Supersedes/Amends, ticket, plan, or approval references; docs/INDEX.md still points only to the superseded original spec.",
+      "Accepted findings (all disposition fix, no block-level findings) require a revise loop to write-spec/implement and a fresh review; none is critical."
+    ]
+  },
+  "metrics": {
+    "review.round": 2,
+    "review.lenses": 4,
+    "review.findings_reported": 10,
+    "review.lens_findings_raw": 11,
+    "review.duplicates_merged": 1,
+    "review.findings_accepted": 10,
+    "review.findings_rejected": 0,
+    "review.confidence": 87,
+    "review.audits_missing": 1,
+    "review.escalations": 1
+  }
+}

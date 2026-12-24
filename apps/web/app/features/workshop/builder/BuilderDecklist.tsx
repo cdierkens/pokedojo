@@ -89,19 +89,19 @@ export function BuilderDecklist({ copyText, decklist, onChange }: BuilderDecklis
                 const imageUrl = cardImageUrlFromRef(entry.ref);
                 return (
                   <li
-                    className="flex items-center gap-3 rounded-lg border border-border/50 bg-surface-raised p-3"
+                    className="flex flex-wrap items-center gap-3 rounded-lg border border-border/50 bg-surface-raised p-3"
                     key={`${sectionIndex}-${entryIndex}-${entry.ref.setCode}-${entry.ref.collectorNumber}`}
                   >
                     {imageUrl !== null ? (
                       <Image alt="" className="h-10 w-7 shrink-0 rounded-sm" loading="lazy" src={imageUrl} />
                     ) : null}
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-28 flex-1">
                       <CardLink cardRef={entry.ref} name={entry.name} />
                       <span className="block text-xs text-content-subtle">
                         {entry.ref.setCode} {entry.ref.collectorNumber}
                       </span>
                     </div>
-                    <div className="flex items-center gap-1">
+                    <div className="ml-auto flex items-center gap-1">
                       <Button
                         aria-label={`Remove one ${entry.name}`}
                         onClick={() => onChange(decrementPrintingAt(decklist, row))}

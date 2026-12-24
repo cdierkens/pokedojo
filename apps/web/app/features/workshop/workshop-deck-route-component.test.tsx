@@ -1,6 +1,6 @@
 import type { Deck, DeckVersion } from "@pokedojo/types";
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Deferred, Effect } from "effect";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -152,5 +152,20 @@ describe("deck route component harness", () => {
     expect(await screen.findByRole("heading", { name: "Replace current draft?" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.getByLabelText("Deck name")).toHaveValue("Metadata dirty");
+  });
+
+  it("opens the mobile deck sheet with the current deck and wires edits", async () => {
+    const user = userEvent.setup();
+    renderRoute();
+    expect((await screen.findAllByText(/1\/60 cards/)).length).toBeGreaterThan(0);
+    await user.click(screen.getByRole("button", { name: "View deck" }));
+    const dialog = await screen.findByRole("dialog", { name: "Decklist" });
+    expect(within(dialog).getByText("Slowking")).toBeInTheDocument();
+    expect(within(dialog).getByText("SCR 58")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Add one Slowking" }));
+    expect((await screen.findAllByText(/2\/60 cards/)).length).toBeGreaterThan(0);
+    expect(within(dialog).getByText("2")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("dialog", { name: "Decklist" })).not.toBeInTheDocument();
   });
 });

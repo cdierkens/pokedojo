@@ -313,6 +313,7 @@ function DeckEditor({
   const [pendingTab, setPendingTab] = useState<"build" | "track" | null>(null);
   const [pendingPasteText, setPendingPasteText] = useState<null | string>(null);
   const [pasteOpen, setPasteOpen] = useState(false);
+  const [mobileDeckOpen, setMobileDeckOpen] = useState(false);
   const [builderNotice, setBuilderNotice] = useState<null | string>(null);
   const notify = useNotify();
   const deleteFetcher = useFetcher<ActionResult<void>>();
@@ -665,7 +666,7 @@ function DeckEditor({
         </TabList>
 
         <TabPanel className="overflow-visible" id="build">
-          <div className="space-y-6 pt-6">
+          <div className={`space-y-6 pt-6 ${effectiveMode === "builder" ? "pb-28 lg:pb-0" : ""}`}>
             <Field htmlFor="deck-name" label="Deck name">
               <Input
                 id="deck-name"
@@ -685,38 +686,67 @@ function DeckEditor({
             />
 
             {effectiveMode === "builder" ? (
-              <div className="grid gap-6 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
-                <div className="sticky top-20 z-10 max-h-[38vh] overflow-y-auto rounded-xl bg-background lg:max-h-[calc(100vh-6rem)] lg:self-start">
+              <>
+                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_27rem] lg:items-start">
+                  <div className="space-y-6">
+                    <BuilderSearchPanel
+                      draftDecklist={draft.decklist}
+                      onAdd={handleAdd}
+                      onDisabled={() => {
+                        if (effectiveMode === "builder") {
+                          setDraft((prev) => ({ ...prev, pasteText: serializeDecklist(prev.decklist) }));
+                          setEditorIntent("paste");
+                        }
+                        setSearchDisabled(true);
+                      }}
+                    />
+                    {builderNotice !== null ? (
+                      <Callout title="Couldn't add that card" variant="caution">
+                        {builderNotice}
+                      </Callout>
+                    ) : null}
+                    <div className="flex justify-end">
+                      <Button onClick={() => setPasteOpen(true)} type="button" variant="outline">
+                        Paste TCG Live list
+                      </Button>
+                    </div>
+                  </div>
+                  {!mobileDeckOpen ? (
+                    <div className="hidden overflow-y-auto rounded-lg bg-background lg:sticky lg:top-20 lg:z-10 lg:block lg:max-h-[calc(100vh-6rem)] lg:self-start">
+                      <BuilderDecklist
+                        copyText={saveDecklistText(draft, "builder")}
+                        decklist={draft.decklist}
+                        onChange={(decklist) => setDraft({ ...draft, decklist })}
+                      />
+                    </div>
+                  ) : null}
+                </div>
+                <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-4 py-3 backdrop-blur lg:hidden">
+                  <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+                    <span className="text-sm font-semibold text-content-primary">{totalCards}/60 cards</span>
+                    <Button onClick={() => setMobileDeckOpen(true)} type="button" variant="outline">
+                      View deck
+                    </Button>
+                  </div>
+                </div>
+                <Dialog
+                  footer={
+                    <Button onClick={() => setMobileDeckOpen(false)} type="button" variant="outline">
+                      Done
+                    </Button>
+                  }
+                  onOpenChange={setMobileDeckOpen}
+                  open={mobileDeckOpen}
+                  size="lg"
+                  title="Decklist"
+                >
                   <BuilderDecklist
                     copyText={saveDecklistText(draft, "builder")}
                     decklist={draft.decklist}
                     onChange={(decklist) => setDraft({ ...draft, decklist })}
                   />
-                </div>
-                <div className="space-y-6">
-                  <BuilderSearchPanel
-                    draftDecklist={draft.decklist}
-                    onAdd={handleAdd}
-                    onDisabled={() => {
-                      if (effectiveMode === "builder") {
-                        setDraft((prev) => ({ ...prev, pasteText: serializeDecklist(prev.decklist) }));
-                        setEditorIntent("paste");
-                      }
-                      setSearchDisabled(true);
-                    }}
-                  />
-                  {builderNotice !== null ? (
-                    <Callout title="Couldn't add that card" variant="caution">
-                      {builderNotice}
-                    </Callout>
-                  ) : null}
-                  <div className="flex justify-end">
-                    <Button onClick={() => setPasteOpen(true)} type="button" variant="outline">
-                      Paste TCG Live list
-                    </Button>
-                  </div>
-                </div>
-              </div>
+                </Dialog>
+              </>
             ) : (
               <>
                 {pasteNotice !== null ? (
