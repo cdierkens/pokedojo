@@ -46,7 +46,7 @@ const VID2 = {
   videoId: "vid2",
 };
 
-/** A work unit is now a chunk of videos, written in one batched append. */
+/** Legacy multi-video work unit shape, kept for already-queued tasks. */
 function batchUnit(...videos: readonly Record<string, unknown>[]) {
   return {
     id: "pl1:0",
@@ -98,9 +98,9 @@ describe("youtube-vod-source", () => {
         source.discover({ lastRun: null, params: {} }),
       );
 
-      // ONE unit per chunk of videos, not per video — a chunk writes in a single
-      // batched append instead of one write per video.
+      // One unit per matching video, identified by the video id.
       expect(units).toHaveLength(1);
+      expect(units[0].id).toBe("vid1");
       expect(units[0].metadata).toMatchObject({
         playlistId: config.playlistIds[0],
         videos: [
@@ -112,20 +112,32 @@ describe("youtube-vod-source", () => {
       });
     });
 
-    it("skips chunks already recorded in the watermark", async () => {
+    const videoItem = (videoId: string, title = "Player A vs Player B - Pokémon TCG Finals") => ({
+      channelId: "UC123",
+      channelTitle: "Play! Pokémon",
+      description: "",
+      publishedAt: "2026-05-16T12:00:00Z",
+      thumbnailUrl: "",
+      title,
+      videoId,
+    });
+
+    const completedRunWith = (processedIds: string[]) => ({
+      completedAt: new Date(),
+      errors: [],
+      id: "run-1",
+      itemsFailed: 0,
+      itemsProcessed: processedIds.length,
+      source: "youtube-vods",
+      startedAt: new Date(),
+      status: "completed" as const,
+      watermark: { processedIds, syncedAt: "2026-05-15T00:00:00Z" },
+    });
+
+    it("skips videos already recorded in the watermark", async () => {
       vi.mocked(mockYouTube.getPlaylistItems).mockReturnValue(
         Effect.succeed({
-          items: [
-            {
-              channelId: "UC123",
-              channelTitle: "Play! Pokémon",
-              description: "",
-              publishedAt: "2026-05-16T12:00:00Z",
-              thumbnailUrl: "",
-              title: "Pokémon TCG Finals",
-              videoId: "vid1",
-            },
-          ],
+          items: [videoItem("vid1")],
           nextPageToken: null,
           totalResults: 1,
         }),
@@ -138,23 +150,88 @@ describe("youtube-vod-source", () => {
         youtube: mockYouTube,
       });
 
-      const lastRun = {
-        completedAt: new Date(),
-        errors: [],
-        id: "run-1",
-        itemsFailed: 0,
-        itemsProcessed: 1,
-        source: "youtube-vods",
-        startedAt: new Date(),
-        status: "completed" as const,
-        watermark: { processedIds: [`${config.playlistIds[0]}:0`], syncedAt: "2026-05-15T00:00:00Z" },
-      };
-
       const units = await Effect.runPromise(
-        source.discover({ lastRun, params: {} }),
+        source.discover({ lastRun: completedRunWith(["vid1"]), params: {} }),
       );
 
-      expect(units).toHaveLength(0);
+      expect(units).toEqual([]);
+    });
+
+    it("discovers a new upload after a completed run while skipping older videos", async () => {
+      vi.mocked(mockYouTube.getPlaylistItems).mockReturnValue(
+        Effect.succeed({
+          items: [videoItem("vid-new"), videoItem("vid-old")],
+          nextPageToken: null,
+          totalResults: 2,
+        }),
+      );
+
+      const source = makeYouTubeVodSource({
+        bqIngest: mockBq,
+        config,
+        transcript: mockTranscript,
+        youtube: mockYouTube,
+      });
+
+      const units = await Effect.runPromise(
+        source.discover({ lastRun: completedRunWith(["vid-old"]), params: {} }),
+      );
+
+      expect(units.map((unit) => unit.id)).toEqual(["vid-new"]);
+      expect(units[0].metadata).toMatchObject({
+        videos: [expect.objectContaining({ videoId: "vid-new" })],
+      });
+    });
+
+    it("ignores legacy chunk ids in the watermark and discovers current videos", async () => {
+      vi.mocked(mockYouTube.getPlaylistItems).mockReturnValue(
+        Effect.succeed({
+          items: [videoItem("vid1"), videoItem("vid2")],
+          nextPageToken: null,
+          totalResults: 2,
+        }),
+      );
+
+      const source = makeYouTubeVodSource({
+        bqIngest: mockBq,
+        config: { ...config, playlistIds: ["pl1"] },
+        transcript: mockTranscript,
+        youtube: mockYouTube,
+      });
+
+      const units = await Effect.runPromise(
+        source.discover({ lastRun: completedRunWith(["pl1:0", "pl1:25"]), params: {} }),
+      );
+
+      expect(units.map((unit) => unit.id)).toEqual(["vid1", "vid2"]);
+      for (const unit of units) {
+        expect(unit.metadata).toMatchObject({
+          videos: [expect.objectContaining({ videoId: unit.id })],
+        });
+      }
+    });
+
+    it("collapses duplicate video ids across playlists to one unit", async () => {
+      vi.mocked(mockYouTube.getPlaylistItems).mockReturnValue(
+        Effect.succeed({
+          items: [videoItem("vid1")],
+          nextPageToken: null,
+          totalResults: 1,
+        }),
+      );
+
+      const source = makeYouTubeVodSource({
+        bqIngest: mockBq,
+        config: { ...config, playlistIds: ["pl-a", "pl-b"] },
+        transcript: mockTranscript,
+        youtube: mockYouTube,
+      });
+
+      const units = await Effect.runPromise(
+        source.discover({ lastRun: null, params: {} }),
+      );
+
+      expect(units.map((unit) => unit.id)).toEqual(["vid1"]);
     });
   });
 
@@ -272,7 +349,7 @@ describe("youtube-vod-source", () => {
       expect(row.row_id).toBe("youtube:vod:vid1");
     });
 
-    it("writes a whole chunk of videos in ONE batched appendItems call", async () => {
+    it("writes a legacy multi-video unit in ONE batched appendItems call", async () => {
       vi.mocked(mockYouTube.getVideoDetails).mockReturnValue(
         Effect.succeed([
           {

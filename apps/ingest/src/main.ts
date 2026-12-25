@@ -170,7 +170,8 @@ const SourceRegistryLayer = Layer.unwrapEffect(
         bqIngest: withDisplayName(bqIngest, "YouTube"),
         config: {
           playlistIds: [
-            "PL1ZXmduPrAdk4aMFw0JTOtry_ahbq8ZUR",
+            "PL1ZXmduPrAdk4aMFw0JTOtry_ahbq8ZUR", // 2026 Season
+            "PLKlaP0LE8p6Q", // 2027 Season
           ],
           tournaments: [],
         },

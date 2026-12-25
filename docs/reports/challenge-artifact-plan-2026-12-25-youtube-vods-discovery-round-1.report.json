@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "9faebc9bc566fc8ea04b29aafce61781eaf9d7d3",
+  "subject": "docs/plans/2026-12-25-youtube-vods-discovery.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Ticket #588 (open, labels bug/ready-for-agent/priority:P2/area:ingest) cites the same two causes and outcome: no youtube-vods output since 2026-10-02, only the 2026 playlist configured, positional chunk ids in the watermark, and the 2027 playlist with current uploads. Plan Ticket, Scope and non-goals, Decisions, Slices, and Repo facts cover every ticket done criterion: add PLKlaP0LE8p6Q while keeping PL1ZXmduPrAdk4aMFw0JTOtry_ahbq8ZUR (Slice 1, lines 110, 118), per-video unit id (Slice 1), watermark or migration decision (one-time reprocess, lines 46, 57, 67, 82), health policy update (Slice 2, lines 48, 63, 68, 127), new-upload/duplicate tests (Slice 1 acceptance lines 113-118), and lint/typecheck/test. Non-goals preserve unrelated zero-output sources, BQ schema, row_id, and alert policy. Ticket Manual QA is not restated in plan verification but is a post-deploy check, recorded below as an open question rather than a dropped done criterion."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "Chosen approach at lines 50-59 is per-video unit identity plus adding the 2027 playlist and reusing DAILY_WEEKLY_OUTPUT. Tradeoffs are explicit: loss of 25-item detail and append batching at observed low volume, one-time transcript refetch and temporary duplicate raw rows, static playlist list maintenance, and a 14-day event-gap alert. Grounded in verified code: apps/ingest/src/sources/youtube-vod-source.ts:138-183 emits chunk units with id `${playlistId}:${i}`, :191-281 does work with getVideoDetails, transcript, and appendItems, :260 uses row_id youtube:vod:<videoId>; packages/ingest-framework/src/watermarked-source.ts:121-164 accumulates succeeded ids into up to 1000 processedIds and filters discovered ids; apps/ingest/src/main.ts:169-179 configures only PL1ZXmduPrAdk4aMFw0JTOtry_ahbq8ZUR with tournaments []. Rejected alternatives at lines 80-84 match those constraints."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "pass",
+      "evidence": "Material citations resolve. Verified in worktree at HEAD 29947c49: main.ts:169-179 config; youtube-vod-source.ts:45-50 title filters, VOD_BATCH_SIZE=25, concurrency; :138-183 discovery filters and chunk units; :191-281 work with batched details/transcript and one append; :260 stable row_id (cited range 191-295 extends past file end 281, but the described behavior is fully inside 191-281). watermarked-source.ts:109-164 matches createWatermarkedSource. api-client.ts getPlaylistItems uses maxResults 50 and resourceId.videoId. packages/types/src/ingest-status.ts:26-30 defines DAILY_WEEKLY_OUTPUT and line 59 maps youtube-vods to DAILY_REQUIRED. packages/logic/src/ingest-health.ts:24-27,35-36,81-82 matches 14-day weekly output threshold and 15 recent runs; ingest-health.test.ts:118-145 covers generic weekly thresholds. db test at :118-127 uses youtube-vods only as a sample running-run source. Live claims match ticket #588 (ops status, 58 rows max 2026-10-02, watermark ids :0 and :25, 21 matching 2027 videos, T7uVLd9k5yM); playlist URLs PLKlaP0LE8p6Q and PL1ZXmduPrAdk4aMFw0JTOtry_ahbq8ZUR resolve to the 2027 and 2026 Pokemon Championships playlists. Both cited playlists are public. Baseline rerun this round: ingest youtube-vod-source.test.ts 6/6 pass and logic ingest-health.test.ts 7/7 pass."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Lines 63-76 separate human-settled choices (add 2027 while keeping 2026, per-video unit id accepting lost batching, one-time re-ingest instead of Firestore watermark seeding, DAILY_WEEKLY_OUTPUT over quiet or daily-required) from agent-recorded routine choices (plain videoId as unit id, keep metadata.videos arrays for legacy queued units, reuse createWatermarkedSource/filters/YouTubeApiClient/TranscriptService/appendItems/row_id/DAILY_WEEKLY_OUTPUT, no glossary or ADR). No decision contradicts ticket #588 or ADR 0011. Rejected alternatives at lines 80-84 align with the accepted decisions."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "Product, scope, behavior, and reversal choices are attributed to the human at lines 63-68 and repeated in rejected alternatives lines 82-83; no open branch is silently assumed and Open questions is None. Ticket comments contain no transcript of that grilling, so the attribution itself is not independently verifiable from the repo and is recorded as an assumption rather than a contradiction."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "pass",
+      "evidence": "Behavior and systems model lines 44-48 plus Slice 1/2 behavior sections cover discovery per playlist/page with 5-page/50-item limits and unchanged TCG/VS/on-topic filters, one unit per matching video, within-batch and cross-playlist dedupe by dedupeUnits, previous-watermark skip, new uploads after a completed run, failed units not watermarked and retried, legacy queued chunk units still processed through metadata.videos, playlist API errors as DiscoverError, work errors as WorkError, stable row_id append semantics and daily compaction, and weekly health thresholds (3 zero runs healthy, 14 zero runs or output older than 14 days zero-output, failed/running runs excluded). Edges are concrete and match watermarked-source.ts and ingest-health.ts."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Two vertical slices each deliver observable behavior: Slice 1 restores discovery across both playlists with per-video identity and updates tests; Slice 2 switches youtube-vods to the weekly output health window and adds classification tests. Each has Value, Scope, Behavior and failure paths, Acceptance criteria, Verification, Docs updates, Depends on, and Rollback or stop. Slice 2 depends on Slice 1 for a coherent deploy; neither is a horizontal layer and both are independently verifiable by targeted tests plus config assertions."
+    },
+    {
+      "id": "plan-verification",
+      "status": "pass",
+      "evidence": "Slice 1 names the existing vitest file, a config grep, and typecheck; its acceptance tests cover one matching video, watermarked skip, a newly added video after a completed run, duplicate ids across pages/playlists, single-video work with stable row_id, and both playlist ids in main.ts. Slice 2 names ingest-health tests and full lint/typecheck/test; acceptance tests cover 3 zero runs healthy, 14 zero runs or last output older than 14 days zero-output, and regression of existing classification/status tests. Baseline commands were rerun this round and match the plan (6 and 7 passing tests)."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "Risks and stop points lines 138-144 cover the one-time reprocess transcript refetch and temporary duplicate rows with identity verification and retry-budget stop, the accepted 14-day event-gap alert, low-volume API/append cost with a reconsider batch stop, static playlist drift, and inert legacy chunk ids with a do-not-edit-Firestore rule. Each slice has explicit rollback: revert Slice 1 commit with no schema/data migration and old chunk ids preserved; revert Slice 2 mapping to DAILY_REQUIRED with no data impact. Stop conditions are concrete."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Slice 1 docs updates name the source header comment and plan/spec docs; Slice 2 says no doc beyond plan/spec because docs/specs/2026-12-21-source-health-accuracy.md defines shared thresholds generically. Verified the spec exists and the code matches its shared classifySourceHealth contract. Plan records why no new domain term or ADR is needed (ADR 0011 append-only/stable identity already covers row identity; CONTEXT.md and docs/agents/domain.md carry existing ingest concepts). No accepted doc is contradicted."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "## Planning lenses at lines 99-103 selects the data lens with explicit trigger paths (youtube-vod-source.ts, main.ts, raw_items writes, watermark persistence, source health config). Reused pieces cite paths and purpose: createWatermarkedSource/dedupeUnits at packages/ingest-framework/src/watermarked-source.ts, BigQueryIngest.appendItems in apps/ingest/src/bigquery/ingest.ts, YouTubeApiClient getPlaylistItems/getVideoDetails and TranscriptService, DAILY_WEEKLY_OUTPUT and classifySourceOutput, and existing test seams. All cited paths resolve. Missing shared pieces is None; the plan proposes no new shared primitive, schema, store, contract, or helper."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "docs/plans/2026-12-25-youtube-vods-discovery.md is a new untracked dated plan with frontmatter title, status: draft, date: 2026-12-25, matching the write-plan contract for an unapproved plan. No earlier dated plan for this ticket exists and no earlier record was rewritten. Worktree branch is fix/youtube-vods at HEAD 29947c49, matching ticket #588's Worktree section and reviewed head. No existing challenge-artifact-plan-2026-12-25-youtube-vods-discovery round report exists, so this is round 1."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The human-settled decisions recorded at plan lines 63-68 were actually confirmed with the human before writing; the plan attributes them to the human and ticket #588 comments contain no transcript.",
+      "impact": "low",
+      "validation": "Link the grilling replies or ticket comment where the four product decisions were confirmed."
+    },
+    {
+      "text": "Live operational evidence (ops status, BigQuery row counts, Firestore watermark, and matching-video counts) was not independently queried in this check; the plan's numbers match ticket #588's evidence and the two playlist ids resolve to the expected 2026 and 2027 Pokemon Championships playlists.",
+      "impact": "low",
+      "validation": "Run the read-only ops/BigQuery checks against production before release if the current numbers matter."
+    },
+    {
+      "text": "Ticket #588's Manual QA steps (trigger youtube-vods, confirm 2027 VODs land, confirm a second run writes zero rows, check ops status) are post-deploy checks not repeated in plan verification.",
+      "impact": "low",
+      "validation": "Carry the three manual QA checks into the release or post-deploy verification stage."
+    }
+  ],
+  "openQuestions": [
+    "Will the ticket's Manual QA trigger and second-run zero-row check be performed at release or post-deploy time?",
+    "Did the human confirm the four recorded product decisions before the plan was written?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Tested this round against ticket #588, the plan, ADR 0011, docs/specs/2026-12-21-source-health-accuracy.md, and worktree code: apps/ingest/src/main.ts, sources/youtube-vod-source.ts and its tests, packages/ingest-framework/src/watermarked-source.ts, packages/types/src/ingest-status.ts, packages/logic/src/ingest-health.ts and its tests, packages/db/src/queries/ingest-status-firestore.test.ts, apps/ingest/src/youtube/api-client.ts, and apps/ingest/src/bigquery/ingest.ts. Fresh commands: both cited vitest files pass (6 and 7 tests); both playlist URLs resolve; HEAD is 29947c49 matching the ticket reviewed head. No checklist finding remains. Open low-impact items: human confirmation is not recorded in the repo and the ticket's Manual QA steps are deferred. Missing audits: none material. What would raise confidence: a ticket comment recording the four human decisions and confirmation of when Manual QA runs.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 89,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 0,
+    "challenge.audits_missing": 0
+  }
+}

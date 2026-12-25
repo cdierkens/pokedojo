@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "9faebc9bc566fc8ea04b29aafce61781eaf9d7d3",
+  "subject": "docs/specs/2026-12-25-youtube-vods-discovery.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Revised spec docs/specs/2026-12-25-youtube-vods-discovery.md traces the approved active plan docs/plans/2026-12-25-youtube-vods-discovery.md and ticket #588: per-video discoverItems units with id = video id and metadata { playlistId, videos: [video] } (lines 25-29, 58-62), work unchanged and legacy multi-video compatible (lines 29, 103-106), add PLKlaP0LE8p6Q alongside PL1ZXmduPrAdk4aMFw0JTOtry_ahbq8ZUR in apps/ingest/src/main.ts:172-174 (line 33), switch youtube-vods from DAILY_REQUIRED to DAILY_WEEKLY_OUTPUT at packages/types/src/ingest-status.ts:59 (lines 35-37), source tests cases 1-9 and logic test case 10 (lines 39-47, 67-116), verification commands matching plan Slice 1/2 verification (lines 120-129), docs and header comment (lines 131-135), and rollback/stop points matching plan risks (lines 137-140; plan lines 122, 136, 138-145). Every plan slice, done criterion, and ticket #588 constraint item is covered: add 2027 while keeping 2026, per-video unit identity, watermark/migration decision recorded as accepted one-time reprocess with no Firestore edit, health policy update, new-upload/existing-playlist/duplicate tests, lint/typecheck/test, and ticket Manual QA (line 129)."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No product, scope, or behavior decision is invented or silently reversed. The spec applies the plan Decisions at lines 63-76: plain video id unit identity, one-video metadata arrays, legacy work compatibility, reuse of DAILY_WEEKLY_OUTPUT, one-time reprocess plus ADR 0011 dedupe/compaction instead of a Firestore watermark edit, and no schema, row_id, filter, API client, transcript, or infra change (lines 17, 49-66). Open gaps is None (line 144)."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "All production touchpoints resolve at HEAD 29947c49, and round-1 F3 stale ranges are fixed: youtube-vod-source.ts module header lines 1-10, VOD_BATCH_SIZE and comment lines 47-48, discoverItems at lines 134-186 with playlistVideos at 139 and chunk loop at 176-182, work at lines 191-280 with readBatchVideos at 112-117 and row_id at 260 (all match the 281-line file); main.ts playlistIds lines 172-174 and tournaments: [] line 175; packages/types/src/ingest-status.ts DAILY_WEEKLY_OUTPUT lines 26-30 and youtube-vods DAILY_REQUIRED line 59; packages/logic/src/ingest-health.test.ts has one existing classifySourceHealth test at lines 167-185; apps/ingest/src/sources/youtube-vod-source.test.ts has 2 discovery tests (lines 62, 115) and 4 work tests (lines 162, 227, 275, 338). All cited unchanged paths exist and are untouched: packages/ingest-framework/src/watermarked-source.ts, apps/ingest/src/youtube/, apps/ingest/src/bigquery/, apps/ingest/src/scripts/test-youtube-e2e.ts (config shape { playlistIds, tournaments }), infra/ingest-monitoring.ts, infra/ingest.ts."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Shapes are concrete and match code. YouTubeVodConfig stays { playlistIds: readonly string[]; tournaments: readonly TournamentRef[] } (youtube-vod-source.ts:36-41). Emitted WorkUnit id is item.videoId and metadata carries playlistId plus a videos array with the five BatchVideo fields (source lines 54-60, 161-167); readBatchVideos still accepts legacy multi-video units (lines 112-117). Watermark stays { processedIds, syncedAt } with failed ids excluded and 1000-id cap (watermarked-source.ts:121-164); legacy chunk ids are inert strings. Raw row shape and row_id youtube:vod:${videoId} are unchanged (source lines 234-266). Health config stays { cadence, outputCadence, outputPolicy }; DAILY_WEEKLY_OUTPUT resolves to daily/weekly/required (ingest-status.ts:12-30) and thresholds are 14 zero runs (ceil(14 days / 1 day)) or output older than 14 days (ingest-health.ts:35-36, 81-82). No storage, schema, route, UI, or external API contract change."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Round-1 F1 and F2 are fixed. Case 4 now overrides the source config with playlistIds: [\"pl1\"] to match watermark ids pl1:0/pl1:25 (line 87), so pre-change source emits pl1:0 which is filtered and returns [], while post-change emits vid1/vid2; the legacy-chunk regression is non-vacuous. Line 69 scopes the fail-before rule to changed/new cases 1-5 and 10, labels cases 6-9 as existing work regression guards that must stay green (matching existing work tests at youtube-vod-source.test.ts:162, 227, 275, 338), and line 42 lists only cases 3-5 as additions plus the case 8 rename. Cases 1-5 each fail before implementation against the current chunk-id discovery: case 1 asserts id vid1 vs ${playlistId}:0; case 2 with watermark vid1 emits UUFctpiB_Ber2lkTDOWCgMjg:0 so units length is 1 not 0; case 3 leaves a one-unit chunk of both videos instead of [vid-new]; case 4 returns [] due to pl1:0 filter; case 5 emits pl-a:0 and pl-b:0 as two units against dedupeUnits in watermarked-source.ts:83-92, 156. Case 10 assertions match ingest-health.ts: 3 zero runs healthy with consecutiveZeroRuns 3 (threshold 14), 13 healthy, 14 zero-output with consecutiveZeroRuns 14 and health healthy for a recent completed lastRun; it fails pre-change because DAILY_REQUIRED threshold is ceil(3/1)=3. Case 11 rg check covers both playlist ids. Expected counts 9 (5 discovery + 4 work) and 8 (7 existing + 1 new) match current verified baseline counts."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "All commands use existing repo scripts and paths and were rerun this round at HEAD 29947c49: pnpm --filter @pokedojo/ingest exec vitest run src/sources/youtube-vod-source.test.ts passes 6/6 (baseline, expected 9 after implementation); pnpm --filter @pokedojo/logic exec vitest run src/ingest-health.test.ts passes 7/7 (expected 8 after implementation); pnpm --filter @pokedojo/ingest-framework exec vitest run src/watermarked-source.test.ts passes 13/13 and package name @pokedojo/ingest-framework resolves; rg pattern is valid and matches the two playback ids; pnpm lint/typecheck/test are repo root scripts; post-deploy manual QA matches ticket #588 Manual QA items and the plan's ops status claims. No command is invented and expected outcomes follow from named test changes."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Docs section (lines 131-135) names the source module header comment update, adding this dated spec while keeping the plan, and recording spec/check/approval on ticket #588. No generated files, docs/INDEX.md entries, ADRs, glossary terms, or infrastructure docs are required: plan line 76 says no new term or ADR because ADR 0011 and existing glossary cover the change, and docs/INDEX.md does not index docs/specs files. Rollback and stop points (lines 137-140) match plan lines 122, 136, 138-144: normal revert, no migration, legacy chunk ids remain inert, stable BigQuery row ids dedupe/compact, and explicit stop conditions for legacy unit failures, missing 2027 config, other source health expectations, and unexpected live volume."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Mechanical scope stays inside plan Slices 1-2: discoverItems per-video emission and removal of VOD_BATCH_SIZE/chunk loop, one playlist id addition in main.ts, one health config mapping in ingest-status.ts, named source/logic tests, and the source header comment. Unchanged files and shapes (lines 48-66) preserve filters, API client, transcript service, BigQuery append-only writer/schema/row_id, watermark schema, infra, and other zero-output sources. Rollback and stop points are explicit and reversible with no migration or production Firestore edit."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps is None (line 144). No hidden product or scope decision remains: accepted one-time reprocess, inert legacy watermark ids, 14-day event-gap alert, and deferred tournament config are recorded in plan/spec. Round-1 mechanical issues F1-F3 are resolved in the revised spec; no new hidden gap found. Residual unverified items are low-impact assumptions (live production evidence and post-implementation test counts), not planning gaps."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "docs/specs/2026-12-25-youtube-vods-discovery.md is a new untracked dated spec with frontmatter title, status: draft, date: 2026-12-25, appropriate before human approval; the plan remains status: active and no dated record was rewritten. Round-1 report docs/reports/challenge-artifact-spec-2026-12-25-youtube-vods-discovery-round-1.report.json is unchanged, and this check writes round 2. Worktree branch fix/youtube-vods at HEAD 29947c49 matches ticket #588 reviewed head."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Live production evidence in ticket #588 and the plan (ops status, 58 BigQuery rows with max ingested_at 2026-10-02, Firestore watermark processedIds :0 and :25, 21 matching 2027 videos including T7uVLd9k5yM, and the human approvals recorded in the plan/ticket) was not independently re-queried this round; round-1 plan and spec checks verified the playlist ids resolve and the evidence matches the ticket.",
+      "impact": "low",
+      "validation": "Run read-only ops status, BigQuery, and Firestore checks before release if current production numbers matter."
+    },
+    {
+      "text": "Ticket #588 Manual QA steps (trigger youtube-vods, confirm 2027 VODs land, second run writes zero rows, ops status output state) are post-deploy checks repeated in the spec verification list, not automated unit verification.",
+      "impact": "low",
+      "validation": "Perform the ticket Manual QA after deploy or in the release verification stage."
+    },
+    {
+      "text": "Expected post-implementation test counts 9 for youtube-vod-source.test.ts and 8 for ingest-health.test.ts are derived from verified baseline counts 6 and 7 plus the specified replacements/additions; the new tests were not executed because implementation is not written.",
+      "impact": "low",
+      "validation": "Run the two named vitest commands after implementation and confirm 9/9 and 8/8 pass."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context round-2 challenge read the revised spec, approved active plan, plan round-1 report, spec round-1 report, ticket #588 via gh, and repo code/tests at HEAD 29947c49: apps/ingest/src/sources/youtube-vod-source.ts and its test, apps/ingest/src/main.ts:169-179, apps/ingest/src/scripts/test-youtube-e2e.ts, packages/ingest-framework/src/watermarked-source.ts and its test, packages/types/src/ingest-status.ts, packages/logic/src/ingest-health.ts and its test, docs/INDEX.md spec indexing, and existence of the cited youtube/bigquery/infra files. Fresh reruns confirmed 6/6 ingest source tests, 7/7 logic health tests, and 13/13 framework watermark tests pass. All round-1 findings F1 (case 4 config override), F2 (fail-before scoped to cases 1-5 and 10, cases 6-9 labeled regression guards, case 8 rename only), and F3 (header lines 1-10, work lines 191-280) are fixed. No new supported finding remains. Risks: production evidence and human approvals were not re-queried; post-implementation test counts are predicted. Missing audits: none required for a spec challenge; implementation TDD and post-deploy manual QA remain downstream. What would raise confidence: execute the implementation and run the named verification commands plus ticket Manual QA.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 91,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0
+  }
+}
