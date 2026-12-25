@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "1aa6fc774718d5ac0b8d2e3845184be3aceecf7f34f82df346d0f14bdc6a7c77",
+  "subject": "docs/specs/2026-12-25-zero-output-sources.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-prerequisites",
+      "status": "pass",
+      "evidence": "Approved plan docs/plans/2026-12-25-zero-output-sources.md is status active with human approval recorded on ticket #594; plan challenge round 3 passed at confidence 88 with no findings, and no blocking open questions remain."
+    },
+    {
+      "id": "plan-checker",
+      "status": "pass",
+      "evidence": "Latest plan report docs/reports/challenge-artifact-plan-2026-12-25-zero-output-sources-round-3.report.json: pass/proceed, confidence 88, zero findings, no missing audits."
+    },
+    {
+      "id": "repo-grounding",
+      "status": "pass",
+      "evidence": "Spec verified against worktree HEAD fd231270: Limitless decklist source/test/workflow metadata, RSS source/test, main.ts client/layer wiring, ingest-status config, status/db/zero-output/ingest-health scripts tests, showcase catalog/render tests, infra twitter job, and current-state docs. Baseline targeted tests reported passing 20/20 ingest sources, 76/76 ingest-framework, 10/10 db status, 23/23 scripts, 5/5 web demo, 2/2 showcase render."
+    },
+    {
+      "id": "code-touchpoints",
+      "status": "pass",
+      "evidence": "Spec names exact files, functions, imports, dependencies, metadata fields, unit-id formulas, helper queries, test files, and doc lines for all three slices, including the backfill local script and showcase render test."
+    },
+    {
+      "id": "test-cases",
+      "status": "pass",
+      "evidence": "Spec lists numbered exact tests 1-16 plus 4a covering helper query params/errors, existing-id filtering, legacy watermark behavior, tournament_id preservation, fail-closed lookups, RSS new-item filtering and 25-item chunking with mixed existing items, health policy thresholds, catalog/render updates, and exact assertion outcomes."
+    },
+    {
+      "id": "verification-commands",
+      "status": "pass",
+      "evidence": "Exact repo filtered vitest commands, pnpm lint/typecheck/test, and post-deploy production QA commands for Cloud Scheduler paused state, 16 tracked status sources, RSS zero re-ingest, Limitless backfill counts, and second dispatch zero output."
+    },
+    {
+      "id": "no-design-decisions",
+      "status": "pass",
+      "evidence": "Spec applies approved plan decisions without adding product/scope/behavior decisions: injected existing-identity lookups, limit 100000, fail-closed DiscoverError, hashed Limitless unit ids with tournament_id metadata fallback, RSS new-item chunking, health policy changes, Twitter pause/untrack, and post-deploy backfill QA."
+    }
+  ],
+  "findings": [
+    {
+      "id": "S1-F1",
+      "severity": "high",
+      "summary": "Spec initially omitted planned production Limitless backfill and post-deploy QA; fixed by adding post-deploy QA commands and expected outcomes for scheduler, status, RSS zero re-ingest, and Limitless backfill counts.",
+      "evidence": "Round 1 report docs/reports/challenge-artifact-spec-2026-12-25-zero-output-sources-round-1.report.json; spec Verification commands updated; round 2 pass."
+    },
+    {
+      "id": "S1-F2",
+      "severity": "medium",
+      "summary": "Spec missed showcase-render.test.tsx fixture using removed twitter tracked source; fixed by adding the fixture update and test command.",
+      "evidence": "Round 1 report; spec Code touchpoints and test case 16 updated; round 2 pass."
+    },
+    {
+      "id": "S1-F3",
+      "severity": "medium",
+      "summary": "Spec did not rewrite the old Limitless watermark test that expected tournament-id ids to suppress all units; fixed by adding test case 4a for inert legacy ids and hashed watermark filtering.",
+      "evidence": "Round 1 report; spec test case 4a added; round 2 pass."
+    },
+    {
+      "id": "S1-F4",
+      "severity": "medium",
+      "summary": "RSS chunking tests would not fail before implementation unless existing items were mixed into fixtures; fixed by specifying 25 new + 1 existing and 26 new + 1 existing scenarios.",
+      "evidence": "Round 1 report; spec test case 11 updated; round 2 pass."
+    },
+    {
+      "id": "S1-F5",
+      "severity": "low",
+      "summary": "Showcase Twitter catalog citation was stale; corrected to lines 111-117.",
+      "evidence": "Round 1 report; spec Code touchpoints updated; round 2 pass."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Production triage counts (346 missing decklists, 559 RSS identities, at least 10 Limitless tournaments) are point-in-time from 2026-12-25 and may differ slightly at deploy time.",
+      "impact": "low",
+      "validation": "Post-deploy QA compares live decklink counts and BigQuery rows before/after and requires second dispatch zero output."
+    },
+    {
+      "text": "Test case 3 fixture should use a listing containing tournament 550 (single-tournament listing or assert against the 550 unit) so assertions remain exact.",
+      "impact": "low",
+      "validation": "Implementation test fixture in limitless-decklist-source.test.ts."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context spec challenge round 2 passed all 10 spec checklist ids at confidence 88 with zero findings and no missing audits after fixing round-1 findings. What would raise confidence: spec approval, implementation, and running local plus post-deploy verification.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Spec approval gate: spec remains draft until explicit human approval"
+    ]
+  },
+  "metrics": {
+    "spec.test_cases": 17,
+    "spec.touchpoints": 11,
+    "spec.confidence": 88,
+    "spec.audits_missing": 0,
+    "spec.gaps": 0
+  }
+}

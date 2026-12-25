@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-plan",
+  "skillVersion": "f01ac33af5cfe72a81d690ad05d0b1dcc56ed3485a5f5558c29d5f22728a9ac3",
+  "subject": "docs/plans/2026-12-25-zero-output-sources.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "ticket-prerequisites",
+      "status": "pass",
+      "evidence": "Ticket #594 created from 2026-12-25 triage, assigned to @me, on Main project board with bug, area:ingest, ready-for-agent, priority:P2, Size M, Status In progress. Body has problem, intended outcome, done criteria, and Worktree record for branch fix/zero-output-sources at .worktrees/fix-zero-output-sources based on fd231270."
+    },
+    {
+      "id": "repo-research",
+      "status": "pass",
+      "evidence": "Read and verified Limitless decklist discovery/work/readTournamentMetadata, backfill-limitless-variants-local script, RSS discovery/work, youtube-vod existing identity helper pattern, BigQuery reader/raw-items, main.ts client wiring, ingest-status health config, status tests, showcase catalog and test, infra scheduler jobs, data-sources and ingest-architecture docs. Production triage queries and live Limitless counts recorded in the plan."
+    },
+    {
+      "id": "frontier-resolved",
+      "status": "pass",
+      "evidence": "Human settled one PR, Twitter pause + untrack, post-deploy Limitless backfill, health policies, and retention of DAILY_WEEKLY_OUTPUT including its 14-run/14-day threshold. Routine reversible choices recorded in Decisions: Source-local identity lookup helpers, Limitless unit id hash plus tournament_id metadata, RSS new-item chunking, and test fixture updates."
+    },
+    {
+      "id": "plan-structure",
+      "status": "pass",
+      "evidence": "Plan has frontmatter, Ticket, Scope and non-goals, Behavior and systems model, Approach and tradeoffs, Decisions, Rejected alternatives, Repo facts, Planning lenses, three vertical slices, Risks and stop points, and Open questions None."
+    },
+    {
+      "id": "approach-tradeoffs",
+      "status": "pass",
+      "evidence": "Chosen approach filters discovery against latest raw_items identities through injected lookups, preserves batching and row identity, and updates health/Twitter state. Tradeoffs cover BigQuery lookup cost/limits, unit id migration with metadata fallback, RSS feed fetch unchanged, and paused Twitter retaining code. Alternatives rejected with reasons."
+    },
+    {
+      "id": "glossary-adr-writes",
+      "status": "pass",
+      "evidence": "No new glossary term or ADR required; ADR 0011 already governs raw_items identity and append-only semantics. No glossary or ADR edits made."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Production triage counts from 2026-12-25 were gathered from BigQuery, live Limitless pages, and RSS feeds before planning; the challenge checker did not re-query them.",
+      "impact": "low",
+      "validation": "Post-deploy Limitless backfill and RSS zero-output verification confirm current behavior."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context challenge rounds 1 and 2 found issues that were fixed; round 3 passed all 12 plan checks at confidence 88 with no findings and no missing audits. Implementation verification commands remain to run after spec approval.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Plan approved by human on 2026-12-25; plan status active and next stage write-spec."
+    ]
+  },
+  "metrics": {
+    "plan.slices": 3,
+    "plan.questions": 5,
+    "plan.rounds": 2,
+    "plan.confidence": 88,
+    "plan.audits_missing": 0,
+    "plan.glossary_terms": 0,
+    "plan.adrs_written": 0
+  }
+}

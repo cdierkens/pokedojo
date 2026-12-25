@@ -1,0 +1,149 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "ea94b2ad03cc9678b76403ebc9b36090a04a2036",
+  "subject": "docs/plans/2026-12-25-zero-output-sources.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Ticket #594 problem, intended outcome, and done criteria map to the plan: Limitless decklist discovery compares live deck ids against existing BigQuery `limitless`/`deck_list` identities and writes only new decks; RSS discovery compares feed items against existing `rss` identities and batches only new items; health policies update to `DAILY_WEEKLY_OUTPUT` for `limitless-tournaments` and `DAILY_QUIET` for `pokegym-articles`; Twitter is paused in infra and removed from tracked health sources; production backfill is included. Plan Ticket section branch `fix/zero-output-sources` and path `.worktrees/fix-zero-output-sources` match issue #594's Worktree section. The rss-feeds defect is explicitly part of #594. No ticket requirement is dropped or broadened."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "Chosen approach at plan lines 74-91 compares discovery candidates against latest BigQuery `raw_items` identities through injected lookups mirroring the approved YouTube VOD fix (`loadExistingYouTubeVodIds` at youtube-vod-source.ts:71-90), keeps batched work paths, and fails closed. Tradeoffs are concrete (bounded BQ identity reads, changed Limitless unit ids, unchanged feed fetches, Twitter infra pause). Rejected alternatives cover per-decklist units, dashboard pause only, per-item RSS units, and watermark rewriting with reasons. Approach is grounded in reader.ts, raw-items.ts, main.ts, watermarked-source.ts, and ingest-status.ts, though the Limitless unit-id tradeoff omits its row-metadata consequence recorded as R1-F1."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "fail",
+      "evidence": "Several material behavior and caller claims are missing or incomplete. Plan line 110 records that the Limitless source emits `id: tournament.id` and metadata without `tournament_id`, and line 57 claims work() is unchanged, but does not record that `readTournamentMetadata` returns `id: unit.id` (limitless-decklist-source.ts:358-380, specifically line 374) and work() writes `metadata.tournament_id: tournament.id` (line 244). Plan slices omit the existing caller `apps/ingest/src/scripts/backfill-limitless-variants-local.ts:40`, which constructs `makeLimitlessDecklistSource({ bqIngest })` and is included by apps/ingest/tsconfig.json (`include: [\"src/**/*\"]`). Plan lines 122-123 list Twitter/required-fixture tests but omit `apps/web/app/features/showcase/demo-artifacts.test.ts:9-23`, which asserts exactly 17 tracked catalog entries. Planning lenses line 129 and Repo facts line 115 place `RawItemsSlice` in `apps/ingest/src/bigquery/reader.ts`, while it is defined and exported in `apps/ingest/src/bigquery/raw-items.ts:25` and only imported by reader.ts:7. Repo fact line 114 cites youtube-vod-source.ts:61-80 for the helper's DiscoverError mapping, which is at lines 80-90. Other facts verified: 14 tests in limitless-decklist-source.test.ts including unit id assertion [\"550\",\"548\"] at line 146; 5 tests in rss-feeds-source.test.ts; ingest-status.ts 17 keys including the three cited entries; status.ts KNOWN_SOURCES at line 53; infra/ingest.ts twitter job 874-895 with no paused field and reddit paused:false at line 736; demo-artifacts.ts catalog twitter tracked:true at lines 114-121; status.test.ts and ingest-status-firestore.test.ts assert length 17 and use twitter/pokegym fixtures."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "fail",
+      "evidence": "Agent-recorded decision at plan line 104 says 'Compute Limitless batch unit ids from tournament id plus a short SHA-256 of sorted new deck ids; keep work() and row_id unchanged.' That decision contradicts current behavior that consumes unit.id as the tournament id: `readTournamentMetadata` sets `id: unit.id` (limitless-decklist-source.ts:374) and work() writes `tournament_id: tournament.id` into deckData (line 244), plus the error path and fallback tournament_url use it. The decision and plan non-goal at line 41 therefore are not consistent unless work()/metadata are changed or the id is preserved separately. This is recorded as R1-F1. The human-settled decisions at lines 96-99 are recorded and otherwise coherent."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "Product and scope decisions are attributed to the human at plan lines 96-99: one PR, Twitter infra pause plus untrack, production backfill, and weekly output/quiet health policies. Routine reversible choices are recorded as agent decisions at lines 101-106. No open branch is silently assumed and Open questions is None. Ticket #594 and repo history contain no record of these human confirmations, so attribution is recorded as an assumption, not a finding."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "fail",
+      "evidence": "Limitless behavior at plan lines 52-57 and Slice 1 lines 137-139 omits the path that turns a new hash-derived unit id into persisted row metadata. With unit id `550:<hash>`, work() currently derives `tournament_id` from `unit.id` (limitless-decklist-source.ts:244,374), so every late-added or backfilled decklist row gets `metadata.tournament_id` `550:<hash>` instead of `550`; discovery metadata (lines 183-190) has no tournament_id field and the plan adds none. This violates the stated non-goal of unchanged work() row shapes and the acceptance claim of stable metadata. Separately, the dependency-injection change for `makeLimitlessDecklistSource` has no path for the existing local backfill script caller, which will fail typecheck and whose discover-with-empty-watermark purpose is altered by identity filtering. RSS paths, lookup failure fail-closed paths, partial work failure, legacy units, and watermark inertness are otherwise covered. Recorded as R1-F1 and R1-F2."
+    },
+    {
+      "id": "plan-slices",
+      "status": "fail",
+      "evidence": "Slices are vertical and observable and ordering is valid (all three independent). However Slice 1 scope at plan lines 137-139 lists adding the dependency, filtering players, emitting the new unit id, wiring main.ts, and updating source tests, but omits preserving tournament_id in emitted unit metadata / readTournamentMetadata and omits updating the existing backfill script caller. Its acceptance criterion 'work remains one append per tournament and preserves stable row_id/metadata' cannot be satisfied by the listed scope because a hash-derived unit id changes metadata.tournament_id. Slice 3 scope/acceptance omits updating the showcase catalog test that asserts 17 tracked sources. Recorded as R1-F1, R1-F2, and R1-F3."
+    },
+    {
+      "id": "plan-verification",
+      "status": "fail",
+      "evidence": "Slice 1 acceptance tests filter behavior, unit id shape, no-new-decks, lookup failure, and helper query/error mapping, but no test exercises a discovery-derived hash unit id through work() and asserts row.metadata.tournament_id stays the plain tournament id. Existing work tests use legacy `tournamentUnit()` with id \"550\" (limitless-decklist-source.test.ts:289-301), so the R1-F1 regression would pass all listed tests. The listed `pnpm typecheck` will fail on the unupdated `backfill-limitless-variants-local.ts` caller unless Slice 1 scope adds it (R1-F2). Slice 3 assertions cover status tests and catalog flag but not updating `demo-artifacts.test.ts` tracked count, which root `pnpm test` would fail (R1-F3). Slice 2 verification and failure tests are concrete. Recorded as R1-F1 through R1-F3."
+    },
+    {
+      "id": "plan-risk",
+      "status": "fail",
+      "evidence": "Risks at plan lines 167-176 cover BQ lookup limits, identity coverage, first-deploy RSS behavior, partial work failure, Twitter deploy verification, dashboard test fixtures, and backfill timing. They omit the concrete risk that changing Limitless unit ids silently changes `metadata.tournament_id` in new rows and propagates to downstream consumers that read `meta.tournament_id` (archetype-profiler pass-filter-weight.ts:41,147), or that the local variant-backfill script breaks. Rollback sections are otherwise adequate; reverting Slice 1/2/3 independently has no schema or data migration and Slice 3 notes Pulumi unpause behavior. Recorded as R1-F1 and R1-F2."
+    },
+    {
+      "id": "plan-docs",
+      "status": "fail",
+      "evidence": "Slice 3 Docs updates at line 163 only mentions comments/descriptions near the Twitter source and infra job if needed. `docs/agents/data-sources.md:94` is a current-state Registered Sources table that lists `twitter` status as `ENABLED`; after pausing the scheduler and untracking Twitter that doc contradicts the deployed state. Plan docs updates do not name it. No glossary term or ADR is needed (ADR 0011 governs raw_items identity). Recorded as R1-F4."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "fail",
+      "evidence": "Planning lenses at plan lines 126-130 selects the data lens with triggers and records Missing shared pieces None with a reason (different slices/where/limit per source, follow existing source-local helper pattern), and reused pieces are cited for readLatestRawItems, BigQueryClient in main.ts, createWatermarkedSource/dedupeUnits, hashUnitId, DAILY_WEEKLY_OUTPUT/DAILY_QUIET, and infra paused field. However the lens list at line 129 says `readLatestRawItems and RawItemsSlice in apps/ingest/src/bigquery/reader.ts`; RawItemsSlice is defined in apps/ingest/src/bigquery/raw-items.ts:25 and only imported by reader.ts:7 (repeated at Repo facts line 115). Also Repo fact line 114 cites youtube-vod-source.ts:61-80 for the helper including DiscoverError mapping, while the function spans lines 71-90 and mapError is at 82-89. This is a low traceability mismatch, not a missing shared piece. Recorded as R1-F5."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "docs/plans/2026-12-25-zero-output-sources.md is a new untracked plan with frontmatter title, status: draft, date: 2026-12-25, matching write-plan's required draft status before approval. No earlier dated plan for this ticket was rewritten; `git status --short` shows only the new plan untracked. No prior challenge-artifact-plan-2026-12-25-zero-output-sources report exists, so this is round 1."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1-F1",
+      "severity": "high",
+      "summary": "Location: plan Behavior and systems model line 55 and 57, Decisions line 104, Repo facts line 110, Slice 1 lines 137-139. Trigger: Slice 1 changes a Limitless work unit id from `550` to `550:<16 hex>` while `work()` is declared unchanged; `readTournamentMetadata` returns `id: unit.id` (apps/ingest/src/sources/limitless-decklist-source.ts:374) and `work()` writes `tournament_id: tournament.id` into deckData (line 244), and discovery metadata (lines 181-191) carries no tournament_id. Consequence: every late-added or backfilled decklist row gets `metadata.tournament_id` equal to `550:<hash>` instead of `550`, breaking the plan's non-goal of unchanged row shapes and acceptance claim of stable metadata; downstream consumers reading `meta.tournament_id` (for example archetype-profiler pass-filter-weight.ts:41,147) receive corrupted tournament ids for exactly the new rows this fix exists to ingest. Missing evidence: no plan step adds tournament_id to unit metadata or adjusts readTournamentMetadata, and no test covers a hash-derived unit id through work(). Fix direction: emit `tournament_id: tournament.id` in unit metadata, make `readTournamentMetadata` prefer `metadata.tournament_id` and fall back to `unit.id` for legacy units, keep row_id/source_item_id unchanged, and add a Slice 1 acceptance/verification test that runs discover-derived unit id `550:<hash>` through work() and asserts row.metadata.tournament_id === \"550\".",
+      "evidence": "docs/plans/2026-12-25-zero-output-sources.md:41,55,57,104,110,137-139; apps/ingest/src/sources/limitless-decklist-source.ts:181-191,244,358-380; apps/ingest/src/transform/archetype-profiler/pass-filter-weight.ts:41,147; apps/ingest/src/sources/limitless-decklist-source.test.ts:289-301.",
+      "location": "docs/plans/2026-12-25-zero-output-sources.md: Behavior and systems model (Limitless decklists), Decisions, Repo facts, Slice 1"
+    },
+    {
+      "id": "R1-F2",
+      "severity": "medium",
+      "summary": "Location: plan Behavior and systems model line 53, Scope line 32, Slice 1 lines 137-143. Trigger: plan makes `existingDeckIds` a required dependency of `makeLimitlessDecklistSource`, but the existing caller `apps/ingest/src/scripts/backfill-limitless-variants-local.ts:40` calls `makeLimitlessDecklistSource({ bqIngest })` and is inside `apps/ingest/tsconfig.json` include `src/**/*`. Consequence: `pnpm typecheck` fails until this caller is updated, and simply injecting the real lookup changes the script's documented purpose (discover with empty watermark and reprocess the 3-month window) because the new filter skips every decklist already in BigQuery. The plan's slices, acceptance criteria, and repo facts do not mention the script. Fix direction: add the backfill script to Slice 1 scope and verification, either passing a lookup that yields an empty existing-id set for full-window variant backfill (plus wiring BigQueryClient if needed) or retiring/guarding the script explicitly, and record the decision in Decisions or Risks.",
+      "evidence": "docs/plans/2026-12-25-zero-output-sources.md:32,53,108-125,137-143; apps/ingest/src/scripts/backfill-limitless-variants-local.ts:1-40,63-75; apps/ingest/tsconfig.json include src/**/*; earlier YouTube plan explicitly updated apps/ingest/src/scripts/test-youtube-e2e.ts for the same dependency change.",
+      "location": "docs/plans/2026-12-25-zero-output-sources.md: Slice 1 Scope and Verification; Repo facts"
+    },
+    {
+      "id": "R1-F3",
+      "severity": "low",
+      "summary": "Location: plan Repo facts lines 122-123 and Slice 3 lines 156-163. Trigger: Slice 3 sets the Twitter showcase catalog entry `tracked: false` and removes Twitter from `INGEST_SOURCE_HEALTH_CONFIG`, but `apps/web/app/features/showcase/demo-artifacts.test.ts:9-23` asserts the catalog has exactly 17 tracked entries equal to `TRACKED_SOURCES`; after the change there are 16 tracked catalog entries. Consequence: root `pnpm test` fails in Slice 3 unless this test is updated; plan repo facts and Slice 3 acceptance list only status/db/scripts/zero-output/health fixtures and omit this web test. Fix direction: cite demo-artifacts.test.ts in Repo facts and add it to Slice 3 scope/acceptance and docs updates as needed, updating the expectation to 18 catalog entries with 16 tracked entries excluding twitter while retaining the untracked catalog entry.",
+      "evidence": "docs/plans/2026-12-25-zero-output-sources.md:71,122-123,156-163; apps/web/app/features/showcase/demo-artifacts.test.ts:9-23; apps/web/app/features/showcase/demo-artifacts.ts:114-121; packages/types/src/ingest-status.ts:42-67.",
+      "location": "docs/plans/2026-12-25-zero-output-sources.md: Repo facts lines 122-123; Slice 3 Scope and Acceptance criteria"
+    },
+    {
+      "id": "R1-F4",
+      "severity": "low",
+      "summary": "Location: plan Slice 3 Docs updates line 163. Trigger: after pausing `pokedojo-twitter-daily` and untracking Twitter, `docs/agents/data-sources.md:94` still lists `twitter` with status `ENABLED` in the current-state Registered Sources table. Consequence: current-state docs contradict the deployed paused/untracked state and the plan's docs update line does not name this file. Fix direction: add `docs/agents/data-sources.md` to Slice 3 Docs updates and change the Twitter row status to reflect paused/untracked (and keep source implementation noted as retained for a future account).",
+      "evidence": "docs/plans/2026-12-25-zero-output-sources.md:69-71,159-163; docs/agents/data-sources.md:82-100 (twitter at line 94).",
+      "location": "docs/plans/2026-12-25-zero-output-sources.md: Slice 3 Docs updates"
+    },
+    {
+      "id": "R1-F5",
+      "severity": "low",
+      "summary": "Location: plan Planning lenses line 129 and Repo facts lines 114-115. Trigger: the plan cites `RawItemsSlice` in `apps/ingest/src/bigquery/reader.ts` and the `loadExistingYouTubeVodIds` pattern at `youtube-vod-source.ts:61-80` for slice, mapping, and DiscoverError mapping. Consequence: implementation or spec readers looking at the cited locations miss that `RawItemsSlice` is defined in `apps/ingest/src/bigquery/raw-items.ts:25` and that the helper's map/mapError span lines 80-90 of youtube-vod-source.ts; the reuse evidence does not fully resolve to the cited facts. Fix direction: correct the citations to raw-items.ts:25-37 and youtube-vod-source.ts:71-90 (or 61-90).",
+      "evidence": "docs/plans/2026-12-25-zero-output-sources.md:114-115,129; apps/ingest/src/bigquery/raw-items.ts:25-37; apps/ingest/src/bigquery/reader.ts:7,15-38; apps/ingest/src/sources/youtube-vod-source.ts:71-90.",
+      "location": "docs/plans/2026-12-25-zero-output-sources.md: Planning lenses line 129; Repo facts lines 114-115"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The four human decisions recorded at plan lines 96-99 (one PR, Twitter pause/untrack, production backfill, health policies) were actually confirmed by the human; ticket #594 and repo history contain no transcript of them.",
+      "impact": "medium",
+      "validation": "Record the decisions and plan approval on ticket #594 at the plan gate."
+    },
+    {
+      "text": "Production triage evidence was not re-queried in this check: BQ latest rows limitless/deck_list 48,677 total with ~3,500 official across 13 tournaments, rss 23 article + 536 podcast, twitter 1,377 rows with last ingest 2026-10-29, and live Limitless counts exceeding stored counts by 346 across tournaments 578-587.",
+      "impact": "low",
+      "validation": "Run the read-only BigQuery/ops checks from the plan before deploy and backfill if current counts matter."
+    },
+    {
+      "text": "Target vitest suites and full lint/typecheck/test were not executed in this check; test files, assertions, package scripts, and tsconfig includes were verified statically.",
+      "impact": "low",
+      "validation": "After revising the plan, implementation must pass Slice verification commands including full pnpm lint, pnpm typecheck, and pnpm test."
+    },
+    {
+      "text": "Whether the local variant-backfill script `backfill-limitless-variants-local.ts` is still used operationally was not determined from repo or ticket history; it remains typechecked source and therefore still gates typecheck.",
+      "impact": "medium",
+      "validation": "Confirm intended status of the script when adding the required existingDeckIds dependency."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "high",
+    "basis": "Fresh-context check read the plan, ticket #594, prior approved YouTube VOD plan and challenge reports, plan references, and repo files (limitless-decklist-source.ts and tests, rss-feeds-source.ts and tests, youtube-vod-source.ts, bigquery/reader.ts and raw-items.ts, ingest-status.ts, ingest-health.ts, status.ts and tests, ingest-status-firestore.test.ts, scripts status tests, main.ts, backfill-limitless-variants-local.ts, infra/ingest.ts, demo-artifacts.ts and test, docs/agents/data-sources.md). No prior challenge report exists for this artifact key, so round 1. Risks left open: unverified human decision attribution, unqueried live production counts, unexecuted test/typecheck suite, and undetermined operational status of the variant-backfill script. Missing audits: none material beyond those unqueried production counts; full lint/typecheck/test was not rerun. What would raise confidence: fix R1-F1 by carrying tournament_id in unit metadata with a work() regression test, add the backfill script caller to Slice 1 scope, update the web catalog test and data-sources doc, correct reuse citations, then run a fresh challenge round and the full verification suite.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Verdict is revise with one high finding (R1-F1: changing Limitless unit id corrupts metadata.tournament_id in new decklist rows) and one medium finding (R1-F2: required dependency breaks the existing backfill script caller and changes its behavior), plus three low findings.",
+      "The producer needs to revise the plan and run a fresh challenge round before the plan approval gate."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 58,
+    "challenge.findings_total": 5,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0
+  }
+}
