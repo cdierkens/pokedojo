@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "docs/specs/2026-12-25-deck-builder-search.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "The spec traces all five approved plan slices and decisions: Function-mode removal from builder UI/dialog/API/db while keeping the deterministic Function filter and /toolbelt/card-search (lines 21-24, 29-109); normalized strict matching plus strict-first near fallback with thresholds, ranking, and did-you-mean (lines 31-45, 81-91); 10-row default with offset paging and captured submitted snapshot (lines 84, 89, 126-146); Combobox primitive, name-only index route, client session cache, and normalized suggestions (lines 47-51, 100-104, 111-114, 148-176, 130-133); bucketed privacy-safe builder-search and builder-card-add analytics (lines 116-121, 131-134, 146). Plan/report files exist and are approved active (docs/plans/2026-12-25-deck-builder-search.md lines 1-5; write-plan report pass; challenge round 3 pass at 90), ticket #587 is OPEN with title feat(web): streamline deck builder search, and the spec records the line 128 and line 149 reversals. The one dropped plan detail is a verification measurement, counted under spec-verification (F4); no scope is dropped."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, scope, or behavior decision is introduced beyond the approved plan. Name-only suggestions that fill and immediately search (lines 132, 141), no printing add from suggestions, strict-first zero-fallback matching, thresholds (short exact, 4-5 distance 1, 6+ distance 2), top-3 didYouMean, offset paging size 10 with submitted snapshot, /api/card-search Cards-only mode rejection, loader-only /api/card-names from the cached Standard pool with session cache, Combobox on react-aria-components, and bucket labels/events all match plan lines 53-92, 129-145, and 193-270. Mechanical tie-breakers (normalized then original name sorting, concrete helper module splits, exact copy strings drawn from plan wording) are routine implementation detail. The findings below are missing mechanical constraints/tests, not new product decisions."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "fail",
+      "evidence": "Existing paths, exports, and shapes were checked against the worktree: normalize/literal-search/names helpers, types.ts/index.ts, card-builder-search.ts (deps/live layers, pool includeBasicEnergy true, limit fallback), api.card-search.ts schema/guard/branches, BuilderFilterDialog/BuilderSearchPanel/BuilderResultList, deck route handleAdd, packages/ui index and react-aria-components ^1.17.0 dependency, StandardCardPool TTL cache, facet-params/facet-chips, analytics track, docs/INDEX.md:62 and Technical Specs table, docs/agents/ui-guidelines.md primitive inventory, test files, and scripts. Fail on F1: the Combobox touchpoint (lines 172-174) specifies react-aria-components ComboBox but omits bypassing its default internal collection filter, which re-filters the caller's already-normalized options with a raw inputValue substring check and hides punctuation-folded suggestions. Fail on F2: the BuilderSearchPanel touchpoint (lines 131-134) omits isLoadingMore reset in runSearch, pending state on the inline Show-more Retry, and whether Show more applies the builder response guard, leaving concrete state/error wiring ambiguous."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Data and interface shapes are concrete and verified against current code: CardBuilderQuery standalone fields (facets?, limit?, offset?, ruleset, text?), CardBuilderSearchResponse extending untouched CardFunctionSearchResponse with matchKind and didYouMean, CardBuilderSearchDeps without functionSearch, CardSearchApiResponse/CardNamesApiResponse envelopes, bucket/outcome/match/track function signatures, ComboboxOption/ComboboxProps, normalize/token/name-index signatures, and CardNames route success/error unions. Existing types (FacetSpec, Ruleset, CardFunctionResult, AddPrintingOutcome, CardPrintingInfo) resolve to current exports; set-string wire encoding via facetsToParams/parseFacetParams stays intact. Minor naming slip (FUNCTIONS/FUNCTION_OPTIONS on line 109; only FUNCTION_OPTIONS exists in apps/web/app/features/card-search/facet-chips.ts) does not change code behavior because the spec also states the literal Function toggle is kept."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Nineteen numbered tests cover most paths with fail-before framing: normalization parity, strict matching parity/exact boost, near helper thresholds/didYouMean cap, name index/suggest ordering/min/cap, db strict-vs-near and facet gating, db default-10/offset/derivePrintingIdentity call count, db layer/dependency removal, route validation/envelope/guard/malformed/disabled, /api/card-names flag/pool/dedupe, client cache/concurrency/failure clearing, Combobox keyboard/loading/empty/token tests, panel single-mode/link/paging/snapshot/reset/near UI/autocomplete, analytics attempts/privacy/buckets/add helper, and E2E name/search mocks plus paging/autocomplete. Fail on test gaps tied to F1/F2/F3: (1) no test drives punctuation-folded suggestions through the Combobox/panel (test 4 only tests pure helper; test 16 types 'ultra', where RAC default contains filtering passes); (2) test 15 does not cover malformed Show-more body, disabled envelope during Show more, inline Retry pending/disabled state, or isLoadingMore reset when a new submit supersedes an in-flight page; (3) no test asserts near-result ordering by distance ascending then comparePrintingResults tie-breaker, so a wrong near sort still passes."
+    },
+    {
+      "id": "spec-verification",
+      "status": "fail",
+      "evidence": "All named commands exist and match scripts/package names: @pokedojo/logic, @pokedojo/db, @pokedojo/ui test; @pokedojo/ui build-storybook (storybook build); web test and test:e2e (playwright test); scripts/with-firebase-emulators.sh; workshop project and tests/e2e/workshop.spec.ts exist in apps/web/playwright.config.*; root lint/typecheck/test exist in package.json; all six specific web test paths are real or scheduled additions. Fail on F4: the approved plan requires measuring the /api/card-names payload size in a route test fixture (docs/plans/2026-12-25-deck-builder-search.md line 254), but the spec verification (lines 302-318) only mandates the card-search limit=10 versus limit=25 byte comparison (line 316) and test 9 (line 290) only says 'fixture payload is compact (names strings only)' without a byte measurement or recorded result."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Docs updates match plan and repo structure: new spec records reversals of plan lines 128 and 149 without editing dated plans/specs (lines 15, 322); docs/INDEX.md:62 is the Deck Workshop feature row and the Technical Specs table supports the requested 2026-12-25 Implemented Lab row (docs/INDEX.md:128-153); docs/agents/ui-guidelines.md primitive inventory table exists at lines 34-53 and is updated for Combobox (line 324); no generated files, schemas, migrations, seed data, Pulumi, release notes, ADR, or GLOSSARY changes (line 325). Rollback and stop points (lines 327-330) are actionable and include the shared CardFunctionSearch isolation and sensitive analytics payload boundaries."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "No smuggled work: the spec stays within the builder search panel, filter dialog, builder types/logic helpers, CardBuilderSearch db service, /api/card-search and new /api/card-names routes, Combobox primitive, analytics helper with deck-route add event, tests/mocks, and docs. /toolbelt/card-search, CardFunctionSearch/CardFunctionQuery/CardFunctionSearchResponse, stored drafts/decks/versions, and addPrinting/save behavior are explicitly left untouched (lines 21, 74, 145-146, 278). No rate limiting, name rollup, LLM typo correction, per-keystroke endpoint, set/number suggestions, schema migration, or new package dependency is included. Findings F1-F4 are completeness/test defects inside this scope, not extra work."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps says None (lines 332-334), which is correct for product, scope, and behavior decisions: the approved plan settles all four human decisions and the routine choices (paging, mode rejection, thresholds, buckets, primitive, docs). Findings F1-F4 are mechanical implementation/test/verification omissions that can be fixed directly from the existing plan and repo, not hidden product gaps that need routing back to planning."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter is title: Streamline deck builder search (code-change spec), status: draft, date: 2026-12-25 (lines 1-5). Git status on branch feat/587-deck-builder-search at origin/main 29947c49 shows the spec as the only new docs/specs file and prior dated specs/plans unchanged; worktree is clean of implementation edits. No prior challenge report exists for key 2026-12-25-deck-builder-search under docs/reports, and the round-1 report path did not exist before writing, so this is round 1."
+    }
+  ],
+  "findings": [
+    {
+      "id": "S1-F1",
+      "severity": "medium",
+      "summary": "The Combobox contract omits bypassing react-aria-components' default internal collection filter, which will hide normalized punctuation-folded suggestions. Location: docs/specs/2026-12-25-deck-builder-search.md lines 133, 172-174, 292-297. Trigger: BuilderSearchPanel passes options already ranked by suggestCardNames using normalizeCardSearchText, then RAC ComboBox filters that passed collection again against raw inputValue with useFilter({sensitivity:'base'}) contains. For a punctuation-normalized query such as 'professors research' or 'farfetchd', suggestCardNames returns 'Professor's Research' / 'Farfetch'd', but RAC contains returns false (length/slice comparison treats apostrophes and hyphens as punctuation, not removed), so the options vanish from the listbox. Consequence: the approved behavior 'normalized suggestion filter, case/accent/punctuation-insensitive' fails for apostrophe/hyphen card names in the real UI even though helper tests pass; implementer must discover and add an unstated prop or custom collection. Fix direction: specify in the Combobox touchpoint that RAC's internal filtering is disabled/pass-through (for example defaultFilter={() => true}), so every option supplied in options renders; add a Combobox test with value='farfetchd' and option 'Farfetch'd' asserting the option is present, and a BuilderSearchPanel test typing a punctuation-folded query asserting the suggestion appears.",
+      "evidence": "Spec lines 133, 172-174, 292-297; installed react-aria-components 1.17.0 dist/private/ComboBox.js line 107 sets defaultFilter: props.defaultFilter || contains, and react-aria@3.48.0 dist/private/i18n/useFilter.mjs contains compares same-length slices with collator sensitivity base. Node check with the same collator: contains(\"Professor's Research\",'professors research') false, contains(\"Farfetch'd\",'farfetchd') false, contains('Ultra Ball','ultra-ball') false; helper test 4 and panel test 16 (query 'ultra') do not exercise this path.",
+      "location": "docs/specs/2026-12-25-deck-builder-search.md:133,172-174,292-297"
+    },
+    {
+      "id": "S1-F2",
+      "severity": "medium",
+      "summary": "Show more error/race state is under-specified and untested: runSearch does not reset isLoadingMore, the inline page-error Retry has no pending/disabled state, and the spec never says Show more responses apply the builder response guard. Location: docs/specs/2026-12-25-deck-builder-search.md lines 131-134, 139, 296. Trigger: (a) a Show-more page fetch is in flight and the user edits and explicitly submits a new search or selects a suggestion (input and Filters remain enabled during Show more); runSearch aborts and resets results/offset/load-more error but not isLoadingMore, and an implementation that ignores stale settlement by request id can leave the next Show more button stuck isLoading/disabled. (b) A Show-more response is malformed or an ok:false envelope other than disabled; the spec says only 'on success append' / 'on failure set loadMoreError' without requiring the same guard validation specified for runSearch, so implementer must choose whether malformed payloads become failure or append garbage. (c) Clicking the inline page-error Retry starts a second request while that Button has no isLoading/disabled prop and loadMoreError is not stated to clear, allowing repeated clicks/duplicate requests and violating the repo rule that every async button shows pending state. Consequence: paging races/errors can double-fetch, stick loading state, or mishandle malformed pages, and test 15 passes without covering them. Fix direction: state that Show more and its Retry use the same response guard/envelope handling as runSearch; reset isLoadingMore (and abort/settle handling) at runSearch start and on stale settlement; give the inline Retry isLoading={isLoadingMore} or disabled while loading and clear loadMoreError when retry starts/succeeds; add test 15 assertions for malformed body, disabled envelope during Show more, inline Retry pending state, and new-submit-during-page-fetch resetting loading.",
+      "evidence": "Spec lines 131-134 list reset fields as results/offset/load-more error only and describe the guard only inside runSearch; line 134 gives isLoading only to the top Show more Button; test 15 line 296 covers failed page Retry and stale append but not malformed envelope/disabled/pending/reset. Plan line 277 stops on Show more duplicates/stale append/failed reset; AGENTS.md and docs/agents/ui-guidelines.md require pending state on async buttons.",
+      "location": "docs/specs/2026-12-25-deck-builder-search.md:131-134,139,296"
+    },
+    {
+      "id": "S1-F3",
+      "severity": "low",
+      "summary": "No test asserts near-match result ordering by distance then existing printing tie-breakers. Location: docs/specs/2026-12-25-deck-builder-search.md lines 88, 286, 295. Trigger: implementer sorts near pairs by printing order before distance, or sorts by distance but omits comparePrintingResults with exact flags false. Test 3 only calls nearLiteralMatchDistance/didYouMeanNames (pure helper values); test 5 asserts intended rows/matchKind/didYouMean and facet exclusion but no multi-result order; all named tests can pass with wrong near ordering. Consequence: approved plan ranking rule (plan lines 69, 144, 275) is unverified and wrong-order near results can ship. Fix direction: extend test 5 (or test 3) with at least one card at distance 1 and one at distance 2 plus two tied-distance cards with different setReleaseDate/regulationMark; assert exact ordered cardIds proving distance ascending first and comparePrintingResults tie-break within equal distance.",
+      "evidence": "Spec line 88 defines sort by distance ascending then comparePrintingResults; test 5 line 286 has no ordering assertion; test 3 line 284 exercises helper scoring only. Plan lines 69 and 275 require near ranking by total distance then printing tie-breakers and say thresholds and ranking must be covered by pure tests before UI wiring.",
+      "location": "docs/specs/2026-12-25-deck-builder-search.md:88,286,295"
+    },
+    {
+      "id": "S1-F4",
+      "severity": "low",
+      "summary": "The plan-required /api/card-names payload size measurement is missing from the spec verification and route test. Location: docs/specs/2026-12-25-deck-builder-search.md lines 290, 302-318. Trigger: implementer follows the verification section; it requires recording the card-search limit=10 versus limit=25 byte comparison (line 316) but never measures or records the compact name-index response size, while test 9 only asserts names strings are present ('fixture payload is compact'). Consequence: approved plan verification requirement (plan line 254) is dropped and there is no recorded evidence the names-only index stays compact. Fix direction: add a verification outcome and test 9 assertion that measures JSON byte size of the /api/card-names route fixture (names-only payload) and records it alongside the existing payload comparison, or explicitly state the equivalent compactness assertion/measurement.",
+      "evidence": "Plan docs/plans/2026-12-25-deck-builder-search.md line 254 requires measuring /api/card-names payload size in a route test fixture; spec line 290 says only 'fixture payload is compact (names strings only)' and lines 302-318 contain no names-index size measurement, only card-search byte comparison at line 316.",
+      "location": "docs/specs/2026-12-25-deck-builder-search.md:290,302-318"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The spec baseline (11 package typecheck/test runs; web 86 files/748 tests, logic 91/673, db 38/331, types 15/121) was accepted as recorded rather than re-run during this spec check; repo sources and package scripts were verified by reading files, git status/log, ticket metadata, and installed react-aria-components code.",
+      "impact": "low",
+      "validation": "Run the spec verification commands after implementation on the worktree; rerun the baseline only if environment drift is suspected."
+    },
+    {
+      "text": "The ticket #587 text update described in plan line 19 is taken as already applied; gh issue view 587 confirmed the ticket is OPEN with the expected title. No ticket edit or worktree implementation change was made by this check.",
+      "impact": "low",
+      "validation": "If ticket text still differs from the name-only/no-mode decisions, update it per plan line 19 before implementation; this does not change the spec's scope."
+    },
+    {
+      "text": "The spec and prior plan/report files are untracked inputs in the worktree; the round-1 report path was verified absent before writing and no artifact, code, docs, or tracker state was edited.",
+      "impact": "low",
+      "validation": "Commit the discovery, plan, spec, and reports together per repo workflow after spec approval; never overwrite earlier rounds."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context check read the full spec and approved plan, plan write report and challenge round 3 report, discovery context, ticket metadata, and current repo code/tests/docs/scripts. Confirmed most touchpoints and test cases resolve exactly; verified the installed react-aria-components ComboBox default filter behavior that causes F1, the Show more state/guard omissions behind F2, the missing plan-required /api/card-names payload measurement behind F4, and the near-ranking test gap behind F3. Remaining uncertainty: no unit/typecheck/lint/Storybook/Playwright commands were run because this is a spec-stage check; the RAC ComboBox behavior was verified from installed source and a node collator check rather than an implemented component. Missing audits: none material for a spec gate beyond running the mandated verification commands and recording both payload measurements after implementation. What would raise confidence: fixing F1-F4 in the spec (explicit defaultFilter bypass, Show more guard/reset/pending contract and tests, near ordering assertion, names payload measurement) and a fresh challenge round.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "All 10 spec checklist checks were evaluated; 2 medium and 2 low findings remain, with confidence 80 at the default threshold, no missing audits, no not_run checks, no high/critical findings, and this is round 1, not a round cap.",
+      "After fixing S1-F1 through S1-F4, a fresh challenge round should re-check the revised spec before human spec approval and implementation."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 80,
+    "challenge.findings_total": 4,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0
+  }
+}

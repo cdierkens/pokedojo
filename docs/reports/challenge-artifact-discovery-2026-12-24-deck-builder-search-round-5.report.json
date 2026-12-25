@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "940c128cd3158f0dc692289a056ba2c19ad6f0b9",
+  "subject": "docs/discoveries/2026-12-24-deck-builder-search.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "discovery-goal-fit",
+      "status": "pass",
+      "evidence": "The prompt asks for deck-builder discovery on autocomplete, limiting searches, fuzzy matches, and possibly more; Chris's later 2026-12-24 inputs ask for about 10 results, propose removing natural-language semantic search from the builder, and note a likely one-ticket preference. All five ranked candidates map to that goal: remove builder Function mode (1), typo-tolerant literal matching (2), trim default results to about 10 with paging over printing rows (3), compact-index autocomplete (4), and builder search instrumentation (5). Request rate limiting is kept as a documented alternative and open question for /toolbelt/card-search, which is consistent with candidate 1 removing the builder's only LLM path from /api/card-search. Constraints verified on origin/main at 29947c49: Standard-only builder with paste fallback (plan:23-28), Cards zero-LLM vs explicit-submit Function mode (plan:61-66,97-101,149), printing-level rows (plan:144-145), rejected name-level rollup with printing chooser (plan:168), and no unrelated cleanup is ranked."
+    },
+    {
+      "id": "discovery-evidence",
+      "status": "pass",
+      "evidence": "Material claims re-verified this round against origin/main at 29947c49 and local main bc081347. Plan line refs match: 23-28 paste fallback, 61-66 two-mode search, 97-101 ordering/query contract, 128 reused server search to keep one logic owner, 144-145 printing rows, 149 Search modes decision, 168 rejected name-level chooser. card-search-v2 spec:27-31 matches the 59 KB Standard / 410 KB all gzipped deferred client index and notes the 2026-12-23 builder reuses server search. BuilderSearchPanel.tsx:33-50 state/materialized type, 104-129 materialized effect and activeTextFacets, 131-155 submit() with limit=25 at line 140, 170-186 switchMode/retry, 190-217 mode toggle, 209-236 explicit submit form/Input placeholder, 248-280 parsed chips/lock callout/filter dialog, 303-311 empty/ResultCount+BuilderResultList with no paging; BuilderResultList renders every row; BuilderFilterDialog:64-66,163-168,326-333 locked keys, Clear search callout, Function filter; api.card-search.ts:11-18 limit 1..100 default 50, 25-77 flag-only no auth/rate limit and mode=function branch; card-builder-search.ts:48-53,92-98 functionSearch dependency and unique prints/includeBasicEnergy true delegation, 105-145 limit/totalMatching; card-function-search-live.ts:152-183 per-process 1,000-entry parser/embed caches, 186-233 parser/embed path; toolbelt.card-search.tsx:28-108 loader calls CardFunctionSearch (limit 25 at line 56) with no rate limit; feature-flags.server.ts:7 card-search default on; analytics.ts:11-16 track() and git grep 'track(' in builder returns 0; packages/ui/src/index.ts has no combobox/autocomplete primitive; literal-search.ts:62-90 token matching and exact match; literal-search.test.ts:36-53 has no typo cases; card-function.ts:15-40 lists 24 verbs; facet-chips.ts:65 FUNCTION_OPTIONS; tracker token-store.ts:13 120/hour, receive-battle-log.ts:118 consumeRate, receive-response.ts:17-20 429 Retry-After; useAuth.ts:59-108 anonymous-first/session sync, auth.session.ts:8-16 cookie exchange, workshop.server.ts:51-76 guest fallback pre-cookie, WorkspaceGate gates on ready; tests at builder-components.test.tsx:388-401,418,500-525 and E2E mocks at workshop.spec.ts:227,350,439 match. Live read-only Cards-mode GETs on 2026-12-24 reproduced exact figures: limit=10 200, 10,480 bytes, 10 rows, totalMatching 3546 (0.21s); limit=25 200, 27,552 bytes, 25 rows; limit=100 200, 106,104 bytes, 100 rows; q=ultrra%20ball limit=10 200, 79 bytes, 0 rows, totalMatching 0; q=profesor%20research limit=10 200, 79 bytes, 0 rows; q=ultra limit=25 200, 4,123 bytes, 4 rows. gh on 2026-12-24: #125 CLOSED 2026-12-24T18:31:49Z; #582-#586 MERGED with merge commits in origin/main; open PRs #520 draft, #552, #560, #561, #563, #564; 33 open issues including #190, #114, #440, #12, #199, #205, #231, #496, none covering builder search improvements. Prior discovery line 28 records 3,244 legal cards and line 101 records no analytics data. Live endpoint latency was not re-measured beyond warm calls; prior cold 5.27s figure remains point-in-time."
+    },
+    {
+      "id": "discovery-duplicates",
+      "status": "pass",
+      "evidence": "gh on 2026-12-24: #125 is CLOSED and #582-#586 are MERGED; open PRs are #520 (draft), #552, #560, #561, #563, #564; open issue scan (33 open issues) shows #190 card text search infrastructure, #114 Card Search tool, #440 deck-audit functions, and #496 E2E auth follow-up, none covering builder search improvements. Prior discoveries 2026-12-21-next-quality-pass.md (all five selected) and 2026-12-23-next-product-and-reliability.md did not select builder search work. Removing Function mode is recorded as a deliberate reversal of plan:149 shipped in #582, not a duplicate. The deferred client index in card-search-v2 spec:27-31 and plan:128 is recorded as a reversal for candidate 4. Existing caches (CardFunctionSearch parser/embed FIFO 1,000; StandardCardPool TTL), analytics plumbing, request abort/supersede handling, and the missing combobox primitive are listed as existing pieces, not duplicates. CardFunctionSearch unique/includeBasicEnergy options have no production caller other than card-builder-search.ts:95,97."
+    },
+    {
+      "id": "discovery-patterns",
+      "status": "pass",
+      "evidence": "Four comparables are named with URLs, 2026-12-24 access dates, observations, what works, gaps here, do-not-copy, and differentiation; synthesis records table stakes and the gap list. Prior round fetches verified Limitless syntax (unique:cards, type:, text:, set:, number:, regulation:, Advanced Search, / shortcut), Limitless builder, PokemonCard.io deckbuilder/help/forum/card-database (search overlay keyboard labels, Previous/Next pagination, scope confusion thread), RK9 player/help copy, and Scryfall API docs (autocomplete up to 20 names, under 2 characters returns 0, nearest first, spaces/punctuation/capitalization ignored, fuzzy named allows misspellings/partial words, 2 req/s, 1000-char max, 175-card pagination). Dynamic widgets were not operated and the artifact says so. The synthesis correctly notes none of the audited deck builders exposes LLM semantic search inside the editor, supporting moving semantic search to the dedicated Card Search page."
+    },
+    {
+      "id": "discovery-ranking",
+      "status": "pass",
+      "evidence": "All five candidates state outcome, evidence, impact, confidence (marked uncalibrated), effort, risk, reversibility, unknowns, and what would change the ranking, and the explicit order at lines 148-152 cites impact, effort, risk, reversibility, and confidence. Round-4 F1 is fixed: candidate 4 line 132 now says 'If bundle budget is tight, lower it', and ranking line 154 now says 'confirming a maintainable generated Standard index keeps candidate 4 fourth or raises it, while a tight bundle budget lowers it', so the tight-budget trigger consistently lowers candidate 4. Round-3 onboarding trigger remains fixed in both places: candidate 1 line 96 and ranking line 154 say a strong onboarding requirement for in-builder description search lowers/drops candidate 1 because it strengthens keeping Function mode. Re-checked all other triggers for direction: candidate 2 line 108 (autocomplete first shrinks fuzzy; rare zero-result queries lower impact), candidate 3 line 120 (final cap without paging raises it; required Show more paging raises effort and drops it below candidate 4; autocomplete lowers broad-list value), candidate 4 line 132 (hard-to-publish/fresh index favors suggest endpoint; quickest visible improvement favors fuzzy first; tight budget lowers it), candidate 5 line 144 (immediate visible improvements lower it; contested Function/fuzzy/autocomplete decisions raise it), ranking line 154 (telemetry and onboarding drop candidate 1; analytics drop candidate 2; Show more raises candidate 3 effort and drops it below candidate 4; maintainable index keeps/raises candidate 4 and tight budget lowers it; rate-limit ticket stays separate scope). No inverted or contradictory trigger remains."
+    },
+    {
+      "id": "discovery-hidden-cost",
+      "status": "pass",
+      "evidence": "Candidate 1 surfaces plan decision reversal, spec cleanup, Function-mode test deletion, whether /api/card-search drops mode or rejects mode=function, whether builder-only CardFunctionSearch options have other callers (none on origin/main), and the Card Search link navigation hop/dirty-draft prompt plus new-tab question. Candidate 2 covers fuzzy score threshold and in-memory pool scan risk without schema change. Candidate 3 covers default cap plus tests, optional server default change from 50, paging API shape/state reset/loading/error states, and larger on-demand payloads (106 KB at limit 100). Candidate 4 covers index build/publish/freshness, basic Energy inclusion, cache/invalidation, 59 KB gzipped bundle budget, mobile layout, combobox accessibility, and E2E mock updates at workshop.spec.ts:227,350,439. Candidate 5 covers query-text privacy and Umami consent/availability. Rate-limiting /toolbelt/card-search is kept as a separate-ticket alternative with pre-cookie first load (workshop.server.ts:51-76), #496 session-exchange failures, identity/store choices, shared IP concerns, and Pulumi edge changes rather than silently bundling."
+    },
+    {
+      "id": "discovery-alternatives",
+      "status": "pass",
+      "evidence": "Alternatives cover the Limitless-style syntax parser (plan:30-37 non-goal), LLM autocomplete or typo correction, search-on-every-keystroke (rejected on 130-190ms warm and 5.27s cold evidence), rate-limiting/gating /toolbelt/card-search as its own ticket with session-uid identity, pre-cookie and #496 fallback, multi-instance store choices, and Pulumi edge requirement; name-level rollup with printing chooser (plan:168 rejected, needs explicit approval); card-text default search; and separate product work (price/ownership filters, non-Standard pools, language selection, bulk tap-to-add, deck template suggestions). Candidate 1 is explicitly a reversal of plan:149 and candidate 4 a reversal of plan:128 plus the deferred-index spec, both marked as needing explicit approval. No candidate bundles unrelated outcomes; the rate-limit alternative stays out of the ranked candidates and retains open questions."
+    },
+    {
+      "id": "discovery-unknowns",
+      "status": "pass",
+      "evidence": "Assumptions record the assumed focus, the interpretation of removing natural-language search as builder Function mode only while keeping the deterministic Function filter and /toolbelt/card-search, the one-ticket preference as a preference only, baseline drift (origin/main 29947c49 vs local main bc081347), point-in-time live timings and cold-start variance, public-page-only pattern scope, gh-authenticated issue scan, and stale 59 KB index measurement. Open questions cover the meaning of limiting searches, removal scope and link/new-tab behavior, API mode parameter handling, result count and paging, server default, ticket split, index source/suggestion behavior, fuzzy shape/threshold, rate-limit identity/store/limits/Pulumi, and analytics privacy/raw query text. Function-mode removal tradeoffs and missing telemetry are stated as risks and unknowns, not settled facts."
+    },
+    {
+      "id": "discovery-status",
+      "status": "pass",
+      "evidence": "docs/discoveries/2026-12-24-deck-builder-search.md is an untracked dated discovery with valid frontmatter (title, status: draft, date: 2026-12-24). Selection says 'Pending human selection', records Chris's likely one-ticket preference without claiming a selection, and says no ticket has been created. Older dated discovery files remain untouched, no duplicate 2026-12-24 discovery exists, and round-1 through round-4 reports are preserved. docs/reports/challenge-artifact-discovery-2026-12-24-deck-builder-search-round-5.report.json did not exist before writing."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Live pokedojo.pro Cards-mode GETs on 2026-12-24 reproduced empty query limit=10 (200, 10,480 bytes, 10 rows, totalMatching 3546, 0.21s), limit=25 (200, 27,552 bytes, 25 rows, 0.14s), limit=100 (200, 106,104 bytes, 100 rows, 0.18s), q=ultra limit=25 (200, 4,123 bytes, 4 rows, totalMatching 4, 0.12s), q=ultrra%20ball limit=10 (200, 79 bytes, 0 rows, totalMatching 0, 0.13s), and q=profesor%20research limit=10 (200, 79 bytes, 0 rows, 0.13s); the cold 5.27s latency was not re-measured.",
+      "impact": "low",
+      "validation": "Re-run payload, count, and timing checks if production changes before selection."
+    },
+    {
+      "text": "Pattern matching relies on the 2026-12-24 public-page/doc fetches recorded in prior rounds; dynamic widgets were not operated and direct re-fetches of the four comparable pages/docs were not repeated in round 5.",
+      "impact": "low",
+      "validation": "Hands-on browser or live doc checks if a candidate needs parity detail."
+    },
+    {
+      "text": "No production traffic, analytics, or abuse telemetry exists for /api/card-search or /toolbelt/card-search, so actual exposure is inferred from route code and infra; CardFunctionSearch unique prints and includeBasicEnergy query options have no production caller other than the builder Function branch being removed.",
+      "impact": "medium",
+      "validation": "Traffic metrics or monitoring data if candidate 1 or a rate-limit ticket proceeds."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "All nine discovery checklist ids were evaluated against the current artifact, origin/main at 29947c49 (plan, spec, builder components, API route, search services, tests, auth, rate-limit precedent, feature flags), local main bc081347, gh issue/PR state, live Cards-mode payload and typo GETs on 2026-12-24, and prior pattern-matching verification. Round-4 F1 is fixed: the tight-budget trigger in candidate 4 line 132 and ranking line 154 both lower candidate 4, and all other reorder triggers and cross-references were re-checked with no remaining inversion or contradiction. No supported finding remains. Risks left open: live latency figures are point-in-time and the cold call was not re-measured; comparable dynamic widgets were not operated and pattern pages were not re-fetched this round; no production traffic or abuse telemetry exists; the 59 KB index measurement is from 2026-09-18; no required audits are missing. Traffic/telemetry data, a current index measurement, and hands-on comparable checks would raise confidence further.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 5,
+    "challenge.confidence": 91,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}

@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "docs/specs/2026-12-25-deck-builder-search.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "The spec traces all five approved plan slices and decisions: Cards-only builder search with Function mode removed from builder UI/dialog/API/db while keeping the deterministic Function filter and /toolbelt/card-search (lines 21-24, 29-109); normalized strict matching plus bounded strict-first near fallback with thresholds, ranking, and did-you-mean (lines 31-45, 81-91); 10-row default with offset paging and captured submitted snapshot (lines 84, 89, 126-146); Combobox primitive, name-only index route, client session cache, and normalized suggestions (lines 47-51, 100-104, 111-114, 130-133, 148-176); bucketed privacy-safe builder-search and builder-card-add analytics (lines 116-121, 131-134, 146). Plan and report files exist and the plan is active/approved (docs/plans/2026-12-25-deck-builder-search.md lines 1-5; write-plan report pass; challenge round 3 pass at 90); ticket #587 is OPEN with title feat(web): streamline deck builder search and its autocomplete/manual-QA/analytics text now matches the name-only and no-mode decisions. The round-1 dropped plan measurement is now present: test 9 and verification line 316 require recording the /api/card-names byte size and card-search 10-vs-25 byte comparison. No required scope or verification outcome is dropped."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, scope, or behavior decision is introduced beyond the approved plan. Round-2 additions are mechanical: bypassing react-aria-components' default collection filter for already-ranked normalized suggestions (line 172), checking the builder response guard and resetting loading/error state for Show more (lines 131, 134), adding near-result ordering and folded-query tests (lines 286, 292, 297), and measuring the names payload (lines 290, 316). These implement plan lines 53-92, 140-145, 232-236, 254-266. Finding S2-F1 is an internal contradiction inside the Show more retry state/test contract, not a new product decision."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "fail",
+      "evidence": "Existing paths, exports, and shapes were checked against the worktree: normalize/literal-search/names helpers, types.ts/index.ts, card-builder-search.ts deps/live layers and pool options, api.card-search.ts schema/branches, BuilderFilterDialog/BuilderSearchPanel/BuilderResultList, deck route handleAdd, packages/ui index and react-aria-components ^1.17.0 dependency, StandardCardPool TTL cache and StandardCardPoolLive, facet-params/facet-chips, analytics track, docs/INDEX.md:62, docs/agents/ui-guidelines.md primitive table, test files, package scripts, and with-firebase-emulators.sh. Round-1 touchpoint gaps are otherwise fixed: line 172 now requires pass-through filtering (defaultFilter={() => true} or equivalent) and I verified installed react-aria-components 1.17.0 dist/private/ComboBox.js:107 sets defaultFilter: props.defaultFilter || contains and react-stately useComboBoxState filters via filterCollection when props.items is absent, so the fix is grounded; lines 131/134 now require the shared guard, isLoadingMore reset, stale-response suppression, and inline Retry loading/error handling. Fail on S2-F1: line 134 requires the inline Callout/Retry to clear loadMoreError when retry starts and restore it on failure while also rendering that Retry with isLoading={isLoadingMore} and disabled while pending; with loadMoreError as the only error-render state (line 128), clearing it on start removes the Callout and Retry, so the required pending Retry state cannot exist."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Data and interface shapes are concrete and verified against current code: standalone CardBuilderQuery fields (facets?, limit?, offset?, ruleset, text?), CardBuilderSearchResponse extending untouched CardFunctionSearchResponse with required matchKind/didYouMean, CardBuilderSearchDeps without functionSearch, CardSearchApiResponse/CardNamesApiResponse envelopes, builder-search bucket/outcome/match types and track signatures, ComboboxOption/ComboboxProps with controlled value/options/loading/empty API, normalize/token/near/didYouMean/name-index helper signatures, and folder paths for FacetSpec and Ruleset. Existing types (CardFunctionResult, AddPrintingOutcome, CardPrintingInfo, StandardCardPoolService) resolve to current exports. Minor non-blocking naming slip remains at line 109 (`FUNCTIONS` does not exist; only FUNCTION_OPTIONS exists in apps/web/app/features/card-search/facet-chips.ts), but the spec also names FUNCTION_OPTIONS and the deterministic Function toggle so code behavior is unaffected."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Nineteen numbered tests cover normalization parity, strict matching, near thresholds/didYouMean, name index/suggestions, db strict/near/facets, near-result distance-then-printing ordering (line 286 now present), db paging/default-10/derivePrintingIdentity count, db layer/dependency removal, route validation/envelopes/guard/malformed/disabled, /api/card-names flag/pool/dedupe plus Buffer.byteLength names-only measurement (line 290), client cache/failure, Combobox keyboard/loading/empty/tokens plus punctuation-folded option display/selection (line 292), panel single-mode/link/paging/snapshot/near UI/autocomplete with folded-query selection (lines 293-297), analytics attempts/privacy/buckets/add helper, and E2E mocks/paging/autocomplete. Round-1 test gaps are otherwise fixed. Fail on S2-F1: test 15 (line 296) requires the inline Retry to be isLoading and disabled while pending and also to clear the inline error on start, which cannot both be observed when loadMoreError is cleared to null at retry start and the Callout/Retry is rendered only from loadMoreError; the test is not mechanically satisfiable with the specified state model."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "All named commands match actual repo scripts/files: @pokedojo/logic test, @pokedojo/db test, @pokedojo/ui test and build-storybook (storybook build), web test and specific test paths (new paths are planned additions; existing builder/deck-route/workshop route tests are real), web test:e2e with playwright.config.ts project workshop matching workshop.spec.ts, scripts/with-firebase-emulators.sh, root pnpm lint/typecheck/test in package.json. Baseline is recorded from the worktree at origin/main 29947c49. Mandatory payload checks now include both the card-search limit=10 versus limit=25 byte comparison against the 10,480/27,552 discovery baseline and the /api/card-names byte size with names-only confirmation (line 316), satisfying plan line 254. Final Playwright and byte measurements remain implementation-time evidence as expected at spec stage."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Docs updates match plan and repo structure: the new spec records the reversals of plan line 128 (server-only index) and line 149 (builder Function mode) without editing dated plans/specs, and lists prior dated specs as unedited (lines 15, 322); docs/INDEX.md:62 is the Deck Workshop feature row and the Technical Specs table exists at docs/INDEX.md:128-153 for the new 2026-12-25 row; docs/agents/ui-guidelines.md primitive inventory table exists at lines 34-53 and is updated for Combobox (line 324); no generated files, Firestore schemas, migrations, seed data, Pulumi, release notes, ADR, or GLOSSARY changes (line 325). Rollback and stop points (lines 327-330) are actionable and include the shared CardFunctionSearch isolation, strict/near mixing stop, snapshot/paging stop, privacy stop, and missing test/verification/payload stop."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "No smuggled work: the spec stays within builder search panel, filter dialog, builder logic/db service/type helpers, /api/card-search and new /api/card-names routes, Combobox primitive, analytics helper and deck-route add event, tests/mocks, and docs. /toolbelt/card-search, CardFunctionSearch/CardFunctionQuery/CardFunctionSearchResponse, stored drafts/decks/versions, and addPrinting/save behavior remain untouched (lines 21, 74, 145-146, 278). No rate limiting, name rollup, LLM typo correction, per-keystroke endpoint, set/number suggestions, schema migration, or new package dependency is included. Findings S2-F1 is a contract/test contradiction inside this scope, not extra work."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps says None (lines 332-334), which is correct for product, scope, and behavior choices: the approved plan settles all human decisions and routine choices (paging, mode rejection, thresholds, ranking, name-index route, Combobox, buckets, docs). Round-2 findings are mechanical touchpoint/test issues fixable directly from the plan and repo, not hidden product decisions requiring return to planning."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter is title: Streamline deck builder search (code-change spec), status: draft, date: 2026-12-25 (lines 1-5). Git status on branch feat/587-deck-builder-search at origin/main 29947c49 shows the spec and prior plan/discovery/report files as untracked new docs with no implementation edits and no prior dated spec/plan modified. Round 1 report exists as challenge-artifact-spec-2026-12-25-deck-builder-search-round-1.report.json (outcome partial, recommendation revise); the round-2 report path did not exist before writing, so this is round 2 of two consecutive partial rounds (below the 3-round cap)."
+    }
+  ],
+  "findings": [
+    {
+      "id": "S2-F1",
+      "severity": "medium",
+      "summary": "Show more retry contract contradicts itself: the spec clears loadMoreError when retry starts yet requires the inline Retry button to show isLoading/disabled while pending, and test 15 asserts both. Location: docs/specs/2026-12-25-deck-builder-search.md lines 128, 134, 296. Trigger: after a failed page response sets loadMoreError, clicking the inline Retry starts a page request; line 134 says Retry clears loadMoreError when it starts, and the Callout plus Retry are rendered from loadMoreError, so the Callout and Retry unmount during the pending request. The same line requires Retry isLoading={isLoadingMore} disabled while pending, and test 15 requires both 'Retry is isLoading and disabled while pending' and 'clears the inline error on start'. Consequence: an implementer cannot satisfy both the component contract and test 15 with the declared state model; either the Retry never renders in a pending state (failing the test assertion), or extra unstated state/Callout behavior must be invented. Fix direction: pick one observable contract and align line 134 and test 15. Either keep the inline error Callout mounted while the retry is pending (for example keep the error context until retry succeeds or add an explicit retrying-error state) so Retry can render isLoading={isLoadingMore} disabled and clears on success, or clear loadMoreError immediately on retry start, remove the Retry pending assertion, and assert pending loading on the top Show more button (isLoading/disabled) instead; state the exact error-clearing/restore point for success and failure."
+      ,
+      "evidence": "Spec line 128 defines loadMoreError: string | null as the only page-error state; line 134 says 'Render inline Callout ... with a Retry Button isLoading={isLoadingMore} disabled while pending ...; Retry clears loadMoreError when it starts and restores it on failure' and also says clicking Show more 'clears loadMoreError, sets isLoadingMore=true'; test 15 line 296 says 'Retry is isLoading and disabled while pending, clears the inline error on start'. Clearing a null/undefined error removes a Callout conditionally rendered from loadMoreError, so Retry cannot simultaneously remain rendered with isLoading/disabled.",
+      "location": "docs/specs/2026-12-25-deck-builder-search.md:128,134,296"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The spec baseline (11 package typecheck/test runs; web 86 files/748 tests, logic 91/673, db 38/331, types 15/121) was accepted as recorded rather than re-run during this spec check; repo sources, scripts, git state, and ticket metadata were verified by reading files and installed dependency source.",
+      "impact": "low",
+      "validation": "Run the spec verification commands after implementation on the worktree; rerun baseline only if environment drift is suspected."
+    },
+    {
+      "text": "The react-aria-components ComboBox bypass requirement was verified from installed node_modules source (1.17.0 defaultFilter and react-stately filterCollection) rather than by building the future Combobox component; no UI or test code exists yet for it.",
+      "impact": "low",
+      "validation": "During implementation, add the punctuation-folded Combobox and panel tests named in lines 292 and 297 and confirm defaultFilter pass-through behavior."
+    },
+    {
+      "text": "The spec and prior plan/discovery/report files are untracked inputs in the worktree; this check edited no spec, plan, code, docs, or tracker state and confirmed the round-2 report path absent before writing.",
+      "impact": "low",
+      "validation": "Commit the discovery, plan, spec, and reports together per repo workflow after fixing S2-F1 and re-checking."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context Round-2 check re-read the full spec, approved plan, ticket #587 body, prior round-1 report, plan reports, and current worktree code/tests/docs/scripts. Verified all four round-1 findings are substantially fixed: defaultFilter pass-through is stated and tested; near-result ordering test added; /api/card-names payload byte measurement added to test 9 and verification; Show more guard/reset/stale/malformed/disabled tests added. Verified the installed react-aria-components defaultFilter behavior that caused round-1 F1. Remaining uncertainty: no unit/typecheck/lint/Storybook/Playwright commands were run at spec stage; payload sizes and final Playwright mocks are implementation-time evidence; one medium internal contradiction (S2-F1) remains between the Retry clearing rule and its pending/isLoading test requirement. Missing audits: none material for a spec gate beyond implementation verification commands and recorded payload measurements. What would raise confidence: fixing S2-F1 and a fresh challenge round.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "All 10 spec checklist checks were evaluated; 1 medium finding remains, with confidence 80 at the default threshold, no missing audits, no not_run checks, no high/critical findings, and this is round 2 below the 3-round cap.",
+      "After fixing S2-F1 in the spec and test 15, a fresh challenge round should re-check the revised spec before human spec approval and implementation."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 80,
+    "challenge.findings_total": 1,
+    "challenge.risks_open": 1,
+    "challenge.audits_missing": 0
+  }
+}

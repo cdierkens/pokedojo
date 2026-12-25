@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "940c128cd3158f0dc692289a056ba2c19ad6f0b9",
+  "subject": "docs/discoveries/2026-12-24-deck-builder-search.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "discovery-goal-fit",
+      "status": "pass",
+      "evidence": "Prompt asks for deckbuilder discovery on autocomplete, limiting searches, fuzzy matches, and more. All five candidates map directly: typo-tolerant Cards matching (1), client-index autocomplete (2), request rate limit and cost guard for the public LLM-capable route (3), paging or rollup past 25 rows (4), and builder search instrumentation (5). Constraints verified on origin/main at 29947c49: Standard-only with paste fallback (plan lines 23-28), literal zero-LLM Cards vs explicit Function mode (plan lines 61-66, 97-101), printing-level result rows (plan lines 144-145), card-search flag default on (feature-flags.server.ts:5-11), route gated at api.card-search.ts:26-33, no combobox in packages/ui. No unrelated cleanup is ranked."
+    },
+    {
+      "id": "discovery-evidence",
+      "status": "fail",
+      "evidence": "F1: the claim at line 35 that the builder plan/spec did not revisit the client-index choice is contradicted by plan:128 and the updated 2026-09-18 spec lines 27-31. F3: candidate 4 omits the plan's rejection of name-level rollup with a printing chooser at plan:168. F4: test line range and Limitless usage-note detail do not reproduce. Everything else material verified: origin/main=29947c49, local main=bc081347, #125 CLOSED and #582-#586 MERGED; live Cards GETs on 2026-12-24 reproduced q=ultra 200 4,123 bytes 4 matches, empty query 200 27,552 bytes 25 rows totalMatching 3546, limit=100 106,104 bytes 100 rows, and ultrra ball / profesor research totalMatching 0; warm latencies now 0.13-0.31s; literal-search.ts:74-90 and 62-72 match; api.card-search.ts:11-18 limit 1..100, no auth or rate limit, Cache-Control no-store, only the isEnabled card-search guard; CardFunctionSearchLive parser/embed calls and 1,000-entry per-process caches at card-function-search-live.ts:152-183,186-233; StandardCardPool TTL 60m; tracker consumeRate 120/hour at tracker-token-store.ts:13 and firestore implementation; receive-response.ts 429 Retry-After; card-search-v2 spec 59 KB/410 KB; analytics.ts:11-16 and zero track() in builder; no Combobox/CommandPalette/Autocomplete/datalist component; builder tests at 388-541 cover explicit submit, abort, and superseded response; Scryfall docs 20 names, 2-char minimum, 2 req/s (500ms), fuzzy named, 1000 char max, 175 per page; Limitless syntax unique:cards, / shortcut, fields; PokemonCard.io help, overlay, and forum; RK9 quote and exact set/number warning; gh issue/PR searches find no open builder search work; docs/INDEX.md:36 is the wrong citation (F2)."
+    },
+    {
+      "id": "discovery-duplicates",
+      "status": "pass",
+      "evidence": "#125 is CLOSED (2026-12-24T18:31:49Z) and PRs #582-#586 are MERGED; gh issue/PR searches for autocomplete, fuzzy, rate limit, search limit, deck builder, and card-search found no open issue or PR for builder search improvements (open PRs are #564, #563, #561, #560, #552, #520 draft). Prior discoveries 2026-12-23-next-product-and-reliability.md (selected candidate 1 links) and 2026-12-21-next-quality-pass.md did not select builder search work; the 3,244 legal-card count at prior discovery line 28 matches. card-search-v2 spec lines 27-31 records the deferred client index; CardFunctionSearch already has per-instance parser/embed caches (lines 152-183) and StandardCardPool is TTL cached; analytics plumbing exists; /toolbelt/card-search uses limit 25 and explicit submit; no combobox primitive. These are correctly recorded as existing pieces, not duplicates. F1 concerns plan-decision framing, not a duplicate ticket."
+    },
+    {
+      "id": "discovery-patterns",
+      "status": "fail",
+      "evidence": "Four comparables with URLs, access dates, observations, what works, gaps here, do-not-copy, and differentiation were checked: Limitless builder and syntax pages (200; Card Search/Favorites/Notes, Search Filter, Advanced Search, no active filters, 0 cards found, Deck Search, unique:cards, / shortcut, fields type:/text:/set:/number:/regulation:/price/sort); PokemonCard.io deckbuilder/help/forum (search input, filters, advanced field:value syntax with ? help, Previous/Next, overlay text No results found / Searching / navigate-enter-esc, @ mention 2 chars, tooltip - and +, forum search-scope confusion); RK9 player and help (Start by typing a card name..., tap again, 4 copies resets to 1, language select, exact set/number warning); Scryfall autocomplete/named/search docs (20 names, under 2 chars returns 0, nearest first, fuzzy named, 2 req/s, 1000 chars, 175 per page). Table stakes and gaps are synthesized. F4: the Limitless usage note to type part of a name and press Search is unsupported on the cited pages; the remaining pattern evidence passes."
+    },
+    {
+      "id": "discovery-ranking",
+      "status": "pass",
+      "evidence": "All five candidates state outcome, evidence, impact, confidence (marked uncalibrated), effort, risk, reversibility, unknowns, and what would change the ranking (lines 85-143); explicit order at lines 147-153 cites impact, effort, and reversibility and gives reorder triggers at line 153. No criterion is omitted. F1-F3 may change candidate 2/3/4 framing or effort and should be reflected in the ranking reasons, but the ranking structure and evidence-change criteria are present."
+    },
+    {
+      "id": "discovery-hidden-cost",
+      "status": "fail",
+      "evidence": "F2: candidate 3's hidden costs overstate the identity/store problem by dismissing session-based gating as breaking anonymous-first use, when anonymous visitors already receive an anonymous Firebase account and server session (useAuth.ts:59-108) and a Firestore rate-limit pattern exists (tracker-token-store-firestore.ts:68-91). F3: candidate 4 does not surface the accepted plan's rejection of name-level rollup with a printing chooser (plan:168), a constraint that changes which option is in scope. Other hidden costs are recorded: index build/publish/freshness, bundle size, mobile, Playwright mocks; multi-instance consistency, shared IP/NAT, privacy/cookies, Pulumi; larger payloads and render cost; analytics privacy/consent."
+    },
+    {
+      "id": "discovery-alternatives",
+      "status": "fail",
+      "evidence": "F2: line 170 dismisses auth/session gating from a wrong anonymous-first model; session-uid limiting for anonymous accounts is a smaller, safer alternative that should be evaluated alongside IP, in-memory, and edge options. F3: candidate 4's rollup/printing-chooser option is a rejected plan alternative offered without acknowledging the rejection; paging over printing rows is the plan-compatible path. F1 also means candidate 2 reverses the plan's recorded server-reuse tradeoff and should be argued as such. The Alternatives section otherwise covers the Limitless syntax parser, LLM autocomplete or typo correction, search-on-keystroke, auth-gating, default-to-text search, and separate product work."
+    },
+    {
+      "id": "discovery-unknowns",
+      "status": "pass",
+      "evidence": "Assumptions and open questions (lines 176-194) record the assumed focus, baseline and local drift, point-in-time live latency measurements, public-page-only comparable scope where dynamic widgets were not operated, gh-authenticated issue scan, and stale 59 KB index size with a validation step. Candidate unknowns cover fuzzy thresholds and ranking, index source/level/freshness, rate-limit identity and threshold, paging shape, and analytics privacy. F2 refines the rate-limit identity question but the artifact does not present that unknown as settled; F2 itself is the remaining misstatement. No hidden access requirement is omitted."
+    },
+    {
+      "id": "discovery-status",
+      "status": "pass",
+      "evidence": "docs/discoveries/2026-12-24-deck-builder-search.md is a new untracked dated record with frontmatter title, status: draft, date: 2026-12-24, matching the discover skill template for a pre-selection discovery. Older dated discovery files remain untouched, no existing 2026-12-24 discovery was duplicated, Selection is Pending human selection, and no challenge report existed for key 2026-12-24-deck-builder-search so round 1 is correct."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "The discovery says the 2026-12-23 builder plan and spec did not revisit the deferred client-side index choice, citing docs/plans/2026-12-23-deck-builder.md:128. Location: Signals line 35, Candidate 2 evidence line 100, Duplicates line 158. Trigger: read the cited plan line and the updated 2026-09-18 card-search-v2 spec. Consequence: candidate 2 is framed as filling an unexamined gap when the accepted plan explicitly considered the deferred index and chose server reuse to keep one search logic owner; accepting it would reopen a recorded tradeoff without saying so and could mis-scope effort and risk. Fix direction: state that the plan revisited and declined the client index, frame candidate 2 as a deliberate reversal with the new evidence that justifies it (mobile latency, paging, request cost), and keep the spec's updated note.",
+      "evidence": "`git show origin/main:docs/plans/2026-12-23-deck-builder.md` line 128 says: 'The card search service was built to be a reusable primitive and the v2 spec explicitly deferred a client-side builder index until a deck-builder caller needed it. Reusing the service path keeps one search logic owner.' `git show origin/main:docs/specs/2026-09-18-card-search-v2.md` lines 27-31 were updated in commit 2e2135cb (PR #582) to say 'The 2026-12-23 Workshop deck builder is that first builder caller; it reuses the server-side search services (no client index)'.",
+      "location": "docs/discoveries/2026-12-24-deck-builder-search.md (Signals line 35; Candidate 2 evidence line 100; Duplicates line 158)"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "The artifact cites docs/INDEX.md:36 for anonymous-first and says auth-gating /api/card-search would likely break anonymous-first builder use, treating anonymous guests and workspace sessions as mutually exclusive. Location: Signals line 23, Alternatives line 170, Candidate 3 unknowns line 118, open question line 194. Trigger: check docs/INDEX.md:36 and the auth/session implementation. INDEX.md:36 is the packages/db table row; anonymous-first is implemented in useAuth.ts:59-108, where every visitor gets an anonymous Firebase account and exchanges an ID token for an httpOnly server session at /auth/session. WorkspaceGate and the deck loader hold the builder until that session lands (workshop.server.ts:59-76; deck route guest null). Consequence: candidate 3's identity and hidden-cost analysis overstates the need for a new identity or edge/Pulumi work and dismisses the cheapest guard; a verified-session-uid quota (using the existing Firestore consumeRate and 429 pattern) serves anonymous visitors without requiring sign-in and only rejects cookie-less clients. Fix direction: correct the citation to useAuth.ts:59-108 and auth.session.ts; describe anonymous-first as anonymous sessions, add session-uid rate limiting for anonymous accounts as an explicit alternative, and record the real constraints (pre-cookie first load, session-exchange failures such as #496, and privacy).",
+      "evidence": "docs/INDEX.md:36 on origin/main is '| packages/db | Firestore client, queries, seed data |'. apps/web/app/features/auth/useAuth.ts:59-63 comment 'Anonymous-first: any visitor without a session gets an anonymous account (same uid the workspace store writes under)'; lines 95-108 sync the server cookie via syncSessionCookie; apps/web/app/routes/auth.session.ts exchanges the token for an httpOnly session cookie. apps/web/app/lib/workshop.server.ts:59-76 returns sessionUid null only before exchange; apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx loader calls loadWorkspace with guest: null and WorkspaceGate renders connecting until sessionUid is set. consumeRate pattern verified at packages/db/src/tracker-sync/tracker-token-store-firestore.ts:68-91 and apps/web/app/features/tracker-sync/receive-battle-log.ts:118 with receive-response.ts:17-21.",
+      "location": "docs/discoveries/2026-12-24-deck-builder-search.md (Signals line 23; Alternatives line 170; Candidate 3 unknowns line 118; Open questions line 194)"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "Candidate 4 offers same-name printings rolling up into a name row with a printing chooser without noting that the accepted 2026-12-23 builder plan explicitly rejected name-level results with a printing chooser after paper-list research. Location: Candidate 4 outcome line 123, unknowns line 130, ranking line 150, open question line 192. Trigger: compare the candidate with docs/plans/2026-12-23-deck-builder.md:144 and :168. Consequence: accepting the candidate as written could reopen a settled decision and produce a ticket that conflicts with the accepted printing-level result contract; effort and risk are scoped for an option the plan rejected. Fix direction: state the plan's rejection of name-level rollup, scope candidate 4 to Show more or paging over printing rows, or clearly mark the rollup/printing-chooser variant as a deliberate reversal that needs explicit approval and separate effort.",
+      "evidence": "docs/plans/2026-12-23-deck-builder.md:144 records 'Printing granularity: printing-level search result rows showing set code, collector number, rarity, and Add...' and line 168 in Rejected alternatives says 'Name-level results with a printing chooser: rejected after paper-list research; printing rows make set/number visible and avoid a default that can be wrong for events.' Artifact line 123 says 'Either \"Show more\"/paging lets the player reach later results, or same-name printings roll up into a name row with a printing chooser while preserving exact set/number selection.'",
+      "location": "docs/discoveries/2026-12-24-deck-builder-search.md (Candidate 4 lines 123 and 130; Ranking line 150; Open questions line 192)"
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "summary": "Two evidence citations are imprecise or unsupported. Location: Signals line 27 cites builder-components.test.tsx:371-385 for the test asserting explicit-submit-only search, but lines 371-385 are the previous describe close and the renderPanel helper; the test title is at line 388 and its fetch assertions are at lines 394-400. Pattern matching line 50 says a Limitless usage note tells users to type part of a name and press Search, but that note is not in the cited builder or syntax pages. Trigger: open the cited test file and fetch the cited Limitless pages. Consequence: citations do not reproduce as written and a comparable behavior detail rests on an unlocatable note. Fix direction: cite the actual test lines (388-400, and the abort/ignore tests at 418, 500, 525) and cite the exact Limitless page or help text for the explicit-search note or drop it and keep only the observed Search button and form.",
+      "evidence": "`git show origin/main:apps/web/app/features/workshop/builder/builder-components.test.tsx` has the test 'submits only on explicit submit and renders empty results' at lines 388-400, with renderPanel at 381. `curl https://my.limitlesstcg.com/builder` and `curl https://www.limitlesstcg.com/cards/syntax` contain 'Search Filter', 'Advanced Search', 'no active filters', '0 cards found', 'Deck Search', the / shortcut, and unique:cards, but no 'press Search' usage note; the builder html has a Search button and form.",
+      "location": "docs/discoveries/2026-12-24-deck-builder-search.md (Signals lines 27 and 38; Pattern matching line 50)"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Live pokedojo.pro Card-search GETs and comparable-page snapshots reflect the deployment and public pages on 2026-12-24.",
+      "impact": "low",
+      "validation": "Re-run byte-size, count, and timing checks if production changes before selection."
+    },
+    {
+      "text": "Comparable pages were fetched publicly on 2026-12-24; dynamic widgets were not operated and PokemonCard.io returned 403 to curl but loaded via webfetch.",
+      "impact": "low",
+      "validation": "Hands-on browser checks if a candidate needs parity detail beyond public page text."
+    },
+    {
+      "text": "No production traffic, analytics, or abuse telemetry exists for /api/card-search, so actual exposure is inferred from code and infra.",
+      "impact": "medium",
+      "validation": "Traffic metrics or monitoring data if candidate 3 proceeds."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "All nine checklist ids were evaluated against the artifact, origin/main at 29947c49, local checkout bc081347, plan and spec files, code, tests, gh issue and PR state, live pokedojo.pro Cards GETs, infra, and comparable pages fetched 2026-12-24. Findings F1-F4 remain: three medium findings (F1-F3) and one low finding (F4). Risks left open: live latency and cold-start measurements are point-in-time; comparable dynamic widgets were not operated and PokemonCard.io returned 403 to curl; no production traffic or abuse telemetry exists. No required audits are missing. Fixing F1-F4 and re-checking would raise confidence; runtime traffic data, an index-size re-measurement, and hands-on comparable checks would raise it further.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 83,
+    "challenge.findings_total": 4,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-plan",
+  "skillVersion": "f01ac33af5cfe72a81d690ad05d0b1dcc56ed3485a5f5558c29d5f22728a9ac3",
+  "subject": "docs/plans/2026-12-25-deck-builder-search.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "ticket-prerequisites",
+      "status": "pass",
+      "evidence": "Ticket #587 read through gh; problem, intended outcome, evidence, constraints, done criteria, discovery, manual QA, and follow-up are present. Assigned to @me and Main board In progress (P1 L) with worktree section recorded. Linked discovery report and challenge round 5 passed at confidence 91 with no missing audits. Ticket override noted for the 2026-12-25 name-only autocomplete decision; intended-outcome autocomplete bullet, done criteria, manual QA, and analytics mode wording will be updated after plan approval."
+    },
+    {
+      "id": "repo-research",
+      "status": "pass",
+      "evidence": "Read AGENTS.md, docs/INDEX.md, docs/agents/README.md, issue-tracker.md, domain-grounding.md, ui-guidelines.md, privacy page, version baseline, builder plan/spec files, discovery and reports, BuilderSearchPanel/BuilderFilterDialog/BuilderResultList, builder tests, workshop E2E mocks, deck route harness, api.card-search.ts and route test, CardBuilderSearch/StandardCardPool/card-function-search-live, literal-search and tests, analytics.ts, packages/ui index/components/package.json, set catalog, feature flags. Baseline on ticket worktree: pnpm typecheck passed 11 tasks; pnpm test passed 11 packages (web 86 files/748 tests, logic 91/673, db 38/331, types 15/121)."
+    },
+    {
+      "id": "frontier-resolved",
+      "status": "pass",
+      "evidence": "Frontier settled in two grilling rounds on 2026-12-25: name-only autocomplete suggestions that fill the query and immediately search; strict normalized literal matching with near-match results and did-you-mean name chips only on zero strict matches; compact deduped name-only index from cached Standard pool fetched once through a loader-only route; Card Search link opens in a new tab; analytics builder-search/builder-card-add bucketed with no raw text. Routine/reversible details (paging snapshot and size, API mode rejection, matching thresholds, buckets, primitive, docs) recorded as agent decisions. All five selected discovery candidates remain in one ticket."
+    },
+    {
+      "id": "plan-structure",
+      "status": "pass",
+      "evidence": "Plan has frontmatter title/status draft/date, Ticket, Scope and non-goals, Behavior and systems model, Approach and tradeoffs, Decisions, Rejected alternatives, Repo facts, Planning lenses (UI/API/data with reused and missing pieces mapped to slices), 5 vertical slices with value/scope/behavior/acceptance/verification/docs/depends/rollback, Risks and stop points, and Open questions (None)."
+    },
+    {
+      "id": "approach-tradeoffs",
+      "status": "pass",
+      "evidence": "Approach keeps full search server-side with pure logic matching, adds a builder-specific CardBuilderSearchResponse leaving shared CardFunctionSearchResponse and Card Search untouched, uses offset paging with a captured submitted snapshot for Show more/Retry, uses a names-only cached Standard pool route for instant local suggestions, adds a react-aria Combobox primitive first, and keeps analytics bucketed. Challenge rounds 1 and 2 findings were fixed (R1-F1..F5, R2-F1..F4) and round 3 passed all 12 plan checks at confidence 90 with no findings and no missing audits."
+    },
+    {
+      "id": "glossary-adr-writes",
+      "status": "pass",
+      "evidence": "No new domain term or ADR written; existing Workshop, Deck, DeckVersion, card search, and function terms cover the work. Decisions are reversible and recorded in the plan, with the reversals of plan lines 128 and 149 to be recorded in the new spec/docs updates rather than rewriting the dated accepted plan."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Chris chose name-only autocomplete suggestions that fill the query and run the search; #587's intended-outcome autocomplete bullet, done criteria, and manual QA still mention set codes/numbers and Enter selecting a printing, and will be updated after plan approval.",
+      "impact": "medium",
+      "validation": "Update #587 after plan approval and verify the ticket text matches the approved plan before write-spec."
+    },
+    {
+      "text": "Discovery docs and challenge reports were untracked in the primary checkout; they were copied into the ticket worktree for planning and should be included with the worktree docs when committed.",
+      "impact": "low",
+      "validation": "Stage the discovery/report files with the plan/spec docs when committing."
+    },
+    {
+      "text": "Full baseline tests and typecheck passed on the ticket worktree; Workshop Playwright and payload/name-index measurements were not run at plan stage and are mandatory in implementation verification.",
+      "impact": "medium",
+      "validation": "Run the slice verification gates during implementation, including the mandatory payload comparison."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Challenge rounds 1 and 2 were revised for five medium/low findings and four low findings; round 3 passed all 12 plan checks at confidence 90 with no findings and no missing audits. Plan is grounded in verified worktree code, ticket/discovery artifacts, prior plans/specs, and a green baseline (typecheck plus unit tests). Playwright and live payload/index-size measurements remain for implementation because they need the built changes and seeded data.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Plan approval is pending before write-spec.",
+      "Post-approval update of #587 autocomplete criteria and manual QA text is pending."
+    ]
+  },
+  "metrics": {
+    "plan.slices": 5,
+    "plan.questions": 6,
+    "plan.rounds": 2,
+    "plan.confidence": 90,
+    "plan.audits_missing": 0,
+    "plan.glossary_terms": 0,
+    "plan.adrs_written": 0
+  }
+}
