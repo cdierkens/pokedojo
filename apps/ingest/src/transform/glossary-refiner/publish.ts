@@ -5,6 +5,8 @@ import { Effect } from "effect";
 import type { AggregatedTerm } from "./aggregate-terms.js";
 import type { DefinitionResult } from "./pass-definition.js";
 
+import { isRetiredGlossaryId } from "../../context/glossary-hygiene.js";
+
 // ---------------------------------------------------------------------------
 // Minimal interface for the queries we need (avoids coupling to full service)
 // ---------------------------------------------------------------------------
@@ -36,6 +38,11 @@ export function publishDefinedTerms(
     const toUpsert: GlossaryDoc[] = [];
 
     for (const result of results) {
+      if (isRetiredGlossaryId(result.termId)) {
+        yield* Effect.logDebug(`[glossary-define] Skipping retired term: ${result.termId}`);
+        continue;
+      }
+
       const existing = existingMap.get(result.termId);
       if (!existing) {
         yield* Effect.logWarning(`[glossary-define] Term ${result.termId} not found in existing terms, skipping`);
@@ -88,6 +95,11 @@ export function publishGlossaryTerms(
     const toUpsert: GlossaryDoc[] = [];
 
     for (const term of aggregated) {
+      if (isRetiredGlossaryId(term.id)) {
+        yield* Effect.logDebug(`[glossary-refiner] Skipping retired term: ${term.id}`);
+        continue;
+      }
+
       const existingDoc = existingMap.get(term.id);
 
       if (existingDoc && (existingDoc.confidence === "curated" || existingDoc.confidence === "verified")) {

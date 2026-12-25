@@ -140,6 +140,28 @@ describe("publishGlossaryTerms", () => {
     const count = await Effect.runPromise(publishGlossaryTerms([], queries));
     expect(count).toBe(0);
   });
+
+  it("skips retired glossary ids", async () => {
+    const { queries, upserted } = makeMockQueries([]);
+
+    const aggregated = [
+      {
+        aliases: ["iono"],
+        categories: ["slang" as const],
+        definition: "Retired card verb",
+        frequency: 2,
+        id: "ionod",
+        name: "Iono'd",
+        sourceRefs: [{ contentType: "extracted", retrievedAt: "2026-06-03T00:00:00Z", source: "reddit" }],
+        usageContexts: ["got iono'd"],
+      },
+    ];
+
+    const count = await Effect.runPromise(publishGlossaryTerms(aggregated, queries));
+
+    expect(count).toBe(0);
+    expect(upserted).toHaveLength(0);
+  });
 });
 
 describe("publishDefinedTerms", () => {
@@ -230,6 +252,41 @@ describe("publishDefinedTerms", () => {
     ];
 
     const count = await Effect.runPromise(publishDefinedTerms(results, [], queries));
+
+    expect(count).toBe(0);
+    expect(upserted).toHaveLength(0);
+  });
+
+  it("skips retired terms", async () => {
+    const existing: GlossaryDoc = {
+      aliases: [],
+      categories: ["mechanic"],
+      confidence: "draft",
+      contentMode: "plain",
+      createdAt: "2025-01-01T00:00:00Z",
+      definition: "Old def",
+      frequency: 3,
+      id: "ionod",
+      lastRefinedAt: "2025-01-01T00:00:00Z",
+      name: "Iono'd",
+      related: [],
+      sourceRefs: [],
+      usageContexts: [],
+      weight: 0,
+    };
+
+    const { queries, upserted } = makeMockQueries([existing]);
+
+    const results = [
+      {
+        definition: "Retired definition",
+        promptHash: "abc123",
+        relatedTerms: [],
+        termId: "ionod",
+      },
+    ];
+
+    const count = await Effect.runPromise(publishDefinedTerms(results, [existing], queries));
 
     expect(count).toBe(0);
     expect(upserted).toHaveLength(0);

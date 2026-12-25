@@ -58,4 +58,21 @@ describe("GlossaryExtractionResponseSchema", () => {
       Schema.decodeUnknownSync(GlossaryExtractionResponseSchema)(raw),
     ).toThrow();
   });
+
+  it("rejects the retired card-verb category", () => {
+    const raw = {
+      terms: [
+        {
+          aliases: [],
+          category: "card-verb",
+          definition: "test",
+          term: "ionod",
+          usageContext: "got iono'd",
+        },
+      ],
+    };
+    expect(() =>
+      Schema.decodeUnknownSync(GlossaryExtractionResponseSchema)(raw),
+    ).toThrow();
+  });
 });

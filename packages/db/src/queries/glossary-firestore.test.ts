@@ -53,6 +53,7 @@ function buildMockDb(docs: Record<string, unknown>[]) {
   return {
     batch: vi.fn().mockReturnValue({
       commit: vi.fn().mockResolvedValue([]),
+      delete: vi.fn(),
       set: vi.fn(),
     }),
     collection: vi.fn().mockReturnValue(mockCollection),
@@ -111,6 +112,32 @@ describe("makeGlossaryQueries", () => {
     const results = await Effect.runPromise(queries.list());
     expect(results).toHaveLength(1);
     expect(results[0].id).toBe("gusting");
+  });
+
+  it("list applies minConfidence as an inclusive confidence filter", async () => {
+    const db = buildMockDb([mockTerm]);
+    const queries = makeGlossaryQueries(db);
+    await Effect.runPromise(queries.list({ minConfidence: "verified" }));
+    const collection = (db.collection as any).mock.results[0].value;
+    expect(collection.where).toHaveBeenCalledWith("confidence", "in", ["verified", "curated"]);
+  });
+
+  it("deleteMany deletes docs in batches and returns count", async () => {
+    const db = buildMockDb([]);
+    const queries = makeGlossaryQueries(db);
+    const count = await Effect.runPromise(queries.deleteMany(["old-one", "old-two"]));
+    const batch = (db.batch as any).mock.results[0].value;
+    expect(count).toBe(2);
+    expect(batch.delete).toHaveBeenCalledTimes(2);
+    expect(batch.commit).toHaveBeenCalledTimes(1);
+  });
+
+  it("deleteMany returns 0 for empty ids", async () => {
+    const db = buildMockDb([]);
+    const queries = makeGlossaryQueries(db);
+    const count = await Effect.runPromise(queries.deleteMany([]));
+    expect(count).toBe(0);
+    expect(db.batch).not.toHaveBeenCalled();
   });
 
   it("list drops an undecodable term instead of throwing", async () => {

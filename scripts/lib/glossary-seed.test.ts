@@ -1,0 +1,178 @@
+import type { GlossaryDoc } from "@pokedojo/types";
+
+import fs from "fs";
+import os from "os";
+import path from "path";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { buildSeedDocs, planGlossarySync } from "./glossary-seed.js";
+
+const tempDirs: string[] = [];
+
+function makeDoc(overrides: Partial<GlossaryDoc> & Pick<GlossaryDoc, "id" | "name">): GlossaryDoc {
+  return {
+    aliases: [],
+    categories: ["mechanic"],
+    confidence: "curated",
+    contentMode: "plain",
+    createdAt: "2026-01-01T00:00:00Z",
+    definition: "Definition",
+    frequency: 0,
+    lastRefinedAt: "2026-01-01T00:00:00Z",
+    related: [],
+    sourceRefs: [],
+    usageContexts: [],
+    weight: 0.9,
+    ...overrides,
+  };
+}
+
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) {
+    fs.rmSync(dir, { force: true, recursive: true });
+  }
+});
+
+describe("buildSeedDocs", () => {
+  it("builds the curated set with unique ids, aliases, and resolving related ids", () => {
+    const docs = buildSeedDocs({ now: "2026-12-25T00:00:00.000Z" });
+    const ids = docs.map((doc) => doc.id);
+    const idSet = new Set(ids);
+
+    expect(docs).toHaveLength(47);
+    expect(idSet.size).toBe(ids.length);
+    expect(ids).not.toContain("checkmate");
+    expect(ids).not.toContain("check_step_ko");
+    expect(docs.some((doc) => doc.categories.some((category) => String(category) === "card-verb"))).toBe(false);
+
+    const aliasOwners = new Map<string, string>();
+    for (const doc of docs) {
+      for (const related of doc.related) {
+        expect(idSet.has(related), `${doc.id} related ${related}`).toBe(true);
+      }
+      for (const alias of [doc.name, ...doc.aliases]) {
+        const key = alias.toLowerCase();
+        const owner = aliasOwners.get(key);
+        expect(owner === undefined || owner === doc.id, `Alias collision for ${alias}: ${owner ?? ""} and ${doc.id}`).toBe(true);
+        aliasOwners.set(key, doc.id);
+      }
+    }
+  });
+
+  it("merges MDX overlays without losing TCG aliases or weight", () => {
+    const docs = buildSeedDocs({ now: "2026-12-25T00:00:00.000Z" });
+    const checkStep = docs.find((doc) => doc.id === "check-step-ko");
+    const lethal = docs.find((doc) => doc.id === "lethal");
+    const regional = docs.find((doc) => doc.id === "regional");
+    const gusting = docs.find((doc) => doc.id === "gusting");
+    const prizeMapping = docs.find((doc) => doc.id === "prize_mapping");
+
+    expect(checkStep).toMatchObject({
+      contentMode: "mdxOverlay",
+      discipline: "Advanced Logic",
+      related: ["prize_mapping", "lethal"],
+      weight: 0.9,
+    });
+    expect(checkStep?.aliases).toEqual(expect.arrayContaining(["check step", "Inter-turn KO"]));
+    expect(checkStep?.definition).not.toContain("Adrenabrain");
+
+    expect(lethal).toMatchObject({
+      contentMode: "mdxOverlay",
+      discipline: "Strategy",
+      weight: 0.9,
+    });
+    expect(lethal?.aliases).toEqual(expect.arrayContaining(["lethal", "game", "checkmate"]));
+
+    expect(regional?.definition).toContain("draws players");
+    expect(gusting?.related).toEqual([]);
+    expect(prizeMapping).toMatchObject({ categories: ["slang"], discipline: "Strategy" });
+  });
+
+  it("skips retired and duplicate generated MDX entries", () => {
+    const generatedDir = fs.mkdtempSync(path.join(os.tmpdir(), "glossary-generated-"));
+    tempDirs.push(generatedDir);
+
+    fs.writeFileSync(path.join(generatedDir, "ionod.mdx"), `---
+id: ionod
+name: "Iono'd"
+category: "Strategy"
+aliases: ["iono"]
+---
+# Iono'd
+
+Retired card verb.
+`);
+    fs.writeFileSync(path.join(generatedDir, "gusting.mdx"), `---
+id: gusting
+name: "Gusting"
+category: "Strategy"
+---
+# Gusting
+
+Generated duplicate.
+`);
+    fs.writeFileSync(path.join(generatedDir, "fresh-term.mdx"), `---
+id: fresh-term
+name: "Fresh Term"
+category: "Strategy"
+---
+# Fresh Term
+
+A generated extracted term.
+`);
+
+    const docs = buildSeedDocs({ generatedDir, now: "2026-12-25T00:00:00.000Z" });
+    const ids = docs.map((doc) => doc.id);
+
+    expect(ids).not.toContain("ionod");
+    expect(docs.find((doc) => doc.id === "gusting")?.confidence).toBe("curated");
+    expect(docs.find((doc) => doc.id === "fresh-term")).toMatchObject({
+      confidence: "extracted",
+      name: "Fresh Term",
+    });
+  });
+});
+
+describe("planGlossarySync", () => {
+  it("prunes stale curated docs and retired ids while preserving pipeline fields", () => {
+    const seedDocs = buildSeedDocs({ now: "2026-12-25T00:00:00.000Z" });
+    const existingCheckStep = makeDoc({
+      aliases: ["old alias"],
+      createdAt: "2025-01-01T00:00:00Z",
+      frequency: 9,
+      id: "check-step-ko",
+      lastRefinedAt: "2025-02-01T00:00:00Z",
+      name: "Check-Step KO",
+      sourceRefs: [{ contentType: "extracted", retrievedAt: "2025-01-01T00:00:00Z", source: "reddit" }],
+      usageContexts: ["context"],
+      weight: 0.8,
+    });
+    const existing = [
+      existingCheckStep,
+      makeDoc({ confidence: "curated", id: "old-curated", name: "Old Curated" }),
+      makeDoc({ confidence: "verified", id: "old-verified", name: "Old Verified" }),
+      makeDoc({ confidence: "extracted", id: "mirror-match", name: "mirror match" }),
+      makeDoc({ confidence: "extracted", id: "consistency", name: "consistency" }),
+      makeDoc({ confidence: "draft", id: "new-draft", name: "new draft" }),
+    ];
+
+    const plan = planGlossarySync(existing, seedDocs);
+    const checkStep = plan.upserts.find((doc) => doc.id === "check-step-ko");
+
+    expect(plan.deletes).toEqual(expect.arrayContaining(["mirror-match", "old-curated", "old-verified"]));
+    expect(plan.deletes).toContain("arvin");
+    expect(plan.deletes).toContain("ionod");
+    expect(plan.deletes).not.toContain("consistency");
+    expect(plan.deletes).not.toContain("new-draft");
+    expect(plan.upserts).toHaveLength(seedDocs.length);
+    expect(checkStep).toMatchObject({
+      createdAt: "2025-01-01T00:00:00Z",
+      frequency: 9,
+      lastRefinedAt: "2025-02-01T00:00:00Z",
+      sourceRefs: existingCheckStep.sourceRefs,
+      usageContexts: ["context"],
+      weight: 0.9,
+    });
+    expect(checkStep?.aliases).toEqual(expect.arrayContaining(["check step", "Inter-turn KO"]));
+  });
+});

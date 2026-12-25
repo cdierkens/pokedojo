@@ -56,6 +56,23 @@ export const makeGlossaryQueries = (db: FirebaseFirestore.Firestore): GlossaryQu
       },
     }),
 
+  deleteMany: (ids: readonly string[]) =>
+    Effect.tryPromise({
+      catch: (err) => classifyGlossaryError("glossary.deleteMany", err),
+      try: async () => {
+        if (ids.length === 0) return 0;
+        for (let i = 0; i < ids.length; i += FIRESTORE_BATCH_LIMIT) {
+          const chunk = ids.slice(i, i + FIRESTORE_BATCH_LIMIT);
+          const batch = db.batch();
+          for (const id of chunk) {
+            batch.delete(db.collection(COLLECTION).doc(id));
+          }
+          await batch.commit();
+        }
+        return ids.length;
+      },
+    }),
+
   getById: (id: string) =>
     Effect.gen(function* () {
       const result = yield* Effect.tryPromise({

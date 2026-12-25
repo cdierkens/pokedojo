@@ -1,6 +1,6 @@
 import { Schema as S } from "effect";
 
-export const GlossaryCategoryLiteral = S.Literal("mechanic", "card-verb", "format", "slang");
+export const GlossaryCategoryLiteral = S.Literal("mechanic", "format", "slang");
 
 export const GlossaryConfidenceLiteral = S.Literal("extracted", "draft", "verified", "curated");
 

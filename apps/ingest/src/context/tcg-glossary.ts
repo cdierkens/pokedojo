@@ -6,7 +6,6 @@
  *
  * Categories:
  * - mechanic: Game actions/concepts that map to rules
- * - card-verb: Card names used as verbs in commentary
  * - format: Format-specific concepts and terms
  * - slang: Community shorthand
  */
@@ -17,7 +16,7 @@
 
 export interface GlossaryEntry {
   readonly aliases: readonly string[];
-  readonly category: "card-verb" | "format" | "mechanic" | "slang";
+  readonly category: "format" | "mechanic" | "slang";
   readonly definition: string;
   readonly id: string;
   readonly relatedCards?: readonly string[];
@@ -111,7 +110,7 @@ export const TCG_GLOSSARY: readonly GlossaryEntry[] = [
   {
     aliases: ["check step", "check-step KO", "between turns", "poison KO"],
     category: "mechanic",
-    definition: "Taking a knockout between turns during Pokémon Checkup, such as from Poison or Burn damage, or from an effect like Adrenabrain.",
+    definition: "Taking a knockout between turns during Pokémon Checkup, such as from Poison or Burn damage.",
     id: "check-step-ko",
     term: "Check-Step KO",
   },
@@ -170,7 +169,7 @@ export const TCG_GLOSSARY: readonly GlossaryEntry[] = [
   {
     aliases: ["regional", "regionals", "regional championship", "regional championships"],
     category: "format",
-    definition: "A major Play! Pokémon tournament that awards Championship Points and invites players from across a region. Often shortened to 'Regional'.",
+    definition: "A major Play! Pokémon tournament that awards Championship Points and draws players from across a region. Often shortened to 'Regional'.",
     id: "regional",
     term: "Regional Championship",
   },
@@ -312,8 +311,7 @@ export const TCG_GLOSSARY: readonly GlossaryEntry[] = [
  * Format the glossary as structured text for LLM context injection.
  */
 export function formatGlossaryForContext(entries: readonly GlossaryEntry[]): string {
-  const sections: Record<string, string[]> = {
-    "card-verb": [],
+  const sections: Record<GlossaryEntry["category"], string[]> = {
     "format": [],
     "mechanic": [],
     "slang": [],
@@ -328,9 +326,6 @@ export function formatGlossaryForContext(entries: readonly GlossaryEntry[]): str
 
   if (sections.mechanic.length > 0) {
     lines.push("### Game Mechanics\n", ...sections.mechanic, "");
-  }
-  if (sections["card-verb"].length > 0) {
-    lines.push("### Card-as-Verb (commentary shorthand)\n", ...sections["card-verb"], "");
   }
   if (sections.format.length > 0) {
     lines.push("### Format Concepts\n", ...sections.format, "");

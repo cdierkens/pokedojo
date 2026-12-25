@@ -1,0 +1,202 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "subject": "cdierkens/pokedojo#589 fix/glossary-cleanup @ fafbf304d2eaa86dd3334f0ecd39e6976bbe1b37",
+  "outcome": "blocked",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD is fafbf304d2eaa86dd3334f0ecd39e6976bbe1b37 on fix/glossary-cleanup and matches PR #589 headRefOid. Merge-base with origin/main is 29947c49. Working tree was clean before writing this report."
+    },
+    {
+      "id": "working-tree-clean",
+      "status": "pass",
+      "evidence": "git status --porcelain --untracked-files=all returned empty output before the review report was created."
+    },
+    {
+      "id": "pr-checks",
+      "status": "pass",
+      "evidence": "GitHub checks for PR #589 at fafbf304 all include Lint pass, Type Check pass, Unit Tests pass, E2E Tests pass, Set Catalog Drift pass, and the release/deploy checks skipped as expected."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Six fresh general subagents ran independently with repo access against HEAD fafbf304: behavior and plan conformance (2 findings plus governance gap), architecture and maintainability (5 findings), tests and edge cases (5 findings), security and data safety (3 findings), domain correctness (3 findings), and real-data migration (3 findings). Raw numbered findings: 21."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "A separate fresh judge received the diff, spec, repo grounding docs, all six lens reports, PR metadata, CI status, and the post-sync Firestore snapshot. It verified card text with pnpm ops cards Munkidori, inspected the seed/loader/schema/tests, merged duplicates, accepted 11 findings, rejected 1, and returned blocked/escalate at confidence 86 because of missing audits and the blocked data-migration finding."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected L6-F3 legacy fragment anchors for renamed ids: speculative breakage because no in-repo links or documented public anchors to #checkmate or #check_step_ko exist, and the old terms remain searchable as aliases. The governance and verification gap was recorded as missing audits rather than a code defect."
+    },
+    {
+      "id": "concern-behavior",
+      "status": "fail",
+      "evidence": "Accepted F4 (Lethal entry still carries Checkmate deck-out LogicNode), F2 (overlay merge changes alias/weight behavior), and F1 (seed-only write path does not encode removal or rename cleanup). Most agreed behavior is present: loader asks for verified, empty-query results sort by name, new curated terms exist, removed card verbs are absent from live curated docs, and live page shows 47 sections."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "fail",
+      "evidence": "Accepted F2 (seed merge clobbers curated fields and replaces TCG aliases), F3 (refiner still extracts card-verb and has no retired-ID guard), F7 (stale concepts.json plus seed-glossary.js writes incompatible frontmatter), and F10 (seed has divergent glossary MDX frontmatter parser/schema)."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "Accepted F6 (loader confidence filter and DB where-clause have no regression tests), F8 (seed output and cleanup invariants are untested; seed main runs on import), and F9 (alphabetical sort fixture can pass by ID sorting). Local verification and CI pass, but these gaps would let the core cleanup behavior regress silently."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "fail",
+      "evidence": "Accepted F1 (block: 22 live Firestore deletes were manual REST operations not reproducible from committed code) and F2 (re-seeding overwrites createdAt, frequency, sourceRefs, usageContexts, and overlay weight/aliases)."
+    },
+    {
+      "id": "concern-domain-correctness",
+      "status": "fail",
+      "evidence": "Accepted F5 (Check-Step KO wrongly lists Adrenabrain, verified against pnpm ops cards Munkidori), F4 (Lethal definition contradicts its deck-out Checkmate LogicNode), and F11 (Regional Championship says invites players instead of open-entry draws players)."
+    },
+    {
+      "id": "concern-real-data",
+      "status": "fail",
+      "evidence": "Accepted F1 (current live state is clean only because of out-of-band REST deletes; seed cannot reconcile stale curated docs), F2 (snapshot confirms all 47 curated docs had createdAt and lastRefinedAt overwritten to the seed runtime and sourceRefs/usageContexts emptied), and F3 (deleted draft and extracted terms can be recreated by refiner or generated-MDX seeding)."
+    },
+    {
+      "id": "missing-audits",
+      "status": "fail",
+      "evidence": "Missing audits: no plan checker report exists because no plan artifact was created, no spec checker report exists because docs/specs/2026-12-25-glossary-cleanup.md was added in the same commit as implementation, and no committed artifact records the 22 out-of-band Firestore REST deletes."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "summary": "Disposition: block. scripts/seed-glossary-firestore.mts only calls batch.set(..., { merge: true }) and never deletes stale docs. Retired ids were removed from sources, but the 22 Firestore deletions were manual REST operations not reproducible from committed code. Re-running seed against another environment, a restored DB, or an older snapshot leaves stale curated/verified docs live, and the current clean shared collection cannot be audited from the repo.",
+      "evidence": "scripts/seed-glossary-firestore.mts:174-193 has no delete, prune, or retired-ID list; PR search shows no migration script; loader at apps/web/app/routes/academy.glossary.tsx:66 includes curated; /tmp/glossary-firestore-after.json is clean only because manual deletes were applied. Merged from L2-F1, L3-F1, L4-F1, and L6-F1.",
+      "location": "scripts/seed-glossary-firestore.mts:174-193; packages/db/src/queries/glossary-firestore.ts:18,87-90; apps/web/app/routes/academy.glossary.tsx:66"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Disposition: fix. The seed payload unconditionally writes createdAt, lastRefinedAt, frequency, sourceRefs, usageContexts, and on MDX overlays unconditionally sets frequency/weight from defaults when frontmatter omits them and replaces TCG aliases instead of unioning. Re-seeding check-step-ko and lethal changes weight from 0.9 to 0.8, resets frequency, drops TCG aliases, and wipes accumulated provenance.",
+      "evidence": "scripts/seed-glossary-firestore.mts:48-65,108-125,141-156,186; check-step-ko.mdx:1-7 and lethal.mdx:1-7 omit frequency/weight; tcgEntryToDoc sets weight 0.9; snapshot shows all curated createdAt == lastRefinedAt at seed time and empty sourceRefs/usageContexts. Merged from L1-F2, L2-F2, and L6-F2.",
+      "location": "scripts/seed-glossary-firestore.mts:48-65,108-125,141-156,186; apps/web/app/content/glossary/check-step-ko.mdx:1-7; apps/web/app/content/glossary/lethal.mdx:1-7"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "Disposition: fix. The PR removes card verbs from curated data, but the refiner extraction prompt still asks for card-verb and cites the deleted Boss'd example; schemas, aggregator, types, and seed validation still accept it. publishGlossaryTerms inserts unknown ids with no retired-ID denylist, and seed step 3 can re-add generated extracted docs. Future refiner or seed runs can recreate pruned terms and duplicates.",
+      "evidence": "apps/ingest/src/transform/glossary-refiner/prompts/extraction.ts:6,13,24; prompts/definition.ts:8; schemas.ts:9; aggregate-terms.ts:11,33; packages/types/src/glossary-doc.ts:3; apps/ingest/src/context/tcg-glossary.ts:9,20; publish.ts:114-131; scripts/seed-glossary-firestore.mts:29,162-168. Merged from L2-F4 and L4-F2.",
+      "location": "apps/ingest/src/transform/glossary-refiner/prompts/extraction.ts:6,13,24; apps/ingest/src/transform/glossary-refiner/publish.ts:90-131; scripts/seed-glossary-firestore.mts:29,162-168"
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "summary": "Disposition: fix. lethal.mdx defines Lethal as taking final prize cards this turn, but its LogicNode still says title Final Turn Checkmate, condition Opponent has 0 cards in deck, and actions Pass turn if no KO is needed / Wait for opponent to Deck Out. The curated MDX source is internally contradictory even though the route reads only the Firestore definition today.",
+      "evidence": "apps/web/app/content/glossary/lethal.mdx:11 versus 15-24; LogicNode is unchanged from origin/main checkmate.mdx. Merged from L1-F1, L4-F3, and L5-F2.",
+      "location": "apps/web/app/content/glossary/lethal.mdx:11-24"
+    },
+    {
+      "id": "F5",
+      "severity": "medium",
+      "summary": "Disposition: fix. The Check-Step KO definition in both TCG glossary and MDX lists Adrenabrain as a Checkup/inter-turn KO source, but Munkidori's Adrena-Brain works once during your own turn, so any KO it causes is not a Check-Step KO. The wrong definition is also injected into LLM context.",
+      "evidence": "apps/ingest/src/context/tcg-glossary.ts:114; apps/web/app/content/glossary/check-step-ko.mdx:11; pnpm ops cards Munkidori output says Once during your turn; docs/knowledge-base/concepts.json:46 and docs/knowledge-base/core-concepts.md:31 repeat the stale copy. Found by L5-F1.",
+      "location": "apps/ingest/src/context/tcg-glossary.ts:114; apps/web/app/content/glossary/check-step-ko.mdx:11; docs/knowledge-base/concepts.json:46; docs/knowledge-base/core-concepts.md:31"
+    },
+    {
+      "id": "F6",
+      "severity": "medium",
+      "summary": "Disposition: fix. The central loader change from minConfidence draft to verified has no route/loader regression test. glossary-firestore.test.ts calls list() without options and never asserts the confidence where filter values, and E2E only checks curated headings. Reverting the loader or breaking allowedValues would leave tests green.",
+      "evidence": "apps/web/app/routes/academy.glossary.tsx:66; apps/web/tests/e2e/glossary.spec.ts:20-40; packages/db/src/queries/glossary-firestore.test.ts:108-114; no route test imports academy.glossary.tsx. Found by L3-F2.",
+      "location": "apps/web/app/routes/academy.glossary.tsx:66; packages/db/src/queries/glossary-firestore.test.ts:108-114; apps/web/tests/e2e/glossary.spec.ts:20-40"
+    },
+    {
+      "id": "F7",
+      "severity": "low",
+      "summary": "Disposition: fix. docs/knowledge-base/concepts.json remains a hand-maintained third copy and is already out of sync with MDX. scripts/seed-glossary.js writes slang frontmatter instead of aliases and omits related/frequency/weight, so running it would overwrite curated MDX overlays. Neither is used by production or tests.",
+      "evidence": "docs/knowledge-base/concepts.json:43-48,83-88; scripts/seed-glossary.js:8-23; rg finds only seed-glossary.js referencing concepts.json. Found by L2-F3.",
+      "location": "docs/knowledge-base/concepts.json:43-48,83-88; scripts/seed-glossary.js:8-23"
+    },
+    {
+      "id": "F8",
+      "severity": "medium",
+      "summary": "Disposition: fix. Seed output and cleanup invariants are untested, and the seed script executes main() on import. tcg-glossary.test.ts checks only categories, removed IDs, and display names; it never checks unique IDs, unique aliases, related targets resolving, MDX frontmatter validity, or overlay merge fields.",
+      "evidence": "scripts/seed-glossary-firestore.mts:133-171,195-198 exports no build function and runs main at import; apps/ingest/src/context/__tests__/tcg-glossary.test.ts:16-56; no test reads apps/web/app/content/glossary/*.mdx. Merged from L3-F3 and L3-F4.",
+      "location": "scripts/seed-glossary-firestore.mts:133-171,195-198; apps/ingest/src/context/__tests__/tcg-glossary.test.ts:16-56"
+    },
+    {
+      "id": "F9",
+      "severity": "low",
+      "summary": "Disposition: fix. The alphabetical sort test uses fixture names and IDs with the same order, so sorting by id would still pass. It does not prove sorting by display name, case-insensitive comparison, or the ID tiebreaker.",
+      "evidence": "packages/logic/src/glossary.test.ts:27-61,92-96; mock IDs prize_mapping, sequencing, thinning and names Prize Mapping, Sequencing, Thinning sort identically. Found by L3-F5.",
+      "location": "packages/logic/src/glossary.test.ts:27-61,92-96"
+    },
+    {
+      "id": "F10",
+      "severity": "low",
+      "summary": "Disposition: fix. The seed script uses a divergent ad-hoc regex parser for MDX frontmatter and validates category against TCG category literals while MDX uses display categories, defaulting MDX-only docs to categories [mechanic]. The shared GlossaryFrontmatterSchema does not declare frequency or weight even though MDX files and the seed now rely on them.",
+      "evidence": "apps/web/app/lib/frontmatter.ts:20-28; scripts/seed-glossary-firestore.mts:68-125; apps/web/app/content/glossary/prize_mapping.mdx:8-9. Found by L2-F5.",
+      "location": "apps/web/app/lib/frontmatter.ts:20-28; scripts/seed-glossary-firestore.mts:68-125"
+    },
+    {
+      "id": "F11",
+      "severity": "low",
+      "summary": "Disposition: fix. The Regional Championship definition says the event invites players from across a region, implying invitation-based entry. Repo content describes Regionals as open entry that draws players from across the region, while Nationals and Worlds are invitation-based or qualification-based.",
+      "evidence": "apps/ingest/src/context/tcg-glossary.ts:173; apps/web/app/content/articles/road-to-regionals.mdx:17-45; apps/web/app/content/articles/league-vs-cup.mdx:40. Found by L5-F3.",
+      "location": "apps/ingest/src/context/tcg-glossary.ts:173"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "PR #589 has no linked GitHub issue and no stage labels, so there was no ticket stage label to update or ticket record to append; the review used the PR and branch as its subject.",
+      "impact": "low",
+      "validation": "gh pr view 589 metadata and body; docs/agents/issue-tracker.md defines issue tracker conventions and no linked issue appears in the PR."
+    },
+    {
+      "text": "The shared Firestore collection is currently clean only because manual REST deletes were applied outside the commit; the repository cannot reproduce that state.",
+      "impact": "high",
+      "validation": "scripts/seed-glossary-firestore.mts has no delete path; /tmp/glossary-firestore-after.json has 69 docs and none of the retired ids; git diff shows no migration script."
+    },
+    {
+      "text": "No plan artifact or plan/spec checker reports exist for this ad-hoc cleanup; the spec was added in the same commit as the implementation.",
+      "impact": "high",
+      "validation": "docs/specs/2026-12-25-glossary-cleanup.md is added in fafbf304; docs/reports contains no plan or spec challenge report for this subject."
+    }
+  ],
+  "openQuestions": [
+    "Should the commit add a reconciling prune migration with a dry-run and tests, or should manual Firestore cleanup be accepted as an operational runbook?",
+    "Should the glossary refiner drop card-verb entirely and enforce a retired-ID denylist, or keep the category for discovery while hiding it from curated output?",
+    "Should Lethal absorb the deck-out Checkmate scenario, or should Checkmate remain a separate entry or section?",
+    "Should legacy fragment anchors be preserved for #checkmate and #check_step_ko despite no known in-repo links?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "The independent judge verified load-bearing claims against HEAD fafbf304, the full diff, spec, seed script, frontmatter schema, glossary tests, the post-sync Firestore snapshot, Munkidori card text via pnpm ops cards, and all PR CI checks. No code changes were made during review, and no live seed rerun or emulator migration test was performed during review. Missing plan/spec checker reports and the lack of a committed Firestore deletion record remain governance and evidence gaps. Residual risks: fixes to F1-F5 change content and data operations; F6-F10 require test scaffolding; F11 is a wording correction. What would raise confidence: add plan and spec checker reports, commit a reconciliation path with dry-run and tests, fix the stale LogicNode, Adrenabrain, and Regional wording, add loader/seed/invariant tests, and record the retired-ID cleanup set.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Blocked high-severity finding F1: the seed script cannot delete stale docs, and the 22 live Firestore deletions were manual REST operations not reproducible or auditable from committed code.",
+      "Missing audits: no plan checker report exists, no spec checker report exists, and no committed artifact records the out-of-band Firestore cleanup.",
+      "Human decision needed on whether to add a committed prune/migration with dry-run and tests or accept an operational runbook for manual Firestore cleanup.",
+      "Review-change requires human review for blocked reviews, missing audits, and confidence-blocking governance gaps."
+    ]
+  },
+  "metrics": {
+    "review.round": 1,
+    "review.lenses": 6,
+    "review.findings_reported": 11,
+    "review.lens_findings_raw": 21,
+    "review.duplicates_merged": 9,
+    "review.findings_accepted": 11,
+    "review.findings_rejected": 1,
+    "review.confidence": 86,
+    "review.audits_missing": 3,
+    "review.escalations": 1
+  }
+}

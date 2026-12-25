@@ -14,7 +14,7 @@ describe("TCG_GLOSSARY", () => {
   });
 
   it("does not include single-card verb entries", () => {
-    expect(TCG_GLOSSARY.some((e) => e.category === "card-verb")).toBe(false);
+    expect(TCG_GLOSSARY.some((e) => String(e.category) === "card-verb")).toBe(false);
     const ids = TCG_GLOSSARY.map((e) => e.id);
     for (const id of ["bossd", "ionod", "judged", "nd", "roxanned", "research"]) {
       expect(ids).not.toContain(id);
@@ -54,6 +54,14 @@ describe("TCG_GLOSSARY", () => {
 
   it("has at least 20 entries", () => {
     expect(TCG_GLOSSARY.length).toBeGreaterThanOrEqual(20);
+  });
+
+  it("uses grounded Check-Step KO and Regional Championship definitions", () => {
+    const checkStep = TCG_GLOSSARY.find((entry) => entry.id === "check-step-ko");
+    const regional = TCG_GLOSSARY.find((entry) => entry.id === "regional");
+    expect(checkStep?.definition).toContain("Pokémon Checkup");
+    expect(checkStep?.definition).not.toContain("Adrenabrain");
+    expect(regional?.definition).toContain("draws players");
   });
 });
 

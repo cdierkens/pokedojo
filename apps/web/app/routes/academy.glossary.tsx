@@ -31,7 +31,6 @@ export function meta() {
 
 function categoryToDisplayLabel(cat: string | undefined): "Advanced Logic" | "Game State" | "Resource Management" | "Strategy" {
   switch (cat) {
-    case "card-verb": return "Advanced Logic";
     case "format": return "Resource Management";
     case "mechanic": return "Game State";
     case "slang": return "Strategy";

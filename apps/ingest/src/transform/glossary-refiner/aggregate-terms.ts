@@ -8,7 +8,7 @@ import type { GlossaryExtractionOutput } from "./pass-extraction.js";
 
 export interface AggregatedTerm {
   readonly aliases: string[];
-  readonly categories: ("card-verb" | "format" | "mechanic" | "slang")[];
+  readonly categories: ("format" | "mechanic" | "slang")[];
   readonly definition: string;
   readonly frequency: number;
   readonly id: string;
@@ -30,7 +30,7 @@ export function aggregateExtractedTerms(
 ): AggregatedTerm[] {
   const termMap = new Map<string, {
     aliases: Set<string>;
-    categories: Set<"card-verb" | "format" | "mechanic" | "slang">;
+    categories: Set<"format" | "mechanic" | "slang">;
     definition: string;
     frequency: number;
     name: string;

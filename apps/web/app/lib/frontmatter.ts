@@ -22,9 +22,11 @@ export const GlossaryFrontmatterSchema = S.Struct({
   category: S.optional(S.Literal("Game State", "Strategy", "Advanced Logic", "Resource Management")).pipe(
     S.withDecodingDefault(() => "Game State" as const),
   ),
+  frequency: S.optional(S.Number),
   id: S.String,
   name: S.String,
   related: S.optional(S.Array(S.String)).pipe(S.withDecodingDefault(() => [])),
+  weight: S.optional(S.Number),
 });
 
 export type GlossaryFrontmatter = S.Schema.Type<typeof GlossaryFrontmatterSchema>;
@@ -62,7 +64,8 @@ export function parseGlossaryFile(filePath: string) {
   const fileContent = fs.readFileSync(filePath, "utf8");
   const { content, data } = matter(fileContent);
   const frontmatter = decodeGlossaryFrontmatter(data);
-  const definition = content.replace(/^#\s+.*$/m, "").trim();
+  const body = content.replace(/^#\s+.*$/m, "").trim();
+  const definition = body.split(/\n\s*\n/, 1)[0]?.trim() ?? "";
   return { definition, frontmatter };
 }
 

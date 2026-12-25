@@ -60,6 +60,42 @@ const mockConceptsWithFrequency: GlossaryConceptWithFrequency[] = [
   },
 ];
 
+const sortConcepts: GlossaryConceptWithFrequency[] = [
+  {
+    aliases: [],
+    category: "Game State",
+    definition: "First name, later id.",
+    developer_rule: "Rule 1",
+    frequency: 1,
+    id: "zeta-first-name",
+    name: "Alpha Term",
+    related: [],
+    weight: 0.8,
+  },
+  {
+    aliases: [],
+    category: "Game State",
+    definition: "Last name, first id.",
+    developer_rule: "Rule 2",
+    frequency: 2,
+    id: "alpha-last-name",
+    name: "Zeta Term",
+    related: [],
+    weight: 0.9,
+  },
+  {
+    aliases: [],
+    category: "Game State",
+    definition: "Case-insensitive name tie broken by id.",
+    developer_rule: "Rule 3",
+    frequency: 3,
+    id: "middle-id",
+    name: "alpha term",
+    related: [],
+    weight: 0.1,
+  },
+];
+
 describe("searchGlossary", () => {
   it("should return all concepts when query is empty", () => {
     expect(searchGlossary(mockConcepts, "")).toHaveLength(2);
@@ -90,9 +126,13 @@ describe("searchGlossary", () => {
   });
 
   it("should sort alphabetically by name when query is empty", () => {
-    const results = searchGlossary(mockConceptsWithFrequency, "");
+    const results = searchGlossary(sortConcepts, "");
     expect(results).toHaveLength(3);
-    expect(results.map((r) => r.id)).toEqual(["prize_mapping", "sequencing", "thinning"]);
+    expect(results.map((r) => r.id)).toEqual([
+      "middle-id",
+      "zeta-first-name",
+      "alpha-last-name",
+    ]);
   });
 
   it("should rank exact match highest", () => {

@@ -15,6 +15,8 @@ import {
 export interface GlossaryQueries {
   readonly batchUpsert: (terms: GlossaryDoc[]) => Effect.Effect<number, GlossaryWriteError>;
 
+  readonly deleteMany: (ids: readonly string[]) => Effect.Effect<number, GlossaryWriteError>;
+
   readonly getById: (id: string) => Effect.Effect<GlossaryDoc, FirestoreDecodeError | GlossaryNotFoundError | GlossaryQueryError>;
 
   readonly list: (opts?: ListOptions) => Effect.Effect<GlossaryDoc[], GlossaryQueryError>;

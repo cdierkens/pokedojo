@@ -247,7 +247,7 @@ export const JumpStartScenarioSchema = S.Struct({
   gymNumber: S.Number,
   id: S.String,
   initialBoardState: BoardStateSchema,
-  logicConceptId: S.String.pipe(S.annotations({ description: "Links to concepts.json (e.g., sequencing)" })),
+  logicConceptId: S.String.pipe(S.annotations({ description: "Links to a glossary term id (e.g., sequencing)" })),
   options: S.Array(ScenarioOptionSchema),
   question: S.String,
   title: S.String,

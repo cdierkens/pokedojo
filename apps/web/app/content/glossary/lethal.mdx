@@ -12,18 +12,19 @@ A board state where the player can take their final prize cards this turn to win
 
 <LogicNode 
   variant="positive"
-  title="Final Turn Checkmate"
+  title="Final Turn Lethal"
   conditions={[
-    "Opponent prizes: 1",
-    "Your Active Pokémon cannot be One-Shot",
-    "Opponent has 0 cards in deck"
+    "Opponent has 1 Prize card remaining",
+    "Your Active Pokémon can take that final prize this turn",
+    "The needed attack is affordable this turn"
   ]}
   actions={[
-    "Pass turn if no KO is needed",
-    "Wait for opponent to Deck Out"
+    "Attach the remaining Energy",
+    "Use the attack that takes the final prize",
+    "Win before the opponent's next turn"
   ]}
   metadata={[
-    { label: "State", value: "Locked" }
+    { label: "State", value: "Winning" }
   ]}
 />
 

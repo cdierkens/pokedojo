@@ -72,6 +72,10 @@ describe("GlossaryDocSchema", () => {
     expect(() => decode({ ...validDoc, categories: ["bogus"] })).toThrow();
   });
 
+  it("rejects the retired card-verb category", () => {
+    expect(() => decode({ ...validDoc, categories: ["card-verb"] })).toThrow();
+  });
+
   it("accepts mdxOverlay contentMode with discipline", () => {
     const withOverlay = {
       ...validDoc,
