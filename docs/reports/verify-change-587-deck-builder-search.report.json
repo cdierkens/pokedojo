@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 1,
+  "skill": "verify-change",
+  "subject": "cdierkens/pokedojo#587 feat/587-deck-builder-search @ 88f45924ff4191c14dbb26d18f1b9e1c4d79ad7a",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD 88f45924ff4191c14dbb26d18f1b9e1c4d79ad7a on feat/587-deck-builder-search; git status --porcelain --untracked-files=all shows only ignored report files (review round 3 report and this verification report). Reviewed commit matches review round 3 report subject. Plan active, active spec review-2, review round 3 pass/proceed 89."
+    },
+    {
+      "id": "command-logic-test",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/logic test: 92 files, 686 tests passed, exit 0."
+    },
+    {
+      "id": "command-db-test",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/db test: 38 files, 336 tests passed, exit 0."
+    },
+    {
+      "id": "command-ui-test",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/ui test: 27 files, 92 tests passed, exit 0."
+    },
+    {
+      "id": "command-storybook",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/ui build-storybook: built successfully, exit 0; Combobox story included."
+    },
+    {
+      "id": "command-web-test",
+      "status": "pass",
+      "evidence": "pnpm --filter web test: 90 files, 774 tests passed, exit 0."
+    },
+    {
+      "id": "command-web-targeted",
+      "status": "pass",
+      "evidence": "pnpm --filter web test -- api-card-search-route, api-card-names-route, builder-components, card-names, search-analytics, search-api, workshop-deck-route-component: 7 files, 72 tests passed, exit 0."
+    },
+    {
+      "id": "command-e2e",
+      "status": "pass",
+      "evidence": "bash scripts/with-firebase-emulators.sh pnpm --filter web test:e2e --project=workshop tests/e2e/workshop.spec.ts --workers=1: 16 passed, exit 0."
+    },
+    {
+      "id": "command-lint",
+      "status": "pass",
+      "evidence": "pnpm lint: 9 tasks passed, exit 0."
+    },
+    {
+      "id": "command-typecheck",
+      "status": "pass",
+      "evidence": "pnpm typecheck: 11 tasks passed, exit 0."
+    },
+    {
+      "id": "command-root-test",
+      "status": "pass",
+      "evidence": "pnpm test: 11 tasks passed, exit 0."
+    },
+    {
+      "id": "command-payload-check",
+      "status": "pass",
+      "evidence": "Card-search fixture: limit 10 = 9,553 bytes vs limit 25 = 23,758 bytes (baseline 10,480 / 27,552; default smaller). /api/card-names fixture = 72 bytes for 3 names; synthetic 3,546 names = 73,380 bytes raw, names-only keys."
+    },
+    {
+      "id": "manual-qa",
+      "status": "pass",
+      "evidence": "Human confirmed \"looks good to me\" on 2026-12-25 after running local dev server at http://localhost:5173 and walking the checklist on ticket #587."
+    },
+    {
+      "id": "criterion-1",
+      "status": "pass",
+      "evidence": "Builder single literal Cards mode; no Function toggle/materialized state/parsed badges/clear search; deterministic Function filter preserved; Card Search link new tab. Tests: builder-components single mode/filter dialog, E2E workshop."
+    },
+    {
+      "id": "criterion-2",
+      "status": "pass",
+      "evidence": "/api/card-search Cards-only; mode=function and invalid values rejected as invalid envelope; limit default 10, offset default 0; CardBuilderSearchLive only StandardCardPoolLive + CardFunctionQueriesLayer with static import test; route tests pass."
+    },
+    {
+      "id": "criterion-3",
+      "status": "pass",
+      "evidence": "Normalized strict matching folds diacritics/apostrophes/punctuation; exact matches rank first; literal-search tests + E2E/component tests pass."
+    },
+    {
+      "id": "criterion-4",
+      "status": "pass",
+      "evidence": "Near-match fallback only when strict zero, thresholds 4-5 distance1/6+ distance2, facet filtering before tiers, distance then printing tie-break order, didYouMean top3; logic/db tests pass."
+    },
+    {
+      "id": "criterion-5",
+      "status": "pass",
+      "evidence": "Default 10 rows, totalMatching before paging, Show more append/offset, submitted snapshot, retry loading/callout, abort/reset; component/db/route/E2E tests pass."
+    },
+    {
+      "id": "criterion-6",
+      "status": "pass",
+      "evidence": "Name-only suggestions min2/cap8/folded pass-through, select fills name and runs one search, no per-keystroke requests; Combobox/keyboard/IME/loading/empty tests pass."
+    },
+    {
+      "id": "criterion-7",
+      "status": "pass",
+      "evidence": "/api/card-names flag-gated names-only sorted deduped Standard pool incl basic Energy; client cache one fetch/session, clears on failure; route/cache tests pass."
+    },
+    {
+      "id": "criterion-8",
+      "status": "pass",
+      "evidence": "New Combobox primitive exported, Storybook story built, keyboard ArrowDown/ArrowUp/Enter/Escape, disabled/loading/empty, IME guard, token contract tests pass."
+    },
+    {
+      "id": "criterion-9",
+      "status": "pass",
+      "evidence": "builder-search and builder-card-add bucketed events, no query/card names, attempt emission rules, page requests emit none; component/helper tests pass."
+    },
+    {
+      "id": "criterion-10",
+      "status": "pass",
+      "evidence": "Shared StandardCardPool usage; no storage schema/migration changes; /toolbelt/card-search and CardFunctionSearch untouched; Card Face neutral module; tests pass."
+    },
+    {
+      "id": "criterion-11",
+      "status": "pass",
+      "evidence": "Plan reversals recorded in spec and docs/INDEX/ui-guidelines; prior specs marked superseded without rewriting bodies; active review-2 spec linked."
+    },
+    {
+      "id": "criterion-12",
+      "status": "pass",
+      "evidence": "Workshop E2E mocks updated with dedicated /api/card-names mock and new response fields; Workshop Playwright 16/16 passed."
+    },
+    {
+      "id": "criterion-13",
+      "status": "pass",
+      "evidence": "Payload comparison recorded 9,553 vs 23,758 bytes for 10 vs 25 rows; default smaller than discovery baseline 10,480/27,552; names payload measured."
+    },
+    {
+      "id": "criterion-14",
+      "status": "pass",
+      "evidence": "Review round 3 pass at confidence 89; all accepted round-1/2 findings fixed and verified; review-3 lens finding rejected as redundant."
+    },
+    {
+      "id": "criterion-15",
+      "status": "pass",
+      "evidence": "Manual QA checklist confirmed by human on 2026-12-25 (local dev server); all five checklist items accepted."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Payload measurements use deterministic route fixtures matching current schema; wire shapes unchanged from reviewed implementation.",
+      "impact": "low",
+      "validation": "Optional live data re-measure during manual QA/release follow-up."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "All 11 required automated commands and 15 implementation criteria passed at reviewed HEAD 88f45924; human manual QA confirmed on 2026-12-25. Missing audits: none. Residual risks: payload sizes fixture-based; real-browser IME behavior not separately exercised.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "verify.checks_run": 11,
+    "verify.checks_failed": 0,
+    "verify.criteria_total": 15,
+    "verify.criteria_verified": 15,
+    "verify.manual_qa_required": 0,
+    "verify.confidence": 92,
+    "verify.audits_missing": 0
+  }
+}
