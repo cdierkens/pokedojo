@@ -3,10 +3,9 @@
  * Reconciles the Firestore glossary collection with the curated local sources:
  * 1. tcg-glossary.ts (hardcoded) → confidence: "curated"
  * 2. Hand-written MDX → confidence: "curated", contentMode: "mdxOverlay"
- * 3. Generated MDX → confidence: "extracted"
  *
- * Removes stale curated/verified docs and explicitly retired ids while
- * preserving hidden extracted and draft docs that were not retired.
+ * Removes stale curated/verified docs and retired terms while preserving
+ * hidden extracted and draft docs that were not retired.
  *
  * Usage:
  *   pnpm tsx scripts/seed-glossary-firestore.mts [--apply]

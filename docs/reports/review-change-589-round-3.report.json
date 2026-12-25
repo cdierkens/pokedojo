@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "subject": "cdierkens/pokedojo#589 fix/glossary-cleanup @ 153e0100f6d472b0a05f0cba4979e5329d87f727",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD is 153e0100f6d472b0a05f0cba4979e5329d87f727 on fix/glossary-cleanup and matches PR #589 headRefOid. Merge-base with origin/main is 29947c49. Working tree was clean."
+    },
+    {
+      "id": "working-tree-clean",
+      "status": "pass",
+      "evidence": "git status --porcelain --untracked-files=all returned empty output before writing this report."
+    },
+    {
+      "id": "pr-checks",
+      "status": "pass",
+      "evidence": "All PR checks passed: Success, Lint, Type Check, Unit Tests, E2E Tests, Set Catalog Drift; deploy checks skipped. PR state OPEN, mergeStateStatus CLEAN."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Six fresh lenses evaluated HEAD 153e0100: behavior and plan conformance (3 findings), architecture and maintainability (5), tests and edge cases (3), security and data safety (3), domain correctness (0), real-data migration (1). Raw lens findings: 15."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "A separate fresh judge received the diff, spec, prior round reports, grounding docs, all six lens reports, PR checks, and all three Firestore snapshots. It verified claims, ran normalization and localeCompare probes, merged 6 duplicate findings into 8 accepted findings, rejected 1, and returned fail/escalate at confidence 89 because round 3 is the fix-loop cap and missing audits remain."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected L2-F5 local GlossaryDocumentSummary and parseConfidence duplication as advisory-only with no current mismatch or concrete trigger. Treated the League Cup mapping note in L4-F1 as corroborating non-collision evidence, not a separate finding."
+    },
+    {
+      "id": "round-2-findings-resolution",
+      "status": "pass",
+      "evidence": "Round-2 F1 live metadata restoration verified: /tmp/glossary-firestore-after-round2.json has 66 docs (47 curated, 19 extracted, 0 draft); all 42 shared curated docs match pre-cleanup on createdAt, lastRefinedAt, frequency, sourceRefs, and usageContexts. F10 dry-run default plus --apply verified. F2/F3/F4/F5/F6/F7/F8/F9 fixes present, though the F9 normalized retired/curated lookup introduced round-3 F1."
+    },
+    {
+      "id": "concern-behavior-conformance",
+      "status": "fail",
+      "evidence": "Accepted F1 (retired guard runs before curated resolution and skips five live curated terms), F2 (duplicate resolved terms overwrite updates), F3/F4 (seed reconciliation identity gaps), F5 (bare N not retired), and F7 (stale curated doc can survive when generated MDX shares its id)."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "fail",
+      "evidence": "Accepted F1/F2/F3/F4/F7 in refiner, hygiene, and seed identity/reconciliation paths plus F8 advisory on duplicated discipline vocabulary."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "Accepted F6: sort fixture input order matches expected tie order, so ID tiebreaker test passes when tiebreaking is removed. Missing regression tests for retired/curated collision, duplicate aggregated terms resolving to one curated doc, underscore generated ids, normalized retired variants, and generated-id stale curated reconciliation."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "fail",
+      "evidence": "Round-2 F1 data restoration and dry-run default are verified. New data-integrity findings F1 (curated pipeline fields stop accumulating for five live terms), F7 (stale curated doc can remain visible), F2 duplicate-upsert loss, and F4 seed predicate inconsistency remain."
+    },
+    {
+      "id": "concern-domain-correctness",
+      "status": "pass",
+      "evidence": "L5 reported no supported findings. Verified lethal.mdx now matches taking all remaining Prize cards this turn and removes the opponent Outs==0 gate; Check-Step KO and Regional Championship wording remain corrected."
+    },
+    {
+      "id": "concern-real-data",
+      "status": "fail",
+      "evidence": "Current snapshots are clean and metadata restoration is verified: pre has 86 docs, after-round2 has 66 docs (47 curated, 19 extracted), shared curated metadata matches 42/42. F1 from real-data lens remains accepted for future pipeline data loss, and F7 reconciliation hole is accepted."
+    },
+    {
+      "id": "missing-audits",
+      "status": "fail",
+      "evidence": "Missing audits: 2. No plan checker report exists because no plan artifact was created, and no spec checker report exists because docs/specs/2026-12-25-glossary-cleanup.md was added and amended during implementation commits."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Disposition: fix. The retired-term guard in publishGlossaryTerms runs before resolveExistingId and applies isRetiredGlossaryTerm to term.id, term.name, and every alias. Normalized retired keys collide with live curated docs: Check-Step KO id/name matches retired check_step_ko, Mirror Match matches retired mirror-match, and curated aliases regionals (Regional Championship), tcg live (PTCGL), and checkmate (Lethal) match retired ids. All such aggregated terms are skipped, so those curated docs stop accumulating frequency, sourceRefs, and usageContexts. Resolve curated/verified targets first or exempt protected docs from the retired guard; add tests for all five collisions.",
+      "evidence": "apps/ingest/src/transform/glossary-refiner/publish.ts:90-100 runs the retired check before :100 resolveExistingId and :154-180 buildCuratedLookup. apps/ingest/src/context/glossary-hygiene.ts:8-74 normalizes retired ids and aliases into one key set. Probe confirmed live curated check-step-ko, Check-Step KO, Mirror Match, regionals, tcg live, and checkmate hit retired keys while League Cup/cups does not. L4-F1 probe reports count 0 for the colliding terms. Merged from L1-F1, L2-F1, L4-F1, L6-F1.",
+      "location": "apps/ingest/src/transform/glossary-refiner/publish.ts:90-100,154-180; apps/ingest/src/context/glossary-hygiene.ts:8-74"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Disposition: fix. Multiple aggregated terms can resolve to the same curated doc in one publish run, for example League Cup id league-cup and Cups id cups both resolve to curated cups. Each branch reads the same original existingDoc and pushes its own upsert, so batchUpsert receives two docs with the same id and the last write wins, dropping the earlier term's frequency, sourceRefs, and usageContexts. Accumulate resolved updates in a Map keyed by resolved id before batchUpsert and add a test with two aggregated terms resolving to one curated doc.",
+      "evidence": "publish.ts:84 builds existingMap once, :100 resolves each term, :102-110 pushes an upsert per term without id accumulation. The only redirect test covers a single League Cup term. Curated cups has name League Cup and aliases cups/cup/league cups, so slug variants intersect. Merged from L1-F2, L3-F2.",
+      "location": "apps/ingest/src/transform/glossary-refiner/publish.ts:88-142,154-180; apps/ingest/src/transform/glossary-refiner/__tests__/publish.test.ts:188-230"
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "summary": "Disposition: fix. Generator/extractor slugify emits underscore ids that differ from curated hyphen ids: Check-Step KO becomes checkstep_ko (curated check-step-ko) and Uptrading becomes uptrading (curated uptrade). buildSeedDocs skips generated docs only by exact isRetiredGlossaryId(doc.id) or docs.has(doc.id), so those generated files would insert hidden extracted duplicates of curated terms. Resolve generated docs against curated ids, normalized names, and aliases plus the normalized retired predicate before insertion, and add checkstep_ko and uptrading fixtures.",
+      "evidence": "packages/logic/src/terms/extractor.ts:68-70 slugifies with underscores. apps/ingest/src/glossary-generate.ts:141-143 writes term.id. scripts/lib/glossary-seed.ts:73-77 only checks exact retired id and docs.has(doc.id). Seed test fixtures cover ionod, gusting, fresh-term only. glossary-generated is gitignored and absent at HEAD, so defect is latent until generation. Merged from L2-F2, L3-F3.",
+      "location": "packages/logic/src/terms/extractor.ts:68-70; apps/ingest/src/transform/glossary-refiner/aggregate-terms.ts:95-101; scripts/lib/glossary-seed.ts:73-77; scripts/lib/glossary-seed.test.ts:92-135"
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "summary": "Disposition: fix. Seed reconciliation uses exact isRetiredGlossaryId while the refiner uses normalized isRetiredGlossaryTerm. Retired alias variants such as bossed, judge, roxanne, and professors-research are not exact retired ids, so generated MDX with those ids is accepted and existing extracted docs with those ids are preserved during sync even though the refiner refuses them. Use one normalized retired predicate in buildSeedDocs and planGlossarySync with curated precedence, and test these variant ids.",
+      "evidence": "scripts/lib/glossary-seed.ts:75 and :113 call exact isRetiredGlossaryId. glossary-hygiene.ts normalizes RETIRED_GLOSSARY_ALIASES into keys including bossed, judge, roxanne, professor's research. publish.ts uses normalized check. Merged from L2-F3, L4-F2.",
+      "location": "scripts/lib/glossary-seed.ts:73-77,106-119; apps/ingest/src/context/glossary-hygiene.ts:38-74; apps/ingest/src/transform/glossary-refiner/publish.ts:92-98"
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "summary": "Disposition: fix. Bare N (extracted name N, slug id n) is not retired. Retired hygiene covers nd and aliases n to 1, n'd to 1, got n'd, and other card-name aliases, but N alone normalizes to n and passes the guard, so a future extraction of N publishes a hidden extracted card entry. Retire key n or otherwise reject bare card-name N in refiner and seed predicates with a test, while keeping curated precedence.",
+      "evidence": "glossary-hygiene.ts:8-53 lists nd in RETIRED_GLOSSARY_IDS and n variants in aliases but no n entry. isRetiredGlossaryTerm normalizes N to n and returns false. publish.ts:90-98 would create extracted doc for id n. Found by L1-F3.",
+      "location": "apps/ingest/src/context/glossary-hygiene.ts:8-74; apps/ingest/src/transform/glossary-refiner/publish.ts:90-98"
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "summary": "Disposition: fix. The alphabetical sort fixture input order equals expected tie order after the round-2 fixture edit, so removing the id tiebreaker still passes. Sensitivity base is tested, but the ID tiebreaker is not. Reorder sortConcepts input so tie-broken expected order differs from both input order and localeCompare order, then assert removing the id tiebreaker fails.",
+      "evidence": "glossary.test.ts:63-97 input order is alpha-upper-id, zeta-term-id, zeta-lower-id; expected is alpha-upper-id, zeta-lower-id, zeta-term-id. Probe: base+id tiebreak gives expected; default localeCompare+id tiebreak gives zeta-lower-id first (sensitivity tested); base with no tiebreak and stable sort gives expected unchanged. Found by L3-F1.",
+      "location": "packages/logic/src/glossary.test.ts:63-97,128-136; packages/logic/src/glossary.ts:19-22"
+    },
+    {
+      "id": "F7",
+      "severity": "medium",
+      "summary": "Disposition: fix. If a previously curated doc is removed from curated sources while a generated MDX exists with the same id, buildSeedDocs puts that id into seedDocs as extracted. planGlossarySync derives seedIds from all seedDocs, so the stale curated summary is skipped for deletion, and the extracted seed is skipped for upsert because existing doc exists. The removed curated doc stays visible in Firestore and on the verified-only public page. Compute stale curated/verified deletion against curated seed ids only and handle existing curated/verified plus extracted seed by deleting or replacing so stale curated content cannot survive; add a test.",
+      "evidence": "glossary-seed.ts:73-77 adds generated doc; :94 seedIds includes all seed docs; :110-119 skips summaries whose id is in seedIds; :128-130 skips upsert when seed confidence is extracted. academy.glossary.tsx:65 loads minConfidence verified. Trigger requires a curated term later removed while generated MDX shares its id or slug. Found by L4-F3.",
+      "location": "scripts/lib/glossary-seed.ts:73-77,94-139; scripts/seed-glossary-firestore.mts:27-48; apps/web/app/routes/academy.glossary.tsx:65"
+    },
+    {
+      "id": "F8",
+      "severity": "low",
+      "summary": "Disposition: advisory. Display discipline vocabulary is duplicated across the web frontmatter literal, GlossaryDoc.discipline literal, seed mapping, and untyped string categories in GlossaryTermSchema and KnownTerm. Current values align and tests pass, but a future KnownTerm or MDX category mismatch passes TypeScript and then throws in parseGlossaryFile decode during seed. Define the discipline vocabulary once in packages/types or a shared schema and reuse it in frontmatter.ts, glossary-doc.ts, glossary-seed.ts, and extractor KnownTerm typing.",
+      "evidence": "frontmatter.ts:20-30 literal category; glossary-doc.ts:27-29 duplicate discipline literal; glossary-seed.ts:20-25 separate mapping; extractor.ts:5,12 KnownTerm.category string; glossary.ts:13 GlossaryTermSchema category S.String; glossary-generate.ts:141-143 writes category verbatim; frontmatter.ts decodeUnknownSync throws on mismatch. No current mismatch found. Found by L2-F4.",
+      "location": "apps/web/app/lib/frontmatter.ts:20-30,63-69; packages/types/src/glossary-doc.ts:27-29; packages/types/src/glossary.ts:13; scripts/lib/glossary-seed.ts:20-25; packages/logic/src/terms/extractor.ts:5,12; apps/ingest/src/glossary-generate.ts:141-143"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "PR #589 is open with no linked issue or stage labels, so the review uses PR, branch, and HEAD as its subject.",
+      "impact": "low",
+      "validation": "gh pr view 589 metadata; open state, headRefOid 153e0100."
+    },
+    {
+      "text": "/tmp/glossary-firestore.json is pre-cleanup, /tmp/glossary-firestore-after-fixes.json is after round-2 seed, and /tmp/glossary-firestore-after-round2.json is current after metadata restoration. The current 42 shared curated docs match pre-cleanup on createdAt, lastRefinedAt, frequency, sourceRefs, and usageContexts; the other 5 curated docs are new terms.",
+      "impact": "high",
+      "validation": "Field-by-field comparison: pre 86 docs (40 curated, 28 extracted, 18 draft); after-fixes 68 (47 curated, 21 extracted); after-round2 66 (47 curated, 19 extracted); 42 shared curated docs with 0 mismatches on the five fields."
+    },
+    {
+      "text": "apps/web/app/content/glossary-generated is gitignored and absent at HEAD; generator and seed support remain live code paths, so generated-MDX findings are latent until generation.",
+      "impact": "medium",
+      "validation": ".gitignore:20 excludes apps/web/app/content/glossary-generated; directory absent; apps/ingest/src/index.ts glossary-generate command and scripts/lib/glossary-seed.ts generatedDir option remain."
+    }
+  ],
+  "openQuestions": [
+    "Should the refiner resolve curated/verified targets before applying the retired guard, or remove retired keys that collide with live curated terms while keeping exact retired identities?",
+    "Should the generated-MDX seed path remain supported given the glossary refinement spec says glossary-generated was replaced and removed, or should seed drop generated sources so F3 and F7 disappear?",
+    "Should bare N be retired alongside N'd and the other card-name aliases, or was its omission intentional to avoid single-letter false positives?",
+    "Will the human produce plan and spec checker reports or accept the two missing audits, and authorize another revise round despite the round-3 fix cap?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Verified load-bearing claims against HEAD 153e0100, diff, spec, prior round reports, source files, tests, PR checks at completion, all three snapshots, normalization probe, and localeCompare probe. CI passed all checks by final observation. No local full test run, live Firestore query, or generator/seed execution was performed during adjudication; snapshots were the live-data evidence and generated-MDX findings are reasoned statically because the directory is absent. Missing plan/spec checker reports remain governance gaps. Residual risks: F1 is a functional regression in the round-2 fix commit, F2/F7 are data-integrity holes, F3/F4/F5 are latent identity-predicate gaps, F6 is a test-fidelity gap, F8 is advisory. What would raise confidence: fix F1-F7 with regression tests, produce plan/spec checker reports, and run dry-run plus apply reconciliation against a restored copy with snapshot verification.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "fix-loop-cap: round 3 follows two failed rounds (round 1 blocked/escalate, round 2 blocked/escalate); per review-change rules the third failed round takes outcome fail, recommendation escalate, and human review.",
+      "Missing audits: no plan checker report exists and no spec checker report exists; missing audits require escalation to the human.",
+      "Accepted medium findings F1 (retired guard skips live curated terms), F2 (duplicate resolved upserts lose pipeline data), and F7 (stale curated doc can survive reconciliation) plus low fixes F3-F6 need a revise loop and fresh review; human must authorize any further round.",
+      "Human decision is needed on whether to keep or remove the generated-MDX seed path, which determines the fix shape for F3 and F7."
+    ]
+  },
+  "metrics": {
+    "review.round": 3,
+    "review.lenses": 6,
+    "review.findings_reported": 8,
+    "review.lens_findings_raw": 15,
+    "review.duplicates_merged": 6,
+    "review.findings_accepted": 8,
+    "review.findings_rejected": 1,
+    "review.confidence": 89,
+    "review.audits_missing": 2,
+    "review.escalations": 1,
+    "review.blocking_findings": 0
+  }
+}

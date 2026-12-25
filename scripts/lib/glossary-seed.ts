@@ -4,7 +4,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 
-import { isRetiredGlossaryId, RETIRED_GLOSSARY_IDS } from "../../apps/ingest/src/context/glossary-hygiene.js";
+import { isRetiredGlossaryTerm, RETIRED_GLOSSARY_IDS } from "../../apps/ingest/src/context/glossary-hygiene.js";
 import { TCG_GLOSSARY } from "../../apps/ingest/src/context/tcg-glossary.js";
 import { parseGlossaryFile } from "../../apps/web/app/lib/frontmatter.js";
 
@@ -12,7 +12,6 @@ const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(SCRIPT_DIR, "../..");
 
 export const WEB_GLOSSARY_DIR = path.join(ROOT_DIR, "apps/web/app/content/glossary");
-export const GENERATED_GLOSSARY_DIR = path.join(ROOT_DIR, "apps/web/app/content/glossary-generated");
 
 type Discipline = NonNullable<GlossaryDoc["discipline"]>;
 type GlossaryFrontmatter = ReturnType<typeof parseGlossaryFile>["frontmatter"];
@@ -25,7 +24,6 @@ const DISCIPLINE_TO_CATEGORY: Record<Discipline, GlossaryCategory> = {
 };
 
 export interface BuildSeedDocsOptions {
-  readonly generatedDir?: string;
   readonly glossaryDir?: string;
   readonly now?: string;
 }
@@ -43,7 +41,6 @@ export interface GlossarySyncPlan {
 export function buildSeedDocs(options: BuildSeedDocsOptions = {}): GlossaryDoc[] {
   const now = options.now ?? new Date().toISOString();
   const glossaryDir = options.glossaryDir ?? WEB_GLOSSARY_DIR;
-  const generatedDir = options.generatedDir ?? GENERATED_GLOSSARY_DIR;
   const docs = new Map<string, GlossaryDoc>();
 
   for (const entry of TCG_GLOSSARY) {
@@ -51,7 +48,7 @@ export function buildSeedDocs(options: BuildSeedDocsOptions = {}): GlossaryDoc[]
   }
 
   for (const filePath of readMdxFiles(glossaryDir)) {
-    const { doc, frontmatter } = mdxFileToDoc(filePath, "curated", now);
+    const { doc, frontmatter } = mdxFileToDoc(filePath, now);
     const existing = docs.get(doc.id);
     if (existing) {
       docs.set(doc.id, {
@@ -70,20 +67,14 @@ export function buildSeedDocs(options: BuildSeedDocsOptions = {}): GlossaryDoc[]
     }
   }
 
-  for (const filePath of readMdxFiles(generatedDir)) {
-    const { doc } = mdxFileToDoc(filePath, "extracted", now);
-    if (isRetiredGlossaryId(doc.id) || docs.has(doc.id)) continue;
-    docs.set(doc.id, doc);
-  }
-
   return [...docs.values()];
 }
 
 /**
  * Plan the seed reconciliation.
  *
- * Hidden extracted and draft docs are preserved unless they are explicitly
- * retired. Stale curated and verified docs absent from the curated seed set are
+ * Hidden extracted and draft docs are preserved unless they match a retired
+ * term. Stale curated and verified docs absent from the curated seed set are
  * deleted so removals and renames are reproducible in every environment.
  */
 export function planGlossarySync(
@@ -110,7 +101,7 @@ export function planGlossarySync(
   for (const [id, confidence] of summaries) {
     if (seedIds.has(id)) continue;
     if (
-      isRetiredGlossaryId(id) ||
+      isRetiredGlossaryTerm(id) ||
       confidence === "curated" ||
       confidence === "verified"
     ) {
@@ -123,9 +114,6 @@ export function planGlossarySync(
     const existing = existingById.get(seed.id);
     if (!existing) {
       upserts.push(seed);
-      continue;
-    }
-    if (seed.confidence === "extracted") {
       continue;
     }
 
@@ -147,7 +135,6 @@ export function planGlossarySync(
 
 function mdxFileToDoc(
   filePath: string,
-  confidence: "curated" | "extracted",
   now: string,
 ): { readonly doc: GlossaryDoc; readonly frontmatter: GlossaryFrontmatter } {
   const { definition, frontmatter } = parseGlossaryFile(filePath);
@@ -156,10 +143,10 @@ function mdxFileToDoc(
     doc: {
       aliases: [...frontmatter.aliases],
       categories: [DISCIPLINE_TO_CATEGORY[frontmatter.category]],
-      confidence,
-      contentMode: confidence === "curated" ? "mdxOverlay" : "plain",
+      confidence: "curated",
+      contentMode: "mdxOverlay",
       createdAt: now,
-      definedBy: confidence === "curated" ? "human" : "llm",
+      definedBy: "human",
       definition,
       discipline: frontmatter.category,
       frequency: frontmatter.frequency ?? 0,
@@ -169,7 +156,7 @@ function mdxFileToDoc(
       related: [...frontmatter.related],
       sourceRefs: [],
       usageContexts: [],
-      weight: frontmatter.weight ?? (confidence === "curated" ? 0.8 : 0.3),
+      weight: frontmatter.weight ?? 0.8,
     },
     frontmatter,
   };

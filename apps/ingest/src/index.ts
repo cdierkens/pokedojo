@@ -1,4 +1,4 @@
-import { NodeFileSystem, NodeHttpClient } from "@effect/platform-node";
+import { NodeHttpClient } from "@effect/platform-node";
 import { Command } from "commander";
 import { Cause, Effect } from "effect";
 import * as fs from "fs";
@@ -10,8 +10,6 @@ import { BigQueryClient, BigQueryClientLive } from "./bigquery/client.js";
 import { readLatestRawItems } from "./bigquery/reader.js";
 import { Crawler } from "./crawler.js";
 import { FirestoreClientLive } from "./firestore-client.js";
-import { GlossaryExtractService, GlossaryExtractServiceLive } from "./glossary-extract.js";
-import { GlossaryGenerateServiceLive, GlossaryGenerateServiceTag } from "./glossary-generate.js";
 import { parseJustinBasilHtml } from "./parser.js";
 import { GeminiService, GeminiServiceLive } from "./summarize/gemini.js";
 import { parseDecklistsFromTranscript, toPassContextDecklists } from "./transform/decision-trainer/decklist-parser.js";
@@ -113,89 +111,6 @@ program
       writeStdout(`YouTube sync complete. Total videos synced: ${result.value}`);
     } else {
       exitWithCause("YouTube sync failed:", result.cause);
-    }
-  });
-
-program
-  .command("glossary-extract")
-  .description("Extract glossary terms from scraped markdown files")
-  .option("-d, --data-dir <path>", "Path to data directory", "./data")
-  .action(async (options) => {
-    const dataDir = path.resolve(options.dataDir);
-
-    const runnable = Effect.gen(function* () {
-      const service = yield* GlossaryExtractService;
-      return yield* service.extractGlossaryFromDirectory(dataDir);
-    }).pipe(
-      Effect.provide(GlossaryExtractServiceLive),
-      Effect.provide(NodeFileSystem.layer)
-    );
-
-    const result = await Effect.runPromiseExit(runnable);
-
-    if (result._tag === "Success") {
-      writeStdout(`Extracted ${result.value.length} glossary terms:`);
-      writeStdout(JSON.stringify(result.value, null, 2));
-    } else {
-      exitWithCause("Glossary extraction failed:", result.cause);
-    }
-  });
-
-program
-  .command("glossary-generate")
-  .description("Generate glossary MDX files from extracted terms")
-  .option("-d, --data-dir <path>", "Path to data directory", "./data")
-  .option("-o, --output-dir <path>", "Path to output directory", "../../apps/web/app/content/glossary-generated")
-  .action(async (options) => {
-    const dataDir = path.resolve(options.dataDir);
-    const outputDir = path.resolve(options.outputDir);
-
-    const runnable = Effect.gen(function* () {
-      const service = yield* GlossaryGenerateServiceTag;
-      return yield* service.generateGlossaryFiles(dataDir, outputDir);
-    }).pipe(
-      Effect.provide(GlossaryGenerateServiceLive),
-      Effect.provide(GlossaryExtractServiceLive),
-      Effect.provide(NodeFileSystem.layer)
-    );
-
-    const result = await Effect.runPromiseExit(runnable);
-
-    if (result._tag === "Success") {
-      writeStdout(`Generated ${result.value} glossary MDX files in ${outputDir}`);
-    } else {
-      exitWithCause("Glossary generation failed:", result.cause);
-    }
-  });
-
-program
-  .command("glossary-merge")
-  .description("Merge generated glossary with hand-crafted glossary files")
-  .option("-g, --generated-dir <path>", "Path to generated glossary directory", "../../apps/web/app/content/glossary-generated")
-  .option("-e, --existing-dir <path>", "Path to existing glossary directory", "../../apps/web/app/content/glossary")
-  .action(async (options) => {
-    const generatedDir = path.resolve(options.generatedDir);
-    const existingDir = path.resolve(options.existingDir);
-
-    const runnable = Effect.gen(function* () {
-      const service = yield* GlossaryGenerateServiceTag;
-      return yield* service.mergeWithExistingGlossary(generatedDir, existingDir);
-    }).pipe(
-      Effect.provide(GlossaryGenerateServiceLive),
-      Effect.provide(GlossaryExtractServiceLive),
-      Effect.provide(NodeFileSystem.layer)
-    );
-
-    const result = await Effect.runPromiseExit(runnable);
-
-    if (result._tag === "Success") {
-      const { copied, merged, skipped } = result.value;
-      writeStdout("Glossary merge complete:");
-      writeStdout(`  Merged (hand-crafted + frequency/weight): ${merged}`);
-      writeStdout(`  Copied (generated only): ${copied}`);
-      writeStdout(`  Skipped (hand-crafted only): ${skipped}`);
-    } else {
-      exitWithCause("Glossary merge failed:", result.cause);
     }
   });
 

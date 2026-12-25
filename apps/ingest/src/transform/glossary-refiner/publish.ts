@@ -83,46 +83,49 @@ export function publishGlossaryTerms(
     const existing = yield* queries.list({});
     const existingMap = new Map(existing.map((doc) => [doc.id, doc]));
     const curatedLookup = buildCuratedLookup(existing);
-
     const now = new Date().toISOString();
-    const toUpsert: GlossaryDoc[] = [];
+    const upserts = new Map<string, GlossaryDoc>();
 
     for (const term of aggregated) {
+      const existingDoc = existingMap.get(resolveExistingId(term, curatedLookup));
+      const protectedDoc =
+        existingDoc?.confidence === "curated" || existingDoc?.confidence === "verified"
+          ? existingDoc
+          : undefined;
+
       if (
-        isRetiredGlossaryTerm(term.id) ||
-        isRetiredGlossaryTerm(term.name) ||
-        term.aliases.some((alias) => isRetiredGlossaryTerm(alias))
+        !protectedDoc &&
+        (isRetiredGlossaryTerm(term.id) ||
+          isRetiredGlossaryTerm(term.name) ||
+          term.aliases.some((alias) => isRetiredGlossaryTerm(alias)))
       ) {
         yield* Effect.logDebug(`[glossary-refiner] Skipping retired term: ${term.id}`);
         continue;
       }
 
-      const existingDoc = existingMap.get(resolveExistingId(term, curatedLookup));
-
-      if (existingDoc && (existingDoc.confidence === "curated" || existingDoc.confidence === "verified")) {
-        // Protected: only update pipeline-writable fields
-        toUpsert.push({
-          ...existingDoc,
-          frequency: existingDoc.frequency + term.frequency,
+      if (protectedDoc) {
+        const current = upserts.get(protectedDoc.id) ?? protectedDoc;
+        upserts.set(protectedDoc.id, {
+          ...current,
+          frequency: current.frequency + term.frequency,
           lastRefinedAt: now,
-          sourceRefs: [...existingDoc.sourceRefs, ...term.sourceRefs],
-          usageContexts: [...existingDoc.usageContexts, ...term.usageContexts].slice(0, 20),
+          sourceRefs: [...current.sourceRefs, ...term.sourceRefs],
+          usageContexts: [...current.usageContexts, ...term.usageContexts].slice(0, 20),
         });
       } else if (existingDoc) {
-        // Existing draft/extracted: update all fields
-        toUpsert.push({
-          ...existingDoc,
-          aliases: Array.from(new Set([...existingDoc.aliases, ...term.aliases])),
-          categories: term.categories.length > 0 ? term.categories : existingDoc.categories,
-          definition: term.definition.length > existingDoc.definition.length ? term.definition : existingDoc.definition,
-          frequency: existingDoc.frequency + term.frequency,
+        const current = upserts.get(existingDoc.id) ?? existingDoc;
+        upserts.set(existingDoc.id, {
+          ...current,
+          aliases: Array.from(new Set([...current.aliases, ...term.aliases])),
+          categories: term.categories.length > 0 ? term.categories : current.categories,
+          definition: term.definition.length > current.definition.length ? term.definition : current.definition,
+          frequency: current.frequency + term.frequency,
           lastRefinedAt: now,
-          sourceRefs: [...existingDoc.sourceRefs, ...term.sourceRefs],
-          usageContexts: [...existingDoc.usageContexts, ...term.usageContexts].slice(0, 20),
+          sourceRefs: [...current.sourceRefs, ...term.sourceRefs],
+          usageContexts: [...current.usageContexts, ...term.usageContexts].slice(0, 20),
         });
       } else {
-        // New term
-        toUpsert.push({
+        upserts.set(term.id, {
           aliases: term.aliases,
           categories: term.categories,
           confidence: "extracted",
@@ -141,7 +144,7 @@ export function publishGlossaryTerms(
       }
     }
 
-    const count = yield* queries.batchUpsert(toUpsert);
+    const count = yield* queries.batchUpsert([...upserts.values()]);
     yield* Effect.logInfo(`[glossary-refiner] Published ${count} terms to Firestore`);
     return count;
   });

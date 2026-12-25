@@ -44,6 +44,7 @@ const RETIRED_GLOSSARY_ALIASES = [
   "got n'd",
   "got roxanne'd",
   "judge",
+  "n",
   "n to 1",
   "n'd to 1",
   "professor's research",

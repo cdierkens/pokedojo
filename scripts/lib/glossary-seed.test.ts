@@ -1,13 +1,8 @@
 import type { GlossaryDoc } from "@pokedojo/types";
 
-import fs from "fs";
-import os from "os";
-import path from "path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { buildSeedDocs, planGlossarySync } from "./glossary-seed.js";
-
-const tempDirs: string[] = [];
 
 function makeDoc(overrides: Partial<GlossaryDoc> & Pick<GlossaryDoc, "id" | "name">): GlossaryDoc {
   return {
@@ -27,12 +22,6 @@ function makeDoc(overrides: Partial<GlossaryDoc> & Pick<GlossaryDoc, "id" | "nam
   };
 }
 
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    fs.rmSync(dir, { force: true, recursive: true });
-  }
-});
-
 describe("buildSeedDocs", () => {
   it("builds the curated set with unique ids, aliases, and resolving related ids", () => {
     const docs = buildSeedDocs({ now: "2026-12-25T00:00:00.000Z" });
@@ -41,6 +30,7 @@ describe("buildSeedDocs", () => {
 
     expect(docs).toHaveLength(47);
     expect(idSet.size).toBe(ids.length);
+    expect(docs.every((doc) => doc.confidence === "curated")).toBe(true);
     expect(ids).not.toContain("checkmate");
     expect(ids).not.toContain("check_step_ko");
     expect(docs.some((doc) => doc.categories.some((category) => String(category) === "card-verb"))).toBe(false);
@@ -88,78 +78,6 @@ describe("buildSeedDocs", () => {
     expect(gusting?.related).toEqual([]);
     expect(prizeMapping).toMatchObject({ categories: ["slang"], discipline: "Strategy" });
   });
-
-  it("skips retired and duplicate generated MDX entries", () => {
-    const generatedDir = fs.mkdtempSync(path.join(os.tmpdir(), "glossary-generated-"));
-    tempDirs.push(generatedDir);
-
-    fs.writeFileSync(path.join(generatedDir, "ionod.mdx"), `---
-id: ionod
-name: "Iono'd"
-category: "Strategy"
-aliases: ["iono"]
----
-# Iono'd
-
-Retired card verb.
-`);
-    fs.writeFileSync(path.join(generatedDir, "gusting.mdx"), `---
-id: gusting
-name: "Gusting"
-category: "Strategy"
----
-# Gusting
-
-Generated duplicate.
-`);
-    fs.writeFileSync(path.join(generatedDir, "fresh-term.mdx"), `---
-id: fresh-term
-name: "Fresh Term"
-category: "Strategy"
----
-# Fresh Term
-
-A generated extracted term.
-`);
-
-    const docs = buildSeedDocs({ generatedDir, now: "2026-12-25T00:00:00.000Z" });
-    const ids = docs.map((doc) => doc.id);
-
-    expect(ids).not.toContain("ionod");
-    expect(docs.find((doc) => doc.id === "gusting")?.confidence).toBe("curated");
-    expect(docs.find((doc) => doc.id === "fresh-term")).toMatchObject({
-      confidence: "extracted",
-      discipline: "Strategy",
-      name: "Fresh Term",
-    });
-  });
-
-  it("does not overwrite an existing refined draft with a generated MDX stub", () => {
-    const generatedDir = fs.mkdtempSync(path.join(os.tmpdir(), "glossary-generated-"));
-    tempDirs.push(generatedDir);
-    fs.writeFileSync(path.join(generatedDir, "fresh-term.mdx"), `---
-id: fresh-term
-name: "Fresh Term"
-category: "Strategy"
----
-# Fresh Term
-
-Generated stub.
-`);
-
-    const seedDocs = buildSeedDocs({ generatedDir, now: "2026-12-25T00:00:00.000Z" });
-    const existingDraft = makeDoc({
-      confidence: "draft",
-      definition: "Refined LLM definition",
-      id: "fresh-term",
-      name: "Fresh Term",
-    });
-
-    const plan = planGlossarySync([existingDraft], seedDocs);
-
-    expect(plan.upserts.some((doc) => doc.id === "fresh-term")).toBe(false);
-    expect(plan.deletes).not.toContain("fresh-term");
-  });
 });
 
 describe("planGlossarySync", () => {
@@ -205,16 +123,22 @@ describe("planGlossarySync", () => {
     expect(checkStep?.aliases).toEqual(expect.arrayContaining(["check step", "Inter-turn KO"]));
   });
 
-  it("deletes stale docs discovered from raw summaries even when they fail schema decode", () => {
+  it("deletes stale raw summaries including normalized retired variants", () => {
     const seedDocs = buildSeedDocs({ now: "2026-12-25T00:00:00.000Z" });
     const summaries = [
       { confidence: "curated" as const, id: "legacy-malformed" },
+      { confidence: "extracted" as const, id: "bossed" },
+      { confidence: "extracted" as const, id: "n" },
+      { confidence: "extracted" as const, id: "professors-research" },
       { confidence: "extracted" as const, id: "preserved-malformed" },
     ];
 
     const plan = planGlossarySync([], seedDocs, summaries);
 
     expect(plan.deletes).toContain("legacy-malformed");
+    expect(plan.deletes).toContain("bossed");
+    expect(plan.deletes).toContain("n");
+    expect(plan.deletes).toContain("professors-research");
     expect(plan.deletes).not.toContain("preserved-malformed");
   });
 });

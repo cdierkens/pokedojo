@@ -5,6 +5,25 @@ import { describe, expect, it } from "vitest";
 
 import { publishDefinedTerms, publishGlossaryTerms } from "../publish.js";
 
+function makeCuratedDoc(
+  overrides: Partial<GlossaryDoc> & Pick<GlossaryDoc, "aliases" | "id" | "name">,
+): GlossaryDoc {
+  return {
+    categories: ["mechanic"],
+    confidence: "curated",
+    contentMode: "plain",
+    createdAt: "2026-01-01T00:00:00Z",
+    definition: "Curated definition.",
+    frequency: 0,
+    lastRefinedAt: "2026-01-01T00:00:00Z",
+    related: [],
+    sourceRefs: [],
+    usageContexts: [],
+    weight: 0.9,
+    ...overrides,
+  };
+}
+
 function makeMockQueries(existingDocs: GlossaryDoc[] = []) {
   const upserted: GlossaryDoc[] = [];
   return {
@@ -227,6 +246,82 @@ describe("publishGlossaryTerms", () => {
       id: "cups",
       name: "League Cup",
     });
+  });
+
+  it("updates protected curated docs when retired keys collide with their names or aliases", async () => {
+    const existing = [
+      makeCuratedDoc({ aliases: ["check step"], frequency: 1, id: "check-step-ko", name: "Check-Step KO" }),
+      makeCuratedDoc({ aliases: ["mirror", "mirrors"], frequency: 1, id: "mirrors", name: "Mirror Match" }),
+      makeCuratedDoc({ aliases: ["lethal", "game", "checkmate"], id: "lethal", name: "Lethal" }),
+      makeCuratedDoc({ aliases: ["regional", "regionals"], frequency: 2, id: "regional", name: "Regional Championship" }),
+      makeCuratedDoc({ aliases: ["ptcgl", "tcg live"], id: "ptcgl", name: "PTCGL" }),
+    ];
+    const { queries, upserted } = makeMockQueries(existing);
+    const sourceRef = { contentType: "extracted", retrievedAt: "2026-06-03T00:00:00Z", source: "reddit" };
+
+    const aggregated = [
+      { aliases: [], categories: ["mechanic" as const], definition: "d", frequency: 1, id: "check-step-ko", name: "Check-Step KO", sourceRefs: [sourceRef], usageContexts: ["ctx1"] },
+      { aliases: ["mirror"], categories: ["slang" as const], definition: "d", frequency: 2, id: "mirror-match", name: "Mirror Match", sourceRefs: [sourceRef], usageContexts: ["ctx2"] },
+      { aliases: ["checkmate"], categories: ["slang" as const], definition: "d", frequency: 1, id: "lethal", name: "Lethal", sourceRefs: [sourceRef], usageContexts: ["ctx3"] },
+      { aliases: ["regionals"], categories: ["format" as const], definition: "d", frequency: 1, id: "regional-championship", name: "Regional Championship", sourceRefs: [sourceRef], usageContexts: ["ctx4"] },
+      { aliases: ["tcg live"], categories: ["format" as const], definition: "d", frequency: 1, id: "ptcgl", name: "PTCGL", sourceRefs: [sourceRef], usageContexts: ["ctx5"] },
+    ];
+
+    const count = await Effect.runPromise(publishGlossaryTerms(aggregated, queries));
+
+    expect(count).toBe(5);
+    expect(upserted).toHaveLength(5);
+    expect(upserted.map((doc) => doc.id).sort()).toEqual([
+      "check-step-ko",
+      "lethal",
+      "mirrors",
+      "ptcgl",
+      "regional",
+    ]);
+    expect(upserted.find((doc) => doc.id === "mirrors")?.frequency).toBe(3);
+    expect(upserted.find((doc) => doc.id === "regional")?.frequency).toBe(3);
+    expect(upserted.every((doc) => doc.confidence === "curated")).toBe(true);
+  });
+
+  it("merges multiple aggregated terms that resolve to the same curated doc", async () => {
+    const existingCurated = makeCuratedDoc({
+      aliases: ["cups", "cup", "league cups"],
+      categories: ["format"],
+      frequency: 3,
+      id: "cups",
+      name: "League Cup",
+    });
+    const { queries, upserted } = makeMockQueries([existingCurated]);
+    const sourceRef = { contentType: "extracted", retrievedAt: "2026-06-03T00:00:00Z", source: "reddit" };
+
+    const aggregated = [
+      { aliases: ["league cups"], categories: ["format" as const], definition: "d", frequency: 5, id: "league-cup", name: "League Cup", sourceRefs: [sourceRef], usageContexts: ["ctx1"] },
+      { aliases: [], categories: ["format" as const], definition: "d", frequency: 2, id: "league-cups", name: "League Cups", sourceRefs: [sourceRef], usageContexts: ["ctx2"] },
+    ];
+
+    const count = await Effect.runPromise(publishGlossaryTerms(aggregated, queries));
+
+    expect(count).toBe(1);
+    expect(upserted).toHaveLength(1);
+    expect(upserted[0]).toMatchObject({
+      frequency: 10,
+      id: "cups",
+    });
+    expect(upserted[0].sourceRefs).toHaveLength(2);
+    expect(upserted[0].usageContexts).toEqual(["ctx1", "ctx2"]);
+  });
+
+  it("skips the bare retired card name N", async () => {
+    const { queries, upserted } = makeMockQueries([]);
+
+    const aggregated = [
+      { aliases: [], categories: ["slang" as const], definition: "Retired card name", frequency: 1, id: "n", name: "N", sourceRefs: [], usageContexts: ["N to 1"] },
+    ];
+
+    const count = await Effect.runPromise(publishGlossaryTerms(aggregated, queries));
+
+    expect(count).toBe(0);
+    expect(upserted).toHaveLength(0);
   });
 });
 
