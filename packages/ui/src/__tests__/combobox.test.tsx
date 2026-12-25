@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -125,6 +125,26 @@ describe("Combobox", () => {
     const ultraBall = await screen.findByRole("option", { name: "Ultra Ball" });
     await user.click(ultraBall);
     expect(onSelect).toHaveBeenLastCalledWith({ id: "ultra", label: "Ultra Ball" });
+  });
+
+  it("does not submit on a composing Enter", async () => {
+    const onSelect = vi.fn();
+    const onSubmit = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness onSelect={onSelect} onSubmit={onSubmit} />);
+    const input = screen.getByRole("combobox", { name: "Card name" });
+    await user.type(input, "ultra");
+    expect(await screen.findByRole("option", { name: "Ultra Ball" })).toBeInTheDocument();
+    fireEvent(input, new KeyboardEvent("keydown", {
+      bubbles: true,
+      cancelable: true,
+      isComposing: true,
+      key: "Enter",
+    }));
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(onSelect).not.toHaveBeenCalled();
+    await user.keyboard("{Enter}");
+    expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
   it("closes on Escape without selecting", async () => {

@@ -671,6 +671,7 @@ describe("BuilderSearchPanel", () => {
   });
 
   it("keeps rows and the Retry callout during page retry, showing pending state and clearing on success", async () => {
+    window.umami = { track: trackMock };
     const firstPage = Array.from({ length: 10 }, (_, index) => makePrinting(index + 1));
     const retryGate = Effect.runSync(Deferred.make<{ json: () => Promise<unknown>; ok: boolean }>());
     const fetchMock = vi.fn()
@@ -681,8 +682,13 @@ describe("BuilderSearchPanel", () => {
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderPanel();
-    await user.click(screen.getByRole("button", { name: "Search cards" }));
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    await user.click(screen.getByRole("button", { name: "Trainer" }));
+    await user.click(screen.getByRole("button", { name: /Apply filters/ }));
+    await user.type(searchInput(), "ultra");
+    await user.keyboard("{Enter}");
     await waitFor(() => expect(screen.getByText("Top 10 of 12 cards")).toBeInTheDocument());
+    await waitFor(() => expect(trackMock).toHaveBeenCalledTimes(1));
     await user.click(screen.getByRole("button", { name: "Show more" }));
     await waitFor(() => expect(screen.getByText("Could not load more cards")).toBeInTheDocument());
     expect(screen.getByText("ASC 1")).toBeInTheDocument();
@@ -707,15 +713,46 @@ describe("BuilderSearchPanel", () => {
       const params = searchParamsOf(String(fetchMock.mock.calls[index]?.[0]));
       expect(params.get("offset")).toBe("10");
       expect(params.get("limit")).toBe("10");
+      expect(params.get("q")).toBe("ultra");
+      expect(params.get("cat")).toBe("trainer");
     }
+    expect(trackMock).toHaveBeenCalledTimes(1);
+    expect(trackMock).toHaveBeenLastCalledWith("builder-search", expect.objectContaining({ outcome: "success" }));
   });
 
-  it("aborts a pending Show more on a new search, resets page state, and ignores the late response", async () => {
+  it("retries an initial search error with the submitted snapshot", async () => {
+    const fetchMock = vi.fn()
+      .mockReturnValueOnce(okResponse({ error: { code: "unavailable", message: "down" }, ok: false }))
+      .mockReturnValueOnce(okResponse(responseBody({ results: [makeResult()], totalMatching: 1 })));
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    await user.click(screen.getByRole("button", { name: "Trainer" }));
+    await user.click(screen.getByRole("button", { name: /Apply filters/ }));
+    await user.type(searchInput(), "ultra");
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(screen.getByText("Search unavailable")).toBeInTheDocument());
+    fireEvent.change(searchInput(), { target: { value: "ball" } });
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    await user.click(screen.getByRole("button", { name: "Trainer" }));
+    await user.click(screen.getByRole("button", { name: /Apply filters/ }));
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    const params = searchParamsOf(String(fetchMock.mock.calls[1]?.[0]));
+    expect(params.get("q")).toBe("ultra");
+    expect(params.get("cat")).toBe("trainer");
+    expect(params.get("limit")).toBe("10");
+    expect(params.get("offset")).toBe("0");
+  });
+
+  it("clears a visible page error, aborts a pending page retry, and ignores late rows on a new search", async () => {
     const firstPage = Array.from({ length: 10 }, (_, index) => makePrinting(index + 1));
     const pageGate = Effect.runSync(Deferred.make<{ json: () => Promise<unknown>; ok: boolean }>());
     let pageSignal: AbortSignal | undefined;
     const fetchMock = vi.fn()
       .mockReturnValueOnce(okResponse(responseBody({ results: firstPage, totalMatching: 12 })))
+      .mockReturnValueOnce(okResponse({ ok: true, results: [] }))
       .mockImplementationOnce((_url: string, init?: { signal?: AbortSignal }) => {
         pageSignal = init?.signal;
         return Effect.runPromise(Deferred.await(pageGate));
@@ -727,10 +764,13 @@ describe("BuilderSearchPanel", () => {
     await user.click(screen.getByRole("button", { name: "Search cards" }));
     await waitFor(() => expect(screen.getByText("Top 10 of 12 cards")).toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Show more" }));
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByText("Could not load more cards")).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    expect(screen.getByText("Could not load more cards")).toBeInTheDocument();
     await user.type(searchInput(), "new");
     await user.keyboard("{Enter}");
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
     expect(pageSignal?.aborted).toBe(true);
     await waitFor(() => expect(screen.getByText("Top 1 of 12 cards")).toBeInTheDocument());
     expect(screen.queryByText("Could not load more cards")).not.toBeInTheDocument();

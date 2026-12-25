@@ -139,6 +139,7 @@ function ComboboxInput({ isLoading, name, onSubmit, placeholder }: ComboboxInput
       )}
       name={name}
       onKeyDownCapture={(event) => {
+        if (event.nativeEvent.isComposing) return;
         if (event.key !== "Enter" || onSubmit === undefined) return;
         const hasActiveOption = state?.isOpen === true && state.selectionManager.focusedKey !== null;
         if (hasActiveOption) return;
