@@ -63,7 +63,17 @@ const mockBq: BigQueryIngest = {
   appendItems: vi.fn(),
 };
 
-const emptyExistingItemIds = () => Effect.succeed(new Set<string>());
+const emptyExistingItemIds = () => Effect.succeed(new Map<string, ReadonlySet<string>>());
+
+const existingItemIdsFor = (
+  entries: readonly (readonly [string, readonly string[]])[],
+) => () =>
+  Effect.succeed(
+    entries.reduce((map, [contentType, ids]) => {
+      map.set(contentType, new Set(ids));
+      return map;
+    }, new Map<string, ReadonlySet<string>>()),
+  );
 
 const makeSource = (
   overrides: Partial<Parameters<typeof makeRssFeedsSource>[0]> = {},
@@ -158,7 +168,7 @@ describe("rss-feeds-source", () => {
 
       const source = makeSource({
         config: SINGLE_FEED_CONFIG,
-        existingItemIds: () => Effect.succeed(new Set(["item-old"])),
+        existingItemIds: existingItemIdsFor([["article", ["item-old"]]]),
       });
       const units = await Effect.runPromise(source.discover({ lastRun: null, params: {} }));
 
@@ -177,7 +187,7 @@ describe("rss-feeds-source", () => {
       }));
       const source25 = makeSource({
         config: SINGLE_FEED_CONFIG,
-        existingItemIds: () => Effect.succeed(new Set(["item-old"])),
+        existingItemIds: existingItemIdsFor([["article", ["item-old"]]]),
       });
       const units25 = await Effect.runPromise(source25.discover({ lastRun: null, params: {} }));
 
@@ -194,7 +204,7 @@ describe("rss-feeds-source", () => {
       }));
       const source26 = makeSource({
         config: SINGLE_FEED_CONFIG,
-        existingItemIds: () => Effect.succeed(new Set(["item-old"])),
+        existingItemIds: existingItemIdsFor([["article", ["item-old"]]]),
       });
       const units26 = await Effect.runPromise(source26.discover({ lastRun: null, params: {} }));
 
@@ -290,7 +300,8 @@ describe("rss-feeds-source", () => {
         loadExistingRssItemIds(clientQuerying(Promise.resolve([row]), captured)),
       );
 
-      expect(ids).toEqual(new Set(["item-old"]));
+      expect(ids.get("article")).toEqual(new Set(["item-old"]));
+      expect(ids.has("podcast")).toBe(false);
       expect(captured.params?.ri_sources).toEqual(["rss"]);
       expect(captured.params?.ri_contentTypes).toEqual(["article", "podcast"]);
       expect(captured.params?.limit).toBe(100000);
@@ -319,13 +330,33 @@ describe("rss-feeds-source", () => {
       expect(decodeError.source).toBe("rss-feeds");
     });
 
+    it("keys existing ids by content type", async () => {
+      const ids = await Effect.runPromise(
+        loadExistingRssItemIds(
+          clientQuerying(
+            Promise.resolve([
+              { ...row, content_type: "article", source_item_id: "shared-item" },
+              { ...row, content_type: "podcast", source_item_id: "shared-item" },
+            ]),
+          ),
+        ),
+      );
+
+      expect(ids.get("article")).toEqual(new Set(["shared-item"]));
+      expect(ids.get("podcast")).toEqual(new Set(["shared-item"]));
+    });
+
     it("matches the identity written by work rows", async () => {
       const captured: Captured = {};
-      await Effect.runPromise(loadExistingRssItemIds(clientQuerying(Promise.resolve([]), captured)));
-      const lookupSources = captured.params?.ri_sources;
-      const lookupTypes = captured.params?.ri_contentTypes;
-      expect(Array.isArray(lookupSources)).toBe(true);
-      expect(Array.isArray(lookupTypes)).toBe(true);
+      const latestRows = config.feeds.map((feed) => ({
+        ...row,
+        content_type: feed.contentType,
+        row_id: `rss:item-${feed.feedKey}`,
+        source_item_id: `item-${feed.feedKey}`,
+      }));
+      const existing = await Effect.runPromise(
+        loadExistingRssItemIds(clientQuerying(Promise.resolve(latestRows), captured)),
+      );
 
       vi.mocked(mockBq.appendItems).mockReturnValue(
         Effect.succeed({ appendedCount: 1, collapsedCount: 0 }),
@@ -354,9 +385,45 @@ describe("rss-feeds-source", () => {
         const row = write?.[0][0];
         expect(row).toBeDefined();
         if (!row) continue;
-        expect(lookupSources).toContain(row.source);
-        expect(lookupTypes).toContain(row.content_type);
+        expect(existing.get(row.content_type)?.has(row.source_item_id)).toBe(true);
+        expect(captured.params?.ri_sources).toEqual([row.source]);
+        expect(captured.params?.ri_contentTypes).toContain(feed.contentType);
       }
+    });
+
+    it("discovers an item already stored under a different content type", async () => {
+      const podcastConfig = {
+        feeds: [
+          {
+            category: "meta-analysis" as const,
+            contentType: "podcast" as const,
+            feedKey: "metapod",
+            feedName: "Meta Pod",
+            url: "https://anchor.fm/s/238c39d0/podcast/rss",
+          },
+        ],
+      };
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+        ok: true,
+        text: () => Promise.resolve(feedXml(["shared-item"])),
+      }));
+
+      const source = makeSource({
+        config: podcastConfig,
+        existingItemIds: () =>
+          loadExistingRssItemIds(
+            clientQuerying(
+              Promise.resolve([{ ...row, content_type: "article", source_item_id: "shared-item" }]),
+            ),
+          ),
+      });
+      const units = await Effect.runPromise(source.discover({ lastRun: null, params: {} }));
+
+      expect(units).toHaveLength(1);
+      expect(units[0].id).toBe(hashUnitId("shared-item"));
+      expect(units[0].metadata).toMatchObject({
+        items: [expect.objectContaining({ itemId: "shared-item" })],
+      });
     });
   });
 

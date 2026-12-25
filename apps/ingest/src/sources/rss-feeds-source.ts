@@ -61,6 +61,8 @@ const RSS_ITEM_IDENTITY = {
   contentTypes: ["article", "podcast"],
   source: "rss",
 } as const;
+/** Existing RSS item ids keyed by content_type (full raw_items identity minus source). */
+export type ExistingRssItemIds = ReadonlyMap<string, ReadonlySet<string>>;
 export type RssFeedContentType = (typeof RSS_ITEM_IDENTITY.contentTypes)[number];
 
 // --- Helpers ---
@@ -88,7 +90,7 @@ function readChunk(unit: WorkUnit): readonly Record<string, unknown>[] {
 
 export const loadExistingRssItemIds = (
   client: BigQueryClient,
-): Effect.Effect<ReadonlySet<string>, DiscoverError> =>
+): Effect.Effect<ExistingRssItemIds, DiscoverError> =>
   readLatestRawItems(client, {
     limit: EXISTING_RSS_LOOKUP_LIMIT,
     slice: {
@@ -96,7 +98,15 @@ export const loadExistingRssItemIds = (
       sources: [RSS_ITEM_IDENTITY.source],
     },
   }).pipe(
-    Effect.map((rows) => new Set(rows.map((row) => row.source_item_id))),
+    Effect.map((rows) => {
+      const byContentType = new Map<string, Set<string>>();
+      for (const row of rows) {
+        const ids = byContentType.get(row.content_type) ?? new Set<string>();
+        ids.add(row.source_item_id);
+        byContentType.set(row.content_type, ids);
+      }
+      return byContentType;
+    }),
     Effect.mapError(
       (cause) =>
         new DiscoverError({
@@ -110,7 +120,7 @@ export const loadExistingRssItemIds = (
 export const makeRssFeedsSource = (deps: {
   bqIngest: BigQueryIngest;
   config: RssFeedConfig;
-  existingItemIds: () => Effect.Effect<ReadonlySet<string>, DiscoverError>;
+  existingItemIds: () => Effect.Effect<ExistingRssItemIds, DiscoverError>;
 }): Source =>
   createWatermarkedSource({
     discoverItems: (_ctx) =>
@@ -165,10 +175,15 @@ export const makeRssFeedsSource = (deps: {
         }
 
         // One work unit per CHUNK of new items, not per item. Existing items
-        // are filtered before chunking so a new item never shifts old chunks.
+        // are filtered by full identity before chunking so a new item never
+        // shifts old chunks.
         const newCandidates = candidates.filter((candidate) => {
           const itemId = candidate.itemId;
-          return !(typeof itemId === "string" && existingItemIds.has(itemId));
+          const feedKey = candidate.feedKey;
+          if (typeof itemId !== "string" || typeof feedKey !== "string") return true;
+          const feed = deps.config.feeds.find((f) => f.feedKey === feedKey);
+          if (!feed) return true;
+          return !(existingItemIds.get(feed.contentType)?.has(itemId) ?? false);
         });
         const allUnits: WorkUnit[] = [];
         for (let i = 0; i < newCandidates.length; i += RSS_BATCH_SIZE) {
